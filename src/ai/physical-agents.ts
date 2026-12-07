@@ -4,6 +4,7 @@ import { addRivalHistory } from './rivals';
 import { getVehicleDefinition, GRAVITY, requestService, VEHICLE_FIXED_DT } from '../vehicles';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
+import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 const angle = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
@@ -50,7 +51,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   const steer = clamp(steerAngle / (def.maxSteerRad * steerAssist), -1, 1);
   const lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
   const lateralBudget = GRAVITY * grip * Math.min(def.tyreGrip * .43, .55);
-  const brakeAcceleration = Math.max(1.1, GRAVITY * grip * .48);
+  const brakeAcceleration = Math.max(1.1, GRAVITY * grip * .36);
   let target = Math.max(0, Math.min(plan.targetSpeedMps, def.stockTopSpeedMps));
   let maxCurvature = Math.abs(pursuitCurvature);
   // Preview curvature over the actual stopping distance; a bend beyond the steering lookahead still requires braking.
@@ -86,8 +87,23 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   if (state.destroyed) target = 0;
   const error = target - speed;
   const feedForward = (.5 * 1.225 * def.dragAreaM2 * speed * speed + def.massKg * GRAVITY * .012) * Math.max(speed, 3) / Math.max(1, def.peakPowerW);
-  const throttle = state.destroyed ? 0 : clamp(error * .22 + feedForward, 0, plan.maxThrottle ?? .85);
-  const brake = target < .05 && speed < .5 ? 1 : clamp(-error * .24, 0, 1);
+  // A driver must leave tire force for turning. Pure speed-error throttle/brake could
+  // saturate an axle longitudinally and remove all lateral authority in a tight bend.
+  const frontLoad = state.wheels.frontLeft.normalLoadN + state.wheels.frontRight.normalLoadN;
+  const rearLoad = state.wheels.rearLeft.normalLoadN + state.wheels.rearRight.normalLoadN;
+  const estimatedMu = def.tyreGrip * grip * .8;
+  const lateralDemand = def.massKg * (speed * speed * Math.abs(pursuitCurvature) + Math.abs(state.lateralSpeedMps) * 1.5);
+  const frontForceBudget = Math.sqrt(Math.max(0, (frontLoad * estimatedMu) ** 2 - (lateralDemand * def.frontWeightFraction) ** 2));
+  const rearForceBudget = Math.sqrt(Math.max(0, (rearLoad * estimatedMu) ** 2 - (lateralDemand * (1 - def.frontWeightFraction)) ** 2));
+  const ratio = (def.gearRatios[state.gear - 1] ?? 1) * def.finalDrive * state.tuning.finalDrive;
+  let fullDriveForce = Math.min(def.peakTorqueNm * ratio * .95 / def.wheelRadiusM, def.peakPowerW * .95 / Math.max(1, speed)) * state.tuning.power;
+  if (def.propulsion === 'hybrid' && def.gearRatios.length === 1 && state.batteryKwh > 0) fullDriveForce = Math.max(fullDriveForce, 16000 * clamp(1 - speed / 50, 0, 1));
+  const driveBudget = def.drivetrain === 'awd' ? frontForceBudget + rearForceBudget : rearForceBudget;
+  const maximumThrottle = Math.min(plan.maxThrottle ?? .85, driveBudget / Math.max(1, fullDriveForce));
+  const brakeBudget = Math.min(frontForceBudget / state.tuning.brakeBias, rearForceBudget / (1 - state.tuning.brakeBias));
+  const maximumBrake = clamp(brakeBudget / def.maxBrakeForceN, 0, 1);
+  const throttle = state.destroyed ? 0 : clamp(error * .22 + feedForward, 0, maximumThrottle);
+  const brake = target < .05 && speed < .5 ? 1 : clamp(-error * .24, 0, maximumBrake);
   return { input: { throttle: brake > .02 ? 0 : throttle, brake, steer, performanceMode: true }, targetSpeedMps: target, curvaturePerM: maxCurvature, laneErrorM: lateral - lane, nearestGapM: nearestGap };
 }
 
@@ -171,7 +187,7 @@ export class PhysicalAgentCoordinator {
         // Initial spawn placement only. A saved/migrated physical pose is never reset to the route centerline.
         const vehicle = rival.vehicle;
         if (vehicle.elapsedS === 0 && vehicle.distanceM === 0 && !vehicle.rotation && vehicle.position.x === 0 && vehicle.position.y === 0 && vehicle.position.z === 0) {
-          vehicle.position = { x: sample.x + Math.cos(sample.heading) * offset, y: sample.y + def.cogHeightM, z: sample.z - Math.sin(sample.heading) * offset };
+          vehicle.position = { x: sample.x + Math.cos(sample.heading) * offset, y: sample.y + ROAD_SURFACE_RISE_M + def.cogHeightM, z: sample.z - Math.sin(sample.heading) * offset };
           vehicle.heading = sample.heading; vehicle.rotation = roadRotation(sample.heading, sample.grade);
         }
         this.baselines.set(rival.id, this.pose(vehicle, rival.progressM));
@@ -317,12 +333,16 @@ export class PhysicalAgentCoordinator {
   }
   /** Explicit campaign/checkpoint replacement only; preserve every managed state before releasing bodies. */
   clear(rivals: readonly RivalState[] = [...this.knownRivals.values()]): void {
-    if (this.pendingStepAt !== null) throw new Error('Cannot clear actors during an unfinished fixed tick');
-    const bindings = new Map(this.bindings(rivals).map(binding => [binding.id, binding]));
+    // Teardown must also work after prepare or a failed physics tick. It does not
+    // manufacture a completed tick or save it as a recovery checkpoint.
+    this.pendingStepAt = null;
+    const current = new Map([...this.knownRivals, ...rivals.map(rival => [rival.id, rival] as const)]);
     for (const id of this.physical.keys()) {
-      const state = this.physics.removeAgent(id), binding = bindings.get(id);
-      if (state && binding) this.assign(binding, state);
-      else if (state && this.knownRivals.has(id)) this.knownRivals.get(id)!.vehicle = state;
+      const state = this.physics.removeAgent(id);
+      if (!state) continue;
+      const rival = current.get(id), actor = this.generic.get(id);
+      if (rival) rival.vehicle = state;
+      if (actor) actor.vehicle = state;
     }
     this.physical.clear(); this.rivalIds.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear();
   }

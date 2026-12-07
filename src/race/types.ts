@@ -30,15 +30,25 @@ export interface DirectorEvent {
   title: string; description: string; startS: number; startM: number; deadlineS: number;
   targetM: number; targetRivalId: string | null; incidentCountAtStart: number;
   completed: boolean; failed: boolean;
+  templateId?: string; region?: string; chapterId?: string;
+  lastSampleS?: number; lastPlayerM?: number; lastRivalM?: number;
+  outcomeReason?: 'completed' | 'deadline' | 'collision' | 'vehicle-unavailable' | 'rival-unavailable' | 'rival-finished-first' | 'resource-target' | 'condition-target' | 'interrupted';
 }
 export interface DirectorState {
   rng: number; nextEventS: number; serial: number; active: DirectorEvent | null;
-  history: DirectorEvent[]; lastTypes: string[];
+  history: DirectorEvent[]; lastTypes: string[]; nextEventM?: number; lastTemplateIds?: string[];
 }
-export interface ChapterDefinition { id: string; title: string; region: string; speaker: string; text: string; objective: string }
-export interface StoryState { chapterId: string; visited: string[]; visible: boolean; currentText: string; speaker: string; objective: string }
+export interface DialogueBeat { speaker: string; text: string; durationS: number }
+export interface ChapterDefinition { id: string; title: string; region: string; speaker: string; text: string; objective: string; beats: readonly DialogueBeat[] }
+export interface StoryState {
+  chapterId: string; visited: string[]; visible: boolean; currentText: string; speaker: string; objective: string;
+  /** Optional in legacy v1 saves; new saves retain exact chapter-local presentation time. */
+  presentation?: { beatIndex: number; beatElapsedS: number; completed: boolean };
+}
 export interface CampaignStats {
   distanceM: number; peakSpeedMps: number; energyUsed: number; collisions: number;
+  /** Missing in legacy development saves; runtime migrates from preserved L/kWh counters. */
+  energyUnit?: 'MJ';
   retries: number; objectivesCompleted: number;
 }
 export interface CheckpointEvent { id: string; progressM: number; elapsedS: number; kind: 'interval' | 'chapter' | 'finale' }
@@ -62,8 +72,9 @@ export interface RouteMetadata {
 }
 export interface PlayerTelemetry {
   progressM: number; speedMps: number; distanceDeltaM?: number; damage?: number;
+  /** Gross consumed energy delta in MJ, never a sum of litres and kWh. */
   energyUsed?: number; energyFraction?: number; collisionSeverity?: number;
-  onRoad?: boolean; lane?: number; nearbyPursuers?: number; inFinaleTrigger?: boolean;
+  onRoad?: boolean; lane?: number; nearbyPursuers?: number; serviceActive?: boolean; inFinaleTrigger?: boolean;
   /** A fictional game incident, never real enforcement metadata. */
   raceIncident?: boolean;
 }

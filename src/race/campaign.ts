@@ -3,7 +3,7 @@ import { createRivals, stepRivals } from '../ai/rivals';
 import { createPursuit, stepPursuit } from '../ai/pursuit';
 import { createDirector, stepDirector } from './director';
 import { assertFinite, assertStep, clamp } from './random';
-import { createStory, enterChapter, chapterById } from './story';
+import { createStory, enterChapter, chapterById, stepStory, dismissStory } from './story';
 import { createWeather, stepWeather, weatherGrip } from './weather';
 import type { CampaignOptions, CampaignState, CheckpointEvent, PlayerTelemetry, RouteMetadata } from './types';
 export * from './types';
@@ -24,8 +24,8 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     checkpointM: 0, nextCheckpointM: 25_000, checkpointEvents: [],
     rivals: mode === 'campaign' ? createRivals(options.vehicleIds ?? [options.carId]) : [],
     traffic: createTraffic(seed), pursuit: createPursuit(options.difficulty ?? 'balanced'), weather: createWeather(seed, season, options.initialWeather),
-    director: createDirector(seed), story: createStory(),
-    stats: { distanceM: 0, peakSpeedMps: 0, energyUsed: 0, collisions: 0, retries: 0, objectivesCompleted: 0 },
+    director: createDirector(seed), story: createStory(mode === 'campaign'),
+    stats: { distanceM: 0, peakSpeedMps: 0, energyUsed: 0, energyUnit: 'MJ', collisions: 0, retries: 0, objectivesCompleted: 0 },
     finishRank: null, finishTimeS: null, cinematicS: 0, datasetId: null, routeHash: null,
   };
 }
@@ -83,9 +83,10 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds);
   stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: new Date(state.worldUtcMs).getUTCHours(), grip: weatherGrip(state.weather), obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign');
-  if (state.mode === 'campaign' && stepDirector(state.director, dt, state.elapsedS, { ...player, progressM: state.validatedProgressM }, state.stats.collisions, state.rivals, state.weather, route.availableLengthM)) state.stats.objectivesCompleted++;
   if ((player.damage ?? 0) >= 1 || state.pursuit.stage === 'caught') {
-    state.status = 'restart-required'; return;
+    state.status = 'restart-required';
+    if (state.mode === 'campaign') stepDirector(state.director, dt, state.elapsedS, player, state.stats.collisions, state.rivals, state.weather, { availableLengthM: route.availableLengthM, gameplayStatus: state.status });
+    return;
   }
   while (state.validatedProgressM >= state.nextCheckpointM) {
     addCheckpoint(state, state.nextCheckpointM, 'interval', `km-${state.nextCheckpointM / 1000}`);
@@ -93,6 +94,13 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   }
   for (const marker of route.chapters ?? []) {
     if (state.validatedProgressM >= marker.startM && enterChapter(state.story, marker.id)) addCheckpoint(state, marker.startM, 'chapter', `chapter-${marker.id}`);
+  }
+  if (state.mode === 'campaign') {
+    stepStory(state.story, dt, state.rivals);
+    if (stepDirector(state.director, dt, state.elapsedS, { ...player, progressM: state.validatedProgressM }, state.stats.collisions, state.rivals, state.weather, {
+      availableLengthM: route.availableLengthM, region: route.region, chapterId: state.story.chapterId,
+      roadSpeedMps: route.roadSpeedMps, gameplayStatus: state.status, pursuitStage: state.pursuit.stage, storyVisible: state.story.visible,
+    })) state.stats.objectivesCompleted++;
   }
   if (!route.complete && route.availableLengthM - state.progressM < .5) {
     state.status = 'coverage-end'; state.paused = true; return;
@@ -108,7 +116,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   }
 }
 export function setPaused(state: CampaignState, paused: boolean): void { state.paused = paused; }
-export function skipStory(state: CampaignState): void { state.story.visible = false; }
+export function skipStory(state: CampaignState): void { dismissStory(state.story); }
 export function completeFinale(state: CampaignState): void {
   if (state.status !== 'cinematic') throw new Error('Finale has not been entered through its valid trigger');
   state.status = 'finished'; state.pursuit.heat = 0; state.pursuit.stage = 'calm';

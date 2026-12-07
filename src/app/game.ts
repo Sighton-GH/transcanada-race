@@ -6,6 +6,7 @@ import {InputController} from './input';
 import {defaultSettings,loadSettings,saveSettings,validateSettings,DEFAULT_BINDINGS} from './settings';
 import type {Action,Settings} from './settings';
 import {PhysicsWorld} from './physics-world';
+import {consumedEnergyMj} from '../vehicles/energy';
 import {PhysicalAgentCoordinator} from '../ai/physical-agents';
 import {loadWorldRoute,loadWorldManifest} from '../world/route';
 import type {WorldRoute,WorldManifest} from '../world/route';
@@ -75,7 +76,7 @@ export class TransCanadaGame {
   this.physicalAgents=new PhysicalAgentCoordinator(this.physics,this.route);this.renderer.setPhysicalStates(this.physicalAgents.states);this.renderer.setOrigin(this.physics.origin);
   this.recorder=new ReplayRecorder(this.route.id,this.manifest.route.sha256);
   try{const result=await this.store.load({datasetId:this.route.id,routeHash:this.manifest.route.sha256});if(result){if(!validateVehicleState(result.snapshot.vehicle))throw new Error('Saved vehicle state is invalid');validateRestoreWorld(result.snapshot,this.route.frame);this.saved=result.snapshot;this.checkpoint=checkpointFromSave(result.snapshot);this.ui.setContinue(true);if(result.usedBackup)this.ui.toast('Recovered the previous valid save.');}}catch(e){this.ui.toast(e instanceof Error?e.message:'Save unavailable');}
-  this.applySettings();this.ready=true;this.ui.ready(this.route,this.manifest,this.renderer.api);this.ui.setMode('menu');this.renderer.update(this.vehicle,this.campaign,1/60,this.physics.body.rotation());
+  this.applySettings();this.renderer.update(this.vehicle,this.campaign,1/60,this.physics.body.rotation());await this.renderer.warmup();this.ready=true;this.ui.ready(this.route,this.manifest,this.renderer.api);this.ui.setMode('menu');
   if(this.renderer.fallbackReason)this.ui.toast(this.renderer.fallbackReason);this.running=true;this.frame=requestAnimationFrame(t=>this.tick(t));
   if(new URLSearchParams(location.search).has('diagnostics'))Object.defineProperty(window,'__tcr',{value:{snapshot:()=>this.snapshot(),diagnostics:()=>this.diagnostics(),audioStream:()=>this.audio.captureStream()},configurable:true});
  }
@@ -87,21 +88,23 @@ export class TransCanadaGame {
   this.physicalAgents.prepare(this.campaign.rivals,agentContext);
   this.physics.step(input,{...agentContext.environment,grip:agentContext.environment.grip*(p.distance>p.sample.width/2?.58:1),gradeRad:Math.atan(p.sample.grade),service:activeService?{partnerPresent:this.vehicle.service.mode==='mobile'||atStation,resource:this.vehicle.service.resource,relativeSpeedMps:behind>0?5:0,distanceM:this.vehicle.service.mode==='stationary'?0:Math.hypot(5.8,behind),atStation}:undefined},dt);
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
+  // Keep GPU/physics floats local without changing global saved metre coordinates.
+  const ox=this.vehicle.position.x-this.physics.origin.x,oz=this.vehicle.position.z-this.physics.origin.z;
+  if(Math.hypot(ox,oz)>2048){this.physics.rebase({x:Math.round(ox/256)*256,y:0,z:Math.round(oz/256)*256});this.renderer.setOrigin(this.physics.origin);}
   const projected=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),impact=this.physics.impactCount!==this.lastImpact;this.lastImpact=this.physics.impactCount;
-  const energy=this.vehicle.fuelUsedL+this.vehicle.energyUsedKwh,unsafeWorld=this.vehicle.position.y<this.terrain.waterLevelLocal-3||projected.distance>250;
-  stepCampaign(this.campaign,dt,{progressM:projected.chainage,speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed||unsafeWorld?1:this.vehicle.damage.structure,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:projected.distance<=projected.sample.width/2+1},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds});
+  const energy=consumedEnergyMj(this.vehicle),unsafeWorld=this.vehicle.position.y<this.terrain.waterLevelLocal-3||projected.distance>250;
+  stepCampaign(this.campaign,dt,{progressM:projected.chainage,speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed||unsafeWorld?1:this.vehicle.damage.structure,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:projected.distance<=projected.sample.width/2+1,serviceActive:activeService},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds});
   this.physicalAgents.synchronizeFar(this.campaign.rivals);
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=energy;
   const events=drainCheckpointEvents(this.campaign);if(events.length&&!this.vehicle.destroyed){this.checkpoint=this.snapshot();void this.persist(this.checkpoint).catch(e=>this.ui.toast(String(e)));}
   if(this.campaign.status==='restart-required'){this.pause('Your vehicle needs recovery. Restore the last checkpoint to continue.');return;}
   if(this.campaign.status==='coverage-end'||projected.chainage>=this.route.length-8){this.campaign.status='coverage-end';this.pause('You reached the end of the verified development section. The full Canada route is not yet packaged. Your progress is preserved.');return;}
-  if(this.campaign.story.visible&&this.campaign.elapsedS>22)skipStory(this.campaign);
   if(this.recorder.shouldRecord(this.campaign.elapsedS))this.recorder.record({timeS:this.campaign.elapsedS,worldUtcMs:this.campaign.worldUtcMs,progressM:this.campaign.progressM,weather:this.campaign.weather,events:this.campaign.director.active?[this.campaign.director.active.id]:[],vehicles:[{id:'player',carId:this.vehicle.definitionId,x:this.vehicle.position.x,y:this.vehicle.position.y,z:this.vehicle.position.z,heading:this.vehicle.heading,speedMps:this.vehicle.speedMps,steer:this.vehicle.steeringAngleRad,wheelAngle:this.vehicle.wheels.frontLeft.angleRad,damage:this.vehicle.damage.body,paint:this.vehicle.cosmetics.paint,...(this.vehicle.rotation?{rotation:{...this.vehicle.rotation}}:{}),wheels:Object.fromEntries(Object.entries(this.vehicle.wheels).map(([id,w])=>[id,{angleRad:w.angleRad,compressionM:w.compressionM,angularSpeedRad:w.angularSpeedRad}]))},...this.campaign.rivals.filter(r=>Math.abs(r.progressM-this.campaign.progressM)<600&&r.status!=='queued').map(r=>{const pose=r.vehicle.position;return{id:r.id,carId:r.carId,x:pose.x,y:pose.y,z:pose.z,heading:r.vehicle.heading,speedMps:r.speedMps,steer:r.vehicle.steeringAngleRad,wheelAngle:r.vehicle.wheels.frontLeft.angleRad,damage:r.damage,paint:r.vehicle.cosmetics.paint,...(r.vehicle.rotation?{rotation:{...r.vehicle.rotation}}:{}),wheels:Object.fromEntries(Object.entries(r.vehicle.wheels).map(([id,w])=>[id,{angleRad:w.angleRad,compressionM:w.compressionM,angularSpeedRad:w.angularSpeedRad}]))};})]});
  }
  private tick(now:number){if(!this.running)return;this.frame=requestAnimationFrame(t=>this.tick(t));const frameMs=this.lastFrame?now-this.lastFrame:16.67;this.lastFrame=now;if(!this.ready)return;
   try{this.clock.advance(now);const dt=Math.min(.1,frameMs/1000);if(this.mode==='replay'&&this.replay){if(this.replayPlaying){this.replayTime=Math.min(this.replay.frames.at(-1)!.timeS,this.replayTime+dt);if(this.replayTime>=this.replay.frames.at(-1)!.timeS)this.replayPlaying=false;}this.renderReplay(dt);}else this.renderer.update(this.vehicle,this.campaign,dt,this.physics.body.rotation());
    if(this.mode==='driving'){const def=getVehicleDefinition(this.vehicle.definitionId);this.audio.update({speedMps:this.vehicle.speedMps,rpm:this.vehicle.engineRpm,redline:def.redlineRpm,throttle:this.input.sample(0).throttle,slip:this.vehicle.wheels.frontLeft.slipAngleRad,nitro:this.vehicle.nitroActive,electric:def.propulsion==='electric',cylinders:def.cylinders,turbo:def.turbocharged?this.vehicle.turboSpool:0,gear:this.vehicle.gear,rain:this.campaign.weather.kind==='rain'?this.campaign.weather.intensity:0,pursuit:this.campaign.pursuit.heat/100,cockpit:this.renderer.cameraMode==='cockpit',tunnel:this.route.sample(this.campaign.progressM).structure==='tunnel'});}
-   const fps=this.settings.targetFps;if(!fps||now-this.lastRender>=1000/fps-1){this.renderer.render(frameMs);this.lastRender=now;if(this.mode==='driving'){this.metrics.push(frameMs);if(this.metrics.length>7200)this.metrics.shift();}}
+   const fps=this.settings.targetFps;if(!fps||now-this.lastRender>=1000/fps-1){const presentedFrameMs=this.lastRender?now-this.lastRender:frameMs;this.renderer.render(presentedFrameMs);this.lastRender=now;if(this.mode==='driving'){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}
    if(this.mode==='driving')this.ui.hudUpdate(this.vehicle,this.campaign,this.performanceMode,now);
   }catch(e){this.fail(e);}
  }
@@ -134,7 +137,7 @@ export class TransCanadaGame {
  }
  private async resume(){
   if(['restart-required','coverage-end','finished'].includes(this.campaign.status)||this.rendererNeedsRecovery){this.ui.toast(this.rendererNeedsRecovery?'Return to the main menu to rebuild the graphics device.':'Restore an available recovery checkpoint before continuing.');return;}
-  const generation=++this.lifecycle;this.clearTransientInput();this.ui.closeModal();this.mode='driving';this.ui.setMode('driving');this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingCamera);this.clock.resume();this.input.setEnabled(true);setPaused(this.campaign,false);
+  const generation=++this.lifecycle;this.clearTransientInput();this.clock.pause();this.input.setEnabled(false);this.mode='driving';this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingCamera);this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup();if(generation!==this.lifecycle)return;this.ui.closeModal();this.mode='driving';this.ui.setMode('driving');this.clock.resume();this.input.setEnabled(true);setPaused(this.campaign,false);
   try{await this.audio.unlock();if(generation!==this.lifecycle||this.mode!=='driving')await this.audio.pause();}catch{if(generation===this.lifecycle)this.ui.toast('Audio is unavailable. Driving continues; check your browser sound permission.');}
  }
  private snapshot():GameSnapshot<VehicleState>{this.physicalAgents.synchronize(this.campaign.rivals);return {schemaVersion:1,releaseId:RELEASE_ID,datasetId:this.route.id,routeHash:this.manifest.route.sha256,campaign:structuredClone(this.campaign),vehicle:structuredClone(this.vehicle),globalPosition:this.route.frame.toGlobal(this.vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:this.performanceMode,camera:this.drivingCamera}};}
@@ -147,9 +150,10 @@ export class TransCanadaGame {
   this.lifecycle++;this.clock.pause();this.clearTransientInput();this.input.setEnabled(false);
   this.physicalAgents.clear(this.campaign.rivals);
   this.vehicle=structuredClone(snapshot.vehicle);this.campaign=retry?restoreCheckpoint(snapshot.campaign,this.campaign.stats.retries+1):structuredClone(snapshot.campaign);
+  this.campaign.stats.energyUsed=consumedEnergyMj(this.vehicle);this.campaign.stats.energyUnit='MJ';
   this.checkpoint=checkpoint;this.performanceMode=snapshot.runtime?.performanceMode??false;this.drivingCamera=snapshot.runtime?.camera??'chase';this.syncAssists();
   this.physics.setVehicle(this.vehicle);this.renderer.setReplayFrame(null);this.renderer.setCar(getVehicleDefinition(this.vehicle.definitionId));this.recorder.clear();this.replay=null;this.replayPlaying=false;
-  this.lastDistance=this.vehicle.distanceM;this.lastEnergy=this.vehicle.fuelUsedL+this.vehicle.energyUsedKwh;this.lastImpact=this.physics.impactCount;
+  this.lastDistance=this.vehicle.distanceM;this.lastEnergy=consumedEnergyMj(this.vehicle);this.lastImpact=this.physics.impactCount;
   if(!checkpoint)this.ui.toast('This older save has no separate recovery checkpoint. It can resume, and the next valid checkpoint will add one.');
   if(['restart-required','coverage-end','finished'].includes(this.campaign.status))this.pause('This save is at a stopped state. Restore its recovery checkpoint to continue.');else await this.resume();
  }

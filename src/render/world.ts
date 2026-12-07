@@ -11,6 +11,8 @@ import type {Scene} from '@babylonjs/core/scene';
 import type {WorldRoute} from '../world/route';
 import type {TerrainGrid} from '../world/terrain';
 import type {QualityProfile} from './quality';
+import {buildRoadGeometry} from '../world/road-surface';
+import {buildTerrainGeometry} from '../world/terrain-surface';
 export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;}
 export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadMesh:Mesh;water:Mesh;trees:Mesh[];setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
@@ -25,24 +27,16 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const shoulder=new PBRMaterial('gravel',scene);shoulder.albedoColor=new Color3(0.32,0.34,0.31);shoulder.roughness=1;shoulder.metallic=0;materials.push(shoulder);
  const white=new StandardMaterial('reflective-white',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
  const yellow=new StandardMaterial('yellow-centreline',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
- const samples=[];for(let s=0;s<route.length;s+=8)samples.push(route.sample(s));samples.push(route.sample(route.length));
- const rpos:number[]=[],ridx:number[]=[],ruv:number[]=[],spos:number[]=[],sidx:number[]=[],suv:number[]=[];
- for(let i=0;i<samples.length;i++){const p=samples[i]!,nx=Math.cos(p.heading),nz=-Math.sin(p.heading);for(const side of [-1,1]){rpos.push(p.x+nx*p.width/2*side,p.y+0.12,p.z+nz*p.width/2*side);ruv.push(side===-1?0:p.width/3,p.chainage/3);}
+ const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
+ const spos:number[]=[],sidx:number[]=[],suv:number[]=[];
+ for(let i=0;i<samples.length;i++){const p=samples[i]!,nx=Math.cos(p.heading),nz=-Math.sin(p.heading);
   // The embankment is a documented engineering reconstruction from the source DTM.
   for(const side of [-1,1]){const x=p.x+nx*(p.width/2+8)*side,z=p.z+nz*(p.width/2+8)*side;const outerY=p.structure==='bridge'?p.y-3:Math.min(p.y,terrainGrid.sampleHeight(x,z)??p.y);spos.push(x,outerY-0.12,z);suv.push(side===-1?0:1,p.chainage/4);}
-  if(i>0){const a=(i-1)*2,b=a+1,c=i*2,d=c+1;ridx.push(a,c,b,b,c,d);sidx.push(a,c,b,b,c,d);}
+  if(i>0){const a=(i-1)*2,b=a+1,c=i*2,d=c+1;sidx.push(a,c,b,b,c,d);}
  }
  const roadMesh=makeMesh(scene,'source-backed-road',rpos,ridx,ruv);roadMesh.parent=root;roadMesh.material=asphalt;
  const shoulders=makeMesh(scene,'road-shoulders',spos,sidx,suv);shoulders.parent=root;shoulders.material=shoulder;
- const terrainPos=[...terrainGrid.positions],tidx:number[]=[],tuv:number[]=[],colors:number[]=[];
- // Only near-route vertices are cut to keep the raster from piercing the source road surface.
- const spatial=new Map<string,typeof samples>();for(const p of samples){const key=`${Math.floor(p.x/160)},${Math.floor(p.z/160)}`;const bucket=spatial.get(key)??[];bucket.push(p);spatial.set(key,bucket);}
- for(let i=0;i<terrainPos.length;i+=3){const x=terrainPos[i]!,z=terrainPos[i+2]!,gx=Math.floor(x/160),gz=Math.floor(z/160);let nearest=Infinity,ry=terrainPos[i+1]!;
-  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const p of spatial.get(`${gx+dx},${gz+dz}`)??[]){const d=Math.hypot(x-p.x,z-p.z);if(d<nearest){nearest=d;ry=p.y;}}
-  if(nearest<85){const a=Math.max(0,1-nearest/85);terrainPos[i+1]=Math.min(terrainPos[i+1]!,ry-0.6)*a+terrainPos[i+1]!*(1-a);}
-  const h=terrainPos[i+1]!;const c=h>650?new Color3(0.50,0.52,0.48):h>270?new Color3(0.34,0.44,0.32):new Color3(0.41,0.48,0.31);colors.push(c.r,c.g,c.b,1);tuv.push(x/600,z/600);
- }
- for(let y=0;y<terrainGrid.rows-1;y++)for(let x=0;x<terrainGrid.columns-1;x++){const a=y*terrainGrid.columns+x,b=a+1,c=a+terrainGrid.columns,d=c+1;tidx.push(a,c,b,b,c,d);}
+ const {positions:terrainPos,indices:tidx,uvs:tuv,colors}=buildTerrainGeometry(terrainGrid,samples);
  const land=makeMesh(scene,'mrdem-terrain',terrainPos,tidx,tuv,colors);land.parent=root;land.material=ground;
  // Essential road markings have the same size and geometry on every quality preset.
  function ribbon(offset:(width:number)=>number,mat:StandardMaterial,dashed:boolean){const pos:number[]=[],idx:number[]=[],uv:number[]=[];for(let s=0;s<route.length;s+=dashed?12:8){const len=Math.min(dashed?4.5:8,route.length-s),a=route.sample(s),b=route.sample(s+len);const n=pos.length/3;for(const p of [a,b])for(const side of [-1,1]){const o=offset(p.width)+side*0.075;pos.push(p.x+Math.cos(p.heading)*o,p.y+0.135,p.z-Math.sin(p.heading)*o);uv.push(side,0);}idx.push(n,n+2,n+1,n+1,n+2,n+3);}const mesh=makeMesh(scene,'road-marking',pos,idx,uv);mesh.material=mat;mesh.parent=root;}

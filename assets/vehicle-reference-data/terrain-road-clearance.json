@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T20:48:12.968Z",
+  "scope": "Actual source-excerpt rendered/collision terrain triangles sampled by collider BVH rays at4m along the road and5 lateral offsets; includes source-backed start approach; not complete visual/geographic acceptance.",
+  "source": {
+    "routeSha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+    "terrainSha256": "856e19dce6dcc1ceab1bd11178c087f3fd73db0c484ead53292d1297a155f25a",
+    "geometrySourceSha256": "4cc3a62f3b190e3cdcbbe6f7dbb2c9186ea4de73ce21bce1766f69f177cf43fd",
+    "positionsSha256": "653683bee25c4998b48b8aaf7c93ac2a74dff4f0175242b30875fb1ab14b2ebf",
+    "indicesSha256": "5681a8aa6dc05f9b8eda508631d0e896340d31f47912206ee7e7fd8697f5b3d9"
+  },
+  "reconstruction": {
+    "refinedCells": 254,
+    "refinedVertices": 30734,
+    "sourceHeightVertices": 0,
+    "maxRefinedSpacingM": 7.89968475519115
+  },
+  "rays": 9915,
+  "violations": 0,
+  "maxPenetrationM": -0.8485156249997815,
+  "vertices": 96270,
+  "triangles": 180342,
+  "worst": [
+    {
+      "chainage": -16,
+      "offset": -4.5,
+      "x": 6.129702329550857,
+      "z": 15.449200235499093,
+      "roadY": -0.275971358371062,
+      "terrainY": -1.1586666708708435,
+      "penetrationM": -0.8826953124997815
+    },
+    {
+      "chainage": -16,
+      "offset": -1.8,
+      "x": 3.4441642366828265,
+      "z": 15.728279349290759,
+      "roadY": -0.275971358371062,
+      "terrainY": -1.1244869833708435,
+      "penetrationM": -0.8485156249997815
+    }
+  ]
+}

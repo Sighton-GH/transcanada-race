@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T20:39:32.593Z",
+  "scope": "Actual current runtime spawn at route chainage0, one second braking then ten seconds shared route-following input; same packaged road and cut terrain triangles as renderer. No graphics or full release acceptance.",
+  "routeSha256": "3d1b183492125c11efe75b0e71d45db0b581f4a7ad7c6c4f27b23d4fc6f5cefe",
+  "terrainSha256": "856e19dce6dcc1ceab1bd11178c087f3fd73db0c484ead53292d1297a155f25a",
+  "roadPositionSha256": "78a7dad7e26db4b0616bcafc26b19437f1fa9e3eaa8ca16a30dcbac2994092c2",
+  "terrainPositionSha256": "cd16ebe08c89a16a185046e07a6d300ef9e94cfca2d2b530f93c21624e40c1e3",
+  "measurements": [
+    {
+      "id": "atlas-v16",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 2,
+      "settledPosition": {
+        "x": -2.0744235515594482,
+        "y": 0.2663406729698181,
+        "z": 0.17190983891487122
+      },
+      "settledRotation": {
+        "x": -0.0013824846828356385,
+        "y": -0.998063325881958,
+        "z": -0.0411173552274704,
+        "w": 0.046660635620355606
+      },
+      "finalProgressM": 0.0025229182174535273,
+      "finalPosition": {
+        "x": -2.0744242668151855,
+        "y": 0.2663343846797943,
+        "z": 0.17190271615982056
+      },
+      "finalSpeedMps": 4.133943948912915e-7,
+      "impactCount": 0,
+      "destroyed": false
+    },
+    {
+      "id": "northstar-rs",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 0,
+      "settledPosition": {
+        "x": -2.097820997238159,
+        "y": 0.28936654329299927,
+        "z": 0.17706121504306793
+      },
+      "settledRotation": {
+        "x": -0.004245644435286522,
+        "y": -0.993767261505127,
+        "z": -0.10298914462327957,
+        "w": 0.04244978353381157
+      },
+      "finalProgressM": 0,
+      "finalPosition": {
+        "x": -2.0977821350097656,
+        "y": 0.28936582803726196,
+        "z": 0.17758029699325562
+      },
+      "finalSpeedMps": -1.4184227041152316e-7,
+      "impactCount": 2,
+      "destroyed": false
+    },
+    {
+      "id": "boreal-absolut",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 2,
+      "settledPosition": {
+        "x": -2.074582576751709,
+        "y": 0.2691822350025177,
+        "z": 0.16424399614334106
+      },
+      "settledRotation": {
+        "x": -0.0014104770962148905,
+        "y": -0.9976267218589783,
+        "z": -0.04738585278391838,
+        "w": 0.04993579164147377
+      },
+      "finalProgressM": 0.010075528564897617,
+      "finalPosition": {
+        "x": -2.074587106704712,
+        "y": 0.2692110538482666,
+        "z": 0.1643371284008026
+      },
+      "finalSpeedMps": -0.0000037819845980489244,
+      "impactCount": 0,
+      "destroyed": false
+    },
+    {
+      "id": "meridian-h",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 2,
+      "settledPosition": {
+        "x": -2.085857629776001,
+        "y": 0.2760005295276642,
+        "z": 0.1689150333404541
+      },
+      "settledRotation": {
+        "x": -0.0024593679700046778,
+        "y": -0.9965632557868958,
+        "z": -0.06888467073440552,
+        "w": 0.04594140872359276
+      },
+      "finalProgressM": 0.00632024788870444,
+      "finalPosition": {
+        "x": -2.0858681201934814,
+        "y": 0.2760204076766968,
+        "z": 0.16905426979064941
+      },
+      "finalSpeedMps": -0.000005104178387383029,
+      "impactCount": 1,
+      "destroyed": false
+    },
+    {
+      "id": "aurora-e",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 2,
+      "settledPosition": {
+        "x": -2.0764620304107666,
+        "y": 0.26901137828826904,
+        "z": 0.16801893711090088
+      },
+      "settledRotation": {
+        "x": -0.0016100227367132902,
+        "y": -0.9975497126579285,
+        "z": -0.0503951832652092,
+        "w": 0.0485006719827652
+      },
+      "finalProgressM": 0.006576708888450924,
+      "finalPosition": {
+        "x": -2.076463222503662,
+        "y": 0.26900190114974976,
+        "z": 0.1680060625076294
+      },
+      "finalSpeedMps": 3.731167732602346e-7,
+      "impactCount": 1,
+      "destroyed": false
+    },
+    {
+      "id": "longbow-gt",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 2,
+      "settledPosition": {
+        "x": -2.0976502895355225,
+        "y": 0.2864636182785034,
+        "z": 0.17490249872207642
+      },
+      "settledRotation": {
+        "x": -0.003433129983022809,
+        "y": -0.9955834746360779,
+        "z": -0.08360529690980911,
+        "w": 0.04256689175963402
+      },
+      "finalProgressM": 0.0014787242810720383,
+      "finalPosition": {
+        "x": -2.0976502895355225,
+        "y": 0.28646349906921387,
+        "z": 0.17490363121032715
+      },
+      "finalSpeedMps": -8.101651055690987e-7,
+      "impactCount": 0,
+      "destroyed": false
+    },
+    {
+      "id": "monarch-ss",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 2,
+      "settledPosition": {
+        "x": -2.0807926654815674,
+        "y": 0.27135440707206726,
+        "z": 0.169457346200943
+      },
+      "settledRotation": {
+        "x": -0.0020209476351737976,
+        "y": -0.9969988465309143,
+        "z": -0.06095085293054581,
+        "w": 0.04768948256969452
+      },
+      "finalProgressM": 0.005500790225118368,
+      "finalPosition": {
+        "x": -2.0807933807373047,
+        "y": 0.2713463306427002,
+        "z": 0.16944989562034607
+      },
+      "finalSpeedMps": 4.2981871493313307e-7,
+      "impactCount": 1,
+      "destroyed": false
+    },
+    {
+      "id": "vector-h",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 2,
+      "settledPosition": {
+        "x": -2.085261583328247,
+        "y": 0.276065856218338,
+        "z": 0.1683724969625473
+      },
+      "settledRotation": {
+        "x": -0.002458455041050911,
+        "y": -0.9965611696243286,
+        "z": -0.06892011314630508,
+        "w": 0.045935746282339096
+      },
+      "finalProgressM": 0.006812361681621409,
+      "finalPosition": {
+        "x": -2.0852723121643066,
+        "y": 0.27608585357666016,
+        "z": 0.1685103178024292
+      },
+      "finalSpeedMps": -0.000005032069494906088,
+      "impactCount": 1,
+      "destroyed": false
+    },
+    {
+      "id": "vesper-e",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 2,
+      "settledPosition": {
+        "x": -2.0859594345092773,
+        "y": 0.27596983313560486,
+        "z": 0.16921596229076385
+      },
+      "settledRotation": {
+        "x": -0.0024643330834805965,
+        "y": -0.9965628981590271,
+        "z": -0.0688791275024414,
+        "w": 0.04595715552568436
+      },
+      "finalProgressM": 0.006176546794030754,
+      "finalPosition": {
+        "x": -2.0859601497650146,
+        "y": 0.27595996856689453,
+        "z": 0.16920621693134308
+      },
+      "finalSpeedMps": 5.383125390307639e-7,
+      "impactCount": 1,
+      "destroyed": false
+    },
+    {
+      "id": "kestrel-918",
+      "dtS": 0.008333333333333333,
+      "initialContacts": 2,
+      "settledPosition": {
+        "x": -2.0913443565368652,
+        "y": 0.27865853905677795,
+        "z": 0.1692265272140503
+      },
+      "settledRotation": {
+        "x": -0.0029483498074114323,
+        "y": -0.9961547255516052,
+        "z": -0.07538899779319763,
+        "w": 0.044538699090480804
+      },
+      "finalProgressM": 0.006611615984125263,
+      "finalPosition": {
+        "x": -2.0913448333740234,
+        "y": 0.2786555886268616,
+        "z": 0.1692223995923996
+      },
+      "finalSpeedMps": 0.0000014890393194081679,
+      "impactCount": 1,
+      "destroyed": false
+    }
+  ]
+}

@@ -55,11 +55,32 @@ describe('G02/G03 geodesy and source route', () => {
     expect(Math.max(...grades)).toBeLessThan(0.15);
     const bridge=route.sample(5050);expect(bridge.height).toBeGreaterThan(140);expect(bridge.height).toBeLessThan(148);
   });
+  it('requires source-backed negative-chainage grid support to meet the unchanged start exactly', () => {
+    const manifest=JSON.parse(readFileSync('public/world/route-manifest.json','utf8'));
+    const data:RoutePackage=JSON.parse(readFileSync('public'+manifest.route.url,'utf8'));
+    expect(data.startApproach?.[0]?.chainage).toBe(-16);
+    expect(data.startApproach?.[0]?.sourceId).toContain('a81bcf94294c11de879f000ea65e52d8:47277');
+    expect(new WorldRoute(data).points[0]!.chainage).toBe(0);
+    const wrongHeight=structuredClone(data);wrongHeight.startApproach!.at(-1)!.height+=.01;
+    expect(()=>validateRoute(wrongHeight)).toThrow(/meet canonical/);
+    const wrongScale=structuredClone(data);wrongScale.startApproach![0]!.chainage=-32;
+    expect(()=>validateRoute(wrongScale)).toThrow(/scale/);
+    const noSource=structuredClone(data);noSource.startApproach![0]!.sourceId='';
+    expect(()=>validateRoute(noSource)).toThrow(/approach sample/);
+  });
 });
 describe('G03 terrain and package integrity', () => {
   it('samples the same terrain triangles, rejects positions outside terrain', () => {
     const t=new TerrainGrid({schemaVersion:1,id:'test',sourceId:'test',origin:source,columns:2,rows:2,positions:[0,0,0,10,2,0,0,4,10,10,10,10],waterLevelLocal:-1,heightDatum:'test',nativeResolutionMetres:10,renderGridSpacingMetres:[10,10]});
     expect(t.sampleHeight(2,2)).toBeCloseTo(1.2);expect(t.sampleHeight(8,8)).toBeCloseTo(7.2);expect(t.sampleHeight(-5,0)).toBeUndefined();
+  });
+  it('does not extrapolate fine-source ground or accept conflicting source observations', () => {
+    const data={schemaVersion:1 as const,id:'test',sourceId:'test',origin:source,columns:2,rows:2,positions:[0,0,0,10,2,0,0,4,10,10,10,10],waterLevelLocal:-1,heightDatum:'test',nativeResolutionMetres:10,renderGridSpacingMetres:[10,10],corridorGround:{sourceId:'survey-fixture',points:[2.123,9,4.567]}};
+    const terrain=new TerrainGrid(data);
+    expect(terrain.sourceCorridorHeight(2.123,4.567)).toBe(9);
+    expect(terrain.sourceCorridorHeight(2.125,4.567)).toBeUndefined();
+    data.corridorGround.points.push(2.123,10,4.567);
+    expect(()=>new TerrainGrid(data)).toThrow(/Conflicting/);
   });
   it('fails closed on modified world bytes and missing data rather than accepting HTML',async()=>{
     const bytes=new TextEncoder().encode('{"hello":1}').buffer;const hash=await sha256(bytes);

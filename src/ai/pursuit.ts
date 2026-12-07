@@ -31,7 +31,7 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
   else state.stage = 'calm';
   state.requestedGroundUnits = state.heat >= 25 ? Math.min(tuning.maximumUnits, Math.max(1, Math.floor(state.heat / 20))) : 0;
   state.helicopterRequested = state.heat >= 65;
-  if (state.heat >= 25 && player.speedMps < 1 && (player.nearbyPursuers ?? 0) > 0) state.captureS += dt;
+  if (state.heat >= 25 && Math.abs(player.speedMps) < 1 && (player.nearbyPursuers ?? 0) > 0) state.captureS += dt;
   else state.captureS = Math.max(0, state.captureS - dt * 2);
   if (state.captureS >= tuning.captureS) state.stage = 'caught';
 }

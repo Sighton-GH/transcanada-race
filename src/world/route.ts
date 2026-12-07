@@ -17,6 +17,8 @@ export interface RoutePackage {
   sourceIds: string[];
   origin: Geodetic;
   points: RouteCoordinate[];
+  /** Actual source approach behind the start grid; never contributes race distance. */
+  startApproach?: RouteCoordinate[];
 }
 export interface PackageDescriptor { id: string; url: string; sha256: string; bytes: number; startChainage: number; endChainage: number }
 export interface WorldManifest {
@@ -47,6 +49,22 @@ export function validateRoute(data: RoutePackage): void {
       if (Math.abs(d - measured) / measured > 0.005) throw new Error('Route scale mismatch exceeds 0.5%');
     }
     previous = p;
+  }
+  if (data.startApproach !== undefined) {
+    const approach = data.startApproach;
+    if (!Array.isArray(approach) || approach.length < 2 || approach[0]!.chainage >= 0 || data.points[0]!.chainage !== 0) throw new Error('Invalid starting approach coverage');
+    previous = undefined;
+    for (const p of approach) {
+      assertGeodetic(p);
+      if (!Number.isFinite(p.chainage) || p.chainage > 0 || !Number.isFinite(p.width) || p.width < 2 || p.width > 60 || !p.sourceId) throw new Error('Invalid starting approach sample');
+      if (previous) {
+        const distance = p.chainage - previous.chainage, measured = geodesicDistance(previous, p);
+        if (distance <= 0 || measured <= 0 || distance > 500 || Math.abs(distance - measured) / measured > .005) throw new Error('Invalid starting approach scale or ordering');
+      }
+      previous = p;
+    }
+    const endpoint = approach[approach.length - 1]!, start = data.points[0]!;
+    if (endpoint.chainage !== 0 || geodesicDistance(endpoint, start) > .001 || Math.abs(endpoint.height - start.height) > .001 || Math.abs(endpoint.width - start.width) > .001) throw new Error('Starting approach does not meet canonical start');
   }
 }
 /** Canonical route remains geographic. Local coordinates may be rebuilt on rebasing. */

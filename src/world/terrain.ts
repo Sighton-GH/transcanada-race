@@ -12,6 +12,8 @@ export interface TerrainPackage {
   heightDatum: string;
   nativeResolutionMetres: number;
   renderGridSpacingMetres: number[];
+  /** Source-sampled near-road ground at exact adaptive mesh vertices, in this frame. */
+  corridorGround?: { sourceId: string; points: number[] };
 }
 /** Terrain sampler uses the same vertices as the rendered mesh, including diagonal triangles. */
 export class TerrainGrid {
@@ -19,10 +21,27 @@ export class TerrainGrid {
   readonly columns: number;
   readonly rows: number;
   readonly waterLevelLocal: number;
+  private readonly corridorGround = new Map<string, number>();
   constructor(readonly data: TerrainPackage) {
     const { columns, rows, positions } = data;
     if (data.schemaVersion !== 1 || !Number.isInteger(columns) || !Number.isInteger(rows) || columns < 2 || rows < 2 || columns > 1024 || rows > 1024 || !Array.isArray(positions) || positions.length !== columns * rows * 3 || !positions.every(Number.isFinite)) throw new Error('Invalid terrain package');
     this.columns = columns; this.rows = rows; this.positions = positions; this.waterLevelLocal = data.waterLevelLocal;
+    if (data.corridorGround !== undefined) {
+      const ground = data.corridorGround;
+      if (!ground.sourceId || !Array.isArray(ground.points) || ground.points.length % 3 !== 0 || ground.points.length > 1_500_000 || !ground.points.every(Number.isFinite)) throw new Error('Invalid source corridor ground');
+      for (let i = 0; i < ground.points.length; i += 3) {
+        const key = this.corridorKey(ground.points[i]!, ground.points[i + 2]!), height = ground.points[i + 1]!;
+        const previous = this.corridorGround.get(key);
+        if (previous !== undefined && Math.abs(previous - height) > .000001) throw new Error('Conflicting source corridor ground samples');
+        this.corridorGround.set(key, height);
+      }
+    }
+  }
+  private corridorKey(x: number, z: number): string { return `${x.toFixed(3)},${z.toFixed(3)}`; }
+  /** No extrapolation: unsampled vertices retain the declared coarser source grid. */
+  sourceCorridorHeight(x: number, z: number): number | undefined {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return undefined;
+    return this.corridorGround.get(this.corridorKey(x, z));
   }
   sampleHeight(x: number, z: number): number | undefined {
     if (![x, z].every(Number.isFinite)) return undefined;

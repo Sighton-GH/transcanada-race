@@ -2,11 +2,15 @@ import {test,expect,type Page} from '@playwright/test';
 import type {GameSnapshot} from '../../src/storage';
 import type {VehicleState} from '../../src/vehicles';
 declare global {interface Window {__tcr:{snapshot:()=>GameSnapshot<VehicleState>;diagnostics:()=>{mode:string;render:{api:string;trees:number;particles:number};clockSteps:number}}}}
-async function ready(page:Page){
- await page.addInitScript(()=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:'Low',api:'webgl2',targetFps:30,reducedMotion:true})));
+async function ready(page:Page,quality='Low'){
+ await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);
  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();
  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);
 }
+test.afterEach(async({page},info)=>{
+ const result=await page.evaluate(()=>window.__tcr?{diagnostics:window.__tcr.diagnostics(),snapshot:window.__tcr.snapshot()}:null);
+ if(result)await info.attach('final-observed-state',{body:JSON.stringify(result,null,2),contentType:'application/json'});
+});
 test('production bootstrap, ten cars, quality controls and source attribution',async({page},info)=>{
  const errors:string[]=[],external:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:4173')&&!r.url().startsWith('blob:')&&!r.url().startsWith('data:'))external.push(r.url());});
  await ready(page);await page.screenshot({path:info.outputPath('01-menu.jpg'),type:'jpeg',quality:85});
@@ -24,14 +28,13 @@ test('production bootstrap, ten cars, quality controls and source attribution',a
  await info.attach('runtime-diagnostics',{body:JSON.stringify(await page.evaluate(()=>window.__tcr.diagnostics()),null,2),contentType:'application/json'});
 });
 test('drive, pause, recorded replay, photo and browser reload preserve authoritative state',async({page},info)=>{
- const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await ready(page);
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await ready(page,'Minimum');
  await page.getByRole('button',{name:/Start driving/}).click();await page.locator('#start-mode').selectOption('free-drive');await page.getByRole('button',{name:/Begin the drive/}).click();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.diagnostics().mode)).toBe('driving');
  const initial=await page.evaluate(()=>window.__tcr.snapshot());
  await page.keyboard.down('KeyW');await page.waitForTimeout(2200);await page.keyboard.up('KeyW');
  await page.keyboard.down('KeyS');await page.waitForTimeout(1600);await page.keyboard.up('KeyS');
- const driven=await page.evaluate(()=>window.__tcr.snapshot());expect(driven.vehicle.distanceM).toBeGreaterThan(initial.vehicle.distanceM+1);expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS+1);
- await page.screenshot({path:info.outputPath('03-driving.jpg'),type:'jpeg',quality:85});
+ const driven=await page.evaluate(()=>window.__tcr.snapshot());await page.screenshot({path:info.outputPath('03-driving.jpg'),type:'jpeg',quality:85});expect(driven.vehicle.distanceM).toBeGreaterThan(initial.vehicle.distanceM+1);expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS+1);
  await page.getByRole('button',{name:/Pause/}).click();const paused=await page.evaluate(()=>window.__tcr.snapshot());
  await page.waitForTimeout(500);expect((await page.evaluate(()=>window.__tcr.snapshot())).campaign.elapsedS).toBe(paused.campaign.elapsedS);
  await page.getByRole('button',{name:'Photo mode',exact:true}).click();await page.screenshot({path:info.outputPath('04-photo.jpg'),type:'jpeg',quality:85});

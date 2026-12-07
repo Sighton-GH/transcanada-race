@@ -73,6 +73,9 @@ export class GameRenderer {
  setCamera(mode:CameraMode){this.mode=mode;this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;}
  get cameraMode(){return this.mode;}
  setReplayFrame(frame:ReplayFrame|null){this.replayFrame=frame;}
+ /** Compile the actual view before starting its authoritative clock. Shader stalls must not consume race time. */
+ async warmup(){this.drawFrame();await this.scene.whenReadyAsync(true);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));this.drawFrame();}
+ private drawFrame(){this.engine.beginFrame();try{this.scene.render();}finally{this.engine.endFrame();}}
  setPhysicalStates(states:ReadonlyMap<string,VehicleState>){this.physicalStates=states;}
  setOrigin(origin:{x:number;y:number;z:number}){const delta=new Vector3(origin.x,origin.y,origin.z).subtract(this.origin);this.origin.set(origin.x,origin.y,origin.z);this.world.root.position.copyFrom(this.origin.negate());this.camera.position.subtractInPlace(delta);this.orbit.target.subtractInPlace(delta);}
  update(state:VehicleState,campaign:CampaignState,dt:number,rotation?:{x:number;y:number;z:number;w:number}){
@@ -93,7 +96,7 @@ export class GameRenderer {
   const activeService=['approaching','connecting','transferring'].includes(state.service.phase);this.support.setEnabled(activeService&&state.service.mode==='mobile');if(activeService){const off=5.8,behind=state.service.phase==='approaching'?Math.max(0,24-state.service.phaseTimeS*5):0;this.support.position.set(pos.x+Math.cos(state.heading)*off-forward.x*behind,pos.y-getVehicleDefinition(state.definitionId).cogHeightM,pos.z-Math.sin(state.heading)*off-forward.z*behind);this.support.rotation.y=state.heading;this.supportBeam.setEnabled(state.service.phase==='connecting'||state.service.phase==='transferring');this.supportBeam.scaling.y=state.service.phase==='connecting'?Math.min(1,state.service.phaseTimeS/2):1;}
  }
  render(frameMs:number){if(this.settings.quality==='Auto'&&this.mode!=='menu'){const scale=this.adaptive.sample(frameMs,performance.now()/1000,this.settings.targetFps);if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.engine.setHardwareScalingLevel(1/(Math.min(devicePixelRatio||1,1.5)*scale));}}
-  this.scene.render();if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}}
+  this.drawFrame();if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}}
  capturePhoto(){this.captureRequested=true;}
  diagnostics(){return {api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,scale:this.lastScale,trees:this.treesCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain};}
  dispose(){this.observer.disconnect();this.shadow?.dispose();this.player.dispose();for(const v of this.npc.values())v.dispose();this.visualStates.clear();this.weather.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}

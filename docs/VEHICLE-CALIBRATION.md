@@ -61,7 +61,7 @@ The calibration fixture is an entirely fictional level straight. It measures 0�
 | V-007 | Origin shifts could miss wheel contacts until broad-phase update. | Direct collider BVH queries for the refresh tick; immediate post-rebase contact assertion. |
 | V-008 | Visual axles were centred while physical wheelbase was located relative to centre of mass. | Visual axles now share the physical front/rear positions and actual suspension compression. |
 
-These closures concern the tested implementation scope, not entire release gates. Actual route contacts, sustained extreme-speed motion across real seams, all-car 3D handling calibration, full damage art, all support animations, human drive feel and representative GPU/browser footage remain required. No complete calibration or finished art sign-off has been made.
+These closures concern the tested implementation scope, not entire release gates. Complete-route contacts, sustained extreme-speed motion across all real seams, comprehensive all-car 3D handling calibration, full damage art, all support animations, human drive feel and representative GPU/browser footage remain required. No complete calibration or finished art sign-off has been made.
 
 ## Dynamic nearby actors
 
@@ -76,3 +76,51 @@ TCR_WRITE_PHYSICS_BENCHMARK=1 npm exec vitest run tests/physics-world-benchmark.
 ```
 
 A complete vehicle release remains blocked by missing source-specific homologation detail for several references, comparable all-car calibration conditions, finished art, actual road/terrain collision coverage and full integrated gameplay/visual/audio evidence.
+
+### Persistent near/far coordinator
+
+`src/ai/physical-agents.ts` now provides the integration layer for persistent race opponents. Its fixed-tick lifecycle is:
+
+1. `prepare(rivals, context)` promotes eligible actors without overlap, demotes settled actors outside the hysteresis radius, and supplies steering/throttle/brake commands.
+2. The application calls `PhysicsWorld.step` exactly once.
+3. `finish(rivals, context)` copies the full authoritative state and projects the physically traversed position onto the route.
+4. `stepCampaign` receives `physicalRivalIds` in transient route metadata. Those rivals still receive history/finish/resource bookkeeping, but their powertrain/position integrator is excluded.
+5. `synchronizeFar(rivals)` transports far-state pose along the actual route while preserving lateral offset, damage, resources and local motion state. No near rigid-body transform is changed.
+
+The stable `states` map contains authoritative render states. The current promotion/demotion radii are 900/1250 m with a 700 m visibility budget; the renderer's draw range must remain inside that visibility budget. A spawn blocked by overlap or budget must remain hidden until the physical actor exists. Rendering a kinematic fallback inside the collision range would create a vehicle with no physical collision response. Every saved/migrated pose is retained; only a pristine, never-driven default state receives explicit initial grid placement. `synchronize` runs before a snapshot, and `clear` releases all managed actors before a checkpoint/campaign replacement. These operations preserve energy, nitro, drivetrain, damage, suspension, cosmetics, quaternion and velocity state.
+
+Navigation uses pure pursuit with yaw/slip feedback, stopping-distance preview of road curvature, reduced target speed for low grip, and finite lead-vehicle headway. Commands run through the same vehicle force model; there are no opponent-only velocity boosts or movement writes. Generic registered actors can use the same physical coordinator, including opposite route direction. Dedicated civilian vehicle definitions, traffic dispatch, and physical police pursuit behavior are still separate integration work; the generic API does not certify those features.
+
+`tests/physical-agents.test.ts` executes actual Rapier integration on explicitly synthetic road fixtures. Twelve tests currently cover exactly-once advancement, state snapshots, lossless demotion/re-promotion, all ten vehicle archetypes negotiating a curved fixture (maximum lane-error bound 1.3 m), rejection and population budgets, far route-pose continuity, lifecycle misuse detection and safe failed-tick teardown, generic oncoming motion, lead-vehicle braking without collision, full cleanup, and weather-aware bend-speed planning. These tests establish the listed behaviors under their fixtures only. They do not establish verified Canadian road traversal, subjective racing quality, overtake tactics, human playtest results or complete G09/G10 acceptance.
+
+```sh
+npm exec vitest run tests/physical-agents.test.ts
+```
+
+
+## Source-excerpt collision audit and repaired runtime blockers
+
+The headless collision audit now loads the actual packaged route and terrain rather than substituting a flat track. `src/world/road-surface.ts` and `src/world/terrain-surface.ts` produce the same geometry consumed by the renderer and Rapier. A passing audit of this development excerpt does **not** accept the complete Horseshoe Bay–PEI route, the geographic datum, town completeness, final graphics, human handling quality or a mandatory release gate.
+
+The road fixture covers the packaged 7.914 km section from chainage 8 m to within 4 m of its endpoint. The separate start-boundary suite uses the exact runtime pose at canonical chainage 0, including its real source-backed 16 m upstream approach. It does not move the race start forward. The approach comes from the contiguous NRN road edge and sampled HRDEM ground profile; its provenance and remaining reconstruction caveats are recorded by the geography pipeline.
+
+Three previously hidden problems were exposed and repaired:
+
+| ID | Observed defect | Repair and unchanged verification target |
+|---|---|---|
+| V-009 | Five of ten cars left the real road under the original speed-error controller despite passing the synthetic curve fixture. Four RWD cars failed near 69–76 m; Kestrel H failed around 3.844 km. | The driver reserves per-axle longitudinal/lateral grip, uses bounded powertrain/brake commands and previews achievable braking. All ten cars now complete the same measured source-road section with no road-footprint exit. The failing measurements remain in `packaged-road-physics-before-controller-fix.json`. |
+| V-010 | Chainage-0 spawns placed rear wheels beyond the road mesh. All cars had zero to two initial contacts. | Actual upstream NRN/HRDEM approach geometry provides support behind the unchanged start. The start suite requires four settled contacts and a real force-driven launch for every car. |
+| V-011 | The original partial terrain cut on roughly 74×79 m cells left terrain triangles above the road. The real browser screenshot showed a buried car; collider probes found 3,155 violations and up to 7.504 m of penetration. | Refine only the near-road terrain cells to at most 7.90 m spacing, retain unchanged coarse geometry outside the corridor, and lower intersecting terrain below the source road. Render and collision use the exact same arrays. The repaired fixture has zero violations across 9,915 actual collider-BVH probes. The old measurements remain in `terrain-road-clearance-before-refinement.json`. |
+| V-012 | Cleanup could throw after an actor tick was prepared but the physics step failed. | Teardown now preserves surviving authoritative poses/resources and releases all managed bodies without claiming that a failed tick completed. A failed-step/reset regression exercises the recovery path. |
+
+The terrain reconstruction initially produces 96,270 vertices and 180,342 triangles; 254 cells are locally refined. Source HRDEM samples can replace the local coarse-ground estimate before the cut; this source patch fades back to the unchanged coarse mesh before the refinement boundary so it cannot create a hard height seam. A reconstructed road corridor remains distinct from a surveyed finished road/terrain asset.
+
+`packaged-road-physics.json` records all ten actual Rapier traversals, source and geometry hashes, elapsed time, energy use, lane deviation, edge clearance, wheel-contact interruptions, impacts and destruction. Each run also applies the production floating-origin policy (2048 m local radius, shifts rounded to 256 m) and verifies global position continuity, unchanged resources/distance/time, and preserved contacts at every recorded shift. This remains a Node CPU/collision audit, not a GPU benchmark or visual sign-off.
+
+`packaged-start-physics.json` records the exact settled spawn state and subsequent ten-second launch for each vehicle, plus actual world-creation and fixed-tick CPU measurements. `terrain-road-clearance.json` records the actual rendered/collision mesh hashes, probe count and worst clearance. The evidence is regenerated by:
+
+```sh
+TCR_WRITE_ROAD_PHYSICS=1 npm exec vitest run tests/packaged-road-physics.test.ts
+TCR_WRITE_START_PHYSICS=1 npm exec vitest run tests/packaged-start-physics.test.ts
+TCR_WRITE_TERRAIN_CLEARANCE=1 npm exec vitest run tests/terrain-road-clearance.test.ts
+```

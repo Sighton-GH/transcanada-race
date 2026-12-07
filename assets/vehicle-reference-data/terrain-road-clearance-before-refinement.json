@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T20:44:31.457Z",
+  "scope": "Actual source-excerpt rendered/collision terrain triangles sampled by collider BVH rays at4m along the road and5 lateral offsets; includes source-backed start approach; not complete visual/geographic acceptance.",
+  "source": {
+    "routeSha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+    "terrainSha256": "856e19dce6dcc1ceab1bd11178c087f3fd73db0c484ead53292d1297a155f25a",
+    "geometrySourceSha256": "c0d5d6eb3dd7d3b6c6a796c7b2444121fe1a07955253a2fb04c288a49ae703b9",
+    "positionsSha256": "bb1113bed479215f512299f28936371db1c9d1fffce79ac9e859bf89f7a47a6f",
+    "indicesSha256": "34be30dba0f15586c854b50a669265cd997815f88aa4796d356a5a4142fb831e"
+  },
+  "rays": 9915,
+  "violations": 3155,
+  "maxPenetrationM": 7.503535156249683,
+  "vertices": 65536,
+  "triangles": 130050,
+  "worst": [
+    {
+      "chainage": 1020,
+      "offset": -4.5,
+      "x": -244.30979986416526,
+      "z": -913.4383770951242,
+      "roadY": 63.62752959555924,
+      "terrainY": 66.91768584555939,
+      "penetrationM": 3.2901562500001518
+    },
+    {
+      "chainage": 1024,
+      "offset": -4.5,
+      "x": -244.59711041061672,
+      "z": -917.428139347641,
+      "roadY": 63.94023235906455,
+      "terrainY": 67.3651542340649,
+      "penetrationM": 3.4249218750003507
+    },
+    {
+      "chainage": 1028,
+      "offset": -4.5,
+      "x": -244.88442106117387,
+      "z": -921.417902457045,
+      "roadY": 64.25441641747308,
+      "terrainY": 67.8126390737234,
+      "penetrationM": 3.5582226562503223
+    },
+    {
+      "chainage": 1032,
+      "offset": -4.5,
+      "x": -245.17173177535662,
+      "z": -925.4076660338479,
+      "roadY": 64.56964742881992,
+      "terrainY": 68.15667867881984,
+      "penetrationM": 3.5870312499999244
+    },
+    {
+      "chainage": 2724,
+      "offset": -4.5,
+      "x": 998.9708084284113,
+      "z": -1369.22632515797,
+      "roadY": 103.30721538293015,
+      "terrainY": 106.94551616417994,
+      "penetrationM": 3.6383007812497823
+    },
+    {
+      "chainage": 2728,
+      "offset": -4.5,
+      "x": 1002.4977346230746,
+      "z": -1371.113546988927,
+      "roadY": 103.4272908889823,
+      "terrainY": 107.8492830764826,
+      "penetrationM": 4.421992187500308
+    },
+    {
+      "chainage": 2732,
+      "offset": -4.5,
+      "x": 1006.0246595216531,
+      "z": -1373.0007679809296,
+      "roadY": 103.54626411109493,
+      "terrainY": 108.7524359860945,
+      "penetrationM": 5.206171874999569
+    },
+    {
+      "chainage": 2736,
+      "offset": -4.5,
+      "x": 1009.5515845139863,
+      "z": -1374.8879878366763,
+      "roadY": 103.65624506313405,
+      "terrainY": 109.65636225063372,
+      "penetrationM": 6.000117187499669
+    },
+    {
+      "chainage": 5284,
+      "offset": -4.5,
+      "x": 2688.102496239951,
+      "z": -2702.1869252143365,
+      "roadY": 128.40071645344838,
+      "terrainY": 135.4052281721988,
+      "penetrationM": 7.004511718750422
+    },
+    {
+      "chainage": 5288,
+      "offset": -4.5,
+      "x": 2692.102549947126,
+      "z": -2702.2036920759138,
+      "roadY": 128.3940600860137,
+      "terrainY": 135.89759524226338,
+      "penetrationM": 7.503535156249683
+    }
+  ]
+}

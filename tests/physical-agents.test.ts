@@ -131,9 +131,20 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     const f = await setup(); f.coordinator.prepare(f.rivals, f.context);
     expect(() => f.coordinator.prepare(f.rivals, f.context)).toThrow(/already prepared/);
     expect(() => f.coordinator.finish(f.rivals, f.context)).toThrow(/exactly one/);
-    expect(() => f.coordinator.clear(f.rivals)).toThrow(/unfinished/);
     f.physics.step({ throttle: 0, brake: 1, steer: 0 }); f.coordinator.finish(f.rivals, f.context);
     expect(() => f.coordinator.finish(f.rivals, f.context)).toThrow(/exactly one/);
+  });
+  it('safely tears down a prepared or failed physics tick and can start another campaign', async () => {
+    const f = await setup(); f.coordinator.prepare(f.rivals, f.context);
+    const before = structuredClone(f.rivals[0]!.vehicle);
+    expect(() => f.physics.step({ throttle: 0, brake: 1, steer: 0 }, {}, 1 / 60)).toThrow(/fixed/);
+    expect(() => f.coordinator.clear(f.rivals)).not.toThrow();
+    expect(f.physics.agentCount).toBe(0); expect(f.coordinator.states.size).toBe(0);
+    expect(f.rivals[0]!.vehicle.position.x).toBeCloseTo(before.position.x, 6);
+    expect(f.rivals[0]!.vehicle.position.y).toBeCloseTo(before.position.y, 6);
+    expect(f.rivals[0]!.vehicle.position.z).toBeCloseTo(before.position.z, 6);
+    expect(f.rivals[0]!.vehicle.batteryKwh).toBe(before.batteryKwh);
+    tick(f); expect(f.physics.agentCount).toBe(1);
   });
   it('supports a generic oncoming dynamic actor and preserves its state on explicit removal', async () => {
     const f = await setup(); f.rivals = [];
@@ -180,6 +191,10 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     const dry = routeFollowingControl(state, route, { ...plan, grip: 1 });
     const wet = routeFollowingControl(state, route, { ...plan, grip: .45 });
     expect(dry.targetSpeedMps).toBeLessThan(45); expect(wet.targetSpeedMps).toBeLessThan(dry.targetSpeedMps);
-    expect(wet.input.brake).toBeGreaterThan(.5); expect(wet.input.throttle).toBe(0);
+    const def = getVehicleDefinition(state.definitionId);
+    const commandedBrakeAcceleration = wet.input.brake * def.maxBrakeForceN / def.massKg;
+    expect(commandedBrakeAcceleration).toBeGreaterThan(1);
+    expect(commandedBrakeAcceleration).toBeLessThan(def.tyreGrip * .45 * 9.80665);
+    expect(wet.input.throttle).toBe(0);
   });
 });

@@ -12,3 +12,5 @@ artifacts/temp/
 assets/geodata/*-source.geojson
 assets/geodata/national-route-candidate.json
 assets/geodata/.*.part
+__pycache__/
+*.pyc

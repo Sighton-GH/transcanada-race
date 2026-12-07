@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Physical source-backed starting-grid support upstream of canonical chainage0; does not change race route or checkpoint chainage",
+  "sourceId": "nrn-bc-14:a81bcf94294c11de879f000ea65e52d8:47277",
+  "sourceCoordinatesNAD83": [
+    [
+      -123.27203329999998,
+      49.37332300000003
+    ],
+    [
+      -123.27193559999995,
+      49.37393690000005
+    ]
+  ],
+  "heightSourceUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+  "heightDatum": "CGVD2013 orthometric (same declared local-runtime development convention)",
+  "heightMethod": "Actual HRDEM1mDTM differences,8m median,registered by constant vertical offset to existing reconstructed canonical start; not a surveyed road profile",
+  "observedDistancesMetres": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    28,
+    32,
+    36,
+    40,
+    44,
+    48,
+    52,
+    56,
+    60
+  ],
+  "observedGroundHeights": [
+    12.283644676208496,
+    12.144449234008789,
+    12.029221534729004,
+    11.877324104309082,
+    11.74849796295166,
+    11.577042579650879,
+    11.441852569580078,
+    11.291485786437988,
+    11.124361038208008,
+    11.002544403076172,
+    10.79521369934082,
+    10.68339729309082,
+    10.54991340637207,
+    10.367949485778809,
+    10.23910140991211,
+    10.083049774169922
+  ],
+  "sourceObservationsSha256": "375dde662dae60e72a2c6b9c44752c2773f695a1326d5fe30962e21a777a4571",
+  "points": [
+    {
+      "lat": 49.37347175136455,
+      "lon": -123.27202595974917,
+      "height": 12.630240102662986,
+      "chainage": -16,
+      "width": 9.2,
+      "sourceId": "nrn-bc-14:a81bcf94294c11de879f000ea65e52d8:47277",
+      "structure": "road"
+    },
+    {
+      "lat": 49.37343597827047,
+      "lon": -123.27203165285825,
+      "height": 12.759066244020408,
+      "chainage": -12,
+      "width": 9.2,
+      "sourceId": "nrn-bc-14:a81bcf94294c11de879f000ea65e52d8:47277",
+      "structure": "road"
+    },
+    {
+      "lat": 49.373400205175855,
+      "lon": -123.27203734595903,
+      "height": 12.91096367444033,
+      "chainage": -8,
+      "width": 9.2,
+      "sourceId": "nrn-bc-14:a81bcf94294c11de879f000ea65e52d8:47277",
+      "structure": "road"
+    },
+    {
+      "lat": 49.37336443208077,
+      "lon": -123.2720430390516,
+      "height": 12.968577524080223,
+      "chainage": -4,
+      "width": 9.2,
+      "sourceId": "nrn-bc-14:a81bcf94294c11de879f000ea65e52d8:47277",
+      "structure": "road"
+    },
+    {
+      "lat": 49.37332865898518,
+      "lon": -123.27204873213584,
+      "height": 13.026191373720115,
+      "chainage": 0,
+      "width": 9.2,
+      "sourceId": "nrn-bc-14:a81bcf94294c11de879f000ea65e52d8:47277",
+      "structure": "road"
+    }
+  ]
+}

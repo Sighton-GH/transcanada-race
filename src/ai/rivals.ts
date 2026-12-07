@@ -26,14 +26,17 @@ export function addRivalHistory(rival: RivalState, kind: string, detail: string)
 }
 export function createRivals(vehicleIds: readonly string[]): RivalState[] {
   if (vehicleIds.length === 0 || vehicleIds.some(id => !id)) throw new Error('At least one valid vehicle identifier is required');
-  return CAST.map(([id, name, bio, colour, traits], index) => ({
+  return CAST.map(([id, name, bio, colour, traits], index) => {
+    const vehicle = createVehicleState(vehicleIds[index % vehicleIds.length]!);
+    vehicle.cosmetics.paint = colour;
+    return ({
     id, name, bio, colour, traits: { ...traits }, carId: vehicleIds[index % vehicleIds.length]!,
     progressM: 0, speedMps: 0, lane: index % 2, energy: 1, energyUsed: 0,
     damage: 0, nitro: 100, elapsedS: 0, releaseS: 1.5 + index * 2.25,
     status: 'queued', maxSpeedMps: 75, accelerationMps2: 5.5,
     consumptionPerMetre: 1 / (310_000 + index * 6500), checkpointM: 0,
-    serviceRemainingS: 0, nextServiceM: null, finishTimeS: null, history: [], vehicle: createVehicleState(vehicleIds[index % vehicleIds.length]!),
-  }));
+    serviceRemainingS: 0, nextServiceM: null, finishTimeS: null, history: [], vehicle,
+  });});
 }
 /** Same wheel/powertrain/resource integrator as the player, advanced at 120 Hz.
  * Navigation here is a one-dimensional route planner until near collision AI is attached.

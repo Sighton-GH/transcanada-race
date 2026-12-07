@@ -1,5 +1,6 @@
 import { validateVehicleState } from '../vehicles/state';
 import type { CampaignState } from '../race/types';
+import { CHAPTERS } from '../race/story';
 export const SAVE_SCHEMA_VERSION = 1 as const;
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 export interface GameSnapshot<TVehicle = unknown> {
@@ -68,6 +69,12 @@ function validateDirectorEvent(value: unknown): void {
   for (const key of ['startS', 'startM', 'deadlineS', 'targetM', 'incidentCountAtStart']) requireNumber(value[key], `event ${key}`, 0);
   if ((value.deadlineS as number) < (value.startS as number) || (value.targetM as number) < (value.startM as number) || typeof value.completed !== 'boolean' || typeof value.failed !== 'boolean' || (value.completed && value.failed)) throw new SaveError('invalid', 'Inconsistent event state');
   if (value.targetRivalId !== null) requireString(value.targetRivalId, 'event rival');
+  for (const key of ['templateId', 'region', 'chapterId']) if (value[key] !== undefined) requireString(value[key], `event ${key}`, 200);
+  if (value.chapterId !== undefined && !CHAPTERS.some(chapter => chapter.id === value.chapterId)) throw new SaveError('invalid', 'Invalid event chapter');
+  for (const key of ['lastSampleS', 'lastPlayerM', 'lastRivalM']) if (value[key] !== undefined) requireNumber(value[key], `event ${key}`, 0);
+  if (value.lastSampleS !== undefined && (value.lastSampleS as number) < (value.startS as number)) throw new SaveError('invalid', 'Invalid event sample time');
+  if (value.outcomeReason !== undefined && !['completed', 'deadline', 'collision', 'vehicle-unavailable', 'rival-unavailable', 'rival-finished-first', 'resource-target', 'condition-target', 'interrupted'].includes(value.outcomeReason as string)) throw new SaveError('invalid', 'Invalid event outcome');
+  if ((value.completed && value.outcomeReason !== undefined && value.outcomeReason !== 'completed') || (value.failed && value.outcomeReason === 'completed')) throw new SaveError('invalid', 'Inconsistent event outcome');
 }
 function validateCampaign(value: unknown): asserts value is CampaignState {
   if (!isRecord(value) || value.schemaVersion !== 1) throw new SaveError('version', 'Unsupported campaign schema');
@@ -102,6 +109,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
     if (!Array.isArray(rival.history) || rival.history.length > 64) throw new SaveError('invalid', 'Invalid rival history');
     rival.history.forEach(validateHistoryItem);
   }
+  if (isRecord(value.stats) && value.stats.energyUnit !== undefined && value.stats.energyUnit !== 'MJ') throw new SaveError('invalid', 'Invalid energy ledger unit');
   if (!isRecord(value.traffic) || value.traffic.schemaVersion !== 1 || !Array.isArray(value.traffic.agents) || !Array.isArray(value.traffic.history)) throw new SaveError('invalid', 'Traffic persistence is missing');
   requireNumber(value.traffic.maxAgents, 'traffic budget', 1, 96);
   requireNumber(value.traffic.density, 'traffic density', 0, 1);
@@ -141,8 +149,24 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   value.director.history.forEach(validateDirectorEvent);
   for (const type of value.director.lastTypes) requireString(type, 'recent event type');
   if (!Array.isArray(value.story.visited) || value.story.visited.length > 12 || typeof value.story.visible !== 'boolean') throw new SaveError('invalid', 'Invalid story state');
-  for (const chapter of value.story.visited) requireString(chapter, 'visited chapter');
+  if (value.director.nextEventM !== undefined) requireNumber(value.director.nextEventM, 'event progress cooldown', 0);
+  if (value.director.lastTemplateIds !== undefined) {
+    if (!Array.isArray(value.director.lastTemplateIds) || value.director.lastTemplateIds.length > 8) throw new SaveError('invalid', 'Invalid recent event templates');
+    for (const id of value.director.lastTemplateIds) requireString(id, 'recent event template', 200);
+  }
+  for (const chapter of value.story.visited) if (!CHAPTERS.some(definition => definition.id === chapter)) throw new SaveError('invalid', 'Unknown visited chapter');
+  if (new Set(value.story.visited).size !== value.story.visited.length || !value.story.visited.includes(value.story.chapterId)) throw new SaveError('invalid', 'Inconsistent visited chapters');
   for (const key of ['chapterId', 'currentText', 'speaker', 'objective']) requireString(value.story[key], `story ${key}`, 10_000);
+  const storyChapterId = value.story.chapterId;
+  const chapter = CHAPTERS.find(definition => definition.id === storyChapterId);
+  if (!chapter) throw new SaveError('invalid', 'Unknown current chapter');
+  if (value.story.presentation !== undefined) {
+    const presentation = value.story.presentation;
+    if (!isRecord(presentation) || !Number.isInteger(presentation.beatIndex) || typeof presentation.completed !== 'boolean') throw new SaveError('invalid', 'Invalid story presentation');
+    requireNumber(presentation.beatIndex, 'story beat index', 0, chapter.beats.length - 1);
+    requireNumber(presentation.beatElapsedS, 'story beat time', 0, chapter.beats[presentation.beatIndex]!.durationS);
+    if (presentation.completed && value.story.visible) throw new SaveError('invalid', 'Completed story presentation cannot remain visible');
+  }
 }
 export function validateSnapshot(value: unknown, compatibility: SaveCompatibility = {}): asserts value is GameSnapshot {
   assertJsonValue(value);

@@ -66,7 +66,7 @@ def local_frame(origin):
  rotation=np.array([[-math.sin(lam),math.cos(lam),0],[math.cos(phi)*math.cos(lam),math.cos(phi)*math.sin(lam),math.sin(phi)],[-math.sin(phi)*math.cos(lam),-math.sin(phi)*math.sin(lam),math.cos(phi)]])
  def local(lon,lat,h):
   # Orthometric values share a consistent datum here. See datum limitation.
-  v=np.array(tr.transform(lon,lat,h));return rotation@(v-o)
+  v=np.array(tr.transform(lon,lat,h));return rotation@(v-(o if v.ndim==1 else o[:,None]))
  return local
 
 def main():
@@ -147,6 +147,11 @@ def main():
   terrain={'schemaVersion':1,'id':'horseshoe-mrdem-30-render-grid','sourceId':'nrcan-mrdem-30-dtm','origin':origin,'columns':columns,'rows':rows,'positions':positions,'heightDatum':'CGVD2013 orthometric metres; local-frame datum offset not applied (development limitation)','nativeResolutionMetres':30,'renderGridSpacingMetres':[src.width*30/columns,src.height*30/rows],'waterLevelLocal':-origin['height'],'sourceBounds':list(src.bounds)}
   terrain_temp=ROOT/'public/world/terrain-tmp.json';dump(terrain_temp,terrain);td=digest(terrain_temp);terrain_path=terrain_temp.with_name(f'terrain-{td[:16]}.json');terrain_temp.rename(terrain_path)
  route={'schemaVersion':1,'id':'nrn-bc-horseshoe-development-v1','title':'Horseshoe Bay · source-backed development section','fullRouteComplete':False,'elevationStatus':'HRDEM 1 m source-derived road/deck heights with robust profile reconstruction; MRDEM 30 m scenery; vertical datum conversion and surveyed-grade validation pending','sourceIds':['statcan-nrn-bc-14','nrcan-mrdem-30-dtm','nrcan-hrdem-mosaic-1m-2_3'],'origin':origin,'points':samples}
+ support_path=ROOT/'assets/geodata/horseshoe-start-support.json'
+ if support_path.exists():
+  support=json.loads(support_path.read_text());endpoint=support['points'][-1]
+  if any(abs(endpoint[k]-samples[0][k])>1e-9 for k in ['lat','lon','height','width','chainage']):raise ValueError('Starting-grid support no longer meets canonical start; rebuild source-supported profile')
+  route['startApproach']=support['points']
  route_temp=ROOT/'public/world/route-tmp.json';dump(route_temp,route);rd=digest(route_temp);route_path=route_temp.with_name(f'route-{rd[:16]}.json');route_temp.rename(route_path)
  attribution=['Natural Resources Canada, CanElevation HRDEM Mosaic 1 m DTM/DSM, source tile 2_3. Contains information licensed under the Open Government Licence – Canada.','Contains information licensed under the Open Government Licence – Canada.','Adapted from Statistics Canada, National Road Network, British Columbia edition 14.0. This does not constitute an endorsement by Statistics Canada of this product.','Natural Resources Canada, CanElevation MRDEM 30 m DTM. In part produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.']
  limitations=['Only a '+str(round(chainage/1000,3))+' km source-backed development excerpt is packaged. Full Horseshoe Bay–PEI campaign remains incomplete.','NRN centreline, not surveyed lane boundaries; lane width uses documented 3.6 m engineering estimate and source lane count.','NRN direction is Unknown for this excerpt; authoritative lane direction and junction topology require verification.','MRDEM 30 m scenery; HRDEM 1 m DTM/DSM road/deck samples reconstructed with 45 m median and 20 m Gaussian regression. Asphalt and bridge grades need independent validation.','CGVD2013 road heights temporarily enter the local frame with a constant datum offset; geoid transformation and road-grade validation remain open.','All local-town roads are preserved in a separate source excerpt, but full town inventory, boundary coverage and drivable networks are not yet complete.','Photorealistic road/terrain art and geographic collision traversal remain unverified.']

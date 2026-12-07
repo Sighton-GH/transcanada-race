@@ -1,0 +1,318 @@
+{
+  "config": {
+    "configFile": "/home/runner/work/transcanada-race/transcanada-race/playwright.config.ts",
+    "rootDir": "/home/runner/work/transcanada-race/transcanada-race/tests/browser",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "ci": {
+        "commitHref": "https://github.com/Sighton-GH/transcanada-race/commit/a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+        "commitHash": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+        "buildHref": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47913811541"
+      },
+      "gitCommit": {
+        "shortHash": "a514370",
+        "hash": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+        "subject": "Implement real-scale development game, source pipeline, physics and verified campaign systems",
+        "body": "Implement real-scale development game, source pipeline, physics and verified campaign systems\n\nAdds the actual Babylon/Rapier application, source-backed Horseshoe Bay development world, original vehicle and campaign simulation, integrity-checked persistence, interface/audio/replay systems and fail-closed verification.\n\nPreserves national source archives and a separately audited centreline candidate. Full route/towns, finished art and exact release acceptance remain open. No deployment or spending is performed.",
+        "author": {
+          "name": "Bryan Ma",
+          "email": "bryanmaubc@gmail.com",
+          "time": 1796675918000
+        },
+        "committer": {
+          "name": "Bryan Ma",
+          "email": "bryanmaubc@gmail.com",
+          "time": 1796675918000
+        },
+        "branch": "main"
+      },
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "test-results/browser-report.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "quiet": false,
+    "projects": [
+      {
+        "outputDir": "/home/runner/work/transcanada-race/transcanada-race/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/Sighton-GH/transcanada-race/commit/a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+            "commitHash": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+            "buildHref": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47913811541"
+          },
+          "gitCommit": {
+            "shortHash": "a514370",
+            "hash": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+            "subject": "Implement real-scale development game, source pipeline, physics and verified campaign systems",
+            "body": "Implement real-scale development game, source pipeline, physics and verified campaign systems\n\nAdds the actual Babylon/Rapier application, source-backed Horseshoe Bay development world, original vehicle and campaign simulation, integrity-checked persistence, interface/audio/replay systems and fail-closed verification.\n\nPreserves national source archives and a separately audited centreline candidate. Full route/towns, finished art and exact release acceptance remain open. No deployment or spending is performed.",
+            "author": {
+              "name": "Bryan Ma",
+              "email": "bryanmaubc@gmail.com",
+              "time": 1796675918000
+            },
+            "committer": {
+              "name": "Bryan Ma",
+              "email": "bryanmaubc@gmail.com",
+              "time": 1796675918000
+            },
+            "branch": "main"
+          },
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/home/runner/work/transcanada-race/transcanada-race/tests/browser",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "/home/runner/work/transcanada-race/transcanada-race/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/Sighton-GH/transcanada-race/commit/a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+            "commitHash": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+            "buildHref": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47913811541"
+          },
+          "gitCommit": {
+            "shortHash": "a514370",
+            "hash": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+            "subject": "Implement real-scale development game, source pipeline, physics and verified campaign systems",
+            "body": "Implement real-scale development game, source pipeline, physics and verified campaign systems\n\nAdds the actual Babylon/Rapier application, source-backed Horseshoe Bay development world, original vehicle and campaign simulation, integrity-checked persistence, interface/audio/replay systems and fail-closed verification.\n\nPreserves national source archives and a separately audited centreline candidate. Full route/towns, finished art and exact release acceptance remain open. No deployment or spending is performed.",
+            "author": {
+              "name": "Bryan Ma",
+              "email": "bryanmaubc@gmail.com",
+              "time": 1796675918000
+            },
+            "committer": {
+              "name": "Bryan Ma",
+              "email": "bryanmaubc@gmail.com",
+              "time": 1796675918000
+            },
+            "branch": "main"
+          },
+          "actualWorkers": 1
+        },
+        "id": "firefox",
+        "name": "firefox",
+        "testDir": "/home/runner/work/transcanada-race/transcanada-race/tests/browser",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "/home/runner/work/transcanada-race/transcanada-race/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/Sighton-GH/transcanada-race/commit/a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+            "commitHash": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+            "buildHref": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47913811541"
+          },
+          "gitCommit": {
+            "shortHash": "a514370",
+            "hash": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+            "subject": "Implement real-scale development game, source pipeline, physics and verified campaign systems",
+            "body": "Implement real-scale development game, source pipeline, physics and verified campaign systems\n\nAdds the actual Babylon/Rapier application, source-backed Horseshoe Bay development world, original vehicle and campaign simulation, integrity-checked persistence, interface/audio/replay systems and fail-closed verification.\n\nPreserves national source archives and a separately audited centreline candidate. Full route/towns, finished art and exact release acceptance remain open. No deployment or spending is performed.",
+            "author": {
+              "name": "Bryan Ma",
+              "email": "bryanmaubc@gmail.com",
+              "time": 1796675918000
+            },
+            "committer": {
+              "name": "Bryan Ma",
+              "email": "bryanmaubc@gmail.com",
+              "time": 1796675918000
+            },
+            "branch": "main"
+          },
+          "actualWorkers": 1
+        },
+        "id": "webkit",
+        "name": "webkit",
+        "testDir": "/home/runner/work/transcanada-race/transcanada-race/tests/browser",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.57.0",
+    "workers": 1,
+    "webServer": {
+      "command": "npm run preview",
+      "url": "http://127.0.0.1:4173",
+      "reuseExistingServer": false,
+      "timeout": 30000
+    }
+  },
+  "suites": [
+    {
+      "title": "game.spec.ts",
+      "file": "game.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "production bootstrap, ten cars, quality controls and source attribution",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 17882,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-07T20:40:45.156Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "runtime-diagnostics",
+                      "contentType": "application/json",
+                      "body": "ewogICJyZWxlYXNlIjogImRldmVsb3BtZW50LXYwLjEiLAogICJtb2RlIjogIm1lbnUiLAogICJlcnJvcnMiOiAwLAogICJjbG9ja1N0ZXBzIjogMCwKICAic3RhbGxzIjogMCwKICAic2ltdWxhdGlvblNlY29uZHMiOiAwLAogICJyb3V0ZU1ldHJlcyI6IDc5MTMuODY2MjQwNzIyOTkzLAogICJmdWxsUm91dGUiOiBmYWxzZSwKICAid29ybGRIYXNoIjogIjNkMWIxODM0OTIxMjVjMTFlZmU3NWIwZTcxZDQ1ZGIwYjU4MWY0YTdhZDdjNmM0ZjI3YjIzZDRmYzZmNWNlZmUiLAogICJmcmFtZU1zIjogewogICAgInNhbXBsZXMiOiAwLAogICAgIm1lZGlhbiI6IG51bGwsCiAgICAicDk1IjogbnVsbCwKICAgICJwOTkiOiBudWxsCiAgfSwKICAicmVuZGVyIjogewogICAgImFwaSI6ICJXZWJHTCAyIiwKICAgICJyZW5kZXJlciI6IHsKICAgICAgInZlbmRvciI6ICJHb29nbGUgSW5jLiAoR29vZ2xlKSIsCiAgICAgICJyZW5kZXJlciI6ICJBTkdMRSAoR29vZ2xlLCBWdWxrYW4gMS4zLjAgKFN3aWZ0U2hhZGVyIERldmljZSAoU3ViemVybykgKDB4MDAwMEMwREUpKSwgU3dpZnRTaGFkZXIgZHJpdmVyKSIsCiAgICAgICJ2ZXJzaW9uIjogIldlYkdMIDIuMCAoT3BlbkdMIEVTIDMuMCBDaHJvbWl1bSkiCiAgICB9LAogICAgIndpZHRoIjogMTA4MCwKICAgICJoZWlnaHQiOiA2NzUsCiAgICAiZnBzIjogNjAsCiAgICAibWVzaGVzIjogMTQxLAogICAgIm1hdGVyaWFscyI6IDMwLAogICAgIm5wY3MiOiAwLAogICAgInNjYWxlIjogMC43NSwKICAgICJ0cmVlcyI6IDMwMCwKICAgICJyZWZsZWN0aW9uU2l6ZSI6IDY0LAogICAgInBhcnRpY2xlcyI6IDAsCiAgICAicmFpbiI6IDAKICB9LAogICJhdWRpb05vZGVzIjogMCwKICAibGFzdFNhdmVTIjogMCwKICAicGh5c2ljc1Bvc2l0aW9uIjogewogICAgIngiOiAtMi4xMDg1NTg1MTE3MjIwNzM1LAogICAgInkiOiAwLjUxLAogICAgInoiOiAwLjE3NzMwNDgyOTcyNjY0NTE2CiAgfSwKICAicml2YWxzIjogMTUsCiAgInRyYWZmaWMiOiAwCn0="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "8b1bb1493a64c9fc3ab6-91238895d3077f2ce811",
+          "file": "game.spec.ts",
+          "line": 16,
+          "column": 1
+        },
+        {
+          "title": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 12136,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeGreaterThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: > \u001b[32m1\u001b[39m\nReceived:   \u001b[31m0\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeGreaterThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: > \u001b[32m1\u001b[39m\nReceived:   \u001b[31m0\u001b[39m\n    at /home/runner/work/transcanada-race/transcanada-race/tests/browser/game.spec.ts:33:97",
+                    "location": {
+                      "file": "/home/runner/work/transcanada-race/transcanada-race/tests/browser/game.spec.ts",
+                      "column": 97,
+                      "line": 33
+                    },
+                    "snippet": "\u001b[0m \u001b[90m 31 |\u001b[39m  \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mkeyboard\u001b[33m.\u001b[39mdown(\u001b[32m'KeyW'\u001b[39m)\u001b[33m;\u001b[39m\u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mwaitForTimeout(\u001b[35m2200\u001b[39m)\u001b[33m;\u001b[39m\u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mkeyboard\u001b[33m.\u001b[39mup(\u001b[32m'KeyW'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 32 |\u001b[39m  \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mkeyboard\u001b[33m.\u001b[39mdown(\u001b[32m'KeyS'\u001b[39m)\u001b[33m;\u001b[39m\u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mwaitForTimeout(\u001b[35m1600\u001b[39m)\u001b[33m;\u001b[39m\u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mkeyboard\u001b[33m.\u001b[39mup(\u001b[32m'KeyS'\u001b[39m)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 33 |\u001b[39m  \u001b[36mconst\u001b[39m driven\u001b[33m=\u001b[39m\u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mevaluate(()\u001b[33m=>\u001b[39mwindow\u001b[33m.\u001b[39m__tcr\u001b[33m.\u001b[39msnapshot())\u001b[33m;\u001b[39mexpect(driven\u001b[33m.\u001b[39mvehicle\u001b[33m.\u001b[39mdistanceM)\u001b[33m.\u001b[39mtoBeGreaterThan(initial\u001b[33m.\u001b[39mvehicle\u001b[33m.\u001b[39mdistanceM\u001b[33m+\u001b[39m\u001b[35m1\u001b[39m)\u001b[33m;\u001b[39mexpect(driven\u001b[33m.\u001b[39mcampaign\u001b[33m.\u001b[39melapsedS)\u001b[33m.\u001b[39mtoBeGreaterThan(initial\u001b[33m.\u001b[39mcampaign\u001b[33m.\u001b[39melapsedS\u001b[33m+\u001b[39m\u001b[35m1\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                 \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 34 |\u001b[39m  \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mscreenshot({path\u001b[33m:\u001b[39minfo\u001b[33m.\u001b[39moutputPath(\u001b[32m'03-driving.jpg'\u001b[39m)\u001b[33m,\u001b[39mtype\u001b[33m:\u001b[39m\u001b[32m'jpeg'\u001b[39m\u001b[33m,\u001b[39mquality\u001b[33m:\u001b[39m\u001b[35m85\u001b[39m})\u001b[33m;\u001b[39m\n \u001b[90m 35 |\u001b[39m  \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'button'\u001b[39m\u001b[33m,\u001b[39m{name\u001b[33m:\u001b[39m\u001b[35m/Pause/\u001b[39m})\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\u001b[36mconst\u001b[39m paused\u001b[33m=\u001b[39m\u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mevaluate(()\u001b[33m=>\u001b[39mwindow\u001b[33m.\u001b[39m__tcr\u001b[33m.\u001b[39msnapshot())\u001b[33m;\u001b[39m\n \u001b[90m 36 |\u001b[39m  \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mwaitForTimeout(\u001b[35m500\u001b[39m)\u001b[33m;\u001b[39mexpect((\u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mevaluate(()\u001b[33m=>\u001b[39mwindow\u001b[33m.\u001b[39m__tcr\u001b[33m.\u001b[39msnapshot()))\u001b[33m.\u001b[39mcampaign\u001b[33m.\u001b[39melapsedS)\u001b[33m.\u001b[39mtoBe(paused\u001b[33m.\u001b[39mcampaign\u001b[33m.\u001b[39melapsedS)\u001b[33m;\u001b[39m\u001b[0m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/runner/work/transcanada-race/transcanada-race/tests/browser/game.spec.ts",
+                        "column": 97,
+                        "line": 33
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeGreaterThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: > \u001b[32m1\u001b[39m\nReceived:   \u001b[31m0\u001b[39m\n\n  31 |  await page.keyboard.down('KeyW');await page.waitForTimeout(2200);await page.keyboard.up('KeyW');\n  32 |  await page.keyboard.down('KeyS');await page.waitForTimeout(1600);await page.keyboard.up('KeyS');\n> 33 |  const driven=await page.evaluate(()=>window.__tcr.snapshot());expect(driven.vehicle.distanceM).toBeGreaterThan(initial.vehicle.distanceM+1);expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS+1);\n     |                                                                                                 ^\n  34 |  await page.screenshot({path:info.outputPath('03-driving.jpg'),type:'jpeg',quality:85});\n  35 |  await page.getByRole('button',{name:/Pause/}).click();const paused=await page.evaluate(()=>window.__tcr.snapshot());\n  36 |  await page.waitForTimeout(500);expect((await page.evaluate(()=>window.__tcr.snapshot())).campaign.elapsedS).toBe(paused.campaign.elapsedS);\n    at /home/runner/work/transcanada-race/transcanada-race/tests/browser/game.spec.ts:33:97"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-07T20:41:05.621Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/runner/work/transcanada-race/transcanada-race/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/runner/work/transcanada-race/transcanada-race/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/runner/work/transcanada-race/transcanada-race/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/runner/work/transcanada-race/transcanada-race/tests/browser/game.spec.ts",
+                    "column": 97,
+                    "line": 33
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "8b1bb1493a64c9fc3ab6-fd5d01773445e9e5e1a3",
+          "file": "game.spec.ts",
+          "line": 68,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-07T20:40:44.337Z",
+    "duration": 35556.515,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}
