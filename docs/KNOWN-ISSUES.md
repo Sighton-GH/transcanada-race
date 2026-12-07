@@ -111,6 +111,8 @@ Actual: Independent audit inspection of the 1440x900 Low/WebGL2 screenshot shows
 
 Required next action: Repair terrain/road/car/camera geometry and inspect new actual frames and motion from the corrected exact build. Other art criteria remain open.
 
+2026-12-07 follow-up on clean `67ff4265085e81c3987c28d7c2c11e4c8f523c4b`: independent inspection of the actual Low-menu capture shows the car opaque and above the road. Finished visuals still fail: blocky body/glazing, strongly banded or grooved asphalt, parallel bands across hills and a large bright gray shoulder. The driving capture shows the safety-pause dialog. This scoped historical inspection closes no issue or criterion. Evidence: `evidence/ci-67ff426/inspection-or-audit.json`.
+
 ## TCR-008 — Representative GPU performance and two-hour soak are unverified
 
 **P1 / BLOCKED** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
@@ -219,6 +221,8 @@ Actual: Reported vehicle distance delta is 0 rather than >1 m. Error context sho
 
 Required next action: Repair rendering/startup pacing and production drive flow, then rerun unchanged observable movement and lifecycle assertions. Do not remove safety pause or manufacture movement.
 
+2026-12-07 follow-up on clean `67ff4265085e81c3987c28d7c2c11e4c8f523c4b`, GitHub run `47921605396`/job `146985819595`: 24 implementation-test files and 256 tests passed, as did browser bootstrap. The driving test again fails its greater-than-1-metre assertion: distance 0 m, physical steps 0, elapsed time 0 s, one safety pause. Later pause/photo/replay/save/reload assertions were not reached. The immediate interruption precedes physics; WebGL completion, browser scheduling/compositor and unmeasured update/UI work are not yet separated. Evidence: `evidence/ci-67ff426/inspection-or-audit.json`.
+
 ## TCR-017 — Evidence validator and atomic traceability repair need candidate verification
 
 **P2 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
@@ -257,7 +261,7 @@ Required next action: Implement functioning mirror/wiper/cockpit feedback and in
 
 ## TCR-020 — Renderer frame lifecycle and timing measurements require corrected-build verification
 
-**P1 / OPEN** · Original candidate a514370daf2ce23ef1f1be1e55f1c60f03129a51; source repair is present but its new actual-browser evidence is pending.
+**P1 / OPEN** · Original candidate a514370daf2ce23ef1f1be1e55f1c60f03129a51; later actual-browser runs retain open timing and driving defects.
 
 Reproduce: At a514370, inspect GameRenderer.render and the CI runtime-diagnostics render.fps field; compare the absence of engine.beginFrame/endFrame around manual Scene.render.
 
@@ -266,3 +270,5 @@ Expected: Manual rendering must execute the engine frame lifecycle; frame statis
 Actual: The old renderer omitted beginFrame/endFrame. Its CI fps=60 field is an untrusted engine default, not an observed performance measurement. Root has added a wrapped drawFrame, paused-clock warmup and rendered-interval metrics; actual corrected-build browser/device verification is pending.
 
 Required next action: Rerun production Chromium and available WebGPU after committing the repair; verify actual movement, frame lifecycle and truthful frame statistics without disabling the stall safety pause.
+
+2026-12-07 follow-up on clean `67ff4265085e81c3987c28d7c2c11e4c8f523c4b`: normal engine frame lifecycle is present, but actual driving still fails. Its 950 ms rendered-interval sample includes paused warmup because the ordinary-render timestamp is not reset on resume. The reported 5,096/3,884 draw counts are cumulative; pinned Babylon resets this counter through `SceneInstrumentation`, which the tested app did not instantiate. Draw submission timing does not measure asynchronous WebGL completion. Per-draw counter/timing repair, independent completion profiling and a new exact-build browser run are required. Evidence: `evidence/ci-67ff426/inspection-or-audit.json`. Status remains OPEN.

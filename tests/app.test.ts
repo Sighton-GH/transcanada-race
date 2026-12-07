@@ -8,6 +8,7 @@ describe('real-time fixed simulation',()=>{
   });
   it('pauses on suspension and cannot produce a catch-up teleport',()=>{let steps=0,stalls=0;const c=new FixedClock(()=>steps++,()=>stalls++);c.resume();c.advance(0);c.advance(16);c.advance(60000);expect(c.paused).toBe(true);expect(stalls).toBe(1);const before=steps;c.resume();c.advance(60001);expect(steps).toBe(before);c.advance(60017);expect(steps-before).toBe(1);});
   it('does not advance while paused',()=>{const c=new FixedClock(()=>{throw new Error('advanced');});c.advance(0);c.advance(10000);expect(c.totalSteps).toBe(0);});
+  it('records the exact offending clock interval independently of rendered-frame metrics',()=>{const c=new FixedClock(()=>undefined);c.resume();c.advance(100);c.advance(116);c.advance(467);expect(c.lastStall).toEqual({elapsedMs:351,previousMs:116,nowMs:467});expect(c.paused).toBe(true);expect(c.totalSteps).toBe(1);});
 });
 describe('independent settings',()=>{
   it('rejects NaN, unknown version and duplicate controls',()=>{expect(validateSettings({version:7,master:0}).master).toBe(defaultSettings().master);expect(validateSettings({version:1,fov:NaN}).fov).toBe(65);const s=defaultSettings();s.bindings.brake=s.bindings.throttle;expect(validateSettings(s).bindings.brake).toBe('KeyS');});
@@ -16,4 +17,5 @@ describe('independent settings',()=>{
 describe('graphics never modifies physics',()=>{
   it('all six profiles only contain cosmetic fields',()=>{expect(Object.keys(QUALITY)).toHaveLength(6);for(const p of Object.values(QUALITY))expect(Object.keys(p).sort()).toEqual(['particles','reflectionSize','scale','shadows','trees','viewDistance']);});
   it('adapts conservatively and respects hard lower bound',()=>{const q=new AdaptiveQuality();for(let i=0;i<20000;i++)q.sample(45,i/60);expect(q.scale).toBeGreaterThanOrEqual(0.55);expect(q.scale).toBeLessThan(0.9);});
+  it('retains slow rendered frames instead of excluding devices above the clock stall threshold',()=>{const q=new AdaptiveQuality();for(let i=0;i<120;i++)q.sample(350,i*.35);expect(q.scale).toBeCloseTo(.8);const before=q.scale;for(const time of [NaN,Infinity,-1,0,60000])q.sample(time,60);expect(q.scale).toBe(before);});
 });

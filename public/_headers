@@ -5,6 +5,8 @@
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+/art/materials/*
+  Cache-Control: public, max-age=31536000, immutable
 /world/packages/*
   Cache-Control: public, max-age=31536000, immutable
 /world/route-manifest.json

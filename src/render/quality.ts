@@ -12,7 +12,9 @@ export const QUALITY:Record<Exclude<QualityName,'Auto'|'Custom'>,QualityProfile>
 export class AdaptiveQuality {
   private samples:number[]=[];private lastChange=0;scale=0.9;
   sample(frameMs:number,nowS:number,targetFps=60):number{
-    if(!Number.isFinite(frameMs)||frameMs<=0||frameMs>250)return this.scale;
+    // A slow rendered frame remains evidence that cosmetic work needs reducing.
+    // Clock suspension is handled independently; do not discard the worst devices.
+    if(!Number.isFinite(frameMs)||frameMs<=0||frameMs>10000)return this.scale;
     this.samples.push(frameMs);if(this.samples.length>180)this.samples.shift();
     if(this.samples.length<120||nowS-this.lastChange<8)return this.scale;
     const sorted=[...this.samples].sort((a,b)=>a-b),p95=sorted[Math.floor(sorted.length*0.95)]!;

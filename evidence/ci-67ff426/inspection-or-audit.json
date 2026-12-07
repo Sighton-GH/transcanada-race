@@ -1,0 +1,504 @@
+{
+  "schemaVersion": 1,
+  "reviewer": "Independent release audit agent /root/release_audit",
+  "reviewTimeUtc": "2026-12-07T21:30:39Z",
+  "reviewTimeSource": "clock.curr_time; CI timestamps are from the preserved workflow/report",
+  "verdict": "PRE-RELEASE; production driving FAIL; no mandatory criterion certified",
+  "binding": {
+    "testedCodeCommitC": "67ff4265085e81c3987c28d7c2c11e4c8f523c4b",
+    "testedCodeTree": "a2c90d7a3d6bfecfa9e8b6ad6937c4e20a54e15d",
+    "ciSourceDirty": false,
+    "buildHash": "e46a58b40d24240f1b50a63b00044ca080e3b7dd0dcc6a22fd6648df6f6b8166",
+    "evidenceCommitE": null,
+    "scope": "Historical exact-commit CI inspection. Current material/audio/profiler and other working-tree changes are not covered. This is not the final release evidence protocol or a candidate acceptance record."
+  },
+  "ci": {
+    "runId": "47921605396",
+    "jobId": "146985819595",
+    "runUrl": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47921605396",
+    "jobUrl": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47921605396/job/146985819595",
+    "conclusion": "failure",
+    "environment": "GitHub standard Ubuntu 24.04 hosted runner; Chromium 143.0.7499.4, Playwright 1.57.0, ANGLE SwiftShader software renderer; 1440x900 viewport",
+    "softwareGpu": true,
+    "workflowScope": "No deploy, paid runner, workflow cache or artifact-upload step; bounded evidence emitted to the job log. This audit did not inspect account billing.",
+    "reportStats": {
+      "startTime": "2026-12-07T21:22:03.323Z",
+      "duration": 52765.676,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    }
+  },
+  "checks": {
+    "typecheck": "passed",
+    "lint": "passed",
+    "vitest": {
+      "filesPassed": 24,
+      "testsPassed": 256,
+      "failed": 0,
+      "scope": "implementation tests, not art/route/game acceptance"
+    },
+    "productionBuild": "passed",
+    "staticBudget": "passed",
+    "registerStructure": "passed; not release acceptance",
+    "chromium": {
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "flaky": 0
+    },
+    "firefox": "NOT RUN",
+    "webkit": "NOT RUN",
+    "hardwareGpuBenchmark": "NOT RUN",
+    "longSessionSoak": "NOT RUN"
+  },
+  "tests": [
+    {
+      "title": "production bootstrap, ten cars, quality controls and source attribution",
+      "project": "chromium",
+      "status": "passed",
+      "durationMs": 29740,
+      "attachments": [
+        {
+          "name": "runtime-diagnostics",
+          "contentType": "application/json",
+          "embeddedBodyBytes": 6521,
+          "embeddedBodySha256": "f78c6498308a149c865d4b25632d9897f77466febb958f06733633b8423e03b9"
+        },
+        {
+          "name": "final-observed-state",
+          "contentType": "application/json",
+          "embeddedBodyBytes": 91366,
+          "embeddedBodySha256": "6f83a58e460f8393489c5f9b63373b8af0282c22e4d55f9fce28f31e5800703e"
+        }
+      ],
+      "finalObservation": {
+        "diagnostics": {
+          "release": "development-v0.1",
+          "mode": "menu",
+          "readyToDrive": false,
+          "errors": 0,
+          "clockSteps": 0,
+          "stalls": 0,
+          "simulationSeconds": 0,
+          "routeMetres": 7913.866240722993,
+          "fullRoute": false,
+          "worldHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+          "frameMs": {
+            "samples": 0,
+            "median": null,
+            "p95": null,
+            "p99": null
+          },
+          "audioNodes": 0,
+          "lastSaveS": 0,
+          "physicsPosition": {
+            "x": -2.1085585117220735,
+            "y": 0.51,
+            "z": 0.17730482972664516
+          },
+          "rivals": 15,
+          "traffic": 0
+        },
+        "renderer": {
+          "api": "WebGL 2",
+          "renderer": {
+            "vendor": "Google Inc. (Google)",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+            "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+          },
+          "width": 1080,
+          "height": 675,
+          "fps": 1.683983631679101,
+          "meshes": 1210,
+          "materials": 30,
+          "npcs": 0,
+          "aircraft": 0,
+          "activeMeshes": 75,
+          "drawCalls": 5096,
+          "scale": 0.75,
+          "trees": 300,
+          "reflectionSize": 64,
+          "particles": 0,
+          "rain": 0,
+          "warming": false
+        },
+        "traceSummary": {
+          "allSubmissionsCpuMs": {
+            "samples": 51,
+            "min": 3.1000000000058208,
+            "median": 6.100000000005821,
+            "max": 1065.3999999999942
+          },
+          "chaseSubmissionsCpuMs": {
+            "samples": 0
+          },
+          "chaseCompletionTimestampSpacingMs": {
+            "samples": 0
+          },
+          "last20ChaseSubmissionsCpuMs": {
+            "samples": 0
+          },
+          "last20ChaseCompletionTimestampSpacingMs": {
+            "samples": 0
+          },
+          "interpretation": "drawTrace includes menu, warmup and paused rendering. atMs is the CPU-side end of drawFrame, not a presentation timestamp or GPU fence. These are descriptive traces, not active-driving or GPU benchmark samples."
+        },
+        "vehicle": {
+          "definitionId": "kestrel-918",
+          "distanceM": 0,
+          "speedMps": 0,
+          "destroyed": false,
+          "elapsedS": 0,
+          "gear": 1,
+          "fuelPercent": null,
+          "energyPercent": null
+        },
+        "campaign": {
+          "elapsedS": 0,
+          "progressM": 0,
+          "paused": true,
+          "mode": "campaign",
+          "status": "racing"
+        }
+      }
+    },
+    {
+      "title": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+      "project": "chromium",
+      "status": "failed",
+      "durationMs": 18061,
+      "attachments": [
+        {
+          "name": "screenshot",
+          "contentType": "image/png",
+          "runnerPath": "/home/runner/work/transcanada-race/transcanada-race/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png",
+          "availableLocally": true
+        },
+        {
+          "name": "final-observed-state",
+          "contentType": "application/json",
+          "embeddedBodyBytes": 13612,
+          "embeddedBodySha256": "5abea846ce0b30f8cf13a73bb451dae2ff09ce690b792f6d8cdd2b4b97020248"
+        },
+        {
+          "name": "error-context",
+          "contentType": "text/markdown",
+          "runnerPath": "/home/runner/work/transcanada-race/transcanada-race/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md",
+          "availableLocally": true
+        },
+        {
+          "name": "trace",
+          "contentType": "application/zip",
+          "runnerPath": "/home/runner/work/transcanada-race/transcanada-race/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/trace.zip",
+          "availableLocally": false
+        }
+      ],
+      "finalObservation": {
+        "diagnostics": {
+          "release": "development-v0.1",
+          "mode": "paused",
+          "readyToDrive": false,
+          "errors": 0,
+          "clockSteps": 0,
+          "stalls": 1,
+          "simulationSeconds": 0,
+          "routeMetres": 7913.866240722993,
+          "fullRoute": false,
+          "worldHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+          "frameMs": {
+            "samples": 1,
+            "median": 950,
+            "p95": 950,
+            "p99": 950
+          },
+          "audioNodes": 14,
+          "lastSaveS": 0,
+          "physicsPosition": {
+            "x": -2.1085585117220735,
+            "y": 0.51,
+            "z": 0.17730482972664516
+          },
+          "rivals": 0,
+          "traffic": 0
+        },
+        "renderer": {
+          "api": "WebGL 2",
+          "renderer": {
+            "vendor": "Google Inc. (Google)",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+            "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+          },
+          "width": 864,
+          "height": 540,
+          "fps": 4.145879686571495,
+          "meshes": 1210,
+          "materials": 30,
+          "npcs": 0,
+          "aircraft": 0,
+          "activeMeshes": 88,
+          "drawCalls": 3884,
+          "scale": 0.6,
+          "trees": 150,
+          "reflectionSize": 32,
+          "particles": 0,
+          "rain": 0,
+          "warming": false
+        },
+        "traceSummary": {
+          "allSubmissionsCpuMs": {
+            "samples": 49,
+            "min": 2,
+            "median": 5.199999999982538,
+            "max": 51.10000000000582
+          },
+          "chaseSubmissionsCpuMs": {
+            "samples": 35,
+            "min": 2,
+            "median": 4.900000000023283,
+            "max": 42
+          },
+          "chaseCompletionTimestampSpacingMs": {
+            "samples": 34,
+            "min": 58.20000000001164,
+            "median": 241.65000000000873,
+            "max": 995.2999999999884
+          },
+          "last20ChaseSubmissionsCpuMs": {
+            "samples": 20,
+            "min": 2,
+            "median": 2.849999999991269,
+            "max": 8.200000000011642
+          },
+          "last20ChaseCompletionTimestampSpacingMs": {
+            "samples": 19,
+            "min": 103.60000000000582,
+            "median": 243.10000000000582,
+            "max": 408.20000000001164
+          },
+          "interpretation": "drawTrace includes menu, warmup and paused rendering. atMs is the CPU-side end of drawFrame, not a presentation timestamp or GPU fence. These are descriptive traces, not active-driving or GPU benchmark samples."
+        },
+        "vehicle": {
+          "definitionId": "atlas-v16",
+          "distanceM": 0,
+          "speedMps": 0,
+          "destroyed": false,
+          "elapsedS": 0,
+          "gear": 1,
+          "fuelPercent": null,
+          "energyPercent": null
+        },
+        "campaign": {
+          "elapsedS": 0,
+          "progressM": 0,
+          "paused": true,
+          "mode": "free-drive",
+          "status": "racing"
+        }
+      },
+      "errors": [
+        "Error: expect(received).toBeGreaterThan(expected)\n\nExpected: > 1\nReceived:   0\n\n  37 |  await page.keyboard.down('KeyW');await page.waitForTimeout(2200);await page.keyboard.up('KeyW');\n  38 |  await page.keyboard.down('KeyS');await page.waitForTimeout(1600);await page.keyboard.up('KeyS');\n> 39 |  const driven=await page.evaluate(()=>window.__tcr.snapshot());await page.screenshot({path:info.outputPath('03-driving.jpg'),type:'jpeg',quality:85});expect(driven.vehicle.distanceM).toBeGreaterThan(initial.vehicle.distanceM+1);expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS+1);\n     |                                                                                                                                                                                        ^\n  40 |  await page.getByRole('button',{name:/Pause/}).click();const paused=await page.evaluate(()=>window.__tcr.snapshot());\n  41 |  await page.waitForTimeout(500);expect((await page.evaluate(()=>window.__tcr.snapshot())).campaign.elapsedS).toBe(paused.campaign.elapsedS);\n  42 |  await page.getByRole('button',{name:'Photo mode',exact:true}).click();await page.screenshot({path:info.outputPath('04-photo.jpg'),type:'jpeg',quality:85});\n    at /home/runner/work/transcanada-race/transcanada-race/tests/browser/game.spec.ts:39:184"
+      ]
+    }
+  ],
+  "attachmentIdentityNote": "The raw report contains distinct final-observed-state attachments under both test results. A decoded flat filename can overwrite one with the other. This audit selects each attachment by its test title and verifies its original embedded-byte SHA-256. The downloaded trace.zip path is referenced but no local trace.zip is present or inspected.",
+  "confirmedFindings": [
+    {
+      "id": "CI67-F01",
+      "issue": "TCR-016",
+      "finding": "Driveability fails before any physical step. Final state has distance 0 m, elapsed 0 s, clockSteps 0, stalls 1 and safety-paused campaign. The >1 m distance assertion fails. Subsequent requested pause, photo, replay, save and reload assertions were not reached.",
+      "basis": [
+        "test-results/browser-report.json",
+        "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg",
+        "src/app/timing.ts at testedCodeCommitC"
+      ]
+    },
+    {
+      "id": "CI67-F02",
+      "issue": "TCR-020",
+      "finding": "The 950 ms frameMs sample is the interval since the preceding ordinary render and includes paused warmup. lastRender is not reset on resume; warmup draws bypass that timestamp. It is not an exact measurement of the elapsed value rejected by FixedClock.",
+      "basis": [
+        "src/app/game.ts at testedCodeCommitC",
+        "src/render/renderer.ts at testedCodeCommitC"
+      ]
+    },
+    {
+      "id": "CI67-F03",
+      "issue": "TCR-020",
+      "finding": "The reported drawCalls 5096 (bootstrap) and 3884 (drive) are cumulative PerfCounter.current values, not per-frame draw counts. The app does not instantiate SceneInstrumentation, which is where pinned Babylon normally calls _drawCalls.fetchNewFrame. beginFrame/endFrame alone do not reset this counter.",
+      "basis": [
+        "src/render/renderer.ts at testedCodeCommitC",
+        "pinned Babylon 9.38.1 engine and SceneInstrumentation source"
+      ]
+    },
+    {
+      "id": "CI67-F04",
+      "issue": "TCR-007",
+      "finding": "Independent inspection of 01-menu.jpg: vehicle is above the road and opaque, but its body/glazing remain a blocky unfinished approximation. Asphalt has strong directional bands/grooves, hills have conspicuous parallel bands and the shoulder is a large bright gray strip. This is failed finished-visual acceptance, not a cinematic-quality result.",
+      "basis": [
+        "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg"
+      ]
+    },
+    {
+      "id": "CI67-F05",
+      "finding": "Minimum still uses PBR road/ground/water and clear-coated player materials; lowered internal resolution and tree count alone do not remove that shader work. Source does not establish which layer causes measured delays.",
+      "basis": [
+        "src/render/renderer.ts at testedCodeCommitC",
+        "src/render/world.ts at testedCodeCommitC"
+      ]
+    },
+    {
+      "id": "CI67-F06",
+      "finding": "Auto quality discards samples above 250 ms. This prevents those severe slow frames from contributing to downscaling. It is an independent source observation, not the immediate cause of the test failure, which explicitly used Minimum.",
+      "basis": [
+        "src/render/quality.ts at testedCodeCommitC",
+        "tests/browser/game.spec.ts at testedCodeCommitC"
+      ]
+    }
+  ],
+  "inferencesAndUncertainty": [
+    "Zero physical steps excludes traction, energy depletion or vehicle integration as the immediate reason this run never moves. The clock rejects a post-resume scheduling interval before stepping. The exact rejected interval was not captured independently.",
+    "The final 20 chase draws have CPU submission median 2.85 ms but draw-completion timestamp spacing median 243.1 ms. Much of the delay lies outside measured drawFrame execution. Software WebGL/driver completion, compositor/scheduling and unmeasured update/UI work remain candidates; no specific GPU layer bottleneck is yet proven.",
+    "gl.finish in warmup can drain startup work but cannot guarantee later steady rendering fits the unchanged 250 ms clock-safety interval.",
+    "Short interaction-heavy engine FPS traces (1.684 Low menu; 4.146 Minimum after failure) are neither a steady-state benchmark nor representative hardware-GPU acceptance."
+  ],
+  "recommendations": [
+    "Measure paused exclusive three-frame baselines and one-layer removal variants with CPU submission and explicit WebGL completion timing, actual per-frame draw counters and active indices/meshes. Keep raw measurements and layer/quality/camera scope.",
+    "Instrument separately any remaining update/UI and presentation/scheduling costs if completion profiling does not explain the gap. Change cosmetic shader/material or rendering work only after measurement; preserve route/collision dimensions and physics.",
+    "Reset or separately seed presented-frame statistics at successful resume so warmup does not contaminate active-run timing. Preserve the FixedClock safety check and record its exact rejected interval in diagnostics.",
+    "Rerun the unchanged observable movement/time, pause, replay, photo and save/reload assertions on the next frozen clean build. Do not waive them for SwiftShader or substitute simulation-only tests.",
+    "Inspect new actual screenshots after material/geometry edits and run representative hardware GPU and long-session acceptance separately."
+  ],
+  "followupNotPartOfThisCi": {
+    "profileHelper": "src/render/profile-rendering.ts",
+    "helperStateTests": "tests/render-profile.test.ts",
+    "testsObserved": 9,
+    "verificationCommand": "npx vitest run tests/render-profile.test.ts && npx tsc --noEmit && npx eslint src/render/profile-rendering.ts tests/render-profile.test.ts",
+    "verificationExitCode": 0,
+    "scope": "Local orchestration and finally-restoration checks with real Babylon nodes/NullEngine and a stub WebGL fence. No browser completion timing or new criterion PASS. Integration and next exact-build CI remain pending.",
+    "sourceSha256": {
+      "src/render/profile-rendering.ts": "4b96186346e84d03ef6d794ee4a97cf1a81b7630f26f15649463ca77cb9c4b8f",
+      "tests/render-profile.test.ts": "7447bd25b856e732e0924f758de1e25591fa6b3536d35af900f576225adabca9"
+    },
+    "subsequentControllerReview": "evidence/render-profile-integration-audit.json"
+  },
+  "preservedPayloadVerification": [
+    {
+      "path": "dist/build-manifest.json",
+      "bytes": 32909,
+      "sha256": "f553a82b7691504b1adf8310948422adec4e42f1b29b924e99b5de5a86fa2377",
+      "embeddedPayloadMatchesManifestAndLocalBytes": true
+    },
+    {
+      "path": "test-results/.last-run.json",
+      "bytes": 96,
+      "sha256": "5cfed27dcd15ed6ae99a19f569aed1a5532cba1364e29a69fbc4de4896995de4",
+      "embeddedPayloadMatchesManifestAndLocalBytes": true
+    },
+    {
+      "path": "test-results/browser-report.json",
+      "bytes": 166055,
+      "sha256": "a1a5bbcf722926009c3514a6589aef85f48de70012c745712b78505384a98bb0",
+      "embeddedPayloadMatchesManifestAndLocalBytes": true
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg",
+      "bytes": 61189,
+      "sha256": "6a08e3b4e4871bcb0d3c715c517781fd7556b5f0930b04d13a0a60eea870c9b4",
+      "embeddedPayloadMatchesManifestAndLocalBytes": true
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md",
+      "bytes": 1776,
+      "sha256": "ec23e8d75b3b202cd1f192b1c4c336102aa13de95ea4149bfdc5517ba231186b",
+      "embeddedPayloadMatchesManifestAndLocalBytes": true
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png",
+      "bytes": 132980,
+      "sha256": "6589c59cc871a20b4e14c07829e1d5db12e715b7231e882491f60c1929cffa28",
+      "embeddedPayloadMatchesManifestAndLocalBytes": true
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg",
+      "bytes": 129010,
+      "sha256": "963a0a9dca0d8b1deb681b89088d396a385ba76e25ad711a6281839b7d82f436",
+      "embeddedPayloadMatchesManifestAndLocalBytes": true
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg",
+      "bytes": 89048,
+      "sha256": "2f5fbaab7b488db5997075c866426797d1a46467fd72398a8e6cdb08d3c2717d",
+      "embeddedPayloadMatchesManifestAndLocalBytes": true
+    }
+  ],
+  "artifactSha256": {
+    "evidence/ci-67ff426/dist/build-manifest.json": {
+      "bytes": 32909,
+      "sha256": "f553a82b7691504b1adf8310948422adec4e42f1b29b924e99b5de5a86fa2377"
+    },
+    "evidence/ci-67ff426/test-results/.last-run.json": {
+      "bytes": 96,
+      "sha256": "5cfed27dcd15ed6ae99a19f569aed1a5532cba1364e29a69fbc4de4896995de4"
+    },
+    "evidence/ci-67ff426/test-results/browser-report.json": {
+      "bytes": 166055,
+      "sha256": "a1a5bbcf722926009c3514a6589aef85f48de70012c745712b78505384a98bb0"
+    },
+    "evidence/ci-67ff426/test-results/final-observed-state.json": {
+      "bytes": 13613,
+      "sha256": "54729021f5e2c2a4b9a15a8abc811ccf7f6a5804f4fcb620a25d740a56d5f813"
+    },
+    "evidence/ci-67ff426/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg": {
+      "bytes": 61189,
+      "sha256": "6a08e3b4e4871bcb0d3c715c517781fd7556b5f0930b04d13a0a60eea870c9b4"
+    },
+    "evidence/ci-67ff426/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md": {
+      "bytes": 1776,
+      "sha256": "ec23e8d75b3b202cd1f192b1c4c336102aa13de95ea4149bfdc5517ba231186b"
+    },
+    "evidence/ci-67ff426/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png": {
+      "bytes": 132980,
+      "sha256": "6589c59cc871a20b4e14c07829e1d5db12e715b7231e882491f60c1929cffa28"
+    },
+    "evidence/ci-67ff426/test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg": {
+      "bytes": 129010,
+      "sha256": "963a0a9dca0d8b1deb681b89088d396a385ba76e25ad711a6281839b7d82f436"
+    },
+    "evidence/ci-67ff426/test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg": {
+      "bytes": 89048,
+      "sha256": "2f5fbaab7b488db5997075c866426797d1a46467fd72398a8e6cdb08d3c2717d"
+    },
+    "evidence/ci-67ff426/test-results/runtime-diagnostics.json": {
+      "bytes": 6522,
+      "sha256": "7034033fbf37c8b14494e8e9a15ce3ba8a0617c4b101f46bd20290cb5897c126"
+    },
+    "evidence/ci-67ff426/workflow-job.log": {
+      "bytes": 911872,
+      "sha256": "c190fec01b0b83e780a08cad6c75b598e2da27ac8ed243dca1693ce4bf76aa59"
+    }
+  },
+  "exactCommitSourceSha256": {
+    "src/app/game.ts": "3e1b1407ae69f020bf64a60593789f53eb80e0ad4453b05ba12b84e27a1850e3",
+    "src/app/timing.ts": "df25a0678699daf474fbc802ad79b0aa5128637af2143426eba3b41ab8cd7384",
+    "src/render/renderer.ts": "62eef8782f2713340195e8a9f3c0a5d1db3b0a784fcbaa6d0932ca494397f15f",
+    "src/render/world.ts": "d9c102bc9d87f93310b61cba31a7a3ef8ad092eae562b899311cfa800f05f4d0",
+    "src/render/quality.ts": "f55ce5ab604ba076bbe8093454387cd885b5293f1299890e896dcda39611f1cf",
+    "tests/browser/game.spec.ts": "50de10b369c7048bc8cb5e29f2643f75e52eac6b34c4a589255bdc83a2d513f4",
+    "playwright.config.ts": "87f5ee9343296a9327b4cda36fe66c86bc9eed5d2a8441730256cbfe05fff548",
+    ".github/workflows/verify.yml": "ae62c5504b75fcc2307e733dd80647d6f1f7f9d2cd4d2a63e1c5233b73913d31",
+    "package-lock.json": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211",
+    "src/render/car.ts": "77f457b44aa8fd72b1c4aa715005581fcd43dfe9ebf8b799d5965d0d2292f19d"
+  },
+  "pinnedEngineSourceSha256": {
+    "node_modules/@babylonjs/core/Engines/engine.pure.js": "1da929ad58afeef7f15200cd5c27609e22ed5d85dd25aab763f1067c11106608",
+    "node_modules/@babylonjs/core/Engines/abstractEngine.pure.js": "652aef1e10410c153041f3d6847ee37a4a8804d7e3694d8d44c03cbbc65a83e7",
+    "node_modules/@babylonjs/core/Engines/thinEngine.pure.js": "573cb03fc6b1d560646fa6426ae012f277713ba0afd285f50c947962487d74b2",
+    "node_modules/@babylonjs/core/Instrumentation/sceneInstrumentation.js": "a23ca05bd6c3dddf9466bc22ab73444ad55abca491ff799d93aff9779c078da6",
+    "node_modules/@babylonjs/core/Misc/perfCounter.js": "ba524c1a0be43625a6aa9d6f8d2bfcf6d2a6da41f42fcb94aada4ddc684b9aa9"
+  },
+  "mandatoryCriteriaPassedByThisAudit": [],
+  "issueClosures": [],
+  "ownerWaivers": []
+}

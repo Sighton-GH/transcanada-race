@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "reviewedAt": "2026-12-07T21:36:05.292004+00:00",
+  "reviewer": "Independent release audit agent /root/release_audit",
+  "scope": "Local working-tree development audit of paused rendering diagnostic orchestration. Real controller and clock with mocked renderer/audio; helper uses real Babylon nodes and NullEngine with a stub WebGL completion fence. No GPU timing, rendered visual acceptance or release certification.",
+  "baseCommit": "f23a3e3c348140aef4f74a56494539fd8983834c",
+  "worktreeClean": false,
+  "candidateAcceptance": false,
+  "regressionsAdded": {
+    "controllerCases": 14,
+    "helperCases": 9
+  },
+  "initialRun": {
+    "command": "npx vitest run tests/runtime-ui.test.ts tests/render-profile.test.ts",
+    "files": 2,
+    "totalTests": 45,
+    "passed": 43,
+    "failed": 2,
+    "exitCode": 1,
+    "sourceSnapshot": "Uncommitted integration before the two root-owned game.ts repairs. No full frozen pre-fix source snapshot is preserved; this result is development evidence only.",
+    "failures": [
+      {
+        "test": "blocks a pending raw key remap from reapplying settings under the profile lock",
+        "observed": "Expected settings equality; actual camera binding changed from KeyV to KeyZ during a pending profile. The capture-phase remap listener bypassed action/change locks and called applySettings."
+      },
+      {
+        "test": "refuses to begin profiling during the awaited transition into photo mode",
+        "observed": "Expected profileRendering rejection while audio.pause was pending, but promise resolved with the fixture profile. Mode remained paused until after the await, so the profile entry guard admitted it."
+      }
+    ]
+  },
+  "repairsByRoot": [
+    "Capture-phase remapping prevents/stops the key event during profileBusy and does not apply settings.",
+    "Photo logical mode changes before awaiting audio.pause, so a concurrent profile cannot enter.",
+    "Renderer defers ResizeObserver-driven resizing while profiling and applies the pending resize after restoration.",
+    "Game clears rendered-frame baselines on resume and excludes the unknown first interval and paused warmup; FixedClock records exact rejected intervals.",
+    "Per-frame draw counters reset at draw start; the helper resets before its own draws and tolerates the callback resetting again."
+  ],
+  "finalRun": {
+    "command": "npx vitest run tests/runtime-ui.test.ts tests/render-profile.test.ts && npx tsc --noEmit && npx eslint src/render/profile-rendering.ts tests/render-profile.test.ts tests/runtime-ui.test.ts && git diff --check",
+    "filesPassed": 2,
+    "totalTests": 46,
+    "passed": 46,
+    "failed": 0,
+    "exitCode": 0,
+    "note": "One additional exact-clock-stall diagnostic test was added after the initial 45-test run. Runtime/controller file has 37 tests; helper file has 9."
+  },
+  "verifiedBehavior": [
+    "Menu and paused profiles preserve the authoritative snapshot, settings and existing frame samples.",
+    "Resume/pause/camera/home/reset-settings/service actions, keyboard pause, quality/tuning/paint changes and frame ticks do not alter the measured game while the promise is pending.",
+    "Concurrent and invalid-state profiles reject before acquiring the renderer.",
+    "Successful completion, measurement failure and lifecycle interruption release profileBusy, clear future frame baselines and do not automatically resume the clock.",
+    "The 251 ms test interval is reported as elapsedMs 251, previousMs 1000, nowMs 1251 with zero physical steps; renderer frame samples remain zero.",
+    "Actual node-local enable state survives success and warmup/draw/fence/lock failures, including an enabled child below a disabled parent.",
+    "Road and sky groups are supported in addition to water/terrain/vegetation/car, and draw counters do not accumulate across measured frames."
+  ],
+  "limitations": [
+    "Renderer wrapper guards and queued resize were source-reviewed; the controller tests replace the renderer and do not prove actual device behavior.",
+    "Browser boot, completion measurements, runtime visuals and movement require the next exact-build Chromium CI run.",
+    "Representative GPU targets, full route and long-session soak remain open."
+  ],
+  "sourceSha256": {
+    "src/app/game.ts": "f432836d587d7fed4fc02bb407b73decda6ea7737d6d87699ded85ad2945d3fd",
+    "src/app/timing.ts": "ec009e680378d750beaa1860208406c6a959cfc983a9bd473e733046c19b9be3",
+    "src/render/renderer.ts": "6ba8f4cc501606d303fddfb303866b00d9d70b129519ca36954deefa241de999",
+    "src/render/profile-rendering.ts": "4b96186346e84d03ef6d794ee4a97cf1a81b7630f26f15649463ca77cb9c4b8f",
+    "tests/runtime-ui.test.ts": "37c6c33b9b653c7fc1729c1fdf12124e513dcd00cedbc36eda4aa04daf113236",
+    "tests/render-profile.test.ts": "7447bd25b856e732e0924f758de1e25591fa6b3536d35af900f576225adabca9"
+  },
+  "mandatoryCriteriaPassed": [],
+  "closedIssues": []
+}

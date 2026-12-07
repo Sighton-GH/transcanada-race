@@ -172,10 +172,21 @@
       "nextAction": "Repair terrain/road/car/camera geometry and inspect new actual frames and motion from the corrected exact build. Other art criteria remain open.",
       "rootCauseHypothesis": "Independent audit inspection of the 1440x900 Low/WebGL2 screenshot shows green terrain occupying the scene and car body hidden below it; no complete drivable scene is visible.",
       "evidence": [
-        "docs/AUDIT-2026-12-07.md"
+        "docs/AUDIT-2026-12-07.md",
+        "evidence/ci-67ff426/inspection-or-audit.json"
       ],
       "ownerWaiver": null,
-      "closureChecks": []
+      "closureChecks": [],
+      "observations": [
+        {
+          "observedAt": "2026-12-07T21:30:39Z",
+          "sourceSha": "67ff4265085e81c3987c28d7c2c11e4c8f523c4b",
+          "sourceWorktreeClean": true,
+          "actual": "Independent actual 01-menu.jpg inspection confirms the car is now opaque and above the road. Finished visuals still fail: blocky vehicle body/glazing, strongly banded/grooved road, parallel bands across hills, and a large bright gray shoulder. 03-driving.jpg shows only the safety-pause dialog.",
+          "interpretation": "This is a scoped visual observation of the historical Low-menu capture, not an all-presets or all-region inspection. Repairs remain subject to new rendered evidence; no issue or criterion is closed.",
+          "evidence": "evidence/ci-67ff426/inspection-or-audit.json"
+        }
+      ]
     },
     {
       "id": "TCR-008",
@@ -396,10 +407,22 @@
       "nextAction": "Repair rendering/startup pacing and production drive flow, then rerun unchanged observable movement and lifecycle assertions. Do not remove safety pause or manufacture movement.",
       "rootCauseHypothesis": "Reported vehicle distance delta is 0 rather than >1 m. Error context shows safety pause after rendering interruption; later save/replay/photo checks in that test were not reached.",
       "evidence": [
-        "docs/AUDIT-2026-12-07.md"
+        "docs/AUDIT-2026-12-07.md",
+        "evidence/ci-67ff426/inspection-or-audit.json"
       ],
       "ownerWaiver": null,
-      "closureChecks": []
+      "closureChecks": [],
+      "observations": [
+        {
+          "observedAt": "2026-12-07T21:30:39Z",
+          "sourceSha": "67ff4265085e81c3987c28d7c2c11e4c8f523c4b",
+          "sourceWorktreeClean": true,
+          "buildHash": "e46a58b40d24240f1b50a63b00044ca080e3b7dd0dcc6a22fd6648df6f6b8166",
+          "actual": "CI run 47921605396/job 146985819595: 256 tests across 24 files and browser bootstrap pass, but production driving fails the >1 m distance assertion with distance 0 m, physical steps 0, elapsed time 0 s and one safety pause. Later pause/photo/replay/save/reload assertions are not reached.",
+          "interpretation": "The immediate failure occurs before physics. The precise cost outside the measured draw body is not isolated; completion, browser scheduling/compositor and unmeasured update/UI work remain candidates. No acceptance or stall limit was relaxed.",
+          "evidence": "evidence/ci-67ff426/inspection-or-audit.json"
+        }
+      ]
     },
     {
       "id": "TCR-017",
@@ -492,10 +515,22 @@
       "nextAction": "Rerun production Chromium and available WebGPU after committing the repair; verify actual movement, frame lifecycle and truthful frame statistics without disabling the stall safety pause.",
       "rootCauseHypothesis": "Manual scene rendering skipped the normal engine lifecycle and diagnostics sampled requestAnimationFrame intervals rather than intervals between actual capped renders.",
       "evidence": [
-        "docs/AUDIT-2026-12-07.md"
+        "docs/AUDIT-2026-12-07.md",
+        "evidence/ci-67ff426/inspection-or-audit.json"
       ],
       "ownerWaiver": null,
-      "closureChecks": []
+      "closureChecks": [],
+      "observations": [
+        {
+          "observedAt": "2026-12-07T21:30:39Z",
+          "sourceSha": "67ff4265085e81c3987c28d7c2c11e4c8f523c4b",
+          "sourceWorktreeClean": true,
+          "buildHash": "e46a58b40d24240f1b50a63b00044ca080e3b7dd0dcc6a22fd6648df6f6b8166",
+          "actual": "Normal engine frame lifecycle is present in the tested source, but the drive still fails. The 950 ms rendered-interval sample includes paused warmup because lastRender is not reset on resume. Diagnostics drawCalls 5096/3884 are cumulative: beginFrame/endFrame do not reset Babylon _drawCalls, and the app has no SceneInstrumentation reset.",
+          "interpretation": "Corrected source now needs per-frame counter and resume-timing repair plus exact-build browser verification. CPU draw timing and asynchronous frame spacing do not independently measure GPU completion. No issue closure or full device/performance acceptance is justified.",
+          "evidence": "evidence/ci-67ff426/inspection-or-audit.json"
+        }
+      ]
     }
   ]
 }

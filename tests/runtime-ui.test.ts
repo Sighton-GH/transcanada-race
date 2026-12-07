@@ -13,6 +13,7 @@ import { encodeSave, decodeSave } from '../src/storage/save';
 import type { GameSnapshot } from '../src/storage/save';
 import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
+import type { FixedClock } from '../src/app/timing';
 const mocks=vi.hoisted(()=>({createRenderer:vi.fn(),audioUnlock:vi.fn(async():Promise<void>=>undefined),audioPause:vi.fn(async():Promise<void>=>undefined)}));
 vi.mock('../src/render/renderer',()=>({GameRenderer:{create:mocks.createRenderer}}));
 vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;update=vi.fn();playUI=vi.fn();diagnostics=vi.fn(()=>({nodes:0,spatialIds:[],state:'locked',running:false,muted:false}));updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
@@ -23,7 +24,7 @@ function routeFixture(){
  return new WorldRoute({schemaVersion:1,id:'synthetic-controller-fixture',title:'Synthetic controller fixture',fullRouteComplete:false,elevationStatus:'fixture',sourceIds:['fixture'],origin,points});
 }
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
-function rendererStub(){return {warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),api:'DOM unit fixture',cameraMode:'chase'};}
+function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
  const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
@@ -138,6 +139,82 @@ describe('lifecycle and reachable interactions',()=>{
   await h.call('action','station-service');expect(h.game.vehicle.service.mode).toBe('stationary');expect(h.game.vehicle.service.phase).toBe('requested');
  });
 });
+describe('paused diagnostic integration without GPU acceptance',()=>{
+ function deferredProfile(h:ReturnType<typeof runtime>){
+  let release:()=>void=()=>undefined,reject:(error:Error)=>void=()=>undefined;
+  const wait=new Promise<void>((resolve,rejectPromise)=>{release=resolve;reject=rejectPromise;});
+  h.renderer.profile.mockImplementationOnce(async check=>{check();await wait;check();return {fixtureProfile:true};});
+  return {release,reject};
+ }
+ for(const mode of ['menu','paused'] as const)it(`preserves the authoritative ${mode} snapshot and blocks resume/settings/ticks during profiling`,async()=>{
+  const h=runtime();h.set('mode',mode);h.set('running',true);h.set('lastFrame',500);h.set('lastRender',500);h.set('metrics',[16,17]);
+  vi.spyOn(globalThis,'requestAnimationFrame').mockReturnValue(123);
+  const clock=h.get('clock') as FixedClock,resume=vi.spyOn(clock,'resume'),advance=vi.spyOn(clock,'advance');
+  const before=h.call<GameSnapshot<VehicleState>>('snapshot'),settings=structuredClone(h.game.settings),gate=deferredProfile(h);
+  const pending=h.game.profileRendering();expect(h.get('profileBusy')).toBe(true);
+  await expect(h.game.profileRendering()).rejects.toThrow(/Pause the game/);expect(h.renderer.profile).toHaveBeenCalledOnce();
+  for(const action of ['resume','pause','camera','home','reset-settings','service'])await h.call('action',action);
+  await h.call('keyAction','pause');
+  const quality=document.createElement('select');quality.dataset.setting='quality';quality.innerHTML='<option>Minimum</option>';quality.value='Minimum';
+  await h.call('change',{target:quality});
+  const tune=document.createElement('input');tune.dataset.tune='brakeBiasFront';tune.value='.2';await h.call('change',{target:tune});
+  const paint=document.createElement('input');paint.dataset.cosmetic='paint';paint.value='#ff0011';await h.call('change',{target:paint});
+  h.call<void>('tick',1000);h.call<void>('tick',1500);
+  expect(h.game.settings).toEqual(settings);expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);
+  expect(advance).not.toHaveBeenCalled();expect(resume).not.toHaveBeenCalled();expect(h.game.physics.step).not.toHaveBeenCalled();
+  expect(h.renderer.update).not.toHaveBeenCalled();expect(h.renderer.render).not.toHaveBeenCalled();expect(h.renderer.setQuality).not.toHaveBeenCalled();expect(h.renderer.setCamera).not.toHaveBeenCalled();expect(mocks.audioUnlock).not.toHaveBeenCalled();
+  expect(h.get('metrics')).toEqual([16,17]);expect(h.get('mode')).toBe(mode);expect(clock.stalls).toBe(0);
+  gate.release();await expect(pending).resolves.toEqual({fixtureProfile:true});
+  expect(h.get('profileBusy')).toBe(false);expect(h.get('lastFrame')).toBe(0);expect(h.get('lastRender')).toBe(0);
+  expect(clock.paused).toBe(true);expect(resume).not.toHaveBeenCalled();expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);
+  await expect(h.game.profileRendering()).resolves.toEqual({fixtureProfile:true});h.set('running',false);
+ });
+ it('releases the lock after a measurement error without resuming the clock or changing the save',async()=>{
+  const h=runtime(),clock=h.get('clock') as FixedClock,resume=vi.spyOn(clock,'resume'),before=h.call<GameSnapshot<VehicleState>>('snapshot'),gate=deferredProfile(h);
+  h.set('lastFrame',500);h.set('lastRender',500);const pending=h.game.profileRendering();const rejected=expect(pending).rejects.toThrow('completion probe failed');
+  gate.reject(new Error('completion probe failed'));await rejected;
+  expect(h.get('profileBusy')).toBe(false);expect(h.get('lastFrame')).toBe(0);expect(h.get('lastRender')).toBe(0);
+  expect(clock.paused).toBe(true);expect(resume).not.toHaveBeenCalled();expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);
+  await expect(h.game.profileRendering()).resolves.toEqual({fixtureProfile:true});
+ });
+ it('cancels a stale measurement after a lifecycle interruption and remains paused',async()=>{
+  const h=runtime(),clock=h.get('clock') as FixedClock,resume=vi.spyOn(clock,'resume'),gate=deferredProfile(h);
+  const pending=h.game.profileRendering();const rejected=expect(pending).rejects.toThrow(/interrupted/);
+  h.game.pause('Graphics device interrupted');gate.release();await rejected;
+  expect(h.get('profileBusy')).toBe(false);expect(h.get('mode')).toBe('paused');expect(h.game.campaign.paused).toBe(true);expect(clock.paused).toBe(true);expect(resume).not.toHaveBeenCalled();
+ });
+ it('reports the exact rejected clock interval independently of rendered-frame metrics',()=>{
+  const h=runtime(),clock=h.get('clock') as FixedClock;h.set('mode','driving');h.game.campaign.paused=false;
+  clock.resume();clock.advance(1000);clock.advance(1251);
+  expect(h.game.diagnostics()).toMatchObject({mode:'paused',readyToDrive:false,clockSteps:0,stalls:1,lastStall:{elapsedMs:251,previousMs:1000,nowMs:1251},simulationSeconds:0,frameMs:{samples:0}});
+  expect(h.game.campaign.paused).toBe(true);expect(clock.paused).toBe(true);expect(h.game.physics.step).not.toHaveBeenCalled();
+ });
+ for(const invalid of ['not-ready','transition','driving','photo','replay','clock-running','campaign-running'] as const)it(`rejects profiling while ${invalid} before acquiring the renderer`,async()=>{
+  const h=runtime(),clock=h.get('clock') as FixedClock;
+  if(invalid==='not-ready')h.set('ready',false);
+  else if(invalid==='transition')h.set('transitionBusy',true);
+  else if(invalid==='clock-running')clock.resume();
+  else if(invalid==='campaign-running')h.game.campaign.paused=false;
+  else h.set('mode',invalid);
+  const paused=clock.paused;await expect(h.game.profileRendering()).rejects.toThrow(/Pause the game/);
+  expect(h.renderer.profile).not.toHaveBeenCalled();expect(h.get('profileBusy')).toBe(false);expect(clock.paused).toBe(paused);
+ });
+ it('blocks a pending raw key remap from reapplying settings under the profile lock',async()=>{
+  const h=runtime();await h.call('action','remap','camera');const before=structuredClone(h.game.settings),gate=deferredProfile(h);
+  const pending=h.game.profileRendering();
+  document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyZ',bubbles:true,cancelable:true}));
+  try{expect(h.game.settings).toEqual(before);expect(h.renderer.setQuality).not.toHaveBeenCalled();}
+  finally{gate.release();await pending;}
+ });
+ it('refuses to begin profiling during the awaited transition into photo mode',async()=>{
+  const h=runtime();let release:()=>void=()=>undefined;mocks.audioPause.mockImplementationOnce(()=>new Promise<void>(resolve=>{release=resolve;}));
+  const entering=h.call('action','photo');
+  try{await expect(h.game.profileRendering()).rejects.toThrow(/Pause the game/);expect(h.renderer.profile).not.toHaveBeenCalled();}
+  finally{release();await entering;}
+  expect(h.get('mode')).toBe('photo');expect(h.get('profileBusy')).toBe(false);expect((h.get('clock') as FixedClock).paused).toBe(true);
+ });
+});
+
 describe('menu DOM behavior',()=>{
  it('shows disabled recovery controls honestly and restores focus/inert state after a modal',()=>{
   const ui=new GameUI(vi.fn());const trigger=document.querySelector<HTMLButtonElement>('[data-action="settings"]')!;trigger.focus();

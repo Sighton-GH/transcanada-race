@@ -15,36 +15,35 @@ import {buildRoadGeometry} from '../world/road-surface';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSurface,visualIndices} from './mesh-geometry';
+import {scannedSurface,groundUvMetres} from './surface-materials';
 export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;}
 export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadMesh:Mesh;water:Mesh;trees:Mesh[];setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
 function seedRandom(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
-function texture(scene:Scene,name:string,base:[number,number,number],spread:number,size=256){const t=new DynamicTexture(name,{width:size,height:size},scene,true),ctx=t.getContext() as CanvasRenderingContext2D,im=ctx.createImageData(size,size),random=seedRandom(1845);for(let i=0;i<size*size;i++){const n=(random()-0.5)*spread;im.data[i*4]=base[0]+n;im.data[i*4+1]=base[1]+n;im.data[i*4+2]=base[2]+n;im.data[i*4+3]=255;}ctx.putImageData(im,0,0);t.update();t.uScale=24;t.vScale=24;t.anisotropicFilteringLevel=8;return t;}
 export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,profile:QualityProfile):WorldVisual {
  const root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:DynamicTexture[]=[],trees:Mesh[]=[];
- const asphalt=new PBRMaterial('asphalt',scene);asphalt.albedoColor=new Color3(0.4,0.42,0.43);asphalt.roughness=0.9;asphalt.metallic=0;asphalt.albedoTexture=texture(scene,'asphalt-grain',[115,118,121],34);(asphalt.albedoTexture as DynamicTexture).uScale=1;(asphalt.albedoTexture as DynamicTexture).vScale=1;materials.push(asphalt);textures.push(asphalt.albedoTexture as DynamicTexture);
- const ground=new PBRMaterial('coastal-earth',scene);ground.albedoColor=new Color3(0.56,0.62,0.44);ground.roughness=1;ground.metallic=0;ground.albedoTexture=texture(scene,'rock-and-grass',[116,126,99],70);materials.push(ground);textures.push(ground.albedoTexture as DynamicTexture);
- const shoulder=new PBRMaterial('gravel',scene);shoulder.albedoColor=new Color3(0.32,0.34,0.31);shoulder.roughness=1;shoulder.metallic=0;materials.push(shoulder);
+ const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1);
+ const scanned=[asphaltSurface,groundSurface,shoulderSurface],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
  const white=new StandardMaterial('reflective-white',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
  const yellow=new StandardMaterial('yellow-centreline',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
- const groundGeometry=buildGroundGeometry(terrainGrid,samples),{positions:spos,indices:sidx,uvs:suv}=groundGeometry.shoulder;
+ const groundGeometry=buildGroundGeometry(terrainGrid,samples),{positions:spos,indices:sidx}=groundGeometry.shoulder;
  const roadSurface={positions:new Float32Array(rpos),indices:new Uint32Array(ridx)};
  const groundSampler=new SurfaceSampler([groundGeometry.surface,roadSurface]);
  const roadMesh=makeMesh(scene,'source-backed-road',rpos,ridx,ruv);roadMesh.parent=root;roadMesh.material=asphalt;
- const shoulders=makeMesh(scene,'road-shoulders',spos,sidx,suv);shoulders.parent=root;shoulders.material=shoulder;
+ const shoulders=makeMesh(scene,'road-shoulders',spos,sidx,groundUvMetres(spos));shoulders.parent=root;shoulders.material=shoulder;
  const {positions:terrainPos,indices:tidx,uvs:tuv,colors}=groundGeometry.terrain;
  for(const chunk of partitionSurface(terrainPos,tidx,tuv,colors)){
   const land=new Mesh('source-terrain-'+chunk.key,scene),data=new VertexData();
   data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
-  data.applyToMesh(land);land.parent=root;land.material=ground;land.receiveShadows=true;
+  data.applyToMesh(land);land.parent=root;land.material=ground;land.receiveShadows=true;land.useVertexColors=false;
  }
  // Essential road markings have the same size and geometry on every quality preset.
  function ribbon(offset:(width:number)=>number,mat:StandardMaterial,dashed:boolean){const pos:number[]=[],idx:number[]=[],uv:number[]=[];for(let s=0;s<route.length;s+=dashed?12:8){const len=Math.min(dashed?4.5:8,route.length-s),a=route.sample(s),b=route.sample(s+len);const n=pos.length/3;for(const p of [a,b])for(const side of [-1,1]){const o=offset(p.width)+side*0.075;pos.push(p.x+Math.cos(p.heading)*o,p.y+0.135,p.z-Math.sin(p.heading)*o);uv.push(side,0);}idx.push(n,n+2,n+1,n+1,n+2,n+3);}const mesh=makeMesh(scene,'road-marking',pos,idx,uv);mesh.material=mat;mesh.parent=root;}
  ribbon(()=>-0.15,yellow,false);ribbon(()=>0.15,yellow,false);ribbon(w=>-w/2+0.3,white,false);ribbon(w=>w/2-0.3,white,false);if(samples.some(p=>p.width>11)){ribbon(w=>-w/4,white,true);ribbon(w=>w/4,white,true);}
- const wm=new PBRMaterial('moving-coastal-water',scene);wm.albedoColor=new Color3(0.09,0.24,0.29);wm.metallic=0.5;wm.roughness=0.19;wm.alpha=0.93;materials.push(wm);
+ const wm=new PBRMaterial('moving-coastal-water',scene);wm.albedoColor=new Color3(0.025,0.12,0.145);wm.metallic=0;wm.indexOfRefraction=1.333;wm.roughness=0.19;wm.alpha=1;materials.push(wm);
  const water=MeshBuilder.CreateGround('Howe-Sound',{width:24000,height:24000,subdivisions:64,updatable:true},scene);water.position.set(0,terrainGrid.waterLevelLocal,0);water.parent=root;water.material=wm;water.receiveShadows=true;
  const waterPositions=water.getVerticesData('position')!,waterNormals=water.getVerticesData('normal')!;
  const ripple=new DynamicTexture('wind-driven-water-normal',{width:256,height:256},scene,true);textures.push(ripple);const rc=ripple.getContext() as CanvasRenderingContext2D,ri=rc.createImageData(256,256);
@@ -61,7 +60,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   trunkMatrices.push(...Matrix.Compose(new Vector3(size,size,size),Quaternion.Identity(),new Vector3(x,y+10*size,z)).asArray());
  }
  if(leafMatrices.length)foliage.thinInstanceSetBuffer('matrix',new Float32Array(leafMatrices),16);if(trunkMatrices.length)trunk.thinInstanceSetBuffer('matrix',new Float32Array(trunkMatrices),16);trees.push(foliage,trunk);
- const setQuality=(next:QualityProfile)=>{const count=Math.min(next.trees,trunkMatrices.length/16);foliage.thinInstanceCount=count*3;trunk.thinInstanceCount=count;return count;};setQuality(profile);
+ const setQuality=(next:QualityProfile)=>{const count=Math.min(next.trees,trunkMatrices.length/16);foliage.thinInstanceCount=count*3;trunk.thinInstanceCount=count;for(const surface of scanned)surface.setDetail(next.shadows>0,next.shadows>=1024?8:2);return count;};setQuality(profile);
  // Road signs are authored placement estimates, clearly separate from surveyed geometry.
  function sign(s:number,text:string){const p=route.sample(s),side=p.width/2+3,x=p.x+Math.cos(p.heading)*side,z=p.z-Math.sin(p.heading)*side,y=groundSampler.sampleHeight(x,z);if(y===undefined)return;const post=MeshBuilder.CreateCylinder('sign-post',{height:3.5,diameter:0.09,tessellation:8},scene);post.position.set(x,y+1.75,z);post.parent=root;post.material=bark;
   const st=new DynamicTexture('highway-sign',{width:1024,height:512},scene,true);textures.push(st);const c=st.getContext();c.fillStyle='#155c46';c.fillRect(0,0,1024,512);c.strokeStyle='#e6ede5';c.lineWidth=12;c.strokeRect(15,15,994,482);c.fillStyle='#ffffff';c.font='bold 70px sans-serif';const parts=text.split('|');parts.forEach((line,i)=>c.fillText(line,65,135+i*110));st.update();const sm=new StandardMaterial('sign-text',scene);sm.diffuseTexture=st;sm.specularColor=Color3.Black();materials.push(sm);const board=MeshBuilder.CreatePlane('road-sign',{width:3.5,height:1.75},scene);board.position.copyFrom(post.position);board.position.y+=1;board.rotation.y=p.heading+Math.PI;board.material=sm;board.parent=root;}
@@ -87,6 +86,6 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  let lastWaterFrame=-1;
  return {root,road:roadSurface,terrain:groundGeometry.surface,roadMesh,water,trees,setQuality,update:(time,wetness,season)=>{
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
-  ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=.9-wetness*.5;asphalt.albedoColor.set(.4-wetness*.1,.42-wetness*.1,.43-wetness*.1);ground.albedoColor=season==='winter'?new Color3(.88,.9,.9):season==='autumn'?new Color3(.64,.57,.36):new Color3(.56,.62,.44);
- },dispose:()=>{root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}};
+  ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);ground.albedoColor=season==='winter'?new Color3(.85,.88,.9):season==='autumn'?new Color3(1,.93,.82):Color3.White();
+ },dispose:()=>{root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
 }
