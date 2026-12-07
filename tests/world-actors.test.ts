@@ -1,0 +1,167 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { cpus } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { PhysicsWorld } from '../src/app/physics-world';
+import { PhysicalAgentCoordinator } from '../src/ai/physical-agents';
+import type { PhysicalAgentContext } from '../src/ai/physical-agents';
+import { WorldActorManager, createWorldActors, validateWorldActors } from '../src/ai/world-actors';
+import type { WorldGroundActor } from '../src/ai/world-actors';
+import { createHelicopter, stepHelicopter, HELICOPTER_LIMITS } from '../src/ai/helicopter';
+import { createCampaign, stepCampaign } from '../src/race/campaign';
+import { ReplayRecorder, sampleReplay, importReplay } from '../src/race/replay';
+import { createWeather } from '../src/race/weather';
+import { trySpawnTraffic, DEFAULT_TRAFFIC_LANES } from '../src/ai/traffic';
+import { createVehicleState, getVehicleDefinition, VEHICLE_FIXED_DT, VEHICLES } from '../src/vehicles';
+import type { VehicleState } from '../src/vehicles';
+import { LocalFrame, geodesicDistance } from '../src/world/geodesy';
+import { WorldRoute } from '../src/world/route';
+import type { RouteCoordinate } from '../src/world/route';
+import { decodeSave, encodeSave } from '../src/storage/save';
+import type { GameSnapshot } from '../src/storage/save';
+// Closed synthetic geometry only. No real Canadian coverage or browser-visual acceptance is claimed.
+const flat={positions:new Float32Array([-1000,0,-1000,1000,0,-1000,-1000,0,7000,1000,0,7000]),indices:new Uint32Array([0,2,1,1,2,3])};
+const owned:PhysicsWorld[]=[];afterEach(()=>{owned.splice(0).forEach(world=>world.dispose());});
+function fixtureRoute():WorldRoute{
+ const origin={lat:49.3,lon:-123.1,height:0},frame=new LocalFrame(origin),points:RouteCoordinate[]=[];let chainage=0;
+ for(let z=0;z<=6000;z+=20){const geo=frame.toGlobal({x:0,y:0,z});if(points.length)chainage+=geodesicDistance(points.at(-1)!,geo);points.push({...geo,chainage,width:8,sourceId:'synthetic-world-actor-fixture'});}
+ return new WorldRoute({schemaVersion:1,id:'synthetic-world-actor-fixture',title:'Closed actor test fixture',fullRouteComplete:false,elevationStatus:'synthetic flat',sourceIds:['fixture'],origin,points});
+}
+function actorFixture(route:WorldRoute,id:string,model:WorldGroundActor['model'],progressM:number,direction:1|-1=1):WorldGroundActor{
+ const carId=model.startsWith('police-')?model:`traffic-${model}`,definition=getVehicleDefinition(carId),sample=route.sample(progressM),offset=direction*1.8;
+ const vehicle=createVehicleState(carId,{x:sample.x+offset,y:sample.y+definition.cogHeightM+.12,z:sample.z});vehicle.heading=direction>0?0:Math.PI;vehicle.rotation={x:0,y:Math.sin(vehicle.heading/2),z:0,w:Math.cos(vehicle.heading/2)};
+ return{id,kind:model.startsWith('police-')?'police':'civilian',model,vehicle,progressM,direction,lane:direction>0?0:1,laneOffsetM:offset,targetSpeedMps:25,initialTargetSpeedMps:25,active:true,headwayS:1.8,maxAccelerationMps2:2,transportFarPose:false,status:model.startsWith('police-')?'responding':'cruising',bornS:0,emergencyLights:model.startsWith('police-'),lightPhaseS:0,damageRecorded:0,lastImpactS:0,history:[]};
+}
+async function setup(campaignMode=false,budget=31){
+ const route=fixtureRoute(),sample=route.sample(2000),vehicle=createVehicleState('atlas-v16',{x:sample.x+1.8,y:sample.y+.51,z:sample.z});
+ const campaign=createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(car=>car.id),seed:77,mode:campaignMode?'campaign':'free-drive'});campaign.progressM=2000;campaign.validatedProgressM=2000;campaign.traffic.density=0;
+ for(const rival of campaign.rivals)rival.releaseS=100_000;
+ const physics=await PhysicsWorld.create(flat,null,vehicle);owned.push(physics);
+ const coordinator=new PhysicalAgentCoordinator(physics,route,{maxActors:budget,maxPromotionsPerTick:Math.min(2,budget)});
+ const manager=new WorldActorManager(coordinator,route,{terrainHeightAt:()=>0});
+ const context:PhysicalAgentContext={playerProgressM:2000,elapsedS:0,routeMetadata:{id:route.id,hash:'fixture',lengthM:route.length,availableLengthM:route.length,complete:false,progressIsContinuous:true,roadSpeedMps:25},environment:{grip:1}};
+ return{route,campaign,physics,coordinator,manager,context};
+}
+function tick(f:Awaited<ReturnType<typeof setup>>){
+ const {campaign,context,manager,coordinator,physics}=f;context.playerProgressM=campaign.progressM;context.elapsedS=campaign.elapsedS;
+ manager.beforePhysics(campaign,context);coordinator.prepare(campaign.rivals,context);physics.step({throttle:0,brake:1,steer:0});coordinator.finish(campaign.rivals,context);manager.afterPhysics(campaign,context,VEHICLE_FIXED_DT);
+ const projection=f.route.project(physics.state.position.x,physics.state.position.z,campaign.progressM,100);
+ stepCampaign(campaign,VEHICLE_FIXED_DT,{progressM:projection.chainage,speedMps:physics.state.speedMps,distanceDeltaM:0,onRoad:true,nearbyPursuers:manager.nearbyPursuers,raceIncident:manager.observedRaceIncident},{...context.routeMetadata,physicalRivalIds:coordinator.physicalRivalIds,managedTrafficIds:manager.managedTrafficIds});coordinator.synchronizeFar(campaign.rivals);
+}
+describe('actual Rapier civilian and fictional pursuit actors',()=>{
+ it('converts an out-of-view civilian once and advances its real body/resources exactly once per tick',async()=>{
+  const f=await setup(),traffic=trySpawnTraffic(f.campaign.traffic,DEFAULT_TRAFFIC_LANES[0]!,2850,{playerProgressM:2000,routeLengthM:f.route.length,availableLengthM:f.route.length})!;
+  traffic.speedMps=5;traffic.desiredSpeedMps=20;
+  for(let i=0;i<240;i++)tick(f);
+  const actor=f.campaign.worldActors!.ground.find(item=>item.id===traffic.id)!;
+  expect(actor.vehicle.definitionId).toBe(`traffic-${traffic.kind}`);expect(actor.vehicle.elapsedS).toBeCloseTo(2,8);expect(actor.vehicle.fuelUsedL).toBeGreaterThan(0);
+  expect(actor.progressM).toBeGreaterThan(2860);expect(traffic.progressM).toBe(actor.progressM);expect(f.manager.scene.ground.get(actor.id)?.vehicle).toBe(f.coordinator.states.get(actor.id));
+  const body=f.coordinator.getPhysicalActor(actor.id)!.body,move=vi.spyOn(body,'setTranslation'),rotate=vi.spyOn(body,'setRotation');
+  for(let i=0;i<60;i++)tick(f);expect(move).not.toHaveBeenCalled();expect(rotate).not.toHaveBeenCalled();
+ });
+ it('drives an oncoming civilian in its actual lane direction',async()=>{
+  const f=await setup(),traffic=trySpawnTraffic(f.campaign.traffic,DEFAULT_TRAFFIC_LANES[1]!,2850,{playerProgressM:2000,routeLengthM:f.route.length,availableLengthM:f.route.length})!;traffic.speedMps=10;
+  for(let i=0;i<120;i++)tick(f);const actor=f.campaign.worldActors!.ground[0]!;
+  expect(actor.direction).toBe(-1);expect(actor.progressM).toBeLessThan(2842);expect(actor.vehicle.position.x).toBeLessThan(0);expect(Math.abs(actor.vehicle.heading)).toBeCloseTo(Math.PI,1);
+ });
+ it('preserves resources, history and continuous world pose through actual near/far/near migration',async()=>{
+  const f=await setup();f.campaign.worldActors=createWorldActors(77);const actor=actorFixture(f.route,'traffic-44','sedan',2050);f.campaign.worldActors.ground.push(actor);
+  for(let i=0;i<240;i++)tick(f);expect(f.coordinator.states.has(actor.id)).toBe(true);const before=structuredClone(actor);
+  const distant=createVehicleState('atlas-v16',{x:1.8,y:.51,z:0});distant.elapsedS=f.physics.state.elapsedS;f.physics.setVehicle(distant);f.campaign.progressM=0;f.campaign.validatedProgressM=0;
+  tick(f);expect(f.coordinator.states.has(actor.id)).toBe(false);expect(f.manager.scene.ground.has(actor.id)).toBe(false);
+  expect(actor.vehicle.elapsedS).toBeCloseTo(before.vehicle.elapsedS+VEHICLE_FIXED_DT,8);expect(Math.hypot(actor.vehicle.position.x-before.vehicle.position.x,actor.vehicle.position.z-before.vehicle.position.z)).toBeLessThan(1);
+  for(let i=0;i<120;i++)tick(f);const far=structuredClone(actor);
+  const nearby=createVehicleState('atlas-v16',{x:1.8,y:.51,z:actor.vehicle.position.z-100});nearby.elapsedS=f.physics.state.elapsedS;f.physics.setVehicle(nearby);f.campaign.progressM=actor.progressM-100;f.campaign.validatedProgressM=f.campaign.progressM;
+  tick(f);expect(f.coordinator.states.has(actor.id)).toBe(true);expect(actor.vehicle.elapsedS).toBeCloseTo(far.vehicle.elapsedS+VEHICLE_FIXED_DT,8);
+  expect(actor.vehicle.fuelL).toBeLessThanOrEqual(before.vehicle.fuelL);expect(actor.vehicle.damage).toEqual(far.vehicle.damage);expect(actor.id).toBe(before.id);
+  expect(Math.hypot(actor.vehicle.position.x-far.vehicle.position.x,actor.vehicle.position.z-far.vehicle.position.z)).toBeLessThan(1);
+ });
+ it('restores a saved near civilian with its exact pose, resources and identity and snapshots without advancing it',async()=>{
+  const f=await setup();f.campaign.worldActors=createWorldActors(77);const actor=actorFixture(f.route,'traffic-44','estate',2050);f.campaign.worldActors.ground.push(actor);
+  for(let i=0;i<60;i++)tick(f);const before=structuredClone(f.campaign);f.manager.synchronize(f.campaign);expect(f.campaign).toEqual(before);
+  const snapshot:GameSnapshot<VehicleState>={schemaVersion:1,releaseId:'actor-fixture',datasetId:f.route.id,routeHash:'fixture',campaign:f.campaign,vehicle:f.physics.state,globalPosition:f.route.frame.toGlobal(f.physics.state.position),settingsRef:'settings:v1'};
+  const saved=await decodeSave<VehicleState>(await encodeSave(snapshot));f.manager.reset();f.coordinator.clear(f.campaign.rivals);f.physics.setVehicle(saved.vehicle);f.campaign=saved.campaign;
+  f.manager.synchronize(f.campaign);expect(f.campaign.worldActors!.ground[0]!.vehicle).toEqual(before.worldActors!.ground[0]!.vehicle);
+  tick(f);expect(f.campaign.worldActors!.ground[0]!.id).toBe('traffic-44');expect(f.campaign.worldActors!.ground[0]!.vehicle.elapsedS).toBeCloseTo(.5+VEHICLE_FIXED_DT,8);
+ });
+ it('uses only real nearby stopped police bodies for capture and respects opaque obstacles',async()=>{
+  const f=await setup(true);f.campaign.worldActors=createWorldActors(77);f.campaign.worldActors.nextDispatchS=1000;f.campaign.pursuit.heat=100;f.campaign.pursuit.requestedGroundUnits=1;
+  const police=actorFixture(f.route,'police-44','police-sedan',1992);f.campaign.worldActors.ground.push(police);
+  f.physics.addBoxObstacle({x:1.8,y:2,z:f.route.sample(1996).z},{x:3,y:2,z:.5});
+  for(let i=0;i<240;i++)tick(f);expect(f.manager.scene.ground.has(police.id)).toBe(true);expect(f.manager.nearbyPursuers).toBe(0);expect(f.campaign.pursuit.captureS).toBe(0);
+ });
+ it('performs a reachable sustained fictional capture without spawning a unit beside the player',async()=>{
+  const f=await setup(true);f.campaign.worldActors=createWorldActors(77);f.campaign.worldActors.nextDispatchS=1000;f.campaign.pursuit.heat=100;f.campaign.pursuit.requestedGroundUnits=1;
+  const police=actorFixture(f.route,'police-44','police-electric',1992);f.campaign.worldActors.ground.push(police);
+  let observed=0;for(let i=0;i<1500&&f.campaign.status!=='restart-required';i++){tick(f);observed=Math.max(observed,f.manager.nearbyPursuers);}
+  expect(observed).toBe(1);expect(f.campaign.pursuit.stage).toBe('caught');expect(f.campaign.status).toBe('restart-required');expect(f.campaign.pursuit.captureS).toBeGreaterThanOrEqual(10);
+ });
+ it('never equates requests, a distant helicopter or a budget-blocked unit with physical capture presence',async()=>{
+  const f=await setup(true,1);f.campaign.worldActors=createWorldActors(77);f.campaign.worldActors.nextDispatchS=1000;f.campaign.pursuit.heat=100;f.campaign.pursuit.requestedGroundUnits=6;f.campaign.pursuit.helicopterRequested=true;
+  const blocker=actorFixture(f.route,'traffic-44','sedan',2008),police=actorFixture(f.route,'police-44','police-sedan',2017);f.campaign.worldActors.ground.push(blocker,police);
+  for(let i=0;i<240;i++)tick(f);expect(f.coordinator.states.has(police.id)).toBe(false);expect(f.manager.scene.ground.has(police.id)).toBe(false);expect(f.manager.nearbyPursuers).toBe(0);expect(f.campaign.pursuit.captureS).toBe(0);
+  expect(f.campaign.worldActors.helicopter).not.toBeNull();expect(f.campaign.worldActors.helicopter!.position.z).not.toBeCloseTo(f.physics.state.position.z);
+ });
+ it('dispatches stable police identities beyond visibility, bounds the response count and keeps disabled visible vehicles resident',async()=>{
+  const f=await setup(true);f.campaign.worldActors=createWorldActors(77);f.campaign.worldActors.nextDispatchS=0;f.campaign.pursuit.heat=100;f.campaign.pursuit.requestedGroundUnits=6;
+  tick(f);const units=f.campaign.worldActors.ground.filter(actor=>actor.kind==='police');expect(units).toHaveLength(1);
+  expect(Math.hypot(units[0]!.vehicle.position.x-f.physics.state.position.x,units[0]!.vehicle.position.z-f.physics.state.position.z)).toBeGreaterThan(900);
+  for(let i=0;i<120;i++)tick(f);expect(f.campaign.worldActors.ground.filter(actor=>actor.kind==='police')).toHaveLength(1);
+  const actor=actorFixture(f.route,'police-disabled','police-sedan',2030);actor.vehicle.destroyed=true;actor.vehicle.damage.structure=1;f.campaign.worldActors.ground.push(actor);tick(f);
+  expect(f.campaign.worldActors.ground.some(item=>item.id===actor.id)).toBe(true);expect(actor.status).toBe('disabled');expect(actor.targetSpeedMps).toBe(0);
+ });
+ it('keeps airborne or different-elevation units out of capture proximity',async()=>{
+  const f=await setup(true);f.campaign.worldActors=createWorldActors(77);f.campaign.worldActors.nextDispatchS=1000;f.campaign.pursuit.heat=100;f.campaign.pursuit.requestedGroundUnits=1;
+  const actor=actorFixture(f.route,'police-bridge','police-electric',1992);actor.vehicle.position.y+=10;f.campaign.worldActors.ground.push(actor);
+  f.physics.addBoxObstacle({x:1.8,y:4.98,z:f.route.sample(1992).z},{x:3,y:4.98,z:3});
+  for(let i=0;i<240;i++)tick(f);expect(actor.vehicle.position.y-f.physics.state.position.y).toBeGreaterThan(5);expect(f.manager.nearbyPursuers).toBe(0);expect(f.campaign.pursuit.captureS).toBe(0);
+ });
+ it('cleans registered bodies after an interrupted fixed tick and rejects a campaign swap without reset',async()=>{
+  const f=await setup();f.campaign.worldActors=createWorldActors(77);f.campaign.worldActors.ground.push(actorFixture(f.route,'traffic-44','van',2050));
+  f.manager.beforePhysics(f.campaign,f.context);f.coordinator.prepare(f.campaign.rivals,f.context);expect(f.physics.agentCount).toBe(1);
+  expect(()=>f.manager.synchronize(createCampaign({carId:'atlas-v16',mode:'free-drive'}))).toThrow(/Reset/);
+  f.manager.reset();f.coordinator.clear(f.campaign.rivals);expect(f.physics.agentCount).toBe(0);expect(f.manager.scene.ground.size).toBe(0);
+ });
+ it('measures bounded full-manager simulation at thirty-two actual bodies and verifies complete cleanup',async()=>{
+  const f=await setup();f.campaign.worldActors=createWorldActors(77);
+  for(let i=0;i<31;i++){const direction=i%2===0?1:-1,progress=2000+direction*(30+Math.floor(i/2)*35);f.campaign.worldActors.ground.push(actorFixture(f.route,`traffic-bench-${i}`,'sedan',progress,direction));}
+  for(let i=0;i<240;i++)tick(f);expect(f.physics.agentCount).toBe(31);
+  const samples:number[]=[];for(let i=0;i<600;i++){const start=performance.now();tick(f);samples.push(performance.now()-start);}
+  samples.sort((a,b)=>a-b);validateWorldActors(f.campaign.worldActors);expect(f.manager.scene.ground.size).toBe(31);
+  if(process.env.TCR_WRITE_WORLD_ACTOR_BENCHMARK==='1'){
+    const hash=createHash('sha256');for(const path of ['src/ai/world-actors.ts','src/ai/helicopter.ts','src/ai/physical-agents.ts','src/ai/traffic.ts','src/app/physics-world.ts','src/vehicles/npc-definitions.ts','src/vehicles/dynamics.ts'])hash.update(path).update(readFileSync(path));
+    writeFileSync('evidence/world-actors-benchmark.json',JSON.stringify({schemaVersion:1,createdAt:new Date().toISOString(),baseCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),sourceSha256:hash.digest('hex'),environment:{node:process.version,cpu:cpus()[0]?.model,platform:process.platform,arch:process.arch},scope:'Actual Rapier plus world actor navigation/lifecycle, 32 bodies on synthetic flat geometry, no renderer/browser/GPU.',verdict:'Development CPU measurement only; G16 browser and real-route performance remain open.',bodies:32,ticks:600,simulatedSeconds:5,medianStepMs:samples[300],p95StepMs:samples[570],p99StepMs:samples[594],maxStepMs:samples[599]},null,2)+'\n');
+  }
+  f.manager.reset();f.coordinator.clear(f.campaign.rivals);expect(f.physics.agentCount).toBe(0);expect(f.manager.scene.ground.size).toBe(0);
+ });
+ it('rejects malformed saved identities, vehicle-model substitutions and aircraft motion',()=>{
+  const route=fixtureRoute(),state=createWorldActors(77);state.ground.push(actorFixture(route,'traffic-44','van',1500));validateWorldActors(state);
+  const wrong=structuredClone(state);wrong.ground[0]!.vehicle.definitionId='atlas-v16';expect(()=>validateWorldActors(wrong)).toThrow(/ground vehicle/);
+  const duplicate=structuredClone(state);duplicate.ground.push(structuredClone(duplicate.ground[0]!));expect(()=>validateWorldActors(duplicate)).toThrow(/identity/);
+  state.helicopter=createHelicopter('helicopter-1',{x:0,y:60,z:0});state.helicopter.velocity.x=100;expect(()=>validateWorldActors(state)).toThrow(/aircraft/);
+ });
+});
+describe('continuous aircraft and complete actor replay state',()=>{
+ it('uses bounded continuous flight, finite fuel and blocked line of sight, without a position jump',()=>{
+  const aircraft=createHelicopter('helicopter-1',{x:0,y:70,z:0}),environment={playerPosition:{x:0,y:0,z:2000},playerVelocity:{x:0,y:0,z:0},requested:true,terrainHeightAt:()=>0,lineOfSight:()=>false};
+  for(let i=0;i<600;i++){const before=structuredClone(aircraft);stepHelicopter(aircraft,.1,environment);expect(Math.hypot(aircraft.position.x-before.position.x,aircraft.position.z-before.position.z)).toBeLessThanOrEqual(HELICOPTER_LIMITS.speedMps*.1+.001);expect(Math.hypot(aircraft.velocity.x-before.velocity.x,aircraft.velocity.z-before.velocity.z)).toBeLessThanOrEqual(HELICOPTER_LIMITS.accelerationMps2*.1+.001);}
+  expect(aircraft.position.z).toBeGreaterThan(1000);expect(aircraft.fuelL).toBeLessThan(320);expect(aircraft.searchlight).toBe(false);expect(aircraft.lineOfSight).toBe(false);
+  stepHelicopter(aircraft,.1,{...environment,requested:false});expect(aircraft.phase).toBe('departing');
+ });
+ it('holds safely at missing terrain coverage instead of climbing indefinitely or fabricating a surface',()=>{
+  const aircraft=createHelicopter('helicopter-1',{x:0,y:70,z:0});for(let i=0;i<300;i++)stepHelicopter(aircraft,.1,{playerPosition:{x:0,y:0,z:1000},playerVelocity:{x:0,y:0,z:0},requested:true,terrainHeightAt:()=>undefined,lineOfSight:()=>true});
+  expect(aircraft.position).toEqual({x:0,y:70,z:0});expect(aircraft.lineOfSight).toBe(false);
+ });
+ it('records detached real ground and aircraft poses, validates metadata and scrubs rotor motion independently',async()=>{
+  const f=await setup();f.campaign.worldActors=createWorldActors(77);f.campaign.worldActors.ground.push(actorFixture(f.route,'traffic-44','sedan',2050));tick(f);
+  const aircraft=createHelicopter('helicopter-1',{x:0,y:70,z:2050});f.campaign.worldActors.helicopter=aircraft;f.manager.scene.helicopter=aircraft;
+  const recorder=new ReplayRecorder(f.route.id,'fixture');const before=structuredClone(f.campaign);
+  recorder.record({timeS:0,worldUtcMs:0,progressM:2000,vehicles:f.manager.replayVehicles(),aircraft:f.manager.replayAircraft(),weather:createWeather(1,'summer'),events:[]});
+  aircraft.position.z+=10;aircraft.rotorAngleRad=3.6;recorder.record({timeS:.1,worldUtcMs:100,progressM:2000,vehicles:f.manager.replayVehicles(),aircraft:f.manager.replayAircraft(),weather:createWeather(1,'summer'),events:[]});
+  const data=importReplay(recorder.export(),f.route.id,'fixture'),sample=sampleReplay(data,.05)!;
+  expect(sample.vehicles[0]!.actorKind).toBe('civilian');expect(sample.aircraft?.[0]!.position.z).toBe(2055);expect(sample.aircraft?.[0]!.rotorAngleRad).toBeCloseTo(1.8);
+  sample.vehicles[0]!.x=1_000_000;expect(f.campaign.worldActors.ground[0]!.vehicle.position.x).toBe(before.worldActors!.ground[0]!.vehicle.position.x);
+  const malformed=JSON.parse(recorder.export());malformed.frames[0].aircraft[0].velocity.x=900;expect(()=>importReplay(JSON.stringify(malformed),f.route.id,'fixture')).toThrow(/aircraft bounds/);
+ });
+});

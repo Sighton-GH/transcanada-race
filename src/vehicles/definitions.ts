@@ -1,4 +1,6 @@
 import type { ReferenceEvidence, VehicleDefinition } from './types';
+import { NPC_VEHICLES } from './npc-definitions';
+export { NPC_VEHICLES } from './npc-definitions';
 
 const source = (trim: string, year: number, urls: string[], extra: Partial<ReferenceEvidence> = {}): ReferenceEvidence => ({
   trim, year, sources: urls, legality: 'Manufacturer road-car presentation; individual jurisdiction certification remains to be collected.',
@@ -141,7 +143,7 @@ export const VEHICLES: readonly VehicleDefinition[] = [
   }),
 ];
 
-const byId = new Map(VEHICLES.map(definition => [definition.id, definition]));
+const byId = new Map([...VEHICLES, ...NPC_VEHICLES].map(definition => [definition.id, definition]));
 export function getVehicleDefinition(id: string): VehicleDefinition {
   const result = byId.get(id);
   if (!result) throw new Error(`Unknown vehicle definition: ${id}`);

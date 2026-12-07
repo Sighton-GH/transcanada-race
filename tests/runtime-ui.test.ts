@@ -23,11 +23,11 @@ function routeFixture(){
  return new WorldRoute({schemaVersion:1,id:'synthetic-controller-fixture',title:'Synthetic controller fixture',fullRouteComplete:false,elevationStatus:'fixture',sourceIds:['fixture'],origin,points});
 }
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
-function rendererStub(){return {warmup:vi.fn(async()=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),api:'DOM unit fixture',cameraMode:'chase'};}
+function rendererStub(){return {warmup:vi.fn(async()=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
  const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
- Object.assign(game,{route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,physicalAgents:{states:new Map(),physicalRivalIds:new Set(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
+ Object.assign(game,{route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
  game.campaign=createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44});game.campaign.paused=true;
  game.ui.ready(route,manifestFor(route),'DOM unit fixture');game.ui.setMode('paused');
  const get=(key:string)=>Reflect.get(game,key) as unknown;
@@ -125,6 +125,13 @@ describe('lifecycle and reachable interactions',()=>{
  it('rejects stationary replenishment far beside the route even at a matching service chainage',async()=>{
   const h=runtime();h.game.vehicle.fuelL*=.5;h.game.vehicle.position.x+=100;
   await h.call('action','station-service');expect(h.game.vehicle.service.phase).toBe('idle');
+ });
+ it('reports a distinct resuming phase and does not count skipped warmup draws as presented frames',()=>{
+  const h=runtime();h.set('mode','driving');h.game.campaign.paused=true;
+  expect(h.game.diagnostics().mode).toBe('resuming');expect(h.game.diagnostics().readyToDrive).toBe(false);
+  h.set('running',true);h.set('lastRender',10);h.renderer.render.mockReturnValueOnce(false);h.call<void>('tick',1000);
+  expect(h.get('lastRender')).toBe(10);expect(h.get('metrics')).toEqual([]);
+  h.renderer.render.mockReturnValueOnce(true);h.call<void>('tick',1017);expect(h.get('lastRender')).toBe(1017);h.set('running',false);
  });
  it('has a reachable stationary replenishment action with compatibility and location checks',async()=>{
   const h=runtime();expect(document.querySelector('[data-action="station-service"]')).not.toBeNull();h.game.vehicle.fuelL*=.5;

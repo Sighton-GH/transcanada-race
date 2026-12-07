@@ -7,8 +7,9 @@ import {Color3} from '@babylonjs/core/Maths/math.color';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type {Scene} from '@babylonjs/core/scene';
+import {batchRigMeshes,visualIndices} from './mesh-geometry';
 import {WHEEL_IDS,type VehicleDefinition,type VehicleState} from '../vehicles/types';
-export interface CarVisual {root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean}[];paint:PBRMaterial;lamps:PBRMaterial;cockpitEye:Vector3;meshes:Mesh[];update:(state:VehicleState,brake?:boolean)=>void;dispose:()=>void;}
+export interface CarVisual {root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean}[];paint:PBRMaterial;lamps:PBRMaterial;cockpitEye:Vector3;meshes:Mesh[];update:(state:VehicleState,brake?:boolean)=>void;setEmergency?:(active:boolean,timeS:number,reducedMotion:boolean)=>void;dispose:()=>void;}
 function material(scene:Scene,name:string,color:string,metallic=0,roughness=0.5){const m=new PBRMaterial(name,scene);m.albedoColor=Color3.FromHexString(color);m.metallic=metallic;m.roughness=roughness;return m;}
 /** Original parameterized body panels, not replicas of the cited performance-reference cars. */
 export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true):CarVisual {
@@ -22,15 +23,20 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
   const ellipsoid=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,mat:PBRMaterial)=>{const m=add(MeshBuilder.CreateSphere(name,{diameter:1,segments:16},scene),mat);m.scaling.set(w,h,d);m.position.set(x,y-def.cogHeightM,z);return m;};
   const l=def.lengthM,w=def.widthM,h=def.heightM;
   const shapes={longtail:[0.83,0.98,1,0.95,0.69],wedge:[0.88,1,1,0.96,0.76],sculpted:[0.87,1,0.93,1,0.79],canopy:[0.79,1,0.95,0.92,0.65],tourer:[0.9,1,0.98,0.95,0.81],spider:[0.84,1,0.91,0.97,0.73]};
-  const widths=shapes[def.silhouette],zs=[-0.5,-0.31,0,0.31,0.5];
+  const widths=shapes[def.silhouette],controls=[-0.5,-0.31,0,0.31,0.5];
+  const axleZ=[def.wheelbaseM*(1-def.frontWeightFraction),-def.wheelbaseM*def.frontWeightFraction],archRadius=def.wheelRadiusM*1.13;
+  const zs=[...new Set([...controls.map(z=>z*l),...axleZ.flatMap(axle=>Array.from({length:13},(_,i)=>axle+Math.cos(i/12*Math.PI)*archRadius))])].filter(z=>Math.abs(z)<=l/2).sort((a,b)=>a-b);
   const verts:number[]=[],uvs:number[]=[],indices:number[]=[];
-  for(let k=0;k<5;k++){const width=w*widths[k]!/2,top=(k===0?0.65:k===4?0.4:k===3?0.64:0.75)*h;
-    const ring=[[-width*0.72,top],[-width,top*0.78],[-width,0.27],[-width*0.8,0.17],[width*0.8,0.17],[width,0.27],[width,top*0.78],[width*0.72,top]];
-    for(let j=0;j<ring.length;j++){verts.push(ring[j]![0]!,ring[j]![1]!-def.cogHeightM,zs[k]!*l);uvs.push(j/7,k/4);}
+  for(const z of zs){let k=0;while(k<3&&z/l>controls[k+1]!)k++;const t=(z/l-controls[k]!)/(controls[k+1]!-controls[k]!);
+    const width=w*(widths[k]!+(widths[k+1]!-widths[k]!)*t)/2,heights=[.65,.75,.75,.64,.4],top=h*(heights[k]!+(heights[k+1]!-heights[k]!)*t);
+    const opening=Math.max(.27,...axleZ.map(axle=>Math.abs(z-axle)<archRadius?def.wheelRadiusM+Math.sqrt(Math.max(0,archRadius**2-(z-axle)**2)):.27));
+    const shoulder=Math.max(top*.86,opening+.035);
+    const ring=[[-width*0.72,top],[-width,shoulder],[-width,opening],[-width*0.72,.17],[width*0.72,.17],[width,opening],[width,shoulder],[width*0.72,top]];
+    for(let j=0;j<ring.length;j++){verts.push(ring[j]![0]!,ring[j]![1]!-def.cogHeightM,z);uvs.push(j/7,(z/l+.5));}
   }
-  for(let k=0;k<4;k++)for(let j=0;j<8;j++){const a=k*8+j,b=k*8+(j+1)%8,c=a+8,d=b+8;indices.push(a,b,c,b,d,c);}
-  indices.push(0,2,1,0,3,2,0,4,3,0,5,4,0,6,5,0,7,6,32,33,34,32,34,35,32,35,36,32,36,37,32,37,38,32,38,39);
-  const body=new Mesh('sculpted-body',scene),data=new VertexData();data.positions=verts;data.indices=indices;data.uvs=uvs;const normals:number[]=[];VertexData.ComputeNormals(verts,indices,normals);data.normals=normals;data.applyToMesh(body);add(body,paint);
+  for(let k=0;k<zs.length-1;k++)for(let j=0;j<8;j++){const a=k*8+j,b=k*8+(j+1)%8,c=a+8,d=b+8;indices.push(a,b,c,b,d,c);}
+  const end=(zs.length-1)*8;for(let j=1;j<7;j++)indices.push(0,j+1,j,end,end+j,end+j+1);
+  const body=new Mesh('sculpted-body',scene),data=new VertexData();data.positions=verts;data.indices=visualIndices(indices);data.uvs=uvs;const normals:number[]=[];VertexData.ComputeNormals(verts,data.indices,normals);data.normals=normals;data.applyToMesh(body);add(body,paint);
   // Swept cabin with thin metal roof, glazing and four structural pillars.
   const cabinW=w*0.62,back=-l*0.2,front=l*0.21,roofBack=-l*0.105,roofFront=l*0.065;
   const cabin=new Mesh('swept-glazing',scene),cd=new VertexData();
@@ -81,7 +87,8 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
     const updateScreen=(speed:number,rpm:number)=>{if(speed===lastSpeed)return;lastSpeed=speed;const ctx=screen.getContext();ctx.fillStyle='#07171c';ctx.fillRect(0,0,512,256);ctx.fillStyle='#a7e6e4';ctx.font='bold 110px sans-serif';ctx.fillText(String(speed),26,152);ctx.font='28px sans-serif';ctx.fillText('km/h',300,150);ctx.fillStyle='#f4a273';ctx.fillRect(26,205,Math.min(460,rpm/def.redlineRpm*460),14);screen.update();};
     const visual:CarVisual={root,wheels,paint,lamps,cockpitEye:new Vector3(-0.34,0.99-def.cogHeightM,0.05),meshes,update:(state,brake=false)=>{updateRig(state,brake);updateScreen(Math.round(Math.abs(state.speedMps)*3.6),state.engineRpm);},dispose:()=>{screen.dispose();root.dispose(false);materials.forEach(m=>m.dispose());}};
     function updateRig(state:VehicleState,brake:boolean){paint.albedoColor=Color3.FromHexString(state.cosmetics.paint);for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,ws=state.wheels[WHEEL_IDS[i]!];const staticCompression=def.massKg*9.80665*(wheel.front?def.frontWeightFraction:1-def.frontWeightFraction)/(2*def.springRateNPerM);wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+(ws?.compressionM??staticCompression)-staticCompression;wheel.steer.rotation.y=wheel.front?state.steeringAngleRad:0;wheel.spin.rotation.x=ws?.angleRad??0;}lamps.emissiveColor=new Color3(brake?2:0.7,0.035,0.012);body.scaling.y=1-state.damage.body*0.07;}
-    updateScreen(0,def.idleRpm);return visual;
+    batchRigMeshes(meshes,new Set([body,panel]));updateScreen(0,def.idleRpm);return visual;
   }
-  return {root,wheels,paint,lamps,cockpitEye:new Vector3(0,0.6,0.1),meshes,update:(state)=>{for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,ws=state.wheels[WHEEL_IDS[i]!];const staticCompression=def.massKg*9.80665*(wheel.front?def.frontWeightFraction:1-def.frontWeightFraction)/(2*def.springRateNPerM);wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-staticCompression;wheel.steer.rotation.y=wheel.front?state.steeringAngleRad:0;wheel.spin.rotation.x=ws.angleRad;}},dispose:()=>{root.dispose(false);materials.forEach(m=>m.dispose());}};
+  batchRigMeshes(meshes,new Set([body]));
+  return {root,wheels,paint,lamps,cockpitEye:new Vector3(0,0.6,0.1),meshes,update:(state,brake=false)=>{paint.albedoColor=Color3.FromHexString(state.cosmetics.paint);lamps.emissiveColor.set(brake?2:.7,.035,.012);body.scaling.y=1-state.damage.body*.07;for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,ws=state.wheels[WHEEL_IDS[i]!];const staticCompression=def.massKg*9.80665*(wheel.front?def.frontWeightFraction:1-def.frontWeightFraction)/(2*def.springRateNPerM);wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-staticCompression;wheel.steer.rotation.y=wheel.front?state.steeringAngleRad:0;wheel.spin.rotation.x=ws.angleRad;}},dispose:()=>{root.dispose(false);materials.forEach(m=>m.dispose());}};
 }

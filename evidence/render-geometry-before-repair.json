@@ -1,0 +1,614 @@
+{
+  "scope": "Actual packaged development excerpt and authored Babylon model geometry. NullEngine only; no GPU pixels, visual quality, frame rate, full-route, or release acceptance claim.",
+  "fixtures": {
+    "players": 10,
+    "ordinaryVehicles": 6,
+    "detailedPlayerDashboardCanvas": "2D drawing calls stubbed; all geometry and transforms real Babylon"
+  },
+  "surfaces": [
+    {
+      "name": "road",
+      "triangles": 1988,
+      "partitions": 19,
+      "minNormalY": 0.9955691878721971,
+      "repeatedPartitionVertices": 56,
+      "maxCoincidentNormalAngleDeg": 0.0000014787793334710982,
+      "sourceBuffersUnmodified": true,
+      "exactTrianglesPreserved": true,
+      "upwardFaces": 1988,
+      "downwardFaces": 0,
+      "downwardExamples": []
+    },
+    {
+      "name": "shoulder",
+      "triangles": 1988,
+      "partitions": 19,
+      "minNormalY": 0.7087274718117561,
+      "repeatedPartitionVertices": 92,
+      "maxCoincidentNormalAngleDeg": 0.0000014787793334710982,
+      "sourceBuffersUnmodified": true,
+      "exactTrianglesPreserved": true,
+      "upwardFaces": 1988,
+      "downwardFaces": 0,
+      "downwardExamples": []
+    },
+    {
+      "name": "terrain",
+      "triangles": 180342,
+      "partitions": 1132,
+      "minNormalY": -0.9999999994732484,
+      "repeatedPartitionVertices": 25512,
+      "maxCoincidentNormalAngleDeg": 76.72578656809985,
+      "sourceBuffersUnmodified": true,
+      "exactTrianglesPreserved": true,
+      "upwardFaces": 0,
+      "downwardFaces": 180342,
+      "downwardExamples": [
+        {
+          "index": 0,
+          "sourceIndices": [
+            0,
+            256,
+            1
+          ],
+          "points": [
+            [
+              -8623.8059,
+              -19.9417,
+              2700.401
+            ],
+            [
+              -8592.0236,
+              3.353,
+              2633.6641
+            ],
+            [
+              -8552.7272,
+              -11.0397,
+              2734.2888
+            ]
+          ]
+        },
+        {
+          "index": 1,
+          "sourceIndices": [
+            1,
+            256,
+            257
+          ],
+          "points": [
+            [
+              -8552.7272,
+              -11.0397,
+              2734.2888
+            ],
+            [
+              -8592.0236,
+              3.353,
+              2633.6641
+            ],
+            [
+              -8520.9567,
+              21.251,
+              2667.5555
+            ]
+          ]
+        },
+        {
+          "index": 2,
+          "sourceIndices": [
+            1,
+            257,
+            2
+          ],
+          "points": [
+            [
+              -8552.7272,
+              -11.0397,
+              2734.2888
+            ],
+            [
+              -8520.9567,
+              21.251,
+              2667.5555
+            ],
+            [
+              -8481.6441,
+              -5.2183,
+              2768.1752
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "atlas-v16",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 90,
+      "batchedMeshes": 28,
+      "triangles": 15906,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.461232289671898,
+        "height": 1.2429999776482583,
+        "length": 5.079600120925903
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "atlas-v16",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 31,
+      "batchedMeshes": 18,
+      "triangles": 6034,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.461232289671898,
+        "height": 1.2429999776482583,
+        "length": 5.079600120925903
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "northstar-rs",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 93,
+      "batchedMeshes": 28,
+      "triangles": 15942,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4392324537038803,
+        "height": 1.1430000134110452,
+        "length": 4.702200045394898
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "northstar-rs",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 34,
+      "batchedMeshes": 18,
+      "triangles": 6070,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4392324537038803,
+        "height": 1.1430000134110452,
+        "length": 4.702200045394898
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "boreal-absolut",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 90,
+      "batchedMeshes": 28,
+      "triangles": 15906,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.472232446074486,
+        "height": 1.2329999871850015,
+        "length": 4.941899900054931
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 59,
+        "sideFaces": 92
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "boreal-absolut",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 31,
+      "batchedMeshes": 18,
+      "triangles": 6034,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.472232446074486,
+        "height": 1.2329999871850015,
+        "length": 4.941899900054931
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 59,
+        "sideFaces": 92
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "meridian-h",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 90,
+      "batchedMeshes": 28,
+      "triangles": 15906,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4172323793172836,
+        "height": 1.203000015795231,
+        "length": 4.743000018119812
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "meridian-h",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 31,
+      "batchedMeshes": 18,
+      "triangles": 6034,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4172323793172836,
+        "height": 1.203000015795231,
+        "length": 4.743000018119812
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "aurora-e",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 93,
+      "batchedMeshes": 28,
+      "triangles": 15942,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4282322973012924,
+        "height": 1.2329999871850015,
+        "length": 4.845000009536744
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "aurora-e",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 34,
+      "batchedMeshes": 18,
+      "triangles": 6070,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4282322973012924,
+        "height": 1.2329999871850015,
+        "length": 4.845000009536744
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "longbow-gt",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 90,
+      "batchedMeshes": 28,
+      "triangles": 15906,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4392324537038803,
+        "height": 1.153000003874302,
+        "length": 5.242800011825562
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 100
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "longbow-gt",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 31,
+      "batchedMeshes": 18,
+      "triangles": 6034,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4392324537038803,
+        "height": 1.153000003874302,
+        "length": 5.242800011825562
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 100
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "monarch-ss",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 93,
+      "batchedMeshes": 28,
+      "triangles": 15942,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4172323793172836,
+        "height": 1.2229999967217446,
+        "length": 4.589999971389771
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "monarch-ss",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 34,
+      "batchedMeshes": 18,
+      "triangles": 6070,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4172323793172836,
+        "height": 1.2229999967217446,
+        "length": 4.589999971389771
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "vector-h",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 93,
+      "batchedMeshes": 28,
+      "triangles": 15942,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4172323793172836,
+        "height": 1.203000015795231,
+        "length": 4.743000018119812
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 108
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "vector-h",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 34,
+      "batchedMeshes": 18,
+      "triangles": 6070,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4172323793172836,
+        "height": 1.203000015795231,
+        "length": 4.743000018119812
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 108
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "vesper-e",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 93,
+      "batchedMeshes": 28,
+      "triangles": 15942,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4172323793172836,
+        "height": 1.203000015795231,
+        "length": 4.743000018119812
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "vesper-e",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 34,
+      "batchedMeshes": 18,
+      "triangles": 6070,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.4172323793172836,
+        "height": 1.203000015795231,
+        "length": 4.743000018119812
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 116
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "kestrel-918",
+      "detailed": true,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 90,
+      "batchedMeshes": 28,
+      "triangles": 15906,
+      "maxVertexErrorM": 7.450580596923828e-9,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.3732324689626694,
+        "height": 1.1930000253319741,
+        "length": 4.732800054740906
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 100
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "kestrel-918",
+      "detailed": false,
+      "bodyStyle": "hypercar",
+      "authoredMeshes": 31,
+      "batchedMeshes": 18,
+      "triangles": 6034,
+      "maxVertexErrorM": 0,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 2.3732324689626694,
+        "height": 1.1930000253319741,
+        "length": 4.732800054740906
+      },
+      "winding": {
+        "frontFaces": 6,
+        "rearFaces": 6,
+        "upperFaces": 58,
+        "sideFaces": 100
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    },
+    {
+      "id": "traffic-truck",
+      "detailed": false,
+      "bodyStyle": "truck",
+      "authoredMeshes": 80,
+      "batchedMeshes": 19,
+      "triangles": 2038,
+      "maxVertexErrorM": 4.3021142204224816e-16,
+      "dimensionsIncludingProtrusionsM": {
+        "width": 3.0879999446868895,
+        "height": 3.7869999742507936,
+        "length": 12.138499885559082
+      },
+      "physicalWheelNodesStable": true,
+      "paintBrakeDamageUpdates": true
+    }
+  ],
+  "packages": {
+    "route": {
+      "id": "nrn-bc-horseshoe-development-v1",
+      "url": "/world/route-a68dad2507fa9655.json",
+      "sha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+      "bytes": 145017,
+      "startChainage": 0,
+      "endChainage": 7913.866240722993
+    },
+    "terrain": {
+      "url": "/world/terrain-f50ec39598f67158.json",
+      "sha256": "f50ec39598f67158c62380175edb477bb6f8fa92283ea3c826727a8641a552a4",
+      "bytes": 2935576
+    }
+  },
+  "nonIdentityRig": {
+    "maxVertexErrorM": 6.542482131888239e-7,
+    "protectedRetained": true,
+    "distinctParentsAndMaterialsRetained": true
+  },
+  "sourceSha256": {
+    "src/render/mesh-geometry.ts": "15aeff23c21804c743b97a2d4d4dd462165b024a3e4ec3e7fafc3bd432c3df9a",
+    "src/render/car.ts": "77f457b44aa8fd72b1c4aa715005581fcd43dfe9ebf8b799d5965d0d2292f19d",
+    "src/render/road-vehicles.ts": "3e85351c402b399023c47798c5f0c60d41be161a3f0a8d8f86ba4fc85bac4263",
+    "src/world/road-surface.ts": "37999c665aadba8fda6ef11f3c58f65beee4e87129c4dc81895ec7eb471c2119",
+    "src/world/terrain-surface.ts": "4cc3a62f3b190e3cdcbbe6f7dbb2c9186ea4de73ce21bce1766f69f177cf43fd",
+    "src/world/ground-surface.ts": "ffc655c6d9b4102ab0cc6b8fc6a637e89bb345e9b17d200c2e057479f73484be",
+    "tests/render-geometry.test.ts": "af9947fababc83a031a349038bf607fb55b102aaf919adc91d4b12a8f0ba35fb"
+  },
+  "generatedAt": "2026-12-07T21:10:18.949Z",
+  "babylonVersion": "9.38.1"
+}

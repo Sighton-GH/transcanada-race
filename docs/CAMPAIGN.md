@@ -157,3 +157,7 @@ Observed: typecheck exit 0; scoped ESLint exit 0; **5 test files, 71 tests passe
 8. **Lifecycle cleanup:** If a physics exception occurs between coordinator `prepare` and `finish`, its pending-step guard can prevent `clear()` during teardown. Dispose the physics/render/UI resources in `finally` blocks or add an explicit coordinator abort/reset operation; do not leave a failed frame's resources resident.
 
 All affected release gates remain open. Dialogue, state-machine logic, source code presence and isolated tests are useful implementation progress; they do not satisfy the mandatory geographic, visual, audiovisual, browser, full-campaign or deployed-release evidence.
+
+## Subsequent physical world-actor integration
+
+The later implementation documented in `docs/WORLD-ACTORS.md` replaces the previously missing physical civilian/police/aircraft state integration. Real promoted ground bodies now feed capture presence and replay, with bounded continuous aircraft motion, save validation and exact-once near/far updates. Its raw evidence is `evidence/world-actors-tests.json` and `evidence/world-actors-benchmark.json`: 15 new actual-Rapier actor tests pass, and the broader campaign/storage/controller set passes 86 tests. Visual/audio/browser/source-coverage acceptance remains open; this does not retroactively certify the earlier incomplete state or close any release gate.

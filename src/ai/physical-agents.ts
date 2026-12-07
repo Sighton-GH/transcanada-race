@@ -26,7 +26,7 @@ export interface RouteFollowerObstacle {
 export interface RouteFollowerPlan {
   progressM: number; laneOffsetM: number; direction?: 1 | -1; targetSpeedMps: number;
   endM: number; headwayS?: number; maxThrottle?: number; grip?: number;
-  stopM?: number; obstacles?: readonly RouteFollowerObstacle[];
+  stopM?: number; maxAccelerationMps2?: number; obstacles?: readonly RouteFollowerObstacle[];
 }
 export interface RouteFollowerControl {
   input: VehicleInput; targetSpeedMps: number; curvaturePerM: number; laneErrorM: number; nearestGapM: number;
@@ -99,7 +99,8 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   let fullDriveForce = Math.min(def.peakTorqueNm * ratio * .95 / def.wheelRadiusM, def.peakPowerW * .95 / Math.max(1, speed)) * state.tuning.power;
   if (def.propulsion === 'hybrid' && def.gearRatios.length === 1 && state.batteryKwh > 0) fullDriveForce = Math.max(fullDriveForce, 16000 * clamp(1 - speed / 50, 0, 1));
   const driveBudget = def.drivetrain === 'awd' ? frontForceBudget + rearForceBudget : rearForceBudget;
-  const maximumThrottle = Math.min(plan.maxThrottle ?? .85, driveBudget / Math.max(1, fullDriveForce));
+  const accelerationBudget = plan.maxAccelerationMps2 === undefined ? Infinity : def.massKg * Math.max(0, plan.maxAccelerationMps2) + def.massKg * GRAVITY * .012 + .5 * 1.225 * def.dragAreaM2 * speed * speed;
+  const maximumThrottle = Math.min(plan.maxThrottle ?? .85, driveBudget / Math.max(1, fullDriveForce), accelerationBudget / Math.max(1, fullDriveForce));
   const brakeBudget = Math.min(frontForceBudget / state.tuning.brakeBias, rearForceBudget / (1 - state.tuning.brakeBias));
   const maximumBrake = clamp(brakeBudget / def.maxBrakeForceN, 0, 1);
   const throttle = state.destroyed ? 0 : clamp(error * .22 + feedForward, 0, maximumThrottle);
@@ -113,7 +114,9 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
 export interface PhysicalRouteActor {
   id: string; kind: 'civilian' | 'police'; vehicle: VehicleState; progressM: number;
   laneOffsetM: number; direction: 1 | -1; targetSpeedMps: number;
-  active: boolean; headwayS?: number; stopM?: number;
+  active: boolean; headwayS?: number; stopM?: number; maxAccelerationMps2?: number;
+  /** false when an external manager already integrates the far world pose. */
+  transportFarPose?: boolean;
 }
 export interface PhysicalAgentOptions {
   promotionRadiusM?: number; demotionRadiusM?: number; visibleRadiusM?: number;
@@ -123,7 +126,7 @@ export interface PhysicalAgentContext {
   playerProgressM: number; elapsedS: number; routeMetadata: RouteMetadata; environment?: VehicleEnvironment;
 }
 export interface PhysicalAgentEvent {
-  id: string; kind: 'promoted' | 'demoted' | 'spawn-blocked' | 'budget-blocked'; elapsedS: number; progressM: number;
+  id: string; kind: 'promoted' | 'demoted' | 'spawn-blocked' | 'budget-blocked' | 'projection-rejected'; elapsedS: number; progressM: number;
 }
 interface ActorBinding {
   id: string; rival?: RivalState; other?: PhysicalRouteActor; vehicle: VehicleState;
@@ -140,7 +143,7 @@ interface FarPose {
 export class PhysicalAgentCoordinator {
   readonly options: Required<PhysicalAgentOptions>;
   readonly events: PhysicalAgentEvent[] = [];
-  readonly counts = { promotions: 0, demotions: 0, rejectedSpawns: 0, deferredByBudget: 0 };
+  readonly counts = { promotions: 0, demotions: 0, rejectedSpawns: 0, deferredByBudget: 0, rejectedProjections: 0 };
   private physical = new Map<string, VehicleState>();
   private rivalIds = new Set<string>();
   private generic = new Map<string, PhysicalRouteActor>();
@@ -269,7 +272,7 @@ export class PhysicalAgentCoordinator {
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM: binding.laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,
         maxThrottle: rival ? .65 + rival.traits.pace * .35 : .75, headwayS: binding.other?.headwayS ?? (rival ? .9 + rival.traits.caution * .7 : 1.6),
-        stopM: rival?.nextServiceM ?? binding.other?.stopM, obstacles: obstacles.filter(other => other.id !== binding.id) });
+        stopM: rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2, obstacles: obstacles.filter(other => other.id !== binding.id) });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       this.physics.setAgentInput(binding.id, control.input, { ...context.environment, service });
     }
@@ -285,7 +288,10 @@ export class PhysicalAgentCoordinator {
       // Progress is measured from the traversed physical path, never assigned to move the rigid body.
       if (binding.rival) {
         const rival = binding.rival, def = getVehicleDefinition(handle.state.definitionId);
-        rival.progressM = clamp(projection.chainage, 0, Math.min(context.routeMetadata.availableLengthM, this.route.length));
+        const candidate = clamp(projection.chainage, 0, Math.min(context.routeMetadata.availableLengthM, this.route.length));
+        const plausibleAdvance = Math.max(.5, Math.abs(handle.state.speedMps) * VEHICLE_FIXED_DT * 1.75 + .25);
+        if (Math.abs(candidate - rival.progressM) <= plausibleAdvance) rival.progressM = candidate;
+        else { this.counts.rejectedProjections++; this.event(binding, 'projection-rejected', context.elapsedS); }
         rival.speedMps = handle.state.speedMps;
         rival.energy = def.propulsion === 'electric' ? handle.state.batteryKwh / def.batteryCapacityKwh : handle.state.fuelL / def.fuelCapacityL;
         rival.energyUsed = def.propulsion === 'electric' ? handle.state.energyUsedKwh / def.batteryCapacityKwh : handle.state.fuelUsedL / def.fuelCapacityL;
@@ -309,7 +315,7 @@ export class PhysicalAgentCoordinator {
       if (this.physical.has(binding.id)) continue;
       const before = this.baselines.get(binding.id)!;
       const state = binding.vehicle;
-      if (Math.abs(binding.progressM - before.progressM) > 1e-8) {
+      if (binding.other?.transportFarPose !== false && Math.abs(binding.progressM - before.progressM) > 1e-8) {
         const old = this.route.sample(before.progressM), next = this.route.sample(binding.progressM);
         const routeTurn = angle(next.heading - old.heading);
         const oldRight = { x: Math.cos(old.heading), z: -Math.sin(old.heading) };

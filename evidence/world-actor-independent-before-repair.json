@@ -1,0 +1,41 @@
+{
+  "scope": "Independent synthetic slope and terrain-coverage boundary regressions. No real Canadian source or browser visual acceptance.",
+  "singleSlopeStep": {
+    "grade": 0.19739555984988078,
+    "expectedDistanceM": 0.16651217105316307,
+    "actualDistanceM": 0.1696841164701478,
+    "horizontalM": 0.16651217105316307,
+    "verticalM": 0.03265572344041454
+  },
+  "farChangingGrade": {
+    "progressM": 2407.330516978016,
+    "initialProgressM": 1500,
+    "finalRoadGrade": -4.530420483332277e-11,
+    "maxClearanceDriftM": 0.4272644420686129,
+    "bodyForwardY": 0.11914522061160084,
+    "expectedForwardY": -4.530420483332277e-11,
+    "fuelUsedL": 0.15195676663137603,
+    "elapsedS": 39.99999999999837,
+    "physicalPromotions": 0
+  },
+  "aircraftCoverageBoundary": {
+    "boundaryM": 1000,
+    "maximumZ": 1213.207442771282,
+    "maximumSpeedMps": 54.999940826443506,
+    "maximumAccelerationMps2": 3.5000000000002274,
+    "finalVelocity": {
+      "x": 0,
+      "y": 0,
+      "z": 6.373273705725933e-22
+    },
+    "phase": "arriving"
+  },
+  "createdAt": "2026-12-07T21:14:28.958Z",
+  "sourceSha256": {
+    "src/vehicles/dynamics.ts": "79be2bb955390449f48f8d82f3fd3aa0d76a0d9a8cb15cfcf592447f15cb4098",
+    "src/ai/world-actors.ts": "fe36d6271561d8c97b7cf841e358727d9da189a9469337b1e1f049b81abb8a37",
+    "src/ai/helicopter.ts": "d0a17636cb1ce8d4a91aa70afe09121e0b4dd018c5388f1cd1726e4300a62711",
+    "src/ai/physical-agents.ts": "6d6295c5808e28a0cd5f60cfe5d4fc887902b4f150cea5013b17f60a7e6c6d04",
+    "tests/world-actor-audit.test.ts": "fbfbad9b3c5a951f25ed1019a538ad26480a61a34d71f094bd3e368a04dddc73"
+  }
+}

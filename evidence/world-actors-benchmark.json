@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T21:18:14.651Z",
+  "baseCommit": "d3f5a3d813c239d7348eacb94634fa6ff81367ed",
+  "sourceSha256": "701137e4733655adb7b74da4143041fc87506228a2a7852ce4106342f20f9960",
+  "environment": {
+    "node": "v24.22.3",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "scope": "Actual Rapier plus world actor navigation/lifecycle, 32 bodies on synthetic flat geometry, no renderer/browser/GPU.",
+  "verdict": "Development CPU measurement only; G16 browser and real-route performance remain open.",
+  "bodies": 32,
+  "ticks": 600,
+  "simulatedSeconds": 5,
+  "medianStepMs": 0.9426670000000286,
+  "p95StepMs": 1.7360760000001392,
+  "p99StepMs": 2.760594000000083,
+  "maxStepMs": 9.797474000000193
+}

@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "sourceSha": "9b2317e9668b10f8d95580afce3d55994506c699",
+  "runId": 47916368213,
+  "jobId": 146967245031,
+  "review": "Root AI visual inspection of actual SHA-verified Chromium captures; not a human full-route playthrough or final visual acceptance",
+  "browser": "Chromium ANGLE SwiftShader software",
+  "result": "FAIL",
+  "files": [
+    {
+      "path": "dist/build-manifest.json",
+      "bytes": 32736,
+      "sha256": "6b55ea4e2a389078a1d2dac10f18e681f915397a496696a66c1ec5f305405f35"
+    },
+    {
+      "path": "test-results/.last-run.json",
+      "bytes": 96,
+      "sha256": "5cfed27dcd15ed6ae99a19f569aed1a5532cba1364e29a69fbc4de4896995de4"
+    },
+    {
+      "path": "test-results/browser-report.json",
+      "bytes": 144587,
+      "sha256": "56e60379f107e763704930dd98f350ba2d566f498dc7e4f57928ead079199e8a"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg",
+      "bytes": 59969,
+      "sha256": "d586cd42ecab57debaf009472e0753830db9ec1bb3ef58f741b02cd5be878636"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md",
+      "bytes": 1776,
+      "sha256": "ec23e8d75b3b202cd1f192b1c4c336102aa13de95ea4149bfdc5517ba231186b"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png",
+      "bytes": 111957,
+      "sha256": "36d6746950c285068505d00294e2aa05461c9303308ea54db9172da18e91d1fa"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg",
+      "bytes": 137538,
+      "sha256": "a369bae9f58f6695dbe98b2580b1a124d592a5545d257d5160c4fc73d6c797cf"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg",
+      "bytes": 88398,
+      "sha256": "5783d74fda3da7c2a8fa48e5a239a0c8ea37dc7b3a97b493b9916c4bd7fbb05e"
+    }
+  ],
+  "observations": [
+    {
+      "file": "01-menu.jpg",
+      "finding": "Terrain no longer hides the car, but body panels/road have winding and lighting defects; wheels visibly exposed through body. Art is unfinished."
+    },
+    {
+      "file": "02-garage.jpg",
+      "finding": "Readable garage UI with ten selectable cards and body-colour/tuning controls. This screen does not certify model art."
+    },
+    {
+      "file": "03-driving.jpg",
+      "finding": "Safety pause dialog after long rendered-frame interval. No completed drive."
+    },
+    {
+      "file": "test-failed-1.png",
+      "finding": "Confirms same safety pause; movement and subsequent lifecycle assertions fail/not reached."
+    }
+  ],
+  "runtime": {
+    "clockSteps": 1,
+    "elapsedS": 0.008333333333333333,
+    "distanceM": 0,
+    "stalls": 1,
+    "presentedIntervalMs": 1066.7
+  },
+  "releaseAcceptance": false
+}

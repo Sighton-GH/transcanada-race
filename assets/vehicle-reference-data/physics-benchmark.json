@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "createdAt": "2026-12-07T20:25:31.110Z",
-  "baseCommit": "5d6cafead4a2dfdc300584f630aca4b63676d57b",
-  "sourceSha256": "e3d87ec029c28ff67b475274ff67f818096c603792843bb3e3a83a71e2617d85",
+  "createdAt": "2026-12-07T20:57:46.385Z",
+  "baseCommit": "864e3ae6b712dba2989d264c5a6d3b8b1a35dc3a",
+  "sourceSha256": "c3203eca4bad2f4daf457db74993465d90566995b82957aefa8b4020be5e3632",
   "environment": {
     "node": "v24.22.3",
     "platform": "linux",
@@ -17,45 +17,45 @@
       "totalBodies": 1,
       "ticks": 1200,
       "simulatedSeconds": 10,
-      "medianStepMs": 0.04915299999998979,
-      "p95StepMs": 0.10726799999997638,
-      "p99StepMs": 0.347782000000052,
-      "maxStepMs": 0.920325000000048,
-      "rssBeforeBytes": 133296128,
-      "rssAfterBytes": 218624000
+      "medianStepMs": 0.08857000000000426,
+      "p95StepMs": 0.1758190000000468,
+      "p99StepMs": 0.530980999999997,
+      "maxStepMs": 6.089845000000082,
+      "rssBeforeBytes": 116588544,
+      "rssAfterBytes": 176095232
     },
     {
       "totalBodies": 9,
       "ticks": 1200,
       "simulatedSeconds": 10,
-      "medianStepMs": 0.3001119999998991,
-      "p95StepMs": 0.6055209999999533,
-      "p99StepMs": 0.9105799999999817,
-      "maxStepMs": 3.0639700000000403,
-      "rssBeforeBytes": 231526400,
-      "rssAfterBytes": 286052352
+      "medianStepMs": 0.4461759999999231,
+      "p95StepMs": 0.7553309999998419,
+      "p99StepMs": 3.11529100000007,
+      "maxStepMs": 8.80369699999983,
+      "rssBeforeBytes": 210829312,
+      "rssAfterBytes": 298303488
     },
     {
       "totalBodies": 16,
       "ticks": 1200,
       "simulatedSeconds": 10,
-      "medianStepMs": 0.35456199999998717,
-      "p95StepMs": 0.6325910000000476,
-      "p99StepMs": 0.8414689999999609,
-      "maxStepMs": 3.1393910000001597,
-      "rssBeforeBytes": 299552768,
-      "rssAfterBytes": 301871104
+      "medianStepMs": 0.6234060000001591,
+      "p95StepMs": 1.1652630000003228,
+      "p99StepMs": 3.042163999999957,
+      "maxStepMs": 10.359645,
+      "rssBeforeBytes": 308133888,
+      "rssAfterBytes": 319102976
     },
     {
       "totalBodies": 32,
       "ticks": 1200,
       "simulatedSeconds": 10,
-      "medianStepMs": 0.7489120000000185,
-      "p95StepMs": 1.1397480000000542,
-      "p99StepMs": 1.5175939999999173,
-      "maxStepMs": 3.809436999999889,
-      "rssBeforeBytes": 315371520,
-      "rssAfterBytes": 341061632
+      "medianStepMs": 1.0081430000000182,
+      "p95StepMs": 1.8806260000001203,
+      "p99StepMs": 3.3727450000001227,
+      "maxStepMs": 26.19895899999983,
+      "rssBeforeBytes": 328146944,
+      "rssAfterBytes": 353968128
     }
   ]
 }

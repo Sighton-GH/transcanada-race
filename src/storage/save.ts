@@ -1,6 +1,7 @@
 import { validateVehicleState } from '../vehicles/state';
 import type { CampaignState } from '../race/types';
 import { CHAPTERS } from '../race/story';
+import { validateWorldActors } from '../ai/world-actors';
 export const SAVE_SCHEMA_VERSION = 1 as const;
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 export interface GameSnapshot<TVehicle = unknown> {
@@ -108,6 +109,10 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
     if (!validateVehicleState(rival.vehicle) || rival.vehicle.definitionId !== rival.carId) throw new SaveError('invalid', 'Invalid rival vehicle physics state');
     if (!Array.isArray(rival.history) || rival.history.length > 64) throw new SaveError('invalid', 'Invalid rival history');
     rival.history.forEach(validateHistoryItem);
+  }
+  if (value.worldActors !== undefined) {
+    try { validateWorldActors(value.worldActors); } catch (error) { throw new SaveError('invalid', error instanceof Error ? error.message : 'Invalid world actors'); }
+    if (value.worldActors.ground.some(actor => ids.has(actor.id) || actor.id === 'player')) throw new SaveError('invalid', 'World actor conflicts with a race identity');
   }
   if (isRecord(value.stats) && value.stats.energyUnit !== undefined && value.stats.energyUnit !== 'MJ') throw new SaveError('invalid', 'Invalid energy ledger unit');
   if (!isRecord(value.traffic) || value.traffic.schemaVersion !== 1 || !Array.isArray(value.traffic.agents) || !Array.isArray(value.traffic.history)) throw new SaveError('invalid', 'Traffic persistence is missing');

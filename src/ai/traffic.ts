@@ -20,6 +20,7 @@ export interface TrafficEnvironment {
   playerProgressM: number; routeLengthM: number; availableLengthM: number;
   lanes?: readonly TrafficLane[]; region?: string; hour?: number; grip?: number;
   visibleDistanceM?: number; obstacles?: readonly TrafficObstacle[];
+  managedIds?: ReadonlySet<string>;
   stops?: ReadonlyArray<{ lane: number; progressM: number; active: boolean }>;
 }
 /** Engineering estimates for ordinary fictional civilian vehicles; no real model claims. */
@@ -92,6 +93,7 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
   const grip = clamp(environment.grip ?? 1, .15, 1.2);
   const snapshots: TrafficObstacle[] = [...state.agents.map(v => ({ progressM: v.progressM, lane: v.lane, direction: v.direction, speedMps: v.speedMps, lengthM: v.lengthM })), ...(environment.obstacles ?? [])];
   for (const vehicle of state.agents) {
+    if (environment.managedIds?.has(vehicle.id)) continue;
     const lane = lanes.find(l => l.id === vehicle.lane);
     if (!lane || lane.direction !== vehicle.direction) throw new Error('Traffic vehicle no longer matches the authoritative lane graph');
     let nearestGap = Infinity; let leadSpeed = vehicle.desiredSpeedMps;

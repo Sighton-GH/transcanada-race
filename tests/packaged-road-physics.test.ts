@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { routeFollowingControl } from '../src/ai/physical-agents';
 import { buildRoadGeometry, buildRoadSurface, ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
-import { buildTerrainSurface } from '../src/world/terrain-surface';
+import { buildGroundGeometry } from '../src/world/ground-surface';
 import { TerrainGrid } from '../src/world/terrain';
 import type { TerrainPackage } from '../src/world/terrain';
 import { WorldRoute } from '../src/world/route';
@@ -18,7 +18,7 @@ const route = new WorldRoute(JSON.parse(routeBytes.toString('utf8')) as RoutePac
 const surface = buildRoadSurface(route);
 const terrainBytes = readFileSync(`public${manifest.terrain!.url}`);
 const terrain = new TerrainGrid(JSON.parse(terrainBytes.toString('utf8')) as TerrainPackage);
-const land = buildTerrainSurface(terrain, buildRoadGeometry(route).samples);
+const land = buildGroundGeometry(terrain, buildRoadGeometry(route).samples).surface;
 const hashBytes = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 
 const measurements: Record<string, unknown>[] = [];
@@ -82,7 +82,7 @@ describe('packaged development excerpt collision traversal — not full Canada o
 afterAll(() => {
   if (process.env.TCR_WRITE_ROAD_PHYSICS !== '1') return;
   const sourceHash = createHash('sha256');
-  for (const name of ['src/app/physics-world.ts', 'src/ai/physical-agents.ts', 'src/world/road-surface.ts', 'src/world/terrain-surface.ts', 'src/world/terrain.ts', 'src/world/route.ts', 'src/world/geodesy.ts', 'tests/packaged-road-physics.test.ts']) sourceHash.update(name).update(readFileSync(name));
+  for (const name of ['src/app/physics-world.ts', 'src/ai/physical-agents.ts', 'src/world/road-surface.ts', 'src/world/terrain-surface.ts', 'src/world/ground-surface.ts', 'src/world/surface-sampler.ts', 'src/world/terrain.ts', 'src/world/route.ts', 'src/world/geodesy.ts', 'tests/packaged-road-physics.test.ts']) sourceHash.update(name).update(readFileSync(name));
   for (const name of readdirSync('src/vehicles').sort()) sourceHash.update(name).update(readFileSync(`src/vehicles/${name}`));
   writeFileSync('assets/vehicle-reference-data/packaged-road-physics.json', JSON.stringify({
     schemaVersion: 1, createdAt: new Date().toISOString(), baseCommit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), sourceSha256: sourceHash.digest('hex'),

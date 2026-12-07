@@ -1,4 +1,5 @@
 import type { TrafficState, TrafficLane } from '../ai/traffic';
+import type { WorldActorsState } from '../ai/world-actors';
 import type { VehicleState } from '../vehicles/types';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type WeatherKind = 'clear' | 'rain' | 'fog' | 'snow';
@@ -60,6 +61,8 @@ export interface CampaignState {
   rivals: RivalState[]; traffic: TrafficState; pursuit: PursuitState; weather: WeatherState; director: DirectorState;
   story: StoryState; stats: CampaignStats; finishRank: number | null; finishTimeS: number | null;
   cinematicS: number; datasetId: string | null; routeHash: string | null;
+  /** Optional v1 extension: complete persistent civilian/police/aircraft states. */
+  worldActors?: WorldActorsState;
 }
 export interface RouteMetadata {
   id: string; hash: string; lengthM: number; availableLengthM: number; complete: boolean;
@@ -69,6 +72,8 @@ export interface RouteMetadata {
   progressIsContinuous?: boolean;
   /** Near rivals already advanced by Rapier this tick; never integrate them twice. */
   physicalRivalIds?: ReadonlySet<string>;
+  /** Actors advanced once by the world manager/shared physics, excluded from coarse traffic integration. */
+  managedTrafficIds?: ReadonlySet<string>;
 }
 export interface PlayerTelemetry {
   progressM: number; speedMps: number; distanceDeltaM?: number; damage?: number;

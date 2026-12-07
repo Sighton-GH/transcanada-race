@@ -218,8 +218,12 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     }
     state.heading += state.yawRate * dt;
     const sin = Math.sin(state.heading); const cos = Math.cos(state.heading);
-    state.position.x += (sin * state.speedMps + cos * state.lateralSpeedMps) * dt;
-    state.position.z += (cos * state.speedMps - sin * state.lateralSpeedMps) * dt;
+    // speedMps is measured along the vehicle/road, not its horizontal map
+    // projection. Using the full speed in X/Z as well as its uphill component
+    // in Y creates extra distance and gradually buries far simulated vehicles.
+    const horizontalSpeed = state.speedMps * Math.cos(grade);
+    state.position.x += (sin * horizontalSpeed + cos * state.lateralSpeedMps) * dt;
+    state.position.z += (cos * horizontalSpeed - sin * state.lateralSpeedMps) * dt;
     state.position.y += state.speedMps * Math.sin(grade) * dt;
   }
   const distance = Math.hypot(speed, state.lateralSpeedMps) * dt;

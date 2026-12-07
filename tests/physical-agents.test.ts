@@ -146,6 +146,17 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     expect(f.rivals[0]!.vehicle.batteryKwh).toBe(before.batteryKwh);
     tick(f); expect(f.physics.agentCount).toBe(1);
   });
+  it('rejects an ambiguous branch projection that would grant untraversed race progress', async () => {
+    const f = await setup(); f.coordinator.prepare(f.rivals, f.context);
+    f.physics.step({ throttle: 0, brake: 1, steer: 0 });
+    const rival = f.rivals[0]!, before = rival.progressM, pose = structuredClone(rival.vehicle.position);
+    const normalProjection = f.route.project.bind(f.route);
+    vi.spyOn(f.route, 'project').mockImplementation((x, z, previous, radius) => ({ ...normalProjection(x, z, previous, radius), chainage: before + 40 }));
+    f.coordinator.finish(f.rivals, f.context);
+    expect(rival.progressM).toBe(before); expect(rival.vehicle.position).toEqual(pose);
+    expect(f.coordinator.counts.rejectedProjections).toBe(1);
+    expect(f.coordinator.events.at(-1)?.kind).toBe('projection-rejected');
+  });
   it('supports a generic oncoming dynamic actor and preserves its state on explicit removal', async () => {
     const f = await setup(); f.rivals = [];
     const vehicle = createVehicleState('longbow-gt', { x: -1.8, y: getVehicleDefinition('longbow-gt').cogHeightM, z: 200 }); vehicle.heading = Math.PI;

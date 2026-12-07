@@ -31,6 +31,8 @@ test('drive, pause, recorded replay, photo and browser reload preserve authorita
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await ready(page,'Minimum');
  await page.getByRole('button',{name:/Start driving/}).click();await page.locator('#start-mode').selectOption('free-drive');await page.getByRole('button',{name:/Begin the drive/}).click();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.diagnostics().mode)).toBe('driving');
+ await expect(page.getByRole('dialog')).toBeHidden();
+ await expect.poll(()=>page.evaluate(()=>window.__tcr.snapshot().campaign.paused)).toBe(false);
  const initial=await page.evaluate(()=>window.__tcr.snapshot());
  await page.keyboard.down('KeyW');await page.waitForTimeout(2200);await page.keyboard.up('KeyW');
  await page.keyboard.down('KeyS');await page.waitForTimeout(1600);await page.keyboard.up('KeyS');

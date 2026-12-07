@@ -1,0 +1,57 @@
+import type { ReferenceEvidence, VehicleDefinition } from './types';
+
+const reference = (description: string): ReferenceEvidence => ({
+  trim: description, year: 2026, sources: [],
+  legality: 'Original fictional background vehicle; no manufacturer, road-certification or measured-performance claim.',
+  legalityVerified: false, jurisdiction: 'Fictional simulation archetype', acquired: '2026-12-07',
+  measuredTopSpeedKmh: null, claimedTopSpeedKmh: null, customerLimiterKmh: null,
+  acceleration100Seconds: null, acceleration200Seconds: null, accelerationKind: 'estimate',
+  notes: 'Dimensions, mass, drivetrain, tires, thermal behavior and all performance parameters are engineering estimates for this original civilian/police archetype. Not a player hypercar or a copy of a real vehicle.',
+});
+const base: VehicleDefinition = {
+  id: 'traffic-sedan', name: 'Alder Sedan', description: 'Original ordinary four-door civilian sedan.',
+  bodyStyle: 'sedan', silhouette: 'tourer', propulsion: 'combustion', drivetrain: 'awd', turbocharged: true, cylinders: 4,
+  massKg: 1500, lengthM: 4.6, widthM: 1.82, heightM: 1.45, wheelbaseM: 2.7, trackM: 1.56,
+  cogHeightM: .54, frontWeightFraction: .55, wheelRadiusM: .315,
+  peakPowerW: 115000, peakTorqueNm: 260, idleRpm: 780, redlineRpm: 6500,
+  gearRatios: [3.7, 2.2, 1.5, 1.12, .86, .68], finalDrive: 3.3,
+  dragAreaM2: .67, downforceAreaM2: 0, fuelCapacityL: 55, batteryCapacityKwh: 0,
+  stockTopSpeedMps: 205 / 3.6, boostedEnvelopeMps: 215 / 3.6,
+  springRateNPerM: 33000, dampingNsPerM: 3200, suspensionTravelM: .22,
+  tyreGrip: .95, corneringStiffnessNPerRad: 78000, maxBrakeForceN: 18000, maxSteerRad: .61,
+  baseColor: '#d5d9d7', reference: reference('Original fictional Alder civilian sedan'), sourcedParameters: [],
+};
+function npc(config: Partial<VehicleDefinition> & Pick<VehicleDefinition, 'id' | 'name' | 'description' | 'bodyStyle'>): VehicleDefinition {
+  return Object.freeze({ ...base, ...config, reference: reference(`Original fictional ${config.name}`), sourcedParameters: [] });
+}
+/** Separate from the ten immediately selectable player cars. No civilian body is a hypercar stand-in. */
+export const NPC_VEHICLES: readonly VehicleDefinition[] = [
+  npc({ id: 'traffic-sedan', name: 'Alder Sedan', description: 'Ordinary four-door civilian transport with modest power and road tires.', bodyStyle: 'sedan' }),
+  npc({ id: 'traffic-estate', name: 'Alder Estate', description: 'A practical five-door estate with a long cargo roof.', bodyStyle: 'estate',
+    massKg: 1740, lengthM: 4.9, widthM: 1.88, heightM: 1.51, wheelbaseM: 2.83, trackM: 1.6, cogHeightM: .57,
+    peakPowerW: 130000, peakTorqueNm: 300, dragAreaM2: .74, fuelCapacityL: 60, stockTopSpeedMps: 200 / 3.6, boostedEnvelopeMps: 210 / 3.6,
+    springRateNPerM: 38000, dampingNsPerM: 3700, maxBrakeForceN: 20500, baseColor: '#657e79' }),
+  npc({ id: 'traffic-van', name: 'Harbour Van', description: 'An upright civilian cargo van with a high roof and enclosed load bay.', bodyStyle: 'van',
+    drivetrain: 'rwd', massKg: 2700, lengthM: 5.5, widthM: 2.03, heightM: 2.35, wheelbaseM: 3.3, trackM: 1.72, cogHeightM: .92,
+    frontWeightFraction: .49, wheelRadiusM: .37, peakPowerW: 112000, peakTorqueNm: 350, redlineRpm: 4600,
+    gearRatios: [4.5, 2.7, 1.7, 1.24, .94, .73], finalDrive: 3.6, dragAreaM2: 1.25, fuelCapacityL: 80,
+    stockTopSpeedMps: 155 / 3.6, boostedEnvelopeMps: 165 / 3.6, springRateNPerM: 58000, dampingNsPerM: 5300,
+    suspensionTravelM: .25, tyreGrip: .9, corneringStiffnessNPerRad: 112000, maxBrakeForceN: 29000, maxSteerRad: .58, baseColor: '#d3d6d0' }),
+  npc({ id: 'traffic-truck', name: 'Prairie Rigid Truck', description: 'An original two-axle rigid freight truck with a separate cab and enclosed box body.', bodyStyle: 'truck',
+    drivetrain: 'rwd', cylinders: 6, massKg: 16000, lengthM: 12, widthM: 2.55, heightM: 3.8, wheelbaseM: 6.4, trackM: 2.07,
+    cogHeightM: 1.38, frontWeightFraction: .37, wheelRadiusM: .51, peakPowerW: 240000, peakTorqueNm: 1450, idleRpm: 650, redlineRpm: 2800,
+    gearRatios: [9, 6.9, 5.5, 4.3, 3.4, 2.7, 2.1, 1.7, 1.3, 1, .81, .67], finalDrive: 4.1, dragAreaM2: 5.5, fuelCapacityL: 350,
+    stockTopSpeedMps: 90 / 3.6, boostedEnvelopeMps: 95 / 3.6, springRateNPerM: 300000, dampingNsPerM: 26000,
+    suspensionTravelM: .34, tyreGrip: .85, corneringStiffnessNPerRad: 450000, maxBrakeForceN: 125000, maxSteerRad: .55, baseColor: '#536777' }),
+  npc({ id: 'police-sedan', name: 'Waypoint Interceptor', description: 'An original fictional pursuit sedan; no real agency identity or operational specification.', bodyStyle: 'sedan', emergencyRole: 'police',
+    massKg: 1840, lengthM: 5.0, widthM: 1.91, heightM: 1.5, wheelbaseM: 2.93, trackM: 1.66, cogHeightM: .58, cylinders: 6,
+    peakPowerW: 225000, peakTorqueNm: 460, gearRatios: [4.7, 3.1, 2.1, 1.67, 1.29, 1, .84, .67], finalDrive: 3.15,
+    dragAreaM2: .79, fuelCapacityL: 72, stockTopSpeedMps: 245 / 3.6, boostedEnvelopeMps: 260 / 3.6,
+    springRateNPerM: 42000, dampingNsPerM: 4200, tyreGrip: 1.07, corneringStiffnessNPerRad: 110000, maxBrakeForceN: 24000, baseColor: '#253e49' }),
+  npc({ id: 'police-electric', name: 'Waypoint Electric', description: 'An original fictional electric pursuit sedan with an unbranded emergency light bar.', bodyStyle: 'sedan', emergencyRole: 'police',
+    propulsion: 'electric', turbocharged: false, cylinders: 0, massKg: 2180, lengthM: 4.93, widthM: 1.94, heightM: 1.48, wheelbaseM: 2.95,
+    trackM: 1.68, cogHeightM: .51, frontWeightFraction: .49, wheelRadiusM: .35, peakPowerW: 300000, peakTorqueNm: 650, idleRpm: 0, redlineRpm: 16000,
+    gearRatios: [1], finalDrive: 9, dragAreaM2: .65, fuelCapacityL: 0, batteryCapacityKwh: 82,
+    stockTopSpeedMps: 230 / 3.6, boostedEnvelopeMps: 245 / 3.6, springRateNPerM: 49000, dampingNsPerM: 4700,
+    tyreGrip: 1.08, corneringStiffnessNPerRad: 120000, maxBrakeForceN: 28500, baseColor: '#d3ddd9' }),
+];

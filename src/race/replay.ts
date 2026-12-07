@@ -1,4 +1,5 @@
-import type { WheelId } from '../vehicles/types';
+import type { Vec3, WheelId } from '../vehicles/types';
+import type { WorldActorModel } from '../ai/world-actors';
 import type { WeatherState } from './types';
 import { assertJsonValue } from '../storage/save';
 import { clamp } from './random';
@@ -8,11 +9,16 @@ export interface ReplayVehicle {
   speedMps: number; steer: number; wheelAngle: number; damage: number;
   rotation?: { x: number; y: number; z: number; w: number };
   paint?: string;
+  actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
   wheels?: Partial<Record<WheelId, { angleRad: number; compressionM: number; angularSpeedRad: number }>>;
+}
+export interface ReplayAircraft {
+  id: string; position: Vec3; velocity: Vec3; heading: number; bankRad: number; rotorAngleRad: number; rotorSpeedRadS: number;
+  phase: 'arriving' | 'tracking' | 'departing' | 'disabled'; searchlight: boolean; lineOfSight: boolean;
 }
 export interface ReplayFrame {
   timeS: number; worldUtcMs: number; progressM: number;
-  vehicles: ReplayVehicle[]; weather: WeatherState; events: string[];
+  vehicles: ReplayVehicle[]; aircraft?: ReplayAircraft[]; weather: WeatherState; events: string[];
 }
 export interface ReplayData {
   version: 1; datasetId: string; routeHash: string; sampleHz: number;
@@ -74,8 +80,21 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     if (vehicle.damage < 0 || vehicle.damage > 1 || Math.abs(vehicle.speedMps) > 300 || [vehicle.x, vehicle.y, vehicle.z].some(n => Math.abs(n) > 50_000_000)) throw new Error('Invalid replay vehicle bounds');
     if (vehicle.rotation && (![vehicle.rotation.x, vehicle.rotation.y, vehicle.rotation.z, vehicle.rotation.w].every(Number.isFinite) || Math.abs(Math.hypot(vehicle.rotation.x, vehicle.rotation.y, vehicle.rotation.z, vehicle.rotation.w) - 1) > .01)) throw new Error('Invalid replay rotation');
     if (vehicle.paint !== undefined && !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint)) throw new Error('Invalid replay paint');
+    if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
+    if (vehicle.model !== undefined && !['sedan','estate','van','truck','police-sedan','police-electric'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
+    if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
     if (vehicle.wheels) for (const [key, wheel] of Object.entries(vehicle.wheels)) if (!['frontLeft', 'frontRight', 'rearLeft', 'rearRight'].includes(key) || !wheel || ![wheel.angleRad, wheel.compressionM, wheel.angularSpeedRad].every(Number.isFinite) || wheel.compressionM < 0 || wheel.compressionM > 2) throw new Error('Invalid replay suspension');
 
+  }
+  if (frame.aircraft !== undefined) {
+    if (!Array.isArray(frame.aircraft) || frame.aircraft.length > 4) throw new Error('Invalid replay aircraft budget');
+    for (const aircraft of frame.aircraft) {
+      if (!aircraft || typeof aircraft.id !== 'string' || !aircraft.id || aircraft.id.length > 128 || ids.has(aircraft.id)) throw new Error('Invalid replay aircraft identity');
+      ids.add(aircraft.id);
+      if (!aircraft.position || !aircraft.velocity || ![aircraft.position.x,aircraft.position.y,aircraft.position.z,aircraft.velocity.x,aircraft.velocity.y,aircraft.velocity.z,aircraft.heading,aircraft.bankRad,aircraft.rotorAngleRad,aircraft.rotorSpeedRadS].every(Number.isFinite)) throw new Error('Invalid replay aircraft pose');
+      if (Object.values(aircraft.position).some(value=>Math.abs(value)>50_000_000) || Math.hypot(aircraft.velocity.x,aircraft.velocity.z)>60 || Math.abs(aircraft.velocity.y)>10 || Math.abs(aircraft.bankRad)>1 || aircraft.rotorSpeedRadS<0 || aircraft.rotorSpeedRadS>50) throw new Error('Invalid replay aircraft bounds');
+      if (!['arriving','tracking','departing','disabled'].includes(aircraft.phase) || typeof aircraft.searchlight!=='boolean' || typeof aircraft.lineOfSight!=='boolean') throw new Error('Invalid replay aircraft state');
+    }
   }
 }
 export function importReplay(text: string, datasetId: string, routeHash: string): ReplayData {
@@ -125,6 +144,14 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
       vehicle.wheels[key]={angleRad:wa.angleRad+(rawDelta+turns*Math.PI*2)*t,compressionM:lerp(wa.compressionM,wb.compressionM,t),angularSpeedRad:lerp(wa.angularSpeedRad,wb.angularSpeedRad,t)};
     }
 
+  }
+  const aircraftLookup = new Map((b.aircraft ?? []).map(aircraft=>[aircraft.id,aircraft]));
+  for (const aircraft of frame.aircraft ?? []) {
+    const target=aircraftLookup.get(aircraft.id);if(!target)continue;
+    for (const key of ['x','y','z'] as const) { aircraft.position[key]=lerp(aircraft.position[key],target.position[key],t);aircraft.velocity[key]=lerp(aircraft.velocity[key],target.velocity[key],t); }
+    aircraft.heading=lerpAngle(aircraft.heading,target.heading,t);aircraft.bankRad=lerp(aircraft.bankRad,target.bankRad,t);
+    const raw=target.rotorAngleRad-aircraft.rotorAngleRad,expected=(aircraft.rotorSpeedRadS+target.rotorSpeedRadS)*.5*(b.timeS-a.timeS),turns=Math.round((expected-raw)/(2*Math.PI));
+    aircraft.rotorAngleRad+= (raw+turns*2*Math.PI)*t;aircraft.rotorSpeedRadS=lerp(aircraft.rotorSpeedRadS,target.rotorSpeedRadS,t);
   }
   return frame;
 }

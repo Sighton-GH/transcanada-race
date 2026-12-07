@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { routeFollowingControl } from '../src/ai/physical-agents';
 import { buildRoadGeometry, buildRoadSurface, ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
-import { buildTerrainSurface } from '../src/world/terrain-surface';
+import { buildGroundGeometry } from '../src/world/ground-surface';
 import { WorldRoute } from '../src/world/route';
 import type { RoutePackage, WorldManifest } from '../src/world/route';
 import { TerrainGrid } from '../src/world/terrain';
@@ -14,7 +14,7 @@ import { createVehicleState, VEHICLES, VEHICLE_FIXED_DT } from '../src/vehicles'
 const manifest = JSON.parse(readFileSync('public/world/route-manifest.json', 'utf8')) as WorldManifest;
 const route = new WorldRoute(JSON.parse(readFileSync(`public${manifest.route.url}`, 'utf8')) as RoutePackage);
 const terrain = new TerrainGrid(JSON.parse(readFileSync(`public${manifest.terrain!.url}`, 'utf8')) as TerrainPackage);
-const surface = buildRoadSurface(route), land = buildTerrainSurface(terrain, buildRoadGeometry(route).samples);
+const surface = buildRoadSurface(route), land = buildGroundGeometry(terrain, buildRoadGeometry(route).samples).surface;
 const measurements: Record<string, unknown>[] = [];
 
 describe('actual packaged runtime start boundary — development collision evidence', () => {

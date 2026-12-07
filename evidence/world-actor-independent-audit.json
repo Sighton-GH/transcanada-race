@@ -1,0 +1,76 @@
+{
+  "scope": "Independent synthetic slope and terrain-coverage boundary regressions. No real Canadian source or browser visual acceptance.",
+  "singleSlopeStep": {
+    "grade": 0.19739555984988078,
+    "expectedDistanceM": 0.16651217105316307,
+    "actualDistanceM": 0.16651217105316307,
+    "horizontalM": 0.1632786172020727,
+    "verticalM": 0.03265572344041454
+  },
+  "farChangingGradeDirection1": {
+    "direction": 1,
+    "progressM": 2403.266004465878,
+    "initialProgressM": 1500,
+    "finalRoadGrade": -4.530420483332277e-11,
+    "retainedClearanceOffsetM": 0.018,
+    "maxClearanceDriftM": 2.593685682894531e-12,
+    "bodyForwardY": -4.5305028813695684e-11,
+    "expectedForwardY": -4.530420483332277e-11,
+    "bodyRightY": 0.03499285460433672,
+    "expectedRightY": 0.034992854604336196,
+    "retainedRollOffsetRad": 0.035,
+    "fuelUsedL": 0.1525746443479353,
+    "elapsedS": 39.99999999999837,
+    "physicalPromotions": 0
+  },
+  "promotionDirection1": {
+    "exactStateBeforeTick": true,
+    "groundedWheelsAfterTick": 4,
+    "damageUnchanged": true,
+    "elapsedDeltaS": 0.00833333333333286,
+    "positionDeltaM": 0.2049811363772194
+  },
+  "farChangingGradeDirection-1": {
+    "direction": -1,
+    "progressM": 1515.3016965624456,
+    "initialProgressM": 2500,
+    "finalRoadGrade": 0.11999999999302213,
+    "retainedClearanceOffsetM": 0.018,
+    "maxClearanceDriftM": 2.8419662456702355e-12,
+    "bodyForwardY": -0.11914522061160188,
+    "expectedForwardY": -0.11914522061160084,
+    "bodyRightY": 0.034743594849214715,
+    "expectedRightY": 0.034743594849214535,
+    "retainedRollOffsetRad": 0.035,
+    "fuelUsedL": 0.045489087125410665,
+    "elapsedS": 39.99999999999837,
+    "physicalPromotions": 0
+  },
+  "promotionDirection-1": {
+    "exactStateBeforeTick": true,
+    "groundedWheelsAfterTick": 4,
+    "damageUnchanged": true,
+    "elapsedDeltaS": 0.00833333333333286,
+    "positionDeltaM": 0.21051732175537424
+  },
+  "aircraftCoverageBoundary": {
+    "boundaryM": 1000,
+    "maximumZ": 975.0159872848158,
+    "maximumSpeedMps": 54.832244118424924,
+    "maximumAccelerationMps2": 3.5000000000002274,
+    "finalVelocity": {
+      "x": 0,
+      "y": -4.220623850414995e-13,
+      "z": 1.6189967374514156e-21
+    },
+    "phase": "arriving"
+  },
+  "createdAt": "2026-12-07T21:18:14.062Z",
+  "sourceSha256": {
+    "src/vehicles/dynamics.ts": "f2697f36e40df7a473ff0c1e8b3cce52aad776e8ab65812a7f6d830baa3609a9",
+    "src/ai/world-actors.ts": "ae366c7f64197e14cb6509d0045a707edd47c9cca2022f2b7cd4b63186a5cb2c",
+    "src/ai/helicopter.ts": "7747c756a86f57133ebb808e4711517b595f640b5a55de3dccb9a2f93cde038c",
+    "src/ai/physical-agents.ts": "6d6295c5808e28a0cd5f60cfe5d4fc887902b4f150cea5013b17f60a7e6c6d04",
+    "tests/world-actor-audit.test.ts": "016d36e1f9f9c5d0c6426bcec41d44f728ef0695a13de6bb82816a6229f8ca46"
+  }
+}
