@@ -1,0 +1,18 @@
+{
+  "status": "FAIL",
+  "scope": "mandatory exact-candidate release decision",
+  "candidateSha": null,
+  "evidenceCommitSha": "99825f360daa07153267db0a94326ac5262d6d5a",
+  "evidenceWorktreeClean": false,
+  "openRequirements": 76,
+  "openCriteria": 448,
+  "verdict": "PRE-RELEASE",
+  "errors": [
+    "No frozen clean release candidate",
+    "76 mandatory requirements and 448 atomic criteria remain open",
+    "Unresolved defects",
+    "Evidence checkout must be clean",
+    "Build is not the clean frozen candidate",
+    "Evidence is not preserved in evidence commit: docs/AUDIT-2026-12-07.md"
+  ]
+}

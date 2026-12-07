@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "acquiredDate": "2026-12-07",
+  "catalogue": "https://catalogue.data.gov.bc.ca/dataset/municipalities-legally-defined-administrative-areas-of-bc",
+  "catalogueMetadataModified": "2026-11-11T13:50:22.865911",
+  "query": "https://openmaps.gov.bc.ca/geo/pub/WHSE_LEGAL_ADMIN_BOUNDARIES.ABMS_MUNICIPALITIES_SP/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=pub%3AWHSE_LEGAL_ADMIN_BOUNDARIES.ABMS_MUNICIPALITIES_SP&outputFormat=application%2Fjson&srsName=EPSG%3A4617&count=1000",
+  "sourcePath": "assets/geodata/bc-municipal-boundaries-source.geojson.gz",
+  "featureCount": 161,
+  "sourceContentSha256": "fbb13d19751ef214dffbbbab5db5b215ece91ace3c28301b1d5e1d4e422e9da9",
+  "sourceSha256": "6f0099e739534d0363916e7144045e657ef9f4d1e470a33e3efa97331b250fbd",
+  "sourceBytes": 1275578,
+  "sourceEncoding": "gzip",
+  "exportCRS": "EPSG:4617",
+  "license": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+  "licenseTitle": "Open Government Licence - British Columbia",
+  "attribution": "Contains information licensed under the Open Government Licence \u2013 British Columbia.",
+  "purpose": "Named official municipal polygon inputs; polygon road inclusion and public-access validation are separate required stages"
+}

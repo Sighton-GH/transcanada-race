@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "findingId": "GIS-003",
+  "status": "REPAIRED AND REGRESSION TESTED; all production release gates remain open",
+  "finding": "CGG2013a GeoTIFF band scaling0.001 was initially omitted; source millimetres were treated as metres. Independent PROJ pipeline exposed the mismatch.",
+  "supersededElevationContentSha256": "529aec5426cdd9d187a2f92a1a482fcde67bd03a9ef579b2ea7a99fa2844f5c8",
+  "supersededPackageManifestSha256": "e8c7004265b1c8dd6621bc4ff0193b1b779c9c3c76d8a47659a5027e294c0609",
+  "orthometricSourceObservationsAffected": false,
+  "runtimeHorseshoeAffected": false,
+  "repair": "Apply native GeoTIFF scale0.001 and offset0 before interpolation; regenerate all dependent observations and232tiles.",
+  "correctedElevationContentSha256": "d0c6acd045f3736311e227c133300a12a9669cb47ab0947d8af24de7d8b59dd2",
+  "correctedPackageManifestSha256": "24c77457bf731a78b6d94979108d29c30c90e3c233d4c0b77de8b09e8683b509",
+  "independentProjComparisons": [
+    {
+      "lon": -123.2720333,
+      "lat": 49.373323,
+      "correctedGeoidMetres": -18.450583334492674,
+      "independentProjGeoidMetres": -18.45058301035386,
+      "differenceMetres": -3.2413881356774255e-07
+    },
+    {
+      "lon": -114.06,
+      "lat": 51.05,
+      "correctedGeoidMetres": -16.481899999999985,
+      "independentProjGeoidMetres": -16.481900405883746,
+      "differenceMetres": 4.0588376037931084e-07
+    },
+    {
+      "lon": -97.14,
+      "lat": 49.89,
+      "correctedGeoidMetres": -27.21428000000001,
+      "independentProjGeoidMetres": -27.214280166625972,
+      "differenceMetres": 1.6662596280525577e-07
+    },
+    {
+      "lon": -79.38,
+      "lat": 43.65,
+      "correctedGeoidMetres": -36.0687,
+      "independentProjGeoidMetres": -36.068700790405266,
+      "differenceMetres": 7.90405266570815e-07
+    },
+    {
+      "lon": -63.68,
+      "lat": 46.25,
+      "correctedGeoidMetres": -17.783900000000003,
+      "independentProjGeoidMetres": -17.783900070190448,
+      "differenceMetres": 7.019044545586439e-08
+    }
+  ],
+  "maxIndependentGeoidDifferenceMetres": 7.90405266570815e-07,
+  "nativeOrthometricHeightRangeMetres": [
+    -0.7158395071783763,
+    1648.2891251161661
+  ],
+  "correctedEllipsoidalHeightRangeMetres": [
+    -27.298915474675596,
+    1636.250833787024
+  ],
+  "sourceRasterScaleApplied": 0.001,
+  "sourceRasterOffsetApplied": 0,
+  "tests": {
+    "verticalAndVectorFrame": "2 passed",
+    "packageAudit": "232tiles,231checkpoints,allseamandscalechecks passed; unverified road heights remain null"
+  },
+  "supersededDerivedTilesRemoved": 232
+}

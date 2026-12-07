@@ -1,1 +1,501 @@
-{"schemaVersion":1,"issues":[]}
+{
+  "schemaVersion": 2,
+  "reviewScope": "Independent fresh-context source audit plus actual a514370 CI image/report inspection; not final candidate sign-off",
+  "issues": [
+    {
+      "id": "TCR-001",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Full continuous production world is unavailable",
+      "requirements": [
+        "D02",
+        "D27",
+        "G02",
+        "G03",
+        "G04",
+        "G22"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Inspect public/world/route-manifest.json and initialize TransCanadaGame.",
+      "expected": "The production application must traverse Horseshoe Bay through the full Confederation Bridge to PEI in true spatial units.",
+      "actual": "The live manifest declares fullRouteComplete=false and a 7,913.866 m excerpt; national source candidates are not the playable national world.",
+      "nextAction": "Finish audited source topology, heights, terrain, structures, collision packages and runtime streamed traversal. No geographic compression.",
+      "rootCauseHypothesis": "The live manifest declares fullRouteComplete=false and a 7,913.866 m excerpt; national source candidates are not the playable national world.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-002",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Town inventory and complete drivable public networks are missing",
+      "requirements": [
+        "D28",
+        "G24"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Inspect town inventory, packaged manifest and route loader.",
+      "expected": "Every included nearby town needs a source-backed polygon, full public-road graph, collisions and seamless highway connection.",
+      "actual": "A West Vancouver source extract exists, but the runtime loads one highway line and no full town navigation network.",
+      "nextAction": "Complete lawful town inventory/polygons/coverage and connect all included public roads to production rendering/collision/streaming.",
+      "rootCauseHypothesis": "A West Vancouver source extract exists, but the runtime loads one highway line and no full town navigation network.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-003",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Geographic lane, elevation and structure acceptance remains unresolved",
+      "requirements": [
+        "G02",
+        "G03",
+        "G22",
+        "G24"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Read route manifest knownLimitations, national audits and generated surfaces.",
+      "expected": "Direction, vertical datum, bridge/tunnel/ramp geometry and segment lengths must be independently validated.",
+      "actual": "The packaged excerpt declares unknown authoritative direction and provisional vertical treatment; national structure and seam evidence is incomplete.",
+      "nextAction": "Resolve source topology/vertical confidence and traverse actual generated collision surfaces per segment, structure and seam.",
+      "rootCauseHypothesis": "The packaged excerpt declares unknown authoritative direction and provisional vertical treatment; national structure and seam evidence is incomplete.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-004",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Civilian traffic model has no runtime rendered or physical actors",
+      "requirements": [
+        "D07",
+        "G10"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Follow campaign.traffic.agents from stepTraffic to renderer and PhysicsWorld.",
+      "expected": "Traffic must be visible, correctly directed, collidable and causally integrated with the player.",
+      "actual": "Traffic scalar state advances; renderer iterates physical rivals only and no civilian rigid-body integration is present.",
+      "nextAction": "Create dedicated civilian definitions, render and physical state handoff, collision feedback and real production traffic tests.",
+      "rootCauseHypothesis": "Traffic scalar state advances; renderer iterates physical rivals only and no civilian rigid-body integration is present.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-005",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Pursuit units and helicopter are requests rather than actual actors",
+      "requirements": [
+        "D10",
+        "D31",
+        "G11",
+        "G26"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Trace requestedGroundUnits/helicopterRequested and runtime nearbyPursuers.",
+      "expected": "Fictional ground units/helicopter must exist, animate and cause fair capture/reset/finish transitions.",
+      "actual": "State counters and synthesized cues exist; no ground/helicopter scene actors are consumed and nearbyPursuers is not supplied by runtime.",
+      "nextAction": "Integrate finite shared-physics units and animated helicopter, observable presence, encounter fairness and full reset/finish tests.",
+      "rootCauseHypothesis": "State counters and synthesized cues exist; no ground/helicopter scene actors are consumed and nearbyPursuers is not supplied by runtime.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-006",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Fictional controlled aircraft finale is unavailable",
+      "requirements": [
+        "D11",
+        "D41",
+        "G04",
+        "G14"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Inspect runtime RouteMetadata and finale trigger/render callers.",
+      "expected": "Player-controlled fictional approach, animated aircraft cinematic, failure/skip/reload and final stats must work after PEI.",
+      "actual": "Synthetic campaign state tests exist but runtime stops at coverage-end, supplies no finale geometry and has no aircraft scene.",
+      "nextAction": "Author fictional off-corridor approach, aircraft, trigger and cinematic/results lifecycle after completed national route.",
+      "rootCauseHypothesis": "Synthetic campaign state tests exist but runtime stops at coverage-end, supplies no finale geometry and has no aircraft scene.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-007",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Actual Chromium frame shows terrain occluding the car and scene",
+      "requirements": [
+        "D01",
+        "D24",
+        "D27",
+        "D35",
+        "G15",
+        "G23"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Open actual CI menu frame 01-menu.jpg from a514370 and compare spawn road/collision/terrain.",
+      "expected": "Player car and road must be visibly coherent with terrain; no geometry occlusion, intersection or unfinished scenery.",
+      "actual": "Independent audit inspection of the 1440x900 Low/WebGL2 screenshot shows green terrain occupying the scene and car body hidden below it; no complete drivable scene is visible.",
+      "nextAction": "Repair terrain/road/car/camera geometry and inspect new actual frames and motion from the corrected exact build. Other art criteria remain open.",
+      "rootCauseHypothesis": "Independent audit inspection of the 1440x900 Low/WebGL2 screenshot shows green terrain occupying the scene and car body hidden below it; no complete drivable scene is visible.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-008",
+      "severity": "P1",
+      "status": "BLOCKED",
+      "title": "Representative GPU performance and two-hour soak are unverified",
+      "requirements": [
+        "D18",
+        "G16"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Review available hardware evidence and production benchmark reports.",
+      "expected": "Declared desktop hardware must meet measured targets with stable pacing, bounded memory and at least two hours of soak.",
+      "actual": "Available microbenchmarks are synthetic Node physics; CI uses software SwiftShader. No declared representative GPU or two-hour browser soak evidence exists.",
+      "nextAction": "Run opt-in benchmarks and two-hour soak on declared supported physical hardware; preserve raw timings, settings, environment and exact build.",
+      "rootCauseHypothesis": "Available microbenchmarks are synthetic Node physics; CI uses software SwiftShader. No declared representative GPU or two-hour browser soak evidence exists.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-009",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Ten complete road-legality and production-reference dossiers are not verified",
+      "requirements": [
+        "D15",
+        "D21",
+        "G05",
+        "G19"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Read source reference fields in src/vehicles/definitions.ts and VEHICLE-CALIBRATION.md.",
+      "expected": "Each of at least ten references must identify commercially offered road trim, jurisdiction/date/configuration/limiter and evidence.",
+      "actual": "Ten fictional archetypes and manufacturer links exist; several legality research fields explicitly remain unverified.",
+      "nextAction": "Complete primary-source legality/availability/configuration dossiers without converting claims into measured records.",
+      "rootCauseHypothesis": "Ten fictional archetypes and manufacturer links exist; several legality research fields explicitly remain unverified.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-010",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "All-car comparable physical calibration and damage-art acceptance are incomplete",
+      "requirements": [
+        "D05",
+        "D08",
+        "D15",
+        "D24",
+        "G05",
+        "G06"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Compare calibration artifact, physical fixtures and vehicle art requirements.",
+      "expected": "Per-car force/handling calibration must use comparable targets; finished art and real damage effects need inspected footage.",
+      "actual": "Synthetic longitudinal tests and actual Rapier fixtures cover subsets. Full per-car 3D calibration, production collisions and damage-art inspections remain absent.",
+      "nextAction": "Calibrate declared stock configurations and inspect all ten cars, cockpit, wheels and damage on actual production scenes.",
+      "rootCauseHypothesis": "Synthetic longitudinal tests and actual Rapier fixtures cover subsets. Full per-car 3D calibration, production collisions and damage-art inspections remain absent.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-011",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Complete dynamic spatial audio and actual audio acceptance are missing",
+      "requirements": [
+        "D36",
+        "D38",
+        "D44",
+        "G17",
+        "G32"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Inspect GameAudio node graph and available media evidence.",
+      "expected": "Distinct vehicle sound, nearby spatial sources, cabin/tunnel/weather/impact acoustics and optional original music must be audible and lifecycle-safe.",
+      "actual": "Original procedural synthesis exists, but voices mix centrally without nearby traffic/opponent spatialization; no actual audio audition/long-session evidence is recorded.",
+      "nextAction": "Complete missing sound sources/acoustics and record/listen to exact-build audio across propulsion, weather, pursuit, pause/reload and music-off flows.",
+      "rootCauseHypothesis": "Original procedural synthesis exists, but voices mix centrally without nearby traffic/opponent spatialization; no actual audio audition/long-session evidence is recorded.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-012",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Required living landscape content is absent",
+      "requirements": [
+        "D37",
+        "G29"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Inspect buildWorld returned scene content and animation update.",
+      "expected": "Moving trains, plausible wildlife, flowing rivers, regional vegetation/architecture and seasonal variants must exist across all regions.",
+      "actual": "Coastal water and vegetation are present; train, wildlife, river systems and regional buildings are absent from production scene.",
+      "nextAction": "Author source-supported or documented reconstructed content with habitat/rail/water alignment, animation, deterministic budgets and inspection.",
+      "rootCauseHypothesis": "Coastal water and vegetation are present; train, wildlife, river systems and regional buildings are absent from production scene.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-013",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Animated energy-service encounter lacks complete production acceptance",
+      "requirements": [
+        "D16",
+        "D33",
+        "D40",
+        "G07",
+        "G28"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Inspect service partner presence and support renderer update, then exercise mobile and stationary EV/petrol flows.",
+      "expected": "A finished support vehicle must animate a coherent fictional encounter with actual compatible resource transfer, cancellation and recovery.",
+      "actual": "Resource state machines exist; support is a primitive visual follower and partner presence is assumed for mobile mode rather than verified from a simulated actor.",
+      "nextAction": "Integrate finished support actor and encounter contact checks; test visible interaction, full/empty/cancel and restore for both powertrain types.",
+      "rootCauseHypothesis": "Resource state machines exist; support is a primitive visual follower and partner presence is assumed for mobile mode rather than verified from a simulated actor.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-014",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Replay does not reconstruct the complete recorded scene",
+      "requirements": [
+        "D43",
+        "G31"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Inspect ReplayFrame schema and TransCanadaGame recorder/renderReplay.",
+      "expected": "Replay must reconstruct vehicles, weather/time and sufficient scene events without modifying live race; photo output must be verified.",
+      "actual": "Player/rivals and weather are recorded, but traffic/pursuit/service state is not; playback reuses live service/campaign data, and replay import is not exposed through UI.",
+      "nextAction": "Record complete bounded versioned scene state, provide playback/version handling, verify exported replay/photo and prove authoritative state invariance.",
+      "rootCauseHypothesis": "Player/rivals and weather are recorded, but traffic/pursuit/service state is not; playback reuses live service/campaign data, and replay import is not exposed through UI.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-015",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Regional story and director are not integrated over the full production route",
+      "requirements": [
+        "D30",
+        "D34",
+        "D41",
+        "D42",
+        "G25"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Trace routeMetadata.chapters and regional selectors from app initialization.",
+      "expected": "All twelve source-anchored chapters and varied fair regional events must play during continuous uncompressed travel.",
+      "actual": "Original chapter dialogue and deterministic director tests exist; runtime metadata uses one coastal region and no national chapter boundaries.",
+      "nextAction": "Bind audited national chapters to route, complete cinematic presentation and play/skip/reload each chapter and finale on actual production geometry.",
+      "rootCauseHypothesis": "Original chapter dialogue and deterministic director tests exist; runtime metadata uses one coastal region and no national chapter boundaries.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-016",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Actual production Chromium driving test fails before movement",
+      "requirements": [
+        "G01",
+        "G08",
+        "G16",
+        "G17"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Run tests/browser/game.spec.ts second test on clean a514370 via CI run 47913811541.",
+      "expected": "Keyboard input must advance physical distance and active clock in actual production preview.",
+      "actual": "Reported vehicle distance delta is 0 rather than >1 m. Error context shows safety pause after rendering interruption; later save/replay/photo checks in that test were not reached.",
+      "nextAction": "Repair rendering/startup pacing and production drive flow, then rerun unchanged observable movement and lifecycle assertions. Do not remove safety pause or manufacture movement.",
+      "rootCauseHypothesis": "Reported vehicle distance delta is 0 rather than >1 m. Error context shows safety pause after rendering interruption; later save/replay/photo checks in that test were not reached.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-017",
+      "severity": "P2",
+      "status": "OPEN",
+      "title": "Evidence validator and atomic traceability repair need candidate verification",
+      "requirements": [
+        "D26",
+        "G20",
+        "G21"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Review original validator requiring tracked lastVerifiedSha===HEAD; attempt false partial PASS and boolean waiver fixtures.",
+      "expected": "Evidence must be committable while bound to exact code/build; every atomic clause and defect closure must be verified.",
+      "actual": "Original register had 76 empty compound rows and no issues. This audit adds atomic rows, fail-closed bindings and adversarial checks; exact clean-candidate closure is still pending.",
+      "nextAction": "Commit the repaired validator/register, run its adversarial fixtures on the clean candidate and bind those outputs before closing this issue.",
+      "rootCauseHypothesis": "Original register had 76 empty compound rows and no issues. This audit adds atomic rows, fail-closed bindings and adversarial checks; exact clean-candidate closure is still pending.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-018",
+      "severity": "P1",
+      "status": "BLOCKED",
+      "title": "Both free-host preview behaviors are not yet demonstrated",
+      "requirements": [
+        "D14",
+        "G18"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Review wrangler.jsonc, public headers, budget checker and local/authorized host logs.",
+      "expected": "Static Pages/Workers configurations must honor bytes/count/integrity, MIME, cache, security headers and missing-asset errors without billed services.",
+      "actual": "Static-only configuration exists; budget success alone does not establish Pages/Workers request behavior. No external deployment is authorized by this audit.",
+      "nextAction": "Run both local deployment-path previews and negative asset requests; verify current official limits. If cloud smoke needs authorization, report it pending rather than deployed.",
+      "rootCauseHypothesis": "Static-only configuration exists; budget success alone does not establish Pages/Workers request behavior. No external deployment is authorized by this audit.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-019",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Cockpit mirrors and wipers are not complete",
+      "requirements": [
+        "G15",
+        "G17",
+        "G23"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
+      "reproduction": "Inspect src/render/car.ts and GameRenderer camera/material logic against cockpit checklist.",
+      "expected": "Cockpit instruments, windshield/wipers and mirrors must function on all supported settings with real camera perspective.",
+      "actual": "Procedural cockpit/instruments are present; functional mirrors and weather-responsive wipers are not implemented or inspected.",
+      "nextAction": "Implement functioning mirror/wiper/cockpit feedback and inspect day/night/weather in all presets, including reduced-motion controls.",
+      "rootCauseHypothesis": "Procedural cockpit/instruments are present; functional mirrors and weather-responsive wipers are not implemented or inspected.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-020",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Renderer frame lifecycle and timing measurements require corrected-build verification",
+      "requirements": [
+        "D18",
+        "G01",
+        "G15",
+        "G16"
+      ],
+      "candidateSha": "a514370daf2ce23ef1f1be1e55f1c60f03129a51",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-07T20:50:01.770922+00:00",
+      "reproduction": "At a514370, inspect GameRenderer.render and the CI runtime-diagnostics render.fps field; compare the absence of engine.beginFrame/endFrame around manual Scene.render.",
+      "expected": "Manual rendering must execute the engine frame lifecycle; frame statistics must measure actual rendered intervals and WebGPU commands must submit correctly.",
+      "actual": "The old renderer omitted beginFrame/endFrame. Its CI fps=60 field is an untrusted engine default, not an observed performance measurement. Root has added a wrapped drawFrame, paused-clock warmup and rendered-interval metrics; actual corrected-build browser/device verification is pending.",
+      "nextAction": "Rerun production Chromium and available WebGPU after committing the repair; verify actual movement, frame lifecycle and truthful frame statistics without disabling the stall safety pause.",
+      "rootCauseHypothesis": "Manual scene rendering skipped the normal engine lifecycle and diagnostics sampled requestAnimationFrame intervals rather than intervals between actual capped renders.",
+      "evidence": [
+        "docs/AUDIT-2026-12-07.md"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    }
+  ]
+}

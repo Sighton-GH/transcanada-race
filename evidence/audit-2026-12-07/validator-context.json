@@ -1,0 +1,33 @@
+{
+  "scope": "Independent release-policy/source audit only; no game gate or final candidate acceptance.",
+  "recordedAt": "2026-12-07T20:51:02.962104+00:00",
+  "sourceSha": "99825f360daa07153267db0a94326ac5262d6d5a",
+  "worktreeClean": false,
+  "node": "v24.22.3",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "testCommand": "npx vitest run tests/requirements-audit.test.ts --reporter=json --outputFile=evidence/audit-2026-12-07/validator-tests.json",
+  "result": "22 policy tests passed, including temporary real-Git C/E preservation fixture; not game tests.",
+  "otherExecutedChecks": [
+    "npx tsc --noEmit: exit 0",
+    "npx eslint scripts/check-requirements.mjs tests/requirements-audit.test.ts: exit 0",
+    "node scripts/check-requirements.mjs: exit 0, structural validation only",
+    "node scripts/check-requirements.mjs --release: exit 1 as required"
+  ],
+  "sourceHashes": {
+    "scripts/check-requirements.mjs": "21c246b5fe9d1270ec9f0e935655221f976c46fe32abad64a29bd725761a8028",
+    "tests/requirements-audit.test.ts": "7b23fa326e9a9c51a7490db446001a61dccb7bd2e0e6636455a6a6a54555b6d9",
+    "docs/requirements.json": "923b2bd830c4244034c03c7408b26ec7782033ac5d77e08730978194b2e35a9c",
+    "docs/issues.json": "0bea2bb3118b40f32d8681c605ad4fa34d2b068b8e8144fa03b3b01ffc466f00",
+    "docs/REQUIREMENTS.md": "d15486b2200d62b59c20840de94339cecdfb8b2b3e3b79ae143d0a1ad7302499",
+    "docs/KNOWN-ISSUES.md": "6035692ce6e59872c5ffc5cd2221ad6f7b3a8644e30d91dfbb591e219d91c393",
+    "docs/AUDIT-2026-12-07.md": "0d7e27c5e7cb57b76d75c92bcf79e21af64ca461512d4af8f8de7afb473553c2",
+    "docs/AUDIT-EVIDENCE-PROTOCOL.md": "f9207592043b6a5bc77e0369a63580ca73223ed9ea3f009b5b584a8b0dbd0ea1"
+  },
+  "artifactHashes": {
+    "evidence/audit-2026-12-07/validator-tests.json": "6a1c87cb647dbf5f2e994e0791ea24b728dde6c27252852aca508f88ff6e4db6",
+    "evidence/audit-2026-12-07/scoped-secret-pattern-scan.json": "b2c24ec745d6b28c7429fdb40d3c25a415dde508f96fb17db5f6175663edbdee",
+    "evidence/audit-2026-12-07/release-check.json": "30dabca13f9fd4a403dc56ff50941fec40af28acf4cafea8523f0d4e1787cd35",
+    "evidence/audit-2026-12-07/validator-test-console.log": "543176268f1e3911e334e4cda5524175187d7bcf4cd04b8a9a848c4a518387b8",
+    "evidence/audit-2026-12-07/registry-check.json": "45d84d261f28854e96f2ccaec7844329122351696b2f5710a37761b4d9c82918"
+  }
+}

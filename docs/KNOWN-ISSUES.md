@@ -1,5 +1,268 @@
-# Known issues
+# Known issues and release blockers
 
-No implemented game exists at baseline. All release gates start NOT RUN; the full route, finished art, physics and campaign are unimplemented. This is a starting-condition record, not an accepted waiver.
+**PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
-Reproducible defects discovered during implementation will be recorded with ID, severity, affected requirement, evidence, fix and retest.
+The independent review inspected the actual CI menu image and failed movement report from a514370, in addition to source. Live worktree repairs do not retroactively change that evidence. See [audit](AUDIT-2026-12-07.md) and the machine-readable [issue register](issues.json).
+
+| ID | Severity | State | Finding | Requirements |
+|---|---|---|---|---|
+| TCR-001 | P1 | OPEN | Full continuous production world is unavailable | D02, D27, G02, G03, G04, G22 |
+| TCR-002 | P1 | OPEN | Town inventory and complete drivable public networks are missing | D28, G24 |
+| TCR-003 | P1 | OPEN | Geographic lane, elevation and structure acceptance remains unresolved | G02, G03, G22, G24 |
+| TCR-004 | P1 | OPEN | Civilian traffic model has no runtime rendered or physical actors | D07, G10 |
+| TCR-005 | P1 | OPEN | Pursuit units and helicopter are requests rather than actual actors | D10, D31, G11, G26 |
+| TCR-006 | P1 | OPEN | Fictional controlled aircraft finale is unavailable | D11, D41, G04, G14 |
+| TCR-007 | P1 | OPEN | Actual Chromium frame shows terrain occluding the car and scene | D01, D24, D27, D35, G15, G23 |
+| TCR-008 | P1 | BLOCKED | Representative GPU performance and two-hour soak are unverified | D18, G16 |
+| TCR-009 | P1 | OPEN | Ten complete road-legality and production-reference dossiers are not verified | D15, D21, G05, G19 |
+| TCR-010 | P1 | OPEN | All-car comparable physical calibration and damage-art acceptance are incomplete | D05, D08, D15, D24, G05, G06 |
+| TCR-011 | P1 | OPEN | Complete dynamic spatial audio and actual audio acceptance are missing | D36, D38, D44, G17, G32 |
+| TCR-012 | P1 | OPEN | Required living landscape content is absent | D37, G29 |
+| TCR-013 | P1 | OPEN | Animated energy-service encounter lacks complete production acceptance | D16, D33, D40, G07, G28 |
+| TCR-014 | P1 | OPEN | Replay does not reconstruct the complete recorded scene | D43, G31 |
+| TCR-015 | P1 | OPEN | Regional story and director are not integrated over the full production route | D30, D34, D41, D42, G25 |
+| TCR-016 | P1 | OPEN | Actual production Chromium driving test fails before movement | G01, G08, G16, G17 |
+| TCR-017 | P2 | OPEN | Evidence validator and atomic traceability repair need candidate verification | D26, G20, G21 |
+| TCR-018 | P1 | BLOCKED | Both free-host preview behaviors are not yet demonstrated | D14, G18 |
+| TCR-019 | P1 | OPEN | Cockpit mirrors and wipers are not complete | G15, G17, G23 |
+| TCR-020 | P1 | OPEN | Renderer frame lifecycle and timing measurements require corrected-build verification | D18, G01, G15, G16 |
+
+## TCR-001 — Full continuous production world is unavailable
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Inspect public/world/route-manifest.json and initialize TransCanadaGame.
+
+Expected: The production application must traverse Horseshoe Bay through the full Confederation Bridge to PEI in true spatial units.
+
+Actual: The live manifest declares fullRouteComplete=false and a 7,913.866 m excerpt; national source candidates are not the playable national world.
+
+Required next action: Finish audited source topology, heights, terrain, structures, collision packages and runtime streamed traversal. No geographic compression.
+
+## TCR-002 — Town inventory and complete drivable public networks are missing
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Inspect town inventory, packaged manifest and route loader.
+
+Expected: Every included nearby town needs a source-backed polygon, full public-road graph, collisions and seamless highway connection.
+
+Actual: A West Vancouver source extract exists, but the runtime loads one highway line and no full town navigation network.
+
+Required next action: Complete lawful town inventory/polygons/coverage and connect all included public roads to production rendering/collision/streaming.
+
+## TCR-003 — Geographic lane, elevation and structure acceptance remains unresolved
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Read route manifest knownLimitations, national audits and generated surfaces.
+
+Expected: Direction, vertical datum, bridge/tunnel/ramp geometry and segment lengths must be independently validated.
+
+Actual: The packaged excerpt declares unknown authoritative direction and provisional vertical treatment; national structure and seam evidence is incomplete.
+
+Required next action: Resolve source topology/vertical confidence and traverse actual generated collision surfaces per segment, structure and seam.
+
+## TCR-004 — Civilian traffic model has no runtime rendered or physical actors
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Follow campaign.traffic.agents from stepTraffic to renderer and PhysicsWorld.
+
+Expected: Traffic must be visible, correctly directed, collidable and causally integrated with the player.
+
+Actual: Traffic scalar state advances; renderer iterates physical rivals only and no civilian rigid-body integration is present.
+
+Required next action: Create dedicated civilian definitions, render and physical state handoff, collision feedback and real production traffic tests.
+
+## TCR-005 — Pursuit units and helicopter are requests rather than actual actors
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Trace requestedGroundUnits/helicopterRequested and runtime nearbyPursuers.
+
+Expected: Fictional ground units/helicopter must exist, animate and cause fair capture/reset/finish transitions.
+
+Actual: State counters and synthesized cues exist; no ground/helicopter scene actors are consumed and nearbyPursuers is not supplied by runtime.
+
+Required next action: Integrate finite shared-physics units and animated helicopter, observable presence, encounter fairness and full reset/finish tests.
+
+## TCR-006 — Fictional controlled aircraft finale is unavailable
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Inspect runtime RouteMetadata and finale trigger/render callers.
+
+Expected: Player-controlled fictional approach, animated aircraft cinematic, failure/skip/reload and final stats must work after PEI.
+
+Actual: Synthetic campaign state tests exist but runtime stops at coverage-end, supplies no finale geometry and has no aircraft scene.
+
+Required next action: Author fictional off-corridor approach, aircraft, trigger and cinematic/results lifecycle after completed national route.
+
+## TCR-007 — Actual Chromium frame shows terrain occluding the car and scene
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Open actual CI menu frame 01-menu.jpg from a514370 and compare spawn road/collision/terrain.
+
+Expected: Player car and road must be visibly coherent with terrain; no geometry occlusion, intersection or unfinished scenery.
+
+Actual: Independent audit inspection of the 1440x900 Low/WebGL2 screenshot shows green terrain occupying the scene and car body hidden below it; no complete drivable scene is visible.
+
+Required next action: Repair terrain/road/car/camera geometry and inspect new actual frames and motion from the corrected exact build. Other art criteria remain open.
+
+## TCR-008 — Representative GPU performance and two-hour soak are unverified
+
+**P1 / BLOCKED** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Review available hardware evidence and production benchmark reports.
+
+Expected: Declared desktop hardware must meet measured targets with stable pacing, bounded memory and at least two hours of soak.
+
+Actual: Available microbenchmarks are synthetic Node physics; CI uses software SwiftShader. No declared representative GPU or two-hour browser soak evidence exists.
+
+Required next action: Run opt-in benchmarks and two-hour soak on declared supported physical hardware; preserve raw timings, settings, environment and exact build.
+
+## TCR-009 — Ten complete road-legality and production-reference dossiers are not verified
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Read source reference fields in src/vehicles/definitions.ts and VEHICLE-CALIBRATION.md.
+
+Expected: Each of at least ten references must identify commercially offered road trim, jurisdiction/date/configuration/limiter and evidence.
+
+Actual: Ten fictional archetypes and manufacturer links exist; several legality research fields explicitly remain unverified.
+
+Required next action: Complete primary-source legality/availability/configuration dossiers without converting claims into measured records.
+
+## TCR-010 — All-car comparable physical calibration and damage-art acceptance are incomplete
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Compare calibration artifact, physical fixtures and vehicle art requirements.
+
+Expected: Per-car force/handling calibration must use comparable targets; finished art and real damage effects need inspected footage.
+
+Actual: Synthetic longitudinal tests and actual Rapier fixtures cover subsets. Full per-car 3D calibration, production collisions and damage-art inspections remain absent.
+
+Required next action: Calibrate declared stock configurations and inspect all ten cars, cockpit, wheels and damage on actual production scenes.
+
+## TCR-011 — Complete dynamic spatial audio and actual audio acceptance are missing
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Inspect GameAudio node graph and available media evidence.
+
+Expected: Distinct vehicle sound, nearby spatial sources, cabin/tunnel/weather/impact acoustics and optional original music must be audible and lifecycle-safe.
+
+Actual: Original procedural synthesis exists, but voices mix centrally without nearby traffic/opponent spatialization; no actual audio audition/long-session evidence is recorded.
+
+Required next action: Complete missing sound sources/acoustics and record/listen to exact-build audio across propulsion, weather, pursuit, pause/reload and music-off flows.
+
+## TCR-012 — Required living landscape content is absent
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Inspect buildWorld returned scene content and animation update.
+
+Expected: Moving trains, plausible wildlife, flowing rivers, regional vegetation/architecture and seasonal variants must exist across all regions.
+
+Actual: Coastal water and vegetation are present; train, wildlife, river systems and regional buildings are absent from production scene.
+
+Required next action: Author source-supported or documented reconstructed content with habitat/rail/water alignment, animation, deterministic budgets and inspection.
+
+## TCR-013 — Animated energy-service encounter lacks complete production acceptance
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Inspect service partner presence and support renderer update, then exercise mobile and stationary EV/petrol flows.
+
+Expected: A finished support vehicle must animate a coherent fictional encounter with actual compatible resource transfer, cancellation and recovery.
+
+Actual: Resource state machines exist; support is a primitive visual follower and partner presence is assumed for mobile mode rather than verified from a simulated actor.
+
+Required next action: Integrate finished support actor and encounter contact checks; test visible interaction, full/empty/cancel and restore for both powertrain types.
+
+## TCR-014 — Replay does not reconstruct the complete recorded scene
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Inspect ReplayFrame schema and TransCanadaGame recorder/renderReplay.
+
+Expected: Replay must reconstruct vehicles, weather/time and sufficient scene events without modifying live race; photo output must be verified.
+
+Actual: Player/rivals and weather are recorded, but traffic/pursuit/service state is not; playback reuses live service/campaign data, and replay import is not exposed through UI.
+
+Required next action: Record complete bounded versioned scene state, provide playback/version handling, verify exported replay/photo and prove authoritative state invariance.
+
+## TCR-015 — Regional story and director are not integrated over the full production route
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Trace routeMetadata.chapters and regional selectors from app initialization.
+
+Expected: All twelve source-anchored chapters and varied fair regional events must play during continuous uncompressed travel.
+
+Actual: Original chapter dialogue and deterministic director tests exist; runtime metadata uses one coastal region and no national chapter boundaries.
+
+Required next action: Bind audited national chapters to route, complete cinematic presentation and play/skip/reload each chapter and finale on actual production geometry.
+
+## TCR-016 — Actual production Chromium driving test fails before movement
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Run tests/browser/game.spec.ts second test on clean a514370 via CI run 47913811541.
+
+Expected: Keyboard input must advance physical distance and active clock in actual production preview.
+
+Actual: Reported vehicle distance delta is 0 rather than >1 m. Error context shows safety pause after rendering interruption; later save/replay/photo checks in that test were not reached.
+
+Required next action: Repair rendering/startup pacing and production drive flow, then rerun unchanged observable movement and lifecycle assertions. Do not remove safety pause or manufacture movement.
+
+## TCR-017 — Evidence validator and atomic traceability repair need candidate verification
+
+**P2 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Review original validator requiring tracked lastVerifiedSha===HEAD; attempt false partial PASS and boolean waiver fixtures.
+
+Expected: Evidence must be committable while bound to exact code/build; every atomic clause and defect closure must be verified.
+
+Actual: Original register had 76 empty compound rows and no issues. This audit adds atomic rows, fail-closed bindings and adversarial checks; exact clean-candidate closure is still pending.
+
+Required next action: Commit the repaired validator/register, run its adversarial fixtures on the clean candidate and bind those outputs before closing this issue.
+
+## TCR-018 — Both free-host preview behaviors are not yet demonstrated
+
+**P1 / BLOCKED** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Review wrangler.jsonc, public headers, budget checker and local/authorized host logs.
+
+Expected: Static Pages/Workers configurations must honor bytes/count/integrity, MIME, cache, security headers and missing-asset errors without billed services.
+
+Actual: Static-only configuration exists; budget success alone does not establish Pages/Workers request behavior. No external deployment is authorized by this audit.
+
+Required next action: Run both local deployment-path previews and negative asset requests; verify current official limits. If cloud smoke needs authorization, report it pending rather than deployed.
+
+## TCR-019 — Cockpit mirrors and wipers are not complete
+
+**P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
+
+Reproduce: Inspect src/render/car.ts and GameRenderer camera/material logic against cockpit checklist.
+
+Expected: Cockpit instruments, windshield/wipers and mirrors must function on all supported settings with real camera perspective.
+
+Actual: Procedural cockpit/instruments are present; functional mirrors and weather-responsive wipers are not implemented or inspected.
+
+Required next action: Implement functioning mirror/wiper/cockpit feedback and inspect day/night/weather in all presets, including reduced-motion controls.
+
+## TCR-020 — Renderer frame lifecycle and timing measurements require corrected-build verification
+
+**P1 / OPEN** · Original candidate a514370daf2ce23ef1f1be1e55f1c60f03129a51; source repair is present but its new actual-browser evidence is pending.
+
+Reproduce: At a514370, inspect GameRenderer.render and the CI runtime-diagnostics render.fps field; compare the absence of engine.beginFrame/endFrame around manual Scene.render.
+
+Expected: Manual rendering must execute the engine frame lifecycle; frame statistics must measure actual rendered intervals and WebGPU commands must submit correctly.
+
+Actual: The old renderer omitted beginFrame/endFrame. Its CI fps=60 field is an untrusted engine default, not an observed performance measurement. Root has added a wrapped drawFrame, paused-clock warmup and rendered-interval metrics; actual corrected-build browser/device verification is pending.
+
+Required next action: Rerun production Chromium and available WebGPU after committing the repair; verify actual movement, frame lifecycle and truthful frame statistics without disabling the stall safety pause.

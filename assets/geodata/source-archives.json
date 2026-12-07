@@ -2,6 +2,16 @@
   "schemaVersion": 1,
   "archives": [
     {
+      "originalPath": "assets/geodata/bc-municipal-boundaries-source.geojson",
+      "originalBytes": 4237127,
+      "originalSha256": "fbb13d19751ef214dffbbbab5db5b215ece91ace3c28301b1d5e1d4e422e9da9",
+      "path": "assets/geodata/bc-municipal-boundaries-source.geojson.gz",
+      "bytes": 1275578,
+      "sha256": "6f0099e739534d0363916e7144045e657ef9f4d1e470a33e3efa97331b250fbd",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
       "originalPath": "assets/geodata/manitoba-2024-mainline-source.geojson",
       "originalBytes": 5978698,
       "originalSha256": "77093b155b52b7f304833b786a39b61b51e5eea98efcaddb7e8bf4cc32033169",
@@ -38,6 +48,216 @@
       "path": "assets/geodata/nrn-bc-horseshoe-source.geojson.gz",
       "bytes": 78385,
       "sha256": "bbfcc12b25598756d1cdf638b2bd630f9bc1afb325e8e59384a2e2c15adfd8af",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-108-source.geojson",
+      "originalBytes": 7060797,
+      "originalSha256": "22d0dd5e6ab4edc1b9d30eba785f29d5856c8fc1067ec43d4e7ba57ebc410689",
+      "path": "assets/geodata/town-polygon-bc-municipality-108-source.geojson.gz",
+      "bytes": 645600,
+      "sha256": "ac6041a6d4f2196635f7b49d3b0bfd08a122a7b1b17f298e8b9d177db781f316",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-109-source.geojson",
+      "originalBytes": 4313083,
+      "originalSha256": "ed95ca8c3aadbe82dbc2c351c03ad4d6d0eb0d9e6aca53d402edc006b243e92f",
+      "path": "assets/geodata/town-polygon-bc-municipality-109-source.geojson.gz",
+      "bytes": 423406,
+      "sha256": "e8d4ab19ac281a4bd17faf14b43edfcda66d67930f818c797b99d7c139c12b9e",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-111-source.geojson",
+      "originalBytes": 788532,
+      "originalSha256": "c1b66b24e809579847ec325259b73af24933f9049453ca77de78a806733cc61e",
+      "path": "assets/geodata/town-polygon-bc-municipality-111-source.geojson.gz",
+      "bytes": 65991,
+      "sha256": "e69d7db229eb24e7870e41422f4ab6f9360cd9dcdf855d73db74e7640baa30e2",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-114-source.geojson",
+      "originalBytes": 1010103,
+      "originalSha256": "8967a93c15532d3e05dda7c1e8ff196709d2b2fb953fc7df1b4517ced93fccb9",
+      "path": "assets/geodata/town-polygon-bc-municipality-114-source.geojson.gz",
+      "bytes": 84706,
+      "sha256": "1096d626642c9153c9bdc3839a2888ec1d0f2a88c0ab27aa3fa1b9bf10b2f056",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-119-source.geojson",
+      "originalBytes": 15708683,
+      "originalSha256": "25f57a89480c503594d8ed3bdfe67434b02d0a950cff9eaa2c230ede279c830c",
+      "path": "assets/geodata/town-polygon-bc-municipality-119-source.geojson.gz",
+      "bytes": 1414139,
+      "sha256": "7b1d70fb008d3645b914802f864fd0e765e09e6546b706042350d74776ff89a3",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-120-source.geojson",
+      "originalBytes": 21526213,
+      "originalSha256": "a95de7c4071c25bbeceea6d0f6a918d4a119bb935f2a0df553041295354ebebc",
+      "path": "assets/geodata/town-polygon-bc-municipality-120-source.geojson.gz",
+      "bytes": 1858344,
+      "sha256": "0d7b57a8d7ddcca9b2bee4a12b904ba140205fab053113aec6000e7e7b5510b5",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-121-source.geojson",
+      "originalBytes": 2268507,
+      "originalSha256": "40c16bb6fecc992fbe7bd797b6a4a04903540ce260043db1d75a20a5c4e5d6f1",
+      "path": "assets/geodata/town-polygon-bc-municipality-121-source.geojson.gz",
+      "bytes": 229134,
+      "sha256": "9af71389076d6ff4fe5fab027e6689af652a8e347c51ae7ab211163ea29a7ac2",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-124-source.geojson",
+      "originalBytes": 4679512,
+      "originalSha256": "b3c526bb4ce5af5cd9b787d68c015e3d717a8605e63486f7c4dce85b30ac2b26",
+      "path": "assets/geodata/town-polygon-bc-municipality-124-source.geojson.gz",
+      "bytes": 435784,
+      "sha256": "86d5ca38b35b756d8cd74488d9eb51c5282b507676ccfa5a44659f3862dc6308",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-125-source.geojson",
+      "originalBytes": 2741929,
+      "originalSha256": "762bc342905bf222a4e6d3dc09ef7e9afcb001fc25e19c7a67c338dd5c97cf84",
+      "path": "assets/geodata/town-polygon-bc-municipality-125-source.geojson.gz",
+      "bytes": 251551,
+      "sha256": "9b5e75a58add4e06745f071d9590a6789be3a2638b842cf0854077514d3219aa",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-152-source.geojson",
+      "originalBytes": 161661,
+      "originalSha256": "53076ef449562c34591fb33befdcfc6748d892aac303200f615b7a07aedb9bfa",
+      "path": "assets/geodata/town-polygon-bc-municipality-152-source.geojson.gz",
+      "bytes": 17211,
+      "sha256": "5dc47712a96e6efe706ac32de52884baf62722b7abaa82e11f67a4facabb4abc",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-153-source.geojson",
+      "originalBytes": 219696,
+      "originalSha256": "06cc909fcf09be253607dab665d587d8f2f9e28c27cb1776d3444a6e20925c27",
+      "path": "assets/geodata/town-polygon-bc-municipality-153-source.geojson.gz",
+      "bytes": 21911,
+      "sha256": "3fd08023f9d60e20a1d52ad344e1759e17500ac5717825201d75de5e9754e798",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-155-source.geojson",
+      "originalBytes": 4514893,
+      "originalSha256": "1563fc8376947c52725626fa36bca3c7f211ef26afa54b2592664cf781031dc5",
+      "path": "assets/geodata/town-polygon-bc-municipality-155-source.geojson.gz",
+      "bytes": 462901,
+      "sha256": "b1b94ab6014e2e27dcb3cd2ebbb3e4b59ea44d10fa512589acb4050068ba65b7",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-158-source.geojson",
+      "originalBytes": 126025,
+      "originalSha256": "9af22b4ca9e546ad86ae07d907ee6aba2fe37198c5477e6ff5a87151445e22a9",
+      "path": "assets/geodata/town-polygon-bc-municipality-158-source.geojson.gz",
+      "bytes": 14260,
+      "sha256": "a57b6794cf09489bf8185ac49de13319ec2dec1c434f95786dcaa66ecc32b042",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-160-source.geojson",
+      "originalBytes": 105951,
+      "originalSha256": "850f65fbba79ed5411f62b8410027f3428db89a504adc77f83f20c9824811a2d",
+      "path": "assets/geodata/town-polygon-bc-municipality-160-source.geojson.gz",
+      "bytes": 10632,
+      "sha256": "4191736ce8cc697add56ec3fc75f26a5a275a733ce37c81cbe1341e7be544e71",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-195-source.geojson",
+      "originalBytes": 409016,
+      "originalSha256": "4f5765d842a92d8301c2d4308090082caa39143ad39478a55cc92db037cb51b6",
+      "path": "assets/geodata/town-polygon-bc-municipality-195-source.geojson.gz",
+      "bytes": 41034,
+      "sha256": "c33d996ccb859b7bb2714348a7b2d9c19367d19678b01d01503ec82ebcd4dda8",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-196-source.geojson",
+      "originalBytes": 823304,
+      "originalSha256": "832edcf2324ec0282a003038e1d40230e5c085d329f377fd07111b5281498ad9",
+      "path": "assets/geodata/town-polygon-bc-municipality-196-source.geojson.gz",
+      "bytes": 80560,
+      "sha256": "f8242eb11cf3e1f28bfc94406d524dfe7bac59887e58324c564a29ca118f3aaf",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-197-source.geojson",
+      "originalBytes": 1460027,
+      "originalSha256": "1e6f7aa44ad2e9540254f498e2fc8cdb0c39af2c29903948b6185f9c244f9d5a",
+      "path": "assets/geodata/town-polygon-bc-municipality-197-source.geojson.gz",
+      "bytes": 135323,
+      "sha256": "3ad24062afd95479949aae93e3ad93e54e7391d9e844556f43e04c4313f3fa1d",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-198-source.geojson",
+      "originalBytes": 348624,
+      "originalSha256": "86af30c5fe5266cc2b1903a0075508e877a19602ce9a92ddab1cbd7b332a15a6",
+      "path": "assets/geodata/town-polygon-bc-municipality-198-source.geojson.gz",
+      "bytes": 34368,
+      "sha256": "e425bc87c9f992a9072292ff26b9c09f62fefd759a5061d856ea8cf511cd8531",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-90-source.geojson",
+      "originalBytes": 4998824,
+      "originalSha256": "192d7ae38345c4695762eb198fc97122fed4c8e77d4a7d35ac45d0eafd90b908",
+      "path": "assets/geodata/town-polygon-bc-municipality-90-source.geojson.gz",
+      "bytes": 505677,
+      "sha256": "76163bfb5575ae930e54a02a3627ce96929e2076a345daf3d3462ce66f9d2071",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-91-source.geojson",
+      "originalBytes": 3129624,
+      "originalSha256": "88c3a579955faa8a94a213e9ff3f9dddea082f095c68ba3659aacbcfa80eddd2",
+      "path": "assets/geodata/town-polygon-bc-municipality-91-source.geojson.gz",
+      "bytes": 318413,
+      "sha256": "e738bf0c2cbf1d51bfba6911a42a6a57d7d224d18ac8d447141cf19f13330cca",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-polygon-bc-municipality-93-source.geojson",
+      "originalBytes": 595071,
+      "originalSha256": "19476402fe10fad2bd99bdac68ceaedc96499294283bf5c717acc7d0e6361669",
+      "path": "assets/geodata/town-polygon-bc-municipality-93-source.geojson.gz",
+      "bytes": 58616,
+      "sha256": "5c1c94f1befa4e69373f94627b18c2da1a8d0e4a1b2547cee6ea46c6bad28651",
       "encoding": "gzip",
       "gzipMtime": 0
     },

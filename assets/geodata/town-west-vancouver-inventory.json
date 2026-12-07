@@ -4,13 +4,16 @@
   "name": "West Vancouver",
   "province": "BC",
   "sourceDataset": "NRN_BC_14_0_GPKG_en.gpkg",
-  "sourcePath": "assets/geodata/town-west-vancouver-source.geojson.gz",
-  "sourceSha256": "0ed52df6df4074bea0838c93662555cc31ff9ae63d2e3b272a949579f932b165",
-  "sourceFeatureCount": 2327,
-  "acquisitionRule": "Every NRN source feature whose left or right place name equals the named municipality; no corridor-distance clipping",
+  "sourcePath": "assets/geodata/town-polygon-bc-municipality-121-source.geojson.gz",
+  "sourceSha256": "9af71389076d6ff4fe5fab027e6689af652a8e347c51ae7ab211163ea29a7ac2",
+  "sourceFeatureCount": 2332,
+  "acquisitionRule": "Every full NRN source segment intersecting the official municipal polygon; no town distance clipping",
   "boundary": {
-    "status": "NOT RUN",
-    "required": "Obtain official named municipal polygon and verify all public drivable road segments against it"
+    "status": "ACQUIRED",
+    "officialName": "District Municipality of West Vancouver",
+    "sourceBoundaryId": 121,
+    "boundaryLastUpdated": "2026-06-22Z",
+    "source": "assets/geodata/bc-municipal-boundaries-source.geojson.gz"
   },
   "publicAccessVerification": "NOT RUN",
   "junctionGraphVerification": "NOT RUN",
@@ -18,6 +21,14 @@
   "fullTownPlayable": false,
   "releaseGate": "G24",
   "license": "https://open.canada.ca/en/open-government-licence-canada",
-  "sourceContentSha256": "e2da97a9b2297d736d7e58300beca26aed29aab9ce030ef363c70e8317b2dd80",
-  "sourceEncoding": "gzip"
+  "sourceContentSha256": "40c16bb6fecc992fbe7bd797b6a4a04903540ce260043db1d75a20a5c4e5d6f1",
+  "sourceEncoding": "gzip",
+  "sourceNamedInventory": {
+    "sourcePath": "assets/geodata/town-west-vancouver-source.geojson.gz",
+    "sourceSha256": "0ed52df6df4074bea0838c93662555cc31ff9ae63d2e3b272a949579f932b165",
+    "sourceContentSha256": "e2da97a9b2297d736d7e58300beca26aed29aab9ce030ef363c70e8317b2dd80",
+    "sourceFeatureCount": 2327,
+    "acquisitionRule": "Every NRN source feature whose left or right place name equals the named municipality; no corridor-distance clipping"
+  },
+  "sourcePolygonExtractionComplete": true
 }

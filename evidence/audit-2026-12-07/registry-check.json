@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "scope": "register structure and evidence integrity only; no gameplay certification",
+  "candidateSha": null,
+  "evidenceCommitSha": "99825f360daa07153267db0a94326ac5262d6d5a",
+  "evidenceWorktreeClean": false,
+  "openRequirements": 76,
+  "openCriteria": 448,
+  "verdict": "PRE-RELEASE",
+  "errors": []
+}

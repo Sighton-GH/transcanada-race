@@ -14,7 +14,7 @@
 | Road data | NRN BC edition 14.0, source feature IDs retained |
 | Road height data | HRDEM 1 m DTM/DSM, documented profile reconstruction |
 | Scenery elevation | MRDEM native 30 m, render grid 256×256 |
-| Browser geographic payload | 2,073,579 bytes before transfer compression |
+| Browser geographic payload | 2,074,532 bytes before transfer compression |
 | Checksum enforcement | SHA-256 plus exact byte count in loader |
 | Full-route flag | false |
 
@@ -34,9 +34,15 @@ The two NRN Confederation Bridge structure segments join exactly and measure **1
 
 `national-route-candidate.json.gz` is an offline research input. It is not exposed as a playable complete world and contains no invented heights. All full-route/production-complete flags remain false.
 
+## Full-length terrain and build packages
+
+The national offline pipeline has acquired **227,158 MRDEM ground observations at ≤30 m route spacing**, with all original source vertices retained, zero missing values and explicit CGVD2013-to-WGS84 ellipsoidal conversion. Only 449 needed native source blocks were read. The compressed observation file is 11,206,296 bytes; the exact source ETag, block pixel hashes, coordinate/height fields and candidate hash are preserved.
+
+It has also built **232 immutable geographic build tiles**, spanning the exact full candidate, at 25 km boundaries and ≤12 m geometric spacing. Their combined compressed payload is **21,958,097 bytes**, with 517,485 samples counting duplicated seam endpoints. All 231 scheduled 25 km checkpoints are located at exact canonical chainage. An independent audit confirms equal seams, checksums and uncompressed geographic scale. These are actual source inputs for the production pipeline, not playable completed packages: every road surface height is null, every collision/production flag is false, and checkpoint recovery surfaces/snapshots remain unverified. Bridge/tunnel/snowshed and source-unknown-direction worklists identify the outstanding work explicitly.
+
 ## Towns
 
-867 source road features around Horseshoe Bay are preserved in `assets/geodata/nrn-bc-horseshoe-source.geojson.gz`. Separately, **all 2,327 NRN road features bearing West Vancouver as either place name** are acquired in `town-west-vancouver-source.geojson.gz`, with the exact inclusion rule recorded in `town-west-vancouver-inventory.json`. This uses no distance clipping. Source place-name membership is not an adopted municipal polygon or a claim of complete public-road playability. Named polygons, public-access classification, junction verification and full renderer/physics coverage remain open. No 2 km town limit has been introduced.
+867 source road features around Horseshoe Bay are preserved in `assets/geodata/nrn-bc-horseshoe-source.geojson.gz`. The national inventory now records **350 source-named settlement candidates**, with unresolved boundary/access states retained. The complete official BC municipal polygon dataset has been acquired, and **21 full municipal polygons** have source road extractions covering **83,361 road-feature memberships**. No distance limit clips these municipalities; crossing segments are retained whole. West Vancouver's official polygon includes **2,332 source roads**; the earlier place-name-only 2,327-feature extract is preserved separately. Current public access, junction verification, road/terrain collision and actual town scenery remain open, as do other provinces' and unincorporated settlements' boundary reconciliation. No 2 km town limit has been introduced.
 
 ## Open acceptance work
 
@@ -49,4 +55,4 @@ The two NRN Confederation Bridge structure segments join exactly and measure **1
 
 ## Executed verification
 
-`npx vitest run tests/world-geodesy.test.ts tests/world-tiles.test.ts`: fourteen tests pass, covering WGS84/ECEF/ENU, endpoint precision, repeated rebases, geodesic route scale, negative invalid/compressed data, actual NRN package, GIS-001 bridge-grade repair, terrain mesh sampling, package corruption/404 behavior, bounded package/parsed-object caches, fail-closed tile demand and separate collision readiness. TypeScript and targeted ESLint pass. `python tools/geodata/audit_national.py` independently checks source archive integrity, actual source vertices, province order, full bridge traversal, exact geodesic chainage and source section coverage. These functional checks do not certify complete geographic gates or a full real-time human playthrough.
+`npx vitest run tests/world-geodesy.test.ts tests/world-tiles.test.ts` covers WGS84/ECEF/ENU, endpoint precision, repeated rebases, geodesic route scale, negative invalid/compressed data, actual NRN package, GIS-001 bridge-grade repair, starting-grid source support, terrain mesh/source sampling, package corruption/404 behavior, bounded package/parsed-object caches, fail-closed tile demand and separate collision readiness. TypeScript and targeted ESLint pass. `python tools/geodata/audit_national.py` independently checks source archive integrity, actual source vertices, province order, full bridge traversal, exact geodesic chainage and source section coverage. Its five negative/actual-source tests pass, including rejection of compressed distance, fabricated source, relabelled direction and a premature New Brunswick endpoint. `audit_packages.py` verifies the full-length build tiles and checkpoint schedule. These functional checks do not certify complete geographic gates or a full real-time human playthrough.
