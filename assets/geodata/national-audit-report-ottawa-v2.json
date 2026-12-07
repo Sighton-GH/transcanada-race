@@ -1,0 +1,90 @@
+{
+  "continuousSourceGeometry": true,
+  "canonicalChainageMetres": 5844195.535394364,
+  "maxChainageErrorMetres": 4.656612873077393e-10,
+  "maxSourceVertexDisplacementMetres": 3.239793445299706,
+  "reconciledSourceEndpoints": 4,
+  "provinceOrder": [
+    "bc",
+    "ab",
+    "sk",
+    "mb",
+    "on",
+    "qc",
+    "nb",
+    "pe"
+  ],
+  "knownDirectionContraryEdges": 0,
+  "unknownDirectionEdges": 16440,
+  "sourceStructureSectionCounts": {
+    "None": 6622,
+    "Bridge": 691,
+    "Tunnel": 18,
+    "Snowshed": 8,
+    "Bridge unknown": 1
+  },
+  "confederationBridge": {
+    "sourceIds": [
+      "NRN_NB_15_0_ROADSEG:727875cc66134cfbbbb80805711994ab:27069:0",
+      "NRN_PE_22_1_ROADSEG:863f1513bba04eb48f3445ace2cda88e:6291:0"
+    ],
+    "horizontalLengthBetweenSourceStructureEndpointsMetres": 12953.532495011576,
+    "publishedLengthMetres": 12900,
+    "publishedSource": "https://www.confederationbridge.com/about-us/",
+    "endpointMeasurementDifferenceMetres": 53.53249501157552,
+    "surveyedDeckProfileVerified": false,
+    "endpointDefinitionReconciled": false
+  },
+  "candidatePath": "assets/geodata/national-route-candidate-ottawa-v2.json.gz",
+  "candidateVersion": "ottawa-v2",
+  "candidateSha256": "69997be4e39e74b1784a4279cd2255858acf6b10966f1119d641d0103bf11d7a",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "originalSourceAdjacencyVerified": true,
+  "schemaVersion": 1,
+  "scope": "Source acquisition and centreline topology only; not gameplay, lane, structure, town or rendering acceptance",
+  "fullRouteComplete": false,
+  "verifiedForProduction": false,
+  "sourceArchivesVerified": [
+    "assets/geodata/bc-municipal-boundaries-source.geojson.gz",
+    "assets/geodata/manitoba-2024-mainline-source.geojson.gz",
+    "assets/geodata/national-route-candidate.json.gz",
+    "assets/geodata/national-tch-source.geojson.gz",
+    "assets/geodata/nrn-bc-horseshoe-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-108-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-109-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-111-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-114-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-119-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-120-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-121-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-124-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-125-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-152-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-153-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-155-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-158-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-160-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-195-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-196-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-197-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-198-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-90-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-91-source.geojson.gz",
+    "assets/geodata/town-polygon-bc-municipality-93-source.geojson.gz",
+    "assets/geodata/town-west-vancouver-source.geojson.gz"
+  ],
+  "releaseGates": {
+    "G02": "OPEN",
+    "G03": "OPEN",
+    "G04": "OPEN",
+    "G22": "OPEN",
+    "G24": "OPEN"
+  },
+  "remaining": [
+    "Unknown source traffic directions require independent verification.",
+    "All grade-separated junctions and lane connections need verification.",
+    "Confederation Bridge published length endpoints and actual deck heights need validation.",
+    "No full route terrain/scenery/structure/collision packages or whole-town playable coverage.",
+    "No full route simulation traversal or regional visual acceptance."
+  ]
+}

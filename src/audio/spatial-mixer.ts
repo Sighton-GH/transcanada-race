@@ -1,0 +1,91 @@
+import { selectSpatialSources, SPATIAL_VOICE_LIMIT } from './spatial';
+import type { SpatialAudioScene, SpatialAudioSource, SpatialMix } from './spatial';
+interface Tone { source: OscillatorNode; gain: GainNode }
+interface Noise { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode }
+interface Slot {
+  id: string | null; releaseAt: number | null;
+  engine: Tone; rolling: Noise; siren: Tone;
+  vehicleFilter: BiquadFilterNode; sirenFilter: BiquadFilterNode;
+  vehiclePan: StereoPannerNode; sirenPan: StereoPannerNode;
+  rotorModulator: OscillatorNode; rotorDepth: GainNode;
+}
+export interface SpatialMixerOptions { reducedEffects: boolean }
+/** Fixed reusable graph. Silent or distant actors do not allocate new Web Audio nodes. */
+export class SpatialAudioMixer {
+  private readonly nodes = new Set<AudioNode>();
+  private readonly sources = new Set<AudioScheduledSourceNode>();
+  private readonly slots: Slot[] = [];
+  private disposed = false;
+  private lastTime: number | null = null;
+  constructor(private readonly context: AudioContext, private readonly vehicleBus: GainNode, private readonly sirenBus: GainNode, private readonly noiseBuffer: AudioBuffer) {
+    try{for (let i = 0; i < SPATIAL_VOICE_LIMIT; i++) this.slots.push(this.createSlot(i));}catch(error){this.dispose();throw error;}
+  }
+  private node<T extends AudioNode>(node:T):T { this.nodes.add(node);return node; }
+  private source<T extends AudioScheduledSourceNode>(node:T):T { this.nodes.add(node);this.sources.add(node);return node; }
+  private tone(destination:AudioNode,type:OscillatorType,frequency:number):Tone {
+    const source=this.source(this.context.createOscillator()),gain=this.node(this.context.createGain());source.type=type;source.frequency.value=frequency;gain.gain.value=0;source.connect(gain);gain.connect(destination);source.start();return{source,gain};
+  }
+  private createSlot(index:number):Slot {
+    const c=this.context,vehicleFilter=this.node(c.createBiquadFilter()),sirenFilter=this.node(c.createBiquadFilter());
+    vehicleFilter.type='lowpass';vehicleFilter.frequency.value=15000;vehicleFilter.Q.value=.5;sirenFilter.type='lowpass';sirenFilter.frequency.value=15000;sirenFilter.Q.value=.5;
+    const vehiclePan=this.node(c.createStereoPanner()),sirenPan=this.node(c.createStereoPanner());vehicleFilter.connect(vehiclePan);vehiclePan.connect(this.vehicleBus);sirenFilter.connect(sirenPan);sirenPan.connect(this.sirenBus);
+    const engine=this.tone(vehicleFilter,'sawtooth',90),siren=this.tone(sirenFilter,'sine',620);
+    const source=this.source(c.createBufferSource()),filter=this.node(c.createBiquadFilter()),gain=this.node(c.createGain());source.buffer=this.noiseBuffer;source.loop=true;filter.type='bandpass';filter.frequency.value=1300;filter.Q.value=.6;gain.gain.value=0;source.connect(filter);filter.connect(gain);gain.connect(vehicleFilter);source.start(0,index*.173);
+    const rotorModulator=this.source(c.createOscillator()),rotorDepth=this.node(c.createGain());rotorModulator.type='sine';rotorModulator.frequency.value=24;rotorDepth.gain.value=0;rotorModulator.connect(rotorDepth);rotorDepth.connect(gain.gain);rotorModulator.start();
+    return{id:null,releaseAt:null,engine,rolling:{source,filter,gain},siren,vehicleFilter,sirenFilter,vehiclePan,sirenPan,rotorModulator,rotorDepth};
+  }
+  private parameter(parameter:AudioParam,value:number,smoothing=.045):void { parameter.setTargetAtTime(value,this.context.currentTime,smoothing); }
+  private clear(slot:Slot,immediate=false):void {
+    const now=this.context.currentTime;
+    for(const parameter of [slot.engine.gain.gain,slot.rolling.gain.gain,slot.siren.gain.gain,slot.rotorDepth.gain]){
+      parameter.cancelScheduledValues(now);
+      if(immediate)parameter.setValueAtTime(0,now);else{parameter.setValueAtTime(parameter.value,now);parameter.linearRampToValueAtTime(0,now+.04);}
+    }
+  }
+  update(scene:SpatialAudioScene,options:SpatialMixerOptions):void {
+    if(this.disposed)return;
+    const now=this.context.currentTime;
+    if(scene.cut||(this.lastTime!==null&&(scene.timeS<this.lastTime||scene.timeS-this.lastTime>1)))this.silence();
+    this.lastTime=scene.timeS;
+    const selected=selectSpatialSources(scene,new Set(this.slots.flatMap(slot=>slot.id?[slot.id]:[]))),selectedIds=new Set(selected.map(item=>item.source.id));
+    for(const slot of this.slots){
+      if(slot.releaseAt!==null&&now>=slot.releaseAt){slot.id=null;slot.releaseAt=null;}
+      if(slot.id&&!selectedIds.has(slot.id)&&slot.releaseAt===null){this.clear(slot);slot.releaseAt=now+.05;}
+    }
+    for(const {source,mix}of selected){
+      let slot=this.slots.find(item=>item.id===source.id);
+      if(!slot){slot=this.slots.find(item=>item.id===null);if(!slot)continue;slot.id=source.id;slot.releaseAt=null;this.clear(slot,true);}
+      if(slot.releaseAt!==null){slot.releaseAt=null;for(const parameter of [slot.engine.gain.gain,slot.rolling.gain.gain,slot.siren.gain.gain,slot.rotorDepth.gain])parameter.cancelScheduledValues(now);}
+      this.apply(slot,source,mix,scene.timeS,options);
+    }
+  }
+  private apply(slot:Slot,source:SpatialAudioSource,mix:SpatialMix,timeS:number,options:SpatialMixerOptions):void {
+    const smooth=options.reducedEffects?.14:.045,attenuation=mix.attenuation;
+    this.parameter(slot.vehiclePan.pan,mix.pan,.08);this.parameter(slot.sirenPan.pan,mix.pan,.08);this.parameter(slot.vehicleFilter.frequency,mix.lowpassHz,.1);this.parameter(slot.sirenFilter.frequency,mix.lowpassHz,.1);
+    if(source.kind==='helicopter'){
+      const bladePass=Math.max(2,source.rotorSpeedRadS/(2*Math.PI)*4);
+      slot.engine.source.type='triangle';this.parameter(slot.engine.source.frequency,bladePass*2*mix.doppler,.08);this.parameter(slot.engine.gain.gain,.075*attenuation,smooth);
+      slot.rolling.filter.type='lowpass';this.parameter(slot.rolling.source.playbackRate,mix.doppler,.08);this.parameter(slot.rolling.filter.frequency,310*mix.doppler,.1);this.parameter(slot.rolling.gain.gain,.11*attenuation,smooth);
+      this.parameter(slot.rotorModulator.frequency,bladePass*mix.doppler,.08);this.parameter(slot.rotorDepth.gain,.045*attenuation*(options.reducedEffects?.25:1),smooth);this.parameter(slot.siren.gain.gain,0,smooth);
+    }else{
+      const load=.22+source.load*.78;
+      slot.engine.source.type=source.electric?'sine':'sawtooth';
+      const pitch=source.electric?160+source.rpm*.055:Math.max(30,source.rpm/60*Math.max(2,source.cylinders/2));
+      this.parameter(slot.engine.source.frequency,Math.min(12000,pitch*mix.doppler),.035);this.parameter(slot.engine.gain.gain,(source.electric?.052:.074)*load*attenuation,smooth);
+      slot.rolling.filter.type='bandpass';this.parameter(slot.rolling.filter.frequency,(550+Math.min(1,Math.abs(source.tyreSlip))*2200)*mix.doppler,.06);
+      const speed=Math.hypot(source.velocity.x,source.velocity.z),slip=Math.min(1,Math.abs(source.tyreSlip));
+      this.parameter(slot.rolling.gain.gain,attenuation*(Math.min(1,speed/35)*.022+slip*(options.reducedEffects?.04:.10)),smooth);this.parameter(slot.rolling.source.playbackRate,mix.doppler,.08);this.parameter(slot.rotorDepth.gain,0,smooth);
+      const identityPhase=[...source.id].reduce((sum,char)=>sum+char.charCodeAt(0),0)*.13;
+      this.parameter(slot.siren.source.frequency,(620+Math.sin(timeS*2.3+identityPhase)*170)*mix.doppler,.055);
+      this.parameter(slot.siren.gain.gain,source.siren?.13*attenuation*(options.reducedEffects?.45:1):0,options.reducedEffects?.2:.08);
+    }
+  }
+  silence():void { for(const slot of this.slots){this.clear(slot,true);slot.id=null;slot.releaseAt=null;}this.lastTime=null; }
+  get nodeCount():number{return this.nodes.size;}
+  get assignedIds():readonly string[]{return this.slots.flatMap(slot=>slot.id?[slot.id]:[]);}
+  dispose():void {
+    if(this.disposed)return;this.disposed=true;this.silence();
+    for(const source of this.sources){try{source.stop();}catch{/* already stopped */}}
+    for(const node of this.nodes)node.disconnect();this.nodes.clear();this.sources.clear();
+  }
+}

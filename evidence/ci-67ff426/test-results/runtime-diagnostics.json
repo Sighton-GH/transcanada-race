@@ -1,0 +1,307 @@
+{
+  "release": "development-v0.1",
+  "mode": "menu",
+  "readyToDrive": false,
+  "errors": 0,
+  "clockSteps": 0,
+  "stalls": 0,
+  "simulationSeconds": 0,
+  "routeMetres": 7913.866240722993,
+  "fullRoute": false,
+  "worldHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+  "frameMs": {
+    "samples": 0,
+    "median": null,
+    "p95": null,
+    "p99": null
+  },
+  "render": {
+    "api": "WebGL 2",
+    "renderer": {
+      "vendor": "Google Inc. (Google)",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+    },
+    "width": 1080,
+    "height": 675,
+    "fps": 1.683983631679101,
+    "meshes": 1210,
+    "materials": 30,
+    "npcs": 0,
+    "aircraft": 0,
+    "activeMeshes": 75,
+    "drawCalls": 5096,
+    "scale": 0.75,
+    "trees": 300,
+    "reflectionSize": 64,
+    "particles": 0,
+    "rain": 0,
+    "warming": false,
+    "drawTrace": [
+      {
+        "mode": "menu",
+        "cpuMs": 115.39999999999418,
+        "atMs": 2670.2999999999884
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 29.60000000000582,
+        "atMs": 3879
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 16,
+        "atMs": 3895.1999999999825
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 9.200000000011642,
+        "atMs": 3913.7999999999884
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 8.699999999982538,
+        "atMs": 3946.6999999999825
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 10.5,
+        "atMs": 3981.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 11.699999999982538,
+        "atMs": 4016.0999999999767
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 3.7999999999883585,
+        "atMs": 4041.0999999999767
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 6.5,
+        "atMs": 4079.399999999994
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.100000000005821,
+        "atMs": 4384.1999999999825
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.399999999994179,
+        "atMs": 4532.6999999999825
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 12.10000000000582,
+        "atMs": 5004.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.2000000000116415,
+        "atMs": 5265.299999999988
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.399999999994179,
+        "atMs": 5466.399999999994
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.400000000023283,
+        "atMs": 5883.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 11.10000000000582,
+        "atMs": 6164.899999999994
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.7999999999883585,
+        "atMs": 6397.1999999999825
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 8.800000000017462,
+        "atMs": 6685.399999999994
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.399999999994179,
+        "atMs": 7059.799999999988
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 4.5,
+        "atMs": 7430.299999999988
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 8.299999999988358,
+        "atMs": 7819.599999999977
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 3.5,
+        "atMs": 8234.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 3.599999999976717,
+        "atMs": 8583.099999999977
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.899999999994179,
+        "atMs": 8817.199999999983
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.900000000023283,
+        "atMs": 9323.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 39.20000000001164,
+        "atMs": 10273.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 7.100000000005821,
+        "atMs": 14427.199999999983
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 6.199999999982538,
+        "atMs": 14680.199999999983
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 6.100000000005821,
+        "atMs": 16113.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 6.2000000000116415,
+        "atMs": 16214.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 4.400000000023283,
+        "atMs": 16258.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 3.5,
+        "atMs": 16274.299999999988
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 3.5,
+        "atMs": 16313.399999999994
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 3.2000000000116415,
+        "atMs": 16703.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 3.1000000000058208,
+        "atMs": 17128.199999999983
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 8.299999999988358,
+        "atMs": 17457.699999999983
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 4,
+        "atMs": 17658.099999999977
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.599999999976717,
+        "atMs": 18432.599999999977
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 633.5,
+        "atMs": 19602.899999999994
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 8.10000000000582,
+        "atMs": 19623.699999999983
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 4.400000000023283,
+        "atMs": 19631
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 22.39999999999418,
+        "atMs": 21701.699999999983
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 6,
+        "atMs": 21715
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 1065.3999999999942,
+        "atMs": 22788.699999999983
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 4,
+        "atMs": 22797.79999999999
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 14.099999999976717,
+        "atMs": 23384.099999999977
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5,
+        "atMs": 23394.399999999994
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 787.2999999999884,
+        "atMs": 24193.099999999977
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 7.400000000023283,
+        "atMs": 24203.5
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 5.899999999994179,
+        "atMs": 24859.599999999977
+      },
+      {
+        "mode": "menu",
+        "cpuMs": 6.800000000017462,
+        "atMs": 25633
+      }
+    ]
+  },
+  "audioNodes": 0,
+  "lastSaveS": 0,
+  "physicsPosition": {
+    "x": -2.1085585117220735,
+    "y": 0.51,
+    "z": 0.17730482972664516
+  },
+  "rivals": 15,
+  "traffic": 0
+}

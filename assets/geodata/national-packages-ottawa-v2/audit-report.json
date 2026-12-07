@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "scope": "Offline geographic build package integrity only",
+  "fullRouteComplete": false,
+  "verifiedForProduction": false,
+  "tileCount": 234,
+  "samplesIncludingSharedSeams": 521166,
+  "canonicalLengthMetres": 5844195.535394364,
+  "checkpointCount": 233,
+  "checkpointSpacingMetres": 25000,
+  "exactSharedSeams": true,
+  "maxRelativeWGS84ToCanonicalLengthDifference": 5.198395772411442e-07,
+  "totalCompressedTileBytes": 31619201,
+  "largestCompressedTileBytes": 330749,
+  "roadHeightsClaimedVerified": 0,
+  "collisionTilesClaimedReady": 0,
+  "sourceTileIntegrityVerified": true,
+  "remaining": [
+    "Author and validate source-supported road grades and all structure decks/covered road volumes.",
+    "Install actual streaming terrain/road/structure collision and verify continuous full-route traversal.",
+    "Complete source-backed whole-town networks and actual regional scenery.",
+    "Verify every mandatory visual, physical and gameplay release gate."
+  ],
+  "candidateVersion": "ottawa-v2",
+  "numericRoadReconstructionCandidateSamples": 520089,
+  "candidateProfilesPromotedToVerifiedSurfaces": 0
+}

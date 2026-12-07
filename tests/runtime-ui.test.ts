@@ -15,7 +15,7 @@ import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
 const mocks=vi.hoisted(()=>({createRenderer:vi.fn(),audioUnlock:vi.fn(async():Promise<void>=>undefined),audioPause:vi.fn(async():Promise<void>=>undefined)}));
 vi.mock('../src/render/renderer',()=>({GameRenderer:{create:mocks.createRenderer}}));
-vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;update=vi.fn();updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
+vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;update=vi.fn();playUI=vi.fn();diagnostics=vi.fn(()=>({nodes:0,spatialIds:[],state:'locked',running:false,muted:false}));updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
 const fixtures:TransCanadaGame[]=[];
 function routeFixture(){
  const origin={lat:49.3,lon:-123.2,height:5};let chainage=0;
@@ -23,11 +23,11 @@ function routeFixture(){
  return new WorldRoute({schemaVersion:1,id:'synthetic-controller-fixture',title:'Synthetic controller fixture',fullRouteComplete:false,elevationStatus:'fixture',sourceIds:['fixture'],origin,points});
 }
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
-function rendererStub(){return {warmup:vi.fn(async()=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),api:'DOM unit fixture',cameraMode:'chase'};}
+function rendererStub(){return {warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
  const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
- Object.assign(game,{route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
+ Object.assign(game,{audioScenes:{reset:vi.fn(),live:vi.fn(()=>({timeS:game.campaign.elapsedS,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]})),replay:vi.fn(()=>({timeS:0,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]}))},route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
  game.campaign=createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44});game.campaign.paused=true;
  game.ui.ready(route,manifestFor(route),'DOM unit fixture');game.ui.setMode('paused');
  const get=(key:string)=>Reflect.get(game,key) as unknown;
@@ -162,5 +162,32 @@ describe('menu DOM behavior',()=>{
  it('escapes imported paint values in garage markup instead of creating arbitrary elements',()=>{
   const ui=new GameUI(vi.fn()),vehicle=createVehicleState(VEHICLES[0]!);vehicle.cosmetics.paint='"/><img id="injected" src=x>';
   ui.garage(vehicle);expect(document.querySelector('#injected')).toBeNull();ui.dispose();
+ });
+});
+
+describe('runtime audio integration without browser sound acceptance',()=>{
+ function recordDrive(h:ReturnType<typeof runtime>){h.game.vehicle.engineRpm=3100;h.game.campaign.pursuit.heat=25;h.call<void>('recordReplayFrame',{throttle:.7,brake:0,steer:0});h.game.campaign.elapsedS=1;h.game.campaign.worldUtcMs+=1000;h.game.vehicle.engineRpm=4100;h.call<void>('recordReplayFrame',{throttle:.9,brake:0,steer:0});}
+ it('requests gesture unlock before awaited graphics warmup and keeps warmup silent',async()=>{
+  const h=runtime();let warmed:()=>void=()=>undefined;h.renderer.warmup.mockImplementationOnce(()=>new Promise<void>(resolve=>{warmed=resolve;}));
+  const pending=h.call('action','resume');expect(mocks.audioUnlock).toHaveBeenCalledOnce();expect(mocks.audioUnlock.mock.invocationCallOrder[0]).toBeLessThan(h.renderer.warmup.mock.invocationCallOrder[0]!);
+  h.set('running',true);h.call<void>('tick',1000);const audio=h.get('audio') as {update:ReturnType<typeof vi.fn>};expect(audio.update).not.toHaveBeenCalled();warmed();await pending;h.set('running',false);
+ });
+ it('plays recorded sound values and pauses replay sound on seek/focus loss without changing the live drive',async()=>{
+  const h=runtime();recordDrive(h);const authoritative=JSON.stringify({vehicle:h.game.vehicle,campaign:h.game.campaign});await h.call('action','replay');await h.call('action','replay-play');
+  const audio=h.get('audio') as {update:ReturnType<typeof vi.fn>};h.game.vehicle.engineRpm=9999;h.game.campaign.pursuit.heat=99;h.call<void>('renderReplay',.016);
+  expect(audio.update.mock.lastCall?.[0]).toMatchObject({rpm:3100,throttle:.7,pursuit:.25});
+  h.game.vehicle.engineRpm=4100;h.game.campaign.pursuit.heat=25;expect(JSON.stringify({vehicle:h.game.vehicle,campaign:h.game.campaign})).toBe(authoritative);
+  const cursor=document.createElement('input');cursor.id='replay-cursor';cursor.value='.5';await h.call('change',{target:cursor});expect(h.get('replayPlaying')).toBe(false);expect(mocks.audioPause).toHaveBeenCalled();
+  await h.call('action','replay-play');window.dispatchEvent(new Event('blur'));expect(h.get('replayPlaying')).toBe(false);expect(h.get('mode')).toBe('replay');expect(h.game.campaign.paused).toBe(true);
+ });
+ it('cancels a delayed replay audio unlock after focus loss',async()=>{
+  const h=runtime();recordDrive(h);await h.call('action','replay');let unlock:()=>void=()=>undefined;mocks.audioUnlock.mockImplementationOnce(()=>new Promise<void>(resolve=>{unlock=resolve;}));
+  const pending=h.call('action','replay-play');window.dispatchEvent(new Event('blur'));unlock();await pending;expect(h.get('replayPlaying')).toBe(false);expect(mocks.audioPause).toHaveBeenCalled();
+ });
+ it('exposes and persists independent sound controls without modifying pursuit detection',async()=>{
+  const h=runtime(),pursuit=structuredClone(h.game.campaign.pursuit);h.game.ui.settings(h.game.settings);
+  for(const key of ['master','engine','vehicles','environment','music','ui','siren'])expect(document.querySelector(`[data-setting="${key}"]`)).not.toBeNull();
+  for(const key of ['muted','reducedAudio','audioCaptions']){const input=document.querySelector<HTMLInputElement>(`[data-setting="${key}"]`)!;input.checked=key!=='audioCaptions';await h.call('change',{target:input});}
+  expect(h.game.settings).toMatchObject({muted:true,reducedAudio:true,audioCaptions:false});expect(JSON.parse(localStorage.getItem('transcanada-race:settings:v1')!)).toMatchObject({muted:true,reducedAudio:true,audioCaptions:false});expect(h.game.campaign.pursuit).toEqual(pursuit);
  });
 });

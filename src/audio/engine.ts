@@ -1,54 +1,110 @@
-import type {Settings} from '../app/settings';
-export interface AudioFrame {speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;tunnel:boolean;}
+import type { Settings } from '../app/settings';
+import { SpatialAudioMixer } from './spatial-mixer';
+import type { SpatialAudioScene } from './spatial';
+export interface AudioFrame { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;tunnel:boolean;timeS?:number }
+type Bus='engine'|'vehicles'|'environment'|'siren'|'music'|'ui';
 type Voice={source:OscillatorNode|AudioBufferSourceNode;gain:GainNode;filter?:BiquadFilterNode};
-/** Original procedural synthesis. No remote samples, copyrighted music or real police recordings. */
+/** Original procedural synthesis/composition. No external samples, real emergency recordings or autoplay. */
 export class GameAudio {
-  context:AudioContext|null=null; private master!:GainNode;private compressor!:DynamicsCompressorNode;
-  private voices:Record<string,Voice>={};private settings:Settings;private previousGear=0;private musicStep=0;private nextBeat=0;private running=false;
-  private recordDestination:MediaStreamAudioDestinationNode|null=null;
-  constructor(settings:Settings){this.settings=settings;}
+  context:AudioContext|null=null;
+  private master!:GainNode;private compressor!:DynamicsCompressorNode;
+  private readonly nodes=new Set<AudioNode>();private readonly sources=new Set<AudioScheduledSourceNode>();
+  private voices:Record<string,Voice>={};private buses:Partial<Record<Bus,GainNode>>={};private spatial:SpatialAudioMixer|null=null;
+  private settings:Settings;private previousGear:number|null=null;private musicStep=0;private nextBeat=0;
+  private running=false;private wantRunning=false;private generation=0;private disposed=false;
+  private noiseBuffer:AudioBuffer|null=null;private recordDestination:MediaStreamAudioDestinationNode|null=null;
+  constructor(settings:Settings,private readonly createContext:()=>AudioContext=()=>new AudioContext()){this.settings={...settings};}
+  private node<T extends AudioNode>(node:T):T{this.nodes.add(node);return node;}
+  private source<T extends AudioScheduledSourceNode>(source:T):T{this.nodes.add(source);this.sources.add(source);return source;}
+  /** Called only by a user action. Ordinary simulation/render updates cannot create or resume a context. */
   async unlock():Promise<void>{
-    if(!this.context){
-      this.context=new AudioContext();const c=this.context;this.master=c.createGain();this.compressor=c.createDynamicsCompressor();
-      this.compressor.threshold.value=-15;this.compressor.knee.value=12;this.compressor.ratio.value=6;this.compressor.attack.value=0.004;this.compressor.release.value=0.16;
+    if(this.disposed)throw new Error('Audio has been disposed');
+    if(!this.context)this.initialize();
+    const context=this.context!,generation=++this.generation;this.wantRunning=true;
+    await context.resume();
+    if(this.disposed||generation!==this.generation||!this.wantRunning){if(!this.wantRunning&&context.state!=='closed'&&context.state!=='suspended')await context.suspend();return;}
+    this.running=true;this.nextBeat=context.currentTime;this.applyVolumes();
+  }
+  private initialize():void{
+    const c=this.createContext();this.context=c;
+    try{
+      this.master=this.node(c.createGain());this.master.gain.value=0;this.compressor=this.node(c.createDynamicsCompressor());
+      this.compressor.threshold.value=-15;this.compressor.knee.value=12;this.compressor.ratio.value=6;this.compressor.attack.value=.004;this.compressor.release.value=.16;
       this.master.connect(this.compressor);this.compressor.connect(c.destination);
-      this.osc('engine','sawtooth',90);this.osc('harmonic','triangle',180);this.osc('electric','sine',600);this.osc('turbo','sine',1600);
-      this.noise('wind','lowpass',500);this.noise('road','bandpass',260);this.noise('tyres','bandpass',1800);this.noise('rain','lowpass',2500);this.noise('boost','highpass',2800);
-      this.osc('siren','sine',500);this.noise('rotor','lowpass',140);this.osc('bass','triangle',55);this.osc('pad','sine',220);this.osc('arp','sine',440);
-      this.updateSettings(this.settings);
-    }
-    await this.context.resume();this.running=true;this.nextBeat=this.context.currentTime;
+      for(const bus of ['engine','vehicles','environment','siren','music','ui'] as const){const gain=this.node(c.createGain());gain.gain.value=0;gain.connect(this.master);this.buses[bus]=gain;}
+      this.noiseBuffer=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const data=this.noiseBuffer.getChannelData(0);let seed=7021;
+      for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}
+      this.osc('engine','sawtooth',90,'engine');this.osc('harmonic','triangle',180,'engine');this.osc('electric','sine',600,'engine');this.osc('turbo','sine',1600,'engine');
+      this.noise('wind','lowpass',500,'environment');this.noise('road','bandpass',260,'environment');this.noise('tyres','bandpass',1800,'engine');this.noise('rain','lowpass',2500,'environment');this.noise('boost','highpass',2800,'engine');this.noise('shift','bandpass',180,'engine');
+      this.osc('bass','triangle',55,'music');this.osc('pad','sine',220,'music');this.osc('arp','sine',440,'music');this.osc('ui','sine',550,'ui');
+      this.spatial=new SpatialAudioMixer(c,this.buses.vehicles!,this.buses.siren!,this.noiseBuffer);
+      this.applyVolumes();
+    }catch(error){this.releaseNodes();this.context=null;void c.close().catch(()=>undefined);throw error;}
   }
-  private osc(name:string,type:OscillatorType,hz:number){const c=this.context!;const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=hz;g.gain.value=0;o.connect(g);g.connect(this.master);o.start();this.voices[name]={source:o,gain:g};}
-  private noise(name:string,type:BiquadFilterType,hz:number){const c=this.context!,b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),a=b.getChannelData(0);let seed=7021;for(let i=0;i<a.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;a[i]=seed/2147483648-1;}
-    const o=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();o.buffer=b;o.loop=true;f.type=type;f.frequency.value=hz;f.Q.value=0.5;g.gain.value=0;o.connect(f);f.connect(g);g.connect(this.master);o.start();this.voices[name]={source:o,gain:g,filter:f};}
-  updateSettings(settings:Settings){this.settings=settings;if(this.context)this.master.gain.setTargetAtTime(settings.master,this.context.currentTime,0.06);}
-  private gain(name:string,value:number,time=0.06){const v=this.voices[name];if(v&&this.context)v.gain.gain.setTargetAtTime(Math.max(0,Math.min(0.6,value)),this.context.currentTime,time);}
-  private frequency(name:string,value:number,time=0.035){const source=this.voices[name]?.source;if(source instanceof OscillatorNode&&this.context)source.frequency.setTargetAtTime(Math.max(20,Math.min(12000,value)),this.context.currentTime,time);}
-  update(f:AudioFrame){
+  private osc(name:string,type:OscillatorType,hz:number,bus:Bus):void{
+    const c=this.context!,source=this.source(c.createOscillator()),gain=this.node(c.createGain());source.type=type;source.frequency.value=hz;gain.gain.value=0;source.connect(gain);gain.connect(this.buses[bus]!);source.start();this.voices[name]={source,gain};
+  }
+  private noise(name:string,type:BiquadFilterType,hz:number,bus:Bus):void{
+    const c=this.context!,source=this.source(c.createBufferSource()),filter=this.node(c.createBiquadFilter()),gain=this.node(c.createGain());source.buffer=this.noiseBuffer;source.loop=true;filter.type=type;filter.frequency.value=hz;filter.Q.value=.5;gain.gain.value=0;source.connect(filter);filter.connect(gain);gain.connect(this.buses[bus]!);source.start(0,Object.keys(this.voices).length*.097%1.9);this.voices[name]={source,gain,filter};
+  }
+  private busValue(parameter:AudioParam,value:number):void{
+    const time=this.context!.currentTime;parameter.cancelScheduledValues(time);parameter.setValueAtTime(parameter.value,time);parameter.linearRampToValueAtTime(value,time+.012);
+  }
+  private applyVolumes():void{
+    if(!this.context)return;const s=this.settings;
+    this.busValue(this.master.gain,this.running&&!s.muted?s.master:0);
+    for(const bus of ['engine','vehicles','environment','siren','ui'] as const)this.busValue(this.buses[bus]!.gain,s[bus]);
+    this.busValue(this.buses.music!.gain,s.musicEnabled?s.music:0);
+    this.compressor.threshold.setTargetAtTime(s.reducedAudio?-21:-15,this.context.currentTime,.04);this.compressor.ratio.setTargetAtTime(s.reducedAudio?8:6,this.context.currentTime,.04);
+  }
+  updateSettings(settings:Settings):void{this.settings={...settings};this.applyVolumes();}
+  private gain(name:string,value:number,time=.06):void{const voice=this.voices[name];if(voice&&this.context)voice.gain.gain.setTargetAtTime(Math.max(0,Math.min(.6,value)),this.context.currentTime,time);}
+  private frequency(name:string,value:number,time=.035):void{const source=this.voices[name]?.source;if(source&&'frequency'in source&&this.context)source.frequency.setTargetAtTime(Math.max(20,Math.min(12000,value)),this.context.currentTime,time);}
+  update(frame:AudioFrame,scene?:SpatialAudioScene):void{
     if(!this.context||!this.running||this.context.state!=='running')return;
-    const c=this.context,t=c.currentTime,s=this.settings,inside=f.cockpit?0.55:1,speed=Math.min(1.5,Math.abs(f.speedMps)/90);
-    const rpm=Math.max(500,f.rpm),load=0.25+Math.max(0,f.throttle)*0.75;
-    this.frequency('engine',rpm/60*Math.max(2,f.cylinders/2));this.frequency('harmonic',rpm/60*2);
-    this.gain('engine',f.electric?0:s.engine*0.1*load*inside);this.gain('harmonic',f.electric?0:s.engine*0.06*inside);
-    this.frequency('electric',140+rpm*0.085);this.gain('electric',f.electric?s.engine*0.08*load*inside:0);
-    this.frequency('turbo',1100+f.turbo*2200);this.gain('turbo',f.electric?0:f.turbo*s.engine*0.028);
-    this.gain('wind',Math.pow(speed,1.55)*s.environment*0.18*inside);this.voices.wind!.filter!.frequency.setTargetAtTime(180+speed*1400,t,0.08);
-    this.gain('road',speed*s.environment*0.10);this.gain('tyres',Math.min(1,Math.abs(f.slip))*s.engine*0.16);
-    this.gain('rain',f.rain*s.environment*0.12*inside);this.gain('boost',f.nitro?s.engine*0.05:0);
-    this.frequency('siren',650+Math.sin(t*3.1)*230);this.gain('siren',f.pursuit>0.2?s.siren*Math.min(0.11,f.pursuit*0.1):0);
-    this.gain('rotor',f.pursuit>0.7?s.environment*(0.065+Math.sin(t*29)*0.025):0);
-    if(f.gear!==this.previousGear){this.previousGear=f.gear;const g=this.voices.road!.gain.gain;g.setValueAtTime(0.1*s.engine,t);g.setTargetAtTime(speed*s.environment*0.1,t+0.035,0.02);}
-    // An original 16-bar generative harmonic sequence; tempo follows game intensity.
-    const chordRoots=[48,44,51,46],root=chordRoots[Math.floor(this.musicStep/16)%4]!,notes=[0,7,12,15,7,19,12,7];
-    if(t>=this.nextBeat){this.musicStep++;this.nextBeat=t+60/(102+f.pursuit*24)/2;const hz=(m:number)=>440*2**((m-69)/12);this.frequency('bass',hz(root-12),0.08);this.frequency('pad',hz(root+7),0.15);this.frequency('arp',hz(root+notes[this.musicStep%notes.length]!),0.025);}
-    const music=s.musicEnabled?s.music:0;
-    this.gain('bass',music*0.18);this.gain('pad',music*0.07);this.gain('arp',music*(0.035+speed*0.025)*(0.55+0.45*Math.sin((t-this.nextBeat)*12)**2));
-    if(f.tunnel)this.voices.road!.filter!.Q.setTargetAtTime(2.5,t,0.1);else this.voices.road!.filter!.Q.setTargetAtTime(0.5,t,0.1);
+    const c=this.context,time=c.currentTime,s=this.settings,inside=frame.cockpit?.55:1,speed=Math.min(1.5,Math.abs(frame.speedMps)/90),rpm=Math.max(500,frame.rpm),load=.25+Math.max(0,frame.throttle)*.75;
+    this.frequency('engine',rpm/60*Math.max(2,frame.cylinders/2));this.frequency('harmonic',rpm/60*2);
+    this.gain('engine',frame.electric?0:.1*load*inside);this.gain('harmonic',frame.electric?0:.06*inside);
+    this.frequency('electric',140+rpm*.085);this.gain('electric',frame.electric?.08*load*inside:0);
+    this.frequency('turbo',1100+frame.turbo*2200);this.gain('turbo',frame.electric?0:frame.turbo*.028);
+    this.gain('wind',Math.pow(speed,1.55)*.18*inside);this.voices.wind!.filter!.frequency.setTargetAtTime(180+speed*1400,time,.08);
+    this.gain('road',speed*.10);this.gain('tyres',Math.min(1,Math.abs(frame.slip))*(s.reducedAudio?.065:.16),s.reducedAudio?.13:.06);
+    this.gain('rain',frame.rain*.12*inside);this.gain('boost',frame.nitro?(s.reducedAudio?.022:.05):0,s.reducedAudio?.16:.06);
+    // Siren/rotor audio is exclusively positional actor audio. Heat alone never creates a phantom source.
+    if(scene?.cut)this.previousGear=null;
+    if(scene)this.spatial!.update(scene,{reducedEffects:s.reducedAudio});else this.spatial!.silence();
+    if(this.previousGear!==null&&frame.gear!==this.previousGear){const parameter=this.voices.shift!.gain.gain;parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);parameter.linearRampToValueAtTime(s.reducedAudio?.015:.045,time+.006);parameter.linearRampToValueAtTime(0,time+.10);}
+    this.previousGear=frame.gear;
+    // Original generative harmonic sequence. The sound context pauses with gameplay.
+    if(time>=this.nextBeat){this.musicStep++;this.nextBeat=time+60/(102+frame.pursuit*24)/2;const roots=[48,44,51,46],notes=[0,7,12,15,7,19,12,7],root=roots[Math.floor(this.musicStep/16)%roots.length]!,hz=(midi:number)=>440*2**((midi-69)/12);this.frequency('bass',hz(root-12),.08);this.frequency('pad',hz(root+7),.15);this.frequency('arp',hz(root+notes[this.musicStep%notes.length]!),.025);}
+    this.gain('bass',.18);this.gain('pad',.07);this.gain('arp',(.035+speed*.025)*(.55+.45*Math.sin((time-this.nextBeat)*12)**2));
+    this.voices.road!.filter!.Q.setTargetAtTime(frame.tunnel?2.5:.5,time,.1);
   }
-  async pause(){this.running=false;if(this.context?.state==='running')await this.context.suspend();}
-  /** A real browser audio capture for development evidence, not a replacement soundtrack. */
-  captureStream():MediaStream|null {if(!this.context)return null;if(!this.recordDestination){this.recordDestination=this.context.createMediaStreamDestination();this.compressor.connect(this.recordDestination);}return this.recordDestination.stream;}
-  get nodeCount(){return Object.keys(this.voices).length;}
-  async dispose(){this.running=false;for(const v of Object.values(this.voices)){try{v.source.stop();}catch{/* already stopped */}v.source.disconnect();v.gain.disconnect();v.filter?.disconnect();}this.voices={};await this.context?.close();this.context=null;}
+  playUI(kind:'confirm'|'service'|'error'='confirm'):void{
+    if(!this.context||!this.running||this.context.state!=='running')return;
+    const time=this.context.currentTime,voice=this.voices.ui!;this.frequency('ui',kind==='confirm'?650:kind==='service'?480:240,.005);
+    voice.gain.gain.cancelScheduledValues(time);voice.gain.gain.setValueAtTime(0,time);voice.gain.gain.linearRampToValueAtTime(this.settings.reducedAudio?.025:.06,time+.006);voice.gain.gain.linearRampToValueAtTime(0,time+.075);
+  }
+  async pause():Promise<void>{
+    this.generation++;this.wantRunning=false;this.running=false;this.previousGear=null;
+    if(!this.context)return;const time=this.context.currentTime;
+    this.master.gain.cancelScheduledValues(time);this.master.gain.setValueAtTime(0,time);
+    for(const voice of Object.values(this.voices)){voice.gain.gain.cancelScheduledValues(time);voice.gain.gain.setValueAtTime(0,time);}
+    this.spatial?.silence();if(this.context.state!=='closed'&&this.context.state!=='suspended')await this.context.suspend();
+  }
+  /** A real post-mix stream for browser waveform evidence; creating it never starts sound. */
+  captureStream():MediaStream|null{
+    if(!this.context)return null;if(!this.recordDestination){this.recordDestination=this.node(this.context.createMediaStreamDestination());this.compressor.connect(this.recordDestination);}return this.recordDestination.stream;
+  }
+  get nodeCount():number{return this.nodes.size+(this.spatial?.nodeCount??0);}
+  diagnostics(){return{nodes:this.nodeCount,spatialIds:this.spatial?.assignedIds??[],state:this.context?.state??'locked',running:this.running,muted:this.settings.muted};}
+  private releaseNodes():void{
+    this.spatial?.dispose();this.spatial=null;
+    for(const source of this.sources){try{source.stop();}catch{/* already stopped */}}
+    for(const node of this.nodes)node.disconnect();this.nodes.clear();this.sources.clear();this.voices={};this.buses={};this.noiseBuffer=null;
+    for(const track of this.recordDestination?.stream.getTracks()??[])track.stop();this.recordDestination=null;
+  }
+  async dispose():Promise<void>{
+    if(this.disposed)return;this.disposed=true;this.generation++;this.wantRunning=false;this.running=false;this.releaseNodes();const context=this.context;this.context=null;if(context&&context.state!=='closed')await context.close();
+  }
 }

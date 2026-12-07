@@ -1,0 +1,37 @@
+{
+  "recordedAtUtc": "2026-12-07T21:23:56.247677+00:00",
+  "baseCommit": "67ff4265085e81c3987c28d7c2c11e4c8f523c4b",
+  "status": "development-evidence-only",
+  "sources": {
+    "src/audio/engine.ts": "0b0e2dad9a50924520bb50de4a07ee6c6edfc0f0eafa967e4c5e29f670d02c86",
+    "src/audio/spatial.ts": "8147a910b0ee5bd8ba1876907653001fe42950d2e77e32d80967e926d959ab90",
+    "src/audio/spatial-mixer.ts": "4dec4bb4352dd6e86d9e2ce672060205a653355b5126ef9319625242a21ded6b",
+    "src/audio/scene.ts": "351f4269e5e1717b5710428b040767226044b5b28bd69fe2b090196f70bcd6d6",
+    "src/app/game.ts": "0db4783a6c38d2258859ccd95d591bc0222127399c539e4bafd3d1d6c0af59f7",
+    "src/app/settings.ts": "fd6063b63b4330fc5874eac1cc5a9f53a5b684b213d4aca578ba97be319fc6e5",
+    "src/ui/interface.ts": "b1928ecf7dbdc7ad516063f72a550167d4ed33cf571a141142b92329cba816a2",
+    "src/race/replay.ts": "8c73498d1337d59a76d51b02432eb5a609aebc596680aa8f93520997d6476682",
+    "tests/audio-engine.test.ts": "364788c717b0664badd1b82a9af5e116513211dc2253f7fb87e8e314af37a64c",
+    "tests/audio-spatial.test.ts": "4bfebc1eee28bc7c4be25c6079549a61eaa68ac86cb111b7da9ffad0a1031a9d",
+    "tests/audio-scene.test.ts": "27281c6b3c9e33c3744f2c8e73cf1eceed4fde37b0d61d13d6720f4906de7f81",
+    "tests/runtime-ui.test.ts": "ad706a81b78cbf5de3e193e00d5ca5f3056389a21a4e30a5a6a0d8aa6f081d7c"
+  },
+  "commands": [
+    "npm run typecheck",
+    "npx eslint src/audio src/app/game.ts src/app/settings.ts src/race/replay.ts src/ui/interface.ts tests/audio*.test.ts tests/runtime-ui.test.ts --no-warn-ignored",
+    "npx vitest run tests/audio-spatial.test.ts tests/audio-engine.test.ts tests/audio-scene.test.ts tests/runtime-ui.test.ts tests/campaign.test.ts tests/campaign-narrative.test.ts tests/campaign-traffic.test.ts tests/storage.test.ts tests/world-actors.test.ts tests/world-actor-audit.test.ts --reporter=json --outputFile=evidence/audio-campaign-regressions.json"
+  ],
+  "results": {
+    "typecheckExit": 0,
+    "scopedEslintExit": 0,
+    "passedTests": 114,
+    "failedTests": 0,
+    "testFiles": 10
+  },
+  "limits": [
+    "Not browser audio output or auditory acceptance.",
+    "Audio graph is an explicit test double; controller UI uses happy-dom.",
+    "Obstruction tests use actual Rapier with synthetic geometry, not Canadian route acceptance.",
+    "No performance, long-session, visual or release gate is certified."
+  ]
+}

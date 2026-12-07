@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "findingId": "GIS-005-height-audit",
+  "status": "REPAIRED_SOURCE_RECONSTRUCTION_NOT_PROMOTED",
+  "initialCandidatePath": "assets/geodata/confederation-bridge-reconstruction-median-v0.json.gz",
+  "initialCandidateSha256": "444d69ec2c22c0979b2c3577083069134bdde15165b9cffb3029ff18e5c68ee9",
+  "failedCheck": "Independent comparison against every raw lateral DSM median found a 2.4848645m positive return spike at source station1470; nearshore positive spikes exceeded6m.",
+  "diagnosis": "The actual DSM includes positive visible objects/return interpolation across the narrow bridge. A road-height estimator must distinguish those from persistent road grade, preserving the observations and checking adjacent measured support.",
+  "requiredRepair": "Source-distance-based removal of isolated positive objects, followed by independent actual-neighbor support checks; no automatic relaxation for negative/water substitutions.",
+  "productionReady": false,
+  "repair": "Added source-distance-based32m positive-object morphological opening before the existing robust road-height filter. Independent auditing allows a lower candidate at an isolated positive return only when actual measured road support exists on both sides within32m; negative/water substitutions and sustained unsupported floors remain rejected.",
+  "repairedCandidateContentSha256": "08b9c2274db2c06b2adcbd50273c37ca24af05299c62573faafbb1673e055b5c",
+  "independentEvidence": "assets/geodata/confederation-bridge-independent-audit.json",
+  "explicitPositiveOcclusionStations": 2
+}

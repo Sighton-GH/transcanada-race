@@ -6,7 +6,7 @@ Only endpoints on independently acquired datasets may be reconciled, within a
 horizontal accuracy) and with parallel adjoining centreline tangents. Every
 adjustment is recorded. This is a candidate centreline, not lane/release approval.
 """
-import pathlib,json,math,hashlib,collections,gzip
+import pathlib,json,math,hashlib,collections,gzip,argparse,io
 import numpy as np
 import networkx as nx
 from shapely.geometry import Point
@@ -23,6 +23,10 @@ def write(name,obj):
  p=ROOT/'assets/geodata'/name;temporary=p.with_name('.'+p.name+'.part');temporary.write_text(json.dumps(obj,separators=(',',':'),ensure_ascii=False)+'\n');temporary.replace(p);return p
 
 def main():
+ parser=argparse.ArgumentParser();parser.add_argument('--via-ottawa',action='store_true');parser.add_argument('--output-tag',default='');args=parser.parse_args()
+ if args.output_tag and not all(ch.isalnum() or ch=='-' for ch in args.output_tag):raise ValueError('Invalid output version tag')
+ if args.via_ottawa and not args.output_tag:raise ValueError('Ottawa branch must be preserved as a distinct versioned candidate')
+ suffix='-'+args.output_tag if args.output_tag else ''
  fs=load('national-tch-source.geojson')['features'];sources=[]
  for f in fs:sources.append({'id':f['properties']['sourceId'],'dataset':'nrn-'+f['properties']['province'],'province':f['properties']['province'],'direction':f['properties']['TRAFFICDIR'],'properties':f['properties'],'coordinates':f['geometry']['coordinates']})
  for f in load('manitoba-2024-mainline-source.geojson')['features']:
@@ -74,7 +78,23 @@ def main():
  start0=min(nodes,key=lambda p:(p[0]+123.2720333)**2+(p[1]-49.373323)**2)
  pe_nodes={tuple(round(v,7) for v in p[:2]) for f in sources if f['province']=='pe' for p in f['coordinates']}
  end0=min(pe_nodes,key=lambda p:(p[0]+63.68)**2+(p[1]-46.25)**2)
- start,end=canonical[start0],canonical[end0];connected=nx.has_path(merged,start,end);component_start=nx.node_connected_component(merged,start)
+ start,end=canonical[start0],canonical[end0];waypoint_records=[];waypoints=[]
+ if args.via_ottawa:
+  # Select an actual eastbound source vertex on the NRN-designated Trans-Canada
+  # Highway417 through Ottawa. The search coordinate selects a source vertex;
+  # it is never inserted or used to synthesize a new road connection.
+  choices=[]
+  for feature in sources:
+   properties=feature['properties'];direction=feature['direction'];co=feature['coordinates']
+   if feature['province']!='on' or 'ottawa' not in str(properties.get('L_PLACENAM','')).lower() or not any(str(properties.get('RTNUMBER'+str(n)))=='417' for n in range(1,6)):continue
+   east=(co[-1][0]-co[0][0])*(1 if direction=='Same direction' else -1 if direction=='Opposite direction' else 0)
+   if east<=0:continue
+   for vertex in co:
+    key=tuple(round(v,7) for v in vertex[:2])
+    if key in canonical:choices.append((GEO.inv(-75.72,45.39,*vertex[:2])[2],feature,key))
+  if not choices:raise ValueError('No actual known-eastbound Ottawa Highway417 source vertices')
+  distance,feature,key=min(choices,key=lambda item:item[0]);waypoints.append(canonical[key]);waypoint_records.append({'id':'ottawa-highway417','sourceId':feature['id'],'sourceCoordinate':coordinates[key],'sourcePlaceName':feature['properties']['L_PLACENAM'],'sourceRouteNumber':'417','sourceDirection':feature['direction'],'selectorCoordinate':[-75.72,45.39],'selectorDistanceMetres':distance,'reason':'Choose the lawful continuous Trans-Canada branch passing through the capital chapter; no inserted geometry'})
+ ordered_stops=[start,*waypoints,end];connected=all(nx.has_path(merged,a,b) for a,b in zip(ordered_stops,ordered_stops[1:]));component_start=nx.node_connected_component(merged,start)
  directed=nx.DiGraph()
  for a,b,edge in graph.edges(data=True):
   ca,cb=canonical[edge['forward'][0]],canonical[edge['forward'][1]]
@@ -82,14 +102,19 @@ def main():
   direction=sources[edge['source']]['direction'].lower()
   for u,v,allowed in [(ca,cb,direction!='opposite direction'),(cb,ca,direction!='same direction')]:
    if allowed and (not directed.has_edge(u,v) or directed[u][v]['cost']>edge['cost']):directed.add_edge(u,v,**edge)
- directed_connected=nx.has_path(directed,start,end)
+ directed_connected=all(nx.has_path(directed,a,b) for a,b in zip(ordered_stops,ordered_stops[1:]))
  selected_graph=directed if directed_connected else merged
  reachable=nx.descendants(directed,start)|{start}
  print('Directed reachable',len(reachable),'bounds',min(p[0] for p in reachable),min(p[1] for p in reachable),max(p[0] for p in reachable),max(p[1] for p in reachable),flush=True)
  print('Known-direction connected candidate',directed_connected,flush=True)
  report={'schemaVersion':1,'verifiedForProduction':False,'fullRouteComplete':False,'hasConnectedSourceCandidate':connected,'hasKnownDirectionConnectedCandidate':directed_connected,'nodeCount':len(merged),'edgeCount':merged.number_of_edges(),'maximumPermittedEndpointReconciliationMetres':5,'maxObservedEndpointReconciliationMetres':max((r['distanceMetres'] for r in snaps),default=0),'reconciliations':snaps,'start':start0,'end':end0,'knownDirectionReachableNodeCount':len(reachable),'knownDirectionReachableBounds':[min(p[0] for p in reachable),min(p[1] for p in reachable),max(p[0] for p in reachable),max(p[1] for p in reachable)],'startComponentNodeCount':len(component_start),'startComponentBounds':[min(p[0] for p in component_start),min(p[1] for p in component_start),max(p[0] for p in component_start),max(p[1] for p in component_start)],'directionValidation':'Known source one-way directions enforced where a directed path exists. Unknown directions, junction and lane-level verification remain mandatory.'}
+ report.update(candidateVersion=args.output_tag or 'initial-directed',mandatorySourceWaypoints=waypoint_records)
  if connected:
-  path=nx.shortest_path(selected_graph,start,end,weight='cost');ordered=[];length=0;positions=[];last_source=None;chunks=[];per_province=collections.defaultdict(float);violations=collections.Counter()
+  path=[]
+  for a,b in zip(ordered_stops,ordered_stops[1:]):
+   partial=nx.shortest_path(selected_graph,a,b,weight='cost');path.extend(partial if not path else partial[1:])
+  if len(path)!=len(set(path)):raise ValueError('Versioned branch repeats a canonical graph node; source waypoint must be reconsidered')
+  ordered=[];length=0;positions=[];last_source=None;chunks=[];per_province=collections.defaultdict(float);violations=collections.Counter()
   frontier=[]
   for a,b in zip(path,path[1:]):
    if a in reachable and b not in reachable:
@@ -128,10 +153,15 @@ def main():
   for snap in snaps:
    snap['onCandidate']=tuple(round(v,7) for v in snap['a']) in candidate_nodes or tuple(round(v,7) for v in snap['b']) in candidate_nodes
   candidate={'schemaVersion':1,'verifiedForProduction':False,'fullRouteComplete':False,'coordinateReferenceSystem':'EPSG:4617','coordinates':'longitude, latitude, cumulative geodesic metres','points':positions,'sourceSections':chunks,'attribution':['Contains information licensed under the Open Government Licence – Canada.','Contains information from the Government of Manitoba, licensed under the OpenMB Information and Data Use License (Manitoba.ca/OpenMB)'],'knownLimitations':['Unknown source direction/junction/bridge-deck/lane-level verification incomplete; known one-way directions enforced when a directed candidate exists.','No complete terrain, scenery, town or collision packages exist for this candidate.','Endpoint reconciliations are recorded source-error corrections, not surveyed alignments.']}
-  output=write('national-route-candidate.json',candidate);report.update(candidateLengthMetres=chainage,candidateVertexCount=len(positions),candidateSourceSections=len(chunks),candidateSha256=hashlib.sha256(output.read_bytes()).hexdigest(),provinceLengths=dict(per_province),directionAudit=dict(violations))
+  candidate.update(candidateVersion=args.output_tag or 'initial-directed',mandatorySourceWaypoints=waypoint_records)
+  output=write('national-route-candidate'+suffix+'.json',candidate);report.update(candidateLengthMetres=chainage,candidateVertexCount=len(positions),candidateSourceSections=len(chunks),candidateSha256=hashlib.sha256(output.read_bytes()).hexdigest(),provinceLengths=dict(per_province),directionAudit=dict(violations))
+  if suffix:
+   raw=output.read_bytes();buffer=io.BytesIO()
+   with gzip.GzipFile(fileobj=buffer,filename='',mode='wb',mtime=0,compresslevel=9) as archive:archive.write(raw)
+   compressed_path=output.with_suffix(output.suffix+'.gz');compressed_path.write_bytes(buffer.getvalue());output.unlink()
   print('Connected candidate',chainage/1000,'km',len(positions),'vertices',dict(violations),flush=True)
  else:
   report['failure']='No continuous source-backed candidate after documented source-accuracy endpoint reconciliation. No source gaps filled.'
   print(report['failure'],report['startComponentBounds'],flush=True)
- write('national-reconciliation-report.json',report)
+ write('national-reconciliation-report'+suffix+'.json',report)
 if __name__=='__main__':main()

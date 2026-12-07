@@ -30,5 +30,20 @@ class NationalAuditTests(unittest.TestCase):
  def test_relabelled_direction_is_rejected(self):
   c=copy.deepcopy(self.candidate);c['sourceSections'][0]['direction']='Both directions'
   with self.assertRaisesRegex(ValueError,'relabelled'):validate_geometry(c,self.sources)
+ def test_declared_orientation_must_match_actual_source_vertex_order(self):
+  c=copy.deepcopy(self.candidate);c['sourceSections'][0]['reversed']=not c['sourceSections'][0]['reversed']
+  with self.assertRaisesRegex(ValueError,'adjacency|orientation'):validate_geometry(c,self.sources)
+ def test_source_bend_cannot_be_removed_even_with_recomputed_metres(self):
+  from audit_national import GEO
+  c=copy.deepcopy(self.candidate);section=next(s for s in c['sourceSections'] if s['endVertex']-s['startVertex']>=4);remove=section['startVertex']+2;c['points'].pop(remove)
+  for s in c['sourceSections']:
+   if s['startVertex']>=remove:s['startVertex']-=1
+   if s['endVertex']>=remove:s['endVertex']-=1
+  chainage=0
+  for i,p in enumerate(c['points']):
+   if i:chainage+=GEO.inv(*c['points'][i-1][:2],*p[:2])[2]
+   p[2]=chainage
+  for s in c['sourceSections']:s['startChainage']=c['points'][s['startVertex']][2];s['endChainage']=c['points'][s['endVertex']][2]
+  with self.assertRaisesRegex(ValueError,'adjacency|orientation'):validate_geometry(c,self.sources)
 
 if __name__=='__main__':unittest.main()

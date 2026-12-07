@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Independent acquisition/topology audit. Does not certify a playable world."""
-import collections,gzip,hashlib,json,pathlib
+import collections,gzip,hashlib,json,pathlib,argparse
 import numpy as np
 from pyproj import Geod
 
@@ -28,8 +28,15 @@ def validate_geometry(candidate,sources):
   if abs(s['startChainage']-points[a,2])>.001 or abs(s['endChainage']-points[b,2])>.001:raise ValueError('Stale source section chainage')
   last_end=b
   source=sources[s['sourceId']];co=source['coordinates']
-  if s['sourceId'] not in cache:cache[s['sourceId']]={tuple(round(v,7) for v in p[:2]) for p in co}
-  observed=cache[s['sourceId']]
+  if s['sourceId'] not in cache:
+   ordered=[]
+   for original in co:
+    key=tuple(round(v,7) for v in original[:2])
+    if not ordered or ordered[-1][0]!=key:ordered.append((key,original[:2]))
+   index_map=collections.defaultdict(list)
+   for index,(key,_) in enumerate(ordered):index_map[key].append(index)
+   cache[s['sourceId']]=(ordered,index_map)
+  ordered,index_map=cache[s['sourceId']];observed=index_map
   for index in range(a,b+1):
    p=points[index]
    if tuple(round(v,7) for v in p[:2]) in observed:continue
@@ -38,6 +45,23 @@ def validate_geometry(candidate,sources):
    nearest=min(GEO.inv(np.repeat(p[0],len(co)),np.repeat(p[1],len(co)),original[:,0],original[:,1])[2])
    if nearest>5.01:raise ValueError('Unexplained source geometry displacement')
    corrections.append(float(nearest))
+  # Membership alone is insufficient: skipping source bends or reversing an
+  # unlabelled section can still contain only real vertices. Require each
+  # original consecutive source vertex in the declared traversal orientation.
+  first_key=tuple(round(v,7) for v in points[a,:2]);starts=index_map.get(first_key,[])
+  if not starts:
+   starts=[i for i,(_,p) in enumerate(ordered) if GEO.inv(*points[a,:2],*p)[2]<=5.01]
+  step=-1 if s['reversed'] else 1;matched=False
+  for source_start in starts:
+   source_end=source_start+(b-a)*step
+   if source_end<0 or source_end>=len(ordered):continue
+   valid=True
+   for offset,index in enumerate(range(a,b+1)):
+    expected_key,expected_coordinate=ordered[source_start+offset*step]
+    if tuple(round(v,7) for v in points[index,:2])==expected_key:continue
+    if index not in [a,b] or GEO.inv(*points[index,:2],*expected_coordinate)[2]>5.01:valid=False;break
+   if valid:matched=True;break
+  if not matched:raise ValueError('Source adjacency or traversal orientation differs from original geometry')
   direction=source['direction']
   if direction!=s['direction']:raise ValueError('Source direction was relabelled')
   if (direction=='Same direction' and s['reversed']) or (direction=='Opposite direction' and not s['reversed']):opposing+=b-a
@@ -45,6 +69,7 @@ def validate_geometry(candidate,sources):
   if not provinces or provinces[-1]!=s['province']:provinces.append(s['province'])
   structures[s.get('structure','Unknown')]+=1
  if last_end!=len(points)-1:raise ValueError('Missing final source section')
+ if opposing:raise ValueError('Candidate travels contrary to a known source direction')
  if provinces!=['bc','ab','sk','mb','on','qc','nb','pe']:raise ValueError('Candidate does not traverse the eight required provinces in order')
  if sections[-1]['province']!='pe' or points[-1,0]<-63.71 or points[-1,1]<46.24:raise ValueError('Endpoint is not beyond the Confederation Bridge on PEI')
  bridge_sections=[s for s in sections if s['sourceId'] in BRIDGE_IDS]
@@ -58,12 +83,17 @@ def validate_geometry(candidate,sources):
  return {'continuousSourceGeometry':True,'canonicalChainageMetres':float(points[-1,2]),'maxChainageErrorMetres':float(np.max(error)),'maxSourceVertexDisplacementMetres':max(corrections,default=0),'reconciledSourceEndpoints':len(corrections),'provinceOrder':provinces,'knownDirectionContraryEdges':opposing,'unknownDirectionEdges':unknown,'sourceStructureSectionCounts':dict(structures),'confederationBridge':{'sourceIds':sorted(BRIDGE_IDS),'horizontalLengthBetweenSourceStructureEndpointsMetres':bridge_length,'publishedLengthMetres':12900,'publishedSource':'https://www.confederationbridge.com/about-us/','endpointMeasurementDifferenceMetres':bridge_length-12900,'surveyedDeckProfileVerified':False,'endpointDefinitionReconciled':False}}
 
 def main():
+ parser=argparse.ArgumentParser();parser.add_argument('--candidate-version',default='');args=parser.parse_args()
+ if args.candidate_version and not all(c.isalnum() or c=='-' for c in args.candidate_version):raise ValueError('Invalid candidate version')
+ suffix='-'+args.candidate_version if args.candidate_version else ''
  sources={}
  for f in load('national-tch-source.geojson')['features']:sources[f['properties']['sourceId']]={'coordinates':f['geometry']['coordinates'],'direction':f['properties']['TRAFFICDIR']}
  for f in load('manitoba-2024-mainline-source.geojson')['features']:
   co=f['geometry']['coordinates'];parts=[co] if f['geometry']['type']=='LineString' else co
   for i,p in enumerate(parts):sources[f"mb-2024:{f['properties']['OBJECTID']}:{i}"]={'coordinates':p,'direction':'Unknown'}
- candidate=load('national-route-candidate.json');result=validate_geometry(candidate,sources)
+ candidate=load('national-route-candidate'+suffix+'.json');result=validate_geometry(candidate,sources)
+ candidate_path=ROOT/'assets/geodata'/('national-route-candidate'+suffix+'.json.gz');candidate_bytes=candidate_path.read_bytes()
+ result.update(candidatePath=str(candidate_path.relative_to(ROOT)),candidateVersion=args.candidate_version or 'initial-directed',candidateSha256=hashlib.sha256(candidate_bytes).hexdigest(),candidateContentSha256=hashlib.sha256(gzip.decompress(candidate_bytes)).hexdigest(),originalSourceAdjacencyVerified=True)
  verified_archives=[]
  for entry in load('source-archives.json')['archives']:
   p=ROOT/entry['path'];data=p.read_bytes();raw=gzip.decompress(data)
@@ -71,6 +101,6 @@ def main():
   if data[4:8]!=b'\x00\x00\x00\x00':raise ValueError('Source archive timestamp is not deterministic')
   verified_archives.append(entry['path'])
  result.update(schemaVersion=1,scope='Source acquisition and centreline topology only; not gameplay, lane, structure, town or rendering acceptance',fullRouteComplete=False,verifiedForProduction=False,sourceArchivesVerified=verified_archives,releaseGates={'G02':'OPEN','G03':'OPEN','G04':'OPEN','G22':'OPEN','G24':'OPEN'},remaining=['Unknown source traffic directions require independent verification.','All grade-separated junctions and lane connections need verification.','Confederation Bridge published length endpoints and actual deck heights need validation.','No full route terrain/scenery/structure/collision packages or whole-town playable coverage.','No full route simulation traversal or regional visual acceptance.'])
- target=ROOT/'assets/geodata/national-audit-report.json';target.write_text(json.dumps(result,indent=2)+'\n')
+ target=ROOT/'assets/geodata'/('national-audit-report'+suffix+'.json');target.write_text(json.dumps(result,indent=2)+'\n')
  print(json.dumps(result,indent=2))
 if __name__=='__main__':main()

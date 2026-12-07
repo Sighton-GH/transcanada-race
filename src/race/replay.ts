@@ -3,12 +3,16 @@ import type { WorldActorModel } from '../ai/world-actors';
 import type { WeatherState } from './types';
 import { assertJsonValue } from '../storage/save';
 import { clamp } from './random';
+export interface ReplayVehicleSound {
+  rpm: number; load: number; gear: number; slip: number; turbo: number; nitro: boolean;
+}
 /** x/y/z are stable world-frame metre doubles, never renderer-rebased floats. */
 export interface ReplayVehicle {
   id: string; carId: string; x: number; y: number; z: number; heading: number;
   speedMps: number; steer: number; wheelAngle: number; damage: number;
   rotation?: { x: number; y: number; z: number; w: number };
   paint?: string;
+  velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
   wheels?: Partial<Record<WheelId, { angleRad: number; compressionM: number; angularSpeedRad: number }>>;
 }
@@ -17,7 +21,7 @@ export interface ReplayAircraft {
   phase: 'arriving' | 'tracking' | 'departing' | 'disabled'; searchlight: boolean; lineOfSight: boolean;
 }
 export interface ReplayFrame {
-  timeS: number; worldUtcMs: number; progressM: number;
+  timeS: number; worldUtcMs: number; progressM: number; pursuitHeat?: number;
   vehicles: ReplayVehicle[]; aircraft?: ReplayAircraft[]; weather: WeatherState; events: string[];
 }
 export interface ReplayData {
@@ -67,6 +71,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (value === null || typeof value !== 'object') throw new Error('Invalid replay frame');
   const frame = value as ReplayFrame;
   if (!Number.isFinite(frame.timeS) || frame.timeS < 0 || !Number.isFinite(frame.worldUtcMs) || !Number.isFinite(frame.progressM)) throw new Error('Invalid replay time or position');
+  if (frame.pursuitHeat !== undefined && (!Number.isFinite(frame.pursuitHeat) || frame.pursuitHeat < 0 || frame.pursuitHeat > 100)) throw new Error('Invalid replay pursuit intensity');
   if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !frame.weather || typeof frame.weather !== 'object') throw new Error('Invalid replay scene');
   for (const event of frame.events) if (typeof event !== 'string' || event.length > 1000) throw new Error('Invalid replay event');
   for (const kind of [frame.weather.kind, frame.weather.target]) if (!['clear', 'rain', 'fog', 'snow'].includes(kind)) throw new Error('Invalid replay weather');
@@ -79,6 +84,12 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     for (const key of ['x', 'y', 'z', 'heading', 'speedMps', 'steer', 'wheelAngle', 'damage'] as const) if (!Number.isFinite(vehicle[key])) throw new Error(`Invalid replay vehicle ${key}`);
     if (vehicle.damage < 0 || vehicle.damage > 1 || Math.abs(vehicle.speedMps) > 300 || [vehicle.x, vehicle.y, vehicle.z].some(n => Math.abs(n) > 50_000_000)) throw new Error('Invalid replay vehicle bounds');
     if (vehicle.rotation && (![vehicle.rotation.x, vehicle.rotation.y, vehicle.rotation.z, vehicle.rotation.w].every(Number.isFinite) || Math.abs(Math.hypot(vehicle.rotation.x, vehicle.rotation.y, vehicle.rotation.z, vehicle.rotation.w) - 1) > .01)) throw new Error('Invalid replay rotation');
+    if (vehicle.velocity !== undefined && (!vehicle.velocity || (![vehicle.velocity.x,vehicle.velocity.y,vehicle.velocity.z].every(Number.isFinite) || Math.hypot(vehicle.velocity.x,vehicle.velocity.y,vehicle.velocity.z) > 350))) throw new Error('Invalid replay velocity');
+    if (vehicle.sound !== undefined) {
+      const sound=vehicle.sound;
+      if (!sound) throw new Error('Invalid replay sound telemetry');
+      if (![sound.rpm,sound.load,sound.gear,sound.slip,sound.turbo].every(Number.isFinite) || sound.rpm<0 || sound.rpm>50000 || sound.load<0 || sound.load>1 || !Number.isInteger(sound.gear) || sound.gear<0 || sound.gear>20 || Math.abs(sound.slip)>10 || sound.turbo<0 || sound.turbo>1 || typeof sound.nitro!=='boolean') throw new Error('Invalid replay sound telemetry');
+    }
     if (vehicle.paint !== undefined && !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint)) throw new Error('Invalid replay paint');
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
     if (vehicle.model !== undefined && !['sedan','estate','van','truck','police-sedan','police-electric'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
@@ -127,12 +138,15 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
   while (high - low > 1) { const mid = (low + high) >> 1; if (frames[mid]!.timeS <= timeS) low = mid; else high = mid; }
   const a = frames[low]!; const b = frames[high]!; const t = (timeS - a.timeS) / (b.timeS - a.timeS);
   const frame = structuredClone(a); frame.timeS = timeS; frame.worldUtcMs = lerp(a.worldUtcMs, b.worldUtcMs, t); frame.progressM = lerp(a.progressM, b.progressM, t);
+  if (a.pursuitHeat !== undefined && b.pursuitHeat !== undefined) frame.pursuitHeat=lerp(a.pursuitHeat,b.pursuitHeat,t);
   const lookup = new Map(b.vehicles.map(v => [v.id, v]));
   for (const vehicle of frame.vehicles) {
     const target = lookup.get(vehicle.id); if (!target) continue;
     vehicle.x = lerp(vehicle.x, target.x, t); vehicle.y = lerp(vehicle.y, target.y, t); vehicle.z = lerp(vehicle.z, target.z, t);
     vehicle.heading = lerpAngle(vehicle.heading, target.heading, t); vehicle.speedMps = lerp(vehicle.speedMps, target.speedMps, t);
     vehicle.steer = lerp(vehicle.steer, target.steer, t); vehicle.wheelAngle = lerpAngle(vehicle.wheelAngle, target.wheelAngle, t);
+    if (vehicle.velocity && target.velocity) for (const key of ['x','y','z'] as const) vehicle.velocity[key]=lerp(vehicle.velocity[key],target.velocity[key],t);
+    if (vehicle.sound && target.sound) for (const key of ['rpm','load','slip','turbo'] as const) vehicle.sound[key]=lerp(vehicle.sound[key],target.sound[key],t);
     if (vehicle.rotation && target.rotation) {
       const qa=vehicle.rotation,qb=target.rotation,sign=qa.x*qb.x+qa.y*qb.y+qa.z*qb.z+qa.w*qb.w<0?-1:1;
       const rotation={x:lerp(qa.x,qb.x*sign,t),y:lerp(qa.y,qb.y*sign,t),z:lerp(qa.z,qb.z*sign,t),w:lerp(qa.w,qb.w*sign,t)},norm=Math.hypot(rotation.x,rotation.y,rotation.z,rotation.w);

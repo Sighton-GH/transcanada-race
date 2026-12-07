@@ -1,0 +1,551 @@
+{
+  "diagnostics": {
+    "release": "development-v0.1",
+    "mode": "paused",
+    "readyToDrive": false,
+    "errors": 0,
+    "clockSteps": 0,
+    "stalls": 1,
+    "simulationSeconds": 0,
+    "routeMetres": 7913.866240722993,
+    "fullRoute": false,
+    "worldHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+    "frameMs": {
+      "samples": 1,
+      "median": 950,
+      "p95": 950,
+      "p99": 950
+    },
+    "render": {
+      "api": "WebGL 2",
+      "renderer": {
+        "vendor": "Google Inc. (Google)",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+      },
+      "width": 864,
+      "height": 540,
+      "fps": 4.145879686571495,
+      "meshes": 1210,
+      "materials": 30,
+      "npcs": 0,
+      "aircraft": 0,
+      "activeMeshes": 88,
+      "drawCalls": 3884,
+      "scale": 0.6,
+      "trees": 150,
+      "reflectionSize": 32,
+      "particles": 0,
+      "rain": 0,
+      "warming": false,
+      "drawTrace": [
+        {
+          "mode": "menu",
+          "cpuMs": 51.10000000000582,
+          "atMs": 2601.2999999999884
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 22.39999999999418,
+          "atMs": 3360.899999999994
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 13.89999999999418,
+          "atMs": 3375
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 16.5,
+          "atMs": 3404.1999999999825
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 10.599999999976717,
+          "atMs": 3470.1999999999825
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 4.399999999994179,
+          "atMs": 3725.1999999999825
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 7.600000000005821,
+          "atMs": 3758.7999999999884
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 3.8999999999941792,
+          "atMs": 3788.399999999994
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 5.899999999994179,
+          "atMs": 3822.899999999994
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 5.399999999994179,
+          "atMs": 3855.6999999999825
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 2.7999999999883585,
+          "atMs": 3887.2999999999884
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 2.6000000000058208,
+          "atMs": 3920.100000000006
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 2.8999999999941792,
+          "atMs": 3953.2999999999884
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 5.300000000017462,
+          "atMs": 5038
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 42,
+          "atMs": 5153.6999999999825
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 4.699999999982538,
+          "atMs": 5338.799999999988
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 10.700000000011642,
+          "atMs": 5582
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 7.300000000017462,
+          "atMs": 5978.5
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 7.199999999982538,
+          "atMs": 6973.799999999988
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 8,
+          "atMs": 7082.1999999999825
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 3.2000000000116415,
+          "atMs": 7184.100000000006
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 6.7999999999883585,
+          "atMs": 7660.899999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 6.899999999994179,
+          "atMs": 8381.699999999983
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 6.399999999994179,
+          "atMs": 8649.5
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 6.300000000017462,
+          "atMs": 8769.5
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 5.2999999999883585,
+          "atMs": 8855.399999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 4.900000000023283,
+          "atMs": 8913.600000000006
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 4.899999999994179,
+          "atMs": 9148.799999999988
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 6.7000000000116415,
+          "atMs": 9333.399999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 5.800000000017462,
+          "atMs": 9597.5
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 7.099999999976717,
+          "atMs": 9842.299999999988
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 3.599999999976717,
+          "atMs": 10090.699999999983
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.2000000000116415,
+          "atMs": 10330.899999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.3999999999941792,
+          "atMs": 10550.199999999983
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 5,
+          "atMs": 10794.5
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.8999999999941792,
+          "atMs": 11034.699999999983
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.6999999999825377,
+          "atMs": 11138.299999999988
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.6000000000058208,
+          "atMs": 11381.399999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 3.6000000000058208,
+          "atMs": 11789.600000000006
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.2999999999883585,
+          "atMs": 12027.899999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 5.199999999982538,
+          "atMs": 12274.799999999988
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 3.8000000000174623,
+          "atMs": 12623.600000000006
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.6000000000058208,
+          "atMs": 12921.899999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 8.200000000011642,
+          "atMs": 13169.899999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.2000000000116415,
+          "atMs": 13386.899999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2,
+          "atMs": 13646.899999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.7999999999883585,
+          "atMs": 13885.299999999988
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 2.7999999999883585,
+          "atMs": 14067.899999999994
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 5.399999999994179,
+          "atMs": 14208.199999999983
+        }
+      ]
+    },
+    "audioNodes": 14,
+    "lastSaveS": 0,
+    "physicsPosition": {
+      "x": -2.1085585117220735,
+      "y": 0.51,
+      "z": 0.17730482972664516
+    },
+    "rivals": 0,
+    "traffic": 0
+  },
+  "snapshot": {
+    "schemaVersion": 1,
+    "releaseId": "development-v0.1",
+    "datasetId": "nrn-bc-horseshoe-development-v1",
+    "routeHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+    "campaign": {
+      "schemaVersion": 1,
+      "runId": "run-d9068a33-1784138400000-atlas-v16",
+      "carId": "atlas-v16",
+      "mode": "free-drive",
+      "seed": 3641084467,
+      "season": "summer",
+      "startUtcMs": 1784138400000,
+      "elapsedS": 0,
+      "worldUtcMs": 1784138400000,
+      "paused": true,
+      "status": "racing",
+      "progressM": 0,
+      "validatedProgressM": 0,
+      "checkpointM": 0,
+      "nextCheckpointM": 25000,
+      "checkpointEvents": [],
+      "rivals": [],
+      "traffic": {
+        "schemaVersion": 1,
+        "rng": 2790061606,
+        "elapsedS": 0,
+        "nextSpawnS": 0,
+        "serial": 0,
+        "density": 0.45,
+        "maxAgents": 48,
+        "agents": [],
+        "retired": 0,
+        "rejectedSpawns": 0,
+        "history": []
+      },
+      "pursuit": {
+        "difficulty": "balanced",
+        "heat": 0,
+        "stage": "calm",
+        "quietS": 0,
+        "captureS": 0,
+        "requestedGroundUnits": 0,
+        "helicopterRequested": false,
+        "lastIncidentS": 0,
+        "incidents": 0
+      },
+      "weather": {
+        "kind": "clear",
+        "target": "clear",
+        "intensity": 0,
+        "wetness": 0,
+        "fog": 0.03,
+        "temperatureC": 22,
+        "windMps": 3,
+        "nextChangeS": 300,
+        "rng": 1194455946
+      },
+      "director": {
+        "rng": 2289716100,
+        "nextEventS": 20,
+        "nextEventM": 0,
+        "serial": 0,
+        "active": null,
+        "history": [],
+        "lastTypes": [],
+        "lastTemplateIds": []
+      },
+      "story": {
+        "chapterId": "pacific-launch",
+        "visited": [
+          "pacific-launch"
+        ],
+        "visible": false,
+        "currentText": "The bay is behind us. Sixteen cars, one continuous road, and a promise: the clock matters, but so does the story we bring to the other shore.",
+        "speaker": "Celia",
+        "objective": "Leave Horseshoe Bay and settle into the journey.",
+        "presentation": {
+          "beatIndex": 0,
+          "beatElapsedS": 0,
+          "completed": true
+        }
+      },
+      "stats": {
+        "distanceM": 0,
+        "peakSpeedMps": 0,
+        "energyUsed": 0,
+        "energyUnit": "MJ",
+        "collisions": 0,
+        "retries": 0,
+        "objectivesCompleted": 0
+      },
+      "finishRank": null,
+      "finishTimeS": null,
+      "cinematicS": 0,
+      "datasetId": null,
+      "routeHash": null,
+      "worldActors": {
+        "schemaVersion": 1,
+        "rng": 1884023744,
+        "serial": 0,
+        "elapsedS": 0,
+        "nextDispatchS": 12,
+        "nextAircraftS": 0,
+        "ground": [],
+        "helicopter": null,
+        "retired": 0,
+        "rejectedSpawns": 0,
+        "history": []
+      }
+    },
+    "vehicle": {
+      "definitionId": "atlas-v16",
+      "position": {
+        "x": -2.1085585117220735,
+        "y": 0.51,
+        "z": 0.17730482972664516
+      },
+      "heading": -3.0577018362933623,
+      "speedMps": 0,
+      "lateralSpeedMps": 0,
+      "yawRate": 0,
+      "accelerationMps2": 0,
+      "lateralAccelerationMps2": 0,
+      "steeringAngleRad": 0,
+      "engineRpm": 850,
+      "gear": 1,
+      "shiftCooldownS": 0,
+      "turboSpool": 0,
+      "fuelL": 100,
+      "batteryKwh": 0,
+      "fuelUsedL": 0,
+      "energyUsedKwh": 0,
+      "energyRegeneratedKwh": 0,
+      "nitro": 100,
+      "nitroActive": false,
+      "nitroCooldownS": 0,
+      "temperatureC": 35,
+      "brakeTemperatureC": 25,
+      "damage": {
+        "structure": 0,
+        "body": 0,
+        "powertrain": 0,
+        "cooling": 0,
+        "brakes": 0,
+        "aero": 0,
+        "suspension": 0,
+        "wheels": {
+          "frontLeft": 0,
+          "frontRight": 0,
+          "rearLeft": 0,
+          "rearRight": 0
+        }
+      },
+      "destroyed": false,
+      "cruiseActive": false,
+      "cruiseTargetMps": 27.77777777777778,
+      "cruiseIntegral": 0,
+      "limiterEnabled": false,
+      "limiterTargetMps": 33.333333333333336,
+      "assists": {
+        "abs": true,
+        "traction": true,
+        "stability": true,
+        "automaticGearbox": true,
+        "steering": true
+      },
+      "tuning": {
+        "power": 1,
+        "finalDrive": 1,
+        "aero": 1,
+        "suspension": 1,
+        "brakeBias": 0.62,
+        "tyreCompound": "sport"
+      },
+      "cosmetics": {
+        "paint": "#183b56",
+        "metallic": 0.7,
+        "wheelColor": "#929b9e",
+        "stripe": false
+      },
+      "wheels": {
+        "frontLeft": {
+          "angularSpeedRad": 0,
+          "angleRad": 0,
+          "compressionM": 0.07970627194444445,
+          "normalLoadN": 4304.138685,
+          "slipRatio": 0,
+          "slipAngleRad": 0,
+          "temperatureC": 25,
+          "wear": 0,
+          "grounded": true
+        },
+        "frontRight": {
+          "angularSpeedRad": 0,
+          "angleRad": 0,
+          "compressionM": 0.07970627194444445,
+          "normalLoadN": 4304.138685,
+          "slipRatio": 0,
+          "slipAngleRad": 0,
+          "temperatureC": 25,
+          "wear": 0,
+          "grounded": true
+        },
+        "rearLeft": {
+          "angularSpeedRad": 0,
+          "angleRad": 0,
+          "compressionM": 0.10144434611111112,
+          "normalLoadN": 5477.99469,
+          "slipRatio": 0,
+          "slipAngleRad": 0,
+          "temperatureC": 25,
+          "wear": 0,
+          "grounded": true
+        },
+        "rearRight": {
+          "angularSpeedRad": 0,
+          "angleRad": 0,
+          "compressionM": 0.10144434611111112,
+          "normalLoadN": 5477.99469,
+          "slipRatio": 0,
+          "slipAngleRad": 0,
+          "temperatureC": 25,
+          "wear": 0,
+          "grounded": true
+        }
+      },
+      "service": {
+        "phase": "idle",
+        "mode": "mobile",
+        "resource": "fuel",
+        "phaseTimeS": 0,
+        "deliveredL": 0,
+        "deliveredKwh": 0,
+        "cooldownS": 0,
+        "reason": ""
+      },
+      "distanceM": 0,
+      "peakSpeedMps": 0,
+      "elapsedS": 0
+    },
+    "globalPosition": {
+      "lat": 49.37333025320283,
+      "lon": -123.27207776624225,
+      "height": 13.536191719584167
+    },
+    "settingsRef": "settings:v1",
+    "runtime": {
+      "performanceMode": false,
+      "camera": "chase"
+    }
+  }
+}

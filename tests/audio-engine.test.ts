@@ -1,0 +1,89 @@
+import {describe,expect,it,vi} from 'vitest';
+import {GameAudio} from '../src/audio/engine';
+import type {AudioFrame} from '../src/audio/engine';
+import {defaultSettings} from '../src/app/settings';
+import type {SpatialAudioScene,SpatialAudioSource} from '../src/audio/spatial';
+/** Web Audio scheduling/graph unit double, not rendered sound or listening evidence. */
+class Param {
+ value=0;events:Array<{kind:string;value:number;time:number;smoothing?:number}>=[];
+ cancelScheduledValues(time:number){this.events.push({kind:'cancel',value:this.value,time});return this;}
+ setValueAtTime(value:number,time:number){this.value=value;this.events.push({kind:'set',value,time});return this;}
+ linearRampToValueAtTime(value:number,time:number){this.value=value;this.events.push({kind:'ramp',value,time});return this;}
+ setTargetAtTime(value:number,time:number,smoothing:number){this.value=value;this.events.push({kind:'target',value,time,smoothing});return this;}
+}
+class NodeDouble {
+ gain=new Param();frequency=new Param();Q=new Param();pan=new Param();playbackRate=new Param();threshold=new Param();knee=new Param();ratio=new Param();attack=new Param();release=new Param();
+ type='';buffer:unknown;loop=false;connections:unknown[]=[];started=0;stopped=0;disconnected=0;
+ constructor(readonly kind:string){}
+ connect(target:unknown){this.connections.push(target);return target;}
+ disconnect(){this.disconnected++;this.connections=[];}
+ start(){this.started++;}
+ stop(){this.stopped++;}
+}
+class ContextDouble {
+ currentTime=0;sampleRate=1000;state:AudioContextState='suspended';nodes:NodeDouble[]=[];destination=new NodeDouble('destination');track={stop:vi.fn()};
+ resume=vi.fn(async()=>{this.state='running';});suspend=vi.fn(async()=>{this.state='suspended';});close=vi.fn(async()=>{this.state='closed';});
+ private create(kind:string){const node=new NodeDouble(kind);this.nodes.push(node);return node;}
+ createGain(){return this.create('gain');}createOscillator(){return this.create('oscillator');}createBufferSource(){return this.create('buffer');}createBiquadFilter(){return this.create('filter');}createStereoPanner(){return this.create('pan');}createDynamicsCompressor(){return this.create('compressor');}
+ createBuffer(_channels:number,length:number){return{getChannelData:()=>new Float32Array(length)};}
+ createMediaStreamDestination(){return Object.assign(this.create('capture'),{stream:{getTracks:()=>[this.track]}});}
+ asContext(){return this as unknown as AudioContext;}
+}
+const frame:AudioFrame={speedMps:30,rpm:3500,redline:8000,throttle:.5,slip:.2,nitro:false,electric:false,cylinders:8,turbo:.5,gear:3,rain:.2,pursuit:.7,cockpit:false,tunnel:false};
+const actor=(id:string):SpatialAudioSource=>({id,kind:'vehicle',position:{x:15,y:0,z:15},velocity:{x:0,y:0,z:-20},rpm:2800,load:.5,cylinders:8,electric:false,turbo:0,tyreSlip:.1,gear:3,siren:false,rotorSpeedRadS:0,occluded:false});
+const scene=(timeS:number,sources:SpatialAudioSource[]):SpatialAudioScene=>({timeS,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources});
+describe('bounded procedural audio scheduling and lifecycle (mock graph)',()=>{
+ it('cannot autoplay from updates and creates one bounded graph only after explicit unlock',async()=>{
+  const c=new ContextDouble(),factory=vi.fn(()=>c.asContext()),audio=new GameAudio(defaultSettings(),factory);
+  audio.update(frame,scene(0,[actor('nearby')]));audio.playUI();expect(factory).not.toHaveBeenCalled();expect(audio.captureStream()).toBeNull();
+  await audio.unlock();const count=audio.nodeCount;expect(count).toBe(c.nodes.length);expect(count).toBeGreaterThan(100);expect(count).toBeLessThan(180);
+  for(let i=0;i<300;i++){c.currentTime=i*.1;audio.update(frame,scene(i*.1,Array.from({length:20},(_,n)=>actor(`actor-${Math.floor(i/3)}-${n}`))));expect(audio.diagnostics().spatialIds.length).toBeLessThanOrEqual(8);}
+  expect(audio.nodeCount).toBe(count);expect(c.nodes.length).toBe(count);await audio.unlock();expect(factory).toHaveBeenCalledOnce();
+  await audio.dispose();expect(c.nodes.every(node=>node.disconnected===1)).toBe(true);expect(c.nodes.filter(node=>node.started>0).every(node=>node.stopped===1)).toBe(true);expect(audio.nodeCount).toBe(0);
+ });
+ it('mutes the final bus, independently applies all category values and keeps disabled music at zero',async()=>{
+  const c=new ContextDouble(),settings={...defaultSettings(),master:.72,engine:.12,vehicles:.23,environment:.34,siren:.45,music:.56,ui:.67,musicEnabled:false},audio=new GameAudio(settings,()=>c.asContext());await audio.unlock();
+  const master=c.nodes.find(node=>node.kind==='gain'&&node.connections.some(target=>target instanceof NodeDouble&&target.kind==='compressor'))!;
+  const category=c.nodes.filter(node=>node.kind==='gain'&&node.connections.includes(master));
+  expect(category.map(node=>node.gain.value)).toEqual([.12,.23,.34,.45,0,.67]);expect(master.gain.value).toBe(.72);
+  audio.updateSettings({...settings,muted:true});expect(master.gain.value).toBe(0);expect(master.gain.events.at(-1)?.kind).toBe('ramp');
+  audio.updateSettings({...settings,musicEnabled:true});expect(category[4]!.gain.value).toBe(.56);expect(master.gain.value).toBe(.72);await audio.dispose();
+ });
+ it('creates no ghost siren or rotor merely because pursuit heat is high and releases missing sources',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();audio.update({...frame,pursuit:1},scene(0,[]));expect(audio.diagnostics().spatialIds).toEqual([]);
+  audio.update(frame,scene(.1,[{...actor('actual-police'),siren:true}]));expect(audio.diagnostics().spatialIds).toEqual(['actual-police']);
+  c.currentTime=.11;audio.update(frame,scene(.11,[]));expect(audio.diagnostics().spatialIds).toEqual(['actual-police']);c.currentTime=.17;audio.update(frame,scene(.17,[]));expect(audio.diagnostics().spatialIds).toEqual([]);await audio.dispose();
+ });
+ it('suspends exactly, prevents a delayed unlock from defeating pause, and cleans recording tracks once',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());let resume:()=>void=()=>undefined;
+  c.resume.mockImplementationOnce(()=>new Promise<void>(resolve=>{resume=()=>{c.state='running';resolve();};}));
+  const pending=audio.unlock();await audio.pause();resume();await pending;
+  expect(c.state).toBe('suspended');expect(audio.diagnostics().running).toBe(false);audio.update(frame,scene(1,[actor('late')]));expect(audio.diagnostics().spatialIds).toEqual([]);
+  await audio.unlock();audio.update(frame,scene(2,[actor('active')]));audio.playUI('service');const stream=audio.captureStream();expect(stream).not.toBeNull();expect(audio.captureStream()).toBe(stream);
+  await audio.pause();expect(c.state).toBe('suspended');expect(audio.diagnostics().spatialIds).toEqual([]);
+  const gainNodes=c.nodes.filter(node=>node.kind==='gain'&&!node.connections.some(target=>target instanceof NodeDouble&&target.connections.some(next=>next instanceof NodeDouble&&next.kind==='compressor')));
+  expect(gainNodes.some(node=>node.gain.value===0)).toBe(true);await audio.dispose();await audio.dispose();expect(c.close).toHaveBeenCalledOnce();expect(c.track.stop).toHaveBeenCalledOnce();await expect(audio.unlock()).rejects.toThrow(/disposed/);
+ });
+ it('resets reused rotor playback rate and does not create a gear transient on a replay cut',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();
+  const moving={...actor('moving-car'),velocity:{x:-40,y:0,z:-40}};audio.update({...frame,gear:2},scene(0,[moving]));
+  const rolling=c.nodes.find(node=>node.kind==='buffer'&&node.playbackRate.events.length>0)!;expect(rolling.playbackRate.value).toBeGreaterThan(1);
+  const helicopter={...actor('aircraft'),kind:'helicopter' as const,velocity:{x:0,y:0,z:0},rotorSpeedRadS:32};
+  audio.update({...frame,gear:6},{...scene(.5,[helicopter]),cut:true});expect(rolling.playbackRate.value).toBe(1);
+  expect(c.nodes.some(node=>node.gain.events.some(event=>event.kind==='ramp'&&event.value===.045))).toBe(false);await audio.dispose();
+ });
+ it('disconnects partially created graphs when a browser node allocation fails',async()=>{
+  const c=new ContextDouble(),create=c.createStereoPanner.bind(c);let count=0;c.createStereoPanner=()=>{if(++count===3)throw new Error('Audio device allocation failed');return create();};
+  const audio=new GameAudio(defaultSettings(),()=>c.asContext());await expect(audio.unlock()).rejects.toThrow(/allocation/);
+  expect(audio.nodeCount).toBe(0);expect(c.nodes.every(node=>node.disconnected===1)).toBe(true);expect(c.nodes.filter(node=>node.started).every(node=>node.stopped===1)).toBe(true);expect(c.close).toHaveBeenCalledOnce();await audio.dispose();
+ });
+ it('keeps system-interrupted contexts silent and explicitly suspended on pause',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());await audio.unlock();Reflect.set(c,'state','interrupted');await audio.pause();expect(c.state).toBe('suspended');expect(audio.diagnostics().running).toBe(false);await audio.dispose();
+ });
+ it('reduces peak tyre/siren transients and smooths changes without removing source identity',async()=>{
+  const capture=async(reducedAudio:boolean)=>{const c=new ContextDouble(),audio=new GameAudio({...defaultSettings(),reducedAudio},()=>c.asContext());await audio.unlock();audio.update({...frame,slip:1,nitro:true},scene(0,[{...actor('unit'),siren:true}]));return{c,audio};};
+  const normal=await capture(false),reduced=await capture(true);expect(normal.audio.diagnostics().spatialIds).toEqual(reduced.audio.diagnostics().spatialIds);
+  const sirenGain=(c:ContextDouble)=>c.nodes.find(node=>node.kind==='oscillator'&&node.frequency.events.some(event=>event.value>400&&event.value<1000)&&node.connections.some(target=>target instanceof NodeDouble&&target.gain.events.some(event=>event.smoothing===.08||event.smoothing===.2)))!.connections[0] as NodeDouble;
+  expect(sirenGain(reduced.c).gain.value).toBeLessThan(sirenGain(normal.c).gain.value);expect(sirenGain(reduced.c).gain.events.at(-1)?.smoothing).toBe(.2);await normal.audio.dispose();await reduced.audio.dispose();
+ });
+});

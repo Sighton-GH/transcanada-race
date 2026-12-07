@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "executedDate": "2026-12-07",
+  "command": "python -m unittest discover -s tools/geodata -p 'test_*.py'",
+  "testsRun": 23,
+  "failures": 0,
+  "errors": 0,
+  "reportedDurationSeconds": 7.636,
+  "result": "PASS",
+  "groups": {
+    "nationalSourceRoute": 7,
+    "profileAnchorAndBoundaryTopology": 9,
+    "independentVerticalDatumAndLocalFrame": 2,
+    "actualSourceAndAdversarialBridge": 5
+  },
+  "additionalExecutedAudit": "python tools/geodata/audit_bridge_reconstruction.py",
+  "bridgeEvidence": "assets/geodata/confederation-bridge-independent-audit.json",
+  "warning": "The affine matrix library emits a pending-deprecation warning; numeric verification passed.",
+  "scope": "Offline source integrity, geodesic scale, vertical transformation, source-bound reconstruction and negative assertions. These do not establish complete-world rendering, collision, gameplay or release acceptance.",
+  "fullRouteComplete": false,
+  "productionReady": false
+}

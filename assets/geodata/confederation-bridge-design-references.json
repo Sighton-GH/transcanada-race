@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "kind": "primary-builder-published-design-dimensions",
+  "source": {
+    "title": "Confederation Bridge",
+    "publisher": "VINCI Construction Grands Projets",
+    "url": "https://www.vinci-construction-projets.com/en/realisations/confederation-bridge/",
+    "retrievedDate": "2026-12-07",
+    "sourceRole": "Design/build/operation project participant",
+    "use": "Independently recorded factual design dimensions; no third-party photographs, diagrams, prose or other expressive assets are redistributed."
+  },
+  "publishedDesign": {
+    "roadwayWidthMetres": 11,
+    "laneCount": 2,
+    "laneWidthMetres": 3.75,
+    "hardShoulderCount": 2,
+    "hardShoulderWidthMetres": 1.75,
+    "reinforcedConcreteParapetHeightMetres": 1.1,
+    "mainSpanNominalMetres": 250,
+    "navigationClearanceWidthMetres": 172,
+    "navigationClearanceHeightAboveSeaLevelMetres": 49,
+    "roundedTotalLengthMetres": 12900
+  },
+  "limitations": [
+    "Published design dimensions are not a current as-built or temporary-operating survey.",
+    "The LiDAR elevated-return footprint is wider than the paved roadway; its measured 13–19 m footprint must not set lane or shoulder width.",
+    "The publisher's introduction and technical overview use inconsistent pier counts; no exact pier inventory is certified from this page.",
+    "The navigation-clearance vertical reference is not specified and is not equivalent to CGVD2013 deck elevation.",
+    "The rounded published length must never replace independently measured geodesic geometry."
+  ],
+  "currentAsBuiltSurveyWidthVerified": false,
+  "spanAndPierInventoryVerified": false,
+  "productionReady": false
+}

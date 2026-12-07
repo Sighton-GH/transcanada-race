@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "acquiredDate": "2026-12-07",
+  "catalogue": "https://open.canada.ca/data/en/dataset/ca91c981-d6ed-edbc-1a03-00808f3d46a7",
+  "catalogueMetadataModified": "2026-11-25T12:01:02.865273",
+  "query": "https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services/MUNICIPALITY/FeatureServer/0/query?f=geojson&where=1%3D1&outFields=%2A&returnGeometry=true&outSR=4617&resultRecordCount=2000&orderByFields=OBJECTID",
+  "serviceDescription": "",
+  "sourcePath": "assets/geodata/mb-municipal-boundaries-source.geojson.gz",
+  "sourceBytes": 2644444,
+  "sourceSha256": "e63df89056a5f43a3b5003a84938225052c1a3c1c172452135e70495c18e8eeb",
+  "sourceContentBytes": 7124960,
+  "sourceContentSha256": "fe48dd68a9b2ada103b0d95beab060d6c72c2810fb10fd165a361fae1307b581",
+  "sourceEncoding": "gzip",
+  "featureCount": 183,
+  "exportCRS": "EPSG:4617",
+  "license": "https://manitoba.ca/asset_library/en/legal/OpenMB-Information-Data-Use-Licence.pdf",
+  "licenseTitle": "OpenMB Information and Data Use License",
+  "attribution": "Contains information from the Government of Manitoba, licensed under the OpenMB Information and Data Use License (Manitoba.ca/OpenMB)",
+  "limitations": [
+    "Official source warns shorelines and road allowances can overlap adjacent boundaries.",
+    "Polygon extraction does not establish public access or playable-town completion."
+  ]
+}

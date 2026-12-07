@@ -5,13 +5,13 @@ export const QUALITY_NAMES: QualityName[] = ['Minimum','Low','Medium','High','Ul
 export interface Settings {
   version: 1; quality: QualityName; api: 'auto'|'webgl2'|'webgpu'; renderScale: number; fov: number; cameraShake: boolean;
   reducedMotion: boolean; textScale: number; targetFps: number; master: number; engine: number; environment: number;
-  music: number; siren: number; musicEnabled: boolean; deadzone: number; invertSteering: boolean;
+  music: number; siren: number; vehicles: number; ui: number; muted: boolean; reducedAudio: boolean; audioCaptions: boolean; musicEnabled: boolean; deadzone: number; invertSteering: boolean;
   abs: boolean; traction: boolean; stability: boolean; automatic: boolean; steeringHelp: boolean;
   bindings: Record<Action,string>;
 }
 export function defaultSettings(): Settings {
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return {version:1,quality:'Auto',api:'auto',renderScale:1,fov:65,cameraShake:!reduced,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,bindings:{...DEFAULT_BINDINGS}};
+  return {version:1,quality:'Auto',api:'auto',renderScale:1,fov:65,cameraShake:!reduced,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,bindings:{...DEFAULT_BINDINGS}};
 }
 export function validateSettings(input: unknown): Settings {
   const out=defaultSettings();
@@ -20,9 +20,9 @@ export function validateSettings(input: unknown): Settings {
   if(v.version!==1) return out;
   if(QUALITY_NAMES.includes(v.quality as QualityName)) out.quality=v.quality as QualityName;
   if(['auto','webgl2','webgpu'].includes(v.api as string)) out.api=v.api as Settings['api'];
-  const bounds: Record<string,[number,number]>={renderScale:[0.5,1.5],fov:[45,95],textScale:[0.85,1.4],targetFps:[0,144],master:[0,1],engine:[0,1],environment:[0,1],music:[0,1],siren:[0,1],deadzone:[0,0.4]};
+  const bounds: Record<string,[number,number]>={renderScale:[0.5,1.5],fov:[45,95],textScale:[0.85,1.4],targetFps:[0,144],master:[0,1],engine:[0,1],environment:[0,1],music:[0,1],siren:[0,1],vehicles:[0,1],ui:[0,1],deadzone:[0,0.4]};
   for(const [key,[min,max]] of Object.entries(bounds)) if(typeof v[key]==='number'&&Number.isFinite(v[key])) (out as unknown as Record<string,unknown>)[key]=Math.min(max,Math.max(min,v[key] as number));
-  for(const key of ['cameraShake','reducedMotion','musicEnabled','invertSteering','abs','traction','stability','automatic','steeringHelp'] as const) if(typeof v[key]==='boolean') out[key]=v[key];
+  for(const key of ['cameraShake','reducedMotion','muted','reducedAudio','audioCaptions','musicEnabled','invertSteering','abs','traction','stability','automatic','steeringHelp'] as const) if(typeof v[key]==='boolean') out[key]=v[key];
   if(v.bindings && typeof v.bindings==='object'){
     const bindings=v.bindings as Record<string,unknown>;
     const entries=Object.keys(DEFAULT_BINDINGS).map(key=>bindings[key]);
