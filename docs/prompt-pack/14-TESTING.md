@@ -1,0 +1,21 @@
+# Test strategy and defect policy
+
+Build automated tests first around invariants. Use Vitest or equivalent for math/state/asset checks and Playwright or equivalent for actual browser end-to-end. Pin dependencies and seeds; record revision, build hash, OS/browser/GPU and test data. Headless/software browser tests validate functionality, not visual fidelity or real GPU speed. Maintain representative synthetic fixtures plus real geographic tiles. Test production bundle, not only dev server.
+
+## Coverage
+- GIS: route continuity, expected extents, metre units, chainage, heights and transforms, grade-separation, bridge/tunnel deck, lane joins, terrain seams, tile integrity, provenance and full-route coverage. No gap hidden by procedural filler.
+- Physics: acceleration/braking, force/energy invariants, traction/ABS, thermal/damage, fuel/EV, nitro/limiter/cruise, high-speed CCD, rollover, collision and frame-rate independence. Test both player and AI.
+- AI: exactly 16 race identities; ranking, near/far transition, traffic, collisions, seeded behavior, pursuit/air support and failure/recovery. No uncontrolled entity count.
+- Race/save: every chapter/checkpoint, restart after destruction/arrest, corrupted and outdated save, import/export, browser restart, resume, all-car selection, timer, weather, finale success/failure/skip.
+- Browser: initial load, unsupported capability, WebGPU/WebGL2 (where available), resize/fullscreen, keyboard/gamepad, focus loss, hidden tab, renderer recovery, storage limits, offline cached section and failed data request. Menu accessibility, settings persistence and working controls.
+- Visual/audio: inspect real images and motion at representative sites per province, both camera modes, all presets, weather/time, vehicle models/damage, tile seam, bridge and tunnel; check readable signage/UI and plausible placement; audio synchronization and clipping.
+- Deployment: no missing files, MIME/CORS/cache correctness, integrity and budget scripts, valid Pages and Workers configs, production preview and authorized host smoke if possible. Confirm no billing-required service and no secrets.
+
+## Defects and evidence
+P0 data loss, security, startup failure; P1 unplayable core feature, missing route, major physics/visual corruption, crash or impossible completion; P2 smaller functional/visual defect; P3 cosmetic polish. Fix every known reproducible actionable defect at all severities, including cosmetic and realism defects. No unilateral deferral, downgrading, suppression or waiver. Only the owner can explicitly accept a non-material residual issue; locked requirements cannot be waived implicitly. Unverified tests remain open; no promise of absolute perfection substitutes for evidence. Follow the repeated audit and regression process in document 21. A release cannot pass with an unmet mandatory gate. Never report tests that were not executed. For each check record command, exact revision, expected and observed result, artifact/log and failure details. Use screenshot comparisons with tolerances and manual inspection. Add regression test for each reproducible bug. Final report includes missing hardware/data/rights and real measured results.
+
+## Full-route acceptance
+Execute route coverage validator and deterministic accelerated-step simulation/replay (developer-only, real spatial units) from first spawn to final trigger; separately play representative segments interactively. Validate 1:1 scale, all package boundaries, no missing critical assets, all checkpoints and finale. If full end-to-end manual real-time run not possible, disclose that and leave manual acceptance pending; automated evidence is not the same as a full human playthrough. No fake completion screen as proof.
+
+## v3.0 regression additions
+Test town-inventory coverage and navigation, checkpoint cadence, regional story and event variety, every police difficulty, all tuning controls, both EV service modes, wildlife/train/water lifecycle, motion and accessibility options, 15 rival histories, replay/photo integrity, and adaptive soundtrack/environmental sound. Execute the G24–G32 scenarios in document 24; require actual visual and audio evidence, persistence tests, CPU/GPU/memory measurements and exact-candidate regression results.

@@ -1,0 +1,12 @@
+# Fictional pursuit system
+
+Design a dramatic but fair videogame pursuit system using entirely fictional dispatch, police units and air support. Do not research or encode actual police patrol schedules, enforcement gaps, real response times, surveillance weaknesses, tactical evasion or airport security. Generic fictional liveries/units by default. All escalation values are game tuning, not real policing information.
+
+Pursuit state machine: calm, noticed, active pursuit, escalated response, high-intensity pursuit, cooldown/resolved, caught. Player actions and collisions in the simulated world affect a bounded heat score. Serious collisions increase heat and add response events; helicopters appear as abstract game AI at higher escalation. No points or rewards for harming civilians. Helicopters have visible/audio presence, cinematic tracking and appropriate flight animation; no real-world operational tactics. Ground AI uses the shared vehicle physics and lane graph. Units have finite resources, no impossible acceleration or spawn inside other vehicles. Maintain causal continuity between simulated events, unit presence, UI and audio.
+
+Fairness rules: warn player of escalating stakes; no unavoidable spawn collisions, omniscient teleportation, arbitrary arrest at speed, or infinite entity growth. Use game-specific capture/destruction conditions and configurable challenge tuning; checkpoints restore exactly defined pursuit state. Avoid real-world guidance about evasion, countermeasures, roadblock bypasses or police tactics. No realistic police radio frequencies, agency operational data, or real airfield plans.
+
+Test heat changes for simulated crashes, harmless driving and pursuit resolution; capped entity population; persistence across chunks/checkpoints; no stuck escalation after reload; helicopter animation and audio; arrest/reset flow; UI clarity; absence of crash incentives. Finish sequence resolves fictional pursuit and ends campaign. Use dedicated fixtures to exercise each state without actual road racing.
+
+## Player-selectable difficulty
+Implement at least three clearly described fictional challenge presets affecting game escalation and challenge parameters. Preserve the selected preset across saves. Ensure collision physics, road topology, fairness and core vehicle performance are invariant. Test all tiers and menu changes without encoding real law enforcement tactics.

@@ -1,0 +1,17 @@
+# Browser technical architecture
+
+## Runtime layout
+`src/app` state machine and scene lifecycle; `src/world` geography, tile manager, road mesh, streaming, collision; `src/vehicles` physics, damage, powertrain, asset rig; `src/ai` traffic, opponents and fictional pursuits; `src/race` clock, checkpoint, standings, rules; `src/render` engine setup and quality; `src/ui` HUD/menus/accessibility; `src/audio`; `src/storage`; `src/workers` decoding/mesh generation; `tools/geodata`; `assets` source assets/rights; `public/world` packaged assets; `tests` unit, integration, end-to-end, visual and performance fixtures. Keep APIs explicit and typed.
+
+## Timing and large world
+Simulation uses a fixed timestep (120 Hz initial target for the near vehicle, measure and validate) with an accumulator, bounded catch-up, interpolation for display and CCD/substeps where required. AI decisions may run at lower deterministic rates; distant racer state must continue advancing. Do not integrate vehicle physics using variable render delta. Handle focus loss, suspension, resize, device loss and slow frames without runaway simulation. Pause on tab hiding by default; real time refers to active play, not background tab time. Keep simulation clock, race clock and wall clock distinct.
+
+Store global position in double precision (WGS84 geodetic/ECEF plus consistent height datum) and use regional/local ENU metre frames for rendering/physics. Rebase local origin atomically when required; shift entities, physics, cameras, particles, navigation, audio and interpolated transforms without changing global positions. Preserve continuity at projection/region boundaries and save global positions, not rebased floats. Test at world endpoints, tile joins and repeated rebases.
+
+## Data and streaming
+Static release manifest contains dataset versions, checksums, extents, schema, route graph revision, dependencies and asset URLs. Immutable hashed data packages contain compact road graph, quantized elevation, biome/land cover, structure descriptors and seed. Workers decode and produce transferable typed arrays; render thread uploads within per-frame budget. Prioritize mandatory collision/road tiles, then scenery and distant LOD. Predict coverage from in-game motion and measured latency. Terrain collision readiness is a separate gate from visual readiness. If critical data is unavailable, pause with clear loading/retry UI before entering it; never let a car fall into void. Critical missing production tiles fail release.
+
+Use pooled entities, instancing, frustum/occlusion culling where appropriate, bounded caches and disposal tracking. Browser storage is quota-limited and evictable; detect estimate/persistence availability, manage LRU cache and preserve saves independently. Support offline play for already downloaded segments where technically possible, but do not promise full offline Canada without a complete cache. Use service worker carefully (versioned caches, no mixed releases); include update and rollback flow. No cross-origin-isolated dependency for core features unless both hosting targets are verified; provide single-thread WASM fallback.
+
+## Developer contract
+Pin exact dependency versions and license manifest; load local production assets, no arbitrary runtime CDN dependencies. Use feature detection, not user-agent assumptions. Device errors produce recoverable menu, not blank canvas. Include diagnostics and automated fixtures, disabled in normal play. Save state versioned and validated. Document supported browser/platform matrix.

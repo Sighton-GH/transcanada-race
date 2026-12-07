@@ -1,0 +1,12 @@
+# Racers and civilian traffic
+
+16 racers including player; 15 stable identities, selected car, traits, current global position, route progress, fuel/energy, damage, checkpoint and finish state. Opponents do not vanish permanently when outside render radius. Use near-field physical agents and far-field deterministic aggregate simulation with state transfer preserving position, lane, velocity, resources, damage and timing. No teleport to player, hidden rubber-banding or impossible speed. Rank by actual validated route progress, not straight-line distance. Prevent double-counting alternate branches.
+
+Use lane-graph navigation, perception limited to simulated observations, behavior planning, physically achievable steering/braking and recovery. Distinct racer skill/personality profiles with bounded variation, stamina and resource management. AI service encounters, failures and finishes are genuine state transitions. Do not implement real-world evasion strategies; all behavior follows fictional simulation rules.
+
+Civilian traffic: region/road-class/time/season-aware distributions; vehicles of credible types and dimensions, legal normal driving behavior, lane direction, following, signaling, merges, yielding, intersections, traffic lights where modeled, emergency braking and collision reactions. Use seeded population spawning outside obvious view with continuous state, avoid duplicate entities or visible pop-in. Traffic density ranges remain plausible; avoid permanent gridlock, spawn overlap, impossible maneuvers and unfair traps. Pedestrians only where credible at low-speed urban areas; non-graphic presentation and harm never rewarded. Collision consequences affect game state. No pedestrians generated on controlled-access highway lanes as routine traffic.
+
+Test deterministic repeated seeds, 15 AI finishes or explicit failure states, standings consistency, collision response, overtaking and merging in synthetic fixtures, no spawn overlap, no wrong-way ordinary traffic, far-to-near transitions, blocked-lane recovery, save/reload continuity and performance under dense traffic. Render lower LOD distant traffic without changing near simulation rules.
+
+## Individual racer histories
+Give all 15 opponents unique stable identities, selected cars, driving traits and state. Record race history (checkpoint visits, events, damage, energy usage, restarts and results) persistently, with a bounded history representation. Names and stories are fictional. Test reload and near/far migration against authoritative histories and ranking.
