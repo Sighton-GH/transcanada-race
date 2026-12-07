@@ -1,0 +1,228 @@
+/** All vehicle quantities use SI unless the property includes a different unit. */
+export type Propulsion = 'combustion' | 'hybrid' | 'electric';
+export type Drivetrain = 'rwd' | 'awd';
+export type Vec3 = { x: number; y: number; z: number };
+export type WheelId = 'frontLeft' | 'frontRight' | 'rearLeft' | 'rearRight';
+export const WHEEL_IDS: readonly WheelId[] = ['frontLeft', 'frontRight', 'rearLeft', 'rearRight'];
+export type EvidenceKind = 'manufacturer-claim' | 'manufacturer-measured' | 'estimate' | 'unverified';
+export interface ReferenceEvidence {
+  trim: string;
+  year: number;
+  sources: readonly string[];
+  legality: string;
+  legalityVerified: boolean;
+  jurisdiction: string;
+  acquired: string;
+  measuredTopSpeedKmh: number | null;
+  claimedTopSpeedKmh: number | null;
+  customerLimiterKmh: number | null;
+  acceleration100Seconds: number | null;
+  acceleration200Seconds: number | null;
+  accelerationKind: EvidenceKind;
+  notes: string;
+}
+export interface VehicleDefinition {
+  id: string;
+  name: string;
+  description: string;
+  propulsion: Propulsion;
+  drivetrain: Drivetrain;
+  turbocharged: boolean;
+  cylinders: number;
+  massKg: number;
+  lengthM: number;
+  widthM: number;
+  heightM: number;
+  wheelbaseM: number;
+  trackM: number;
+  cogHeightM: number;
+  frontWeightFraction: number;
+  wheelRadiusM: number;
+  peakPowerW: number;
+  peakTorqueNm: number;
+  idleRpm: number;
+  redlineRpm: number;
+  gearRatios: readonly number[];
+  finalDrive: number;
+  dragAreaM2: number;
+  downforceAreaM2: number;
+  fuelCapacityL: number;
+  batteryCapacityKwh: number;
+  stockTopSpeedMps: number;
+  boostedEnvelopeMps: number;
+  springRateNPerM: number;
+  dampingNsPerM: number;
+  suspensionTravelM: number;
+  tyreGrip: number;
+  corneringStiffnessNPerRad: number;
+  maxBrakeForceN: number;
+  maxSteerRad: number;
+  baseColor: string;
+  silhouette: 'longtail' | 'wedge' | 'sculpted' | 'canopy' | 'tourer' | 'spider';
+  reference: ReferenceEvidence;
+  /** Only properties backed by cited reference material appear here. Everything else is estimated. */
+  sourcedParameters: readonly string[];
+}
+export interface VehicleAssists {
+  abs: boolean;
+  traction: boolean;
+  stability: boolean;
+  automaticGearbox: boolean;
+  steering: boolean;
+}
+export interface VehicleTuning {
+  power: number;
+  finalDrive: number;
+  aero: number;
+  suspension: number;
+  brakeBias: number;
+  tyreCompound: 'road' | 'sport' | 'all-weather';
+}
+export interface VehicleCosmetics {
+  paint: string;
+  metallic: number;
+  wheelColor: string;
+  stripe: boolean;
+}
+export interface VehicleInput {
+  throttle: number;
+  brake: number;
+  steer: number;
+  handbrake?: boolean;
+  nitro?: boolean;
+  performanceMode?: boolean;
+  /** Rising-edge commands. Do not hold true on successive simulation ticks. */
+  shiftUp?: boolean;
+  shiftDown?: boolean;
+  cruiseToggle?: boolean;
+}
+export interface DamageState {
+  structure: number;
+  body: number;
+  powertrain: number;
+  cooling: number;
+  brakes: number;
+  aero: number;
+  suspension: number;
+  wheels: Record<WheelId, number>;
+}
+export interface WheelState {
+  angularSpeedRad: number;
+  angleRad: number;
+  compressionM: number;
+  normalLoadN: number;
+  slipRatio: number;
+  slipAngleRad: number;
+  temperatureC: number;
+  wear: number;
+  grounded: boolean;
+}
+export type ServicePhase = 'idle' | 'requested' | 'approaching' | 'connecting' | 'transferring' | 'complete' | 'cancelled';
+export interface ServiceState {
+  phase: ServicePhase;
+  mode: 'mobile' | 'stationary';
+  resource: 'fuel' | 'electric';
+  phaseTimeS: number;
+  deliveredL: number;
+  deliveredKwh: number;
+  cooldownS: number;
+  reason: string;
+}
+export interface VehicleState {
+  definitionId: string;
+  position: Vec3;
+  /** Present after authoritative 3D integration; retained by checkpoints. */
+  rotation?: { x: number; y: number; z: number; w: number };
+  verticalSpeedMps?: number;
+  angularVelocity?: Vec3;
+  heading: number;
+  speedMps: number;
+  lateralSpeedMps: number;
+  yawRate: number;
+  accelerationMps2: number;
+  lateralAccelerationMps2: number;
+  steeringAngleRad: number;
+  engineRpm: number;
+  gear: number;
+  shiftCooldownS: number;
+  turboSpool: number;
+  fuelL: number;
+  batteryKwh: number;
+  fuelUsedL: number;
+  energyUsedKwh: number;
+  energyRegeneratedKwh: number;
+  nitro: number;
+  nitroActive: boolean;
+  nitroCooldownS: number;
+  temperatureC: number;
+  brakeTemperatureC: number;
+  damage: DamageState;
+  destroyed: boolean;
+  cruiseActive: boolean;
+  cruiseTargetMps: number;
+  cruiseIntegral: number;
+  limiterEnabled: boolean;
+  limiterTargetMps: number;
+  assists: VehicleAssists;
+  tuning: VehicleTuning;
+  cosmetics: VehicleCosmetics;
+  wheels: Record<WheelId, WheelState>;
+  service: ServiceState;
+  distanceM: number;
+  peakSpeedMps: number;
+  elapsedS: number;
+}
+export interface WheelContact {
+  grounded: boolean;
+  compressionM: number;
+  compressionVelocityMps: number;
+  grip?: number;
+}
+export interface VehicleEnvironment {
+  grip?: number;
+  airDensity?: number;
+  gradeRad?: number;
+  ambientTemperatureC?: number;
+  windForwardMps?: number;
+  grounded?: boolean;
+  wheelContacts?: Partial<Record<WheelId, WheelContact>>;
+  /** Rapier supplies this before forces are evaluated. No transform teleportation. */
+  externalMotion?: {
+    position: Vec3;
+    heading: number;
+    speedMps: number;
+    lateralSpeedMps: number;
+    yawRate: number;
+  };
+  /** false: force-only mode; Rapier integrates chassis position/velocity. */
+  integrateMotion?: boolean;
+  service?: {
+    partnerPresent: boolean;
+    resource: 'fuel' | 'electric';
+    relativeSpeedMps: number;
+    distanceM: number;
+    atStation: boolean;
+  };
+}
+export interface WheelForce {
+  id: WheelId;
+  positionLocalM: Vec3;
+  forceLocalN: Vec3;
+  grounded: boolean;
+}
+export interface VehicleTelemetry {
+  longitudinalForceN: number;
+  lateralForceN: number;
+  yawTorqueNm: number;
+  driveForceN: number;
+  brakeForceN: number;
+  dragForceN: number;
+  downforceN: number;
+  rollingForceN: number;
+  powerW: number;
+  regenPowerW: number;
+  throttle: number;
+  brake: number;
+  tyreGrip: number;
+  wheelForces: WheelForce[];
+}

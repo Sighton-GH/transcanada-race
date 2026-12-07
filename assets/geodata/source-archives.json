@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "archives": [
+    {
+      "originalPath": "assets/geodata/manitoba-2024-mainline-source.geojson",
+      "originalBytes": 5978698,
+      "originalSha256": "77093b155b52b7f304833b786a39b61b51e5eea98efcaddb7e8bf4cc32033169",
+      "path": "assets/geodata/manitoba-2024-mainline-source.geojson.gz",
+      "bytes": 2084017,
+      "sha256": "66e66e18ec8c947c2a8d05345cf1b4b4b5b475e34f27ff1497fdb34bb21114dc",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/national-route-candidate.json",
+      "originalBytes": 5798204,
+      "originalSha256": "0478e1420a79f0f7fef44661a4ca0eb6c1bf8f9204916506a6e401486fc78dd3",
+      "path": "assets/geodata/national-route-candidate.json.gz",
+      "bytes": 1416811,
+      "sha256": "12bfc02f3d810d309e47e57b4c9f407d8c7c266f36f46256f709c6bdbe19dcc0",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/national-tch-source.geojson",
+      "originalBytes": 27164146,
+      "originalSha256": "5c4cb39b087df51365452368aa12e5e8a7f65ab9071331592b53e0eaec596381",
+      "path": "assets/geodata/national-tch-source.geojson.gz",
+      "bytes": 3718476,
+      "sha256": "6e1ccaa67616532a6146db078c755a5aaaff71b83730fff258dede653412ab1e",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/nrn-bc-horseshoe-source.geojson",
+      "originalBytes": 665629,
+      "originalSha256": "47f1d7b159403add10a740000680fceb5edeb694deb12e7bb729b821e8d32474",
+      "path": "assets/geodata/nrn-bc-horseshoe-source.geojson.gz",
+      "bytes": 78385,
+      "sha256": "bbfcc12b25598756d1cdf638b2bd630f9bc1afb325e8e59384a2e2c15adfd8af",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    },
+    {
+      "originalPath": "assets/geodata/town-west-vancouver-source.geojson",
+      "originalBytes": 1779187,
+      "originalSha256": "e2da97a9b2297d736d7e58300beca26aed29aab9ce030ef363c70e8317b2dd80",
+      "path": "assets/geodata/town-west-vancouver-source.geojson.gz",
+      "bytes": 202546,
+      "sha256": "0ed52df6df4074bea0838c93662555cc31ff9ae63d2e3b272a949579f932b165",
+      "encoding": "gzip",
+      "gzipMtime": 0
+    }
+  ]
+}

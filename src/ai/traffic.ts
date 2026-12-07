@@ -1,0 +1,145 @@
+import { assertStep, clamp, nextRandom } from '../race/random';
+export interface TrafficLane { id: number; direction: 1 | -1; speedLimitMps: number; widthM: number }
+export interface TrafficObstacle { progressM: number; lane: number; direction: 1 | -1; speedMps: number; lengthM: number }
+export interface TrafficHistory { timeS: number; kind: 'spawn' | 'collision' | 'stopped' | 'retired'; progressM: number }
+export interface TrafficAgent {
+  id: string; kind: 'sedan' | 'estate' | 'van' | 'truck';
+  progressM: number; lane: number; direction: 1 | -1; speedMps: number; accelerationMps2: number;
+  lengthM: number; widthM: number; heightM: number; massKg: number; colour: string;
+  desiredSpeedMps: number; maxAccelerationMps2: number; comfortableBrakeMps2: number;
+  brakeLights: boolean; indicator: 'none' | 'left' | 'right';
+  fuelL: number; fuelUsedL: number; damage: number; distanceM: number; stoppedS: number;
+  history: TrafficHistory[];
+}
+export interface TrafficState {
+  schemaVersion: 1; rng: number; elapsedS: number; nextSpawnS: number; serial: number;
+  density: number; maxAgents: number; agents: TrafficAgent[]; retired: number; rejectedSpawns: number;
+  history: TrafficHistory[];
+}
+export interface TrafficEnvironment {
+  playerProgressM: number; routeLengthM: number; availableLengthM: number;
+  lanes?: readonly TrafficLane[]; region?: string; hour?: number; grip?: number;
+  visibleDistanceM?: number; obstacles?: readonly TrafficObstacle[];
+  stops?: ReadonlyArray<{ lane: number; progressM: number; active: boolean }>;
+}
+/** Engineering estimates for ordinary fictional civilian vehicles; no real model claims. */
+const CLASSES = [
+  { kind: 'sedan', lengthM: 4.6, widthM: 1.82, heightM: 1.45, massKg: 1500, acceleration: 2.2, tankL: 55 },
+  { kind: 'estate', lengthM: 4.9, widthM: 1.88, heightM: 1.51, massKg: 1740, acceleration: 2, tankL: 60 },
+  { kind: 'van', lengthM: 5.5, widthM: 2.03, heightM: 2.35, massKg: 2700, acceleration: 1.4, tankL: 80 },
+  { kind: 'truck', lengthM: 12, widthM: 2.55, heightM: 3.8, massKg: 16000, acceleration: .65, tankL: 350 },
+] as const;
+const PALETTE = ['#d5d9d7', '#304656', '#806f63', '#657e79', '#202932', '#a13d38', '#c0b6a7'];
+export const DEFAULT_TRAFFIC_LANES: readonly TrafficLane[] = [
+  { id: 0, direction: 1, speedLimitMps: 27.777778, widthM: 3.6 },
+  { id: 1, direction: -1, speedLimitMps: 27.777778, widthM: 3.6 },
+];
+export function createTraffic(seed: number, options: { density?: number; maxAgents?: number } = {}): TrafficState {
+  const density = options.density ?? .45; const maxAgents = options.maxAgents ?? 48;
+  if (!Number.isFinite(density) || density < 0 || density > 1 || !Number.isInteger(maxAgents) || maxAgents < 1 || maxAgents > 96) throw new Error('Invalid traffic budget');
+  return { schemaVersion: 1, rng: (seed ^ 0x7f4a7c15) >>> 0, elapsedS: 0, nextSpawnS: 0, serial: 0, density, maxAgents, agents: [], retired: 0, rejectedSpawns: 0, history: [] };
+}
+function random(state: TrafficState): number { let value: number; [state.rng, value] = nextRandom(state.rng); return value; }
+function history(state: TrafficState, item: TrafficHistory): void {
+  state.history.push(item); if (state.history.length > 64) state.history.shift();
+}
+function validateEnvironment(environment: TrafficEnvironment): void {
+  if (![environment.playerProgressM, environment.routeLengthM, environment.availableLengthM].every(Number.isFinite) || environment.availableLengthM <= 0 || environment.availableLengthM > environment.routeLengthM) throw new Error('Invalid traffic route extent');
+  const ids = new Set<number>();
+  for (const lane of environment.lanes ?? DEFAULT_TRAFFIC_LANES) {
+    if (!Number.isInteger(lane.id) || ids.has(lane.id) || ![1, -1].includes(lane.direction) || !Number.isFinite(lane.speedLimitMps) || lane.speedLimitMps <= 0 || lane.speedLimitMps > 45 || !Number.isFinite(lane.widthM) || lane.widthM < 2.5 || lane.widthM > 5) throw new Error('Invalid civilian lane graph');
+    ids.add(lane.id);
+  }
+}
+export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progressM: number, environment: TrafficEnvironment): TrafficAgent | null {
+  if (state.agents.length >= state.maxAgents || progressM < 0 || progressM > environment.availableLengthM || !Number.isFinite(progressM)) return null;
+  const template = CLASSES[Math.floor(random(state) * CLASSES.length)]!;
+  const clearDistance = Math.max(35, lane.speedLimitMps * 2.4) + template.lengthM;
+  const blocked = state.agents.some(other => other.lane === lane.id && Math.abs(other.progressM - progressM) < clearDistance + other.lengthM)
+    || (environment.obstacles ?? []).some(other => other.lane === lane.id && Math.abs(other.progressM - progressM) < clearDistance + other.lengthM);
+  if (blocked) { state.rejectedSpawns++; return null; }
+  const event: TrafficHistory = { timeS: state.elapsedS, kind: 'spawn', progressM };
+  state.serial++;
+  const vehicle: TrafficAgent = {
+    id: `traffic-${state.serial}`, kind: template.kind, progressM, lane: lane.id, direction: lane.direction,
+    speedMps: lane.speedLimitMps * (.82 + random(state) * .16), accelerationMps2: 0,
+    lengthM: template.lengthM, widthM: template.widthM, heightM: template.heightM, massKg: template.massKg,
+    colour: PALETTE[Math.floor(random(state) * PALETTE.length)]!, desiredSpeedMps: lane.speedLimitMps * (.86 + random(state) * .12),
+    maxAccelerationMps2: template.acceleration, comfortableBrakeMps2: 2.5,
+    brakeLights: false, indicator: 'none', fuelL: template.tankL, fuelUsedL: 0, damage: 0, distanceM: 0, stoppedS: 0, history: [event],
+  };
+  state.agents.push(vehicle); history(state, event); return vehicle;
+}
+/** SI car-following model with conservative headway, bounded acceleration and contacts.
+ * Source lane direction wins. Spawn/retire occurs beyond the supplied visible extent.
+ */
+export function stepTraffic(state: TrafficState, dt: number, environment: TrafficEnvironment): void {
+  assertStep(dt); validateEnvironment(environment); if (dt === 0) return;
+  state.elapsedS += dt;
+  const lanes = environment.lanes ?? DEFAULT_TRAFFIC_LANES;
+  const visible = Math.max(100, environment.visibleDistanceM ?? 700);
+  if (state.density > 0 && state.elapsedS >= state.nextSpawnS && lanes.length > 0) {
+    const lane = lanes[Math.floor(random(state) * lanes.length)]!;
+    // Both oncoming and overtaken traffic originate outside the view; never pop in beside the player.
+    const ahead = lane.direction < 0 || random(state) > .4;
+    const position = environment.playerProgressM + (ahead ? 1 : -1) * (visible + 120 + random(state) * 250);
+    trySpawnTraffic(state, lane, position, environment);
+    const localHour = environment.hour ?? 12;
+    const nightFactor = localHour < 6 || localHour > 21 ? .55 : 1;
+    const regionalFactor = /urban|town|quebec/i.test(environment.region ?? '') ? 1.4 : .9;
+    state.nextSpawnS = state.elapsedS + (3 + random(state) * 5) / Math.max(.08, state.density * nightFactor * regionalFactor);
+  }
+  const grip = clamp(environment.grip ?? 1, .15, 1.2);
+  const snapshots: TrafficObstacle[] = [...state.agents.map(v => ({ progressM: v.progressM, lane: v.lane, direction: v.direction, speedMps: v.speedMps, lengthM: v.lengthM })), ...(environment.obstacles ?? [])];
+  for (const vehicle of state.agents) {
+    const lane = lanes.find(l => l.id === vehicle.lane);
+    if (!lane || lane.direction !== vehicle.direction) throw new Error('Traffic vehicle no longer matches the authoritative lane graph');
+    let nearestGap = Infinity; let leadSpeed = vehicle.desiredSpeedMps;
+    for (const other of snapshots) {
+      if (other.lane !== vehicle.lane || other.direction !== vehicle.direction) continue;
+      const signed = (other.progressM - vehicle.progressM) * vehicle.direction;
+      if (signed <= .000001) continue;
+      const gap = signed - (other.lengthM + vehicle.lengthM) * .5;
+      if (gap < nearestGap) { nearestGap = gap; leadSpeed = other.speedMps; }
+    }
+    for (const stop of environment.stops ?? []) {
+      const gap = (stop.progressM - vehicle.progressM) * vehicle.direction - vehicle.lengthM * .5;
+      if (stop.active && stop.lane === vehicle.lane && gap >= 0 && gap < nearestGap) { nearestGap = gap; leadSpeed = 0; }
+    }
+    const edgeGap = (vehicle.direction > 0 ? environment.availableLengthM - vehicle.progressM : vehicle.progressM) - vehicle.lengthM * .5;
+    if (edgeGap < nearestGap) { nearestGap = edgeGap; leadSpeed = 0; }
+    const speed = vehicle.speedMps;
+    const desired = Math.max(.1, Math.min(vehicle.desiredSpeedMps, lane.speedLimitMps) * Math.sqrt(grip) * (1 - vehicle.damage * .6));
+    const headway = 2.1 + speed * 1.65 + speed * (speed - leadSpeed) / (2 * Math.sqrt(vehicle.maxAccelerationMps2 * vehicle.comfortableBrakeMps2));
+    let acceleration = vehicle.maxAccelerationMps2 * (1 - (speed / desired) ** 4 - (Math.max(2.1, headway) / Math.max(.1, nearestGap)) ** 2);
+    acceleration = clamp(acceleration, -8.5 * grip, vehicle.maxAccelerationMps2);
+    if (vehicle.fuelL <= 0 || vehicle.damage >= 1) acceleration = Math.min(acceleration, -.2);
+    let newSpeed = Math.max(0, speed + acceleration * dt);
+    let distance = (speed + newSpeed) * .5 * dt;
+    const contactDistance = Math.max(0, nearestGap + leadSpeed * dt);
+    if (distance > contactDistance) {
+      // A contact response, not a hidden following teleport; record the damage event.
+      const relativeImpact = Math.max(0, speed - leadSpeed);
+      distance = contactDistance; newSpeed = Math.min(newSpeed, leadSpeed);
+      if (relativeImpact > 1) {
+        vehicle.damage = clamp(vehicle.damage + relativeImpact ** 2 / 1200, 0, 1);
+        const event: TrafficHistory = { kind: 'collision', timeS: state.elapsedS, progressM: vehicle.progressM };
+        vehicle.history.push(event); if (vehicle.history.length > 8) vehicle.history.shift(); history(state, event);
+      }
+    }
+    vehicle.progressM += distance * vehicle.direction; vehicle.speedMps = newSpeed;
+    vehicle.accelerationMps2 = acceleration; vehicle.brakeLights = acceleration < -.4 || newSpeed < .2;
+    vehicle.distanceM += distance; vehicle.stoppedS = newSpeed < .2 ? vehicle.stoppedS + dt : 0;
+    const rollingN = vehicle.massKg * 9.80665 * .012;
+    const dragN = .5 * 1.225 * (vehicle.kind === 'truck' ? 5.5 : vehicle.kind === 'van' ? 1.2 : .67) * speed ** 2;
+    const positiveWorkJ = Math.max(0, (vehicle.massKg * Math.max(0, acceleration) + rollingN + dragN) * distance);
+    const fuel = Math.min(vehicle.fuelL, positiveWorkJ / (34_200_000 * .28) + dt * .00016);
+    vehicle.fuelL -= fuel; vehicle.fuelUsedL += fuel;
+  }
+  state.agents = state.agents.filter(vehicle => {
+    const far = Math.abs(vehicle.progressM - environment.playerProgressM) > visible + 2600;
+    const outside = vehicle.progressM < 0 || vehicle.progressM > environment.availableLengthM;
+    if (!far && !outside) return true;
+    state.retired++; history(state, { kind: 'retired', timeS: state.elapsedS, progressM: vehicle.progressM }); return false;
+  });
+}

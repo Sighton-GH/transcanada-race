@@ -1,0 +1,60 @@
+import { fetchVerifiedJson, loadWorldManifest } from './route';
+import type { Geodetic } from './geodesy';
+export interface TerrainPackage {
+  schemaVersion: 1;
+  id: string;
+  sourceId: string;
+  origin: Geodetic;
+  columns: number;
+  rows: number;
+  positions: number[];
+  waterLevelLocal: number;
+  heightDatum: string;
+  nativeResolutionMetres: number;
+  renderGridSpacingMetres: number[];
+}
+/** Terrain sampler uses the same vertices as the rendered mesh, including diagonal triangles. */
+export class TerrainGrid {
+  readonly positions: number[];
+  readonly columns: number;
+  readonly rows: number;
+  readonly waterLevelLocal: number;
+  constructor(readonly data: TerrainPackage) {
+    const { columns, rows, positions } = data;
+    if (data.schemaVersion !== 1 || !Number.isInteger(columns) || !Number.isInteger(rows) || columns < 2 || rows < 2 || columns > 1024 || rows > 1024 || !Array.isArray(positions) || positions.length !== columns * rows * 3 || !positions.every(Number.isFinite)) throw new Error('Invalid terrain package');
+    this.columns = columns; this.rows = rows; this.positions = positions; this.waterLevelLocal = data.waterLevelLocal;
+  }
+  sampleHeight(x: number, z: number): number | undefined {
+    if (![x, z].every(Number.isFinite)) return undefined;
+    const p = this.positions, last = (this.rows * this.columns - 1) * 3;
+    const ax = p[0]!, az = p[2]!;
+    const ux = (p[(this.columns - 1) * 3]! - ax) / (this.columns - 1), uz = (p[(this.columns - 1) * 3 + 2]! - az) / (this.columns - 1);
+    const vx = (p[last]! - p[(this.columns - 1) * 3]!) / (this.rows - 1), vz = (p[last + 2]! - p[(this.columns - 1) * 3 + 2]!) / (this.rows - 1);
+    const det = ux * vz - uz * vx;
+    if (Math.abs(det) < 1e-8) throw new Error('Degenerate terrain grid');
+    const col = Math.floor(((x - ax) * vz - (z - az) * vx) / det), row = Math.floor((ux * (z - az) - uz * (x - ax)) / det);
+    for (let j = Math.max(0, row - 1); j <= Math.min(this.rows - 2, row + 1); j++) {
+      for (let i = Math.max(0, col - 1); i <= Math.min(this.columns - 2, col + 1); i++) {
+        const a = (j * this.columns + i) * 3, b = a + 3, c = a + this.columns * 3, d = c + 3;
+        // Triangles (a,c,b) and (b,c,d), the same diagonal used by the terrain builder.
+        const y = this.triangleHeight(x, z, a, c, b) ?? this.triangleHeight(x, z, b, c, d);
+        if (y !== undefined) return y;
+      }
+    }
+    return undefined;
+  }
+  private triangleHeight(x: number, z: number, a: number, b: number, c: number): number | undefined {
+    const p = this.positions;
+    const den = (p[b + 2]! - p[c + 2]!) * (p[a]! - p[c]!) + (p[c]! - p[b]!) * (p[a + 2]! - p[c + 2]!);
+    if (Math.abs(den) < 1e-10) return undefined;
+    const u = ((p[b + 2]! - p[c + 2]!) * (x - p[c]!) + (p[c]! - p[b]!) * (z - p[c + 2]!)) / den;
+    const v = ((p[c + 2]! - p[a + 2]!) * (x - p[c]!) + (p[a]! - p[c]!) * (z - p[c + 2]!)) / den;
+    const w = 1 - u - v;
+    return u >= -1e-8 && v >= -1e-8 && w >= -1e-8 ? u * p[a + 1]! + v * p[b + 1]! + w * p[c + 1]! : undefined;
+  }
+}
+export async function loadWorldTerrain(fetcher: typeof fetch = fetch): Promise<TerrainGrid> {
+  const manifest = await loadWorldManifest(fetcher);
+  if (!manifest.terrain) throw new Error('Terrain coverage unavailable');
+  return new TerrainGrid(await fetchVerifiedJson<TerrainPackage>(manifest.terrain, fetcher));
+}

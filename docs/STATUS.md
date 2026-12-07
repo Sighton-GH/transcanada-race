@@ -19,6 +19,12 @@ Starting repository contains specifications only, with no source, assets, packag
 
 Linux; Node 24.22.3; Python 3.12.16; Git 2.56.1. 9 logical CPUs reported, 9.7 GiB memory, approximately 17 GiB disk available at baseline. These are container resources, not evidence for desktop GPU performance. GitHub connector confirms repository push permission. No external deployment or spending authorized or performed.
 
+## Implemented development content
+
+The repository now contains an actual TypeScript/Babylon/Rapier browser application with source-backed Horseshoe Bay road and terrain packages, ten original vehicle definitions, force-based chassis/wheel simulation, a deterministic persistent 16-racer campaign model, fictional pursuit/director/story state, fuel/EV/boost/service systems, local integrity-checked saves, garage/settings/HUD, original audio synthesis, replay/photo and a static Cloudflare distribution. The drivable data remains 7,913.866 metres; national graph processing is separate, and no diagnostic national candidate is represented as finished terrain/town/collision coverage.
+
+Local type/lint/unit/build and static budget checks have run; see `RELEASE-EVIDENCE.md`. Actual browser launch and remote-localhost access were blocked in this environment. Production-preview CI is being added on a free standard public-repository runner. No interactive, audiovisual, full-route or hardware acceptance is inferred from unit tests.
+
 ## Next integration
 
-Pin dependencies, implement typed shared contracts, acquire real geographic input, build and exercise the actual production browser bundle. Continue all dependency-ready work. Preserve full route and visual acceptance as open until demonstrated.
+Complete authoritative near/far actor lifecycle integration, execute production-browser tests, inspect actual rendered output and repair every observed defect. Continue verified national source geometry/elevation/structure/town packaging. Expand atomic traceability and all mandatory audits, then perform clean-candidate full-suite and hardware validation. Preserve full route and finished visual acceptance as independent open gates. No external deployment or billing has been activated.

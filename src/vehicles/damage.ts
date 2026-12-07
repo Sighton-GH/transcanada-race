@@ -1,0 +1,43 @@
+import { WHEEL_IDS, type DamageState, type VehicleState } from './types';
+import { cancelService } from './service';
+
+export function createDamageState(): DamageState {
+  return { structure: 0, body: 0, powertrain: 0, cooling: 0, brakes: 0, aero: 0,
+    suspension: 0, wheels: { frontLeft: 0, frontRight: 0, rearLeft: 0, rearRight: 0 } };
+}
+export interface CollisionEvent {
+  /** Magnitude of chassis velocity change attributable to the collision, not total travel speed. */
+  deltaVMps: number;
+  side: 'front' | 'rear' | 'left' | 'right' | 'bottom';
+  /** Suppress duplicate callbacks from the same physical contact in the caller. */
+  rollOver?: boolean;
+}
+export function applyCollision(state: VehicleState, event: CollisionEvent): void {
+  if (!Number.isFinite(event.deltaVMps) || event.deltaVMps < 0) throw new Error('Invalid collision delta-v');
+  state.cruiseActive = false; state.cruiseIntegral = 0;
+  cancelService(state, 'Service interrupted by collision');
+  const severity = Math.min(1, Math.max(0, event.deltaVMps - 1.5) ** 2 / 680);
+  if (severity <= 0 && !event.rollOver) return;
+  const d = state.damage;
+  const add = (key: Exclude<keyof DamageState, 'wheels'>, amount: number) => { d[key] = Math.min(1, d[key] + amount); };
+  add('structure', severity * 0.85 + (event.rollOver ? 0.18 : 0));
+  add('body', severity * 1.2 + (event.rollOver ? 0.15 : 0));
+  add('aero', severity * 0.8);
+  add('suspension', severity * (event.side === 'bottom' ? 1.3 : 0.45));
+  add('powertrain', severity * (event.side === 'rear' ? 0.9 : 0.35));
+  add('cooling', severity * (event.side === 'front' ? 0.95 : 0.2));
+  add('brakes', severity * 0.15);
+  for (const wheel of WHEEL_IDS) {
+    const hit = event.side === 'bottom' || (event.side === 'front' && wheel.startsWith('front')) || (event.side === 'rear' && wheel.startsWith('rear')) || (event.side === 'left' && wheel.endsWith('Left')) || (event.side === 'right' && wheel.endsWith('Right'));
+    d.wheels[wheel] = Math.min(1, d.wheels[wheel] + severity * (hit ? 1.0 : 0.12));
+  }
+  state.destroyed = d.structure >= 0.85 || d.powertrain >= 0.98 || WHEEL_IDS.filter(id => d.wheels[id] >= 0.98).length >= 3;
+  if (state.destroyed) { state.nitroActive = false; state.cruiseActive = false; }
+}
+/** Requires an actual station and a stopped vehicle; never repairs on collision. */
+export function repairVehicle(state: VehicleState, atStation: boolean): boolean {
+  if (!atStation || state.destroyed || Math.abs(state.speedMps) > 0.1 || Math.abs(state.lateralSpeedMps) > 0.1) return false;
+  state.damage = createDamageState();
+  for (const id of WHEEL_IDS) { state.wheels[id].wear = 0; state.wheels[id].temperatureC = 25; }
+  return true;
+}

@@ -1,0 +1,185 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PhysicsWorld } from '../src/app/physics-world';
+import { PhysicalAgentCoordinator, routeFollowingControl } from '../src/ai/physical-agents';
+import type { PhysicalAgentContext, PhysicalRouteActor } from '../src/ai/physical-agents';
+import { createRivals, stepRivals } from '../src/ai/rivals';
+import type { RivalState, RouteMetadata } from '../src/race/types';
+import { createVehicleState, getVehicleDefinition, VEHICLES, VEHICLE_FIXED_DT } from '../src/vehicles';
+import { LocalFrame, geodesicDistance } from '../src/world/geodesy';
+import { WorldRoute } from '../src/world/route';
+import type { RouteCoordinate } from '../src/world/route';
+
+// Synthetic closed test geometry only. This file supplies no production Canadian geographic evidence.
+const flat = { positions: new Float32Array([-3000, 0, -3000, 5000, 0, -3000, -3000, 0, 5000, 5000, 0, 5000]), indices: new Uint32Array([0, 2, 1, 1, 2, 3]) };
+const owned: PhysicsWorld[] = [];
+afterEach(() => { owned.splice(0).forEach(world => world.dispose()); });
+function syntheticRoute(curved = false): WorldRoute {
+  const origin = { lat: 49.3, lon: -123.1, height: 0 }, frame = new LocalFrame(origin), points: RouteCoordinate[] = [];
+  let chainage = 0;
+  for (let s = 0; s <= 3000; s += 10) {
+    const turnS = Math.max(0, Math.min(s - 100, 240)), heading = turnS / 240;
+    const x = curved ? 240 * (1 - Math.cos(heading)) + Math.max(0, s - 340) * Math.sin(1) : 0;
+    const z = curved ? Math.min(s, 100) + 240 * Math.sin(heading) + Math.max(0, s - 340) * Math.cos(1) : s;
+    const geo = frame.toGlobal({ x, y: 0, z });
+    if (points.length) chainage += geodesicDistance(points.at(-1)!, geo);
+    points.push({ ...geo, chainage, width: 8, sourceId: 'synthetic-fixture' });
+  }
+  return new WorldRoute({ schemaVersion: 1, id: 'synthetic-collision-ai-fixture', title: 'Synthetic physics fixture', fullRouteComplete: false, elevationStatus: 'flat test fixture', sourceIds: ['synthetic-fixture'], origin, points });
+}
+function metadata(route: WorldRoute): RouteMetadata { return { id: route.id, hash: 'synthetic-not-production', lengthM: route.length, availableLengthM: route.length, complete: false, roadSpeedMps: 25, servicePointsM: [600] }; }
+function place(rival: RivalState, route: WorldRoute, progressM: number, offset = 1.8): void {
+  const sample = route.sample(progressM), def = getVehicleDefinition(rival.carId);
+  rival.status = 'racing'; rival.progressM = progressM; rival.releaseS = 0;
+  rival.vehicle.position = { x: sample.x + Math.cos(sample.heading) * offset, y: sample.y + def.cogHeightM, z: sample.z - Math.sin(sample.heading) * offset };
+  rival.vehicle.heading = sample.heading;
+}
+async function setup(curved = false, options = {}) {
+  const route = syntheticRoute(curved), state = createVehicleState('atlas-v16', { x: -20, y: .39, z: 0 });
+  const physics = await PhysicsWorld.create(flat, null, state); owned.push(physics);
+  const coordinator = new PhysicalAgentCoordinator(physics, route, options);
+  const rivals = createRivals(['aurora-e']).slice(0, 1); place(rivals[0]!, route, 20);
+  const context: PhysicalAgentContext = { playerProgressM: 0, elapsedS: 0, routeMetadata: metadata(route), environment: { grip: 1 } };
+  return { route, physics, coordinator, rivals, context };
+}
+function tick(fixture: Awaited<ReturnType<typeof setup>>, stepFar = true): void {
+  const { coordinator, rivals, physics, context } = fixture;
+  coordinator.prepare(rivals, context); physics.step({ throttle: 0, brake: 1, steer: 0 });
+  coordinator.finish(rivals, context);
+  context.elapsedS += VEHICLE_FIXED_DT;
+  if (stepFar) stepRivals(rivals, VEHICLE_FIXED_DT, context.elapsedS, { ...context.routeMetadata, physicalRivalIds: coordinator.physicalRivalIds }, 1, coordinator.physicalRivalIds);
+  coordinator.synchronizeFar(rivals);
+}
+
+describe('persistent physical actor coordinator (synthetic actual-Rapier integration)', () => {
+  it('advances each nearby rival exactly once and copies authoritative resources into campaign snapshots', async () => {
+    const f = await setup(); const rival = f.rivals[0]!;
+    for (let i = 0; i < 1200; i++) tick(f);
+    expect(rival.vehicle.elapsedS).toBeCloseTo(10, 7);
+    expect(rival.vehicle.elapsedS).toBeCloseTo(f.physics.state.elapsedS, 7);
+    expect(rival.progressM).toBeGreaterThan(180); expect(rival.speedMps).toBeGreaterThan(20);
+    expect(rival.vehicle.batteryKwh).toBeLessThan(getVehicleDefinition(rival.carId).batteryCapacityKwh);
+    expect(rival.vehicle.energyUsedKwh).toBeGreaterThan(0);
+    expect(rival.vehicle).toBe(f.coordinator.states.get(rival.id));
+    f.coordinator.synchronize(f.rivals);
+    const saved = structuredClone(rival);
+    expect(saved.vehicle.position).toEqual(f.coordinator.getPhysicalActor(rival.id)!.state.position);
+    expect(saved.vehicle.rotation).toEqual(f.coordinator.getPhysicalActor(rival.id)!.state.rotation);
+  });
+  it('steers through a curved road using tire forces with bounded lane error and no transform writes', async () => {
+    const f = await setup(true); tick(f);
+    const body = f.coordinator.getPhysicalActor(f.rivals[0]!.id)!.body;
+    const teleport = vi.spyOn(body, 'setTranslation'), rotate = vi.spyOn(body, 'setRotation');
+    let maxLaneError = 0;
+    for (let i = 0; i < 3600; i++) {
+      tick(f); const rival = f.rivals[0]!;
+      const p = f.route.project(rival.vehicle.position.x, rival.vehicle.position.z, rival.progressM, 50);
+      maxLaneError = Math.max(maxLaneError, Math.abs(p.lateral - 1.8));
+    }
+    expect(f.rivals[0]!.progressM).toBeGreaterThan(550);
+    expect(f.rivals[0]!.vehicle.heading).toBeCloseTo(1, 1);
+    expect(maxLaneError).toBeLessThan(1.1);
+    expect(f.rivals[0]!.vehicle.destroyed).toBe(false);
+    expect(teleport).not.toHaveBeenCalled(); expect(rotate).not.toHaveBeenCalled();
+  });
+  it('preserves full pose, damage, resources and tuning on demotion/re-promotion with hysteresis', async () => {
+    const f = await setup(false, { visibleRadiusM: 50, promotionRadiusM: 150, demotionRadiusM: 250 });
+    const rival = f.rivals[0]!; rival.vehicle.damage.body = .17; rival.vehicle.nitro = 47;
+    for (let i = 0; i < 120; i++) tick(f);
+    const before = structuredClone(rival.vehicle);
+    const farPlayer = createVehicleState('atlas-v16', { x: -20, y: .39, z: 1000 });
+    f.physics.setVehicle(farPlayer); f.context.playerProgressM = 1000;
+    tick(f, false);
+    expect(f.coordinator.states.size).toBe(0); expect(rival.vehicle).toEqual(before);
+    const nearPlayer = createVehicleState('atlas-v16', { x: -20, y: .39, z: rival.progressM });
+    f.physics.setVehicle(nearPlayer); f.context.playerProgressM = rival.progressM;
+    f.coordinator.prepare(f.rivals, f.context);
+    expect(f.coordinator.states.get(rival.id)).toEqual(before);
+    f.physics.step({ throttle: 0, brake: 1, steer: 0 }); f.coordinator.finish(f.rivals, f.context);
+    expect(f.coordinator.counts.promotions).toBe(2); expect(f.coordinator.counts.demotions).toBe(1);
+    expect(rival.vehicle.damage.body).toBe(before.damage.body);
+  });
+  it('bounds promotions and bodies, defers overlapping spawns, and never resets rejected state', async () => {
+    const f = await setup(false, { maxActors: 2, maxPromotionsPerTick: 1 });
+    f.rivals = createRivals(['aurora-e']).slice(0, 3);
+    f.rivals.forEach((r, index) => place(r, f.route, 20 + index * 30));
+    tick(f); expect(f.coordinator.states.size).toBe(1);
+    tick(f); expect(f.coordinator.states.size).toBe(2); expect(f.physics.agentCount).toBe(2);
+    for (let i = 0; i < 10; i++) tick(f);
+    expect(f.physics.agentCount).toBe(2); expect(f.coordinator.counts.deferredByBudget).toBeGreaterThan(0);
+    f.coordinator.clear(f.rivals); expect(f.physics.agentCount).toBe(0);
+    const overlap = f.rivals[0]!;
+    overlap.vehicle = structuredClone(f.physics.state); overlap.carId = overlap.vehicle.definitionId;
+    const preserved = structuredClone(overlap.vehicle); f.rivals = [overlap];
+    tick(f, false);
+    expect(f.coordinator.states.size).toBe(0); expect(overlap.vehicle).toEqual(preserved);
+    expect(f.coordinator.counts.rejectedSpawns).toBeGreaterThan(0);
+  });
+  it('maintains detached far poses on the route and preserves unchanged saved 3D pose exactly', async () => {
+    const f = await setup(true, { visibleRadiusM: 50, promotionRadiusM: 100, demotionRadiusM: 200 });
+    const rival = f.rivals[0]!; place(rival, f.route, 1600); rival.vehicle.speedMps = 24;
+    rival.vehicle.damage.body = .2; rival.vehicle.batteryKwh = 70;
+    for (let i = 0; i < 120; i++) tick(f);
+    expect(f.coordinator.states.size).toBe(0);
+    const projected = f.route.project(rival.vehicle.position.x, rival.vehicle.position.z, rival.progressM, 60);
+    expect(projected.chainage).toBeCloseTo(rival.progressM, 2);
+    expect(projected.lateral).toBeCloseTo(1.8, 2);
+    expect(rival.vehicle.damage.body).toBe(.2); expect(rival.vehicle.batteryKwh).toBeLessThan(70);
+    const saved = structuredClone(rival.vehicle); f.coordinator.synchronizeFar(f.rivals);
+    expect(rival.vehicle).toEqual(saved);
+  });
+  it('detects lifecycle misuse instead of silently double-stepping or saving half a tick', async () => {
+    const f = await setup(); f.coordinator.prepare(f.rivals, f.context);
+    expect(() => f.coordinator.prepare(f.rivals, f.context)).toThrow(/already prepared/);
+    expect(() => f.coordinator.finish(f.rivals, f.context)).toThrow(/exactly one/);
+    expect(() => f.coordinator.clear(f.rivals)).toThrow(/unfinished/);
+    f.physics.step({ throttle: 0, brake: 1, steer: 0 }); f.coordinator.finish(f.rivals, f.context);
+    expect(() => f.coordinator.finish(f.rivals, f.context)).toThrow(/exactly one/);
+  });
+  it('supports a generic oncoming dynamic actor and preserves its state on explicit removal', async () => {
+    const f = await setup(); f.rivals = [];
+    const vehicle = createVehicleState('longbow-gt', { x: -1.8, y: getVehicleDefinition('longbow-gt').cogHeightM, z: 200 }); vehicle.heading = Math.PI;
+    const actor: PhysicalRouteActor = { id: 'test-unit', kind: 'police', vehicle, progressM: 200, laneOffsetM: -1.8, direction: -1, targetSpeedMps: 15, active: true };
+    f.coordinator.registerActor(actor);
+    for (let i = 0; i < 600; i++) tick(f);
+    expect(actor.progressM).toBeLessThan(170); expect(actor.vehicle.speedMps).toBeGreaterThan(10);
+    expect(f.coordinator.getPhysicalActor(actor.id)!.body.isDynamic()).toBe(true);
+    const state = structuredClone(actor.vehicle), removed = f.coordinator.unregisterActor(actor.id);
+    expect(removed).toEqual(state); expect(f.physics.agentCount).toBe(0);
+  });
+  it('uses visible lead vehicles to brake with a finite headway rather than clipping route distance', async () => {
+    const f = await setup(); const rival = f.rivals[0]!;
+    const p = f.route.sample(110), player = createVehicleState('atlas-v16', { x: p.x + 1.8, y: .39, z: p.z });
+    f.physics.setVehicle(player); f.context.playerProgressM = 110;
+    let smallestGap = Infinity;
+    for (let i = 0; i < 3600; i++) { tick(f); smallestGap = Math.min(smallestGap, f.physics.state.position.z - rival.vehicle.position.z - 5); }
+    expect(smallestGap).toBeGreaterThan(1); expect(Math.abs(rival.vehicle.speedMps)).toBeLessThan(.5);
+    expect(f.physics.impactCount).toBe(0); expect(rival.progressM).toBeGreaterThan(70);
+  });
+  it('keeps all ten original dynamics archetypes on the same curved fixture without special AI physics', async () => {
+    for (const def of VEHICLES) {
+      const f = await setup(true); const rival = f.rivals[0]!;
+      rival.carId = def.id; rival.vehicle = createVehicleState(def.id); place(rival, f.route, 20);
+      let peakLaneError = 0;
+      for (let i = 0; i < 2400; i++) {
+        tick(f); const projection = f.route.project(rival.vehicle.position.x, rival.vehicle.position.z, rival.progressM, 60);
+        peakLaneError = Math.max(peakLaneError, Math.abs(projection.lateral - 1.8));
+      }
+      expect(rival.progressM, def.id).toBeGreaterThan(350);
+      expect(peakLaneError, def.id).toBeLessThan(1.3);
+      expect(rival.vehicle.destroyed, def.id).toBe(false);
+    }
+  });
+  it('clears every managed body on explicit reset even when the replacement cast has different IDs', async () => {
+    const f = await setup(); tick(f); expect(f.physics.agentCount).toBe(1);
+    f.coordinator.clear([]); expect(f.physics.agentCount).toBe(0); expect(f.coordinator.states.size).toBe(0);
+  });
+  it('previews a curve and honors reduced road grip when choosing a speed target', () => {
+    const route = syntheticRoute(true), state = createVehicleState('aurora-e');
+    const p = route.sample(80); state.position = { x: p.x + 1.8, y: .5, z: p.z }; state.speedMps = 50;
+    const plan = { progressM: 80, laneOffsetM: 1.8, targetSpeedMps: 80, endM: route.length };
+    const dry = routeFollowingControl(state, route, { ...plan, grip: 1 });
+    const wet = routeFollowingControl(state, route, { ...plan, grip: .45 });
+    expect(dry.targetSpeedMps).toBeLessThan(45); expect(wet.targetSpeedMps).toBeLessThan(dry.targetSpeedMps);
+    expect(wet.input.brake).toBeGreaterThan(.5); expect(wet.input.throttle).toBe(0);
+  });
+});

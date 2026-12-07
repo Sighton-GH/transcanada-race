@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "west-vancouver",
+  "name": "West Vancouver",
+  "province": "BC",
+  "sourceDataset": "NRN_BC_14_0_GPKG_en.gpkg",
+  "sourcePath": "assets/geodata/town-west-vancouver-source.geojson.gz",
+  "sourceSha256": "0ed52df6df4074bea0838c93662555cc31ff9ae63d2e3b272a949579f932b165",
+  "sourceFeatureCount": 2327,
+  "acquisitionRule": "Every NRN source feature whose left or right place name equals the named municipality; no corridor-distance clipping",
+  "boundary": {
+    "status": "NOT RUN",
+    "required": "Obtain official named municipal polygon and verify all public drivable road segments against it"
+  },
+  "publicAccessVerification": "NOT RUN",
+  "junctionGraphVerification": "NOT RUN",
+  "terrainAndCollisionCoverage": "NOT RUN",
+  "fullTownPlayable": false,
+  "releaseGate": "G24",
+  "license": "https://open.canada.ca/en/open-government-licence-canada",
+  "sourceContentSha256": "e2da97a9b2297d736d7e58300beca26aed29aab9ce030ef363c70e8317b2dd80",
+  "sourceEncoding": "gzip"
+}

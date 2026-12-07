@@ -1,0 +1,127 @@
+import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
+import type { Geodetic, Vec3 } from './geodesy';
+export interface RouteCoordinate extends Geodetic {
+  chainage: number;
+  width: number;
+  sourceId: string;
+  structure?: 'road' | 'bridge' | 'tunnel' | 'unknown';
+}
+export interface RoutePoint extends RouteCoordinate, Vec3 {}
+export interface RouteSample extends RoutePoint { heading: number; grade: number }
+export interface RoutePackage {
+  schemaVersion: 1;
+  id: string;
+  title: string;
+  fullRouteComplete: boolean;
+  elevationStatus: string;
+  sourceIds: string[];
+  origin: Geodetic;
+  points: RouteCoordinate[];
+}
+export interface PackageDescriptor { id: string; url: string; sha256: string; bytes: number; startChainage: number; endChainage: number }
+export interface WorldManifest {
+  schemaVersion: 1;
+  id: string;
+  title: string;
+  fullRouteComplete: boolean;
+  totalLength: number;
+  coverage: string;
+  route: PackageDescriptor;
+  terrain?: { url: string; sha256: string; bytes: number };
+  attribution: string[];
+  knownLimitations: string[];
+}
+export interface RouteProjection { chainage: number; lateral: number; distance: number; sample: RouteSample }
+export function validateRoute(data: RoutePackage): void {
+  if (data.schemaVersion !== 1 || !Array.isArray(data.points) || data.points.length < 2) throw new Error('Unsupported or empty route');
+  assertGeodetic(data.origin);
+  let previous: RouteCoordinate | undefined;
+  for (const p of data.points) {
+    assertGeodetic(p);
+    if (!Number.isFinite(p.chainage) || p.chainage < 0 || !Number.isFinite(p.width) || p.width < 2 || p.width > 60 || !p.sourceId) throw new Error('Invalid route sample');
+    if (previous) {
+      const d = p.chainage - previous.chainage;
+      const measured = geodesicDistance(previous, p);
+      if (d <= 0 || measured <= 0) throw new Error('Non-monotonic route chainage');
+      if (d > 500) throw new Error('Unvalidated road sample gap exceeds 500 metres');
+      if (Math.abs(d - measured) / measured > 0.005) throw new Error('Route scale mismatch exceeds 0.5%');
+    }
+    previous = p;
+  }
+}
+/** Canonical route remains geographic. Local coordinates may be rebuilt on rebasing. */
+export class WorldRoute {
+  points: RoutePoint[];
+  frame: LocalFrame;
+  readonly length: number;
+  readonly id: string;
+  readonly title: string;
+  readonly fullRouteComplete: boolean;
+  readonly elevationStatus: string;
+  readonly data: RoutePackage;
+  constructor(data: RoutePackage) {
+    validateRoute(data);
+    this.data = structuredClone(data);
+    this.frame = new LocalFrame(data.origin);
+    this.points = this.localPoints();
+    this.length = this.points[this.points.length - 1]!.chainage;
+    this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.elevationStatus = data.elevationStatus;
+  }
+  private localPoints(): RoutePoint[] { return this.data.points.map(p => ({ ...p, ...this.frame.toLocal(p) })); }
+  /** Caller must atomically rebase every scene/physics entity using oldFrame->global->newFrame. */
+  rebase(origin: Geodetic): { oldFrame: LocalFrame; newFrame: LocalFrame } {
+    const oldFrame = this.frame;
+    this.frame = new LocalFrame(origin); this.points = this.localPoints();
+    return { oldFrame, newFrame: this.frame };
+  }
+  sample(chainage: number): RouteSample {
+    if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
+    const s = Math.max(this.points[0]!.chainage, Math.min(chainage, this.length));
+    let low = 0, high = this.points.length - 1;
+    while (high - low > 1) { const mid = (low + high) >>> 1; if (this.points[mid]!.chainage <= s) low = mid; else high = mid; }
+    const a = this.points[low]!, b = this.points[high]!, t = (s - a.chainage) / (b.chainage - a.chainage);
+    const lerp = (x: number, y: number) => x + (y - x) * t;
+    const dx = b.x - a.x, dz = b.z - a.z;
+    return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), lat: lerp(a.lat, b.lat), lon: lerp(a.lon, b.lon), height: lerp(a.height, b.height), chainage: s, width: lerp(a.width, b.width), sourceId: a.sourceId, structure: a.structure ?? 'unknown', heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.max(0.001, Math.hypot(dx, dz)) };
+  }
+  /** Projection is not sufficient for race validation: caller must limit progress to traversed adjacent segments. */
+  project(x: number, z: number, previousChainage?: number, searchRadius = 250): RouteProjection {
+    if (![x, z].every(Number.isFinite)) throw new Error('Invalid local point');
+    let distance = Infinity, best = 0, lateral = 0;
+    for (let i = 1; i < this.points.length; i++) {
+      const a = this.points[i - 1]!, b = this.points[i]!;
+      if (previousChainage !== undefined && (b.chainage < previousChainage - searchRadius || a.chainage > previousChainage + searchRadius)) continue;
+      const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / d2));
+      const qx = a.x + dx * t, qz = a.z + dz * t, d = Math.hypot(x - qx, z - qz);
+      if (d < distance) { distance = d; best = a.chainage + (b.chainage - a.chainage) * t; lateral = ((x - qx) * dz - (z - qz) * dx) / Math.sqrt(d2); }
+    }
+    if (!Number.isFinite(distance)) throw new Error('No nearby canonical route segment');
+    return { chainage: best, lateral, distance, sample: this.sample(best) };
+  }
+}
+export async function sha256(data: ArrayBuffer): Promise<string> {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join('');
+}
+export async function fetchVerifiedJson<T>(descriptor: {url: string; sha256: string; bytes: number}, fetcher: typeof fetch = fetch): Promise<T> {
+  if (!/^\/world\/[a-zA-Z0-9_./-]+$/.test(descriptor.url) || descriptor.url.includes('..')) throw new Error('Invalid world package URL');
+  const response = await fetcher(descriptor.url);
+  if (!response.ok) throw new Error(`World data unavailable (${response.status}): ${descriptor.url}`);
+  const data = await response.arrayBuffer();
+  if (data.byteLength !== descriptor.bytes || await sha256(data) !== descriptor.sha256) throw new Error(`World package checksum mismatch: ${descriptor.url}`);
+  try { return JSON.parse(new TextDecoder().decode(data)) as T; } catch { throw new Error('World package is not JSON'); }
+}
+export async function loadWorldManifest(fetcher: typeof fetch = fetch): Promise<WorldManifest> {
+  const r = await fetcher('/world/route-manifest.json', { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`World manifest unavailable (${r.status})`);
+  const m = await r.json() as WorldManifest;
+  if (m.schemaVersion !== 1 || !m.route || !Array.isArray(m.attribution) || !Array.isArray(m.knownLimitations)) throw new Error('Invalid world manifest');
+  return m;
+}
+export async function loadWorldRoute(fetcher: typeof fetch = fetch): Promise<WorldRoute> {
+  const m = await loadWorldManifest(fetcher);
+  const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
+  const route = new WorldRoute(data);
+  if (Math.abs(route.length - m.totalLength) > 0.01 || route.fullRouteComplete !== m.fullRouteComplete) throw new Error('World manifest coverage mismatch');
+  return route;
+}

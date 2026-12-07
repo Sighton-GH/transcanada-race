@@ -1,0 +1,109 @@
+import type { RivalState, RivalTraits, RouteMetadata } from '../race/types';
+import { clamp } from '../race/random';
+import { createVehicleState, getVehicleDefinition, requestService, stepVehicle, VEHICLE_FIXED_DT } from '../vehicles';
+
+const CAST: ReadonlyArray<readonly [string, string, string, string, RivalTraits]> = [
+  ['mara-vale', 'Mara Vale', 'An independent chassis engineer who trusts a patient line more than bravado.', '#d9e5e8', { pace: .84, caution: .92, efficiency: .94, consistency: .97 }],
+  ['noah-chen', 'Noah Chen', 'A quiet endurance specialist recording one last coast-to-coast journey.', '#9bdbcf', { pace: .82, caution: .9, efficiency: .98, consistency: .94 }],
+  ['ines-morin', 'Inès Morin', 'A precision driver with an exact memory for every mistake and every promise.', '#efd19b', { pace: .91, caution: .86, efficiency: .88, consistency: .98 }],
+  ['ari-bell', 'Ari Bell', 'A former hill-climb technician determined to finish on their own terms.', '#a8c7ef', { pace: .88, caution: .87, efficiency: .86, consistency: .91 }],
+  ['sana-malik', 'Sana Malik', 'An electric-drivetrain developer whose calm radio manner steadies the field.', '#9ce1b4', { pace: .86, caution: .93, efficiency: .99, consistency: .96 }],
+  ['luca-roy', 'Luca Roy', 'A confident newcomer learning that a long journey rewards restraint.', '#ed927e', { pace: .94, caution: .73, efficiency: .78, consistency: .82 }],
+  ['jules-hart', 'Jules Hart', 'A documentary sound recordist collecting the voices of a changing landscape.', '#d0b2ed', { pace: .79, caution: .96, efficiency: .91, consistency: .93 }],
+  ['elias-reed', 'Elias Reed', 'A mechanical restorer keeping an old promise to a friend at the other coast.', '#d3c8a4', { pace: .83, caution: .9, efficiency: .92, consistency: .91 }],
+  ['mei-park', 'Mei Park', 'A simulation engineer who has decided the road deserves the last word.', '#85bbd6', { pace: .9, caution: .89, efficiency: .95, consistency: .96 }],
+  ['ren-mercer', 'Ren Mercer', 'An exacting strategist whose competitive edge hides an unexpectedly generous spirit.', '#b5b9ca', { pace: .93, caution: .84, efficiency: .93, consistency: .94 }],
+  ['ava-desrosiers', 'Ava Desrosiers', 'A designer fascinated by the places between the familiar destinations.', '#c3d887', { pace: .85, caution: .91, efficiency: .9, consistency: .92 }],
+  ['theo-north', 'Theo North', 'A veteran test driver who measures success by bringing a car home intact.', '#839bba', { pace: .87, caution: .98, efficiency: .97, consistency: .99 }],
+  ['leila-stone', 'Leila Stone', 'A bold competitor rebuilding trust after an earlier race went wrong.', '#df9db7', { pace: .95, caution: .8, efficiency: .85, consistency: .88 }],
+  ['owen-sato', 'Owen Sato', 'A tire specialist with a gift for finding rhythm when conditions change.', '#b4d2cb', { pace: .89, caution: .92, efficiency: .93, consistency: .95 }],
+  ['celia-brooks', 'Celia Brooks', 'The organizer, racing beside the people whose stories made this journey possible.', '#e1bd83', { pace: .88, caution: .9, efficiency: .94, consistency: .97 }],
+];
+export const RIVAL_HISTORY_LIMIT = 64;
+export function addRivalHistory(rival: RivalState, kind: string, detail: string): void {
+  rival.history.push({ kind, detail, elapsedS: rival.elapsedS, progressM: rival.progressM });
+  if (rival.history.length > RIVAL_HISTORY_LIMIT) rival.history.splice(0, rival.history.length - RIVAL_HISTORY_LIMIT);
+}
+export function createRivals(vehicleIds: readonly string[]): RivalState[] {
+  if (vehicleIds.length === 0 || vehicleIds.some(id => !id)) throw new Error('At least one valid vehicle identifier is required');
+  return CAST.map(([id, name, bio, colour, traits], index) => ({
+    id, name, bio, colour, traits: { ...traits }, carId: vehicleIds[index % vehicleIds.length]!,
+    progressM: 0, speedMps: 0, lane: index % 2, energy: 1, energyUsed: 0,
+    damage: 0, nitro: 100, elapsedS: 0, releaseS: 1.5 + index * 2.25,
+    status: 'queued', maxSpeedMps: 75, accelerationMps2: 5.5,
+    consumptionPerMetre: 1 / (310_000 + index * 6500), checkpointM: 0,
+    serviceRemainingS: 0, nextServiceM: null, finishTimeS: null, history: [], vehicle: createVehicleState(vehicleIds[index % vehicleIds.length]!),
+  }));
+}
+/** Same wheel/powertrain/resource integrator as the player, advanced at 120 Hz.
+ * Navigation here is a one-dimensional route planner until near collision AI is attached.
+ * It never reads the player's position: distance cannot cause hidden catch-up boosts.
+ */
+export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, route: RouteMetadata, grip: number, physicalRivalIds?: ReadonlySet<string>): void {
+  const end = Math.min(route.lengthM, route.availableLengthM);
+  for (const rival of rivals) {
+    rival.elapsedS = elapsedS;
+    if (rival.status === 'finished' || rival.status === 'failed') continue;
+    if (rival.status === 'queued') {
+      if (elapsedS < rival.releaseS) continue;
+      rival.status = 'racing'; addRivalHistory(rival, 'start', 'Joined the field from the start queue.');
+    }
+    const def = getVehicleDefinition(rival.carId);
+    const vehicle = rival.vehicle;
+    if (vehicle.destroyed) {
+      rival.status = 'failed'; addRivalHistory(rival, 'retired', 'Vehicle could not continue.'); continue;
+    }
+    if (rival.energy < .25 && rival.nextServiceM === null) {
+      rival.nextServiceM = route.servicePointsM?.find(m => m >= rival.progressM && m < end) ?? null;
+    }
+    const chunks = physicalRivalIds?.has(rival.id) ? 0 : Math.max(1, Math.ceil(dt / VEHICLE_FIXED_DT - 1e-9));
+    const step = chunks ? dt / chunks : 0;
+    for (let tick = 0; tick < chunks; tick++) {
+      let target = Math.min(def.stockTopSpeedMps, (route.roadSpeedMps ?? 33.333333) * (1.1 + rival.traits.pace * .28)) * Math.sqrt(clamp(grip, .15, 1)) * (1 - vehicle.damage.powertrain * .5);
+      if (rival.nextServiceM !== null) target = Math.min(target, Math.sqrt(Math.max(0, 2 * 3 * (rival.nextServiceM - rival.progressM - .2))));
+      target = Math.min(target, Math.sqrt(Math.max(0, 2 * 3 * (end - rival.progressM - .05))));
+      if (rival.nextServiceM !== null && rival.nextServiceM - rival.progressM < .75 && Math.abs(vehicle.speedMps) < .4 && rival.status !== 'servicing') {
+        if (requestService(vehicle, 'stationary')) {
+          rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
+        }
+      }
+      if (rival.status === 'servicing') target = 0;
+      const error = target - vehicle.speedMps;
+      const throttle = clamp(error * .35, 0, .65 + rival.traits.pace * .35);
+      const brake = clamp(-error * .35, 0, 1);
+      const beforeDistance = vehicle.distanceM;
+      const resource = def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const;
+      stepVehicle(vehicle, { throttle, brake, steer: 0, performanceMode: true }, {
+        grip,
+        service: rival.status === 'servicing' ? { partnerPresent: true, resource, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined,
+      }, step);
+      const distance = Math.min(Math.max(0, vehicle.distanceM - beforeDistance), Math.max(0, end - rival.progressM));
+      rival.progressM += distance;
+      if (rival.status === 'servicing' && vehicle.service.phase === 'complete') {
+        rival.status = 'racing'; rival.nextServiceM = null;
+        addRivalHistory(rival, 'service-end', 'Stationary replenishment complete.');
+      }
+    }
+    rival.speedMps = vehicle.speedMps;
+    rival.energy = def.propulsion === 'electric' ? clamp(vehicle.batteryKwh / def.batteryCapacityKwh, 0, 1) : clamp(vehicle.fuelL / def.fuelCapacityL, 0, 1);
+    rival.energyUsed = def.propulsion === 'electric' ? vehicle.energyUsedKwh / def.batteryCapacityKwh : vehicle.fuelUsedL / def.fuelCapacityL;
+    rival.damage = vehicle.damage.structure; rival.nitro = vehicle.nitro;
+    rival.maxSpeedMps = def.stockTopSpeedMps;
+    if (rival.energy <= 0 && Math.abs(rival.speedMps) < .2 && rival.status !== 'servicing') {
+      rival.status = 'failed'; addRivalHistory(rival, 'retired', 'Energy depleted; recorded as a retirement.');
+    }
+    const checkpoint = Math.floor(rival.progressM / 25_000) * 25_000;
+    if (checkpoint > rival.checkpointM) {
+      rival.checkpointM = checkpoint; addRivalHistory(rival, 'checkpoint', `${checkpoint / 1000} km checkpoint.`);
+    }
+    if (end - rival.progressM < .1 && route.complete && end === route.lengthM) {
+      rival.status = 'finished'; rival.finishTimeS = elapsedS;
+      addRivalHistory(rival, 'finish', 'Completed the verified canonical route.');
+    }
+  }
+}
+export function visibleRivals(rivals: readonly RivalState[], progressM: number, radiusM = 1500): readonly RivalState[] {
+  return rivals.filter(r => r.status !== 'queued' && Math.abs(r.progressM - progressM) <= radiusM);
+}
+/** A visibility switch returns a detached state; it cannot teleport or reset resources. */
+export function migrateRival(rival: RivalState): RivalState { return structuredClone(rival); }

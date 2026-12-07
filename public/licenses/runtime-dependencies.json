@@ -1,0 +1,30 @@
+[
+  {
+    "name": "@babylonjs/core",
+    "version": "9.38.1",
+    "license": "Apache-2.0",
+    "repository": "https://github.com/BabylonJS/Babylon.js.git",
+    "noticeFiles": [
+      {
+        "path": "licenses/babylonjs-Apache-2.0.txt",
+        "sha256": "9362ea9ea17cb221a20cbbd63f404710834cc273d2a9a7b60314fd68ab702cd6"
+      },
+      {
+        "path": "licenses/babylonjs-NOTICE.txt",
+        "sha256": "7f85d099ce3c6e1900a45ee8d5b8fa405e760c746af687b3ee2081416e48f183"
+      }
+    ]
+  },
+  {
+    "name": "@dimforge/rapier3d-compat",
+    "version": "0.21.0",
+    "license": "Apache-2.0",
+    "repository": "https://github.com/dimforge/rapier",
+    "noticeFiles": [
+      {
+        "path": "licenses/rapier-Apache-2.0.txt",
+        "sha256": "4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519"
+      }
+    ]
+  }
+]

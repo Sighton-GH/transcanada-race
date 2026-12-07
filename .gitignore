@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.vite/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+.wrangler/
+*.local
+artifacts/temp/
+assets/geodata/*-source.geojson
+assets/geodata/national-route-candidate.json
+assets/geodata/.*.part

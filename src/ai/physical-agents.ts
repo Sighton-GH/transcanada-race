@@ -1,0 +1,329 @@
+import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
+import type { RivalState, RouteMetadata } from '../race/types';
+import { addRivalHistory } from './rivals';
+import { getVehicleDefinition, GRAVITY, requestService, VEHICLE_FIXED_DT } from '../vehicles';
+import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
+import type { RouteProjection, WorldRoute } from '../world/route';
+
+const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
+const angle = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
+const horizontalDistance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
+type Rotation = NonNullable<VehicleState['rotation']>;
+function yawRotation(q: Rotation, turn: number): Rotation {
+  const s = Math.sin(turn / 2), c = Math.cos(turn / 2);
+  return { x: c * q.x + s * q.z, y: c * q.y + s * q.w, z: c * q.z - s * q.x, w: c * q.w - s * q.y };
+}
+function roadRotation(heading: number, grade: number): Rotation {
+  const pitch = -Math.atan(grade), s = Math.sin(pitch / 2), c = Math.cos(pitch / 2);
+  return { x: Math.cos(heading / 2) * s, y: Math.sin(heading / 2) * c, z: -Math.sin(heading / 2) * s, w: Math.cos(heading / 2) * c };
+}
+
+export interface RouteFollowerObstacle {
+  id: string; progressM: number; laneOffsetM: number; direction: 1 | -1;
+  speedMps: number; lengthM: number; widthM: number;
+}
+export interface RouteFollowerPlan {
+  progressM: number; laneOffsetM: number; direction?: 1 | -1; targetSpeedMps: number;
+  endM: number; headwayS?: number; maxThrottle?: number; grip?: number;
+  stopM?: number; obstacles?: readonly RouteFollowerObstacle[];
+}
+export interface RouteFollowerControl {
+  input: VehicleInput; targetSpeedMps: number; curvaturePerM: number; laneErrorM: number; nearestGapM: number;
+}
+/** Navigation supplies steering/throttle/brake only. Motion remains the shared tire/rigid-body model. */
+export function routeFollowingControl(state: VehicleState, route: WorldRoute, plan: RouteFollowerPlan): RouteFollowerControl {
+  const def = getVehicleDefinition(state.definitionId), direction = plan.direction ?? 1;
+  const grip = clamp(plan.grip ?? 1, .15, 1.2), speed = Math.max(0, state.speedMps);
+  const here = route.sample(plan.progressM), lookahead = clamp(9 + speed * .55, 9, 42);
+  const next = route.sample(clamp(plan.progressM + direction * lookahead, 0, plan.endM));
+  const lane = clamp(plan.laneOffsetM, -next.width / 2 + def.widthM / 2 + .25, next.width / 2 - def.widthM / 2 - .25);
+  const dx = next.x + Math.cos(next.heading) * lane - state.position.x;
+  const dz = next.z - Math.sin(next.heading) * lane - state.position.z;
+  const right = dx * Math.cos(state.heading) - dz * Math.sin(state.heading);
+  const distanceSquared = Math.max(4, dx * dx + dz * dz);
+  const pursuitCurvature = 2 * right / distanceSquared;
+  const desiredYaw = speed * pursuitCurvature;
+  const steerAngle = Math.atan(def.wheelbaseM * pursuitCurvature)
+    - clamp((state.yawRate - desiredYaw) * .055, -.08, .08)
+    - clamp(Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) * .2, -.06, .06);
+  const steerAssist = state.assists.steering ? 1 / (1 + (Math.abs(state.speedMps) / 25) ** 1.4) : 1;
+  const steer = clamp(steerAngle / (def.maxSteerRad * steerAssist), -1, 1);
+  const lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
+  const lateralBudget = GRAVITY * grip * Math.min(def.tyreGrip * .43, .55);
+  const brakeAcceleration = Math.max(1.1, GRAVITY * grip * .48);
+  let target = Math.max(0, Math.min(plan.targetSpeedMps, def.stockTopSpeedMps));
+  let maxCurvature = Math.abs(pursuitCurvature);
+  // Preview curvature over the actual stopping distance; a bend beyond the steering lookahead still requires braking.
+  const preview = clamp(speed * speed / (2 * brakeAcceleration) + 35, 45, 220);
+  for (let distance = 0; distance <= preview; distance += 6) {
+    const s = clamp(plan.progressM + direction * distance, 0, plan.endM);
+    const a = route.sample(clamp(s - 5, 0, plan.endM)), b = route.sample(clamp(s + 5, 0, plan.endM));
+    const curvature = Math.abs(angle(b.heading - a.heading)) / Math.max(.1, Math.abs(b.chainage - a.chainage));
+    maxCurvature = Math.max(maxCurvature, curvature);
+    if (curvature > 1e-5) {
+      const cornerSpeed = Math.sqrt(lateralBudget / curvature);
+      target = Math.min(target, Math.sqrt(cornerSpeed * cornerSpeed + 2 * brakeAcceleration * Math.max(0, distance - 9)));
+    }
+  }
+  // Lateral recovery must not spend the complete grip budget on acceleration.
+  target = Math.min(target, Math.sqrt(lateralBudget / Math.max(.00001, Math.abs(pursuitCurvature))));
+  const edgeGap = direction > 0 ? plan.endM - plan.progressM - .05 : plan.progressM - .05;
+  target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, edgeGap)));
+  if (plan.stopM !== undefined) target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, (plan.stopM - plan.progressM) * direction - .1)));
+  let nearestGap = Infinity;
+  for (const other of plan.obstacles ?? []) {
+    if (Math.abs(other.laneOffsetM - lateral) > (def.widthM + other.widthM) / 2 + .25) continue;
+    const distance = (other.progressM - plan.progressM) * direction;
+    if (distance <= 0) continue;
+    const gap = distance - (def.lengthM + other.lengthM) / 2;
+    nearestGap = Math.min(nearestGap, gap);
+    const leadSpeed = other.speedMps * other.direction * direction;
+    const headway = plan.headwayS ?? 1.5;
+    const desiredGap = 3 + speed * headway;
+    target = Math.min(target, Math.max(0, leadSpeed + (gap - desiredGap) * .4));
+  }
+  if (Math.abs(angle((here.heading + (direction < 0 ? Math.PI : 0)) - state.heading)) > 1.25) target = Math.min(target, 3);
+  if (state.destroyed) target = 0;
+  const error = target - speed;
+  const feedForward = (.5 * 1.225 * def.dragAreaM2 * speed * speed + def.massKg * GRAVITY * .012) * Math.max(speed, 3) / Math.max(1, def.peakPowerW);
+  const throttle = state.destroyed ? 0 : clamp(error * .22 + feedForward, 0, plan.maxThrottle ?? .85);
+  const brake = target < .05 && speed < .5 ? 1 : clamp(-error * .24, 0, 1);
+  return { input: { throttle: brake > .02 ? 0 : throttle, brake, steer, performanceMode: true }, targetSpeedMps: target, curvaturePerM: maxCurvature, laneErrorM: lateral - lane, nearestGapM: nearestGap };
+}
+
+/** Generic hook for a persistent police/civilian actor with an actual supported vehicle definition.
+ * This does not substitute a hypercar for an ordinary van/truck: dedicated archetypes still need their own evidence/art.
+ */
+export interface PhysicalRouteActor {
+  id: string; kind: 'civilian' | 'police'; vehicle: VehicleState; progressM: number;
+  laneOffsetM: number; direction: 1 | -1; targetSpeedMps: number;
+  active: boolean; headwayS?: number; stopM?: number;
+}
+export interface PhysicalAgentOptions {
+  promotionRadiusM?: number; demotionRadiusM?: number; visibleRadiusM?: number;
+  maxActors?: number; maxPromotionsPerTick?: number;
+}
+export interface PhysicalAgentContext {
+  playerProgressM: number; elapsedS: number; routeMetadata: RouteMetadata; environment?: VehicleEnvironment;
+}
+export interface PhysicalAgentEvent {
+  id: string; kind: 'promoted' | 'demoted' | 'spawn-blocked' | 'budget-blocked'; elapsedS: number; progressM: number;
+}
+interface ActorBinding {
+  id: string; rival?: RivalState; other?: PhysicalRouteActor; vehicle: VehicleState;
+  progressM: number; laneOffsetM: number; direction: 1 | -1; active: boolean;
+}
+interface FarPose {
+  progressM: number; position: Vec3; heading: number; rotation?: Rotation; distanceM: number;
+}
+
+/** Bounded fidelity coordinator. Exactly one owner advances every actor on every fixed tick.
+ * Call prepare -> PhysicsWorld.step -> finish -> stepCampaign(exclusion set) -> synchronizeFar.
+ * Renderer reads `states`; save/restore uses the full VehicleState, never a reconstructed speed-only proxy.
+ */
+export class PhysicalAgentCoordinator {
+  readonly options: Required<PhysicalAgentOptions>;
+  readonly events: PhysicalAgentEvent[] = [];
+  readonly counts = { promotions: 0, demotions: 0, rejectedSpawns: 0, deferredByBudget: 0 };
+  private physical = new Map<string, VehicleState>();
+  private rivalIds = new Set<string>();
+  private generic = new Map<string, PhysicalRouteActor>();
+  private baselines = new Map<string, FarPose>();
+  private knownRivals = new Map<string, RivalState>();
+  private lastEvent = new Map<string, number>();
+  private pendingStepAt: number | null = null;
+  get states(): ReadonlyMap<string, VehicleState> { return this.physical; }
+  get physicalRivalIds(): ReadonlySet<string> { return this.rivalIds; }
+
+  constructor(readonly physics: PhysicsWorld, readonly route: WorldRoute, options: PhysicalAgentOptions = {}) {
+    this.options = { promotionRadiusM: options.promotionRadiusM ?? 900, demotionRadiusM: options.demotionRadiusM ?? 1250,
+      visibleRadiusM: options.visibleRadiusM ?? 700, maxActors: options.maxActors ?? 31, maxPromotionsPerTick: options.maxPromotionsPerTick ?? 2 };
+    const o = this.options;
+    if (!Object.values(o).every(Number.isFinite) || o.visibleRadiusM < 0 || o.promotionRadiusM < o.visibleRadiusM + 50 || o.demotionRadiusM < o.promotionRadiusM + 50 || !Number.isInteger(o.maxActors) || o.maxActors < 1 || o.maxActors > physics.maxAgents || !Number.isInteger(o.maxPromotionsPerTick) || o.maxPromotionsPerTick < 1 || o.maxPromotionsPerTick > o.maxActors) throw new Error('Invalid physical agent fidelity budget');
+  }
+
+  registerActor(actor: PhysicalRouteActor): void {
+    if (this.generic.has(actor.id) || this.knownRivals.has(actor.id) || this.physics.getAgent(actor.id)) throw new Error('Duplicate route actor ID');
+    if (!Number.isFinite(actor.progressM) || !Number.isFinite(actor.targetSpeedMps) || actor.targetSpeedMps < 0 || !Number.isFinite(actor.laneOffsetM) || ![1, -1].includes(actor.direction)) throw new Error('Invalid route actor');
+    this.generic.set(actor.id, actor); this.baselines.set(actor.id, this.pose(actor.vehicle, actor.progressM));
+  }
+  unregisterActor(id: string): VehicleState | null {
+    const actor = this.generic.get(id); if (!actor) return null;
+    const state = this.physics.removeAgent(id) ?? structuredClone(actor.vehicle);
+    actor.vehicle = state; this.generic.delete(id); this.physical.delete(id); this.baselines.delete(id);
+    for (const key of this.lastEvent.keys()) if (key.startsWith(`${id}:`)) this.lastEvent.delete(key);
+    return state;
+  }
+  getPhysicalActor(id: string): VehicleAgentHandle | undefined { return this.physical.has(id) ? this.physics.getAgent(id) : undefined; }
+
+  private pose(vehicle: VehicleState, progressM: number): FarPose {
+    return { progressM, position: { ...vehicle.position }, heading: vehicle.heading, rotation: vehicle.rotation ? { ...vehicle.rotation } : undefined, distanceM: vehicle.distanceM };
+  }
+  private bindings(rivals: readonly RivalState[]): ActorBinding[] {
+    const bindings: ActorBinding[] = [];
+    const ids = new Set<string>();
+    for (const rival of rivals) {
+      if (ids.has(rival.id) || this.generic.has(rival.id)) throw new Error('Duplicate persistent actor ID');
+      ids.add(rival.id); this.knownRivals.set(rival.id, rival);
+      const sample = this.route.sample(rival.progressM), def = getVehicleDefinition(rival.carId);
+      const offset = Math.max(0, Math.min(1.8, sample.width / 2 - def.widthM / 2 - .3)) * (rival.lane % 2 === 0 ? 1 : -1);
+      if (!this.baselines.has(rival.id)) {
+        // Initial spawn placement only. A saved/migrated physical pose is never reset to the route centerline.
+        const vehicle = rival.vehicle;
+        if (vehicle.elapsedS === 0 && vehicle.distanceM === 0 && !vehicle.rotation && vehicle.position.x === 0 && vehicle.position.y === 0 && vehicle.position.z === 0) {
+          vehicle.position = { x: sample.x + Math.cos(sample.heading) * offset, y: sample.y + def.cogHeightM, z: sample.z - Math.sin(sample.heading) * offset };
+          vehicle.heading = sample.heading; vehicle.rotation = roadRotation(sample.heading, sample.grade);
+        }
+        this.baselines.set(rival.id, this.pose(vehicle, rival.progressM));
+      }
+      bindings.push({ id: rival.id, rival, vehicle: rival.vehicle, progressM: rival.progressM, laneOffsetM: offset, direction: 1, active: rival.status !== 'queued' });
+    }
+    for (const actor of this.generic.values()) bindings.push({ id: actor.id, other: actor, vehicle: actor.vehicle, progressM: actor.progressM, laneOffsetM: actor.laneOffsetM, direction: actor.direction, active: actor.active });
+    return bindings;
+  }
+  private assign(binding: ActorBinding, state: VehicleState): void {
+    binding.vehicle = state;
+    if (binding.rival) binding.rival.vehicle = state;
+    if (binding.other) binding.other.vehicle = state;
+  }
+  private event(binding: ActorBinding, kind: PhysicalAgentEvent['kind'], elapsedS: number): void {
+    const key = `${binding.id}:${kind}`;
+    if (elapsedS - (this.lastEvent.get(key) ?? -Infinity) < 1) return;
+    this.lastEvent.set(key, elapsedS);
+    this.events.push({ id: binding.id, kind, elapsedS, progressM: binding.progressM });
+    if (this.events.length > 64) this.events.shift();
+  }
+  private projection(state: VehicleState, previousM: number): RouteProjection {
+    return this.route.project(state.position.x, state.position.z, previousM, Math.max(60, Math.abs(state.speedMps) * .5));
+  }
+
+  prepare(rivals: readonly RivalState[], context: PhysicalAgentContext): void {
+    if (this.pendingStepAt !== null) throw new Error('Physical actors already prepared; finish the fixed tick first');
+    if (![context.elapsedS, context.playerProgressM, context.routeMetadata.availableLengthM].every(Number.isFinite)) throw new Error('Invalid physical agent context');
+    const bindings = this.bindings(rivals), current = new Map(bindings.map(b => [b.id, b]));
+    for (const [id] of this.physical) {
+      const binding = current.get(id);
+      if (!binding) throw new Error('Clear physical actors before replacing the persistent actor collection');
+      const handle = this.physics.getAgent(id); if (!handle) throw new Error('Physical actor removed outside the coordinator');
+      this.assign(binding, handle.state);
+      const settled = Math.abs(handle.state.verticalSpeedMps ?? 0) < .5 && Object.values(handle.state.wheels).every(w => w.grounded);
+      if (horizontalDistance(handle.state.position, this.physics.state.position) > this.options.demotionRadiusM && settled) {
+        const preserved = this.physics.removeAgent(id)!;
+        this.assign(binding, preserved); this.physical.delete(id); this.rivalIds.delete(id);
+        this.baselines.set(id, this.pose(preserved, binding.progressM)); this.counts.demotions++;
+        this.event(binding, 'demoted', context.elapsedS);
+      }
+    }
+    let promotions = 0;
+    const candidates = bindings.filter(b => b.active && !this.physical.has(b.id) && horizontalDistance(b.vehicle.position, this.physics.state.position) <= this.options.promotionRadiusM)
+      .sort((a, b) => horizontalDistance(a.vehicle.position, this.physics.state.position) - horizontalDistance(b.vehicle.position, this.physics.state.position) || a.id.localeCompare(b.id));
+    for (const binding of candidates) {
+      if (promotions >= this.options.maxPromotionsPerTick || this.physical.size >= this.options.maxActors || this.physics.agentCount >= this.physics.maxAgents) {
+        this.counts.deferredByBudget++; this.event(binding, 'budget-blocked', context.elapsedS); continue;
+      }
+      try {
+        const handle = this.physics.addAgent(binding.id, binding.vehicle);
+        this.assign(binding, handle.state); this.physical.set(binding.id, handle.state);
+        if (binding.rival) this.rivalIds.add(binding.id);
+        promotions++; this.counts.promotions++; this.event(binding, 'promoted', context.elapsedS);
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes('spawn overlaps')) throw error;
+        this.counts.rejectedSpawns++; this.event(binding, 'spawn-blocked', context.elapsedS);
+      }
+    }
+    const playerDef = getVehicleDefinition(this.physics.state.definitionId);
+    const playerProjection = this.projection(this.physics.state, context.playerProgressM);
+    const obstacles: RouteFollowerObstacle[] = [
+      { id: 'player', progressM: playerProjection.chainage, laneOffsetM: playerProjection.lateral,
+        direction: Math.cos(angle(this.physics.state.heading - playerProjection.sample.heading)) >= 0 ? 1 : -1,
+        speedMps: Math.max(0, this.physics.state.speedMps), lengthM: playerDef.lengthM, widthM: playerDef.widthM },
+      ...bindings.filter(b => b.active).map(b => { const d = getVehicleDefinition(b.vehicle.definitionId); const projection = this.projection(b.vehicle, b.progressM); return {
+        id: b.id, progressM: b.progressM, laneOffsetM: projection.lateral, direction: b.direction, speedMps: Math.max(0, b.vehicle.speedMps), lengthM: d.lengthM, widthM: d.widthM,
+      }; }),
+    ];
+    const end = Math.min(context.routeMetadata.lengthM, context.routeMetadata.availableLengthM, this.route.length);
+    for (const binding of bindings) {
+      if (!this.physical.has(binding.id)) { this.baselines.set(binding.id, this.pose(binding.vehicle, binding.progressM)); continue; }
+      const rival = binding.rival, state = binding.vehicle, def = getVehicleDefinition(state.definitionId);
+      let target = binding.other?.targetSpeedMps ?? Math.min(def.stockTopSpeedMps, (context.routeMetadata.roadSpeedMps ?? 33.333333) * (1.1 + (rival?.traits.pace ?? .8) * .28)) * Math.sqrt(clamp(context.environment?.grip ?? 1, .15, 1)) * (1 - state.damage.powertrain * .5);
+      if (rival && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(state.speedMps) < .4 && rival.status !== 'servicing' && requestService(state, 'stationary')) {
+        rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
+      }
+      if (rival && (rival.status === 'servicing' || rival.status === 'finished' || rival.status === 'failed')) target = 0;
+      const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM: binding.laneOffsetM,
+        direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,
+        maxThrottle: rival ? .65 + rival.traits.pace * .35 : .75, headwayS: binding.other?.headwayS ?? (rival ? .9 + rival.traits.caution * .7 : 1.6),
+        stopM: rival?.nextServiceM ?? binding.other?.stopM, obstacles: obstacles.filter(other => other.id !== binding.id) });
+      const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
+      this.physics.setAgentInput(binding.id, control.input, { ...context.environment, service });
+    }
+    this.pendingStepAt = this.physics.state.elapsedS;
+  }
+
+  finish(rivals: readonly RivalState[], context: PhysicalAgentContext): void {
+    if (this.pendingStepAt === null || Math.abs(this.physics.state.elapsedS - this.pendingStepAt - VEHICLE_FIXED_DT) > 1e-7) throw new Error('Finish requires exactly one shared 120 Hz physics step');
+    for (const binding of this.bindings(rivals)) {
+      const handle = this.getPhysicalActor(binding.id); if (!handle) continue;
+      this.assign(binding, handle.state);
+      const projection = this.projection(handle.state, binding.progressM);
+      // Progress is measured from the traversed physical path, never assigned to move the rigid body.
+      if (binding.rival) {
+        const rival = binding.rival, def = getVehicleDefinition(handle.state.definitionId);
+        rival.progressM = clamp(projection.chainage, 0, Math.min(context.routeMetadata.availableLengthM, this.route.length));
+        rival.speedMps = handle.state.speedMps;
+        rival.energy = def.propulsion === 'electric' ? handle.state.batteryKwh / def.batteryCapacityKwh : handle.state.fuelL / def.fuelCapacityL;
+        rival.energyUsed = def.propulsion === 'electric' ? handle.state.energyUsedKwh / def.batteryCapacityKwh : handle.state.fuelUsedL / def.fuelCapacityL;
+        rival.damage = handle.state.damage.structure; rival.nitro = handle.state.nitro;
+        if (rival.status === 'servicing' && handle.state.service.phase === 'complete') {
+          rival.status = 'racing'; rival.nextServiceM = null; addRivalHistory(rival, 'service-end', 'Stationary replenishment complete.');
+        }
+      }
+      if (binding.other) binding.other.progressM = projection.chainage;
+    }
+    this.pendingStepAt = null;
+  }
+
+  /** Transport an unseen far integrator's complete pose along the geographic route.
+   * Keeps lateral offset, collision damage, local velocity, pitch/roll and all resource state.
+   * No body transform is written; a zero-progress migration preserves the exact saved pose.
+   */
+  synchronizeFar(rivals: readonly RivalState[]): void {
+    if (this.pendingStepAt !== null) throw new Error('Cannot update far state during a physical tick');
+    for (const binding of this.bindings(rivals)) {
+      if (this.physical.has(binding.id)) continue;
+      const before = this.baselines.get(binding.id)!;
+      const state = binding.vehicle;
+      if (Math.abs(binding.progressM - before.progressM) > 1e-8) {
+        const old = this.route.sample(before.progressM), next = this.route.sample(binding.progressM);
+        const routeTurn = angle(next.heading - old.heading);
+        const oldRight = { x: Math.cos(old.heading), z: -Math.sin(old.heading) };
+        const lateral = (state.position.x - old.x) * oldRight.x + (state.position.z - old.z) * oldRight.z;
+        const forwardOffset = (before.position.x - old.x) * Math.sin(old.heading) + (before.position.z - old.z) * Math.cos(old.heading);
+        state.position = { x: next.x + Math.cos(next.heading) * lateral + Math.sin(next.heading) * forwardOffset,
+          y: next.y + before.position.y - old.y, z: next.z - Math.sin(next.heading) * lateral + Math.cos(next.heading) * forwardOffset };
+        const heading = angle(state.heading + routeTurn);
+        state.rotation = yawRotation(before.rotation ?? roadRotation(before.heading, old.grade), angle(heading - before.heading));
+        state.heading = heading;
+      }
+      this.baselines.set(binding.id, this.pose(state, binding.progressM));
+    }
+  }
+
+  /** Copy the authoritative near state before a snapshot without demoting or moving it. */
+  synchronize(rivals: readonly RivalState[]): void {
+    for (const binding of this.bindings(rivals)) {
+      const handle = this.getPhysicalActor(binding.id); if (handle) this.assign(binding, handle.state);
+    }
+  }
+  /** Explicit campaign/checkpoint replacement only; preserve every managed state before releasing bodies. */
+  clear(rivals: readonly RivalState[] = [...this.knownRivals.values()]): void {
+    if (this.pendingStepAt !== null) throw new Error('Cannot clear actors during an unfinished fixed tick');
+    const bindings = new Map(this.bindings(rivals).map(binding => [binding.id, binding]));
+    for (const id of this.physical.keys()) {
+      const state = this.physics.removeAgent(id), binding = bindings.get(id);
+      if (state && binding) this.assign(binding, state);
+      else if (state && this.knownRivals.has(id)) this.knownRivals.get(id)!.vehicle = state;
+    }
+    this.physical.clear(); this.rivalIds.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear();
+  }
+}

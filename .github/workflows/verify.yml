@@ -1,0 +1,34 @@
+name: Verify actual browser build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  production-browser:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install exact dependencies
+        run: npm ci
+      - name: Check implementation and build
+        run: npm run verify
+      - name: Install actual browser
+        run: npx playwright install --with-deps chromium
+      - name: Exercise production game
+        run: npx playwright test --project=chromium
+      - name: Record bounded exact-build evidence in logs
+        if: always()
+        run: node scripts/ci-evidence.mjs

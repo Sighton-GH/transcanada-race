@@ -1,0 +1,32 @@
+{
+  "status": "PRE-RELEASE",
+  "scope": "Local implementation checks only; not exact release-candidate or rendered browser certification",
+  "sourceBaseSha": "5d6cafead4a2dfdc300584f630aca4b63676d57b",
+  "worktreeDirty": true,
+  "environment": {
+    "node": "v24.22.3",
+    "python": "Python 3.12.16",
+    "browser": "Local Chrome158.0.8127.107 launch blocked by process_singleton socket() Operation not permitted; remote browsers cannot reach localhost",
+    "gpu": "NOT RUN"
+  },
+  "tests": {
+    "numTotalTests": 118,
+    "numPassedTests": 118,
+    "numFailedTests": 0,
+    "success": true
+  },
+  "buildHash": "ce92a28f54aa797f6d8288c7b84a922eb1a3bb14a6198c94f1708de6e875cc83",
+  "commands": [
+    "npm run lint",
+    "npm run typecheck",
+    "npm test -- --reporter=json --outputFile=evidence/local-integration-tests.json",
+    "npm run build",
+    "npm run audit:budget",
+    "npm run audit:requirements"
+  ],
+  "limitations": [
+    "Data/renderer integration still changing; CI must bind subsequent production tests to an exact commit.",
+    "No actual game screenshot, driving, audio audition, real-GPU benchmark or full national traversal has passed.",
+    "Passing registry structural validation does not certify any of the76 mandatory rows."
+  ]
+}

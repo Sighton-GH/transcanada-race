@@ -1,3 +1,19 @@
 # Release evidence
 
-No release acceptance claimed. Records will be added as implementation and actual verification proceed.
+**PRE-RELEASE. No mandatory release gate is certified.**
+
+## Executed implementation checks
+
+`evidence/local-integration-tests.json` contains raw Vitest results. `evidence/local-integration-context.json` records their scope, environment, base SHA, dirty-worktree status and build hash. `evidence/local-build.log` is the production build log. Passing type/lint/unit/build/budget checks is not proof of finished visuals, browser driveability or a complete national route.
+
+Vehicle calibration and actual Rapier CPU measurements are recorded in `assets/vehicle-reference-data`. The benchmark is a synthetic Node fixture, not desktop browser/GPU performance or a long-session soak. Campaign and geographic modules have their scoped tests under `tests/`; the coverage documents explicitly identify unimplemented production content.
+
+## Actual-browser limitation and continuation
+
+Playwright's standard Chromium downloads returned 403/400 in the execution environment. An official Chrome binary 158.0.8127.107 was acquired, but launch aborts before a page opens with `process_singleton_posix.cc: socket() failed: Operation not permitted`. Both connected and cloud browsers failed to reach the execution container's localhost preview. No rendered screenshot, actual browser drive or audio audition has been falsely recorded as successful.
+
+`.github/workflows/verify.yml` provides a supported next execution route: an ordinary standard GitHub runner on the existing public repository, exact locked dependencies, actual production-preview tests, and bounded screenshots/reports in workflow logs. It uses no paid runner, cache or artifact storage, no deployment and read-only repository permissions. Its execution and findings must be recorded before claiming browser verification. The tests in `tests/browser/game.spec.ts` are executable checks, not evidence until they run.
+
+## Release binding
+
+The eventual candidate must be clean and immutable, and every PASS must identify that exact SHA and asset hashes. Any later shared-system or asset change invalidates affected acceptance evidence. `npm run release:check` fails closed while mandatory requirements or defects are open.

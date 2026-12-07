@@ -1,0 +1,18 @@
+# Offline geographic pipeline
+
+These tools build and validate actual licensed geographic input. The packaged first section is a development excerpt; it is not the full TransCanada campaign. No runtime third-party data requests are necessary.
+
+Install the pinned Python preprocessing requirements with `python -m pip install -r tools/geodata/requirements.txt`.
+
+1. Run `python tools/geodata/acquire_nrn.py --cache /tmp` to acquire official provincial GeoPackages. The download cache is outside the repository. Download checksums and source edition names are preserved in the national source report. Existing valid archives are reused; failed partial downloads are never treated as complete.
+2. Run `python tools/geodata/extract_national.py --cache /tmp`. This extracts real source-labelled route data, tests connectivity and records gaps. It does not fill a missing source edge with a straight line or claim a lane-valid campaign. Calgary's 16 Avenue connector is additionally source-selected: the City confirms its Trans-Canada identity at https://www.calgary.ca/planning/projects/calgary-west-trans-canada-corridor.html .
+3. Run `python tools/geodata/acquire_manitoba.py` to acquire the separately licensed official Manitoba 2024 road geometry, then `python tools/geodata/reconcile_route.py`. The latter constructs a known-direction graph, records every source endpoint reconciliation, requires a PE-source endpoint beyond the bridge, and retains unverified source-direction states. It writes an offline candidate, never a production-world flag.
+4. Run `python tools/geodata/extract_town.py` for the full source-named West Vancouver road inventory. Polygon/access/playability verification remains a separate required stage.
+5. Run `python tools/geodata/build_horseshoe.py --nrn /tmp/nrn-bc/NRN_BC_14_0_GPKG_en.gpkg`. This reconstructs the 7.914 km excerpt from the exact input road geometry, committed LiDAR samples and the required MRDEM raster window. It checks the coordinate hash before accepting the committed road-height samples. Its cached MRDEM window defaults to `/tmp/tcr-mrdem-horseshoe.tif`.
+6. To refresh the road-height observations for an unchanged horizontal route, run `python tools/geodata/sample_hrdem.py`, then rebuild. This streams only required 1 m HRDEM DTM/DSM raster blocks; it never downloads the national raster. Changing the horizontal route intentionally invalidates the old sample hash.
+7. Run `python tools/geodata/archive_sources.py` to deterministically gzip the source snapshots and national candidate (`mtime=0`, no embedded filename), preserve both raw and compressed SHA-256/byte counts, and remove decompressed intermediates. Readers accept either raw JSON or the compressed committed copy. No generated source archive exceeds 24 MiB.
+8. Run `python tools/geodata/audit_national.py`, `npx vitest run tests/world-geodesy.test.ts tests/world-tiles.test.ts` and the root verification commands. Manually inspect the actual road/collision rendering. Tests do not establish surveyed geographic fidelity or finished visuals.
+
+The first excerpt is selected by Dijkstra traversal of actual Highway 1 source segments between source nodes closest to the documented start and current development boundary. All original source vertices are retained, with geodesic densification at no more than 12 m spacing. This does not invent curvature between source observations. Checksum manifests and the build report identify what is and is not complete.
+
+Raw packages, whole-town inventory, bridge/tunnel profiles, direction/lane graph, continuous streaming and full-route traversal remain mandatory. Do not reinterpret this tooling or selected data as a release PASS.

@@ -1,0 +1,63 @@
+{
+  "continuousSourceGeometry": true,
+  "canonicalChainageMetres": 5781798.266348701,
+  "maxChainageErrorMetres": 4.6564707645302406e-10,
+  "maxSourceVertexDisplacementMetres": 3.239793445299706,
+  "reconciledSourceEndpoints": 4,
+  "provinceOrder": [
+    "bc",
+    "ab",
+    "sk",
+    "mb",
+    "on",
+    "qc",
+    "nb",
+    "pe"
+  ],
+  "knownDirectionContraryEdges": 0,
+  "unknownDirectionEdges": 24693,
+  "sourceStructureSectionCounts": {
+    "None": 6415,
+    "Bridge": 678,
+    "Tunnel": 18,
+    "Snowshed": 8,
+    "Bridge unknown": 1
+  },
+  "confederationBridge": {
+    "sourceIds": [
+      "NRN_NB_15_0_ROADSEG:727875cc66134cfbbbb80805711994ab:27069:0",
+      "NRN_PE_22_1_ROADSEG:863f1513bba04eb48f3445ace2cda88e:6291:0"
+    ],
+    "horizontalLengthBetweenSourceStructureEndpointsMetres": 12953.532495011576,
+    "publishedLengthMetres": 12900,
+    "publishedSource": "https://www.confederationbridge.com/about-us/",
+    "endpointMeasurementDifferenceMetres": 53.53249501157552,
+    "surveyedDeckProfileVerified": false,
+    "endpointDefinitionReconciled": false
+  },
+  "schemaVersion": 1,
+  "scope": "Source acquisition and centreline topology only; not gameplay, lane, structure, town or rendering acceptance",
+  "fullRouteComplete": false,
+  "verifiedForProduction": false,
+  "sourceArchivesVerified": [
+    "assets/geodata/manitoba-2024-mainline-source.geojson.gz",
+    "assets/geodata/national-route-candidate.json.gz",
+    "assets/geodata/national-tch-source.geojson.gz",
+    "assets/geodata/nrn-bc-horseshoe-source.geojson.gz",
+    "assets/geodata/town-west-vancouver-source.geojson.gz"
+  ],
+  "releaseGates": {
+    "G02": "OPEN",
+    "G03": "OPEN",
+    "G04": "OPEN",
+    "G22": "OPEN",
+    "G24": "OPEN"
+  },
+  "remaining": [
+    "Unknown source traffic directions require independent verification.",
+    "All grade-separated junctions and lane connections need verification.",
+    "Confederation Bridge published length endpoints and actual deck heights need validation.",
+    "No full route terrain/scenery/structure/collision packages or whole-town playable coverage.",
+    "No full route simulation traversal or regional visual acceptance."
+  ]
+}

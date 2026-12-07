@@ -1,0 +1,39 @@
+# Strictly free Cloudflare deployment
+
+No production deployment has been performed. Both authorized deployment paths require a completed build and review of the exact candidate. The full game remains pre-release; publishing an incomplete build cannot satisfy its release gates.
+
+## Static build
+
+```sh
+npm ci
+npm run build
+npm run audit:budget
+```
+
+Output is `dist/`. `build-manifest.json` records the source SHA, dirty-worktree flag and SHA-256 of each asset. The project budget is at most **18,000 files**, **24 MiB per file** and a 4 GiB distribution target; these leave margin under the documented Pages free-plan limits of 20,000 files and 25 MiB per asset. No service worker, analytics collector, external runtime CDN, database, subscription or billing-enabled runtime dependency is configured.
+
+## Cloudflare Pages
+
+For an authorized Pages project, use build command `npm run build`, output directory `dist`, and Node.js 24. The `_headers` and `404.html` files are copied from `public`. Do not enable Functions or a paid plan. For a reviewed local distribution, the supported CLI command is:
+
+```sh
+npx wrangler pages deploy dist --project-name transcanada-race
+```
+
+The account/project must be selected by the owner or already authorized. This document is not evidence that account-specific deployment has been tested.
+
+## Workers Static Assets
+
+`wrangler.jsonc` defines static assets without a Worker entry point, KV, D1, R2, Durable Objects or paid bindings. For an authorized account/project:
+
+```sh
+npx wrangler deploy
+```
+
+Keep requests served by static assets. Do not add a Worker request path merely for routing; dynamic Worker executions have different quotas. Do not enable Workers Paid, R2 billing, a credit card, or a paid dependency to make a test pass. Unknown requests return the real 404 document.
+
+## Required live verification
+
+After an authorized deployment, verify HTTPS, MIME types, the content security policy, production boot, actual driving, save/reload, cache validation, all package checksums, unknown-path 404 behavior, request counts and deployment file sizes. Record the deployed URL, exact SHA/build hash and actual browser evidence. Repeat on both hosting paths to the extent the owner authorizes. G18 stays open until the required evidence exists.
+
+Official sources: <https://developers.cloudflare.com/pages/platform/limits/> and <https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/>. Recheck these before deployment because platform limits can change.

@@ -1,0 +1,39 @@
+{
+  "name": "transcanada-race",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Full-scale Canadian browser racing simulation — pre-release development",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node scripts/build-manifest.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests scripts --no-warn-ignored",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "audit:budget": "node scripts/check-deploy-budget.mjs",
+    "audit:requirements": "node scripts/check-requirements.mjs",
+    "release:check": "node scripts/check-requirements.mjs --release",
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run audit:budget && npm run audit:requirements"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.38.1",
+    "@dimforge/rapier3d-compat": "0.21.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@playwright/test": "1.57.0",
+    "@types/node": "24.10.1",
+    "eslint": "9.39.1",
+    "happy-dom": "21.0.4",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.48.1",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "wrangler": "4.54.0"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

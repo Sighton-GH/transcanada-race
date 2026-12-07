@@ -1,0 +1,6 @@
+# Offline build tools only; never loaded by the browser.
+numpy==2.3.5
+pyproj==3.7.2
+shapely==2.1.2
+networkx==3.6
+rasterio==1.4.3

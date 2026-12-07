@@ -1,0 +1,159 @@
+// @vitest-environment happy-dom
+// DOM/controller unit integration only; this is not browser/WebGL acceptance evidence.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GameUI } from '../src/ui/interface';
+import { TransCanadaGame, checkpointFromSave, withRecovery, validateRestoreWorld } from '../src/app/game';
+import { WorldRoute } from '../src/world/route';
+import type { WorldManifest } from '../src/world/route';
+import { geodesicDistance } from '../src/world/geodesy';
+import { createCampaign } from '../src/race/campaign';
+import { ReplayRecorder } from '../src/race/replay';
+import { VEHICLES, createVehicleState } from '../src/vehicles';
+import { encodeSave, decodeSave } from '../src/storage/save';
+import type { GameSnapshot } from '../src/storage/save';
+import type { VehicleState } from '../src/vehicles';
+import { defaultSettings } from '../src/app/settings';
+const mocks=vi.hoisted(()=>({createRenderer:vi.fn(),audioUnlock:vi.fn(async():Promise<void>=>undefined),audioPause:vi.fn(async():Promise<void>=>undefined)}));
+vi.mock('../src/render/renderer',()=>({GameRenderer:{create:mocks.createRenderer}}));
+vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;update=vi.fn();updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
+const fixtures:TransCanadaGame[]=[];
+function routeFixture(){
+ const origin={lat:49.3,lon:-123.2,height:5};let chainage=0;
+ const points=Array.from({length:21},(_,i)=>{const point={lat:origin.lat+i*.001,lon:origin.lon,height:5};if(i)chainage+=geodesicDistance({...origin,lat:origin.lat+(i-1)*.001},point);return {...point,chainage,width:8,sourceId:'synthetic-unit-fixture'};});
+ return new WorldRoute({schemaVersion:1,id:'synthetic-controller-fixture',title:'Synthetic controller fixture',fullRouteComplete:false,elevationStatus:'fixture',sourceIds:['fixture'],origin,points});
+}
+function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
+function rendererStub(){return {update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),api:'DOM unit fixture',cameraMode:'chase'};}
+function runtime(){
+ const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
+ const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
+ Object.assign(game,{route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,physicalAgents:{states:new Map(),physicalRivalIds:new Set(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},step:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
+ game.campaign=createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44});game.campaign.paused=true;
+ game.ui.ready(route,manifestFor(route),'DOM unit fixture');game.ui.setMode('paused');
+ const get=(key:string)=>Reflect.get(game,key) as unknown;
+ const set=(key:string,value:unknown)=>Reflect.set(game,key,value);
+ const call=<T=Promise<void>>(key:string,...args:unknown[]):T=>(Reflect.get(game,key) as (...args:unknown[])=>T).apply(game,args);
+ return {game,route,renderer,store,get,set,call};
+}
+function snapshotFor(route=routeFixture()):GameSnapshot<VehicleState>{const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position={x:0,y:0,z:0};return {schemaVersion:1,releaseId:'controller-fixture',datasetId:route.id,routeHash:'fixturehash',campaign:createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44}),vehicle,globalPosition:route.frame.toGlobal(vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:true,camera:'cockpit'}};}
+beforeEach(()=>{document.body.innerHTML='<div id="app"></div>';localStorage.clear();vi.clearAllMocks();mocks.audioUnlock.mockResolvedValue(undefined);mocks.audioPause.mockResolvedValue(undefined);});
+afterEach(async()=>{for(const game of fixtures.splice(0))await game.dispose();vi.restoreAllMocks();});
+describe('safe progress and recovery persistence',()=>{
+ it('preserves an actual checkpoint separately from a later manual save across a verified round trip',async()=>{
+  const checkpoint=snapshotFor(),manual=structuredClone(checkpoint);manual.campaign.elapsedS=60;manual.campaign.worldUtcMs+=60_000;manual.campaign.progressM=30;manual.campaign.validatedProgressM=30;
+  const recovered=await decodeSave<VehicleState>(await encodeSave(withRecovery(manual,checkpoint)));
+  expect(recovered.campaign.elapsedS).toBe(60);expect(checkpointFromSave(recovered)?.campaign.elapsedS).toBe(0);
+  expect(checkpointFromSave(recovered)?.runtime?.camera).toBe('cockpit');
+ });
+ it('does not promote arbitrary legacy manual progress to a recovery checkpoint',()=>{
+  const save=snapshotFor();save.campaign.elapsedS=5;save.campaign.worldUtcMs+=5000;
+  expect(checkpointFromSave(save)).toBeNull();save.campaign.elapsedS=0;save.campaign.worldUtcMs-=5000;
+  expect(checkpointFromSave(save)).not.toBeNull();
+ });
+ it('rejects nested recovery, a checkpoint from another run and inconsistent checkpoint global coordinates',async()=>{
+  const base=snapshotFor();const other=structuredClone(base);other.campaign.runId='other-run';
+  await expect(encodeSave({...base,recovery:other})).rejects.toThrow(/safe checkpoint/);
+  const bundle=withRecovery(base,base);(bundle.recovery as GameSnapshot<VehicleState>).recovery=structuredClone(base);
+  await expect(encodeSave(bundle)).rejects.toThrow(/nested/);
+  const bad=withRecovery(base,base);bad.recovery!.globalPosition.lat+=.1;
+  expect(()=>validateRestoreWorld(bad,routeFixture().frame)).toThrow(/world position/);
+ });
+ it('rejects a validly checksummed inconsistent import before touching existing browser storage',async()=>{
+  const h=runtime(),source=snapshotFor(h.route);source.globalPosition.lat+=.1;
+  const input=document.createElement('input');input.type='file';input.id='import-save';
+  Object.defineProperty(input,'files',{value:[new File([await encodeSave(source)],'broken-position.json',{type:'application/json'})]});
+  await expect(h.call('change',{target:input})).rejects.toThrow(/world position/);
+  expect(h.store.save).not.toHaveBeenCalled();expect(h.game.vehicle.position).toEqual(h.route.sample(0));
+ });
+ it('leaves the safe recovery snapshot unchanged when saving manual progress and tolerates a save write failure',async()=>{
+  const h=runtime(),checkpoint=h.call<GameSnapshot<VehicleState>>('snapshot');h.set('checkpoint',checkpoint);
+  h.game.campaign.elapsedS=2;h.game.campaign.worldUtcMs+=2000;
+  await h.call('action','save');const stored=h.store.save.mock.calls[0]![0] as unknown as GameSnapshot<VehicleState>;
+  expect(stored.campaign.elapsedS).toBe(2);expect(stored.recovery?.campaign.elapsedS).toBe(0);
+  h.store.save.mockRejectedValueOnce(new Error('Storage unavailable'));
+  await expect(h.call('action','save')).resolves.toBeUndefined();expect(h.get('fatal')).toBe(false);expect(h.get('checkpoint')).toEqual(checkpoint);
+ });
+});
+describe('lifecycle and reachable interactions',()=>{
+ it('closing a replay restores normal paused controls and clears recorded scene overrides',async()=>{
+  const h=runtime();h.set('mode','replay');h.set('replay',{frames:[]});h.set('replayPlaying',true);h.game.ui.replay(0,10,0);
+  await h.call('action','close');expect(h.get('mode')).toBe('paused');expect(h.game.ui.modal).toBe('pause');expect(h.get('replay')).toBeNull();expect(h.get('replayPlaying')).toBe(false);
+  expect(h.renderer.setReplayFrame).toHaveBeenCalledWith(null);expect(document.querySelector('#overlay')!.classList.contains('replay-overlay')).toBe(false);
+ });
+ it('Escape exits photo mode to a paused drive and camera choice survives pause/resume',async()=>{
+  const h=runtime();h.set('mode','photo');await h.call('keyAction','pause');expect(h.get('mode')).toBe('paused');
+  await h.call('action','camera');h.game.pause();await h.call('action','resume');
+  expect(h.renderer.setCamera).toHaveBeenLastCalledWith('cockpit');expect(h.get('mode')).toBe('driving');
+ });
+ it('focus loss while audio unlock is pending does not restart sound or driving afterwards',async()=>{
+  const h=runtime();let unlock:()=>void=()=>undefined;mocks.audioUnlock.mockImplementationOnce(()=>new Promise<void>(resolve=>{unlock=resolve;}));
+  const pending=h.call('action','resume');await Promise.resolve();h.game.pause('Focus lost');unlock();await pending;
+  expect(h.get('mode')).toBe('paused');expect(h.game.campaign.paused).toBe(true);expect(mocks.audioPause).toHaveBeenCalled();
+ });
+ it('only emits one fatal error and stops future frame execution',()=>{
+  const h=runtime();vi.spyOn(console,'error').mockImplementation(()=>undefined);h.set('running',true);
+  h.call<void>('fail',new Error('GPU failed'));h.call<void>('fail',new Error('Repeated error'));h.call<void>('tick',1000);
+  expect(h.get('running')).toBe(false);expect(h.get('ready')).toBe(false);expect(h.get('errorCount')).toBe(1);expect(h.renderer.update).not.toHaveBeenCalled();
+  expect(document.querySelector('[data-action="retry"]')).not.toBeNull();expect(document.querySelector('#overlay [data-action="close"]')).toBeNull();
+ });
+ it('does not render the disposed engine during an asynchronous renderer replacement',async()=>{
+  const h=runtime();let complete:(value:ReturnType<typeof rendererStub>)=>void=()=>undefined;mocks.createRenderer.mockImplementationOnce(()=>new Promise(resolve=>{complete=resolve;}));
+  h.game.settings.api='webgl2';h.set('savedApi','auto');h.set('running',true);
+  const transition=h.call('action','home');await Promise.resolve();await Promise.resolve();
+  expect(h.get('ready')).toBe(false);expect(h.renderer.dispose).toHaveBeenCalled();h.call<void>('tick',1000);expect(h.renderer.update).not.toHaveBeenCalled();
+  complete(rendererStub());await transition;expect(h.get('ready')).toBe(true);expect(h.get('mode')).toBe('menu');h.set('running',false);
+ });
+ it('synchronizes managed rival state before a save and clears old actors before replacing a vehicle',async()=>{
+  const h=runtime(),agents=h.get('physicalAgents') as {synchronize:ReturnType<typeof vi.fn>;clear:ReturnType<typeof vi.fn>};
+  const snapshot=h.call<GameSnapshot<VehicleState>>('snapshot');expect(agents.synchronize).toHaveBeenCalledWith(h.game.campaign.rivals);
+  const oldRivals=h.game.campaign.rivals;await h.call('restore',snapshot);
+  expect(agents.clear).toHaveBeenCalledWith(oldRivals);
+  const setVehicle=h.game.physics.setVehicle as unknown as ReturnType<typeof vi.fn>;
+  expect(agents.clear.mock.invocationCallOrder[0]).toBeLessThan(setVehicle.mock.invocationCallOrder[0]!);
+ });
+ it('drives the physical-agent coordinator once before and after the shared fixed physics tick',()=>{
+  const h=runtime(),agents=h.get('physicalAgents') as {prepare:ReturnType<typeof vi.fn>;finish:ReturnType<typeof vi.fn>;synchronizeFar:ReturnType<typeof vi.fn>;physicalRivalIds:Set<string>};
+  const rival=h.game.campaign.rivals[0]!;rival.status='racing';agents.physicalRivalIds.add(rival.id);
+  h.set('mode','driving');h.game.campaign.paused=false;const elapsed=rival.vehicle.elapsedS;h.call<void>('step',1/120);
+  const step=h.game.physics.step as unknown as ReturnType<typeof vi.fn>;
+  expect(agents.prepare).toHaveBeenCalledTimes(1);expect(agents.finish).toHaveBeenCalledTimes(1);expect(agents.synchronizeFar).toHaveBeenCalledTimes(1);
+  expect(agents.prepare.mock.invocationCallOrder[0]).toBeLessThan(step.mock.invocationCallOrder[0]!);
+  expect(step.mock.invocationCallOrder[0]).toBeLessThan(agents.finish.mock.invocationCallOrder[0]!);
+  expect(agents.finish.mock.invocationCallOrder[0]).toBeLessThan(agents.synchronizeFar.mock.invocationCallOrder[0]!);
+  expect(rival.vehicle.elapsedS).toBe(elapsed); // The far integrator excludes a body already advanced by shared physics.
+ });
+ it('rejects stationary replenishment far beside the route even at a matching service chainage',async()=>{
+  const h=runtime();h.game.vehicle.fuelL*=.5;h.game.vehicle.position.x+=100;
+  await h.call('action','station-service');expect(h.game.vehicle.service.phase).toBe('idle');
+ });
+ it('has a reachable stationary replenishment action with compatibility and location checks',async()=>{
+  const h=runtime();expect(document.querySelector('[data-action="station-service"]')).not.toBeNull();h.game.vehicle.fuelL*=.5;
+  await h.call('action','station-service');expect(h.game.vehicle.service.mode).toBe('stationary');expect(h.game.vehicle.service.phase).toBe('requested');
+ });
+});
+describe('menu DOM behavior',()=>{
+ it('shows disabled recovery controls honestly and restores focus/inert state after a modal',()=>{
+  const ui=new GameUI(vi.fn());const trigger=document.querySelector<HTMLButtonElement>('[data-action="settings"]')!;trigger.focus();
+  ui.pause('No recovery exists',{canResume:false,canRestore:false,canSave:false});
+  expect(document.querySelector<HTMLButtonElement>('#overlay [data-action="resume"]')!.disabled).toBe(true);
+  expect(document.querySelector<HTMLButtonElement>('#overlay [data-action="restart"]')!.disabled).toBe(true);
+  expect(document.querySelector<HTMLElement>('#menu')!.inert).toBe(true);ui.closeModal();
+  expect(document.querySelector<HTMLElement>('#menu')!.inert).toBe(false);expect(document.activeElement).toBe(trigger);ui.dispose();
+ });
+ it('reflects remapped driving shortcuts and clears replay-specific styling when another dialog opens',()=>{
+  const ui=new GameUI(vi.fn()),settings=defaultSettings();settings.bindings.camera='KeyB';ui.updateBindings(settings);
+  expect(document.querySelector('[data-action="camera"] kbd')!.textContent).toBe('B');
+  ui.replay(0,10,2);expect(document.querySelector('#replay-camera')).not.toBeNull();ui.settings(settings);
+  expect(document.querySelector('#overlay')!.classList.contains('replay-overlay')).toBe(false);ui.dispose();
+ });
+ it('builds a bounded minimap from large point collections without spread-argument overflow',()=>{
+  const ui=new GameUI(vi.fn()),route=routeFixture(),original=route.points[0]!;
+  route.points=Array.from({length:140_000},(_,i)=>({...original,x:i,z:i*.5}));
+  expect(()=>ui.ready(route,manifestFor(route),'DOM fixture')).not.toThrow();
+  expect((document.querySelector('#map-route')!.getAttribute('d')!.match(/L/g)??[]).length).toBeLessThanOrEqual(301);ui.dispose();
+ });
+ it('escapes imported paint values in garage markup instead of creating arbitrary elements',()=>{
+  const ui=new GameUI(vi.fn()),vehicle=createVehicleState(VEHICLES[0]!);vehicle.cosmetics.paint='"/><img id="injected" src=x>';
+  ui.garage(vehicle);expect(document.querySelector('#injected')).toBeNull();ui.dispose();
+ });
+});

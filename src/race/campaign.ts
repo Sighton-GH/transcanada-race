@@ -1,0 +1,140 @@
+import { createTraffic, stepTraffic } from '../ai/traffic';
+import { createRivals, stepRivals } from '../ai/rivals';
+import { createPursuit, stepPursuit } from '../ai/pursuit';
+import { createDirector, stepDirector } from './director';
+import { assertFinite, assertStep, clamp } from './random';
+import { createStory, enterChapter, chapterById } from './story';
+import { createWeather, stepWeather, weatherGrip } from './weather';
+import type { CampaignOptions, CampaignState, CheckpointEvent, PlayerTelemetry, RouteMetadata } from './types';
+export * from './types';
+export { CHAPTERS } from './story';
+export { PURSUIT_PRESETS } from '../ai/pursuit';
+
+export function createCampaign(options: CampaignOptions): CampaignState {
+  if (!options.carId) throw new Error('Choose a vehicle before starting a campaign');
+  const seed = (options.seed ?? 0xaca2026) >>> 0;
+  const startUtcMs = options.startUtcMs ?? Date.UTC(2026, 5, 21, 14, 30);
+  assertFinite(startUtcMs, 'startUtcMs');
+  const season = options.season ?? 'summer';
+  const mode = options.mode ?? 'campaign';
+  return {
+    schemaVersion: 1, runId: `run-${seed.toString(16)}-${startUtcMs}-${options.carId}`,
+    carId: options.carId, mode, seed, season, startUtcMs, elapsedS: 0, worldUtcMs: startUtcMs,
+    paused: false, status: 'racing', progressM: 0, validatedProgressM: 0,
+    checkpointM: 0, nextCheckpointM: 25_000, checkpointEvents: [],
+    rivals: mode === 'campaign' ? createRivals(options.vehicleIds ?? [options.carId]) : [],
+    traffic: createTraffic(seed), pursuit: createPursuit(options.difficulty ?? 'balanced'), weather: createWeather(seed, season, options.initialWeather),
+    director: createDirector(seed), story: createStory(),
+    stats: { distanceM: 0, peakSpeedMps: 0, energyUsed: 0, collisions: 0, retries: 0, objectivesCompleted: 0 },
+    finishRank: null, finishTimeS: null, cinematicS: 0, datasetId: null, routeHash: null,
+  };
+}
+function validateRoute(route: RouteMetadata): void {
+  for (const [name, value] of Object.entries({ lengthM: route.lengthM, availableLengthM: route.availableLengthM })) assertFinite(value, name);
+  if (!route.id || !route.hash || route.lengthM <= 0 || route.availableLengthM <= 0 || route.availableLengthM > route.lengthM + .01) throw new Error('Invalid route metadata');
+  if (route.complete && Math.abs(route.availableLengthM - route.lengthM) > .01) throw new Error('A complete route cannot have unavailable geometry');
+  let last = -1;
+  for (const chapter of route.chapters ?? []) {
+    chapterById(chapter.id); assertFinite(chapter.startM, 'chapter start');
+    if (chapter.startM < last || chapter.startM < 0 || chapter.startM > route.lengthM) throw new Error('Chapter markers must be ordered and inside the route');
+    last = chapter.startM;
+  }
+}
+function addCheckpoint(state: CampaignState, progressM: number, kind: CheckpointEvent['kind'], id: string): void {
+  state.checkpointM = Math.max(state.checkpointM, progressM);
+  state.checkpointEvents.push({ id, progressM, kind, elapsedS: state.elapsedS });
+  // The consumer drains events each frame. Retain a bound if a storage failure stalls it.
+  if (state.checkpointEvents.length > 64) state.checkpointEvents.shift();
+}
+/** Mutates authoritative state once per fixed physics tick. It never advances while paused.
+ * Route chainage must come from the authoritative road graph, not travelled distance.
+ */
+export function stepCampaign(state: CampaignState, dt: number, player: PlayerTelemetry, route: RouteMetadata): void {
+  assertStep(dt);
+  validateRoute(route);
+  for (const [name, value] of Object.entries(player)) if (typeof value === 'number') assertFinite(value, `player.${name}`);
+  if (state.paused || dt === 0 || state.status === 'finished' || state.status === 'restart-required' || state.status === 'coverage-end') return;
+  if (state.datasetId !== null && (state.datasetId !== route.id || state.routeHash !== route.hash)) throw new Error('The saved route dataset is incompatible with this world');
+  state.datasetId = route.id; state.routeHash = route.hash;
+  if (state.status === 'cinematic') {
+    state.cinematicS += dt;
+    if (state.cinematicS >= 12) completeFinale(state);
+    return;
+  }
+  const travelled = player.distanceDeltaM ?? Math.abs(player.speedMps) * dt;
+  if (travelled < 0 || travelled > 200 * dt + 2) throw new Error('Invalid physical travel distance for fixed timestep');
+  if ((player.energyUsed ?? 0) < 0) throw new Error('Energy use cannot be negative');
+  state.elapsedS += dt;
+  state.worldUtcMs = state.startUtcMs + state.elapsedS * 1000;
+  const previousProgress = state.progressM;
+  const candidate = clamp(player.progressM, 0, route.availableLengthM);
+  // Reject jumps, including a town-road projection snapping far ahead on the highway.
+  const plausibleAdvance = Math.max(.5, Math.abs(player.speedMps) * dt * 1.75 + .25);
+  const delta = candidate - previousProgress;
+  if (Math.abs(delta) <= plausibleAdvance) {
+    state.progressM = candidate;
+    if (player.onRoad !== false && route.progressIsContinuous !== false) state.validatedProgressM = Math.max(state.validatedProgressM, candidate);
+  }
+  state.stats.distanceM += travelled;
+  state.stats.peakSpeedMps = Math.max(state.stats.peakSpeedMps, Math.abs(player.speedMps));
+  state.stats.energyUsed += Math.max(0, player.energyUsed ?? 0);
+  if ((player.collisionSeverity ?? 0) > 0) state.stats.collisions++;
+  stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
+  stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds);
+  stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: new Date(state.worldUtcMs).getUTCHours(), grip: weatherGrip(state.weather), obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
+  stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign');
+  if (state.mode === 'campaign' && stepDirector(state.director, dt, state.elapsedS, { ...player, progressM: state.validatedProgressM }, state.stats.collisions, state.rivals, state.weather, route.availableLengthM)) state.stats.objectivesCompleted++;
+  if ((player.damage ?? 0) >= 1 || state.pursuit.stage === 'caught') {
+    state.status = 'restart-required'; return;
+  }
+  while (state.validatedProgressM >= state.nextCheckpointM) {
+    addCheckpoint(state, state.nextCheckpointM, 'interval', `km-${state.nextCheckpointM / 1000}`);
+    state.nextCheckpointM += 25_000;
+  }
+  for (const marker of route.chapters ?? []) {
+    if (state.validatedProgressM >= marker.startM && enterChapter(state.story, marker.id)) addCheckpoint(state, marker.startM, 'chapter', `chapter-${marker.id}`);
+  }
+  if (!route.complete && route.availableLengthM - state.progressM < .5) {
+    state.status = 'coverage-end'; state.paused = true; return;
+  }
+  // A development excerpt can never certify a finish or enter the ending sequence.
+  if (route.complete && route.progressIsContinuous === true && state.validatedProgressM >= route.lengthM - .5 && state.status === 'racing') {
+    state.status = 'finale'; addCheckpoint(state, route.lengthM, 'finale', 'final-approach');
+    state.story.objective = 'Follow the marked fictional airfield approach to the aircraft.';
+  }
+  if (state.status === 'finale' && player.inFinaleTrigger && Math.abs(player.speedMps) < 6 && (player.damage ?? 0) < 1) {
+    state.status = 'cinematic'; state.cinematicS = 0;
+    state.finishTimeS = state.elapsedS; state.finishRank = getStandings(state).findIndex(row => row.id === 'player') + 1;
+  }
+}
+export function setPaused(state: CampaignState, paused: boolean): void { state.paused = paused; }
+export function skipStory(state: CampaignState): void { state.story.visible = false; }
+export function completeFinale(state: CampaignState): void {
+  if (state.status !== 'cinematic') throw new Error('Finale has not been entered through its valid trigger');
+  state.status = 'finished'; state.pursuit.heat = 0; state.pursuit.stage = 'calm';
+  state.pursuit.requestedGroundUnits = 0; state.pursuit.helicopterRequested = false;
+}
+export function drainCheckpointEvents(state: CampaignState): CheckpointEvent[] {
+  const events = state.checkpointEvents; state.checkpointEvents = []; return events;
+}
+export function restoreCheckpoint(snapshot: CampaignState, retries: number): CampaignState {
+  const restored = structuredClone(snapshot);
+  if (!Number.isSafeInteger(retries) || retries < 0) throw new Error('Retry count must be a nonnegative integer');
+  restored.stats.retries = retries; restored.paused = true;
+  if (restored.status === 'restart-required') throw new Error('Cannot restore a failed checkpoint snapshot');
+  return restored;
+}
+export interface Standing { id: string; name: string; carId: string; progressM: number; status: string; finishTimeS: number | null }
+export function getStandings(state: CampaignState): Standing[] {
+  const rows: Standing[] = [
+    { id: 'player', name: 'You', carId: state.carId, progressM: state.validatedProgressM, status: state.status, finishTimeS: state.finishTimeS },
+    ...state.rivals.map(r => ({ id: r.id, name: r.name, carId: r.carId, progressM: r.progressM, status: r.status, finishTimeS: r.finishTimeS })),
+  ];
+  return rows.sort((a, b) => {
+    if (a.finishTimeS !== null && b.finishTimeS !== null) return a.finishTimeS - b.finishTimeS || a.id.localeCompare(b.id);
+    if (a.finishTimeS !== null) return -1;
+    if (b.finishTimeS !== null) return 1;
+    if ((a.status === 'failed') !== (b.status === 'failed')) return a.status === 'failed' ? 1 : -1;
+    return b.progressM - a.progressM || a.id.localeCompare(b.id);
+  });
+}

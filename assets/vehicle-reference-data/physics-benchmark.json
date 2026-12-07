@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T20:25:31.110Z",
+  "baseCommit": "5d6cafead4a2dfdc300584f630aca4b63676d57b",
+  "sourceSha256": "e3d87ec029c28ff67b475274ff67f818096c603792843bb3e3a83a71e2617d85",
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "availableParallelism": 9
+  },
+  "scope": "CPU-only actual Rapier 120 Hz simulation in Node, synthetic flat four-triangle fixture; no renderer, no real route mesh, no GPU.",
+  "verdict": "DEVELOPMENT BENCHMARK ONLY — does not establish browser FPS, GPU quality, streaming, memory soak or G16 acceptance.",
+  "measurements": [
+    {
+      "totalBodies": 1,
+      "ticks": 1200,
+      "simulatedSeconds": 10,
+      "medianStepMs": 0.04915299999998979,
+      "p95StepMs": 0.10726799999997638,
+      "p99StepMs": 0.347782000000052,
+      "maxStepMs": 0.920325000000048,
+      "rssBeforeBytes": 133296128,
+      "rssAfterBytes": 218624000
+    },
+    {
+      "totalBodies": 9,
+      "ticks": 1200,
+      "simulatedSeconds": 10,
+      "medianStepMs": 0.3001119999998991,
+      "p95StepMs": 0.6055209999999533,
+      "p99StepMs": 0.9105799999999817,
+      "maxStepMs": 3.0639700000000403,
+      "rssBeforeBytes": 231526400,
+      "rssAfterBytes": 286052352
+    },
+    {
+      "totalBodies": 16,
+      "ticks": 1200,
+      "simulatedSeconds": 10,
+      "medianStepMs": 0.35456199999998717,
+      "p95StepMs": 0.6325910000000476,
+      "p99StepMs": 0.8414689999999609,
+      "maxStepMs": 3.1393910000001597,
+      "rssBeforeBytes": 299552768,
+      "rssAfterBytes": 301871104
+    },
+    {
+      "totalBodies": 32,
+      "ticks": 1200,
+      "simulatedSeconds": 10,
+      "medianStepMs": 0.7489120000000185,
+      "p95StepMs": 1.1397480000000542,
+      "p99StepMs": 1.5175939999999173,
+      "maxStepMs": 3.809436999999889,
+      "rssBeforeBytes": 315371520,
+      "rssAfterBytes": 341061632
+    }
+  ]
+}

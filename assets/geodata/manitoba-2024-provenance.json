@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "catalogue": "https://open.canada.ca/data/en/dataset/7b5742c6-e34b-505a-ee55-b093ef32e797",
+  "query": "https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services/Manioba_Road_Network_2024/FeatureServer/0/query?f=geojson&where=Road_Number_Signed+IN+%28%271%27%2C%27100%27%2C%27101%27%29&outFields=%2A&returnGeometry=true&outSR=4617&resultRecordCount=2000",
+  "sha256": "77093b155b52b7f304833b786a39b61b51e5eea98efcaddb7e8bf4cc32033169",
+  "bytes": 5978698,
+  "sourceCRS": "EPSG:26914",
+  "exportCRS": "EPSG:4617",
+  "license": "https://manitoba.ca/asset_library/en/legal/OpenMB-Information-Data-Use-Licence.pdf",
+  "attribution": "Contains information from the Government of Manitoba, licensed under the OpenMB Information and Data Use License (Manitoba.ca/OpenMB)",
+  "status": "Acquired for gap analysis; not yet integrated into production route",
+  "featureCount": 9,
+  "acquiredDate": "2026-12-07",
+  "sourcePath": "assets/geodata/manitoba-2024-mainline-source.geojson.gz",
+  "sourceEncoding": "gzip",
+  "sha256Meaning": "Uncompressed acquired response content; see source-archives.json for compressed file checksum"
+}

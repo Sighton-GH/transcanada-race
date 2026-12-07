@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { createCampaign, stepCampaign } from '../src/race/campaign';
+import { decodeSave, encodeSave, validateSnapshot, SaveError } from '../src/storage/save';
+import type { GameSnapshot } from '../src/storage/save';
+import { VEHICLES, createVehicleState } from '../src/vehicles';
+const carId = VEHICLES[0]!.id;
+function snapshot(): GameSnapshot {
+  return { schemaVersion: 1, releaseId: 'unit-fixture-build', datasetId: 'synthetic-world', routeHash: 'synthetic-hash', campaign: createCampaign({ carId, vehicleIds: VEHICLES.map(v => v.id), seed: 42 }), vehicle: createVehicleState(carId), globalPosition: { lat: 49.37, lon: -123.27, height: 5 }, settingsRef: 'settings-v1' };
+}
+describe('save integrity, schema and compatibility', () => {
+  it('round trips all state including 15 rival physics/resource histories', async () => {
+    const source = snapshot();
+    const result = await decodeSave(await encodeSave(source));
+    expect(result).toEqual(source); expect(result).not.toBe(source);
+    result.campaign.rivals[0]!.history.push({ elapsedS: 0, progressM: 0, kind: 'test', detail: 'Detached' });
+    expect(source.campaign.rivals[0]!.history).toHaveLength(0);
+  });
+  it('detaches before an asynchronous checksum permits live state changes', async () => {
+    const source = snapshot(); const pending = encodeSave(source);
+    source.campaign.stats.collisions = 7;
+    expect((await decodeSave(await pending)).campaign.stats.collisions).toBe(0);
+  });
+  it('rejects changed valid numeric data against the original checksum', async () => {
+    const envelope = JSON.parse(await encodeSave(snapshot())); envelope.snapshot.campaign.stats.retries = 12;
+    await expect(decodeSave(JSON.stringify(envelope))).rejects.toMatchObject({ code: 'checksum' });
+  });
+  it('rejects malformed, nonfinite, missing and duplicate rival data', async () => {
+    const source = snapshot(); source.campaign.rivals[0]!.energy = NaN;
+    await expect(encodeSave(source)).rejects.toBeInstanceOf(SaveError);
+    const missing = snapshot(); missing.campaign.rivals.pop();
+    expect(() => validateSnapshot(missing)).toThrow(/complete rival/);
+    const duplicate = snapshot(); duplicate.campaign.rivals[0]!.id = duplicate.campaign.rivals[1]!.id;
+    expect(() => validateSnapshot(duplicate)).toThrow(/Duplicate/);
+    const broken = snapshot(); (broken.campaign.rivals[0]!.vehicle as unknown as { gear: number }).gear = 900;
+    expect(() => validateSnapshot(broken)).toThrow(/physics/);
+  });
+  it('rejects structurally malformed subsystem records before computing a checksum', async () => {
+    const objective = snapshot();
+    (objective.campaign.director as unknown as { active: object }).active = {};
+    await expect(encodeSave(objective)).rejects.toThrow(/event/);
+    const checkpoint = snapshot();
+    (checkpoint.campaign.checkpointEvents as unknown[]).push(null);
+    await expect(encodeSave(checkpoint)).rejects.toThrow(/checkpoint/);
+    const history = snapshot();
+    (history.campaign.rivals[0]!.history as unknown[]).push({ kind: 'checkpoint' });
+    await expect(encodeSave(history)).rejects.toThrow(/history/);
+    const player = snapshot();
+    (player.vehicle as { speedMps: unknown }).speedMps = null;
+    await expect(encodeSave(player)).rejects.toThrow(/Vehicle state/);
+  });
+  it('rejects incompatible versions/worlds and inconsistent active clocks', async () => {
+    const text = await encodeSave(snapshot());
+    await expect(decodeSave(text, { routeHash: 'other' })).rejects.toMatchObject({ code: 'world' });
+    const version = JSON.parse(text); version.version = 99;
+    await expect(decodeSave(JSON.stringify(version))).rejects.toMatchObject({ code: 'version' });
+    const clock = snapshot(); clock.campaign.worldUtcMs += 1000;
+    expect(() => validateSnapshot(clock)).toThrow(/clock/);
+  });
+  it('rejects unsafe object keys, giant saves and JSON coercion of unsupported data', async () => {
+    await expect(decodeSave('{"__proto__":{"polluted":true}}')).rejects.toThrow(/forbidden/);
+    await expect(decodeSave(' '.repeat(4 * 1024 * 1024 + 2048))).rejects.toThrow(/large/);
+    const source = snapshot(); (source.vehicle as Record<string, unknown>).unsupported = undefined;
+    await expect(encodeSave(source)).rejects.toThrow(/unsupported/);
+  });
+  it('resumes campaign deterministically from a verified save', async () => {
+    const source = snapshot(); const route = { id: source.datasetId, hash: source.routeHash, lengthM: 100_000, availableLengthM: 100_000, complete: false };
+    for (let i = 0; i < 480; i++) stepCampaign(source.campaign, 1 / 120, { progressM: source.campaign.progressM + .2, speedMps: 24 }, route);
+    const loaded = await decodeSave(await encodeSave(source));
+    for (let i = 0; i < 120; i++) {
+      stepCampaign(source.campaign, 1 / 120, { progressM: source.campaign.progressM + .2, speedMps: 24 }, route);
+      stepCampaign(loaded.campaign, 1 / 120, { progressM: loaded.campaign.progressM + .2, speedMps: 24 }, route);
+    }
+    expect(loaded.campaign).toEqual(source.campaign);
+  });
+});
