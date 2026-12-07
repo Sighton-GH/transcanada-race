@@ -1,6 +1,7 @@
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
+import { waitForWebGLCompletion } from './webgl-completion';
 
 export interface RenderingProfileOptions {
   scene: Scene;
@@ -20,7 +21,10 @@ export interface RenderingProfileFrame {
   frame: number;
   atMs: number;
   submitMs: number;
-  finishWaitMs: number;
+  finishCallMs: number;
+  fenceWaitMs: number;
+  fencePolls: number;
+  fenceSignal: 'already-signaled' | 'condition-satisfied';
   completedMs: number;
   activeIndices: number;
   activeMeshes: number;
@@ -30,7 +34,7 @@ export interface RenderingProfileFrame {
   drawCounterDelta: number;
 }
 export interface RenderingProfile {
-  schemaVersion: 1;
+  schemaVersion: 2;
   scope: {
     startedAt: string;
     api: string;
@@ -58,8 +62,9 @@ const activeProfiles = new WeakSet<Scene>();
  * A bounded diagnostic, never a quality preset or driving-loop measurement.
  * The caller must prevent simulation, normal rendering, camera updates, quality
  * changes and disposal until this promise settles. This helper has no clock
- * access and never resumes play. gl.finish measures submitted WebGL completion;
- * it does not time presentation, the compositor or steady-state GPU throughput.
+ * access and never resumes play. A signaled command-stream fence establishes
+ * completion; its wait includes event-loop scheduling and polling. This does
+ * not time compositor presentation or steady-state GPU throughput.
  */
 export async function profileRendering(options: RenderingProfileOptions): Promise<RenderingProfile> {
   const { scene, engine, canvas, api, layers, assertPaused, warmup, draw } = options;
@@ -84,7 +89,7 @@ export async function profileRendering(options: RenderingProfileOptions): Promis
   const camera = scene.activeCamera;
   const rendererInfo = gl.getExtension('WEBGL_debug_renderer_info');
   const report: RenderingProfile = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     scope: {
       startedAt: new Date().toISOString(), api, engine: engine.getClassName(),
       renderer: {
@@ -94,10 +99,11 @@ export async function profileRendering(options: RenderingProfileOptions): Promis
       },
       quality: { ...options.quality }, width: engine.getRenderWidth(), height: engine.getRenderHeight(),
       camera: scene.activeCamera?.name ?? null, samplesPerVariant: 3,
-      method: 'Paused exclusive scene; warmup and WebGL drain per variant; three requestAnimationFrame-separated synchronous draws, each followed by gl.finish. One layer disabled at a time.',
+      method: 'Paused exclusive scene; warmup and signaled WebGL fence per variant; three requestAnimationFrame-separated draws, each followed by finish (call duration only), fenceSync, flush and asynchronous zero-timeout clientWaitSync polling. One layer disabled at a time.',
       limitations: [
         'Small controlled diagnostic; no hardware benchmark, gameplay frame rate, visual acceptance or release acceptance.',
-        'finishWaitMs includes queued WebGL completion and driver synchronization; it does not isolate shader execution or compositor presentation.',
+        'finishCallMs is only the API call duration: Chromium implements finish as flush. It is not evidence of GPU completion.',
+        'fenceWaitMs and completedMs include driver work, 4 ms polling and browser event-loop scheduling; they are not isolated GPU shader timings or presentation frame rates.',
         'One-layer removal can change occlusion, overdraw and lighting; variant differences are not additive layer costs.',
         'The diagnostic resets the draw counter before each draw; the single-frame callback may also reset it at frame start. Counters are diagnostic state, not simulation state.',
       ],
@@ -135,7 +141,7 @@ export async function profileRendering(options: RenderingProfileOptions): Promis
         for (const node of selected) node.setEnabled(false);
         await warmup();
         check();
-        gl.finish(); // Clear warmup work before measured draws.
+        await waitForWebGLCompletion(gl, check);
         const variant: RenderingProfile['variants'][number] = {
           disabledLayer,
           nodes: selected.map(node => ({ name: node.name, uniqueId: node.uniqueId, locallyEnabledBefore: enabled.get(node)! })),
@@ -151,9 +157,11 @@ export async function profileRendering(options: RenderingProfileOptions): Promis
           draw();
           const submitted = performance.now(), after = counter.current, resets = counter.count - resetBefore;
           gl.finish();
+          const finishedCall = performance.now();
+          const fence = await waitForWebGLCompletion(gl, check);
           const completed = performance.now();
           variant.frames.push({
-            frame, atMs: start, submitMs: submitted - start, finishWaitMs: completed - submitted, completedMs: completed - start,
+            frame, atMs: start, submitMs: submitted - start, finishCallMs: finishedCall - submitted, fenceWaitMs: fence.waitMs, fencePolls: fence.polls, fenceSignal: fence.signal, completedMs: completed - start,
             activeIndices: scene.getActiveIndices(), activeMeshes: scene.getActiveMeshes().length,
             drawCounterBefore: before, drawCounterAfter: after, drawCounterResets: resets,
             drawCounterDelta: after - before,

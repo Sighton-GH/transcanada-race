@@ -2,6 +2,8 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+Execution interruption recovery: the original scratch workspace disappeared after an environment disconnect. Remote main `0245976730c7755139833f3c8ab524a0f2a804f0` was restored by a fresh clone. Later unpublished work is being reconstructed and retested; missing raw hashes/results are not being fabricated. See `WORKSPACE-RECOVERY-2026-12-07.md` for the preservation boundary and remaining inventory. The first recovery checkpoint repairs a real Babylon audio-camera startup failure and replaces the incorrect Chromium `finish()` completion assumption with signaled asynchronous WebGL fences. Clean browser re-execution is required.
+
 Baseline: `9035e0a74a4df889b7c7cb55e21af67fff559926`, main, 7 December 2026.
 All root instructions and all 26 files under `docs/prompt-pack` read in full before implementation.
 Starting repository contains specifications only, with no source, assets, package lock or tests.

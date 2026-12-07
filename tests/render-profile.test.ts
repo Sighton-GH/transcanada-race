@@ -25,7 +25,10 @@ function fixture() {
   const nodes = [water, terrain, vegetation, car];
   const warmupStates: boolean[][] = [];
   const finish = vi.fn(() => { now += 3; });
-  const gl = { finish, isContextLost: vi.fn(() => false), getExtension: () => null, getParameter: () => 'stub context; no GPU measurement', VENDOR: 1, RENDERER: 2, VERSION: 3 };
+  const gl = { finish, isContextLost: vi.fn(() => false), getExtension: () => null, getParameter: () => 'stub context; no GPU measurement', VENDOR: 1, RENDERER: 2, VERSION: 3,
+    SYNC_GPU_COMMANDS_COMPLETE: 4, ALREADY_SIGNALED: 5, CONDITION_SATISFIED: 6, TIMEOUT_EXPIRED: 7, WAIT_FAILED: 8,
+    fenceSync: vi.fn(() => ({})), flush: vi.fn(), deleteSync: vi.fn(), clientWaitSync: vi.fn(() => { now += 5; return 5; }),
+  };
   const options: RenderingProfileOptions = {
     scene, engine, canvas: { getContext: () => gl } as unknown as HTMLCanvasElement,
     api: 'WebGL 2', quality: { name: 'Minimum', scale: .6 },
@@ -45,10 +48,11 @@ describe('paused rendering diagnostic isolation', () => {
     expect(h.warmupStates).toEqual([[true, true, true, true], [false, true, true, true], [true, false, true, true], [true, true, false, true], [true, true, true, false]]);
     expect(report.variants.flatMap(v => v.frames)).toHaveLength(15);
     for (const sample of report.variants.flatMap(v => v.frames)) {
-      expect(sample.submitMs).toBe(2); expect(sample.finishWaitMs).toBe(3); expect(sample.completedMs).toBe(5);
+      expect(sample.submitMs).toBe(2); expect(sample.finishCallMs).toBe(3); expect(sample.fenceWaitMs).toBe(5); expect(sample.completedMs).toBe(10);
+      expect(sample.fencePolls).toBe(1); expect(sample.fenceSignal).toBe('already-signaled');
       expect(sample.drawCounterBefore).toBe(0); expect(sample.drawCounterDelta).toBe(9);
     }
-    expect(h.finish).toHaveBeenCalledTimes(20);
+    expect(h.finish).toHaveBeenCalledTimes(15); expect(h.gl.fenceSync).toHaveBeenCalledTimes(20); expect(h.gl.deleteSync).toHaveBeenCalledTimes(20);
     expect(h.nodes.every(node => node.isEnabled(false))).toBe(true); expect(report.restored).toBe(true);
     expect(report.scope.quality).toEqual({ name: 'Minimum', scale: .6 });
   });
@@ -76,10 +80,10 @@ describe('paused rendering diagnostic isolation', () => {
     const failure = new Error(`injected ${phase} failure`);
     if (phase === 'warmup') h.options.warmup = async () => { if (!h.water.isEnabled(false)) throw failure; };
     if (phase === 'draw') h.options.draw = () => { if (!h.water.isEnabled(false)) throw failure; };
-    if (phase === 'fence') h.finish.mockImplementation(() => { if (!h.water.isEnabled(false)) throw failure; });
+    if (phase === 'fence') h.gl.clientWaitSync.mockImplementation(() => { if (!h.water.isEnabled(false)) throw failure; return h.gl.ALREADY_SIGNALED; });
     await expect(profileRendering(h.options)).rejects.toThrow(failure);
     expect(h.nodes.every(node => node.isEnabled(false))).toBe(true);
-    h.options.warmup = async () => {}; h.options.draw = () => {}; h.finish.mockImplementation(() => {});
+    h.options.warmup = async () => {}; h.options.draw = () => {}; h.gl.clientWaitSync.mockImplementation(() => h.gl.ALREADY_SIGNALED);
     await expect(profileRendering(h.options)).resolves.toMatchObject({ restored: true });
   });
 

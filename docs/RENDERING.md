@@ -1,5 +1,15 @@
 # Rendering development evidence and diagnostics
 
+## 7 December 2026 correction — real completion fences
+
+The later clean source `0245976730c7755139833f3c8ab524a0f2a804f0` ran in [CI run 47926258473](https://github.com/Sighton-GH/transcanada-race/actions/runs/47926258473). All 307 implementation tests and two browser scenarios passed; driving failed before physics because the audio listener invoked Babylon's unregistered ray extension. Root inspected its four exported screenshots: surface scans load, while the car and surroundings remain visibly unfinished. Subsequent source reads actual camera world direction without the ray dependency.
+
+**The version-1 probe's completion interpretation was wrong.** [Chromium's implementation](https://chromium.googlesource.com/chromium/src/+/9e818a5aefb3c9cffe78cd1877c32d2ac89584cf/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc) implements `finish()` as a flush. The old `finishWaitMs`/`completedMs` fields do not establish GPU completion; older descriptions below that imply otherwise are superseded by this correction. Raw historical results must remain unchanged and labelled accordingly.
+
+Version 2 explicitly awaits a command-stream fence: `fenceSync`, `flush`, then zero-timeout `clientWaitSync` polling in later browser tasks. This follows the [WebGL 2 synchronization requirements](https://registry.khronos.org/webgl/specs/latest/2.0/). A new sync cannot signal until control returns to the browser event loop. Lost/failed/unknown/timed-out fences reject and always release the sync object. Paused warmup now uses this completion barrier before resuming the authoritative clock. The diagnostic separately records finish API-call time, fence wait/polls/status and total duration. Fence waiting includes event-loop and 4 ms polling costs and does not isolate GPU shader time or compositor presentation.
+
+A bounded diagnostic trace also records clock/physics, visual update, audio, draw submission and HUD CPU durations separately from requestAnimationFrame intervals. Profile eligibility excludes fatal/unready scenes. The 120 Hz simulation, unchanged 250 ms safety rule, quality bounds and original greater-than-1-metre/1-second browser assertions are preserved. Unit tests prove camera-transform/protocol/lifecycle behavior only; new actual-browser and representative-device evidence is still required. The source was reconstructed and retested after the execution interruption described in `WORKSPACE-RECOVERY-2026-12-07.md`.
+
 **Pre-release. Finished visual quality and representative-hardware performance remain open.** The latest inspected browser images are bound to source `67ff4265085e81c3987c28d7c2c11e4c8f523c4b`; they show outward car/road faces but conspicuous road/terrain banding, a bright untextured shoulder and unfinished original car art. That build's driving scenario stopped before its first physics tick. See `RELEASE-EVIDENCE.md` and the exact CI report for the negative result.
 
 ## Scanned surface increment

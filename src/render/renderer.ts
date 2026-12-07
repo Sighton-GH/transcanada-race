@@ -38,6 +38,7 @@ import type {CampaignState} from '../race/types';
 import type {WorldActorScene} from '../ai/world-actors';
 import {NPC_VEHICLES} from '../vehicles/npc-definitions';
 import {profileRendering} from './profile-rendering';
+import {waitForWebGLCompletion} from './webgl-completion';
 export type CameraMode='chase'|'cockpit'|'photo'|'menu'|'replay';
 export class GameRenderer {
  readonly scene:Scene;readonly camera:FreeCamera;readonly orbit:ArcRotateCamera;readonly world:WorldVisual;
@@ -91,9 +92,9 @@ export class GameRenderer {
   this.warmupTask=(async()=>{try{
    this.drawFrame();await this.scene.whenReadyAsync(true);await this.prewarmActors();
    for(let i=0;i<2;i++){this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));}
-   // The authoritative clock is paused by the caller. Drain submitted WebGL work
-   // here, so a queued software-driver/shader startup stall cannot enter race time.
-   if(this.api==='WebGL 2')this.canvas.getContext('webgl2')?.finish();
+   // The authoritative clock stays paused until the command-stream fence
+   // actually signals. Chromium's finish() is only a flush, not this barrier.
+   if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl);}
   }finally{this.warming=false;this.warmupTask=null;}})();
   return this.warmupTask;
  }

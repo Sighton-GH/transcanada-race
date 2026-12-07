@@ -2,7 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 import type {GameSnapshot} from '../../src/storage';
 import type {VehicleState} from '../../src/vehicles';
 import type {RenderingProfile} from '../../src/render/profile-rendering';
-declare global {interface Window {__tcr:{snapshot:()=>GameSnapshot<VehicleState>;diagnostics:()=>{mode:string;render:{api:string;trees:number;particles:number};clockSteps:number};profileRendering:()=>Promise<RenderingProfile>}}}
+declare global {interface Window {__tcr:{snapshot:()=>GameSnapshot<VehicleState>;diagnostics:()=>{mode:string;canProfileRendering:boolean;render:{api:string;trees:number;particles:number};clockSteps:number};profileRendering:()=>Promise<RenderingProfile>}}}
 async function ready(page:Page,quality='Low'){
  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);
  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();
@@ -11,7 +11,7 @@ async function ready(page:Page,quality='Low'){
 test.afterEach(async({page},info)=>{
  const result=await page.evaluate(()=>window.__tcr?{diagnostics:window.__tcr.diagnostics(),snapshot:window.__tcr.snapshot()}:null);
  if(result)await info.attach('final-observed-state',{body:JSON.stringify(result,null,2),contentType:'application/json'});
- if(info.status!==info.expectedStatus&&result?.diagnostics.mode==='paused'){
+ if(info.status!==info.expectedStatus&&result?.diagnostics.canProfileRendering){
   const before=result.snapshot;
   const profile=await page.evaluate(()=>window.__tcr.profileRendering());
   await info.attach('paused-render-completion-profile',{body:JSON.stringify(profile,null,2),contentType:'application/json'});
@@ -23,7 +23,7 @@ test('paused rendering completion diagnostic restores the actual scene and autho
  const profile=await page.evaluate(()=>window.__tcr.profileRendering());
  await info.attach('render-completion-profile',{body:JSON.stringify(profile,null,2),contentType:'application/json'});
  expect(profile.restored).toBe(true);expect(profile.variants).toHaveLength(7);
- expect(profile.variants.every(v=>v.frames.length===3&&v.frames.every(f=>Number.isFinite(f.completedMs)&&f.completedMs>=f.submitMs))).toBe(true);
+ expect(profile.schemaVersion).toBe(2);expect(profile.variants.every(v=>v.frames.length===3&&v.frames.every(f=>Number.isFinite(f.completedMs)&&f.completedMs>=f.submitMs+f.finishCallMs&&f.fencePolls>=1&&['already-signaled','condition-satisfied'].includes(f.fenceSignal)))).toBe(true);
  expect(await page.evaluate(()=>window.__tcr.snapshot())).toEqual(before);
  await page.screenshot({path:info.outputPath('06-restored-render.jpg'),type:'jpeg',quality:85});
 });
