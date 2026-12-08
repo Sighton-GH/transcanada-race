@@ -110,7 +110,7 @@ test('drive, pause, recorded replay, photo and browser reload preserve authorita
  expect(replayFile.suggestedFilename()).toBe('transcanada-race-replay.tcrreplay');await replayFile.saveAs(info.outputPath('08-exported-replay.tcrreplay'));
  const replayBytes=readFileSync(info.outputPath('08-exported-replay.tcrreplay')),decoded=await decodeReplayFile(replayBytes,beforeReplay.datasetId,beforeReplay.routeHash);
  expect(decoded.frames.length).toBeGreaterThan(2);expect(replayBytes.byteLength).toBeLessThan(Buffer.byteLength(JSON.stringify(decoded)));
- await page.locator('#import-replay').setInputFiles(info.outputPath('08-exported-replay.tcrreplay'));await expect(page.getByRole('status')).toContainText('Replay imported');
+ await page.locator('#import-replay').setInputFiles(info.outputPath('08-exported-replay.tcrreplay'));await expect(page.locator('#toast')).toContainText('Replay imported');
  expect(await page.evaluate(()=>window.__tcr.snapshot())).toEqual(beforeReplay);
  await info.attach('actual-replay-transfer',{body:JSON.stringify({frames:decoded.frames.length,compressedBytes:replayBytes.byteLength,expandedBytes:Buffer.byteLength(JSON.stringify(decoded)),datasetId:decoded.datasetId,routeHash:decoded.routeHash},null,2),contentType:'application/json'});
  await page.getByRole('button',{name:/Return to paused drive/}).click();

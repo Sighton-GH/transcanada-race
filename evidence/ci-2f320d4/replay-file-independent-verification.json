@@ -1,0 +1,13 @@
+{
+  "sourceCommit": "2f320d420bc54082a3c97550dc8313642983c01e",
+  "compressedBytes": 21712,
+  "expandedBytes": 128020,
+  "compressedFraction": 0.1695985002343384,
+  "frames": 52,
+  "startS": 0.008333333333333333,
+  "endS": 5.108333333333377,
+  "sha256": "77af7eb5016bc49ed0914ea965abf4cf85c8478338c21899efb9b122ce0bbfc6",
+  "decodedIntegrity": "PASS",
+  "datasetId": "nrn-bc-horseshoe-development-v1",
+  "routeHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461"
+}

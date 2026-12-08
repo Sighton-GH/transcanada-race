@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "commit": "2f320d420bc54082a3c97550dc8313642983c01e",
+  "runId": 47965845932,
+  "jobId": 147139365263,
+  "conclusion": "failure",
+  "unitTests": {
+    "passed": 434,
+    "files": 44
+  },
+  "browser": {
+    "passed": 2,
+    "failed": 1,
+    "firstFailure": "Ambiguous test status locator after successful replay import: timeline output and toast both have status roles.",
+    "pageErrors": 0,
+    "clockStalls": 0,
+    "clockSteps": 613,
+    "simulationSeconds": 5.108333333333377,
+    "distanceM": 25.40908355825888,
+    "limiterTargetMps": 11.111111111111107,
+    "stableStopCheck": "PASS",
+    "replayControlsInViewport": "PASS",
+    "compressedReplayFile": {
+      "sourceCommit": "2f320d420bc54082a3c97550dc8313642983c01e",
+      "compressedBytes": 21712,
+      "expandedBytes": 128020,
+      "compressedFraction": 0.1695985002343384,
+      "frames": 52,
+      "startS": 0.008333333333333333,
+      "endS": 5.108333333333377,
+      "sha256": "77af7eb5016bc49ed0914ea965abf4cf85c8478338c21899efb9b122ce0bbfc6",
+      "decodedIntegrity": "PASS",
+      "datasetId": "nrn-bc-horseshoe-development-v1",
+      "routeHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461"
+    },
+    "photoPixels": {
+      "width": 864,
+      "height": 540,
+      "min": 37.666666666666664,
+      "max": 212,
+      "colours": 1936
+    },
+    "saveReloadReached": false,
+    "frameMs": {
+      "samples": 10,
+      "median": 483.3000000000011,
+      "p95": 633.3000000000002,
+      "p99": 633.3000000000002
+    }
+  },
+  "visualReview": "Actual driving and replay pixels inspected by lead. Compact panel and all controls visible; vehicle, landscape, road geometry and software rendering remain below release quality.",
+  "rawLogPath": "evidence/ci-run-47965845932-job-147139365263.log",
+  "rawLogBlobSha": "01f897b24d583becad47da761e4355888bab1851",
+  "artifacts": [
+    {
+      "path": "dist/build-manifest.json",
+      "bytes": 34654,
+      "sha256": "fa8ccaff5467e6aabd599f5a7a86f210fc731e26ebaa877cb9399716d3f934e8"
+    },
+    {
+      "path": "test-results/.last-run.json",
+      "bytes": 96,
+      "sha256": "5cfed27dcd15ed6ae99a19f569aed1a5532cba1364e29a69fbc4de4896995de4"
+    },
+    {
+      "path": "test-results/browser-report.json",
+      "bytes": 637503,
+      "sha256": "67f24b9d61d2bc5326c0bf51f45c0b2e2044e26b5a768afd47afc4576ab85f20"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg",
+      "bytes": 139648,
+      "sha256": "538260d331f8426e355dc9f77dbd75a443dece4f16714a2298169c4077b46f88"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/04-photo.jpg",
+      "bytes": 122898,
+      "sha256": "89d53c092d45edad88c9ca649c74dedf5196dd745cb7894325523238549d5da5"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/05-replay.jpg",
+      "bytes": 133808,
+      "sha256": "3362c11f2a7dad917036fe50c14555e37277c837f542c0a98095d6fcab7acb59"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/07-photo-export.png",
+      "bytes": 903853,
+      "sha256": "939bcb27bfde6eac1d8d715b140618c2330f23052faa02c0606ae7b9db3900f3"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/08-exported-replay.tcrreplay",
+      "bytes": 21712,
+      "sha256": "77af7eb5016bc49ed0914ea965abf4cf85c8478338c21899efb9b122ce0bbfc6"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md",
+      "bytes": 1716,
+      "sha256": "69429207db2fc70c58d44cf2bf79c18555f1036e6ecc90d459e209ca33f82009"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png",
+      "bytes": 1006468,
+      "sha256": "129b8a3fa6429b1c250942da60582bd8026580a3c4982e881692aa16873cc516"
+    },
+    {
+      "path": "test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/06-restored-render.jpg",
+      "bytes": 129305,
+      "sha256": "b98b7f1dcbc3c82151080c07b164bf9223e8d9b306a08df48b48a770daad9ba1"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg",
+      "bytes": 132936,
+      "sha256": "f0be36d75a91aba91f4173e48e53ee03ac064eef42cdf92ff67a94ef94ac5ea6"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg",
+      "bytes": 90112,
+      "sha256": "1e020cb0db507dcec7205e45be70cefa5803253ae3a5ac3516ade441deb496e4"
+    }
+  ],
+  "digestStatus": "Actual compressed replay independently decoded and verified; other payload hashes are CI-reported until local retrieval.",
+  "mandatoryReleaseGateCertification": false
+}
