@@ -28,12 +28,15 @@ the cloud scan just to get the same statistics.
 
 The [carriageway report](../evidence/recovery-20261207/cypress-approach.json)
 selects the visible eastbound source section ending at 8,256.803 m.
-Extend the projected LiDAR window backwards first, using the pinned raw
-cloud and the same datum, so the fit can reconcile both sides of the
-7,913.866 m seam. Do not fit a metre of correction into the 3.87 m of
-overlap in the cached window. Keep the covered span blocked. Run the
-same compiler and physical/software pilot checks against any new mesh,
-with the 250 ms safety cutoff unchanged.
+The [Cypress join audit](../evidence/recovery-20261207/cypress-join-audit.json)
+uses the adjacent west cloud to compare the fit with the original
+raster and the packaged profile across a longer overlap. Start with
+its station pairs, not another scan. A new transition belongs inside
+the observed overlap, west of the old profile's divergence. Establish
+carriageway edges and shoulder heights independently; no section near
+the crossing is ready for production. Get a licensed, georeferenced
+lower-road and structure profile before extending through the covered
+span. Keep the 250 ms safety cutoff unchanged in any browser retest.
 
 For the GTX startup timeout, start with the
 [instrumented `3494cbc` failure](../evidence/recovery-20261207/pilot-startup-3494cbc.json).
@@ -42,6 +45,15 @@ installing. Babylon did not report the scene ready. If removing the
 superseded legacy visuals does not fix it, capture which drawable or
 pending resource keeps `scene.isReady(true)` false. Do not skip this
 check or accept an unsignaled fence. Port 4198 is not the tested build.
+
+The [opening-bend checkpoint](../evidence/recovery-20261207/chainage-and-stall-context.json)
+preserves the two failed clean runs and the passing instrumented retests.
+Use a serial two-core software run to capture the next failure with
+`lastStall.source`, the retained `frameTrace`, and `stallContext`.
+Inspect the actual firing check and where time went before attempting
+an optimization. If it does not reproduce, keep the existing failures
+open; a local pass is not evidence about hosted timing or hardware
+reliability.
 
 The first-release target is Horseshoe Bay to Calgary via the Trans-Canada,
 ending with fictional aircraft boarding. Keep the Ottawa-v2 national source

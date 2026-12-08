@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G03", "G08", "G09", "G16", "G22"],
+  "scope": "Local development checks of the existing excerpt, not a release candidate or full-distance traversal",
+  "environment": {
+    "os": "Linux Mint 22.3, kernel 7.0.0-34-generic",
+    "cpu": "Intel Core i7-6700",
+    "node": "24.22.3",
+    "playwright": "1.57.0",
+    "chromium": "143.0.7499.4",
+    "physical": "Headed sandboxed ANGLE OpenGL WebGL 2, NVIDIA GeForce GTX 745, driver 580.178.04",
+    "software": "Headless ANGLE SwiftShader WebGL 2",
+    "viewport": [1440, 900]
+  },
+  "baseline": {
+    "sourceSha": "27f5b5cbc934eabac35ab44bd28ffb32c5551030",
+    "worktreeClean": true,
+    "focusedTestsPassed": 31,
+    "pilotBuildHash": "d156956cf44ff85fa5727fea608e6e6a3e949c3839a327efe06ef322b7bf766",
+    "runs": [
+      {
+        "renderer": "physical",
+        "port": 4224,
+        "passed": false,
+        "directory": "artifacts/temp/world-pilot.7GQzXeK4/",
+        "browserReportSha256": "499954dd42963fdfa5b3ff8e118bc0f76f45f92059f76ff263ce9045ad5a30a8",
+        "lastStartupMark": "warmup:first-draw",
+        "observation": "The readiness assertion expired after 30 s. Both tiles had installed; the fence wait did not start."
+      },
+      {
+        "renderer": "software",
+        "port": 4225,
+        "passed": false,
+        "directory": "artifacts/temp/world-pilot.F7LLHYmy/",
+        "browserReportSha256": "7fd85052730bfb891ceaa4e0e6ee5fa10be7d9eedd6b8a53eb11af2adfc0f4e4",
+        "lastStartupMark": "ready",
+        "creditedStationMetres": 3.260695224051764,
+        "groundedWheels": 4,
+        "stallMilliseconds": 252.29999995231628,
+        "observation": "The safety pause stopped the drive before the seam. Projected and credited station agreed within 0.001 m at the stop."
+      }
+    ]
+  },
+  "instrumented": {
+    "sourceSha": "27f5b5cbc934eabac35ab44bd28ffb32c5551030",
+    "worktreeClean": false,
+    "sourcePatchSha256": "319f2156386c1bfef7dfc792e4a8aee9775cb93609256a15d46c1812ffd59fc7",
+    "sameSourceCommittedAs": "246de7e8283dd6a70f424f5d43d9541206739468",
+    "change": "Attributes the safety pause and captures frame timings and submission state before pausing. Does not change thresholds, simulation, readiness or movement assertions.",
+    "defaultBuildHash": "44de30bfa61b16814c5b3c29107df0c5e75bd7d453adca1fd5da325919998378",
+    "pilotBuildHash": "a99bf1f2c837f82569e809bb6545268be14242620c940c3767b730ea0582afab",
+    "evidenceDirectory": "artifacts/temp/recovery/stall-context-checkpoint/",
+    "verifyExit": 0,
+    "testsPassed": 664,
+    "testFiles": 66,
+    "releaseCheck": {"exit": 1, "verdict": "PRE-RELEASE", "openRequirements": 76, "openCriteria": 448},
+    "standardRuns": [
+      {
+        "renderer": "physical",
+        "port": 4228,
+        "passed": 4,
+        "failed": 0,
+        "report": "standard-gtx-4228.json",
+        "reportSha256": "cc3caf9ac6c636e9a6c9d8a234b89fcf2dc9e048d9dbb10076f1d0d5d140d877"
+      },
+      {
+        "renderer": "software",
+        "port": 4229,
+        "passed": 4,
+        "failed": 0,
+        "report": "standard-swiftshader-4229.json",
+        "reportSha256": "23efc420d86c5e34c799ad601e8e2d0c34760dafe34b5ce17952cde5b31a2705"
+      }
+    ],
+    "pilotRuns": [
+      {
+        "renderer": "physical",
+        "port": 4226,
+        "passed": true,
+        "directory": "artifacts/temp/world-pilot.DX5nGYNz/",
+        "browserReportSha256": "7330e71192d7cfd5a88f2e785ddc543d934b51276c579b51897c877a8cd74eec",
+        "firstDrawToSceneReadyMilliseconds": 14086.8,
+        "creditedStationMetres": 54.91863850973327,
+        "originShiftsDuringDrive": 1,
+        "afterReload": {"tile": "horseshoe-pilot-01", "groundedWheels": 4, "stalls": 0},
+        "afterSeamScreenshotSha256": "8937e7f04d58c385d9aef0de8173e524e1ca1c7e0ef078eb543b560460a3b04e"
+      },
+      {
+        "renderer": "software",
+        "port": 4227,
+        "passed": true,
+        "directory": "artifacts/temp/world-pilot.WbYRZpHd/",
+        "browserReportSha256": "5be9cb9a117608d15f442bf4e0e19ca31e75789f08277f62480530c6766478e4",
+        "firstDrawToSceneReadyMilliseconds": 1170.7,
+        "creditedStationMetres": 54.981756545235015,
+        "originShiftsDuringDrive": 1,
+        "afterReload": {"tile": "horseshoe-pilot-01", "groundedWheels": 4, "stalls": 0},
+        "afterSeamScreenshotSha256": "e466730102552c36d068cc4d0286cae2c1610e9f94b30ecdce4027f4b6532f05"
+      }
+    ],
+    "visualInspection": "The captures show the car on continuous asphalt after the seam. Terrain remains sparse, the centre paint is provisional, and the story card obscures the car. No visual gate was closed.",
+    "limitations": "The instrumented runs did not hit a stall. They do not explain the earlier startup or safety-pause failures. Origin translation is within one tangent frame. The tests add no playable distance and do not establish interactive or hosted performance."
+  }
+}

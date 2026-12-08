@@ -77,7 +77,8 @@
         "evidence/recovery-20261207/structure-crossings-6655fc9.json",
         "evidence/recovery-20261207/cypress-bowl-bmis-02558.json",
         "evidence/recovery-20261207/tile-frames-1c362c2.json",
-        "evidence/recovery-20261207/cypress-height-worklist-21876c6.json"
+        "evidence/recovery-20261207/cypress-height-worklist-21876c6.json",
+        "evidence/recovery-20261207/cypress-join-audit.json"
       ],
       "ownerWaiver": null,
       "closureChecks": []
@@ -590,6 +591,15 @@
           "actual": "A separately profiled local two-core SwiftShader race paused at 0 m and 0.050 s. Its 441.4 ms gap included a 417.6 ms simulation callback; the largest stack sampled was Rapier stepWithEvents.",
           "interpretation": "Wall-clock sample intervals include scheduling. This is not an isolated GPU benchmark or a proven hosted root cause. Cheaper Minimum rendering and solver priming trials failed and were not retained.",
           "evidence": "evidence/recovery-20261207/swiftshader-two-core.json"
+        },
+        {
+          "observedAt": "2026-12-08T19:29:42Z",
+          "sourceSha": "27f5b5cbc934eabac35ab44bd28ffb32c5551030",
+          "sourceWorktreeClean": false,
+          "buildHash": "a99bf1f2c837f82569e809bb6545268be14242620c940c3767b730ea0582afab",
+          "actual": "Both local renderer modes completed the pilot seam, shift and reload with no stall. Source attribution and frame-submission snapshots are available for the next failure.",
+          "interpretation": "No change to timing decisions. Does not explain the earlier software pause or replace hosted and performance checks.",
+          "evidence": "evidence/recovery-20261207/chainage-and-stall-context.json"
         }
       ]
     },
@@ -654,6 +664,15 @@
           "actual": "The GTX 745 passed the seam and reload case, with 15.12 s from first draw to scene readiness on reload. SwiftShader reached readiness but hit a 250.1 ms stall before movement.",
           "interpretation": "One successful hardware run does not establish reliable startup. The existing threshold and both readiness checks were preserved; the flush trial was removed.",
           "evidence": "evidence/recovery-20261207/pilot-flush-69a906f.json"
+        },
+        {
+          "observedAt": "2026-12-08T19:11:41Z",
+          "sourceSha": "27f5b5cbc934eabac35ab44bd28ffb32c5551030",
+          "sourceWorktreeClean": true,
+          "buildHash": "d156956cf44ff85fa5727fea608e6e6a3e949c3839a327efe06ef322b7bf766",
+          "actual": "The clean GTX pilot timed out between the first draw and scene readiness. A later diagnostic-only build passed and waited 14.09 s between those marks.",
+          "interpretation": "The earlier failures still stand. The instrumented run does not identify the pending resource or prove reliable startup.",
+          "evidence": "evidence/recovery-20261207/chainage-and-stall-context.json"
         }
       ]
     }

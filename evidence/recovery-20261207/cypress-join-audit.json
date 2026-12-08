@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22"],
+  "kind": "offline-cypress-join-audit-observation",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "packagedRouteSha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+  "fitArchiveSha256": "3c2d4ead3a6040d6738544acfec170434707b1163cbca06e1d1ece0539076b3c",
+  "exactReportSha256": "f25ab20b4fb4d6a55347b6093fd2d72c71b703baac90c78c8ce6451e02820d99",
+  "reproduction": "tools/geodata/README.md#compare-the-cypress-road-fit-with-the-packaged-excerpt",
+  "localReport": "artifacts/temp/recovery/progress-review/cypress-join-report-v2.json",
+  "approach": {
+    "sourceId": "NRN_BC_14_0_ROADSEG:f666437ae8124fc6af40c219cab2da17:167311:0",
+    "comparisonDatum": "CGVD2013 orthometric metres",
+    "overlapStations": 36,
+    "fitMinusPackagedRangeMetres": [-0.088612, 0.970052],
+    "pairedOriginalRasterStations": 12,
+    "maxAbsoluteFitMinusOriginalGroundRasterMetres": 0.046343,
+    "boundaryChainageMetres": 7913.865871815441,
+    "packagedEndpointChainageMetres": 7913.866240722993,
+    "originalRasterAtPackagedEndpointMetres": 145.842285,
+    "fitAtBoundaryMetres": 145.87935,
+    "packagedEndpointMetres": 144.909303,
+    "fitEndsAtChainageMetres": 8256.80297735318,
+    "outsideFitHalfWidthBands": {
+      "stations": 125,
+      "absoluteOffsetRangeMetres": [3, 4.6],
+      "maxStationP95ResidualLeftMetres": 0.051248,
+      "maxStationP95ResidualRightMetres": 0.292263,
+      "maxRightResidualChainageMetres": 8076.964461610438
+    }
+  },
+  "crossing": {
+    "sourceId": "NRN_BC_14_0_ROADSEG:f666437ae8124fc6af40c219cab2da17:144790:0",
+    "structureSourceId": "NRN_BC_14_0_ROADSEG:4deb84f8a02040caa6d895c7bc61caa6:133973:0",
+    "spanMetres": [8264, 8272],
+    "observationSourceId": "lidarbc-point-cloud:159711",
+    "binStartChainageMetres": [8264, 8266, 8268, 8270],
+    "binWidthMetres": 2,
+    "centreGroundCounts": [0, 0, 0, 0],
+    "nearRightGroundCounts": [26, 0, 0, 0],
+    "nearLeftGroundCounts": [0, 0, 13, 37],
+    "centreBandOffsetsMetres": [-3, 3],
+    "nearRightBandOffsetsMetres": [-8, -3],
+    "nearLeftBandOffsetsMetres": [3, 8],
+    "interpretation": "The bin from 8266 to 8268 m has no ground-class returns within 8 m of the canonical centreline. Lower returns in the flanking bins do not establish the covered road surface or clearance. Band upper bounds are exclusive."
+  },
+  "newGeneratedRoadMetres": 0,
+  "collisionVerifiedMetres": 0,
+  "continuouslyPlayableMetres": 0,
+  "productionReady": false
+}

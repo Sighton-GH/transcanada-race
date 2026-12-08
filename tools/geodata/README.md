@@ -338,6 +338,34 @@ The ribbon stops at 8,256.803 m, before the section with no ground-class
 returns beneath the overpass. It has no verified lane edges, shoulder,
 terrain or collision. It is not a browser package.
 
+### Compare the Cypress road fit with the packaged excerpt
+
+Complete the two Cypress commands above first. Also generate the
+22-metre half-width `cypress-lidar-159711-window.npy` using the
+single-cloud command in [Acquire LiDAR for one route window](#acquire-lidar-for-one-route-window).
+The wider window includes returns beside the highway and beneath the
+crossing where the scanner could see the ground.
+
+Run this from the repository root:
+
+```bash
+python3 tools/geodata/audit_cypress_join.py \
+  --research artifacts/temp/world-build-cypress/cypress-research \
+  --fit-window artifacts/temp/cypress-window \
+  --covered-window artifacts/temp/recovery/cypress-lidar-159711-window.npy \
+  > artifacts/temp/cypress-join-audit.json
+```
+
+The JSON should report 36 overlap stations and a final fitted height
+about 0.97 m above the packaged profile. A separate comparison with the
+original elevation raster distinguishes the observed height from the
+old profile's smoothing. The edge checks report counts and height
+differences on both sides of the fit, out to the packaged half-width of
+4.6 m. These bands are not surveyed lane edges. The crossing section lists
+raw heights in two-metre steps along the highway; a `null` range means
+there are no returns in that category, not that the elevation is zero.
+The audit changes no route, game assets, collision or playable distance.
+
 ### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.

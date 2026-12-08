@@ -1,5 +1,33 @@
 # Development checkpoints
 
+## Keep opening progress continuous and attribute safety pauses
+
+- `27f5b5c` reads chainage from the road triangles at the opening bend.
+  The original distance assertions are unchanged. The focused suite
+  passed 31 tests; the clean browser run timed out in GTX scene
+  readiness, and SwiftShader paused before the seam at 3.26 m.
+- The `246de7e` diagnostic patch passed `npm run verify` (664 tests),
+  both local streaming pilots, and all four default browser scenarios
+  on each renderer. The two-tile run preserves progress, the race and
+  the car through the shift and reload. See the
+  [exact build and failure record](../evidence/recovery-20261207/chainage-and-stall-context.json).
+  The release check remains red; the device issues stay open.
+
+## Audit the Cypress overlap and crossing edges
+
+- `audit_cypress_join.py` checks the archived fit, original ground raster and
+  packaged profile at the same source stations. The largest paired
+  fit-versus-raster difference is 0.0464 m, while the old smoothed profile
+  ends about 0.97 m below the fit.
+- The wider cross-section has no ground-class returns across the
+  centreline within 8 m in the 8,266–8,268 m bin. Right-side residuals on the
+  exposed road also rule out adopting the centre plane as a shoulder.
+  Keep both as blockers; no route package or collision changed.
+- 76 offline tests passed. Repeat audit output matched byte-for-byte.
+  The [source IDs and report hash](../evidence/recovery-20261207/cypress-join-audit.json)
+  and [reproduction command](../tools/geodata/README.md#compare-the-cypress-road-fit-with-the-packaged-excerpt)
+  are recorded with the tooling.
+
 ## Locate the streamed startup wait and visible approach
 
 - `3494cbc` records opt-in startup times without changing readiness, the

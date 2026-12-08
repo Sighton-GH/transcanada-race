@@ -121,6 +121,15 @@ vertical datum prevents an absolute comparison with the 2025 cloud.
 The covered floor and clearance still need independently located
 pavement and structure measurements.
 
+The [join audit](../evidence/recovery-20261207/cypress-join-audit.json)
+finds that the old profile deviates from the original ground samples
+near its endpoint, not just from the newer survey returns. Use the
+measured overlap to test a versioned transition west of that divergence.
+Keep both shoulder edges separate from the centre fit: the right-side
+returns near 8,077 m do not follow that plane. The wider scan still
+lacks ground returns across the expected carriageway at the centre
+of the covered span. Do not fit or fill the gap with a raster.
+
 ## TCR-004 — Civilian actor acceptance on verified road and town networks is incomplete
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
@@ -384,6 +393,14 @@ rendering nor a disposable Rapier priming pass fixed both driving cases.
 Both trials were removed. Keep the thresholds and readiness unchanged;
 measure the remaining physics/collision and compositor costs separately.
 
+The [new pause diagnostics](../evidence/recovery-20261207/chainage-and-stall-context.json)
+record which check fired, the preceding frame and simulation callback
+timings, and the WebGL submission queue before the pause. The normal
+local instrumented runs did not stall. Run the same diagnostics under the
+constrained software reproduction before choosing a performance change.
+Fence-completion samples include browser scheduling; they are not GPU
+execution times.
+
 ## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
 
 In the opt-in tile-frame build on `1c362c2`, the GTX 745 received both tiles
@@ -408,6 +425,12 @@ On [clean `5d7c782`](../evidence/recovery-20261207/groundwork-5d7c782.json),
 the opt-in GTX run completed scene readiness 15.06 s after its first draw.
 It crossed the seam but did not travel far enough for the save/reload check.
 The default GTX drive and reload passed. Neither run certifies reliable startup.
+
+Clean `27f5b5c` again stopped after the first draw and before scene
+readiness. The [instrumented follow-up](../evidence/recovery-20261207/chainage-and-stall-context.json)
+passed, but still spent 14.09 s between first draw and scene readiness
+on the GTX 745. No readiness code changed and the pending resource
+remains unidentified.
 
 **P1 / OPEN** · Observed against clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`.
 

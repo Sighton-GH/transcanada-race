@@ -97,6 +97,17 @@ road. They stop before the covered span and add no driveable distance.
 The [older point cloud](../evidence/recovery-20261207/cypress-nrcan-64049.json)
 also misses the lower carriageway at the crossing.
 
+The [Cypress join audit](../evidence/recovery-20261207/cypress-join-audit.json)
+compares the fit and packaged road in the same vertical datum. At 12
+shared raster stations the fit differs from the original ground raster
+by at most 0.047 m, while the fitted profile ends 0.97 m above the
+packaged profile. This points to the old road reconstruction, not a
+change in the observed ground. Right of the fit, the 3–4.6 m bands
+deviate by up to 0.292 m at the 95th percentile, so the centre fit does
+not establish the shoulder profile. The wider cloud has no ground-class
+returns within 8 m of the centreline from 8,266 to 8,268 m. Keep the
+crossing blocked; the audit adds no road or collision.
+
 On the [instrumented build](../evidence/recovery-20261207/pilot-startup-3494cbc.json),
 the GTX 745 timed out waiting for Babylon scene readiness after both
 tiles installed and the first draw returned. It had not reached the
@@ -109,6 +120,16 @@ paused at 0 m after a 250.1 ms frame gap. The flush is not in the
 development build. Keep the 250 ms cutoff and both readiness checks.
 
 ## Renderer retest
+
+The [opening-bend retest](../evidence/recovery-20261207/chainage-and-stall-context.json)
+preserves the GTX startup timeout and the 252.3 ms SwiftShader pause on
+clean `27f5b5c`. On the same runtime with `246de7e`'s diagnostic patch,
+both local renderers credited about 55 m of progress, crossed the 32 m
+seam and reloaded on tile 2 with four wheels grounded. All four standard
+Chromium scenarios also passed on each renderer. The patch records the
+specific timing check and the renderer's queue at the pause; it does not
+change the pause or readiness behavior. These are development checks,
+not a startup or performance fix.
 
 `main` advanced to `89df3ec`. All four standard Chromium scenarios passed
 on both the physical GTX 745 and SwiftShader on that clean build. Cockpit
