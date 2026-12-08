@@ -20,7 +20,7 @@ function rejectTile(tile: unknown, pattern: RegExp, tileDescriptor = descriptor)
 describe('actual national package decoder contract', () => {
   it('accepts the valid first real tile while every production gate remains blocked', () => {
     expect(descriptor.id).toBe('canada-0000');
-    const tile = parseNationalTile(tileValue, descriptor, manifest);
+    const tile = parseNationalTile(cloneTile(), descriptor, manifest);
     expect(tile.kind).toBe('unverified-geographic-build-tile');
     expect(manifest.kind).toBe('unverified-national-geographic-build-manifest');
     expect(tile.samples).toHaveLength(descriptor.sampleCount);
@@ -51,6 +51,13 @@ describe('actual national package decoder contract', () => {
       disguisedDigest.tiles[0]!.sha256 = replacement;
       expect(() => parseNationalManifest(disguisedDigest)).toThrow(/integrity descriptor/);
     }
+
+    const omittedPayloadId = cloneTile();
+    delete (omittedPayloadId as unknown as Record<string, unknown>).id;
+    rejectTile(omittedPayloadId, /identity, datum or coverage/);
+    const numericPayloadId = cloneTile();
+    (numericPayloadId as unknown as Record<string, unknown>).id = 123;
+    rejectTile(numericPayloadId, /identity, datum or coverage/);
   });
 
   it('requires manifest and tile kinds to be real strings', () => {
@@ -88,11 +95,13 @@ describe('actual national package decoder contract', () => {
   });
 
   it('fails closed on sparse sample rows and sparse schema fields', () => {
-    const sparseRow = cloneTile();
-    const row = [...sparseRow.samples[0]!] as unknown[];
-    delete row[3];
-    (sparseRow.samples as unknown as unknown[])[0] = row;
-    rejectTile(sparseRow, /geographic sample/);
+    for (let column = 0; column < 6; column++) {
+      const sparseRow = cloneTile();
+      const row = [...sparseRow.samples[0]!] as unknown[];
+      delete row[column];
+      (sparseRow.samples as unknown as unknown[])[0] = row;
+      rejectTile(sparseRow, /geographic sample/);
+    }
 
     const sparseFields = cloneTile();
     const fields = [...sparseFields.sampleFields] as unknown[];

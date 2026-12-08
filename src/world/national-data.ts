@@ -135,9 +135,10 @@ export function parseNationalTile(value: unknown, descriptor: Readonly<NationalT
   let coveredChainage = descriptor.startChainage;
   for (const input of t.sourceSections) {
     const section = record(input, 'national source section');
-    if (typeof section.sourceId !== 'string' || !section.sourceId || !finite(section.startChainage) || !finite(section.endChainage) || section.endChainage <= section.startChainage || section.startChainage < descriptor.startChainage - 1e-4 || section.endChainage > descriptor.endChainage + 1e-4) throw new Error('Invalid national source provenance');
-    if (Math.abs(section.startChainage - coveredChainage) > 1e-4) throw new Error('National source provenance coverage gap, overlap or ordering mismatch');
-    coveredChainage = section.endChainage;
+    const startChainage = section.startChainage, endChainage = section.endChainage;
+    if (typeof section.sourceId !== 'string' || !section.sourceId || !finite(startChainage) || !finite(endChainage) || endChainage <= startChainage || startChainage < descriptor.startChainage - 1e-4 || endChainage > descriptor.endChainage + 1e-4) throw new Error('Invalid national source provenance');
+    if (Math.abs(startChainage - coveredChainage) > 1e-4) throw new Error('National source provenance coverage gap, overlap or ordering mismatch');
+    coveredChainage = endChainage;
   }
   if (Math.abs(coveredChainage - descriptor.endChainage) > 1e-4) throw new Error('National source provenance coverage gap, overlap or ordering mismatch');
   if (t.kind === 'unverified-geographic-build-tile' && (t.productionReady || t.collisionReady || t.roadSurfaceReady || t.fullRouteComplete)) throw new Error('Unverified national tile cannot assert production readiness');

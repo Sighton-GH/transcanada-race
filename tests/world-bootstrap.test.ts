@@ -34,11 +34,10 @@ function productionWorldBytes(): ProductionWorldBytes {
 }
 
 function serveWorld(files: ProductionWorldBytes): { fetcher: typeof fetch; requests: string[] } {
-  const servedManifest = JSON.parse(text(files.manifestBytes)) as WorldManifest;
   const bodies = new Map<string, ArrayBuffer>([
     ['/world/route-manifest.json', files.manifestBytes],
-    [servedManifest.route.url, files.routeBytes],
-    [servedManifest.terrain!.url, files.terrainBytes],
+    [files.manifest.route.url, files.routeBytes],
+    [files.manifest.terrain!.url, files.terrainBytes],
   ]);
   const requests: string[] = [];
   const fetcher = (async (input: RequestInfo | URL) => {
@@ -51,12 +50,13 @@ function serveWorld(files: ProductionWorldBytes): { fetcher: typeof fetch; reque
   return { fetcher, requests };
 }
 
-describe('G02/G03/G18 production world bootstrap', () => {
+describe('G02.05/G03.02/G18.05 production world bootstrap', () => {
   it('loads the real route and terrain through exactly one manifest snapshot', async () => {
     const files = productionWorldBytes();
     const server = serveWorld(files);
     const world = await loadWorld(server.fetcher);
     expect(server.requests).toHaveLength(3);
+    expect(server.requests[0]).toBe('/world/route-manifest.json');
     expect(server.requests.filter(url => url === '/world/route-manifest.json')).toHaveLength(1);
     expect(server.requests.filter(url => url === files.manifest.route.url)).toHaveLength(1);
     expect(server.requests.filter(url => url === files.manifest.terrain!.url)).toHaveLength(1);
