@@ -22,6 +22,7 @@ export function geodeticToEcef(p: Geodetic): Vec3 {
 export function ecefToGeodetic(p: Vec3): Geodetic {
   if (![p.x, p.y, p.z].every(Number.isFinite)) throw new Error('Invalid ECEF coordinate');
   const rho = Math.hypot(p.x, p.y);
+  if (!Number.isFinite(rho)) throw new Error('ECEF inverse produced a nonfinite result');
   if (rho === 0) {
     if (p.z === 0) throw new Error('ECEF inverse is undefined at the geocentre');
     return { lat: p.z > 0 ? 90 : -90, lon: 0, height: Math.abs(p.z) - A * (1 - F) };
@@ -31,7 +32,9 @@ export function ecefToGeodetic(p: Vec3): Geodetic {
   for (let i = 0; i < 12; i++) {
     const sinPhi = Math.sin(phi);
     const n = A / Math.sqrt(1 - E2 * sinPhi ** 2);
-    const next = Math.atan2(p.z + E2 * n * sinPhi, rho);
+    const adjustedZ = p.z + E2 * n * sinPhi;
+    if (!Number.isFinite(adjustedZ)) throw new Error('ECEF inverse produced a nonfinite result');
+    const next = Math.atan2(adjustedZ, rho);
     if (!Number.isFinite(next)) throw new Error('ECEF inverse produced a nonfinite result');
     if (Math.abs(next - phi) < 1e-13) { phi = next; converged = true; break; }
     phi = next;
