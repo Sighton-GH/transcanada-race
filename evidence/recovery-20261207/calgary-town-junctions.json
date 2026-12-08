@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22", "G24"],
+  "baseSourceSha": "0377bbbfed975e1209430dbc7481e63a61e30dff",
+  "testedSourceSha256": {
+    "tools/geodata/bind_town_junctions.py": "c4a2ab6484d88409738794c4b268f287bf4dfeba9750760e6781dacccef06138",
+    "tools/geodata/compile_calgary.py": "8b9f52356cae84a1afacf3b694b474796bf97338369e1471ef0a62b86bee1f15",
+    "tools/geodata/compile_world.py": "52c29cbd2cfe0294e10049f2b63dc7c16b4e58c244d0205ae6b470d63d5ed191",
+    "tools/geodata/test_compile_calgary.py": "f12da857550e662c040ff896fdeeebcafc1eb39dc3667a662be583e0c48465f9"
+  },
+  "sourceRecord": "assets/geodata/calgary-first-release-source.json",
+  "sourceManifestSha256": "ccc976f6df071edc6b926e82c909069e05132070e663d1dc032bb4c4a65a23b6",
+  "townTopologySha256": "4be7e8bdee1a881bb5855ca5ec53c3e12463496d96a0d8850a567e92218db0fb",
+  "townTopologyBytes": 8961999,
+  "cityRoadRecords": 62243,
+  "distinctRoadEndPositions": 43359,
+  "positionsWithExactOfficialJunction": 39150,
+  "positionsWithoutExactOfficialJunction": 4209,
+  "linkedSourceBlockedPassages": 601,
+  "roadRecordsLinkedToBlockedPassages": 612,
+  "sourceApproachGeometryUnchanged": true,
+  "checkpointPositionsUnchanged": true,
+  "scheduledCheckpoints": 43,
+  "pilotManifestUnchanged": true,
+  "verification": {
+    "commands": [
+      "python -m unittest discover -s tools/geodata -p 'test_*.py'",
+      "python tools/geodata/compile_world.py --output \"$run/a\" --cache \"$run/cache\" --alberta-nrn \"$alberta_gpkg\" --terrain-plan",
+      "python tools/geodata/compile_world.py --output \"$run/b\" --cache \"$run/cache\" --alberta-nrn \"$alberta_gpkg\" --terrain-plan",
+      "diff -qr \"$run/a\" \"$run/b\""
+    ],
+    "pythonTestsPassed": 94,
+    "recursiveComparisonExit": 0,
+    "secondCalgaryCacheHit": true,
+    "pythonLogSha256": "f3909adb18832c1e5e8ae9c463fb61aa5beb9f5af2ba6556a1df881592547ef7",
+    "coldCompileLogSha256": "2e77a9937f3168fdf1456ef30d29434f6522f51e96c449a2e9de076b329b5185",
+    "warmCompileLogSha256": "fcfe834482265a53785508825f1fa35c03066e5cbd31460005d811c13fb85351"
+  },
+  "localArtifacts": "artifacts/temp/recovery/calgary-town-junctions.prUz3HKS/",
+  "additionalGeneratedRoadMetres": 0,
+  "additionalCollisionVerifiedMetres": 0,
+  "additionalContinuouslyPlayableMetres": 0,
+  "productionReady": false,
+  "limitations": "Exact EPSG:4617 endpoint positions and explicit NRN road NIDs are source evidence. They do not establish present public access, permitted turns, same-grade connections or road collision."
+}

@@ -49,6 +49,11 @@ Contains information licensed under the [Open Government Licence – Metro Vanco
 - NRN source selection retains actual line geometry and source feature identifiers; no spline-generated replacement or spatial compression. Source `NID` is not unique across every split segment, so identifiers also include dataset/table and original row ID.
 - Archive checksums, exact source editions, bytes and extracted segment counts are in `assets/geodata/national-source-report.json`. Full source archives are reproducible download-cache inputs; selected extracts are checked into this repository.
 - NRN REST metadata was accessible; several geometry-query requests timed out. The working acquisition uses the official GeoPackage downloads instead.
+- The [Calgary topology](../evidence/recovery-20261207/calgary-town-junctions.json)
+  binds exact road-end positions to Alberta NRN 17 `JUNCTION` rows and
+  links `BLKPASSAGE` rows by the source road identifier. Both layers use
+  EPSG:4617 and come from the same pinned GeoPackage as the road lines.
+  Neither match certifies a permitted turn, public access or road height.
 
 ### Terrain and road heights
 

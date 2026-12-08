@@ -7,7 +7,8 @@ import shapely
 from shapely.geometry import LineString, box
 
 from compile_calgary import (
-    ROAD_FIELDS, TABLE, approach_blockers, boundary_operation, city_roads, release_checkpoints, station_approach,
+    ROAD_FIELDS, TABLE, approach_blockers, boundary_operation, city_roads, official_junctions, release_checkpoints,
+    station_approach,
 )
 from route_inputs import GEO
 
@@ -36,6 +37,41 @@ class CalgaryCompilerTests(unittest.TestCase):
             feature, = city_roads(db, box(0, 0, 1, 1))
         self.assertEqual(feature["properties"]["sourceId"], f"{TABLE}:nid-1:1:0")
         self.assertEqual(feature["geometry"]["coordinates"], [list(xy) for xy in crossing])
+
+    def test_city_binds_exact_official_junctions_and_keeps_road_nid_blockage(self):
+        def point(lon, lat):
+            return b"GP\x00\x01" + struct.pack("<iBIdd", 4617, 1, 1, lon, lat)
+
+        roads = [{"sourceId": f"{TABLE}:a:{row}:0"} for row in (7, 9)]
+        nodes = [{"xy": [-114., 51.]}, {"xy": [-114., 51.001]}]
+        source = {"databaseSha256": "c" * 64, "license": "test licence"}
+        junction, passage = "NRN_AB_17_0_JUNCTION", "NRN_AB_17_0_BLKPASSAGE"
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("CREATE TABLE gpkg_geometry_columns(table_name,column_name,geometry_type_name,srs_id,z,m)")
+            db.executemany("INSERT INTO gpkg_geometry_columns VALUES (?, 'geom', 'POINT', 4617, 0, 0)",
+                           [(junction,), (passage,)])
+            db.execute(f"CREATE TABLE {junction}(fid,NID,JUNCTYPE,EXITNBR,ACCURACY,REVDATE,geom)")
+            db.execute(f"CREATE TABLE {passage}(fid,NID,ROADNID,BLKPASSTY,ACCURACY,REVDATE,geom)")
+            db.executemany(f"INSERT INTO {junction} VALUES (?,?,?,?,?,?,?)", [
+                (3, "intersection", "Intersection", "47", 4, 2020, point(-114, 51)),
+                (1, "other", "Dead End", None, 4, 2020, point(-114, 51)),
+                (2, "nearby", "Intersection", None, 4, 2020, point(-114.0000001, 51.001)),
+            ])
+            db.executemany(f"INSERT INTO {passage} VALUES (?,?,?,?,?,?,?)", [
+                (5, "barrier-a", "a", "Unknown", 5, 2020, point(-114, 51.0005)),
+                (6, "barrier-b", "b", "Unknown", 5, 2020, point(-114, 51)),
+            ])
+            result = official_junctions(db, nodes, roads, source)
+            db.execute("UPDATE gpkg_geometry_columns SET srs_id=4326 WHERE table_name=?", (passage,))
+            with self.assertRaisesRegex(ValueError, "junction or blockage layer"):
+                official_junctions(db, nodes, roads, source)
+
+        self.assertEqual(result["databaseSha256"], source["databaseSha256"])
+        self.assertEqual([[item["nid"] for item in row["junctions"]] for row in result["nodeBindings"]],
+                         [["other", "intersection"], []])
+        blockage, = result["blockedPassages"]
+        self.assertEqual(blockage["xy"], (-114., 51.0005))
+        self.assertEqual(blockage["sourceRoads"], [road["sourceId"] for road in roads])
 
     def test_approach_keeps_geodesic_metres_and_requires_a_known_exact_directed_join(self):
         a, b, via, c = [-114, 51], [-114, 51.001], [-113.999, 51.0015], [-113.998, 51.002]

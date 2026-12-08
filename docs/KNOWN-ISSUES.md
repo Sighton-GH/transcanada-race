@@ -83,6 +83,11 @@ unknown type linked by road ID, not nearest distance. Of the matched positions,
 positions remain unmatched. None of these records establish permitted turns or
 current public access; no streets have been added to the runtime by this step.
 
+The [Calgary repeat build](../evidence/recovery-20261207/calgary-town-junctions.json)
+links official junctions at 39,150 exact road-end positions and records
+601 blocked passages. Another 4,209 positions remain unmatched. The records
+do not verify access or turns; Calgary streets are still offline.
+
 Required next action: Complete lawful town inventory/polygons/coverage and connect all included public roads to production rendering/collision/streaming.
 
 ## TCR-003 — Geographic lane, elevation and structure acceptance remains unresolved
@@ -325,6 +330,11 @@ On [clean `e8f68e3`](../evidence/recovery-20261207/startup-readiness-e8f68e3.jso
 the SwiftShader race paused after four fixed steps. This time the
 simulation clock reported a 251.9 ms gap; this is not a measured physics
 or GPU duration. The 250 ms cutoff is unchanged.
+
+The [two-core retest of `1b71830`](../evidence/recovery-20261207/swiftshader-constrained-1b71830.json)
+reproduced this in free drive and campaign. The presentation-age gaps
+were 334.0 ms and 330.1 ms, both after four fixed steps. The associated
+callback wall times do not distinguish simulation work from scheduling.
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 

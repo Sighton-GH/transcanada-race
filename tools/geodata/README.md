@@ -84,6 +84,14 @@ Calgary road collection with exact endpoint positions. It keeps upstream
 checkpoint locations and locates the 1,075 km station on the airport branch
 instead of the Ottawa-v2 continuation.
 
+In the city topology archive, `officialJunctionEvidence.nodeBindings`
+lists Alberta NRN junction rows that exactly match each road end. An empty
+list means no exact match; the compiler does not snap to a nearby point.
+`blockedPassages` links official passage records to road IDs, including
+the parts of a road that share one NRN identifier. The compiler rejects
+the approach if any of its selected road records has a linked passage.
+See the [repeat-build evidence](../../evidence/recovery-20261207/calgary-town-junctions.json).
+
 The route still follows the Trans-Canada Highway until the Calgary connector.
 Source directions and exact endpoints support a candidate connection, not
 verified turns or vertical alignment. The output does not create road meshes

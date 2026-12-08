@@ -1,4 +1,4 @@
-"""Join West Vancouver road ends to exact official NRN junctions and blocked passages."""
+"""Join municipal road ends to exact official NRN junctions and blocked passages."""
 import argparse
 from collections import Counter, defaultdict
 import gzip
@@ -28,7 +28,7 @@ def point(blob):
     return lon, lat
 
 
-def bind(incidence, junctions, blockages):
+def bind(incidence, junctions, blockages, *, road_layer="NRN_BC_14_0_ROADSEG"):
     positions = {tuple(n["xy"]): i for i, n in enumerate(incidence["nodes"])}
     check(len(positions) == len(incidence["nodes"]), "Duplicate incidence position")
     matches = defaultdict(list)
@@ -40,7 +40,7 @@ def bind(incidence, junctions, blockages):
     by_nid = defaultdict(list)
     for road in incidence["sourceRoads"]:
         layer, nid, _, _ = road["sourceId"].split(":")
-        check(layer == "NRN_BC_14_0_ROADSEG", "Unexpected road layer")
+        check(layer == road_layer and nid, "Unexpected road layer or missing road NID")
         by_nid[nid].append(road["sourceId"])
     barriers = []
     for row, nid, road_nid, kind, accuracy, revision, geometry in blockages:

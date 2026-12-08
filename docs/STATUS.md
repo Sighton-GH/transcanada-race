@@ -18,6 +18,12 @@ and Ottawa-v2 source are preserved.
 Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
 for the two-tile Horseshoe Bay pilot and the national source worklists.
 
+The [Calgary junction build](../evidence/recovery-20261207/calgary-town-junctions.json)
+matches 39,150 of 43,359 distinct road-end positions to official junctions
+and retains 601 blocked-passage records. The two offline builds match byte
+for byte. The approach, checkpoint locations and browser pilot assets are
+unchanged.
+
 The [Calgary terrain build](../evidence/recovery-20261207/calgary-terrain-tools.json)
 uses 105 native raster blocks to generate 1,212 ground patches along
 the candidate route. The edge checker found no mismatches in 1,756
@@ -69,6 +75,10 @@ startup when the adjacent tile returned a 404. The GTX still took about
 22 seconds from the pilot's first draw to scene readiness. The Calgary
 boarding rest check passes synthetic tests; no browser world supplies the
 verified Calgary bay.
+
+The [two-core SwiftShader retest](../evidence/recovery-20261207/swiftshader-constrained-1b71830.json)
+reused the same clean default build. Both driving cases paused after four
+simulation ticks. The runtime checkpoint remains on the development branch.
 
 ## Generated world checkpoint
 

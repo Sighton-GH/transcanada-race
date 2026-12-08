@@ -527,8 +527,9 @@ def main():
             release.mkdir(exist_ok=True)
             result, hit = compile_calgary(
                 manifest, json.loads((national / "manifest.json").read_bytes()), release, cache, args.alberta_nrn,
-                sha((compiler_hash + sha(Path(__file__).with_name("compile_calgary.py").read_bytes())
-                     + sha(Path(__file__).with_name("route_inputs.py").read_bytes())).encode()),
+                sha(encode([compiler_hash, *(sha(Path(__file__).with_name(name).read_bytes()) for name in (
+                    "compile_calgary.py", "bind_town_junctions.py", "route_inputs.py",
+                ))])),
                 cached=cached, atomic_write=atomic_write, pack=pack,
             )
             print(f"Calgary source: {result['approach']['sourceSections']} approach sections, "

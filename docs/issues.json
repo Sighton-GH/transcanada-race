@@ -47,7 +47,8 @@
       "nextAction": "Complete lawful town inventory/polygons/coverage and connect all included public roads to production rendering/collision/streaming.",
       "rootCauseHypothesis": "A West Vancouver source extract exists, but the runtime loads one highway line and no full town navigation network.",
       "evidence": [
-        "docs/AUDIT-2026-12-07.md"
+        "docs/AUDIT-2026-12-07.md",
+        "evidence/recovery-20261207/calgary-town-junctions.json"
       ],
       "ownerWaiver": null,
       "closureChecks": []
@@ -467,6 +468,15 @@
           "actual": "Both two-core software start-of-drive tests paused at 0 m. The rAF wall-clock presentation-age check rejected gaps of 382.5 ms and 372.1 ms.",
           "interpretation": "Most of each measured gap elapsed during the simulation callback. Wall-clock measurements do not distinguish executing physics from thread descheduling or prove a GPU cause.",
           "evidence": "evidence/recovery-20261207/stall-context-two-core.json"
+        },
+        {
+          "observedAt": "2026-12-08T21:40:25Z",
+          "sourceSha": "1b71830fb9a22b2baf74c4fdcef70c479600d322",
+          "sourceWorktreeClean": true,
+          "buildHash": "edf7cc7f5430d81aba593ae7578a48c152732ba6858f92e20841e871c8b38edd",
+          "actual": "On the same build as the standard local passes, two-core SwiftShader paused free drive and campaign after four fixed simulation steps. The recorded presentation-age gaps were 334.0 ms and 330.1 ms.",
+          "interpretation": "The pause predates the movement assertions. Callback wall time is not isolated renderer-thread CPU time. The safety limit and assertions are unchanged.",
+          "evidence": "evidence/recovery-20261207/swiftshader-constrained-1b71830.json"
         }
       ]
     },

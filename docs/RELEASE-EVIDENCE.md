@@ -26,6 +26,10 @@ drive-and-reload gate. The GTX crossed the seam but stopped 2.52 m short
 of the minimum test distance. SwiftShader paused before the seam. The
 release check remains closed; the checkpoint is on the development branch.
 
+The [Calgary junction build](../evidence/recovery-20261207/calgary-town-junctions.json)
+passed 94 geodata tests and produced identical offline outputs with and
+without a warm cache. It adds source evidence, not drivable roads.
+
 ## Two-tile streaming pilot
 
 [Clean `1b71830`](../evidence/recovery-20261207/stream-surfaces-1b71830.json)
@@ -34,6 +38,10 @@ The missing-tile case verified the error and Retry before warmup. The
 successful GTX case still took about 22 seconds from first draw to scene
 readiness; the first pending effect belonged to the sky material. The
 readiness and GPU fence checks remain intact. Earlier failures stay open.
+
+The [same default build on two CPU cores](../evidence/recovery-20261207/swiftshader-constrained-1b71830.json)
+failed both SwiftShader driving cases. The reports preserve startup and
+stall diagnostics separately from the ordinary local passes.
 
 [Startup diagnostics on `3494cbc`](../evidence/recovery-20261207/pilot-startup-3494cbc.json)
 reproduced the opt-in GTX startup failure during Babylon scene readiness,

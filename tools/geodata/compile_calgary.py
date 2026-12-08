@@ -18,6 +18,7 @@ from shapely.geometry import mapping, shape
 from shapely.ops import transform
 from shapely.prepared import prep
 
+from bind_town_junctions import bind as bind_junctions
 from build_town_incidence import build as build_source_incidence
 from package_refined_overlays import ROOT, encode, require, sha
 from route_inputs import GEO
@@ -147,6 +148,26 @@ def approach_blockers(upstream, sections):
     return blockers
 
 
+def official_junctions(db, nodes, roads, source):
+    junction, passage = "NRN_AB_17_0_JUNCTION", "NRN_AB_17_0_BLKPASSAGE"
+    layers = db.execute(
+        "SELECT table_name, geometry_type_name, srs_id, z, m FROM gpkg_geometry_columns "
+        "WHERE column_name='geom' AND table_name IN (?, ?) ORDER BY table_name", (junction, passage),
+    ).fetchall()
+    require([tuple(row) for row in layers] == [(name, "POINT", 4617, 0, 0) for name in (passage, junction)],
+            "Wrong Alberta GeoPackage junction or blockage layer")
+    bindings, blockages = bind_junctions(
+        {"nodes": nodes, "sourceRoads": roads},
+        db.execute("SELECT fid,NID,JUNCTYPE,EXITNBR,ACCURACY,REVDATE,geom "
+                   "FROM NRN_AB_17_0_JUNCTION ORDER BY fid"),
+        db.execute("SELECT fid,NID,ROADNID,BLKPASSTY,ACCURACY,REVDATE,geom "
+                   "FROM NRN_AB_17_0_BLKPASSAGE ORDER BY fid"),
+        road_layer=TABLE,
+    )
+    return {"sourceCRS": "EPSG:4617", "databaseSha256": source["databaseSha256"],
+            "license": source["license"], "nodeBindings": bindings, "blockedPassages": blockages}
+
+
 def release_checkpoints(base, points):
     branch = points[0][2]
     step = base["checkpointSpacingMetres"]
@@ -185,11 +206,10 @@ def build_release_inputs(provenance, route, database):
             r["sourceId"] == upstream["sourceId"] and r["nationalSourceMatches"] for r in roads
         ), "Calgary branch is not bound to the Ottawa-v2 geometry")
         points, sections = station_approach(anchor, features, selection["orderedSourceRows"])
-        by_id = {f["properties"]["sourceId"]: f["properties"]["NID"] for f in features}
-        nids = {by_id[s["sourceId"]] for s in [upstream, *sections]}
-        params = ",".join("?" for _ in nids)
-        require(db.execute(f"SELECT 1 FROM NRN_AB_17_0_BLKPASSAGE WHERE ROADNID IN ({params}) LIMIT 1",
-                           sorted(nids)).fetchone() is None, "A source blocked passage is linked to the approach")
+        junctions = official_junctions(db, nodes, roads, provenance["roads"])
+        approach_ids = {s["sourceId"] for s in [upstream, *sections]}
+        require(not any(approach_ids.intersection(record["sourceRoads"]) for record in junctions["blockedPassages"]),
+                "A source blocked passage is linked to the approach")
     require(next(
         f["properties"]["L_STNAME_C"] for f in features if f["properties"]["sourceId"] == sections[-1]["sourceId"]
     ) == "Airport Road", "Approach does not end on the intended landside road")
@@ -204,7 +224,7 @@ def build_release_inputs(provenance, route, database):
             "boundaryTransformation": conversion, "fullSourcePolygonExtraction": True,
             "roadCollection": {"type": "FeatureCollection", "features": features,
                                "crs": {"type": "name", "properties": {"name": "EPSG:4617"}}},
-            "sourceRoads": roads, "nodes": nodes, "officialJunctionEvidence": None,
+            "sourceRoads": roads, "nodes": nodes, "officialJunctionEvidence": junctions,
             "junctionsVerified": False, "publicAccessVerified": False, "collisionReady": False, "productionReady": False}
     return approach, town
 
@@ -248,13 +268,17 @@ def compile_calgary(base, national, output, cache, database, compiler_hash, *, c
 
     approach_input = write_blob("approach", approach)
     town_input = write_blob("topology", town)
+    junctions = town["officialJunctionEvidence"]
     result = {"schemaVersion": 1, "kind": "offline-first-release-source-manifest",
               "id": "horseshoe-bay-to-calgary-airport-v1",
               "candidateContentSha256": base["candidateContentSha256"], "inputProvenanceSha256": sha(provenance_bytes),
               "highwayPrefix": highway, "highwayEndChainageMetres": branch,
               "highwayWorklistPolicy": "Read referenced worklists only within each listed chainage window.",
               "approach": {**approach_input, "lengthMetres": end - branch, "sourceSections": len(approach["sourceSections"])},
-              "town": {**town_input, "id": town["boundaryId"], "roadCount": len(town["sourceRoads"]), "nodeCount": len(town["nodes"])},
+              "town": {**town_input, "id": town["boundaryId"], "roadCount": len(town["sourceRoads"]),
+                       "nodeCount": len(town["nodes"]),
+                       "nodesWithOfficialJunctions": sum(bool(row["junctions"]) for row in junctions["nodeBindings"]),
+                       "sourceBlockedPassages": len(junctions["blockedPassages"])},
               "sourceLengthMetres": end, "checkpointSpacingMetres": base["checkpointSpacingMetres"],
               "checkpointCoordinateReferenceSystem": "OGC:CRS84",
               "checkpoints": release_checkpoints(base, approach["points"]),

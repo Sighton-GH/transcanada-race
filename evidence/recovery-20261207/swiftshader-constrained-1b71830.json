@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G09", "G16"],
+  "sourceSha": "1b71830fb9a22b2baf74c4fdcef70c479600d322",
+  "buildHash": "edf7cc7f5430d81aba593ae7578a48c152732ba6858f92e20841e871c8b38edd",
+  "scope": "Local two-core diagnostic of the same clean build that passed the standard local suite. Not the hosted runner or a hardware benchmark.",
+  "environment": {
+    "cpu": "Intel Core i7-6700",
+    "cpuAffinity": [0, 1],
+    "renderer": "Chromium 143.0.7499.4, WebGL 2 with ANGLE SwiftShader",
+    "viewport": [1440, 900],
+    "preset": "Minimum",
+    "workers": 1,
+    "retries": 0
+  },
+  "command": "TCR_BROWSER_DIST=\"$verified_dist\" TCR_CHROMIUM_GPU=0 TCR_PREVIEW_PORT=4215 taskset -c 0,1 npm run test:browser -- --project=chromium --grep 'drive, pause|production race grid' tests/browser/game.spec.ts tests/browser/race-grid.spec.ts",
+  "observations": {
+    "browserExit": 1,
+    "passes": 0,
+    "failures": 2,
+    "failureBeforeMovementAssertions": true,
+    "stallCutoffUnchangedMs": 250,
+    "freeDrive": {
+      "simulationSeconds": 0.03333333333333333,
+      "clockSteps": 4,
+      "stallSource": "raf-presentation-age",
+      "gapMs": 334,
+      "simulationCallbackWallMs": 321.1,
+      "traceSha256": "1d8a89d0b5f717dc86db0f28bd68c2e48038547ea45a28d7fd75b4c5a820422f"
+    },
+    "campaign": {
+      "simulationSeconds": 0.03333333333333333,
+      "clockSteps": 4,
+      "stallSource": "raf-presentation-age",
+      "gapMs": 330.1,
+      "simulationCallbackWallMs": 319.9,
+      "traceSha256": "cfd13d673bc32bab86abef8908f3188d8575008350b1b7183a36b5806cbe7317"
+    }
+  },
+  "limitations": "Callback wall time includes preemption and is not thread CPU time or a measured Rapier or GPU duration. Do not infer cause from this result.",
+  "localEvidence": "artifacts/temp/recovery/calgary-constrained-1b71830.wA6Xq4gJ/",
+  "reportSha256": "40995b3ab58174f2f27e0d609aef6347216cbad1f1cc792d75e0c820e4c96958",
+  "logSha256": "0e6d517c41e892e5b8d62fe86ff4d7e39b97759e214d27701977b7533ff72b1b"
+}
