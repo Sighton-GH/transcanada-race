@@ -19,6 +19,11 @@ Hosted SwiftShader failed the two driving cases on that commit, before any
 reload or rival release. Retain the [hosted and local evidence](../evidence/recovery-20261207/world-pilot-retest.json)
 as separate results.
 
+The [next highway window](../evidence/recovery-20261207/opening-seam-elevation.json)
+is source evidence for G02, G03 and G22 only. The compiler now reports
+crossings that a highway-only profile misses. No worklist, LiDAR return
+or candidate elevation has been admitted to the game's road collision.
+
 ## Physical GPU development retest
 
 `0e915cd` passed the real race on hardware but failed it in

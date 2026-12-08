@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "scope": "G02, G03, G22: offline observations and source contacts at the first unbuilt highway seam. Not road-height, collision, or release acceptance.",
+  "sourceCandidate": "ottawa-v2",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "observations": {
+    "path": "evidence/recovery-20261207/opening-seam-hrdem-1m.json.gz",
+    "sha256": "47e0ca31d54afb5f9a1721493a0e8043435eb6b4fe9ae7868f3763a6d8108d23",
+    "contentSha256": "2a624fe9dcdf905ee082f3a7c74b4de92e01c2e93699e58b10f3b1c9b3047c20",
+    "bytes": 207417,
+    "acquiredOn": "2026-12-08",
+    "canonicalWindowMetres": [7750, 9850],
+    "stationCount": 553,
+    "lateralOffsetsMetres": [-10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10],
+    "requestsPerRaster": 6083,
+    "validDTM": 6083,
+    "validDSM": 6083,
+    "rasterReferenceSystem": "EPSG:3979",
+    "nativeResolutionMetres": 1,
+    "verticalDatum": "CGVD2013 orthometric metres",
+    "licence": "https://open.canada.ca/en/open-government-licence-canada",
+    "attribution": "Natural Resources Canada, CanElevation HRDEM Mosaic 1 m. Contains information licensed under the Open Government Licence - Canada.",
+    "sourceMetadata": "The compressed record contains both asset URLs, ETags, file sizes and native block hashes. It contains sampled observations, not the source rasters."
+  },
+  "legacyCutoff": {
+    "packagedRouteSha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+    "packagedLengthMetres": 7913.866240722993,
+    "canonicalChainageMetres": 7913.865871815441,
+    "packagedReconstructedHeightCGVD2013Metres": 144.9093031261753,
+    "nativeCenterlineDTMMetres": 145.8424355670645,
+    "nativeCenterlineDSMMetres": 145.93142010639994,
+    "limitation": "Compare the two source positions and height datums before authoring a join. Neither raster observation is a verified continuation of the packaged road."
+  },
+  "cypressBowlRoad": {
+    "tileId": "canada-0000",
+    "chainageEstimateMetres": 8267.833086314697,
+    "roadSourceId": "NRN_BC_14_0_ROADSEG:f666437ae8124fc6af40c219cab2da17:144790:0",
+    "structureSourceId": "NRN_BC_14_0_ROADSEG:4deb84f8a02040caa6d895c7bc61caa6:133973:0",
+    "structureId": "fde88bf2968311d99c9f000ea65e52d8",
+    "structureType": "Bridge",
+    "municipalSource": "assets/geodata/town-polygon-bc-municipality-121-source.geojson.gz",
+    "municipalSourceSha256": "9af71389076d6ff4fe5fab027e6689af652a8e347c51ae7ab211163ea29a7ac2",
+    "maximumObservedCenterlineDifference": {
+      "chainageMetres": 8262,
+      "dtmCGVD2013Metres": 163.1020941704132,
+      "dsmCGVD2013Metres": 171.672106610486
+    },
+    "limitation": "The high return is consistent with the source crossing; it does not measure the lower highway or the exact bridge clearance. Do not drape the highway onto the DSM or substitute DTM for the missing deck."
+  },
+  "roadSurfaceVerified": false,
+  "collisionReady": false,
+  "productionReady": false,
+  "additionalContinuouslyPlayableMetres": 0
+}

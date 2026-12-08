@@ -1,5 +1,22 @@
 # Development checkpoints
 
+## Native elevation and municipal structure contacts
+
+- Added bounded native LiDAR window acquisition to `sample_road_repairs.py`.
+  The 2.1 km window at the existing end has 6,083 valid observations in
+  each raster. The [source record](../evidence/recovery-20261207/opening-seam-elevation.json)
+  identifies the Cypress Bowl Road crossing and preserves both rasters'
+  observations without adopting their heights as asphalt or deck geometry.
+- The offline world compiler checks the acquired municipal bridge and tunnel
+  lines against the original route legs. It reports 87 bridge contacts
+  across 10 tile worklists, with each of the two intersecting source IDs
+  and the canonical station estimate. It does not infer a junction.
+- All 50 geodata tests passed. On the second build, all 234 national
+  worklists, 21 municipal archives and the pilot mesh reused cached outputs.
+  `diff -qr` found no differences. Adding the pinned Alberta archive still
+  produces the Calgary approach, city roads and 43 checkpoints. The game
+  gained no playable kilometres.
+
 ## Calgary first-release source inputs
 
 - The offline compiler binds a 29-section Alberta NRN approach to the

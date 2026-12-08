@@ -23,6 +23,15 @@ holds 234 Ottawa-v2 worklists, 21 full municipal topology archives and two
 opening meshes totaling 7,913.866 m. The repeat run reused all these outputs.
 No new road is counted as verified or continuously playable by the compiler.
 
+The [first unbuilt seam record](../evidence/recovery-20261207/opening-seam-elevation.json)
+binds the 7,750–9,850 m native elevation window and the Cypress Bowl Road
+bridge near chainage 8,267.8 m. `structure-crossings-build-b/national/manifest.json`
+under `artifacts/temp/recovery/` lists the 21 municipal snapshots the compiler
+checked; its worklists now flag 87 contacts. Use the exact alignments, compare
+the cut-off in one consistent vertical datum, and resolve both lower-road
+and deck heights before building a tile through the crossing. Do not infer
+clearance from the 8.57 m DSM-minus-DTM difference.
+
 To add the Calgary source candidate, follow the [offline Calgary
 instructions](../tools/geodata/README.md#include-calgary-in-the-offline-build-g02-g03-g19-g22-g24).
 The verified local GeoPackage is `artifacts/temp/recovery/NRN_AB_17_0_GPKG_en.gpkg`.

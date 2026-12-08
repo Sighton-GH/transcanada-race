@@ -22,6 +22,13 @@ by source ID and chainage, meaning metres travelled from the route start. An
 interior correction changes that tile's cache key. A shared endpoint correction
 also changes the adjoining tile's seam key.
 
+The worklists also flag where separate NRN bridge and tunnel lines from
+verified municipal road collections touch or cross the highway. These point
+contacts are leads for checking deck and lower-road heights, not verified
+vertical order or permitted turns. The manifest lists which municipal sources
+were checked. Roads outside those sources and overlapping lines need separate
+review.
+
 `towns/manifest.json` lists the output for each official municipality. Each
 `topology-*.json.gz` contains its adopted boundary, complete source road lines,
 their exact endpoint positions, and any exact Ottawa-v2 route matches. West
@@ -147,6 +154,34 @@ The initial shortest candidate misses Ottawa, so the mandatory Capital Run chapt
 Use `--candidate-version ottawa-v2` with `sample_national_elevation.py`, `sample_structure_elevation.py`, `build_road_profiles.py`, `package_national.py` and `audit_packages.py`, in that order. Every result has a versioned path and matching source hash. Structure acquisition reads actual native1m DTM/DSM pixels with persisted block caches, five lateral samples, at most4m longitudinal spacing and source approach anchors. Missing data remain missing. Ground reconstructions, exposed DSM candidates and covered-road portal hypotheses have distinct evidence classes; covered floors remain independently blocked. Build tiles keep these numeric proposals in `reconstructionCandidates`, separate from null verified-road fields.
 
 `build_geographic_anchors.py --candidate-version ottawa-v2` exports all twelve story IDs using real source places, province entries and the actual bridge exit, plus structure markers, settlement candidates and a clearly fictional/unverified finale envelope. `sample_road_repairs.py --candidate-version ottawa-v2` targets measured grade/seam defects with further native source observations; it does not mutate the preceding profile snapshot or automatically certify a repair.
+
+### Acquire LiDAR for one route window
+
+To inspect a specific stretch without rerunning the national sampling, use
+the pinned Python environment and an internet connection. From the repo root:
+
+```bash
+mkdir -p artifacts/temp
+python3 tools/geodata/sample_road_repairs.py --candidate-version ottawa-v2 \
+  --interval 7750 9850 \
+  --cache artifacts/temp/hrdem-window-cache \
+  --output artifacts/temp/opening-seam.json.gz
+```
+
+The bounds are metres along Ottawa-v2. The command reads only the 1 m
+raster blocks it needs and samples across the source line every 4 m or less,
+including the original vertices. The output keeps the terrain model and
+visible surface model in separate columns. It records the source versions
+and never publishes meshes or rewrites the national repair observations.
+Choose a new output filename to repeat the acquisition with the same cache.
+An incomplete read exits nonzero; if a result file is written, it keeps
+the missing elevations as null.
+
+Do not use the visible surface above a crossing as the road below it. The
+[opening seam record](../../evidence/recovery-20261207/opening-seam-elevation.json)
+locates this problem where Cypress Bowl Road crosses the highway.
+
+### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.
 

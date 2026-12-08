@@ -12,6 +12,7 @@ import tempfile
 
 from build_town_incidence import build as build_source_incidence
 from package_refined_overlays import ROOT, encode, require, sha
+from structure_crossings import collect_structures, crossing_blockers
 
 
 PUBLIC = ROOT / "public"
@@ -119,7 +120,7 @@ def seam_status(left, right):
     return issues
 
 
-def build_worklist(tile, left, right):
+def build_worklist(tile, left, right, crossings=()):
     chainages = [row[2] for row in tile["samples"]]
     missing = [row[5] is None for row in tile["samples"]]
     issues = []
@@ -136,6 +137,7 @@ def build_worklist(tile, left, right):
         issues.append(source_span("permitted-turns-unverified", sec))
     issues.extend(seam_status(left, tile) if left else [])
     issues.extend(seam_status(tile, right) if right else [])
+    issues.extend(crossings)
     return {
         "schemaVersion": 1, "kind": "offline-world-tile-worklist",
         "id": tile["id"], "startChainage": tile["startChainage"], "endChainage": tile["endChainage"],
@@ -153,16 +155,23 @@ def source_window(neighbor, end):
     return [neighbor["samples"][i], neighbor["sourceSections"][i]["sourceId"]]
 
 
-def compile_national(manifest, folder, cache, compiler_hash):
+def tile_crossings(crossings, chainages, start, end):
+    # A contact exactly at the shared endpoint blocks both adjacent tiles.
+    return crossings[bisect.bisect_left(chainages, start):bisect.bisect_right(chainages, end)]
+
+
+def compile_national(manifest, folder, cache, compiler_hash, crossings, crossing_inputs):
     descriptors = manifest["tiles"]
+    crossing_stations = [entry["chainageMetres"] for entry in crossings]
     left = None
     current = checked_tile(descriptors[0])
     results, cache_hits = [], 0
     for i, desc in enumerate(descriptors):
         right = checked_tile(descriptors[i + 1]) if i + 1 < len(descriptors) else None
+        contacts = tile_crossings(crossings, crossing_stations, desc["startChainage"], desc["endChainage"])
         issue_bytes, hit = cached(cache, [compiler_hash, desc["contentSha256"],
-                                  source_window(left, True), source_window(right, False)],
-                                  lambda: encode(build_worklist(current, left, right)))
+                                  source_window(left, True), source_window(right, False), contacts],
+                                  lambda: encode(build_worklist(current, left, right, contacts)))
         cache_hits += hit
         digest = sha(issue_bytes)
         path = f"work-{digest}.json"
@@ -174,6 +183,11 @@ def compile_national(manifest, folder, cache, compiler_hash):
         "candidateVersion": "ottawa-v2", "candidateContentSha256": manifest["candidateContentSha256"],
         "canonicalLengthMetres": manifest["canonicalLengthMetres"], "tiles": results,
         "checkpoints": manifest["checkpoints"], "checkpointSpacingMetres": manifest["checkpointSpacingMetres"],
+        "structureCrossings": {
+            "sourceCRS": "EPSG:4617", "observedContactCount": len(crossings), "municipalSources": crossing_inputs,
+            "method": "Point contacts with separate NRN bridge/tunnel lines; source-chord chainage estimate. "
+                      "Not a verified vertical order, road height, permitted turn or complete structure inventory.",
+        },
         "generatedMeshMetres": 0, "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
         "productionReady": False,
     }
@@ -236,6 +250,7 @@ def compile_town_inputs(manifest, folder, cache, compiler_hash):
     route = json.loads(route_raw)
     binding, incidence, binding_digest = read_town_binding()
     towns, cache_hits = [], 0
+    structures = {}
     for entry in inventory["officialBoundaryExtractions"]:
         boundary = boundaries.get(entry["sourceBoundaryId"])
         require(entry["fullSourcePolygonExtraction"] and entry["boundarySource"] == provenance["sourcePath"]
@@ -251,6 +266,7 @@ def compile_town_inputs(manifest, folder, cache, compiler_hash):
         require(sha(raw) == entry["sourceContentSha256"] and len(collection["features"]) == entry["roadCount"]
                 and collection["crs"]["properties"]["name"] == provenance["exportCRS"],
                 f"Invalid municipal extraction or CRS: {entry['id']}")
+        collect_structures(collection, entry["id"], structures)
         is_bound = entry["id"] == WEST_VANCOUVER
 
         def build_town():
@@ -300,7 +316,8 @@ def compile_town_inputs(manifest, folder, cache, compiler_hash):
                 "boundarySourceLicense": provenance["license"],
                 "pendingBoundaries": [t["id"] for t in inventory["townCandidates"] if not t.get("boundaryIds")],
                 "productionReady": False, "policy": "Whole official-polygon source roads; access and collisions not verified"}))
-    return len(towns), cache_hits
+    inputs = [{"boundaryId": town["boundaryId"], "sourceSha256": town["sourceSha256"]} for town in towns]
+    return len(towns), cache_hits, crossing_blockers(route, structures), inputs
 
 
 def verified_public(desc):
@@ -445,6 +462,7 @@ def main():
     compiler_hash = sha(b"".join(path.read_bytes() for path in [
         Path(__file__), Path(__file__).with_name("compile_preview_mesh.mjs"),
         Path(__file__).with_name("package_refined_overlays.py"), Path(__file__).with_name("build_town_incidence.py"),
+        Path(__file__).with_name("structure_crossings.py"),
         Path(__file__).with_name("requirements.txt"), ROOT / "package-lock.json",
         *(ROOT / "src/world" / name for name in ("route.ts", "geodesy.ts", "road-surface.ts", "ground-surface.ts",
                                                 "terrain.ts", "terrain-surface.ts", "surface-sampler.ts", "bounded-bytes.ts")),
@@ -454,14 +472,15 @@ def main():
             and not manifest["fullRouteComplete"] and not manifest["publicRuntimeManifest"], "Wrong source manifest")
     print("Ottawa-v2 remains a source candidate; no artifacts are published.")
     if not args.pilot_only:
-        national = folder / "national"
-        national.mkdir(exist_ok=True)
-        count, hits = compile_national(manifest, national, cache, compiler_hash)
-        print(f"National worklists: {count} tiles, {hits} cache hits, 0 m generated or verified for driving.")
         towns = folder / "towns"
         towns.mkdir(exist_ok=True)
-        count, hits = compile_town_inputs(manifest, towns, cache, compiler_hash)
+        count, hits, crossings, crossing_inputs = compile_town_inputs(manifest, towns, cache, compiler_hash)
         print(f"Municipal topology: {count} whole official-polygon road collections, {hits} cache hits.")
+        national = folder / "national"
+        national.mkdir(exist_ok=True)
+        count, hits = compile_national(manifest, national, cache, compiler_hash, crossings, crossing_inputs)
+        print(f"National worklists: {count} tiles, {hits} cache hits, {len(crossings)} unverified structure contacts "
+              "from the municipal sources, 0 m generated or verified for driving.")
         if args.alberta_nrn:
             from compile_calgary import compile_calgary
 

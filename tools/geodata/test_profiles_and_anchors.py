@@ -4,6 +4,7 @@ from shapely.geometry import Point, shape
 from build_road_profiles import validate_profile_samples, validate_intervals
 from build_geographic_anchors import validate as validate_anchors
 from prepare_mb_boundaries import convert_rings
+from sample_road_repairs import repair_requests
 from structure_requests import ROOT, candidate
 
 class ProfileSafetyTests(unittest.TestCase):
@@ -34,6 +35,21 @@ class SourceAnchorTests(unittest.TestCase):
     def test_relabelling_northern_town_as_capital_fails(self):
         data=copy.deepcopy(self.anchors);data['chapters'][8]['anchor']['basis']['value']='City of Thunder Bay'
         with self.assertRaisesRegex(ValueError,'relabelled'):validate_anchors(data,self.candidate,self.sources)
+
+class NativeWindowTests(unittest.TestCase):
+    def test_preserves_source_vertices_and_both_bounds_with_wide_cross_sections(self):
+        points=[[-123,49,0],[-122.99994,49.00003,5],[-122.99985,49.00007,14]]
+        offsets=[-10,0,10]
+        rows=repair_requests({'points':points},[[1,11]],offsets)
+        centers=[r for r in rows if r[1]==0]
+        self.assertEqual(len(centers),5)
+        for row,station in zip(centers,[1,13/3,5,23/3,11],strict=True):
+            self.assertAlmostEqual(row[0],station,places=10)
+        self.assertAlmostEqual(centers[2][2],points[1][0],places=10)
+        self.assertAlmostEqual(centers[2][3],points[1][1],places=10)
+        for i in range(0,len(rows),3):
+            self.assertEqual([r[1] for r in rows[i:i+3]],offsets)
+            self.assertEqual(len({(r[2],r[3]) for r in rows[i:i+3]}),3)
 
 class ManitobaBoundaryTests(unittest.TestCase):
     def test_native_clockwise_shell_keeps_counterclockwise_hole_empty(self):

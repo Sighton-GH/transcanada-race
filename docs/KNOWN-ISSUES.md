@@ -97,6 +97,13 @@ Actual: The packaged excerpt declares unknown authoritative direction and provis
 
 Required next action: Resolve source topology/vertical confidence and traverse actual generated collision surfaces per segment, structure and seam.
 
+The municipal crossing check found a separate NRN bridge at Cypress Bowl
+Road near Ottawa-v2 chainage 8,267.8 m. The new LiDAR window has DSM returns
+up to 8.57 m above DTM along the highway centreline there. The lower road
+height and deck clearance remain unverified. Reconcile the two alignments
+and heights independently before extending collision past the current end.
+See the [sample and source IDs](../evidence/recovery-20261207/opening-seam-elevation.json).
+
 ## TCR-004 — Civilian traffic model has no runtime rendered or physical actors
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.

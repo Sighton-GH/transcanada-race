@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compile_world import build_worklist, cached, junction_evidence, pilot_samples, seam_status, source_window
+from compile_world import build_worklist, cached, junction_evidence, pilot_samples, seam_status, source_window, tile_crossings
+from structure_crossings import collect_structures, crossing_blockers
 
 
 def tile(start, end, source_id, structure="None", road=None):
@@ -37,6 +38,48 @@ class WorldCompilerTests(unittest.TestCase):
         bridge["samples"][0] = [-120, 53, 50, 20, 0, 11.023]
         self.assertNotEqual(key, source_window(bridge, False))
         self.assertEqual(seam_status(before, bridge)[0]["code"], "road-seam-mismatch")
+
+    def test_off_route_bridge_contact_is_flagged_on_both_sides_of_a_tile_seam(self):
+        route = {
+            "points": [[-123.01, 49, 0], [-123, 49, 730], [-122.99, 49, 1460]],
+            "sourceSections": [
+                dict(sourceId="incoming", startVertex=0, endVertex=1, structureId="None"),
+                dict(sourceId="outgoing", startVertex=1, endVertex=2, structureId="None"),
+            ],
+        }
+        bridge = {
+            "properties": {"sourceId": "cross-road", "STRUCTID": "overpass", "STRUCTTYPE": "Bridge"},
+            "geometry": {"type": "LineString", "coordinates": [[-123, 48.9999], [-123, 49.0001]]},
+        }
+        structures = {}
+        collect_structures({"features": [bridge]}, "west", structures)
+        collect_structures({"features": [bridge]}, "east", structures)
+        rows = crossing_blockers(route, structures)
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual((row["sourceId"], row["structureSourceId"], row["structureId"], row["chainageMetres"]),
+                         ("outgoing", "cross-road", "overpass", 730))
+        self.assertEqual(row["municipalBoundaryIds"], ["east", "west"])
+        for start, end in [(0, 730), (730, 1460)]:
+            contacts = tile_crossings(rows, [730], start, end)
+            work = build_worklist(tile(start, end, "highway", road=42), None, None, contacts)
+            self.assertIn(row, work["blockers"])
+            self.assertFalse(work["collisionReady"])
+        self.assertEqual(tile_crossings(rows, [730], 0, 729), [])
+        # A source correction cannot silently pick one of two conflicting lines.
+        changed = dict(bridge, geometry=dict(bridge["geometry"], coordinates=[[-123, 49], [-123, 49.0002]]))
+        with self.assertRaisesRegex(ValueError, "records disagree: cross-road"):
+            collect_structures({"features": [changed]}, "east", structures)
+
+    def test_shared_canonical_structure_is_not_reported_as_a_second_crossing(self):
+        route = {"points": [[-123.01, 49, 0], [-122.99, 49, 1460]],
+                 "sourceSections": [dict(sourceId="deck-line", startVertex=0, endVertex=1, structureId="deck")]}
+        transverse = {"type": "LineString", "coordinates": [[-123, 48.9999], [-123, 49.0001]]}
+        included = (("deck", "Bridge", transverse), {"town"})
+        separate = (("other", "Tunnel", transverse), {"town"})
+        rows = crossing_blockers(route, {"same-structure": included, "separate-structure": separate})
+        self.assertEqual([row["structureSourceId"] for row in rows], ["separate-structure"])
+        self.assertAlmostEqual(rows[0]["chainageMetres"], 730)
 
     def test_cache_reuses_content_and_rebuilds_corruption(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -30,6 +30,13 @@ Audit GIS-001 found that the initial MRDEM DTM drape removed bridge decks and a 
 
 This is an engineering reconstruction derived from actual source observations; it is not a surveyed bridge profile. It requires geographic visual/collision review and independent road-grade validation. No road horizontal position or route chainage changed in the repair. Source road lane counts are preserved; widths use a documented 3.6 m lane estimate plus 2 m total shoulders. Lane direction is unknown in the first source excerpt and remains an explicit validation gap.
 
+The [opening seam observations](../evidence/recovery-20261207/opening-seam-elevation.json)
+cover Ottawa-v2 chainage 7,750–9,850 m in native 1 m DTM and DSM. At Cypress
+Bowl Road, the NRN bridge line intersects the highway near chainage 8,267.8 m.
+The largest centreline difference between the two rasters is 8.57 m at
+8,262 m. A visible bridge surface is not the highway below. Both returns
+are preserved separately; neither has been adopted as the highway height.
+
 ## Rights and required attribution
 
 Both NRN and elevation catalogues identify **Open Government Licence – Canada**, version 2.0: https://open.canada.ca/en/open-government-licence-canada . Its terms were read at acquisition. The licence allows copying, adaptation and redistribution with attribution; it excludes official insignia, endorsement and third-party rights not licensed by the provider. The game uses no government logos or endorsement claims.

@@ -41,6 +41,14 @@ does not prove permitted turns, public access or collision. Ottawa-v2 keeps
 the original chainage and 25 km checkpoints; unresolved road/deck heights
 remain blockers, not terrain-derived road surfaces.
 
+The compiler now flags 87 point contacts with separate NRN bridge lines
+across 10 highway tiles from the 21 acquired BC municipal collections.
+The [native opening window](../evidence/recovery-20261207/opening-seam-elevation.json)
+locates one of these at Cypress Bowl Road, just beyond the playable end.
+This is a worklist for checking deck and lower-road heights, not completed
+structures or new road meshes. The first-release route length and checkpoints
+are unchanged.
+
 ## Renderer retest
 
 `main` advanced to `89df3ec`. All four standard Chromium scenarios passed
