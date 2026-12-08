@@ -25,6 +25,10 @@ shared edges. A second offline build reused every patch and produced
 byte-identical output. These meshes stay out of the game until they can
 be built and checked with the road and structures. They add no playable
 distance.
+The [source audit](../evidence/recovery-20261207/calgary-source-audit.json)
+reports the next height, turn and seam blockers by source ID and chainage.
+Start with the excerpt-end mismatch and the separate covered-road gap at
+Cypress Bowl; generated terrain resolves neither.
 
 ## Generated world checkpoint
 

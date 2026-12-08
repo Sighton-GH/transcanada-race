@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "scope": "G02/G03/G19/G22/G24 worklist triage; counts are not verified roads or route length",
+  "sourceManifestSha256": "04ad7b0856eab48b2a37e001fa993fd2fe16181a7a572fa518625cacfbfe3d33",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "commands": [
+    "python3 tools/geodata/audit_first_release.py --build artifacts/temp/calgary-terrain-meshes --limit 1",
+    "python3 tools/geodata/audit_first_release.py --build artifacts/temp/calgary-terrain-meshes --from-m 7913.865871815441 --to-m 8500 --limit 2",
+    "python3 tools/geodata/audit_first_release.py --build artifacts/temp/calgary-terrain-meshes --from-m 1066800 --limit 2"
+  ],
+  "fullReportSha256": "fa9c8b039d6d04922a46ac45bd56694b33dc6d6b09d67a3737405d20d3aa11a5",
+  "repeatByteComparisonExitCode": 0,
+  "fullWindow": {
+    "sourceLengthMetres": 1078727.2665299037,
+    "uniqueBlockerRecords": 3396,
+    "recordsByGroup": {
+      "observedRoadDiscrepancy": 1,
+      "permittedTurns": 1618,
+      "roadHeight": 1380,
+      "seams": 71,
+      "structureHeight": 326
+    }
+  },
+  "excerptEndWindow": {
+    "startChainage": 7913.865871815441,
+    "endChainage": 8500,
+    "uniqueBlockerRecords": 9,
+    "firstObservedIssue": "0.9706968738246928 m discrepancy between the excerpt profile and LiDAR evidence at its end; then the 8264-8272 m covered road span has no observed lower surface."
+  },
+  "calgaryBranchWindow": {
+    "startChainage": 1066800,
+    "uniqueBlockerRecords": 93,
+    "firstApproachSeamChainage": 1066853.448304168
+  },
+  "newContinuouslyPlayableMetres": 0
+}

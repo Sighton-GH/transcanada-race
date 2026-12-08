@@ -96,6 +96,9 @@ Expected: Direction, vertical datum, bridge/tunnel/ramp geometry and segment len
 Actual: The packaged excerpt declares unknown authoritative direction and provisional vertical treatment; national structure and seam evidence is incomplete.
 
 Required next action: Resolve source topology/vertical confidence and traverse actual generated collision surfaces per segment, structure and seam.
+The [first-release audit](../tools/geodata/README.md#find-the-next-road-and-structure-blockers)
+puts the nearest blockers for any chainage window in one report. It does not
+replace a survey or close a geometry gate.
 
 The municipal crossing check found a separate NRN bridge at Cypress Bowl
 Road near Ottawa-v2 chainage 8,267.8 m. The new LiDAR window has DSM returns

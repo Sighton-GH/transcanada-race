@@ -91,6 +91,27 @@ or model a real airport interior, airfield or boarding procedure. The
 fictional boarding scene remains to be built. Ottawa-v2 and the later PEI
 coverage are unchanged.
 
+### Find the next road and structure blockers
+
+After compiling with `--alberta-nrn`, run the audit on that output
+directory. This example starts at the exact end of the current excerpt
+and stops just beyond Cypress Bowl Road:
+
+```bash
+python3 tools/geodata/audit_first_release.py \
+  --build artifacts/temp/world-build-calgary \
+  --from-m 7913.865871815441 --to-m 8500
+```
+
+The JSON report lists road heights, structure heights, turn evidence
+and seam blockers nearest the start of the requested window. Each
+record retains the source road ID and the affected distance along the
+route. It excludes the Ottawa-v2 continuation after the Calgary turnoff.
+Omit `--from-m` and `--to-m` to count records for the whole first-release
+candidate; `--limit` caps examples per group, not the counts.
+`terrain.status` indicates whether there is an offline terrain plan or
+mesh manifest. It does not count driveable roads or certify collision.
+
 ### Generate terrain for the Calgary trip (G02, G03, G19, G22)
 
 Use the same Node, Python and Alberta NRN inputs as the Calgary build.
