@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "baseCommit": "9ba3b53804befbb612e9f03bcc3d546afbd4acce",
+  "scope": "Bounded WebGL submission, unchanged-source road rendering partitions and protocol regressions. No new browser/GPU performance claim.",
+  "sourceSha256": {
+    "src/render/frame-queue.ts": "ecf825d55cfb77e8228d8bdb467ab727f70cf3073d226f46c8ef3ad122231cc4",
+    "src/render/renderer.ts": "fe5285d57e9a3ecd4592024b98a98811c32f7e7ffa57d2ca89d0b05467af6d87",
+    "src/render/world.ts": "284032cef1e69ccddc85304785dd8c824e4490da4eb8a0521510d9c875a76a5a",
+    "tests/frame-queue.test.ts": "753327efd5deb47c93bf87fbef11bbfc72ba972bec0f812dda6cdf570f2f88ff"
+  },
+  "verification": {
+    "command": "npm run verify",
+    "exitCode": 0,
+    "testFiles": 32,
+    "tests": 325,
+    "buildHash": "18708d1cc03903a7e3f623449ffcfb5a0c1d130863a68b46daab01025265d280",
+    "buildSourceDirty": true,
+    "rawLog": "evidence/render-queue-verification.log"
+  },
+  "browser": "Pending exact committed candidate on the existing public-repository standard runner; local Chromium download blocked with 403/400 responses.",
+  "openRequirements": 76,
+  "openCriteria": 448,
+  "releaseCertified": false
+}

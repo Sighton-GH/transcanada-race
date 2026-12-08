@@ -1,0 +1,191 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> transcanada-race@0.1.0 verify
+> npm run typecheck && npm run lint && npm test && npm run build && npm run audit:budget && npm run audit:requirements
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> transcanada-race@0.1.0 typecheck
+> tsc --noEmit
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> transcanada-race@0.1.0 lint
+> eslint src tests scripts --no-warn-ignored
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> transcanada-race@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /workspace/scratch/3eeb8319a624/transcanada-render-check
+
+
+ Test Files  32 passed (32)
+      Tests  325 passed (325)
+   Start at  18:24:48
+   Duration  29.61s (tests 92%, import 4%, transform 3%)
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> transcanada-race@0.1.0 build
+> tsc --noEmit && vite build && node scripts/build-manifest.mjs
+
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 862 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                     0.73 kB │ gzip:     0.43 kB
+dist/assets/index-BYuUqFtd.css                                     18.61 kB │ gzip:     5.00 kB
+dist/assets/clearQuad.fragment-CGdkXcN9.js                          0.07 kB │ gzip:     0.09 kB
+dist/assets/clearQuad.vertex-BVB4Twdi.js                            0.07 kB │ gzip:     0.09 kB
+dist/assets/abstractAudioBus-C6nREmxe.js                            0.17 kB │ gzip:     0.16 kB │ map:      0.91 kB
+dist/assets/kernelBlurVaryingDeclaration-DZqtZzLj.js                0.27 kB │ gzip:     0.21 kB │ map:      0.85 kB
+dist/assets/kernelBlurVaryingDeclaration-CImshAxw.js                0.28 kB │ gzip:     0.22 kB │ map:      0.87 kB
+dist/assets/pass.fragment-D4sSHwtE.js                               0.36 kB │ gzip:     0.28 kB │ map:      0.86 kB
+dist/assets/shadowMapFragmentSoftTransparentShadow-BLuEui8c.js      0.44 kB │ gzip:     0.30 kB │ map:      1.03 kB
+dist/assets/fresnelFunction-JNKlZ2Hw.js                             0.44 kB │ gzip:     0.31 kB │ map:      0.99 kB
+dist/assets/shadowMapFragmentSoftTransparentShadow-BZtkR77U.js      0.47 kB │ gzip:     0.31 kB │ map:      1.07 kB
+dist/assets/logDepthDeclaration-neREF37J.js                         0.49 kB │ gzip:     0.32 kB │ map:      1.61 kB
+dist/assets/postprocess.vertex-DOHj46Zl.js                          0.51 kB │ gzip:     0.34 kB │ map:      1.03 kB
+dist/assets/logDepthDeclaration-BfXZz0su.js                         0.51 kB │ gzip:     0.32 kB │ map:      1.65 kB
+dist/assets/decalFragment-By2u8ros.js                               0.52 kB │ gzip:     0.31 kB │ map:      1.08 kB
+dist/assets/rgbdEncode.fragment-B1Nz6iaL.js                         0.56 kB │ gzip:     0.37 kB │ map:      1.35 kB
+dist/assets/rgbdDecode.fragment-vjTzkHjb.js                         0.57 kB │ gzip:     0.38 kB │ map:      1.36 kB
+dist/assets/packingFunctions-BbbOQ1b7.js                            0.57 kB │ gzip:     0.32 kB │ map:      1.11 kB
+dist/assets/depthBoxBlur.fragment-C1pcPnmO.js                       0.58 kB │ gzip:     0.39 kB │ map:      1.11 kB
+dist/assets/packingFunctions-DSyIfcPK.js                            0.61 kB │ gzip:     0.34 kB │ map:      1.16 kB
+dist/assets/postprocess.vertex-DO-z05sT.js                          0.63 kB │ gzip:     0.39 kB │ map:      1.17 kB
+dist/assets/meshUboDeclaration-1O7mUinn.js                          0.70 kB │ gzip:     0.39 kB │ map:      1.81 kB
+dist/assets/rgbdEncode.fragment-ByKb6GT3.js                         0.70 kB │ gzip:     0.41 kB │ map:      1.52 kB
+dist/assets/rgbdDecode.fragment-BV8KeHoD.js                         0.71 kB │ gzip:     0.42 kB │ map:      1.53 kB
+dist/assets/depthBoxBlur.fragment-BLTS3qwL.js                       0.76 kB │ gzip:     0.45 kB │ map:      1.30 kB
+dist/assets/sceneUboDeclaration-2YuzOhnM.js                         0.77 kB │ gzip:     0.40 kB │ map:      1.90 kB
+dist/assets/kernelBlur.vertex-B4udu5nG.js                           0.93 kB │ gzip:     0.49 kB │ map:      2.41 kB
+dist/assets/webAudioMainBus-BSrv3gGc.js                             0.97 kB │ gzip:     0.45 kB │ map:      3.77 kB
+dist/assets/color.fragment-C94SV6yz.js                              0.97 kB │ gzip:     0.46 kB │ map:      2.13 kB
+dist/assets/mesh.vertexData.functions-DTMiYs6A.js                   0.99 kB │ gzip:     0.53 kB │ map:      6.48 kB
+dist/assets/vertexColorMixing-DHQktMEM.js                           1.05 kB │ gzip:     0.47 kB │ map:      2.72 kB
+dist/assets/color.fragment-dTsnrw5z.js                              1.08 kB │ gzip:     0.50 kB │ map:      2.30 kB
+dist/assets/instancesDeclaration-C_Ri2QfH.js                        1.09 kB │ gzip:     0.39 kB │ map:      1.70 kB
+dist/assets/kernelBlur.vertex-Dd2uwmKf.js                           1.10 kB │ gzip:     0.53 kB │ map:      2.62 kB
+dist/assets/fogFragment-BO5o-CtK.js                                 1.12 kB │ gzip:     0.52 kB │ map:      2.24 kB
+dist/assets/clipPlaneFragment-DtFFMWT4.js                           1.22 kB │ gzip:     0.39 kB │ map:      2.43 kB
+dist/assets/fogFragment-CGcTxEq5.js                                 1.25 kB │ gzip:     0.57 kB │ map:      2.39 kB
+dist/assets/defaultUboDeclaration-BK6HJ39G.js                       1.27 kB │ gzip:     0.57 kB │ map:      1.87 kB
+dist/assets/ddsTextureLoader-ImLQbfdE.js                            1.31 kB │ gzip:     0.66 kB │ map:      5.71 kB
+dist/assets/clipPlaneFragment-BwOXNvYb.js                           1.32 kB │ gzip:     0.41 kB │ map:      2.55 kB
+dist/assets/color.vertex-D3nsWv7i.js                                1.50 kB │ gzip:     0.66 kB │ map:      3.50 kB
+dist/assets/color.vertex-DjS6WNfI.js                                1.52 kB │ gzip:     0.67 kB │ map:      3.57 kB
+dist/assets/abstractSoundSource-BZuj3Yzv.js                         1.54 kB │ gzip:     0.53 kB │ map:      4.43 kB
+dist/assets/defaultUboDeclaration-3AA8a-R7.js                       1.63 kB │ gzip:     0.55 kB │ map:      2.24 kB
+dist/assets/vertexColorMixing-57mCPDEM.js                           1.68 kB │ gzip:     0.60 kB │ map:      3.89 kB
+dist/assets/envTextureLoader-BBr0YtyV.js                            1.70 kB │ gzip:     0.68 kB │ map:      6.90 kB
+dist/assets/webAudioBus-DwdudJsT.js                                 2.32 kB │ gzip:     0.77 kB │ map:      7.56 kB
+dist/assets/kernelBlur.fragment-dVxaeB0x.js                         2.35 kB │ gzip:     0.81 kB │ map:      4.66 kB
+dist/assets/webAudioSoundSource-dsQyNAOc.js                         2.37 kB │ gzip:     0.85 kB │ map:      8.06 kB
+dist/assets/hdrTextureLoader-BNeOJVs5.js                            2.42 kB │ gzip:     1.21 kB │ map:     16.14 kB
+dist/assets/iesTextureLoader-BZ1-4B32.js                            2.51 kB │ gzip:     1.11 kB │ map:     11.73 kB
+dist/assets/kernelBlur.fragment-CQTxgQ6p.js                         2.89 kB │ gzip:     0.88 kB │ map:      5.27 kB
+dist/assets/abstractSoundInstance-CcJ--hZs.js                       3.12 kB │ gzip:     0.93 kB │ map:     10.90 kB
+dist/assets/shadowMap.fragment-oB6f0TQh.js                          3.34 kB │ gzip:     1.19 kB │ map:      6.66 kB
+dist/assets/tgaTextureLoader-D6OmrJU2.js                            3.46 kB │ gzip:     1.39 kB │ map:     19.35 kB
+dist/assets/dumpTools.pure-9zlQewhF.js                              3.48 kB │ gzip:     1.70 kB │ map:     17.23 kB
+dist/assets/cubemapToSphericalPolynomial-Bt81QMHe.js                3.63 kB │ gzip:     1.60 kB │ map:     21.26 kB
+dist/assets/shadowMap.fragment-DmkK321m.js                          3.90 kB │ gzip:     1.28 kB │ map:      7.33 kB
+dist/assets/morphTargetsVertex-C_1qcEzj.js                          4.43 kB │ gzip:     1.02 kB │ map:      6.94 kB
+dist/assets/instancesVertex-DGo7Hcw6.js                             4.77 kB │ gzip:     1.12 kB │ map:      6.62 kB
+dist/assets/shadowMap.vertex-DYI8tR4p.js                            4.79 kB │ gzip:     1.56 kB │ map:      9.71 kB
+dist/assets/shadowMap.vertex-CDbpjzuQ.js                            4.93 kB │ gzip:     1.66 kB │ map:     12.56 kB
+dist/assets/clipPlaneVertex-DtH2_IzL.js                             5.16 kB │ gzip:     1.09 kB │ map:      7.58 kB
+dist/assets/morphTargetsVertex-Da6GDw62.js                          6.45 kB │ gzip:     1.19 kB │ map:      9.10 kB
+dist/assets/helperFunctions-DVJg8rvC.js                             6.62 kB │ gzip:     2.24 kB │ map:      7.34 kB
+dist/assets/dds.pure-BjXrcZ9B.js                                    6.87 kB │ gzip:     2.53 kB │ map:     38.10 kB
+dist/assets/helperFunctions-synjvR3W.js                             6.97 kB │ gzip:     2.36 kB │ map:      7.74 kB
+dist/assets/logDepthVertex-VzYxXiTm.js                              7.93 kB │ gzip:     2.02 kB │ map:     15.44 kB
+dist/assets/default.vertex-DvB0TpFy.js                              7.98 kB │ gzip:     2.26 kB │ map:     14.42 kB
+dist/assets/basisTextureLoader-DLXvj59i.js                          8.08 kB │ gzip:     3.16 kB │ map:     40.18 kB
+dist/assets/webAudioStreamingSound-B8xt0Ez5.js                      8.34 kB │ gzip:     2.42 kB │ map:     29.51 kB
+dist/assets/webAudioBaseSubGraph-Bff-2lV8.js                        8.52 kB │ gzip:     2.15 kB │ map:     35.64 kB
+dist/assets/clipPlaneVertex-D3sJJzez.js                             8.87 kB │ gzip:     1.83 kB │ map:     13.07 kB
+dist/assets/default.vertex-CpFuQIMr.js                              9.39 kB │ gzip:     2.42 kB │ map:     15.53 kB
+dist/assets/webAudioStaticSound-CkKCpqfC.js                         9.43 kB │ gzip:     2.59 kB │ map:     34.62 kB
+dist/assets/exrTextureLoader-B91ZXkXi.js                           13.04 kB │ gzip:     4.80 kB │ map:     96.97 kB
+dist/assets/spatialWebAudio-BedFFY4P.js                            14.14 kB │ gzip:     3.24 kB │ map:     50.36 kB
+dist/assets/pbr.vertex-BfqzqF6M.js                                 14.53 kB │ gzip:     3.09 kB │ map:     20.26 kB
+dist/assets/pbrBRDFFunctions-BgCxMSMi.js                           14.78 kB │ gzip:     5.02 kB │ map:     16.82 kB
+dist/assets/pbrBRDFFunctions-Bf5qYtAQ.js                           16.53 kB │ gzip:     5.20 kB │ map:     18.59 kB
+dist/assets/ktxTextureLoader-DDOMigwR.js                           16.76 kB │ gzip:     4.92 kB │ map:     68.20 kB
+dist/assets/pbr.vertex-BUb-eJh2.js                                 17.35 kB │ gzip:     3.65 kB │ map:     23.68 kB
+dist/assets/logDepthVertex-BhWyBYBO.js                             23.71 kB │ gzip:     3.96 kB │ map:     31.89 kB
+dist/assets/default.fragment-DS1Rle3c.js                           25.26 kB │ gzip:     5.97 kB │ map:     33.63 kB
+dist/assets/default.fragment-nG8nS6Pc.js                           25.99 kB │ gzip:     5.81 kB │ map:     33.89 kB
+dist/assets/oitFragment-Cwi8dTRv.js                                85.79 kB │ gzip:    17.34 kB │ map:    100.93 kB
+dist/assets/oitFragment-DwzyRsfE.js                                92.53 kB │ gzip:    17.47 kB │ map:    106.46 kB
+dist/assets/pbr.fragment-BuKW4QCC.js                              142.55 kB │ gzip:    27.49 kB │ map:    179.75 kB
+dist/assets/pbr.fragment-C1G5y0Kr.js                              144.84 kB │ gzip:    27.17 kB │ map:    182.16 kB
+dist/assets/webgpuEngine-JoNdC-hu.js                              294.90 kB │ gzip:    75.33 kB │ map:  1,135.06 kB
+dist/assets/index-CskSawV0.js                                   6,213.76 kB │ gzip: 2,160.40 kB │ map: 12,835.34 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 700 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.46s
+{
+  "sourceSha": "9ba3b53804befbb612e9f03bcc3d546afbd4acce",
+  "dirty": true,
+  "buildHash": "18708d1cc03903a7e3f623449ffcfb5a0c1d130863a68b46daab01025265d280",
+  "files": 199,
+  "bytes": 35230088
+}
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> transcanada-race@0.1.0 audit:budget
+> node scripts/check-deploy-budget.mjs
+
+{
+  "status": "PASS",
+  "scope": "Static artifact budget and integrity only; not cloud deployment or full-route acceptance",
+  "files": 200,
+  "totalBytes": 35264741,
+  "largest": [
+    {
+      "path": "dist/assets/index-CskSawV0.js.map",
+      "bytes": 12835343
+    },
+    {
+      "path": "dist/assets/index-CskSawV0.js",
+      "bytes": 6213761
+    },
+    {
+      "path": "dist/world/terrain-f50ec39598f67158.json",
+      "bytes": 2935576
+    },
+    {
+      "path": "dist/world/terrain-856e19dce6dcc1ce.json",
+      "bytes": 1929515
+    }
+  ],
+  "buildHash": "18708d1cc03903a7e3f623449ffcfb5a0c1d130863a68b46daab01025265d280",
+  "issues": []
+}
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> transcanada-race@0.1.0 audit:requirements
+> node scripts/check-requirements.mjs
+
+{
+  "status": "PASS",
+  "scope": "register structure and evidence integrity only; no gameplay certification",
+  "candidateSha": null,
+  "evidenceCommitSha": "9ba3b53804befbb612e9f03bcc3d546afbd4acce",
+  "evidenceWorktreeClean": false,
+  "openRequirements": 76,
+  "openCriteria": 448,
+  "verdict": "PRE-RELEASE",
+  "errors": []
+}

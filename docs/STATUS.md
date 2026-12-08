@@ -2,7 +2,7 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
-Execution interruption recovery: the original scratch workspace disappeared after an environment disconnect. Remote main `0245976730c7755139833f3c8ab524a0f2a804f0` was restored by a fresh clone. Later unpublished work is being reconstructed and retested; missing raw hashes/results are not being fabricated. See `WORKSPACE-RECOVERY-2026-12-07.md` for the preservation boundary and remaining inventory. The first recovery checkpoint repairs a real Babylon audio-camera startup failure and replaces the incorrect Chromium `finish()` completion assumption with signaled asynchronous WebGL fences. Clean browser re-execution is required.
+Execution interruption recovery: automated workspace maintenance removed the local checkout twice. Confirmed GitHub source and source-data checkpoints survived; later code is being recovered from retained patches and saved as small commits. Lost raw artifacts and hashes are not fabricated. The current completed browser evidence is for `acb3a7a533a32ad528b49fdd56bc8a88889b0fcf`: 318 unit tests and two browser scenarios pass, while driving still fails after a 383.4 ms rendering interruption. See `RENDERING-QUEUE-AUDIT.md` and `evidence/ci-run-47946939164-summary.json`. A new bounded-submission/road-culling checkpoint has passed 325 local tests; its exact committed browser run is still required.
 
 Baseline: `9035e0a74a4df889b7c7cb55e21af67fff559926`, main, 7 December 2026.
 All root instructions and all 26 files under `docs/prompt-pack` read in full before implementation.
