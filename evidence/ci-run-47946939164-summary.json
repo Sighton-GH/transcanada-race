@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "sourceCommit": "acb3a7a533a32ad528b49fdd56bc8a88889b0fcf",
+  "runUrl": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47946939164",
+  "jobId": 147074759671,
+  "conclusion": "failure",
+  "releaseCertified": false,
+  "verification": {
+    "unitTestFiles": 31,
+    "unitTests": 318,
+    "unitStatus": "passed",
+    "browserPassed": 2,
+    "browserFailed": 1
+  },
+  "driving": {
+    "errorCount": 0,
+    "clockTicks": 66,
+    "elapsedS": 0.55,
+    "initialDistanceM": 0.01699780257153845,
+    "assertedMinimumDistanceM": 1.0169978025715385,
+    "observedDistanceM": 0.01699780257153845,
+    "stallElapsedMs": 383.39999999999964,
+    "unchangedSafetyPauseThresholdMs": 250
+  },
+  "profile": {
+    "schema": 2,
+    "environment": "GitHub-hosted Ubuntu Chromium SwiftShader software WebGL2; not a hardware performance acceptance measurement",
+    "resolution": [
+      864,
+      540
+    ],
+    "menuBaselineCompletedMs": [
+      232.5,
+      260.5,
+      260.7
+    ],
+    "chaseBaselineCompletedMs": [
+      183.6,
+      263.1,
+      256.9
+    ],
+    "method": "Real WebGL2 fence; zero-timeout clientWaitSync with task yields. Completed time includes driver, event-loop and polling delays. Three samples per variant; individual layer deltas are not additive."
+  },
+  "evidenceFile": "ci-run-47946939164-job-147074759671.log",
+  "exportedFiles": [
+    {
+      "path": "dist/build-manifest.json",
+      "bytes": 34654,
+      "sha256": "c7070c279392563825f46e9c01e3ff8d613a48817578cba1b8d12c9a43ab30f4"
+    },
+    {
+      "path": "test-results/.last-run.json",
+      "bytes": 96,
+      "sha256": "5cfed27dcd15ed6ae99a19f569aed1a5532cba1364e29a69fbc4de4896995de4"
+    },
+    {
+      "path": "test-results/browser-report.json",
+      "bytes": 832887,
+      "sha256": "d862e64f5facd3f5381ae6919d68581bbf70ab08507a1f73de3fc456a1542726"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg",
+      "bytes": 61054,
+      "sha256": "45feea7ec0caf465434dde3ed1fe4301060d3451649031c4a66ad9554b3c0dfe"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md",
+      "bytes": 1776,
+      "sha256": "ec23e8d75b3b202cd1f192b1c4c336102aa13de95ea4149bfdc5517ba231186b"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png",
+      "bytes": 129799,
+      "sha256": "227e1ae95d0928c89059c7cdbb88bc4f840ef0d12dd4f0ca053614ae27af4dfa"
+    },
+    {
+      "path": "test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/06-restored-render.jpg",
+      "bytes": 125484,
+      "sha256": "b628ee32b0e5ef800db51134f488c0b0af5f6547ecc6bf1979cbb6a3215ba18e"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg",
+      "bytes": 129329,
+      "sha256": "7024ff07443bcae3e0d6a784d13e293466f4e28907ae2db20874a0b240518632"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg",
+      "bytes": 88909,
+      "sha256": "a0aebfb5d265d56d2cba3f2cf8ec1889e04b3b3a20178712d36f9a616a85bbdc"
+    }
+  ],
+  "limitations": [
+    "Recorded payload SHA-256 values are the CI exporter values; this preservation step has not independently recomputed them.",
+    "Driving failure prevents photo/replay/save/reload portions of that test from being certified.",
+    "Cinematic photorealism, all hardware tiers, route-wide gameplay and all 32 release gates remain unverified."
+  ]
+}
