@@ -125,6 +125,7 @@ describe('persistent rivals and fair pursuit', () => {
   });
   it('rank uses authoritative progress and actual finish order, not car speed', () => {
     const state = createCampaign(options); state.validatedProgressM = 600;
+    state.rivals[0]!.status = 'racing'; state.rivals[1]!.status = 'racing';
     state.rivals[0]!.progressM = 800; state.rivals[1]!.progressM = 400; state.rivals[1]!.speedMps = 200;
     expect(getStandings(state).slice(0, 2).map(r => r.id)).toEqual([state.rivals[0]!.id, 'player']);
     state.rivals[2]!.finishTimeS = 2; state.rivals[2]!.status = 'finished';

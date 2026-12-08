@@ -133,16 +133,24 @@ export function restoreCheckpoint(snapshot: CampaignState, retries: number): Cam
   return restored;
 }
 export interface Standing { id: string; name: string; carId: string; progressM: number; status: string; finishTimeS: number | null }
+function compareStandingIds(a: string, b: string): number { return a < b ? -1 : a > b ? 1 : 0; }
+function standingGroup(row: Standing): number {
+  if (row.finishTimeS !== null) return 0;
+  if (row.status === 'failed' || row.status === 'restart-required') return 3;
+  if (row.status === 'queued') return 2;
+  return 1;
+}
 export function getStandings(state: CampaignState): Standing[] {
   const rows: Standing[] = [
     { id: 'player', name: 'You', carId: state.carId, progressM: state.validatedProgressM, status: state.status, finishTimeS: state.finishTimeS },
     ...state.rivals.map(r => ({ id: r.id, name: r.name, carId: r.carId, progressM: r.progressM, status: r.status, finishTimeS: r.finishTimeS })),
   ];
+  const releaseS = new Map(state.rivals.map(r => [r.id, r.releaseS]));
   return rows.sort((a, b) => {
-    if (a.finishTimeS !== null && b.finishTimeS !== null) return a.finishTimeS - b.finishTimeS || a.id.localeCompare(b.id);
-    if (a.finishTimeS !== null) return -1;
-    if (b.finishTimeS !== null) return 1;
-    if ((a.status === 'failed') !== (b.status === 'failed')) return a.status === 'failed' ? 1 : -1;
-    return b.progressM - a.progressM || a.id.localeCompare(b.id);
+    const group = standingGroup(a) - standingGroup(b);
+    if (group !== 0) return group;
+    if (a.finishTimeS !== null && b.finishTimeS !== null) return a.finishTimeS - b.finishTimeS || compareStandingIds(a.id, b.id);
+    if (a.status === 'queued' && b.status === 'queued') return (releaseS.get(a.id) ?? 0) - (releaseS.get(b.id) ?? 0) || compareStandingIds(a.id, b.id);
+    return b.progressM - a.progressM || compareStandingIds(a.id, b.id);
   });
 }
