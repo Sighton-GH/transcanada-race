@@ -120,7 +120,7 @@ export class GameRenderer {
  get cameraMode(){return this.mode;}
  setReplayFrame(frame:ReplayFrame|null){this.replayFrame=frame;}
  /** Compile the actual view before starting its authoritative clock. Shader stalls must not consume race time. */
- warmup(restoredActorBudget?:RestoredVisualBudget){
+ warmup(restoredActorBudget?:RestoredVisualBudget,startupMark?:(phase:string)=>void){
   if(this.warmupTask)return this.warmupTask;
   const signal=this.preparationAbort.signal;if(this.disposed||signal.aborted)return Promise.reject(new Error('Renderer preparation was cancelled.'));
   this.warming=true;
@@ -128,11 +128,12 @@ export class GameRenderer {
   let cancel:()=>void=()=>undefined;
   const cancelled=new Promise<never>((_resolve,reject)=>{cancel=()=>reject(signal.reason??new Error('Renderer preparation was cancelled.'));signal.addEventListener('abort',cancel,{once:true});});
   const preparing=Promise.resolve().then(async()=>{
-   assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await this.scene.whenReadyAsync(true);assertLive();await this.prewarmActors();assertLive();
+   assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);this.drawFrame();startupMark?.('warmup:first-draw');await this.scene.whenReadyAsync(true);assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
+   startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
    // actually signals. Chromium's finish() is only a flush, not this barrier.
-   if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl,assertLive);this.frameQueue?.clear();}
+   if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl,assertLive);startupMark?.('warmup:fence-ready');this.frameQueue?.clear();}
   });
   const task=Promise.race([preparing,cancelled]).finally(()=>{signal.removeEventListener('abort',cancel);if(this.warmupTask===task){this.warming=false;this.warmupTask=null;}});this.warmupTask=task;return task;
  }

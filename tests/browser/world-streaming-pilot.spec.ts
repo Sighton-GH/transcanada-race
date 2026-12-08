@@ -16,8 +16,22 @@ async function profilePilotReload(page:Page,info:TestInfo){
  };
 }
 
+async function attachPilotStartup(page:Page,info:TestInfo,name:string){
+ const observed=await page.evaluate(()=>{
+  const marks=performance.getEntriesByType('mark').filter(mark=>mark.name.startsWith('tcr-pilot-startup:'))
+   .map(({name,startTime})=>({name:name.slice('tcr-pilot-startup:'.length),atMs:startTime}));
+  const resources=(performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+   .filter(entry=>new URL(entry.name).pathname.startsWith('/world/stream-pilot/'))
+   .map(entry=>({path:new URL(entry.name).pathname,startMs:entry.startTime,responseEndMs:entry.responseEnd,bytes:entry.encodedBodySize}));
+  return {marks,resources};
+ });
+ if(observed.marks.length)await info.attach(name,{body:JSON.stringify(observed),contentType:'application/json'});
+ return observed.marks;
+}
+
 test.afterEach(async({page},info)=>{
  if(info.status===info.expectedStatus)return;
+ await attachPilotStartup(page,info,'pilot-startup-at-failure');
  const observed=await page.evaluate(()=>window.__tcr?{
   diagnostics:window.__tcr.diagnostics(),vehicle:window.__tcr.driveTelemetry(),
  }:null);
@@ -36,6 +50,15 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
  const readyToDrive=()=>expect.poll(()=>page.evaluate(()=>(window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>).readyToDrive)).toBe(true);
  const snapshot=()=>page.evaluate(()=>window.__tcr.snapshot());
  await ready(page,'Minimum','/?diagnostics&stream-pilot');
+ const startup=await attachPilotStartup(page,info,'pilot-startup');
+ const phases=startup.map(mark=>mark.name);
+ expect(phases[0]).toBe('begin');
+ expect(phases.at(-1)).toBe('ready');
+ expect(phases.indexOf('coverage:begin')).toBeGreaterThan(0);
+ expect(phases.indexOf('coverage:end')).toBeGreaterThan(phases.indexOf('coverage:begin'));
+ expect(phases.indexOf('warmup:begin')).toBeGreaterThan(phases.indexOf('coverage:end'));
+ expect(phases.indexOf('warmup:fence-ready')).toBeGreaterThan(phases.indexOf('warmup:begin'));
+ expect(phases.indexOf('warmup:fence-ready')).toBeLessThan(phases.indexOf('warmup:end'));
  const start=await getPilot();
  expect(start).not.toBeNull();
  expect(start!.ids).toEqual(['horseshoe-pilot-00','horseshoe-pilot-01']);
@@ -113,6 +136,7 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
   expect(resumed.vehicle.paused).toBe(false);
   expect(resumed.vehicle.groundedWheels).toBeGreaterThanOrEqual(3);
   expect((resumed.diagnostics as ReturnType<TransCanadaGame['diagnostics']>).stalls).toBe(0);
+  await attachPilotStartup(page,info,'pilot-startup-after-reload');
   await info.attach('pilot-resumed-state',{body:JSON.stringify(resumed),contentType:'application/json'});
   expect(errors).toEqual([]);
  }finally{

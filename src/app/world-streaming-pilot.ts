@@ -147,7 +147,7 @@ export class WorldStreamingPilot {
     readonly seamM: number,
   ) { this.renderer = renderer; }
 
-  static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal): Promise<WorldStreamingPilot> {
+  static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void): Promise<WorldStreamingPilot> {
     assertActive(signal);
     let coordinator: NationalStreamingCoordinator | null = null;
     const abortStartup = () => {
@@ -160,6 +160,7 @@ export class WorldStreamingPilot {
       validatePilotManifest(manifestValue, route, routeHash, terrainHash);
       const manifest = parseNationalManifest(manifestValue);
       if (manifest.kind !== 'development-national-world-manifest') throw new Error('Streaming pilot manifest kind changed during validation');
+      startupMark?.('pilot-manifest-ready');
       const descriptors = new Map(manifest.tiles.map(tile => [tile.id, tile]));
       const committedSurfaces: PilotSurfaceLease[] = [];
       const meshOrigins = new Map<string, Geodetic>();
@@ -169,7 +170,9 @@ export class WorldStreamingPilot {
           assertActive(context.signal);
           const descriptor = descriptors.get(tile.id);
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
+          startupMark?.(`tile:${tile.id}:mesh:begin`);
           const leases = prepareSurfaces(tile, context.frame, route);
+          startupMark?.(`tile:${tile.id}:mesh:end`);
           assertActive(signal);
           assertActive(context.signal);
           const residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
@@ -193,6 +196,7 @@ export class WorldStreamingPilot {
               if (commitAttempted) throw new Error(`Streaming pilot stage commit attempted twice: ${tile.id}`);
               commitAttempted = true;
               for (const lease of leases) {
+                startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.addSurface(lease.mesh);
                 lease.collision = collider;
                 cleanups.push(() => {
@@ -200,6 +204,8 @@ export class WorldStreamingPilot {
                   physics.removeSurface(lease.collision);
                   lease.collision = null;
                 });
+                startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
+                startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
                 const disposeVisual = renderer.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs);
                 lease.visualDispose = disposeVisual;
                 cleanups.push(() => {
@@ -207,6 +213,7 @@ export class WorldStreamingPilot {
                   lease.visualDispose();
                   lease.visualDispose = null;
                 });
+                startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
               }
               committedSurfaces.push(...leases);
               meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
@@ -234,10 +241,12 @@ export class WorldStreamingPilot {
       };
       assertActive(signal);
       coordinator = new NationalStreamingCoordinator(manifest, options);
+      startupMark?.('coverage:begin');
       const readiness = await coordinator.prepareCoverage({ chainage: 0, velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 6 });
       assertActive(signal);
       if (!readiness.ready) throw new Error(`Streaming pilot collision coverage is not ready; missing=${readiness.missingCollisionIds.join(',') || 'none'} blockers=${Object.entries(readiness.blockers).map(([id, reasons]) => `${id}:${reasons.join('|')}`).join(',') || 'none'}`);
       if (committedSurfaces.length !== SURFACE_KINDS.length * 2) throw new Error('Streaming pilot did not install every payload surface');
+      startupMark?.('coverage:end');
       return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), renderer, manifest.tiles[0]!.endChainage);
     } catch (error) {
       signal.removeEventListener('abort', abortStartup);
