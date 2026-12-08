@@ -8,6 +8,7 @@ import {AudioSceneBuilder,vehicleAudioVelocity,vehicleSound,replayVehicleSound,r
 import {selectSpatialSources} from '../audio/spatial';
 import type {AudioListenerPose,SpatialAudioScene} from '../audio/spatial';
 import {FixedClock} from './timing';
+import type {StallSource} from './timing';
 import {InputController} from './input';
 import {defaultSettings,loadSettings,saveSettings,validateSettings,DEFAULT_BINDINGS} from './settings';
 import type {Action,Settings} from './settings';
@@ -27,6 +28,7 @@ import {BrowserSaveStore,encodeSave,decodeSave,validateSnapshot} from '../storag
 import type {GameSnapshot} from '../storage';
 type Mode='menu'|'driving'|'paused'|'photo'|'replay';
 type FrameTrace={atMs:number;rafIntervalMs:number;mode:Mode;clockMs:number;updateMs:number;audioMs:number;drawMs:number;hudMs:number;totalMs:number};
+type StallContext={lastRafMs:number|null;lastSeenMs:number|null;simulationCallbackMs:number;submission:ReturnType<GameRenderer['frameSubmissionDiagnostics']>};
 const RELEASE_ID='development-v0.1';
 /** Manual progress and recovery checkpoints are distinct, including after export/reload. */
 export function withoutRecovery(snapshot:GameSnapshot<VehicleState>):GameSnapshot<VehicleState>{
@@ -66,7 +68,7 @@ export class TransCanadaGame {
  private checkpoint:GameSnapshot<VehicleState>|null=null;private saved:GameSnapshot<VehicleState>|null=null;private recorder!:ReplayRecorder;private replay:ReplayData|null=null;private replayTime=0;private replayPlaying=false;
  private replayVisualCarId:string|null=null;
  private routeMetadata!:RouteMetadata;private lastImpact=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;
- private lifecycle=0;private transitionBusy=false;private profileBusy=false;private fatal=false;private rendererNeedsRecovery=false;private drivingCamera:'chase'|'cockpit'='chase';private pauseReason='Your journey is paused.';private simulationTimer:number|null=null;private pendingSimulationCpuMs=0;private stallFrameTrace:FrameTrace[]|null=null;private cameraTransitionBusy=false;private lastPresentationRafMs:number|null=null;private lastPresentationSeenMs:number|null=null;
+ private lifecycle=0;private transitionBusy=false;private profileBusy=false;private fatal=false;private rendererNeedsRecovery=false;private drivingCamera:'chase'|'cockpit'='chase';private pauseReason='Your journey is paused.';private simulationTimer:number|null=null;private pendingSimulationCpuMs=0;private stallFrameTrace:FrameTrace[]|null=null;private stallContext:StallContext|null=null;private cameraTransitionBusy=false;private lastPresentationRafMs:number|null=null;private lastPresentationSeenMs:number|null=null;
  private readonly abort=new AbortController();private metrics:number[]=[];private errorCount=0;private savedApi:Settings['api'];
  private readonly diagnosticEnabled=new URLSearchParams(location.search).has('diagnostics');private frameTrace:FrameTrace[]=[];
  constructor(){
@@ -185,14 +187,14 @@ export class TransCanadaGame {
   this.replay=data;this.mode='replay';this.ui.setMode('replay');this.renderer.setCamera('replay');this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;
   this.replayTime=data.frames[0]!.timeS;this.ui.replay(this.replayTime,data.frames.at(-1)!.timeS,this.replayTime);this.renderReplay(0);return true;
  }
- private simulationInterrupted(){this.stallFrameTrace=this.frameTrace.slice(-32);this.pause('The simulation was interrupted. Your car and the race clock are paused.');}
+ private simulationInterrupted(){this.stallFrameTrace=this.frameTrace.slice(-32);if(this.diagnosticEnabled)this.stallContext={lastRafMs:this.lastPresentationRafMs,lastSeenMs:this.lastPresentationSeenMs,simulationCallbackMs:this.pendingSimulationCpuMs,submission:this.renderer.frameSubmissionDiagnostics()};this.pause('The simulation was interrupted. Your car and the race clock are paused.');}
  private startSimulation(){
-  this.stopSimulation();this.stallFrameTrace=null;this.clock.resume();const started=performance.now();this.clock.advance(started);this.lastPresentationRafMs=null;this.lastPresentationSeenMs=started;if(this.diagnosticEnabled)this.pendingSimulationCpuMs+=performance.now()-started;
+  this.stopSimulation();this.stallFrameTrace=null;this.stallContext=null;this.clock.resume();const started=performance.now();this.clock.advance(started);this.lastPresentationRafMs=null;this.lastPresentationSeenMs=started;if(this.diagnosticEnabled)this.pendingSimulationCpuMs+=performance.now()-started;
   this.simulationTimer=window.setInterval(()=>{
    const callbackStarted=this.diagnosticEnabled?performance.now():0;
    try{
     if(!this.presentationLive())return;
-    const nowMs=performance.now();if(!this.presentationSeenFresh(nowMs))return;
+    const nowMs=performance.now();if(!this.presentationSeenFresh(nowMs,'timer-presentation-age'))return;
     this.clock.advance(nowMs);
    }catch(error){this.fail(error);}
    finally{if(this.diagnosticEnabled)this.pendingSimulationCpuMs+=performance.now()-callbackStarted;}
@@ -200,19 +202,19 @@ export class TransCanadaGame {
  }
  private stopSimulation(){if(this.simulationTimer!==null){window.clearInterval(this.simulationTimer);this.simulationTimer=null;}this.lastPresentationRafMs=null;this.lastPresentationSeenMs=null;this.clock.pause();}
  private presentationLive(){return this.running&&this.ready&&this.mode==='driving'&&!this.clock.paused&&!this.campaign.paused&&!this.profileBusy;}
- private presentationSeenFresh(nowMs:number){
+ private presentationSeenFresh(nowMs:number,source:Extract<StallSource,'timer-presentation-age'|'raf-presentation-age'>){
   if(!this.presentationLive()||this.lastPresentationSeenMs===null)return false;
   const elapsed=nowMs-this.lastPresentationSeenMs;
-  if(elapsed<0||elapsed>250){this.clock.reportStall(this.lastPresentationSeenMs,nowMs);return false;}
+  if(elapsed<0||elapsed>250){this.clock.reportStall(this.lastPresentationSeenMs,nowMs,source);return false;}
   return true;
  }
  private presentationObserved(rafMs:number){
   if(!this.presentationLive()||this.lastPresentationSeenMs===null)return false;
   if(this.lastPresentationRafMs!==null){
    const elapsed=rafMs-this.lastPresentationRafMs;
-   if(elapsed<0||elapsed>250){this.clock.reportStall(this.lastPresentationRafMs,rafMs);return false;}
+   if(elapsed<0||elapsed>250){this.clock.reportStall(this.lastPresentationRafMs,rafMs,'raf-interval');return false;}
   }
-  const seenMs=performance.now();if(!this.presentationSeenFresh(seenMs))return false;
+  const seenMs=performance.now();if(!this.presentationSeenFresh(seenMs,'raf-presentation-age'))return false;
   this.lastPresentationRafMs=rafMs;this.lastPresentationSeenMs=seenMs;return true;
  }
  private lostFocus(){if(this.mode==='driving')this.pause('Paused when the game lost focus.');else if(this.mode==='replay'&&this.replayPlaying){this.lifecycle++;this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));this.ui.toast('Replay paused when the game lost focus.');}}
@@ -346,6 +348,6 @@ export class TransCanadaGame {
   try{return await this.renderer.profile(check);}finally{this.profileBusy=false;this.lastFrame=0;this.lastRender=0;}
  }
  private canProfileRendering(){return this.ready&&!this.transitionBusy&&!this.profileBusy&&['menu','paused'].includes(this.mode)&&this.clock.paused&&this.campaign.paused;}
- diagnostics(){const frames=[...this.metrics].sort((a,b)=>a-b),percentile=(p:number)=>frames.length?frames[Math.min(frames.length-1,Math.floor(frames.length*p))]:null;const streamingPilot=this.streamingPilot?{...this.streamingPilot.diagnostics(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350).chainage),originShifts:this.streamingOriginShifts,collisionOrigin:vector(this.physics.origin)}:null;return {release:RELEASE_ID,mode:this.mode==='driving'&&this.campaign.paused?'resuming':this.mode,readyToDrive:this.mode==='driving'&&!this.campaign.paused&&!this.clock.paused,canProfileRendering:this.canProfileRendering(),frameTrace:this.stallFrameTrace?[...this.stallFrameTrace]:[...this.frameTrace],errors:this.errorCount,clockSteps:this.clock.totalSteps,stalls:this.clock.stalls,lastStall:this.clock.lastStall,simulationSeconds:this.campaign.elapsedS,routeMetres:this.route.length,fullRoute:this.route.fullRouteComplete,worldHash:this.manifest.route.sha256,frameMs:{samples:frames.length,median:percentile(.5),p95:percentile(.95),p99:percentile(.99)},render:this.renderer?.diagnostics(),audioNodes:this.audio.nodeCount,audio:this.audio.diagnostics(),lastSaveS:this.lastAutoSaveS,physicsPosition:vector(this.vehicle.position),rivals:this.campaign.rivals.length,traffic:this.campaign.traffic.agents.length,streamingPilot};}
+ diagnostics(){const frames=[...this.metrics].sort((a,b)=>a-b),percentile=(p:number)=>frames.length?frames[Math.min(frames.length-1,Math.floor(frames.length*p))]:null;const streamingPilot=this.streamingPilot?{...this.streamingPilot.diagnostics(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350).chainage),originShifts:this.streamingOriginShifts,collisionOrigin:vector(this.physics.origin)}:null;return {release:RELEASE_ID,mode:this.mode==='driving'&&this.campaign.paused?'resuming':this.mode,readyToDrive:this.mode==='driving'&&!this.campaign.paused&&!this.clock.paused,canProfileRendering:this.canProfileRendering(),frameTrace:this.stallFrameTrace?[...this.stallFrameTrace]:[...this.frameTrace],errors:this.errorCount,clockSteps:this.clock.totalSteps,stalls:this.clock.stalls,lastStall:this.clock.lastStall,stallContext:this.stallContext,simulationSeconds:this.campaign.elapsedS,routeMetres:this.route.length,fullRoute:this.route.fullRouteComplete,worldHash:this.manifest.route.sha256,frameMs:{samples:frames.length,median:percentile(.5),p95:percentile(.95),p99:percentile(.99)},render:this.renderer?.diagnostics(),audioNodes:this.audio.nodeCount,audio:this.audio.diagnostics(),lastSaveS:this.lastAutoSaveS,physicsPosition:vector(this.vehicle.position),rivals:this.campaign.rivals.length,traffic:this.campaign.traffic.agents.length,streamingPilot};}
  async dispose(){this.lifecycle++;this.running=false;cancelAnimationFrame(this.frame);this.abort.abort();this.input.dispose();this.stopSimulation();await this.audio.dispose();this.store.close();this.worldActors?.reset();this.physicalAgents?.clear(this.campaign.rivals);this.streamingPilot?.dispose();this.physics?.dispose();this.renderer?.dispose();this.ui.dispose();}
 }

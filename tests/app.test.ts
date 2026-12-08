@@ -8,7 +8,7 @@ describe('real-time fixed simulation',()=>{
   });
   it('pauses on suspension and cannot produce a catch-up teleport',()=>{let steps=0,stalls=0;const c=new FixedClock(()=>steps++,()=>stalls++);c.resume();c.advance(0);c.advance(16);c.advance(60000);expect(c.paused).toBe(true);expect(stalls).toBe(1);const before=steps;c.resume();c.advance(60001);expect(steps).toBe(before);c.advance(60017);expect(steps-before).toBe(1);});
   it('does not advance while paused',()=>{const c=new FixedClock(()=>{throw new Error('advanced');});c.advance(0);c.advance(10000);expect(c.totalSteps).toBe(0);});
-  it('records the exact offending clock interval independently of rendered-frame metrics',()=>{const c=new FixedClock(()=>undefined);c.resume();c.advance(100);c.advance(116);c.advance(467);expect(c.lastStall).toEqual({elapsedMs:351,previousMs:116,nowMs:467});expect(c.paused).toBe(true);expect(c.totalSteps).toBe(1);});
+  it('records the exact offending clock interval independently of rendered-frame metrics',()=>{const c=new FixedClock(()=>undefined);c.resume();c.advance(100);c.advance(116);c.advance(467);expect(c.lastStall).toEqual({elapsedMs:351,previousMs:116,nowMs:467,source:'simulation-clock'});expect(c.paused).toBe(true);expect(c.totalSteps).toBe(1);});
 });
 describe('independent settings',()=>{
   it('rejects NaN, unknown version and duplicate controls',()=>{expect(validateSettings({version:7,master:0}).master).toBe(defaultSettings().master);expect(validateSettings({version:1,fov:NaN}).fov).toBe(65);const s=defaultSettings();s.bindings.brake=s.bindings.throttle;expect(validateSettings(s).bindings.brake).toBe('KeyS');});

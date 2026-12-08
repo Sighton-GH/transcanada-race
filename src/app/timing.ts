@@ -1,4 +1,5 @@
 /** Fixed SI timestep. A suspension is a pause, never a giant physics step. */
+export type StallSource = 'simulation-clock' | 'timer-presentation-age' | 'raf-presentation-age' | 'raf-interval';
 export class FixedClock {
   readonly stepSeconds = 1 / 120;
   private lastMs: number | null = null;
@@ -6,13 +7,13 @@ export class FixedClock {
   paused = true;
   totalSteps = 0;
   stalls = 0;
-  lastStall: { elapsedMs: number; previousMs: number; nowMs: number } | null = null;
+  lastStall: { elapsedMs: number; previousMs: number; nowMs: number; source: StallSource } | null = null;
   constructor(private readonly step: (dt: number) => void, private readonly onStall: () => void = () => {}) {}
   resume() { this.paused = false; this.lastMs = null; this.accumulator = 0; }
   pause() { this.paused = true; this.lastMs = null; this.accumulator = 0; }
-  reportStall(previousMs: number, nowMs: number): void {
+  reportStall(previousMs: number, nowMs: number, source: StallSource = 'simulation-clock'): void {
     if (this.paused) return;
-    this.lastStall = { elapsedMs: nowMs - previousMs, previousMs, nowMs };
+    this.lastStall = { elapsedMs: nowMs - previousMs, previousMs, nowMs, source };
     this.stalls++;
     this.pause();
     this.onStall();
