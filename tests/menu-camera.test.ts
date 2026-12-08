@@ -5,18 +5,26 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { GameRenderer, type CameraMode } from '../src/render/renderer';
 import { MENU_CAMERA, menuCameraArcRadians, solveMenuCameraPose } from '../src/render/menu-camera';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import { createVehicleState, VEHICLES } from '../src/vehicles';
+import { WorldRoute } from '../src/world/route';
+import { readFileSync } from 'node:fs';
 
 const fixtures: { scene: Scene; engine: NullEngine }[] = [];
 function vector(input: { x: number; y: number; z: number }) { return new Vector3(input.x, input.y, input.z); }
 function headingFrame(heading: number) {
   return { forward: new Vector3(Math.sin(heading), 0, Math.cos(heading)), right: new Vector3(Math.cos(heading), 0, -Math.sin(heading)) };
+}
+function projectPixelFraction(point: Vector3, eye: Vector3, target: Vector3) {
+  const view = Matrix.LookAtLH(eye, target, Vector3.Up());
+  const projection = Matrix.PerspectiveFovLH(.8, 1440 / 900, .1, 20000);
+  const clip = Vector3.TransformCoordinates(point, view.multiply(projection));
+  return { x: (clip.x + 1) / 2, y: (1 - clip.y) / 2, depth: clip.z };
 }
 function rendererFixture(reducedMotion: boolean) {
   const engine = new NullEngine({ renderWidth: 64, renderHeight: 64, textureSize: 64, deterministicLockstep: true, lockstepMaxSteps: 4 });
@@ -80,6 +88,52 @@ describe('menu editorial camera geometry (G23; no geography or GPU-pixel claim)'
     expect(pose.beta).toBeGreaterThan(1.25); expect(pose.beta).toBeLessThan(1.5);
   });
 
+  it('frames every production start corner at reduced-motion start and both arc extremes', () => {
+    const manifest = JSON.parse(readFileSync('public/world/route-manifest.json', 'utf8')) as { route: { url: string } };
+    const route = new WorldRoute(JSON.parse(readFileSync('public' + manifest.route.url, 'utf8')));
+    const start = route.sample(0), roadAhead = route.sample(MENU_CAMERA.roadLookaheadM), car = VEHICLES[0]!;
+    const playerRightOffset = Math.min(2.2, start.width * .23);
+    const vehiclePosition = {
+      x: start.x + Math.cos(start.heading) * playerRightOffset,
+      y: start.y + .12 + car.cogHeightM,
+      z: start.z - Math.sin(start.heading) * playerRightOffset,
+    };
+    const centre = vector(vehiclePosition), { forward, right } = headingFrame(start.heading);
+    const groundY = vehiclePosition.y - car.cogHeightM, roofY = groundY + car.heightM;
+    const corners: Vector3[] = [];
+    for (const y of [groundY, roofY]) for (const longitudinal of [-car.lengthM / 2, car.lengthM / 2]) for (const lateral of [-car.widthM / 2, car.widthM / 2]) {
+      const point = centre.add(forward.scale(longitudinal)).add(right.scale(lateral)); point.y = y;
+      corners.push(point);
+    }
+    expect(corners).toHaveLength(8);
+    const extremes = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minDepth: Infinity };
+    for (const arcRadians of [0, -MENU_CAMERA.arcHalfAngleRadians, MENU_CAMERA.arcHalfAngleRadians]) {
+      const pose = solveMenuCameraPose({ vehiclePosition, heading: start.heading, roadAhead, arcRadians });
+      const projected = corners.map(corner => projectPixelFraction(corner, pose.position, pose.target));
+      extremes.minX = Math.min(extremes.minX, ...projected.map(pixel => pixel.x));
+      extremes.maxX = Math.max(extremes.maxX, ...projected.map(pixel => pixel.x));
+      extremes.minY = Math.min(extremes.minY, ...projected.map(pixel => pixel.y));
+      extremes.maxY = Math.max(extremes.maxY, ...projected.map(pixel => pixel.y));
+      extremes.minDepth = Math.min(extremes.minDepth, ...projected.map(pixel => pixel.depth));
+    }
+    expect(extremes.minDepth).toBeGreaterThan(0);
+    expect(extremes.minX).toBeGreaterThanOrEqual(.05);
+    expect(extremes.maxX).toBeLessThanOrEqual(.94);
+    expect(extremes.minY).toBeGreaterThanOrEqual(.05);
+    expect(extremes.maxY).toBeLessThanOrEqual(.87);
+  });
+
+  it('keeps alpha continuous when the camera offset crosses the negative X atan2 wrap', () => {
+    const vehiclePosition = { x: 0, y: .5, z: 0 }, heading = .73, arcRadians = .04;
+    const initial = solveMenuCameraPose({ vehiclePosition, heading, roadAhead: { x: 0, y: 0, z: 0 }, arcRadians });
+    const before = solveMenuCameraPose({ vehiclePosition, heading, roadAhead: { x: initial.position.x + 5, y: 0, z: initial.position.z - .01 }, arcRadians });
+    const after = solveMenuCameraPose({ vehiclePosition, heading, roadAhead: { x: initial.position.x + 5, y: 0, z: initial.position.z + .01 }, arcRadians });
+    expect(before.position.subtract(before.target).z).toBeGreaterThan(0);
+    expect(after.position.subtract(after.target).z).toBeLessThan(0);
+    expect(before.position.subtract(before.target).x).toBeLessThan(0);
+    expect(Math.abs(before.alpha - after.alpha)).toBeLessThan(.01);
+  });
+
   it('converts the solved target, height and radius to the same actual ArcRotateCamera position', () => {
     const engine = new NullEngine(); const scene = new Scene(engine); fixtures.push({ scene, engine });
     const vehiclePosition = { x: 2, y: .6, z: 0 }, roadAhead = { x: 0, y: .2, z: MENU_CAMERA.roadLookaheadM };
@@ -102,8 +156,9 @@ describe('menu editorial camera geometry (G23; no geography or GPU-pixel claim)'
     for (const timeS of [0, 8, 100]) expect(menuCameraArcRadians(timeS, true)).toBe(0);
     const baseInput = { vehiclePosition: { x: 2, y: .6, z: 0 }, heading: 0, roadAhead: { x: 0, y: 0, z: MENU_CAMERA.roadLookaheadM } };
     const base = solveMenuCameraPose({ ...baseInput, arcRadians: 0 }), swung = solveMenuCameraPose({ ...baseInput, arcRadians: MENU_CAMERA.arcHalfAngleRadians });
+    const horizontalOrbitDistance = Math.hypot(MENU_CAMERA.rearDistanceM, MENU_CAMERA.sideDistanceM);
     expect(Vector3.Distance(base.position, swung.position)).toBeGreaterThan(.2);
-    expect(Vector3.Distance(base.position, swung.position)).toBeLessThan(1.2);
+    expect(Vector3.Distance(base.position, swung.position)).toBeLessThan(horizontalOrbitDistance * MENU_CAMERA.arcHalfAngleRadians + 1e-9);
   });
 });
 
