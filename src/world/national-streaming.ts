@@ -88,6 +88,7 @@ type StageOwnership = 'none' | 'stage' | 'installed' | 'transferred' | 'retained
 interface StageRecord {
   resident: Resident;
   reservation: PendingReservation;
+  discard?: () => void;
   stage?: NationalStagedTile;
   committed?: NationalInstalledTile;
   ownership: StageOwnership;
@@ -258,13 +259,13 @@ export class NationalStreamingCoordinator {
   }
   private cleanupStageRecord(record: StageRecord): unknown[] {
     let cleanup: (() => void) | undefined, label = '';
-    const committed = record.committed, stage = record.stage;
+    const committed = record.committed;
     if (record.ownership === 'installed' && committed) {
       label = `national collision rollback disposal for ${record.resident.descriptor.id}`;
       cleanup = () => committed.dispose();
-    } else if (record.ownership === 'stage' && stage) {
+    } else if (record.ownership === 'stage' && record.discard) {
       label = `national collision stage discard for ${record.resident.descriptor.id}`;
-      cleanup = () => stage.discard();
+      cleanup = record.discard;
     } else {
       if (record.ownership === 'none') record.ownership = 'released';
       if (record.ownership === 'released') this.reservations.delete(record.reservation);
@@ -305,15 +306,29 @@ export class NationalStreamingCoordinator {
         this.reservations.add(reservation);
         const record: StageRecord = { resident, reservation, ownership: 'none' };
         records.push(record);
-        const stage = await this.options.installer.prepare(resident.data, { frame: this.currentFrame, generation, signal, maximumResidentBytes: this.maximumInstalledBytesPerTile });
-        if (!stage || (typeof stage !== 'object' && typeof stage !== 'function')) throw new Error('Invalid staged national collision allocation');
-        record.stage = stage;
-        if (typeof stage.discard !== 'function') {
+        const staged = await this.options.installer.prepare(resident.data, { frame: this.currentFrame, generation, signal, maximumResidentBytes: this.maximumInstalledBytesPerTile });
+        if (!staged || (typeof staged !== 'object' && typeof staged !== 'function')) throw new Error('Invalid staged national collision allocation');
+        const receiver = staged, id = resident.descriptor.id;
+        let discard: () => void;
+        try {
+          discard = this.runSyncCallback(`national collision stage capture for ${id}`, () => {
+            const cleanup = receiver.discard;
+            if (typeof cleanup !== 'function') throw new Error('Invalid staged national collision allocation without callable discard');
+            return { discard: () => Reflect.apply(cleanup, receiver, []) };
+          }).discard;
+        } catch {
           record.ownership = 'retained';
           throw this.poison('Invalid staged national collision allocation without callable discard; collision state is unavailable');
         }
+        record.discard = discard;
         record.ownership = 'stage';
-        if (typeof stage.commit !== 'function' || !this.validAllocation(stage, resident.descriptor)) throw new Error('Invalid staged national collision allocation');
+        const stage = this.runSyncCallback(`national collision stage metadata for ${id}`, () => {
+          const commit = receiver.commit, tileId = receiver.tileId, sourceContentSha256 = receiver.sourceContentSha256, residentBytes = receiver.residentBytes;
+          if (typeof commit !== 'function') throw new Error('Invalid staged national collision allocation');
+          return Object.freeze({ tileId, sourceContentSha256, residentBytes, commit: () => Reflect.apply(commit, receiver, []) as NationalInstalledTile, discard });
+        });
+        record.stage = stage;
+        if (!this.validAllocation(stage, resident.descriptor)) throw new Error('Invalid staged national collision allocation');
         reservation.installationBytes = stage.residentBytes;
         this.assertCurrent(generation, signal);
       }
@@ -322,14 +337,20 @@ export class NationalStreamingCoordinator {
   }
   private commitBatch(records: readonly StageRecord[], generation: number, signal: AbortSignal): void {
     try {
-      this.assertCurrent(generation, signal);
       for (const record of records) {
-        if (!record.stage) throw new Error('Invalid staged national collision allocation');
-        const stage = record.stage;
-        const committed = this.runSyncCallback(`national collision commit for ${record.resident.descriptor.id}`, () => stage.commit());
-        record.committed = committed;
         this.assertCurrent(generation, signal);
-        if (!this.validAllocation(committed, record.resident.descriptor) || typeof committed.dispose !== 'function' || committed.residentBytes !== stage.residentBytes) throw new Error('Invalid committed national collision allocation');
+        const stage = record.stage;
+        if (!stage || typeof stage.commit !== 'function') throw new Error('Invalid staged national collision allocation');
+        const rawCommitted = this.runSyncCallback(`national collision commit for ${record.resident.descriptor.id}`, () => stage.commit());
+        this.assertCurrent(generation, signal);
+        const committed = this.runSyncCallback(`national collision installed capture for ${record.resident.descriptor.id}`, () => {
+          if (!rawCommitted || (typeof rawCommitted !== 'object' && typeof rawCommitted !== 'function')) throw new Error('Invalid committed national collision allocation');
+          const receiver = rawCommitted, dispose = receiver.dispose, tileId = receiver.tileId, sourceContentSha256 = receiver.sourceContentSha256, residentBytes = receiver.residentBytes;
+          if (typeof dispose !== 'function') throw new Error('Invalid committed national collision allocation');
+          return Object.freeze({ tileId, sourceContentSha256, residentBytes, dispose: () => Reflect.apply(dispose, receiver, []) });
+        });
+        if (!this.validAllocation(committed, record.resident.descriptor) || committed.residentBytes !== stage.residentBytes) throw new Error('Invalid committed national collision allocation');
+        record.committed = committed;
         record.ownership = 'installed';
       }
       this.assertCurrent(generation, signal);
@@ -388,16 +409,26 @@ export class NationalStreamingCoordinator {
     const oldFrame = this.currentFrame, newFrame = new LocalFrame(origin), transform = oldFrame.transformTo(newFrame);
     this.invalidatePending();
     this.rebasing = true;
-    let transaction: NationalRebaseTransaction | undefined;
+    let rollback: (() => void) | undefined;
     try {
-      transaction = this.runSyncCallback('national frame preparation', () => adapter.prepare(transform, { oldFrame, newFrame, installed: [...this.residents.values()].flatMap(value => value.installed ? [value.installed] : []) }));
-      if (!transaction || typeof transaction.commit !== 'function' || typeof transaction.rollback !== 'function') throw new Error('Invalid national frame transaction');
-      this.runSyncCallback('national frame commit', () => transaction!.commit());
+      const rawTransaction = this.runSyncCallback('national frame preparation', () => adapter.prepare(transform, { oldFrame, newFrame, installed: [...this.residents.values()].flatMap(value => value.installed ? [value.installed] : []) }));
+      if (!rawTransaction || (typeof rawTransaction !== 'object' && typeof rawTransaction !== 'function')) throw new Error('Invalid national frame transaction');
+      const rollbackCapture = this.runSyncCallback('national frame rollback capture', () => {
+        const rollback = rawTransaction.rollback;
+        if (typeof rollback !== 'function') throw new Error('Invalid national frame transaction');
+        return { rollback: () => Reflect.apply(rollback, rawTransaction, []) };
+      });
+      rollback = rollbackCapture.rollback;
+      this.runSyncCallback('national frame commit', () => {
+        const commit = rawTransaction.commit;
+        if (typeof commit !== 'function') throw new Error('Invalid national frame transaction');
+        return Reflect.apply(commit, rawTransaction, []);
+      });
       this.currentFrame = newFrame;
       return transform;
     } catch (error) {
-      if (transaction && typeof transaction.rollback === 'function') {
-        try { this.runSyncCallback('national frame rollback', () => transaction!.rollback()); } catch (rollbackError) {
+      if (rollback) {
+        try { this.runSyncCallback('national frame rollback', rollback); } catch (rollbackError) {
           if (!this.fatalError) this.fatalError = 'National frame rollback failed; collision state is unavailable';
           throw new AggregateError([error, rollbackError], this.fatalError);
         }
@@ -433,6 +464,7 @@ export class NationalStreamingCoordinator {
   }
   dispose(): void {
     this.assertMutationAllowed('dispose the national coordinator');
+    if (this.rebasing) throw new Error('Cannot dispose during a national frame transaction');
     this.closed = true;
     this.clear();
   }

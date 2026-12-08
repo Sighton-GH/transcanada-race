@@ -150,14 +150,20 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     manager.clear(); expect(installed.size).toBe(0); expect(manager.residentTileCount).toBe(0);
   });
   it('discards an obsolete stage and never commits it after clear/rebase generation cancellation', async () => {
-    const f = fixture(), gate = deferred<NationalStagedTile>(), events: string[] = [];
-    const prepare = vi.fn(() => gate.promise), manager = coordinator(f, { installer: { prepare } });
-    const loading = manager.prepareCoverage(demand()); const rejected = expect(loading).rejects.toThrow(/cancelled/);
-    await vi.waitFor(() => expect(prepare).toHaveBeenCalledOnce());
-    manager.clear();
-    gate.resolve(await testInstaller(f, new Set(), events).prepare(f.tiles[0]!, { frame: manager.frame, generation: 1, signal: new AbortController().signal, maximumResidentBytes: 1024 }));
-    await rejected;
-    expect(events).toEqual(['prepare:synthetic-0', 'discard:synthetic-0']); expect(manager.accountedSourceBytes).toBe(0); expect(manager.accountedInstalledBytes).toBe(0); expect(manager.pendingOperationCount).toBe(0);
+    for (const mode of ['clear', 'rebase'] as const) {
+      const f = fixture(), gate = deferred<NationalStagedTile>(), events: string[] = [];
+      const prepare = vi.fn(() => gate.promise), manager = coordinator(f, { installer: { prepare } });
+      const loading = manager.prepareCoverage(demand()); const rejected = expect(loading).rejects.toThrow(/cancelled/);
+      await vi.waitFor(() => expect(prepare).toHaveBeenCalledOnce());
+      if (mode === 'clear') manager.clear();
+      else manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit() {}, rollback() {} }) });
+      gate.resolve(await testInstaller(f, new Set(), events).prepare(f.tiles[0]!, { frame: manager.frame, generation: 1, signal: new AbortController().signal, maximumResidentBytes: 1024 }));
+      await rejected;
+      expect(events).toEqual(['prepare:synthetic-0', 'discard:synthetic-0']);
+      if (mode === 'clear') expect(manager.accountedSourceBytes).toBe(0);
+      else expect(manager.accountedSourceBytes).toBeGreaterThan(0);
+      expect(manager.accountedInstalledBytes).toBe(0); expect(manager.pendingOperationCount).toBe(0);
+    }
   });
   it('releases a delayed network response after disposal without resurrecting cached data', async () => {
     const f = fixture(), gate = deferred<Response>(), fetcher = vi.fn(() => gate.promise) as unknown as typeof fetch;
@@ -380,6 +386,77 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     await vi.waitFor(() => expect(nestedCoverageError).toBeInstanceOf(Error));
     expect(nestedCoverageFulfilled).toBe(false); expect(nestedRebaseError).toBeInstanceOf(Error); expect(String((nestedRebaseError as Error).message)).toMatch(/transaction/); expect(String((nestedCoverageError as Error).message)).toMatch(/transaction/);
     expect(events).toContain('discard:synthetic-0'); expect(events).not.toContain('commit:synthetic-0'); expect([...installed]).toEqual(['synthetic-1', 'synthetic-2']);
+  });
+  it('blocks committed lease accessor reentry before the second tile commit', async () => {
+    const f = fixture(), installed = new Set<string>(), events: string[] = [], backing = testInstaller(f, installed, events);
+    const installer: NationalInstaller = { prepare: async (tile, context) => {
+      const stage = await backing.prepare(tile, context);
+      if (tile.id !== 'synthetic-0') return stage;
+      const descriptor = f.descriptors.find(d => d.id === tile.id)!;
+      return { ...stage,
+        commit: () => {
+          events.push('commit:' + tile.id); installed.add(tile.id);
+          return {
+            get tileId() { manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit() {}, rollback() {} }) }); return tile.id; },
+            sourceContentSha256: descriptor.contentSha256,
+            residentBytes: 128,
+            dispose: () => { events.push('dispose:' + tile.id); installed.delete(tile.id); },
+          };
+        },
+      };
+    } };
+    const manager = coordinator(f, { installer });
+    const frame = manager.frame;
+    await expect(manager.prepareCoverage(demand(990))).rejects.toThrow(/transaction/);
+    expect(events).toEqual(['prepare:synthetic-0', 'prepare:synthetic-1', 'commit:synthetic-0', 'discard:synthetic-1', 'discard:synthetic-0']);
+    expect(installed.size).toBe(0); expect(manager.installedTileCount).toBe(0); expect(manager.accountedInstalledBytes).toBe(0); expect(manager.pendingOperationCount).toBe(0); expect(manager.frame).toBe(frame);
+  });
+  it('blocks reentrant disposal from a transaction commit getter without latching closed', async () => {
+    const f = fixture(), manager = coordinator(f); await manager.prepareCoverage(demand());
+    let disposeError: unknown, commits = 0, rollbacks = 0;
+    const transaction = {
+      get commit() {
+        try { manager.dispose(); } catch (error) { disposeError = error; }
+        return () => { commits++; };
+      },
+      rollback() { rollbacks++; },
+    };
+    expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => transaction })).not.toThrow();
+    expect(disposeError).toBeInstanceOf(Error); expect(String((disposeError as Error).message)).toMatch(/synchronous national collision transaction/);
+    expect(commits).toBe(1); expect(rollbacks).toBe(0); expect(manager.canAdvance(demand())).toBe(true);
+  });
+  it('discards a real old-frame stage exactly once after a successful rebase while retaining prior collision', async () => {
+    const f = fixture(), installed = new Set<string>(), events: string[] = [], backing = testInstaller(f, installed, events);
+    const gate = deferred<NationalStagedTile>(), started = deferred<Parameters<NationalInstaller['prepare']>[1]>();
+    const installer: NationalInstaller = { prepare: (tile, context) => {
+      if (tile.id !== 'synthetic-1') return backing.prepare(tile, context);
+      started.resolve(context); return gate.promise;
+    } };
+    const manager = coordinator(f, { installer });
+    expect((await manager.prepareCoverage(demand())).ready).toBe(true);
+    const previousFrame = manager.frame;
+    const pending = manager.prepareCoverage(demand(1490));
+    const cancelled = expect(pending).rejects.toThrow(/cancelled/);
+    const oldContext = await started.promise;
+    manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit() {}, rollback() {} }) });
+    expect(manager.frame).not.toBe(previousFrame);
+    gate.resolve(await backing.prepare(f.tiles[1]!, oldContext));
+    await cancelled;
+    expect(events.filter(event => event === 'discard:synthetic-1')).toHaveLength(1);
+    expect(events).not.toContain('commit:synthetic-1');
+    expect([...installed]).toEqual(['synthetic-0']); expect(manager.installedIds).toEqual(['synthetic-0']); expect(manager.accountedInstalledBytes).toBe(128); expect(manager.pendingOperationCount).toBe(0); expect(manager.canAdvance(demand())).toBe(true);
+  });
+  it('re-reads metadata when one stage object is reused after clear', async () => {
+    const f = fixture(), descriptor = f.descriptors[0]!;
+    const stage: NationalStagedTile = {
+      tileId: 'synthetic-0', sourceContentSha256: descriptor.contentSha256, residentBytes: 128,
+      commit: () => ({ tileId: stage.tileId, sourceContentSha256: stage.sourceContentSha256, residentBytes: stage.residentBytes, dispose: () => undefined }),
+      discard: () => undefined,
+    };
+    const manager = coordinator(f, { installer: { prepare: async () => stage } });
+    expect((await manager.prepareCoverage(demand())).ready).toBe(true); expect(manager.accountedInstalledBytes).toBe(128);
+    manager.clear(); expect(manager.accountedInstalledBytes).toBe(0); stage.residentBytes = 256;
+    expect((await manager.prepareCoverage(demand())).ready).toBe(true); expect(manager.accountedInstalledBytes).toBe(256);
   });
   it('installs actual Rapier triangles and rebases their rigid bodies with a moving body without altering resources', async () => {
     await RAPIER.init();
