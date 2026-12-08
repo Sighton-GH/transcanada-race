@@ -27,8 +27,9 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
  expect(start!.currentTileId).toBe(start!.ids[0]);
  expect(start!.seamM).toBeGreaterThan(0);
  expect(start!.originShifts).toBe(0);
- expect(requests.filter(p=>p.endsWith('.json.gz'))).toHaveLength(2);
- expect(new Set(requests.filter(p=>p.endsWith('.json.gz'))).size).toBe(2);
+ const tileRequests=requests.filter(p=>p.endsWith('.bin'));
+ expect(tileRequests).toHaveLength(2);
+ expect(new Set(tileRequests).size).toBe(2);
  await page.getByRole('button',{name:/Start driving/}).click();
  await page.locator('#start-mode').selectOption('campaign');
  await page.getByRole('button',{name:/Begin the drive/}).click();

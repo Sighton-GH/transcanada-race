@@ -37,7 +37,7 @@ interface PilotSurfaceAccounting {
 
 const PILOT_MANIFEST_URL = '/world/stream-pilot/manifest.json';
 const MAXIMUM_PILOT_MANIFEST_BYTES = 64 * 1024;
-const PILOT_TILE_PATH = /^world\/stream-pilot\/tile-[a-f0-9]{64}\.json\.gz$/;
+const PILOT_TILE_PATH = /^world\/stream-pilot\/tile-[a-f0-9]{64}\.bin$/;
 const SURFACE_KINDS: readonly PilotSurfaceKind[] = ['road', 'terrain', 'shoulder'];
 /** Conservative bookkeeping inputs, not a heap measurement or performance claim. */
 const ACCOUNTING_COLLISION_BVH_BYTES_PER_TRIANGLE = 128;
@@ -104,7 +104,7 @@ function validatePilotManifest(value: unknown, route: WorldRoute, routeHash: str
   if (!Array.isArray(manifest.tiles) || manifest.tiles.length !== 2) throw new Error('Streaming pilot requires exactly two tile descriptors');
   for (const input of manifest.tiles) {
     const tile = record(input, 'streaming pilot tile descriptor');
-    if (typeof tile.path !== 'string' || !PILOT_TILE_PATH.test(tile.path) || tile.path !== `world/stream-pilot/tile-${tile.sha256}.json.gz`) throw new Error('Streaming pilot tile path must match its checksum in the fixed development namespace');
+    if (typeof tile.path !== 'string' || !PILOT_TILE_PATH.test(tile.path) || tile.path !== `world/stream-pilot/tile-${tile.sha256}.bin`) throw new Error('Streaming pilot tile path must match its checksum in the fixed development namespace');
   }
 }
 function validatePayloadSurface(value: unknown): PilotPayloadSurface {

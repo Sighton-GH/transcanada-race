@@ -308,7 +308,8 @@ def compile_pilot(manifest, source_desc, source, folder, cache, compiler_hash):
                                      "Legacy preview mesh uses consistent excerpt datum approximation"]))
         zipped = pack(raw)
         digest = sha(zipped)
-        path = f"tile-{digest}.json.gz"
+        # This gzip stream is the asset, not the HTTP transfer encoding.
+        path = f"tile-{digest}.bin"
         atomic_write(folder / path, zipped)
         descriptors.append(dict(id=tile_id, startChainage=start, endChainage=end, sampleCount=len(samples),
                                 sourceSectionCount=len(sections), productionReady=False, collisionReady=False,
