@@ -2,6 +2,17 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Opening highway: independent lane inventory
+
+BC's [highway profile and road inventory snapshot](../assets/geodata/bc-mot-horseshoe-inventory-2861b32abd46a157.json)
+provides independent eastbound and westbound Highway 1 records near Horseshoe
+Bay. All 21 profile records identified as Highway 1 in the query area are
+marked divided. The runtime's provisional two-way markings are not a verified
+depiction of those carriageways. The next geographic task is to match each
+profile to the correct federal source segments, including divergences at the
+terminal, before changing markings or allowing oncoming traffic. Neither the
+canonical route nor the 7,913.866 m playable extent changed.
+
 ## First integrated 16-car browser check on main
 
 `main` advanced by fast-forward from `60276d9` to `0e915cd`. The latter passed

@@ -2,6 +2,30 @@
 
 These tools build and validate actual licensed geographic input. The packaged first section is a development excerpt; it is not the full TransCanada campaign. No runtime third-party data requests are necessary.
 
+### Horseshoe Bay lane and carriageway records (G02, G24)
+
+Use `python3 tools/geodata/acquire_bc_highway_inventory.py` from the repository
+root to fetch the BC Ministry of Transportation's Highway Profile and Road
+Features Inventory. This does not require an API key. The tool reads the
+licence from each catalogue record, requests the IDs of features intersecting
+the opening highway's bounding box, then checks that it received every ID and
+the complete polyline for each feature. It retains the provider's BC Albers
+coordinates and route measures. A third ordinate is a **measure, not a height**.
+
+The [December 2026 snapshot](../../assets/geodata/bc-mot-horseshoe-inventory-2861b32abd46a157.json)
+has 77 highway profiles and 34 road inventory lines. Records `21424` and
+`21118` identify the eastbound and westbound Trans-Canada carriageways,
+respectively. The 21 profile records labelled Highway 1 are marked divided.
+They are not 21 lanes, and they need not align one-to-one with federal road
+segments. Do not use the nearest line alone to set traffic direction, especially
+at the ferry approaches, ramps and overpasses. Neither dataset verifies deck
+heights or legal turns. The query is for the highway excerpt, not a town boundary.
+
+Contains information licensed under the
+[Open Government Licence - British Columbia](https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61).
+
+### National source pipeline
+
 Install the pinned Python preprocessing requirements with `python -m pip install -r tools/geodata/requirements.txt`.
 
 1. Run `python tools/geodata/acquire_nrn.py --cache /tmp` to acquire official provincial GeoPackages. The download cache is outside the repository. Download checksums and source edition names are preserved in the national source report. Existing valid archives are reused; failed partial downloads are never treated as complete.

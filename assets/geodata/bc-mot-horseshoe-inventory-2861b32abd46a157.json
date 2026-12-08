@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "acquiredUTC": "2026-12-08T06:11:05.949569+00:00",
+  "attribution": "Contains information licensed under the Open Government Licence - British Columbia.",
+  "selection": "Whole features intersecting the opening excerpt envelope; not a municipal boundary.",
+  "boundsEPSG4326": "-123.277,49.345,-123.199,49.374",
+  "spatialReference": "EPSG:3005",
+  "records": {
+    "highway-profile": {
+      "file": "bc-mot-horseshoe-highway-profile-14b1299f60203149.json.gz",
+      "sourceBytes": 106877,
+      "sourceSha256": "14b1299f602031490326961b366d4b483f7cdc96554a09873cc655ab9dd41fdb",
+      "gzipBytes": 22929,
+      "gzipSha256": "bc0ca05b37ad1138469268f0d0ec7f3e13eebaf8873eb51d8b87c5d634b7405f",
+      "catalogue": "https://catalogue.data.gov.bc.ca/api/3/action/package_show?id=0e8b9888-c49c-43c3-9a3e-e7c7ea4fac21",
+      "licence": "Open Government Licence - British Columbia",
+      "licenceURL": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+      "catalogueModified": "2026-12-07T13:49:31.522465",
+      "idQuery": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/132/query?f=json&where=1%3D1&geometryType=esriGeometryEnvelope&geometry=-123.277%2C49.345%2C-123.199%2C49.374&inSR=4326&spatialRel=esriSpatialRelIntersects&returnIdsOnly=true",
+      "featureQuery": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/132/query?f=json&objectIds=17820016%2C17820019%2C17820020%2C17820021%2C17820035%2C17820037%2C17820038%2C17820077%2C17820081%2C17820082%2C17820083%2C17820084%2C17820085%2C17820086%2C17820098%2C17820099%2C17820110%2C17820111%2C17820112%2C17820113%2C17820119%2C17820120%2C17820123%2C17820126%2C17820131%2C17820132%2C17820133%2C17820134%2C17820135%2C17820136%2C17820137%2C17820138%2C17820139%2C17820140%2C17820141%2C17820232%2C17820233%2C17820235%2C17820236%2C17820237%2C17820240%2C17820241%2C17820242%2C17820243%2C17820447%2C17820448%2C17820482%2C17820483%2C17820484%2C17820485%2C17820486%2C17861522%2C17862497%2C17862498%2C17862499%2C17862500%2C17862501%2C17862511%2C17862512%2C17862513%2C17863185%2C17863188%2C17863301%2C17863302%2C17863303%2C17863304%2C17863305%2C17863306%2C17863307%2C17865486%2C17865500%2C17865501%2C17865541%2C17865874%2C17866371%2C17866376%2C17867155&outFields=%2A&returnGeometry=true&returnM=true&returnZ=false&orderByFields=OBJECTID&outSR=3005",
+      "recordKey": "HIGHWAY_PROFILE_ID",
+      "count": 77
+    },
+    "road-features": {
+      "file": "bc-mot-horseshoe-road-features-c96c619cfa7ea9df.json.gz",
+      "sourceBytes": 475802,
+      "sourceSha256": "c96c619cfa7ea9df8c020ca27178419b2e53a090c125005c6f6a3519b494ca73",
+      "gzipBytes": 115242,
+      "gzipSha256": "c47a352d7050585d40c80c2126a2cdbd45d1a81dca87f5cab50da5c521eb669f",
+      "catalogue": "https://catalogue.data.gov.bc.ca/api/3/action/package_show?id=e37cc64b-41a6-491f-be3b-9983bd5948f7",
+      "licence": "Open Government Licence - British Columbia",
+      "licenceURL": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+      "catalogueModified": "2026-11-26T13:45:43.647674",
+      "idQuery": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/429/query?f=json&where=1%3D1&geometryType=esriGeometryEnvelope&geometry=-123.277%2C49.345%2C-123.199%2C49.374&inSR=4326&spatialRel=esriSpatialRelIntersects&returnIdsOnly=true",
+      "featureQuery": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/429/query?f=json&objectIds=9965200%2C9965219%2C9965282%2C9965285%2C9965873%2C9965875%2C9965877%2C9965878%2C9965886%2C9965887%2C9965888%2C9965889%2C9965891%2C9965892%2C9965893%2C9965894%2C9965899%2C9965900%2C9965908%2C9966097%2C9966098%2C9966101%2C9966102%2C9966108%2C9966140%2C9966141%2C9966153%2C9966170%2C9966188%2C9966191%2C9966192%2C9966216%2C9966235%2C9966462&outFields=%2A&returnGeometry=true&returnM=true&returnZ=false&orderByFields=OBJECTID&outSR=3005",
+      "recordKey": "ROAD_FEATURE_INVNTRY_ID",
+      "count": 34
+    }
+  },
+  "limitations": "Inventory direction is not a legal travel restriction. Nearby parallel roads, ramps, and grade-separated crossings need independent identification. No deck heights.",
+  "productionReady": false,
+  "canonicalRouteChanged": false
+}

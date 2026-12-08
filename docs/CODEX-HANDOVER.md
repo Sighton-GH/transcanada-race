@@ -4,6 +4,12 @@ This is a development branch, not a release candidate. Start with `AGENTS.md`, t
 
 ## Resume after the hardware repair
 
+For the opening highway, use the [BC inventory acquisition notes](../tools/geodata/README.md#horseshoe-bay-lane-and-carriageway-records-g02-g24).
+These source records are licensed for redistribution and stored offline;
+there is no Google Maps dependency, API key or usage fee. Cross-check the
+federal centreline against **both** provincial carriageways before assigning
+lane directions. Keep unresolved ferry approaches and ramps explicit.
+
 The owner authorized merging reviewed increments directly to `main`. The first
 fast-forward is `0e915cd`, also on `dev/national-recovery-2026-12-07`.
 Use the [combined verification record](../evidence/recovery-20261207/checkpoint-0e915cd.json)
