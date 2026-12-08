@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "scope": "Default production-excerpt verification with opt-in readiness diagnostics; not a renderer fix or release gate",
+  "requirements": ["G01", "G08", "G09", "G16", "G18"],
+  "sourceSha": "e8f68e39a4797edd4ad4e9d22ac10992d16aa3b9",
+  "sourceWorktreeClean": true,
+  "buildHash": "6154db09106237924df6f1cb435a0904751d46097c54c6f827a239e5faaa7a22",
+  "buildManifestSha256": "1bbf74d6c2a42cf26b09f3e7d7d3826359c9415443fefd2cea1e28a46caaf864",
+  "localArtifacts": "artifacts/temp/recovery/release-next.j4uvUc8J/startup.ERtzt1GZ/",
+  "verification": {
+    "command": "TCR_BROWSER_DIST=\"$run/dist\" npm run verify",
+    "implementationTestsPassed": 667,
+    "exitCode": 0,
+    "budgetMatchesBuild": true,
+    "staticFilesIncludingManifest": 200,
+    "staticBytesIncludingManifest": 35759581
+  },
+  "environment": "Node 24.22.3, Chromium 143.0.7499.4, Playwright 1.57.0, WebGL 2, 1440x900, one worker, no retries",
+  "browserCommand": "npm run test:browser -- --project=chromium --output=\"$run/$renderer\" tests/browser/game.spec.ts tests/browser/race-grid.spec.ts",
+  "browserRuns": [
+    {
+      "renderer": "ANGLE OpenGL on NVIDIA GeForce GTX 745, headed sandboxed",
+      "settings": "DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4241",
+      "reportSha256": "98464a09c78f86e70e1ecf464d89a41be1dce01fbc500c7fb6977ef656d0cd6c",
+      "passed": 4,
+      "failed": 0,
+      "observed": "No startup hang reproduced on this pass. The paused rendering profile observed actual fence signals for all 21 draws. Earlier failures remain open."
+    },
+    {
+      "renderer": "ANGLE Vulkan SwiftShader, headless",
+      "settings": "TCR_CHROMIUM_GPU=0 TCR_PREVIEW_PORT=4242",
+      "reportSha256": "0722dd08cdc0279e4e33ccedd771987d64f6b51efd5c329167e401d3d345ec9f",
+      "passed": 3,
+      "failed": 1,
+      "observed": "All start-ups reached the menu. The race paused after four fixed steps, before the keyboard-drive assertion. The 251.9 ms gap was between simulation clock callbacks, not the animation-interval check. This is elapsed time, not exclusive CPU or GPU time.",
+      "stallSource": "simulation-clock",
+      "stallWallMs": 251.9,
+      "activeSeconds": 0.03333333333333333,
+      "failedTraceSha256": "870ea884b04e3c3963ef04f7979fbb8427a4fa06d5bcca699354e035fd1bd12c"
+    }
+  ],
+  "optInGtxPilot": {
+    "command": "DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4243 bash tools/geodata/verify_preview_pilot.sh",
+    "localArtifacts": "artifacts/temp/world-pilot.arOxLZ6D/",
+    "buildHash": "35176049443611386d64dc6a0e856ba678392121cb24111b30a3adb8f9de24d5",
+    "buildManifestSha256": "2e8b02d7ff3e371b613f584b32eb363fb74941b60805e5dd0e084616d4f1ddd1",
+    "browserReportSha256": "80f961768a45d7116007c057705c1b70e2f16ab206b78ad1d59e8fea053918da",
+    "passed": 1,
+    "failed": 0,
+    "sceneReadinessMsAfterFirstDraw": [13980.5, 13647.9],
+    "observed": "The pilot passed its unchanged seam, origin-shift, save and reload assertions. The scene still took nearly 14 s to become ready both times. The passing trace did not capture which resource caused the delay."
+  },
+  "releaseAccepted": false
+}

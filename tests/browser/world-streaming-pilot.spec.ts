@@ -20,10 +20,12 @@ async function attachPilotStartup(page:Page,info:TestInfo,name:string){
  const observed=await page.evaluate(()=>{
   const marks=performance.getEntriesByType('mark').filter(mark=>mark.name.startsWith('tcr-pilot-startup:'))
    .map(({name,startTime})=>({name:name.slice('tcr-pilot-startup:'.length),atMs:startTime}));
+  const sceneChecks=performance.getEntriesByName('tcr-scene-readiness:effects','mark')
+   .map(mark=>({atMs:mark.startTime,detail:(mark as PerformanceMark).detail}));
   const resources=(performance.getEntriesByType('resource') as PerformanceResourceTiming[])
    .filter(entry=>new URL(entry.name).pathname.startsWith('/world/stream-pilot/'))
    .map(entry=>({path:new URL(entry.name).pathname,startMs:entry.startTime,responseEndMs:entry.responseEnd,bytes:entry.encodedBodySize}));
-  return {marks,resources};
+  return {marks,sceneChecks,resources};
  });
  if(observed.marks.length)await info.attach(name,{body:JSON.stringify(observed),contentType:'application/json'});
  return observed.marks;

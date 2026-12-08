@@ -11,6 +11,12 @@ timeouts and one SwiftShader race pause. The isolated build is not a
 release candidate. The budget check inside this run audited the wrong
 output directory; do not use it as evidence for the isolated build.
 
+On [clean `e8f68e3`](../evidence/recovery-20261207/startup-readiness-e8f68e3.json),
+the isolated build passed its own static budget check. Four standard
+Chromium cases passed on the GTX 745, but the SwiftShader race paused
+on the simulation clock check. Startup instrumentation did not modify
+the scene-ready test, GPU fence requirement, or movement assertions.
+
 The [clean `5d7c782` verification](../evidence/recovery-20261207/groundwork-5d7c782.json)
 records 661 implementation tests, 59 Python tests and byte-identical
 repeated world compiles. Default Chromium passed all three cases on the

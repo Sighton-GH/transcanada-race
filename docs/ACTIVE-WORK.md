@@ -1,5 +1,21 @@
 # Development ownership
 
+## December 8 checkpoint
+
+- The reusable [provincial LiDAR planner](https://github.com/Sighton-GH/transcanada-race/commit/36a2aae09fc8b663a881fedcca1e67076c40bf5a)
+  is on `dev/lidarbc-acquisition`, independent of the unmerged browser work.
+  Its scan found 101.950 km more indexed centreline, with no new road.
+- On the recovery checkout, `e8f68e3` passes `npm run verify`, all four
+  standard GTX cases and the opt-in GTX seam and reload case. SwiftShader
+  still pauses in the race. See the [exact-build report](../evidence/recovery-20261207/startup-readiness-e8f68e3.json).
+- Include `tcr-scene-readiness:*` marks in successful pilot startup
+  captures: the last GTX run spent about 14 s in scene readiness without
+  timing out. Keep main-thread and fence timelines separate when
+  diagnosing SwiftShader. No readiness or safety checks were loosened.
+- Before extending collision beyond 7.914 km, resolve the Cypress Bowl
+  lower road profile and the west join. Additional index overlap and a
+  passing two-tile run do not establish continuous pavement.
+
 Integration branch: `dev/national-recovery-2026-12-07`. No release or external deployment is authorized by this work. Check process state on resumption; the table records assignments, not a promise that workers survive a session.
 
 The owner authorized fast-forwarding reviewed increments to `main`, with at

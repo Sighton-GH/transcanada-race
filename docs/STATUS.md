@@ -45,6 +45,12 @@ passed three cases and paused the race at 8.04 m after a 266.7 ms animation
 frame gap. The route and safety thresholds are unchanged. The checkpoint
 does not meet the browser gate for `main`.
 
+The [diagnostic build `e8f68e3`](../evidence/recovery-20261207/startup-readiness-e8f68e3.json)
+passed 667 tests and all four standard GTX cases. On SwiftShader, three
+passed and the race paused after four simulation steps. The isolated
+build now passes its own budget audit. Neither performance defect is
+closed.
+
 ## Generated world checkpoint
 
 Development commit `1c362c2` stores the two existing meshes in distinct

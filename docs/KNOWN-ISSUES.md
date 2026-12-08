@@ -304,6 +304,11 @@ frame interval was 266.7 ms; the recorded simulation callbacks account for
 32.2 ms of wall time, not the whole gap. Free drive passed. Keep the race
 failure open and distinguish it from the earlier before-movement failures.
 
+On [clean `e8f68e3`](../evidence/recovery-20261207/startup-readiness-e8f68e3.json)
+the SwiftShader race paused after four fixed steps. This time the
+simulation clock reported a 251.9 ms gap; this is not a measured physics
+or GPU duration. The 250 ms cutoff is unchanged.
+
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
 Reproduce: Run tests/browser/game.spec.ts second test on clean a514370 via CI run 47913811541.
@@ -426,6 +431,10 @@ On [clean `296fa19`](../evidence/recovery-20261207/excerpt-stop-296fa19.json),
 two of four default GTX cases timed out before the ready flag. Both
 driving cases passed. The loading label on the failed build does not
 distinguish physics startup from renderer warmup.
+
+The next [diagnostic build](../evidence/recovery-20261207/startup-readiness-e8f68e3.json)
+passed all four default GTX cases. It did not reproduce the timeout in
+those cases, so there is still no failing-resource diagnosis.
 
 In the opt-in tile-frame build on `1c362c2`, the GTX 745 received both tiles
 but did not reach ready diagnostics within 30 seconds. The same artifact
