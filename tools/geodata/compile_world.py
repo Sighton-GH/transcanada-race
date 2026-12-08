@@ -430,7 +430,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="Offline output directory; cannot be inside public/")
     parser.add_argument("--cache", type=Path, required=True, help="Shared content-addressed cache outside public/")
     parser.add_argument("--pilot-only", action="store_true", help="Skip Ottawa-v2 worklists and full town inputs")
+    parser.add_argument("--alberta-nrn", type=Path, help="Add Calgary source inputs from the pinned English NRN AB 17 GeoPackage")
     args = parser.parse_args()
+    if args.pilot_only and args.alberta_nrn:
+        parser.error("--alberta-nrn requires the Ottawa-v2 worklists; omit --pilot-only")
     folder, cache = args.output.resolve(), args.cache.resolve()
     for path in (folder, cache):
         require(path != PUBLIC and PUBLIC not in path.parents, "Do not publish offline artifacts into public/")
@@ -459,6 +462,20 @@ def main():
         towns.mkdir(exist_ok=True)
         count, hits = compile_town_inputs(manifest, towns, cache, compiler_hash)
         print(f"Municipal topology: {count} whole official-polygon road collections, {hits} cache hits.")
+        if args.alberta_nrn:
+            from compile_calgary import compile_calgary
+
+            release = folder / "first-release"
+            release.mkdir(exist_ok=True)
+            result, hit = compile_calgary(
+                manifest, json.loads((national / "manifest.json").read_bytes()), release, cache, args.alberta_nrn,
+                sha((compiler_hash + sha(Path(__file__).with_name("compile_calgary.py").read_bytes())
+                     + sha(Path(__file__).with_name("route_inputs.py").read_bytes())).encode()),
+                cached=cached, atomic_write=atomic_write, pack=pack,
+            )
+            print(f"Calgary source: {result['approach']['sourceSections']} approach sections, "
+                  f"{result['town']['roadCount']} city roads, {len(result['checkpoints'])} scheduled checkpoints, "
+                  f"cache {'hit' if hit else 'miss'}; no new drivable meshes.")
     pilot = folder / "pilot"
     pilot.mkdir(exist_ok=True)
     first_tile = manifest["tiles"][0]

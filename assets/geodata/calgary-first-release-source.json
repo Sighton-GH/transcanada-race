@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "boundary": {
+    "id": "calgary-erra-cqp9",
+    "url": "https://data.calgary.ca/resource/erra-cqp9.geojson?%24limit=2",
+    "acquiredDate": "2026-12-08",
+    "sourceCRS": "OGC:CRS84",
+    "sourcePath": "assets/geodata/calgary-city-boundary-source.geojson.gz",
+    "sha256": "8ac78dbb488638eb96ce079fb4b15c9364ac4e84e8ac2fd4aa40be1d82cf2200",
+    "contentSha256": "b50ad8932dbeb1b1fa2c4e4ea4f922619c1143d22c7424f02604ef5e3190ad3f",
+    "license": "https://data.calgary.ca/d/Open-Data-Terms/u45n-7awa",
+    "attribution": "Contains information licensed under the Open Government Licence - City of Calgary."
+  },
+  "roads": {
+    "url": "https://geo.statcan.gc.ca/nrn_rrn/ab/nrn_rrn_ab_GPKG.zip",
+    "acquiredDate": "2026-12-08",
+    "archiveSha256": "0dfd3afc922f12b870a231bddd359d3430a5b66e04e283131c614f0b38aacf9a",
+    "archiveEntry": "NRN_RRN_AB_GPKG/NRN_AB_17_0_GPKG_en.gpkg",
+    "databaseSha256": "6d5bac4735e21403d85ac62ceca5de939cd38ac8e81b0fa6aa07f84908fe2a81",
+    "sourceCRS": "EPSG:4617",
+    "license": "https://open.canada.ca/en/open-government-licence-canada",
+    "attribution": "Contains information licensed under the Open Government Licence - Canada."
+  },
+  "approach": {
+    "upstreamSourceId": "NRN_AB_17_0_ROADSEG:0cbf1c8d35de441fa77de60aebd1c01e:112795:0",
+    "orderedSourceRows": [
+      112676, 112759, 112890, 112942, 111562, 111660, 111570, 112375, 112265, 112164,
+      113393, 113439, 113486, 113548, 113740, 113732, 113378, 113725, 415430, 414743,
+      414754, 414755, 413510, 413741, 413528, 413752, 414752, 417828, 418183
+    ],
+    "endpointContext": "Landside Airport Road anchor for an authored fictional boarding area; the airport interior and airfield are not source inputs.",
+    "contextReferences": [
+      "https://www.calgary.ca/planning/projects/airport-trail-ne-phase-2.html",
+      "https://www.yyc.com/en-us/park/pick-up-and-drop-off"
+    ]
+  }
+}

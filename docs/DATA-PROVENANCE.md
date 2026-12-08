@@ -78,6 +78,22 @@ Official BC municipal polygons were acquired from the provincial catalogue at ht
 
 Statistics Canada CSD REST metadata was reachable, but geometry queries timed out and direct CSD ZIP requests returned HTTP403. The functioning official BC WFS was used instead. Boundaries for other provinces and unincorporated/ambiguous settlements remain open; no source was fabricated to conceal those gaps.
 
+The first-release compiler uses the City of Calgary's [City Boundary
+dataset](https://data.calgary.ca/Base-Maps/City-Boundary/erra-cqp9) and the
+same Alberta NRN 17 release used by Ottawa-v2. The
+[source record](../assets/geodata/calgary-first-release-source.json) pins
+the original boundary response, road archive and English GeoPackage.
+The Calgary licence permits modification and redistribution with
+attribution. Contains information licensed under the
+[Open Government Licence - City of Calgary](https://data.calgary.ca/d/Open-Data-Terms/u45n-7awa).
+The compiler retains the original boundary and transforms a copy to
+EPSG:4617 using the inverse of the named PROJ operation above. It keeps
+complete lines that intersect the transformed polygon, including lines
+that extend beyond it. The landside connector uses original public-tagged,
+source-directed road lines. Neither its junctions nor current public access
+have been independently verified. The public airport site supplies context,
+not geometry or an interior or airfield layout.
+
 ## Starting-grid source support
 
 Audit of actual wheel contacts found that placing the car's centre at chainage zero left its rear wheels beyond the road mesh. `horseshoe-start-support.json` preserves the actual contiguous upstream NRN Highway1 feature (primary index47277, NID `a81bcf94294c11de879f000ea65e52d8`) and fresh HRDEM1m DTM observations. Sixteen metres of physical approach are sampled along that real edge. An explicitly documented 8 m median and constant vertical registration join its reconstructed height to the existing start exactly. `startApproach` carries negative support chainage independently of canonical race points; race length, source path and checkpoints do not move. Width and height retain the source/reconstruction limitations above.
