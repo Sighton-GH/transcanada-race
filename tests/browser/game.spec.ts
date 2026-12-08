@@ -61,9 +61,24 @@ test('paused rendering completion diagnostic restores the actual scene and autho
  expect(await page.evaluate(()=>window.__tcr.snapshot())).toEqual(before);
  await page.screenshot({path:info.outputPath('06-restored-render.jpg'),type:'jpeg',quality:85});
 });
-test('production bootstrap, ten cars, quality controls and source attribution',async({page},info)=>{
- const errors:string[]=[],external:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:4173')&&!r.url().startsWith('blob:')&&!r.url().startsWith('data:'))external.push(r.url());});
+test('production bootstrap, ten cars, quality controls and source attribution',async({page,baseURL},info)=>{
+ const errors:string[]=[],external:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const url=r.url();if((url.startsWith('blob:')||url.startsWith('data:'))===false&&new URL(url).origin!==new URL(baseURL!).origin)external.push(url);});
  await ready(page);await page.screenshot({path:info.outputPath('01-menu.jpg'),type:'jpeg',quality:85});
+ if(process.env.TCR_CHROMIUM_GPU==='1'){
+  const gpuEvidence=await page.evaluate(()=>{
+   const canvas=document.querySelector('canvas');
+   if(!canvas)return {error:'no-game-canvas-found'} as const;
+   const gl=(canvas.getContext('webgl2')??canvas.getContext('webgl')) as WebGL2RenderingContext|WebGLRenderingContext|null;
+   if(!gl)return {error:'game-canvas-has-no-webgl-context'} as const;
+   const ext=gl.getExtension('WEBGL_debug_renderer_info');
+   if(!ext)return {error:'missing-WEBGL_debug_renderer_info'} as const;
+   return {renderer:gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) as string,vendor:gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) as string,version:gl.getParameter(gl.VERSION) as string};
+  });
+  const browserVersion=page.context().browser()?.browserType().name()==='chromium'?page.context().browser()!.version():'unknown';
+  await info.attach('gpu-renderer-evidence',{body:JSON.stringify({...gpuEvidence,browserVersion,viewport:page.viewportSize(),sandboxNote:'chromiumSandbox enabled; headed run via TCR_CHROMIUM_GPU=1'},null,2),contentType:'application/json'});
+  expect(gpuEvidence).not.toHaveProperty('error');
+  expect((gpuEvidence as {renderer:string}).renderer).not.toMatch(/swiftshader|llvmpipe|softpipe|software/i);
+ }
  await page.getByRole('button',{name:/Garage/}).click();await expect(page.locator('.car-card')).toHaveCount(10);
  await page.locator('.car-card').last().click();await expect(page.locator('.car-card[aria-pressed="true"]')).toHaveCount(1);
  await page.screenshot({path:info.outputPath('02-garage.jpg'),type:'jpeg',quality:85});await page.getByRole('button',{name:/Use this car/}).click();
