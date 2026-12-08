@@ -1,0 +1,41 @@
+{"town": "west-vancouver", "rowGroup": 407, "acquiredBytes": 2129390, "selectedBuildings": 1250}
+{"town": "west-vancouver", "rowGroup": 408, "acquiredBytes": 4504735, "selectedBuildings": 6639}
+{"town": "west-vancouver", "rowGroup": 409, "acquiredBytes": 6736973, "selectedBuildings": 7787}
+{"town": "west-vancouver", "rowGroup": 411, "acquiredBytes": 8737792, "selectedBuildings": 8005}
+{"town": "west-vancouver", "rowGroup": 412, "acquiredBytes": 10819944, "selectedBuildings": 8006}
+{"town": "west-vancouver", "rowGroup": 413, "acquiredBytes": 12818152, "selectedBuildings": 8029}
+{"town": "west-vancouver", "rowGroup": 416, "acquiredBytes": 15962996, "selectedBuildings": 8901}
+{"town": "west-vancouver", "rowGroup": 417, "acquiredBytes": 18912844, "selectedBuildings": 13915}
+{"town": "west-vancouver", "rowGroup": 947, "acquiredBytes": 22774505, "selectedBuildings": 14624}
+{"town": "west-vancouver", "rowGroup": 958, "acquiredBytes": 25630471, "selectedBuildings": 14705}
+{"town": "west-vancouver", "rowGroup": 959, "acquiredBytes": 28405583, "selectedBuildings": 14713}
+Traceback (most recent call last):
+  File "/workspace/scratch/3eeb8319a624/transcanada-race/tools/geodata/acquire_town_buildings.py", line 179, in <module>
+    parser.add_argument('--boundary-id', required=True)
+  File "/workspace/scratch/3eeb8319a624/transcanada-race/tools/geodata/acquire_town_buildings.py", line 110, in acquire
+    group = parquet.metadata.row_group(number)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/3eeb8319a624/transcanada-race/tools/geodata/http_ranges.py", line 107, in acquire
+    data = (self.cache / block['path']).read_bytes()
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/3eeb8319a624/transcanada-race/tools/geodata/http_ranges.py", line 58, in _download
+    if self.acquired_bytes + length > self.budget_bytes:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/urllib/request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/urllib/request.py", line 521, in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/urllib/request.py", line 630, in http_response
+    response = self.parent.error(
+               ^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/urllib/request.py", line 559, in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/urllib/request.py", line 639, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 503: Service Unavailable

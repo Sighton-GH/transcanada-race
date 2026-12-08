@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "scope": "National local-frame transforms, bounded source decoding and transactional collision lifecycle; not a full national road/collision/visual release",
+  "files": [
+    {
+      "path": "src/world/geodesy.ts",
+      "sha": "2ff3938ec879088359736f1070a75d69d7ccf253"
+    },
+    {
+      "path": "src/world/national-data.ts",
+      "sha": "65d78124d8243d79d22329926eb2922e6d3fcf81"
+    },
+    {
+      "path": "src/world/national-streaming.ts",
+      "sha": "b53fac980a269de438fba16376cd8c384e6d59d7"
+    },
+    {
+      "path": "tests/world-national-geodesy.test.ts",
+      "sha": "0f5815b04e75d74eb440244c57b1787eea5b12c8"
+    },
+    {
+      "path": "tests/world-national-streaming.test.ts",
+      "sha": "c86f7a91604b4e761f9dcca7b79a716843e3ec64"
+    },
+    {
+      "path": "tests/world-national-source-walk.test.ts",
+      "sha": "828da0bd3f118fd9ffd823e8de22bb66f8148a61"
+    },
+    {
+      "path": "docs/NATIONAL-STREAMING.md",
+      "sha": "feafe1bf0619ae28e3a683b25cfadf18397673b5"
+    },
+    {
+      "path": "evidence/world-national-first-tests.json",
+      "sha": "4294d91bbe63d0bc153678dd4b377e7543c22f70"
+    },
+    {
+      "path": "evidence/world-national-second-tests.json",
+      "sha": "cc4514365c33135dd9dde2b7d9e6e175a1beb962"
+    },
+    {
+      "path": "evidence/world-national-adversarial-before-tests.json",
+      "sha": "49903e78e8ee14201e126249e4dc5bfb394fe02b"
+    },
+    {
+      "path": "evidence/world-national-final-tests.json",
+      "sha": "a547a90c3416cba5cafd6b2533f7704451e0cd17"
+    },
+    {
+      "path": "evidence/world-national-source-walk-tests.json",
+      "sha": "014266a06fe2d44b2926a7016ed43523205c2b98"
+    },
+    {
+      "path": "evidence/world-national-source-walk.json",
+      "sha": "305a35c893e9c0a6be48ee3b5136f2861d19bc9d"
+    },
+    {
+      "path": "evidence/world-national-existing-regressions.json",
+      "sha": "2198834a1528e149c2eb31f879e5040768acacd4"
+    },
+    {
+      "path": "evidence/world-national-build-manifest.json",
+      "sha": "7c8ab9ea110e06b85a9b573683702614fa339b15"
+    },
+    {
+      "path": "evidence/world-national-audit.json",
+      "sha": "54f6c8874b02a25edac51bd2a51a0820287eef39"
+    }
+  ],
+  "verified": {
+    "focusedTests": 23,
+    "fullSourceWalkTests": 1,
+    "existingRegressionTests": 63,
+    "typecheckExitCode": 0,
+    "scopedEslintExitCode": 0,
+    "productionBuildExitCode": 0
+  },
+  "unresolved": [
+    "National source road heights remain null in all 521166 samples",
+    "Production package geometry, structures, towns and visuals remain unverified",
+    "Actual application collider/renderer installer and full-frame adapter remain to implement",
+    "Independent review pending"
+  ]
+}

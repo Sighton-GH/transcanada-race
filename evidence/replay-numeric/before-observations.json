@@ -1,0 +1,420 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Independent adversarial replay numeric audit",
+  "runtime": "v24.22.3",
+  "baselineCommit": "7264482ddae647bf45b125981513420e7f1e301a",
+  "sourceSha256": "84846431166df84271e82549781c8a180eaef0cc7a9fb71a8544b667ea93be87",
+  "testSha256": "234835da98e51c7980ddcf1bbe1f8ce82ac3e8d46db366c03818992b4878fecc",
+  "visualEvidenceLimit": "Production WeatherVisual geometry under Babylon NullEngine; no browser rasterization or hardware performance claim.",
+  "observations": [
+    {
+      "name": "vehicle-heading-overflow",
+      "jsonBytes": 2507,
+      "compressedBytes": 826,
+      "inputSha256": "76dcb986b2da18564bd754ef4917fe6786c6ceda7b3c99d0c02577596b00ad2f",
+      "containerSha256": "071987886d873820bb0d5578c8fd0bfc62334a606ab92b44d3f927a3426693d2",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".vehicles.0.heading=NaN"
+        ],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [
+          ".heading=NaN"
+        ],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "steering-overflow",
+      "jsonBytes": 2507,
+      "compressedBytes": 826,
+      "inputSha256": "ad2034c8386a3c9feb9948253467871820197e2c4783d434b7400d6bf2458540",
+      "containerSha256": "f655a9f07d682164ef0411db23d05112acc37a47c440dc204b364262de31d9dd",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".vehicles.0.steer=-Infinity"
+        ],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [
+          ".steeringAngleRad=-Infinity"
+        ],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "legacy-wheel-angle-overflow",
+      "jsonBytes": 2510,
+      "compressedBytes": 825,
+      "inputSha256": "5333a8b2e4584b6113afa23bf28145dac29356690872b2d973f55e755fd79294",
+      "containerSha256": "4d496b173eb7dc7bc468c2609c5fc012d911237a0461b66b87189b3a3c1e3dba",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".vehicles.0.wheelAngle=NaN"
+        ],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [
+          ".wheels.frontRight.angleRad=NaN",
+          ".wheels.rearLeft.angleRad=NaN",
+          ".wheels.rearRight.angleRad=NaN"
+        ],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "calendar-interpolation-overflow",
+      "jsonBytes": 2487,
+      "compressedBytes": 815,
+      "inputSha256": "d78d55d7dbb8cca34642842b843267a9737ccaa99c7feac48959d95b85a6a11f",
+      "containerSha256": "47361b2543a36d5868b224e6065ef8d9d1946700bbe8704d498cb8cc187975b5",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".worldUtcMs=Infinity"
+        ],
+        "calendarDateValid": false,
+        "solarError": "Invalid solar coordinates",
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "elapsed-time-overflow",
+      "jsonBytes": 2502,
+      "compressedBytes": 821,
+      "inputSha256": "e8e5cf9d8e0cf791e4cee9311fdc394e5f13204b7798cac0e31ea24168c1480a",
+      "containerSha256": "259e7c53f4efc6cee9fea987d840c223c7b32641e6dd6f62a3edfe56d3635b4e",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".vehicles.0.wheels.frontLeft.angleRad=Infinity",
+          ".aircraft.0.rotorAngleRad=Infinity"
+        ],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [
+          ".wheels.frontLeft.angleRad=Infinity"
+        ],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 224
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "route-progress-overflow",
+      "jsonBytes": 2509,
+      "compressedBytes": 824,
+      "inputSha256": "c7d83b830f581f40ababf80988a955d1e64616724781b362c2c3875ccb571275",
+      "containerSha256": "3a5a8fb5435b44d45d0c12c9fb87be954b0aed033ea13718986f072f10c3558a",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".progressM=-Infinity"
+        ],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "wheel-angle-overflow",
+      "jsonBytes": 2495,
+      "compressedBytes": 808,
+      "inputSha256": "ee82ae092cd6b48fa6af626b190624fc7d01c628ab727c98ab137a85d0cbe263",
+      "containerSha256": "fccdd1167ed25320ff9491fd149c43bc98f2dd990d9c94f83ae098429f41cebf",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".vehicles.0.wheels.frontLeft.angleRad=NaN"
+        ],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [
+          ".wheels.frontLeft.angleRad=NaN"
+        ],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "wheel-turn-overflow",
+      "jsonBytes": 2508,
+      "compressedBytes": 821,
+      "inputSha256": "792e54457c28db6833bb5f39ea535eb0ccf9e8cdd236c384431a0cceff13d903",
+      "containerSha256": "2950600a513f593c5b3a078f244cf38c67f7836b2c54d100eff05136e590cd2a",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".vehicles.0.wheels.frontLeft.angleRad=Infinity"
+        ],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [
+          ".wheels.frontLeft.angleRad=Infinity"
+        ],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "wind-particle-overflow",
+      "jsonBytes": 2510,
+      "compressedBytes": 821,
+      "inputSha256": "0be949e7708cf98dd5e27110e98f8e79e8e95d323e14b3cf2636c0ccf0a8f688",
+      "containerSha256": "02dc13ebfab2092354229cd264c442d757ca0f7eb306fa2dff4dcb7d9135e1e4",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 448
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "negative-wind-speed",
+      "jsonBytes": 2501,
+      "compressedBytes": 822,
+      "inputSha256": "f3cc57912e3da7e8e27c491703641b3f8ee1ffe1728af6007e574d63ac2a6cb0",
+      "containerSha256": "5c59cabea9a8364608e099aee53b558eda1876ff00b585e46d7f3581e9e23bb7",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "ambient-temperature-overflow",
+      "jsonBytes": 2504,
+      "compressedBytes": 826,
+      "inputSha256": "057fd811a378ad103a313e846d025f3f791bd865fb7d0ab731ace7821ab9b80c",
+      "containerSha256": "b4bbb20e9ee3f863da18d82e8885d7cecdeee9f59c22749d22e85bac42ec389a",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "weather-deadline-overflow",
+      "jsonBytes": 2503,
+      "compressedBytes": 828,
+      "inputSha256": "68fb63082c5c5db05a171dcb7b91bed6f1b9f01ec84734ee374f23665ed07f27",
+      "containerSha256": "32e1f86ffd0573e21192c09c73109eb7304aa65aa0c5ee97c7633c4ea2275e3d",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "weather-seed-overflow",
+      "jsonBytes": 2496,
+      "compressedBytes": 826,
+      "inputSha256": "3b15d4856e1efc776498532a0fc9de487e2cbf31b142bd0281c73a5801f603ee",
+      "containerSha256": "1f07ffeece429bcdaae5d25479b5dbe8852ede8dcb423176373edb5f5384fa68",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "fractional-weather-seed",
+      "jsonBytes": 2493,
+      "compressedBytes": 824,
+      "inputSha256": "5d4535d176e4e95fd396043420a02dec19c2bc98727629a52fb1328f0db2c5a4",
+      "containerSha256": "da3ca858f4b7121212a743a8ffa716543c0a6101835a8c6dce8c7d26f9a7a994",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "aircraft-heading-overflow",
+      "jsonBytes": 2507,
+      "compressedBytes": 827,
+      "inputSha256": "fe28933714b8c81b2810c21288a390ed3fd35d9e75e7d19ee880feb2c1787074",
+      "containerSha256": "5be4222349ba39729dcfd955b0e5ad9b64bf0462f59bd7805a93c6aeb0728c92",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".aircraft.0.heading=NaN"
+        ],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "aircraft-rotor-angle-overflow",
+      "jsonBytes": 2495,
+      "compressedBytes": 806,
+      "inputSha256": "450c74c22f3a5920c721c1330f5e80b7b51bd479614d56bc0d717af34cf95cdd",
+      "containerSha256": "76158096ec5d9c55bfc918dd46c26016ef5b1473d8933846769fb903a94ee3ca",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [
+          ".aircraft.0.rotorAngleRad=NaN"
+        ],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "service-phase-time-overflow",
+      "jsonBytes": 2505,
+      "compressedBytes": 826,
+      "inputSha256": "55d4e40d0e1eed599781a8d98ff3b2e55a4ebc141567eeab2f60fbd84e00d8e3",
+      "containerSha256": "544e0cc1247fa1192c1cea9acff706d38f4a7106fd6e6dd4a9c8bf05d39ba7c0",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "service-cooldown-overflow",
+      "jsonBytes": 2505,
+      "compressedBytes": 825,
+      "inputSha256": "38a41ddb6f34cc410a3e47718078c04a973b155b9e9a081292ba5e6c932d5d4e",
+      "containerSha256": "36f354d02e160344084b5e740d9c3821e35bc30584827cbed5e1288918833cc6",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "service-delivered-fuel-overflow",
+      "jsonBytes": 2505,
+      "compressedBytes": 826,
+      "inputSha256": "df3f3021fb9ba3bfd451e679f5d90f64f748c85247973aac83b69793d4e07cc1",
+      "containerSha256": "a6d2e5cfc1a7714f0e8dd067746d5aacdd9ac97e8e9957b57215725306b4a35a",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "service-delivered-energy-overflow",
+      "jsonBytes": 2505,
+      "compressedBytes": 825,
+      "inputSha256": "7db2193078a5a3318e806e4b4dccfa5631ca4defa47a3037f40eff86a87612ff",
+      "containerSha256": "e1a267ef381932eb1ba35d395f6afc83a9858b180c1fca20e6ca315e5cd167df",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "unknown-rendered-car",
+      "jsonBytes": 2518,
+      "compressedBytes": 823,
+      "inputSha256": "27773cf0771c23a83a40c571d0cce68bad063d39cb78df4336672d36ac2574df",
+      "containerSha256": "6be3062fd7c2de257af2fbfaf175806a7a8400983f96ec2165070f6a4c0fa912",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationError": "Unknown vehicle definition: unavailable-model",
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    },
+    {
+      "name": "changed-car-identity",
+      "jsonBytes": 2500,
+      "compressedBytes": 824,
+      "inputSha256": "19563430bdb73bc6130dea991462e6b67633522ea326dbe9ef5a27de1880a272",
+      "containerSha256": "969d94c9f4153cf8dc26d05b8001c47c61f9c45ce49715cd94339a64eaa4401d",
+      "acceptedScene": {
+        "sampledNonFinitePaths": [],
+        "calendarDateValid": true,
+        "solarNonFinitePaths": [],
+        "presentationNonFinitePaths": [],
+        "weatherVertexCount": 1700,
+        "nonFiniteWeatherCoordinates": 0
+      },
+      "gzipAccepted": true,
+      "encoderAccepted": true
+    }
+  ]
+}

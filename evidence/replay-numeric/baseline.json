@@ -1,0 +1,31 @@
+{
+  "baselineMain": "7264482ddae647bf45b125981513420e7f1e301a",
+  "checkoutHead": "2f320d420bc54082a3c97550dc8313642983c01e",
+  "node": "v24.22.3",
+  "files": [
+    {
+      "path": "src/race/replay.ts",
+      "sha256": "84846431166df84271e82549781c8a180eaef0cc7a9fb71a8544b667ea93be87"
+    },
+    {
+      "path": "src/race/replay-file.ts",
+      "sha256": "2f01da45b7b75edc337bc1053155317dd55f169e712ec31607d4b6067bd5b744"
+    },
+    {
+      "path": "src/render/weather.ts",
+      "sha256": "c5677049e0e8beca2caaf3d982b90d984ead65b563ec7f5654fba58e2457df19"
+    },
+    {
+      "path": "src/render/solar.ts",
+      "sha256": "b48ea159fa4c3f36d50e895392a71a5465b7f91e2bcf57e2c7d82fba2878f9fc"
+    },
+    {
+      "path": "tests/replay-numeric-audit.test.ts",
+      "sha256": "234835da98e51c7980ddcf1bbe1f8ce82ac3e8d46db366c03818992b4878fecc"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211"
+    }
+  ]
+}

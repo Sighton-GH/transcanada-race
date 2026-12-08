@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "testedCommit": "7264482ddae647bf45b125981513420e7f1e301a",
+  "method": "Independent Python standard-library strict base64 decoding, exact lengths and SHA-256; separate gzip/header/hash verification",
+  "payloadCount": 11,
+  "payloadBytes": 2340456,
+  "payloads": [
+    {
+      "path": "dist/build-manifest.json",
+      "bytes": 34654,
+      "sha256": "bf4bb33c079363d66ed25bacb334373842ed2dc385c1d54172c0956fd3103db8",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/.last-run.json",
+      "bytes": 45,
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/browser-report.json",
+      "bytes": 620800,
+      "sha256": "dffa4faee622ae9fa681203d273382b30d62740dbc34657ba9488f5e7db238f2",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg",
+      "bytes": 139634,
+      "sha256": "cf1d51491a637bc626da12de1a5001e81fea8ba21855c25e5ebf45931689cb3d",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/04-photo.jpg",
+      "bytes": 122661,
+      "sha256": "1b91bafd7a0a83d80e80727b39c3927ec793928021ff2cfc8c8d9b6281306683",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/05-replay.jpg",
+      "bytes": 133808,
+      "sha256": "3362c11f2a7dad917036fe50c14555e37277c837f542c0a98095d6fcab7acb59",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/07-photo-export.png",
+      "bytes": 903934,
+      "sha256": "9c95dc04ff93b3fd21da33e62d6d5fdcbfe061a5f3d4654a91a8d89c72b3d7a2",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/08-exported-replay.tcrreplay",
+      "bytes": 32585,
+      "sha256": "96304af81a8e2ea2bd19d3c8367ddbaeb0a37f4054e28d32a19cfdab1d01ca68",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/06-restored-render.jpg",
+      "bytes": 129305,
+      "sha256": "b98b7f1dcbc3c82151080c07b164bf9223e8d9b306a08df48b48a770daad9ba1",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg",
+      "bytes": 132936,
+      "sha256": "f0be36d75a91aba91f4173e48e53ee03ac064eef42cdf92ff67a94ef94ac5ea6",
+      "independentlyVerified": true
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg",
+      "bytes": 90094,
+      "sha256": "44e9681a1488f601c5bfe86fb78585292f74ad91415c19de0140e74a490ec60a",
+      "independentlyVerified": true
+    }
+  ],
+  "replay": {
+    "containerBytes": 32585,
+    "expandedBytes": 186209,
+    "jsonSha256": "3d6d905b5cb60c8e26b819c4f47f8b1687a336c547fb06853ecebd3502b0f7f3",
+    "frames": 52
+  },
+  "releaseAcceptance": false
+}

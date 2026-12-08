@@ -1,6 +1,9 @@
 /** WGS84 double-precision coordinates. Render axes: +x east, +y up, +z north. */
 export interface Geodetic { lat: number; lon: number; height: number }
 export interface Vec3 { x: number; y: number; z: number }
+export interface Quaternion { x: number; y: number; z: number; w: number }
+/** Row-major, unit-scale rotation. A pair of E/U/N frames has positive determinant. */
+export type RotationMatrix = readonly [number, number, number, number, number, number, number, number, number];
 const A = 6378137;
 const F = 1 / 298.257223563;
 const E2 = F * (2 - F);
@@ -32,24 +35,130 @@ export function ecefToGeodetic(p: Vec3): Geodetic {
   return { lat: phi / rad, lon: Math.atan2(p.y, p.x) / rad, height };
 }
 export class LocalFrame {
-  readonly ecefOrigin: Vec3;
+  readonly origin: Readonly<Geodetic>;
+  readonly ecefOrigin: Readonly<Vec3>;
   private readonly sp: number;
   private readonly cp: number;
   private readonly sl: number;
   private readonly cl: number;
-  constructor(readonly origin: Geodetic) {
-    this.ecefOrigin = geodeticToEcef(origin);
+  constructor(origin: Geodetic) {
+    this.ecefOrigin = Object.freeze(geodeticToEcef(origin));
+    this.origin = Object.freeze({ ...origin });
     this.sp = Math.sin(origin.lat * rad); this.cp = Math.cos(origin.lat * rad);
     this.sl = Math.sin(origin.lon * rad); this.cl = Math.cos(origin.lon * rad);
   }
   toLocal(p: Geodetic): Vec3 {
-    const q = geodeticToEcef(p);
+    return this.ecefToLocal(geodeticToEcef(p));
+  }
+  /** Exact affine change of Cartesian coordinates; no geodetic inversion. */
+  ecefToLocal(q: Vec3): Vec3 {
+    assertVector(q);
     const x = q.x - this.ecefOrigin.x, y = q.y - this.ecefOrigin.y, z = q.z - this.ecefOrigin.z;
     return { x: -this.sl * x + this.cl * y, y: this.cp * this.cl * x + this.cp * this.sl * y + this.sp * z, z: -this.sp * this.cl * x - this.sp * this.sl * y + this.cp * z };
   }
   toGlobal(p: Vec3): Geodetic {
-    return ecefToGeodetic({ x: this.ecefOrigin.x - this.sl * p.x + this.cp * this.cl * p.y - this.sp * this.cl * p.z, y: this.ecefOrigin.y + this.cl * p.x + this.cp * this.sl * p.y - this.sp * this.sl * p.z, z: this.ecefOrigin.z + this.sp * p.y + this.cp * p.z });
+    return ecefToGeodetic(this.localToEcef(p));
   }
+  localToEcef(p: Vec3): Vec3 {
+    assertVector(p);
+    return { x: this.ecefOrigin.x - this.sl * p.x + this.cp * this.cl * p.y - this.sp * this.cl * p.z, y: this.ecefOrigin.y + this.cl * p.x + this.cp * this.sl * p.y - this.sp * this.sl * p.z, z: this.ecefOrigin.z + this.sp * p.y + this.cp * p.z };
+  }
+  /** Directions, forces and velocities rotate only; origins never enter this path. */
+  directionToEcef(p: Vec3): Vec3 {
+    assertVector(p);
+    return { x: -this.sl * p.x + this.cp * this.cl * p.y - this.sp * this.cl * p.z, y: this.cl * p.x + this.cp * this.sl * p.y - this.sp * this.sl * p.z, z: this.sp * p.y + this.cp * p.z };
+  }
+  directionFromEcef(p: Vec3): Vec3 {
+    assertVector(p);
+    return { x: -this.sl * p.x + this.cl * p.y, y: this.cp * this.cl * p.x + this.cp * this.sl * p.y + this.sp * p.z, z: -this.sp * this.cl * p.x - this.sp * this.sl * p.y + this.cp * p.z };
+  }
+  transformTo(destination: LocalFrame): RigidFrameTransform {
+    const x = destination.directionFromEcef(this.directionToEcef({ x: 1, y: 0, z: 0 }));
+    const y = destination.directionFromEcef(this.directionToEcef({ x: 0, y: 1, z: 0 }));
+    const z = destination.directionFromEcef(this.directionToEcef({ x: 0, y: 0, z: 1 }));
+    return new RigidFrameTransform([x.x, y.x, z.x, x.y, y.y, z.y, x.z, y.z, z.z], destination.ecefToLocal(this.ecefOrigin));
+  }
+}
+function assertVector(p: Vec3): void {
+  if (![p.x, p.y, p.z].every(Number.isFinite)) throw new Error('Invalid Cartesian vector');
+}
+function normalizedQuaternion(q: Quaternion): Quaternion {
+  const length = Math.hypot(q.x, q.y, q.z, q.w);
+  if (!Number.isFinite(length) || length < 1e-12) throw new Error('Invalid quaternion');
+  return { x: q.x / length, y: q.y / length, z: q.z / length, w: q.w / length };
+}
+function matrixQuaternion(m: RotationMatrix): Quaternion {
+  const trace = m[0] + m[4] + m[8];
+  let x: number, y: number, z: number, w: number;
+  if (trace > 0) {
+    const s = Math.sqrt(trace + 1) * 2;
+    w = s / 4; x = (m[7] - m[5]) / s; y = (m[2] - m[6]) / s; z = (m[3] - m[1]) / s;
+  } else if (m[0] > m[4] && m[0] > m[8]) {
+    const s = Math.sqrt(1 + m[0] - m[4] - m[8]) * 2;
+    w = (m[7] - m[5]) / s; x = s / 4; y = (m[1] + m[3]) / s; z = (m[2] + m[6]) / s;
+  } else if (m[4] > m[8]) {
+    const s = Math.sqrt(1 + m[4] - m[0] - m[8]) * 2;
+    w = (m[2] - m[6]) / s; x = (m[1] + m[3]) / s; y = s / 4; z = (m[5] + m[7]) / s;
+  } else {
+    const s = Math.sqrt(1 + m[8] - m[0] - m[4]) * 2;
+    w = (m[3] - m[1]) / s; x = (m[2] + m[6]) / s; y = (m[5] + m[7]) / s; z = s / 4;
+  }
+  return normalizedQuaternion({ x, y, z, w });
+}
+/**
+ * P_new = R * P_old + t. Both point and angular/linear velocity changes use the
+ * same R; a translation-only floating origin cannot change tangent frames.
+ */
+export class RigidFrameTransform {
+  readonly matrix: RotationMatrix;
+  readonly translation: Readonly<Vec3>;
+  readonly quaternion: Readonly<Quaternion>;
+  constructor(matrix: RotationMatrix, translation: Vec3) {
+    assertVector(translation);
+    if (matrix.length !== 9 || !matrix.every(Number.isFinite)) throw new Error('Invalid frame rotation');
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
+      const dot = matrix[a] * matrix[b] + matrix[a + 3] * matrix[b + 3] + matrix[a + 6] * matrix[b + 6];
+      if (Math.abs(dot - (a === b ? 1 : 0)) > 1e-10) throw new Error('Frame rotation changes metric scale');
+    }
+    const det = matrix[0] * (matrix[4] * matrix[8] - matrix[5] * matrix[7]) - matrix[1] * (matrix[3] * matrix[8] - matrix[5] * matrix[6]) + matrix[2] * (matrix[3] * matrix[7] - matrix[4] * matrix[6]);
+    if (Math.abs(det - 1) > 1e-10) throw new Error('Frame rotation reflects handedness');
+    this.matrix = Object.freeze([...matrix]) as RotationMatrix;
+    this.translation = Object.freeze({ ...translation });
+    this.quaternion = Object.freeze(matrixQuaternion(this.matrix));
+  }
+  direction(p: Vec3): Vec3 {
+    assertVector(p); const m = this.matrix;
+    return { x: m[0] * p.x + m[1] * p.y + m[2] * p.z, y: m[3] * p.x + m[4] * p.y + m[5] * p.z, z: m[6] * p.x + m[7] * p.y + m[8] * p.z };
+  }
+  point(p: Vec3): Vec3 {
+    const q = this.direction(p);
+    return { x: q.x + this.translation.x, y: q.y + this.translation.y, z: q.z + this.translation.z };
+  }
+  rotation(q: Quaternion): Quaternion {
+    const a = this.quaternion, b = normalizedQuaternion(q);
+    return normalizedQuaternion({
+      x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+      y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+      z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+      w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+    });
+  }
+  inverse(): RigidFrameTransform {
+    const m = this.matrix;
+    const r = new RigidFrameTransform([m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]], { x: 0, y: 0, z: 0 });
+    const t = r.direction(this.translation);
+    return new RigidFrameTransform(r.matrix, { x: -t.x, y: -t.y, z: -t.z });
+  }
+}
+export interface CartesianKinematics {
+  position: Vec3;
+  rotation: Quaternion;
+  linearVelocity: Vec3;
+  angularVelocity: Vec3;
+}
+/** Returns only changed coordinate fields; resource, time and other state is preserved. */
+export function rebaseKinematics<T extends CartesianKinematics>(state: T, transform: RigidFrameTransform): T {
+  return { ...state, position: transform.point(state.position), rotation: transform.rotation(state.rotation), linearVelocity: transform.direction(state.linearVelocity), angularVelocity: transform.direction(state.angularVelocity) };
 }
 /** Vincenty inverse. Throws rather than silently approximating a non-convergent pair. */
 export function geodesicDistance(a: Pick<Geodetic, 'lat' | 'lon'>, b: Pick<Geodetic, 'lat' | 'lon'>): number {
