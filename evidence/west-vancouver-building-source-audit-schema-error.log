@@ -1,0 +1,38 @@
+{"rowGroup": 407, "inspectedRows": 9969, "matched": 1250}
+{"rowGroup": 408, "inspectedRows": 19965, "matched": 6639}
+{"rowGroup": 409, "inspectedRows": 29952, "matched": 7787}
+{"rowGroup": 411, "inspectedRows": 39945, "matched": 8005}
+{"rowGroup": 412, "inspectedRows": 49915, "matched": 8006}
+{"rowGroup": 413, "inspectedRows": 59896, "matched": 8029}
+{"rowGroup": 414, "inspectedRows": 69867, "matched": 8029}
+{"rowGroup": 416, "inspectedRows": 79865, "matched": 8901}
+{"rowGroup": 417, "inspectedRows": 89848, "matched": 13915}
+{"rowGroup": 418, "inspectedRows": 99812, "matched": 13915}
+{"rowGroup": 423, "inspectedRows": 109780, "matched": 13915}
+{"rowGroup": 425, "inspectedRows": 119780, "matched": 13915}
+{"rowGroup": 426, "inspectedRows": 129747, "matched": 13915}
+{"rowGroup": 428, "inspectedRows": 139708, "matched": 13915}
+{"rowGroup": 429, "inspectedRows": 149683, "matched": 13915}
+{"rowGroup": 945, "inspectedRows": 159670, "matched": 13915}
+{"rowGroup": 947, "inspectedRows": 169667, "matched": 14624}
+{"rowGroup": 958, "inspectedRows": 179634, "matched": 14705}
+{"rowGroup": 959, "inspectedRows": 189599, "matched": 14713}
+{"rowGroup": 960, "inspectedRows": 199584, "matched": 14713}
+{"rowGroup": 961, "inspectedRows": 209544, "matched": 14714}
+{"rowGroup": 963, "inspectedRows": 219531, "matched": 14714}
+{"rowGroup": 1013, "inspectedRows": 229510, "matched": 14714}
+{"rowGroup": 1017, "inspectedRows": 239487, "matched": 14714}
+Traceback (most recent call last):
+  File "/workspace/scratch/3eeb8319a624/transcanada-race/tools/geodata/audit_town_buildings.py", line 178, in <module>
+    run(args.town_id)
+  File "/workspace/scratch/3eeb8319a624/transcanada-race/tools/geodata/audit_town_buildings.py", line 121, in run
+    quality = Counter(actual[key]['qltylvlen'] for key in ordered)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/collections/__init__.py", line 607, in __init__
+    self.update(iterable, **kwds)
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/collections/__init__.py", line 699, in update
+    _count_elements(self, iterable)
+  File "/workspace/scratch/3eeb8319a624/transcanada-race/tools/geodata/audit_town_buildings.py", line 121, in <genexpr>
+    quality = Counter(actual[key]['qltylvlen'] for key in ordered)
+                      ~~~~~~~~~~~^^^^^^^^^^^^^
+KeyError: 'qltylvlen'

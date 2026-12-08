@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "scope": "Independent municipal source availability, not a bypass attempt",
+  "sourceCatalogue": "https://mapping.westvancouver.ca/OD/dbo_OPENDATA_FILES_list.php",
+  "observations": [
+    {
+      "url": "https://mapping.westvancouver.ca/PRODUCTS/OPEN/BUILDINGS/Buildings_SHP.ZIP",
+      "result": "HTTP403",
+      "action": "Stopped; used independent lawful NRCan source"
+    },
+    {
+      "url": "https://dwvmaps.westvancouver.ca/server/rest/services/Basemap_Topograpy_UTM/MapServer/layers?f=pjson",
+      "result": "HTTP403",
+      "action": "Stopped; did not retry or attempt access-control bypass"
+    }
+  ],
+  "releaseAcceptance": false
+}

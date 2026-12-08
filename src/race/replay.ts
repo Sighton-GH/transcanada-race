@@ -1,4 +1,5 @@
 import type { Vec3, WheelId, VehicleCosmetics, DamageState, ServiceState } from '../vehicles/types';
+import { getVehicleDefinition } from '../vehicles/definitions';
 import type { WorldActorModel } from '../ai/world-actors';
 import type { WeatherState } from './types';
 import { assertJsonValue } from '../storage/save';
@@ -38,35 +39,60 @@ export interface ReplayData {
 export interface ReplayPlayback { timeS: number; playing: boolean; camera: 'chase' | 'cockpit' | 'free'; speed: number }
 export const MAX_REPLAY_FRAMES = 1800;
 export const MAX_REPLAY_BYTES = 8 * 1024 * 1024;
+/** Supported serialization domains, not physics tuning. The elapsed budget is
+ * over 136 years; its largest ULP is under 1µs. Unwrapped legacy angles retain
+ * microradian precision. UTC covers the entire JavaScript Date domain. These
+ * bounds also keep wheel-turn, weather and lighting arithmetic finite. */
+export const REPLAY_NUMERIC_LIMITS = Object.freeze({
+  timeS: 2 ** 32, utcMs: 8_640_000_000_000_000, positionM: 50_000_000,
+  angleRad: 2 ** 32, steeringRad: Math.PI / 2, speedMps: 300,
+  wheelSpeedRadS: 2000, windMps: 150, ambientTemperatureMinC: -100, ambientTemperatureMaxC: 100,
+  resourceAmount: 2000,
+});
+const within = (value: number, min: number, max: number): boolean => Number.isFinite(value) && value >= min && value <= max;
+const recordObject = (value: unknown): boolean => value !== null && typeof value === 'object' && !Array.isArray(value);
+const identifier = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 128;
+function sceneIdentities(frame: ReplayFrame): [string, string][] {
+  return [...frame.vehicles.map(vehicle => [vehicle.id, `vehicle:${vehicle.carId}`] as [string, string]),
+    ...(frame.aircraft ?? []).map(aircraft => [aircraft.id, 'aircraft:helicopter'] as [string, string])];
+}
 /** Bounded rolling scene snapshots; independent of all authoritative campaign objects. */
 export class ReplayRecorder {
   private data: ReplayData;
   private nextSampleS = 0;
   private frameBytes: number[] = [];
   private bytes = 0;
+  private identities = new Map<string, { model: string; frames: number }>();
   constructor(datasetId: string, routeHash: string, sampleHz = 10, capacity = MAX_REPLAY_FRAMES) {
-    if (!datasetId || !routeHash || !Number.isFinite(sampleHz) || sampleHz < 1 || sampleHz > 30 || !Number.isSafeInteger(capacity) || capacity < 2 || capacity > MAX_REPLAY_FRAMES) throw new Error('Invalid replay configuration');
+    if (!identifier(datasetId) || !identifier(routeHash) || !Number.isFinite(sampleHz) || sampleHz < 1 || sampleHz > 30 || !Number.isSafeInteger(capacity) || capacity < 2 || capacity > MAX_REPLAY_FRAMES) throw new Error('Invalid replay configuration');
     this.data = { version: 1, datasetId, routeHash, sampleHz, capacity, frames: [] };
   }
-  shouldRecord(timeS: number): boolean { return Number.isFinite(timeS) && timeS + 1e-9 >= this.nextSampleS && timeS > (this.data.frames.at(-1)?.timeS ?? -1); }
+  shouldRecord(timeS: number): boolean { return within(timeS, 0, REPLAY_NUMERIC_LIMITS.timeS) && timeS + 1e-9 >= this.nextSampleS && timeS > (this.data.frames.at(-1)?.timeS ?? -1); }
   record(frame: ReplayFrame): boolean {
     validateFrame(frame);
     const last = this.data.frames[this.data.frames.length - 1];
     if (last && frame.timeS < last.timeS) throw new Error('Replay time must be monotonic; start a new recorder after checkpoint restore');
     if (frame.timeS + 1e-9 < this.nextSampleS) return false;
     if (last && frame.timeS === last.timeS) return false;
+    const identities = sceneIdentities(frame);
+    for (const [id, model] of identities) if (this.identities.has(id) && this.identities.get(id)!.model !== model) throw new Error(`Replay identity "${id}" changes model`);
     const detached = structuredClone(frame);
     const bytes = new TextEncoder().encode(JSON.stringify(detached)).byteLength + 1;
     if (bytes > MAX_REPLAY_BYTES - 2048) throw new Error('One replay frame exceeds the supported scene budget');
     this.data.frames.push(detached); this.frameBytes.push(bytes); this.bytes += bytes;
+    for (const [id, model] of identities) this.identities.set(id, { model, frames: (this.identities.get(id)?.frames ?? 0) + 1 });
     while (this.data.frames.length > this.data.capacity || this.bytes > MAX_REPLAY_BYTES - 2048) {
-      this.data.frames.shift(); this.bytes -= this.frameBytes.shift() ?? 0;
+      const removed = this.data.frames.shift()!; this.bytes -= this.frameBytes.shift() ?? 0;
+      for (const [id] of sceneIdentities(removed)) {
+        const identity = this.identities.get(id)!;
+        if (--identity.frames === 0) this.identities.delete(id);
+      }
     }
     this.nextSampleS = frame.timeS + 1 / this.data.sampleHz;
     return true;
   }
   snapshot(): ReplayData { return structuredClone(this.data); }
-  clear(): void { this.data.frames.length = 0; this.frameBytes.length = 0; this.bytes = 0; this.nextSampleS = 0; }
+  clear(): void { this.data.frames.length = 0; this.frameBytes.length = 0; this.bytes = 0; this.nextSampleS = 0; this.identities.clear(); }
   export(): string {
     const text = JSON.stringify(this.data);
     if (new TextEncoder().encode(text).byteLength > MAX_REPLAY_BYTES) throw new Error('Replay exceeds supported storage size');
@@ -75,50 +101,68 @@ export class ReplayRecorder {
 }
 function validateFrame(value: unknown): asserts value is ReplayFrame {
   assertJsonValue(value);
-  if (value === null || typeof value !== 'object') throw new Error('Invalid replay frame');
+  if (!recordObject(value)) throw new Error('Invalid replay frame');
   const frame = value as ReplayFrame;
-  if (!Number.isFinite(frame.timeS) || frame.timeS < 0 || !Number.isFinite(frame.worldUtcMs) || !Number.isFinite(frame.progressM)) throw new Error('Invalid replay time or position');
+  if (!within(frame.timeS, 0, REPLAY_NUMERIC_LIMITS.timeS)) throw new Error('Invalid replay elapsed time');
+  if (!within(frame.worldUtcMs, -REPLAY_NUMERIC_LIMITS.utcMs, REPLAY_NUMERIC_LIMITS.utcMs)) throw new Error('Invalid replay UTC time');
+  if (!within(frame.progressM, 0, REPLAY_NUMERIC_LIMITS.positionM)) throw new Error('Invalid replay route progress');
   if (frame.pursuitHeat !== undefined && (!Number.isFinite(frame.pursuitHeat) || frame.pursuitHeat < 0 || frame.pursuitHeat > 100)) throw new Error('Invalid replay pursuit intensity');
   if (frame.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(frame.season)) throw new Error('Invalid replay season');
-  if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !frame.weather || typeof frame.weather !== 'object') throw new Error('Invalid replay scene');
+  if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !recordObject(frame.weather)) throw new Error('Invalid replay scene');
   for (const event of frame.events) if (typeof event !== 'string' || event.length > 1000) throw new Error('Invalid replay event');
   for (const kind of [frame.weather.kind, frame.weather.target]) if (!['clear', 'rain', 'fog', 'snow'].includes(kind)) throw new Error('Invalid replay weather');
   for (const value of [frame.weather.intensity, frame.weather.wetness, frame.weather.fog]) if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Invalid replay weather intensity');
-  for (const value of [frame.weather.temperatureC, frame.weather.windMps, frame.weather.nextChangeS, frame.weather.rng]) if (!Number.isFinite(value)) throw new Error('Invalid replay weather state');
+  if (!within(frame.weather.temperatureC, REPLAY_NUMERIC_LIMITS.ambientTemperatureMinC, REPLAY_NUMERIC_LIMITS.ambientTemperatureMaxC)) throw new Error('Invalid replay weather temperature');
+  if (!within(frame.weather.windMps, 0, REPLAY_NUMERIC_LIMITS.windMps)) throw new Error('Invalid replay wind speed');
+  // The weather scheduler can place its next change up to 900 seconds ahead.
+  if (!within(frame.weather.nextChangeS, 0, REPLAY_NUMERIC_LIMITS.timeS + 900)) throw new Error('Invalid replay weather time');
+  if (!Number.isInteger(frame.weather.rng) || !within(frame.weather.rng, 0, 0xffffffff)) throw new Error('Invalid replay weather random seed');
   const ids = new Set<string>();
   for (const vehicle of frame.vehicles) {
-    if (typeof vehicle.id !== 'string' || !vehicle.id || typeof vehicle.carId !== 'string' || !vehicle.carId || vehicle.carId.length > 128 || vehicle.id.length > 128 || ids.has(vehicle.id)) throw new Error('Replay contains invalid or duplicate vehicle identities');
+    if (!recordObject(vehicle) || !identifier(vehicle.id) || !identifier(vehicle.carId) || ids.has(vehicle.id)) throw new Error('Replay contains invalid or duplicate vehicle identities');
     ids.add(vehicle.id);
+    try { getVehicleDefinition(vehicle.carId); } catch { throw new Error(`Unsupported replay vehicle model "${vehicle.carId}"`); }
     for (const key of ['x', 'y', 'z', 'heading', 'speedMps', 'steer', 'wheelAngle', 'damage'] as const) if (!Number.isFinite(vehicle[key])) throw new Error(`Invalid replay vehicle ${key}`);
-    if (vehicle.damage < 0 || vehicle.damage > 1 || Math.abs(vehicle.speedMps) > 300 || [vehicle.x, vehicle.y, vehicle.z].some(n => Math.abs(n) > 50_000_000)) throw new Error('Invalid replay vehicle bounds');
-    if (vehicle.rotation && (![vehicle.rotation.x, vehicle.rotation.y, vehicle.rotation.z, vehicle.rotation.w].every(Number.isFinite) || Math.abs(Math.hypot(vehicle.rotation.x, vehicle.rotation.y, vehicle.rotation.z, vehicle.rotation.w) - 1) > .01)) throw new Error('Invalid replay rotation');
-    if (vehicle.velocity !== undefined && (!vehicle.velocity || (![vehicle.velocity.x,vehicle.velocity.y,vehicle.velocity.z].every(Number.isFinite) || Math.hypot(vehicle.velocity.x,vehicle.velocity.y,vehicle.velocity.z) > 350))) throw new Error('Invalid replay velocity');
+    if (vehicle.damage < 0 || vehicle.damage > 1 || Math.abs(vehicle.speedMps) > REPLAY_NUMERIC_LIMITS.speedMps || [vehicle.x, vehicle.y, vehicle.z].some(n => Math.abs(n) > REPLAY_NUMERIC_LIMITS.positionM)) throw new Error('Invalid replay vehicle bounds');
+    if (Math.abs(vehicle.heading) > REPLAY_NUMERIC_LIMITS.angleRad) throw new Error('Invalid replay vehicle heading');
+    if (Math.abs(vehicle.steer) > REPLAY_NUMERIC_LIMITS.steeringRad) throw new Error('Invalid replay vehicle steer');
+    if (Math.abs(vehicle.wheelAngle) > REPLAY_NUMERIC_LIMITS.angleRad) throw new Error('Invalid replay vehicle wheel angle');
+    if (vehicle.rotation !== undefined && (!recordObject(vehicle.rotation) || ![vehicle.rotation.x, vehicle.rotation.y, vehicle.rotation.z, vehicle.rotation.w].every(Number.isFinite) || Math.abs(Math.hypot(vehicle.rotation.x, vehicle.rotation.y, vehicle.rotation.z, vehicle.rotation.w) - 1) > .01)) throw new Error('Invalid replay rotation');
+    if (vehicle.velocity !== undefined && (!recordObject(vehicle.velocity) || (![vehicle.velocity.x,vehicle.velocity.y,vehicle.velocity.z].every(Number.isFinite) || Math.hypot(vehicle.velocity.x,vehicle.velocity.y,vehicle.velocity.z) > 350))) throw new Error('Invalid replay velocity');
     if (vehicle.sound !== undefined) {
       const sound=vehicle.sound;
-      if (!sound) throw new Error('Invalid replay sound telemetry');
+      if (!recordObject(sound)) throw new Error('Invalid replay sound telemetry');
       if (![sound.rpm,sound.load,sound.gear,sound.slip,sound.turbo].every(Number.isFinite) || sound.rpm<0 || sound.rpm>50000 || sound.load<0 || sound.load>1 || !Number.isInteger(sound.gear) || sound.gear<0 || sound.gear>20 || Math.abs(sound.slip)>10 || sound.turbo<0 || sound.turbo>1 || typeof sound.nitro!=='boolean') throw new Error('Invalid replay sound telemetry');
     }
-    if (vehicle.paint !== undefined && !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint)) throw new Error('Invalid replay paint');
+    if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
     if (vehicle.model !== undefined && !['sedan','estate','van','truck','police-sedan','police-electric'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
     if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
-    if (vehicle.wheels) for (const [key, wheel] of Object.entries(vehicle.wheels)) if (!['frontLeft', 'frontRight', 'rearLeft', 'rearRight'].includes(key) || !wheel || ![wheel.angleRad, wheel.compressionM, wheel.angularSpeedRad].every(Number.isFinite) || wheel.compressionM < 0 || wheel.compressionM > 2) throw new Error('Invalid replay suspension');
+    if (vehicle.wheels !== undefined) {
+      if (!recordObject(vehicle.wheels)) throw new Error('Invalid replay wheels');
+      for (const [key, wheel] of Object.entries(vehicle.wheels)) {
+        if (!['frontLeft', 'frontRight', 'rearLeft', 'rearRight'].includes(key) || !recordObject(wheel) || ![wheel.angleRad, wheel.compressionM, wheel.angularSpeedRad].every(Number.isFinite) || wheel.compressionM < 0 || wheel.compressionM > 2) throw new Error('Invalid replay wheel suspension');
+        if (Math.abs(wheel.angleRad) > REPLAY_NUMERIC_LIMITS.angleRad || Math.abs(wheel.angularSpeedRad) > REPLAY_NUMERIC_LIMITS.wheelSpeedRadS) throw new Error('Invalid replay wheel motion');
+      }
+    }
 
   }
   if (frame.aircraft !== undefined) {
     if (!Array.isArray(frame.aircraft) || frame.aircraft.length > 4) throw new Error('Invalid replay aircraft budget');
     for (const aircraft of frame.aircraft) {
-      if (!aircraft || typeof aircraft.id !== 'string' || !aircraft.id || aircraft.id.length > 128 || ids.has(aircraft.id)) throw new Error('Invalid replay aircraft identity');
+      if (!recordObject(aircraft) || !identifier(aircraft.id) || ids.has(aircraft.id)) throw new Error('Invalid replay aircraft identity');
       ids.add(aircraft.id);
-      if (!aircraft.position || !aircraft.velocity || ![aircraft.position.x,aircraft.position.y,aircraft.position.z,aircraft.velocity.x,aircraft.velocity.y,aircraft.velocity.z,aircraft.heading,aircraft.bankRad,aircraft.rotorAngleRad,aircraft.rotorSpeedRadS].every(Number.isFinite)) throw new Error('Invalid replay aircraft pose');
-      if (Object.values(aircraft.position).some(value=>Math.abs(value)>50_000_000) || Math.hypot(aircraft.velocity.x,aircraft.velocity.z)>60 || Math.abs(aircraft.velocity.y)>10 || Math.abs(aircraft.bankRad)>1 || aircraft.rotorSpeedRadS<0 || aircraft.rotorSpeedRadS>50) throw new Error('Invalid replay aircraft bounds');
+      if (!recordObject(aircraft.position) || !recordObject(aircraft.velocity) || ![aircraft.position.x,aircraft.position.y,aircraft.position.z,aircraft.velocity.x,aircraft.velocity.y,aircraft.velocity.z,aircraft.heading,aircraft.bankRad,aircraft.rotorAngleRad,aircraft.rotorSpeedRadS].every(Number.isFinite)) throw new Error('Invalid replay aircraft pose');
+      if ([aircraft.position.x,aircraft.position.y,aircraft.position.z].some(value=>Math.abs(value)>REPLAY_NUMERIC_LIMITS.positionM) || Math.hypot(aircraft.velocity.x,aircraft.velocity.z)>60 || Math.abs(aircraft.velocity.y)>10 || Math.abs(aircraft.bankRad)>1 || aircraft.rotorSpeedRadS<0 || aircraft.rotorSpeedRadS>50) throw new Error('Invalid replay aircraft bounds');
+      if (Math.abs(aircraft.heading) > REPLAY_NUMERIC_LIMITS.angleRad) throw new Error('Invalid replay aircraft heading');
+      if (Math.abs(aircraft.rotorAngleRad) > REPLAY_NUMERIC_LIMITS.angleRad) throw new Error('Invalid replay aircraft rotor angle');
       if (!['arriving','tracking','departing','disabled'].includes(aircraft.phase) || typeof aircraft.searchlight!=='boolean' || typeof aircraft.lineOfSight!=='boolean') throw new Error('Invalid replay aircraft state');
     }
   }
 }
 function validatePresentation(p: ReplayVehiclePresentation, vehicle: ReplayVehicle): void {
-  if (!p || !p.cosmetics || !p.damage || !p.damage.wheels || !p.service) throw new Error('Invalid replay vehicle presentation');
+  if (!recordObject(p) || !recordObject(p.cosmetics) || !recordObject(p.damage) || !recordObject(p.damage.wheels) || !recordObject(p.service)) throw new Error('Invalid replay vehicle presentation');
   const color = (value: unknown) => typeof value === 'string' && /^#[a-fA-F0-9]{6}$/.test(value);
   if (!color(p.cosmetics.paint) || !color(p.cosmetics.wheelColor) || !Number.isFinite(p.cosmetics.metallic) || p.cosmetics.metallic < 0 || p.cosmetics.metallic > 1 || typeof p.cosmetics.stripe !== 'boolean') throw new Error('Invalid replay cosmetics');
   if (vehicle.paint !== undefined && vehicle.paint !== p.cosmetics.paint) throw new Error('Conflicting replay paint');
@@ -126,31 +170,44 @@ function validatePresentation(p: ReplayVehiclePresentation, vehicle: ReplayVehic
     if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Invalid replay component damage');
   }
   if (vehicle.damage !== p.damage.body) throw new Error('Conflicting replay body damage');
-  if (!Number.isFinite(p.accelerationMps2) || Math.abs(p.accelerationMps2) > 1000 || [p.fuelL, p.batteryKwh].some(value => !Number.isFinite(value) || value < 0 || value > 2000) || !Number.isFinite(p.nitro) || p.nitro < 0 || p.nitro > 100 || [p.temperatureC, p.brakeTemperatureC].some(value => !Number.isFinite(value) || value < -273.15 || value > 3000)) throw new Error('Invalid replay resources or temperatures');
+  if (!Number.isFinite(p.accelerationMps2) || Math.abs(p.accelerationMps2) > 1000 || [p.fuelL, p.batteryKwh].some(value => !within(value, 0, REPLAY_NUMERIC_LIMITS.resourceAmount)) || !Number.isFinite(p.nitro) || p.nitro < 0 || p.nitro > 100 || [p.temperatureC, p.brakeTemperatureC].some(value => !Number.isFinite(value) || value < -273.15 || value > 3000)) throw new Error('Invalid replay resources or temperatures');
   const service = p.service;
-  if (!['idle', 'requested', 'approaching', 'connecting', 'transferring', 'complete', 'cancelled'].includes(service.phase) || !['mobile', 'stationary'].includes(service.mode) || !['fuel', 'electric'].includes(service.resource) || [service.phaseTimeS, service.deliveredL, service.deliveredKwh, service.cooldownS].some(value => !Number.isFinite(value) || value < 0) || typeof service.reason !== 'string' || service.reason.length > 500) throw new Error('Invalid replay service presentation');
+  if (!['idle', 'requested', 'approaching', 'connecting', 'transferring', 'complete', 'cancelled'].includes(service.phase) || !['mobile', 'stationary'].includes(service.mode) || !['fuel', 'electric'].includes(service.resource) || typeof service.reason !== 'string' || service.reason.length > 500) throw new Error('Invalid replay service presentation');
+  if ([service.phaseTimeS, service.cooldownS].some(value => !within(value, 0, REPLAY_NUMERIC_LIMITS.timeS))) throw new Error('Invalid replay service time');
+  if ([service.deliveredL, service.deliveredKwh].some(value => !within(value, 0, REPLAY_NUMERIC_LIMITS.resourceAmount))) throw new Error('Invalid replay service resource amount');
 }
 export function importReplay(text: string, datasetId: string, routeHash: string): ReplayData {
   if (new TextEncoder().encode(text).byteLength > MAX_REPLAY_BYTES) throw new Error('Replay exceeds supported storage size');
   const data = JSON.parse(text) as ReplayData;
-  assertJsonValue(data);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid replay document');
+  // Each frame retains the save codec's 100k-node/48-level JSON safety limits.
+  // Applying its 100k-node cap to the entire ring rejected valid recorder output
+  // well below 8MiB. Validate the bounded envelope separately, then each frame.
+  const envelope = { ...data } as Partial<ReplayData>; delete envelope.frames; assertJsonValue(envelope);
   if (data.version !== 1) throw new Error('Unsupported replay version');
-  if (data.datasetId !== datasetId || data.routeHash !== routeHash) throw new Error('Replay belongs to a different world dataset');
+  if (!identifier(data.datasetId) || !identifier(data.routeHash) || data.datasetId !== datasetId || data.routeHash !== routeHash) throw new Error('Replay belongs to a different world dataset');
   if (!Number.isInteger(data.capacity) || data.capacity < 2 || data.capacity > MAX_REPLAY_FRAMES || !Number.isFinite(data.sampleHz) || data.sampleHz < 1 || data.sampleHz > 30 || !Array.isArray(data.frames) || data.frames.length > data.capacity) throw new Error('Invalid replay bounds');
   let previous = -1;
-  for (const frame of data.frames) {
-    validateFrame(frame);
+  const identities = new Map<string, string>();
+  for (const [index, frame] of data.frames.entries()) {
+    try { validateFrame(frame); }
+    catch (error) { throw new Error(`Replay frame ${index + 1}: ${error instanceof Error ? error.message : 'Invalid recorded scene'}`, { cause: error }); }
     if (frame.timeS <= previous) throw new Error('Replay frames are not in increasing time order');
+    for (const [id, model] of sceneIdentities(frame)) {
+      if (identities.has(id) && identities.get(id) !== model) throw new Error(`Replay identity "${id}" changes model`);
+      identities.set(id, model);
+    }
     previous = frame.timeS;
   }
   return structuredClone(data);
 }
-function lerp(a: number, b: number, t: number): number { return a + (b - a) * t; }
+function lerp(a: number, b: number, t: number): number { return a * (1 - t) + b * t; }
 function lerpAngle(a: number, b: number, t: number): number {
-  const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + delta * t;
+  const from = Math.atan2(Math.sin(a), Math.cos(a)), to = Math.atan2(Math.sin(b), Math.cos(b));
+  const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return a + delta * t;
 }
-/** Playback produces detached render data and never accepts a live CampaignState. */
+/** Playback consumes recorder/import-validated data, produces detached render
+ * data, and never accepts a live CampaignState. */
 export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | null {
   if (!Number.isFinite(timeS)) throw new Error('Replay cursor must be finite');
   const frames = data.frames;
@@ -181,7 +238,7 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     }
     if (vehicle.wheels && target.wheels) for (const key of Object.keys(vehicle.wheels) as WheelId[]) {
       const wa=vehicle.wheels[key],wb=target.wheels[key];if(!wa||!wb)continue;
-      const rawDelta=wb.angleRad-wa.angleRad,expectedDelta=(wa.angularSpeedRad+wb.angularSpeedRad)*.5*(b.timeS-a.timeS),turns=Math.round((expectedDelta-rawDelta)/(Math.PI*2));
+      const rawDelta=wb.angleRad-wa.angleRad,expectedDelta=(wa.angularSpeedRad*.5+wb.angularSpeedRad*.5)*(b.timeS-a.timeS),turns=Math.round((expectedDelta-rawDelta)/(Math.PI*2));
       vehicle.wheels[key]={angleRad:wa.angleRad+(rawDelta+turns*Math.PI*2)*t,compressionM:lerp(wa.compressionM,wb.compressionM,t),angularSpeedRad:lerp(wa.angularSpeedRad,wb.angularSpeedRad,t)};
     }
 
@@ -191,13 +248,13 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     const target=aircraftLookup.get(aircraft.id);if(!target)continue;
     for (const key of ['x','y','z'] as const) { aircraft.position[key]=lerp(aircraft.position[key],target.position[key],t);aircraft.velocity[key]=lerp(aircraft.velocity[key],target.velocity[key],t); }
     aircraft.heading=lerpAngle(aircraft.heading,target.heading,t);aircraft.bankRad=lerp(aircraft.bankRad,target.bankRad,t);
-    const raw=target.rotorAngleRad-aircraft.rotorAngleRad,expected=(aircraft.rotorSpeedRadS+target.rotorSpeedRadS)*.5*(b.timeS-a.timeS),turns=Math.round((expected-raw)/(2*Math.PI));
+    const raw=target.rotorAngleRad-aircraft.rotorAngleRad,expected=(aircraft.rotorSpeedRadS*.5+target.rotorSpeedRadS*.5)*(b.timeS-a.timeS),turns=Math.round((expected-raw)/(2*Math.PI));
     aircraft.rotorAngleRad+= (raw+turns*2*Math.PI)*t;aircraft.rotorSpeedRadS=lerp(aircraft.rotorSpeedRadS,target.rotorSpeedRadS,t);
   }
   return frame;
 }
 export function stepPlayback(playback: ReplayPlayback, data: ReplayData, dt: number): void {
-  if (!Number.isFinite(dt) || dt < 0 || dt > 1 || !Number.isFinite(playback.speed)) throw new Error('Invalid playback timestep');
+  if (!Number.isFinite(dt) || dt < 0 || dt > 1 || !Number.isFinite(playback.speed) || !Number.isFinite(playback.timeS)) throw new Error('Invalid playback timestep or cursor');
   if (!playback.playing || !data.frames.length) return;
   const end = data.frames[data.frames.length - 1]!.timeS;
   playback.timeS = clamp(playback.timeS + dt * clamp(playback.speed, .25, 4), data.frames[0]!.timeS, end);

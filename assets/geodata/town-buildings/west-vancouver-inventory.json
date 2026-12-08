@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "townId": "west-vancouver",
+  "acquiredUtc": "2026-12-08T02:01:53.197716+00:00",
+  "sourceUrl": "https://ftp.maps.canada.ca/pub/nrcan_rncan/extraction/auto_building/auto_building_opti_2/auto_building_opti_2.parquet",
+  "sourceCatalogue": "https://open.canada.ca/data/en/dataset/7a5cda52-c7df-427f-9ced-26f19a8a64d6",
+  "sourceEtag": "\"8ff5af77-65a98e16fe700\"",
+  "sourceBytes": 2415243127,
+  "sourceLastModified": "Thu, 03 Sep 2026 19:08:44 GMT",
+  "sourceRows": 12393262,
+  "sourceRowGroups": 1242,
+  "sourceCRS": "EPSG:4617",
+  "license": "https://open.canada.ca/en/open-government-licence-canada",
+  "attribution": "Contains information licensed under the Open Government Licence \u2013 Canada.",
+  "boundary": {
+    "path": "assets/geodata/bc-municipal-boundaries-source.geojson.gz",
+    "sha256": "6f0099e739534d0363916e7144045e657ef9f4d1e470a33e3efa97331b250fbd",
+    "idProperty": "LGL_ADMIN_AREA_ID",
+    "id": "121",
+    "properties": {
+      "LGL_ADMIN_AREA_ID": 121,
+      "ADMIN_AREA_NAME": "District Municipality of West Vancouver",
+      "ADMIN_AREA_ABBREVIATION": "West Vancouver",
+      "ADMIN_AREA_BOUNDARY_TYPE": "LGL",
+      "ADMIN_AREA_GROUP_NAME": "Metro Vancouver Regional District",
+      "CHANGE_REQUESTED_ORG": "HMA",
+      "UPDATE_TYPE": null,
+      "WHEN_UPDATED": "2026-06-22Z",
+      "MAP_STATUS": "Not Appended",
+      "OIC_MO_NUMBER": "2979",
+      "OIC_MO_YEAR": "1956",
+      "OIC_MO_TYPE": "OIC",
+      "WEBSITE_URL": null,
+      "IMAGE_URL": null,
+      "AFFECTED_ADMIN_AREA_ABRVN": null,
+      "FEATURE_AREA_SQM": 99016426.028,
+      "FEATURE_LENGTH_M": 45592.6216,
+      "OBJECTID": 37513,
+      "SE_ANNO_CAD_DATA": null
+    },
+    "bbox": [
+      -123.29773773,
+      49.31094636,
+      -123.11718643,
+      49.40739291
+    ]
+  },
+  "selection": "All whole source footprints intersecting the complete adopted municipality polygon; no corridor radius or geometry clipping.",
+  "rowGroupsConsidered": [
+    407,
+    408,
+    409,
+    411,
+    412,
+    413,
+    414,
+    416,
+    417,
+    418,
+    423,
+    425,
+    426,
+    428,
+    429,
+    945,
+    947,
+    958,
+    959,
+    960,
+    961,
+    963,
+    1013,
+    1017
+  ],
+  "rowGroupsWithCandidates": [
+    {
+      "rowGroup": 407,
+      "bboxCandidates": 1250,
+      "polygonMatches": 1250
+    },
+    {
+      "rowGroup": 408,
+      "bboxCandidates": 5390,
+      "polygonMatches": 5389
+    },
+    {
+      "rowGroup": 409,
+      "bboxCandidates": 1148,
+      "polygonMatches": 1148
+    },
+    {
+      "rowGroup": 411,
+      "bboxCandidates": 218,
+      "polygonMatches": 218
+    },
+    {
+      "rowGroup": 412,
+      "bboxCandidates": 1,
+      "polygonMatches": 1
+    },
+    {
+      "rowGroup": 413,
+      "bboxCandidates": 23,
+      "polygonMatches": 23
+    },
+    {
+      "rowGroup": 416,
+      "bboxCandidates": 1134,
+      "polygonMatches": 872
+    },
+    {
+      "rowGroup": 417,
+      "bboxCandidates": 5134,
+      "polygonMatches": 5014
+    },
+    {
+      "rowGroup": 947,
+      "bboxCandidates": 709,
+      "polygonMatches": 709
+    },
+    {
+      "rowGroup": 958,
+      "bboxCandidates": 81,
+      "polygonMatches": 81
+    },
+    {
+      "rowGroup": 959,
+      "bboxCandidates": 8,
+      "polygonMatches": 8
+    },
+    {
+      "rowGroup": 961,
+      "bboxCandidates": 1,
+      "polygonMatches": 1
+    }
+  ],
+  "featureCount": 14714,
+  "fullGeometryPreserved": true,
+  "invalidGeometryPredicateRepairs": [],
+  "invalidOrEmptyCandidateIds": [],
+  "fields": {
+    "heightmin": {
+      "minimum": 0.19,
+      "maximum": 53.04,
+      "missing": 0,
+      "negative": 0
+    },
+    "heightmax": {
+      "minimum": 2.29,
+      "maximum": 75.76,
+      "missing": 0,
+      "negative": 0
+    },
+    "elevmin": {
+      "minimum": -1.96,
+      "maximum": 1269.71,
+      "missing": 0,
+      "negative": 18
+    },
+    "elevmax": {
+      "minimum": -1.0,
+      "maximum": 1270.46,
+      "missing": 0,
+      "negative": 8
+    },
+    "bldgarea": {
+      "minimum": 10.08,
+      "maximum": 123143.38,
+      "missing": 0,
+      "negative": 0
+    }
+  },
+  "qualityLevels": {
+    "25": 1544,
+    "26": 13170
+  },
+  "providerCodes": {
+    "463": 14714
+  },
+  "sourceDateRanges": [
+    [
+      "20160620",
+      "20160912"
+    ],
+    [
+      "20181014",
+      "20191001"
+    ]
+  ],
+  "jsonConversions": {},
+  "acquiredBytesThisRun": 2925350,
+  "transientAcquisitionFailures": [],
+  "rangeArchiveIndex": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/index.json",
+  "outputs": [
+    {
+      "path": "assets/geodata/town-buildings/west-vancouver-source.parquet",
+      "bytes": 2876415,
+      "sha256": "71a19159d3ecd11e0c45f3b2402e4faa2ae95b8a976eadf3e531776e60020cc6"
+    },
+    {
+      "path": "assets/geodata/town-buildings/west-vancouver-source.geojson.gz",
+      "bytes": 2036538,
+      "sha256": "76c4e96373cc1efba82c4e8c32e0a07f6bd73446017c1d3e42e35ac15a83b543"
+    }
+  ],
+  "uncompressedGeojsonSha256": "ce0f42e66ff12ad75f78f82f0f173e8f7d6407fef1b7d31911def53c632fda5e",
+  "renderedBuildings": false,
+  "fullTownPlayable": false,
+  "releaseAcceptance": false,
+  "remaining": [
+    "Independent completeness/source-quality review",
+    "Vertical datum reconciliation",
+    "Credible region-specific exterior reconstruction",
+    "Public street/terrain/collision integration",
+    "Actual browser visual/drive acceptance"
+  ]
+}

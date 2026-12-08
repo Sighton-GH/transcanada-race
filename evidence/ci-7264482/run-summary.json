@@ -1,0 +1,1429 @@
+{
+  "schemaVersion": 1,
+  "scope": "Actual production-browser development smoke evidence; not release acceptance",
+  "testedCommit": "7264482ddae647bf45b125981513420e7f1e301a",
+  "buildHash": "f39c2a80f4732b5db771e9b491b1be6d87193c5ce013b57fc55e979ef65052ad",
+  "workflowRunId": 47966552616,
+  "jobId": 147141711494,
+  "runUrl": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47966552616",
+  "conclusion": "success",
+  "unitTests": {
+    "passed": 434,
+    "files": 44
+  },
+  "browser": {
+    "startTime": "2026-12-08T01:57:52.689Z",
+    "duration": 60373.533,
+    "expected": 3,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "executed": [
+    "paused seven-variant rendering completion diagnostic and exact restoration",
+    "production bootstrap, ten original cars, quality and attribution",
+    "real keyboard 40 km/h limiter departure and safe stop",
+    "pause and real PNG download/pixel decoding",
+    "recorded replay scrubbing and visible controls",
+    "actual gzip replay export and local file import",
+    "complete authoritative snapshot isolation",
+    "manual save, browser reload and continued drive"
+  ],
+  "renderer": "Chromium/ANGLE/SwiftShader on standard public GitHub Ubuntu runner",
+  "routeMetres": 7913.866240722993,
+  "pageErrors": 0,
+  "safetyStalls": 0,
+  "photo": {
+    "width": 864,
+    "height": 540,
+    "min": 37.666666666666664,
+    "max": 212,
+    "colours": 1950
+  },
+  "replay": {
+    "frames": 52,
+    "compressedBytes": 32585,
+    "expandedBytes": 186209,
+    "datasetId": "nrn-bc-horseshoe-development-v1",
+    "routeHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461"
+  },
+  "lastDrivingObservation": {
+    "timeMs": 3807.725298000005,
+    "chainageM": 25.30755485380247,
+    "distanceFromCentreM": 2.1160190292518646,
+    "headingErrorRad": -0.000003320682214535964,
+    "speedMps": -0.00003382354877124355,
+    "lateralSpeedMps": -6.911422572855951e-8,
+    "steer": null
+  },
+  "finalSnapshot": {
+    "schemaVersion": 1,
+    "releaseId": "development-v0.1",
+    "datasetId": "nrn-bc-horseshoe-development-v1",
+    "routeHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+    "campaign": {
+      "schemaVersion": 1,
+      "runId": "run-c83a4cc7-1784138400000-atlas-v16",
+      "carId": "atlas-v16",
+      "mode": "free-drive",
+      "seed": 3359263943,
+      "season": "summer",
+      "startUtcMs": 1784138400000,
+      "elapsedS": 5.350000000000056,
+      "worldUtcMs": 1784138405350,
+      "paused": true,
+      "status": "racing",
+      "progressM": 25.196477262740423,
+      "validatedProgressM": 25.3075624560829,
+      "checkpointM": 0,
+      "nextCheckpointM": 25000,
+      "checkpointEvents": [],
+      "rivals": [],
+      "traffic": {
+        "schemaVersion": 1,
+        "rng": 722228097,
+        "elapsedS": 5.350000000000056,
+        "nextSpawnS": 9.491751020857029,
+        "serial": 1,
+        "density": 0.45,
+        "maxAgents": 48,
+        "agents": [
+          {
+            "id": "traffic-1",
+            "kind": "sedan",
+            "progressM": 801.1835228160381,
+            "lane": 1,
+            "direction": -1,
+            "speedMps": 17.937720907178974,
+            "accelerationMps2": -1.2814739045576655,
+            "lengthM": 4.6,
+            "widthM": 1.82,
+            "heightM": 1.45,
+            "massKg": 1500,
+            "colour": "#d5d9d7",
+            "desiredSpeedMps": 25.6913120303386,
+            "maxAccelerationMps2": 2.2,
+            "comfortableBrakeMps2": 2.5,
+            "brakeLights": true,
+            "indicator": "none",
+            "fuelL": 54.99659651459821,
+            "fuelUsedL": 0.003403485401876267,
+            "damage": 0,
+            "distanceM": 128.06346674036723,
+            "stoppedS": 0,
+            "history": [
+              {
+                "timeS": 0.008333333333333333,
+                "kind": "spawn",
+                "progressM": 928.6459732614458
+              }
+            ]
+          }
+        ],
+        "retired": 0,
+        "rejectedSpawns": 0,
+        "history": [
+          {
+            "timeS": 0.008333333333333333,
+            "kind": "spawn",
+            "progressM": 928.6459732614458
+          }
+        ]
+      },
+      "pursuit": {
+        "difficulty": "balanced",
+        "heat": 0,
+        "stage": "calm",
+        "quietS": 0,
+        "captureS": 0,
+        "requestedGroundUnits": 0,
+        "helicopterRequested": false,
+        "lastIncidentS": 0,
+        "incidents": 0
+      },
+      "weather": {
+        "kind": "clear",
+        "target": "clear",
+        "intensity": 0,
+        "wetness": 0,
+        "fog": 0.03,
+        "temperatureC": 22,
+        "windMps": 3,
+        "nextChangeS": 300,
+        "rng": 1443706238
+      },
+      "director": {
+        "rng": 2571537776,
+        "nextEventS": 20,
+        "nextEventM": 0,
+        "serial": 0,
+        "active": null,
+        "history": [],
+        "lastTypes": [],
+        "lastTemplateIds": []
+      },
+      "story": {
+        "chapterId": "pacific-launch",
+        "visited": [
+          "pacific-launch"
+        ],
+        "visible": false,
+        "currentText": "The bay is behind us. Sixteen cars, one continuous road, and a promise: the clock matters, but so does the story we bring to the other shore.",
+        "speaker": "Celia",
+        "objective": "Leave Horseshoe Bay and settle into the journey.",
+        "presentation": {
+          "beatIndex": 0,
+          "beatElapsedS": 0,
+          "completed": true
+        }
+      },
+      "stats": {
+        "distanceM": 25.48561953791866,
+        "peakSpeedMps": 11.046947688580634,
+        "energyUsed": 0.5843827894643366,
+        "energyUnit": "MJ",
+        "collisions": 0,
+        "retries": 0,
+        "objectivesCompleted": 0
+      },
+      "finishRank": null,
+      "finishTimeS": null,
+      "cinematicS": 0,
+      "datasetId": "nrn-bc-horseshoe-development-v1",
+      "routeHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+      "worldActors": {
+        "schemaVersion": 1,
+        "rng": 1635200308,
+        "serial": 0,
+        "elapsedS": 5.350000000000056,
+        "nextDispatchS": 12,
+        "nextAircraftS": 0,
+        "ground": [
+          {
+            "id": "traffic-1",
+            "kind": "civilian",
+            "model": "sedan",
+            "vehicle": {
+              "definitionId": "traffic-sedan",
+              "position": {
+                "x": -303.97412109375,
+                "y": 50.86648941040039,
+                "z": -703.276123046875
+              },
+              "heading": -0.3290256090944655,
+              "speedMps": 17.937720907178974,
+              "lateralSpeedMps": -0.12605958574552073,
+              "yawRate": 0.09894396197252471,
+              "accelerationMps2": -1.2814739045576655,
+              "lateralAccelerationMps2": 1.6138437805129697,
+              "steeringAngleRad": 0.015548166213554933,
+              "engineRpm": 2693.4609659005923,
+              "gear": 3,
+              "shiftCooldownS": 0,
+              "turboSpool": 1.5487061577320388e-10,
+              "fuelL": 54.99659651459821,
+              "batteryKwh": 0,
+              "fuelUsedL": 0.003403485401876267,
+              "energyUsedKwh": 0,
+              "energyRegeneratedKwh": 0,
+              "nitro": 100,
+              "nitroActive": false,
+              "nitroCooldownS": 0,
+              "temperatureC": 34.37822051028784,
+              "brakeTemperatureC": 31.59866619013616,
+              "damage": {
+                "structure": 0,
+                "body": 0,
+                "powertrain": 0,
+                "cooling": 0,
+                "brakes": 0,
+                "aero": 0,
+                "suspension": 0,
+                "wheels": {
+                  "frontLeft": 0,
+                  "frontRight": 0,
+                  "rearLeft": 0,
+                  "rearRight": 0
+                }
+              },
+              "destroyed": false,
+              "cruiseActive": false,
+              "cruiseTargetMps": 27.77777777777778,
+              "cruiseIntegral": 0,
+              "limiterEnabled": false,
+              "limiterTargetMps": 33.333333333333336,
+              "assists": {
+                "abs": true,
+                "traction": true,
+                "stability": true,
+                "automaticGearbox": true,
+                "steering": true
+              },
+              "tuning": {
+                "power": 1,
+                "finalDrive": 1,
+                "aero": 1,
+                "suspension": 1,
+                "brakeBias": 0.62,
+                "tyreCompound": "sport"
+              },
+              "cosmetics": {
+                "paint": "#d5d9d7",
+                "metallic": 0.7,
+                "wheelColor": "#929b9e",
+                "stripe": false
+              },
+              "wheels": {
+                "frontLeft": {
+                  "angularSpeedRad": 56.98152985322674,
+                  "angleRad": 3.675054012395462,
+                  "compressionM": 0.14318019509315494,
+                  "normalLoadN": 4801.979036203575,
+                  "slipRatio": 0,
+                  "slipAngleRad": 0.01580222654418352,
+                  "temperatureC": 25.418994344762,
+                  "wear": 0.000003120670416292221,
+                  "grounded": true
+                },
+                "frontRight": {
+                  "angularSpeedRad": 56.98152985322674,
+                  "angleRad": 3.675054012395462,
+                  "compressionM": 0.1251148617267609,
+                  "normalLoadN": 3893.519746246968,
+                  "slipRatio": 0,
+                  "slipAngleRad": 0.01580222654418352,
+                  "temperatureC": 25.418994344762,
+                  "wear": 0.000003120670416292221,
+                  "grounded": true
+                },
+                "rearLeft": {
+                  "angularSpeedRad": 56.98152985322674,
+                  "angleRad": 3.675054012395462,
+                  "compressionM": 0.09740662932395938,
+                  "normalLoadN": 3488.656624604901,
+                  "slipRatio": 0,
+                  "slipAngleRad": 0.015110109325961883,
+                  "temperatureC": 25.431357806578436,
+                  "wear": 0.0000031462237299208274,
+                  "grounded": true
+                },
+                "rearRight": {
+                  "angularSpeedRad": 56.98152985322674,
+                  "angleRad": 3.675054012395462,
+                  "compressionM": 0.07934475302696231,
+                  "normalLoadN": 2580.366154697986,
+                  "slipRatio": 0,
+                  "slipAngleRad": 0.015110109325961883,
+                  "temperatureC": 25.431357806578436,
+                  "wear": 0.0000031462237299208274,
+                  "grounded": true
+                }
+              },
+              "service": {
+                "phase": "idle",
+                "mode": "mobile",
+                "resource": "fuel",
+                "phaseTimeS": 0,
+                "deliveredL": 0,
+                "deliveredKwh": 0,
+                "cooldownS": 0,
+                "reason": ""
+              },
+              "distanceM": 128.06346674036723,
+              "peakSpeedMps": 26.212472649126138,
+              "elapsedS": 5.341666666666722,
+              "rotation": {
+                "x": 0.02806946262717247,
+                "y": -0.16389788687229156,
+                "z": 0.011663633398711681,
+                "w": 0.9860090017318726
+              },
+              "verticalSpeedMps": 0.1516261233799323,
+              "angularVelocity": {
+                "x": -0.026656929403543472,
+                "y": 0.09793554991483688,
+                "z": 0.006423015147447586
+              }
+            },
+            "progressM": 801.1835228160381,
+            "lane": 1,
+            "laneOffsetM": -1.8,
+            "direction": -1,
+            "targetSpeedMps": 25.6913120303386,
+            "initialTargetSpeedMps": 25.6913120303386,
+            "active": true,
+            "headwayS": 1.8,
+            "maxAccelerationMps2": 2.2,
+            "transportFarPose": false,
+            "status": "cruising",
+            "bornS": 0.008333333333333333,
+            "emergencyLights": false,
+            "lightPhaseS": 0.3416666666666613,
+            "damageRecorded": 0,
+            "lastImpactS": 0,
+            "history": [
+              {
+                "timeS": 0.008333333333333333,
+                "id": "traffic-1",
+                "kind": "spawn",
+                "detail": "Civilian entered its authored directional lane."
+              }
+            ]
+          }
+        ],
+        "helicopter": null,
+        "retired": 0,
+        "rejectedSpawns": 0,
+        "history": [
+          {
+            "timeS": 0.008333333333333333,
+            "id": "traffic-1",
+            "kind": "spawn",
+            "detail": "Civilian entered its authored directional lane."
+          }
+        ]
+      }
+    },
+    "vehicle": {
+      "definitionId": "atlas-v16",
+      "position": {
+        "x": -4.219857215881348,
+        "y": 1.1420793533325195,
+        "z": -24.930614471435547
+      },
+      "heading": -3.0577017347366175,
+      "speedMps": -0.23493537226823152,
+      "lateralSpeedMps": 1.3945640083484787e-8,
+      "yawRate": 1.3059701565959476e-8,
+      "accelerationMps2": -0.23119942767165055,
+      "lateralAccelerationMps2": -1.2818733187850846e-8,
+      "steeringAngleRad": 0,
+      "engineRpm": 850,
+      "gear": 1,
+      "shiftCooldownS": 0,
+      "turboSpool": 8.669116690071171e-9,
+      "fuelL": 99.98291278393127,
+      "batteryKwh": 0,
+      "fuelUsedL": 0.017087216066208673,
+      "energyUsedKwh": 0,
+      "energyRegeneratedKwh": 0,
+      "nitro": 100,
+      "nitroActive": false,
+      "nitroCooldownS": 0,
+      "temperatureC": 34.92792433746468,
+      "brakeTemperatureC": 27.33468614121737,
+      "damage": {
+        "structure": 0,
+        "body": 0,
+        "powertrain": 0,
+        "cooling": 0,
+        "brakes": 0,
+        "aero": 0,
+        "suspension": 0,
+        "wheels": {
+          "frontLeft": 0,
+          "frontRight": 0,
+          "rearLeft": 0,
+          "rearRight": 0
+        }
+      },
+      "destroyed": false,
+      "cruiseActive": false,
+      "cruiseTargetMps": 11.111111111111107,
+      "cruiseIntegral": 0,
+      "limiterEnabled": true,
+      "limiterTargetMps": 11.111111111111107,
+      "assists": {
+        "abs": true,
+        "traction": true,
+        "stability": true,
+        "automaticGearbox": true,
+        "steering": true
+      },
+      "tuning": {
+        "power": 1,
+        "finalDrive": 1,
+        "aero": 1,
+        "suspension": 1,
+        "brakeBias": 0.62,
+        "tyreCompound": "sport"
+      },
+      "cosmetics": {
+        "paint": "#183b56",
+        "metallic": 0.7,
+        "wheelColor": "#929b9e",
+        "stripe": false
+      },
+      "wheels": {
+        "frontLeft": {
+          "angularSpeedRad": -0.6657538992852917,
+          "angleRad": 3.674954431063453,
+          "compressionM": 0.07955252051353456,
+          "normalLoadN": 4294.432867717088,
+          "slipRatio": 0,
+          "slipAngleRad": -8.72606102949902e-9,
+          "temperatureC": 24.23998149581703,
+          "wear": 1.6466732364925632e-7,
+          "grounded": true
+        },
+        "frontRight": {
+          "angularSpeedRad": -0.6657538992852917,
+          "angleRad": 3.674954431063453,
+          "compressionM": 0.07955255031585695,
+          "normalLoadN": 4294.434776027961,
+          "slipRatio": 0,
+          "slipAngleRad": -8.72606102949902e-9,
+          "temperatureC": 24.23998149581703,
+          "wear": 1.6466732364925632e-7,
+          "grounded": true
+        },
+        "rearLeft": {
+          "angularSpeedRad": -0.6657538992852917,
+          "angleRad": 3.674954431063453,
+          "compressionM": 0.10146321773529055,
+          "normalLoadN": 5481.85342013479,
+          "slipRatio": 0,
+          "slipAngleRad": 3.4319516370496364e-9,
+          "temperatureC": 24.239981302084,
+          "wear": 1.6466686960329165e-7,
+          "grounded": true
+        },
+        "rearRight": {
+          "angularSpeedRad": -0.6657538992852917,
+          "angleRad": 3.674954431063453,
+          "compressionM": 0.10146324753761293,
+          "normalLoadN": 5481.8553333704185,
+          "slipRatio": 0,
+          "slipAngleRad": 3.4319516370496364e-9,
+          "temperatureC": 24.239981302084,
+          "wear": 1.6466686960329165e-7,
+          "grounded": true
+        }
+      },
+      "service": {
+        "phase": "idle",
+        "mode": "mobile",
+        "resource": "fuel",
+        "phaseTimeS": 0,
+        "deliveredL": 0,
+        "deliveredKwh": 0,
+        "cooldownS": 0,
+        "reason": ""
+      },
+      "distanceM": 25.48561953791866,
+      "peakSpeedMps": 11.046947688580634,
+      "elapsedS": 5.350000000000056,
+      "rotation": {
+        "x": -0.0006269472651183605,
+        "y": -0.99900883436203,
+        "z": -0.014937834814190865,
+        "w": 0.0419284850358963
+      },
+      "verticalSpeedMps": -0.00020216112263908426,
+      "angularVelocity": {
+        "x": 0.000343358755344525,
+        "y": 1.5084797411191175e-8,
+        "z": -0.00002894031240430195
+      }
+    },
+    "globalPosition": {
+      "lat": 49.373104497489464,
+      "lon": -123.2721068378083,
+      "height": 14.16832088585943
+    },
+    "settingsRef": "settings:v1",
+    "runtime": {
+      "performanceMode": false,
+      "camera": "chase"
+    }
+  },
+  "finalDiagnostics": {
+    "release": "development-v0.1",
+    "mode": "paused",
+    "readyToDrive": false,
+    "canProfileRendering": true,
+    "frameTrace": [
+      {
+        "atMs": 5398.200000000012,
+        "rafIntervalMs": 16.600000000000364,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 5414.200000000012,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 5430.900000000023,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 5447.299999999988,
+        "rafIntervalMs": 16.800000000000182,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0.1000000000349246,
+        "hudMs": 0,
+        "totalMs": 0.1000000000349246
+      },
+      {
+        "atMs": 5464.100000000035,
+        "rafIntervalMs": 16.600000000000364,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 8.5,
+        "hudMs": 0,
+        "totalMs": 8.5
+      },
+      {
+        "atMs": 5480.700000000012,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 5497.400000000023,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 5515.5,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0.6000000000349246,
+        "audioMs": 0,
+        "drawMs": 0.09999999997671694,
+        "hudMs": 0,
+        "totalMs": 0.7000000000116415
+      },
+      {
+        "atMs": 5530.700000000012,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 5547.600000000035,
+        "rafIntervalMs": 16.600000000000364,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 5564,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "menu",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6125.900000000023,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.40000000002328306,
+        "totalMs": 0.5
+      },
+      {
+        "atMs": 6137.900000000023,
+        "rafIntervalMs": 550,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.20000000001164153,
+        "totalMs": 0.20000000001164153
+      },
+      {
+        "atMs": 6148.400000000023,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 6164.200000000012,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.09999999997671694,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 6180.600000000035,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 6197.299999999988,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6213.900000000023,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.20000000001164153,
+        "totalMs": 0.29999999998835847
+      },
+      {
+        "atMs": 6230.700000000012,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6247.299999999988,
+        "rafIntervalMs": 16.600000000000364,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6264,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6280.600000000035,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 6297.600000000035,
+        "rafIntervalMs": 16.600000000000364,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.19999999995343387,
+        "totalMs": 0.19999999995343387
+      },
+      {
+        "atMs": 6314,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6330.700000000012,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6347.900000000023,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6364.299999999988,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6380.600000000035,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.29999999998835847,
+        "totalMs": 0.29999999998835847
+      },
+      {
+        "atMs": 6397.299999999988,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.1000000000349246,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.1000000000349246
+      },
+      {
+        "atMs": 6414,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6430.600000000035,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.19999999995343387,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.19999999995343387
+      },
+      {
+        "atMs": 6447.299999999988,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6464,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.29999999998835847,
+        "totalMs": 0.29999999998835847
+      },
+      {
+        "atMs": 6480.600000000035,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 6497.299999999988,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6513.900000000023,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0.09999999997671694,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 6530.600000000035,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6547.299999999988,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.30000000004656613,
+        "totalMs": 0.30000000004656613
+      },
+      {
+        "atMs": 6564,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6580.700000000012,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6597.299999999988,
+        "rafIntervalMs": 16.600000000000364,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6614.200000000012,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6630.900000000023,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.29999999998835847,
+        "totalMs": 0.29999999998835847
+      },
+      {
+        "atMs": 6647.900000000023,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6664.200000000012,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6680.700000000012,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 6697.900000000023,
+        "rafIntervalMs": 16.600000000000364,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6714.200000000012,
+        "rafIntervalMs": 16.800000000000182,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.20000000001164153,
+        "totalMs": 0.20000000001164153
+      },
+      {
+        "atMs": 6730.900000000023,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6748,
+        "rafIntervalMs": 16.600000000000364,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6764,
+        "rafIntervalMs": 16.800000000000182,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6781.100000000035,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6797.900000000023,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0.20000000001164153,
+        "totalMs": 0.20000000001164153
+      },
+      {
+        "atMs": 6814.200000000012,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6831.200000000012,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 6848.200000000012,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      },
+      {
+        "atMs": 6863.900000000023,
+        "rafIntervalMs": 16.67,
+        "mode": "driving",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0.3999999999650754,
+        "drawMs": 7.300000000046566,
+        "hudMs": 0,
+        "totalMs": 7.7000000000116415
+      },
+      {
+        "atMs": 6978.700000000012,
+        "rafIntervalMs": 99.89999999999964,
+        "mode": "driving",
+        "clockMs": 16.5,
+        "updateMs": 0,
+        "audioMs": 0.29999999998835847,
+        "drawMs": 0,
+        "hudMs": 0.29999999998835847,
+        "totalMs": 17.099999999976717
+      },
+      {
+        "atMs": 7001.600000000035,
+        "rafIntervalMs": 33.400000000000546,
+        "mode": "driving",
+        "clockMs": 1.8999999999650754,
+        "updateMs": 0,
+        "audioMs": 0.20000000001164153,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 2.099999999976717
+      },
+      {
+        "atMs": 7014.200000000012,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "driving",
+        "clockMs": 0.7999999999883585,
+        "updateMs": 0,
+        "audioMs": 0.20000000001164153,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 1
+      },
+      {
+        "atMs": 7031.299999999988,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "driving",
+        "clockMs": 0.7000000000116415,
+        "updateMs": 0,
+        "audioMs": 0.1000000000349246,
+        "drawMs": 0.09999999997671694,
+        "hudMs": 0,
+        "totalMs": 0.9000000000232831
+      },
+      {
+        "atMs": 7058.600000000035,
+        "rafIntervalMs": 16.700000000000728,
+        "mode": "paused",
+        "clockMs": 0,
+        "updateMs": 0.09999999997671694,
+        "audioMs": 0,
+        "drawMs": 0.09999999997671694,
+        "hudMs": 0,
+        "totalMs": 0.19999999995343387
+      },
+      {
+        "atMs": 7069.200000000012,
+        "rafIntervalMs": 16.599999999999454,
+        "mode": "paused",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0.09999999997671694,
+        "hudMs": 0,
+        "totalMs": 0.09999999997671694
+      },
+      {
+        "atMs": 7080.700000000012,
+        "rafIntervalMs": 16.699999999999818,
+        "mode": "paused",
+        "clockMs": 0,
+        "updateMs": 0,
+        "audioMs": 0,
+        "drawMs": 0,
+        "hudMs": 0,
+        "totalMs": 0
+      }
+    ],
+    "errors": 0,
+    "clockSteps": 19,
+    "stalls": 0,
+    "lastStall": null,
+    "simulationSeconds": 5.350000000000056,
+    "routeMetres": 7913.866240722993,
+    "fullRoute": false,
+    "worldHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+    "frameMs": {
+      "samples": 0,
+      "median": null,
+      "p95": null,
+      "p99": null
+    },
+    "render": {
+      "api": "WebGL 2",
+      "renderer": {
+        "vendor": "Google Inc. (Google)",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+      },
+      "width": 864,
+      "height": 540,
+      "fps": 2.0256754361532483,
+      "meshes": 1352,
+      "materials": 37,
+      "npcs": 0,
+      "aircraft": 0,
+      "activeMeshes": 164,
+      "activeIndices": 351417,
+      "drawCalls": 165,
+      "drawCallsScope": "last-submitted-frame",
+      "scale": 0.6,
+      "trees": 150,
+      "reflectionSize": 32,
+      "particles": 0,
+      "rain": 0,
+      "warming": false,
+      "profiling": false,
+      "frameQueue": {
+        "inFlight": 1,
+        "submitted": 3,
+        "deferred": 37,
+        "completedMs": [
+          423.70000000001164
+        ],
+        "timingScope": "submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time"
+      },
+      "drawTrace": [
+        {
+          "mode": "menu",
+          "cpuMs": 45.79999999998836,
+          "atMs": 2960.9000000000233
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 333.5999999999767,
+          "atMs": 3964.7000000000116
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 30.79999999998836,
+          "atMs": 3995.7000000000116
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 15.299999999988358,
+          "atMs": 5040.299999999988
+        },
+        {
+          "mode": "menu",
+          "cpuMs": 8.199999999953434,
+          "atMs": 5472.299999999988
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 157.09999999997672,
+          "atMs": 5973.200000000012
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 6.899999999965075,
+          "atMs": 6125.5
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 5.100000000034925,
+          "atMs": 6131.600000000035
+        },
+        {
+          "mode": "chase",
+          "cpuMs": 7.100000000034925,
+          "atMs": 6871.600000000035
+        }
+      ]
+    },
+    "audioNodes": 146,
+    "audio": {
+      "nodes": 146,
+      "spatialIds": [],
+      "state": "suspended",
+      "running": false,
+      "muted": false
+    },
+    "lastSaveS": 0,
+    "physicsPosition": {
+      "x": -4.219857215881348,
+      "y": 1.1420793533325195,
+      "z": -24.930614471435547
+    },
+    "rivals": 0,
+    "traffic": 1
+  },
+  "interpretation": [
+    "Final diagnostic counters were reset by browser reload: clockSteps 19 is not the total steps for the preceding drive.",
+    "Post-reload frame statistics have no samples and establish no rendering performance.",
+    "All captured play remains within the 7.9 km development section.",
+    "No full-route, hardware browser matrix, 2-hour soak, finished art/audio, campaign or release acceptance is implied.",
+    "Payload digests listed here were emitted by the runner; independent extraction/hash verification is a separate retained report."
+  ],
+  "payloads": [
+    {
+      "path": "dist/build-manifest.json",
+      "bytes": 34654,
+      "sha256": "bf4bb33c079363d66ed25bacb334373842ed2dc385c1d54172c0956fd3103db8"
+    },
+    {
+      "path": "test-results/.last-run.json",
+      "bytes": 45,
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903"
+    },
+    {
+      "path": "test-results/browser-report.json",
+      "bytes": 620800,
+      "sha256": "dffa4faee622ae9fa681203d273382b30d62740dbc34657ba9488f5e7db238f2"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg",
+      "bytes": 139634,
+      "sha256": "cf1d51491a637bc626da12de1a5001e81fea8ba21855c25e5ebf45931689cb3d"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/04-photo.jpg",
+      "bytes": 122661,
+      "sha256": "1b91bafd7a0a83d80e80727b39c3927ec793928021ff2cfc8c8d9b6281306683"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/05-replay.jpg",
+      "bytes": 133808,
+      "sha256": "3362c11f2a7dad917036fe50c14555e37277c837f542c0a98095d6fcab7acb59"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/07-photo-export.png",
+      "bytes": 903934,
+      "sha256": "9c95dc04ff93b3fd21da33e62d6d5fdcbfe061a5f3d4654a91a8d89c72b3d7a2"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/08-exported-replay.tcrreplay",
+      "bytes": 32585,
+      "sha256": "96304af81a8e2ea2bd19d3c8367ddbaeb0a37f4054e28d32a19cfdab1d01ca68"
+    },
+    {
+      "path": "test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/06-restored-render.jpg",
+      "bytes": 129305,
+      "sha256": "b98b7f1dcbc3c82151080c07b164bf9223e8d9b306a08df48b48a770daad9ba1"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg",
+      "bytes": 132936,
+      "sha256": "f0be36d75a91aba91f4173e48e53ee03ac064eef42cdf92ff67a94ef94ac5ea6"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg",
+      "bytes": 90094,
+      "sha256": "44e9681a1488f601c5bfe86fb78585292f74ad91415c19de0140e74a490ec60a"
+    }
+  ],
+  "mandatoryReleaseGatesCertified": 0
+}

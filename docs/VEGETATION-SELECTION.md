@@ -1,0 +1,11 @@
+# Roadside vegetation selection repair
+
+Development repair for D18/D37 and G15/G16/G23/G29. The generated forest is still an authored regional population, not a tree survey or accepted finished landscape.
+
+Actual Chromium captures at `7264482` show an almost empty roadside. Source review found that Minimum displayed the first 150 generated trees from an unordered population distributed over the entire 7.9 km section. Nearby trees later in that population were omitted even when most of the selected trees were kilometres away.
+
+Every original population position, scale and card transform is retained. A graphics budget now chooses the nearest population members in the source-world frame; it does not move or regenerate trees. Selection updates after 25 m of movement, immediately on budget changes, and only uploads buffers when membership changes. The renderer invokes those uploads inside its admitted draw preparation, preserving the existing GPU-queue discipline. Scene-origin translations do not alter which physical trees are selected.
+
+The current instance bounds cover the selected trees. Foliage no longer forces itself active outside those bounds, and a zero selection disables both base meshes so an uninstanced tree cannot appear at the origin. Source matrix bits are preserved for each trunk and all three foliage cards. Collision geometry and physics are unchanged.
+
+Four focused tests pass, including a reproduction in which all original prefix trees lie more than 4 km away, selection near the camera, bounded update frequency, immediate quality changes, unchanged transforms and actual Babylon thin-instance bounds. The frozen replay/vegetation integration passes 506 tests in 46 files, typecheck, lint, production build, static budget and requirement-register integrity; build hash `049585a10614263cc35cea9c18de14b7db02eaa4c102096a6568325d4167b80e`. A preceding 530-test combination also included national streaming; that increment is now separately under repair after independent adversarial failures and is excluded from this main code candidate. These checks do not establish visual quality or performance. Actual browser capture and completed-frame profiling of the repaired selection remain required.

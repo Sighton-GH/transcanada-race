@@ -1,0 +1,314 @@
+{
+  "url": "https://ftp.maps.canada.ca/pub/nrcan_rncan/extraction/auto_building/auto_building_opti_2/auto_building_opti_2.parquet",
+  "etag": "\"8ff5af77-65a98e16fe700\"",
+  "size": 2415243127,
+  "lastModified": "Thu, 03 Sep 2026 19:08:44 GMT",
+  "blocks": [
+    {
+      "path": "000000000000-000000008.bin",
+      "start": 0,
+      "length": 8,
+      "sha256": "6d0e062de99a6ace9f48a317b0a1dde2598e3ec1b95ce4844b4e0793efa191fc"
+    },
+    {
+      "path": "000802083959-001929043.bin",
+      "start": 802083959,
+      "length": 1929043,
+      "sha256": "abc21bacda2f862b9e469c089c9d57628bc4be104e501a443e4e1026ab65f25d"
+    },
+    {
+      "path": "000803812663-000200339.bin",
+      "start": 803812663,
+      "length": 200339,
+      "sha256": "7283d8ee5419b84daa72d7e12786d5778769ded5e4bab589feb445ce71f187eb"
+    },
+    {
+      "path": "000804013109-002203567.bin",
+      "start": 804013109,
+      "length": 2203567,
+      "sha256": "7586beb64bbbd73431487a4ce4bcef67eafbf35383f2f9d32199801d3bc88302"
+    },
+    {
+      "path": "000806044898-000171778.bin",
+      "start": 806044898,
+      "length": 171778,
+      "sha256": "0bd926ba3bda211e520dae88c55ed0af48db3c854a6525b95aa3e470296c3539"
+    },
+    {
+      "path": "000806216783-002058445.bin",
+      "start": 806216783,
+      "length": 2058445,
+      "sha256": "6f0d48813eb222c772ce248ed06c6779fa5f7ef2b8bb164d169ffadca03adaa8"
+    },
+    {
+      "path": "000808101435-000173793.bin",
+      "start": 808101435,
+      "length": 173793,
+      "sha256": "7bdaa392e83ce01f60f83672d9edf5d8ca174a92034f15497edcabbb77451743"
+    },
+    {
+      "path": "000810072875-001829102.bin",
+      "start": 810072875,
+      "length": 1829102,
+      "sha256": "6323cbee6f3fcc4c2957ed023758f452782d45b508e8250c6ffd880bfc680ade"
+    },
+    {
+      "path": "000811730260-000171717.bin",
+      "start": 811730260,
+      "length": 171717,
+      "sha256": "283588375975fe624a76747b06651f62995cb5cbd0968e58694c3bdfcbc5d2fa"
+    },
+    {
+      "path": "000811902084-001904347.bin",
+      "start": 811902084,
+      "length": 1904347,
+      "sha256": "de86fe1e09c543b5fb362514acbf6a5030ae1851ec153a4279049cabc8af6c9f"
+    },
+    {
+      "path": "000813628626-000177805.bin",
+      "start": 813628626,
+      "length": 177805,
+      "sha256": "2d0a2d29c07035626948165f615ffc2f8819d6f69dc5bd587605362b4e078da9"
+    },
+    {
+      "path": "000813806538-001782419.bin",
+      "start": 813806538,
+      "length": 1782419,
+      "sha256": "cc59dbc21ee74eed9ef7b4c4876e2666a71a431c7079b2d71513ef977a97939a"
+    },
+    {
+      "path": "000815373168-000215789.bin",
+      "start": 815373168,
+      "length": 215789,
+      "sha256": "acfbd098489dff5c850d1a7b642228037c3dce01cf0cd2e0d27b60add03b01ac"
+    },
+    {
+      "path": "000815589064-001858956.bin",
+      "start": 815589064,
+      "length": 1858956,
+      "sha256": "24e458c71908bb26a12750eeb9d5b51f4df14d39d2d4549e7b38ec63b2eff572"
+    },
+    {
+      "path": "000817235251-000212769.bin",
+      "start": 817235251,
+      "length": 212769,
+      "sha256": "4030c1a5fe8957650cad64fc1e6d76fb322c099848dc9f31f92e7d7343aecaa4"
+    },
+    {
+      "path": "000819561028-002761414.bin",
+      "start": 819561028,
+      "length": 2761414,
+      "sha256": "5a2e853ede195c92fbc7d86c2f622a06f5f81e89fe4af12a1fe6a4741fa7d9aa"
+    },
+    {
+      "path": "000822151781-000170661.bin",
+      "start": 822151781,
+      "length": 170661,
+      "sha256": "5863a6c4a7f12e4b7e6d770dfe994f95ae6d59c263f40ef9231c65943bbdf572"
+    },
+    {
+      "path": "000822322549-002779329.bin",
+      "start": 822322549,
+      "length": 2779329,
+      "sha256": "6913e307b31a7bb8326ae597f4b0cc6cd69f75f7a17af988d70fc818483fbdf2"
+    },
+    {
+      "path": "000824931359-000170519.bin",
+      "start": 824931359,
+      "length": 170519,
+      "sha256": "2ba2ab0ca9b415b464f74430dc8c057da6ef409ed1b8ed3b7353056c37495f2c"
+    },
+    {
+      "path": "000825101985-002155001.bin",
+      "start": 825101985,
+      "length": 2155001,
+      "sha256": "ad17885259c6163df46241b2de73d85025dca8dec7008703bb2002a16f0d78fd"
+    },
+    {
+      "path": "000827075401-000181585.bin",
+      "start": 827075401,
+      "length": 181585,
+      "sha256": "a49b44f97ab07a780520e77645960685c258bb44cbee715a952e44ce56068623"
+    },
+    {
+      "path": "000836381493-001857158.bin",
+      "start": 836381493,
+      "length": 1857158,
+      "sha256": "3d67d1da0e1ad6462cd81329898eb922b1bc6b936c2ef6cb75a03672e23482ce"
+    },
+    {
+      "path": "000838037115-000201536.bin",
+      "start": 838037115,
+      "length": 201536,
+      "sha256": "d8e20a7a1380fd4ee8ec6d03e726d7f40494daea6310e5aa8bdd00f39c24710c"
+    },
+    {
+      "path": "000839985646-001789812.bin",
+      "start": 839985646,
+      "length": 1789812,
+      "sha256": "977d7e4e1c3e423582f01f1ed9c25e477503b80a14642853de339b7d5083bffb"
+    },
+    {
+      "path": "000841578040-000197418.bin",
+      "start": 841578040,
+      "length": 197418,
+      "sha256": "42e424d95726d54a77b6849782f8a9c00e65d12ead7dec724852e61f6ec4c0b5"
+    },
+    {
+      "path": "000841775565-001821911.bin",
+      "start": 841775565,
+      "length": 1821911,
+      "sha256": "dc050b1f41bf8df764eff8fce6b6a647301f504d68a6288bc1181b99a36b255c"
+    },
+    {
+      "path": "000843382042-000215434.bin",
+      "start": 843382042,
+      "length": 215434,
+      "sha256": "4096b6b88c320f69edf3693db0e75df6c5bfd11cbc4a2eafedc1e8b66e63c5f5"
+    },
+    {
+      "path": "000845468727-001771396.bin",
+      "start": 845468727,
+      "length": 1771396,
+      "sha256": "4be1812fd7b0dc96206c069551ca4b15122fabe826da4c7dd6951c6501f58509"
+    },
+    {
+      "path": "000847031882-000208241.bin",
+      "start": 847031882,
+      "length": 208241,
+      "sha256": "76b4e96fd65c37eab31f7c990d38893c809ead7f7fcadba119386cbb0e3e0079"
+    },
+    {
+      "path": "000847240230-001799057.bin",
+      "start": 847240230,
+      "length": 1799057,
+      "sha256": "d8e014d104bf79fd30f05ad226d3d728534f93098e55066e84b2b0dbfbd1d0ae"
+    },
+    {
+      "path": "000848832182-000207105.bin",
+      "start": 848832182,
+      "length": 207105,
+      "sha256": "1301eb8c04d52744f3d7011485f258549f6d4f661041ad733ec072b7735dd5c0"
+    },
+    {
+      "path": "001822352451-002854620.bin",
+      "start": 1822352451,
+      "length": 2854620,
+      "sha256": "7930d8519706284b109ac1d874f4ab3d3d3b70c8326e2e02b3ec72408b50c979"
+    },
+    {
+      "path": "001825050129-000156942.bin",
+      "start": 1825050129,
+      "length": 156942,
+      "sha256": "0663f94185ab248806f9d1b831ce8493d317afc8d10566deb43adbe7123ba60b"
+    },
+    {
+      "path": "001827443691-002282827.bin",
+      "start": 1827443691,
+      "length": 2282827,
+      "sha256": "e55327b1180614a60300339c82169e160b20953f9bcaf43af7dad28fdac5a226"
+    },
+    {
+      "path": "001829515945-000210573.bin",
+      "start": 1829515945,
+      "length": 210573,
+      "sha256": "3923f1f02b388c5dee1f26fde0742465098fbb1c59d2e372d274864df775b389"
+    },
+    {
+      "path": "001850289886-002679224.bin",
+      "start": 1850289886,
+      "length": 2679224,
+      "sha256": "7be7a538bc7f17a15d165c95333a1bbe54b683a25e717f22d357ea9e38907e1f"
+    },
+    {
+      "path": "001852792368-000176742.bin",
+      "start": 1852792368,
+      "length": 176742,
+      "sha256": "ecfc450353d0ee42057d736591800adb9e73800947d5ee4ec03ca6c9c6bfa853"
+    },
+    {
+      "path": "001852969217-002595019.bin",
+      "start": 1852969217,
+      "length": 2595019,
+      "sha256": "83e478410c70126be4df68b70117ac6c91eff5723cbf8da3e7ce40689dc31ce1"
+    },
+    {
+      "path": "001855384143-000180093.bin",
+      "start": 1855384143,
+      "length": 180093,
+      "sha256": "80f358abd4a3718bfb19c5cce07728eb3e64effd2455614a4e26da88797bfc43"
+    },
+    {
+      "path": "001855564343-002123110.bin",
+      "start": 1855564343,
+      "length": 2123110,
+      "sha256": "8edbdd0c3fd86fd05343b60b5f5aa83f4902859dead260d6b1ebf02c220f449f"
+    },
+    {
+      "path": "001857473492-000213961.bin",
+      "start": 1857473492,
+      "length": 213961,
+      "sha256": "1e7a82adbe6b5bbc04bad7e3b4f38a56314497337d54f22364834ad3683fb2fa"
+    },
+    {
+      "path": "001857687560-002111178.bin",
+      "start": 1857687560,
+      "length": 2111178,
+      "sha256": "4dcc93b4575d6f93d1bec08075a6cbf9fc88f63a609ba0eb92802fd083da89db"
+    },
+    {
+      "path": "001859589805-000208933.bin",
+      "start": 1859589805,
+      "length": 208933,
+      "sha256": "b25e12d5a7475e37c1f4d79ed4bbf5c74b243c17ec1e77c8be4195e196fb96b0"
+    },
+    {
+      "path": "001861912584-002198832.bin",
+      "start": 1861912584,
+      "length": 2198832,
+      "sha256": "77dc5578d77e659f0552ac669a5e1648af1f925b2ccccdc768595c3353899f59"
+    },
+    {
+      "path": "001863927799-000183617.bin",
+      "start": 1863927799,
+      "length": 183617,
+      "sha256": "ecb9d60f7c3201f977a45e25d50c946798cb7774521ef9627fc264d17d0dc491"
+    },
+    {
+      "path": "001968538430-002093155.bin",
+      "start": 1968538430,
+      "length": 2093155,
+      "sha256": "d1c92f3412bfbefe003f048c5cf65c64ce9b5e7c70a0b1914437e54b7d67fa77"
+    },
+    {
+      "path": "001970419392-000212193.bin",
+      "start": 1970419392,
+      "length": 212193,
+      "sha256": "4d65b71bb8166eff1fca1833520a4e6c1c393dae177039c9a551b1ea4f2f3e62"
+    },
+    {
+      "path": "001976937361-002038775.bin",
+      "start": 1976937361,
+      "length": 2038775,
+      "sha256": "eff7d1d3585e8759c89efdb2ffd391aaeb87f564719fe66b809c000e5c57e8ca"
+    },
+    {
+      "path": "001978766715-000209421.bin",
+      "start": 1978766715,
+      "length": 209421,
+      "sha256": "c447a5c861d52ce8fa26e5b2125f9c8bd7f106dfade9b064b06d6c1554e2e555"
+    },
+    {
+      "path": "002411140184-004102935.bin",
+      "start": 2411140184,
+      "length": 4102935,
+      "sha256": "500ba5f5b65c0fd6ae77abe39bcfb25fd9c0670b54df531fa9d403619c3d0d1b"
+    },
+    {
+      "path": "002415177591-000065536.bin",
+      "start": 2415177591,
+      "length": 65536,
+      "sha256": "ec1695a3eba0c60dd6314bc37c295e8a88d70d33ce06f4f075d51fc0ae189927"
+    }
+  ]
+}

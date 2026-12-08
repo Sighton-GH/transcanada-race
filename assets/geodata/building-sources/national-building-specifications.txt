@@ -1,0 +1,852 @@
+Natural Resources   Ressources naturelles
+Canada              Canada
+
+
+
+
+   Automatically Extracted Buildings
+                     Product Specifications
+
+
+
+                                  Edition 3.0
+
+
+
+                                  2026-01-22
+
+
+                           Government of Canada
+                          Natural Resources Canada
+
+
+
+
+                                Client Services
+                Telephone: 1-800-661-2638 (Canada and USA)
+                       E-mail: geoinfo@nrcan-rncan.gc.ca
+                   URL: http://open.canada.ca/en/open-maps
+                                    Copyright notice
+
+
+
+
+© His Majesty the King in Right of Canada, as represented by the Minister of Natural Resources.
+                                      All rights reserved.
+Automatically Extracted Buildings: Product Specifications                2023-01-05
+
+
+
+RELEASES HISTORY
+
+
+Date             Version      Description
+
+2018-11-30       1.0          Original version.
+
+2021-11-01       2.0          Version 2.0.
+
+2023-01-05       2.1          Minor modifications
+
+2026-01-22       3.0          Addition of the optimized building layer
+
+
+
+
+Natural Resources Canada                                                          i
+Automatically Extracted Buildings: Product Specifications                                                                                                   2023-01-05
+
+                                                                TABLE OF CONTENTS
+
+1          OVERVIEW ...................................................................................................................................................1
+    1.1   TITLE ...............................................................................................................................................................1
+    1.2   REFERENCE DATE .............................................................................................................................................1
+    1.3   RESPONSIBLE PARTY .........................................................................................................................................1
+    1.4   LANGUAGE .......................................................................................................................................................1
+    1.5   TERMS AND DEFINITIONS ....................................................................................................................................1
+    1.6   INFORMAL DESCRIPTION OF THE DATA PRODUCT ...................................................................................................1
+
+2          SPECIFICATION SCOPE .............................................................................................................................2
+    2.1   SCOPE IDENTIFICATION ......................................................................................................................................2
+    2.2   LEVEL ..............................................................................................................................................................2
+    2.3   LEVEL NAME .....................................................................................................................................................2
+    2.4   EXTENT............................................................................................................................................................2
+
+3         DATA PRODUCT IDENTIFICATION ............................................................................................................3
+    3.1   TITLE ...............................................................................................................................................................3
+    3.2   ABSTRACT ........................................................................................................................................................3
+    3.3   OBJECTIVE .......................................................................................................................................................3
+    3.4   TOPIC CATEGORY ..............................................................................................................................................4
+    3.5   SPATIAL REPRESENTATION TYPE .........................................................................................................................4
+    3.6   SPATIAL RESOLUTION ........................................................................................................................................4
+    3.7   GEOGRAPHIC DESCRIPTION ................................................................................................................................4
+    3.8   REFERENCE TO SPECIFICATION SCOPE ................................................................................................................4
+
+4         DATA CONTENT AND STRUCTURE ..........................................................................................................5
+    4.1   DESCRIPTION....................................................................................................................................................5
+    4.2   DATA MODELLING SCHEMA .................................................................................................................................5
+    4.3   REFERENCE TO SPECIFICATION SCOPE ................................................................................................................5
+
+5         REFERENCE SYSTEMS ..............................................................................................................................5
+    5.1   SPATIAL REFERENCE SYSTEM .............................................................................................................................5
+    5.2   REFERENCE TO SPECIFICATION SCOPE ................................................................................................................6
+
+6          DATA QUALITY ...........................................................................................................................................6
+    6.1   COMPLETENESS ................................................................................................................................................6
+    6.2   LOGICAL CONSISTENCY .....................................................................................................................................7
+    6.3   POSITIONAL ACCURACY .....................................................................................................................................8
+    6.4   TEMPORAL ACCURACY ......................................................................................................................................8
+    6.5   THEMATIC ACCURACY........................................................................................................................................8
+    6.6   REFERENCE TO SPECIFICATION SCOPE ................................................................................................................9
+
+7          DATA CAPTURE ..........................................................................................................................................9
+    7.1   DESCRIPTION....................................................................................................................................................9
+    7.2   TO THE SPECIFICATION SCOPE .......................................................................................................................... 10
+
+8         DATA MAINTENANCE ............................................................................................................................... 11
+    8.1   DESCRIPTION.................................................................................................................................................. 11
+    8.2   REFERENCE TO SPECIFICATION SCOPE .............................................................................................................. 11
+
+9          DATA PRODUCT DELIVERY ..................................................................................................................... 11
+    9.1   DELIVERY FORMAT INFORMATION: GEOPACKAGE ............................................................................................... 11
+    9.2   DELIVERY FORMAT INFORMATION: SHAPE .......................................................................................................... 12
+    9.3   INFORMATION ON THE DELIVERY FORMAT: GEOPARQUET ..................................................................................... 12
+    9.4   DELIVERY MEDIUM INFORMATION FOR STATIC FILES ............................................................................................. 13
+    9.5   DELIVERY MEDIUM INFORMATION FOR DYNAMIC FILES ......................................................................................... 13
+    9.6   REFERENCE TO SPECIFICATION SCOPE .............................................................................................................. 13
+
+10         METADATA ................................................................................................................................................ 13
+
+
+
+
+Natural Resources Canada                                                                                                                                                      ii
+Automatically Extracted Buildings: Product Specifications                                         2023-01-05
+
+
+
+1     OVERVIEW
+
+1.1    TITLE
+
+Automatically Extracted Buildings: Product Specifications
+
+1.2    REFERENCE DATE
+
+2018-11-30
+
+1.3    RESPONSIBLE PARTY
+
+Natural Resources Canada
+Strategic Policy and Innovation Sector
+Canada Centre for Mapping and Earth Observation
+Client Services
+
+Telephone:       Toll free: 1-800-661-2638 (Canada and USA)
+E-mail:          geoinfo@nrcan-rncan.gc.ca
+URL:             http://open.canada.ca/en/open-maps
+
+1.4    LANGUAGE
+
+Languages in which the product specifications are available according to ISO 639-2 standard:
+eng – English
+fra - French
+
+1.5    TERMS AND DEFINITIONS
+CSRS         Canadian Spatial Reference System
+EPSG         European Petroleum Survey Group
+ISO          International Organization for Standardization
+NAD          North American Datum
+NRCan        Natural Resources Canada
+URL          Uniform Resource Locator
+WGS          World Geodetic System
+
+1.6    INFORMAL DESCRIPTION OF THE DATA PRODUCT
+
+“Automatically Extracted Buildings” is a raw digital product in vector format created by NRCan. The feature
+classes of this product delineate polygonal building footprints automatically extracted from airborne Lidar
+data, high-resolution optical imagery or other sources.
+
+The first feature class, Automatically Extracted Buildings by acquisition source, contains building footprints
+delivered according to the spatial extent of each source dataset used for extraction. When the spatial
+extents of acquisition sources overlap, footprints for the same building may therefore be duplicated in this
+class.
+
+
+
+
+Natural Resources Canada                                                                                    1
+Automatically Extracted Buildings: Product Specifications                                          2023-01-05
+
+The second feature class, Optimized Buildings Layer, is an assembled and harmonized layer derived from
+the buildings by acquisition source. Its objective is to provide a unique representation of each building
+footprint by removing duplicates and resolving overlaps between sources.
+
+The product is available at no cost on the Open Government of Canada website:
+http://open.canada.ca/en/open-maps
+
+
+
+There are three methods to access the data:
+          •   Prepackaged files (static files): These prepackaged files are published when changes occur
+              in the data. For the “Automatically Extracted Buildings by acquisition source” class, the
+              files are available in Shapefile (ESRI™) and GeoPackage (OGC) formats.
+              For the “Optimized Buildings Layer” class, the prepackaged files are available in
+              GeoPackage (OGC) and GeoParquet (Apache Parquet) formats.
+
+          •   Customized area (dynamic files): Using the dynamic geospatial data extraction tool, users
+              can define a customized geographic area. The extracted datasets are available in
+              GeoPackage (OGC), Shapefile (ESRI™), and File Geodatabase (ESRI™) formats.
+
+          •   As a cloud-optimized format, the GeoParquet files of the “Optimized Buildings Layer” can
+              be accessed directly via a web link without downloading the entire dataset.
+
+
+2     SPECIFICATION SCOPE
+
+2.1     SCOPE IDENTIFICATION
+
+Main
+
+2.2     LEVEL
+
+Dataset
+
+2.3     LEVEL NAME
+
+Main scope of “Automatically Extracted buildings”
+
+2.4     EXTENT
+
+2.4.1     Description
+
+The production will take several years and will provide buildings footprints for part of Canada.
+
+2.4.2     Vertical extent
+
+The data is two-dimensional. The minimum and maximum elevations at the base of buildings when provided
+in attributes are expressed in meters according to the Canadian Geodetic Vertical Datum of 2013
+(CGVD2013).
+
+
+
+
+Natural Resources Canada                                                                                   2
+Automatically Extracted Buildings: Product Specifications                                         2023-01-05
+
+2.4.3     Horizontal extent
+
+2.4.3.1    West bounding longitude
+-141.0
+
+2.4.3.2    East bounding longitude
+-52.0
+
+2.4.3.3    South bounding latitude
++41.0
+
+2.4.3.4    North bounding latitude
++84.0
+
+2.4.4     Temporal extent
+
+2.4.4.1    Beginning date
+
+2006
+
+2.4.4.2    Ending date
+
+Today
+
+
+3     DATA PRODUCT IDENTIFICATION
+
+3.1      TITLE
+
+Automatically Extracted Buildings
+
+3.2      ABSTRACT
+
+“Automatically Extracted Buildings” is a raw digital product in vector format created by NRCan.
+
+It consists of two topographic feature classes representing polygonal building footprints automatically
+extracted from airborne LiDAR data, high-resolution optical imagery, or other sources. The Automatically
+Extracted Buildings by acquisition source class contains buildings produced according to the
+tiling/partitioning of the source data used. The Optimized Buildings Layer is an assembled layer derived
+from the buildings by acquisition source class and aims to provide a unique representation of each building
+footprint without duplication.
+
+3.3      OBJECTIVE
+
+This product tries to have an accurate and current representation of building footprints in Canada. NRCan
+also wants to provide a range of raw products derived automatically from airborne Lidar data, high-
+resolution optical imagery or other sources.
+
+
+
+
+Natural Resources Canada                                                                                  3
+Automatically Extracted Buildings: Product Specifications                                     2023-01-05
+
+3.4      TOPIC CATEGORY
+
+Main topics for the product, as defined by the ISO 19115 standard:
+
+Structure
+
+3.5      SPATIAL REPRESENTATION TYPE
+
+Type of spatial representation for the product as defined by the ISO 19115 standard:
+
+Vector
+
+3.6      SPATIAL RESOLUTION
+Not applicable.
+
+3.7      GEOGRAPHIC DESCRIPTION
+
+3.7.1     Authority
+
+3.7.1.1     Title
+
+ISO 3166-1:1997 Codes for the representation of names of countries and their subdivisions – Part 1 Country
+codes
+
+3.7.1.2     Date
+
+1997-10-01
+
+3.7.1.3     Date type
+
+Type of date according to ISO 19115 standard:
+
+Publication
+
+3.7.2     Code
+
+Code of the geographical region covered by the product according to the ISO 3166-1 standard:
+
+CA - Canada
+
+3.7.3     Code Type
+
+Type of code of the delimitation polygon of the extent according to the ISO 19115 standard:
+
+Inclusion (polygon delineation is inclusive)
+
+3.8      REFERENCE TO SPECIFICATION SCOPE
+
+Main
+
+
+
+
+Natural Resources Canada                                                                                4
+Automatically Extracted Buildings: Product Specifications                                        2023-01-05
+
+4     DATA CONTENT AND STRUCTURE
+
+4.1     DESCRIPTION
+
+This product is composed of two topographic feature classes defined by a name, a definition, a list of
+attributes and a geometric representation.
+
+4.2     DATA MODELLING SCHEMA
+
+4.2.1     Application schema
+
+The application schema of the product has not been modeled considering the few quantity of features.
+
+The feature catalogue contains the pertinent information about the data structure and the content of the
+product. The geometric representation of the spatial components is in conformance with the ISO 19107
+standard document: Geographic Information – Spatial schema that defines the geometric primitives.
+
+4.2.2     Feature catalogue
+
+The complete description of the Feature Catalogue can be found on the Open Government of Canada
+website ( http://open.canada.ca/en/open-maps ).
+
+Note: Although the product is delivered as two separate feature classes—by acquisition source
+      (auto_building_2) and optimized (auto_building_opti_2)—the feature catalogue applies to both
+      classes.
+
+
+
+4.3     REFERENCE TO SPECIFICATION SCOPE
+
+Main
+
+
+5     REFERENCE SYSTEMS
+
+5.1     SPATIAL REFERENCE SYSTEM
+
+Spatial data are expressed in geographic coordinates of latitude (φ) and longitude (λ) according to the North
+American Datum of 1983 in Canadian Spatial Reference System (NAD83CSRS - EPSG:4617). The
+longitude is expressed with a negative number to represent a position to the west of the central meridian
+(0°).
+
+Note: Data is also available according to the WGS84/Pseudo-Mercator (EPSG:3857) and NAD83/Canada
+      Atlas Lambert (EPSG:3979) projections while issued from the dynamic geospatial data extraction
+      tool.
+
+5.1.1     Authority
+
+5.1.1.1    Title
+
+EPSG Geodetic Parameter Registry
+
+URL: http://www.epsg-registry.org
+
+
+
+Natural Resources Canada                                                                                   5
+Automatically Extracted Buildings: Product Specifications                                         2023-01-05
+
+5.1.1.2    Date
+
+2018-10-06
+
+5.1.1.3    Date type code
+
+Publication
+
+5.1.1.4    Responsible party
+
+OGP - International Association of Oil and Gas Producers
+
+URL: http://www.epsg.org
+
+5.1.2     Code
+
+4617
+
+Note: Data is also available according to the WGS84/Pseudo-Mercator (EPSG:3857) and NAD83/Canada
+      Atlas Lambert (EPSG:3979) projections while issued from the dynamic geospatial data extraction
+      tool.
+
+5.1.3     Code space
+
+EPSG - European Petroleum Survey Group
+
+5.1.4     Version
+
+9.5.4
+
+5.2     REFERENCE TO SPECIFICATION SCOPE
+
+Main
+
+
+6     DATA QUALITY
+
+6.1     COMPLETENESS
+
+The datasets are visually inspected to verify content against the data source used for production or an
+independent source. No detected error is corrected. No data quality assessment (including completeness
+and thematic accuracy) is done during data production. Data comes from airborne Lidar, high-resolution
+optical imaging or other sources.
+
+Airborne Lidar
+
+Airborne Lidar-derived datasets are produced from an NRCan automatic process. This process creates
+vector building footprints from the building class (6) of the lidar files. Optionally, the process can
+automatically classify the buildings (6) and ground (2) classes of lidar files, whether they originally have
+these classes or not.
+
+The quality of the building footprints varies significantly from one acquisition project to another depending
+on several influencing factors:
+
+
+
+
+Natural Resources Canada                                                                                       6
+Automatically Extracted Buildings: Product Specifications                                                                 2023-01-05
+
+      •    The point cloud density of lidar files.
+      •    The availability of a rigorously corrected and validated building class (6).
+      •    The presence of vegetation obstructing the buildings.
+      •    The proximity of the buildings to each other. A very dense urban scene can lead to the merging of
+           some buildings during the creation of the product.
+      •    The complexity of the buildings. A complex building may be misrepresented as a result of the
+           squaring step of the footprint.
+      •    The type of roof covering. Some roof covering absorb the lidar signal resulting in no return to the
+           sensor.
+      •    The presence of artifacts in the lidar files.
+
+
+Proulx-Bourque et al. (2021) demonstrated that the NRCan extraction process detected over 96% of the
+buildings with fewer than 5% commission error in an airborne Lidar dataset that had a prior classification
+of buildings. However, the variability of the influencing factors can lead to significant differences for other
+acquisition projects.
+Proulx-Bourque JS., McGrath H., Bergeron D., Fortin C. (2021) Extraction of Building Footprints from LiDAR: An Assessment of
+Classification and Point Density Requirements. In: Singhroy V. (eds) Advances in Remote Sensing for Infrastructure
+Monitoring. Springer Remote Sensing/Photogrammetry. Springer, Cham. https://doi.org/10.1007/978-3-030-59109-0_11
+
+
+
+
+High-resolution optical imaging
+
+Not applicable
+
+Other sources
+
+Not applicable
+
+6.2       LOGICAL CONSISTENCY
+
+6.2.1      Conceptual Consistency
+
+Not applicable
+
+6.2.2      Domain Consistency
+
+The domain of values included in the feature catalogue is validated in the source database containing the
+product. This approach ensures the domain consistency between the Feature catalogue and the product.
+
+6.2.3      Format Consistency
+
+The use of well-established commercial software to generate distribution formats ensures format
+consistency for product distribution.
+
+6.2.4      Topological Consistency
+
+Topological relationships of features are validated in the source database for each dataset. This approach
+ensures topological consistency between the feature catalogue and the product.
+
+
+
+
+Natural Resources Canada                                                                                                          7
+Automatically Extracted Buildings: Product Specifications                                        2023-01-05
+
+6.3     POSITIONAL ACCURACY
+
+6.3.1    Absolute or external accuracy
+
+Each dataset feature occurrence has a horizontal positional accuracy attribute that indicates the accuracy
+of the occurrence expressed as the Circular Map Accuracy Standard (CMAS) if possible.
+
+Each dataset feature occurrence has also a vertical positional accuracy attribute that indicates the accuracy
+of the minimum and maximum elevation attributes expressed in metres as a linear map accuracy standard
+(LMAS) if possible.
+
+Otherwise, these accuracies are estimated according to the data source and the operating mode.
+
+Generally, products generated from airborne LiDAR have an accuracy better than 1 metre. The horizontal
+positional accuracy is estimated at 2 metres to also consider the difference caused by geometry processing.
+This precision is found as attributes for each feature classes.
+
+6.3.2    Relative or internal accuracy
+
+Unknown
+
+6.4     TEMPORAL ACCURACY
+
+6.4.1    Accuracy of a Time Measurement
+
+Not applicable
+
+
+
+6.4.2    Temporal Consistency
+
+Not applicable
+
+6.4.3    Temporal Validity
+
+Not applicable
+
+6.5     THEMATIC ACCURACY
+
+6.5.1    Classification Correctness
+
+Not applicable
+
+6.5.2    Non Quantitative Attribute Correctness
+
+Not applicable
+
+6.5.3    Quantitative Attribute Accuracy
+
+The accuracy of minimum and maximum elevations at the base of buildings is expressed by the vertical
+positional accuracy described in "6.3.1 Absolute or External Precision".
+
+The accuracy of the minimum and maximum heights and the area of the buildings are unknown.
+
+
+
+
+Natural Resources Canada                                                                                   8
+Automatically Extracted Buildings: Product Specifications                                             2023-01-05
+
+6.6       REFERENCE TO SPECIFICATION SCOPE
+
+Main
+
+
+7         DATA CAPTURE
+
+7.1       DESCRIPTION
+
+7.1.1       Automatically Extracted Buildings layer
+
+this class is derived from airborne Lidar data, high resolution optical imagery or other sources. Entities in
+the dataset are building footprints that correspond to the roofs. A building footprint can be as much a
+detached house as a semi-detached or row house. Building footprints are extracted using a method adapted
+to the source, rectified and automatically attributed. A minimum area of 10 square metres is used to
+eliminate buildings considered too small. An additional attribute allows the identification of buildings
+footprints with a potential incoherence. Since this layer is produced according to the spatial extent of each
+source project (area of interest), and because these areas overlap spatially, several features are duplicated.
+After some basic validations of the format and not of the content, the dataset is translated into different
+vector formats.
+
+Datasets generated from Lidar data use the building and ground classification points. We first extract the
+geometric boundary that contains all building points for each building according to a grouping tolerance.
+Then we add the following attributes: estimated quality of the source data, the minimum and maximum
+heights and elevations. The courtyards are not delimited in the current version.
+
+Additional information on the calculation method of the attributes:
+
+      -    The minimum and maximum elevation values are respectively the lowest and highest lidar point
+           elevation among all lidar points classified as ground found in a 2.5 meter buffer around the building
+           footprint. There is no averaging or other statistical method applied. See section 2.4.2 Vertical
+           extent for more information on the height reference system of the attributes.
+
+      -    The minimum and maximum height values are the height above ground level of the lowest and
+           highest lidar point classified as Building within the building footprint, respectively. Note that the
+           minimum and maximum height do not necessarily represent the base of the walls and the top of
+           the roof. Depending on the context, these points can be a gallery, a chimney, a tree branch, or any
+           other element included in the building footprint.
+
+      -    The estimated quality of the building footprints is set using a multi-criteria grid that contains 3
+           properties of the lidar point cloud used for the footprints extraction, namely (1) the presence of class
+           6 (building) points from a semi-automatic classification, (2) the absence of leaf during most of the
+           data acquisition period and (3) the overall nominal density of lidar pulses (pts/m²). Depending on
+           the combination of these criteria, the attribute value corresponds to one of the 5 estimated building
+           footprints quality levels: Excellent, Good, Fair, Poor, Very poor. These quality levels indicate the
+           ability of the building footprint extraction process to extract a good geometric representation while
+           minimizing commission errors.
+                                                                Point cloud properties
+                                        Presence of class 6
+                                         (building) from a           Mostly leaf-off          Density (pts/m²)
+
+
+
+Natural Resources Canada                                                                                         9
+Automatically Extracted Buildings: Product Specifications                                           2023-01-05
+
+                                         semi-automatic
+                                          classification
+           Estimated    Excellent                x                        x                      >= 12
+           footprints   Good                     x                        x                       < 12
+             quality
+                        Fair                                              x                        >2
+              levels
+                        Fair                     x                                                 >2
+           according
+             to the     Poor                                                                     >=4
+             source
+               data     Very poor                                                                 <4
+
+
+
+7.1.2     Optimized Buildings Layer
+
+
+The optimized building footprint layer is composed of the best available footprints, without
+stacking/overlapping duplicates. To achieve this, a prioritization index is calculated for each
+auto_building_2 project. This index determines which footprint projects should be prioritized when selecting
+footprints. The best footprint projects are prioritized first, then the next best, and so on. The prioritization
+index is calculated using two pieces of information: the data quality level (qltylvl) and the number of years
+elapsed between today’s date and the source acquisition date. A penalty factor controls the influence of the
+number of years elapsed since acquisition.
+
+The automated process for creating the optimized layer includes three steps:
+
+      1. Extract all footprints from the auto_building_2 table.
+
+      2. Compute the prioritization index.
+
+      3. Apply the prioritization process, which selects the footprints with the best index while ensuring there
+         is no overlap or intersection between footprints from different projects.
+
+The optimized building footprint layer therefore contains the same attributes as the Automatically Extracted
+Buildings product. Since multiple projects make up the optimized layer, md_id is unique and takes the value
+AUTOBUILDING_OPTI. However, the source of each selected footprint is retained in the new field
+md_id_src.
+
+
+
+7.2     TO THE SPECIFICATION SCOPE
+
+Main
+
+
+
+
+Natural Resources Canada                                                                                     10
+Automatically Extracted Buildings: Product Specifications                                        2023-01-05
+
+8     DATA MAINTENANCE
+
+8.1     DESCRIPTION
+
+Data maintenance activities are aligned around a number of government issues, including emergency
+management and floodplain mapping. These issues may lead to partnerships with the provinces and
+territories to release existing Lidar data or to participate in new acquisitions.
+
+Partial coverage of Canada's territory is phased in gradually. Datasets are processed and made available
+as they are acquired. The source data of the product is acquired by multiple projects of different partners.
+
+A product update is done when changes are made to the data following the reception of new data
+sources. Only data sources with a good potential for building footprint extraction are produced.
+
+The update frequency varies and depends on the availability of new data sources.
+
+
+8.2     REFERENCE TO SPECIFICATION SCOPE
+
+Main
+
+
+9     DATA PRODUCT DELIVERY
+
+9.1     DELIVERY FORMAT INFORMATION: GEOPACKAGE
+
+9.1.1    Format Name
+
+OGC® GeoPackage
+
+9.1.2    Version
+
+1.2
+
+9.1.3    Specification
+
+GeoPackage - 1.2, OGC® GeoPackage Encoding Standard, 2017-08-25,
+http://www.geopackage.org/spec120/index.html
+
+Note: The GeoPackage format is available only per project and through the dynamic geospatial data
+      extraction tool. The optimized building layer is also available in GeoPackage format. (see Section
+      1.6)
+
+9.1.4    Language
+
+eng – English
+fra - French
+
+9.1.5    Character Set
+
+UTF8
+
+
+
+
+Natural Resources Canada                                                                                  11
+Automatically Extracted Buildings: Product Specifications                                     2023-01-05
+
+9.2     DELIVERY FORMAT INFORMATION: SHAPE
+
+9.2.1    Format Name
+
+Shapefile - ESRI™
+
+9.2.2    Version
+
+July 1998
+
+9.2.3    Specification
+
+ESRI Shapefile Technical Description, an ESRI White Paper, July 1998,
+(http://www.esri.com/library/whitepapers/pdfs/shapefile.pdf)
+
+9.2.4    Language
+
+eng - English
+
+fra – French
+
+9.3     INFORMATION ON THE DELIVERY FORMAT: GEOPARQUET
+
+9.3.1    Format name
+
+         GeoParquet. (Apache Parquet)
+
+9.3.2    Version
+
+         V1.1.0
+
+9.3.3 Spécification
+
+GeoParquet Specification: https://geoparquet.org/releases/v1.1.0/
+
+Note : The GeoParquet format is only available for the optimized buildings layer for download and for
+       continuous use via the cloud.
+
+
+
+9.3.4    Language
+
+fra – French
+
+eng - English
+
+
+
+
+Natural Resources Canada                                                                                12
+Automatically Extracted Buildings: Product Specifications                                   2023-01-05
+
+9.4     DELIVERY MEDIUM INFORMATION FOR STATIC FILES
+
+9.4.1    Units of delivery
+
+The files are compressed and delivered by province and project:
+
+Example for SHAPEFILE format: Autobuilding_MB_Cooks_Creek_shp.zip
+
+Example for the Geopackage format: Autobuilding_MB_Cooks_Creek_gpkg.zip
+
+9.4.2    Transfer Size
+
+The file size changes according to the selected projects.
+
+9.4.3    Medium Name
+
+Open Government of Canada website ( http://open.canada.ca/en/open-maps )
+
+9.4.4    Other Delivery Information
+
+Information regarding the use of the data is defined in the Open Government Licence - Canada (
+http://open.canada.ca/en/open-government-licence-canada ).
+
+9.5     DELIVERY MEDIUM INFORMATION FOR DYNAMIC FILES
+
+9.5.1    Units of delivery
+
+Depend on the user preference.
+
+9.5.2    Transfer size
+
+Variable
+
+9.5.3    Medium Name
+
+Open Government of Canada website ( http://open.canada.ca/en/open-maps )
+
+9.6     REFERENCE TO SPECIFICATION SCOPE
+
+Main
+
+
+10 METADATA
+
+Not applicable
+
+
+
+
+Natural Resources Canada                                                                           13
+

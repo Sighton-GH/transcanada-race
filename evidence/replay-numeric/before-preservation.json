@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "scope": "Negative replay semantic reproduction before repair",
+  "baselineCommit": "7264482ddae647bf45b125981513420e7f1e301a",
+  "files": [
+    {
+      "path": "evidence/replay-numeric/baseline.json",
+      "sha": "d3333e325467f7c1161d0dd2595ec1b0bae3f496",
+      "sha256": "3c087f4795679d30de5f6514eb6ef9a06878fac7724e93258581af13e4306ae5",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "evidence/replay-numeric/before-observations.json",
+      "sha": "8de9bef847ead2596ec9ce940a9e8661211530a9",
+      "sha256": "83440a626e914cbd4ff19b92b3aed1aa8f1392e46470ac75cb8734b05c20e620",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "evidence/replay-numeric/before-tests.json",
+      "sha": "dffe61d1196b32b44df944147d3561062f643d0c",
+      "sha256": "6b442f202d1704997ec58138b8a87c49c6937f7ed3740621be7223cba5f01a7c",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "evidence/replay-numeric/before-tests.log",
+      "sha": "051cd39eaff35b459d42656cd70cc1dd50bac071",
+      "sha256": "2542f722e465f5f2ff45ff57b0cfd6041502abd496692c1e083d85540e7c8fdf",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "evidence/replay-numeric/before-replay-numeric-audit.test.ts.txt",
+      "sha": "ab00c817871bfee2a6bc9a3d1adbf50dd436198a",
+      "sha256": "234835da98e51c7980ddcf1bbe1f8ce82ac3e8d46db366c03818992b4878fecc",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "evidence/replay-numeric/negative-inputs.zip",
+      "sha": "6e1e81ecf01953d92b836dcc4fd5e42e799a1b45",
+      "sha256": "6d4bdacc0027d90fca57d55b0525e9ab5a2accbd844e28c0551f7e78243fdd90",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "evidence/replay-numeric/negative-inputs-manifest.json",
+      "sha": "10b65dce1b3ebb23333499f1b0b2dd8482483389",
+      "sha256": "815a9959feaebda00864c6b20a2a78e18b5963f7eadc6e50a4caa73eaccbaae2",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "evidence/replay-numeric/before-replay.ts.txt",
+      "sha": "b53aa6b15fed377b5111c59d247235e1bbc4d93d",
+      "sha256": "84846431166df84271e82549781c8a180eaef0cc7a9fb71a8544b667ea93be87",
+      "mode": "100644",
+      "type": "blob"
+    }
+  ]
+}

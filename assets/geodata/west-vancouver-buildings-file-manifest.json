@@ -1,0 +1,369 @@
+{
+  "schemaVersion": 1,
+  "scope": "Complete retained source and independent source-selection audit for West Vancouver buildings; not a production town",
+  "files": [
+    {
+      "path": "assets/geodata/building-sources/national-building-catalogue-metadata.json",
+      "bytes": 19402,
+      "sha": "4559050f6ef3cd766ee3168ace681b21b4b74bee"
+    },
+    {
+      "path": "assets/geodata/building-sources/national-building-catalogue.html",
+      "bytes": 89481,
+      "sha": "ce7b9e566c27e1e6aef91bd41e9fdea05a47b5d1"
+    },
+    {
+      "path": "assets/geodata/building-sources/national-building-parquet-metadata.json",
+      "bytes": 4512,
+      "sha": "901f47eac9d5bcf1b53ca3c6a49ffe3885fba86d"
+    },
+    {
+      "path": "assets/geodata/building-sources/national-building-specifications.pdf",
+      "bytes": 434427,
+      "sha": "5f81d6f2574efe4ead6b08639d237befc7fbe69f"
+    },
+    {
+      "path": "assets/geodata/building-sources/national-building-specifications.txt",
+      "bytes": 34273,
+      "sha": "150ad018c00b196952b7e75cbbb9d5ff78d4d291"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000000000000-000000008.bin",
+      "bytes": 8,
+      "sha": "95ab348f6c6cc8b2cb898f0acf92c37150c5288e"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000802083959-001929043.bin",
+      "bytes": 1929043,
+      "sha": "39e9dee55ca1ec9a954d54c8c05e31075fdb72a6"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000803812663-000200339.bin",
+      "bytes": 200339,
+      "sha": "313fc097cdb7e9ff55b44ba8ac857a5848cb5b4b"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000806044898-000171778.bin",
+      "bytes": 171778,
+      "sha": "7001bfb0f9da1615545c4805ee243df759198d19"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000806216783-002058445.bin",
+      "bytes": 2058445,
+      "sha": "eaaaac47995b77e5c97c4e6e8969482af6184c28"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000808101435-000173793.bin",
+      "bytes": 173793,
+      "sha": "153d8cd6d0fae21aed90500ac4735c4470137bc6"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/002411140184-004102935.bin",
+      "bytes": 4102935,
+      "sha": "46b6336a7401e8771904f358027556e077d41dae"
+    },
+    {
+      "path": "assets/geodata/town-buildings/west-vancouver-source.geojson.gz",
+      "bytes": 2036538,
+      "sha": "e7cebb8fca21007a033dac390326ac9f4cd67991"
+    },
+    {
+      "path": "evidence/building-acquisition-unit-tests.log",
+      "bytes": 1543,
+      "sha": "3e6c085111a85fcd562262a80edd53a8f49e2976"
+    },
+    {
+      "path": "evidence/west-vancouver-building-acquisition.log",
+      "bytes": 1229,
+      "sha": "44ed7c12a0af46143573449af32437b71c5fd9a6"
+    },
+    {
+      "path": "tools/geodata/requirements.txt",
+      "bytes": 164,
+      "sha": "a5da5ddb6fd9612396cb4b8bc2622d680c18b7e0"
+    },
+    {
+      "path": "assets/geodata/town-buildings/west-vancouver-inventory.json",
+      "bytes": 5364,
+      "sha": "7d3ed3a5cb30ffaead72f1b560b3b3c0eb991366"
+    },
+    {
+      "path": "evidence/west-vancouver-building-acquisition-http503.log",
+      "bytes": 3147,
+      "sha": "f6f02bf16d8afafed5194827ddfabe8a99bada0d"
+    },
+    {
+      "path": "tools/geodata/test_building_acquisition.py",
+      "bytes": 7482,
+      "sha": "49e7a7609359f09643fde67478c585c883991a0d"
+    },
+    {
+      "path": "tools/geodata/http_ranges.py",
+      "bytes": 8302,
+      "sha": "7e305045a2f776a9156ee7feed8f0a2ecae64eb3"
+    },
+    {
+      "path": "tools/geodata/acquire_town_buildings.py",
+      "bytes": 12085,
+      "sha": "586aa2ced324f892eb652b83a66e91f291da6b0a"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/002415177591-000065536.bin",
+      "bytes": 65536,
+      "sha": "05cea37fa866f0d641caccc3a5b583abfd20fb2e"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001825050129-000156942.bin",
+      "bytes": 156942,
+      "sha": "acd24a3a69a2758eafb0285882bea546722c05bf"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000822151781-000170661.bin",
+      "bytes": 170661,
+      "sha": "94cb1279be7d506bb2de1c38ef3fc118134a9632"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001852792368-000176742.bin",
+      "bytes": 176742,
+      "sha": "557c1d9bd57d641d2aef2946446f0bbc7fe3bc9a"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000824931359-000170519.bin",
+      "bytes": 170519,
+      "sha": "06efd25591f087676870af8478e891b52645b7a6"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000813628626-000177805.bin",
+      "bytes": 177805,
+      "sha": "3b01ca543385a10994f3a95de5f3105e469f1b7b"
+    },
+    {
+      "path": "assets/geodata/town-buildings/west-vancouver-source.parquet",
+      "bytes": 2876415,
+      "sha": "51df9cadc9bfc031f112801160e4fc00136b88cd"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000811730260-000171717.bin",
+      "bytes": 171717,
+      "sha": "1d9642a2f83e9e8cd4d3799aab1f993b375606f5"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001822352451-002854620.bin",
+      "bytes": 2854620,
+      "sha": "d41950af87c4a8af8891e4a99801934c7c576af5"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001850289886-002679224.bin",
+      "bytes": 2679224,
+      "sha": "3e756ef42600771313a7aad2f4591eed518387a8"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000819561028-002761414.bin",
+      "bytes": 2761414,
+      "sha": "4271e1ad58a716fe8699bf6fddba7432a74bed67"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000822322549-002779329.bin",
+      "bytes": 2779329,
+      "sha": "8aafa655e2fb3e8a4750a7340c126a467ab12833"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001827443691-002282827.bin",
+      "bytes": 2282827,
+      "sha": "9594f00a74eb8a581ad5a95daea9cfb26f76aa73"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000804013109-002203567.bin",
+      "bytes": 2203567,
+      "sha": "a9fcad16acff9935096e60bbe808854158fddabb"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001852969217-002595019.bin",
+      "bytes": 2595019,
+      "sha": "5c2b44754307b80b42c6cc49006770db8ed46cc7"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000825101985-002155001.bin",
+      "bytes": 2155001,
+      "sha": "3566ab5d8d53ea626c36768c75fe3df2af799fc6"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001861912584-002198832.bin",
+      "bytes": 2198832,
+      "sha": "39646eb204da6b95f72ae04886238edacaa1ae91"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001855564343-002123110.bin",
+      "bytes": 2123110,
+      "sha": "6bee5caf5b4254f6c4cc9337c7c88b51c658f0ca"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000811902084-001904347.bin",
+      "bytes": 1904347,
+      "sha": "63d1cdc91dd9f5b7dc1db2aaae43a72b2e179a6c"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001857687560-002111178.bin",
+      "bytes": 2111178,
+      "sha": "93782c85d34ab96b91ccaed247d27a9c586149a5"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001968538430-002093155.bin",
+      "bytes": 2093155,
+      "sha": "7c3b6acb50161e2769728ead70b74d95f61e7f10"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001976937361-002038775.bin",
+      "bytes": 2038775,
+      "sha": "10407ead9be03d8e237de87168d302e1d6fedab5"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000810072875-001829102.bin",
+      "bytes": 1829102,
+      "sha": "19fe24f2989d134b7c7b122a803470cb049e6942"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000815589064-001858956.bin",
+      "bytes": 1858956,
+      "sha": "5a79cc4a2b1b539dff8184d6583cd45ab4d3ddbe"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000841775565-001821911.bin",
+      "bytes": 1821911,
+      "sha": "6fafe5f418ceeb4dbfab92238189ededd4f03b1a"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000813806538-001782419.bin",
+      "bytes": 1782419,
+      "sha": "13f78ea1ad0c18bd485e29e95b01dbb48731c91a"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000836381493-001857158.bin",
+      "bytes": 1857158,
+      "sha": "f5a7f0eba736dbad89f2788b7427f0928d615080"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000845468727-001771396.bin",
+      "bytes": 1771396,
+      "sha": "62116170b506924eefd7e9eeff1a48b8fe216061"
+    },
+    {
+      "path": "evidence/buildings/west-vancouver-source-map.png",
+      "bytes": 587404,
+      "sha": "ec6d660e30da1d923ec9160f0debe226635f183f"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000847240230-001799057.bin",
+      "bytes": 1799057,
+      "sha": "f866616f6826f0c6cf1dfe47e48b2d8f45849bb1"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000815373168-000215789.bin",
+      "bytes": 215789,
+      "sha": "559f3d7e604e22f14175506cd51eedb740067c54"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000839985646-001789812.bin",
+      "bytes": 1789812,
+      "sha": "3a847a7cedccaf1cb4f64c50ad67e441713f369a"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000817235251-000212769.bin",
+      "bytes": 212769,
+      "sha": "b39bf6dbdf7095d6c8a3f965cc93cde40b05f943"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000838037115-000201536.bin",
+      "bytes": 201536,
+      "sha": "30ac448a6cdf5a6074ee959ef82334c2e710f8bb"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000841578040-000197418.bin",
+      "bytes": 197418,
+      "sha": "756bbe17256eb30bc17efc02d9b394f7e7ab10a3"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000848832182-000207105.bin",
+      "bytes": 207105,
+      "sha": "feb5221735265c03940a89eedc26ab6928152af2"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000827075401-000181585.bin",
+      "bytes": 181585,
+      "sha": "1393f2a91cc45492e623357a07f8e77536924622"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001829515945-000210573.bin",
+      "bytes": 210573,
+      "sha": "0f1612d569a21690faf4c214500b14e3794ce68b"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000843382042-000215434.bin",
+      "bytes": 215434,
+      "sha": "5646bd80dc4e2aea839b3d73c9ed1e3a7d7ded43"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/000847031882-000208241.bin",
+      "bytes": 208241,
+      "sha": "8daa7b3951bbeddb3387faf299945beb03233a20"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001855384143-000180093.bin",
+      "bytes": 180093,
+      "sha": "af608347d3c8984c2114c4706d95609797007dc6"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001863927799-000183617.bin",
+      "bytes": 183617,
+      "sha": "fbecc1c4aff53bab04069161d6d2b3276451d070"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001857473492-000213961.bin",
+      "bytes": 213961,
+      "sha": "9fafb42076376b3a88aa6daa222472220ca40bfd"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001859589805-000208933.bin",
+      "bytes": 208933,
+      "sha": "c75b3ab24304bdba12c96b92fecc0c3e7158a302"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/index.json",
+      "bytes": 9985,
+      "sha": "3fdc77c4f9b70493f3f3b5028d138c58ee4b838d"
+    },
+    {
+      "path": "evidence/buildings/west-vancouver-source-audit.json",
+      "bytes": 14695,
+      "sha": "f7987019f6de0aebe520fbd124e26447cf2c6eaa"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001970419392-000212193.bin",
+      "bytes": 212193,
+      "sha": "09057615f197a2b168a0d8f7b67a9c66be116111"
+    },
+    {
+      "path": "evidence/west-vancouver-building-source-audit-schema-error.log",
+      "bytes": 2461,
+      "sha": "b64823b7ef1e2b644fbacb89ac05c8c3b1257c7b"
+    },
+    {
+      "path": "assets/geodata/building-sources/nrcan-range-archive/323a7f94053fa963478da356/001978766715-000209421.bin",
+      "bytes": 209421,
+      "sha": "e64ed09b36861901554a24e3efaea865326f5bb7"
+    },
+    {
+      "path": "tools/geodata/audit_town_buildings.py",
+      "bytes": 11610,
+      "sha": "cebe18c6a5bcb8befe5ad0109fe085f122107545"
+    },
+    {
+      "path": "evidence/west-vancouver-building-source-audit.log",
+      "bytes": 1569,
+      "sha": "841c1925f1e1628a2784c4e8cd718ea5ea6d6adb"
+    }
+  ],
+  "filesCount": 72,
+  "totalBytes": 66237228,
+  "releaseAcceptance": false
+}

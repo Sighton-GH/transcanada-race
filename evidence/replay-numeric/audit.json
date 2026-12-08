@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "7264482ddae647bf45b125981513420e7f1e301a",
+  "auditor": "Independent replay_audit agent",
+  "requirements": [
+    "D43",
+    "G31.01",
+    "G31.02",
+    "G31.05",
+    "G31.09",
+    "G31.10",
+    "G31.11"
+  ],
+  "releaseGatesCertified": 0,
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "renderer": "Babylon9.38.1 NullEngine actual geometry proxy"
+  },
+  "commands": [
+    {
+      "command": "TCR_REPLAY_AUDIT_REPORT=evidence/replay-numeric/before-observations.json TCR_REPLAY_AUDIT_CAPTURE_INPUTS=1 npx vitest run tests/replay-numeric-audit.test.ts --reporter=json --outputFile=evidence/replay-numeric/before-tests.json",
+      "expectedExit": 1,
+      "observedExit": 1,
+      "tests": 22,
+      "passed": 0,
+      "failed": 22
+    },
+    {
+      "command": "TCR_REPLAY_AUDIT_REPORT=evidence/replay-numeric/retention-before-observations.json npx vitest run tests/replay-numeric-audit.test.ts -t 'complete1800' --reporter=json --outputFile=evidence/replay-numeric/retention-before-tests.json",
+      "expectedExit": 1,
+      "observedExit": 1,
+      "note": "Original test title preserved in report; source title now spaced."
+    },
+    {
+      "command": "TCR_REPLAY_AUDIT_REPORT=evidence/replay-numeric/after-observations.json npx vitest run tests/replay-numeric-audit.test.ts tests/replay-file.test.ts tests/replay-presentation.test.ts tests/campaign.test.ts tests/audio-spatial.test.ts tests/runtime-ui.test.ts tests/world-actors.test.ts --reporter=json --outputFile=evidence/replay-numeric/after-tests.json",
+      "expectedExit": 0,
+      "observedExit": 0,
+      "files": 7,
+      "tests": 188,
+      "passed": 188,
+      "failed": 0
+    },
+    {
+      "command": "npm run typecheck",
+      "expectedExit": 0,
+      "observedExit": 0,
+      "proof": "typecheck.log"
+    },
+    {
+      "command": "npx eslint src/race/replay.ts tests/replay-numeric-audit.test.ts",
+      "expectedExit": 0,
+      "observedExit": 0,
+      "proof": "eslint.log"
+    }
+  ],
+  "inputHashes": [
+    {
+      "path": "src/race/replay.ts",
+      "sha256": "aa7c4f6d94f3d773a05cfb45bcc0c691d1702329c2fe68cf8b68d666bff4d926"
+    },
+    {
+      "path": "src/race/replay-file.ts",
+      "sha256": "2f01da45b7b75edc337bc1053155317dd55f169e712ec31607d4b6067bd5b744"
+    },
+    {
+      "path": "src/render/weather.ts",
+      "sha256": "c5677049e0e8beca2caaf3d982b90d984ead65b563ec7f5654fba58e2457df19"
+    },
+    {
+      "path": "src/render/solar.ts",
+      "sha256": "b48ea159fa4c3f36d50e895392a71a5465b7f91e2bcf57e2c7d82fba2878f9fc"
+    },
+    {
+      "path": "tests/replay-numeric-audit.test.ts",
+      "sha256": "fd97941ad0e2a29360c4b703e8caae499e3827dc93766b47af2173795913abe9"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211"
+    },
+    {
+      "path": "docs/REPLAY-NUMERIC-AUDIT.md",
+      "sha256": "0f0a6f58df3c2f777e6600c8cc4037ec43168499977960246c96e6e0cc0c3cbe"
+    }
+  ],
+  "defects": [
+    {
+      "id": "REPLAY-NUMERIC-001",
+      "expected": "Unsafe finite values rejected by JSON, checksum-valid gzip and production encoder",
+      "before": "22/22 assertions failed; all three entry points accepted all22 hostile fixtures",
+      "after": "22/22 original adversarial assertions pass",
+      "status": "FIXED-SCOPED",
+      "proof": [
+        "before-tests.json",
+        "before-observations.json",
+        "after-tests.json",
+        "after-observations.json",
+        "negative-inputs.zip"
+      ]
+    },
+    {
+      "id": "REPLAY-RETENTION-001",
+      "expected": "Actual bounded1800-frame16-racer recorder export round-trips",
+      "before": "1800frames,3969455bytes; import rejected100k-node save limit",
+      "after": "All1800frames and16vehicles per frame preserved unchanged",
+      "status": "FIXED-SCOPED",
+      "proof": [
+        "retention-before-tests.json",
+        "retention-before-observations.json",
+        "after-tests.json",
+        "after-observations.json"
+      ]
+    },
+    {
+      "id": "REPLAY-IDENTITY-001",
+      "expected": "Known model and stable ground/air identity within bounded retained frames",
+      "after": "Unknown models, changed IDs and cross-kind reuse rejected; eviction and clear release old identities",
+      "status": "FIXED-SCOPED",
+      "proof": [
+        "before-observations.json",
+        "after-tests.json"
+      ]
+    },
+    {
+      "id": "REPLAY-MODEL-ENERGY-001",
+      "expected": "Historical versioned model resources remain physically consistent without reinterpreting valid legacy recordings",
+      "status": "OPEN",
+      "reason": "v1 has no historical vehicle catalogue version; generic numeric resource limits retained"
+    }
+  ],
+  "limitations": [
+    "No new browser rasterization or hardware benchmark run by this agent",
+    "Combined-candidate full verification and production browser run remain the lead integration step",
+    "Model-energy historical consistency remains open",
+    "All mandatory release gates remain open"
+  ]
+}

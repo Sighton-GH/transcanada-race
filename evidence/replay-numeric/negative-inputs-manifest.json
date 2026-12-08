@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "archive": "negative-inputs.zip",
+  "files": [
+    {
+      "path": "negative-inputs/aircraft-heading-overflow.json",
+      "bytes": 2508,
+      "sha256": "3499f67de886042d5f888ce7d04d86259a383d0a778ae92922cf498709735b23"
+    },
+    {
+      "path": "negative-inputs/aircraft-heading-overflow.tcrreplay",
+      "bytes": 827,
+      "sha256": "5be4222349ba39729dcfd955b0e5ad9b64bf0462f59bd7805a93c6aeb0728c92"
+    },
+    {
+      "path": "negative-inputs/aircraft-rotor-angle-overflow.json",
+      "bytes": 2496,
+      "sha256": "7c0e6fbab11f5d08b07f23332cb11d373a982bd8cefcc5e1420a25f5e2f9ce8f"
+    },
+    {
+      "path": "negative-inputs/aircraft-rotor-angle-overflow.tcrreplay",
+      "bytes": 806,
+      "sha256": "76158096ec5d9c55bfc918dd46c26016ef5b1473d8933846769fb903a94ee3ca"
+    },
+    {
+      "path": "negative-inputs/ambient-temperature-overflow.json",
+      "bytes": 2505,
+      "sha256": "8e4eee7eee4d1f5232a35d585c6b65fea4dc178622fa420b7da7e3b08b8bc5fd"
+    },
+    {
+      "path": "negative-inputs/ambient-temperature-overflow.tcrreplay",
+      "bytes": 826,
+      "sha256": "b4bbb20e9ee3f863da18d82e8885d7cecdeee9f59c22749d22e85bac42ec389a"
+    },
+    {
+      "path": "negative-inputs/calendar-interpolation-overflow.json",
+      "bytes": 2488,
+      "sha256": "77eb2c4d5634d669d9f1d2a66eebfaf9f345b15e76dc3944636d0b70d485cbe6"
+    },
+    {
+      "path": "negative-inputs/calendar-interpolation-overflow.tcrreplay",
+      "bytes": 815,
+      "sha256": "47361b2543a36d5868b224e6065ef8d9d1946700bbe8704d498cb8cc187975b5"
+    },
+    {
+      "path": "negative-inputs/changed-car-identity.json",
+      "bytes": 2501,
+      "sha256": "723c14d26764c9d031aaa227b9e3975cb28a3bdfb75d63ca00f4564ace2a652a"
+    },
+    {
+      "path": "negative-inputs/changed-car-identity.tcrreplay",
+      "bytes": 824,
+      "sha256": "969d94c9f4153cf8dc26d05b8001c47c61f9c45ce49715cd94339a64eaa4401d"
+    },
+    {
+      "path": "negative-inputs/elapsed-time-overflow.json",
+      "bytes": 2503,
+      "sha256": "887b08f845e7f8cafab697b91320ebcd2cb004119000254dc187758b7bdbd7c7"
+    },
+    {
+      "path": "negative-inputs/elapsed-time-overflow.tcrreplay",
+      "bytes": 821,
+      "sha256": "259e7c53f4efc6cee9fea987d840c223c7b32641e6dd6f62a3edfe56d3635b4e"
+    },
+    {
+      "path": "negative-inputs/fractional-weather-seed.json",
+      "bytes": 2494,
+      "sha256": "967288a8e2268685e61741c9d7b1fe0236d9ea9503f84ccdd61274f4e29b4f88"
+    },
+    {
+      "path": "negative-inputs/fractional-weather-seed.tcrreplay",
+      "bytes": 824,
+      "sha256": "da3ca858f4b7121212a743a8ffa716543c0a6101835a8c6dce8c7d26f9a7a994"
+    },
+    {
+      "path": "negative-inputs/legacy-wheel-angle-overflow.json",
+      "bytes": 2511,
+      "sha256": "ca51f593a992e8016c62645a7caa42e23cc361a2bc1474b0ea28bafeb2e60ef5"
+    },
+    {
+      "path": "negative-inputs/legacy-wheel-angle-overflow.tcrreplay",
+      "bytes": 825,
+      "sha256": "4d496b173eb7dc7bc468c2609c5fc012d911237a0461b66b87189b3a3c1e3dba"
+    },
+    {
+      "path": "negative-inputs/negative-wind-speed.json",
+      "bytes": 2502,
+      "sha256": "50e537d9b7f0d68d52ec46d31a31089f1271221e1a02dfe3118867edf3cd3169"
+    },
+    {
+      "path": "negative-inputs/negative-wind-speed.tcrreplay",
+      "bytes": 822,
+      "sha256": "5c59cabea9a8364608e099aee53b558eda1876ff00b585e46d7f3581e9e23bb7"
+    },
+    {
+      "path": "negative-inputs/route-progress-overflow.json",
+      "bytes": 2510,
+      "sha256": "dfbf9d736bf706e34232372c37698b8e8474156e7143e83b3bad143fb3dae751"
+    },
+    {
+      "path": "negative-inputs/route-progress-overflow.tcrreplay",
+      "bytes": 824,
+      "sha256": "3a5a8fb5435b44d45d0c12c9fb87be954b0aed033ea13718986f072f10c3558a"
+    },
+    {
+      "path": "negative-inputs/service-cooldown-overflow.json",
+      "bytes": 2506,
+      "sha256": "58c4d8acd52886b97bba0fd36cf9d0b9d9c9f03e953c057e714a944e558b7043"
+    },
+    {
+      "path": "negative-inputs/service-cooldown-overflow.tcrreplay",
+      "bytes": 825,
+      "sha256": "36f354d02e160344084b5e740d9c3821e35bc30584827cbed5e1288918833cc6"
+    },
+    {
+      "path": "negative-inputs/service-delivered-energy-overflow.json",
+      "bytes": 2506,
+      "sha256": "81c6ba94b53f5c3863891f4155a87f0aafc53918abb3e50c74ae0d1179791a4a"
+    },
+    {
+      "path": "negative-inputs/service-delivered-energy-overflow.tcrreplay",
+      "bytes": 825,
+      "sha256": "e1a267ef381932eb1ba35d395f6afc83a9858b180c1fca20e6ca315e5cd167df"
+    },
+    {
+      "path": "negative-inputs/service-delivered-fuel-overflow.json",
+      "bytes": 2506,
+      "sha256": "3058a468f627f898bbe493a38600bced310c309c126efbff191f3c08ff726326"
+    },
+    {
+      "path": "negative-inputs/service-delivered-fuel-overflow.tcrreplay",
+      "bytes": 826,
+      "sha256": "a6d2e5cfc1a7714f0e8dd067746d5aacdd9ac97e8e9957b57215725306b4a35a"
+    },
+    {
+      "path": "negative-inputs/service-phase-time-overflow.json",
+      "bytes": 2506,
+      "sha256": "39ceaafe9a12cd630aae2c920cc2aaa858c4b45beb231f6d69d61d782d06661c"
+    },
+    {
+      "path": "negative-inputs/service-phase-time-overflow.tcrreplay",
+      "bytes": 826,
+      "sha256": "544e0cc1247fa1192c1cea9acff706d38f4a7106fd6e6dd4a9c8bf05d39ba7c0"
+    },
+    {
+      "path": "negative-inputs/steering-overflow.json",
+      "bytes": 2508,
+      "sha256": "0874bbddd24138233286a79bc7aa0b09bb11439ee0265b59158b3131481d83b4"
+    },
+    {
+      "path": "negative-inputs/steering-overflow.tcrreplay",
+      "bytes": 826,
+      "sha256": "f655a9f07d682164ef0411db23d05112acc37a47c440dc204b364262de31d9dd"
+    },
+    {
+      "path": "negative-inputs/unknown-rendered-car.json",
+      "bytes": 2519,
+      "sha256": "17778289a90945a4a5de2deca1c9593b66fcb094f227d3cf4fc9170ba33b2d3c"
+    },
+    {
+      "path": "negative-inputs/unknown-rendered-car.tcrreplay",
+      "bytes": 823,
+      "sha256": "6be3062fd7c2de257af2fbfaf175806a7a8400983f96ec2165070f6a4c0fa912"
+    },
+    {
+      "path": "negative-inputs/vehicle-heading-overflow.json",
+      "bytes": 2508,
+      "sha256": "08cd60fb6a60c75e96bb37ffb26c979839b294ddb1a45ed2b9a4a4325065087b"
+    },
+    {
+      "path": "negative-inputs/vehicle-heading-overflow.tcrreplay",
+      "bytes": 826,
+      "sha256": "071987886d873820bb0d5578c8fd0bfc62334a606ab92b44d3f927a3426693d2"
+    },
+    {
+      "path": "negative-inputs/weather-deadline-overflow.json",
+      "bytes": 2504,
+      "sha256": "5380732572fa5bc8960ab3409d5a33e409a08017c28af6058c1470915a0bd711"
+    },
+    {
+      "path": "negative-inputs/weather-deadline-overflow.tcrreplay",
+      "bytes": 828,
+      "sha256": "32e1f86ffd0573e21192c09c73109eb7304aa65aa0c5ee97c7633c4ea2275e3d"
+    },
+    {
+      "path": "negative-inputs/weather-seed-overflow.json",
+      "bytes": 2497,
+      "sha256": "dd94a7064fef8d8cb54e87a26c07a62ddc658f19be46b290f931c28157dea13e"
+    },
+    {
+      "path": "negative-inputs/weather-seed-overflow.tcrreplay",
+      "bytes": 826,
+      "sha256": "1f07ffeece429bcdaae5d25479b5dbe8852ede8dcb423176373edb5f5384fa68"
+    },
+    {
+      "path": "negative-inputs/wheel-angle-overflow.json",
+      "bytes": 2496,
+      "sha256": "7f5342e7afd99776993b8806bc56589519769592c9187a4a2abf754fad982c33"
+    },
+    {
+      "path": "negative-inputs/wheel-angle-overflow.tcrreplay",
+      "bytes": 808,
+      "sha256": "fccdd1167ed25320ff9491fd149c43bc98f2dd990d9c94f83ae098429f41cebf"
+    },
+    {
+      "path": "negative-inputs/wheel-turn-overflow.json",
+      "bytes": 2509,
+      "sha256": "6617865d10cd5c36714d1aa2373d3fa460e8ad32e2c8d6ccc6bc738bf3222d14"
+    },
+    {
+      "path": "negative-inputs/wheel-turn-overflow.tcrreplay",
+      "bytes": 821,
+      "sha256": "2950600a513f593c5b3a078f244cf38c67f7836b2c54d100eff05136e590cd2a"
+    },
+    {
+      "path": "negative-inputs/wind-particle-overflow.json",
+      "bytes": 2511,
+      "sha256": "1a7e3140f15e2edc7ae30656d181427ae4b5387a4c2ca8526aac538d1231d517"
+    },
+    {
+      "path": "negative-inputs/wind-particle-overflow.tcrreplay",
+      "bytes": 821,
+      "sha256": "02dc13ebfab2092354229cd264c442d757ca0f7eb306fa2dff4dcb7d9135e1e4"
+    }
+  ]
+}

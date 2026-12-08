@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Independent adversarial replay numeric audit",
+  "runtime": "v24.22.3",
+  "baselineCommit": "7264482ddae647bf45b125981513420e7f1e301a",
+  "sourceSha256": "84846431166df84271e82549781c8a180eaef0cc7a9fb71a8544b667ea93be87",
+  "testSha256": "34d3c285703fccfafe0d507318c43c4a06821644593e9a90ff459257180fcb5c",
+  "visualEvidenceLimit": "Production WeatherVisual geometry under Babylon NullEngine; no browser rasterization or hardware performance claim.",
+  "observations": [
+    {
+      "name": "legitimate1800-frame-sixteen-racer-ring",
+      "frames": 1800,
+      "bytes": 3969455,
+      "importError": "Save structure exceeds supported limits"
+    }
+  ]
+}

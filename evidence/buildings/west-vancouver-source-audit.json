@@ -1,0 +1,478 @@
+{
+  "schemaVersion": 1,
+  "scope": "Independent source-selection and geometry preservation audit; not finished-town acceptance",
+  "townId": "west-vancouver",
+  "sourceETag": "\"8ff5af77-65a98e16fe700\"",
+  "sourceCRS": "EPSG:4617",
+  "sourceRowsInspected": 239487,
+  "rowGroups": [
+    {
+      "rowGroup": 407,
+      "originalRowsInspected": 9969,
+      "wholeGeometryMatches": 1250
+    },
+    {
+      "rowGroup": 408,
+      "originalRowsInspected": 9996,
+      "wholeGeometryMatches": 5389
+    },
+    {
+      "rowGroup": 409,
+      "originalRowsInspected": 9987,
+      "wholeGeometryMatches": 1148
+    },
+    {
+      "rowGroup": 411,
+      "originalRowsInspected": 9993,
+      "wholeGeometryMatches": 218
+    },
+    {
+      "rowGroup": 412,
+      "originalRowsInspected": 9970,
+      "wholeGeometryMatches": 1
+    },
+    {
+      "rowGroup": 413,
+      "originalRowsInspected": 9981,
+      "wholeGeometryMatches": 23
+    },
+    {
+      "rowGroup": 414,
+      "originalRowsInspected": 9971,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 416,
+      "originalRowsInspected": 9998,
+      "wholeGeometryMatches": 872
+    },
+    {
+      "rowGroup": 417,
+      "originalRowsInspected": 9983,
+      "wholeGeometryMatches": 5014
+    },
+    {
+      "rowGroup": 418,
+      "originalRowsInspected": 9964,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 423,
+      "originalRowsInspected": 9968,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 425,
+      "originalRowsInspected": 10000,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 426,
+      "originalRowsInspected": 9967,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 428,
+      "originalRowsInspected": 9961,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 429,
+      "originalRowsInspected": 9975,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 945,
+      "originalRowsInspected": 9987,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 947,
+      "originalRowsInspected": 9997,
+      "wholeGeometryMatches": 709
+    },
+    {
+      "rowGroup": 958,
+      "originalRowsInspected": 9967,
+      "wholeGeometryMatches": 81
+    },
+    {
+      "rowGroup": 959,
+      "originalRowsInspected": 9965,
+      "wholeGeometryMatches": 8
+    },
+    {
+      "rowGroup": 960,
+      "originalRowsInspected": 9985,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 961,
+      "originalRowsInspected": 9960,
+      "wholeGeometryMatches": 1
+    },
+    {
+      "rowGroup": 963,
+      "originalRowsInspected": 9987,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 1013,
+      "originalRowsInspected": 9979,
+      "wholeGeometryMatches": 0
+    },
+    {
+      "rowGroup": 1017,
+      "originalRowsInspected": 9977,
+      "wholeGeometryMatches": 0
+    }
+  ],
+  "selectedCount": 14714,
+  "missingIds": [],
+  "extraIds": [],
+  "changedSourceRecords": [],
+  "unusableSourceRecordsInCandidateGroups": [],
+  "exactGeojsonGeometryAndAttributes": true,
+  "qualityLevels": {
+    "Fair": 1544,
+    "Poor": 13170
+  },
+  "metricAnalysisCRS": "EPSG:26910",
+  "multiPolygonFeatures": 0,
+  "crossBoundaryFeatures": 5,
+  "overlapPairs": 5,
+  "substantialOverlapPairs": 0,
+  "largestOverlapPairs": [
+    {
+      "a": "8de01df8-2b80-4762-ac8b-a0e3afc70507",
+      "b": "90dd5d99-1073-491e-a04e-9c944d0418a4",
+      "areaSquareMetres": 9.868338436760546,
+      "smallerFootprintFraction": 0.07511384450750319
+    },
+    {
+      "a": "a37c4616-a350-4c22-aebc-78873512fa98",
+      "b": "d0d50e35-68e9-4164-91d9-be1f9ba29a37",
+      "areaSquareMetres": 7.740409067406743,
+      "smallerFootprintFraction": 0.04670932637894352
+    },
+    {
+      "a": "2026de16-6eb8-4a81-9b9c-d4a0409b6f9c",
+      "b": "794894f5-4c1c-43d0-82b5-6190d43164e4",
+      "areaSquareMetres": 2.3899679390509196,
+      "smallerFootprintFraction": 0.0671646707175362
+    },
+    {
+      "a": "019d9117-c413-46ef-8f4f-095a25ab7af4",
+      "b": "8f41f6be-735c-4fc3-9128-954b3f2a45f9",
+      "areaSquareMetres": 0.3918033066038985,
+      "smallerFootprintFraction": 0.015427542392501903
+    },
+    {
+      "a": "24b87c27-e93e-4cc3-932f-1ff6ac107f21",
+      "b": "e47eb335-0288-49e5-b2d2-5283bb0d2169",
+      "areaSquareMetres": 0.10947978844270248,
+      "smallerFootprintFraction": 0.005091346009275429
+    }
+  ],
+  "largestFootprints": [
+    {
+      "id": "94c32f7c-3f27-47d1-8c28-c12b075ab8c1",
+      "areaSquareMetres": 123143.33134422419,
+      "heightMaxMetres": 27.83,
+      "groundRangeMetres": 11.5,
+      "sourceAreaSquareMetres": 123143.38
+    },
+    {
+      "id": "ae4d1705-3fe2-466b-b57a-28a5b01ae9e9",
+      "areaSquareMetres": 9880.85341364348,
+      "heightMaxMetres": 11.94,
+      "groundRangeMetres": 11.45999999999998,
+      "sourceAreaSquareMetres": 9880.86
+    },
+    {
+      "id": "3c57958e-dc3a-444d-856a-25ed4e3637d6",
+      "areaSquareMetres": 8562.604004569532,
+      "heightMaxMetres": 75.76,
+      "groundRangeMetres": 5.25,
+      "sourceAreaSquareMetres": 8562.65
+    },
+    {
+      "id": "0142af98-34ea-4902-bddb-890e7786cbe9",
+      "areaSquareMetres": 8419.16780672415,
+      "heightMaxMetres": 12.73,
+      "groundRangeMetres": 10.39,
+      "sourceAreaSquareMetres": 8419.15
+    },
+    {
+      "id": "85c8f2f4-041b-4950-a9c3-2b2d6a794546",
+      "areaSquareMetres": 7787.707648865059,
+      "heightMaxMetres": 12.28,
+      "groundRangeMetres": 7.680000000000007,
+      "sourceAreaSquareMetres": 7787.67
+    },
+    {
+      "id": "04dae063-6a08-42ab-831c-a54006c986e9",
+      "areaSquareMetres": 7683.227821313584,
+      "heightMaxMetres": 17.56,
+      "groundRangeMetres": 13.909999999999997,
+      "sourceAreaSquareMetres": 7683.28
+    },
+    {
+      "id": "ca8d8882-b7ab-4039-ab34-1070ab78e676",
+      "areaSquareMetres": 6698.7995421935975,
+      "heightMaxMetres": 13.39,
+      "groundRangeMetres": 3.8200000000000003,
+      "sourceAreaSquareMetres": 6698.74
+    },
+    {
+      "id": "8317770b-4915-4c53-8963-abf27bc86b59",
+      "areaSquareMetres": 6269.356520118493,
+      "heightMaxMetres": 50.54,
+      "groundRangeMetres": 20.17,
+      "sourceAreaSquareMetres": 6269.37
+    },
+    {
+      "id": "d1db2b95-3c13-4cd9-a270-49eab8315ab5",
+      "areaSquareMetres": 5910.560805090152,
+      "heightMaxMetres": 14.46,
+      "groundRangeMetres": 9.650000000000006,
+      "sourceAreaSquareMetres": 5910.6
+    },
+    {
+      "id": "83a7ed8e-68b9-4421-a85d-ed49ad71fb58",
+      "areaSquareMetres": 5810.672110347643,
+      "heightMaxMetres": 12.07,
+      "groundRangeMetres": 14.450000000000017,
+      "sourceAreaSquareMetres": 5810.63
+    },
+    {
+      "id": "ed634e56-f081-4f23-bf20-3cdf535476bb",
+      "areaSquareMetres": 5560.868603828768,
+      "heightMaxMetres": 16.62,
+      "groundRangeMetres": 6.900000000000006,
+      "sourceAreaSquareMetres": 5560.92
+    },
+    {
+      "id": "99fdc4c9-a1e6-426d-b014-cbcf3c3d60fb",
+      "areaSquareMetres": 4883.900665885167,
+      "heightMaxMetres": 9.4,
+      "groundRangeMetres": 4.719999999999999,
+      "sourceAreaSquareMetres": 4883.88
+    },
+    {
+      "id": "d0ebbab5-d03e-4996-b571-1e1e4694f6ec",
+      "areaSquareMetres": 4794.7774616324505,
+      "heightMaxMetres": 17.24,
+      "groundRangeMetres": 1.56,
+      "sourceAreaSquareMetres": 4794.76
+    },
+    {
+      "id": "2ac7e79f-b69c-455d-89e1-2181a6824ba8",
+      "areaSquareMetres": 4695.215540715434,
+      "heightMaxMetres": 46.1,
+      "groundRangeMetres": 5.96,
+      "sourceAreaSquareMetres": 4695.24
+    },
+    {
+      "id": "7bf0218a-6488-4d84-b2c2-6a04c1641c7e",
+      "areaSquareMetres": 4604.214911875051,
+      "heightMaxMetres": 13.2,
+      "groundRangeMetres": 0.7999999999999998,
+      "sourceAreaSquareMetres": 4604.21
+    },
+    {
+      "id": "b2c2f6a8-8d6d-4de4-831a-7d4a16c2fac8",
+      "areaSquareMetres": 4328.907421954391,
+      "heightMaxMetres": 13.45,
+      "groundRangeMetres": 5.18,
+      "sourceAreaSquareMetres": 4328.92
+    },
+    {
+      "id": "e15ae301-c52c-4daf-97d2-b7f8a398c39f",
+      "areaSquareMetres": 4276.494273919629,
+      "heightMaxMetres": 16.11,
+      "groundRangeMetres": 9.259999999999998,
+      "sourceAreaSquareMetres": 4276.48
+    },
+    {
+      "id": "0d0b9edf-fdde-420c-84e3-88a56f556290",
+      "areaSquareMetres": 3978.4223311408637,
+      "heightMaxMetres": 13.25,
+      "groundRangeMetres": 3.870000000000001,
+      "sourceAreaSquareMetres": 3978.43
+    },
+    {
+      "id": "9f0a4abd-5d3e-4f3f-97ca-6c1113d279f8",
+      "areaSquareMetres": 3436.77465596698,
+      "heightMaxMetres": 9.22,
+      "groundRangeMetres": 2.6099999999999994,
+      "sourceAreaSquareMetres": 3436.77
+    },
+    {
+      "id": "03155a5d-7a11-47fb-a94a-42c7cf0d451f",
+      "areaSquareMetres": 3242.167967162532,
+      "heightMaxMetres": 11.34,
+      "groundRangeMetres": 4.23,
+      "sourceAreaSquareMetres": 3242.19
+    }
+  ],
+  "largestGroundRanges": [
+    {
+      "id": "77de7d20-24c1-4b26-9012-0912a9895b65",
+      "areaSquareMetres": 226.55044550008125,
+      "heightMaxMetres": 31.73,
+      "groundRangeMetres": 32.74000000000001,
+      "sourceAreaSquareMetres": 226.55
+    },
+    {
+      "id": "65283094-ae2a-42a0-947d-280cf71ae308",
+      "areaSquareMetres": 159.35877560226456,
+      "heightMaxMetres": 32.08,
+      "groundRangeMetres": 32.730000000000004,
+      "sourceAreaSquareMetres": 159.43
+    },
+    {
+      "id": "f3ff161e-499b-405c-9cf8-c01868665bde",
+      "areaSquareMetres": 294.443453670116,
+      "heightMaxMetres": 33.2,
+      "groundRangeMetres": 31.35,
+      "sourceAreaSquareMetres": 294.44
+    },
+    {
+      "id": "21b4a505-86b7-4068-831f-442ba6a983fa",
+      "areaSquareMetres": 1284.7094499979428,
+      "heightMaxMetres": 5.68,
+      "groundRangeMetres": 27.95,
+      "sourceAreaSquareMetres": 1284.73
+    },
+    {
+      "id": "12346603-cfc7-4b20-a07e-30b58775ae60",
+      "areaSquareMetres": 196.66897180588717,
+      "heightMaxMetres": 17.87,
+      "groundRangeMetres": 22.58,
+      "sourceAreaSquareMetres": 196.67
+    },
+    {
+      "id": "2da5cc10-2cec-4312-9216-932889ae650a",
+      "areaSquareMetres": 169.03168461841778,
+      "heightMaxMetres": 24.86,
+      "groundRangeMetres": 20.330000000000013,
+      "sourceAreaSquareMetres": 169.04
+    },
+    {
+      "id": "8317770b-4915-4c53-8963-abf27bc86b59",
+      "areaSquareMetres": 6269.356520118493,
+      "heightMaxMetres": 50.54,
+      "groundRangeMetres": 20.17,
+      "sourceAreaSquareMetres": 6269.37
+    },
+    {
+      "id": "65ba8dc3-7481-4e2f-9f3e-0da2572b2e67",
+      "areaSquareMetres": 700.9032337832368,
+      "heightMaxMetres": 10.51,
+      "groundRangeMetres": 19.720000000000002,
+      "sourceAreaSquareMetres": 700.9
+    },
+    {
+      "id": "2307baac-a55f-4232-9086-d70b48e60d4d",
+      "areaSquareMetres": 521.3162969299225,
+      "heightMaxMetres": 10.09,
+      "groundRangeMetres": 19.53,
+      "sourceAreaSquareMetres": 521.3
+    },
+    {
+      "id": "b3de8e64-704f-4bb7-8aa5-46dfe62f2411",
+      "areaSquareMetres": 186.69037999181768,
+      "heightMaxMetres": 17.69,
+      "groundRangeMetres": 18.900000000000002,
+      "sourceAreaSquareMetres": 186.68
+    },
+    {
+      "id": "b08292bd-ce05-41dd-8b0a-45d4c09f0d15",
+      "areaSquareMetres": 465.682956411372,
+      "heightMaxMetres": 14.79,
+      "groundRangeMetres": 18.770000000000003,
+      "sourceAreaSquareMetres": 465.67
+    },
+    {
+      "id": "cd658462-c77e-4dd2-8168-b9555238a5bf",
+      "areaSquareMetres": 450.6583573980608,
+      "heightMaxMetres": 13.85,
+      "groundRangeMetres": 18.11,
+      "sourceAreaSquareMetres": 450.66
+    },
+    {
+      "id": "041cca1f-45d5-45cc-9466-e189acae2467",
+      "areaSquareMetres": 336.7564855510788,
+      "heightMaxMetres": 21.21,
+      "groundRangeMetres": 17.759999999999998,
+      "sourceAreaSquareMetres": 336.75
+    },
+    {
+      "id": "cd48b5db-9f1a-4671-9324-07bff32d860e",
+      "areaSquareMetres": 347.42125241675717,
+      "heightMaxMetres": 4.11,
+      "groundRangeMetres": 17.700000000000003,
+      "sourceAreaSquareMetres": 347.42
+    },
+    {
+      "id": "ff5a6fe9-38f6-4464-99aa-42490020ce56",
+      "areaSquareMetres": 300.6207819352049,
+      "heightMaxMetres": 11.2,
+      "groundRangeMetres": 17.28,
+      "sourceAreaSquareMetres": 300.62
+    },
+    {
+      "id": "1738c9a0-e794-4e8e-b989-470f6bb18466",
+      "areaSquareMetres": 111.38230806266019,
+      "heightMaxMetres": 17.5,
+      "groundRangeMetres": 17.24000000000001,
+      "sourceAreaSquareMetres": 111.38
+    },
+    {
+      "id": "7d1032b0-fbb0-43f6-b604-d33363d7c19d",
+      "areaSquareMetres": 383.465047338356,
+      "heightMaxMetres": 14.24,
+      "groundRangeMetres": 17.12,
+      "sourceAreaSquareMetres": 383.47
+    },
+    {
+      "id": "d0c864cb-e8fd-4520-83b7-0029b1e2a13f",
+      "areaSquareMetres": 441.07770920275743,
+      "heightMaxMetres": 10.25,
+      "groundRangeMetres": 17.080000000000002,
+      "sourceAreaSquareMetres": 441.08
+    },
+    {
+      "id": "c8907658-38c3-45fa-8231-fe682f44756a",
+      "areaSquareMetres": 418.1348397519763,
+      "heightMaxMetres": 19.16,
+      "groundRangeMetres": 16.689999999999998,
+      "sourceAreaSquareMetres": 418.12
+    },
+    {
+      "id": "f5dc5833-5a05-428a-bbd1-66d380ae84d4",
+      "areaSquareMetres": 430.8912393965962,
+      "heightMaxMetres": 9.81,
+      "groundRangeMetres": 16.660000000000004,
+      "sourceAreaSquareMetres": 430.88
+    }
+  ],
+  "inputHashes": {
+    "assets/geodata/town-buildings/west-vancouver-inventory.json": "eb158d4482333612d75bd134431249dc24bef9ce8a92b4ee8c48abbcc49bbb64",
+    "assets/geodata/bc-municipal-boundaries-source.geojson.gz": "6f0099e739534d0363916e7144045e657ef9f4d1e470a33e3efa97331b250fbd",
+    "assets/geodata/town-buildings/west-vancouver-source.parquet": "71a19159d3ecd11e0c45f3b2402e4faa2ae95b8a976eadf3e531776e60020cc6",
+    "assets/geodata/town-buildings/west-vancouver-source.geojson.gz": "76c4e96373cc1efba82c4e8c32e0a07f6bd73446017c1d3e42e35ac15a83b543"
+  },
+  "acquiredBytesThisAudit": 8,
+  "transientAcquisitionFailures": [],
+  "limitations": [
+    "This checks complete selection from the versioned official source, not present-day completeness of the source itself.",
+    "Row-group rejection relies on official source metadata extents with a float32 safety allowance.",
+    "Source observations are from 2016 and 2018\u20132019; later construction/demolition is not inferred.",
+    "NRCan height extrema are classified-point observations; they do not necessarily identify walls or roof surfaces.",
+    "The optimized source may retain overlapping footprints, missing courtyards and imperfect LiDAR classification.",
+    "Vertical datum conversion, reconstructed exteriors, public roads, collision and browser quality need separate evidence."
+  ],
+  "releaseAcceptance": false
+}

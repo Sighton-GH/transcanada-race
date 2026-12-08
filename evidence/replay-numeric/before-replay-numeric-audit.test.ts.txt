@@ -1,0 +1,134 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { WeatherVisual } from '../src/render/weather';
+import { solarDirection } from '../src/render/solar';
+import { captureVehiclePresentation, replayVehicleState } from '../src/render/replay-vehicle';
+import { createVehicleState } from '../src/vehicles/state';
+import { createWeather } from '../src/race/weather';
+import { importReplay, sampleReplay, type ReplayData } from '../src/race/replay';
+import { decodeReplayFile, encodeReplayFile } from '../src/race/replay-file';
+
+function fixture(): ReplayData {
+  const live = createVehicleState('aurora-e', { x: 20, y: 2, z: 50 });
+  const first = {
+    timeS: 1000, worldUtcMs: Date.UTC(2026, 0, 1) + 1_000_000, progressM: 10,
+    season: 'summer' as const, weather: createWeather(7, 'summer', 'rain'), events: [],
+    vehicles: [{ id: 'player', carId: live.definitionId, x: 20, y: 2, z: 50, heading: .1,
+      speedMps: 10, steer: .1, wheelAngle: 1, damage: 0,
+      presentation: captureVehiclePresentation(live),
+      wheels: { frontLeft: { angleRad: 1, compressionM: .08, angularSpeedRad: 10 } } }],
+    aircraft: [{ id: 'audit-aircraft', position: { x: 80, y: 100, z: 80 }, velocity: { x: 0, y: 0, z: 10 },
+      heading: .1, bankRad: .1, rotorAngleRad: 1, rotorSpeedRadS: 36,
+      phase: 'tracking' as const, searchlight: true, lineOfSight: true }],
+  };
+  const last = structuredClone(first); last.timeS += 1; last.worldUtcMs += 1000; last.progressM += 10;
+  last.vehicles[0]!.z += 10; last.vehicles[0]!.heading = .2; last.vehicles[0]!.wheelAngle = 11;
+  last.vehicles[0]!.wheels.frontLeft.angleRad = 11 % (2 * Math.PI);
+  last.aircraft[0]!.position.z += 10; last.aircraft[0]!.rotorAngleRad = 37 % (2 * Math.PI);
+  return { version: 1, datasetId: 'numeric-audit', routeHash: 'numeric-audit-hash', capacity: 20, sampleHz: 10, frames: [first, last] };
+}
+
+/** Independent writer deliberately does not use production validation. A valid
+ * gzip checksum identifies bytes; it does not establish safe scene semantics. */
+function containerFor(text: string): Uint8Array<ArrayBuffer> {
+  const raw = Buffer.from(text), payload = gzipSync(raw), file = new Uint8Array(48 + payload.length), header = new DataView(file.buffer);
+  file.set([84, 67, 82, 82]); header.setUint16(4, 1); header.setUint16(6, 1);
+  header.setUint32(8, raw.length); header.setUint32(12, payload.length);
+  file.set(createHash('sha256').update(raw).digest(), 16); file.set(payload, 48); return file;
+}
+function nonFinitePaths(value: unknown, path = ''): string[] {
+  if (typeof value === 'number') return Number.isFinite(value) ? [] : [`${path}=${String(value)}`];
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, child]) => nonFinitePaths(child, `${path}.${key}`));
+  return [];
+}
+function inspectAccepted(data: ReplayData): Record<string, unknown> {
+  const first = data.frames[0]!, last = data.frames.at(-1)!;
+  const sample = sampleReplay(data, first.timeS * .5 + last.timeS * .5)!;
+  const result: Record<string, unknown> = { sampledNonFinitePaths: nonFinitePaths(sample), calendarDateValid: Number.isFinite(new Date(sample.worldUtcMs).getTime()) };
+  try { result.solarNonFinitePaths = nonFinitePaths(solarDirection(sample.worldUtcMs, 49.38, -123.27)); }
+  catch (error) { result.solarError = (error as Error).message; }
+  try { result.presentationNonFinitePaths = nonFinitePaths(replayVehicleState(sample.vehicles[0]!)); }
+  catch (error) { result.presentationError = (error as Error).message; }
+  // Executes the production particle generator and reads its actual vertex
+  // buffer. NullEngine is a geometry proxy, not browser/GPU visual evidence.
+  const engine = new NullEngine(), scene = new Scene(engine), weather = new WeatherVisual(scene);
+  try {
+    weather.update(sample.weather, sample.timeS, Vector3.Zero());
+    const positions = scene.getMeshByName('local-weather')!.getVerticesData('position')!;
+    result.weatherVertexCount = positions.length / 3;
+    result.nonFiniteWeatherCoordinates = Array.from(positions).filter(value => !Number.isFinite(value)).length;
+  } finally { weather.dispose(); scene.dispose(); engine.dispose(); }
+  return result;
+}
+
+type Attack = { name: string; mutate(data: ReplayData): void; error: RegExp };
+const bothVehicles = (data: ReplayData, key: 'heading' | 'steer' | 'wheelAngle') => {
+  data.frames[0]!.vehicles[0]![key] = 1e308; data.frames[1]!.vehicles[0]![key] = -1e308;
+};
+const attacks: Attack[] = [
+  { name: 'vehicle-heading-overflow', mutate: data => bothVehicles(data, 'heading'), error: /replay.*heading/i },
+  { name: 'steering-overflow', mutate: data => bothVehicles(data, 'steer'), error: /replay.*steer/i },
+  { name: 'legacy-wheel-angle-overflow', mutate: data => bothVehicles(data, 'wheelAngle'), error: /replay.*wheel/i },
+  { name: 'calendar-interpolation-overflow', mutate: data => { data.frames[0]!.worldUtcMs = -1e308; data.frames[1]!.worldUtcMs = 1e308; }, error: /replay.*UTC/i },
+  { name: 'elapsed-time-overflow', mutate: data => { data.frames[1]!.timeS = 1e308; }, error: /replay.*time/i },
+  { name: 'route-progress-overflow', mutate: data => { data.frames[0]!.progressM = 1e308; data.frames[1]!.progressM = -1e308; }, error: /replay.*progress/i },
+  { name: 'wheel-angle-overflow', mutate: data => { data.frames[0]!.vehicles[0]!.wheels!.frontLeft!.angleRad = 1e308; data.frames[1]!.vehicles[0]!.wheels!.frontLeft!.angleRad = -1e308; }, error: /replay.*wheel/i },
+  { name: 'wheel-turn-overflow', mutate: data => { for (const frame of data.frames) frame.vehicles[0]!.wheels!.frontLeft!.angularSpeedRad = 1e308; }, error: /replay.*wheel/i },
+  { name: 'wind-particle-overflow', mutate: data => { for (const frame of data.frames) frame.weather.windMps = 1e308; }, error: /replay.*wind/i },
+  { name: 'negative-wind-speed', mutate: data => { data.frames[0]!.weather.windMps = -1; }, error: /replay.*wind/i },
+  { name: 'ambient-temperature-overflow', mutate: data => { data.frames[0]!.weather.temperatureC = 1e308; }, error: /replay.*temperature/i },
+  { name: 'weather-deadline-overflow', mutate: data => { data.frames[0]!.weather.nextChangeS = 1e308; }, error: /replay.*weather.*time/i },
+  { name: 'weather-seed-overflow', mutate: data => { data.frames[0]!.weather.rng = 1e308; }, error: /replay.*seed/i },
+  { name: 'fractional-weather-seed', mutate: data => { data.frames[0]!.weather.rng = 1.5; }, error: /replay.*seed/i },
+  { name: 'aircraft-heading-overflow', mutate: data => { data.frames[0]!.aircraft![0]!.heading = 1e308; data.frames[1]!.aircraft![0]!.heading = -1e308; }, error: /replay.*aircraft.*heading/i },
+  { name: 'aircraft-rotor-angle-overflow', mutate: data => { data.frames[0]!.aircraft![0]!.rotorAngleRad = 1e308; data.frames[1]!.aircraft![0]!.rotorAngleRad = -1e308; }, error: /replay.*rotor/i },
+  { name: 'service-phase-time-overflow', mutate: data => { data.frames[0]!.vehicles[0]!.presentation!.service.phaseTimeS = 1e308; }, error: /replay.*service.*time/i },
+  { name: 'service-cooldown-overflow', mutate: data => { data.frames[0]!.vehicles[0]!.presentation!.service.cooldownS = 1e308; }, error: /replay.*service.*time/i },
+  { name: 'service-delivered-fuel-overflow', mutate: data => { data.frames[0]!.vehicles[0]!.presentation!.service.deliveredL = 1e308; }, error: /replay.*service.*resource/i },
+  { name: 'service-delivered-energy-overflow', mutate: data => { data.frames[0]!.vehicles[0]!.presentation!.service.deliveredKwh = 1e308; }, error: /replay.*service.*resource/i },
+  { name: 'unknown-rendered-car', mutate: data => { for (const frame of data.frames) frame.vehicles[0]!.carId = 'unavailable-model'; }, error: /replay.*model/i },
+  { name: 'changed-car-identity', mutate: data => { data.frames[1]!.vehicles[0]!.carId = 'vesper-e'; }, error: /replay.*identity/i },
+];
+
+const observations: Record<string, unknown>[] = [];
+afterAll(() => {
+  const report = process.env.TCR_REPLAY_AUDIT_REPORT;
+  if (report) {
+    mkdirSync(dirname(report), { recursive: true });
+    writeFileSync(report, JSON.stringify({ schemaVersion: 1, purpose: 'Independent adversarial replay numeric audit', runtime: process.version,
+      baselineCommit: '7264482ddae647bf45b125981513420e7f1e301a',
+      sourceSha256: createHash('sha256').update(readFileSync('src/race/replay.ts')).digest('hex'),
+      testSha256: createHash('sha256').update(readFileSync('tests/replay-numeric-audit.test.ts')).digest('hex'),
+      visualEvidenceLimit: 'Production WeatherVisual geometry under Babylon NullEngine; no browser rasterization or hardware performance claim.',
+      observations }, null, 2) + '\n');
+  }
+});
+
+describe('independent hostile replay semantics', () => {
+  it.each(attacks)('rejects $name at JSON and checksum-valid gzip ingress without rewriting it', async ({ name, mutate, error }) => {
+    const data = fixture(); mutate(data); const text = JSON.stringify(data), bytes = containerFor(text);
+    const observation: Record<string, unknown> = { name, jsonBytes: Buffer.byteLength(text), compressedBytes: bytes.byteLength,
+      inputSha256: createHash('sha256').update(text).digest('hex'), containerSha256: createHash('sha256').update(bytes).digest('hex') };
+    if (process.env.TCR_REPLAY_AUDIT_CAPTURE_INPUTS === '1') {
+      const folder = 'evidence/replay-numeric/negative-inputs'; mkdirSync(folder, { recursive: true });
+      writeFileSync(`${folder}/${name}.json`, text + '\n'); writeFileSync(`${folder}/${name}.tcrreplay`, bytes);
+    }
+    try { observation.acceptedScene = inspectAccepted(importReplay(text, data.datasetId, data.routeHash)); }
+    catch (failure) { observation.jsonError = (failure as Error).message; }
+    try { await decodeReplayFile(bytes, data.datasetId, data.routeHash); observation.gzipAccepted = true; }
+    catch (failure) { observation.gzipError = (failure as Error).message; }
+    try { await encodeReplayFile(data); observation.encoderAccepted = true; }
+    catch (failure) { observation.encoderError = (failure as Error).message; }
+    observations.push(observation);
+    expect(observation.jsonError, name).toMatch(error);
+    expect(observation.gzipError, name).toMatch(error);
+    expect(observation.encoderError, name).toMatch(error);
+    expect(JSON.stringify(data)).toBe(text);
+  });
+});

@@ -1,0 +1,107 @@
+{
+  "rows": 12393262,
+  "rowGroups": 1242,
+  "schema": "<pyarrow._parquet.ParquetSchema object at 0x7f51781046c0>\nrequired group field_id=-1 schema {\n  required int64 field_id=-1 _id_gpkg;\n  optional binary field_id=-1 feature_id (String);\n  optional binary field_id=-1 md_id (String);\n  optional int32 field_id=-1 acqtech (Int(bitWidth=16, isSigned=true));\n  optional binary field_id=-1 acqtech_en (String);\n  optional binary field_id=-1 acqtech_fr (String);\n  optional int32 field_id=-1 provider (Int(bitWidth=16, isSigned=true));\n  optional binary field_id=-1 provideren (String);\n  optional binary field_id=-1 providerfr (String);\n  optional binary field_id=-1 datemin (String);\n  optional binary field_id=-1 datemax (String);\n  optional double field_id=-1 haccmin;\n  optional double field_id=-1 haccmax;\n  optional double field_id=-1 vaccmin;\n  optional double field_id=-1 vaccmax;\n  optional double field_id=-1 heightmin;\n  optional double field_id=-1 heightmax;\n  optional double field_id=-1 elevmin;\n  optional double field_id=-1 elevmax;\n  optional double field_id=-1 bldgarea;\n  optional binary field_id=-1 comment (String);\n  optional int32 field_id=-1 qltylvl (Int(bitWidth=16, isSigned=true));\n  optional binary field_id=-1 qltylvl_en (String);\n  optional binary field_id=-1 qltylvl_fr (String);\n  optional binary field_id=-1 md_id_src (String);\n  optional binary field_id=-1 geometry;\n  optional group field_id=-1 geometry_bbox {\n    required float field_id=-1 xmin;\n    required float field_id=-1 ymin;\n    required float field_id=-1 xmax;\n    required float field_id=-1 ymax;\n  }\n}\n",
+  "geo": {
+    "version": "1.0.0",
+    "primary_column": "geometry",
+    "columns": {
+      "geometry": {
+        "encoding": "WKB",
+        "crs": {
+          "$schema": "https://proj.org/schemas/v0.7/projjson.schema.json",
+          "type": "GeographicCRS",
+          "name": "NAD83(CSRS)",
+          "datum": {
+            "type": "GeodeticReferenceFrame",
+            "name": "NAD83 Canadian Spatial Reference System",
+            "ellipsoid": {
+              "name": "GRS 1980",
+              "semi_major_axis": 6378137,
+              "inverse_flattening": 298.257222101
+            }
+          },
+          "coordinate_system": {
+            "subtype": "ellipsoidal",
+            "axis": [
+              {
+                "name": "Geodetic latitude",
+                "abbreviation": "Lat",
+                "direction": "north",
+                "unit": "degree"
+              },
+              {
+                "name": "Geodetic longitude",
+                "abbreviation": "Lon",
+                "direction": "east",
+                "unit": "degree"
+              }
+            ]
+          },
+          "scope": "Horizontal component of 3D system.",
+          "area": "Canada - onshore and offshore - Alberta; British Columbia; Manitoba; New Brunswick; Newfoundland and Labrador; Northwest Territories; Nova Scotia; Nunavut; Ontario; Prince Edward Island; Quebec; Saskatchewan; Yukon.",
+          "bbox": {
+            "south_latitude": 38.21,
+            "west_longitude": -141.01,
+            "north_latitude": 86.46,
+            "east_longitude": -40.73
+          },
+          "id": {
+            "authority": "EPSG",
+            "code": 4617
+          }
+        },
+        "bbox": [
+          -139.8706377,
+          41.7353933,
+          -52.6214284,
+          67.5856858
+        ],
+        "covering": {
+          "bbox": {
+            "xmin": [
+              "geometry_bbox",
+              "xmin"
+            ],
+            "ymin": [
+              "geometry_bbox",
+              "ymin"
+            ],
+            "xmax": [
+              "geometry_bbox",
+              "xmax"
+            ],
+            "ymax": [
+              "geometry_bbox",
+              "ymax"
+            ]
+          }
+        },
+        "orientation": "counterclockwise",
+        "geometry_types": [
+          "Polygon",
+          "MultiPolygon"
+        ]
+      }
+    }
+  },
+  "requests": [
+    {
+      "start": 0,
+      "length": 8,
+      "sha256": "6d0e062de99a6ace9f48a317b0a1dde2598e3ec1b95ce4844b4e0793efa191fc"
+    },
+    {
+      "start": 2415177591,
+      "length": 65536,
+      "sha256": "ec1695a3eba0c60dd6314bc37c295e8a88d70d33ce06f4f075d51fc0ae189927"
+    },
+    {
+      "start": 2411140184,
+      "length": 4102935,
+      "sha256": "500ba5f5b65c0fd6ae77abe39bcfb25fd9c0670b54df531fa9d403619c3d0d1b"
+    }
+  ],
+  "sourceBytes": 2415243127,
+  "etag": "\"8ff5af77-65a98e16fe700\""
+}

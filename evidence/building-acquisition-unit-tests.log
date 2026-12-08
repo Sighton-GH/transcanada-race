@@ -1,0 +1,14 @@
+test_budget_and_seek_are_checked_before_an_extra_request (__main__.RangeTests.test_budget_and_seek_are_checked_before_an_extra_request) ... ok
+test_cache_metadata_cannot_redirect_reads_outside_its_archive (__main__.RangeTests.test_cache_metadata_cannot_redirect_reads_outside_its_archive) ... ok
+test_corrupt_cached_bytes_are_not_trusted (__main__.RangeTests.test_corrupt_cached_bytes_are_not_trusted) ... ok
+test_only_transient_http_failures_retry_with_the_same_exact_range (__main__.RangeTests.test_only_transient_http_failures_retry_with_the_same_exact_range) ... ok
+test_partial_read_preserves_exact_bytes_and_checked_cache (__main__.RangeTests.test_partial_read_preserves_exact_bytes_and_checked_cache) ... ok
+test_rejects_whole_responses_wrong_ranges_changed_versions_and_damage (__main__.RangeTests.test_rejects_whole_responses_wrong_ranges_changed_versions_and_damage) ... ok
+test_float_lookup_uncertainty_cannot_silently_omit_a_candidate (__main__.WholeMunicipalityTests.test_float_lookup_uncertainty_cannot_silently_omit_a_candidate) ... ok
+test_holes_are_respected_and_invalid_predicate_repairs_do_not_rewrite_geometry (__main__.WholeMunicipalityTests.test_holes_are_respected_and_invalid_predicate_repairs_do_not_rewrite_geometry) ... ok
+test_preserves_cross_boundary_and_disconnected_parts_without_radius_clipping (__main__.WholeMunicipalityTests.test_preserves_cross_boundary_and_disconnected_parts_without_radius_clipping) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.005s
+
+OK
