@@ -138,7 +138,7 @@ describe('actual built artifact integrity with deliberately broken local fixture
 });
 
 describe('real Git candidate/evidence plumbing in a disposable synthetic repository', () => {
-  it('commits evidence after its frozen candidate, accepts matching bytes, and rejects subsequent source drift', async () => {
+  it('checks the explicitly selected build against its frozen candidate and rejects subsequent source drift', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'tcr-git-audit-fixture-')); temporaryDirectories.push(directory);
     const f = fixture(), frozen = structuredClone(f.r);
     frozen.candidate = null; frozen.releaseVerdict = 'PRE-RELEASE'; frozen.checks = [];
@@ -146,7 +146,7 @@ describe('real Git candidate/evidence plumbing in a disposable synthetic reposit
     const paths = new Set<string>(f.r.criteria.flatMap((row:{implementation:string[];tests:{path:string|null}[]}) => [...row.implementation, ...row.tests.map(test => test.path).filter((path):path is string => path !== null)]));
     for (const path of paths) { await mkdir(dirname(join(directory, path)), { recursive: true }); await writeFile(join(directory, path), 'Synthetic policy fixture, not a game build.\n'); }
     await writeFile(join(directory, 'scripts/check-requirements.mjs'), await readFile(new URL('../scripts/check-requirements.mjs', import.meta.url)));
-    await writeFile(join(directory, '.gitignore'), 'dist/\n');
+    await writeFile(join(directory, '.gitignore'), 'dist/\n/artifacts/\n');
     await writeFile(join(directory, 'package-lock.json'), '{}\n');
     await writeFile(join(directory, 'docs/requirements.json'), JSON.stringify(frozen));
     await writeFile(join(directory, 'docs/issues.json'), JSON.stringify(f.issues));
@@ -154,8 +154,9 @@ describe('real Git candidate/evidence plumbing in a disposable synthetic reposit
     git(['init', '--initial-branch=main']); git(['config', 'user.name', 'Disposable test fixture']); git(['config', 'user.email', 'fixture@example.invalid']); git(['add', '.']); git(['commit', '-m', 'Synthetic policy candidate C']);
     const c = git(['rev-parse', 'HEAD']), tree = git(['rev-parse', 'HEAD^{tree}']);
     const appBytes = 'synthetic_policy_fixture();\n', assets = [{ path: 'app.js', bytes: Buffer.byteLength(appBytes), sha256: digest(appBytes) }], hash = digest(JSON.stringify(assets));
-    await mkdir(join(directory, 'dist')); await writeFile(join(directory, 'dist/app.js'), appBytes);
-    await writeFile(join(directory, 'dist/build-manifest.json'), JSON.stringify({ schemaVersion: 1, sourceSha: c, dirty: false, buildHash: hash, assets }));
+    const build = join(directory, 'artifacts', 'isolated build');
+    await mkdir(build, { recursive: true }); await writeFile(join(build, 'app.js'), appBytes);
+    await writeFile(join(build, 'build-manifest.json'), JSON.stringify({ schemaVersion: 1, sourceSha: c, dirty: false, buildHash: hash, assets }));
     const proof = 'Synthetic validator test only. No software feature or release is certified.\n';
     await mkdir(join(directory, 'evidence/release'), { recursive: true }); await writeFile(join(directory, 'evidence/release/logs.txt'), proof);
     f.r.candidate = { sourceSha: c, sourceTree: tree, buildHash: hash, packageLockSha256: digest('{}\n') };
@@ -163,9 +164,15 @@ describe('real Git candidate/evidence plumbing in a disposable synthetic reposit
     for (const row of f.r.criteria) f.r.transitions.push({ criterionId: row.id, from: 'NOT RUN', to: 'PASS', reason: 'Synthetic plumbing fixture only', recordedAt: '2026-12-07T00:00:00Z' });
     for (const check of f.r.checks) { check.candidateSha = c; check.buildHash = hash; check.artifacts[0].sha256 = digest(proof); }
     await writeFile(join(directory, 'docs/requirements.json'), JSON.stringify(f.r)); git(['add', 'docs/requirements.json', 'evidence/release/logs.txt']); git(['commit', '-m', 'Synthetic evidence E for unchanged C']);
-    const run = () => spawnSync(process.execPath, ['scripts/check-requirements.mjs', '--release'], { cwd: directory, encoding: 'utf8' });
+    const run = () => spawnSync(process.execPath, ['scripts/check-requirements.mjs', '--release'], {
+      cwd: directory, encoding: 'utf8', env: { ...process.env, TCR_BROWSER_DIST: build },
+    });
     const accepted = run(); expect(accepted.stderr).toBe(''); expect(accepted.status, accepted.stdout).toBe(0);
     const report = JSON.parse(accepted.stdout); expect(report.candidateSha).toBe(c); expect(report.evidenceCommitSha).not.toBe(c);
+    await writeFile(join(build, 'app.js'), 'deliberate_isolated_asset_change();\n');
+    const tampered = run(); expect(tampered.status, tampered.stdout).toBe(1);
+    expect(JSON.parse(tampered.stdout).errors).toContain('Build asset changed: app.js');
+    await writeFile(join(build, 'app.js'), appBytes);
     await writeFile(join(directory, 'src/main.ts'), 'deliberate_unreviewed_source_change();\n');
     const rejected = run(); expect(rejected.status).toBe(1); expect(JSON.parse(rejected.stdout).errors).toContain('Code differs from frozen candidate: src/main.ts');
   });

@@ -219,7 +219,7 @@ export async function main() {
   for (const row of registry.criteria ?? []) for (const path of [...row.implementation ?? [], ...(row.tests ?? []).map(test => test.path).filter(Boolean)]) {
     try { if (!(await lstat(path)).isFile()) missingMappings.push(`Mapped file missing: ${row.id} ${path}`); } catch { missingMappings.push(`Mapped file missing: ${row.id} ${path}`); }
   }
-  if (context.release) { const build = await inspectBuild(); context.buildManifest = build.manifest; context.artifactErrors = build.errors; }
+  if (context.release) { const build = await inspectBuild(process.env.TCR_BROWSER_DIST); context.buildManifest = build.manifest; context.artifactErrors = build.errors; }
   const result = validateRegister(registry, issues, context); result.errors.push(...missingMappings, ...context.evidenceErrors);
   console.log(JSON.stringify({ status: result.errors.length ? 'FAIL' : 'PASS', scope: context.release ? 'mandatory exact-candidate release decision' : 'register structure and evidence integrity only; no gameplay certification', candidateSha: registry.candidate?.sourceSha ?? null, evidenceCommitSha: headSha, evidenceWorktreeClean: !context.dirty, openRequirements: result.openRequirements, openCriteria: result.openCriteria, verdict: result.openRequirements ? 'PRE-RELEASE' : 'CANDIDATE', errors: [...new Set(result.errors)] }, null, 2));
   if (result.errors.length) process.exitCode = 1;
