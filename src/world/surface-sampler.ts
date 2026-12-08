@@ -1,7 +1,7 @@
 import type { Vec3 } from './geodesy';
 
 export interface IndexedSurface { positions: ArrayLike<number>; indices: ArrayLike<number> }
-export interface SurfacePoint { height: number; normal: Vec3; surfaceIndex: number; triangleIndex: number }
+export interface SurfacePoint { height: number; normal: Vec3; surfaceIndex: number; triangleIndex: number; barycentric: readonly [number, number, number] }
 /** Exact barycentric height on immutable, rendered triangle buffers; no raster-height substitute. */
 export class SurfaceSampler {
   private buckets = new Map<string, number[]>();
@@ -25,7 +25,7 @@ export class SurfaceSampler {
     });
   }
   sampleHeight(x: number, z: number): number | undefined { return this.sample(x, z)?.height; }
-  sample(x: number, z: number): SurfacePoint | undefined {
+  sample(x: number, z: number, minHeight = -Infinity, maxHeight = Infinity): SurfacePoint | undefined {
     if (![x, z].every(Number.isFinite)) return undefined;
     let result: SurfacePoint | undefined;
     for (const id of this.buckets.get(`${Math.floor(x / this.cellSizeM)},${Math.floor(z / this.cellSizeM)}`) ?? []) {
@@ -38,11 +38,11 @@ export class SurfaceSampler {
       const w = 1 - u - v;
       if (Math.min(u, v, w) < -1e-7) continue;
       const height = u * p[a + 1]! + v * p[b + 1]! + w * p[c + 1]!;
-      if (result && result.height >= height) continue;
+      if (height < minHeight || height > maxHeight || (result && result.height >= height)) continue;
       const ax = p[b]! - p[a]!, ay = p[b + 1]! - p[a + 1]!, az = p[b + 2]! - p[a + 2]!;
       const bx = p[c]! - p[a]!, by = p[c + 1]! - p[a + 1]!, bz = p[c + 2]! - p[a + 2]!;
       const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, length = Math.hypot(nx, ny, nz);
-      result = { height, normal: { x: nx / length, y: ny / length, z: nz / length }, surfaceIndex: entry.surfaceIndex, triangleIndex: entry.offset / 3 };
+      result = { height, normal: { x: nx / length, y: ny / length, z: nz / length }, surfaceIndex: entry.surfaceIndex, triangleIndex: entry.offset / 3, barycentric: [u, v, w] };
     }
     return result;
   }

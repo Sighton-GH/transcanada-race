@@ -12,6 +12,7 @@ import type {WorldRoute} from '../world/route';
 import type {TerrainGrid} from '../world/terrain';
 import type {QualityProfile} from './quality';
 import {buildRoadGeometry} from '../world/road-surface';
+import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSurface,visualIndices} from './mesh-geometry';
@@ -22,7 +23,7 @@ import {VegetationSelection,selectVegetationMatrices} from './vegetation-selecti
 import type {VegetationPosition} from './vegetation-selection';
 import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
 export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;}
-export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];useStreamedSurfaces():void;installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[]):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];useStreamedSurfaces():void;installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[]):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -42,6 +43,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
  const groundGeometry=buildGroundGeometry(terrainGrid,samples),{positions:spos,indices:sidx}=groundGeometry.shoulder;
  const roadSurface={positions:new Float32Array(rpos),indices:new Uint32Array(ridx)};
+ const roadChainageAt=buildRoadChainageSampler(roadSurface,samples.map(sample=>sample.chainage));
  const groundSampler=new SurfaceSampler([groundGeometry.surface,roadSurface]);
  // Every original triangle and metre-scaled UV survives. Smaller bounds let
  // the camera cull distant bends instead of submitting the entire highway.
@@ -155,7 +157,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   return dispose;
  };
  let lastWaterFrame=-1;
- return {root,road:roadSurface,terrain:groundGeometry.surface,roadMeshes,water,trees,useStreamedSurfaces,installStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
+ return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,useStreamedSurfaces,installStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
   if(focus)selectTrees(focus);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);
