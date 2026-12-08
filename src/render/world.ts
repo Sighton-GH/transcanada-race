@@ -17,6 +17,7 @@ import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSurface,visualIndices} from './mesh-geometry';
 import {buildRoadMarkings} from './road-markings';
 import {scannedSurface,groundUvMetres} from './surface-materials';
+import type {ScannedSurface} from './surface-materials';
 import {VegetationSelection,selectVegetationMatrices} from './vegetation-selection';
 import type {VegetationPosition} from './vegetation-selection';
 import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
@@ -30,6 +31,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:DynamicTexture[]=[],trees:Mesh[]=[];
  const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1);
  const scanned=[asphaltSurface,groundSurface,shoulderSurface],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
+ const scannedMeshBindings:{mesh:Mesh;sourceMaterial:PBRMaterial;surface:ScannedSurface}[]=[];
+ let minimumSurfaceActive=profile.shadows===0;
+ const bindScannedMesh=(mesh:Mesh,surface:ScannedSurface)=>{
+  scannedMeshBindings.push({mesh,sourceMaterial:surface.material,surface});
+  mesh.material=minimumSurfaceActive?surface.minimumMaterial:surface.material;
+ };
  const white=new StandardMaterial('provisional-two-way-development-edge-line',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
  const yellow=new StandardMaterial('provisional-two-way-development-centreline',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
@@ -38,17 +45,17 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const groundSampler=new SurfaceSampler([groundGeometry.surface,roadSurface]);
  // Every original triangle and metre-scaled UV survives. Smaller bounds let
  // the camera cull distant bends instead of submitting the entire highway.
- function spatialSurface(name:string,positions:number[],indices:number[],uvs:number[],material:PBRMaterial|StandardMaterial,colors:number[]=[]){
+ function spatialSurface(name:string,positions:number[],indices:number[],uvs:number[],material:PBRMaterial|StandardMaterial,colors:number[]=[],surface?:ScannedSurface){
   return partitionSurface(positions,indices,uvs,colors).map(chunk=>{
    const mesh=new Mesh(name+'-'+chunk.key,scene),data=new VertexData();
    data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
-   data.applyToMesh(mesh);mesh.parent=root;mesh.material=material;mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
+   data.applyToMesh(mesh);mesh.parent=root;if(surface)bindScannedMesh(mesh,surface);else mesh.material=material;mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
   });
  }
- const roadMeshes=spatialSurface('source-backed-road',rpos,ridx,ruv,asphalt);
- spatialSurface('road-shoulders',spos,sidx,groundUvMetres(spos),shoulder);
+ const roadMeshes=spatialSurface('source-backed-road',rpos,ridx,ruv,asphalt,[],asphaltSurface);
+ spatialSurface('road-shoulders',spos,sidx,groundUvMetres(spos),shoulder,[],shoulderSurface);
  const {positions:terrainPos,indices:tidx,uvs:tuv,colors}=groundGeometry.terrain;
- spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors);
+ spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface);
  // Essential road markings have the same size and geometry on every quality preset.
  const roadMarkings=buildRoadMarkings(samples);
  spatialSurface('road-marking-provisional-two-way-development-center',roadMarkings.center.positions,roadMarkings.center.indices,roadMarkings.center.uvs,yellow);
@@ -77,7 +84,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   coastal.trunk.thinInstanceSetBuffer('matrix',selectVegetationMatrices(originalTrunkMatrices,selected,1),16);
  };
  trees.push(...coastal.meshes);for(const mesh of coastal.meshes)mesh.setEnabled(false);
- const setQuality=(next:QualityProfile)=>{treeBudget=next.trees;selectTrees(treeFocus);for(const surface of scanned)surface.setDetail(next.shadows>0,next.shadows>=1024?8:2);return selection.count;};setQuality(profile);
+ const setQuality=(next:QualityProfile)=>{
+  treeBudget=next.trees;selectTrees(treeFocus);minimumSurfaceActive=next.shadows===0;
+  for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
+  for(const surface of scanned)surface.setDetail(next.shadows>0,next.shadows>=1024?8:2);return selection.count;
+ };setQuality(profile);
  // Road signs are authored placement estimates, clearly separate from surveyed geometry.
  function sign(s:number,text:string){const p=route.sample(s),side=p.width/2+3,x=p.x+Math.cos(p.heading)*side,z=p.z-Math.sin(p.heading)*side,y=groundSampler.sampleHeight(x,z);if(y===undefined)return;const post=MeshBuilder.CreateCylinder('sign-post',{height:3.5,diameter:0.09,tessellation:8},scene);post.position.set(x,y+1.75,z);post.parent=root;post.material=bark;
   const st=new DynamicTexture('highway-sign',{width:1024,height:512},scene,true);textures.push(st);const c=st.getContext();c.fillStyle='#155c46';c.fillRect(0,0,1024,512);c.strokeStyle='#e6ede5';c.lineWidth=12;c.strokeRect(15,15,994,482);c.fillStyle='#ffffff';c.font='bold 70px sans-serif';const parts=text.split('|');parts.forEach((line,i)=>c.fillText(line,65,135+i*110));st.update();const sm=new StandardMaterial('sign-text',scene);sm.diffuseTexture=st;sm.specularColor=Color3.Black();materials.push(sm);const board=MeshBuilder.CreatePlane('road-sign',{width:3.5,height:1.75},scene);board.position.copyFrom(post.position);board.position.y+=1;board.rotation.y=p.heading+Math.PI;board.material=sm;board.parent=root;}
@@ -93,7 +104,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   if(heights.some(y=>y===undefined))continue;const padTop=Math.max(...heights as number[])+.16;
   const node=new TransformNode('fictional-energy-point-'+chainage,scene);node.parent=root;node.position.set(x,padTop,z);node.rotation.y=p.heading;
   const basePositions=corners.flatMap(([cx,cz],i)=>[cx,heights[i]!-padTop-.015,cz]).concat(corners.flatMap(([cx,cz])=>[cx,0,cz]));
-  const base=makeMesh(scene,'station-base',basePositions,[0,1,2,1,3,2,4,6,5,5,6,7,0,4,1,1,4,5,2,3,6,3,7,6,0,2,4,2,6,4,1,5,3,3,5,7],new Array(16).fill(0));base.parent=node;base.material=shoulder;
+  const base=makeMesh(scene,'station-base',basePositions,[0,1,2,1,3,2,4,6,5,5,6,7,0,4,1,1,4,5,2,3,6,3,7,6,0,2,4,2,6,4,1,5,3,3,5,7],new Array(16).fill(0));base.parent=node;bindScannedMesh(base,shoulderSurface);
   const shell=MeshBuilder.CreateBox('energy-pedestal',{width:.68,height:1.65,depth:.44},scene);shell.parent=node;shell.position.set(.4,.825,0);shell.material=stationShell;
   const top=MeshBuilder.CreateCylinder('pedestal-rounded-cap',{diameter:.68,height:.44,tessellation:24},scene);top.parent=node;top.rotation.x=Math.PI/2;top.position.set(.4,1.7,0);top.material=stationShell;
   const display=MeshBuilder.CreatePlane('energy-display',{width:.48,height:.53},scene);display.parent=node;display.position.set(.4,1.25,-.228);display.material=stationLight;
@@ -104,6 +115,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  return {root,road:roadSurface,terrain:groundGeometry.surface,roadMeshes,water,trees,setQuality,update:(time,wetness,season,focus)=>{
   if(focus)selectTrees(focus);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
-  ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);ground.albedoColor=season==='winter'?new Color3(.85,.88,.9):season==='autumn'?new Color3(1,.93,.82):Color3.White();
+  ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);
+  const wetSpecular=.12*wetness;asphaltSurface.minimumMaterial.specularColor.setAll(wetSpecular);
+  if(season==='winter')ground.albedoColor.set(.85,.88,.9);else if(season==='autumn')ground.albedoColor.set(1,.93,.82);else ground.albedoColor.set(1,1,1);
  },dispose:()=>{root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
 }

@@ -6,6 +6,7 @@ import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -215,6 +216,22 @@ describe('cockpit planar mirrors', () => {
     const camera = new FreeCamera('driving-camera', eye.add(new Vector3(.17, .04, -.11)), scene);
     camera.setTarget(center);
     scene.activeCamera = camera;
+    const outsideView = MeshBuilder.CreateBox('outside-reflection-frustum', { size: .25 }, scene);
+    outsideView.position.set(100, 1.1, -5);
+    const betweenPlaneAndVirtualEye = MeshBuilder.CreateBox('on-discarded-side-of-mirror', { size: .2 }, scene);
+    betweenPlaneAndVirtualEye.position.set(0, 1.1, .85);
+    const crossesPlane = MeshBuilder.CreateBox('intersects-mirror-plane', { size: .4 }, scene);
+    crossesPlane.position.set(0, 1.1, .35);
+    const sky = MeshBuilder.CreateBox('infinite-sky', { size: .2 }, scene);
+    sky.position.set(100, 1.1, -5);
+    sky.infiniteDistance = true;
+    const select = texture.getCustomRenderList!;
+    const inActualPass = new Set<AbstractMesh>();
+    texture.getCustomRenderList = (...args) => {
+      const visible = select(...args)!;
+      for (const mesh of visible) inActualPass.add(mesh);
+      return visible;
+    };
     let mirroredEye: Vector3 | null = null;
     let reflectedView: Matrix | null = null;
     let rearDistance = 0;
@@ -228,6 +245,14 @@ describe('cockpit planar mirrors', () => {
       forwardDistance = texture.mirrorPlane.signedDistanceTo(forwardMarker.position);
     });
     texture.render();
+
+    expect(inActualPass).toContain(target);
+    expect(inActualPass).toContain(crossesPlane);
+    expect(inActualPass).toContain(sky);
+    expect(inActualPass).not.toContain(outsideView);
+    expect(inActualPass).not.toContain(betweenPlaneAndVirtualEye);
+    expect(inActualPass).not.toContain(ownBody);
+    expect(inActualPass).not.toContain(feedback);
 
     const list = texture.renderList ?? [];
     expect(list).toContain(target);

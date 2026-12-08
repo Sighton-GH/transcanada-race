@@ -25,10 +25,28 @@ class EyeMirrorTexture extends MirrorTexture {
   private readonly reflectionMatrix = Matrix.Zero();
   private readonly reflectedViewMatrix = Matrix.Zero();
   private admitted = false;
+  private readonly visibleMeshes: AbstractMesh[] = [];
 
   constructor(name: string, scene: Scene) {
     super(name, INITIAL_RESOLUTION, scene, true);
     this.onBeforeRenderObservable.add(() => this.applyDrivingEye());
+    this.getCustomRenderList = (_pass, candidates, length) => {
+      const visible = this.visibleMeshes;
+      visible.length = 0;
+      // An explicit Babylon render list bypasses scene frustum culling.
+      const planes = scene.frustumPlanes;
+      for (let index = 0; index < length; index++) {
+        const mesh = candidates![index];
+        if (!mesh || mesh.isBlocked || !mesh.isEnabled() || !mesh.isVisible || !mesh.subMeshes?.length) continue;
+        if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
+          mesh.computeWorldMatrix();
+          if ((planes && !mesh.isInFrustum(planes)) ||
+            mesh.getBoundingInfo().boundingBox.vectorsWorld.every(corner => this.mirrorPlane.signedDistanceTo(corner) > 1e-6)) continue;
+        }
+        visible.push(mesh);
+      }
+      return visible;
+    };
   }
 
   admit(eye: Vector3): void {

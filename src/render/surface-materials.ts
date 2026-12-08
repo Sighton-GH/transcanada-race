@@ -1,11 +1,13 @@
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import type {Scene} from '@babylonjs/core/scene';
 import {MATERIAL_ASSETS} from './material-assets';
 
 export interface ScannedSurface {
  readonly material:PBRMaterial;
+ readonly minimumMaterial:StandardMaterial;
  readonly textures:readonly Texture[];
  setDetail:(normalMaps:boolean,anisotropy:number)=>void;
  dispose:()=>void;
@@ -27,7 +29,11 @@ export function scannedSurface(scene:Scene,name:string,id:keyof typeof MATERIAL_
  material.useRoughnessFromMetallicTextureAlpha=false;material.useRoughnessFromMetallicTextureGreen=true;
  material.useMetallnessFromMetallicTextureBlue=true;material.useAmbientOcclusionFromMetallicTextureRed=true;
  material.ambientTextureStrength=.8;material.enableSpecularAntiAliasing=true;
- return {material,textures,setDetail:(normalMaps,anisotropy)=>{material.bumpTexture=normalMaps?normal:null;for(const t of textures)t.anisotropicFilteringLevel=anisotropy;},dispose:()=>{material.dispose();for(const t of textures)t.dispose();}};
+ const minimumMaterial=new StandardMaterial(`${name}-minimum-lit-diffuse`,scene);
+ minimumMaterial.diffuseTexture=material.albedoTexture;minimumMaterial.diffuseColor=material.albedoColor;
+ minimumMaterial.specularColor=Color3.Black();minimumMaterial.specularPower=48;minimumMaterial.disableLighting=false;
+ let disposed=false;
+ return {material,minimumMaterial,textures,setDetail:(normalMaps,anisotropy)=>{material.bumpTexture=normalMaps?normal:null;for(const t of textures)t.anisotropicFilteringLevel=anisotropy;},dispose:()=>{if(disposed)return;disposed=true;material.dispose();minimumMaterial.dispose();for(const t of textures)t.dispose();}};
 }
 
 /** World-projected material UVs for irregular shoulder width. They remain in
