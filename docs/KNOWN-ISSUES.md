@@ -112,6 +112,12 @@ different reuse notice from the portal's open-data notice. Leave this cloud
 out of the compiler until GeoBC confirms its reuse terms. The 2025 cloud
 remains the only provincial Cypress observation used here.
 
+The [2022 Metro Vancouver scan](../evidence/recovery-20261207/cypress-metro-vancouver-2022.json)
+adds an independent check. It contains three ground-class returns in the
+centre band between 8,264 and 8,272 m, but none between 8,266 and 8,270 m.
+This does not establish continuous lower pavement. The next source must
+provide under-deck pavement elevations tied to a known datum.
+
 The municipal crossing check found a separate NRN bridge at Cypress Bowl
 Road near Ottawa-v2 chainage 8,267.8 m. The new LiDAR window has DSM returns
 up to 8.57 m above DTM along the highway centreline there. The lower road
@@ -180,6 +186,11 @@ Reproduce: Inspect runtime RouteMetadata and finale trigger/render callers.
 Expected: After driving to Calgary in the first release, enter the fictional boarding bay, then see the aircraft sequence and results. Failure, skip, and reload must work in the game.
 
 Actual: The stricter campaign gate and a fictional aircraft model pass isolated tests. No runtime world supplies a verified Calgary bay, and the browser stops at the development coverage limit.
+
+The [development checkpoint](../evidence/recovery-20261207/stream-surfaces-1b71830.json)
+also tests that the car must be stationary in the bay for 0.5 simulation
+seconds, with all wheels grounded. Pause, loss of contact and reload reset
+that interval. This is a synthetic test, not an in-game boarding result.
 
 The [excerpt buffer fix](../evidence/recovery-20261207/excerpt-stop-296fa19.json)
 keeps the safety stop for incomplete routes without applying it to a complete

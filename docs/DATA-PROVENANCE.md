@@ -13,6 +13,17 @@ Licence - British Columbia. Check each cloud's own terms and datum before
 use. No candidate cloud data, metadata PDFs or generated research windows
 from this scan are included in the game.
 
+### Metro Vancouver classified LiDAR
+
+The [2022 West Vancouver capture](https://open-data-portal-metrovancouver.hub.arcgis.com/content/e7044067fc2e4e6499558b33030bcd17)
+uses EPSG:3157 horizontal coordinates and CGVD28GVRD2018 native heights.
+The [Cypress audit](../evidence/recovery-20261207/cypress-metro-vancouver-2022.json)
+records the archive identity, selected LAS member, and observation hashes.
+Keep the archive ranges and extracted returns offline. The heights have not
+been transformed to CGVD2013 or used in the packaged road.
+
+Contains information licensed under the [Open Government Licence – Metro Vancouver](https://open-data-portal-metrovancouver.hub.arcgis.com/pages/Open%20Government%20Licence).
+
 ### Calgary route terrain patches
 
 - The offline compiler selects 30 m CanElevation MRDEM ground pixels

@@ -28,6 +28,13 @@ release check remains closed; the checkpoint is on the development branch.
 
 ## Two-tile streaming pilot
 
+[Clean `1b71830`](../evidence/recovery-20261207/stream-surfaces-1b71830.json)
+passed four default and two opt-in cases on each of GTX 745 and SwiftShader.
+The missing-tile case verified the error and Retry before warmup. The
+successful GTX case still took about 22 seconds from first draw to scene
+readiness; the first pending effect belonged to the sky material. The
+readiness and GPU fence checks remain intact. Earlier failures stay open.
+
 [Startup diagnostics on `3494cbc`](../evidence/recovery-20261207/pilot-startup-3494cbc.json)
 reproduced the opt-in GTX startup failure during Babylon scene readiness,
 after successful tile installation and before the fence. SwiftShader

@@ -9,17 +9,20 @@ import numpy as np
 
 from audit_first_release import read_checked
 from package_refined_overlays import encode, finite, require, sha
-from sample_copc_road_window import NATIVE_FIELDS
+from sample_copc_road_window import HORIZONTAL_EPSG, NATIVE_FIELDS
 from sample_lidar_road_window import FIELDS
+from sample_metro_vancouver_road_window import HEIGHT_DATUM as METRO_DATUM, SOURCE_PREFIX as METRO_PREFIX, WINDOW_KIND as METRO_KIND
 
 
 MAX_ARRAY_BYTES = 128 * 1024**2
 CGVD2013 = "CGVD2013 orthometric metres"
+SOURCE_PREFIXES = {"offline-lidar-road-window": "lidarbc-point-cloud",
+                   "offline-copc-road-window": "nrcan-copc", METRO_KIND: METRO_PREFIX}
 
 
 def read_returns(folder, source, start, end, width):
     name = source["path"]
-    require(isinstance(name, str) and re.fullmatch(r"[0-9]{1,12}\.npy", name)
+    require(isinstance(name, str) and re.fullmatch(r"[0-9]{1,13}\.npy", name)
             and source["sourceId"].split(":")[-1] == name[:-4], "Unbound LiDAR source array")
     digest, count = source["sha256"], source["retainedReturns"]
     require(type(count) is int and 0 <= count <= MAX_ARRAY_BYTES // (8 * len(FIELDS)), "Invalid LiDAR return count")
@@ -71,7 +74,7 @@ def source_bins(rows, stations, centre):
 def audit(window, digest, start, end, step, centre=1.0):
     manifest = read_checked(window, "manifest.json", digest)
     kind = manifest["kind"]
-    require(kind in ("offline-lidar-road-window", "offline-copc-road-window")
+    require(kind in SOURCE_PREFIXES
             and manifest["schemaVersion"] == 1 and manifest["endExclusive"] is True
             and manifest["roadSurfaceVerified"] is manifest["productionReady"] is False
             and manifest["fields"] == (FIELDS if kind == "offline-lidar-road-window" else NATIVE_FIELDS),
@@ -89,17 +92,20 @@ def audit(window, digest, start, end, step, centre=1.0):
     ids = set()
     for source in sources:
         source_id = source["sourceId"]
-        prefix = "lidarbc-point-cloud" if kind == "offline-lidar-road-window" else "nrcan-copc"
-        require(isinstance(source_id, str) and re.fullmatch(rf"{prefix}:[0-9]{{1,12}}", source_id)
+        prefix = SOURCE_PREFIXES[kind]
+        require(isinstance(source_id, str) and re.fullmatch(rf"{prefix}:[0-9]{{1,13}}", source_id)
                 and source_id not in ids, "Invalid or duplicate LiDAR source ID")
         ids.add(source_id)
         if kind == "offline-lidar-road-window":
             horizontal, datum = manifest["horizontalCRS"], manifest["heightDatum"]
             require(horizontal == "EPSG:3157" and datum == CGVD2013, "Unexpected LidarBC source frame")
+        elif kind == METRO_KIND:
+            horizontal, datum = source["horizontalCRS"], source["heightDatum"]
+            require(horizontal == "EPSG:3157" and datum == METRO_DATUM, "Unexpected Metro Vancouver source frame")
         else:
             horizontal = source["horizontalCRS"]
             datum = CGVD2013 if source["verticalCRS"] == "EPSG:6647" else "Unverified; raw native Z only"
-            require(source["heightDatum"] == datum and horizontal in ("EPSG:3157", "EPSG:2955", "EPSG:2956"),
+            require(source["heightDatum"] == datum and horizontal in {f"EPSG:{epsg}" for epsg in HORIZONTAL_EPSG},
                     "Unexpected CanElevation source frame")
         rows = read_returns(window, source, window_start, window_end, width)
         reports.append({
@@ -125,7 +131,7 @@ def audit(window, digest, start, end, step, centre=1.0):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--window", type=Path, required=True, help="Existing sample_lidar_road_window.py or sample_copc_road_window.py output")
+    parser.add_argument("--window", type=Path, required=True, help="Existing LidarBC, CanElevation, or Metro Vancouver sampler output")
     parser.add_argument("--sha256", required=True, help="Pinned SHA-256 of the window manifest")
     parser.add_argument("--interval", type=float, nargs=2, required=True, metavar=("START_M", "END_M"))
     parser.add_argument("--step-m", type=float, default=2)

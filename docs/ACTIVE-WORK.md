@@ -1,5 +1,19 @@
 # Development ownership
 
+## Streamed surfaces and Cypress acquisition
+
+- Clean `1b71830` passed the full implementation suite and all 12 local
+  Chromium cases, including the adjacent-tile 404. The
+  [report](../evidence/recovery-20261207/stream-surfaces-1b71830.json) records
+  exact build hashes and local proof paths. The first pending GTX effect
+  is `default` variant `809ee07f` on `atmospheric-sky`. Investigate the
+  compilation delay before changing warmup. Keep prior failures.
+- The [offline sample instructions](../tools/geodata/README.md#sample-the-metro-vancouver-archive-at-cypress-bowl)
+  recreate the Metro Vancouver window for one LAS member. Its heights remain
+  in CGVD28GVRD2018. Seek a licensed Highway 1 pavement survey for structure
+  02558 before adding under-deck geometry. Work on exposed road and verified
+  shoulders can continue independently.
+
 ## December 8 checkpoint
 
 - The reusable [provincial LiDAR planner](https://github.com/Sighton-GH/transcanada-race/commit/36a2aae09fc8b663a881fedcca1e67076c40bf5a)

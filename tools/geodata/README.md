@@ -396,6 +396,38 @@ the source classified the point as ground, not pavement. Missing returns
 do not prove the road is absent, and the report does not certify collision
 or playable distance.
 
+### Sample the Metro Vancouver archive at Cypress Bowl
+
+Use the pinned Python environment. The [Metro Vancouver 2022 catalogue][metro]
+provides a ZIP archive of LAS tiles. The sampler streams only the named tile
+using checked HTTP range requests. Allow about 500 MB for the Cypress cache;
+the script does not download the complete 18.14 GB archive.
+
+```bash
+python3 tools/geodata/sample_metro_vancouver_road_window.py \
+  --tile 484500_5466000.las --interval 8220 8320 --half-width 22 \
+  --range-cache artifacts/temp/metro-2022-ranges \
+  --output artifacts/temp/metro-2022-cypress
+
+python3 tools/geodata/audit_lidar_returns.py \
+  --window artifacts/temp/metro-2022-cypress \
+  --sha256 a9f12c8b1d19cb4b1f795a449ff4e3bfb1656298d5ae76bada57de89611b794f \
+  --interval 8258 8280 --step-m 2 --centre-half-width-m 3
+```
+
+The sampler prints the manifest SHA-256 and the number of retained returns.
+This window contains 31,900 returns. Use a new output directory on repeat
+runs and keep one writer per cache. Use the printed manifest hash for a
+different window. If the selected tile does not contain the full window,
+the sampler fails instead of reporting a partial scan as complete.
+
+Heights remain in Metro Vancouver's CGVD28GVRD2018 datum. Do not mix them
+with CanElevation or LidarBC heights without a verified datum conversion.
+The [Cypress comparison](../../evidence/recovery-20261207/cypress-metro-vancouver-2022.json)
+does not establish pavement beneath the deck.
+
+[metro]: https://open-data-portal-metrovancouver.hub.arcgis.com/content/e7044067fc2e4e6499558b33030bcd17
+
 ### Check LidarBC where the CanElevation index has gaps
 
 Run from the repository root with the pinned Python environment and a

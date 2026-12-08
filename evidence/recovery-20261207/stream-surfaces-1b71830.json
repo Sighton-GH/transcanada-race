@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G03", "G04", "G09", "G12", "G14", "G16", "G18", "G22"],
+  "sourceSha": "1b71830fb9a22b2baf74c4fdcef70c479600d322",
+  "sourceWorktreeClean": true,
+  "environment": {
+    "cpu": "Intel Core i7-6700",
+    "gpu": "NVIDIA GeForce GTX 745",
+    "driver": "580.178.04",
+    "os": "Linux 7.0.0-34-generic",
+    "node": "24.22.3",
+    "chromium": "143.0.7499.4",
+    "viewport": [1440, 900],
+    "browserWorkers": 1,
+    "browserRetries": 0
+  },
+  "verification": {
+    "command": "TCR_BROWSER_DIST=YOUR_DEFAULT_DIST npm run verify",
+    "passed": true,
+    "implementationTestsPassed": 676,
+    "geodataTestsPassed": 91,
+    "verifyLogSha256": "21018f1ffc3bc6bed914a18b4a86af50b085efe8cc1dcc6a63b69ccb380aff33",
+    "releaseCheckStatus": "FAIL",
+    "releaseCheckLogSha256": "54352e762f232b654e1afdbd13fcc4003ab46ecdec13e80621b0fe9f2165c6dc",
+    "openRequirements": 76,
+    "openAtomicCriteria": 448
+  },
+  "defaultBuild": {
+    "buildHash": "edf7cc7f5430d81aba593ae7578a48c152732ba6858f92e20841e871c8b38edd",
+    "budgetAuditPassed": true,
+    "filesIncludingBuildManifest": 200,
+    "totalBytesIncludingBuildManifest": 35761192,
+    "maximumFileBytes": 13211760,
+    "testCommand": "npm run test:browser -- --project=chromium tests/browser/game.spec.ts tests/browser/race-grid.spec.ts",
+    "gtx745": {"passed": 4, "failed": 0, "reportSha256": "1eb09c8abc3ab077d29fdda7084c92bc51529509b56a969ae400d3129fddd344"},
+    "swiftshader": {"passed": 4, "failed": 0, "reportSha256": "bd1fdc0afe61f782c4f8af090aa1bfeb54e7d38d9995a130c3467fa18b1e7a0a"}
+  },
+  "pilotBuild": {
+    "buildHash": "3322cd5df589111674f113a16ed03697aba111b277f97f6790e77f76b535f72d",
+    "buildAndTestCommand": "tools/geodata/verify_preview_pilot.sh",
+    "testCommandReusingBuild": "VITE_TCR_ENABLE_WORLD_PILOT=1 npm run test:browser -- --project=chromium tests/browser/world-streaming-pilot.spec.ts",
+    "seamMetres": 32,
+    "originShifts": 1,
+    "groundedWheelsAfterReload": 4,
+    "missingTileExpected": "Adjacent tile 404. Unavailable-road dialog and Retry; no warmup or ready diagnostic.",
+    "gtx745": {
+      "seamAndReload": "PASS",
+      "missingTile": "PASS",
+      "playerProgressMetres": 55.00686556730102,
+      "initialWarmupFirstDrawMs": 4183.3,
+      "initialSceneReadyMs": 25804.4,
+      "initialFenceReadyMs": 30204.4,
+      "firstPendingShader": {"name": "default", "variant": "809ee07f", "mesh": "atmospheric-sky", "material": "sky-gradient", "pendingData": 0, "compilationError": false},
+      "reportSha256": "82f94beefacf2355670a5a9aee77c04f40acd728accd21bfbb2e25dc1959e0ab",
+      "inspectedSeamImageSha256": "3aebc92c1fd38164ecc3124f5f3d66faaa73d9abaa1c3368f4479024d676ab27"
+    },
+    "swiftshader": {
+      "seamAndReload": "PASS",
+      "missingTile": "PASS",
+      "playerProgressMetres": 55.204260399314364,
+      "initialWarmupFirstDrawMs": 4812,
+      "initialSceneReadyMs": 5840.1,
+      "initialFenceReadyMs": 7600.6,
+      "reportSha256": "8e2161c4b6a0d23902e0bd82def2a99817dd89c1a44e390c290e97f483e3788e"
+    }
+  },
+  "localEvidence": [
+    "artifacts/temp/recovery/calgary-1b71830-gates.MTRP0v1h/",
+    "artifacts/temp/world-pilot.CsLEgcTg/"
+  ],
+  "limitations": [
+    "GTX scene readiness remains slow. These are passing local runs, not a closure of the earlier GTX timeouts or hosted SwiftShader stalls.",
+    "The inspected Minimum/Low scenes still have coarse slopes, sparse vegetation and provisional lane markings.",
+    "No Firefox, WebKit, complete route, real Calgary boarding bay, long hardware soak or deployed host was tested in this checkpoint."
+  ]
+}

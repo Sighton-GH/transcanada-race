@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22"],
+  "date": "2026-12-08",
+  "scope": "Offline, three-source check of the covered Highway 1 crossing. No road surface or collision acceptance.",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "crossing": {
+    "roadId": "NRN_BC_14_0_ROADSEG:f666437ae8124fc6af40c219cab2da17:144790:0",
+    "upperRoadId": "NRN_BC_14_0_ROADSEG:4deb84f8a02040caa6d895c7bc61caa6:133973:0",
+    "structureId": "fde88bf2968311d99c9f000ea65e52d8",
+    "chainageMetres": 8267.833086314697,
+    "unverifiedIntervalMetres": [8264, 8272]
+  },
+  "metroVancouver": {
+    "catalogue": "https://open-data-portal-metrovancouver.hub.arcgis.com/content/e7044067fc2e4e6499558b33030bcd17",
+    "licence": "https://open-data-portal-metrovancouver.hub.arcgis.com/pages/Open%20Government%20Licence",
+    "attribution": "Contains information licensed under the Open Government Licence - Metro Vancouver.",
+    "archiveUrl": "https://www.arcgis.com/sharing/rest/content/items/e7044067fc2e4e6499558b33030bcd17/data",
+    "archiveETag": "\"220f61fef1c310b088996a2676e2b879-692\"",
+    "archiveBytes": 18139259329,
+    "member": "484500_5466000.las",
+    "memberCRC32": "aa5b1f4d",
+    "compressedMemberBytes": 437568428,
+    "metadataSha256": "ed0af6a642b611cd63fd20730aca4969e911b3cba8a9cc24a7c90cfbaba1b4e1",
+    "horizontalCRS": "EPSG:3157",
+    "heightDatum": "CGVD28GVRD2018 native heights; not transformed to CGVD2013",
+    "sampleIntervalMetres": [8220, 8320],
+    "sampleHalfWidthMetres": 22,
+    "nativePointsRead": 27861714,
+    "retainedReturns": 31900,
+    "samplerSha256": "a6496dbdee16629d805c5c8cecb522c6f1ce5d6473b7085095133d43a29e7d89",
+    "samplerManifestSha256": "a9f12c8b1d19cb4b1f795a449ff4e3bfb1656298d5ae76bada57de89611b794f",
+    "nativeReturnsArraySha256": "bf8faa062de518483b8cfec13aa09621c54d677110913ddd4c74e1373ffad10c",
+    "auditToolSha256": "5317e65fd9f0406445452a0e11dd4f7cb196c10a8ddb634cc2667aa846fcd53d",
+    "auditSha256": "dce1de4771616d4859ba56fb4c4504c77cc76156f120c35128aecf0c49ea9940",
+    "auditIntervalMetres": [8258, 8280],
+    "centreHalfWidthMetres": 3,
+    "groundClassReturnCountsByCentreBin": [
+      {"intervalMetres": [8264, 8266], "returns": 1},
+      {"intervalMetres": [8266, 8268], "returns": 0},
+      {"intervalMetres": [8268, 8270], "returns": 0},
+      {"intervalMetres": [8270, 8272], "returns": 2}
+    ],
+    "newArchiveRangeBytes": 469766986,
+    "repeatNewBytes": 8,
+    "repeatManifestAndArrayByteIdentical": true
+  },
+  "earlierAudits": [
+    {"sourceId": "nrcan-copc:64049", "nativeDatumVerified": false,
+      "reportSha256": "fe9cb1f66dbee63fafb75dee1dc50ff0e9304818d8b2aded507569fa19c83a77"},
+    {"sourceId": "lidarbc-point-cloud:159711", "nativeDatumVerified": true,
+      "reportSha256": "3b182dd2389ab362560cb8a1d332dfc00d9814659c246b008190e57b820aced1"}
+  ],
+  "verification": {
+    "pythonTestsPassed": 93,
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/geodata -p 'test_*.py'",
+    "recipe": "../../tools/geodata/README.md#sample-the-metro-vancouver-archive-at-cypress-bowl",
+    "localRawEvidence": "artifacts/temp/recovery/calgary-source-next.mrEu2R1n/"
+  },
+  "conclusion": "The independent scan has no centre-band lower-road returns at 8,266-8,270 m. Three ground-class returns at the ends of the sampled gap do not establish continuous pavement. The datums were not combined.",
+  "release": {"newGeneratedRoadMetres": 0, "newCollisionVerifiedMetres": 0, "newContinuouslyPlayableMetres": 0, "productionReady": false}
+}

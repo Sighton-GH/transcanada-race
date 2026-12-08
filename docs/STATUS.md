@@ -43,6 +43,11 @@ Of those checked gaps, 461.547 km still have no footprint in either index.
 This comparison excludes smaller federal gaps and Alberta. Footprint overlap
 does not establish usable road heights or add playable distance.
 
+The [Metro Vancouver scan](../evidence/recovery-20261207/cypress-metro-vancouver-2022.json)
+found no lower-road returns within 3 m of the route line between 8,266
+and 8,270 m at Cypress Bowl. Raw heights use a different datum than LidarBC
+and were not combined. The continuous playable excerpt remains 7.914 km.
+
 On [clean `296fa19`](../evidence/recovery-20261207/excerpt-stop-296fa19.json),
 the excerpt still stops before unbuilt road. A synthetic complete route no
 longer stops at that buffer. All 666 implementation tests passed. The GTX
@@ -56,6 +61,14 @@ passed 667 tests and all four standard GTX cases. On SwiftShader, three
 passed and the race paused after four simulation steps. The isolated
 build now passes its own budget audit. Neither performance defect is
 closed.
+
+On [clean `1b71830`](../evidence/recovery-20261207/stream-surfaces-1b71830.json),
+676 implementation tests and all 12 local Chromium cases passed. Both
+renderers crossed the pilot seam, saved and reloaded on tile 2, and blocked
+startup when the adjacent tile returned a 404. The GTX still took about
+22 seconds from the pilot's first draw to scene readiness. The Calgary
+boarding rest check passes synthetic tests; no browser world supplies the
+verified Calgary bay.
 
 ## Generated world checkpoint
 
