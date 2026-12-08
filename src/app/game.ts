@@ -90,7 +90,7 @@ export class TransCanadaGame {
   ({manifest:this.manifest,route:this.route,terrain:this.terrain}=await loadWorld());
   startupMark?.('base-world-ready');
   this.spawnVehicle(this.vehicle.definitionId);this.ui.loading('Building road surfaces, terrain and the vehicle…');
-  this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost());
+  this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy');
   startupMark?.('renderer-created');
   this.ui.loading('Starting the vehicle simulation…');this.physics=await PhysicsWorld.create(this.useStreamingPilot?null:this.renderer.world.road,this.useStreamingPilot?null:this.renderer.world.terrain,this.vehicle);
   startupMark?.('physics-created');
@@ -263,7 +263,7 @@ export class TransCanadaGame {
   this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);await this.audio.pause();this.restoreReplayVisual();this.mode='menu';this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
   if(this.savedApi!==this.settings.api||this.rendererNeedsRecovery){
    this.ready=false;this.ui.loading('Rebuilding the graphics device…');this.streamingPilot?.detachRenderer();this.renderer.dispose();
-   this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost());
+   this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy');
    this.renderer.setPhysicalStates(this.physicalAgents.states);this.renderer.setOrigin(this.physics.origin);this.renderer.setWorldActors(this.worldActors.scene);
    this.streamingPilot?.attachRenderer(this.renderer);
    this.savedApi=this.settings.api;this.rendererNeedsRecovery=false;this.ready=true;this.ui.ready(this.route,this.manifest,this.renderer.api);

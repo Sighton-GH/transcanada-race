@@ -13,8 +13,17 @@ const route: RouteMetadata = { id: 'synthetic-unit-fixture', hash: 'fixture-sha'
 const carId = VEHICLES[0]!.id;
 const options = { carId, vehicleIds: VEHICLES.map(v => v.id), seed: 1234, startUtcMs: Date.UTC(2026, 5, 21, 14) };
 const telemetry = (progressM = 0, speedMps = 0): PlayerTelemetry => ({ progressM, speedMps, onRoad: true, damage: 0, energyFraction: 1 });
+function enterFinale(state: CampaignState, world: RouteMetadata): void {
+  state.progressM = 99.4; state.validatedProgressM = 99.4;
+  stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: approachArrival }, world);
+  expect(state.status).toBe('finale');
+}
+function qualifyInBay(state: CampaignState, world: RouteMetadata): void {
+  stepCampaign(state, 1 / 120, { ...telemetry(99.7, 0), calgaryArrival: arrival }, world);
+}
 const bay = { centre: { x: 3, y: 2, z: 9 }, heading: Math.PI / 2 };
-const arrival = { centre: bay.centre, speedMps: .12, groundedWheels: 4, destroyed: false, damaged: false };
+const arrival = { centre: bay.centre, velocity: { x: 0, y: 0, z: 0 }, groundedWheels: 4, destroyed: false, damaged: false };
+const approachArrival = { ...arrival, velocity: { x: 36, y: 0, z: 0 } };
 function drive(state: CampaignState, seconds: number, speedMps = 30, world = route): void {
   const dt = 1 / 120;
   for (let i = 0; i < Math.round(seconds / dt); i++) stepCampaign(state, dt, telemetry(state.progressM + speedMps * dt, speedMps), world);
@@ -64,32 +73,83 @@ describe('campaign clock, checkpoints and completion', () => {
     const state = createCampaign(options);
     const excerpt = { ...route, lengthM: 100, availableLengthM: 100, complete: false, calgaryBoardingBay: bay };
     state.progressM = 99.4; state.validatedProgressM = 99.4;
-    stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: { ...arrival, speedMps: 36 } }, excerpt);
+    stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: approachArrival }, excerpt);
     expect(state.status).toBe('coverage-end'); expect(state.finishRank).toBeNull(); expect(state.paused).toBe(true);
     expect(() => completeFinale(state)).toThrow(/valid trigger/);
   });
-  it('requires validated full traversal and controlled boarding before finish', () => {
+  it('requires validated full traversal and 60 sustained qualifying rest ticks before finish', () => {
     const state = createCampaign(options); const short = { ...route, lengthM: 100, availableLengthM: 100, calgaryBoardingBay: bay };
-    state.progressM = 99.4; state.validatedProgressM = 99.4;
-    stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: { ...arrival, speedMps: 36 } }, short);
-    expect(state.status).toBe('finale');
+    enterFinale(state, short);
     expect(state.checkpointEvents.filter(event => event.kind === 'finale')).toHaveLength(1);
     expect(state.finishRank).toBeNull(); expect(state.finishTimeS).toBeNull();
-    stepCampaign(state, 1 / 120, { ...telemetry(99.7, .12), calgaryArrival: { ...arrival, groundedWheels: 3 } }, short);
-    expect(state.status).toBe('finale');
-    stepCampaign(state, 1 / 120, { ...telemetry(99.7, .12), calgaryArrival: arrival }, short);
+    for (let i = 0; i < 59; i++) {
+      qualifyInBay(state, short);
+      expect(state.status).toBe('finale');
+    }
+    qualifyInBay(state, short);
     expect(state.status).toBe('cinematic');
     const skipped = structuredClone(state); completeFinale(skipped); expect(skipped.status).toBe('finished');
     const raceElapsedS = state.elapsedS;
-    for (let i = 0; i < 240; i++) stepCampaign(state, .05, { ...telemetry(99.7, 0), calgaryArrival: { ...arrival, speedMps: 0 } }, short);
+    for (let i = 0; i < 240; i++) stepCampaign(state, .05, { ...telemetry(99.7, 0), calgaryArrival: arrival }, short);
     expect(state.status).toBe('finished'); expect(state.elapsedS).toBe(raceElapsedS); expect(state.finishTimeS).toBe(raceElapsedS);
+  });
+  it('resets boarding dwell when a wheel lifts or arrival telemetry is missing', () => {
+    const short = { ...route, lengthM: 100, availableLengthM: 100, calgaryBoardingBay: bay };
+    for (const kind of ['three-wheels', 'missing-arrival'] as const) {
+      const state = createCampaign(options); enterFinale(state, short);
+      for (let i = 0; i < 30; i++) qualifyInBay(state, short);
+      const interrupted = kind === 'three-wheels'
+        ? { ...telemetry(99.7, 0), calgaryArrival: { ...arrival, groundedWheels: 3 } }
+        : telemetry(99.7, 0);
+      stepCampaign(state, 1 / 120, interrupted, short);
+      expect(state.status).toBe('finale');
+      for (let i = 0; i < 59; i++) {
+        qualifyInBay(state, short);
+        expect(state.status).toBe('finale');
+      }
+      qualifyInBay(state, short);
+      expect(state.status).toBe('cinematic');
+    }
+  });
+  it('pause, paused ticks and resume restart boarding dwell from live physics', () => {
+    const short = { ...route, lengthM: 100, availableLengthM: 100, calgaryBoardingBay: bay };
+    const state = createCampaign(options); enterFinale(state, short);
+    for (let i = 0; i < 30; i++) qualifyInBay(state, short);
+    setPaused(state, true);
+    for (let i = 0; i < 60; i++) stepCampaign(state, 1 / 120, { ...telemetry(99.7, 0), calgaryArrival: arrival }, short);
+    expect(state.status).toBe('finale'); expect(state.paused).toBe(true);
+    setPaused(state, false);
+    for (let i = 0; i < 59; i++) {
+      qualifyInBay(state, short);
+      expect(state.status).toBe('finale');
+    }
+    qualifyInBay(state, short);
+    expect(state.status).toBe('cinematic');
+  });
+  it('structured clones and restored checkpoints restart boarding dwell cleanly', () => {
+    const short = { ...route, lengthM: 100, availableLengthM: 100, calgaryBoardingBay: bay };
+    const state = createCampaign(options); enterFinale(state, short);
+    for (let i = 0; i < 59; i++) qualifyInBay(state, short);
+    expect(state.status).toBe('finale');
+    const cloned = structuredClone(state);
+    const restored = restoreCheckpoint(state, 0);
+    for (const candidate of [cloned, restored]) {
+      if (candidate.paused) setPaused(candidate, false);
+      for (let i = 0; i < 59; i++) {
+        qualifyInBay(candidate, short);
+        expect(candidate.status).toBe('finale');
+      }
+      qualifyInBay(candidate, short);
+      expect(candidate.status).toBe('cinematic');
+    }
+    expect(state.status).toBe('finale');
   });
   it('withholds finale without a boarding bay, continuous coverage, or campaign mode', () => {
     const complete = { ...route, lengthM: 100, availableLengthM: 100 };
     const withBay = { ...complete, calgaryBoardingBay: bay };
     const enter = (world: RouteMetadata) => {
       const state = createCampaign(options); state.progressM = 99.4; state.validatedProgressM = 99.4;
-      stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: { ...arrival, speedMps: 36 } }, world);
+      stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: approachArrival }, world);
       return state;
     };
     for (const state of [enter(complete), enter({ ...withBay, progressIsContinuous: false })]) {
@@ -98,7 +158,7 @@ describe('campaign clock, checkpoints and completion', () => {
     }
     const freeDrive = createCampaign({ ...options, mode: 'free-drive' });
     freeDrive.progressM = 99.4; freeDrive.validatedProgressM = 99.4;
-    stepCampaign(freeDrive, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: { ...arrival, speedMps: 36 } }, withBay);
+    stepCampaign(freeDrive, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: approachArrival }, withBay);
     expect(freeDrive.status).toBe('racing'); expect(freeDrive.checkpointEvents.filter(event => event.kind === 'finale')).toHaveLength(0);
   });
   it('restores a detached consistent checkpoint with retry accounting', () => {

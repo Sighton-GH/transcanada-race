@@ -76,10 +76,10 @@ function syntheticTerrain():TerrainGrid{
  for(let row=0;row<rows;row++)for(let column=0;column<columns;column++)positions.push(-100+column*20,0,-600+row*20);
  return new TerrainGrid({schemaVersion:1,id:'streamed-render-test-terrain',sourceId:'streamed-render-test-fixture',origin:{lat:49.373323,lon:-123.2720333,height:20},columns,rows,positions,waterLevelLocal:-4,heightDatum:'synthetic',nativeResolutionMetres:20,renderGridSpacingMetres:[20,20]});
 }
-function worldFixture(profile=QUALITY.High):{scene:Scene;world:WorldVisual}{
+function worldFixture(profile=QUALITY.High,surfaceMode:'legacy'|'streamed'='legacy'):{scene:Scene;world:WorldVisual}{
  const engine=new NullEngine();engines.push(engine);const scene=new Scene(engine),restoreDocument=installCanvasStubs(engine);
  let world!:WorldVisual;
- try{world=buildWorld(scene,syntheticRoute(),syntheticTerrain(),profile);}finally{restoreDocument();}
+ try{world=buildWorld(scene,syntheticRoute(),syntheticTerrain(),profile,surfaceMode);}finally{restoreDocument();}
  return {scene,world};
 }
 function tileSurface(offsetX:number):{surface:SurfaceMesh;uvs:number[]}{
@@ -132,6 +132,26 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   expect(retained.map(mesh=>mesh.isEnabled())).toEqual(retainedEnabled);
   expect(Array.from(world.road.positions)).toEqual(roadPositions);expect(Array.from(world.road.indices)).toEqual(roadIndices);
   expect(Array.from(world.terrain.positions)).toEqual(terrainPositions);expect(Array.from(world.terrain.indices)).toEqual(terrainIndices);
+  world.dispose();
+ });
+
+ it('starts pilot streaming without constructing legacy surface meshes',()=>{
+  const {scene,world}=worldFixture(QUALITY.Minimum,'streamed');
+  expect(scene.meshes.some(mesh=>/^(source-backed-road|road-shoulders|source-terrain)-/.test(mesh.name))).toBe(false);
+  expect(scene.meshes.some(mesh=>mesh.name.startsWith('road-marking-provisional-two-way-development-center-'))).toBe(true);
+  expect(scene.meshes.some(mesh=>mesh.name.startsWith('road-marking-provisional-two-way-development-edges-'))).toBe(true);
+  expect(world.road.positions.length).toBeGreaterThan(0);expect(world.terrain.positions.length).toBeGreaterThan(0);
+  expect(world.roadMeshes).toHaveLength(0);
+  const tile=tileSurface(300),dispose=world.installStreamedSurface('pilot-tile','road',tile.surface,tile.uvs),meshes=installed(scene,'pilot-tile','road');
+  expect(meshes.length).toBeGreaterThan(0);
+  const material=meshes[0]!.material;
+  expect(material).toBeInstanceOf(StandardMaterial);
+  for(const mesh of meshes)expect(mesh.material).toBe(material);
+  expect(meshTriangleKeys(meshes)).toEqual(triangleKeys(tile.surface.positions,tile.surface.indices));
+  world.useStreamedSurfaces();
+  for(const mesh of meshes)expect(mesh.isEnabled()).toBe(true);
+  dispose();
+  for(const mesh of meshes)expect(scene.meshes).not.toContain(mesh);
   world.dispose();
  });
 

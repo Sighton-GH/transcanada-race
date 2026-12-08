@@ -28,7 +28,7 @@ function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uv
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
 function seedRandom(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
-export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,profile:QualityProfile):WorldVisual {
+export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,profile:QualityProfile,surfaceMode:'legacy'|'streamed'='legacy'):WorldVisual {
  const root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:DynamicTexture[]=[],trees:Mesh[]=[];
  const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1);
  const scanned=[asphaltSurface,groundSurface,shoulderSurface],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
@@ -62,10 +62,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    }
   });
  }
- const initialRoadMeshes=spatialSurface('source-backed-road',rpos,ridx,ruv,asphalt,[],asphaltSurface),roadMeshes=[...initialRoadMeshes];
- const initialShoulderMeshes=spatialSurface('road-shoulders',spos,sidx,groundUvMetres(spos),shoulder,[],shoulderSurface);
+ const initialRoadMeshes=surfaceMode==='legacy'?spatialSurface('source-backed-road',rpos,ridx,ruv,asphalt,[],asphaltSurface):[],roadMeshes=[...initialRoadMeshes];
+ const initialShoulderMeshes=surfaceMode==='legacy'?spatialSurface('road-shoulders',spos,sidx,groundUvMetres(spos),shoulder,[],shoulderSurface):[];
  const {positions:terrainPos,indices:tidx,uvs:tuv,colors}=groundGeometry.terrain;
- const initialTerrainMeshes=spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface);
+ const initialTerrainMeshes=surfaceMode==='legacy'?spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface):[];
  // Essential road markings have the same size and geometry on every quality preset.
  const roadMarkings=buildRoadMarkings(samples);
  spatialSurface('road-marking-provisional-two-way-development-center',roadMarkings.center.positions,roadMarkings.center.indices,roadMarkings.center.uvs,yellow);
@@ -122,7 +122,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   for(const z of [-1.1,1.1]){const bollard=MeshBuilder.CreateCylinder('energy-bollard',{height:.8,diameter:.12,tessellation:10},scene);bollard.parent=node;bollard.position.set(-.65,.4,z);bollard.material=stationLight;}
  }
  const removeMeshIdentity=(array:Mesh[],mesh:Mesh)=>{for(let i=array.length-1;i>=0;i--)if(array[i]===mesh)array.splice(i,1);};
- let streamedSurfacesActive=false;
+ let streamedSurfacesActive=surfaceMode==='streamed';
  const useStreamedSurfaces=()=>{
   if(streamedSurfacesActive)return;
   for(const mesh of [...initialRoadMeshes,...initialShoulderMeshes,...initialTerrainMeshes])mesh.setEnabled(false);

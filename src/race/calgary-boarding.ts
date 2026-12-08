@@ -9,8 +9,8 @@ export interface CalgaryBoardingBay {
 
 export interface CalgaryArrival {
   centre: Vec3;
-  /** Total speed magnitude, including lateral and vertical motion. */
-  speedMps: number;
+  /** Physical linear velocity in the same frame as the bay, in metres per second. */
+  velocity: Vec3;
   groundedWheels: number;
   destroyed: boolean;
   damaged: boolean;
@@ -35,7 +35,8 @@ export function canBoardCalgaryFlight(
       || car.destroyed || car.damaged || car.groundedWheels !== 4) return false;
   const { centre, heading } = bay;
   const dx = car.centre.x - centre.x, dy = car.centre.y - centre.y, dz = car.centre.z - centre.z;
-  if (![heading, dx, dy, dz, car.speedMps].every(Number.isFinite) || Math.abs(car.speedMps) >= .5) return false;
+  const speedMps = Math.hypot(car.velocity.x, car.velocity.y, car.velocity.z);
+  if (![heading, dx, dy, dz, speedMps].every(Number.isFinite) || speedMps >= .15) return false;
   const lateral = dx * Math.cos(heading) - dz * Math.sin(heading);
   const forward = dx * Math.sin(heading) + dz * Math.cos(heading);
   return Math.abs(lateral) <= 2.5 && Math.abs(forward) <= 4 && Math.abs(dy) <= 1;

@@ -1,6 +1,9 @@
 import {expect,test} from '@playwright/test';
 import type {Page,TestInfo} from '@playwright/test';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import type { TransCanadaGame } from '../../src/app/game';
+import type {NationalManifest} from '../../src/world/national-data';
 import { driveAlongProductionRoad, ready } from './drive-fixture';
 
 async function profilePilotReload(page:Page,info:TestInfo){
@@ -144,4 +147,26 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
  }finally{
   await stopProfile();
  }
+});
+
+test('G01/G03/G22 missing adjacent source tile prevents the browser from offering a drive',async({page,browserName},info)=>{
+ test.skip(browserName!=='chromium'||process.env.VITE_TCR_ENABLE_WORLD_PILOT!=='1','Opt-in local pilot build.');
+ const manifest=JSON.parse(readFileSync(join(process.env.TCR_BROWSER_DIST??'dist','world/stream-pilot/manifest.json'),'utf8')) as NationalManifest;
+ expect(manifest.tiles).toHaveLength(2);
+ expect(manifest.tiles[1]!.startChainage).toBeCloseTo(manifest.tiles[0]!.endChainage,4);
+ const missingTile=manifest.tiles[1]!;
+ const injected:string[]=[];
+ await page.route(`**/${missingTile.path}`,async route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(!injected.length){injected.push(path);await route.fulfill({status:404,body:'test-only missing pilot tile'});}
+  else await route.continue();
+ });
+ await page.goto('/?diagnostics&stream-pilot');
+ const error=page.getByRole('dialog');
+ await expect(error).toContainText('The road is temporarily unavailable.');
+ await expect(error).toContainText(`National package unavailable (404): ${missingTile.id}`);
+ await expect(error.getByRole('button',{name:'Retry',exact:true})).toBeVisible();
+ expect(injected).toEqual(['/'+missingTile.path]);
+ expect(await page.evaluate(()=>({ready:typeof window.__tcr==='object',warmup:performance.getEntriesByName('tcr-pilot-startup:warmup:begin').length}))).toEqual({ready:false,warmup:0});
+ await attachPilotStartup(page,info,'pilot-startup-with-missing-tile');
 });

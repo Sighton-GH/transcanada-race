@@ -11,6 +11,10 @@ export * from './types';
 export { CHAPTERS } from './story';
 export { PURSUIT_PRESETS } from '../ai/pursuit';
 
+const CALGARY_BOARDING_SETTLE_S = .5;
+// A reload or restored checkpoint must qualify again from live physics.
+const calgarySettledS = new WeakMap<CampaignState, number>();
+
 export function createCampaign(options: CampaignOptions): CampaignState {
   if (!options.carId) throw new Error('Choose a vehicle before starting a campaign');
   const seed = (options.seed ?? 0xaca2026) >>> 0;
@@ -54,6 +58,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   assertStep(dt);
   validateRoute(route);
   for (const [name, value] of Object.entries(player)) if (typeof value === 'number') assertFinite(value, `player.${name}`);
+  if (state.paused) calgarySettledS.delete(state);
   if (state.paused || dt === 0 || state.status === 'finished' || state.status === 'restart-required' || state.status === 'coverage-end') return;
   if (state.datasetId !== null && (state.datasetId !== route.id || state.routeHash !== route.hash)) throw new Error('The saved route dataset is incompatible with this world');
   state.datasetId = route.id; state.routeHash = route.hash;
@@ -86,6 +91,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: new Date(state.worldUtcMs).getUTCHours(), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign');
   if ((player.damage ?? 0) >= 1 || state.pursuit.stage === 'caught') {
+    calgarySettledS.delete(state);
     state.status = 'restart-required';
     if (state.mode === 'campaign') stepDirector(state.director, dt, state.elapsedS, player, state.stats.collisions, state.rivals, state.weather, { availableLengthM: route.availableLengthM, gameplayStatus: state.status });
     return;
@@ -105,6 +111,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
     })) state.stats.objectivesCompleted++;
   }
   if (!route.complete && route.availableLengthM - state.progressM < .5) {
+    calgarySettledS.delete(state);
     state.status = 'coverage-end'; state.paused = true; return;
   }
   // A development excerpt can never certify a finish or enter the ending sequence.
@@ -114,13 +121,25 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
     state.story.objective = 'Stop in the marked boarding bay at the fictional airfield.';
     return; // Preserve the approach checkpoint before switching to the cinematic.
   }
-  if (bay && player.calgaryArrival && player.onRoad === true && player.damage === 0
-      && canBoardCalgaryFlight(state, route, bay, player.calgaryArrival)) {
-    state.status = 'cinematic'; state.cinematicS = 0;
-    state.finishTimeS = state.elapsedS; state.finishRank = getStandings(state).findIndex(row => row.id === 'player') + 1;
+  if (state.status !== 'finale') return;
+  if (!bay || !player.calgaryArrival || player.onRoad !== true || player.damage !== 0
+      || !canBoardCalgaryFlight(state, route, bay, player.calgaryArrival)) {
+    calgarySettledS.delete(state);
+    return;
   }
+  const settledS = (calgarySettledS.get(state) ?? 0) + dt;
+  if (settledS + 1e-12 < CALGARY_BOARDING_SETTLE_S) {
+    calgarySettledS.set(state, settledS);
+    return;
+  }
+  calgarySettledS.delete(state);
+  state.status = 'cinematic'; state.cinematicS = 0;
+  state.finishTimeS = state.elapsedS; state.finishRank = getStandings(state).findIndex(row => row.id === 'player') + 1;
 }
-export function setPaused(state: CampaignState, paused: boolean): void { state.paused = paused; }
+export function setPaused(state: CampaignState, paused: boolean): void {
+  state.paused = paused;
+  if (paused) calgarySettledS.delete(state);
+}
 export function skipStory(state: CampaignState): void { dismissStory(state.story); }
 export function completeFinale(state: CampaignState): void {
   if (state.status !== 'cinematic') throw new Error('Finale has not been entered through its valid trigger');

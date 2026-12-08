@@ -1,4 +1,4 @@
-import {expect,type Page} from '@playwright/test';
+import {expect,type Page,type TestInfo} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {WorldRoute,type WorldManifest,type RoutePackage} from '../../src/world/route';
@@ -9,6 +9,11 @@ import type {VehicleState} from '../../src/vehicles';
 import type {RenderingProfile} from '../../src/render/profile-rendering';
 import type {TransCanadaGame} from '../../src/app/game';
 declare global {interface Window {__tcr:{snapshot:()=>GameSnapshot<VehicleState>;driveTelemetry:()=>ReturnType<TransCanadaGame['driveTelemetry']>;diagnostics:()=>{mode:string;rivals:number;canProfileRendering:boolean;render:{api:string;trees:number;particles:number};clockSteps:number};profileRendering:()=>Promise<RenderingProfile>}}}
+export async function attachStartupOnFailure(page: Page, info: TestInfo): Promise<void> {
+ if(info.status===info.expectedStatus||page.isClosed())return;
+ const startup=await page.evaluate(()=>performance.getEntriesByType('mark').filter(mark=>mark.name.startsWith('tcr-startup:')||mark.name.startsWith('tcr-scene-readiness:')).map(mark=>({name:mark.name,startTime:mark.startTime,detail:(mark as PerformanceMark).detail}))).catch(()=>null);
+ if(startup?.length)await info.attach('startup-readiness-at-failure',{body:JSON.stringify(startup),contentType:'application/json'});
+}
 export async function ready(page:Page,quality='Low',url='/?diagnostics'){
  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);
  await page.goto(url);await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();

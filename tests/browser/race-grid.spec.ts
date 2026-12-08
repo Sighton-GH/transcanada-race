@@ -1,10 +1,11 @@
 import {test,expect} from '@playwright/test';
 import type {GameSnapshot} from '../../src/storage';
 import type {VehicleState} from '../../src/vehicles';
-import {ready,driveAlongProductionRoad} from './drive-fixture';
+import {ready,driveAlongProductionRoad,attachStartupOnFailure} from './drive-fixture';
 const rivalIds=(snapshot:GameSnapshot<VehicleState>)=>snapshot.campaign.rivals.map(rival=>rival.id);
 const rivalPauseState=(snapshot:GameSnapshot<VehicleState>)=>snapshot.campaign.rivals.map(rival=>({id:rival.id,status:rival.status,progressM:rival.progressM}));
 test.afterEach(async({page},info)=>{
+ await attachStartupOnFailure(page,info);
  const result=await page.evaluate(()=>window.__tcr?{diagnostics:window.__tcr.diagnostics(),snapshot:window.__tcr.snapshot()}:null);
  if(result)await info.attach('final-race-grid-state',{body:JSON.stringify(result,null,2),contentType:'application/json'});
 });
