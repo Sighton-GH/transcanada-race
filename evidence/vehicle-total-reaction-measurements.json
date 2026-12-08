@@ -1,0 +1,485 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08T01:41:21.741Z",
+  "baseHead": "449430fcefd0a2d0ae91c01aceef9c9cc98886d2",
+  "scope": "Fresh controlled actual Rapier wheel-force and suspension virtual-work checks. No complete vehicle, road, visual or release acceptance.",
+  "sourceSha256": {
+    "src/vehicles/dynamics.ts": "e581edf3e37ad30b9eb75e0bb1ed8b35e09cfcc9f8b9ca236fd03b305ae3eed5",
+    "src/app/physics-world.ts": "46b0b216b67795b7f6ec8a03a5f7b0d25e653510622d81a40a1b58baf7bef1c1",
+    "src/vehicles/types.ts": "65fd2b360ba18ff745af53e561bf28e0e87e497b2a54f35b842f659727531c75",
+    "src/vehicles/suspension.ts": "7c5cbd080f281a10d1c1268ab603c9c2a2677960bfa05d5a9833d478f5b60f3e",
+    "src/vehicles/definitions.ts": "eb4c60578dbfdebdbc7d25dd92132b9e21a48cd884f3d2112b7891c167347a91",
+    "tests/vehicle-contact-reaction.test.ts": "0858611d41cc819811d70d2097dc996a4d082ade13af735917289ff4915a5750"
+  },
+  "observations": {
+    "totalContact": [
+      {
+        "angle": 0.2,
+        "lateralVelocity": -0.5,
+        "wheel": "frontLeft",
+        "actual": {
+          "x": 1774.0616871969914,
+          "y": 11905.06296382335,
+          "z": 16429.3952090618
+        },
+        "normalN": 11905.06296382335,
+        "tangentN": 16524.900054327805,
+        "limitN": 16667.088149352687,
+        "ratio": 0.9914689300404039,
+        "reportedNormalN": 11905.06296382335
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -0.5,
+        "wheel": "frontRight",
+        "actual": {
+          "x": 1666.8219141213124,
+          "y": 11185.417046262692,
+          "z": 15436.259160464637
+        },
+        "normalN": 11185.417046262692,
+        "tangentN": 15525.990859279269,
+        "limitN": 15659.583864767766,
+        "ratio": 0.9914689300404038,
+        "reportedNormalN": 11185.417046262692
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -0.5,
+        "wheel": "rearLeft",
+        "actual": {
+          "x": 347.68664255808676,
+          "y": 2333.194725530842,
+          "z": 3219.8887449759372
+        },
+        "normalN": 2333.194725530842,
+        "tangentN": 3238.606109337168,
+        "limitN": 3266.4726157431783,
+        "ratio": 0.9914689300404038,
+        "reportedNormalN": 2333.194725530842
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -2,
+        "wheel": "frontLeft",
+        "actual": {
+          "x": 9804.326043766716,
+          "y": 11905.06296382335,
+          "z": 13334.491053785478
+        },
+        "normalN": 11905.06296382335,
+        "tangentN": 16550.935346256636,
+        "limitN": 16667.088149352687,
+        "ratio": 0.9930310080528036,
+        "reportedNormalN": 11905.06296382335
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -2,
+        "wheel": "frontRight",
+        "actual": {
+          "x": 9211.667001704463,
+          "y": 11185.417046262692,
+          "z": 12528.438025862304
+        },
+        "normalN": 11185.417046262692,
+        "tangentN": 15550.452350917752,
+        "limitN": 15659.583864767766,
+        "ratio": 0.9930310080528035,
+        "reportedNormalN": 11185.417046262692
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -2,
+        "wheel": "rearLeft",
+        "actual": {
+          "x": 1921.4851599033168,
+          "y": 2333.194725530842,
+          "z": 2613.338903697723
+        },
+        "normalN": 2333.194725530842,
+        "tangentN": 3243.7085943883258,
+        "limitN": 3266.4726157431783,
+        "ratio": 0.9930310080528034,
+        "reportedNormalN": 2333.194725530842
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -4,
+        "wheel": "frontLeft",
+        "actual": {
+          "x": 16664.19329323512,
+          "y": 11905.06296382335,
+          "z": -310.62721064095535
+        },
+        "normalN": 11905.06296382335,
+        "tangentN": 16667.08814935269,
+        "limitN": 16667.088149352687,
+        "ratio": 1.0000000000000002,
+        "reportedNormalN": 11905.06296382335
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -4,
+        "wheel": "frontRight",
+        "actual": {
+          "x": 15656.863999021374,
+          "y": 11185.417046262692,
+          "z": -291.85019075451646
+        },
+        "normalN": 11185.417046262692,
+        "tangentN": 15659.583864767766,
+        "limitN": 15659.583864767766,
+        "ratio": 1,
+        "reportedNormalN": 11185.417046262692
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -4,
+        "wheel": "rearLeft",
+        "actual": {
+          "x": 3265.905271996639,
+          "y": 2333.194725530842,
+          "z": -60.87777710006145
+        },
+        "normalN": 2333.194725530842,
+        "tangentN": 3266.4726157431787,
+        "limitN": 3266.4726157431783,
+        "ratio": 1.0000000000000002,
+        "reportedNormalN": 2333.194725530842
+      },
+      {
+        "angle": 0.4,
+        "lateralVelocity": -0.5,
+        "wheel": "frontRight",
+        "actual": {
+          "x": -3002.363779233867,
+          "y": 12550.743160182457,
+          "z": 17163.222626304338
+        },
+        "normalN": 12550.743160182457,
+        "tangentN": 17423.845705898013,
+        "limitN": 17571.04042425544,
+        "ratio": 0.9916228797610507,
+        "reportedNormalN": 12550.743160182457
+      },
+      {
+        "angle": 0.4,
+        "lateralVelocity": -2,
+        "wheel": "frontRight",
+        "actual": {
+          "x": 14028.75008324662,
+          "y": 12550.743160182457,
+          "z": 10421.277657629293
+        },
+        "normalN": 12550.743160182457,
+        "tangentN": 17475.95081578097,
+        "limitN": 17571.04042425544,
+        "ratio": 0.9945882767224639,
+        "reportedNormalN": 12550.743160182457
+      },
+      {
+        "angle": 0.4,
+        "lateralVelocity": -4,
+        "wheel": "frontRight",
+        "actual": {
+          "x": 17549.396394984215,
+          "y": 12550.743160182457,
+          "z": -871.8645322145693
+        },
+        "normalN": 12550.743160182457,
+        "tangentN": 17571.040424255436,
+        "limitN": 17571.04042425544,
+        "ratio": 0.9999999999999998,
+        "reportedNormalN": 12550.743160182457
+      },
+      {
+        "angle": 0.6,
+        "lateralVelocity": -0.5,
+        "wheel": "frontRight",
+        "actual": {
+          "x": -15169.726753847537,
+          "y": 14006.423478364066,
+          "z": 12277.664841790955
+        },
+        "normalN": 14006.423478364066,
+        "tangentN": 19515.677383932834,
+        "limitN": 19608.99286970969,
+        "ratio": 0.9952411892646968,
+        "reportedNormalN": 14006.423478364066
+      },
+      {
+        "angle": 0.6,
+        "lateralVelocity": -2,
+        "wheel": "frontRight",
+        "actual": {
+          "x": 2845.95515619236,
+          "y": 14006.423478364066,
+          "z": 19231.701489843406
+        },
+        "normalN": 14006.423478364066,
+        "tangentN": 19441.136873791693,
+        "limitN": 19608.99286970969,
+        "ratio": 0.9914398461444041,
+        "reportedNormalN": 14006.423478364066
+      },
+      {
+        "angle": 0.6,
+        "lateralVelocity": -4,
+        "wheel": "frontRight",
+        "actual": {
+          "x": 19503.104056746633,
+          "y": 14006.423478364066,
+          "z": -2035.075801054717
+        },
+        "normalN": 14006.423478364066,
+        "tangentN": 19608.99286970969,
+        "limitN": 19608.99286970969,
+        "ratio": 1,
+        "reportedNormalN": 14006.423478364066
+      }
+    ],
+    "boundary": [
+      {
+        "alignment": 0.2001,
+        "wheel": "frontLeft",
+        "actual": {
+          "x": 5745.215508023418,
+          "y": 50524.433511090945,
+          "z": -162251.69364355397
+        },
+        "normalN": 169080.17006587054,
+        "tangentN": 17978.71139843666,
+        "limitN": 236712.23809221873,
+        "reportedNormalN": 169080.17011321112
+      },
+      {
+        "alignment": 0.2001,
+        "wheel": "frontRight",
+        "actual": {
+          "x": 5745.215508023418,
+          "y": 50524.433511090945,
+          "z": -162251.69364355397
+        },
+        "normalN": 169080.17006587054,
+        "tangentN": 17978.71139843666,
+        "limitN": 236712.23809221873,
+        "reportedNormalN": 169080.17011321112
+      },
+      {
+        "alignment": 0.25,
+        "wheel": "frontLeft",
+        "actual": {
+          "x": 5745.215508023418,
+          "y": 50720.135065169496,
+          "z": -126674.17231067455
+        },
+        "normalN": 135331.77370475518,
+        "tangentN": 18362.912589839063,
+        "limitN": 189464.48318665725,
+        "reportedNormalN": 135331.77358544717
+      },
+      {
+        "alignment": 0.25,
+        "wheel": "frontRight",
+        "actual": {
+          "x": 5745.215508023418,
+          "y": 50720.135065169496,
+          "z": -126674.17231067455
+        },
+        "normalN": 135331.77370475518,
+        "tangentN": 18362.912589839063,
+        "limitN": 189464.48318665725,
+        "reportedNormalN": 135331.77358544717
+      }
+    ],
+    "work": [
+      {
+        "angle": 0.2,
+        "platformSpeed": 0,
+        "wheel": "frontLeft",
+        "compressionRate": 0.5263644969610848,
+        "axialForceN": 10686.549180101623,
+        "normalForceN": 10903.901255793722,
+        "normalForceAxialProjectionN": 10686.54918888457,
+        "actualPowerW": -5625.020094970845,
+        "expectedPowerW": -5625.020083434084,
+        "forceErrorN": 0.000008782946679275483,
+        "workErrorW": 0.000011536761121533345
+      },
+      {
+        "angle": 0.2,
+        "platformSpeed": 0,
+        "wheel": "frontRight",
+        "compressionRate": 0.27230011448442504,
+        "axialForceN": 9467.040144213657,
+        "normalForceN": 9659.588802507855,
+        "normalForceAxialProjectionN": 9467.04014102745,
+        "actualPowerW": -2577.8761202670603,
+        "expectedPowerW": -2577.8761150980267,
+        "forceErrorN": 0.00000318620732286945,
+        "workErrorW": 0.0000051690335567400325
+      },
+      {
+        "angle": 0.2,
+        "platformSpeed": 3,
+        "wheel": "frontLeft",
+        "compressionRate": 0.5263644968500625,
+        "axialForceN": 10686.549179568716,
+        "normalForceN": 10903.900957935095,
+        "normalForceAxialProjectionN": 10686.548896963284,
+        "actualPowerW": -5625.019941313844,
+        "expectedPowerW": -5625.020081967135,
+        "forceErrorN": 0.00028260543149372097,
+        "workErrorW": 0.00014065329105505953
+      },
+      {
+        "angle": 0.2,
+        "platformSpeed": 3,
+        "wheel": "frontRight",
+        "compressionRate": 0.27230011437340274,
+        "axialForceN": 9467.04014368075,
+        "normalForceN": 9659.589398225107,
+        "normalForceAxialProjectionN": 9467.04072487002,
+        "actualPowerW": -2577.8762792474613,
+        "expectedPowerW": -2577.8761139018634,
+        "forceErrorN": 0.0005811892697238363,
+        "workErrorW": 0.00016534559790670755
+      },
+      {
+        "angle": 0.4,
+        "platformSpeed": 0,
+        "wheel": "frontLeft",
+        "compressionRate": 0.5432956481365991,
+        "axialForceN": 10767.81667918617,
+        "normalForceN": 11690.666041569535,
+        "normalForceAxialProjectionN": 10767.81648480381,
+        "actualPowerW": -5850.107833814912,
+        "expectedPowerW": -5850.107941734533,
+        "forceErrorN": 0.00019438235904090106,
+        "workErrorW": 0.00010791962085932028
+      },
+      {
+        "angle": 0.4,
+        "platformSpeed": 0,
+        "wheel": "frontRight",
+        "compressionRate": 0.27295523477577355,
+        "axialForceN": 9470.182695054207,
+        "normalForceN": 10281.81923375117,
+        "normalForceAxialProjectionN": 9470.182643596836,
+        "actualPowerW": -2584.9359243548924,
+        "expectedPowerW": -2584.935940897989,
+        "forceErrorN": 0.000051457371228025295,
+        "workErrorW": 0.00001654309653531527
+      },
+      {
+        "angle": 0.4,
+        "platformSpeed": 3,
+        "wheel": "frontLeft",
+        "compressionRate": 0.5432956480255768,
+        "axialForceN": 10767.816678653264,
+        "normalForceN": 11690.666716058044,
+        "normalForceAxialProjectionN": 10767.817106048866,
+        "actualPowerW": -5850.108171334647,
+        "expectedPowerW": -5850.10794024954,
+        "forceErrorN": 0.00042739560194604564,
+        "workErrorW": 0.00023108510686142836
+      },
+      {
+        "angle": 0.4,
+        "platformSpeed": 3,
+        "wheel": "frontRight",
+        "compressionRate": 0.27295523466475125,
+        "axialForceN": 9470.1826945213,
+        "normalForceN": 10281.819402373296,
+        "normalForceAxialProjectionN": 9470.182798908098,
+        "actualPowerW": -2584.9359667479166,
+        "expectedPowerW": -2584.9359397011276,
+        "forceErrorN": 0.00010438679782964755,
+        "workErrorW": 0.0000270467890004511
+      },
+      {
+        "angle": 0.6,
+        "platformSpeed": 0,
+        "wheel": "frontLeft",
+        "compressionRate": 0.5814907702017535,
+        "axialForceN": 10951.163397888522,
+        "normalForceN": 13268.739806909349,
+        "normalForceAxialProjectionN": 10951.163527612054,
+        "actualPowerW": -6368.000509838871,
+        "expectedPowerW": -6368.000438843449,
+        "forceErrorN": 0.00012972353215445764,
+        "workErrorW": 0.0000709954219928477
+      },
+      {
+        "angle": 0.6,
+        "platformSpeed": 0,
+        "wheel": "frontRight",
+        "compressionRate": 0.2797953078392812,
+        "axialForceN": 9503.025178548656,
+        "normalForceN": 11514.134678311648,
+        "normalForceAxialProjectionN": 9503.025424877194,
+        "actualPowerW": -2658.901920883164,
+        "expectedPowerW": -2658.9018552364614,
+        "forceErrorN": 0.0002463285381963942,
+        "workErrorW": 0.00006564670275110984
+      },
+      {
+        "angle": 0.6,
+        "platformSpeed": 3,
+        "wheel": "frontLeft",
+        "compressionRate": 0.5814907702017535,
+        "axialForceN": 10951.163397888522,
+        "normalForceN": 13268.74022691988,
+        "normalForceAxialProjectionN": 10951.163874261703,
+        "actualPowerW": -6368.000711412444,
+        "expectedPowerW": -6368.000438843449,
+        "forceErrorN": 0.00047637318130000494,
+        "workErrorW": 0.0002725689946601051
+      },
+      {
+        "angle": 0.6,
+        "platformSpeed": 3,
+        "wheel": "frontRight",
+        "compressionRate": 0.2797953078392812,
+        "axialForceN": 9503.025178548656,
+        "normalForceN": 11514.13446830638,
+        "normalForceAxialProjectionN": 9503.025251552368,
+        "actualPowerW": -2658.9018723876893,
+        "expectedPowerW": -2658.9018552364614,
+        "forceErrorN": 0.00007300371180463117,
+        "workErrorW": 0.000017151227893918986
+      }
+    ],
+    "antiRoll": [
+      {
+        "wheel": "frontLeft",
+        "gradientN": 2271.199999995588,
+        "normalN": 7570.666666666666,
+        "axialProjectionN": 2271.2,
+        "alignment": 0.3
+      },
+      {
+        "wheel": "frontRight",
+        "gradientN": 5208.799999991243,
+        "normalN": 5787.555555555556,
+        "axialProjectionN": 5208.8,
+        "alignment": 0.9
+      },
+      {
+        "wheel": "rearLeft",
+        "gradientN": 3780.8000000154607,
+        "normalN": 5816.615384615385,
+        "axialProjectionN": 3780.8,
+        "alignment": 0.65
+      },
+      {
+        "wheel": "rearRight",
+        "gradientN": 5739.2000000504595,
+        "normalN": 6752,
+        "axialProjectionN": 5739.2,
+        "alignment": 0.85
+      }
+    ]
+  }
+}

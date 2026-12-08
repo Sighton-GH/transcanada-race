@@ -7,7 +7,9 @@ import { WorldRoute } from '../src/world/route';
 import type { WorldManifest } from '../src/world/route';
 import { geodesicDistance } from '../src/world/geodesy';
 import { createCampaign } from '../src/race/campaign';
-import { ReplayRecorder } from '../src/race/replay';
+import { ReplayRecorder, type ReplayData } from '../src/race/replay';
+import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
+import { Blob as NodeBlob } from 'node:buffer';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
 import { encodeSave, decodeSave } from '../src/storage/save';
 import type { GameSnapshot } from '../src/storage/save';
@@ -38,7 +40,7 @@ function runtime(){
 }
 function snapshotFor(route=routeFixture()):GameSnapshot<VehicleState>{const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position={x:0,y:0,z:0};return {schemaVersion:1,releaseId:'controller-fixture',datasetId:route.id,routeHash:'fixturehash',campaign:createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44}),vehicle,globalPosition:route.frame.toGlobal(vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:true,camera:'cockpit'}};}
 beforeEach(()=>{document.body.innerHTML='<div id="app"></div>';localStorage.clear();vi.clearAllMocks();mocks.audioUnlock.mockResolvedValue(undefined);mocks.audioPause.mockResolvedValue(undefined);});
-afterEach(async()=>{for(const game of fixtures.splice(0))await game.dispose();vi.restoreAllMocks();});
+afterEach(async()=>{for(const game of fixtures.splice(0))await game.dispose();vi.restoreAllMocks();vi.unstubAllGlobals();});
 describe('safe progress and recovery persistence',()=>{
  it('preserves an actual checkpoint separately from a later manual save across a verified round trip',async()=>{
   const checkpoint=snapshotFor(),manual=structuredClone(checkpoint);manual.campaign.elapsedS=60;manual.campaign.worldUtcMs+=60_000;manual.campaign.progressM=30;manual.campaign.validatedProgressM=30;
@@ -283,5 +285,68 @@ describe('recorded finish and garage presentation',()=>{
   for(const [key,value] of Object.entries(values)){const input=document.querySelector<HTMLInputElement>(`[data-cosmetic="${key}"]`)!;expect(input).not.toBeNull();input.value=value;await h.call('change',{target:input});}
   const stripe=document.querySelector<HTMLInputElement>('[data-cosmetic="stripe"]')!;stripe.checked=true;await h.call('change',{target:stripe});
   const restored=await decodeSave<VehicleState>(await encodeSave(h.call<GameSnapshot<VehicleState>>('snapshot')));expect(restored.vehicle.cosmetics).toEqual({paint:'#234567',metallic:.35,wheelColor:'#abcdef',stripe:true});
+ });
+});
+describe('portable replay controller integration',()=>{
+ function recording(h:ReturnType<typeof runtime>){
+  h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});h.game.campaign.elapsedS=1;h.game.campaign.worldUtcMs+=1000;h.call<void>('recordReplayFrame',{throttle:.2,brake:0,steer:0});
+  const data=(h.get('recorder') as ReplayRecorder).snapshot();
+  // Explicit synthetic imported-car fixture, separate from the live Atlas.
+  for(const frame of data.frames)frame.vehicles.find(v=>v.id==='player')!.carId='aurora-e';
+  return data;
+ }
+ function inputFor(data:ReplayData){
+  const input=document.createElement('input');input.type='file';input.id='import-replay';
+  const file=new File([JSON.stringify(data)],'fixture-replay.json',{type:'application/json'});
+  Object.defineProperty(input,'files',{value:[file]});return {input,file};
+ }
+ it('imports a different recorded car through the file control and restores the unchanged live car on exit',async()=>{
+  const h=runtime(),data=recording(h),before=h.call<GameSnapshot<VehicleState>>('snapshot'),{input}=inputFor(data);
+  h.game.ui.pause();expect(document.querySelector('#import-replay')).not.toBeNull();
+  await h.call('change',{target:input});expect(h.get('mode')).toBe('replay');expect(h.renderer.setCar.mock.lastCall?.[0].id).toBe('aurora-e');
+  expect(h.renderer.update.mock.lastCall?.[0].definitionId).toBe('aurora-e');expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);
+  await h.call('action','replay-exit');expect(h.get('mode')).toBe('paused');expect(h.renderer.setCar.mock.lastCall?.[0].id).toBe('atlas-v16');
+  expect(h.renderer.setReplayFrame).toHaveBeenLastCalledWith(null);expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);expect(h.store.save).not.toHaveBeenCalled();
+ });
+ for(const invalid of ['world','player-model','missing-player','changed-identity','unknown-npc','progress','short-recording'] as const)it(`rejects ${invalid} before replacing the scene or paused drive`,async()=>{
+  const h=runtime(),data=recording(h),before=h.call<GameSnapshot<VehicleState>>('snapshot');
+  if(invalid==='world')data.routeHash='another-world';
+  if(invalid==='player-model')for(const frame of data.frames)frame.vehicles.find(v=>v.id==='player')!.carId='unknown-car';
+  if(invalid==='missing-player')data.frames[1]!.vehicles=data.frames[1]!.vehicles.filter(v=>v.id!=='player');
+  if(invalid==='changed-identity')data.frames[1]!.vehicles.find(v=>v.id==='player')!.carId='atlas-v16';
+  if(invalid==='unknown-npc')data.frames[0]!.vehicles.push({...data.frames[0]!.vehicles[0]!,id:'unsupported-npc',carId:'unknown-car'});
+  if(invalid==='progress')data.frames[1]!.progressM=h.route.length+1;
+  if(invalid==='short-recording')data.frames.length=1;
+  await expect(h.call('change',{target:inputFor(data).input})).rejects.toThrow();expect(h.get('mode')).toBe('paused');expect(h.get('replay')).toBeNull();
+  expect(h.renderer.setCar).not.toHaveBeenCalled();expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);expect(h.store.save).not.toHaveBeenCalled();expect(h.get('transitionBusy')).toBe(false);
+ });
+ it('rejects an oversized file before requesting its bytes',async()=>{
+  const h=runtime(),{input,file}=inputFor(recording(h)),read=vi.spyOn(file,'arrayBuffer');Object.defineProperty(file,'size',{value:MAX_REPLAY_FILE_BYTES+1});
+  await expect(h.call('change',{target:input})).rejects.toThrow(/size/);expect(read).not.toHaveBeenCalled();expect(h.renderer.setCar).not.toHaveBeenCalled();
+ });
+ it('cancels a delayed file read when the owner resumes the drive',async()=>{
+  const h=runtime(),{input,file}=inputFor(recording(h)),bytes=await file.arrayBuffer(),toast=vi.spyOn(h.game.ui,'toast');let release:(bytes:ArrayBuffer)=>void=()=>undefined;
+  vi.spyOn(file,'arrayBuffer').mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  const pending=h.call('change',{target:input});await h.call('action','resume');release(bytes);await pending;
+  expect(h.get('mode')).toBe('driving');expect(h.game.campaign.paused).toBe(false);expect(h.get('replay')).toBeNull();expect(h.renderer.setCar).not.toHaveBeenCalled();expect(h.get('transitionBusy')).toBe(false);
+  expect(toast.mock.calls.some(([message])=>message.includes('Replay imported'))).toBe(false);
+ });
+ it('cancels replay entry during an interrupted audio pause without announcing a successful import',async()=>{
+  const h=runtime(),{input}=inputFor(recording(h)),toast=vi.spyOn(h.game.ui,'toast');let release:()=>void=()=>undefined;
+  mocks.audioPause.mockImplementationOnce(()=>new Promise<void>(resolve=>{release=resolve;}));
+  const pending=h.call('change',{target:input});await vi.waitFor(()=>expect(mocks.audioPause).toHaveBeenCalledOnce());h.game.pause('Graphics interrupted');release();await pending;
+  expect(h.get('mode')).toBe('paused');expect(h.get('replay')).toBeNull();expect(h.renderer.setCar).not.toHaveBeenCalled();expect(h.get('transitionBusy')).toBe(false);
+  expect(toast.mock.calls.some(([message])=>message.includes('Replay imported'))).toBe(false);
+ });
+ it('exports the selected imported recording as a compressed file, not the rolling live recorder',async()=>{
+  const h=runtime(),data=recording(h);await h.call('change',{target:inputFor(data).input});(h.get('recorder') as ReplayRecorder).clear();
+  vi.stubGlobal('Blob',NodeBlob);let exported:Blob|null=null;
+  vi.spyOn(URL,'createObjectURL').mockImplementation(blob=>{exported=blob as Blob;return 'blob:replay-test';});const clicked=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>undefined);
+  await h.call('action','replay-export');expect(clicked).toHaveBeenCalledOnce();expect((clicked.mock.instances[0] as HTMLAnchorElement).download).toBe('transcanada-race-replay.tcrreplay');
+  expect(await decodeReplayFile(await exported!.arrayBuffer(),h.route.id,'fixturehash')).toEqual(data);expect(h.get('mode')).toBe('replay');expect(h.store.save).not.toHaveBeenCalled();
+ });
+ it('uses a deterministic legacy season instead of the live paused campaign season',async()=>{
+  const h=runtime(),data=recording(h);for(const frame of data.frames)delete frame.season;h.game.campaign.season='winter';
+  await h.call('change',{target:inputFor(data).input});expect(h.renderer.update.mock.lastCall?.[1].season).toBe('summer');expect(h.game.campaign.season).toBe('winter');
  });
 });

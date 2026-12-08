@@ -23,10 +23,15 @@ export function carDesign(def:VehicleDefinition):CarDesign{return{...base,...des
 export const BODY_STATIONS=[-.5,-.42,-.28,-.10,.13,.32,.46,.5] as const;
 export function profileAt(values:readonly number[],z:number):number {
  let k=0;while(k<BODY_STATIONS.length-2&&z>BODY_STATIONS[k+1]!)k++;
- const t=Math.max(0,Math.min(1,(z-BODY_STATIONS[k]!)/(BODY_STATIONS[k+1]!-BODY_STATIONS[k]!))),smooth=t*t*(3-2*t);return values[k]!+(values[k+1]!-values[k]!)*smooth;
+ const slope=(i:number)=>(values[i+1]!-values[i]!)/(BODY_STATIONS[i+1]!-BODY_STATIONS[i]!);
+ const tangent=(i:number)=>{if(i===0)return slope(0);if(i===values.length-1)return slope(i-1);const left=slope(i-1),right=slope(i);if(left*right<=0)return 0;const a=BODY_STATIONS[i]!-BODY_STATIONS[i-1]!,b=BODY_STATIONS[i+1]!-BODY_STATIONS[i]!,w1=2*b+a,w2=b+2*a;return(w1+w2)/(w1/left+w2/right);};
+ const span=BODY_STATIONS[k+1]!-BODY_STATIONS[k]!,t=Math.max(0,Math.min(1,(z-BODY_STATIONS[k]!)/span));
+ // Shape-preserving Hermite interpolation keeps a continuous shoulder slope
+ // without overshooting authored widths or flattening every intermediate knot.
+ return(2*t*t*t-3*t*t+1)*values[k]!+(t*t*t-2*t*t+t)*span*tangent(k)+(-2*t*t*t+3*t*t)*values[k+1]!+(t*t*t-t*t)*span*tangent(k+1);
 }
 export function bodyWidthAt(def:VehicleDefinition,design:CarDesign,z:number):number{return def.widthM*.5*profileAt(design.widths,z/def.lengthM);}
-export function deckAt(def:VehicleDefinition,design:CarDesign,z:number):number{return def.heightM*profileAt(design.deck,z/def.lengthM);}
+export function deckAt(def:VehicleDefinition,design:CarDesign,z:number):number{const authored=def.heightM*profileAt(design.deck,z/def.lengthM),arch=archHeightAt(def,z)-.08;return .5*(authored+arch+Math.hypot(authored-arch,.02));}
 export function axlePositions(def:VehicleDefinition):readonly number[]{return[def.wheelbaseM*(1-def.frontWeightFraction),-def.wheelbaseM*def.frontWeightFraction];}
 export function wheelArchRadius(def:VehicleDefinition):number{return def.wheelRadiusM+Math.max(.11,def.suspensionTravelM*.70)+.035;}
 export function archHeightAt(def:VehicleDefinition,z:number):number{const r=wheelArchRadius(def);return Math.max(.235,...axlePositions(def).map(axle=>Math.abs(z-axle)<=r?def.wheelRadiusM+Math.sqrt(Math.max(0,r*r-(z-axle)**2)):.235));}

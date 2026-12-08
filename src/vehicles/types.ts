@@ -199,6 +199,8 @@ export interface WheelContact {
   grounded: boolean;
   compressionM: number;
   compressionVelocityMps: number;
+  /** Dot of unit suspension-up and surface normal; supported rays require > 0.2. Omitted fixtures assume 1. */
+  suspensionNormalDot?: number;
   grip?: number;
 }
 export interface VehicleEnvironment {
@@ -230,6 +232,7 @@ export interface VehicleEnvironment {
 export interface WheelForce {
   id: WheelId;
   positionLocalM: Vec3;
+  /** Components along contact right, contact normal, and contact forward. */
   forceLocalN: Vec3;
   grounded: boolean;
 }

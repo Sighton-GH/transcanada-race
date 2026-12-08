@@ -259,7 +259,8 @@
       "rootCauseHypothesis": "Synthetic longitudinal tests and actual Rapier fixtures cover subsets. Full per-car 3D calibration, production collisions and damage-art inspections remain absent.",
       "evidence": [
         "docs/AUDIT-2026-12-07.md",
-        "evidence/vehicle-independent-recovery-audit.json"
+        "evidence/vehicle-independent-recovery-audit.json",
+        "evidence/vehicle-total-reaction-audit.json"
       ],
       "ownerWaiver": null,
       "closureChecks": [],
@@ -271,6 +272,14 @@
           "actual": "Recovered rolling/work and orthonormal tyre-basis repairs have 116 unique fresh passing scoped checks. A further complete wheel-reaction check fails: chassis-up suspension support adds ground-tangent force; one compound-tilt case is 1.61667 times mu times actual surface-normal load.",
           "interpretation": "Tyre-only component guarantees are scoped. Full suspension/contact treatment, comparable all-car calibration and damage/art acceptance remain open. Four lost reference-integrity tests are excluded. No issue or criterion is closed.",
           "evidence": "evidence/vehicle-independent-recovery-audit.json"
+        },
+        {
+          "observedAt": "2026-12-08T01:47:21.946704+00:00",
+          "sourceSha": "878523f94c87eed18d0bdf285aab762683a155d9",
+          "sourceWorktreeClean": false,
+          "actual": "The separately identified total wheel-reaction defect now has a scoped physical correction: axial spring/damper/anti-roll force projects into the actual contact normal and the same normal load defines tyre limits. Ten new tests failed before; 130 unique checks now pass, including real moving-platform virtual work, all-car Rapier acceleration and packaged-road regressions.",
+          "interpretation": "No vehicle parameter or acceptance tolerance was retuned. This does not establish complete calibration, damage/art, full-route or any release gate. TCR-010 remains OPEN.",
+          "evidence": "evidence/vehicle-total-reaction-audit.json"
         }
       ]
     },

@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "scope": "Confirmed GitHub blob mapping for the complete contact-reaction correction, scoped tests, historical before artifacts and audit documentation. No branch/ref update was made by this auditor.",
+  "files": [
+    {
+      "path": "evidence/vehicle-total-reaction-core-tests.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "43f6d94c1d4f7601b0d9834371855aaa16ae9d9e",
+      "sha256": "d726b743e4eec6b3328a33e2fa93f416cf212bd7b1107c1aa1bde83c435e0e58"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-rapier-tests.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d41168573337997237a9f0671a385e0cd81b000c",
+      "sha256": "8e4d409c2d89b510233a87f002b27b376649ae0d319a0b2d0ce895b4440209b8"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-road-tests.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c4fe2be264f943825a212bf50c4769d65f7e4c98",
+      "sha256": "c3291f6e5afc7a6610d1bab8f40c598173c9bbfb7ea53ad5fcef4420126cf139"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-before-source.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4ecbecdefe7336809214483fdf08c9ce547e05ed",
+      "sha256": "81ed3b7d66661ffe2760c8d82c4449883b7d8548e5e97c7529934d2068f0a17b"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-before-tests.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8a5848b5d5dde353a0bfd0dc93d4c8448a2fcc3a",
+      "sha256": "7034d1617587bb4b14c10a78dae87c573fb5a8d5455aa419b1ecd9fe905e02e0"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-before-measurements.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0325f6f0c9b9475927bdb69593e9065fdf6dcee8",
+      "sha256": "994a96a3401eb264153a4df6ba8b98c7abef977c0cd7ca145ced48161f742d97"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-after-tests.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8cd01880ae4fa9573fe16c3fb20c583631a61f89",
+      "sha256": "d0df064875052c53f95d3331d0f473c073e032a6a672c3efc25d4813e32493a8"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-measurements.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c777d26427c5b9e9628ccab44a52868544f94032",
+      "sha256": "5888fe3423f6e2a5247f8b26b5fb530d3e15f16e1cab2303865bd9b572ff35eb"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-before-dynamics.ts.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aca3882ef24a66ac6f67dc7c5dbf52ff4fe774bb",
+      "sha256": "aead9cd86bb9690abe6c49839eb6d3d546dad34fd26190659a9eea834f54f9eb"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-before-physics-world.ts.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e866d2b156e816c386a526c174296e5b2f3d91af",
+      "sha256": "5726ece2e9c9d020ec38c160c8c417d6705d3bcf5c6b6a7809f091ce02a5063e"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-before-types.ts.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d88935b0b4d782922f7f24ba68f6e62ca6c73f13",
+      "sha256": "876a85727696ce34c9f7dfe88691e27aaf87d1cc9f4d1b7a986d45b2152cbb38"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-before-independent.test.ts.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1465788335301051a61264f56048ba6dcc860647",
+      "sha256": "0684bf90da08bf274669f3fb0bc93e0ce92a800e24a64f7999224c6ab5319aaf"
+    },
+    {
+      "path": "assets/vehicle-reference-data/calibration.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7f3bde2691c923564a55e417e8eae500177d86d5",
+      "sha256": "a928b64fe9cf2d54c5935b0fb9f5d2b4dd6a863451309228e56f1f37d474cf2e"
+    },
+    {
+      "path": "assets/vehicle-reference-data/calibration-before-contact-normal-fix.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4fdf48a7a10412b8cdcabff0eae8b16b57dcc83d",
+      "sha256": "27bb9d56fd1ae21f0ecbddfde509048fbafa7625ccf98d7381afc5d2cb01b0e3"
+    },
+    {
+      "path": "assets/vehicle-reference-data/rapier-calibration.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0bd71ee53f61862f23b77429534f47d5c5c1d67d",
+      "sha256": "ddfb3233d20127603ddd00f34b29d61a54db23e09f89f9250e4929ec2dfd828f"
+    },
+    {
+      "path": "assets/vehicle-reference-data/rapier-calibration-before-contact-normal-fix.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cb85c90de6a0166f54f513c7b9fa1d8fcfa8d9d1",
+      "sha256": "84c5586947e9dd4e745e9e14108ec7c7bf1e84ba30ea4338169a813be7ebd44a"
+    },
+    {
+      "path": "assets/vehicle-reference-data/packaged-road-physics.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "42802dc822dff5ce1150a805a212ca0b2e619e16",
+      "sha256": "794a4dc1d2e97555526c38c8c7be29e78354b91733030162ec1f801ec8163db1"
+    },
+    {
+      "path": "assets/vehicle-reference-data/packaged-road-physics-before-contact-normal-fix.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "42359d5327af642aa17c1258773e76ee5737cfa9",
+      "sha256": "8e795e086eb2c231141d3a1e275761babcda5a1e3aa138c597c99b4046430ec2"
+    },
+    {
+      "path": "assets/vehicle-reference-data/packaged-start-physics.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5a2f4013266572c136d99228a90e3cd8a3ac11c2",
+      "sha256": "2a288986c34710056b662a04ac190b0ed9aa08a3db3047b1b4057545ff51b3e4"
+    },
+    {
+      "path": "assets/vehicle-reference-data/packaged-start-physics-before-contact-normal-fix.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b6897e263d8edd9104a567b9483ddd9520f43cbb",
+      "sha256": "1528734b08ade0c3244191a6112be53beeadf7c3f0396e7a2345241bd0b52a16"
+    },
+    {
+      "path": "src/vehicles/dynamics.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e3a8ab3223e001377dc7e6f8d66a61886b4c8caf",
+      "sha256": "e581edf3e37ad30b9eb75e0bb1ed8b35e09cfcc9f8b9ca236fd03b305ae3eed5"
+    },
+    {
+      "path": "src/app/physics-world.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fd719c208ba08b8969be569330a53958ec485dfa",
+      "sha256": "46b0b216b67795b7f6ec8a03a5f7b0d25e653510622d81a40a1b58baf7bef1c1"
+    },
+    {
+      "path": "src/vehicles/types.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "81d0555ca088cd81852e6fe17846cce357093ff3",
+      "sha256": "65fd2b360ba18ff745af53e561bf28e0e87e497b2a54f35b842f659727531c75"
+    },
+    {
+      "path": "tests/vehicle-independent-audit.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "96b5481a7bbef5c08655dda0ab81ffe32a228191",
+      "sha256": "3b0aeaec97e677f80395fccb3013b38427b77bf900b22ea57857c31fd47ed4db"
+    },
+    {
+      "path": "tests/vehicle-contact-reaction.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c35549e38f7099c64ddf4bda2e4ec73c79e00de6",
+      "sha256": "0858611d41cc819811d70d2097dc996a4d082ade13af735917289ff4915a5750"
+    },
+    {
+      "path": "evidence/VEHICLE-TOTAL-REACTION-AUDIT.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f15a49bf9e2e7ab678f765ef1e6e654d1853f40c",
+      "sha256": "9cc3278ff2bc95db8d98c88678ef8109ddfaa4896f55a317fcebfd0639716e38"
+    },
+    {
+      "path": "evidence/vehicle-total-reaction-audit.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "89f1b9f025ed9a58e11f04988ec4e303e44cd621",
+      "sha256": "0954283b60ac5fee158f0919759c2b777b9a6aee601e4eb46197500e28fdd883"
+    },
+    {
+      "path": "evidence/VEHICLE-INDEPENDENT-RECOVERY-AUDIT.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "33071e047fc8a3e6edd5b2d751f4e5752899589d",
+      "sha256": "d63f4ee5137d376a21d60f42cdb72945edeca84567cc4766a32a800f3978fe70"
+    },
+    {
+      "path": "evidence/vehicle-independent-recovery-audit.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c1577c33338e9442de856b088d6acd439b4bb2cd",
+      "sha256": "70c19f332550aeee3bf35830141b93785a36397e66cabd40fda172a1afb465e1"
+    },
+    {
+      "path": "docs/issues.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c6ee6690d2e1e721541c87603a83b82982072ed3",
+      "sha256": "5ff67f9396e9e8834b75e95b3c51e537fc72065a4db4aaabd97c568d18d0fb9f"
+    },
+    {
+      "path": "docs/KNOWN-ISSUES.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "34748301549eea019d6128e14b1bf00b93223933",
+      "sha256": "a0372d8782ca7df26cbe846bab5c954b69289236d3e7e99053e5b9e487e94d53"
+    }
+  ]
+}

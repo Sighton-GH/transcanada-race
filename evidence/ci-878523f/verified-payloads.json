@@ -1,0 +1,86 @@
+[
+  {
+    "path": "dist/build-manifest.json",
+    "bytes": 34654,
+    "sha256": "54684a2196b49d95b1503cf369008b564469037ad1034021eac2276e88b19702",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/dist/build-manifest.json"
+  },
+  {
+    "path": "test-results/.last-run.json",
+    "bytes": 96,
+    "sha256": "5cfed27dcd15ed6ae99a19f569aed1a5532cba1364e29a69fbc4de4896995de4",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/.last-run.json"
+  },
+  {
+    "path": "test-results/browser-report.json",
+    "bytes": 870926,
+    "sha256": "70a643af9330a5364eb8e52f9ebc1e4e365eb23aa4dde9c9b50c99f774334871",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/browser-report.json"
+  },
+  {
+    "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg",
+    "bytes": 133445,
+    "sha256": "53d91171732c54e0cd6f67e6f8ea7cf36f91d8d3d05b2352c2282bef16bcef3f",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg"
+  },
+  {
+    "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/04-photo.jpg",
+    "bytes": 127007,
+    "sha256": "c6005eea0c012e0c097aae54029060b0d1b2a79eb5bc021d0b093e8baf2ee8ee",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/04-photo.jpg"
+  },
+  {
+    "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/05-replay.jpg",
+    "bytes": 175293,
+    "sha256": "0af48ce7b3a72000b94d2a4574d0a9805032057883aa53cac8ca50ca3b350243",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/05-replay.jpg"
+  },
+  {
+    "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/07-photo-export.png",
+    "bytes": 1091999,
+    "sha256": "81a6f965e5deeb80988fdb3ca574290fd00afc72903472f66d83fcd4c89913dd",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/07-photo-export.png"
+  },
+  {
+    "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md",
+    "bytes": 1707,
+    "sha256": "003637f0db7a9ca1fbf283149bc64c995e6b9cd1e4ff6bc536cc8d2abc27550b",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md"
+  },
+  {
+    "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png",
+    "bytes": 127873,
+    "sha256": "cedd15f8d5504ed936b6b0060ab96f670cfe0dd721dea66a566d2144040bfe45",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png"
+  },
+  {
+    "path": "test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/06-restored-render.jpg",
+    "bytes": 129303,
+    "sha256": "ffae76e3baaef44cfb57865ea87c3781814dd935c95e50092739bfa4eef3b82b",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/06-restored-render.jpg"
+  },
+  {
+    "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg",
+    "bytes": 133335,
+    "sha256": "ebb77e77a0cb616729d824cb1c759e56fd8492986539a7e2b10b187e73a016ae",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg"
+  },
+  {
+    "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg",
+    "bytes": 90100,
+    "sha256": "c5a0ea5e724243a443f121010c1a73b3463392d0d3f58f02fc0d4b15be9a4cdf",
+    "verified": true,
+    "localPath": "evidence/ci-878523f/test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg"
+  }
+]

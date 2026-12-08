@@ -7,7 +7,6 @@ Run: blender -b -t 2 --python tools/art/render_vehicle_inspection.py -- \
 """
 import argparse
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -34,7 +33,8 @@ def material(properties, materials):
     shader.inputs["Roughness"].default_value = properties["roughness"] or 0.05
     shader.inputs["Coat Weight"].default_value = properties["clearcoat"]
     shader.inputs["Coat Roughness"].default_value = 0.11
-    shader.inputs["Emission Color"].default_value = (*properties["emission"], 1)
+    emission = [0, 0, 0] if properties.get("emissiveTextureOmitted") else properties["emission"]
+    shader.inputs["Emission Color"].default_value = (*emission, 1)
     shader.inputs["Emission Strength"].default_value = 1
     if properties["alpha"] < 1:
         # Match the actual simple transparent surface rather than inventing
@@ -80,6 +80,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--view", choices=["front", "rear", "side", "cockpit", "wheel"], default="front")
     parser.add_argument("--samples", type=int, default=24)
+    parser.add_argument("--format", choices=["PNG", "JPEG"], default="PNG")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     data = json.loads(args.input.read_text())
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -137,16 +138,18 @@ def main():
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = args.samples
-    scene.cycles.use_denoising = True
+    scene.cycles.use_denoising = False  # Packaged Blender lacks OpenImageDenoise.
     scene.render.threads_mode = "FIXED"
     scene.render.threads = 2
     scene.render.resolution_x = 960
     scene.render.resolution_y = 600
     scene.render.resolution_percentage = 100
-    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.file_format = args.format
+    scene.render.image_settings.quality = 93
     scene.view_settings.view_transform = "AgX"
     args.output.mkdir(parents=True, exist_ok=True)
-    scene.render.filepath = str(args.output / f'{data["id"]}-{args.view}-offline-mesh-inspection.png')
+    extension = 'png' if args.format == 'PNG' else 'jpg'
+    scene.render.filepath = str(args.output / f'{data["id"]}-{args.view}-offline-mesh-inspection.{extension}')
     bpy.ops.render.render(write_still=True)
     print(json.dumps({"id": data["id"], "view": args.view, "output": scene.render.filepath,
                       "scope": "offline exact-mesh inspection; not browser visual acceptance",

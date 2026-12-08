@@ -226,13 +226,14 @@ export class PhysicsWorld {
           if (candidate && (!hit || candidate.timeOfImpact < hit.timeOfImpact)) hit = { timeOfImpact: candidate.timeOfImpact, normal: candidate.normal, collider };
         }
       } else hit = this.world.castRayAndGetNormal(ray, reach, true, undefined, undefined, undefined, body);
+      if (hit) hit.normal = normalized(hit.normal);
       if (hit && dot(hit.normal, up) > 0.2) {
         const compression = Math.max(0, Math.min(def.suspensionTravelM, reach - hit.timeOfImpact));
         const point = add(mountWorld, scale(up, -hit.timeOfImpact));
         const wheelVelocity = body.velocityAtPoint(mountWorld);
         const groundBody = hit.collider.parent();
         const groundVelocity = groundBody ? groundBody.velocityAtPoint(point) : { x: 0, y: 0, z: 0 };
-        wheelContacts[id] = { grounded: true, compressionM: compression,
+        wheelContacts[id] = { grounded: true, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
           compressionVelocityMps: suspensionCompressionVelocity(up, hit.normal, hit.timeOfImpact, wheelVelocity, groundVelocity, body.angvel()) };
 
         hits.set(id, { point, normal: hit.normal });
@@ -253,7 +254,9 @@ export class PhysicsWorld {
       // Supported contacts have normal·up > .2; because forward is perpendicular
       // to up, its projected length is also > .2 (never near-degenerate here).
       const tangentForward = tangent(forward, hit.normal), tangentRight = normalized(cross(hit.normal, tangentForward));
-      const force = add(add(scale(tangentForward, wheel.forceLocalN.z), scale(tangentRight, wheel.forceLocalN.x)), scale(up, wheel.forceLocalN.y));
+      // stepVehicle projects the axial suspension force into this actual normal
+      // load. Support and tyre forces share one orthonormal contact frame.
+      const force = add(add(scale(tangentForward, wheel.forceLocalN.z), scale(tangentRight, wheel.forceLocalN.x)), scale(hit.normal, wheel.forceLocalN.y));
       body.addForceAtPoint(force, hit.point, true);
       lateralYawTorque += wheel.positionLocalM.z * wheel.forceLocalN.x;
     }

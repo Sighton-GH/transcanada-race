@@ -2,6 +2,8 @@ import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {WorldRoute,type WorldManifest,type RoutePackage} from '../../src/world/route';
 import {getVehicleDefinition} from '../../src/vehicles/definitions';
+import {DEFAULT_BINDINGS} from '../../src/app/settings';
+import {decodeReplayFile} from '../../src/race/replay-file';
 import type {GameSnapshot} from '../../src/storage';
 import type {VehicleState} from '../../src/vehicles';
 import type {RenderingProfile} from '../../src/render/profile-rendering';
@@ -11,17 +13,22 @@ async function ready(page:Page,quality='Low'){
  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();
  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);
 }
-/** Read-only production geometry guides real keyboard input. The earlier smoke
- * test held W through a bend and drove off the road, correctly disabling save.
- * Keep the original throttle/brake durations and assertions; steer the car too.
+/** Read-only production geometry guides real keyboard input. Use the actual
+ * speed-limiter controls for a40km/h departure, then brake to a stable stop.
+ * The previous100km/h departure exceeded the initial bend's safe entry speed.
+ * Original movement, clock, safe-save and restore assertions remain intact.
  */
 async function driveAlongProductionRoad(page:Page){
  const manifest=JSON.parse(readFileSync('dist/world/route-manifest.json','utf8')) as WorldManifest;
  const route=new WorldRoute(JSON.parse(readFileSync('dist'+manifest.route.url,'utf8')) as RoutePackage);
- const held=new Set<string>(),trace:{timeMs:number;chainageM:number;distanceFromCentreM:number;headingErrorRad:number;speedMps:number;steer:string|null}[]=[];
+ const held=new Set<string>(),trace:{timeMs:number;chainageM:number;distanceFromCentreM:number;headingErrorRad:number;speedMps:number;lateralSpeedMps:number;steer:string|null}[]=[];
  const setKey=async(key:string,down:boolean)=>{if(down===held.has(key))return;if(down){held.add(key);await page.keyboard.down(key);}else{held.delete(key);await page.keyboard.up(key);}};
+ const initial=await page.evaluate(()=>window.__tcr.snapshot().vehicle);
+ for(let target=initial.limiterTargetMps;target>40/3.6+.001;target-=10/3.6)await page.keyboard.press(DEFAULT_BINDINGS.targetDown);
+ if(!initial.limiterEnabled)await page.keyboard.press(DEFAULT_BINDINGS.limiter);
+ expect((await page.evaluate(()=>window.__tcr.snapshot().vehicle)).limiterEnabled).toBe(true);
  const start=performance.now();
- try{while(performance.now()-start<3800){
+ try{while(performance.now()-start<8500){
   const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.snapshot());
   const v=state.vehicle,p=route.project(v.position.x,v.position.z,state.campaign.progressM,150),lookahead=Math.max(8,Math.abs(v.speedMps)*.9),target=route.sample(Math.min(route.length,p.chainage+lookahead));
   const laneOffset=Math.min(2.2,target.width*.23),x=target.x+Math.cos(target.heading)*laneOffset,z=target.z-Math.sin(target.heading)*laneOffset;
@@ -29,7 +36,8 @@ async function driveAlongProductionRoad(page:Page){
   const desired=Math.atan2(2*getVehicleDefinition(v.definitionId).wheelbaseM*Math.sin(error),lookahead),correction=desired-v.steeringAngleRad;
   const steer=correction>.025?'KeyD':correction<-.025?'KeyA':null;
   await setKey('KeyA',steer==='KeyA');await setKey('KeyD',steer==='KeyD');await setKey('KeyW',elapsed<2200);await setKey('KeyS',elapsed>=2200);
-  trace.push({timeMs:elapsed,chainageM:p.chainage,distanceFromCentreM:p.distance,headingErrorRad:error,speedMps:v.speedMps,steer});
+  trace.push({timeMs:elapsed,chainageM:p.chainage,distanceFromCentreM:p.distance,headingErrorRad:error,speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,steer});
+  if(elapsed>=3800&&Math.abs(v.speedMps)<.25&&Math.abs(v.lateralSpeedMps)<.25&&Object.values(v.wheels).filter(wheel=>wheel.grounded).length>=3)break;
   await page.waitForTimeout(70);
  }}finally{for(const key of [...held])await setKey(key,false);}
  return trace;
@@ -77,7 +85,7 @@ test('drive, pause, recorded replay, photo and browser reload preserve authorita
  await expect.poll(()=>page.evaluate(()=>window.__tcr.snapshot().campaign.paused)).toBe(false);
  const initial=await page.evaluate(()=>window.__tcr.snapshot());
  const keyboardTrace=await driveAlongProductionRoad(page);await info.attach('actual-keyboard-driving-trace',{body:JSON.stringify(keyboardTrace,null,2),contentType:'application/json'});
- const driven=await page.evaluate(()=>window.__tcr.snapshot());await page.screenshot({path:info.outputPath('03-driving.jpg'),type:'jpeg',quality:85});expect(driven.vehicle.distanceM).toBeGreaterThan(initial.vehicle.distanceM+1);expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS+1);
+ const driven=await page.evaluate(()=>window.__tcr.snapshot());await page.screenshot({path:info.outputPath('03-driving.jpg'),type:'jpeg',quality:85});expect(driven.vehicle.distanceM).toBeGreaterThan(initial.vehicle.distanceM+1);expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS+1);expect(Math.abs(driven.vehicle.speedMps)).toBeLessThan(.5);expect(Math.abs(driven.vehicle.lateralSpeedMps)).toBeLessThan(.5);
  await page.getByRole('button',{name:/Pause/}).click();const paused=await page.evaluate(()=>window.__tcr.snapshot());
  await page.waitForTimeout(500);expect((await page.evaluate(()=>window.__tcr.snapshot())).campaign.elapsedS).toBe(paused.campaign.elapsedS);
  await page.getByRole('button',{name:'Photo mode',exact:true}).click();await page.screenshot({path:info.outputPath('04-photo.jpg'),type:'jpeg',quality:85});
@@ -94,9 +102,17 @@ test('drive, pause, recorded replay, photo and browser reload preserve authorita
  await info.attach('actual-photo-export-pixels',{body:JSON.stringify(capture,null,2),contentType:'application/json'});expect(await page.evaluate(()=>window.__tcr.snapshot())).toEqual(paused);
  await page.getByRole('button',{name:'Return to drive',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
  await page.getByRole('button',{name:'Replay your drive',exact:true}).click();const beforeReplay=await page.evaluate(()=>window.__tcr.snapshot());
+ for(const name of ['Play / pause','Export replay','Save frame','Return to paused drive'])await expect(page.getByRole('button',{name,exact:true})).toBeInViewport();
  await page.locator('#replay-cursor').press('Home');await page.locator('#replay-cursor').press('ArrowRight');
  await page.screenshot({path:info.outputPath('05-replay.jpg'),type:'jpeg',quality:85});
  const afterReplay=await page.evaluate(()=>window.__tcr.snapshot());expect(afterReplay).toEqual(beforeReplay);
+ const replayDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Export replay',exact:true}).click();const replayFile=await replayDownload;
+ expect(replayFile.suggestedFilename()).toBe('transcanada-race-replay.tcrreplay');await replayFile.saveAs(info.outputPath('08-exported-replay.tcrreplay'));
+ const replayBytes=readFileSync(info.outputPath('08-exported-replay.tcrreplay')),decoded=await decodeReplayFile(replayBytes,beforeReplay.datasetId,beforeReplay.routeHash);
+ expect(decoded.frames.length).toBeGreaterThan(2);expect(replayBytes.byteLength).toBeLessThan(Buffer.byteLength(JSON.stringify(decoded)));
+ await page.locator('#import-replay').setInputFiles(info.outputPath('08-exported-replay.tcrreplay'));await expect(page.getByRole('status')).toContainText('Replay imported');
+ expect(await page.evaluate(()=>window.__tcr.snapshot())).toEqual(beforeReplay);
+ await info.attach('actual-replay-transfer',{body:JSON.stringify({frames:decoded.frames.length,compressedBytes:replayBytes.byteLength,expandedBytes:Buffer.byteLength(JSON.stringify(decoded)),datasetId:decoded.datasetId,routeHash:decoded.routeHash},null,2),contentType:'application/json'});
  await page.getByRole('button',{name:/Return to paused drive/}).click();
  const save=page.getByRole('button',{name:'Save drive',exact:true});await expect(save).toBeEnabled();await save.click();
  await expect(page.getByRole('status')).toContainText(/saved/i);

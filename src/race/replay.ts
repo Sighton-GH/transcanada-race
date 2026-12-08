@@ -134,6 +134,7 @@ export function importReplay(text: string, datasetId: string, routeHash: string)
   if (new TextEncoder().encode(text).byteLength > MAX_REPLAY_BYTES) throw new Error('Replay exceeds supported storage size');
   const data = JSON.parse(text) as ReplayData;
   assertJsonValue(data);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid replay document');
   if (data.version !== 1) throw new Error('Unsupported replay version');
   if (data.datasetId !== datasetId || data.routeHash !== routeHash) throw new Error('Replay belongs to a different world dataset');
   if (!Number.isInteger(data.capacity) || data.capacity < 2 || data.capacity > MAX_REPLAY_FRAMES || !Number.isFinite(data.sampleHz) || data.sampleHz < 1 || data.sampleHz > 30 || !Array.isArray(data.frames) || data.frames.length > data.capacity) throw new Error('Invalid replay bounds');

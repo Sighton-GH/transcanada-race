@@ -93,15 +93,18 @@ function meshBounds(meshes: Mesh[]) {
   return { min, max, size: max.subtract(min) };
 }
 function bodyWinding(mesh: Mesh, def: VehicleDefinition, ordinary = false) {
-  const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, indices = mesh.getIndices()!;
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, indices = mesh.getIndices()!,uvs=mesh.getVerticesData(VertexBuffer.UVKind);
   let frontFaces = 0, rearFaces = 0, upperFaces = 0, sideFaces = 0;
   for (let i = 0; i < indices.length; i += 3) {
     const a = Vector3.FromArray(positions, indices[i]! * 3), b = Vector3.FromArray(positions, indices[i + 1]! * 3), c = Vector3.FromArray(positions, indices[i + 2]! * 3);
     // Babylon left-handed visible normal, deliberately opposite to Rapier's winding.
     const normal = Vector3.Cross(c.subtract(a), b.subtract(a)); if (normal.lengthSquared() < 1e-16) continue; normal.normalize();
-    if ([a, b, c].every(p => Math.abs(p.z - def.lengthM / 2) < .00001)) { expect(normal.z).toBeGreaterThan(.99); frontFaces++; }
-    if ([a, b, c].every(p => Math.abs(p.z + def.lengthM / 2) < .00001)) { expect(normal.z).toBeLessThan(-.99); rearFaces++; }
-    if (Math.max(a.z,b.z,c.z)-Math.min(a.z,b.z,c.z)>.00001 && (ordinary?Math.min(a.x,b.x,c.x)<0&&Math.max(a.x,b.x,c.x)>0:[a,b,c].every(p=>Math.abs(p.x)<def.widthM*.35)) && [a,b,c].every(p=>p.y+def.cogHeightM>def.heightM*.4)) { expect(normal.y).toBeGreaterThan(.1); upperFaces++; }
+    // The new rounded nose/tail caps are no longer flat z planes. Their
+    // authored longitudinal UV endpoints identify the actual terminal faces.
+    const terminal=ordinary?0:[0,1,2].every(offset=>Math.abs(uvs![indices[i+offset]!*2+1]!-1)<1e-7)?1:[0,1,2].every(offset=>Math.abs(uvs![indices[i+offset]!*2+1]!)<1e-7)?-1:0;
+    const front=ordinary?[a,b,c].every(p=>Math.abs(p.z-def.lengthM/2)<.00001):terminal===1,rear=ordinary?[a,b,c].every(p=>Math.abs(p.z+def.lengthM/2)<.00001):terminal===-1;
+    if(front){expect(normal.z).toBeGreaterThan(ordinary?.99:.5);frontFaces++;}if(rear){expect(normal.z).toBeLessThan(ordinary?-.99:-.5);rearFaces++;}
+    if (!front&&!rear&&Math.max(a.z,b.z,c.z)-Math.min(a.z,b.z,c.z)>.00001 && (ordinary?Math.min(a.x,b.x,c.x)<0&&Math.max(a.x,b.x,c.x)>0:[a,b,c].every(p=>Math.abs(p.x)<def.widthM*.35)) && [a,b,c].every(p=>p.y+def.cogHeightM>def.heightM*.4)) { expect(normal.y).toBeGreaterThan(.1); upperFaces++; }
     if ([a,b,c].every(p=>p.x>def.widthM*.43) && (ordinary || Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>2*(Math.max(a.x,b.x,c.x)-Math.min(a.x,b.x,c.x)))) { expect(normal.x).toBeGreaterThan(0); sideFaces++; }
     if ([a,b,c].every(p=>p.x< -def.widthM*.43) && (ordinary || Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>2*(Math.max(a.x,b.x,c.x)-Math.min(a.x,b.x,c.x)))) { expect(normal.x).toBeLessThan(0); sideFaces++; }
   }

@@ -1,0 +1,151 @@
+{
+  "baseCommit": "d846b2033b3a5d5eb1b2cee89bff446381e8f1e5",
+  "files": [
+    {
+      "path": "src/app/game.ts",
+      "bytes": 46152,
+      "sha256": "7674e6708fc91c850c99a15de642ffc3bb59df2b4c166eb690f3a8d0ae278b26"
+    },
+    {
+      "path": "src/race/replay.ts",
+      "bytes": 18622,
+      "sha256": "84846431166df84271e82549781c8a180eaef0cc7a9fb71a8544b667ea93be87"
+    },
+    {
+      "path": "src/race/replay-file.ts",
+      "bytes": 4654,
+      "sha256": "2f01da45b7b75edc337bc1053155317dd55f169e712ec31607d4b6067bd5b744"
+    },
+    {
+      "path": "src/ui/interface.ts",
+      "bytes": 28184,
+      "sha256": "f038c499db2e7f69fbd51a33b7939b213866d2056d63816ef2b78b2496d7c3fb"
+    },
+    {
+      "path": "src/ui/style.css",
+      "bytes": 19664,
+      "sha256": "6537ebab06b791d78b2aba02a6394bd16f0ea1871e7d70219b7b1bbdca96f09c"
+    },
+    {
+      "path": "tests/runtime-ui.test.ts",
+      "bytes": 36137,
+      "sha256": "bc5fa56023e7c79d221025f5a8477c1e17d216488bfebcd25eb21c83b0df768e"
+    },
+    {
+      "path": "tests/replay-file.test.ts",
+      "bytes": 3877,
+      "sha256": "97ebab12fa2287908c9d5732de758e66efc467af6812b36f6047b1262e107603"
+    },
+    {
+      "path": "tests/browser/game.spec.ts",
+      "bytes": 13403,
+      "sha256": "8f407c232f29fbaf9d2c18d9c08256c45800193e20184a2690bdbb4d46e858f5"
+    },
+    {
+      "path": "scripts/ci-evidence.mjs",
+      "bytes": 1186,
+      "sha256": "fe587814ba85085ee20fb125bf5c1079036d9ae7bbbdd242e16e060dc35a5768"
+    },
+    {
+      "path": "src/render/car-design.ts",
+      "bytes": 5566,
+      "sha256": "830895c309684b2866bb8b7103d1646684f175b5e50afa5bdb32b8fa2de910f8"
+    },
+    {
+      "path": "src/render/car-surfaces.ts",
+      "bytes": 10508,
+      "sha256": "8680f41a626f4d7d7f250354b62b520702679e893888aaf0b2a30d5027757262"
+    },
+    {
+      "path": "src/render/car.ts",
+      "bytes": 25741,
+      "sha256": "117335a5a495f922f4f9072a2fa015459e4b60b5f038db05662db7e8bfb43ccc"
+    },
+    {
+      "path": "tests/car-art.test.ts",
+      "bytes": 10920,
+      "sha256": "fab22cf55c64b1a99311d2779bc0605702cef71ace2732a756db58a8014b3165"
+    },
+    {
+      "path": "tests/car-lamps.test.ts",
+      "bytes": 2604,
+      "sha256": "b2d549c057bb7d1c2d644e629be8ffed7eac92f4f1d5de4c558886d7b453e5f7"
+    },
+    {
+      "path": "tests/render-geometry.test.ts",
+      "bytes": 27877,
+      "sha256": "78bb26738e867368868d779fcad04aad93f50dad9cb9e5b8b1badf6d39f665b7"
+    },
+    {
+      "path": "tools/art/render_vehicle_inspection.py",
+      "bytes": 7464,
+      "sha256": "f533786123b9c07091d11d1134db3e98702eb6d11bdcf1837685932ae9ddae17"
+    },
+    {
+      "path": "tools/art/render_vehicle_set.py",
+      "bytes": 2273,
+      "sha256": "c7995a4ee900eafdb0ee496339c2d55ddd6fe95f30fb9e98331727c578afd34b"
+    },
+    {
+      "path": "docs/VEHICLE-ART.md",
+      "bytes": 9296,
+      "sha256": "bbaa2b1153bc5385a1cafef90d40291fe4bed24df8a466d638e4dee98a875a5f"
+    },
+    {
+      "path": "src/vehicles/dynamics.ts",
+      "bytes": 22844,
+      "sha256": "e581edf3e37ad30b9eb75e0bb1ed8b35e09cfcc9f8b9ca236fd03b305ae3eed5"
+    },
+    {
+      "path": "src/app/physics-world.ts",
+      "bytes": 20494,
+      "sha256": "46b0b216b67795b7f6ec8a03a5f7b0d25e653510622d81a40a1b58baf7bef1c1"
+    },
+    {
+      "path": "src/vehicles/types.ts",
+      "bytes": 7363,
+      "sha256": "65fd2b360ba18ff745af53e561bf28e0e87e497b2a54f35b842f659727531c75"
+    },
+    {
+      "path": "tests/vehicle-independent-audit.test.ts",
+      "bytes": 16271,
+      "sha256": "3b0aeaec97e677f80395fccb3013b38427b77bf900b22ea57857c31fd47ed4db"
+    },
+    {
+      "path": "tests/vehicle-contact-reaction.test.ts",
+      "bytes": 12822,
+      "sha256": "0858611d41cc819811d70d2097dc996a4d082ade13af735917289ff4915a5750"
+    },
+    {
+      "path": "docs/REPLAY-FILES.md",
+      "bytes": 3579,
+      "sha256": "8bb50cd2e06edeee5795140df87b3d7f2225ac9f2db4093700779537ceca699f"
+    },
+    {
+      "path": "evidence/replay-transfer-ui-before-tests.json",
+      "bytes": 21461,
+      "sha256": "665ae9465f04cdd1f7efa27aa5cb55ac5f9cfbd2655c8caf9e993f0812a5952e"
+    },
+    {
+      "path": "evidence/replay-transfer-after-tests.json",
+      "bytes": 29337,
+      "sha256": "202a588739cfd68980bfdace5d57f654edb2b6488981263584f07cd694889d70"
+    },
+    {
+      "path": "evidence/replay-transfer-typecheck.log",
+      "bytes": 202,
+      "sha256": "b34f97c0d70f24c79e8944f1b7875f365ed5de21dd714394a8b3f070213806ab"
+    },
+    {
+      "path": "evidence/replay-transfer-lint.log",
+      "bytes": 150,
+      "sha256": "9aac3da9a7039a99c345545c32f286aa65c358d571bfce7e00d94625d095c829"
+    },
+    {
+      "path": "evidence/ci-878523f/verified-payloads.json",
+      "bytes": 4210,
+      "sha256": "2846fdbeb029510931175a91066020bfdb7b87e8b64cf38bf42029dc9f1941ec"
+    }
+  ],
+  "scope": "Frozen replay/physics/car increment; active national work excluded"
+}

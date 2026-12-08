@@ -111,6 +111,7 @@
         "sha256": "c5a0ea5e724243a443f121010c1a73b3463392d0d3f58f02fc0d4b15be9a4cdf"
       }
     ],
-    "digestStatus": "CI-reported; independent payload rehash pending local retrieval"
+    "digestStatus": "Lead independently decoded all12 payloads and verified exact byte lengths and SHA256",
+    "verificationIndex": "evidence/ci-878523f/verified-payloads.json"
   }
 }

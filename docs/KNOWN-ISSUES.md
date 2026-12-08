@@ -149,6 +149,8 @@ Actual: Synthetic longitudinal tests and actual Rapier fixtures cover subsets. F
 
 Fresh recovery observation (2026-12-08): 116 scoped checks pass for the recovered rolling/work and tangent-basis repairs, but a complete wheel-reaction check remains wrong: chassis-up suspension support adds ground-tangent force, reaching 1.61667 times the actual surface-normal friction limit in one compound-tilt fixture. The tyre-only guarantee is not complete contact acceptance. Four lost reference-integrity tests are excluded. See [the independent recovery audit](../evidence/VEHICLE-INDEPENDENT-RECOVERY-AUDIT.md). No status or release criterion is closed.
 
+Follow-up scoped repair (2026-12-08): the complete wheel reaction now uses a physically consistent normal projection and passes 130 unique checks, including the ten previously failing contact/work cases. All ten actual Rapier acceleration and packaged-road runs remain stable. No definition/tolerance retune was made. See [the complete wheel-reaction audit](../evidence/VEHICLE-TOTAL-REACTION-AUDIT.md). TCR-010 and every mandatory release gate remain open.
+
 Required next action: Calibrate declared stock configurations and inspect all ten cars, cockpit, wheels and damage on actual production scenes.
 
 ## TCR-011 — Complete dynamic spatial audio and actual audio acceptance are missing

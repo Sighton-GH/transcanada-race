@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-08T01:39:35.764844+00:00",
+  "baseHead": "449430fcefd0a2d0ae91c01aceef9c9cc98886d2",
+  "scope": "Actual source snapshot before consistent suspension-to-normal reaction correction; code contains the previously repaired rolling and tangent-basis behavior.",
+  "sources": {
+    "src/vehicles/dynamics.ts": {
+      "snapshot": "evidence/vehicle-total-reaction-before-dynamics.ts.txt",
+      "sha256": "aead9cd86bb9690abe6c49839eb6d3d546dad34fd26190659a9eea834f54f9eb"
+    },
+    "src/app/physics-world.ts": {
+      "snapshot": "evidence/vehicle-total-reaction-before-physics-world.ts.txt",
+      "sha256": "5726ece2e9c9d020ec38c160c8c417d6705d3bcf5c6b6a7809f091ce02a5063e"
+    },
+    "src/vehicles/types.ts": {
+      "snapshot": "evidence/vehicle-total-reaction-before-types.ts.txt",
+      "sha256": "876a85727696ce34c9f7dfe88691e27aaf87d1cc9f4d1b7a986d45b2152cbb38"
+    }
+  }
+}

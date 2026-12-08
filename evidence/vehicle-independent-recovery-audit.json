@@ -63,7 +63,7 @@
     "failed": 3,
     "origin": "Fresh isolated snapshot made from recovered source with only the passive-rolling/work and tangent-basis corrections removed. This is not a recovered lost run."
   },
-  "historyLimit": "The old unpublished 29-artifact manifest and its unprinted hashes were lost. They are not reconstructed or claimed here. Four old reference-integrity tests remain unrecovered and are excluded; 120 is not the fresh total.",
+  "historyLimit": "The old unpublished 29-artifact manifest and unprinted hashes were lost and are not invented here. Four reference-integrity tests were outside this historical 116-check scope; their later reconstruction is included only in the subsequent 130-check scope.",
   "repairedDefects": [
     {
       "id": "VI-001",
@@ -104,7 +104,7 @@
     "scopedDiffCheck": "PASS",
     "releaseGates": "ALL OPEN; no criterion or issue closed"
   },
-  "referenceRightsScope": "The inspected vehicle-reference-data snapshot contains JSON and Markdown factual/development records, with no redistributed manufacturer webpage/image/model copies. The lost ten-dossier reference increment and four integrity tests are being reacquired separately; road-legality metadata is not a universal certification.",
+  "referenceRightsScope": "This historical mechanical audit inspected JSON/Markdown development records, not every newly reacquired provenance dossier. Reference rights and jurisdiction-specific representation are tracked separately in docs/VEHICLE-REFERENCES.md.",
   "artifactSha256": {
     "evidence/vehicle-core-recovery-tests.json": "61da375d404cac68808581326b5984ba88949aa8053f49e2cc9e554d0586cbb0",
     "evidence/vehicle-rapier-recovery-tests.json": "5454353d018256155bb59ac6cb8b90e54a4af8a96cdd296b139362266bc45067",
@@ -115,9 +115,11 @@
     "evidence/vehicle-independent-recovered-measurements.json": "321ad9c526c027d85b807ff4bdbd7a56d1fe087bf8951438eb0e7bf4f44c5aa8",
     "evidence/vehicle-independent-recovered-before-dynamics.ts.txt": "bb27eb6767ed510a656eb3a910fe499f827e77b97b7f7d4c06e7f86ab63a5292",
     "evidence/vehicle-independent-recovered-before-physics-world.ts.txt": "13adb21636da4d6c20ce6a59842c6d7d8e515ca67f2c7ab53a9dc80f35452123",
-    "assets/vehicle-reference-data/calibration.json": "27bb9d56fd1ae21f0ecbddfde509048fbafa7625ccf98d7381afc5d2cb01b0e3",
-    "assets/vehicle-reference-data/rapier-calibration.json": "84c5586947e9dd4e745e9e14108ec7c7bf1e84ba30ea4338169a813be7ebd44a",
-    "assets/vehicle-reference-data/packaged-road-physics.json": "8e795e086eb2c231141d3a1e275761babcda5a1e3aa138c597c99b4046430ec2",
-    "assets/vehicle-reference-data/packaged-start-physics.json": "1528734b08ade0c3244191a6112be53beeadf7c3f0396e7a2345241bd0b52a16"
-  }
+    "assets/vehicle-reference-data/calibration-before-contact-normal-fix.json": "27bb9d56fd1ae21f0ecbddfde509048fbafa7625ccf98d7381afc5d2cb01b0e3",
+    "assets/vehicle-reference-data/rapier-calibration-before-contact-normal-fix.json": "84c5586947e9dd4e745e9e14108ec7c7bf1e84ba30ea4338169a813be7ebd44a",
+    "assets/vehicle-reference-data/packaged-road-physics-before-contact-normal-fix.json": "8e795e086eb2c231141d3a1e275761babcda5a1e3aa138c597c99b4046430ec2",
+    "assets/vehicle-reference-data/packaged-start-physics-before-contact-normal-fix.json": "1528734b08ade0c3244191a6112be53beeadf7c3f0396e7a2345241bd0b52a16"
+  },
+  "historicalSnapshot": true,
+  "followupEvidence": "evidence/vehicle-total-reaction-audit.json"
 }

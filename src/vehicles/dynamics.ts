@@ -131,26 +131,34 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const rearNormal = Math.max(0, weight + downforce - frontNormal);
   const lateralTransfer = clamp(def.massKg * state.lateralAccelerationMps2 * def.cogHeightM / def.trackM, -weight * 0.7, weight * 0.7);
   const springK = def.springRateNPerM * tuning.suspension;
-  const normalLoads = WHEEL_IDS.map(id => {
+  const normalAlignments = WHEEL_IDS.map(id => environment.wheelContacts?.[id]?.suspensionNormalDot ?? 1);
+  const axialLoads = WHEEL_IDS.map((id, index) => {
     const front = id.startsWith('front'); const left = id.endsWith('Left');
     const estimate = Math.max(0, (front ? frontNormal : rearNormal) / 2 + (left ? 1 : -1) * lateralTransfer * 0.25);
     const contact = environment.wheelContacts?.[id];
-    const grounded = contact?.grounded ?? (environment.grounded !== false);
+    const alignment = normalAlignments[index]!;
+    const grounded = (contact?.grounded ?? (environment.grounded !== false)) && Number.isFinite(alignment) && alignment > 0.2;
     const compression = contact ? clamp(contact.compressionM, 0, def.suspensionTravelM) : clamp(estimate / springK, 0, def.suspensionTravelM);
     const load = grounded ? (contact ? clamp(compression * springK + contact.compressionVelocityMps * def.dampingNsPerM, 0, weight * 1.5) : estimate) : 0;
-    const wheel = state.wheels[id]; wheel.grounded = grounded; wheel.compressionM = compression; wheel.normalLoadN = load;
+    const wheel = state.wheels[id]; wheel.grounded = grounded; wheel.compressionM = compression;
     return load;
   });
-  // Estimated anti-roll bars transfer support within an axle without creating net lift.
+  // Anti-roll potential transfers equal/opposite axial suspension forces. The
+  // contact-normal projection follows this transfer and can differ per wheel.
   for (const [leftIndex, rightIndex] of [[0, 1], [2, 3]]) {
     const leftWheel = state.wheels[WHEEL_IDS[leftIndex]!], rightWheel = state.wheels[WHEEL_IDS[rightIndex]!];
     if (leftWheel.grounded && rightWheel.grounded) {
       const transferN = (leftWheel.compressionM - rightWheel.compressionM) * springK * 0.22;
-      const bounded = clamp(transferN, -(normalLoads[leftIndex] ?? 0), normalLoads[rightIndex] ?? 0);
-      normalLoads[leftIndex] = (normalLoads[leftIndex] ?? 0) + bounded;
-      normalLoads[rightIndex] = (normalLoads[rightIndex] ?? 0) - bounded;
+      const bounded = clamp(transferN, -(axialLoads[leftIndex] ?? 0), axialLoads[rightIndex] ?? 0);
+      axialLoads[leftIndex] = (axialLoads[leftIndex] ?? 0) + bounded;
+      axialLoads[rightIndex] = (axialLoads[rightIndex] ?? 0) - bounded;
     }
   }
+  // For P = mount - L*up, support N*normal at P does work
+  // -N*(normal·up)*compressionRate. N = axialForce/(normal·up) therefore
+  // preserves spring/damper work, including chassis rotation and moving ground.
+  // Unsupported/invalid alignments have zero axial force; never divide by them.
+  const normalLoads = axialLoads.map((load, index) => load > 0 ? load / Math.min(1, normalAlignments[index]!) : 0);
   for (let index = 0; index < WHEEL_IDS.length; index++) state.wheels[WHEEL_IDS[index]!].normalLoadN = normalLoads[index] ?? 0;
   const frontLoad = (normalLoads[0] ?? 0) + (normalLoads[1] ?? 0);
   const rearLoad = (normalLoads[2] ?? 0) + (normalLoads[3] ?? 0);

@@ -103,7 +103,6 @@ describe('independent suspension and drivetrain boundary audit', () => {
       const axis = unit({ x: 1, y: 0, z: 1 }), state = createVehicleState(def);
       state.position = { x: 0, y: def.cogHeightM, z: 0 };
       state.rotation = { ...times(axis, Math.sin(angle / 2)), w: Math.cos(angle / 2) };
-      const up = rotated({ x: 0, y: 1, z: 0 }, axis, angle);
       const forward = rotated({ x: 0, y: 0, z: 1 }, axis, angle);
       const planeForward = unit({ x: forward.x, y: 0, z: forward.z });
       const planeRight = { x: planeForward.z, y: 0, z: -planeForward.x };
@@ -116,7 +115,7 @@ describe('independent suspension and drivetrain boundary audit', () => {
         expect(forceSpy.mock.calls).toHaveLength(contacted.length);
         contacted.forEach((wheel, index) => {
           const applied = forceSpy.mock.calls[index]![0];
-          const tyreWorld = minus(applied, times(up, wheel.forceLocalN.y));
+          const tyreWorld = minus(applied, { x: 0, y: wheel.forceLocalN.y, z: 0 });
           const actualNorm = norm(tyreWorld), localNorm = Math.hypot(wheel.forceLocalN.x, wheel.forceLocalN.z);
           const limit = result.tyreGrip * wheel.forceLocalN.y;
           const sample = { actualNorm, localNorm, rightProjection: dot(tyreWorld, planeRight), forwardProjection: dot(tyreWorld, planeForward), localX: wheel.forceLocalN.x, localZ: wheel.forceLocalN.z };
@@ -156,8 +155,9 @@ describe('independent suspension and drivetrain boundary audit', () => {
         if (alignment < 0.2) { expect(contacted).toHaveLength(0); continue; }
         expect(contacted.length).toBeGreaterThan(0);
         const planeForward = { x: 0, y: Math.sqrt(1 - alignment ** 2), z: alignment };
+        const planeNormal = { x: 0, y: alignment, z: -Math.sqrt(1 - alignment ** 2) };
         contacted.forEach((wheel, index) => {
-          const tyreWorld = minus(forceSpy.mock.calls[index]![0], { x: 0, y: wheel.forceLocalN.y, z: 0 });
+          const tyreWorld = minus(forceSpy.mock.calls[index]![0], times(planeNormal, wheel.forceLocalN.y));
           expect(Object.values(tyreWorld).every(Number.isFinite)).toBe(true);
           expect(tyreWorld.x).toBeCloseTo(wheel.forceLocalN.x, 2);
           expect(dot(tyreWorld, planeForward)).toBeCloseTo(wheel.forceLocalN.z, 2);

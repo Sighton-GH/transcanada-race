@@ -1,5 +1,7 @@
 # Independent vehicle recovery audit
 
+> Historical stage: the later complete-contact correction and new results are recorded in [the complete wheel-reaction audit](VEHICLE-TOTAL-REACTION-AUDIT.md). This document preserves the earlier 116-check scope and its negative finding.
+
 ## Outcome and evidence boundary
 
 The recovered passive-rolling and contact-basis corrections have **116 unique passing scoped checks across 13 files**, newly executed after the two scratch losses. Their source and raw evidence were preserved in recovery checkpoint `9a995914e83c0a0fd597ec9531479125095b72ac`. The tests ran against base HEAD `9ba3b53804befbb612e9f03bcc3d546afbd4acce` plus the recovered working-tree changes; exact source and artifact SHA-256 values are in [the machine-readable audit](vehicle-independent-recovery-audit.json). No release criterion or issue is closed.
@@ -13,7 +15,7 @@ A further inspection of the measured vectors found **VI-003, still open: the com
 | Production Rapier calibration | 2 / 2 | Actual body 0–300 km/h checks across ten cars and the disclosed rollout comparison |
 | Road and actors | 65 / 65 | Packaged road/start, physical world, near agents and world actors |
 
-Test names and paths were deduplicated across the four raw reports. Type checking, scoped lint and diff whitespace checks also passed. Four previously unpublished reference-integrity tests remain unrecovered and are excluded: **120 is not the fresh test total**. The former 29-artifact manifest and unprinted hashes were lost; this report does not invent them.
+Test names and paths were deduplicated across the four raw reports. Type checking, scoped lint and diff whitespace checks also passed. Four reference-integrity tests were outside this historical execution scope and are excluded: **120 is not the fresh test total**. The former 29-artifact manifest and unprinted hashes were lost; this report does not invent them.
 
 ## Fresh failure reproduction and repairs
 
@@ -41,6 +43,6 @@ The next repair must keep spring/damper/anti-roll work consistent: compute axial
 
 ## Reference rights and remaining release work
 
-The inspected vehicle-reference-data subtree contains JSON/Markdown factual and development records, without redistributed manufacturer webpage, photograph or model copies. The unpublished ten-dossier increment is being independently reacquired; its absent integrity checks are not represented as passing. Manufacturer/agency road-car statements must retain their jurisdiction and model/year scope; a metadata flag is not a universal registration or compliance certificate.
+The inspected vehicle-reference-data subtree contains JSON/Markdown factual and development records, without redistributed manufacturer webpage, photograph or model copies. The ten-dossier reacquisition and its later integrity checks are documented separately; they are not counted in this historical 116-check stage. Manufacturer/agency road-car statements must retain their jurisdiction and model/year scope; a metadata flag is not a universal registration or compliance certificate.
 
 This audit does not certify complete art, collisions/damage behavior, browser gameplay, hardware performance, the full Canadian route or any mandatory gate. TCR-010 remains open, and VI-003 requires a separate source/evidence increment.

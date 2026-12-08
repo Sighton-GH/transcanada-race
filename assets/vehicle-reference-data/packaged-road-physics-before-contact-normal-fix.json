@@ -1,0 +1,828 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-08T01:25:10.800Z",
+  "baseCommit": "9ba3b53804befbb612e9f03bcc3d546afbd4acce",
+  "sourceSha256": "f1c39cb60124acacc888ffab2da28fbe2376104c8a8a3b2499e80b0d8621da39",
+  "runtime": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "scope": "Actual Rapier traversal of the currently packaged 7.914 km development road excerpt using the same shared road and terrain triangles as the renderer plus production origin shifts. Measurement begins at8m and ends within4m of the far endpoint; spawn/finish boundaries are excluded. No scenery/render/GPU/civilian traffic.",
+  "acceptance": "Development collision evidence only. Full-route G01/G02/G09 and graphics/visual gates remain unaccepted; datum/deck/width/source confidence is unchanged.",
+  "road": {
+    "id": "nrn-bc-horseshoe-development-v1",
+    "routeSha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+    "terrainSha256": "f50ec39598f67158c62380175edb477bb6f8fa92283ea3c826727a8641a552a4",
+    "terrainVertices": 98260,
+    "terrainTriangles": 182330,
+    "fullRouteComplete": false,
+    "lengthM": 7913.866240722993,
+    "vertices": 1990,
+    "triangles": 1988,
+    "positionBytesSha256": "497002f8ab1fde4ed134633429b0832421ee6a319de99109b5159500a9eeeed2",
+    "indexBytesSha256": "0ea141d4366107cf005cf0bf9f1e9751e984bf6b5fa392c104ed68ceefdb550b"
+  },
+  "measurements": [
+    {
+      "definitionId": "atlas-v16",
+      "dtS": 0.008333333333333333,
+      "ticks": 38699,
+      "simulatedS": 322.4916666666667,
+      "wallTimeMs": 3261.923256,
+      "startM": 8,
+      "finalProgressM": 7909.870125067507,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.340174617142246,
+      "peakLaneErrorM": 1.4193183284904132,
+      "minimumEdgeMarginM": 0.46290052142831173,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 16802,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 29138,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 36859,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 0,
+      "fuelConsumedL": 2.673799793480214,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.545227050781,
+        "y": 129.49935913085938,
+        "z": -2928.010543823242
+      }
+    },
+    {
+      "definitionId": "northstar-rs",
+      "dtS": 0.008333333333333333,
+      "ticks": 39551,
+      "simulatedS": 329.59166666666664,
+      "wallTimeMs": 2802.3753619999998,
+      "startM": 8,
+      "finalProgressM": 7909.879825414512,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.35192553346961,
+      "peakLaneErrorM": 1.4776833562553364,
+      "minimumEdgeMarginM": 0.4191031845486033,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 17225,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 29899,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 37704,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 0,
+      "fuelConsumedL": 1.878402676067111,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.554870605469,
+        "y": 129.4995880126953,
+        "z": -2928.0094604492188
+      }
+    },
+    {
+      "definitionId": "boreal-absolut",
+      "dtS": 0.008333333333333333,
+      "ticks": 39751,
+      "simulatedS": 331.2583333333333,
+      "wallTimeMs": 2403.7111619999996,
+      "startM": 8,
+      "finalProgressM": 7909.894893717635,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.33168249336374,
+      "peakLaneErrorM": 1.4762316790442302,
+      "minimumEdgeMarginM": 0.40798673436764266,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 17320,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 30075,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 37906,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 0,
+      "fuelConsumedL": 1.8216766979088987,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.569793701172,
+        "y": 129.50003051757812,
+        "z": -2928.007369995117
+      }
+    },
+    {
+      "definitionId": "meridian-h",
+      "dtS": 0.008333333333333333,
+      "ticks": 39781,
+      "simulatedS": 331.5083333333333,
+      "wallTimeMs": 2319.5148950000003,
+      "startM": 8,
+      "finalProgressM": 7909.889061216857,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.33133796514005,
+      "peakLaneErrorM": 1.466522424789836,
+      "minimumEdgeMarginM": 0.44291894044012214,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 17315,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 30088,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 37931,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 0.011745706554112445,
+      "fuelConsumedL": 1.5906683900664405,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.564025878906,
+        "y": 129.49952697753906,
+        "z": -2928.0082397460938
+      }
+    },
+    {
+      "definitionId": "aurora-e",
+      "dtS": 0.008333333333333333,
+      "ticks": 38142,
+      "simulatedS": 317.85,
+      "wallTimeMs": 2169.3156990000007,
+      "startM": 8,
+      "finalProgressM": 7909.90840587966,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.400712437940506,
+      "peakLaneErrorM": 1.3924797019208819,
+      "minimumEdgeMarginM": 0.47117217164082137,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 16500,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 28641,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 36315,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 5.932479284903906,
+      "fuelConsumedL": 0,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.583160400391,
+        "y": 129.4995574951172,
+        "z": -2928.005386352539
+      }
+    },
+    {
+      "definitionId": "longbow-gt",
+      "dtS": 0.008333333333333333,
+      "ticks": 39620,
+      "simulatedS": 330.1666666666667,
+      "wallTimeMs": 2312.183468000001,
+      "startM": 8,
+      "finalProgressM": 7909.902114343308,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.35076346723519,
+      "peakLaneErrorM": 1.4749270581784233,
+      "minimumEdgeMarginM": 0.4264121115843684,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 17269,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 29969,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 37779,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 0,
+      "fuelConsumedL": 1.5850849837440677,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.576965332031,
+        "y": 129.49960327148438,
+        "z": -2928.0065155029297
+      }
+    },
+    {
+      "definitionId": "monarch-ss",
+      "dtS": 0.008333333333333333,
+      "ticks": 38690,
+      "simulatedS": 322.4166666666667,
+      "wallTimeMs": 2484.2134589999987,
+      "startM": 8,
+      "finalProgressM": 7909.902271794888,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.37007611266054,
+      "peakLaneErrorM": 1.4445029544092027,
+      "minimumEdgeMarginM": 0.45528764976698466,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 16796,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 29127,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 36849,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 0,
+      "fuelConsumedL": 2.4870378437873484,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.577117919922,
+        "y": 129.499755859375,
+        "z": -2928.0064697265625
+      }
+    },
+    {
+      "definitionId": "vector-h",
+      "dtS": 0.008333333333333333,
+      "ticks": 39607,
+      "simulatedS": 330.05833333333334,
+      "wallTimeMs": 2111.486327999999,
+      "startM": 8,
+      "finalProgressM": 7909.914967947759,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.383783523475515,
+      "peakLaneErrorM": 1.4770634715821602,
+      "minimumEdgeMarginM": 0.4349001343249841,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 17262,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 29950,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 37761,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 0.004239861175305393,
+      "fuelConsumedL": 1.5154017956128456,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.589660644531,
+        "y": 129.4999237060547,
+        "z": -2928.0044860839844
+      }
+    },
+    {
+      "definitionId": "vesper-e",
+      "dtS": 0.008333333333333333,
+      "ticks": 37966,
+      "simulatedS": 316.3833333333333,
+      "wallTimeMs": 2065.0166720000016,
+      "startM": 8,
+      "finalProgressM": 7909.918632046135,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.40104581342857,
+      "peakLaneErrorM": 1.3875645887199302,
+      "minimumEdgeMarginM": 0.47259613485422247,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 16417,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 28497,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 36141,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 5.766536502348757,
+      "fuelConsumedL": 0,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.593292236328,
+        "y": 129.4998016357422,
+        "z": -2928.0039978027344
+      }
+    },
+    {
+      "definitionId": "kestrel-918",
+      "dtS": 0.008333333333333333,
+      "ticks": 40171,
+      "simulatedS": 334.7583333333333,
+      "wallTimeMs": 2277.1801229999983,
+      "startM": 8,
+      "finalProgressM": 7909.912065752188,
+      "completedMeasuredSection": true,
+      "issue": null,
+      "peakSpeedMps": 33.39445495120618,
+      "peakLaneErrorM": 1.441730888775395,
+      "minimumEdgeMarginM": 0.476877542120288,
+      "maxAirborneS": 0,
+      "maxAbsoluteRoadGrade": 0.08957705530709513,
+      "driverTargetSpeedMps": 33.333333,
+      "grip": 1,
+      "originShifts": [
+        {
+          "tick": 17629,
+          "delta": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "origin": {
+            "x": 1280,
+            "y": 0,
+            "z": -1536
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 30448,
+          "delta": {
+            "x": 1536,
+            "y": 0,
+            "z": -1280
+          },
+          "origin": {
+            "x": 2816,
+            "y": 0,
+            "z": -2816
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        },
+        {
+          "tick": 38337,
+          "delta": {
+            "x": 2048,
+            "y": 0,
+            "z": -256
+          },
+          "origin": {
+            "x": 4864,
+            "y": 0,
+            "z": -3072
+          },
+          "positionErrorM": 0,
+          "resourcesPreserved": true,
+          "elapsedPreserved": true,
+          "wheelContactsPreserved": true
+        }
+      ],
+      "energyConsumedKwh": 0.0014438880003329047,
+      "fuelConsumedL": 1.8359809343901645,
+      "impactCount": 0,
+      "destroyed": false,
+      "finalPosition": {
+        "x": 5261.5867919921875,
+        "y": 129.4998779296875,
+        "z": -2928.004928588867
+      }
+    }
+  ]
+}

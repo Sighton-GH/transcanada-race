@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "createdAt": "2026-12-08T01:24:48.340Z",
+  "createdAt": "2026-12-08T01:42:45.749Z",
   "scope": "Actual current runtime spawn at route chainage0, one second braking then ten seconds shared route-following input; same packaged road and cut terrain triangles as renderer. No graphics or full release acceptance.",
   "routeSha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
   "terrainSha256": "f50ec39598f67158c62380175edb477bb6f8fa92283ea3c826727a8641a552a4",
@@ -8,37 +8,37 @@
   "terrainPositionSha256": "ae202c79d5e58856c846a87dd17c79c575089a3b3878537f828324355d5eea65",
   "measurements": [
     {
-      "worldCreationMs": 234.74915800000008,
-      "medianTickMs": 0.08991199999991295,
-      "p95TickMs": 0.18511199999989003,
-      "p99TickMs": 0.48360200000001896,
+      "worldCreationMs": 227.37511300000006,
+      "medianTickMs": 0.13054200000010496,
+      "p95TickMs": 0.21955300000013267,
+      "p99TickMs": 0.5258240000000569,
       "id": "atlas-v16",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.5160173177719116,
-        "z": 0.17732976377010345
+        "x": -2.1085407733917236,
+        "y": 0.5160162448883057,
+        "z": 0.17736224830150604
       },
       "settledRotation": {
-        "x": -0.0004106620908714831,
-        "y": -0.9990726113319397,
-        "z": -0.009784450754523277,
-        "w": 0.04193080589175224
+        "x": -0.00041070228326134384,
+        "y": -0.9990724921226501,
+        "z": -0.009785632602870464,
+        "w": 0.04193076863884926
       },
       "initialState": {
         "definitionId": "atlas-v16",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.5160173177719116,
-          "z": 0.17732976377010345
+          "x": -2.1085407733917236,
+          "y": 0.5160162448883057,
+          "z": 0.17736224830150604
         },
-        "heading": -3.0577024458109707,
-        "speedMps": -5.921310760410094e-8,
-        "lateralSpeedMps": -1.1924102989354824e-7,
-        "yawRate": 2.478804212155663e-8,
-        "accelerationMps2": 0.000007808590917244502,
-        "lateralAccelerationMps2": 7.359917520472049e-14,
+        "heading": -3.057702491795291,
+        "speedMps": 0.00013103486898859325,
+        "lateralSpeedMps": -2.544928134905809e-8,
+        "yawRate": -1.2439051505697697e-8,
+        "accelerationMps2": -0.01549549862680384,
+        "lateralAccelerationMps2": 3.015078545916746e-11,
         "steeringAngleRad": 0,
         "engineRpm": 850,
         "gear": 1,
@@ -52,8 +52,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.93939307900625,
-        "brakeTemperatureC": 24.984267552230055,
+        "temperatureC": 34.939391638897355,
+        "brakeTemperatureC": 24.984268593081424,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -98,47 +98,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -1.8591883136236126e-7,
-            "angleRad": 0.000015097322416966314,
-            "compressionM": 0.07899253487586977,
-            "normalLoadN": 4256.869452826159,
+            "angularSpeedRad": 0.00036894044349533036,
+            "angleRad": -0.00008174362296742386,
+            "compressionM": 0.07898916721343996,
+            "normalLoadN": 4256.705583579026,
             "slipRatio": 0,
-            "slipAngleRad": 2.6132743027082407e-8,
-            "temperatureC": 24.59225281758181,
-            "wear": 1.8248558130714635e-19,
+            "slipAngleRad": 1.4481691164107948e-8,
+            "temperatureC": 24.592252817584992,
+            "wear": 6.846683796470114e-18,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -1.8591883136236126e-7,
-            "angleRad": 0.000015097322416966314,
-            "compressionM": 0.07899253487586977,
-            "normalLoadN": 4256.8696448437195,
+            "angularSpeedRad": 0.00036894044349533036,
+            "angleRad": -0.00008174362296742386,
+            "compressionM": 0.07898922681808473,
+            "normalLoadN": 4256.710475605164,
             "slipRatio": 0,
-            "slipAngleRad": 2.6132743027082407e-8,
-            "temperatureC": 24.59225281758181,
-            "wear": 1.8248558130714635e-19,
+            "slipAngleRad": 1.4481691164107948e-8,
+            "temperatureC": 24.592252817584992,
+            "wear": 6.846683796470114e-18,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -1.8591883136236126e-7,
-            "angleRad": 0.000015097322416966314,
-            "compressionM": 0.10197468519210817,
-            "normalLoadN": 5532.203134392649,
+            "angularSpeedRad": 0.00036894044349533036,
+            "angleRad": -0.00008174362296742386,
+            "compressionM": 0.1019779932498932,
+            "normalLoadN": 5532.588612889628,
             "slipRatio": 0,
-            "slipAngleRad": 4.933006255520215e-8,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.4942897944350797e-19,
+            "slipAngleRad": 3.1921256181900756e-9,
+            "temperatureC": 24.592252817583706,
+            "wear": 4.1681822949954995e-18,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -1.8591883136236126e-7,
-            "angleRad": 0.000015097322416966314,
-            "compressionM": 0.10197468519210817,
-            "normalLoadN": 5532.203328238855,
+            "angularSpeedRad": 0.00036894044349533036,
+            "angleRad": -0.00008174362296742386,
+            "compressionM": 0.10197796344757082,
+            "normalLoadN": 5532.586553915778,
             "slipRatio": 0,
-            "slipAngleRad": 4.933006255520215e-8,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.4942897944350797e-19,
+            "slipAngleRad": 3.1921256181900756e-9,
+            "temperatureC": 24.592252817583706,
+            "wear": 4.1681822949954995e-18,
             "grounded": true
           }
         },
@@ -152,76 +152,76 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.0000057808995821790056,
-        "peakSpeedMps": 0.00003965408894895635,
+        "distanceM": 0.00034581513372598923,
+        "peakSpeedMps": 0.001727202491728893,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.0004106620908714831,
-          "y": -0.9990726113319397,
-          "z": -0.009784450754523277,
-          "w": 0.04193080589175224
+          "x": -0.00041070228326134384,
+          "y": -0.9990724921226501,
+          "z": -0.009785632602870464,
+          "w": 0.04193076863884926
         },
-        "verticalSpeedMps": -0.0021110896848922757,
+        "verticalSpeedMps": -0.0021241556419623196,
         "angularVelocity": {
-          "x": 0.002398108597844839,
-          "y": 2.404758525642592e-8,
-          "z": -0.00020161575230304152
+          "x": 0.002405960112810135,
+          "y": -1.2699254980930164e-8,
+          "z": -0.00020229854271747172
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.5423002444628421,
+          "throttle": 0.5423125890748955,
           "brake": 0,
-          "steer": 4.542933543543273e-7,
+          "steer": 0.0000024174654251555694,
           "performanceMode": true
         },
         "targetSpeedMps": 18.453275501849753,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 0.0000019942645019810357,
+        "laneErrorM": -0.000012864705483561778,
         "nearestGapM": null
       },
-      "finalProgressM": 143.86005830053588,
+      "finalProgressM": 144.6539504495539,
       "finalPosition": {
-        "x": -71.71984100341797,
-        "y": 7.518354892730713,
-        "z": -116.34944915771484
+        "x": -72.30236053466797,
+        "y": 7.565107345581055,
+        "z": -116.88883972167969
       },
-      "finalSpeedMps": 24.670495649177475,
+      "finalSpeedMps": 24.683794015620432,
       "impactCount": 0,
       "destroyed": false
     },
     {
-      "worldCreationMs": 144.73842400000012,
-      "medianTickMs": 0.0822009999999409,
-      "p95TickMs": 0.19855199999983597,
-      "p99TickMs": 0.3405210000000807,
+      "worldCreationMs": 138.63312799999994,
+      "medianTickMs": 0.06304300000010699,
+      "p95TickMs": 0.14350199999989854,
+      "p99TickMs": 0.21870400000011614,
       "id": "northstar-rs",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.5159433484077454,
-        "z": 0.17734231054782867
+        "x": -2.108543634414673,
+        "y": 0.5159425139427185,
+        "z": 0.17737896740436554
       },
       "settledRotation": {
-        "x": -0.00040664823609404266,
+        "x": -0.000406652718083933,
         "y": -0.9990735054016113,
-        "z": -0.009689136408269405,
-        "w": 0.04193112999200821
+        "z": -0.009688987396657467,
+        "w": 0.041931137442588806
       },
       "initialState": {
         "definitionId": "northstar-rs",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.5159433484077454,
-          "z": 0.17734231054782867
+          "x": -2.108543634414673,
+          "y": 0.5159425139427185,
+          "z": 0.17737896740436554
         },
-        "heading": -3.0577018689843927,
-        "speedMps": -1.5190763303130997e-8,
-        "lateralSpeedMps": 1.6287335489218344e-8,
-        "yawRate": 7.763656499518264e-9,
-        "accelerationMps2": 0.000001816311708811176,
-        "lateralAccelerationMps2": -3.213115264330806e-15,
+        "heading": -3.0577018541129926,
+        "speedMps": 0.00011538658674041268,
+        "lateralSpeedMps": -1.3074199311424545e-8,
+        "yawRate": 4.386035908085181e-8,
+        "accelerationMps2": -0.013867426961377223,
+        "lateralAccelerationMps2": 2.12721245322793e-11,
         "steeringAngleRad": 0,
         "engineRpm": 850,
         "gear": 1,
@@ -235,8 +235,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.93939307949542,
-        "brakeTemperatureC": 24.98426755062733,
+        "temperatureC": 34.93939192351094,
+        "brakeTemperatureC": 24.984268067991188,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -281,47 +281,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -4.3245516876640355e-8,
-            "angleRad": 0.000015778123445588086,
-            "compressionM": 0.05534770011901857,
-            "normalLoadN": 2989.9428421834723,
+            "angularSpeedRad": 0.0003301768324137432,
+            "angleRad": -0.0000914128358154871,
+            "compressionM": 0.055348117351532,
+            "normalLoadN": 2990.004233715851,
             "slipRatio": 0,
-            "slipAngleRad": -9.186125502126351e-9,
-            "temperatureC": 24.592252817581816,
-            "wear": 1.9672926086174282e-19,
+            "slipAngleRad": -1.8118579071179216e-8,
+            "temperatureC": 24.592252817588673,
+            "wear": 1.4528359312898498e-17,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -4.3245516876640355e-8,
-            "angleRad": 0.000015778123445588086,
-            "compressionM": 0.05534772992134096,
-            "normalLoadN": 2989.945153401815,
+            "angularSpeedRad": 0.0003301768324137432,
+            "angleRad": -0.0000914128358154871,
+            "compressionM": 0.05534814715385439,
+            "normalLoadN": 2990.0063328337346,
             "slipRatio": 0,
-            "slipAngleRad": -9.186125502126351e-9,
-            "temperatureC": 24.592252817581816,
-            "wear": 1.9672926086174282e-19,
+            "slipAngleRad": -1.8118579071179216e-8,
+            "temperatureC": 24.592252817588673,
+            "wear": 1.4528359312898498e-17,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -4.3245516876640355e-8,
-            "angleRad": 0.000015778123445588086,
-            "compressionM": 0.07133444070816042,
-            "normalLoadN": 3850.3221039393716,
+            "angularSpeedRad": 0.0003301768324137432,
+            "angleRad": -0.0000914128358154871,
+            "compressionM": 0.07133432149887087,
+            "normalLoadN": 3850.3340129679805,
             "slipRatio": 0,
-            "slipAngleRad": -2.0161149620194764e-9,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.381464481907082e-19,
+            "slipAngleRad": 2.2003916752432763e-8,
+            "temperatureC": 24.59225281758771,
+            "wear": 1.2471889163911828e-17,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -4.3245516876640355e-8,
-            "angleRad": 0.000015778123445588086,
-            "compressionM": 0.07133444070816042,
-            "normalLoadN": 3850.3220982936955,
+            "angularSpeedRad": 0.0003301768324137432,
+            "angleRad": -0.0000914128358154871,
+            "compressionM": 0.07133438110351564,
+            "normalLoadN": 3850.338432735614,
             "slipRatio": 0,
-            "slipAngleRad": -2.0161149620194764e-9,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.381464481907082e-19,
+            "slipAngleRad": 2.2003916752432763e-8,
+            "temperatureC": 24.59225281758771,
+            "wear": 1.2471889163911828e-17,
             "grounded": true
           }
         },
@@ -335,76 +335,76 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.000005649017278226376,
-        "peakSpeedMps": 0.00004969437332383607,
+        "distanceM": 0.00027860961673232897,
+        "peakSpeedMps": 0.0018350508778207436,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.00040664823609404266,
+          "x": -0.000406652718083933,
           "y": -0.9990735054016113,
-          "z": -0.009689136408269405,
-          "w": 0.04193112999200821
+          "z": -0.009688987396657467,
+          "w": 0.041931137442588806
         },
-        "verticalSpeedMps": 0.00011308372484722312,
+        "verticalSpeedMps": 0.00011527689717951585,
         "angularVelocity": {
-          "x": -0.00022892688866704702,
-          "y": 8.308975729676149e-9,
-          "z": 0.000019221784896217287
+          "x": -0.00023253270774148405,
+          "y": 4.582639334671512e-8,
+          "z": 0.000019452101696515456
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.23254749532196492,
+          "throttle": 0.232548348230911,
           "brake": 0,
-          "steer": -3.546003926262441e-7,
+          "steer": 0.0000011209301862448302,
           "performanceMode": true
         },
         "targetSpeedMps": 18.453275501849753,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 0.0000030455897799264164,
+        "laneErrorM": -0.000008612809464736415,
         "nearestGapM": null
       },
-      "finalProgressM": 118.43210834904357,
+      "finalProgressM": 119.33559902266725,
       "finalPosition": {
-        "x": -52.89692306518555,
-        "y": 6.00105094909668,
-        "z": -99.25098419189453
+        "x": -53.56439971923828,
+        "y": 6.059078693389893,
+        "z": -99.85994720458984
       },
-      "finalSpeedMps": 21.267735198151044,
+      "finalSpeedMps": 21.545821299340588,
       "impactCount": 0,
       "destroyed": false
     },
     {
-      "worldCreationMs": 164.94416999999999,
-      "medianTickMs": 0.11981600000012804,
-      "p95TickMs": 0.21911299999987932,
-      "p99TickMs": 0.3024950000001354,
+      "worldCreationMs": 141.93227899999988,
+      "medianTickMs": 0.04658900000003996,
+      "p95TickMs": 0.11293700000010176,
+      "p99TickMs": 0.19986600000015642,
       "id": "boreal-absolut",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.5159317851066589,
-        "z": 0.1773388385772705
+        "x": -2.1085429191589355,
+        "y": 0.5159307718276978,
+        "z": 0.17737512290477753
       },
       "settledRotation": {
-        "x": -0.0004071362200193107,
+        "x": -0.00040714259375818074,
         "y": -0.999073326587677,
-        "z": -0.009700607508420944,
-        "w": 0.04193107411265373
+        "z": -0.009700577706098557,
+        "w": 0.04193107783794403
       },
       "initialState": {
         "definitionId": "boreal-absolut",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.5159317851066589,
-          "z": 0.1773388385772705
+          "x": -2.1085429191589355,
+          "y": 0.5159307718276978,
+          "z": 0.17737512290477753
         },
-        "heading": -3.0577019541257857,
-        "speedMps": -1.5260690051731486e-8,
-        "lateralSpeedMps": -2.723353890902463e-8,
-        "yawRate": -2.031303051561874e-8,
-        "accelerationMps2": 0.0000018264155731250488,
-        "lateralAccelerationMps2": 5.607703212586104e-15,
+        "heading": -3.057701946806818,
+        "speedMps": 0.00011749635781879193,
+        "lateralSpeedMps": -2.5348984155509478e-8,
+        "yawRate": 4.5604659497344975e-8,
+        "accelerationMps2": -0.014126636945292106,
+        "lateralAccelerationMps2": 4.150206806003546e-11,
         "steeringAngleRad": 0,
         "engineRpm": 850,
         "gear": 1,
@@ -418,8 +418,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.93939307955317,
-        "brakeTemperatureC": 24.98426755095445,
+        "temperatureC": 34.939391873984434,
+        "brakeTemperatureC": 24.984268082791786,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -464,47 +464,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -4.348608507474875e-8,
-            "angleRad": 0.000015448602826996964,
-            "compressionM": 0.05512391448020937,
-            "normalLoadN": 2978.3747943294143,
+            "angularSpeedRad": 0.00033634849869743094,
+            "angleRad": -0.00009239723521471102,
+            "compressionM": 0.05512406349182131,
+            "normalLoadN": 2978.426767935051,
             "slipRatio": 0,
-            "slipAngleRad": 1.9245409281084885e-8,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.320956901702051e-19,
+            "slipAngleRad": -1.4821864765875354e-8,
+            "temperatureC": 24.5922528175873,
+            "wear": 1.1588868548411151e-17,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -4.348608507474875e-8,
-            "angleRad": 0.000015448602826996964,
-            "compressionM": 0.05512391448020937,
-            "normalLoadN": 2978.375159118136,
+            "angularSpeedRad": 0.00033634849869743094,
+            "angleRad": -0.00009239723521471102,
+            "compressionM": 0.05512406349182131,
+            "normalLoadN": 2978.4269140206397,
             "slipRatio": 0,
-            "slipAngleRad": 1.9245409281084885e-8,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.320956901702051e-19,
+            "slipAngleRad": -1.4821864765875354e-8,
+            "temperatureC": 24.5922528175873,
+            "wear": 1.1588868548411151e-17,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -4.348608507474875e-8,
-            "angleRad": 0.000015448602826996964,
-            "compressionM": 0.0711194169521332,
-            "normalLoadN": 3838.5532330775127,
+            "angularSpeedRad": 0.00033634849869743094,
+            "angleRad": -0.00009239723521471102,
+            "compressionM": 0.07111992359161379,
+            "normalLoadN": 3838.580391902308,
             "slipRatio": 0,
-            "slipAngleRad": 8.84667323495299e-10,
-            "temperatureC": 24.59225281758178,
-            "wear": 9.671359606984376e-20,
+            "slipAngleRad": 2.663555834357622e-8,
+            "temperatureC": 24.59225281758682,
+            "wear": 1.0542436091465599e-17,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -4.348608507474875e-8,
-            "angleRad": 0.000015448602826996964,
-            "compressionM": 0.0711194169521332,
-            "normalLoadN": 3838.553596136979,
+            "angularSpeedRad": 0.00033634849869743094,
+            "angleRad": -0.00009239723521471102,
+            "compressionM": 0.07111992359161379,
+            "normalLoadN": 3838.5805412690247,
             "slipRatio": 0,
-            "slipAngleRad": 8.84667323495299e-10,
-            "temperatureC": 24.59225281758178,
-            "wear": 9.671359606984376e-20,
+            "slipAngleRad": 2.663555834357622e-8,
+            "temperatureC": 24.59225281758682,
+            "wear": 1.0542436091465599e-17,
             "grounded": true
           }
         },
@@ -518,76 +518,76 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.00000563899100087347,
-        "peakSpeedMps": 0.00004849806553130012,
+        "distanceM": 0.00029030426858670476,
+        "peakSpeedMps": 0.0018364840476651218,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.0004071362200193107,
+          "x": -0.00040714259375818074,
           "y": -0.999073326587677,
-          "z": -0.009700607508420944,
-          "w": 0.04193107411265373
+          "z": -0.009700577706098557,
+          "w": 0.04193107783794403
         },
-        "verticalSpeedMps": 0.00009829828805242203,
+        "verticalSpeedMps": 0.00010232426084172896,
         "angularVelocity": {
-          "x": -0.0003011045337188989,
-          "y": -2.1117818604921013e-8,
-          "z": 0.0000253607449849369
+          "x": -0.000306820118566975,
+          "y": 4.522452456967585e-8,
+          "z": 0.00002582030174380634
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.19107465886044958,
+          "throttle": 0.19107600544781983,
           "brake": 0,
-          "steer": -2.133041031916469e-7,
+          "steer": 0.0000013611588038816463,
           "performanceMode": true
         },
         "targetSpeedMps": 18.453275501849753,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 0.0000027546648517784433,
+        "laneErrorM": -0.000009647689860337039,
         "nearestGapM": null
       },
-      "finalProgressM": 114.30396743931121,
+      "finalProgressM": 115.17284566163686,
       "finalPosition": {
-        "x": -49.85159683227539,
-        "y": 5.7358856201171875,
-        "z": -96.46378326416016
+        "x": -50.49237823486328,
+        "y": 5.792158603668213,
+        "z": -97.05062866210938
       },
-      "finalSpeedMps": 20.037438882024638,
+      "finalSpeedMps": 20.28245292214946,
       "impactCount": 0,
       "destroyed": false
     },
     {
-      "worldCreationMs": 143.1582719999999,
-      "medianTickMs": 0.06094899999993686,
-      "p95TickMs": 0.13959600000021055,
-      "p99TickMs": 0.18232800000009775,
+      "worldCreationMs": 129.067231,
+      "medianTickMs": 0.06450500000028114,
+      "p95TickMs": 0.16966200000001663,
+      "p99TickMs": 0.3247809999998026,
       "id": "meridian-h",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.5159188508987427,
-        "z": 0.17733940482139587
+        "x": -2.1085429191589355,
+        "y": 0.515917956829071,
+        "z": 0.17737337946891785
       },
       "settledRotation": {
-        "x": -0.00040825738687999547,
-        "y": -0.9990731477737427,
-        "z": -0.009727321565151215,
-        "w": 0.041931040585041046
+        "x": -0.000408256018999964,
+        "y": -0.9990730881690979,
+        "z": -0.009727380238473415,
+        "w": 0.041931021958589554
       },
       "initialState": {
         "definitionId": "meridian-h",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.5159188508987427,
-          "z": 0.17733940482139587
+          "x": -2.1085429191589355,
+          "y": 0.515917956829071,
+          "z": 0.17737337946891785
         },
-        "heading": -3.0577020195256397,
-        "speedMps": -1.4788670214980385e-8,
-        "lateralSpeedMps": -3.021871182908369e-8,
-        "yawRate": -8.782264278025578e-9,
-        "accelerationMps2": 0.0000017773579557903169,
-        "lateralAccelerationMps2": 5.298936207347004e-15,
+        "heading": -3.057702041660227,
+        "speedMps": 0.0001219819165774701,
+        "lateralSpeedMps": -3.580074063167837e-8,
+        "yawRate": -2.180604848118395e-8,
+        "accelerationMps2": -0.014659161314264412,
+        "lateralAccelerationMps2": 5.1993185005372005e-11,
         "steeringAngleRad": 0,
         "engineRpm": 850,
         "gear": 1,
@@ -601,8 +601,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.9393930793961,
-        "brakeTemperatureC": 24.98426755083391,
+        "temperatureC": 34.939391842335795,
+        "brakeTemperatureC": 24.98426821516702,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -647,47 +647,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -4.231804656675244e-8,
-            "angleRad": 0.0000156963092419364,
-            "compressionM": 0.06304563999176027,
-            "normalLoadN": 3406.7289566485647,
+            "angularSpeedRad": 0.00034902765033962896,
+            "angleRad": -0.00008573980549135585,
+            "compressionM": 0.06304549098014833,
+            "normalLoadN": 3406.788340864685,
             "slipRatio": 0,
-            "slipAngleRad": 1.4458129757544678e-8,
-            "temperatureC": 24.592252817581787,
-            "wear": 1.3246424129208944e-19,
+            "slipAngleRad": 2.2909213852546402e-8,
+            "temperatureC": 24.592252817585013,
+            "wear": 6.836979758675681e-18,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -4.231804656675244e-8,
-            "angleRad": 0.0000156963092419364,
-            "compressionM": 0.06304561018943788,
-            "normalLoadN": 3406.7271245985007,
+            "angularSpeedRad": 0.00034902765033962896,
+            "angleRad": -0.00008573980549135585,
+            "compressionM": 0.06304546117782595,
+            "normalLoadN": 3406.7865908182416,
             "slipRatio": 0,
-            "slipAngleRad": 1.4458129757544678e-8,
-            "temperatureC": 24.592252817581787,
-            "wear": 1.3246424129208944e-19,
+            "slipAngleRad": 2.2909213852546402e-8,
+            "temperatureC": 24.592252817585013,
+            "wear": 6.836979758675681e-18,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -4.231804656675244e-8,
-            "angleRad": 0.0000156963092419364,
-            "compressionM": 0.08136333942413332,
-            "normalLoadN": 4393.144870597799,
+            "angularSpeedRad": 0.00034902765033962896,
+            "angleRad": -0.00008573980549135585,
+            "compressionM": 0.08136399507522585,
+            "normalLoadN": 4393.193481237706,
             "slipRatio": 0,
-            "slipAngleRad": 6.35275454420087e-9,
-            "temperatureC": 24.59225281758177,
-            "wear": 1.0119972063482327e-19,
+            "slipAngleRad": 3.1305021878405167e-9,
+            "temperatureC": 24.59225281758343,
+            "wear": 3.6352777571412e-18,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -4.231804656675244e-8,
-            "angleRad": 0.0000156963092419364,
-            "compressionM": 0.08136333942413332,
-            "normalLoadN": 4393.145355336328,
+            "angularSpeedRad": 0.00034902765033962896,
+            "angleRad": -0.00008573980549135585,
+            "compressionM": 0.08136399507522585,
+            "normalLoadN": 4393.194047083711,
             "slipRatio": 0,
-            "slipAngleRad": 6.35275454420087e-9,
-            "temperatureC": 24.59225281758177,
-            "wear": 1.0119972063482327e-19,
+            "slipAngleRad": 3.1305021878405167e-9,
+            "temperatureC": 24.59225281758343,
+            "wear": 3.6352777571412e-18,
             "grounded": true
           }
         },
@@ -701,78 +701,78 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.000005676175277636587,
-        "peakSpeedMps": 0.000046210450979202475,
+        "distanceM": 0.00029777742737969857,
+        "peakSpeedMps": 0.0017907044577076287,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.00040825738687999547,
-          "y": -0.9990731477737427,
-          "z": -0.009727321565151215,
-          "w": 0.041931040585041046
+          "x": -0.000408256018999964,
+          "y": -0.9990730881690979,
+          "z": -0.009727380238473415,
+          "w": 0.041931021958589554
         },
-        "verticalSpeedMps": -0.0000986857898536968,
+        "verticalSpeedMps": -0.00009697818168827402,
         "angularVelocity": {
-          "x": -0.00025414986885152757,
-          "y": -1.0428626850966793e-8,
-          "z": 0.00002145576581824571
+          "x": -0.0002612818207126111,
+          "y": -2.3486425249075182e-8,
+          "z": 0.00002205699638579972
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.5842883000246195,
+          "throttle": 0.5842961961047712,
           "brake": 0,
-          "steer": -1.4495426130065062e-7,
+          "steer": 0.0000014971317834913206,
           "performanceMode": true
         },
         "targetSpeedMps": 18.453275501849753,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 0.000002802111835897847,
+        "laneErrorM": -0.000009793776627020634,
         "nearestGapM": null
       },
-      "finalProgressM": 130.0254490307628,
+      "finalProgressM": 130.8479389751993,
       "finalPosition": {
-        "x": -61.486244201660156,
-        "y": 6.707034111022949,
-        "z": -107.03868865966797
+        "x": -62.0937385559082,
+        "y": 6.755786895751953,
+        "z": -107.59320831298828
       },
-      "finalSpeedMps": 22.77530051415695,
+      "finalSpeedMps": 22.947475485006038,
       "impactCount": 0,
       "destroyed": false
     },
     {
-      "worldCreationMs": 121.07630800000015,
-      "medianTickMs": 0.06140099999993254,
-      "p95TickMs": 0.13733200000024226,
-      "p99TickMs": 0.1790339999997741,
+      "worldCreationMs": 124.83501500000011,
+      "medianTickMs": 0.0631639999996878,
+      "p95TickMs": 0.15748400000029505,
+      "p99TickMs": 0.2782929999998487,
       "id": "aurora-e",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.5157628059387207,
-        "z": 0.17731782793998718
+        "x": -2.1085407733917236,
+        "y": 0.5157607793807983,
+        "z": 0.17732295393943787
       },
       "settledRotation": {
-        "x": -0.0004164584679529071,
-        "y": -0.9990711808204651,
-        "z": -0.00992281548678875,
-        "w": 0.04193094000220299
+        "x": -0.00041653221705928445,
+        "y": -0.9990711212158203,
+        "z": -0.009924612008035183,
+        "w": 0.04193095862865448
       },
       "initialState": {
         "definitionId": "aurora-e",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.5157628059387207,
-          "z": 0.17731782793998718
+          "x": -2.1085407733917236,
+          "y": 0.5157607793807983,
+          "z": 0.17732295393943787
         },
-        "heading": -3.0577020479047765,
-        "speedMps": -1.6325963765156633e-9,
-        "lateralSpeedMps": 1.4230406413154454e-8,
-        "yawRate": 9.177209279009518e-8,
-        "accelerationMps2": 7.754262311288546e-7,
-        "lateralAccelerationMps2": -6.803476527925114e-16,
+        "heading": -3.0577019987896783,
+        "speedMps": 0.00015686866244316201,
+        "lateralSpeedMps": -1.007249105993068e-8,
+        "yawRate": -1.0672837636033966e-8,
+        "accelerationMps2": -0.018879044490851277,
+        "lateralAccelerationMps2": 1.2665238306699438e-11,
         "steeringAngleRad": 0,
-        "engineRpm": 0.000001065121447548518,
+        "engineRpm": 0.025932157553239396,
         "gear": 1,
         "shiftCooldownS": 0,
         "turboSpool": 0,
@@ -784,8 +784,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.93939307203351,
-        "brakeTemperatureC": 24.984267550914087,
+        "temperatureC": 34.939391668730806,
+        "brakeTemperatureC": 24.984268688828145,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -830,47 +830,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -1.8462529312481896e-8,
-            "angleRad": 0.000019435604057842862,
-            "compressionM": 0.07203381180763246,
-            "normalLoadN": 4914.382328445994,
+            "angularSpeedRad": 0.0004495010593059833,
+            "angleRad": 0.0000014019755168816927,
+            "compressionM": 0.07202981829643251,
+            "normalLoadN": 4914.369390641338,
             "slipRatio": 0,
-            "slipAngleRad": -5.145321699174887e-8,
-            "temperatureC": 24.592252817582043,
-            "wear": 6.566336854838488e-19,
+            "slipAngleRad": 8.539668665078533e-9,
+            "temperatureC": 24.592252817585575,
+            "wear": 8.023802149000585e-18,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -1.8462529312481896e-8,
-            "angleRad": 0.000019435604057842862,
-            "compressionM": 0.07203384160995485,
-            "normalLoadN": 4914.385552725605,
+            "angularSpeedRad": 0.0004495010593059833,
+            "angleRad": 0.0000014019755168816927,
+            "compressionM": 0.07202987790107729,
+            "normalLoadN": 4914.375059154717,
             "slipRatio": 0,
-            "slipAngleRad": -5.145321699174887e-8,
-            "temperatureC": 24.592252817582043,
-            "wear": 6.566336854838488e-19,
+            "slipAngleRad": 8.539668665078533e-9,
+            "temperatureC": 24.592252817585575,
+            "wear": 8.023802149000585e-18,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -1.8462529312481896e-8,
-            "angleRad": 0.000019435604057842862,
-            "compressionM": 0.09399466633796694,
-            "normalLoadN": 6400.363537418948,
+            "angularSpeedRad": 0.0004495010593059833,
+            "angleRad": 0.0000014019755168816927,
+            "compressionM": 0.09400110363960268,
+            "normalLoadN": 6400.770476659658,
             "slipRatio": 0,
-            "slipAngleRad": 3.2062142112197665e-8,
-            "temperatureC": 24.592252817582,
-            "wear": 5.284646528099025e-19,
+            "slipAngleRad": -8.640804577647734e-10,
+            "temperatureC": 24.592252817584235,
+            "wear": 5.269433668204172e-18,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -1.8462529312481896e-8,
-            "angleRad": 0.000019435604057842862,
-            "compressionM": 0.09399466633796694,
-            "normalLoadN": 6400.363851165688,
+            "angularSpeedRad": 0.0004495010593059833,
+            "angleRad": 0.0000014019755168816927,
+            "compressionM": 0.09400110363960268,
+            "normalLoadN": 6400.770306804783,
             "slipRatio": 0,
-            "slipAngleRad": 3.2062142112197665e-8,
-            "temperatureC": 24.592252817582,
-            "wear": 5.284646528099025e-19,
+            "slipAngleRad": -8.640804577647734e-10,
+            "temperatureC": 24.592252817584235,
+            "wear": 5.269433668204172e-18,
             "grounded": true
           }
         },
@@ -884,76 +884,76 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.000007410831713388533,
-        "peakSpeedMps": 0.000052402227314405205,
+        "distanceM": 0.0003387705911186111,
+        "peakSpeedMps": 0.0017495995309589815,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.0004164584679529071,
-          "y": -0.9990711808204651,
-          "z": -0.00992281548678875,
-          "w": 0.04193094000220299
+          "x": -0.00041653221705928445,
+          "y": -0.9990711212158203,
+          "z": -0.009924612008035183,
+          "w": 0.04193095862865448
         },
-        "verticalSpeedMps": -0.002207447815264737,
+        "verticalSpeedMps": -0.0022111592303503775,
         "angularVelocity": {
-          "x": -0.0008700098842382431,
-          "y": 9.134784306752408e-8,
-          "z": 0.00007317958807107061
+          "x": -0.0009003329323604703,
+          "y": -9.718726268204136e-9,
+          "z": 0.00007565861596958712
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.6605184025126167,
+          "throttle": 0.6605414602708946,
           "brake": 0,
-          "steer": 1.0609536150234594e-7,
+          "steer": 0.000002260663383222057,
           "performanceMode": true
         },
         "targetSpeedMps": 18.453275501849753,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 9.94132022924532e-7,
+        "laneErrorM": -0.000016157276455430747,
         "nearestGapM": null
       },
-      "finalProgressM": 157.2552808747309,
+      "finalProgressM": 157.7807986392653,
       "finalPosition": {
-        "x": -81.56855010986328,
-        "y": 8.346083641052246,
-        "z": -125.42901611328125
+        "x": -81.95125579833984,
+        "y": 8.380852699279785,
+        "z": -125.7891845703125
       },
-      "finalSpeedMps": 24.781413505179042,
+      "finalSpeedMps": 24.785966278974616,
       "impactCount": 0,
       "destroyed": false
     },
     {
-      "worldCreationMs": 127.95578499999965,
-      "medianTickMs": 0.06204100000013568,
-      "p95TickMs": 0.11640199999965262,
-      "p99TickMs": 0.14450299999998606,
+      "worldCreationMs": 143.59123799999998,
+      "medianTickMs": 0.07693400000016481,
+      "p95TickMs": 0.12479499999972177,
+      "p99TickMs": 0.20422200000029989,
       "id": "longbow-gt",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.5163524150848389,
-        "z": 0.17733901739120483
+        "x": -2.108541965484619,
+        "y": 0.5163512825965881,
+        "z": 0.17737753689289093
       },
       "settledRotation": {
-        "x": -0.00040775068919174373,
+        "x": -0.00040775470552034676,
         "y": -0.9990732073783875,
-        "z": -0.00971522368490696,
-        "w": 0.041931021958589554
+        "z": -0.009715357795357704,
+        "w": 0.04193101450800896
       },
       "initialState": {
         "definitionId": "longbow-gt",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.5163524150848389,
-          "z": 0.17733901739120483
+          "x": -2.108541965484619,
+          "y": 0.5163512825965881,
+          "z": 0.17737753689289093
         },
-        "heading": -3.0577020518739824,
-        "speedMps": -1.468086827419229e-8,
-        "lateralSpeedMps": -6.323842243850507e-8,
-        "yawRate": 3.4908281381138275e-8,
-        "accelerationMps2": 0.0000017619271344969548,
-        "lateralAccelerationMps2": 1.1090210059579125e-14,
+        "heading": -3.0577020668991155,
+        "speedMps": 0.00012003224340936843,
+        "lateralSpeedMps": -3.8035183437965226e-8,
+        "yawRate": 2.1686119678123098e-8,
+        "accelerationMps2": -0.01442062725428751,
+        "lateralAccelerationMps2": 5.46579565232717e-11,
         "steeringAngleRad": 0,
         "engineRpm": 850,
         "gear": 1,
@@ -967,8 +967,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.93939307765572,
-        "brakeTemperatureC": 24.984267550487264,
+        "temperatureC": 34.939391827155404,
+        "brakeTemperatureC": 24.98426824160723,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -1013,47 +1013,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -4.195064605935079e-8,
-            "angleRad": 0.000016687168459064045,
-            "compressionM": 0.0633265268802643,
-            "normalLoadN": 3422.032162808375,
+            "angularSpeedRad": 0.0003433482679592269,
+            "angleRad": -0.00009466388498143149,
+            "compressionM": 0.0633262884616852,
+            "normalLoadN": 3422.091985454141,
             "slipRatio": 0,
-            "slipAngleRad": 2.0093085150598797e-9,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.437752771164884e-19,
+            "slipAngleRad": 8.206096898064601e-10,
+            "temperatureC": 24.592252817587585,
+            "wear": 1.2318857963064994e-17,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -4.195064605935079e-8,
-            "angleRad": 0.000016687168459064045,
-            "compressionM": 0.06332646727561952,
-            "normalLoadN": 3422.0274444373745,
+            "angularSpeedRad": 0.0003433482679592269,
+            "angleRad": -0.00009466388498143149,
+            "compressionM": 0.06332625865936281,
+            "normalLoadN": 3422.089994618153,
             "slipRatio": 0,
-            "slipAngleRad": 2.0093085150598797e-9,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.437752771164884e-19,
+            "slipAngleRad": 8.206096898064601e-10,
+            "temperatureC": 24.592252817587585,
+            "wear": 1.2318857963064994e-17,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -4.195064605935079e-8,
-            "angleRad": 0.000016687168459064045,
-            "compressionM": 0.08172761321067812,
-            "normalLoadN": 4413.6436431419215,
+            "angularSpeedRad": 0.0003433482679592269,
+            "angleRad": -0.00009466388498143149,
+            "compressionM": 0.0817286264896393,
+            "normalLoadN": 4413.715832373344,
             "slipRatio": 0,
-            "slipAngleRad": 3.568552126011096e-8,
-            "temperatureC": 24.592252817581787,
-            "wear": 1.1893839470793902e-19,
+            "slipAngleRad": 2.179053958069666e-8,
+            "temperatureC": 24.592252817587255,
+            "wear": 1.1531694927474824e-17,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -4.195064605935079e-8,
-            "angleRad": 0.000016687168459064045,
-            "compressionM": 0.08172755360603334,
-            "normalLoadN": 4413.638927316162,
+            "angularSpeedRad": 0.0003433482679592269,
+            "angleRad": -0.00009466388498143149,
+            "compressionM": 0.08172856688499452,
+            "normalLoadN": 4413.711525748354,
             "slipRatio": 0,
-            "slipAngleRad": 3.568552126011096e-8,
-            "temperatureC": 24.592252817581787,
-            "wear": 1.1893839470793902e-19,
+            "slipAngleRad": 2.179053958069666e-8,
+            "temperatureC": 24.592252817587255,
+            "wear": 1.1531694927474824e-17,
             "grounded": true
           }
         },
@@ -1067,76 +1067,76 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.000006099165104017967,
-        "peakSpeedMps": 0.00004894879316534644,
+        "distanceM": 0.0003013619529299642,
+        "peakSpeedMps": 0.0018128533090876488,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.00040775068919174373,
+          "x": -0.00040775470552034676,
           "y": -0.9990732073783875,
-          "z": -0.00971522368490696,
-          "w": 0.041931021958589554
+          "z": -0.009715357795357704,
+          "w": 0.04193101450800896
         },
-        "verticalSpeedMps": -0.0001923272166920534,
+        "verticalSpeedMps": -0.00019140029512553666,
         "angularVelocity": {
-          "x": -0.00020994989608880132,
-          "y": 3.317369134947512e-8,
-          "z": 0.00001774417069100309
+          "x": -0.00021674139134120196,
+          "y": 1.9706224207993728e-8,
+          "z": 0.000018327744328416884
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.28186903717499795,
+          "throttle": 0.28187366047316614,
           "brake": 0,
-          "steer": -1.1384854788568168e-7,
+          "steer": 0.0000017173980207222922,
           "performanceMode": true
         },
         "targetSpeedMps": 18.453275501849753,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 0.000002769648109968159,
+        "laneErrorM": -0.000010395736337542871,
         "nearestGapM": null
       },
-      "finalProgressM": 116.09912919898466,
+      "finalProgressM": 116.91980409015585,
       "finalPosition": {
-        "x": -51.174991607666016,
-        "y": 5.851399898529053,
-        "z": -97.67678833007812
+        "x": -51.78172302246094,
+        "y": 5.904437065124512,
+        "z": -98.22946166992188
       },
-      "finalSpeedMps": 20.481600284016135,
+      "finalSpeedMps": 20.70566039184445,
       "impactCount": 0,
       "destroyed": false
     },
     {
-      "worldCreationMs": 118.87893399999984,
-      "medianTickMs": 0.0514259999999922,
-      "p95TickMs": 0.08638699999983146,
-      "p99TickMs": 0.12228000000004613,
+      "worldCreationMs": 127.27199599999994,
+      "medianTickMs": 0.06150100000013481,
+      "p95TickMs": 0.11760400000002846,
+      "p99TickMs": 0.15192500000011933,
       "id": "monarch-ss",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.5159196257591248,
-        "z": 0.1773393601179123
+        "x": -2.1085429191589355,
+        "y": 0.5159185528755188,
+        "z": 0.1773715317249298
       },
       "settledRotation": {
-        "x": -0.00040978993638418615,
+        "x": -0.0004098010831512511,
         "y": -0.9990727305412292,
-        "z": -0.009763904847204685,
-        "w": 0.04193098098039627
+        "z": -0.009764222428202629,
+        "w": 0.041930973529815674
       },
       "initialState": {
         "definitionId": "monarch-ss",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.5159196257591248,
-          "z": 0.1773393601179123
+          "x": -2.1085429191589355,
+          "y": 0.5159185528755188,
+          "z": 0.1773715317249298
         },
-        "heading": -3.0577020931706826,
-        "speedMps": -1.475589780386206e-8,
-        "lateralSpeedMps": -1.5423759440518442e-8,
-        "yawRate": 2.959472977487898e-8,
-        "accelerationMps2": 0.0000018306708992189317,
-        "lateralAccelerationMps2": 2.4883214616807402e-15,
+        "heading": -3.057702108486408,
+        "speedMps": 0.00012811587174511242,
+        "lateralSpeedMps": -4.3012797716401615e-8,
+        "yawRate": 7.382767621706006e-9,
+        "accelerationMps2": -0.015376569012583245,
+        "lateralAccelerationMps2": 5.7025067412947766e-11,
         "steeringAngleRad": 0,
         "engineRpm": 800,
         "gear": 1,
@@ -1150,8 +1150,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.939393079273096,
-        "brakeTemperatureC": 24.98426755078156,
+        "temperatureC": 34.939391790700085,
+        "brakeTemperatureC": 24.98426839198796,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -1196,47 +1196,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -4.358740236217564e-8,
-            "angleRad": 0.000015859560270757135,
-            "compressionM": 0.07284094810485842,
-            "normalLoadN": 3936.479995099946,
+            "angularSpeedRad": 0.00036610878601388687,
+            "angleRad": -0.00007803609109092771,
+            "compressionM": 0.07284017324447634,
+            "normalLoadN": 3936.5374975851155,
             "slipRatio": 0,
-            "slipAngleRad": -9.93412348936284e-9,
-            "temperatureC": 24.592252817581823,
-            "wear": 2.157329640623769e-19,
+            "slipAngleRad": 1.0443824946018616e-8,
+            "temperatureC": 24.592252817583415,
+            "wear": 3.52580460179348e-18,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -4.358740236217564e-8,
-            "angleRad": 0.000015859560270757135,
-            "compressionM": 0.07284091830253603,
-            "normalLoadN": 3936.478761492439,
+            "angularSpeedRad": 0.00036610878601388687,
+            "angleRad": -0.00007803609109092771,
+            "compressionM": 0.07284014344215395,
+            "normalLoadN": 3936.5351103026182,
             "slipRatio": 0,
-            "slipAngleRad": -9.93412348936284e-9,
-            "temperatureC": 24.592252817581823,
-            "wear": 2.157329640623769e-19,
+            "slipAngleRad": 1.0443824946018616e-8,
+            "temperatureC": 24.592252817583415,
+            "wear": 3.52580460179348e-18,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -4.358740236217564e-8,
-            "angleRad": 0.000015859560270757135,
-            "compressionM": 0.09405415177345278,
-            "normalLoadN": 5082.002279921252,
+            "angularSpeedRad": 0.00036610878601388687,
+            "angleRad": -0.00007803609109092771,
+            "compressionM": 0.09405558228492739,
+            "normalLoadN": 5082.125387850217,
             "slipRatio": 0,
-            "slipAngleRad": 1.6947278219589684e-8,
-            "temperatureC": 24.592252817581794,
-            "wear": 1.6097680442772765e-19,
+            "slipAngleRad": 1.7154595744952438e-8,
+            "temperatureC": 24.5922528175838,
+            "wear": 4.280601901581479e-18,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -4.358740236217564e-8,
-            "angleRad": 0.000015859560270757135,
-            "compressionM": 0.09405415177345278,
-            "normalLoadN": 5082.003365864725,
+            "angularSpeedRad": 0.00036610878601388687,
+            "angleRad": -0.00007803609109092771,
+            "compressionM": 0.09405558228492739,
+            "normalLoadN": 5082.12531854665,
             "slipRatio": 0,
-            "slipAngleRad": 1.6947278219589684e-8,
-            "temperatureC": 24.592252817581794,
-            "wear": 1.6097680442772765e-19,
+            "slipAngleRad": 1.7154595744952438e-8,
+            "temperatureC": 24.5922528175838,
+            "wear": 4.280601901581479e-18,
             "grounded": true
           }
         },
@@ -1250,76 +1250,76 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.000005701490005947852,
-        "peakSpeedMps": 0.00004338315738143159,
+        "distanceM": 0.00030997011519447187,
+        "peakSpeedMps": 0.0017477850832261009,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.00040978993638418615,
+          "x": -0.0004098010831512511,
           "y": -0.9990727305412292,
-          "z": -0.009763904847204685,
-          "w": 0.04193098098039627
+          "z": -0.009764222428202629,
+          "w": 0.041930973529815674
         },
-        "verticalSpeedMps": -0.0005688178104503007,
+        "verticalSpeedMps": -0.0005716348564415372,
         "angularVelocity": {
-          "x": -0.00007784485205775127,
-          "y": 2.6977263090088854e-8,
-          "z": 0.000006680473688902566
+          "x": -0.00008611239900346845,
+          "y": 7.292698001037934e-9,
+          "z": 0.0000072456869020243175
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.5519508232421794,
+          "throttle": 0.5519618063387637,
           "brake": 0,
-          "steer": -6.450698866714641e-8,
+          "steer": 0.0000015914615056201894,
           "performanceMode": true
         },
         "targetSpeedMps": 18.453275501849753,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 0.0000027983660211283734,
+        "laneErrorM": -0.000009948603627574215,
         "nearestGapM": null
       },
-      "finalProgressM": 144.17173046662128,
+      "finalProgressM": 144.8778767088162,
       "finalPosition": {
-        "x": -71.93429565429688,
-        "y": 7.536690711975098,
-        "z": -116.57654571533203
+        "x": -72.45262908935547,
+        "y": 7.578323841094971,
+        "z": -117.05610656738281
       },
-      "finalSpeedMps": 24.644606983717587,
+      "finalSpeedMps": 24.658849686811074,
       "impactCount": 0,
       "destroyed": false
     },
     {
-      "worldCreationMs": 152.4240060000002,
-      "medianTickMs": 0.04865199999994729,
-      "p95TickMs": 0.10262099999999919,
-      "p99TickMs": 0.14735699999982899,
+      "worldCreationMs": 145.09363299999995,
+      "medianTickMs": 0.05130600000029517,
+      "p95TickMs": 0.09593199999972057,
+      "p99TickMs": 0.16239100000029794,
       "id": "vector-h",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.5159292817115784,
-        "z": 0.17734064161777496
+        "x": -2.1085433959960938,
+        "y": 0.5159283876419067,
+        "z": 0.1773761659860611
       },
       "settledRotation": {
-        "x": -0.00040744742727838457,
-        "y": -0.999073326587677,
-        "z": -0.009708157740533352,
-        "w": 0.04193110391497612
+        "x": -0.0004074476019013673,
+        "y": -0.9990732669830322,
+        "z": -0.00970809068530798,
+        "w": 0.041931089013814926
       },
       "initialState": {
         "definitionId": "vector-h",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.5159292817115784,
-          "z": 0.17734064161777496
+          "x": -2.1085433959960938,
+          "y": 0.5159283876419067,
+          "z": 0.1773761659860611
         },
-        "heading": -3.0577019069669613,
-        "speedMps": -1.4992356326096965e-8,
-        "lateralSpeedMps": 2.5580963702149296e-8,
-        "yawRate": 1.787558274799665e-8,
-        "accelerationMps2": 0.0000018002507198350989,
-        "lateralAccelerationMps2": -4.78564718041393e-15,
+        "heading": -3.0577019216105215,
+        "speedMps": 0.0001186836156059866,
+        "lateralSpeedMps": -2.1403696799368822e-8,
+        "yawRate": 1.1376787697780109e-8,
+        "accelerationMps2": -0.014266731020483227,
+        "lateralAccelerationMps2": 3.268729807047848e-11,
         "steeringAngleRad": 0,
         "engineRpm": 850,
         "gear": 1,
@@ -1333,8 +1333,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.93939307945088,
-        "brakeTemperatureC": 24.984267550755902,
+        "temperatureC": 34.93939187749439,
+        "brakeTemperatureC": 24.984268140593507,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -1379,47 +1379,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -4.2863112377454485e-8,
-            "angleRad": 0.000015707033326807447,
-            "compressionM": 0.05909870982170107,
-            "normalLoadN": 3193.134429900377,
+            "angularSpeedRad": 0.0003396840719162666,
+            "angleRad": -0.00008864035192901157,
+            "compressionM": 0.05909891843795778,
+            "normalLoadN": 3193.1991925853795,
             "slipRatio": 0,
-            "slipAngleRad": -1.750966900819395e-8,
-            "temperatureC": 24.592252817581777,
-            "wear": 1.084503493577165e-19,
+            "slipAngleRad": 1.2228335945658747e-9,
+            "temperatureC": 24.592252817583972,
+            "wear": 4.7532441168584475e-18,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -4.2863112377454485e-8,
-            "angleRad": 0.000015707033326807447,
-            "compressionM": 0.05909870982170107,
-            "normalLoadN": 3193.1347611978676,
+            "angularSpeedRad": 0.0003396840719162666,
+            "angleRad": -0.00008864035192901157,
+            "compressionM": 0.05909897804260256,
+            "normalLoadN": 3193.2029945234617,
             "slipRatio": 0,
-            "slipAngleRad": -1.750966900819395e-8,
-            "temperatureC": 24.592252817581777,
-            "wear": 1.084503493577165e-19,
+            "slipAngleRad": 1.2228335945658747e-9,
+            "temperatureC": 24.592252817583972,
+            "wear": 4.7532441168584475e-18,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -4.2863112377454485e-8,
-            "angleRad": 0.000015707033326807447,
-            "compressionM": 0.07622404813766481,
-            "normalLoadN": 4114.5846511620675,
+            "angularSpeedRad": 0.0003396840719162666,
+            "angleRad": -0.00008864035192901157,
+            "compressionM": 0.07622446537017824,
+            "normalLoadN": 4114.6225725470795,
             "slipRatio": 0,
-            "slipAngleRad": -1.0928339459457629e-9,
-            "temperatureC": 24.59225281758177,
-            "wear": 8.855628377492757e-20,
+            "slipAngleRad": 1.1704552894528277e-8,
+            "temperatureC": 24.5922528175841,
+            "wear": 4.97737716946801e-18,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -4.2863112377454485e-8,
-            "angleRad": 0.000015707033326807447,
-            "compressionM": 0.07622410774230959,
-            "normalLoadN": 4114.5896186109985,
+            "angularSpeedRad": 0.0003396840719162666,
+            "angleRad": -0.00008864035192901157,
+            "compressionM": 0.07622446537017824,
+            "normalLoadN": 4114.621740424647,
             "slipRatio": 0,
-            "slipAngleRad": -1.0928339459457629e-9,
-            "temperatureC": 24.59225281758177,
-            "wear": 8.855628377492757e-20,
+            "slipAngleRad": 1.1704552894528277e-8,
+            "temperatureC": 24.5922528175841,
+            "wear": 4.97737716946801e-18,
             "grounded": true
           }
         },
@@ -1433,78 +1433,78 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.000005662457375707948,
-        "peakSpeedMps": 0.00004766253712624931,
+        "distanceM": 0.00028947545797446865,
+        "peakSpeedMps": 0.0018120154554303232,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.00040744742727838457,
-          "y": -0.999073326587677,
-          "z": -0.009708157740533352,
-          "w": 0.04193110391497612
+          "x": -0.0004074476019013673,
+          "y": -0.9990732669830322,
+          "z": -0.00970809068530798,
+          "w": 0.041931089013814926
         },
-        "verticalSpeedMps": 0.00004676799496114927,
+        "verticalSpeedMps": 0.000048995008876536856,
         "angularVelocity": {
-          "x": -0.00027780505479313433,
-          "y": 1.833864793354678e-8,
-          "z": 0.00002333625525352545
+          "x": -0.0002833496837411076,
+          "y": 1.4195578934561581e-8,
+          "z": 0.000023680879166931845
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.33576230171751675,
+          "throttle": 0.33576515958208875,
           "brake": 0,
-          "steer": -2.945115622468724e-7,
+          "steer": 0.0000012633324192850296,
           "performanceMode": true
         },
         "targetSpeedMps": 18.453275501849753,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 0.000002905746037562551,
+        "laneErrorM": -0.000009085127290031636,
         "nearestGapM": null
       },
-      "finalProgressM": 117.954191839908,
+      "finalProgressM": 118.86911166359252,
       "finalPosition": {
-        "x": -52.54532241821289,
-        "y": 5.970339775085449,
-        "z": -98.92727661132812
+        "x": -53.22133255004883,
+        "y": 6.029376029968262,
+        "z": -99.5438461303711
       },
-      "finalSpeedMps": 21.004614842253236,
+      "finalSpeedMps": 21.286118895381204,
       "impactCount": 0,
       "destroyed": false
     },
     {
-      "worldCreationMs": 129.420752,
-      "medianTickMs": 0.04990300000008574,
-      "p95TickMs": 0.09340699999984281,
-      "p99TickMs": 0.1789530000000923,
+      "worldCreationMs": 117.39466600000014,
+      "medianTickMs": 0.05233700000007957,
+      "p95TickMs": 0.11272700000017721,
+      "p99TickMs": 0.22307999999975436,
       "id": "vesper-e",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.5158097743988037,
-        "z": 0.17732484638690948
+        "x": -2.108541250228882,
+        "y": 0.5158078074455261,
+        "z": 0.1773345172405243
       },
       "settledRotation": {
-        "x": -0.00041396691813133657,
-        "y": -0.9990717768669128,
-        "z": -0.009863444603979588,
-        "w": 0.0419306606054306
+        "x": -0.0004140172095503658,
+        "y": -0.9990717172622681,
+        "z": -0.00986464787274599,
+        "w": 0.041930656880140305
       },
       "initialState": {
         "definitionId": "vesper-e",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.5158097743988037,
-          "z": 0.17732484638690948
+          "x": -2.108541250228882,
+          "y": 0.5158078074455261,
+          "z": 0.1773345172405243
         },
-        "heading": -3.0577026555141518,
-        "speedMps": -4.7290298000720525e-9,
-        "lateralSpeedMps": 2.7173561820746465e-9,
-        "yawRate": -3.0889739176492695e-8,
-        "accelerationMps2": 7.437309987908107e-7,
-        "lateralAccelerationMps2": -1.8475857375813878e-16,
+        "heading": -3.057702649940986,
+        "speedMps": 0.0001462185182053032,
+        "lateralSpeedMps": -4.590242085790161e-8,
+        "yawRate": 1.1110723729518164e-8,
+        "accelerationMps2": -0.017614676096254982,
+        "lateralAccelerationMps2": 5.734990003889559e-11,
         "steeringAngleRad": 0,
-        "engineRpm": 0.0000010991357444602549,
+        "engineRpm": 0.026032154308472274,
         "gear": 1,
         "shiftCooldownS": 0,
         "turboSpool": 0,
@@ -1516,8 +1516,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.939393073681,
-        "brakeTemperatureC": 24.98426755035402,
+        "temperatureC": 34.939391710705266,
+        "brakeTemperatureC": 24.984268606604523,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -1562,47 +1562,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -1.7707880923560435e-8,
-            "angleRad": 0.000018884292622989717,
-            "compressionM": 0.0722199869155884,
-            "normalLoadN": 4707.8120271221715,
+            "angularSpeedRad": 0.0004193970499108327,
+            "angleRad": -0.000011134788226827754,
+            "compressionM": 0.07221763253211977,
+            "normalLoadN": 4707.864349168191,
             "slipRatio": 0,
-            "slipAngleRad": 1.4699499819837856e-8,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.4410992714312686e-19,
+            "slipAngleRad": 9.066424966353209e-9,
+            "temperatureC": 24.592252817584665,
+            "wear": 6.099832881525302e-18,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -1.7707880923560435e-8,
-            "angleRad": 0.000018884292622989717,
-            "compressionM": 0.07221995711326601,
-            "normalLoadN": 4707.808871110219,
+            "angularSpeedRad": 0.0004193970499108327,
+            "angleRad": -0.000011134788226827754,
+            "compressionM": 0.07221763253211977,
+            "normalLoadN": 4707.864399574729,
             "slipRatio": 0,
-            "slipAngleRad": 1.4699499819837856e-8,
-            "temperatureC": 24.59225281758179,
-            "wear": 1.4410992714312686e-19,
+            "slipAngleRad": 9.066424966353209e-9,
+            "temperatureC": 24.592252817584665,
+            "wear": 6.099832881525302e-18,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -1.7707880923560435e-8,
-            "angleRad": 0.000018884292622989717,
-            "compressionM": 0.09387590408325197,
-            "normalLoadN": 6106.056893660032,
+            "angularSpeedRad": 0.0004193970499108327,
+            "angleRad": -0.000011134788226827754,
+            "compressionM": 0.09388076186180117,
+            "normalLoadN": 6106.324401520235,
             "slipRatio": 0,
-            "slipAngleRad": -1.3353382761872139e-8,
-            "temperatureC": 24.592252817581784,
-            "wear": 1.0993053892099472e-19,
+            "slipAngleRad": 1.9483257017569835e-8,
+            "temperatureC": 24.59225281758461,
+            "wear": 5.9924281816124874e-18,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -1.7707880923560435e-8,
-            "angleRad": 0.000018884292622989717,
-            "compressionM": 0.09387590408325197,
-            "normalLoadN": 6106.056526327119,
+            "angularSpeedRad": 0.0004193970499108327,
+            "angleRad": -0.000011134788226827754,
+            "compressionM": 0.09388076186180117,
+            "normalLoadN": 6106.3244521989045,
             "slipRatio": 0,
-            "slipAngleRad": -1.3353382761872139e-8,
-            "temperatureC": 24.592252817581784,
-            "wear": 1.0993053892099472e-19,
+            "slipAngleRad": 1.9483257017569835e-8,
+            "temperatureC": 24.59225281758461,
+            "wear": 5.9924281816124874e-18,
             "grounded": true
           }
         },
@@ -1616,76 +1616,76 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.000007021659377115222,
-        "peakSpeedMps": 0.00005089715154646548,
+        "distanceM": 0.00032885921273090595,
+        "peakSpeedMps": 0.001749382465054591,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.00041396691813133657,
-          "y": -0.9990717768669128,
-          "z": -0.009863444603979588,
-          "w": 0.0419306606054306
+          "x": -0.0004140172095503658,
+          "y": -0.9990717172622681,
+          "z": -0.00986464787274599,
+          "w": 0.041930656880140305
         },
-        "verticalSpeedMps": -0.0015022759914181986,
+        "verticalSpeedMps": -0.0015005437624464098,
         "angularVelocity": {
-          "x": -0.0009245418477803469,
-          "y": -3.0435348463697665e-8,
-          "z": 0.00007771905802655965
+          "x": -0.0009505298803560436,
+          "y": 1.0865313981867075e-8,
+          "z": 0.00007994028419489041
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.6286479403198871,
+          "throttle": 0.6286666385019597,
           "brake": 0,
-          "steer": 7.454960853152955e-7,
+          "steer": 0.0000028268394161111854,
           "performanceMode": true
         },
         "targetSpeedMps": 18.453275501849753,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 0.0000015822249039842973,
+        "laneErrorM": -0.00001471319886636735,
         "nearestGapM": null
       },
-      "finalProgressM": 159.71584053811887,
+      "finalProgressM": 160.16963123273186,
       "finalPosition": {
-        "x": -83.365478515625,
-        "y": 8.508881568908691,
-        "z": -127.10995483398438
+        "x": -83.69606018066406,
+        "y": 8.539119720458984,
+        "z": -127.42084503173828
       },
-      "finalSpeedMps": 24.827917916922296,
+      "finalSpeedMps": 24.832103397173498,
       "impactCount": 0,
       "destroyed": false
     },
     {
-      "worldCreationMs": 124.09964899999977,
-      "medianTickMs": 0.06066899999996167,
-      "p95TickMs": 0.11128400000006877,
-      "p99TickMs": 0.19793200000003708,
+      "worldCreationMs": 118.57444499999974,
+      "medianTickMs": 0.04873199999974531,
+      "p95TickMs": 0.12014799999997194,
+      "p99TickMs": 0.20695699999987482,
       "id": "kestrel-918",
       "dtS": 0.008333333333333333,
       "initialContacts": 4,
       "settledPosition": {
-        "x": -2.108558416366577,
-        "y": 0.515914261341095,
-        "z": 0.17733852565288544
+        "x": -2.1085426807403564,
+        "y": 0.5159130692481995,
+        "z": 0.17737193405628204
       },
       "settledRotation": {
-        "x": -0.0004089305002707988,
+        "x": -0.0004089298308826983,
         "y": -0.9990729689598083,
-        "z": -0.00974312610924244,
-        "w": 0.04193100705742836
+        "z": -0.009743303060531616,
+        "w": 0.041930995881557465
       },
       "initialState": {
         "definitionId": "kestrel-918",
         "position": {
-          "x": -2.108558416366577,
-          "y": 0.515914261341095,
-          "z": 0.17733852565288544
+          "x": -2.1085426807403564,
+          "y": 0.5159130692481995,
+          "z": 0.17737193405628204
         },
-        "heading": -3.057702067379594,
-        "speedMps": -1.4474283676296961e-8,
-        "lateralSpeedMps": -9.313424285883975e-8,
-        "yawRate": 6.3948278196988034e-9,
-        "accelerationMps2": 0.0000017571968909741468,
-        "lateralAccelerationMps2": 1.52899978221399e-14,
+        "heading": -3.0577020897674583,
+        "speedMps": 0.00012468008905400297,
+        "lateralSpeedMps": -4.095230514611252e-8,
+        "yawRate": -5.066560053233791e-8,
+        "accelerationMps2": -0.014975297453140616,
+        "lateralAccelerationMps2": 5.727078691856498e-11,
         "steeringAngleRad": 0,
         "engineRpm": 850,
         "gear": 1,
@@ -1699,8 +1699,8 @@
         "nitro": 100,
         "nitroActive": false,
         "nitroCooldownS": 0,
-        "temperatureC": 34.93939307934612,
-        "brakeTemperatureC": 24.984267550886003,
+        "temperatureC": 34.9393918157122,
+        "brakeTemperatureC": 24.984268279240776,
         "damage": {
           "structure": 0,
           "body": 0,
@@ -1745,47 +1745,47 @@
         },
         "wheels": {
           "frontLeft": {
-            "angularSpeedRad": -4.1838021212690745e-8,
-            "angleRad": 0.000015704402577746544,
-            "compressionM": 0.0663978946208954,
-            "normalLoadN": 3588.011730283758,
+            "angularSpeedRad": 0.00035655470126525206,
+            "angleRad": -0.00008334432379677598,
+            "compressionM": 0.06639762639999391,
+            "normalLoadN": 3588.072574424388,
             "slipRatio": 0,
-            "slipAngleRad": 2.7104936992563054e-8,
-            "temperatureC": 24.592252817581773,
-            "wear": 9.937795169577753e-20,
+            "slipAngleRad": 3.922742677018672e-8,
+            "temperatureC": 24.592252817586655,
+            "wear": 1.0203502567945193e-17,
             "grounded": true
           },
           "frontRight": {
-            "angularSpeedRad": -4.1838021212690745e-8,
-            "angleRad": 0.000015704402577746544,
-            "compressionM": 0.0663978946208954,
-            "normalLoadN": 3588.010677795246,
+            "angularSpeedRad": 0.00035655470126525206,
+            "angleRad": -0.00008334432379677598,
+            "compressionM": 0.0663976562023163,
+            "normalLoadN": 3588.0743191117235,
             "slipRatio": 0,
-            "slipAngleRad": 2.7104936992563054e-8,
-            "temperatureC": 24.592252817581773,
-            "wear": 9.937795169577753e-20,
+            "slipAngleRad": 3.922742677018672e-8,
+            "temperatureC": 24.592252817586655,
+            "wear": 1.0203502567945193e-17,
             "grounded": true
           },
           "rearLeft": {
-            "angularSpeedRad": -4.1838021212690745e-8,
-            "angleRad": 0.000015704402577746544,
-            "compressionM": 0.08572526693344118,
-            "normalLoadN": 4630.114695920128,
+            "angularSpeedRad": 0.00035655470126525206,
+            "angleRad": -0.00008334432379677598,
+            "compressionM": 0.08572660803794863,
+            "normalLoadN": 4630.206500181467,
             "slipRatio": 0,
-            "slipAngleRad": 3.298346827887871e-8,
-            "temperatureC": 24.592252817581766,
-            "wear": 7.920771525566476e-20,
+            "slipAngleRad": -6.670113470431534e-9,
+            "temperatureC": 24.592252817584587,
+            "wear": 5.9542929524232475e-18,
             "grounded": true
           },
           "rearRight": {
-            "angularSpeedRad": -4.1838021212690745e-8,
-            "angleRad": 0.000015704402577746544,
-            "compressionM": 0.08572532653808596,
-            "normalLoadN": 4630.118278543253,
+            "angularSpeedRad": 0.00035655470126525206,
+            "angleRad": -0.00008334432379677598,
+            "compressionM": 0.08572660803794863,
+            "normalLoadN": 4630.205923873713,
             "slipRatio": 0,
-            "slipAngleRad": 3.298346827887871e-8,
-            "temperatureC": 24.592252817581766,
-            "wear": 7.920771525566476e-20,
+            "slipAngleRad": -6.670113470431534e-9,
+            "temperatureC": 24.592252817584587,
+            "wear": 5.9542929524232475e-18,
             "grounded": true
           }
         },
@@ -1799,41 +1799,41 @@
           "cooldownS": 0,
           "reason": ""
         },
-        "distanceM": 0.000005698229628730201,
-        "peakSpeedMps": 0.00004498295550476485,
+        "distanceM": 0.0003040640283119981,
+        "peakSpeedMps": 0.0017745798595731218,
         "elapsedS": 0.9999999999999989,
         "rotation": {
-          "x": -0.0004089305002707988,
+          "x": -0.0004089298308826983,
           "y": -0.9990729689598083,
-          "z": -0.00974312610924244,
-          "w": 0.04193100705742836
+          "z": -0.009743303060531616,
+          "w": 0.041930995881557465
         },
-        "verticalSpeedMps": -0.0002762062733724203,
+        "verticalSpeedMps": -0.00027501585774040586,
         "angularVelocity": {
-          "x": -0.000183903583092615,
-          "y": 9.644755216697831e-9,
-          "z": 0.000015297173376893625
+          "x": -0.00019172430620528758,
+          "y": -4.89249387669588e-8,
+          "z": 0.000016031739505706355
         }
       },
       "firstControl": {
         "input": {
-          "throttle": 0.4538051529261056,
+          "throttle": 0.45381354457542833,
           "brake": 0,
-          "steer": -7.786628795982085e-8,
+          "steer": 0.0000016020070969864647,
           "performanceMode": true
         },
         "targetSpeedMps": 18.040813301028443,
         "curvaturePerM": 0.05016545105397445,
-        "laneErrorM": 0.000002728444149724396,
+        "laneErrorM": -0.000010152471412450126,
         "nearestGapM": null
       },
-      "finalProgressM": 134.05503419818046,
+      "finalProgressM": 134.7620150354354,
       "finalPosition": {
-        "x": -64.4627914428711,
-        "y": 6.944868087768555,
-        "z": -109.75511932373047
+        "x": -64.9842529296875,
+        "y": 6.986392498016357,
+        "z": -110.23253631591797
       },
-      "finalSpeedMps": 24.66715509864434,
+      "finalSpeedMps": 24.695298141178448,
       "impactCount": 0,
       "destroyed": false
     }

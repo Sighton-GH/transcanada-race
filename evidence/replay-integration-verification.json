@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "baseCommit": "d846b2033b3a5d5eb1b2cee89bff446381e8f1e5",
+  "worktreeClean": false,
+  "command": "npm run verify",
+  "exitCode": 0,
+  "testsPassed": 434,
+  "testFilesPassed": 44,
+  "typecheck": "PASS",
+  "lint": "PASS",
+  "build": "PASS",
+  "staticBudget": "PASS",
+  "registerStructure": "PASS",
+  "openRequirements": 76,
+  "openCriteria": 448,
+  "browserVerification": "pending exact source commit",
+  "releaseGateCertification": false,
+  "frozenInputs": "evidence/replay-integration-frozen-inputs.json",
+  "buildManifest": "evidence/replay-integration-build-manifest.json"
+}
