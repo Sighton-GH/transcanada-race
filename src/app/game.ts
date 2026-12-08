@@ -224,10 +224,10 @@ export class TransCanadaGame {
   this.mode='paused';this.ui.setMode('paused');this.pauseReason=reason??'Your journey is paused.';
   this.ui.pause(this.pauseReason,{canResume:!['restart-required','coverage-end','finished'].includes(this.campaign.status)&&!this.rendererNeedsRecovery,canRestore:this.recoveryAvailable(),canSave:this.canSave()});
  }
- private async resume(audioReady?:Promise<boolean>){
+ private async resume(audioReady?:Promise<boolean>,prepareRestored=false){
   if(['restart-required','coverage-end','finished'].includes(this.campaign.status)||this.rendererNeedsRecovery){this.ui.toast(this.rendererNeedsRecovery?'Return to the main menu to rebuild the graphics device.':'Restore an available recovery checkpoint before continuing.');return;}
   const soundReady=audioReady??this.unlockAudioGesture();
-  const generation=++this.lifecycle;this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);this.mode='driving';this.restoreReplayVisual();this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingCamera);this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup();if(generation!==this.lifecycle)return;this.ui.closeModal();this.mode='driving';this.ui.setMode('driving');this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true);setPaused(this.campaign,false);
+  const generation=++this.lifecycle;this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);this.mode='driving';this.restoreReplayVisual();this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingCamera);this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup(prepareRestored?this.physicalAgents.options:undefined);if(generation!==this.lifecycle)return;this.ui.closeModal();this.mode='driving';this.ui.setMode('driving');this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true);setPaused(this.campaign,false);
   const audible=await soundReady;if(generation!==this.lifecycle||this.mode!=='driving')await this.audio.pause();else if(!audible)this.ui.toast('Audio is unavailable. Driving continues; check your browser sound permission.');
  }
  driveTelemetry(){const vehicle=this.vehicle,campaign=this.campaign;return {definitionId:vehicle.definitionId,x:vehicle.position.x,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,lateralSpeedMps:vehicle.lateralSpeedMps,steeringAngleRad:vehicle.steeringAngleRad,groundedWheels:Object.values(vehicle.wheels).filter(wheel=>wheel.grounded).length,limiterTargetMps:vehicle.limiterTargetMps,limiterEnabled:vehicle.limiterEnabled,progressM:campaign.progressM,elapsedS:campaign.elapsedS,mode:this.mode,paused:campaign.paused};}
@@ -247,7 +247,7 @@ export class TransCanadaGame {
   this.physics.setVehicle(this.vehicle);this.renderer.setReplayFrame(null);this.renderer.setCar(getVehicleDefinition(this.vehicle.definitionId));this.recorder.clear();this.replay=null;this.replayPlaying=false;
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=consumedEnergyMj(this.vehicle);this.lastImpact=this.physics.impactCount;
   if(!checkpoint)this.ui.toast('This older save has no separate recovery checkpoint. It can resume, and the next valid checkpoint will add one.');
-  if(['restart-required','coverage-end','finished'].includes(this.campaign.status))this.pause('This save is at a stopped state. Restore its recovery checkpoint to continue.');else await this.resume(audioReady);
+  if(['restart-required','coverage-end','finished'].includes(this.campaign.status))this.pause('This save is at a stopped state. Restore its recovery checkpoint to continue.');else await this.resume(audioReady,true);
  }
  private async returnHome(){
   this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);await this.audio.pause();this.restoreReplayVisual();this.mode='menu';this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);

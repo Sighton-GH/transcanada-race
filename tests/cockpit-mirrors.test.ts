@@ -97,6 +97,7 @@ function rendererFixture() {
     sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0 }, hemi: { intensity: 0 }, aircraftLight: { intensity: 0 },
     support: new TransformNode('support', scene), supportBeam: MeshBuilder.CreateBox('support-beam', { size: .1 }, scene),
     npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },
+    preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
     frameQueue, preparationAbort: new AbortController(), warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,
     captureRequested: false, replayFrame: null, drawTrace: [], lastLightTime: -Infinity, lastScale: 1,
     seaTime: 0, weatherRain: 0, shadow: null, observer: { disconnect: vi.fn() }, drawFrame: draw, prewarmActors: vi.fn(async () => undefined),

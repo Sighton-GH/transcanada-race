@@ -38,6 +38,7 @@ function fixture() {
   new Mesh('source-terrain-fixture', scene); new Mesh('source-backed-road-fixture', scene);
   const playerUpdate = vi.fn(), playerSetWeather = vi.fn(), worldUpdate = vi.fn(), weatherUpdate = vi.fn(), draw = vi.fn();
   const preparationAbort = new AbortController();
+  const physicalStates = new Map<string, ReturnType<typeof createVehicleState>>();
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   Object.assign(renderer, {
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase',
@@ -47,7 +48,8 @@ function fixture() {
     weather: { update: weatherUpdate, dispose: vi.fn() }, sky,
     sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0 }, hemi: { intensity: 0 }, aircraftLight: { intensity: 0 },
     support: new TransformNode('support', scene), supportBeam: new Mesh('support-beam', scene),
-    npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },
+    npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates, worldActors: { ground: new Map(), helicopter: null },
+    preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
     frameQueue: queue, preparationAbort, warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,
     captureRequested: false, replayFrame: null, drawTrace: [], lastLightTime: -Infinity, lastScale: 1,
     seaTime: 0, weatherRain: 0, shadow: null, observer: { disconnect: vi.fn() },
@@ -57,7 +59,7 @@ function fixture() {
   const state = createVehicleState(VEHICLES[0]!);
   const campaign = createCampaign({ carId: state.definitionId, vehicleIds: VEHICLES.map(def => def.id), seed: 12 });
   campaign.paused = true;
-  const h = { renderer, engine, scene, camera, root, queue, gl, canvas, state, campaign, playerUpdate, playerSetWeather, worldUpdate, weatherUpdate, draw, preparationAbort,
+  const h = { renderer, engine, scene, camera, root, queue, gl, canvas, state, campaign, physicalStates, playerUpdate, playerSetWeather, worldUpdate, weatherUpdate, draw, preparationAbort,
     signal: (value: boolean) => { signaled = value; },
     uploadCount: () => playerUpdate.mock.calls.length + worldUpdate.mock.calls.length + weatherUpdate.mock.calls.length,
   };
@@ -142,6 +144,26 @@ describe('renderer admission covers cosmetic uploads', () => {
     h.gl.isContextLost.mockReturnValue(true);
     expect(() => h.renderer.render(16)).toThrow(/context lost/);
     expect(h.uploadCount()).toBe(0); expect(h.draw).not.toHaveBeenCalled(); expect(h.gl.deleteSync).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a restored rig through a frame without a physical body and reuses it on promotion', async () => {
+    const h = fixture(), rival = h.campaign.rivals[0]!;
+    rival.status = 'racing';
+    rival.vehicle.position = { ...h.state.position, z: h.state.position.z + 10 };
+    h.renderer.update(h.state, h.campaign, 1 / 60);
+    const ready = h.renderer.warmup({ promotionRadiusM: 100, maxActors: 1 });
+    await vi.runAllTimersAsync(); await ready;
+    const rig = h.scene.transformNodes.find(node => node.name === `${rival.carId}-rig`)!;
+    expect(rig.isEnabled()).toBe(true);
+    h.renderer.update(h.state, h.campaign, 1 / 60);
+    expect(h.renderer.render(16)).toBe(true);
+    expect(rig.isDisposed()).toBe(false);
+    expect(rig.isEnabled()).toBe(false);
+    h.physicalStates.set(rival.id, rival.vehicle);
+    h.renderer.update(h.state, h.campaign, 1 / 60);
+    expect(h.renderer.render(16)).toBe(true);
+    expect(rig.isEnabled()).toBe(true);
+    expect(h.scene.transformNodes.filter(node => node.name === rig.name)).toEqual([rig]);
   });
 
   it('uploads only at preparation draws and leaves changes received during the final warmup fence staged', async () => {

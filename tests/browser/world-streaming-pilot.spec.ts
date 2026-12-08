@@ -1,6 +1,20 @@
 import {expect,test} from '@playwright/test';
+import type {Page,TestInfo} from '@playwright/test';
 import type { TransCanadaGame } from '../../src/app/game';
 import { driveAlongProductionRoad, ready } from './drive-fixture';
+
+async function profilePilotReload(page:Page,info:TestInfo){
+ if(process.env.TCR_PILOT_PROFILE!=='1')return async()=>{};
+ const session=await page.context().newCDPSession(page);
+ await session.send('Profiler.enable');
+ await session.send('Profiler.start');
+ return async()=>{
+  try{
+   const {profile}=await session.send('Profiler.stop');
+   await info.attach('pilot-reload.cpuprofile',{body:JSON.stringify(profile),contentType:'application/json'});
+  }finally{await session.detach();}
+ };
+}
 
 test.afterEach(async({page},info)=>{
  if(info.status===info.expectedStatus)return;
@@ -19,6 +33,7 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
  });
  page.on('pageerror',error=>errors.push(error.message));
  const getPilot=()=>page.evaluate(()=>(window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>).streamingPilot);
+ const readyToDrive=()=>expect.poll(()=>page.evaluate(()=>(window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>).readyToDrive)).toBe(true);
  const snapshot=()=>page.evaluate(()=>window.__tcr.snapshot());
  await ready(page,'Minimum','/?diagnostics&stream-pilot');
  const start=await getPilot();
@@ -33,6 +48,7 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
  await page.getByRole('button',{name:/Start driving/}).click();
  await page.locator('#start-mode').selectOption('campaign');
  await page.getByRole('button',{name:/Begin the drive/}).click();
+ await readyToDrive();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().paused)).toBe(false);
  const initial=await snapshot();
  const trace=await driveAlongProductionRoad(page,{brakeAfterM:start!.seamM+20});
@@ -59,14 +75,43 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
  await page.getByRole('button',{name:'Save drive',exact:true}).click();
  await expect(page.getByRole('status')).toContainText(/saved/i);
  const saved=await snapshot();
+ await info.attach('pilot-save-summary',{body:JSON.stringify({
+  progressM:saved.campaign.validatedProgressM,
+  racers:saved.campaign.rivals.map(({id,carId,status,progressM,history})=>({id,carId,status,progressM,history})),
+ }),contentType:'application/json'});
  await page.reload();
- await page.getByRole('button',{name:/Continue journey/}).click();
- await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().paused)).toBe(false);
- const loaded=await snapshot();
- expect(loaded.campaign.runId).toBe(saved.campaign.runId);
- expect(loaded.campaign.rivals.map(r=>r.id)).toEqual(saved.campaign.rivals.map(r=>r.id));
- expect(loaded.campaign.validatedProgressM).toBeGreaterThanOrEqual(saved.campaign.validatedProgressM);
- expect(Math.abs(loaded.vehicle.distanceM-saved.vehicle.distanceM)).toBeLessThan(2);
- expect((await getPilot())!.currentTileId).toBe(start!.ids[1]);
- expect(errors).toEqual([]);
+ const continueJourney=page.getByRole('button',{name:/Continue journey/});
+ await expect(continueJourney).toBeEnabled();
+ const stopProfile=await profilePilotReload(page,info);
+ try{
+  await continueJourney.click();
+  await readyToDrive();
+  await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().paused)).toBe(false);
+  const loaded=await snapshot();
+  expect(loaded.campaign.runId).toBe(saved.campaign.runId);
+  expect(loaded.campaign.rivals.map(r=>r.id)).toEqual(saved.campaign.rivals.map(r=>r.id));
+  expect(saved.campaign.rivals.some(r=>r.history.length>0&&r.vehicle.distanceM>0)).toBe(true);
+  for(const [i,rival] of loaded.campaign.rivals.entries()){
+   const prior=saved.campaign.rivals[i]!;
+   expect(rival.history.slice(0,prior.history.length)).toEqual(prior.history);
+   expect(rival.vehicle.distanceM).toBeGreaterThanOrEqual(prior.vehicle.distanceM);
+   expect(rival.checkpointM).toBe(prior.checkpointM);
+  }
+  expect(loaded.campaign.checkpointM).toBe(saved.campaign.checkpointM);
+  expect(loaded.campaign.nextCheckpointM).toBe(saved.campaign.nextCheckpointM);
+  expect(loaded.campaign.validatedProgressM).toBeGreaterThanOrEqual(saved.campaign.validatedProgressM);
+  expect(Math.abs(loaded.vehicle.distanceM-saved.vehicle.distanceM)).toBeLessThan(2);
+  const savedPose=saved.vehicle.position,loadedPose=loaded.vehicle.position;
+  expect(Math.hypot(loadedPose.x-savedPose.x,loadedPose.y-savedPose.y,loadedPose.z-savedPose.z)).toBeLessThan(2);
+  expect((await getPilot())!.currentTileId).toBe(start!.ids[1]);
+  await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().elapsedS)).toBeGreaterThan(saved.campaign.elapsedS+.5);
+  const resumed=await page.evaluate(()=>({diagnostics:window.__tcr.diagnostics(),vehicle:window.__tcr.driveTelemetry()}));
+  expect(resumed.vehicle.paused).toBe(false);
+  expect(resumed.vehicle.groundedWheels).toBeGreaterThanOrEqual(3);
+  expect((resumed.diagnostics as ReturnType<TransCanadaGame['diagnostics']>).stalls).toBe(0);
+  await info.attach('pilot-resumed-state',{body:JSON.stringify(resumed),contentType:'application/json'});
+  expect(errors).toEqual([]);
+ }finally{
+  await stopProfile();
+ }
 });
