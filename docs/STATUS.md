@@ -13,6 +13,13 @@ profile to the correct federal source segments, including divergences at the
 terminal, before changing markings or allowing oncoming traffic. Neither the
 canonical route nor the 7,913.866 m playable extent changed.
 
+The [vertex comparison](../evidence/recovery-20261207/horseshoe-carriageway-comparison.json)
+puts all 708 packaged vertices closer to the provincial eastbound line than
+to its westbound counterpart. All 707 successive projections advance along
+the eastbound line. The largest horizontal offset is 7.21 m, at chainage
+753 m. This identifies the likely carriageway, not the lane under a specific
+wheel or the legal movement through a junction.
+
 ## First integrated 16-car browser check on main
 
 `main` advanced by fast-forward from `60276d9` to `0e915cd`. The latter passed

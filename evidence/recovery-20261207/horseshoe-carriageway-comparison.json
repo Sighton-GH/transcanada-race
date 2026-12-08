@@ -1,0 +1,20 @@
+{
+  "scope": "Horizontal comparison of packaged vertices, not verification of lawful movements.",
+  "routeSha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+  "inventorySourceSha256": "c96c619cfa7ea9df8c020ca27178419b2e53a090c125005c6f6a3519b494ca73",
+  "distanceCRS": "EPSG:3005 planar metres",
+  "sourceRecordIds": {
+    "Eastbound": 21424,
+    "Westbound": 21118
+  },
+  "vertices": 708,
+  "nearerEastbound": 708,
+  "strictlyIncreasingEastboundSteps": 707,
+  "maximumEastboundOffsetM": 7.212313324358567,
+  "worstAtCanonicalChainageM": 752.9666348644221,
+  "minimumWestMinusEastDistanceM": 7.049672086004833,
+  "permittedTurnsVerified": false,
+  "paintedMarkingsVerified": false,
+  "collisionReady": false,
+  "canonicalGeometryChanged": false
+}
