@@ -1,5 +1,6 @@
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
 import type { SurfaceMesh } from '../render/world';
+import { suspensionCompressionVelocity } from '../vehicles/suspension';
 import { applyCollision, getVehicleDefinition, GRAVITY, IDLE_INPUT, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT, WHEEL_IDS } from '../vehicles';
 import type { CollisionEvent, Vec3, VehicleEnvironment, VehicleInput, VehicleState, VehicleTelemetry, WheelContact, WheelId } from '../vehicles';
 
@@ -8,6 +9,7 @@ const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + 
 const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const scale = (a: Vec3, n: number): Vec3 => ({ x: a.x * n, y: a.y * n, z: a.z * n });
 const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 const length = (v: Vec3) => Math.hypot(v.x, v.y, v.z);
 const normalized = (v: Vec3): Vec3 => scale(v, 1 / Math.max(1e-9, length(v)));
 function rotate(q: Rotation, v: Vec3): Vec3 {
@@ -202,7 +204,6 @@ export class PhysicsWorld {
     const p = body.translation(), q = body.rotation(), inv = inverse(q);
     const up = rotate(q, { x: 0, y: 1, z: 0 });
     const forward = rotate(q, { x: 0, y: 0, z: 1 });
-    const right = rotate(q, { x: 1, y: 0, z: 0 });
     const velocity = body.linvel(), localVelocity = rotate(inv, velocity);
     const localAngular = rotate(inv, body.angvel());
     const wheelContacts: Partial<Record<WheelId, WheelContact>> = {};
@@ -231,7 +232,9 @@ export class PhysicsWorld {
         const wheelVelocity = body.velocityAtPoint(mountWorld);
         const groundBody = hit.collider.parent();
         const groundVelocity = groundBody ? groundBody.velocityAtPoint(point) : { x: 0, y: 0, z: 0 };
-        wheelContacts[id] = { grounded: true, compressionM: compression, compressionVelocityMps: -dot(sub(wheelVelocity, groundVelocity), up) };
+        wheelContacts[id] = { grounded: true, compressionM: compression,
+          compressionVelocityMps: suspensionCompressionVelocity(up, hit.normal, hit.timeOfImpact, wheelVelocity, groundVelocity, body.angvel()) };
+
         hits.set(id, { point, normal: hit.normal });
       } else wheelContacts[id] = { grounded: false, compressionM: 0, compressionVelocityMps: 0 };
     }
@@ -244,7 +247,12 @@ export class PhysicsWorld {
     for (const wheel of telemetry.wheelForces) {
       const hit = hits.get(wheel.id);
       if (!hit || !wheel.grounded) continue;
-      const tangentForward = tangent(forward, hit.normal), tangentRight = tangent(right, hit.normal);
+      // Independently projecting the two chassis axes makes a non-orthogonal
+      // frame on compound slopes, magnifying the already bounded tyre force.
+      // normal × forward preserves right-handed road directions and its norm.
+      // Supported contacts have normal·up > .2; because forward is perpendicular
+      // to up, its projected length is also > .2 (never near-degenerate here).
+      const tangentForward = tangent(forward, hit.normal), tangentRight = normalized(cross(hit.normal, tangentForward));
       const force = add(add(scale(tangentForward, wheel.forceLocalN.z), scale(tangentRight, wheel.forceLocalN.x)), scale(up, wheel.forceLocalN.y));
       body.addForceAtPoint(force, hit.point, true);
       lateralYawTorque += wheel.positionLocalM.z * wheel.forceLocalN.x;

@@ -1,0 +1,290 @@
+import { getVehicleDefinition } from './definitions';
+import { redlineTorqueFactor, torqueRatioAtRpm } from './powertrain';
+import { stepService } from './service';
+import { sanitizeTuning } from './tuning';
+import { WHEEL_IDS, type VehicleEnvironment, type VehicleInput, type VehicleState, type VehicleTelemetry, type WheelForce } from './types';
+
+export const VEHICLE_FIXED_DT = 1 / 120;
+export const GRAVITY = 9.80665;
+const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x));
+const finite = (x: number | undefined, fallback: number) => typeof x === 'number' && Number.isFinite(x) ? x : fallback;
+const moveTowards = (from: number, to: number, amount: number) => from + clamp(to - from, -amount, amount);
+export const IDLE_INPUT: Readonly<VehicleInput> = Object.freeze({ throttle: 0, brake: 0, steer: 0 });
+
+/**
+ * Deterministic combined-slip bicycle force model, with four contact/suspension outputs.
+ * Internal integration is for distant agents and closed-track fixtures. The near player
+ * uses integrateMotion:false with measured Rapier motion; never set a chassis transform
+ * from the internally integrated position during normal driving.
+ */
+export function stepVehicle(state: VehicleState, input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT): VehicleTelemetry {
+  if (!Number.isFinite(dt) || dt <= 0 || dt > 1 / 30) throw new Error('Vehicle step must be positive and no larger than 1/30 second; runtime uses 1/120.');
+  const def = getVehicleDefinition(state.definitionId);
+  if (environment.externalMotion) {
+    const motion = environment.externalMotion;
+    if (![motion.position.x, motion.position.y, motion.position.z, motion.heading, motion.speedMps, motion.lateralSpeedMps, motion.yawRate].every(Number.isFinite)) throw new Error('Nonfinite external vehicle motion');
+    state.position = { ...motion.position }; state.heading = motion.heading;
+    state.speedMps = motion.speedMps; state.lateralSpeedMps = motion.lateralSpeedMps; state.yawRate = motion.yawRate;
+  }
+  const tuning = sanitizeTuning(state.tuning);
+  state.tuning = tuning;
+  const speed = state.speedMps;
+  const absSpeed = Math.abs(speed);
+  const ambient = clamp(finite(environment.ambientTemperatureC, 18), -50, 55);
+  const rho = clamp(finite(environment.airDensity, 1.225), 0.5, 1.5);
+  const roadGrip = clamp(finite(environment.grip, 1), 0.08, 1.4);
+  const grade = clamp(finite(environment.gradeRad, 0), -Math.PI / 3, Math.PI / 3);
+  let throttle = clamp(finite(input.throttle, 0), 0, 1);
+  let brake = clamp(finite(input.brake, 0), 0, 1);
+  state.shiftCooldownS = Math.max(0, state.shiftCooldownS - dt);
+  state.nitroCooldownS = Math.max(0, state.nitroCooldownS - dt);
+  state.elapsedS += dt;
+  if (input.cruiseToggle) {
+    state.cruiseActive = !state.cruiseActive && !state.destroyed && speed > 2 && brake === 0;
+    state.cruiseIntegral = 0;
+    if (state.cruiseActive) state.cruiseTargetMps = Math.max(2, speed);
+  }
+  if (brake > 0.02 || input.handbrake || state.destroyed || Math.abs(state.lateralSpeedMps) > 8) {
+    state.cruiseActive = false; state.cruiseIntegral = 0;
+  }
+  if (state.cruiseActive) {
+    const target = state.limiterEnabled ? Math.min(state.cruiseTargetMps, state.limiterTargetMps) : state.cruiseTargetMps;
+    const error = target - speed;
+    state.cruiseIntegral = clamp(state.cruiseIntegral + error * dt, -4, 4);
+    const control = 0.16 * error + 0.08 * state.cruiseIntegral;
+    throttle = Math.max(throttle, clamp(control, 0, 1));
+    brake = Math.max(brake, clamp(-control * 0.5, 0, 0.6));
+  }
+  if (state.limiterEnabled) {
+    state.limiterTargetMps = clamp(finite(state.limiterTargetMps, 120 / 3.6), 0, def.boostedEnvelopeMps);
+    throttle *= clamp((state.limiterTargetMps - speed) / 2.0, 0, 1);
+    // Bounded braking handles downhill overspeed; it never edits velocity directly.
+    brake = Math.max(brake, clamp((speed - state.limiterTargetMps) * 0.12, 0, 0.7));
+  }
+  if (state.destroyed) { throttle = 0; brake = Math.max(brake, 0.3); state.nitroActive = false; }
+  if (brake > 0.05) throttle = 0;
+  const availableFuel = def.propulsion === 'electric' || state.fuelL > 0;
+  const availableElectricity = def.propulsion !== 'electric' || state.batteryKwh > 0;
+  if (!availableFuel || !availableElectricity) { throttle = 0; state.cruiseActive = false; }
+
+  const steerFactor = state.assists.steering ? 1 / (1 + (absSpeed / 25) ** 1.4) : 1;
+  const desiredSteer = clamp(finite(input.steer, 0), -1, 1) * def.maxSteerRad * steerFactor;
+  state.steeringAngleRad = moveTowards(state.steeringAngleRad, desiredSteer, dt * (state.assists.steering ? 1.15 : 2.4));
+  const gearRatio = () => (def.gearRatios[state.gear - 1] ?? def.gearRatios[0] ?? 1) * def.finalDrive * tuning.finalDrive;
+  const coupledRpm = () => absSpeed / def.wheelRadiusM * gearRatio() * 60 / (2 * Math.PI);
+  const directDriveHybrid = def.propulsion === 'hybrid' && def.gearRatios.length === 1;
+  const clutchLaunchRpm = throttle > 0 && absSpeed < 12 && def.propulsion !== 'electric' ? def.redlineRpm * 0.38 * throttle : 0;
+  let rpm = Math.max(def.idleRpm, coupledRpm(), clutchLaunchRpm);
+  const shift = (change: number) => {
+    const next = clamp(state.gear + change, 1, def.gearRatios.length);
+    if (next !== state.gear && state.shiftCooldownS === 0) { state.gear = next; state.shiftCooldownS = 0.12; }
+  };
+  if (state.assists.automaticGearbox) {
+    if (rpm > def.redlineRpm * 0.92) shift(1);
+    else if (rpm < def.redlineRpm * 0.3 && state.gear > 1) shift(-1);
+  } else {
+    if (input.shiftUp) shift(1);
+    if (input.shiftDown && state.gear > 1) {
+      const lowerRatio = def.gearRatios[state.gear - 2] ?? 1;
+      const wouldRpm = absSpeed / def.wheelRadiusM * lowerRatio * def.finalDrive * tuning.finalDrive * 60 / (2 * Math.PI);
+      if (wouldRpm < def.redlineRpm * 1.02) shift(-1);
+    }
+  }
+  rpm = Math.max(def.idleRpm, coupledRpm(), clutchLaunchRpm);
+  state.engineRpm = rpm;
+  state.turboSpool += (throttle - state.turboSpool) * (1 - Math.exp(-dt / (throttle > state.turboSpool ? 0.3 : 0.16)));
+  const nitroPermitted = Boolean(input.nitro && throttle > 0.1 && brake < 0.05 && (state.nitroActive ? state.nitro > 0 : state.nitro >= 10) && state.nitroCooldownS === 0 && !state.destroyed && state.temperatureC < 135);
+  state.nitroActive = nitroPermitted;
+  if (nitroPermitted) {
+    state.nitro = Math.max(0, state.nitro - dt * 8);
+    if (state.nitro <= 0) state.nitroCooldownS = 4;
+  } else if (state.nitroCooldownS === 0) state.nitro = Math.min(100, state.nitro + dt * 4);
+  const envelope = nitroPermitted ? def.boostedEnvelopeMps : def.stockTopSpeedMps;
+  const speedGovernor = clamp((envelope - speed) / 3, 0, 1);
+  const boostFactor = nitroPermitted ? 1.7 : 1;
+  const performanceFactor = input.performanceMode ? 1 : 0.9;
+  const thermalFactor = clamp(1 - Math.max(0, state.temperatureC - 110) / 65, 0.22, 1);
+  const damageFactor = 1 - 0.8 * state.damage.powertrain;
+  const batteryFactor = def.propulsion === 'electric' ? clamp(state.batteryKwh / Math.max(0.001, def.batteryCapacityKwh * 0.025), 0, 1) : 1;
+  const hybridFactor = def.propulsion === 'hybrid' && state.batteryKwh <= 0 ? 0.76 : 1;
+  const powerBudget = def.peakPowerW * tuning.power * performanceFactor * boostFactor * thermalFactor * damageFactor * batteryFactor * hybridFactor;
+  const driveEfficiency = def.propulsion === 'electric' ? 0.95 : 0.91;
+  const torqueShape = torqueRatioAtRpm(def, rpm);
+  const turboFactor = def.turbocharged ? 0.72 + 0.28 * state.turboSpool : 1;
+  const engineTorque = def.peakTorqueNm * torqueShape * turboFactor * tuning.power * performanceFactor * boostFactor * thermalFactor * damageFactor * hybridFactor;
+  let availableDriveForce = Math.min(engineTorque * gearRatio() * driveEfficiency / def.wheelRadiusM, powerBudget * driveEfficiency / Math.max(1, absSpeed));
+  if (directDriveHybrid && state.batteryKwh > 0) {
+    // Direct-drive electric launch fills the low-speed engine torque gap; power still bounded.
+    availableDriveForce = Math.min(Math.max(availableDriveForce, 16000 * clamp(1 - absSpeed / 50, 0, 1)), powerBudget * driveEfficiency / Math.max(1, absSpeed));
+  }
+  availableDriveForce *= redlineTorqueFactor(def, rpm);
+  if (state.shiftCooldownS > 0) availableDriveForce *= 0.2;
+  let requestedDrive = throttle * availableDriveForce * speedGovernor;
+
+  const airSpeed = speed - finite(environment.windForwardMps, 0);
+  const dragArea = def.dragAreaM2 * (0.85 + 0.15 * tuning.aero) * (1 + state.damage.aero * 0.5);
+  const drag = 0.5 * rho * dragArea * airSpeed * Math.abs(airSpeed);
+  const downforce = 0.5 * rho * def.downforceAreaM2 * tuning.aero * airSpeed * airSpeed * (1 - 0.65 * state.damage.aero);
+  const weight = def.massKg * GRAVITY * Math.cos(grade);
+  const transfer = def.massKg * state.accelerationMps2 * def.cogHeightM / def.wheelbaseM;
+  const frontNormal = clamp((weight + downforce) * def.frontWeightFraction - transfer, weight * 0.04, weight + downforce);
+  const rearNormal = Math.max(0, weight + downforce - frontNormal);
+  const lateralTransfer = clamp(def.massKg * state.lateralAccelerationMps2 * def.cogHeightM / def.trackM, -weight * 0.7, weight * 0.7);
+  const springK = def.springRateNPerM * tuning.suspension;
+  const normalLoads = WHEEL_IDS.map(id => {
+    const front = id.startsWith('front'); const left = id.endsWith('Left');
+    const estimate = Math.max(0, (front ? frontNormal : rearNormal) / 2 + (left ? 1 : -1) * lateralTransfer * 0.25);
+    const contact = environment.wheelContacts?.[id];
+    const grounded = contact?.grounded ?? (environment.grounded !== false);
+    const compression = contact ? clamp(contact.compressionM, 0, def.suspensionTravelM) : clamp(estimate / springK, 0, def.suspensionTravelM);
+    const load = grounded ? (contact ? clamp(compression * springK + contact.compressionVelocityMps * def.dampingNsPerM, 0, weight * 1.5) : estimate) : 0;
+    const wheel = state.wheels[id]; wheel.grounded = grounded; wheel.compressionM = compression; wheel.normalLoadN = load;
+    return load;
+  });
+  // Estimated anti-roll bars transfer support within an axle without creating net lift.
+  for (const [leftIndex, rightIndex] of [[0, 1], [2, 3]]) {
+    const leftWheel = state.wheels[WHEEL_IDS[leftIndex]!], rightWheel = state.wheels[WHEEL_IDS[rightIndex]!];
+    if (leftWheel.grounded && rightWheel.grounded) {
+      const transferN = (leftWheel.compressionM - rightWheel.compressionM) * springK * 0.22;
+      const bounded = clamp(transferN, -(normalLoads[leftIndex] ?? 0), normalLoads[rightIndex] ?? 0);
+      normalLoads[leftIndex] = (normalLoads[leftIndex] ?? 0) + bounded;
+      normalLoads[rightIndex] = (normalLoads[rightIndex] ?? 0) - bounded;
+    }
+  }
+  for (let index = 0; index < WHEEL_IDS.length; index++) state.wheels[WHEEL_IDS[index]!].normalLoadN = normalLoads[index] ?? 0;
+  const frontLoad = (normalLoads[0] ?? 0) + (normalLoads[1] ?? 0);
+  const rearLoad = (normalLoads[2] ?? 0) + (normalLoads[3] ?? 0);
+  const totalLoad = frontLoad + rearLoad;
+  const tyreWear = WHEEL_IDS.reduce((sum, id) => sum + state.wheels[id].wear, 0) / 4;
+  const compoundGrip = tuning.tyreCompound === 'sport' ? (roadGrip < 0.8 ? 0.94 : 1) : tuning.tyreCompound === 'all-weather' ? (roadGrip < 0.8 ? 1.12 : 0.91) : 0.94;
+  const wheelDamage = WHEEL_IDS.reduce((sum, id) => sum + state.damage.wheels[id], 0) / 4;
+  const tyreGrip = def.tyreGrip * roadGrip * compoundGrip * (1 - tyreWear * 0.3) * (1 - wheelDamage * 0.55);
+  const a = def.wheelbaseM * (1 - def.frontWeightFraction);
+  const b = def.wheelbaseM * def.frontWeightFraction;
+  const direction = speed < 0 ? -1 : 1;
+  const safeSpeed = Math.max(3, absSpeed);
+  const frontSlip = state.steeringAngleRad * direction - Math.atan2(state.lateralSpeedMps + a * state.yawRate, safeSpeed);
+  const rearSlip = -Math.atan2(state.lateralSpeedMps - b * state.yawRate, safeSpeed);
+  const stiffness = def.corneringStiffnessNPerRad * (1 - state.damage.suspension * 0.6);
+  const frontStiffness = stiffness * 2 * frontLoad / Math.max(1, totalLoad);
+  const rearStiffness = stiffness * 2 * rearLoad / Math.max(1, totalLoad);
+  const lowSpeedFactor = clamp(absSpeed / 4, 0, 1);
+  const frontMax = tyreGrip * frontLoad;
+  const rearMax = tyreGrip * rearLoad * (input.handbrake ? 0.5 : 1);
+  const drivenLoad = def.drivetrain === 'awd' ? totalLoad : rearLoad;
+  const driveGrip = tyreGrip * drivenLoad;
+  const wheelSpin = requestedDrive > driveGrip * 1.03;
+  if (state.assists.traction) {
+    // Reserve the lateral demand on each supported axle before requesting drive.
+    const frontLateralDemand = clamp(frontStiffness * frontSlip * lowSpeedFactor, -frontMax, frontMax);
+    const rearLateralDemand = clamp(rearStiffness * rearSlip * lowSpeedFactor, -rearMax, rearMax);
+    const frontDriveBudget = Math.sqrt(Math.max(0, frontMax ** 2 - frontLateralDemand ** 2));
+    const rearDriveBudget = Math.sqrt(Math.max(0, rearMax ** 2 - rearLateralDemand ** 2));
+    const combinedDriveBudget = def.drivetrain === 'awd' ? Math.min(
+      frontLoad > 0 ? frontDriveBudget * totalLoad / frontLoad : Infinity,
+      rearLoad > 0 ? rearDriveBudget * totalLoad / rearLoad : Infinity,
+    ) : rearDriveBudget;
+    requestedDrive = Math.min(requestedDrive, driveGrip, combinedDriveBudget);
+  } else if (wheelSpin) requestedDrive = Math.min(requestedDrive, driveGrip * 0.78);
+  const brakeFade = clamp(1 - Math.max(0, state.brakeTemperatureC - 700) / 900, 0.4, 1);
+  const demandedBrake = brake * def.maxBrakeForceN * brakeFade * (1 - state.damage.brakes * 0.7) + (input.handbrake ? def.maxBrakeForceN * 0.3 : 0);
+  const brakeLock = demandedBrake > tyreGrip * totalLoad && !state.assists.abs;
+  const brakingForce = Math.min(demandedBrake, tyreGrip * totalLoad * (brakeLock ? 0.72 : 1));
+  const rolling = 0.012 * totalLoad * Math.tanh(speed / 0.4) * (1 + state.damage.suspension);
+  // Static brake hold and stop crossing are resolved as forces, including grades.
+  const brakeSigned = clamp(requestedDrive - drag - rolling - def.massKg * GRAVITY * Math.sin(grade) + def.massKg * speed / dt, -brakingForce, brakingForce);
+  const engineBraking = def.propulsion !== 'electric' && throttle < 0.02 && absSpeed > 1 ? Math.min(1600, 0.02 * def.peakPowerW / Math.max(8, absSpeed)) * Math.sign(speed) : 0;
+  const axleFx = {
+    front: (def.drivetrain === 'awd' ? requestedDrive * frontLoad / Math.max(1, totalLoad) : 0) - brakeSigned * tuning.brakeBias,
+    rear: requestedDrive * (def.drivetrain === 'awd' ? rearLoad / Math.max(1, totalLoad) : 1) - brakeSigned * (1 - tuning.brakeBias) - engineBraking,
+  };
+  const requestedAxleTotal = axleFx.front + axleFx.rear;
+  axleFx.front = clamp(axleFx.front, -frontMax, frontMax);
+  axleFx.rear = clamp(axleFx.rear, -rearMax, rearMax);
+  const axleClipping = requestedAxleTotal - axleFx.front - axleFx.rear;
+  const frontLateralBudget = Math.sqrt(Math.max(0, frontMax ** 2 - Math.min(frontMax, Math.abs(axleFx.front)) ** 2));
+  const rearLateralBudget = Math.sqrt(Math.max(0, rearMax ** 2 - Math.min(rearMax, Math.abs(axleFx.rear)) ** 2));
+  const frontLat = clamp(frontStiffness * frontSlip, -frontLateralBudget, frontLateralBudget) * lowSpeedFactor;
+  const rearLat = clamp(rearStiffness * rearSlip, -rearLateralBudget, rearLateralBudget) * lowSpeedFactor;
+  const lateralForce = frontLat + rearLat;
+  const idealYawRate = speed / def.wheelbaseM * Math.tan(state.steeringAngleRad);
+  const yawInertia = def.massKg * (def.lengthM ** 2 + def.widthM ** 2) / 12;
+  const stabilityTorque = state.assists.stability ? clamp((idealYawRate - state.yawRate) * yawInertia * 1.0 - state.lateralSpeedMps * 100, -totalLoad * 0.12, totalLoad * 0.12) : 0;
+  const yawTorque = frontLat * a - rearLat * b + stabilityTorque;
+  const longitudinalForce = requestedDrive - brakeSigned - engineBraking - axleClipping - drag - rolling - def.massKg * GRAVITY * Math.sin(grade);
+  const ax = longitudinalForce / def.massKg;
+  const ay = lateralForce / def.massKg;
+  state.accelerationMps2 = ax; state.lateralAccelerationMps2 = ay;
+
+  if (environment.integrateMotion !== false) {
+    const oldSpeed = state.speedMps;
+    state.speedMps += (ax + state.lateralSpeedMps * state.yawRate) * dt;
+    if (brake > 0 && Math.abs(oldSpeed) < 0.25 && Math.abs(Math.sin(grade)) < 0.01 && throttle === 0) state.speedMps = 0;
+    if (oldSpeed > 0 && state.speedMps < 0 && brake > 0 && Math.abs(Math.sin(grade)) < 0.01) state.speedMps = 0;
+    if (absSpeed < 4) {
+      state.yawRate += (idealYawRate - state.yawRate) * (1 - Math.exp(-dt * 9));
+      state.lateralSpeedMps *= Math.exp(-dt * 8);
+    } else {
+      state.yawRate += yawTorque / yawInertia * dt;
+      state.lateralSpeedMps += (ay - speed * state.yawRate) * dt;
+    }
+    state.heading += state.yawRate * dt;
+    const sin = Math.sin(state.heading); const cos = Math.cos(state.heading);
+    // speedMps is measured along the vehicle/road, not its horizontal map
+    // projection. Using the full speed in X/Z as well as its uphill component
+    // in Y creates extra distance and gradually buries far simulated vehicles.
+    const horizontalSpeed = state.speedMps * Math.cos(grade);
+    state.position.x += (sin * horizontalSpeed + cos * state.lateralSpeedMps) * dt;
+    state.position.z += (cos * horizontalSpeed - sin * state.lateralSpeedMps) * dt;
+    state.position.y += state.speedMps * Math.sin(grade) * dt;
+  }
+  const distance = Math.hypot(speed, state.lateralSpeedMps) * dt;
+  state.distanceM += distance; state.peakSpeedMps = Math.max(state.peakSpeedMps, absSpeed);
+  const wheelForces: WheelForce[] = WHEEL_IDS.map((id, index) => {
+    const front = id.startsWith('front'); const left = id.endsWith('Left'); const w = state.wheels[id];
+    const driven = def.drivetrain === 'awd' || !front;
+    w.slipRatio = driven && wheelSpin ? (state.assists.traction ? 0.08 : 0.35) : brakeLock ? -0.95 : 0;
+    w.slipAngleRad = front ? frontSlip : rearSlip;
+    w.angularSpeedRad = speed / def.wheelRadiusM * (1 + w.slipRatio);
+    w.angleRad = (w.angleRad + w.angularSpeedRad * dt) % (Math.PI * 2);
+    const tyreWork = Math.abs(w.slipAngleRad) * absSpeed * 0.8 + Math.abs(w.slipRatio) * absSpeed * 0.3;
+    w.temperatureC += (tyreWork - (w.temperatureC - ambient) * 0.06) * dt;
+    w.wear = clamp(w.wear + tyreWork * dt * 0.000002, 0, 1);
+    return { id, grounded: w.grounded,
+      positionLocalM: { x: (left ? -1 : 1) * def.trackM / 2, y: -def.cogHeightM, z: front ? a : -b },
+      forceLocalN: {
+        x: (front ? frontLat : rearLat) * ((normalLoads[index] ?? 0) / Math.max(1, front ? frontLoad : rearLoad)),
+        y: normalLoads[index] ?? 0,
+        z: (front ? axleFx.front : axleFx.rear) * ((normalLoads[index] ?? 0) / Math.max(1, front ? frontLoad : rearLoad)) - rolling * ((normalLoads[index] ?? 0) / Math.max(1, totalLoad)),
+      },
+    };
+  });
+  // Energy is drawn from actual tractive work plus bounded idle/accessory and launch losses.
+  const shaftPower = Math.min(powerBudget, Math.max(0, requestedDrive * absSpeed / driveEfficiency) + throttle * Math.min(18000, powerBudget * 0.02));
+  let regenPower = 0;
+  if (def.batteryCapacityKwh > 0 && brakingForce > 0 && absSpeed > 1 && state.batteryKwh < def.batteryCapacityKwh && !state.destroyed) {
+    regenPower = Math.min(brakingForce * absSpeed * 0.58, def.propulsion === 'electric' ? 250000 : 120000);
+  }
+  const hybridShare = def.propulsion === 'hybrid' && state.batteryKwh > 0 ? 0.23 : 0;
+  const electricPower = def.propulsion === 'electric' ? shaftPower / 0.93 + 800 : shaftPower * hybridShare / 0.9;
+  const electricDraw = Math.min(state.batteryKwh, electricPower * dt / 3600000);
+  const recovered = Math.min(def.batteryCapacityKwh - state.batteryKwh + electricDraw, regenPower * dt / 3600000);
+  state.batteryKwh = clamp(state.batteryKwh - electricDraw + recovered, 0, def.batteryCapacityKwh);
+  state.energyUsedKwh += electricDraw; state.energyRegeneratedKwh += recovered;
+  let fuelDraw = 0;
+  if (def.fuelCapacityL > 0 && !state.destroyed && state.fuelL > 0) {
+    const fuelPower = shaftPower * (1 - hybridShare) / 0.32;
+    fuelDraw = Math.min(state.fuelL, (fuelPower / 34000000 + 0.00035) * dt);
+    state.fuelL -= fuelDraw; state.fuelUsedL += fuelDraw;
+  }
+  const heatPower = shaftPower * (def.propulsion === 'electric' ? 0.08 : 0.22) + (nitroPermitted ? 65000 : 0);
+  const cooling = (state.temperatureC - ambient) * (500 + absSpeed * 35) * (1 - 0.8 * state.damage.cooling);
+  state.temperatureC = Math.max(ambient, state.temperatureC + (heatPower - cooling) / 140000 * dt);
+  state.brakeTemperatureC = Math.max(ambient, state.brakeTemperatureC + ((brakingForce * absSpeed - regenPower) * 0.85 - (state.brakeTemperatureC - ambient) * (90 + absSpeed * 8)) / 40000 * dt);
+  if (state.temperatureC > 145) state.damage.powertrain = clamp(state.damage.powertrain + dt * 0.003, 0, 1);
+  if (state.damage.powertrain >= 0.98) state.destroyed = true;
+  stepService(state, environment, dt);
+  return { longitudinalForceN: longitudinalForce, lateralForceN: lateralForce, yawTorqueNm: yawTorque,
+    driveForceN: requestedDrive, brakeForceN: Math.abs(brakeSigned), dragForceN: drag, downforceN: downforce,
+    rollingForceN: rolling, powerW: shaftPower, regenPowerW: regenPower, throttle, brake, tyreGrip, wheelForces };
+}

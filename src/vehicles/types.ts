@@ -5,6 +5,17 @@ export type Vec3 = { x: number; y: number; z: number };
 export type WheelId = 'frontLeft' | 'frontRight' | 'rearLeft' | 'rearRight';
 export const WHEEL_IDS: readonly WheelId[] = ['frontLeft', 'frontRight', 'rearLeft', 'rearRight'];
 export type EvidenceKind = 'manufacturer-claim' | 'manufacturer-measured' | 'estimate' | 'unverified';
+export type AccelerationTiming = 'standing-start' | 'one-foot-rollout' | 'undisclosed';
+export interface ReferenceTestProtocol {
+  timing: AccelerationTiming;
+  tyres: string | null;
+  surface: string | null;
+  fuel: string;
+  verification: string;
+  source: string;
+  limitations: string;
+}
+export interface TorqueCurvePoint { normalizedRpm: number; torqueRatio: number }
 export interface ReferenceEvidence {
   trim: string;
   year: number;
@@ -19,6 +30,14 @@ export interface ReferenceEvidence {
   acceleration100Seconds: number | null;
   acceleration200Seconds: number | null;
   accelerationKind: EvidenceKind;
+  acceleration300Seconds?: number;
+  legalityBasis?: 'manufacturer-homologation' | 'manufacturer-road-use-offer' | 'government-restricted-import';
+  productionStatus?: 'customer-production';
+  productionEvidence?: string;
+  dossierPath?: string;
+  accelerationProtocol?: ReferenceTestProtocol;
+  topSpeedBasis?: 'customer-limiter' | 'manufacturer-stock-claim' | 'estimate';
+  braking100To0M?: number;
   notes: string;
 }
 export interface VehicleDefinition {
@@ -44,6 +63,7 @@ export interface VehicleDefinition {
   redlineRpm: number;
   gearRatios: readonly number[];
   finalDrive: number;
+  torqueCurve?: readonly TorqueCurvePoint[];
   dragAreaM2: number;
   downforceAreaM2: number;
   fuelCapacityL: number;
@@ -54,6 +74,7 @@ export interface VehicleDefinition {
   dampingNsPerM: number;
   suspensionTravelM: number;
   tyreGrip: number;
+  /** Estimated nominal stiffness of one axle at half the supported vehicle load. */
   corneringStiffnessNPerRad: number;
   maxBrakeForceN: number;
   maxSteerRad: number;

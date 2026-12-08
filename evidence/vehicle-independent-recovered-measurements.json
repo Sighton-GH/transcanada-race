@@ -1,0 +1,561 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08T01:26:51.699Z",
+  "repositoryHead": "9ba3b53804befbb612e9f03bcc3d546afbd4acce",
+  "recoveryRun": true,
+  "scope": "New execution of reconstructed independent cases. Source digests identify the working tree; no lost evidence hashes or release gate PASS are claimed.",
+  "sourceSha256": {
+    "src/app/physics-world.ts": "5726ece2e9c9d020ec38c160c8c417d6705d3bcf5c6b6a7809f091ce02a5063e",
+    "src/vehicles/dynamics.ts": "aead9cd86bb9690abe6c49839eb6d3d546dad34fd26190659a9eea834f54f9eb",
+    "src/vehicles/powertrain.ts": "ecc6816ca34d4c63786dfe1657b034bdcacb4269c45d6a7754d3d190003d2a8d",
+    "src/vehicles/suspension.ts": "7c5cbd080f281a10d1c1268ab603c9c2a2677960bfa05d5a9833d478f5b60f3e",
+    "src/vehicles/definitions.ts": "e230ee1f9e94e9174e8a6769d67c787397f03409986951a60f8e262b1721816f",
+    "tests/vehicle-independent-audit.test.ts": "0684bf90da08bf274669f3fb0bc93e0ce92a800e24a64f7999224c6ab5319aaf"
+  },
+  "observations": {
+    "derivative": [
+      {
+        "tilt": 0.02,
+        "sense": -1,
+        "actual": -6.729876402489348,
+        "oracle": -6.729876402322699,
+        "absoluteErrorMps": 1.666489168883345e-10
+      },
+      {
+        "tilt": 0.02,
+        "sense": 1,
+        "actual": -4.426032719930253,
+        "oracle": -4.426032719689887,
+        "absoluteErrorMps": 2.403659493666055e-10
+      },
+      {
+        "tilt": 0.4,
+        "sense": -1,
+        "actual": -17.081479560218803,
+        "oracle": -17.081479559866164,
+        "absoluteErrorMps": 3.526388070440589e-10
+      },
+      {
+        "tilt": 0.4,
+        "sense": 1,
+        "actual": -14.859779592316848,
+        "oracle": -14.859779591841482,
+        "absoluteErrorMps": 4.753655247213828e-10
+      },
+      {
+        "tilt": 1.2,
+        "sense": -1,
+        "actual": -65.97208248370984,
+        "oracle": -65.97208248168563,
+        "absoluteErrorMps": 2.0242083564880886e-9
+      },
+      {
+        "tilt": 1.2,
+        "sense": 1,
+        "actual": -64.01104346053823,
+        "oracle": -64.0110434586283,
+        "absoluteErrorMps": 1.9099388737231493e-9
+      }
+    ],
+    "movingPlatform": [
+      {
+        "wheel": "frontLeft",
+        "forceN": 6688.209877014161,
+        "springForceN": 6688.209877014161
+      },
+      {
+        "wheel": "frontRight",
+        "forceN": 6688.209877014161,
+        "springForceN": 6688.209877014161
+      },
+      {
+        "wheel": "rearLeft",
+        "forceN": 8041.524991989137,
+        "springForceN": 8041.524991989137
+      },
+      {
+        "wheel": "rearRight",
+        "forceN": 8041.524991989137,
+        "springForceN": 8041.524991989137
+      }
+    ],
+    "contactPlane": [
+      {
+        "angle": 0.2,
+        "lateralVelocity": -0.5,
+        "wheel": "frontLeft",
+        "applied": {
+          "x": 131.63870450669378,
+          "y": 11435.176021758429,
+          "z": 17737.528641560726
+        },
+        "tyreWorld": {
+          "x": 1770.7298584146056,
+          "y": -0.000011858139259857126,
+          "z": 16098.437487652815
+        },
+        "limit": 16334.856028175353,
+        "actualNorm": 16195.529437945106,
+        "localNorm": 16195.52938376001,
+        "rightProjection": 1608.584631616366,
+        "forwardProjection": 16115.446914630511,
+        "localX": 1608.5846851246588,
+        "localZ": 16115.446854835156
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -0.5,
+        "wheel": "frontRight",
+        "applied": {
+          "x": 123.68131221241583,
+          "y": 10743.93417233245,
+          "z": 16665.317590405146
+        },
+        "tyreWorld": {
+          "x": 1663.6914901520329,
+          "y": -0.00001114133010560181,
+          "z": 15125.307412465529
+        },
+        "limit": 15347.434752845766,
+        "actualNorm": 15216.53027782579,
+        "localNorm": 15216.530226916111,
+        "rightProjection": 1511.3477361281825,
+        "forwardProjection": 15141.28864121179,
+        "localX": 1511.3477864019671,
+        "localZ": 15141.288585030985
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -0.5,
+        "wheel": "rearLeft",
+        "applied": {
+          "x": 25.79900097664762,
+          "y": 2241.1046846672866,
+          "z": 3476.261183683044
+        },
+        "tyreWorld": {
+          "x": 347.0336594226714,
+          "y": -0.000002323998614883749,
+          "z": 3155.02652523702
+        },
+        "limit": 3201.360634803774,
+        "actualNorm": 3174.0549358386156,
+        "localNorm": 3174.0549252192354,
+        "rightProjection": 315.2558864629426,
+        "forwardProjection": 3158.3600905805433,
+        "localX": 315.2558969496798,
+        "localZ": 3158.360078861646
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -2,
+        "wheel": "frontLeft",
+        "applied": {
+          "x": 8161.1359852228825,
+          "y": 11435.176021758429,
+          "z": 14566.427776560355
+        },
+        "tyreWorld": {
+          "x": 9800.227139130795,
+          "y": -0.000011858139259857126,
+          "z": 12927.336622652443
+        },
+        "limit": 16334.856028175353,
+        "actualNorm": 16222.221923458168,
+        "localNorm": 16222.221911651399,
+        "rightProjection": 9669.597068939283,
+        "forwardProjection": 13025.335951839694,
+        "localX": 9669.597124049455,
+        "localZ": 13025.335896223074
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -2,
+        "wheel": "frontRight",
+        "applied": {
+          "x": 7667.805692701954,
+          "y": 10743.93417233245,
+          "z": 13685.90574028905
+        },
+        "tyreWorld": {
+          "x": 9207.81587064157,
+          "y": -0.00001114133010560181,
+          "z": 12145.895562349433
+        },
+        "limit": 15347.434752845766,
+        "actualNorm": 15241.609236532027,
+        "localNorm": 15241.609225438964,
+        "rightProjection": 9085.082222082574,
+        "forwardProjection": 12237.970956704285,
+        "localX": 9085.082273861408,
+        "localZ": 12237.97090444962
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -2,
+        "wheel": "rearLeft",
+        "applied": {
+          "x": 1599.4471841874856,
+          "y": 2241.1046846672866,
+          "z": 2854.7780521088275
+        },
+        "tyreWorld": {
+          "x": 1920.6818426335094,
+          "y": -0.000002323998614883749,
+          "z": 2533.5433936628037
+        },
+        "limit": 3201.360634803774,
+        "actualNorm": 3179.2862199233477,
+        "localNorm": 3179.286217609417,
+        "rightProjection": 1895.0805172400424,
+        "forwardProjection": 2552.749635465982,
+        "localX": 1895.0805280407208,
+        "localZ": 2552.7496245660477
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -4,
+        "wheel": "frontLeft",
+        "applied": {
+          "x": 14692.927661292993,
+          "y": 11435.176021758429,
+          "z": 1334.6558681552565
+        },
+        "tyreWorld": {
+          "x": 16332.018815200905,
+          "y": -0.000011858139259857126,
+          "z": -304.4352857526553
+        },
+        "limit": 16334.856028175353,
+        "actualNorm": 16334.855965795585,
+        "localNorm": 16334.856028175353,
+        "rightProjection": 16334.255899282844,
+        "forwardProjection": -140.01299950833862,
+        "localX": 16334.255961217785,
+        "localZ": -140.01305167007447
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -4,
+        "wheel": "frontRight",
+        "applied": {
+          "x": 13804.758867848175,
+          "y": 10743.93417233245,
+          "z": 1253.9776180876197
+        },
+        "tyreWorld": {
+          "x": 15344.769045787792,
+          "y": -0.00001114133010560181,
+          "z": -286.03255985199735
+        },
+        "limit": 15347.434752845766,
+        "actualNorm": 15347.434694236774,
+        "localNorm": 15347.434752845764,
+        "rightProjection": 15346.870900981678,
+        "forwardProjection": -131.54939173005235,
+        "localX": 15346.87095917273,
+        "localZ": -131.54944073867802
+      },
+      {
+        "angle": 0.2,
+        "lateralVelocity": -4,
+        "wheel": "rearLeft",
+        "applied": {
+          "x": 2879.569929710428,
+          "y": 2241.1046846672866,
+          "z": 261.57039584262367
+        },
+        "tyreWorld": {
+          "x": 3200.8045881564517,
+          "y": -0.000002323998614883749,
+          "z": -59.66426260340012
+        },
+        "limit": 3201.360634803774,
+        "actualNorm": 3201.3606225783747,
+        "localNorm": 3201.3606348037733,
+        "rightProjection": 3201.243019502544,
+        "forwardProjection": -27.440223789769327,
+        "localX": 3201.243031640765,
+        "localZ": -27.440234012603778
+      },
+      {
+        "angle": 0.4,
+        "lateralVelocity": -0.5,
+        "wheel": "frontRight",
+        "applied": {
+          "x": -6243.414694739685,
+          "y": 10647.465117759391,
+          "z": 18937.691907569024
+        },
+        "tyreWorld": {
+          "x": -3060.2490422097767,
+          "y": 0.000027086040063295513,
+          "z": 15754.526255039116
+        },
+        "limit": 16183.999999999998,
+        "actualNorm": 16048.99441463741,
+        "localNorm": 16048.994395312942,
+        "rightProjection": -3704.49772585149,
+        "forwardProjection": 15615.598557859505,
+        "localX": -3704.497688909594,
+        "localZ": 15615.598546762454
+      },
+      {
+        "angle": 0.4,
+        "lateralVelocity": -2,
+        "wheel": "frontRight",
+        "applied": {
+          "x": 10749.616222448132,
+          "y": 10647.465117759391,
+          "z": 11268.959705191824
+        },
+        "tyreWorld": {
+          "x": 13932.78187497804,
+          "y": 0.000027086040063295513,
+          "z": 8085.794052661917
+        },
+        "limit": 16183.999999999998,
+        "actualNorm": 16109.080552215864,
+        "localNorm": 16109.080558198848,
+        "rightProjection": 13589.057891226665,
+        "forwardProjection": 8651.010453505978,
+        "localX": 13589.057919339835,
+        "localZ": 8651.010420486584
+      },
+      {
+        "angle": 0.4,
+        "lateralVelocity": -4,
+        "wheel": "frontRight",
+        "applied": {
+          "x": 12980.898859820834,
+          "y": 10647.465117759391,
+          "z": 2380.125254293407
+        },
+        "tyreWorld": {
+          "x": 16164.064512350742,
+          "y": 0.000027086040063295513,
+          "z": -803.040398236501
+        },
+        "limit": 16183.999999999998,
+        "actualNorm": 16183.999982718626,
+        "localNorm": 16183.999999999995,
+        "rightProjection": 16183.405457823448,
+        "forwardProjection": -138.71996369185536,
+        "localX": 16183.405474794232,
+        "localZ": -138.72
+      },
+      {
+        "angle": 0.6,
+        "lateralVelocity": -0.5,
+        "wheel": "frontRight",
+        "applied": {
+          "x": -20738.50839960993,
+          "y": 9540.879597595049,
+          "z": 6018.917019053411
+        },
+        "tyreWorld": {
+          "x": -16123.033646635813,
+          "y": -0.00011076083319494501,
+          "z": 1403.4422660792934
+        },
+        "limit": 16183.999999999998,
+        "actualNorm": 16184.000252248154,
+        "localNorm": 16183.999999999995,
+        "rightProjection": -16183.405729639575,
+        "forwardProjection": -138.71969808698373,
+        "localX": -16183.405474794232,
+        "localZ": -138.72
+      },
+      {
+        "angle": 0.6,
+        "lateralVelocity": -2,
+        "wheel": "frontRight",
+        "applied": {
+          "x": -2093.4835288154604,
+          "y": 9540.879597595049,
+          "z": 20461.58391736779
+        },
+        "tyreWorld": {
+          "x": 2521.9912241586576,
+          "y": -0.00011076083319494501,
+          "z": 15846.10916439367
+        },
+        "limit": 16183.999999999998,
+        "actualNorm": 16045.548148462065,
+        "localNorm": 16045.54795504126,
+        "rightProjection": 1001.1213519989519,
+        "forwardProjection": 16014.286478740982,
+        "localX": 1001.1215147849643,
+        "localZ": 16014.286274766147
+      },
+      {
+        "angle": 0.6,
+        "lateralVelocity": -4,
+        "wheel": "frontRight",
+        "applied": {
+          "x": 11481.131206554815,
+          "y": 9540.879597595049,
+          "z": 2935.8544677483715
+        },
+        "tyreWorld": {
+          "x": 16096.605959528933,
+          "y": -0.00011076083319494501,
+          "z": -1679.6202852257466
+        },
+        "limit": 16183.999999999998,
+        "actualNorm": 16183.999744157318,
+        "localNorm": 16183.999999999995,
+        "rightProjection": 16183.405219948889,
+        "forwardProjection": -138.7198825521491,
+        "localX": 16183.405474794232,
+        "localZ": -138.72
+      }
+    ],
+    "gripCircle": [
+      {
+        "id": "aurora-e",
+        "speed": -30,
+        "brake": 0,
+        "axle": "front",
+        "actual": 2663.154931359999,
+        "limit": 2663.154931359999,
+        "excessPercent": 0
+      },
+      {
+        "id": "aurora-e",
+        "speed": -30,
+        "brake": 0,
+        "axle": "rear",
+        "actual": 3389.469912639999,
+        "limit": 3389.469912639999,
+        "excessPercent": 0
+      },
+      {
+        "id": "aurora-e",
+        "speed": -30,
+        "brake": 1,
+        "axle": "front",
+        "actual": 2663.154931359999,
+        "limit": 2663.154931359999,
+        "excessPercent": 0
+      },
+      {
+        "id": "aurora-e",
+        "speed": -30,
+        "brake": 1,
+        "axle": "rear",
+        "actual": 3389.469912639999,
+        "limit": 3389.469912639999,
+        "excessPercent": 0
+      },
+      {
+        "id": "aurora-e",
+        "speed": 30,
+        "brake": 0,
+        "axle": "front",
+        "actual": 2663.154931359999,
+        "limit": 2663.154931359999,
+        "excessPercent": 0
+      },
+      {
+        "id": "aurora-e",
+        "speed": 30,
+        "brake": 0,
+        "axle": "rear",
+        "actual": 3389.469912639999,
+        "limit": 3389.469912639999,
+        "excessPercent": 0
+      },
+      {
+        "id": "aurora-e",
+        "speed": 30,
+        "brake": 1,
+        "axle": "front",
+        "actual": 2663.154931359999,
+        "limit": 2663.154931359999,
+        "excessPercent": 0
+      },
+      {
+        "id": "aurora-e",
+        "speed": 30,
+        "brake": 1,
+        "axle": "rear",
+        "actual": 3389.469912639999,
+        "limit": 3389.469912639999,
+        "excessPercent": 0
+      },
+      {
+        "id": "northstar-rs",
+        "speed": -30,
+        "brake": 0,
+        "axle": "front",
+        "actual": 1686.4281458639994,
+        "limit": 1686.4281458639994,
+        "excessPercent": 0
+      },
+      {
+        "id": "northstar-rs",
+        "speed": -30,
+        "brake": 0,
+        "axle": "rear",
+        "actual": 2146.3630947359993,
+        "limit": 2146.3630947359993,
+        "excessPercent": 0
+      },
+      {
+        "id": "northstar-rs",
+        "speed": -30,
+        "brake": 1,
+        "axle": "front",
+        "actual": 1686.4281458639994,
+        "limit": 1686.4281458639994,
+        "excessPercent": 0
+      },
+      {
+        "id": "northstar-rs",
+        "speed": -30,
+        "brake": 1,
+        "axle": "rear",
+        "actual": 2146.3630947359993,
+        "limit": 2146.3630947359993,
+        "excessPercent": 0
+      },
+      {
+        "id": "northstar-rs",
+        "speed": 30,
+        "brake": 0,
+        "axle": "front",
+        "actual": 1686.4281458639994,
+        "limit": 1686.4281458639994,
+        "excessPercent": 0
+      },
+      {
+        "id": "northstar-rs",
+        "speed": 30,
+        "brake": 0,
+        "axle": "rear",
+        "actual": 2146.3630947359993,
+        "limit": 2146.3630947359993,
+        "excessPercent": 0
+      },
+      {
+        "id": "northstar-rs",
+        "speed": 30,
+        "brake": 1,
+        "axle": "front",
+        "actual": 1686.4281458639994,
+        "limit": 1686.4281458639994,
+        "excessPercent": 0
+      },
+      {
+        "id": "northstar-rs",
+        "speed": 30,
+        "brake": 1,
+        "axle": "rear",
+        "actual": 2146.3630947359993,
+        "limit": 2146.3630947359993,
+        "excessPercent": 0
+      }
+    ]
+  }
+}

@@ -9,6 +9,252 @@ const source = (trim: string, year: number, urls: string[], extra: Partial<Refer
   acceleration100Seconds: null, acceleration200Seconds: null, accelerationKind: 'unverified',
   notes: 'Original fictional vehicle. Unlisted mechanical values are engineering estimates, not measurements of the reference car.', ...extra,
 });
+const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = {
+  "atlas-v16": {
+    "trim": "Bugatti Chiron Super Sport, customer Top Speed configuration",
+    "legalityBasis": "manufacturer-homologation",
+    "legality": "Manufacturer technical sheet describes coverage under Chiron homologation; not an individual VIN or all-jurisdiction certification.",
+    "jurisdiction": "European manufacturer homologation documentation",
+    "productionEvidence": "Manufacturer customer offer from EUR 3.2 million net and early-2022 deliveries.",
+    "acceleration100Seconds": 2.4,
+    "acceleration200Seconds": 5.8,
+    "accelerationKind": "manufacturer-claim",
+    "topSpeedBasis": "customer-limiter",
+    "accelerationProtocol": {
+      "timing": "undisclosed",
+      "tyres": "Bugatti-specific Michelin Pilot Sport Cup 2",
+      "surface": null,
+      "fuel": "Exact test fuel grade undisclosed",
+      "verification": "Manufacturer performance claim; raw records not supplied",
+      "source": "https://bugatti-newsroom.imgix.net/6673edce31d99cf64fc74087/211122_BU_Chiron%20Super%20Sport_ENG.pdf",
+      "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
+    },
+    "braking100To0M": 33,
+    "notes": "Later sheet's 5.8 s to 200 differs from launch 5.5 s. Maker 1176/1177 kW are differing rounding. Sheet 1995 kg is base-homologation DIN mass excluding the stated 23 kg reduction. The 300+ record configuration is excluded.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#atlas-v16"
+  },
+  "northstar-rs": {
+    "trim": "Koenigsegg Agera RS, base gasoline powertrain without 1 MW upgrade",
+    "legalityBasis": "manufacturer-homologation",
+    "productionEvidence": "Manufacturer records 25 customer cars during 2015–2018.",
+    "acceleration100Seconds": null,
+    "acceleration200Seconds": null,
+    "topSpeedBasis": "estimate",
+    "accelerationProtocol": {
+      "timing": "undisclosed",
+      "tyres": null,
+      "surface": null,
+      "fuel": "Base gasoline, not optional 1 MW record upgrade",
+      "verification": "Manufacturer performance claim; raw records not supplied",
+      "source": "https://www.koenigsegg.com/technical-specifications-agera-rs",
+      "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
+    },
+    "notes": "Maker page conflicts: 865 kW/1160 hp/1280 Nm powertrain versus 960 hp/1100 Nm performance section. Acceleration targets are quarantined. Record 446.97 km/h is separate; 430 km/h game envelope is estimated.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#northstar-rs"
+  },
+  "boreal-absolut": {
+    "trim": "Koenigsegg Jesko Absolut, gasoline configuration",
+    "legalityBasis": "manufacturer-road-use-offer",
+    "legality": "Manufacturer offers the production road-car configuration; this verifies the scope of that offer, not every individual registration.",
+    "jurisdiction": "Manufacturer customer road-car offer",
+    "productionEvidence": "Limited 125-car Jesko family with customer Absolut variant.",
+    "topSpeedBasis": "estimate",
+    "accelerationProtocol": {
+      "timing": "undisclosed",
+      "tyres": null,
+      "surface": null,
+      "fuel": "1280 bhp gasoline, not 1600 bhp E85",
+      "verification": "Manufacturer performance claim; raw records not supplied",
+      "source": "https://www.koenigsegg.com/model/jesko-absolut",
+      "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
+    },
+    "notes": "Gasoline and E85 outputs differ. The 1500 Nm claim does not establish a gasoline torque curve. E85 Cup 2 R record configurations and theoretical speeds are excluded.440 km/h stock envelope is estimated.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#boreal-absolut"
+  },
+  "meridian-h": {
+    "trim": "Koenigsegg Regera production hybrid reference",
+    "legalityBasis": "manufacturer-homologation",
+    "legality": "Manufacturer states worldwide road homologation; this is not certification for an individual car in every jurisdiction.",
+    "jurisdiction": "Worldwide manufacturer homologation statement",
+    "productionEvidence": "Manufacturer records 80 production cars.",
+    "acceleration100Seconds": 2.8,
+    "acceleration200Seconds": 6.6,
+    "accelerationKind": "manufacturer-claim",
+    "topSpeedBasis": "estimate",
+    "accelerationProtocol": {
+      "timing": "undisclosed",
+      "tyres": null,
+      "surface": null,
+      "fuel": "E85 output reference; exact acceleration-test fuel undisclosed",
+      "verification": "Manufacturer-authored 2016 release preserved as a labelled primary-document reprint",
+      "source": "https://www.caricos.com/cars/k/koenigsegg/2017_koenigsegg_regera/",
+      "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
+    },
+    "notes": "Greater-than 1.11 MW/2000 Nm are not exact sourced peaks. Adopted exact output, effective curve, energy split and 410 km/h envelope are estimates. Battery/dry-mass revisions remain distinct.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#meridian-h"
+  },
+  "aurora-e": {
+    "trim": "Rimac Nevera standard production configuration, not Nevera R",
+    "legalityBasis": "manufacturer-homologation",
+    "legality": "Manufacturer reports EU/US production homologation testing; individual registration remains separate.",
+    "jurisdiction": "Manufacturer EU/US homologation programme",
+    "productionEvidence": "November 2022 manufacturer release confirms production and worldwide customer deliveries.",
+    "acceleration100Seconds": 1.81,
+    "acceleration200Seconds": 4.42,
+    "acceleration300Seconds": 9.22,
+    "accelerationKind": "manufacturer-measured",
+    "topSpeedBasis": "customer-limiter",
+    "braking100To0M": 28.96,
+    "accelerationProtocol": {
+      "timing": "one-foot-rollout",
+      "tyres": "Road-legal Michelin Cup 2 R",
+      "surface": "Non-prepared asphalt at Automotive Testing Papenburg",
+      "fuel": "Battery electric; precise starting charge undisclosed",
+      "verification": "Manufacturer reports independent Dewesoft/Racelogic measurements; Dewesoft 1.81/4.42/9.22 s selected consistently",
+      "source": "https://www.rimac-newsroom.com/press-releases/rimac-automobili/rimac-nevera-sets-23-performance-records-in-a-single-day",
+      "limitations": "Exclude exactly 0.3048 m. Reference tyre curves, driver/test mass, atmospheric conditions, battery temperature and factory software are not fully reproduced."
+    },
+    "notes": "Customer 352 km/h is distinct from supervised 412 km/h. Standard 1408 kW/2340 Nm/120 kWh excludes Nevera R. Equivalent ratio and seven-point curve are explicitly estimated; nitro is fictional.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#aurora-e"
+  },
+  "longbow-gt": {
+    "trim": "McLaren Speedtail customer Velocity configuration",
+    "legalityBasis": "manufacturer-road-use-offer",
+    "legality": "UK manufacturer road-car offer; US 2020 Show or Display is restricted eligibility, not unrestricted FMVSS certification or automatic individual registration.",
+    "jurisdiction": "UK manufacturer road-car offer and restricted US 2020 import eligibility",
+    "productionEvidence": "Manufacturer limited 106-car customer offer and final 2020 powertrain release.",
+    "acceleration100Seconds": 3,
+    "acceleration200Seconds": 6.6,
+    "accelerationKind": "manufacturer-claim",
+    "topSpeedBasis": "manufacturer-stock-claim",
+    "braking100To0M": 32,
+    "accelerationProtocol": {
+      "timing": "undisclosed",
+      "tyres": null,
+      "surface": null,
+      "fuel": "Exact test fuel grade undisclosed",
+      "verification": "Manufacturer performance claim; raw records not supplied",
+      "source": "https://www.mclaren.com/cars/gl_en/ultimate-models/mclaren-speedtail",
+      "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
+    },
+    "notes": "Final 1070 PS/1150 Nm/1.647 kWh supersede launch 1050 PS. Current table has an inconsistent bhp conversion. Rollout remains undisclosed; import restrictions are not generalized globally.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#longbow-gt",
+    "sources": [
+      "https://daytona.co.za/blogs/news/secrets-of-the-speedtail-the-race-bred-electric-drive-and-ground-breaking-battery-technology-in-mclaren-s-hybrid-hyper-gt",
+      "https://www.nhtsa.gov/sites/nhtsa.gov/files/2026-03/show-display-eligible-03172026.xlsx"
+    ]
+  },
+  "monarch-ss": {
+    "trim": "Bugatti Veyron 16.4 Super Sport customer configuration",
+    "legalityBasis": "manufacturer-road-use-offer",
+    "legality": "Manufacturer presents and offers the production Super Sport road car with a separate customer speed limit.",
+    "jurisdiction": "Manufacturer road-car commercial presentation",
+    "productionEvidence": "2010 public customer offer; later maker history records 48 Super Sport cars.",
+    "acceleration100Seconds": 2.5,
+    "acceleration200Seconds": 6.7,
+    "accelerationKind": "manufacturer-claim",
+    "topSpeedBasis": "customer-limiter",
+    "accelerationProtocol": {
+      "timing": "undisclosed",
+      "tyres": null,
+      "surface": null,
+      "fuel": "Exact test fuel grade undisclosed",
+      "verification": "Manufacturer performance claim; raw records not supplied",
+      "source": "https://newsroom.bugatti.com/en/press-releases/bugatti-presents-veyron-16-4-super-sport-to-public",
+      "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
+    },
+    "notes": "Customer 415 km/h limit differs from 431.072 km/h record. Rollout and complete acceleration conditions are undisclosed; event-date source conflicts remain distinct.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#monarch-ss"
+  },
+  "vector-h": {
+    "trim": "McLaren P1 road car, not GTR",
+    "legalityBasis": "manufacturer-road-use-offer",
+    "productionEvidence": "October 2013 manufacturer release records first UK customer delivery and 375-car run.",
+    "acceleration100Seconds": 2.8,
+    "acceleration200Seconds": 6.8,
+    "accelerationKind": "manufacturer-claim",
+    "topSpeedBasis": "customer-limiter",
+    "braking100To0M": 30.2,
+    "accelerationProtocol": {
+      "timing": "undisclosed",
+      "tyres": null,
+      "surface": null,
+      "fuel": "Exact test fuel grade undisclosed",
+      "verification": "Final October 2013 manufacturer release in an explicitly labelled primary-document reprint; original media page unavailable",
+      "source": "https://windingroad.com/articles/news/mclaren-delivers-first-p1-confirms-performance-specs/",
+      "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
+    },
+    "notes": "Final 2.8/6.8 s supersede older less-than bounds. Manufacturer release text, not host editorial assertions, supplies the facts. GTR data is excluded.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#vector-h"
+  },
+  "vesper-e": {
+    "trim": "Automobili Pininfarina Battista homologated production configuration",
+    "legalityBasis": "manufacturer-homologation",
+    "legality": "Manufacturer reports production homologation and road-legal status; not a per-VIN or universal-registration assertion.",
+    "jurisdiction": "Manufacturer production homologation and Italy road-legal claim",
+    "productionEvidence": "2022 maker release confirms production and customer deliveries.",
+    "acceleration100Seconds": 1.86,
+    "acceleration200Seconds": 4.75,
+    "accelerationKind": "manufacturer-claim",
+    "topSpeedBasis": "manufacturer-stock-claim",
+    "braking100To0M": 31,
+    "accelerationProtocol": {
+      "timing": "undisclosed",
+      "tyres": null,
+      "surface": null,
+      "fuel": "Battery electric; starting charge undisclosed",
+      "verification": "Manufacturer performance claim; raw records not supplied",
+      "source": "https://www.automobili-pininfarina.com/media-hub/press-releases/automobili-pininfarina-confirms-record-breaking-battista-performance-uae",
+      "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
+    },
+    "notes": "Production 2340 Nm replaces show-car 2300 Nm. Later maker confirmation supports 4.75 s to 200 after initial 4.75/4.79 inconsistency. Rollout is undisclosed. Mass/gearing/effective curve remain estimates.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#vesper-e",
+    "sources": [
+      "https://www.automobili-pininfarina.com/media-hub/press-releases/new-battista-edizione-nino-farina-tribute-racing-legend-set-world-dynamic"
+    ]
+  },
+  "kestrel-918": {
+    "trim": "Porsche 918 Spyder base configuration without Weissach",
+    "legalityBasis": "manufacturer-homologation",
+    "productionEvidence": "Manufacturer records 918 cars produced from 2013 untilJune 2015.",
+    "acceleration100Seconds": 2.6,
+    "acceleration200Seconds": 7.3,
+    "accelerationKind": "manufacturer-claim",
+    "topSpeedBasis": "manufacturer-stock-claim",
+    "accelerationProtocol": {
+      "timing": "undisclosed",
+      "tyres": null,
+      "surface": null,
+      "fuel": "Exact test fuel grade undisclosed",
+      "verification": "Manufacturer performance claim; raw records not supplied",
+      "source": "https://newsroom.porsche.com/en/products/918-spyder-new-record-10749",
+      "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
+    },
+    "notes": "Base 1675 kg differs from 1634 kg Weissach convention. Prototype and package results are separate. Exact test mass/rollout are not assumed. Hybrid control and effective torque are game estimates.",
+    "legalityVerified": true,
+    "productionStatus": "customer-production",
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#kestrel-918"
+  }
+};
+
 const base = {
   propulsion: 'combustion', drivetrain: 'rwd', turbocharged: true, cylinders: 8,
   massKg: 1600, lengthM: 4.65, widthM: 1.98, heightM: 1.18, wheelbaseM: 2.7, trackM: 1.66,
@@ -22,7 +268,10 @@ const base = {
   sourcedParameters: [],
 } satisfies Partial<VehicleDefinition>;
 function car(config: Partial<VehicleDefinition> & Pick<VehicleDefinition, 'id' | 'name' | 'description' | 'baseColor' | 'silhouette' | 'reference'>): VehicleDefinition {
-  return Object.freeze({ ...base, ...config });
+  const evidence = referenceProfiles[config.id];
+  if (!evidence) throw new Error('Missing reference research for ' + config.id);
+  const reference = { ...config.reference, ...evidence, sources: [...new Set([...config.reference.sources, ...(evidence.sources ?? []), evidence.accelerationProtocol!.source])] };
+  return Object.freeze({ ...base, ...config, reference });
 }
 
 /** All entries are immediately selectable. These are original designs; no manufacturer branding assets are used. */
@@ -35,7 +284,7 @@ export const VEHICLES: readonly VehicleDefinition[] = [
     maxBrakeForceN: 30000, reference: source('Bugatti Chiron Super Sport', 2021,
       ['https://newsroom.bugatti.com/en/press-releases/the-bugatti-chiron-super-sport-the-quintessence-of-luxury-and-speed'],
       { claimedTopSpeedKmh: 440, customerLimiterKmh: 440, notes: '1176 kW / 1600 PS manufacturer claim. The 300+ record configuration is not used as this customer trim.' }),
-    sourcedParameters: ['peakPowerW', 'peakTorqueNm', 'stockTopSpeedMps'],
+    sourcedParameters: ['massKg', 'peakPowerW', 'peakTorqueNm', 'fuelCapacityL', 'stockTopSpeedMps'],
   }),
   car({ id: 'northstar-rs', name: 'Northstar RS', description: 'Lightweight rear-drive precision, a compact cabin and pronounced aero shoulders.',
     baseColor: '#df6737', silhouette: 'sculpted', massKg: 1395, peakPowerW: 865000, peakTorqueNm: 1280,
@@ -56,7 +305,7 @@ export const VEHICLES: readonly VehicleDefinition[] = [
     reference: source('Koenigsegg Jesko Absolut, gasoline configuration', 2020,
       ['https://www.koenigsegg.com/model/jesko-absolut', 'https://www.koenigsegg.com/technical-specifications-jesko-absolut'],
       { notes: '1280 hp gasoline / 1600 hp E85 are distinct configurations. No theoretical top speed is treated as a measured record. The game stock envelope of 440 km/h is an explicit estimate pending calibration, not a published Jesko maximum.' }),
-    sourcedParameters: ['massKg', 'lengthM', 'widthM', 'heightM', 'wheelbaseM', 'peakPowerW', 'peakTorqueNm', 'redlineRpm', 'dragAreaM2', 'fuelCapacityL'],
+    sourcedParameters: ['massKg', 'lengthM', 'widthM', 'heightM', 'wheelbaseM', 'peakPowerW', 'redlineRpm', 'dragAreaM2', 'fuelCapacityL'],
   }),
   car({ id: 'meridian-h', name: 'Meridian H', description: 'Smooth direct-drive hybrid torque and a sweeping luxury body.',
     baseColor: '#6558a6', silhouette: 'tourer', propulsion: 'hybrid', massKg: 1590,
@@ -66,32 +315,38 @@ export const VEHICLES: readonly VehicleDefinition[] = [
     reference: source('Koenigsegg Regera', 2016,
       ['https://www.koenigsegg.com/model/regera', 'https://www.koenigsegg.com/technical-specifications-regera'],
       { notes: 'Manufacturer confirms 80 produced, direct drive, 4.5 kWh battery and combined output over 1.11 MW on E85. Game torque curve and hybrid energy split are estimates; no verified acceleration or top-speed target yet.' }),
-    sourcedParameters: ['peakPowerW', 'batteryCapacityKwh'],
+    sourcedParameters: ['massKg', 'batteryCapacityKwh', 'fuelCapacityL'],
   }),
   car({ id: 'aurora-e', name: 'Aurora E', description: 'Four-motor electric traction with a low battery spine and sharp light signatures.',
     baseColor: '#14b7b1', silhouette: 'wedge', propulsion: 'electric', cylinders: 0, turbocharged: false,
     drivetrain: 'awd', massKg: 2300, lengthM: 4.75, widthM: 1.99, heightM: 1.21,
-    peakPowerW: 1400000, peakTorqueNm: 2340, idleRpm: 0, redlineRpm: 18000,
-    gearRatios: [1], finalDrive: 7.2, dragAreaM2: 0.68, fuelCapacityL: 0,
+    peakPowerW: 1408000, peakTorqueNm: 2340, idleRpm: 0, redlineRpm: 18000,
+    // Estimated aggregate ratio matching published wheel torque at estimated 95% efficiency.
+    gearRatios: [1], finalDrive: 13430 / (2340 * 0.95), dragAreaM2: 0.68, fuelCapacityL: 0,
+    // Estimated effective curve; not a manufacturer motor map.
+    torqueCurve: [{ normalizedRpm: 0, torqueRatio: 1 }, { normalizedRpm: 0.18, torqueRatio: 1 },
+      { normalizedRpm: 0.32, torqueRatio: 0.72 }, { normalizedRpm: 0.5, torqueRatio: 0.56 },
+      { normalizedRpm: 0.65, torqueRatio: 0.43 }, { normalizedRpm: 0.82, torqueRatio: 0.4 },
+      { normalizedRpm: 1, torqueRatio: 0.32 }],
     batteryCapacityKwh: 120, stockTopSpeedMps: 352 / 3.6, boostedEnvelopeMps: 475 / 3.6,
-    tyreGrip: 1.52, maxBrakeForceN: 35500, springRateNPerM: 68000,
+    tyreGrip: 1.4, maxBrakeForceN: 35500, springRateNPerM: 68000,
     reference: source('Rimac Nevera', 2022,
       ['https://www.rimac-automobili.com/nevera/', 'https://www.rimac-newsroom.com/press-releases/rimac-automobili/record-breaking-rimac-nevera-hits-412kph-to-become-world-s-fastest-production-ele', 'https://www.rimac-newsroom.com/press-releases/rimac-automobili/rimac-nevera-completes-final-crash-test'],
       { measuredTopSpeedKmh: 412, claimedTopSpeedKmh: 412, customerLimiterKmh: 352,
         acceleration100Seconds: 1.81, accelerationKind: 'manufacturer-claim',
         notes: 'Regular customer delivery limiter is 352 km/h. Manufacturer supervised 412 km/h test is separate; 1.81 s claim includes manufacturer test conditions not yet reproduced. Nitro envelope is fictional.' }),
-    sourcedParameters: ['peakPowerW', 'peakTorqueNm', 'batteryCapacityKwh', 'stockTopSpeedMps'],
+    sourcedParameters: ['massKg', 'peakPowerW', 'peakTorqueNm', 'batteryCapacityKwh', 'stockTopSpeedMps'],
   }),
   car({ id: 'longbow-gt', name: 'Longbow GT', description: 'An elongated hybrid grand tourer with a central cockpit and flowing bodywork.',
     baseColor: '#b8b4a4', silhouette: 'longtail', propulsion: 'hybrid', massKg: 1597,
     lengthM: 5.14, widthM: 2.0, heightM: 1.13, wheelbaseM: 2.9, peakPowerW: 787000,
-    peakTorqueNm: 1150, batteryCapacityKwh: 1.6, dragAreaM2: 0.52,
+    peakTorqueNm: 1150, batteryCapacityKwh: 1.647, dragAreaM2: 0.52,
     stockTopSpeedMps: 403 / 3.6, boostedEnvelopeMps: 475 / 3.6,
     reference: source('McLaren Speedtail', 2020,
       ['https://www.mclaren.com/cars/gl_en/ultimate-models/mclaren-speedtail'],
       { claimedTopSpeedKmh: 403, acceleration100Seconds: 3, acceleration200Seconds: 6.6,
         accelerationKind: 'manufacturer-claim', notes: 'Manufacturer current spec table lists 1070 PS and 1597 kg DIN kerb mass. Article prose on same page contains older 1050 PS figures. Use spec table and retain discrepancy; jurisdiction-specific homologation evidence pending.' }),
-    sourcedParameters: ['massKg', 'peakPowerW', 'peakTorqueNm', 'stockTopSpeedMps'],
+    sourcedParameters: ['massKg', 'peakPowerW', 'peakTorqueNm', 'batteryCapacityKwh', 'stockTopSpeedMps'],
   }),
   car({ id: 'monarch-ss', name: 'Monarch SS', description: 'A broad-shouldered sixteen-cylinder coupe with classic grand-touring balance.',
     baseColor: '#dfc071', silhouette: 'sculpted', drivetrain: 'awd', cylinders: 16,
@@ -118,8 +373,8 @@ export const VEHICLES: readonly VehicleDefinition[] = [
   }),
   car({ id: 'vesper-e', name: 'Vesper E', description: 'An electric hyper-GT combining sculpted rear haunches and instant all-wheel torque.',
     baseColor: '#b62748', silhouette: 'sculpted', propulsion: 'electric', turbocharged: false,
-    cylinders: 0, drivetrain: 'awd', massKg: 2200, peakPowerW: 1400000, peakTorqueNm: 2300,
-    gearRatios: [1], finalDrive: 7, idleRpm: 0, redlineRpm: 18000, fuelCapacityL: 0,
+    cylinders: 0, drivetrain: 'awd', massKg: 2200, peakPowerW: 1400000, peakTorqueNm: 2340,
+    gearRatios: [1], finalDrive: 6.5, idleRpm: 0, redlineRpm: 18000, fuelCapacityL: 0,
     batteryCapacityKwh: 120, stockTopSpeedMps: 350 / 3.6, boostedEnvelopeMps: 465 / 3.6,
     tyreGrip: 1.5, maxBrakeForceN: 34000, springRateNPerM: 65000,
     reference: source('Automobili Pininfarina Battista', 2022,
@@ -127,7 +382,7 @@ export const VEHICLES: readonly VehicleDefinition[] = [
       { claimedTopSpeedKmh: 350, acceleration100Seconds: 1.86, accelerationKind: 'manufacturer-claim',
         legalityVerified: true, jurisdiction: 'Italy manufacturer road-legal claim', legality: 'Manufacturer explicitly describes the production Battista as road legal; current model page offers customer availability.',
         notes: '120 kWh battery, four motors and 350 km/h manufacturer specification. Exact test conditions and road certification documents still required for final dossier.' }),
-    sourcedParameters: ['batteryCapacityKwh', 'stockTopSpeedMps'],
+    sourcedParameters: ['peakPowerW', 'peakTorqueNm', 'batteryCapacityKwh', 'stockTopSpeedMps'],
   }),
   car({ id: 'kestrel-918', name: 'Kestrel H', description: 'A compact open-cockpit hybrid with light-footed all-wheel-drive composure.',
     baseColor: '#3c665a', silhouette: 'spider', propulsion: 'hybrid', turbocharged: false,

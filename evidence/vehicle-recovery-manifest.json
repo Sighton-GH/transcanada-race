@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-08T01:26:52.605Z",
+  "publishedRecoveryBase": "acb3a7a",
+  "executedBaseCommit": "9ba3b53804befbb612e9f03bcc3d546afbd4acce",
+  "status": "DEVELOPMENT RECOVERY — RELEASE GATES OPEN",
+  "recoveryMethod": "Published C7 source fetched through GitHub and amended with retained code patches. Source is semantically reconstructed, not asserted byte-identical to the lost unpublished work. GitHub blobs were created before local execution.",
+  "mappings": {
+    "src/vehicles/types.ts": "d88935b0b4d782922f7f24ba68f6e62ca6c73f13",
+    "src/vehicles/powertrain.ts": "6fb18b5de2dc053e2e0bf90b3052c01ec01b9815",
+    "src/vehicles/suspension.ts": "085f1c19c745aca0d9c9ffe754d4b24565711d5b",
+    "src/vehicles/calibration.ts": "f428d631038f722217f28c8cf128d47f3077a7de",
+    "src/vehicles/definitions.ts": "1603f6330ed35f7033173272858af1faa34f3e6d",
+    "tests/vehicle-calibration.test.ts": "131ecbb4843d87ab1b51da7efccb8c21d2a07e2e",
+    "tests/vehicle-powertrain.test.ts": "ad4c89fa1869087c7fb108dc22b01e7068e95825",
+    "tests/vehicle-handling.test.ts": "6d606982422bea66ce6099e25ed268fdbe4d9c10",
+    "tests/vehicle-suspension.test.ts": "3c7ee4b3db702560fec7477aa30d8fb94c41ce50",
+    "tests/vehicle-rapier-calibration.test.ts": "76c887b2c6ef5864f5e905910ff776e6a0757233",
+    "evidence/vehicle-core-recovery-tests.json": "654eb0ac6e0a3355d348c337d56ad3170bd7741b",
+    "evidence/vehicle-rapier-recovery-tests.json": "6d65b92e484b7e2110c00fbde620c9ca4a440d60",
+    "assets/vehicle-reference-data/calibration.json": "4fdf48a7a10412b8cdcabff0eae8b16b57dcc83d",
+    "assets/vehicle-reference-data/rapier-calibration.json": "cb85c90de6a0166f54f513c7b9fa1d8fcfa8d9d1"
+  },
+  "verification": {
+    "coreTests": {
+      "passed": 41,
+      "total": 41,
+      "success": true
+    },
+    "actualChassisTests": {
+      "passed": 2,
+      "total": 2,
+      "success": true
+    },
+    "typecheck": "Executed tsc --noEmit, exit0",
+    "scopedLint": "Executed ESLint on recovered vehicle source/tests, exit0",
+    "pureSourceSha256": "39f7dafe5b0dfacd5f8fba13ad301954db6c1acd25a25e88cd68cc1bb1f49047",
+    "actualChassisSourceSha256": "94b39e022e49a2be02e8dccc7c0dce12f3d40efb015d30c34d209d0dfd155b44"
+  },
+  "missingUnpublishedArtifacts": [
+    "Full ten-car/38-document source dossier JSON",
+    "Generated all-parameter provenance matrix",
+    "Direct NHTSA spreadsheet acquisition/hash record",
+    "Four dossier integrity tests",
+    "Unpublished original over-RPM and Rapier before/intermediate raw measurements",
+    "Full previous reference/drivetrain audit narrative"
+  ],
+  "nextActions": [
+    "Reacquire/reconstruct primary-source dossiers with explicit provenance and preserved source contradictions.",
+    "Regenerate the parameter matrix and restore four reference integrity tests.",
+    "Regenerate independent before/after reproductions from obtainable source revisions; do not reconstruct raw hashes or timings from memory.",
+    "Run the complete integration/release checks after all recovered modules are combined."
+  ],
+  "releaseLimitations": [
+    "Current acceleration checks cover a synthetic level surface, not Canadian high-speed curves or all-car handling.",
+    "Metadata is recovered research; full source dossiers and missing raw acquisition artifacts remain pending.",
+    "Published C7 evidence remains historical; fresh files contain only newly executed measurements.",
+    "No finished-art, browser/GPU, complete-Canada, universal-road-registration or full-release acceptance follows."
+  ]
+}
