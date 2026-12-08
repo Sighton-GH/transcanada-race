@@ -20,6 +20,22 @@
 
 `public/world/route-manifest.json` is the authoritative manifest. It names immutable hashed packages and known limitations. Every sample has real geographic coordinates; one simulation metre equals one physical metre. Geodesic densification retains all source vertices. No invented route connects the current endpoint to PEI.
 
+## West Vancouver source connections
+
+`python3 tools/geodata/build_town_incidence.py` indexes all 2,332 NRN roads in
+the adopted West Vancouver extraction. It matches 53 Ottawa-v2 highway sections
+to exact, ordered vertices of those roads and preserves the direction in which
+the candidate traverses them. It does not clip at the highway or municipal edge.
+The [output record](../evidence/recovery-20261207/town-incidence-west-vancouver.json)
+identifies the compressed index by content hash.
+
+The 4,664 road ends occupy 1,875 distinct source positions. Nine of those
+positions also occur at interior vertices; the index flags them for review
+rather than creating junctions. All 2,332 roads carry unknown travel direction
+and no affirmative public-access decision. Endpoint coincidence alone does not
+permit turns or establish a connection across a bridge. This index adds no
+playable streets or verified intersections.
+
 ## Initial national acquisition and topology — preserved historical candidate
 
 Eight official provincial NRN archives have been acquired and indexed by reproducible tooling. The selected source archive contains 27,884 features; a separate official Manitoba 2024 extract supplies current source geometry at an edition mismatch. Calgary records missing route-name/number tags are included by their actual source street names, supported by the City's published Trans-Canada corridor description. Service lanes, private strata and resource roads are excluded from the candidate highway graph. No fictitious 71 m Saskatchewan–Manitoba connector was inserted.

@@ -1,0 +1,10 @@
+{
+  "path": "assets/geodata/town-incidence-bc-municipality-121-ef83e963a04bb8a3.json.gz",
+  "sha256": "ef83e963a04bb8a36dab330ea0bec7a99291c28803a669a6f2b1870bdbeaaba1",
+  "bytes": 103392,
+  "sourceRoads": 2332,
+  "endpointPositions": 1875,
+  "canonicalSourceSectionsMatched": 53,
+  "endpointPositionsOnInteriorVertices": 9,
+  "fullTownPlayable": false
+}

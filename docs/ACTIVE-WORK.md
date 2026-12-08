@@ -12,3 +12,23 @@ Integration branch: `dev/national-recovery-2026-12-07`. No release or external d
 | QA and integration | Independent review, test results, actual browser and resource inspection; checkpoint accepted changes | lead owns integration checkout, evidence, registers, main and remote writes |
 
 Workers use the free SWE-2.1 model and disjoint sparse worktrees or read-only review contexts. Do not run nested workers. Do not copy `node_modules`, browser caches, `dist`, or source geography into specialist trees. Run verification from the integration checkout after reviewing the changes. Keep old failures and tests; record new findings against the exact code tested.
+
+## Work dispatched on 7 December, 22:22 Mountain time
+
+These assignments start from `a64ea4f`. Each named tree is under
+`artifacts/temp/recovery/`. Check its Git status and the worker process before
+resuming an edit. A completed tree can be removed after its patch is preserved.
+
+| Tree | Owned work | Worker |
+|---|---|---|
+| `world-transport` | Bound streamed bytes in production world package loading | SWE-2.1 Medium |
+| `terrain-contract` | Validate terrain grid and corridor samples before constructing the sampler | SWE-2.1 Medium |
+| `driver-input` | Keep keyboard controls working if gamepad access is denied | SWE-2.1 Medium |
+| `menu-camera` | Frame the actual start and road ahead; keep photo/replay controls independent | SWE-2.1 High |
+| `race-hud` | Exercise the 16-racer campaign and saved roster through the browser UI | SWE-2.1 High |
+| `cockpit-mirrors` | Build live rear-view surfaces; integration owns renderer wiring | SWE-2.1 High |
+| Read-only | Review streaming publication and cleanup ownership for reachable failures | SWE-2.1 High |
+
+Only the integration checkout owns the branch, evidence and remote writes.
+Use `gpu-run` for serial tests on the physical GTX 745. The previously tested
+build and the complete source-height overlay audit are preserved at `6a98c7b`.
