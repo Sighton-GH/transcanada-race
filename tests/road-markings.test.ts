@@ -94,10 +94,16 @@ describe('provisional two-way development road markings', () => {
   it('keeps the paired centre and edge lines inside asphalt on both two-lane and ambiguous three-lane widths, with no invented lane stripes', () => {
     const route = loadActualRoute(), samples = buildRoadGeometry(route).samples;
     const markings = buildRoadMarkings(samples);
-    expect(samples.some(row => Math.abs(row.width - 9.2) < .01)).toBe(true);
-    expect(samples.some(row => Math.abs(row.width - 12.8) < .01)).toBe(true);
+    expect(samples[0]!.width).toBeCloseTo(9.2, 8);
     validateCrossSections(markings.center, samples, 'center');
     validateCrossSections(markings.edges, samples, 'edges');
+    const threeLanePoint = route.data.points.find(point => Math.abs(point.width - 12.8) < .001 && point.chainage > 4 && point.chainage < route.length - 4);
+    if (!threeLanePoint) throw new Error('No interior ambiguous three-lane source point in development excerpt');
+    const focusSamples = [-4, 0, 4].map(delta => route.sample(threeLanePoint.chainage + delta));
+    expect(focusSamples[1]!.width).toBeCloseTo(12.8, 8);
+    const focusMarkings = buildRoadMarkings(focusSamples);
+    validateCrossSections(focusMarkings.center, focusSamples, 'center');
+    validateCrossSections(focusMarkings.edges, focusSamples, 'edges');
   });
 
   it('keeps strip continuity across a clearly labelled synthetic intermediary row inserted between actual rows', () => {

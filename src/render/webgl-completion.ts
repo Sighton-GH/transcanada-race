@@ -20,7 +20,7 @@ export async function waitForWebGLCompletion(
   if (gl.isContextLost()) throw new Error('WebGL context was lost before completion could be checked.');
   const start = performance.now(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (!sync) throw new Error('WebGL could not create a rendering completion fence.');
-  let polls = 0, readbackUsed = false;
+  let polls = 0, readbackChecked = false;
   try {
     gl.flush();
     for (;;) {
@@ -38,7 +38,8 @@ export async function waitForWebGLCompletion(
       if (status === gl.WAIT_FAILED) throw new Error('WebGL rendering completion fence failed.');
       if (status !== gl.TIMEOUT_EXPIRED) throw new Error('WebGL returned an unknown completion fence status.');
       const fallbackElapsed = performance.now() - start;
-      if (!readbackUsed && fallbackElapsed >= 250 && fallbackElapsed < timeoutMs) {
+      if (!readbackChecked && fallbackElapsed >= 250 && fallbackElapsed < timeoutMs) {
+        readbackChecked = true;
         // Some ANGLE GL command streams can leave an otherwise valid fence
         // unsignaled after flush/clientWaitSync even when the presented drawing
         // is already complete. This paused-only path may use one tiny synchronous
@@ -55,7 +56,6 @@ export async function waitForWebGLCompletion(
           gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING) === null &&
           gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) === null
         ) {
-          readbackUsed = true;
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         }
       }

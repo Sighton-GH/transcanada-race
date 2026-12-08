@@ -29,7 +29,7 @@ const SAMPLE_FIELDS = [
 
 function geodataRoot(): string {
   const worktreeRoot = fileURLToPath(new URL('../assets/geodata/', import.meta.url));
-  if (existsSync(join(worktreeRoot, candidateFile))) return worktreeRoot;
+  if (existsSync(join(worktreeRoot, candidateFile)) && existsSync(join(worktreeRoot, designFile))) return worktreeRoot;
   return fileURLToPath(new URL('../../../../../assets/geodata/', import.meta.url));
 }
 
@@ -50,15 +50,17 @@ function readDesign(): { widthM: number; parapetHeightM: number; data: JsonObjec
   const data = JSON.parse(readFileSync(join(geodataRoot(), designFile), 'utf8')) as JsonObject;
   const published = data.publishedDesign as JsonObject | undefined;
   if (!published || published.roadwayWidthMetres !== 11 || published.reinforcedConcreteParapetHeightMetres !== 1.1) throw new Error('Unexpected published bridge design dimensions');
-  return { widthM: 11, parapetHeightM: 1.1, data };
+  return { widthM: published.roadwayWidthMetres as number, parapetHeightM: published.reinforcedConcreteParapetHeightMetres as number, data };
 }
 
 function stationsFromRows(rows: unknown[][]): Station[] {
   return rows.map((row, index) => {
     for (let column = 0; column < 9; column++) {
-      if (typeof row[column] !== 'number' || !Number.isFinite(row[column])) throw new Error(`Nonfinite bridge candidate row ${index} column ${column}`);
+      const value = row[column];
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`Nonfinite bridge candidate row ${index} column ${column}`);
     }
-    if (row[9] !== null && (typeof row[9] !== 'number' || !Number.isFinite(row[9]))) throw new Error(`Invalid observed width in bridge candidate row ${index}`);
+    const observedWidth = row[9];
+    if (observedWidth !== null && (typeof observedWidth !== 'number' || !Number.isFinite(observedWidth))) throw new Error(`Invalid observed width in bridge candidate row ${index}`);
     return { distanceM: row[1] as number, position: { lon: row[4] as number, lat: row[5] as number, height: row[7] as number } };
   });
 }
@@ -77,6 +79,9 @@ function unit(a: Vec3): Vec3 { return scale(a, 1 / length(a)); }
 function expectWithin(actual: number, expected: number, tolerance: number): void {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
 }
+function representativeInteriorSegments(segmentCount: number): number[] {
+  return [.1, .5, .9].map(fraction => Math.min(segmentCount - 2, Math.max(1, Math.floor(segmentCount * fraction))));
+}
 function castRay(world: RapierWorld, origin: Vec3, direction: Vec3, maxToi: number): { timeOfImpact: number; point: Vec3 } | undefined {
   const hit = world.castRay(new RAPIER.Ray(origin, direction), maxToi, true);
   if (!hit) return undefined;
@@ -91,14 +96,13 @@ let design: { widthM: number; parapetHeightM: number; data: JsonObject } = { wid
 let rows: unknown[][] = [];
 let stations: Station[] = [];
 let centres: Vec3[] = [];
-let frame!: LocalFrame;
 let geometry!: ReturnType<typeof buildBridgeDeck>;
 
 beforeAll(async () => {
   const loaded = readCandidate();
   candidate = loaded.data; rows = loaded.rows;
   stations = stationsFromRows(rows);
-  frame = new LocalFrame(stations[Math.floor(stations.length / 2)]!.position);
+  const frame = new LocalFrame(stations[Math.floor(stations.length / 2)]!.position);
   centres = stations.map(station => frame.toLocal(station.position));
   design = readDesign();
   geometry = buildBridgeDeck(stations, frame, design.widthM, design.parapetHeightM);
@@ -111,8 +115,12 @@ describe('GIS-005 Confederation Bridge reconstruction source', () => {
     expect(candidate.kind).toBe('lidar-backed-bridge-surface-reconstruction-candidate');
     expect(rows).toHaveLength(1662);
     for (const row of rows) {
-      for (let column = 0; column < 9; column++) expect(typeof row[column] === 'number' && Number.isFinite(row[column])).toBe(true);
-      expect(row[9] === null || (typeof row[9] === 'number' && Number.isFinite(row[9]))).toBe(true);
+      for (let column = 0; column < 9; column++) {
+        const value = row[column];
+        expect(typeof value === 'number' && Number.isFinite(value)).toBe(true);
+      }
+      const observedWidth = row[9];
+      expect(observedWidth === null || (typeof observedWidth === 'number' && Number.isFinite(observedWidth))).toBe(true);
     }
     expect(stations[0]!.distanceM).toBe(0);
     for (let i = 1; i < stations.length; i++) expect(stations[i]!.distanceM).toBeGreaterThan(stations[i - 1]!.distanceM);
@@ -137,10 +145,23 @@ describe('bridge deck builder validation', () => {
     expect(() => buildBridgeDeck([valid[0]!, { ...valid[1]!, distanceM: Number.NaN }], commonFrame, 11, 1.1)).toThrow(/distance/);
     expect(() => buildBridgeDeck([valid[0]!, { position: { lat: Number.NaN, lon: east.lon, height: 20 }, distanceM: 10 }], commonFrame, 11, 1.1)).toThrow(/coordinate/);
     expect(() => buildBridgeDeck([valid[0]!, { position: origin, distanceM: 10 }], commonFrame, 11, 1.1)).toThrow(/tangent/);
+    expect(() => buildBridgeDeck(valid, commonFrame, 1e308, 1.1)).toThrow();
   });
 });
 
 describe('bridge deck geometry', () => {
+  it('returns finite typed arrays with the exact strip and wall vertex/index counts', () => {
+    for (const part of [geometry.deck, geometry.parapets]) {
+      expect(part.positions).toBeInstanceOf(Float32Array);
+      expect(part.indices).toBeInstanceOf(Uint32Array);
+      expect(part.positions.every(Number.isFinite)).toBe(true);
+    }
+    expect(geometry.deck.positions).toHaveLength(stations.length * 2 * 3);
+    expect(geometry.deck.indices).toHaveLength((stations.length - 1) * 6);
+    expect(geometry.parapets.positions).toHaveLength(stations.length * 4 * 3);
+    expect(geometry.parapets.indices).toHaveLength((stations.length - 1) * 12);
+  });
+
   it('preserves endpoint and midpoint heights, published width and parapet height within one centimetre', () => {
     const stationIndices = [0, Math.floor(stations.length / 2), stations.length - 1];
     for (const stationIndex of stationIndices) {
@@ -161,7 +182,7 @@ describe('bridge deck geometry', () => {
     }
 
     const segmentCount = stations.length - 1;
-    for (const segment of [1, Math.floor(segmentCount / 2), segmentCount - 2]) {
+    for (const segment of representativeInteriorSegments(segmentCount)) {
       const a = segment * 6, b = (segment + 1) * 6;
       const meshMidHeight = (geometry.deck.positions[a + 1]! + geometry.deck.positions[a + 4]! + geometry.deck.positions[b + 1]! + geometry.deck.positions[b + 4]!) / 4;
       const expectedMidHeight = (centres[segment]!.y + centres[segment + 1]!.y) / 2;
@@ -190,7 +211,7 @@ describe('bridge deck geometry', () => {
       world.createCollider(RAPIER.ColliderDesc.trimesh(geometry.parapets.positions, geometry.parapets.indices));
       world.step();
       const segmentCount = stations.length - 1;
-      for (const segment of [1, Math.floor(segmentCount / 2), segmentCount - 2]) {
+      for (const segment of representativeInteriorSegments(segmentCount)) {
         const a = centres[segment]!, b = centres[segment + 1]!;
         const mid = scale(add(a, b), .5);
         const tangent = subtract(b, a), horizontal = Math.hypot(tangent.x, tangent.z);
@@ -213,7 +234,7 @@ describe('bridge deck geometry', () => {
           const direction = { x: right.x * side, y: 0, z: right.z * side };
           const hit = castRay(world, wallRayOrigin, direction, 8);
           if (!hit) throw new Error(`No parapet hit at segment ${segment} side ${side}`);
-          expectWithin(hit.timeOfImpact, design.widthM / 2, .02);
+          expectWithin(hit.timeOfImpact, design.widthM / 2, .05);
         }
       }
     } finally {

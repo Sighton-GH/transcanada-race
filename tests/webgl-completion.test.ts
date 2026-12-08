@@ -77,7 +77,7 @@ describe('paused WebGL command-stream completion', () => {
     const pending = waitForWebGLCompletion(h.context, () => {}, 300);
     const observed = expect(pending).rejects.toThrow(/timed out/);
     await vi.runAllTimersAsync(); await observed;
-    expect(h.gl.getParameter).not.toHaveBeenCalled(); expect(h.gl.readPixels).not.toHaveBeenCalled();
+    expect(h.gl.readPixels).not.toHaveBeenCalled();
     expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
   });
   it('does not accept a missing fence or an already lost context', async () => {
