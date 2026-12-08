@@ -119,10 +119,27 @@ export class WorldRoute {
   /** Projection is not sufficient for race validation: caller must limit progress to traversed adjacent segments. */
   project(x: number, z: number, previousChainage?: number, searchRadius = 250): RouteProjection {
     if (![x, z].every(Number.isFinite)) throw new Error('Invalid local point');
+    let firstSegment = 1, endSegment = this.points.length;
+    if (previousChainage !== undefined) {
+      if (!Number.isFinite(previousChainage)) throw new Error('Invalid route projection chainage hint');
+      if (!Number.isFinite(searchRadius) || searchRadius < 0) throw new Error('Invalid route projection search radius');
+      const lowerChainage = previousChainage - searchRadius, upperChainage = previousChainage + searchRadius;
+      let low = 0, high = this.points.length;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (this.points[mid]!.chainage < lowerChainage) low = mid + 1; else high = mid;
+      }
+      firstSegment = Math.max(1, low);
+      low = 0; high = this.points.length - 1;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (this.points[mid]!.chainage <= upperChainage) low = mid + 1; else high = mid;
+      }
+      endSegment = low + 1;
+    }
     let distance = Infinity, best = 0, lateral = 0;
-    for (let i = 1; i < this.points.length; i++) {
+    for (let i = firstSegment; i < endSegment; i++) {
       const a = this.points[i - 1]!, b = this.points[i]!;
-      if (previousChainage !== undefined && (b.chainage < previousChainage - searchRadius || a.chainage > previousChainage + searchRadius)) continue;
       const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / d2));
       const qx = a.x + dx * t, qz = a.z + dz * t, d = Math.hypot(x - qx, z - qz);
