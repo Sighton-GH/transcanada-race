@@ -2,6 +2,16 @@
 
 Integration branch: `dev/national-recovery-2026-12-07`. No release or external deployment is authorized by this work. Check process state on resumption; the table records assignments, not a promise that workers survive a session.
 
+The owner authorized fast-forwarding reviewed increments to `main`, with at
+most six free SWE-2.1 workers. `main` reached `0e915cd`. The subsequent
+`chainage-search`, `drive-observer`, `coastal-foliage` and `cockpit-mirrors`
+drafts have integration commits; `lease-ownership` is the replacement for the
+rejected first `lifecycle-accessors` draft. Do not apply the older draft on top.
+The `driver-input`, `terrain-contract`, `standings` and `world-transport`
+worktrees were removed after preserving their patches under `artifacts/temp/recovery/`.
+The pinned geodata virtual environment and the verified English BC GeoPackage
+are in that same ignored directory. Do not commit the environment or database.
+
 | Track | Work at the recovery checkpoint | Ownership boundary |
 | --- | --- | --- |
 | National streaming | Demand snapshots, collision installation, lifecycle and rollback in the recovered coordinator | `src/world/national-streaming.ts`, focused lifecycle tests |

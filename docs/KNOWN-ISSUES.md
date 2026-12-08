@@ -70,6 +70,14 @@ Expected: Every included nearby town needs a source-backed polygon, full public-
 
 Actual: A West Vancouver source extract exists, but the runtime loads one highway line and no full town navigation network.
 
+The [junction binding](../evidence/recovery-20261207/town-junctions-west-vancouver.json)
+matches 1,658 of 1,875 distinct road-end positions exactly to the official
+NRN BC edition 14 junction table. It also preserves one blocked passage of
+unknown type linked by road ID, not nearest distance. Of the matched positions,
+1,167 are intersections, 488 dead ends and three ferry nodes. The other 217
+positions remain unmatched. None of these records establish permitted turns or
+current public access; no streets have been added to the runtime by this step.
+
 Required next action: Complete lawful town inventory/polygons/coverage and connect all included public roads to production rendering/collision/streaming.
 
 ## TCR-003 — Geographic lane, elevation and structure acceptance remains unresolved

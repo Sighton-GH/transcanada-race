@@ -4,6 +4,17 @@
 
 ## Physical GPU development retest
 
+`0e915cd` passed the real race on hardware but failed it in
+[GitHub Actions 47996808904](https://github.com/Sighton-GH/transcanada-race/actions/runs/47996808904)
+on SwiftShader. The clock paused at 0.858 s, before any rival was released,
+after a 316.7 ms presentation interval. A local software run on `e73fb68`
+also stopped at 0.908 s after a 300 ms gap. On `a3e56dd`, switching to the
+new cockpit mirrors on hardware produced a separate 1,016.6 ms interruption.
+See the [failure records](../evidence/recovery-20261207/software-and-cockpit-interruptions.json).
+The [new opening image](../evidence/recovery-20261207/a3e-coastal-menu.jpg)
+shows the entire car, but the trees are still sparse and the shoulder visibly
+angular. No photorealism or performance criterion is accepted here.
+
 An additional [campaign browser run](../evidence/recovery-20261207/a64-campaign-browser.json)
 used the same clean `a64ea4f` game build with an external worktree test. On the
 GTX 745, the player drove 24.55 m, two rivals moved, all 15 rival IDs survived

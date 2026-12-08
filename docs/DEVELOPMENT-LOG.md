@@ -1,5 +1,23 @@
 # Development checkpoints
 
+## Main integration and West Vancouver junctions
+
+- `0e915cd`: main fast-forward; 614 implementation tests and four physical-GPU
+  scenarios passed. SwiftShader later stopped during race driving; the safety
+  pause and the failed movement assertion were preserved.
+- `e73fb68`: the entire opening car fits the 1440 x 900 hardware frame.
+  `a51dc4b` introduced original coastal cedar and fir silhouettes without
+  changing the tree population or source road geometry.
+- `0f13865`: hinted route projection now searches only segments intersecting
+  the chainage window. Actual-route comparisons preserve seam and nearest-point
+  results. This is not a measured FPS improvement.
+- `0cdf4e8`: the whole-town NRN junction binding, including one blocked passage.
+  Reproduce with `python3 tools/geodata/bind_town_junctions.py <english-gpkg>`;
+  the tool rejects any database other than the pinned source. The independent
+  WKB read compares junction identities, types, node memberships and road-linked
+  blockages. The pinned geodata environment ran 35 existing tests; both new
+  junction tests also passed.
+
 ## 2026-12-07: excerpt driving restored on physical WebGL 2
 
 `e338744` keeps the actual warmup fence on the paused path and allows one

@@ -1,0 +1,39 @@
+{
+  "scope": "Development regression traces; no gate closed.",
+  "mainCI": {
+    "run": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47996808904",
+    "sourceSha": "0e915cdc64c9a0e2aad5e6a38877651e4f20e524",
+    "browser": "Chromium SwiftShader",
+    "passed": 3,
+    "failed": 1,
+    "simulationSeconds": 0.8583333333333327,
+    "lastStall": {
+      "elapsedMs": 316.6999999999998,
+      "previousMs": 7728.8,
+      "nowMs": 8045.5
+    }
+  },
+  "localSoftware": {
+    "sourceSha": "e73fb689c639b39e6f5e7733ab763220cedc05a4",
+    "buildHash": "1d919e476912fee39d8e012c1951df12337c720c1769466cf5a7c0eeac5aa3a4",
+    "simulationSeconds": 0.9083333333333325,
+    "elapsedMs": 300
+  },
+  "cockpitToggle": {
+    "sourceSha": "a3e56ddea4a761d208dc713b964f80231c2394d1",
+    "buildHash": "1fca24ef50008e0c84ff2c8ac70a9c0b5b601d5803ff7ac8c89fe38d405badfb",
+    "renderer": {
+      "vendor": "Google Inc. (NVIDIA Corporation)",
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+    },
+    "lastStall": {
+      "elapsedMs": 1016.6000000000004,
+      "previousMs": 6087.7,
+      "nowMs": 7104.3
+    },
+    "elapsedS": 0.15,
+    "errors": [],
+    "mode": "paused"
+  }
+}
