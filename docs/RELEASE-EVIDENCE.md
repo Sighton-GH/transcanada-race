@@ -4,6 +4,14 @@
 
 ## Two-tile streaming pilot
 
+[Tile-frame verification on `1c362c2`](../evidence/recovery-20261207/tile-frames-1c362c2.json)
+binds separate default and opt-in builds to clean source. Four default
+Chromium cases passed on each local renderer. SwiftShader passed the
+tile-frame seam and reload test; the GTX 745 hit a startup timeout and
+passed on an unchanged retry. Neither the first failure nor any hosted
+SwiftShader failure is cleared. The [inspected GTX frame](../evidence/recovery-20261207/tile-frames-1c362c2-seam-gtx.jpg)
+shows the car past the seam; terrain and markings are still provisional.
+
 The [development retest](../evidence/recovery-20261207/world-pilot-retest.json)
 records both generated asset requests, a real keyboard drive across the
 32 m seam, a shared origin translation and four wheels grounded on tile 2.

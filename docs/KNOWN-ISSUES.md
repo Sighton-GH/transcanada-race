@@ -103,6 +103,9 @@ up to 8.57 m above DTM along the highway centreline there. The lower road
 height and deck clearance remain unverified. Reconcile the two alignments
 and heights independently before extending collision past the current end.
 See the [sample and source IDs](../evidence/recovery-20261207/opening-seam-elevation.json).
+The [BC inventory and district notice](../evidence/recovery-20261207/cypress-bowl-bmis-02558.json)
+confirm which road is above the other. Neither supplies the pavement height
+or clearance. Do not use the high return as the highway elevation.
 
 ## TCR-004 — Civilian traffic model has no runtime rendered or physical actors
 
@@ -363,6 +366,13 @@ Both trials were removed. Keep the thresholds and readiness unchanged;
 measure the remaining physics/collision and compositor costs separately.
 
 ## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
+
+In the opt-in tile-frame build on `1c362c2`, the GTX 745 received both tiles
+but did not reach ready diagnostics within 30 seconds. The same artifact
+passed a separate retry, and all four default cases passed locally. The
+[new evidence](../evidence/recovery-20261207/tile-frames-1c362c2.json)
+does not isolate the time spent waiting or establish that this was the
+original GPU fence failure. Keep both results and TCR-021 open.
 
 **P1 / OPEN** · Observed against clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`.
 

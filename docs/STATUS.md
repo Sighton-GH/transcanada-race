@@ -17,6 +17,14 @@ for the two-tile Horseshoe Bay pilot and the national source worklists.
 
 ## Generated world checkpoint
 
+Development commit `1c362c2` stores the two existing meshes in distinct
+tile frames and checks each road and shoulder seam before installing
+collision. Both renderers crossed the 32 m seam and reloaded on tile 2
+with four wheels grounded. The GTX 745 needed an unchanged retry after a
+startup timeout. The [exact-build results](../evidence/recovery-20261207/tile-frames-1c362c2.json)
+preserve both outcomes. The active world still uses one tangent frame, and
+the game gains no playable distance.
+
 | Scope | Mesh generated | Collision verified | Continuously playable |
 | --- | ---: | ---: | ---: |
 | Existing development excerpt | 7.914 km | 7.902 km in the ten-car Rapier test, which excludes the spawn and far endpoint | 7.914 km packaged (unchanged) |
@@ -48,6 +56,9 @@ locates one of these at Cypress Bowl Road, just beyond the playable end.
 This is a worklist for checking deck and lower-road heights, not completed
 structures or new road meshes. The first-release route length and checkpoints
 are unchanged.
+The [provincial inventory](../evidence/recovery-20261207/cypress-bowl-bmis-02558.json)
+confirms that Cypress Bowl Road is above Highway 1. It does not establish
+either pavement height.
 
 ## Renderer retest
 

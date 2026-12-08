@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "scope": "Development verification for G02/G03/G15/G19/G22. No release criterion is certified.",
+  "sourceSha": "1c362c224b5c1c8bc78db4db4c9a0b91dbbf7d91",
+  "sourceTree": "c8e90f77a1cb07a7c9fb8846520e59ec1defc73c",
+  "sourceWorktreeClean": true,
+  "packageLockSha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211",
+  "mainAtTest": "89df3ec3654652ac959180cdbf6f48957ad7783d",
+  "testedUTC": "2026-12-08",
+  "environment": {
+    "os": "Linux Mint 22.3, kernel 7.0.0-34-generic",
+    "cpu": "Intel i7-6700, 4 cores/8 threads",
+    "ramGiB": 31,
+    "node": "24.22.3",
+    "chromium": "143.0.7499.4",
+    "gpu": "NVIDIA GTX 745, 4 GiB VRAM, driver 580.178.04",
+    "renderers": ["Headed sandboxed Chromium, ANGLE OpenGL on GTX 745", "Headless Chromium, ANGLE Vulkan on SwiftShader"],
+    "browserViewport": "1440 x 900, serial runs"
+  },
+  "defaultBuild": {
+    "buildHash": "01d231290000c7fc0232e34e65e189ea75544b2d04861ded6a7ec2eefc2735aa",
+    "manifestSha256": "15c89734e7caa7d8c6920f2acc3313d4c65b432dab7c3e853e0d9a44baa0686a",
+    "assetFiles": 199,
+    "assetBytes": 35692596,
+    "budgetAuditExit": 0
+  },
+  "pilotBuild": {
+    "buildHash": "372a67f9be76b71438a05756b9f3a7ab2cdbb0ed95cc189afb941823afba3027",
+    "manifestSha256": "a7eb5f0f495472496d8165542425144796e77824f5392932f498f27cd7d79c2f",
+    "assetFiles": 202,
+    "assetBytes": 39095586,
+    "published": false
+  },
+  "checks": {
+    "npm run verify": {"exit": 0, "files": 62, "testsPassed": 653, "registerVerdict": "PRE-RELEASE"},
+    "npm run release:check": {"exit": 1, "openRequirements": 76, "openCriteria": 448, "frozenCandidate": false},
+    "python -m unittest discover -s tools/geodata -p 'test_*.py'": {"exit": 0, "testsPassed": 50},
+    "compile_world.py including Alberta NRN 17": {"firstExit": 0, "repeatExit": 0, "byteComparisonExit": 0, "repeatHits": {"nationalWorklists": 234, "townArchives": 21, "calgary": true, "pilotMesh": true}},
+    "independent PROJ audit": {"exit": 0, "outputInArchive": "proj-audit.json", "roadAndShoulderSeamGapLessThanMicrometre": true, "sharedTerrainVerticesCompared": 477, "meshTopologyAndUVsUnchanged": true}
+  },
+  "browserRuns": [
+    {"build": "pilot", "renderer": "GTX 745", "startUTC": "2026-12-08T10:51:31.429Z", "exit": 1, "report": "pilot-gtx.json", "observed": "Both tile requests returned 200. Waiting for ready diagnostics timed out while the loading screen showed Preparing streamed collision and road surfaces; there is no confirmed CPU/GPU root cause."},
+    {"build": "pilot", "renderer": "SwiftShader", "startUTC": "2026-12-08T10:52:07.900Z", "exit": 0, "report": "pilot-swiftshader.json", "seamM": 32, "drivenChainageM": 55.38917082064114, "resumedChainageM": 54.951301674510724, "groundedWheelsAfterReload": 4, "stallsAfterReload": 0},
+    {"build": "default", "renderer": "GTX 745", "startUTC": "2026-12-08T10:52:41.567Z", "exit": 0, "passed": 4, "report": "default-gtx.json"},
+    {"build": "default", "renderer": "SwiftShader", "startUTC": "2026-12-08T10:53:46.213Z", "exit": 0, "passed": 4, "report": "default-swiftshader.json"},
+    {"build": "pilot", "renderer": "GTX 745", "startUTC": "2026-12-08T10:55:42.909Z", "exit": 0, "report": "pilot-gtx-retest.json", "observed": "Unchanged artifact and assertions; standalone retry of the original command with new output paths.", "seamM": 32, "drivenChainageM": 54.94046587989888, "resumedChainageM": 54.811514375193475, "groundedWheelsAfterReload": 4, "stallsAfterReload": 0}
+  ],
+  "visualInspection": "Inspected the actual GTX 745 startup failure and both post-seam captures. The car is on the road and no split is visible in the inspected frames. Provisional double-yellow markings, angular bare terrain and sparse vegetation remain; this is not visual acceptance.",
+  "coverage": {
+    "existingPlayableExcerptM": 7913.866240722993,
+    "additionalGeneratedRoadM": 0,
+    "additionalCollisionVerifiedM": 0,
+    "additionalContinuouslyPlayableM": 0,
+    "limitation": "Two different mesh frames are converted into a single active frame. The live test translates the origin within that frame; no live tangent-frame rotation, tile eviction, new road, or hosted timing repair is verified."
+  },
+  "artifacts": [
+    {"path": "tile-frames-1c362c2-raw.tar.gz", "sha256": "72da374f30f52ab74ead2ea870cd8a14b58e9b301b331a59a2c7cad08a7a7b06", "bytes": 12462406, "contents": "Commands, exit logs, build manifests, PROJ comparison, browser reports, passing seam captures and the original GTX failure trace and screenshot."},
+    {"path": "tile-frames-1c362c2-seam-gtx.jpg", "sha256": "fb26cb6a06cb0901266661476a046d46146776437884a0461faa43186512f7d9", "bytes": 150111}
+  ]
+}

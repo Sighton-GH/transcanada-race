@@ -4,6 +4,25 @@ This is a development branch, not a release candidate. Start with `AGENTS.md`, t
 
 ## Resume the world compiler and two-tile pilot
 
+`1c362c2` updates the opt-in pilot to mesh schema 2. Regenerate old pilot
+assets before running the current browser check. Both tiles convert into
+the excerpt frame before the shared render/collision install. No live
+tangent-frame rotation or new paved road is present. The
+[latest results](../evidence/recovery-20261207/tile-frames-1c362c2.json)
+separate the initial GTX startup timeout from the successful unchanged retry.
+The local exact artifacts and reports remain in
+`artifacts/temp/recovery/tile-frame-gate-1c362c2/`. Leave `main` at `89df3ec`
+until the startup reliability comparison is resolved.
+
+For the first unbuilt crossing, the [BC bridge inventory](../evidence/recovery-20261207/cypress-bowl-bmis-02558.json)
+confirms the split between upper Cypress Bowl Road and lower Highway 1.
+The 2025 LidarBC point cloud, object `159711`, is cached at
+`artifacts/temp/recovery/cypress-lidar-159711.laz`. Use classified raw
+returns to check whether the lower highway is actually observed through the
+occlusion; if not, keep the gap blocked and use independent measured
+approaches and a documented reconstruction. Do not publish a terrain
+substitution or extrapolate a verified surface beyond the evidence.
+
 The first-release target is Horseshoe Bay to Calgary via the Trans-Canada,
 ending with fictional aircraft boarding. Keep the Ottawa-v2 national source
 and the mandatory release gates. `main` advanced to `89df3ec` after the

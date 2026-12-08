@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## Tile-local meshes and the Cypress Bowl inventory
+
+- `1c362c2` compiles the two existing pilot meshes in independent
+  geographic frames and checks both the road and shoulder before either
+  tile joins the live collision world. It leaves route scale, saves and
+  the 250 ms safety pause unchanged.
+- 653 implementation tests, 50 geodata tests, the static audits and the
+  repeat compiler comparison passed. All four default browser cases passed
+  on each local renderer. The pilot passed on SwiftShader and on an
+  unchanged GTX 745 retry after a startup timeout. See the
+  [exact results and original failure](../evidence/recovery-20261207/tile-frames-1c362c2.json).
+- The [licensed bridge inventory](../evidence/recovery-20261207/cypress-bowl-bmis-02558.json)
+  confirms Cypress Bowl Road crosses above Highway 1. No deck height,
+  lower pavement height or new route coverage was verified.
+
 ## Native elevation and municipal structure contacts
 
 - Added bounded native LiDAR window acquisition to `sample_road_repairs.py`.

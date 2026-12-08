@@ -23,6 +23,16 @@ are in that same ignored directory. Do not commit the environment or database.
 
 Workers use the free SWE-2.1 model and disjoint sparse worktrees or read-only review contexts. Do not run nested workers. Do not copy `node_modules`, browser caches, `dist`, or source geography into specialist trees. Run verification from the integration checkout after reviewing the changes. Keep old failures and tests; record new findings against the exact code tested.
 
+## Tile-frame checkpoint, December 8
+
+The compiler, decoder and browser installer files from the three
+`tile-frame-*` sparse worktrees are integrated in `1c362c2`. Their reviewed
+patches and worker logs are in `artifacts/temp/recovery/`. The browser
+sequence finished in the integration checkout. Its first GTX 745 result
+is still a failure; the unchanged retry and the local SwiftShader test
+passed. Keep the startup defect open. Do not use port 4198; an earlier
+preview occupies it.
+
 ## Opening seam and constrained browser checkpoint, December 8
 
 `6655fc9` adds native elevation windows and municipal structure-contact

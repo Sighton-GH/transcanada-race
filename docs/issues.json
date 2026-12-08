@@ -74,7 +74,9 @@
       "evidence": [
         "docs/AUDIT-2026-12-07.md",
         "evidence/recovery-20261207/opening-seam-elevation.json",
-        "evidence/recovery-20261207/structure-crossings-6655fc9.json"
+        "evidence/recovery-20261207/structure-crossings-6655fc9.json",
+        "evidence/recovery-20261207/cypress-bowl-bmis-02558.json",
+        "evidence/recovery-20261207/tile-frames-1c362c2.json"
       ],
       "ownerWaiver": null,
       "closureChecks": []
@@ -624,6 +626,15 @@
           "actual": "All three physical-device Chromium scenarios passed, including real fence completion, drive, replay, photo and reload on the excerpt.",
           "interpretation": "Independent second build after 8d00fa5. Development verification; not acceptance on a frozen release candidate.",
           "evidence": "evidence/recovery-20261207/after-a64ea4f.json"
+        },
+        {
+          "observedAt": "2026-12-08T10:51:31.429Z",
+          "sourceSha": "1c362c224b5c1c8bc78db4db4c9a0b91dbbf7d91",
+          "sourceWorktreeClean": true,
+          "buildHash": "372a67f9be76b71438a05756b9f3a7ab2cdbb0ed95cc189afb941823afba3027",
+          "actual": "The opt-in GTX 745 tile-frame build received both tiles and timed out before diagnostics became available. An unchanged retry passed the seam, save and reload test.",
+          "interpretation": "Preserve the original startup failure. The loading screen and trace do not isolate the time spent in collision setup versus rendering or prove the original fence failure recurred.",
+          "evidence": "evidence/recovery-20261207/tile-frames-1c362c2.json"
         }
       ]
     }
