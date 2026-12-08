@@ -38,6 +38,19 @@ function runtime(){
  const call=<T=Promise<void>>(key:string,...args:unknown[]):T=>(Reflect.get(game,key) as (...args:unknown[])=>T).apply(game,args);
  return {game,route,renderer,store,get,set,call};
 }
+function simulationTimerControl(){
+ let nextId=1;const callbacks=new Map<number,()=>void>();
+ const setIntervalSpy=vi.spyOn(window,'setInterval').mockImplementation(((handler:TimerHandler)=>{
+  if(typeof handler!=='function')throw new Error('Simulation timer must use a function callback');
+  const id=nextId++;callbacks.set(id,()=>{(handler as ()=>void)();});return id;
+ }) as typeof window.setInterval);
+ const clearIntervalSpy=vi.spyOn(window,'clearInterval').mockImplementation((id:Parameters<typeof window.clearInterval>[0])=>{if(typeof id==='number')callbacks.delete(id);});
+ return {callbacks,setIntervalSpy,clearIntervalSpy};
+}
+function controlPerformanceNow(start=1000){
+ let now=start;vi.spyOn(performance,'now').mockImplementation(()=>now);
+ return {get now(){return now;},advance(ms:number){now+=ms;},set(ms:number){now=ms;}};
+}
 function snapshotFor(route=routeFixture()):GameSnapshot<VehicleState>{const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position={x:0,y:0,z:0};return {schemaVersion:1,releaseId:'controller-fixture',datasetId:route.id,routeHash:'fixturehash',campaign:createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44}),vehicle,globalPosition:route.frame.toGlobal(vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:true,camera:'cockpit'}};}
 beforeEach(()=>{document.body.innerHTML='<div id="app"></div>';localStorage.clear();vi.clearAllMocks();mocks.audioUnlock.mockResolvedValue(undefined);mocks.audioPause.mockResolvedValue(undefined);});
 afterEach(async()=>{for(const game of fixtures.splice(0))await game.dispose();vi.restoreAllMocks();vi.unstubAllGlobals();});
@@ -140,6 +153,94 @@ describe('lifecycle and reachable interactions',()=>{
   const h=runtime();expect(document.querySelector('[data-action="station-service"]')).not.toBeNull();h.game.vehicle.fuelL*=.5;
   await h.call('action','station-service');expect(h.game.vehicle.service.mode).toBe('stationary');expect(h.game.vehicle.service.phase).toBe('requested');
  });
+ it('advances exactly 36 fixed steps through 300ms of timer pulses while slow live presentation continues',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  await h.call('action','resume');expect(timers.callbacks.size).toBe(1);const pulse=[...timers.callbacks.values()][0]!;
+  for(let i=0;i<15;i++){
+   time.advance(20);if(time.now===1020||time.now===1220)h.call<void>('tick',time.now);pulse();
+  }
+  expect(clock.totalSteps).toBe(36);expect(clock.stalls).toBe(0);expect(h.game.campaign.paused).toBe(false);
+  const stepsAfterPulses=clock.totalSteps;time.advance(100);h.call<void>('tick',time.now);
+  expect(clock.totalSteps).toBe(stepsAfterPulses);expect(clock.stalls).toBe(0);
+ });
+ it('accepts an already queued first rAF timestamp before the post-warmup wall-clock anchor, then catches a backwards stamp',async()=>{
+  const h=runtime();h.set('running',true);simulationTimerControl();const time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  await h.call('action','resume');
+  time.set(1002);h.call<void>('tick',995);
+  expect(clock.stalls).toBe(0);expect(h.game.campaign.paused).toBe(false);expect(h.get('lastPresentationRafMs')).toBe(995);expect(h.get('lastPresentationSeenMs')).toBe(1002);
+  time.advance(18);h.call<void>('tick',1000);
+  expect(clock.stalls).toBe(0);expect(h.game.campaign.paused).toBe(false);
+  time.advance(20);h.call<void>('tick',999);
+  expect(clock).toMatchObject({stalls:1,paused:true,lastStall:{elapsedMs:-1,previousMs:1000,nowMs:999}});
+  expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');
+ });
+ it('uses wall-clock presentation age when an accepted queued rAF is followed by missing frames',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
+  time.set(1002);h.call<void>('tick',995);
+  expect(clock.stalls).toBe(0);expect(h.game.campaign.paused).toBe(false);
+  for(let i=0;i<12;i++){time.advance(20);pulse();}
+  expect(clock.stalls).toBe(0);expect(h.game.campaign.paused).toBe(false);
+  time.advance(11);pulse();
+  expect(clock).toMatchObject({stalls:1,paused:true,lastStall:{elapsedMs:251,previousMs:1002,nowMs:1253}});
+  expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');expect(timers.callbacks.size).toBe(0);
+ });
+ it('suspends invisible driving when no presentation frame arrives for more than 250ms',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
+  for(let i=0;i<12;i++){time.advance(20);pulse();}
+  expect(clock.totalSteps).toBe(28);expect(clock.stalls).toBe(0);
+  time.advance(20);pulse();
+  expect(clock).toMatchObject({totalSteps:28,stalls:1,paused:true,lastStall:{elapsedMs:260,previousMs:1000,nowMs:1260}});
+  expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');expect(timers.callbacks.size).toBe(0);
+  expect(document.querySelector('#overlay')?.textContent).toContain('The simulation was interrupted. Your car and the race clock are paused.');
+  for(let i=0;i<3;i++){time.advance(20);pulse();}
+  expect(clock.totalSteps).toBe(28);
+ });
+ it('preserves the 251ms simulation-timer stall independently of fresh presentation',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
+  time.advance(10);pulse();time.advance(240);h.call<void>('tick',time.now);time.advance(11);pulse();
+  expect(clock).toMatchObject({stalls:1,paused:true,lastStall:{elapsedMs:251,previousMs:1010,nowMs:1261}});
+  expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');expect(timers.callbacks.size).toBe(0);
+  expect(document.querySelector('#overlay')?.textContent).toContain('The simulation was interrupted. Your car and the race clock are paused.');
+ });
+ it('does not accumulate simulation timers across interrupted warmup, repeated resume or checkpoint restart',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  let releaseWarmup:()=>void=()=>undefined;h.renderer.warmup.mockImplementationOnce(()=>new Promise<void>(resolve=>{releaseWarmup=resolve;}));
+  const interrupted=h.call('action','resume');await vi.waitFor(()=>expect(h.renderer.warmup).toHaveBeenCalledOnce());expect(timers.callbacks.size).toBe(0);
+  h.game.pause('Focus lost');releaseWarmup();await interrupted;expect(timers.callbacks.size).toBe(0);expect(clock.paused).toBe(true);
+  await h.call('action','resume');expect(timers.callbacks.size).toBe(1);h.game.pause('Manual pause');expect(timers.callbacks.size).toBe(0);
+  await h.call('action','resume');expect(timers.callbacks.size).toBe(1);const active=[...timers.callbacks.values()][0]!;
+  time.advance(20);active();expect(clock.totalSteps).toBeGreaterThan(0);
+  h.game.pause('Before restart');const checkpoint=h.call<GameSnapshot<VehicleState>>('snapshot');h.set('checkpoint',checkpoint);
+  await h.call('action','restart');expect(timers.callbacks.size).toBe(1);expect(timers.setIntervalSpy).toHaveBeenCalledTimes(3);
+ });
+ it('clears the simulation interval on dispose',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl();controlPerformanceNow(1000);
+  await h.call('action','resume');expect(timers.callbacks.size).toBe(1);
+  await h.game.dispose();expect(timers.callbacks.size).toBe(0);expect((h.get('clock') as FixedClock).paused).toBe(true);
+ });
+ it('prewarms a live cockpit transition with the race paused and input disabled, then resumes once',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl();controlPerformanceNow(1000);const clock=h.get('clock') as FixedClock,input=h.get('input') as object;
+  await h.call('action','resume');expect(Reflect.get(input,'enabled')).toBe(true);
+  let releaseWarmup:()=>void=()=>undefined;h.renderer.warmup.mockImplementationOnce(()=>new Promise<void>(resolve=>{releaseWarmup=resolve;}));
+  const elapsed=h.game.campaign.elapsedS,transition=h.call('action','camera');
+  expect(h.get('drivingCamera')).toBe('cockpit');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('cockpit');
+  expect(h.game.campaign.paused).toBe(true);expect(h.game.campaign.elapsedS).toBe(elapsed);expect(clock.paused).toBe(true);expect(Reflect.get(input,'enabled')).toBe(false);expect(timers.callbacks.size).toBe(0);
+  const cameraCalls=h.renderer.setCamera.mock.calls.length;await h.call('action','camera');expect(h.renderer.setCamera.mock.calls.length).toBe(cameraCalls);expect(h.get('drivingCamera')).toBe('cockpit');
+  releaseWarmup();await transition;
+  expect(h.get('mode')).toBe('driving');expect(h.game.campaign.paused).toBe(false);expect(clock.paused).toBe(false);expect(Reflect.get(input,'enabled')).toBe(true);expect(timers.callbacks.size).toBe(1);expect(h.get('cameraTransitionBusy')).toBe(false);
+  const warmupCalls=h.renderer.warmup.mock.calls.length;await h.call('action','camera');
+  expect(h.get('drivingCamera')).toBe('chase');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('chase');expect(h.renderer.warmup.mock.calls.length).toBe(warmupCalls);expect(h.game.campaign.paused).toBe(false);
+ });
+ it('focus loss during cockpit warmup supersedes the authored camera resume',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl();controlPerformanceNow(1000);const clock=h.get('clock') as FixedClock,input=h.get('input') as object;
+  await h.call('action','resume');let releaseWarmup:()=>void=()=>undefined;h.renderer.warmup.mockImplementationOnce(()=>new Promise<void>(resolve=>{releaseWarmup=resolve;}));
+  const transition=h.call('action','camera');expect(h.get('drivingCamera')).toBe('cockpit');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('cockpit');
+  window.dispatchEvent(new Event('blur'));releaseWarmup();await transition;
+  expect(h.get('mode')).toBe('paused');expect(h.game.campaign.paused).toBe(true);expect(clock.paused).toBe(true);expect(Reflect.get(input,'enabled')).toBe(false);expect(timers.callbacks.size).toBe(0);expect(h.get('cameraTransitionBusy')).toBe(false);
+ });
 });
 describe('paused diagnostic integration without GPU acceptance',()=>{
  function deferredProfile(h:ReturnType<typeof runtime>){
@@ -190,6 +291,20 @@ describe('paused diagnostic integration without GPU acceptance',()=>{
   clock.resume();clock.advance(1000);clock.advance(1251);
   expect(h.game.diagnostics()).toMatchObject({mode:'paused',readyToDrive:false,clockSteps:0,stalls:1,lastStall:{elapsedMs:251,previousMs:1000,nowMs:1251},simulationSeconds:0,frameMs:{samples:0}});
   expect(h.game.campaign.paused).toBe(true);expect(clock.paused).toBe(true);expect(h.game.physics.step).not.toHaveBeenCalled();
+ });
+ it('retains the pre-suspension driving frame trace after later paused frames overwrite the live ring',async()=>{
+  window.history.replaceState(null,'','/?diagnostics');
+  try{
+   const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+   await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
+   for(let i=0;i<3;i++){time.advance(100);pulse();h.call<void>('tick',time.now);}
+   const before=h.game.diagnostics().frameTrace;
+   expect(before).toHaveLength(3);expect(before.every(frame=>frame.mode==='driving')).toBe(true);
+   time.advance(260);pulse();expect(clock.stalls).toBe(1);
+   for(let i=0;i<40;i++){time.advance(16);h.call<void>('tick',time.now);}
+   const retained=h.game.diagnostics().frameTrace;
+   expect(retained).toEqual(before);expect(retained.length).toBeLessThanOrEqual(32);expect(retained.some(frame=>frame.mode==='paused')).toBe(false);
+  }finally{window.history.replaceState(null,'','/');}
  });
  for(const invalid of ['not-ready','transition','driving','photo','replay','clock-running','campaign-running'] as const)it(`rejects profiling while ${invalid} before acquiring the renderer`,async()=>{
   const h=runtime(),clock=h.get('clock') as FixedClock;

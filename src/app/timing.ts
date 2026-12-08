@@ -10,6 +10,13 @@ export class FixedClock {
   constructor(private readonly step: (dt: number) => void, private readonly onStall: () => void = () => {}) {}
   resume() { this.paused = false; this.lastMs = null; this.accumulator = 0; }
   pause() { this.paused = true; this.lastMs = null; this.accumulator = 0; }
+  reportStall(previousMs: number, nowMs: number): void {
+    if (this.paused) return;
+    this.lastStall = { elapsedMs: nowMs - previousMs, previousMs, nowMs };
+    this.stalls++;
+    this.pause();
+    this.onStall();
+  }
   advance(nowMs: number): number {
     if (!Number.isFinite(nowMs)) throw new Error('Non-finite frame timestamp');
     if (this.paused) { this.lastMs = nowMs; return 0; }
@@ -18,8 +25,8 @@ export class FixedClock {
     const elapsed = (nowMs - previousMs) / 1000;
     this.lastMs = nowMs;
     if (elapsed < 0 || elapsed > 0.25) {
-      this.lastStall = { elapsedMs: nowMs - previousMs, previousMs, nowMs };
-      this.stalls++; this.pause(); this.onStall(); return 0;
+      this.reportStall(previousMs, nowMs);
+      return 0;
     }
     this.accumulator += elapsed;
     let steps = 0;
