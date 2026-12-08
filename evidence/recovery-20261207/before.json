@@ -1,0 +1,31 @@
+{
+  "scope": "Development investigation, not release evidence. The three standard cases failed before menu readiness. The visible menu is a separate instrumented cold launch, not one of those cases.",
+  "sourceSha": "8451d116b494670380fac331b9bc42816340a442",
+  "tree": "562d40fb153c465e7c298775866781af21e590bf",
+  "lockSha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211",
+  "buildHash": "56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5",
+  "builtAssetManifestSha256": "23ece6b559e39a384475928a777da239f7c81fe660c86c20e8f225f9636c4a32",
+  "clean": true,
+  "host": "Linux Mint 22.3 / i7-6700 / 31 GiB / NVIDIA GeForce GTX 745 4 GiB, 580.178.04",
+  "browser": "Chrome for Testing 143.0.7499.4, Playwright 1.57.0, headed, chromiumSandbox:true, 1440x900, --use-gl=angle --use-angle=gl",
+  "command": "DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4187 npx playwright test --project=chromium",
+  "browserStats": {
+    "startTime": "2026-12-08T04:55:24.893Z",
+    "duration": 105138.614,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 3,
+    "flaky": 0
+  },
+  "visualInspection": "Timeout capture only shows the loading overlay. Separate successful instrumented Minimum menu shows blue car above road, false white lane division at the two-lane launch, and a visibly terminating road behind the starting grid. Not polished environment acceptance.",
+  "streamingBefore": "Eight failing regressions versus recovered coordinator; captured before the lifecycle code edit. This is not the unavailable historical 13-case audit.",
+  "files": {
+    "bootstrap-timeout.png": "d1d2de20ea67ed9b5d210b7d5b2cc728daa5a291591817deea2c63fdc1dbb760",
+    "browser-before.json": "1e3b088623da2d0cbd450061eede6231fd053f569f662fcb020587c1141a0efa",
+    "build-8451d11.log": "d5158c42ef2fa73427ab3c36caf6ff562b8a8a552f2df4c107d166b5b644fa1a",
+    "fence-timeout.log": "d91f2f11e63ec8ca473b49f5e5627527531bc31efb4e5a71aedd1a8a8e0f6053",
+    "instrumented-menu.jpg": "99c705625265edac6b6efc40b2af89350a571bcd5441f0e8e01480e64eff3797",
+    "instrumented-menu.log": "dc0a06a2c7e3d95a7586b344a8476c354d17167f7279acb4f09db353982f5ecc",
+    "streaming-before.log": "ddd33e72063f3db89d339069d0328ec07366751540d6a487f25d6ecdcee4121a"
+  }
+}

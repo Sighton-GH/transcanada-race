@@ -1,0 +1,29 @@
+log BJS - [20:58:42]: Babylon.js v9.38.1 - WebGL2 - Parallel shader compilation
+0 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":0}}
+2 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":2,"compileShader":30,"linkProgram":15,"getProgramParameter":1794,"drawElements":159,"clientWaitSync":36}}
+4 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":2,"compileShader":30,"linkProgram":15,"getProgramParameter":1919,"drawElements":159,"clientWaitSync":522}}
+6 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":2,"compileShader":30,"linkProgram":15,"getProgramParameter":2044,"drawElements":159,"clientWaitSync":1008}}
+8 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":2,"compileShader":30,"linkProgram":15,"getProgramParameter":2169,"drawElements":159,"clientWaitSync":1495}}
+10 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":2,"compileShader":30,"linkProgram":15,"getProgramParameter":2295,"drawElements":159,"clientWaitSync":1983}}
+error Error: WebGL rendering completion timed out.
+    at j3 (http://127.0.0.1:4188/assets/index-kAqibneE.js:67:296981)
+    at async http://127.0.0.1:4188/assets/index-kAqibneE.js:67:310768
+    at async Obj
+12 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2420,"drawElements":159,"clientWaitSync":2430}}
+14 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+16 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+18 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+20 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+22 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+24 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+26 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+28 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+30 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+32 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+34 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+36 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+38 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+40 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+42 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+44 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}
+46 {"ready":false,"hidden":false,"focus":true,"trace":{"raf":3,"compileShader":30,"linkProgram":15,"getProgramParameter":2426,"drawElements":159,"clientWaitSync":2430}}

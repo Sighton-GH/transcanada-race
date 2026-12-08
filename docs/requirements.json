@@ -597,7 +597,7 @@
     {
       "id": "D23",
       "requirement": "desktop browser focus",
-      "status": "BLOCKED",
+      "status": "FAIL",
       "implementation": [
         ".github/workflows/verify.yml",
         "package-lock.json",
@@ -2417,7 +2417,7 @@
       "parentId": "D01",
       "requirement": "Actual production menu boots without errors",
       "verification": "On the frozen candidate, exercise and record observable evidence for: Actual production menu boots without errors. Use the production path for browser/world/visual claims; label synthetic fixtures separately and include negative cases.",
-      "status": "NOT RUN",
+      "status": "FAIL",
       "owner": "build",
       "implementation": [
         "src/main.ts",
@@ -2433,13 +2433,17 @@
           "scope": "Existing scoped coverage; inspect assertions and extend with criterion-specific production/negative checks before acceptance."
         }
       ],
-      "evidence": [],
+      "evidence": [
+        "DEV-GPU-BOOT-8451D11"
+      ],
       "lastVerifiedSha": null,
       "requiredEvidenceKinds": [
         "browser"
       ],
-      "observation": "Implementation or scoped tests exist where mapped, but the full stated criterion has no accepted clean release-candidate proof. Listed tests are coverage pointers, not a passing gate.",
-      "issueIds": [],
+      "observation": "Hardware production bootstrap failed before readiness on 8451d116b494670380fac331b9bc42816340a442; see TCR-021. Other successful or software-rendered runs do not supersede this finding.",
+      "issueIds": [
+        "TCR-021"
+      ],
       "sharedAcceptanceWith": "G01.04"
     },
     {
@@ -4805,7 +4809,7 @@
       "parentId": "D23",
       "requirement": "Actual production menu boots without errors",
       "verification": "On the frozen candidate, exercise and record observable evidence for: Actual production menu boots without errors. Use the production path for browser/world/visual claims; label synthetic fixtures separately and include negative cases.",
-      "status": "NOT RUN",
+      "status": "FAIL",
       "owner": "build",
       "implementation": [
         "src/main.ts",
@@ -4821,13 +4825,17 @@
           "scope": "Existing scoped coverage; inspect assertions and extend with criterion-specific production/negative checks before acceptance."
         }
       ],
-      "evidence": [],
+      "evidence": [
+        "DEV-GPU-BOOT-8451D11"
+      ],
       "lastVerifiedSha": null,
       "requiredEvidenceKinds": [
         "browser"
       ],
-      "observation": "Implementation or scoped tests exist where mapped, but the full stated criterion has no accepted clean release-candidate proof. Listed tests are coverage pointers, not a passing gate.",
-      "issueIds": [],
+      "observation": "Hardware production bootstrap failed before readiness on 8451d116b494670380fac331b9bc42816340a442; see TCR-021. Other successful or software-rendered runs do not supersede this finding.",
+      "issueIds": [
+        "TCR-021"
+      ],
       "sharedAcceptanceWith": "G01.04"
     },
     {
@@ -8651,7 +8659,7 @@
       "parentId": "G01",
       "requirement": "Actual production menu boots without errors",
       "verification": "On the frozen candidate, exercise and record observable evidence for: Actual production menu boots without errors. Use the production path for browser/world/visual claims; label synthetic fixtures separately and include negative cases.",
-      "status": "NOT RUN",
+      "status": "FAIL",
       "owner": "build",
       "implementation": [
         "src/main.ts",
@@ -8667,13 +8675,17 @@
           "scope": "Existing scoped coverage; inspect assertions and extend with criterion-specific production/negative checks before acceptance."
         }
       ],
-      "evidence": [],
+      "evidence": [
+        "DEV-GPU-BOOT-8451D11"
+      ],
       "lastVerifiedSha": null,
       "requiredEvidenceKinds": [
         "browser"
       ],
-      "observation": "Implementation or scoped tests exist where mapped, but the full stated criterion has no accepted clean release-candidate proof. Listed tests are coverage pointers, not a passing gate.",
-      "issueIds": []
+      "observation": "Hardware production bootstrap failed before readiness on 8451d116b494670380fac331b9bc42816340a442; see TCR-021. Other successful or software-rendered runs do not supersede this finding.",
+      "issueIds": [
+        "TCR-021"
+      ]
     },
     {
       "id": "G01.05",
@@ -18082,7 +18094,67 @@
           "sha256": "0d7e27c5e7cb57b76d75c92bcf79e21af64ca461512d4af8f8de7afb473553c2"
         }
       ]
+    },
+    {
+      "id": "DEV-GPU-BOOT-8451D11",
+      "kind": "browser",
+      "status": "FAIL",
+      "candidateSha": "8451d116b494670380fac331b9bc42816340a442",
+      "buildHash": "56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5",
+      "worktreeClean": true,
+      "criterionIds": [
+        "D01.01",
+        "G01.04",
+        "D23.01"
+      ],
+      "command": "DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4187 npx playwright test --project=chromium",
+      "expected": "A production menu ready for input and an observable game diagnostic object.",
+      "observed": "0 of 3 completed. Timed out before menu readiness on the NVIDIA hardware path.",
+      "environment": "Linux Mint 22.3, GTX 745 driver 580.178.04, headed sandboxed Chromium 143.0.7499.4, 1440x900.",
+      "reviewer": "Development lead; local execution and screenshot inspection, not final acceptance",
+      "executedAt": "2026-12-08T04:55:24.893Z",
+      "artifacts": [
+        {
+          "path": "evidence/recovery-20261207/before.json",
+          "sha256": "79e22093c44eec8ebf38278e13fe2174acdb02ee47ce726532ecf169f6505bd3"
+        },
+        {
+          "path": "evidence/recovery-20261207/browser-before.json",
+          "sha256": "1e3b088623da2d0cbd450061eede6231fd053f569f662fcb020587c1141a0efa"
+        },
+        {
+          "path": "evidence/recovery-20261207/bootstrap-timeout.png",
+          "sha256": "d1d2de20ea67ed9b5d210b7d5b2cc728daa5a291591817deea2c63fdc1dbb760"
+        },
+        {
+          "path": "evidence/recovery-20261207/fence-timeout.log",
+          "sha256": "d91f2f11e63ec8ca473b49f5e5627527531bc31efb4e5a71aedd1a8a8e0f6053"
+        }
+      ],
+      "inspection": "Actual failure image shows only the preparing-world overlay. A separate instrumented boot rendered the real menu."
     }
   ],
-  "transitions": []
+  "transitions": [
+    {
+      "criterionId": "D01.01",
+      "from": "NOT RUN",
+      "to": "FAIL",
+      "reason": "Physical GPU production bootstrap failed on development build 8451d116b494670380fac331b9bc42816340a442",
+      "recordedAt": "2026-12-08T04:55:24.893Z"
+    },
+    {
+      "criterionId": "G01.04",
+      "from": "NOT RUN",
+      "to": "FAIL",
+      "reason": "Physical GPU production bootstrap failed on development build 8451d116b494670380fac331b9bc42816340a442",
+      "recordedAt": "2026-12-08T04:55:24.893Z"
+    },
+    {
+      "criterionId": "D23.01",
+      "from": "NOT RUN",
+      "to": "FAIL",
+      "reason": "Physical GPU production bootstrap failed on development build 8451d116b494670380fac331b9bc42816340a442",
+      "recordedAt": "2026-12-08T04:55:24.893Z"
+    }
+  ]
 }

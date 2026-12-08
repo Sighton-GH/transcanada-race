@@ -1,0 +1,207 @@
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+ ❯ tests/world-national-streaming.test.ts (25 tests | 8 failed) 2612ms
+   ❯ national collision lifecycle (explicit synthetic fixtures) (20)
+     × binds each coverage request to the demand values present at entry 8ms
+     × rejects derived lookahead overflow instead of expanding to every package 3ms
+     × withholds every new collision in a two-tile batch when a later stage is delayed and then fails 1005ms
+     × rolls back a partially committed batch once per successful resource in reverse order 7ms
+     × invalidates superseded pending work before rejecting an over-budget demand 1007ms
+     × poisons collision state for an asynchronous rollback and consumes its rejection 5ms
+     × poisons asynchronous disposal, retains the lease, and permits a later synchronous retry 9ms
+     × blocks reentrant disposal inside a rebase commit before closed can change 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > binds each coverage request to the demand values present at entry
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/world-national-streaming.test.ts:232:26
+    230|     input.chainage = 3000; input.velocityMps = 70;
+    231|     const result = await loading;
+    232|     expect(result.ready).toBe(true); expect(result.requiredTileIds).to…
+       |                          ^
+    233|   });
+    234|   it('rejects derived lookahead overflow instead of expanding to every…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > rejects derived lookahead overflow instead of expanding to every package
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ tests/world-national-streaming.test.ts:236:84
+    234|   it('rejects derived lookahead overflow instead of expanding to every…
+    235|     const f = fixture(), manager = coordinator(f);
+    236|     expect(() => manager.required({ ...demand(), velocityMps: Number.M…
+       |                                                                                    ^
+    237|     expect(() => manager.required({ ...demand(), latencySeconds: Numbe…
+    238|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > withholds every new collision in a two-tile batch when a later stage is delayed and then fails
+AssertionError: expected [ 'prepare:synthetic-0', …(1) ] to deeply equal [ 'prepare:synthetic-0', …(1) ]
+
+- Expected
++ Received
+
+  [
+    "prepare:synthetic-0",
+-   "prepare:synthetic-1",
++   "commit:synthetic-0",
+  ]
+
+ ❯ tests/world-national-streaming.test.ts:244:43
+    242|     const manager = coordinator(f, { installer });
+    243|     const loading = manager.prepareCoverage(demand(990));
+    244|     await vi.waitFor(() => expect(events).toEqual(['prepare:synthetic-…
+       |                                           ^
+    245|     expect(events).not.toContain('commit:synthetic-0'); expect(install…
+    246|     gate.reject(new Error('second stage failed'));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > rolls back a partially committed batch once per successful resource in reverse order
+AssertionError: expected [ 'commit:synthetic-0', …(2) ] to deeply equal [ 'prepare:synthetic-0', …(5) ]
+
+- Expected
++ Received
+
+  [
+-   "prepare:synthetic-0",
+-   "prepare:synthetic-1",
+    "commit:synthetic-0",
+    "commit:synthetic-1",
+    "discard:synthetic-1",
+-   "dispose:synthetic-0",
+  ]
+
+ ❯ tests/world-national-streaming.test.ts:266:20
+    264|     const manager = coordinator(f, { installer });
+    265|     await expect(manager.prepareCoverage(demand(990))).rejects.toThrow…
+    266|     expect(events).toEqual(['prepare:synthetic-0', 'prepare:synthetic-…
+       |                    ^
+    267|     expect(installed.size).toBe(0); expect(manager.installedTileCount)…
+    268|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > invalidates superseded pending work before rejecting an over-budget demand
+AssertionError: expected [ 'prepare:synthetic-0', …(3) ] to include 'prepare:synthetic-2'
+ ❯ tests/world-national-streaming.test.ts:275:43
+    273|     expect((await manager.prepareCoverage(demand(990))).ready).toBe(tr…
+    274|     const pending = manager.prepareCoverage(demand(1990));
+    275|     await vi.waitFor(() => expect(events).toContain('prepare:synthetic…
+       |                                           ^
+    276|     const cancelled = expect(pending).rejects.toThrow(/cancelled/);
+    277|     await expect(manager.prepareCoverage(demand(2990))).rejects.toThro…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > poisons collision state for an asynchronous rollback and consumes its rejection
+AssertionError: expected [Function] to throw error matching /Asynchronous|rollback failed/ but got 'commit failed'
+
+- Expected:
+/Asynchronous|rollback failed/
+
++ Received:
+"commit failed"
+
+ ❯ tests/world-national-streaming.test.ts:291:154
+    289|     let rollbackStarted = false;
+    290|     const rollback = (async () => { rollbackStarted = true; throw new …
+    291|     expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, {…
+       |                                                                                                                                                          ^
+    292|     expect(rollbackStarted).toBe(true); expect(manager.readiness(deman…
+    293|     manager.clear(); expect(manager.readiness(demand()).fatalError).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > poisons asynchronous disposal, retains the lease, and permits a later synchronous retry
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ tests/world-national-streaming.test.ts:311:35
+    309|     const manager = coordinator(f, { installer });
+    310|     expect((await manager.prepareCoverage(demand())).ready).toBe(true);
+    311|     expect(() => manager.clear()).toThrow(/disposal failed|Asynchronou…
+       |                                   ^
+    312|     expect(manager.residentTileCount).toBe(1); expect(disposed).toBe(f…
+    313|     asynchronous = false;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > blocks reentrant disposal inside a rebase commit before closed can change
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/world-national-streaming.test.ts:325:85
+    323|     }, rollback() {} }) })).not.toThrow();
+    324|     expect(reentrantError).toBeInstanceOf(Error); expect(String((reent…
+    325|     expect(readinessDuringCommit).toBe(false); expect(manager.canAdvan…
+       |                                                                                     ^
+    326|   });
+    327|   it('installs actual Rapier triangles and rebases their rigid bodies …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: late rollback rejection
+ ❯ Object.rollback tests/world-national-streaming.test.ts:290:67
+    288|     const f = fixture(), manager = coordinator(f); await manager.prepa…
+    289|     let rollbackStarted = false;
+    290|     const rollback = (async () => { rollbackStarted = true; throw new …
+       |                                                                   ^
+    291|     expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, {…
+    292|     expect(rollbackStarted).toBe(true); expect(manager.readiness(deman…
+ ❯ NationalStreamingCoordinator.rebase src/world/national-streaming.ts:302:27
+ ❯ tests/world-national-streaming.test.ts:291:26
+ ❯ Proxy.assertThrows node_modules/chai/index.js:2877:5
+ ❯ Proxy.methodWrapper node_modules/chai/index.js:1737:25
+ ❯ Proxy.<anonymous> node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1707:12
+ ❯ Proxy.overwritingMethodWrapper node_modules/chai/index.js:1796:33
+ ❯ Proxy.<anonymous> node_modules/vitest/dist/chunks/index.D5jWOaqm.js:2004:114
+ ❯ Proxy.<anonymous> node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1659:14
+ ❯ Proxy.methodWrapper node_modules/chai/index.js:1737:25
+
+This error originated in "tests/world-national-streaming.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "poisons asynchronous disposal, retains the lease, and permits a later synchronous retry". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 17 passed (25)
+     Errors  1 error
+   Start at  21:57:53
+   Duration  3.05s (tests 91%, transform 7%, import 2%)
+

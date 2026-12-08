@@ -1,0 +1,338 @@
+{
+  "config": {
+    "configFile": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/playwright.config.ts",
+    "rootDir": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "test-results/browser-report.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "quiet": false,
+    "projects": [
+      {
+        "outputDir": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "firefox",
+        "name": "firefox",
+        "testDir": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "webkit",
+        "name": "webkit",
+        "testDir": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.57.0",
+    "workers": 1,
+    "webServer": {
+      "command": "node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4187 --strictPort",
+      "url": "http://127.0.0.1:4187",
+      "reuseExistingServer": false,
+      "timeout": 30000
+    }
+  },
+  "suites": [
+    {
+      "title": "game.spec.ts",
+      "file": "game.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "paused rendering completion diagnostic restores the actual scene and authoritative state",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 34021,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate\n    at ready (/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:14:2)\n    at /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:56:2",
+                    "location": {
+                      "file": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts",
+                      "column": 2,
+                      "line": 14
+                    },
+                    "snippet": "  12 |  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);\n  13 |  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();\n> 14 |  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);\n     |  ^\n  15 | }\n  16 | /** Read-only production geometry guides real keyboard input. Use the actual\n  17 |  * speed-limiter controls for a40km/h departure, then brake to a stable stop."
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts",
+                        "column": 2,
+                        "line": 14
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate\n\n  12 |  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);\n  13 |  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();\n> 14 |  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);\n     |  ^\n  15 | }\n  16 | /** Read-only production geometry guides real keyboard input. Use the actual\n  17 |  * speed-limiter controls for a40km/h departure, then brake to a stable stop.\n    at ready (/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:14:2)\n    at /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:56:2"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T04:55:27.118Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts",
+                    "column": 2,
+                    "line": 14
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "8b1bb1493a64c9fc3ab6-5d405ea558a1696361d1",
+          "file": "game.spec.ts",
+          "line": 103,
+          "column": 1
+        },
+        {
+          "title": "production bootstrap, ten cars, quality controls and source attribution",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 31810,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate\n    at ready (/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:14:2)\n    at /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:66:2",
+                    "location": {
+                      "file": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts",
+                      "column": 2,
+                      "line": 14
+                    },
+                    "snippet": "  12 |  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);\n  13 |  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();\n> 14 |  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);\n     |  ^\n  15 | }\n  16 | /** Read-only production geometry guides real keyboard input. Use the actual\n  17 |  * speed-limiter controls for a40km/h departure, then brake to a stable stop."
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts",
+                        "column": 2,
+                        "line": 14
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate\n\n  12 |  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);\n  13 |  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();\n> 14 |  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);\n     |  ^\n  15 | }\n  16 | /** Read-only production geometry guides real keyboard input. Use the actual\n  17 |  * speed-limiter controls for a40km/h departure, then brake to a stable stop.\n    at ready (/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:14:2)\n    at /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:66:2"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T04:56:03.329Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts",
+                    "column": 2,
+                    "line": 14
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "8b1bb1493a64c9fc3ab6-91238895d3077f2ce811",
+          "file": "game.spec.ts",
+          "line": 124,
+          "column": 1
+        },
+        {
+          "title": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 31377,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate\n    at ready (/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:14:2)\n    at /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:96:74",
+                    "location": {
+                      "file": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts",
+                      "column": 2,
+                      "line": 14
+                    },
+                    "snippet": "  12 |  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);\n  13 |  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();\n> 14 |  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);\n     |  ^\n  15 | }\n  16 | /** Read-only production geometry guides real keyboard input. Use the actual\n  17 |  * speed-limiter controls for a40km/h departure, then brake to a stable stop."
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts",
+                        "column": 2,
+                        "line": 14
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate\n\n  12 |  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);\n  13 |  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();\n> 14 |  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);\n     |  ^\n  15 | }\n  16 | /** Read-only production geometry guides real keyboard input. Use the actual\n  17 |  * speed-limiter controls for a40km/h departure, then brake to a stable stop.\n    at ready (/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:14:2)\n    at /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts:96:74"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T04:56:37.419Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/gpu-run/tests/browser/game.spec.ts",
+                    "column": 2,
+                    "line": 14
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "8b1bb1493a64c9fc3ab6-fd5d01773445e9e5e1a3",
+          "file": "game.spec.ts",
+          "line": 213,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-08T04:55:24.893Z",
+    "duration": 105138.614,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 3,
+    "flaky": 0
+  }
+}

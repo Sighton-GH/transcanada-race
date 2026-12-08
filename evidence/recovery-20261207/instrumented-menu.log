@@ -1,0 +1,4 @@
+log BJS - [21:00:31]: Babylon.js v9.38.1 - WebGL2 - Parallel shader compilation
+1 {"ready":false,"probe":{}}
+2 {"ready":false,"probe":{"compileShader":28,"getProgramParameter":228,"falseParameter":37297,"drawElements":1}}
+3 {"ready":true,"probe":{"compileShader":30,"getProgramParameter":1793,"falseParameter":37297,"drawElements":238,"drawElementsInstanced":6,"renderer":"ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)","fence":{"t":4927,"w":864,"h":540},"fenceSync":2,"flush":2,"clientWaitSync":2,"wait":37148,"deleteSync":1}}
