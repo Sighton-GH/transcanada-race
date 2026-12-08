@@ -1,5 +1,6 @@
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
+import { readBoundedBytes } from './bounded-bytes';
 export interface RouteCoordinate extends Geodetic {
   chainage: number;
   width: number;
@@ -34,9 +35,11 @@ export interface WorldManifest {
   knownLimitations: string[];
 }
 export interface RouteProjection { chainage: number; lateral: number; distance: number; sample: RouteSample }
+export const MAX_WORLD_PACKAGE_BYTES = 25 * 1024 * 1024;
 function validSha256(value: string): boolean { return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value); }
+function validPackageBytes(bytes: number): boolean { return Number.isSafeInteger(bytes) && bytes > 0 && bytes <= MAX_WORLD_PACKAGE_BYTES; }
 function validPackageDescriptor(descriptor: {url: string; sha256: string; bytes: number}): boolean {
-  return !!descriptor && typeof descriptor.url === 'string' && /^\/world\/[a-zA-Z0-9_./-]+$/.test(descriptor.url) && !descriptor.url.includes('..') && validSha256(descriptor.sha256) && Number.isInteger(descriptor.bytes) && descriptor.bytes > 0;
+  return !!descriptor && typeof descriptor.url === 'string' && /^\/world\/[a-zA-Z0-9_./-]+$/.test(descriptor.url) && !descriptor.url.includes('..') && validSha256(descriptor.sha256) && validPackageBytes(descriptor.bytes);
 }
 export function validateWorldManifest(m: WorldManifest): void {
   if (!m || typeof m !== 'object' || m.schemaVersion !== 1 || typeof m.id !== 'string' || !m.id || typeof m.title !== 'string' || !m.title || typeof m.fullRouteComplete !== 'boolean' || typeof m.coverage !== 'string' || !m.coverage || !Array.isArray(m.attribution) || !m.attribution.every(a => typeof a === 'string') || !Array.isArray(m.knownLimitations) || !m.knownLimitations.every(a => typeof a === 'string')) throw new Error('Invalid world manifest');
@@ -133,11 +136,13 @@ export async function sha256(data: ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join('');
 }
 export async function fetchVerifiedJson<T>(descriptor: {url: string; sha256: string; bytes: number}, fetcher: typeof fetch = fetch): Promise<T> {
-  if (!/^\/world\/[a-zA-Z0-9_./-]+$/.test(descriptor.url) || descriptor.url.includes('..')) throw new Error('Invalid world package URL');
-  const response = await fetcher(descriptor.url);
-  if (!response.ok) throw new Error(`World data unavailable (${response.status}): ${descriptor.url}`);
-  const data = await response.arrayBuffer();
-  if (data.byteLength !== descriptor.bytes || await sha256(data) !== descriptor.sha256) throw new Error(`World package checksum mismatch: ${descriptor.url}`);
+  if (!validPackageDescriptor(descriptor)) throw new Error('Invalid world package descriptor');
+  const { url, sha256: expectedHash, bytes } = descriptor;
+  const response = await fetcher(url);
+  if (!response.ok) throw new Error(`World data unavailable (${response.status}): ${url}`);
+  if (!response.body) throw new Error(`World package response body unavailable: ${url}`);
+  const data = await readBoundedBytes(response.body, bytes);
+  if (await sha256(data.buffer) !== expectedHash) throw new Error(`World package checksum mismatch: ${url}`);
   try { return JSON.parse(new TextDecoder().decode(data)) as T; } catch { throw new Error('World package is not JSON'); }
 }
 export async function loadWorldManifest(fetcher: typeof fetch = fetch): Promise<WorldManifest> {

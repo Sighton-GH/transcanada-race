@@ -1,6 +1,7 @@
 import { assertGeodetic, geodesicDistance, geodeticToEcef } from './geodesy';
 import type { Geodetic } from './geodesy';
 import { sha256 } from './route';
+import { readBoundedBytes } from './bounded-bytes';
 
 export const NATIONAL_SAMPLE_FIELDS = ['longitude', 'latitude', 'canonicalChainageMetres', 'groundCGVD2013Metres', 'groundWGS84EllipsoidalMetres', 'roadSurfaceWGS84EllipsoidalMetres'] as const;
 export type NationalSample = readonly [number, number, number, number, number, number | null];
@@ -170,31 +171,7 @@ export function assertNationalSeam(left: Readonly<NationalTileData>, right: Read
   }
 }
 function cancelled(signal?: AbortSignal): void { if (signal?.aborted) throw new DOMException('National package load cancelled', 'AbortError'); }
-/** Bounded at the stream boundary, before JSON parsing or gzip expansion can retain excess bytes. */
-export async function readBoundedBytes(stream: ReadableStream<Uint8Array>, expectedBytes: number, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
-  if (!positiveInteger(expectedBytes)) throw new Error('Invalid stream byte bound');
-  cancelled(signal);
-  const reader = stream.getReader(), output = new Uint8Array(expectedBytes);
-  const abort = () => { void reader.cancel('National package load cancelled').catch(() => undefined); };
-  signal?.addEventListener('abort', abort, { once: true });
-  let offset = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      cancelled(signal);
-      if (done) break;
-      if (offset + value.byteLength > expectedBytes) throw new Error('National package exceeds declared byte bound');
-      output.set(value, offset); offset += value.byteLength;
-    }
-    if (offset !== expectedBytes) throw new Error('National package byte count mismatch');
-    return output;
-  } catch (error) {
-    await reader.cancel(error).catch(() => undefined);
-    throw error;
-  } finally {
-    signal?.removeEventListener('abort', abort); reader.releaseLock();
-  }
-}
+export { readBoundedBytes };
 export interface NationalReadOptions {
   fetcher?: typeof fetch;
   signal?: AbortSignal;
