@@ -1,5 +1,17 @@
 # Development checkpoints
 
+## Read narrow source windows and reproduce the software pause
+
+- `sample_copc_road_window.py` uses the existing laspy reader to query a
+  local CanElevation file without decompressing the entire point cloud.
+  It preserves the native height and the file's coordinate metadata
+  separately from approved elevations. The [64049 check](../evidence/recovery-20261207/copc-spatial-read.json)
+  matches the previous 24-bin comparison and is byte-identical on repeat.
+- [Two-core SwiftShader](../evidence/recovery-20261207/stall-context-two-core.json)
+  reproduced both pauses on clean `492c8ee`. The recorded trigger was
+  the rAF wall-clock presentation-age check. No timing, rendering,
+  physics or readiness behavior was changed in response.
+
 ## Keep opening progress continuous and attribute safety pauses
 
 - `27f5b5c` reads chainage from the road triangles at the opening bend.

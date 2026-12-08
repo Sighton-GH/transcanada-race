@@ -15,7 +15,7 @@ from structure_requests import ROOT, candidate
 FIELDS = ["chainageM", "signedOffsetM", "orthometricM", "class", "return", "returnCount", "pointSourceId"]
 
 
-def source_legs(route, start, end):
+def source_legs(route, start, end, *, horizontal_epsg=3157):
     require(route["coordinateReferenceSystem"] == "EPSG:4617", "Expected NAD83(CSRS) route coordinates")
     points = np.asarray(route["points"])
     axis = points[:, 2]
@@ -23,7 +23,7 @@ def source_legs(route, start, end):
     first = max(0, np.searchsorted(axis, start, side="left") - 1)
     last = min(len(points), np.searchsorted(axis, end, side="right") + 1)
     legs = points[first:last]
-    e, n = Transformer.from_crs(4617, 3157, always_xy=True).transform(legs[:, 0], legs[:, 1], errcheck=True)
+    e, n = Transformer.from_crs(4617, horizontal_epsg, always_xy=True).transform(legs[:, 0], legs[:, 1], errcheck=True)
     return legs[:, 2], np.column_stack((e, n))
 
 

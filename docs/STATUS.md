@@ -131,6 +131,13 @@ specific timing check and the renderer's queue at the pause; it does not
 change the pause or readiness behavior. These are development checks,
 not a startup or performance fix.
 
+On clean `492c8ee`, [two-core local SwiftShader](../evidence/recovery-20261207/stall-context-two-core.json)
+failed both start-of-drive tests at 0 m. The wall-clock presentation-age
+check inside rAF recorded gaps of 382.5 and 372.1 ms. The simulation
+callback occupied most of each measured interval, while a WebGL frame
+was still pending. This measures elapsed time, including scheduling
+delays, not isolated physics or GPU time. Keep the 250 ms pause.
+
 `main` advanced to `89df3ec`. All four standard Chromium scenarios passed
 on both the physical GTX 745 and SwiftShader on that clean build. Cockpit
 driving on Minimum reached 21.31 m and 20.40 m respectively and switched

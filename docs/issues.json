@@ -456,6 +456,15 @@
           "actual": "Local two-core SwiftShader stopped both unchanged driving cases at 0 m after only 0.033 s of simulation. Free drive and race gaps were 324.6 ms and 333.2 ms.",
           "interpretation": "Local reproduction under constrained CPU affinity, not an emulation of the hosted runner. Both attempted repairs failed the same two tests.",
           "evidence": "evidence/recovery-20261207/swiftshader-two-core.json"
+        },
+        {
+          "observedAt": "2026-12-08T19:45:32Z",
+          "sourceSha": "492c8ee1dc99eb7c614a680803353ded1895040d",
+          "sourceWorktreeClean": true,
+          "buildHash": "2f5ed6b1f08711905ca62e159feb8027dabca1fbc6d5351e158615a6201a1b89",
+          "actual": "Both two-core software start-of-drive tests paused at 0 m. The rAF wall-clock presentation-age check rejected gaps of 382.5 ms and 372.1 ms.",
+          "interpretation": "Most of each measured gap elapsed during the simulation callback. Wall-clock measurements do not distinguish executing physics from thread descheduling or prove a GPU cause.",
+          "evidence": "evidence/recovery-20261207/stall-context-two-core.json"
         }
       ]
     },

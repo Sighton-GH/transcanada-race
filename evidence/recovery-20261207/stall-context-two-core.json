@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G08", "G09", "G16"],
+  "scope": "Existing development excerpt, two-core local software reproduction; not hosted CI or GPU acceptance",
+  "sourceSha": "492c8ee1dc99eb7c614a680803353ded1895040d",
+  "sourceWorktreeClean": true,
+  "buildHash": "2f5ed6b1f08711905ca62e159feb8027dabca1fbc6d5351e158615a6201a1b89",
+  "buildManifestSha256": "7d955c4234c73c1ca433a69a2f72927e9a90eeca021fa227bd689626484975e2",
+  "browserReportSha256": "6e93c69fd3bd9c781558aa218814ab7427c5e3524af9cf2d57036ae125f1cda4",
+  "directory": "artifacts/temp/recovery/stall-two-core.7WjODaQa/",
+  "environment": "Linux Mint 22.3, Core i7-6700, Node 24.22.3, Playwright 1.57.0, headless Chromium 143.0.7499.4, ANGLE SwiftShader WebGL 2, 1440x900",
+  "command": "TCR_PREVIEW_PORT=4230 taskset -c 0,1 node node_modules/@playwright/test/cli.js test --project=chromium --workers=1 tests/browser/game.spec.ts tests/browser/race-grid.spec.ts --grep 'drive, pause, recorded replay|production race grid persists'",
+  "buildExit": 0,
+  "testExit": 1,
+  "scenarios": [
+    {
+      "mode": "free-drive",
+      "outcome": "The safety dialog remained visible at the start of the drive; no movement or reload accepted.",
+      "attachment": "final-observed-state",
+      "clockSteps": 4,
+      "creditedProgressMetres": 0,
+      "stallSource": "raf-presentation-age",
+      "stallMilliseconds": 382.5,
+      "simulationCallbackWallMilliseconds": 370.9,
+      "lastDrawWallMilliseconds": 9.1,
+      "frameQueue": {"inFlight": 1, "submitted": 2, "deferred": 14, "completedMs": []}
+    },
+    {
+      "mode": "campaign",
+      "outcome": "The safety dialog remained visible at the start of the race; no driving or reload accepted.",
+      "attachment": "final-race-grid-state",
+      "clockSteps": 4,
+      "creditedProgressMetres": 0,
+      "stallSource": "raf-presentation-age",
+      "stallMilliseconds": 372.1,
+      "simulationCallbackWallMilliseconds": 361.5,
+      "lastDrawWallMilliseconds": 8.8,
+      "frameQueue": {"inFlight": 1, "submitted": 3, "deferred": 42, "completedMs": [553.8]}
+    }
+  ],
+  "interpretation": "The rAF callback's wall-clock age check, not its rAF interval check or the timer-side check, paused both runs. The retained callback time covers the simulation callback as measured on the main thread and includes descheduling; the frame queue is also delayed. These captures do not prove a GPU cause or an exclusively physics cost. The 250 ms cutoff and readiness remain unchanged."
+}

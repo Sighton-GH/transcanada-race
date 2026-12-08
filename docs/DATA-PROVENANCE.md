@@ -101,6 +101,14 @@ The provincial seismic retrofit report describes boreholes at the
 Cypress Bowl Road abutments, not a current Highway 1 pavement survey.
 Neither the report nor the raw point cloud is redistributed.
 
+The offline [COPC window tool](../tools/geodata/README.md#sample-a-canelevation-copc-window)
+uses the existing BSD-licensed laspy dependency's spatial reader. It
+checks each input file's SHA-256 and reads its own coordinate metadata.
+The catalogue's general datum description does not override a file
+header that lacks a recognized vertical datum. The tool keeps raw Z
+and classification in a separate research format. It does not produce
+a road mesh or package point clouds in the game.
+
 ## Rights and required attribution
 
 Both NRN and elevation catalogues identify **Open Government Licence – Canada**, version 2.0: https://open.canada.ca/en/open-government-licence-canada . Its terms were read at acquisition. The licence allows copying, adaptation and redistribution with attribution; it excludes official insignia, endorsement and third-party rights not licensed by the provider. The game uses no government logos or endorsement claims.

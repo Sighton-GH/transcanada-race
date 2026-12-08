@@ -299,6 +299,30 @@ should report 396,345 returns retained inside the source-aligned window and
 write them to `artifacts/temp/recovery/cypress-lidar-159711-window.npy`.
 Keep both the raw cloud and the generated window out of the game and Git.
 
+### Sample a CanElevation COPC window
+
+Use this for a local Cloud Optimized Point Cloud (`.copc.laz`), not a
+regular LidarBC LAZ file. Install the pinned Python dependencies and
+download the published source first. To reproduce the older Cypress
+comparison, use the [source URL and hash for tile 64049](../../evidence/recovery-20261207/cypress-nrcan-64049.json).
+Save the input as `artifacts/temp/nrcan-64049.copc.laz`.
+
+```bash
+python3 tools/geodata/sample_copc_road_window.py \
+  --interval 8244 8292 --half-width 6 \
+  --cloud 64049 cf67415392891d8d176188888780de5189ed5f6776dd87a890f6c84f242fc84d artifacts/temp/nrcan-64049.copc.laz \
+  --output artifacts/temp/nrcan-64049-window
+```
+
+Inspect `manifest.json` in the new output directory. For this example,
+it lists 7,452 retained returns and an unverified vertical datum. The
+script hashes the local file, uses [laspy's spatial reader](https://laspy.readthedocs.io/en/latest/api/laspy.copc.html)
+to read the source bounding box at full resolution, and keeps points
+inside the requested strip along the route. The height column is raw
+native Z, not a road profile. Do not compare absolute heights from
+files with an unverified vertical datum or pass these arrays to the
+LidarBC fitter. Do not commit the input or output point-cloud files.
+
 ### Compile the Cypress Bowl research ribbon
 
 Use the compiler prerequisites listed above, including the pinned LAZ reader

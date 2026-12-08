@@ -48,12 +48,12 @@ check or accept an unsignaled fence. Port 4198 is not the tested build.
 
 The [opening-bend checkpoint](../evidence/recovery-20261207/chainage-and-stall-context.json)
 preserves the two failed clean runs and the passing instrumented retests.
-Use a serial two-core software run to capture the next failure with
-`lastStall.source`, the retained `frameTrace`, and `stallContext`.
-Inspect the actual firing check and where time went before attempting
-an optimization. If it does not reproduce, keep the existing failures
-open; a local pass is not evidence about hosted timing or hardware
-reliability.
+The [two-core result](../evidence/recovery-20261207/stall-context-two-core.json)
+records the firing check (`raf-presentation-age`), duration, and renderer
+state. Separate actual first-step physics cost from other work or thread
+descheduling with a targeted CPU profile; do not optimize solely from an
+in-flight fence. The local pass does not establish hosted timing or
+hardware reliability.
 
 The first-release target is Horseshoe Bay to Calgary via the Trans-Canada,
 ending with fictional aircraft boarding. Keep the Ottawa-v2 national source

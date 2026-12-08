@@ -396,10 +396,12 @@ measure the remaining physics/collision and compositor costs separately.
 The [new pause diagnostics](../evidence/recovery-20261207/chainage-and-stall-context.json)
 record which check fired, the preceding frame and simulation callback
 timings, and the WebGL submission queue before the pause. The normal
-local instrumented runs did not stall. Run the same diagnostics under the
-constrained software reproduction before choosing a performance change.
-Fence-completion samples include browser scheduling; they are not GPU
-execution times.
+local instrumented runs did not stall. The [two-core reproduction](../evidence/recovery-20261207/stall-context-two-core.json)
+now identifies the rAF wall-clock freshness check as the trigger. The
+preceding simulation callback accounts for most of the measured time.
+Separate the first physics step from agent logic and thread scheduling
+before changing runtime behavior. Fence-completion samples include
+browser scheduling; they are not GPU execution times.
 
 ## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
 
