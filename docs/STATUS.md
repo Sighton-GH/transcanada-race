@@ -2,6 +2,19 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## First integrated 16-car browser check on main
+
+`main` advanced by fast-forward from `60276d9` to `0e915cd`. The latter passed
+614 implementation tests and four production Chromium scenarios on the physical
+GTX 745. In the race test the opening standings read **1/16**, two rivals
+started moving, and save/reload preserved the run ID, all fifteen opponent
+IDs and their previously recorded histories. The player advanced 23.96 m
+along the route. This is a start-line and persistence check, not a full campaign
+drive. [Build, device, commands and captures](../evidence/recovery-20261207/checkpoint-0e915cd.json).
+
+Playable coverage remains 7,913.866 m. National road heights, town networks
+and collision acceptance remain open. No deployment was performed.
+
 ## Hardware recovery verified on the excerpt
 
 Clean development builds `8d00fa5` and `a64ea4f` passed all three production

@@ -1,0 +1,28 @@
+npm notice run transcanada-race@0.1.0 audit:budget
+npm notice run node scripts/check-deploy-budget.mjs
+{
+  "status": "PASS",
+  "scope": "Static artifact budget and integrity only; not cloud deployment or full-route acceptance",
+  "files": 200,
+  "totalBytes": 35490357,
+  "largest": [
+    {
+      "path": "dist/assets/index-CMg3N60p.js.map",
+      "bytes": 13004113
+    },
+    {
+      "path": "dist/assets/index-CMg3N60p.js",
+      "bytes": 6272808
+    },
+    {
+      "path": "dist/world/terrain-f50ec39598f67158.json",
+      "bytes": 2935576
+    },
+    {
+      "path": "dist/world/terrain-856e19dce6dcc1ce.json",
+      "bytes": 1929515
+    }
+  ],
+  "buildHash": "68d10bab2bf37ee7f765a2413bc7beb0a958ca4f9c3116e13c4360db746472f6",
+  "issues": []
+}

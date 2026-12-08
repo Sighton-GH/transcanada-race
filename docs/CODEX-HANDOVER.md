@@ -4,6 +4,15 @@ This is a development branch, not a release candidate. Start with `AGENTS.md`, t
 
 ## Resume after the hardware repair
 
+The owner authorized merging reviewed increments directly to `main`. The first
+fast-forward is `0e915cd`, also on `dev/national-recovery-2026-12-07`.
+Use the [combined verification record](../evidence/recovery-20261207/checkpoint-0e915cd.json)
+for the 614-test run and all four hardware scenarios, including race save and
+reload. Do not regenerate those results on a different build. Active follow-ups
+are menu framing, cockpit mirrors, coastal tree silhouettes and guarded
+collision-lease validation; inspect actual worktree and process state on resume.
+Do not merge unreviewed specialist drafts or count this checkpoint as a release.
+
 Use `a64ea4f` or a later reviewed descendant on the development branch. The
 28 streaming lifecycle tests at `704dfa8` cover batch staging, rollback,
 async cleanup and abort-listener reentrancy with synthetic packages. The

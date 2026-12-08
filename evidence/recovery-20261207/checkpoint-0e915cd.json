@@ -1,0 +1,220 @@
+{
+  "scope": "Development checks on the 7913.866 m excerpt; no mandatory gate certified.",
+  "sourceSha": "0e915cdc64c9a0e2aad5e6a38877651e4f20e524",
+  "buildTreeClean": true,
+  "treeSha": "c004aded05a3034d6285b489d1628c6950fc24d4",
+  "buildHash": "68d10bab2bf37ee7f765a2413bc7beb0a958ca4f9c3116e13c4360db746472f6",
+  "lockfileSha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211",
+  "commands": [
+    "npm run lint",
+    "node node_modules/vitest/vitest.mjs run --maxWorkers=3",
+    "npm run audit:requirements",
+    "npm run build",
+    "npm run audit:budget",
+    "DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4194 node node_modules/playwright/cli.js test --project=chromium"
+  ],
+  "stats": {
+    "startTime": "2026-12-08T05:40:38.642Z",
+    "duration": 61113.613999999994,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "observed": {
+    "gpu-renderer-evidence": {
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)",
+      "vendor": "Google Inc. (NVIDIA Corporation)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "browserVersion": "143.0.7499.4",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sandboxNote": "chromiumSandbox enabled; headed run via TCR_CHROMIUM_GPU=1"
+    },
+    "race-grid-persistence-evidence": {
+      "standingsText": "1/16",
+      "initial": {
+        "runId": "run-48536139-1784138400000-atlas-v16",
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "driving": {
+        "playerDistanceDeltaM": 24.00529293504798,
+        "validatedProgressDeltaM": 23.957432243048093,
+        "elapsedDeltaS": 4.150000000000005,
+        "movingRivals": [
+          "mara-vale",
+          "noah-chen"
+        ]
+      },
+      "pause": {
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ],
+        "elapsedS": 4.475000000000012,
+        "elapsedAfterWaitS": 4.475000000000012,
+        "rosterState": [
+          {
+            "id": "mara-vale",
+            "status": "racing",
+            "progressM": 11.385572648857828
+          },
+          {
+            "id": "noah-chen",
+            "status": "racing",
+            "progressM": 0.9785527877359811
+          },
+          {
+            "id": "ines-morin",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "ari-bell",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "sana-malik",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "luca-roy",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "jules-hart",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "elias-reed",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "mei-park",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "ren-mercer",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "ava-desrosiers",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "theo-north",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "leila-stone",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "owen-sato",
+            "status": "queued",
+            "progressM": 0
+          },
+          {
+            "id": "celia-brooks",
+            "status": "queued",
+            "progressM": 0
+          }
+        ]
+      },
+      "reload": {
+        "runId": "run-48536139-1784138400000-atlas-v16",
+        "savedRivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ],
+        "loadedRivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ],
+        "vehicleDistanceDeltaM": 0.023460226675922513
+      }
+    }
+  },
+  "limitations": [
+    "Only two rivals moved in the short start; no long-distance persistence evidence.",
+    "Menu road cut is out of frame but car is cropped at bottom/right.",
+    "Repeated conifer silhouettes, coarse shoulder and sparse scenery remain visible."
+  ],
+  "sha256": {
+    "build-0e915cd.json": "0c05e7d02323f52920ad1f03dbe5cc92e014e22f2114c70390ee70e39724d695",
+    "browser-0e915cd.json": "fb84f1268bbb81e24a990de116183fa75684e885623c4f873ab7805c7eaa921f",
+    "integration-0e915cd.log": "2dfaa8721f68f3e721d5206af1b198c13e435fe330dd360400b7b39646556b06",
+    "budget-0e915cd.log": "e2ba12f6e57ddcb0ac16c5c181bbc2445cae313a10fcdb4933b2b6b85fc11d31",
+    "browser-0e915cd.log": "a8b7faace8e46207a09d2e1f304a92ac269d693df7a0f362bf5dc4247e9aef1e",
+    "0e9-01-menu.jpg": "f4204dda61604a8a45805381188efb5cd4854be0986fa00819d0059d7fd764e3",
+    "0e9-race-grid-driving.jpg": "1bd229d8ba7bb76a0cbada38c7457d57fab7d573ab0381c78231a9f790b0b869",
+    "0e9-race-grid-reloaded.jpg": "39e9a73f1b430cf61d91d6223b2aa8f26f6169a69b70699f029a73a3f4a560d9"
+  }
+}

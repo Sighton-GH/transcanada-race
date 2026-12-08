@@ -4,6 +4,13 @@
 
 The independent review inspected the actual CI menu image and failed movement report from a514370, in addition to source. Live worktree repairs do not retroactively change that evidence. See [audit](AUDIT-2026-12-07.md) and the machine-readable [issue register](issues.json).
 
+On `0e915cd`, the [new menu view](../evidence/recovery-20261207/0e9-01-menu.jpg)
+shows the road ahead but crops the player car against the bottom and right of
+the screen. Trees still appear as nearly identical dark triangles. These are
+visual failures even though all four browser scenarios passed. The actual race
+start did correct the earlier [13/16 queue-ranking error](../evidence/recovery-20261207/a64-grid-before.log):
+the same HUD now starts at 1/16 before any opponent is released.
+
 TCR-021 reproduced on `8451d11` but not on the two subsequent hardware builds
 `8d00fa5` and `a64ea4f`. Both passed the three original scenarios with the fence
 requirement intact. See [build and device evidence](../evidence/recovery-20261207/after-a64ea4f.json).

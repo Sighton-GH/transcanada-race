@@ -1,0 +1,27 @@
+npm notice run transcanada-race@0.1.0 lint
+npm notice run eslint src tests scripts --no-warn-ignored
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+
+ Test Files  58 passed (58)
+      Tests  614 passed (614)
+   Start at  22:39:59
+   Duration  48.81s (tests 89%, import 8%, environment 2%, transform 1%)
+
+    Isolate  58 workers spawned · ~267ms startup each (spawn + environment, per file)
+             at least ~4.89s faster with isolate: false — reuses workers across files instead of one per file
+
+npm notice run transcanada-race@0.1.0 audit:requirements
+npm notice run node scripts/check-requirements.mjs
+{
+  "status": "PASS",
+  "scope": "register structure and evidence integrity only; no gameplay certification",
+  "candidateSha": null,
+  "evidenceCommitSha": "0e915cdc64c9a0e2aad5e6a38877651e4f20e524",
+  "evidenceWorktreeClean": true,
+  "openRequirements": 76,
+  "openCriteria": 448,
+  "verdict": "PRE-RELEASE",
+  "errors": []
+}
