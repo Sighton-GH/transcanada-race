@@ -288,9 +288,13 @@ Reproduce: Inspect src/render/car.ts and GameRenderer camera/material logic agai
 
 Expected: Cockpit instruments, windshield/wipers and mirrors must function on all supported settings with real camera perspective.
 
-Actual: Procedural cockpit/instruments are present; functional mirrors and weather-responsive wipers are not implemented or inspected.
+Actual: `7ec16fe` renders live rear views with reflected frustum culling.
+A Minimum-quality cockpit drive on the GTX 745 crossed 20.67 m without a stall,
+and switched back to chase. This does not validate every mirror, preset,
+cockpit, or weather-responsive wiper behavior.
 
-Required next action: Implement functioning mirror/wiper/cockpit feedback and inspect day/night/weather in all presets, including reduced-motion controls.
+Required next action: Inspect both mirrors and wipers across cars, presets,
+day/night and weather, including reduced-motion controls.
 
 ## TCR-020 — Renderer frame lifecycle and timing measurements require corrected-build verification
 
@@ -305,6 +309,12 @@ Actual: The old renderer omitted beginFrame/endFrame. Its CI fps=60 field is an 
 Required next action: Rerun production Chromium and available WebGPU after committing the repair; verify actual movement, frame lifecycle and truthful frame statistics without disabling the stall safety pause.
 
 2026-12-07 follow-up on clean `67ff4265085e81c3987c28d7c2c11e4c8f523c4b`: normal engine frame lifecycle is present, but actual driving still fails. Its 950 ms rendered-interval sample includes paused warmup because the ordinary-render timestamp is not reset on resume. The reported 5,096/3,884 draw counts are cumulative; pinned Babylon resets this counter through `SceneInstrumentation`, which the tested app did not instantiate. Draw submission timing does not measure asynchronous WebGL completion. Per-draw counter/timing repair, independent completion profiling and a new exact-build browser run are required. Evidence: `evidence/ci-67ff426/inspection-or-audit.json`. Status remains OPEN.
+
+On `7ec16fe`, SwiftShader still paused the free drive at 4.28 m and the race
+before the test observed a live driving state. The stall gaps were 262.1 ms
+and 266.6 ms on a separate software run. The four headed GTX 745 scenarios
+passed; these are not interchangeable results. Raw reports, failed traces and
+screenshots are in `artifacts/temp/recovery/renderer-7ec16fe/`.
 
 ## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
 

@@ -23,6 +23,23 @@ are in that same ignored directory. Do not commit the environment or database.
 
 Workers use the free SWE-2.1 model and disjoint sparse worktrees or read-only review contexts. Do not run nested workers. Do not copy `node_modules`, browser caches, `dist`, or source geography into specialist trees. Run verification from the integration checkout after reviewing the changes. Keep old failures and tests; record new findings against the exact code tested.
 
+## World compiler pilot, December 8
+
+These sparse worktrees started from `7ec16fe`. The `pilot-*-worker-isolated.log`
+files preserve their CLI output under `artifacts/temp/recovery/`. Before
+starting another copy, check whether the previous CLI process is still alive.
+
+| Tree | Owned change | Worker |
+| --- | --- | --- |
+| `pilot-contract` | Pilot package validation, seam edges and coordinator opt-in | SWE-2.1 High |
+| `pilot-runtime` | Game bootstrap, collision leases and diagnostic origin shift | SWE-2.1 High |
+| `pilot-mesh` | Babylon mesh installation using coordinator payloads | SWE-2.1 High |
+| `pilot-topology` | Whole-source town graph, authoritative junction references and blocked passages | SWE-2.1 Medium |
+| `pilot-qa` | Read-only adversarial review of the compiler and test | SWE-2.1 Medium |
+
+Compiler, provenance, browser assertions and all GitHub actions stay in the
+integration checkout. Preserve worker changes before removing any worktree.
+
 ## Work dispatched on 7 December, 22:22 Mountain time
 
 These assignments start from `a64ea4f`. Each named tree is under

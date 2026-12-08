@@ -1,0 +1,347 @@
+"""Compile offline Ottawa-v2 worklists and an opt-in Horseshoe Bay mesh pilot."""
+
+import argparse
+import bisect
+import gzip
+import json
+import math
+from pathlib import Path
+import subprocess
+import tempfile
+
+from package_refined_overlays import ROOT, encode, require, sha
+
+
+PUBLIC = ROOT / "public"
+DATA = ROOT / "assets/geodata"
+NATIONAL = DATA / "national-packages-ottawa-v2/manifest.json"
+TOWN_INVENTORY = DATA / "national-town-inventory.json"
+PILOT_SEAM_M = 32
+FIELDS = ["longitude", "latitude", "canonicalChainageMetres", "groundCGVD2013Metres",
+          "groundWGS84EllipsoidalMetres", "roadSurfaceWGS84EllipsoidalMetres"]
+EARTH_RADIUS_M = 6_371_008.8
+
+
+def checked_tile(desc):
+    raw = (ROOT / desc["path"]).read_bytes()
+    require(len(raw) == desc["bytes"] and sha(raw) == desc["sha256"], f"Bad source tile: {desc['id']}")
+    content = gzip.decompress(raw)
+    require(len(content) == desc["contentBytes"] and sha(content) == desc["contentSha256"],
+            f"Bad source tile content: {desc['id']}")
+    data = json.loads(content)
+    require(data["id"] == desc["id"] and data["startChainage"] == desc["startChainage"]
+            and data["endChainage"] == desc["endChainage"] and data["sampleFields"] == FIELDS
+            and len(data["samples"]) == desc["sampleCount"]
+            and len(data["sourceSections"]) == desc["sourceSectionCount"], f"Bad source tile identity: {desc['id']}")
+    return data
+
+
+def atomic_write(path, raw):
+    if path.is_file() and path.read_bytes() == raw:
+        return
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".compile-", delete=False) as f:
+        temp = Path(f.name)
+        f.write(raw)
+    try:
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def cached(cache, inputs, build):
+    key = sha(encode(inputs))
+    pointer = cache / f"{key}.ref"
+    if pointer.exists():
+        digest = pointer.read_text()
+        if len(digest) == 64 and all(c in "0123456789abcdef" for c in digest):
+            artifact = cache / f"{digest}.blob"
+            if artifact.is_file():
+                raw = artifact.read_bytes()
+                if sha(raw) == digest:
+                    return raw, True
+    raw = build()
+    digest = sha(raw)
+    atomic_write(cache / f"{digest}.blob", raw)
+    atomic_write(pointer, digest.encode())
+    return raw, False
+
+
+def lane_rows(sections):
+    return [
+        {"sourceId": s["sourceId"], "startChainage": s["startChainage"], "endChainage": s["endChainage"],
+         "laneCount": s.get("sourceLaneCount"), "direction": s.get("direction") or "Unknown",
+         "permitStatus": "unverified"} for s in sections
+    ]
+
+
+def horizontal_gap_metres(a, b):
+    phi, psi = math.radians(a[1]), math.radians(b[1])
+    dy, dx = psi - phi, math.radians(b[0] - a[0])
+    chord = math.sin(dy / 2)**2 + math.cos(phi) * math.cos(psi) * math.sin(dx / 2)**2
+    return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(min(1, max(0, chord))))
+
+
+def source_span(code, section, start=None, end=None):
+    return {"code": code, "sourceId": section["sourceId"],
+            "startChainage": section["startChainage"] if start is None else start,
+            "endChainage": section["endChainage"] if end is None else end}
+
+
+def seam_status(left, right):
+    a, b = left["samples"][-1], right["samples"][0]
+    gap = horizontal_gap_metres(a, b)
+    issues = []
+    if abs(a[2] - b[2]) > .0001 or math.hypot(gap, a[4] - b[4]) > .02:
+        issues.append(source_span("ground-seam-mismatch", left["sourceSections"][-1], a[2], b[2]))
+    if a[5] is None or b[5] is None:
+        issues.append(source_span("unverified-road-seam", left["sourceSections"][-1], a[2], b[2]))
+    elif math.hypot(gap, a[5] - b[5]) > .02:
+        issues.append(source_span("road-seam-mismatch", left["sourceSections"][-1], a[2], b[2]))
+    for entry in issues:
+        entry.update(nextSourceId=right["sourceSections"][0]["sourceId"],
+                     chainageMetres=a[2], horizontalGapMetres=gap)
+    return issues
+
+
+def build_worklist(tile, left, right):
+    chainages = [row[2] for row in tile["samples"]]
+    missing = [row[5] is None for row in tile["samples"]]
+    issues = []
+    for sec in tile["sourceSections"]:
+        lo, hi = sec["startChainage"], sec["endChainage"]
+        first = bisect.bisect_right(chainages, lo) - 1
+        last = bisect.bisect_left(chainages, hi)
+        if any(missing[first:last + 1]):
+            structure = sec.get("structure") not in (None, "None", "Unknown", "Road")
+            entry = source_span("missing-deck-or-covered-road-height" if structure else "missing-road-height", sec)
+            entry.update(structureId=sec.get("structureId"), structureType=sec.get("structure"))
+            issues.append(entry)
+        # Direction metadata does not prove legal movements through junctions.
+        issues.append(source_span("permitted-turns-unverified", sec))
+    issues.extend(seam_status(left, tile) if left else [])
+    issues.extend(seam_status(tile, right) if right else [])
+    return {
+        "schemaVersion": 1, "kind": "offline-world-tile-worklist",
+        "id": tile["id"], "startChainage": tile["startChainage"], "endChainage": tile["endChainage"],
+        "laneEvidence": lane_rows(tile["sourceSections"]), "blockers": issues,
+        "meshStatus": "blocked-no-certified-road-and-2d-terrain",
+        "collisionReady": False, "productionReady": False,
+    }
+
+
+def source_window(neighbor, end):
+    if neighbor is None:
+        return None
+    # Only this shared endpoint can affect the neighbor's output.
+    i = -1 if end else 0
+    return [neighbor["samples"][i], neighbor["sourceSections"][i]["sourceId"]]
+
+
+def compile_national(manifest, folder, cache, compiler_hash):
+    descriptors = manifest["tiles"]
+    left = None
+    current = checked_tile(descriptors[0])
+    results, cache_hits = [], 0
+    for i, desc in enumerate(descriptors):
+        right = checked_tile(descriptors[i + 1]) if i + 1 < len(descriptors) else None
+        issue_bytes, hit = cached(cache, [compiler_hash, desc["contentSha256"],
+                                  source_window(left, True), source_window(right, False)],
+                                  lambda: encode(build_worklist(current, left, right)))
+        cache_hits += hit
+        digest = sha(issue_bytes)
+        path = f"work-{digest}.json"
+        atomic_write(folder / path, issue_bytes)
+        results.append({"source": desc, "worklist": path, "worklistSha256": digest})
+        left, current = current, right
+    result = {
+        "schemaVersion": 1, "kind": "offline-world-build-manifest",
+        "candidateVersion": "ottawa-v2", "candidateContentSha256": manifest["candidateContentSha256"],
+        "canonicalLengthMetres": manifest["canonicalLengthMetres"], "tiles": results,
+        "checkpoints": manifest["checkpoints"], "checkpointSpacingMetres": manifest["checkpointSpacingMetres"],
+        "generatedMeshMetres": 0, "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
+        "productionReady": False,
+    }
+    atomic_write(folder / "manifest.json", encode(result))
+    return len(results), cache_hits
+
+
+def compile_town_inputs(folder, cache, compiler_hash):
+    inventory = json.loads(TOWN_INVENTORY.read_bytes())
+    towns = []
+    for entry in inventory["officialBoundaryExtractions"]:
+        source = (ROOT / entry["sourcePath"]).read_bytes()
+        require(len(source) == entry["sourceBytes"] and sha(source) == entry["sourceSha256"],
+                f"Invalid whole-town source: {entry['id']}")
+
+        def publish_input():
+            raw = gzip.decompress(source)
+            collection = json.loads(raw)
+            require(sha(raw) == entry["sourceContentSha256"] and len(collection["features"]) == entry["roadCount"],
+                    f"Incomplete municipal extraction: {entry['id']}")
+            # Carry entire licensed road geometries, not a corridor-clipped network.
+            return gzip.compress(encode(collection), mtime=0)
+
+        packed, _ = cached(cache, [compiler_hash, "municipal-road-input", entry["sourceSha256"]], publish_input)
+        digest = sha(packed)
+        name = f"roads-{digest}.geojson.gz"
+        atomic_write(folder / name, packed)
+        towns.append({"boundaryId": entry["id"], "officialName": entry["officialName"],
+                      "roadCount": entry["roadCount"], "path": name, "sha256": digest,
+                      "licenceAttribution": entry["attribution"], "source": entry["sourcePath"],
+                      "junctionsVerified": False, "publicAccessVerified": False, "continuouslyPlayable": False})
+    atomic_write(folder / "manifest.json", encode({"schemaVersion": 1, "towns": towns,
+                "pendingBoundaries": [t["id"] for t in inventory["townCandidates"] if not t.get("boundaryIds")],
+                "productionReady": False, "policy": "Whole official-polygon source roads; access and collisions not verified"}))
+    return len(towns)
+
+
+def verified_public(desc):
+    path = PUBLIC / desc["url"].lstrip("/")
+    raw = path.read_bytes()
+    require(len(raw) == desc["bytes"] and sha(raw) == desc["sha256"], f"Invalid source snapshot: {path.name}")
+    return path, json.loads(raw)
+
+
+def interpolation(s, axis, values, interpolate):
+    i = bisect.bisect_right(axis, s) - 1
+    require(0 <= i < len(axis) and s <= axis[-1], "Elevation or route coverage ends before the pilot")
+    if s == axis[i]:
+        return values[i]
+    fraction = (s - axis[i]) / (axis[i + 1] - axis[i])
+    return interpolate(values[i], values[i + 1], fraction)
+
+
+def mix(a, b, fraction):
+    return a + (b - a) * fraction
+
+
+def pilot_samples(route, national_tile):
+    points = route["points"]
+    stations = sorted({p["chainage"] for p in points} | {PILOT_SEAM_M})
+    axis = [p["chainage"] for p in points]
+    ground = national_tile["samples"]
+    ground_axis = [p[2] for p in ground]
+    elevations = [(p[3], p[4] - p[3]) for p in ground]
+
+    def lerp_route(a, b, fraction):
+        return {k: mix(a[k], b[k], fraction) for k in ("lon", "lat", "height")}
+
+    def lerp_ground(a, b, fraction):
+        return (mix(a[0], b[0], fraction), mix(a[1], b[1], fraction))
+
+    rows = []
+    for s in stations:
+        p = interpolation(s, axis, points, lerp_route)
+        terrain_ortho, geoid_offset = interpolation(s, ground_axis, elevations, lerp_ground)
+        # Offset converts the datum, not the road surface. The independent HRDEM
+        # reconstruction is the only road-height input to this development pilot.
+        rows.append([p["lon"], p["lat"], s, terrain_ortho, terrain_ortho + geoid_offset,
+                     p["height"] + geoid_offset])
+    return rows
+
+
+def pilot_sections(tile, start, end):
+    spans = []
+    for section in tile["sourceSections"]:
+        a, b = max(section["startChainage"], start), min(section["endChainage"], end)
+        if b > a:
+            spans.append(dict(section, startChainage=a, endChainage=b))
+    return spans
+
+
+def compile_pilot(manifest, source, folder, cache, compiler_hash):
+    world = json.loads((PUBLIC / "world/route-manifest.json").read_bytes())
+    route_file, route = verified_public(world["route"])
+    terrain_file, terrain = verified_public(world["terrain"])
+    require(route["origin"] == terrain["origin"] and not route["fullRouteComplete"], "Invalid pilot frames")
+    require(all(p["height"] is not None and math.isfinite(p["height"]) for p in route["points"]),
+            "Missing independent excerpt road heights")
+    length = route["points"][-1]["chainage"]
+    require(length == world["totalLength"] and world["route"]["startChainage"] == 0, "Invalid pilot route span")
+    inputs = [compiler_hash, world["route"]["sha256"], world["terrain"]["sha256"], PILOT_SEAM_M]
+    geometry, hit = cached(cache, inputs, lambda: subprocess.check_output(
+        ["node", str(Path(__file__).with_name("compile_preview_mesh.mjs")), str(route_file), str(terrain_file),
+         str(PILOT_SEAM_M)], cwd=ROOT))
+    rows = pilot_samples(route, source)
+    mesh_arrays = json.loads(geometry)
+    split = next(i for i, p in enumerate(rows) if p[2] == PILOT_SEAM_M)
+    common = dict(schemaVersion=1, pilotMeshSchema=1, fullRouteComplete=False, productionReady=False,
+                  candidateContentSha256=manifest["candidateContentSha256"], maximumGeometrySpacingMetres=12)
+    descriptors = []
+    last_road = None
+    for i, (samples, meshes) in enumerate(zip((rows[:split + 1], rows[split:]), mesh_arrays, strict=True)):
+        start, end = samples[0][2], samples[-1][2]
+        sections = pilot_sections(source, start, end)
+        road = meshes[0]["positions"]
+        if last_road is not None:
+            require(road[:6] == last_road[-6:], "Pilot road edge mismatch")
+            require(meshes[2]["positions"][:6] == last_shoulder[-6:], "Pilot shoulder edge mismatch")
+        last_road, last_shoulder = road, meshes[2]["positions"]
+        tile_id = f"horseshoe-pilot-{i:02d}"
+        raw = encode(dict(common, kind="development-national-world-tile", id=tile_id,
+                          collisionReady=False, roadSurfaceReady=False, startChainage=start, endChainage=end,
+                          coordinateReferenceSystem="EPSG:4979 sample references; preview mesh in excerpt local metres",
+                          heightDatum="HRDEM road reconstruction with estimated geoid conversion; not a survey",
+                          sampleFields=FIELDS, samples=samples, sourceSections=sections, blockers=[],
+                          pilotSurfaces=meshes, pilotRoadEdges={"start": road[:6], "end": road[-6:]},
+                          laneEvidence=lane_rows(sections), measuredSourceIds=route["sourceIds"],
+                          estimates=["Estimated road widths and reconstructed height profile",
+                                     "Legacy preview mesh uses consistent excerpt datum approximation"]))
+        zipped = gzip.compress(raw, compresslevel=6, mtime=0)
+        digest = sha(zipped)
+        path = f"tile-{digest}.json.gz"
+        atomic_write(folder / path, zipped)
+        descriptors.append(dict(id=tile_id, startChainage=start, endChainage=end, sampleCount=len(samples),
+                                sourceSectionCount=len(sections), productionReady=False, collisionReady=False,
+                                path=f"world/stream-pilot/{path}", sha256=digest, bytes=len(zipped),
+                                contentSha256=sha(raw), contentBytes=len(raw), encoding="gzip"))
+    pilot_manifest = dict(common, kind="development-national-world-manifest", publicRuntimeManifest=False,
+                          canonicalLengthMetres=length, pilotRouteSha256=world["route"]["sha256"],
+                          pilotTerrainSha256=world["terrain"]["sha256"], tileCount=len(descriptors),
+                          totalPackageBytes=sum(d["bytes"] for d in descriptors), tiles=descriptors,
+                          generatedMeshMetres=length, collisionVerifiedMetres=0, continuouslyPlayableMetres=0,
+                          attribution=world["attribution"], knownLimitations=world["knownLimitations"])
+    atomic_write(folder / "manifest.json", encode(pilot_manifest))
+    return length, len(descriptors), hit
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True, help="Offline output directory; cannot be inside public/")
+    parser.add_argument("--cache", type=Path, required=True, help="Shared content-addressed cache outside public/")
+    parser.add_argument("--pilot-only", action="store_true", help="Skip Ottawa-v2 worklists and full town inputs")
+    args = parser.parse_args()
+    folder, cache = args.output.resolve(), args.cache.resolve()
+    for path in (folder, cache):
+        require(path != PUBLIC and PUBLIC not in path.parents, "Do not publish offline artifacts into public/")
+        require((path != ROOT and ROOT not in path.parents) or ROOT / "artifacts/temp" in path.parents,
+                "Use an external directory or a directory inside artifacts/temp/")
+        path.mkdir(parents=True, exist_ok=True)
+    require(folder != cache and folder not in cache.parents and cache not in folder.parents,
+            "Output and cache must be separate directories")
+    compiler_hash = sha(b"".join(path.read_bytes() for path in [
+        Path(__file__), Path(__file__).with_name("compile_preview_mesh.mjs"), ROOT / "package-lock.json",
+        *(ROOT / "src/world" / name for name in ("route.ts", "geodesy.ts", "road-surface.ts", "ground-surface.ts",
+                                                "terrain.ts", "terrain-surface.ts", "surface-sampler.ts")),
+    ]))
+    manifest = json.loads(NATIONAL.read_bytes())
+    require(manifest["candidateVersion"] == "ottawa-v2" and not manifest["productionReady"]
+            and not manifest["fullRouteComplete"] and not manifest["publicRuntimeManifest"], "Wrong source manifest")
+    print("Ottawa-v2 remains a source candidate; no artifacts are published.")
+    if not args.pilot_only:
+        national = folder / "national"
+        national.mkdir(exist_ok=True)
+        count, hits = compile_national(manifest, national, cache, compiler_hash)
+        print(f"National worklists: {count} tiles, {hits} cache hits, 0 m generated or verified for driving.")
+        towns = folder / "towns"
+        towns.mkdir(exist_ok=True)
+        print(f"Municipal inputs: {compile_town_inputs(towns, cache, compiler_hash)} full official-polygon road collections.")
+    pilot = folder / "pilot"
+    pilot.mkdir(exist_ok=True)
+    length, count, hit = compile_pilot(manifest, checked_tile(manifest["tiles"][0]), pilot, cache, compiler_hash)
+    print(f"Pilot: {count} tiles, {length:.3f} m generated, mesh cache {'hit' if hit else 'miss'}.")
+    print("Collision verification and continuously playable distance require the browser gate.")
+
+
+if __name__ == "__main__":
+    main()

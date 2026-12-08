@@ -2,6 +2,34 @@
 
 This is a development branch, not a release candidate. Start with `AGENTS.md`, the complete v3 prompt pack, `STATUS.md`, `KNOWN-ISSUES.md` and `AUDIT-EVIDENCE-PROTOCOL.md` before editing. Use `ACTIVE-WORK.md` for file ownership and `DEVELOPMENT-LOG.md` for executed checkpoints.
 
+## Resume the world compiler and two-tile pilot
+
+The first-release target is Horseshoe Bay to Calgary via the Trans-Canada,
+ending with fictional aircraft boarding. Keep the Ottawa-v2 national source
+and old release gates. `main` is `0e915cd`; `7ec16fe` is the reviewed renderer
+checkpoint on `dev/national-recovery-2026-12-07`. The GTX 745 standard and
+cockpit runs passed there. SwiftShader still failed the two driving flows;
+retain the full reports, build manifest, and traces under
+`artifacts/temp/recovery/renderer-7ec16fe/`.
+
+The new offline compiler runs from the root; see the [command](../tools/geodata/README.md#compile-world-inputs-offline).
+The output is under `artifacts/temp/recovery/compiled-world-v2/` and includes
+234 Ottawa-v2 worklists, 21 whole municipal-polygon source road collections,
+and two meshes totaling 7,913.866 m of generated opening geometry. On the
+second run the 234 worklists and preview meshes hit the cache. No new
+collision-verified or continuously playable distance is recorded by that
+command.
+
+The browser pilot must build with `VITE_TCR_ENABLE_WORLD_PILOT=1`, use
+`?diagnostics&stream-pilot`, and load only the separately generated pilot
+manifest and two gzip assets. Do not copy the national worklists or any
+unverified national tiles into the deploy directory. Check `ACTIVE-WORK.md`
+and the worktree statuses for the loader, render and topology diffs. First run
+the targeted serial Chromium pilot on the GTX 745, then software. If there is
+a failure, preserve it. A crossing proves only the traversed span and the
+pilot's floating-origin translation in the original tangent frame, not a full
+national tangent-frame rotation.
+
 ## Resume after the hardware repair
 
 For the opening highway, use the [BC inventory acquisition notes](../tools/geodata/README.md#horseshoe-bay-lane-and-carriageway-records-g02-g24).

@@ -2,6 +2,23 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## First-release world priority
+
+The owner set the first-release trip from Horseshoe Bay along the
+Trans-Canada Highway to Calgary, ending with a fictional aircraft boarding
+sequence. The exact public-road connector and the fictional terminal still
+need implementation. The later PEI trip and Ottawa-v2 source are preserved.
+Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
+for the two-tile Horseshoe Bay pilot and the national source worklists.
+
+## Renderer retest
+
+`7ec16fe` passed 645 implementation tests and all four standard Chromium
+scenarios on the GTX 745. A separate cockpit drive reached 20.67 m with no
+safety pause. SwiftShader passed the menu and paused diagnostic cases but
+failed both driving scenarios on 262.1 ms and 266.6 ms stalls. `main` remains
+at `0e915cd`. The 250 ms cutoff, readiness and driving assertions are unchanged.
+
 ## Opening highway: independent lane inventory
 
 BC's [highway profile and road inventory snapshot](../assets/geodata/bc-mot-horseshoe-inventory-2861b32abd46a157.json)

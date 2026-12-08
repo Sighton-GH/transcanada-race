@@ -1,5 +1,17 @@
 # Development checkpoints
 
+## World compiler and renderer follow-up
+
+- `7ec16fe` passed `npm run verify` with 645 tests and four GTX 745
+  Chromium scenarios. The cockpit test drove 20.67 m without a stall.
+  SwiftShader passed two scenarios and failed both driving scenarios with
+  262.1 ms and 266.6 ms interruptions. No timing threshold changed.
+- The first offline compiler run emitted the two Horseshoe Bay development
+  meshes, source-ID worklists for 234 Ottawa-v2 tiles and 21 complete
+  official-polygon road collections. All 234 worklists and the pilot mesh
+  hit the cache on a second run. Output and failure evidence remain in
+  `artifacts/temp/recovery/`. This is not new playable national coverage.
+
 ## Main integration and West Vancouver junctions
 
 - `0e915cd`: main fast-forward; 614 implementation tests and four physical-GPU
