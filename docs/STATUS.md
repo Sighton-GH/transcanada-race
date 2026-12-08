@@ -2,7 +2,7 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
-Execution interruption recovery: automated workspace maintenance removed the local checkout twice. Confirmed GitHub source and source-data checkpoints survived; later code is being recovered from retained patches and saved as small commits. Lost raw artifacts and hashes are not fabricated. The current completed browser evidence is for `acb3a7a533a32ad528b49fdd56bc8a88889b0fcf`: 318 unit tests and two browser scenarios pass, while driving still fails after a 383.4 ms rendering interruption. See `RENDERING-QUEUE-AUDIT.md` and `evidence/ci-run-47946939164-summary.json`. A new bounded-submission/road-culling checkpoint has passed 325 local tests; its exact committed browser run is still required.
+Execution interruption recovery: two automated workspace maintenance events removed the local checkout. Core physics, detailed original car geometry, replay presentation and finish controls have now been reconstructed, freshly tested and committed. Historical missing raw artifacts are not fabricated. The last completed browser run is `aae1ab9cfa5f370d54f012dcbb2277f5fa5dc407`: actual movement64.48 m,623 fixed steps/5.19 s and zero safety pauses, followed by a manual-save test failure after its unsteered path left the road. Rendering speed remains unacceptable in the software runner. The next upload/cancellation/keyboard-driver checkpoint passed386 local tests; see `RENDER-UPLOAD-AUDIT.md` for exact scope and pending browser verification.
 
 Baseline: `9035e0a74a4df889b7c7cb55e21af67fff559926`, main, 7 December 2026.
 All root instructions and all 26 files under `docs/prompt-pack` read in full before implementation.

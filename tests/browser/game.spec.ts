@@ -1,4 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
+import {readFileSync} from 'node:fs';
+import {WorldRoute,type WorldManifest,type RoutePackage} from '../../src/world/route';
+import {getVehicleDefinition} from '../../src/vehicles/definitions';
 import type {GameSnapshot} from '../../src/storage';
 import type {VehicleState} from '../../src/vehicles';
 import type {RenderingProfile} from '../../src/render/profile-rendering';
@@ -7,6 +10,29 @@ async function ready(page:Page,quality='Low'){
  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);
  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();
  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);
+}
+/** Read-only production geometry guides real keyboard input. The earlier smoke
+ * test held W through a bend and drove off the road, correctly disabling save.
+ * Keep the original throttle/brake durations and assertions; steer the car too.
+ */
+async function driveAlongProductionRoad(page:Page){
+ const manifest=JSON.parse(readFileSync('dist/world/route-manifest.json','utf8')) as WorldManifest;
+ const route=new WorldRoute(JSON.parse(readFileSync('dist'+manifest.route.url,'utf8')) as RoutePackage);
+ const held=new Set<string>(),trace:{timeMs:number;chainageM:number;distanceFromCentreM:number;headingErrorRad:number;speedMps:number;steer:string|null}[]=[];
+ const setKey=async(key:string,down:boolean)=>{if(down===held.has(key))return;if(down){held.add(key);await page.keyboard.down(key);}else{held.delete(key);await page.keyboard.up(key);}};
+ const start=performance.now();
+ try{while(performance.now()-start<3800){
+  const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.snapshot());
+  const v=state.vehicle,p=route.project(v.position.x,v.position.z,state.campaign.progressM,150),lookahead=Math.max(8,Math.abs(v.speedMps)*.9),target=route.sample(Math.min(route.length,p.chainage+lookahead));
+  const laneOffset=Math.min(2.2,target.width*.23),x=target.x+Math.cos(target.heading)*laneOffset,z=target.z-Math.sin(target.heading)*laneOffset;
+  const error=Math.atan2(Math.sin(Math.atan2(x-v.position.x,z-v.position.z)-v.heading),Math.cos(Math.atan2(x-v.position.x,z-v.position.z)-v.heading));
+  const desired=Math.atan2(2*getVehicleDefinition(v.definitionId).wheelbaseM*Math.sin(error),lookahead),correction=desired-v.steeringAngleRad;
+  const steer=correction>.025?'KeyD':correction<-.025?'KeyA':null;
+  await setKey('KeyA',steer==='KeyA');await setKey('KeyD',steer==='KeyD');await setKey('KeyW',elapsed<2200);await setKey('KeyS',elapsed>=2200);
+  trace.push({timeMs:elapsed,chainageM:p.chainage,distanceFromCentreM:p.distance,headingErrorRad:error,speedMps:v.speedMps,steer});
+  await page.waitForTimeout(70);
+ }}finally{for(const key of [...held])await setKey(key,false);}
+ return trace;
 }
 test.afterEach(async({page},info)=>{
  const result=await page.evaluate(()=>window.__tcr?{diagnostics:window.__tcr.diagnostics(),snapshot:window.__tcr.snapshot()}:null);
@@ -50,12 +76,22 @@ test('drive, pause, recorded replay, photo and browser reload preserve authorita
  await expect(page.getByRole('dialog')).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.snapshot().campaign.paused)).toBe(false);
  const initial=await page.evaluate(()=>window.__tcr.snapshot());
- await page.keyboard.down('KeyW');await page.waitForTimeout(2200);await page.keyboard.up('KeyW');
- await page.keyboard.down('KeyS');await page.waitForTimeout(1600);await page.keyboard.up('KeyS');
+ const keyboardTrace=await driveAlongProductionRoad(page);await info.attach('actual-keyboard-driving-trace',{body:JSON.stringify(keyboardTrace,null,2),contentType:'application/json'});
  const driven=await page.evaluate(()=>window.__tcr.snapshot());await page.screenshot({path:info.outputPath('03-driving.jpg'),type:'jpeg',quality:85});expect(driven.vehicle.distanceM).toBeGreaterThan(initial.vehicle.distanceM+1);expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS+1);
  await page.getByRole('button',{name:/Pause/}).click();const paused=await page.evaluate(()=>window.__tcr.snapshot());
  await page.waitForTimeout(500);expect((await page.evaluate(()=>window.__tcr.snapshot())).campaign.elapsedS).toBe(paused.campaign.elapsedS);
  await page.getByRole('button',{name:'Photo mode',exact:true}).click();await page.screenshot({path:info.outputPath('04-photo.jpg'),type:'jpeg',quality:85});
+ const exported=page.waitForEvent('download');await page.getByRole('button',{name:'Save photo',exact:true}).click();const photo=await exported;
+ await photo.saveAs(info.outputPath('07-photo-export.png'));const bytes=readFileSync(info.outputPath('07-photo-export.png'));
+ expect([...bytes.subarray(0,8)]).toEqual([137,80,78,71,13,10,26,10]);
+ const capture=await page.evaluate(async base64=>{
+  const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(base64),c=>c.charCodeAt(0))],{type:'image/png'}));
+  const width=bitmap.width,height=bitmap.height,canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;const context=canvas.getContext('2d')!;context.drawImage(bitmap,0,0,64,64);bitmap.close();
+  const pixels=context.getImageData(0,0,64,64).data;let min=255,max=0;const colours=new Set<number>();for(let i=0;i<pixels.length;i+=4){const luminance=(pixels[i]!+pixels[i+1]!+pixels[i+2]!)/3;min=Math.min(min,luminance);max=Math.max(max,luminance);colours.add((pixels[i]!<<16)|(pixels[i+1]!<<8)|pixels[i+2]!);}
+  return {width,height,min,max,colours:colours.size};
+ },bytes.toString('base64'));
+ expect(capture.width).toBeGreaterThanOrEqual(320);expect(capture.height).toBeGreaterThanOrEqual(180);expect(capture.max-capture.min).toBeGreaterThan(20);expect(capture.colours).toBeGreaterThan(32);
+ await info.attach('actual-photo-export-pixels',{body:JSON.stringify(capture,null,2),contentType:'application/json'});expect(await page.evaluate(()=>window.__tcr.snapshot())).toEqual(paused);
  await page.getByRole('button',{name:'Return to drive',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
  await page.getByRole('button',{name:'Replay your drive',exact:true}).click();const beforeReplay=await page.evaluate(()=>window.__tcr.snapshot());
  await page.locator('#replay-cursor').press('Home');await page.locator('#replay-cursor').press('ArrowRight');

@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "sourceCommit": "aae1ab9cfa5f370d54f012dcbb2277f5fa5dc407",
+  "runUrl": "https://github.com/Sighton-GH/transcanada-race/actions/runs/47962569102",
+  "jobId": 147128402107,
+  "conclusion": "failure",
+  "verification": {
+    "unitTests": 325,
+    "unitTestFiles": 32,
+    "browserPassed": 2,
+    "browserFailed": 1
+  },
+  "passedPortions": [
+    "Actual browser movement >1 metre and elapsed time >1 second",
+    "Pause freezes authoritative clock",
+    "Photo-mode entry and actual screenshot",
+    "Replay scrubbing preserves complete live snapshot"
+  ],
+  "firstFailure": "Save drive stayed disabled after the unsteered keyboard path left the road; save/reload not reached.",
+  "diagnostics": {
+    "errors": 0,
+    "clockSteps": 623,
+    "simulationSeconds": 5.191666666666714,
+    "stalls": 0,
+    "lastStall": null,
+    "frameMs": {
+      "samples": 9,
+      "median": 550,
+      "p95": 800.0000000000009,
+      "p99": 800.0000000000009
+    },
+    "distanceM": 64.47695608802066,
+    "progressM": 41.055637448288316,
+    "speedMps": 8.408362472297593,
+    "groundedWheels": 4,
+    "damage": {
+      "structure": 0,
+      "body": 0,
+      "powertrain": 0,
+      "cooling": 0,
+      "brakes": 0,
+      "aero": 0,
+      "suspension": 0,
+      "wheels": {
+        "frontLeft": 0,
+        "frontRight": 0,
+        "rearLeft": 0,
+        "rearRight": 0
+      }
+    }
+  },
+  "evidenceFile": "ci-run-47962569102-job-147128402107.log",
+  "exportedFiles": [
+    {
+      "path": "dist/build-manifest.json",
+      "bytes": 34654,
+      "sha256": "fdd27f08248f7e6eef4e49847f4a5bc23d948e5cccae5f1e95deac5e0fc0eaf6"
+    },
+    {
+      "path": "test-results/.last-run.json",
+      "bytes": 96,
+      "sha256": "5cfed27dcd15ed6ae99a19f569aed1a5532cba1364e29a69fbc4de4896995de4"
+    },
+    {
+      "path": "test-results/browser-report.json",
+      "bytes": 855041,
+      "sha256": "7c7052967d4b9d3c85f068ee09383e22806b9826d50b39a36390b246310f78d0"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/03-driving.jpg",
+      "bytes": 140495,
+      "sha256": "8a375e8e13244ad17ec0724fe7e7a25d7f8c29109145bd802761ed2db9a5faa7"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/04-photo.jpg",
+      "bytes": 133682,
+      "sha256": "ed8eb28381d83e6be1a3f3e7cfd38a646012b2129e20bff08c4c759dd38256dd"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/05-replay.jpg",
+      "bytes": 131060,
+      "sha256": "8810e8dbbc9c4fe71ae75349c14be9f5de2eb8b138b97faf9d6da9705cf29899"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/error-context.md",
+      "bytes": 1707,
+      "sha256": "003637f0db7a9ca1fbf283149bc64c995e6b9cd1e4ff6bc536cc8d2abc27550b"
+    },
+    {
+      "path": "test-results/game-drive-pause-recorded--8e3d2-reserve-authoritative-state-chromium/test-failed-1.png",
+      "bytes": 131574,
+      "sha256": "0d8febbd3665edef155bb125ff200f099efce3ff69f8110d6f606297348b6b39"
+    },
+    {
+      "path": "test-results/game-paused-rendering-comp-7a2d1-ene-and-authoritative-state-chromium/06-restored-render.jpg",
+      "bytes": 125507,
+      "sha256": "e52fa64ef17f965f23a06fb088f83a17fb86def24513df3b2cf6aac480448b39"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg",
+      "bytes": 129338,
+      "sha256": "6a8f920d54f10d08dc75b243ce13478b85c972b71bb8acc359564d28e408ede1"
+    },
+    {
+      "path": "test-results/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/02-garage.jpg",
+      "bytes": 88890,
+      "sha256": "0a2c09ac52a12d5d637a824aa11ba2aee844bc97e32342070109e2f625e277c6"
+    }
+  ],
+  "limitations": [
+    "Software Chromium/SwiftShader run only; no supported desktop GPU performance acceptance.",
+    "Frame intervals remain poor (median550ms); zero safety pauses is a scheduling result, not a graphics performance pass.",
+    "Payload hashes in this index are CI-reported and have not yet been independently recomputed in this checkpoint.",
+    "Saved photo file export is not tested by this historical run; the next scenario adds actual PNG download/pixel checks.",
+    "All32 release gates remain open."
+  ]
+}

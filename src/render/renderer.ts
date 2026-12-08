@@ -53,6 +53,8 @@ export class GameRenderer {
  private worldActors:WorldActorScene={ground:new Map(),helicopter:null};private aircraft=new Map<string,HelicopterVisual>();private actorCompilation:Promise<void>|null=null;
  private readonly aircraftLight:SpotLight;
  private readonly frameQueue:WebGLFrameQueue|null;
+ private pendingVisualUpdate:{state:VehicleState;campaign:CampaignState}|null=null;private disposed=false;
+ private readonly preparationAbort=new AbortController();
  private warmupTask:Promise<void>|null=null;private warming=false;private profiling=false;private resizePending=false;private drawTrace:{mode:CameraMode;cpuMs:number;atMs:number}[]=[];
  private constructor(engine:AbstractEngine,api:string,reason:string,readonly canvas:HTMLCanvasElement,readonly route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void){
   this.engine=engine;this.api=api;this.fallbackReason=reason;this.settings=settings;this.scene=new Scene(engine);const scene=this.scene;
@@ -70,7 +72,7 @@ export class GameRenderer {
   const profile=profileFor(settings.quality);this.treesCount=profile.trees;this.world=buildWorld(scene,route,terrain,profile);this.weather=new WeatherVisual(scene);this.player=createCarVisual(scene,def,true);
   this.support=new TransformNode('fictional-support-car',scene);const body=MeshBuilder.CreateBox('support-body',{width:2,height:1.4,depth:4.8},scene);body.parent=this.support;body.position.y=.9;const sm=new StandardMaterial('support-paint',scene);sm.diffuseColor=new Color3(.74,.79,.72);body.material=sm;const cab=MeshBuilder.CreateBox('support-cab',{width:1.85,height:.65,depth:1.45},scene);cab.parent=this.support;cab.position.set(0,1.6,1.1);cab.material=sm;for(const x of [-1,1])for(const z of [-1.55,1.55]){const wh=MeshBuilder.CreateCylinder('support-wheel',{diameter:.8,height:.3,tessellation:16},scene);wh.rotation.z=Math.PI/2;wh.parent=this.support;wh.position.set(x,.4,z);const rm=new StandardMaterial('support-rubber',scene);rm.diffuseColor=new Color3(.04,.05,.05);wh.material=rm;}
   this.supportBeam=MeshBuilder.CreateCylinder('fictional-service-link',{height:3.8,diameter:.06,tessellation:8},scene);this.supportBeam.parent=this.support;this.supportBeam.rotation.z=Math.PI/2;this.supportBeam.position.set(-1.7,1.2,0);const beamMat=new StandardMaterial('service-link-glow',scene);beamMat.emissiveColor=new Color3(.26,.8,.72);this.supportBeam.material=beamMat;this.support.setEnabled(false);
-  this.setQuality(settings);this.setCamera('menu');this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>onLost());
+  this.setQuality(settings);this.setCamera('menu');this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void):Promise<GameRenderer>{
   let engine:AbstractEngine|undefined,api='WebGL 2',reason='';
@@ -91,15 +93,19 @@ export class GameRenderer {
  /** Compile the actual view before starting its authoritative clock. Shader stalls must not consume race time. */
  warmup(){
   if(this.warmupTask)return this.warmupTask;
+  const signal=this.preparationAbort.signal;if(this.disposed||signal.aborted)return Promise.reject(new Error('Renderer preparation was cancelled.'));
   this.warming=true;
-  this.warmupTask=(async()=>{try{
-   this.drawFrame();await this.scene.whenReadyAsync(true);await this.prewarmActors();
-   for(let i=0;i<2;i++){this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));}
+  const assertLive=()=>{if(this.disposed||signal.aborted)throw new Error('Renderer preparation was cancelled.');};
+  let cancel:()=>void=()=>undefined;
+  const cancelled=new Promise<never>((_resolve,reject)=>{cancel=()=>reject(signal.reason??new Error('Renderer preparation was cancelled.'));signal.addEventListener('abort',cancel,{once:true});});
+  const preparing=Promise.resolve().then(async()=>{
+   assertLive();this.applyVisualUpdates();this.drawFrame();await this.scene.whenReadyAsync(true);assertLive();await this.prewarmActors();assertLive();
+   for(let i=0;i<2;i++){this.applyVisualUpdates();this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    // The authoritative clock stays paused until the command-stream fence
    // actually signals. Chromium's finish() is only a flush, not this barrier.
-   if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl);this.frameQueue?.clear();}
-  }finally{this.warming=false;this.warmupTask=null;}})();
-  return this.warmupTask;
+   if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl,assertLive);this.frameQueue?.clear();}
+  });
+  const task=Promise.race([preparing,cancelled]).finally(()=>{signal.removeEventListener('abort',cancel);if(this.warmupTask===task){this.warming=false;this.warmupTask=null;}});this.warmupTask=task;return task;
  }
  private prewarmActors(){
   if(this.actorCompilation)return this.actorCompilation;
@@ -113,7 +119,7 @@ export class GameRenderer {
  private drawFrame(){const start=performance.now();this.engine._drawCalls.fetchNewFrame();this.engine.beginFrame();try{this.scene.render();}finally{this.engine.endFrame();this.drawTrace.push({mode:this.mode,cpuMs:performance.now()-start,atMs:performance.now()});if(this.drawTrace.length>64)this.drawTrace.shift();}}
  async profile(assertPaused:()=>void){
   assertPaused();if(this.profiling||this.warming)throw new Error('Renderer is already preparing another operation.');this.profiling=true;
-  try{return await profileRendering({scene:this.scene,engine:this.engine,canvas:this.canvas,api:this.api,
+  try{this.applyVisualUpdates();return await profileRendering({scene:this.scene,engine:this.engine,canvas:this.canvas,api:this.api,
    quality:{preset:this.settings.quality,scale:this.lastScale,targetFps:this.settings.targetFps,camera:this.mode},
    layers:{water:[this.world.water],terrain:this.scene.meshes.filter(m=>m.name.startsWith('source-terrain-')),vegetation:this.world.trees,car:[this.player.root],road:this.scene.meshes.filter(m=>/^(source-backed-road|road-shoulders|road-marking)-/.test(m.name)),sky:[this.sky]},
    assertPaused:()=>{assertPaused();if(!this.profiling)throw new Error('Rendering profile lost its exclusive lock.');},warmup:()=>this.warmup(),draw:()=>this.drawFrame()});
@@ -123,13 +129,21 @@ export class GameRenderer {
  setWorldActors(scene:WorldActorScene){this.worldActors=scene;}
  setOrigin(origin:{x:number;y:number;z:number}){const delta=new Vector3(origin.x,origin.y,origin.z).subtract(this.origin);this.origin.set(origin.x,origin.y,origin.z);this.world.root.position.copyFrom(this.origin.negate());this.camera.position.subtractInPlace(delta);this.orbit.target.subtractInPlace(delta);}
  update(state:VehicleState,campaign:CampaignState,dt:number,rotation?:{x:number;y:number;z:number;w:number}){
-  if(this.profiling)return;
-  const player=this.player;player.root.position.set(state.position.x-this.origin.x,state.position.y-this.origin.y,state.position.z-this.origin.z);const pose=rotation??state.rotation;player.root.rotationQuaternion=pose?new Quaternion(pose.x,pose.y,pose.z,pose.w):Quaternion.FromEulerAngles(0,state.heading,0);player.update(state,state.accelerationMps2<-.8);
+  if(this.profiling||this.disposed)return;
+  // Keep the CPU camera current for input and spatial audio even when the GPU
+  // is busy. Mesh/texture uploads are deferred until a draw is admitted.
+  const player=this.player;player.root.position.set(state.position.x-this.origin.x,state.position.y-this.origin.y,state.position.z-this.origin.z);const pose=rotation??state.rotation;player.root.rotationQuaternion=pose?new Quaternion(pose.x,pose.y,pose.z,pose.w):Quaternion.FromEulerAngles(0,state.heading,0);
   const forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;
   if(this.mode==='menu'){this.orbit.target.copyFrom(pos);this.orbit.target.y+=.35;if(!this.settings.reducedMotion)this.orbit.alpha+=dt*.035;}
   else if(this.mode==='photo'||this.mode==='replay'){this.orbit.target.copyFrom(pos);this.orbit.target.y+=.2;}
   else if(this.mode==='cockpit'){const eye=Vector3.TransformCoordinates(player.cockpitEye,player.root.computeWorldMatrix(true));this.camera.position.copyFrom(eye);const look=Vector3.TransformCoordinates(player.cockpitEye.add(new Vector3(0,0,20)),player.root.getWorldMatrix());this.camera.setTarget(look);}
   else {const desired=pos.subtract(forward.scale(8.2+Math.min(3,Math.abs(state.speedMps)*.025))).add(new Vector3(0,3.1,0));const t=1-Math.exp(-dt*7);if(Vector3.Distance(this.camera.position,desired)>100)this.camera.position.copyFrom(desired);else Vector3.LerpToRef(this.camera.position,desired,t,this.camera.position);const shake=this.settings.cameraShake&&!this.settings.reducedMotion?Math.min(.035,Math.abs(state.speedMps)*.0003)*Math.sin(campaign.elapsedS*33):0;this.camera.position.y+=shake;this.camera.setTarget(pos.add(forward.scale(8)).add(new Vector3(0,.9,0)));}
+  this.pendingVisualUpdate={state,campaign};
+ }
+ private applyVisualUpdates(){
+  if(!this.pendingVisualUpdate||this.disposed)return;
+  const {state,campaign}=this.pendingVisualUpdate;this.pendingVisualUpdate=null;
+  const player=this.player,pos=player.root.position,forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading));player.update(state,state.accelerationMps2<-.8);
   const now=campaign.worldUtcMs;if(Math.abs(now-this.lastLightTime)>1000){this.lastLightTime=now;const p=this.route.sample(campaign.progressM),sun=solarDirection(now,p.lat,p.lon),day=Math.max(.015,sun.y);this.sun.direction.set(-sun.x,-sun.y,-sun.z);this.sun.position.copyFrom(pos.add(new Vector3(sun.x,sun.y,sun.z).scale(180)));this.sun.intensity=Math.max(.03,day*3.5);this.hemi.intensity=.18+Math.sqrt(day)*.85;const skyMat=this.sky.material as StandardMaterial;skyMat.emissiveColor.set(.1+day*.9,.16+day*.84,.25+day*.75);}
   this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;this.weatherRain=campaign.weather.kind==='rain'?campaign.weather.intensity:0;this.world.update(this.seaTime,campaign.weather.wetness,campaign.season);
   const profile=profileFor(this.settings.quality);this.scene.fogDensity=1.9/profile.viewDistance+campaign.weather.fog*.006+this.weatherRain*.00035;this.weather.update(campaign.weather,this.seaTime,this.scene.activeCamera?.position??pos);
@@ -147,9 +161,9 @@ export class GameRenderer {
   for(const [id,visual]of this.npc)if(!live.has(id)){visual.dispose();this.npc.delete(id);this.visualStates.delete(id);}
   const activeService=['approaching','connecting','transferring'].includes(state.service.phase);this.support.setEnabled(activeService&&state.service.mode==='mobile');if(activeService){const off=5.8,behind=state.service.phase==='approaching'?Math.max(0,24-state.service.phaseTimeS*5):0;this.support.position.set(pos.x+Math.cos(state.heading)*off-forward.x*behind,pos.y-getVehicleDefinition(state.definitionId).cogHeightM,pos.z-Math.sin(state.heading)*off-forward.z*behind);this.support.rotation.y=state.heading;this.supportBeam.setEnabled(state.service.phase==='connecting'||state.service.phase==='transferring');this.supportBeam.scaling.y=state.service.phase==='connecting'?Math.min(1,state.service.phaseTimeS/2):1;}
  }
- render(frameMs:number){if(this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){const scale=this.adaptive.sample(frameMs,performance.now()/1000,this.settings.targetFps);if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.engine.setHardwareScalingLevel(1/(Math.min(devicePixelRatio||1,1.5)*scale));}}
-  this.drawFrame();this.frameQueue?.submittedFrame();if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}return true;}
+ render(frameMs:number){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){const scale=this.adaptive.sample(frameMs,performance.now()/1000,this.settings.targetFps);if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.engine.setHardwareScalingLevel(1/(Math.min(devicePixelRatio||1,1.5)*scale));}}
+  this.applyVisualUpdates();this.drawFrame();this.frameQueue?.submittedFrame();if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob||this.disposed)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}return true;}
  capturePhoto(){this.captureRequested=true;}
  diagnostics(){return {api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,trees:this.treesCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.drawTrace};}
- dispose(){this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.weather.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
+ dispose(){this.disposed=true;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.weather.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
 }

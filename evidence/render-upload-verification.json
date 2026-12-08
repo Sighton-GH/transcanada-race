@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "baseCommit": "449430fcefd0a2d0ae91c01aceef9c9cc98886d2",
+  "sourceSha256": {
+    "src/render/renderer.ts": "be9430f0ae380af1dbc80bb417019b8fe3866f3319c174dc51aefd439009d0e7",
+    "tests/render-submission.test.ts": "d3e8eceebd72693197dbccdaac1502982f4f11d2fa1dc7f5d47247744a67b06e",
+    "tests/browser/game.spec.ts": "75f541ea46ab9ab58dcf0892251ccf9242e72b5009e1075a48466fd82a29b7d8"
+  },
+  "command": "npm run verify",
+  "exitCode": 0,
+  "tests": 386,
+  "testFiles": 40,
+  "buildHash": "59113e346e5d73d5476953b795eba7793938dce8eac2d90adb90bec8af7fcd80",
+  "buildSourceDirty": true,
+  "scope": "Complete local verification of cosmetic upload admission and rendering cancellation on the committed recovered baseline. Browser execution remains pending.",
+  "releaseCertified": false
+}

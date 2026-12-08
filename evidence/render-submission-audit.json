@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-08T01:35:30.123880+00:00",
+  "baseHead": "aae1ab9cfa5f370d54f012dcbb2277f5fa5dc407",
+  "workingTreeModified": true,
+  "scope": "Renderer method and explicit command-stream protocol fixtures with real NullEngine cameras; no real GPU, browser, presentation-rate or release acceptance.",
+  "tests": {
+    "currentTotal": 31,
+    "currentPassed": 31,
+    "currentFailed": 0,
+    "newIndependentCases": 8,
+    "beforeCancellation": {
+      "total": 7,
+      "passed": 6,
+      "failed": 1,
+      "failure": "disposal while scene readiness never settles"
+    }
+  },
+  "sourceSha256": {
+    "src/render/renderer.ts": "be9430f0ae380af1dbc80bb417019b8fe3866f3319c174dc51aefd439009d0e7",
+    "src/render/frame-queue.ts": "ecf825d55cfb77e8228d8bdb467ab727f70cf3073d226f46c8ef3ad122231cc4",
+    "src/render/webgl-completion.ts": "661f0c50d5cfff6115b3db392e8a165dcf7d6527c1b1902c430c54ceca49aabb",
+    "src/render/profile-rendering.ts": "d7d1d118fa9e044f354924b2ea830b1bed3bcfba281e76c22d1ef79d5dd64d26",
+    "tests/render-submission.test.ts": "d3e8eceebd72693197dbccdaac1502982f4f11d2fa1dc7f5d47247744a67b06e"
+  },
+  "checks": [
+    "pending draw suppresses player/world/weather uploads and keeps CPU camera current",
+    "admission consumes newest pending visual state",
+    "photo request survives deferral",
+    "context loss rejects before upload",
+    "normal tick cannot submit trailing uploads during warmup fence",
+    "profile applies staged view before layer snapshot and preserves exclusivity",
+    "synchronous first-draw error releases warmup ownership",
+    "dispose or explicit context-loss cancellation settles a never-ready preparation"
+  ],
+  "validation": {
+    "typecheck": "PASS",
+    "scopedLint": "PASS"
+  },
+  "limitations": [
+    "Upload sinks and GL command stream are mocked; browser evidence remains necessary.",
+    "Context-loss event delivery is simulated through the same abort token; constructor wiring is source-reviewed, not a real device-loss exercise.",
+    "The prior failure report was preserved, but no exact pre-cancellation renderer-source snapshot was frozen; it is not exact-candidate release evidence."
+  ]
+}

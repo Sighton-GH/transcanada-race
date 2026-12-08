@@ -1,0 +1,184 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { GameRenderer } from '../src/render/renderer';
+import { WebGLFrameQueue } from '../src/render/frame-queue';
+import { defaultSettings } from '../src/app/settings';
+import { createCampaign } from '../src/race/campaign';
+import { createVehicleState, VEHICLES } from '../src/vehicles';
+
+// Exercise the actual renderer orchestration and actual cameras, with explicit
+// upload sinks and a fake GL command stream. These are not GPU performance tests.
+const fixtures: { queue: WebGLFrameQueue; scene: Scene; engine: NullEngine }[] = [];
+function fixture() {
+  const engine = new NullEngine({ renderWidth: 64, renderHeight: 64, textureSize: 64, deterministicLockstep: false, lockstepMaxSteps: 4 });
+  const scene = new Scene(engine);
+  const camera = new FreeCamera('driving-camera', new Vector3(0, 3, -8), scene);
+  const orbit = new ArcRotateCamera('photo-camera', -2, 1, 8, Vector3.Zero(), scene);
+  scene.activeCamera = camera;
+  let signaled = true, serial = 0;
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 1, ALREADY_SIGNALED: 2, CONDITION_SATISFIED: 3, TIMEOUT_EXPIRED: 4, WAIT_FAILED: 5,
+    VENDOR: 10, RENDERER: 11, VERSION: 12,
+    isContextLost: vi.fn(() => false), fenceSync: vi.fn(() => ({ serial: serial++ })), flush: vi.fn(), deleteSync: vi.fn(),
+    clientWaitSync: vi.fn(() => signaled ? 3 : 4), finish: vi.fn(), getExtension: vi.fn(() => null), getParameter: vi.fn(() => 'explicit mock GL'),
+  };
+  const queue = new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext);
+  const canvas = { getContext: vi.fn(() => gl), toBlob: vi.fn(), width: 64, height: 64 };
+  const settings = { ...defaultSettings(), quality: 'Minimum' as const };
+  const root = new TransformNode('player-rig', scene);
+  const sky = new Mesh('sky', scene); Object.assign(sky, { material: { emissiveColor: Color3.White() } });
+  const water = new Mesh('water', scene), tree = new Mesh('tree', scene);
+  new Mesh('source-terrain-fixture', scene); new Mesh('source-backed-road-fixture', scene);
+  const playerUpdate = vi.fn(), worldUpdate = vi.fn(), weatherUpdate = vi.fn(), draw = vi.fn();
+  const preparationAbort = new AbortController();
+  const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
+  Object.assign(renderer, {
+    engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase',
+    route: { sample: () => ({ lat: 49.37, lon: -123.27 }) }, origin: Vector3.Zero(),
+    player: { root, cockpitEye: new Vector3(0, 0.7, 0), meshes: [], update: playerUpdate, setWeather: vi.fn(), dispose: vi.fn() },
+    world: { root: new TransformNode('world', scene), water, trees: [tree], update: worldUpdate, dispose: vi.fn() },
+    weather: { update: weatherUpdate, dispose: vi.fn() }, sky,
+    sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0 }, hemi: { intensity: 0 }, aircraftLight: { intensity: 0 },
+    support: new TransformNode('support', scene), supportBeam: new Mesh('support-beam', scene),
+    npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },
+    frameQueue: queue, preparationAbort, warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,
+    captureRequested: false, replayFrame: null, drawTrace: [], lastLightTime: -Infinity, lastScale: 1,
+    seaTime: 0, weatherRain: 0, shadow: null, observer: { disconnect: vi.fn() },
+    drawFrame: draw, prewarmActors: vi.fn(async () => undefined),
+  });
+  vi.spyOn(scene, 'whenReadyAsync').mockResolvedValue(undefined);
+  const state = createVehicleState(VEHICLES[0]!);
+  const campaign = createCampaign({ carId: state.definitionId, vehicleIds: VEHICLES.map(def => def.id), seed: 12 });
+  campaign.paused = true;
+  const h = { renderer, engine, scene, camera, root, queue, gl, canvas, state, campaign, playerUpdate, worldUpdate, weatherUpdate, draw, preparationAbort,
+    signal: (value: boolean) => { signaled = value; },
+    uploadCount: () => playerUpdate.mock.calls.length + worldUpdate.mock.calls.length + weatherUpdate.mock.calls.length,
+  };
+  fixtures.push(h); return h;
+}
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), 16) as unknown as number);
+});
+afterEach(() => {
+  for (const h of fixtures.splice(0)) { h.queue.clear(); h.scene.dispose(); h.engine.dispose(); }
+  vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks();
+});
+
+describe('renderer admission covers cosmetic uploads', () => {
+  it('keeps camera tracking and stages only the newest state while a previous GPU frame is pending', () => {
+    const h = fixture(); h.signal(false); h.queue.submittedFrame();
+    const initialCamera = h.camera.position.clone();
+    let latest = h.state, latestCampaign = h.campaign;
+    for (let frame = 1; frame <= 6; frame++) {
+      latest = structuredClone(h.state); latest.position.x = frame * 3; latest.elapsedS = frame;
+      latestCampaign = { ...h.campaign, elapsedS: frame };
+      const unchanged = structuredClone(latest);
+      h.renderer.update(latest, latestCampaign, 1 / 60);
+      expect(h.renderer.render(16)).toBe(false);
+      expect(latest).toEqual(unchanged);
+    }
+    expect(Vector3.Distance(h.camera.position, initialCamera)).toBeGreaterThan(0.1);
+    expect(h.root.position.x).toBe(18);
+    expect(h.uploadCount()).toBe(0); expect(h.draw).not.toHaveBeenCalled();
+    expect(h.gl.clientWaitSync).toHaveBeenCalledTimes(6);
+    h.signal(true); expect(h.renderer.render(112)).toBe(true);
+    expect(h.playerUpdate).toHaveBeenCalledExactlyOnceWith(latest, false);
+    expect(h.worldUpdate.mock.calls[0]![0]).toBe(latestCampaign.elapsedS);
+    expect(h.weatherUpdate).toHaveBeenCalledOnce(); expect(h.draw).toHaveBeenCalledOnce();
+    expect(h.playerUpdate.mock.invocationCallOrder[0]).toBeLessThan(h.draw.mock.invocationCallOrder[0]!);
+    expect(h.queue.diagnostics().inFlight).toBe(1);
+  });
+
+  it('preserves a requested photo through deferral and requests image encoding only after an admitted draw', () => {
+    const h = fixture(); h.signal(false); h.queue.submittedFrame();
+    h.renderer.update(h.state, h.campaign, 1 / 60); h.renderer.capturePhoto();
+    expect(h.renderer.render(16)).toBe(false); expect(h.canvas.toBlob).not.toHaveBeenCalled(); expect(h.uploadCount()).toBe(0);
+    h.signal(true); expect(h.renderer.render(32)).toBe(true);
+    expect(h.canvas.toBlob).toHaveBeenCalledOnce();
+    expect(h.draw.mock.invocationCallOrder[0]).toBeLessThan(h.canvas.toBlob.mock.invocationCallOrder[0]!);
+    expect(h.renderer.render(48)).toBe(true); expect(h.canvas.toBlob).toHaveBeenCalledOnce();
+  });
+
+  it('does not upload staged work when admission detects a lost context', () => {
+    const h = fixture(); h.queue.submittedFrame(); h.renderer.update(h.state, h.campaign, 1 / 60);
+    h.gl.isContextLost.mockReturnValue(true);
+    expect(() => h.renderer.render(16)).toThrow(/context lost/);
+    expect(h.uploadCount()).toBe(0); expect(h.draw).not.toHaveBeenCalled(); expect(h.gl.deleteSync).toHaveBeenCalledOnce();
+  });
+
+  it('uploads only at preparation draws and leaves changes received during the final warmup fence staged', async () => {
+    const h = fixture(); let ready: () => void = () => undefined;
+    vi.mocked(h.scene.whenReadyAsync).mockImplementationOnce(() => new Promise<void>(resolve => { ready = resolve; }));
+    h.renderer.update(h.state, h.campaign, 1 / 60);
+    const pending = h.renderer.warmup(); await Promise.resolve(); await Promise.resolve();
+    expect(h.draw).toHaveBeenCalledOnce(); expect(h.uploadCount()).toBe(3);
+    const newer = structuredClone(h.state); newer.position.x = 12; newer.elapsedS = 2;
+    h.renderer.update(newer, { ...h.campaign, elapsedS: 2 }, 1 / 60);
+    expect(h.uploadCount()).toBe(3); expect(h.renderer.render(16)).toBe(false);
+    ready(); await vi.advanceTimersByTimeAsync(32);
+    expect(h.draw).toHaveBeenCalledTimes(3);
+    const beforeFence = h.uploadCount();
+    const latest = structuredClone(newer); latest.position.x = 19; latest.elapsedS = 3;
+    h.renderer.update(latest, { ...h.campaign, elapsedS: 3 }, 1 / 60);
+    expect(h.uploadCount()).toBe(beforeFence);
+    await vi.runAllTimersAsync(); await pending;
+    expect(h.uploadCount()).toBe(beforeFence);
+    expect(h.renderer.render(48)).toBe(true);
+    expect(h.playerUpdate.mock.calls.at(-1)![0]).toBe(latest);
+    expect(h.worldUpdate.mock.calls.at(-1)![0]).toBe(3);
+  });
+
+  it('settles the staged view before profiling and admits no updates under the exclusive profile lock', async () => {
+    const h = fixture(); h.renderer.update(h.state, h.campaign, 1 / 60);
+    const pending = h.renderer.profile(() => undefined);
+    await Promise.resolve(); await Promise.resolve();
+    expect(h.uploadCount()).toBe(3);
+    const changed = structuredClone(h.state); changed.position.x = 99; changed.elapsedS = 100;
+    h.renderer.update(changed, { ...h.campaign, elapsedS: 100 }, 1 / 60);
+    expect(h.renderer.render(16)).toBe(false); expect(h.uploadCount()).toBe(3);
+    await vi.runAllTimersAsync(); const report = await pending;
+    expect(report.restored).toBe(true); expect(report.variants).toHaveLength(7);
+    expect(h.uploadCount()).toBe(3); expect(h.root.position.x).toBe(h.state.position.x);
+    expect(h.renderer.render(32)).toBe(true); expect(h.uploadCount()).toBe(3);
+    h.renderer.update(changed, { ...h.campaign, elapsedS: 100 }, 1 / 60);
+    expect(h.renderer.render(48)).toBe(true); expect(h.playerUpdate.mock.calls.at(-1)![0]).toBe(changed);
+  });
+
+  it('releases warmup ownership after a synchronous first-draw failure so a subsequent preparation can run', async () => {
+    const h = fixture(); h.draw.mockImplementationOnce(() => { throw new Error('first draw failed'); });
+    await expect(h.renderer.warmup()).rejects.toThrow('first draw failed');
+    const retry = h.renderer.warmup();
+    await vi.runAllTimersAsync(); await expect(retry).resolves.toBeUndefined();
+    expect(h.draw).toHaveBeenCalledTimes(4);
+  });
+
+  it.each(['dispose', 'context-loss'] as const)('rejects an in-progress preparation on %s even when scene readiness never settles', async interruption => {
+    const h = fixture();
+    // Babylon clears ready observers on disposal without settling whenReadyAsync.
+    vi.mocked(h.scene.whenReadyAsync).mockImplementationOnce(() => new Promise<void>(() => undefined));
+    let outcome = 'pending';
+    const pending = h.renderer.warmup();
+    void pending.then(() => { outcome = 'resolved'; }, () => { outcome = 'rejected'; });
+    await Promise.resolve(); await Promise.resolve();
+    expect(h.draw).toHaveBeenCalledOnce();
+    if (interruption === 'dispose') h.renderer.dispose();
+    else {
+      // Explicit context-loss delivery: the constructor's real engine callback
+      // aborts this token. No real GPU/device-loss claim is made by this fixture.
+      h.gl.isContextLost.mockReturnValue(true); h.preparationAbort.abort();
+    }
+    await vi.runAllTimersAsync();
+    expect(outcome).toBe('rejected');
+    if (interruption === 'dispose') expect(h.renderer.render(16)).toBe(false);
+    else expect(() => h.renderer.render(16)).toThrow(/context lost/);
+    expect(h.draw).toHaveBeenCalledOnce();
+  });
+});
