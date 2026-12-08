@@ -6,7 +6,10 @@ afterEach(() => vi.useRealTimers());
 function fixture() {
   const sync = {}, gl = {
     SYNC_GPU_COMMANDS_COMPLETE: 1, ALREADY_SIGNALED: 2, CONDITION_SATISFIED: 3, TIMEOUT_EXPIRED: 4, WAIT_FAILED: 5,
+    RGBA: 0x1908, UNSIGNED_BYTE: 0x1401, PIXEL_PACK_BUFFER_BINDING: 0x88ed, READ_FRAMEBUFFER_BINDING: 0x8caa,
+    drawingBufferWidth: 640, drawingBufferHeight: 360,
     isContextLost: vi.fn(() => false), fenceSync: vi.fn<() => object | null>(() => sync), flush: vi.fn(), deleteSync: vi.fn(), clientWaitSync: vi.fn(() => 2),
+    getParameter: vi.fn<(parameter: number) => unknown>(() => null), readPixels: vi.fn<(...args: unknown[]) => void>(), bindBuffer: vi.fn(), bindFramebuffer: vi.fn(),
   };
   return { gl, sync, context: gl as unknown as WebGL2RenderingContext };
 }
@@ -19,6 +22,7 @@ describe('paused WebGL command-stream completion', () => {
     await vi.advanceTimersByTimeAsync(4);
     expect(await pending).toEqual({ waitMs: 12, polls: 3, signal: 'condition-satisfied' });
     expect(h.gl.clientWaitSync).toHaveBeenLastCalledWith(h.sync, 0, 0); expect(h.gl.deleteSync).toHaveBeenCalledWith(h.sync);
+    expect(h.gl.getParameter).not.toHaveBeenCalled(); expect(h.gl.readPixels).not.toHaveBeenCalled();
   });
   it.each(['failed', 'unknown', 'lost', 'lock', 'timeout'] as const)('cleans the fence and rejects a %s completion', async failure => {
     const h = fixture(); let valid = true;
@@ -30,6 +34,50 @@ describe('paused WebGL command-stream completion', () => {
     if (failure === 'lock') valid = false;
     if (failure === 'timeout') h.gl.clientWaitSync.mockReturnValue(4);
     await vi.runAllTimersAsync(); await observed;
+    expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
+    if (failure === 'timeout') expect(h.gl.readPixels).not.toHaveBeenCalled();
+  });
+  it('uses exactly one fallback readback after 250 ms yet still times out when never signaled', async () => {
+    const h = fixture(); h.gl.clientWaitSync.mockReturnValue(4);
+    const pending = waitForWebGLCompletion(h.context, () => {}, 300);
+    const observed = expect(pending).rejects.toThrow(/timed out/);
+    await vi.runAllTimersAsync(); await observed;
+    expect(h.gl.readPixels).toHaveBeenCalledExactlyOnceWith(0, 0, 1, 1, h.gl.RGBA, h.gl.UNSIGNED_BYTE, expect.any(Uint8Array));
+    expect(h.gl.clientWaitSync.mock.calls.length).toBeGreaterThan(63);
+    expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
+  });
+  it('accepts a real fence signal only after the fallback readback', async () => {
+    const h = fixture(), events: string[] = [];
+    h.gl.clientWaitSync.mockImplementation(() => {
+      events.push('poll');
+      return h.gl.readPixels.mock.calls.length === 0 ? 4 : 3;
+    });
+    h.gl.readPixels.mockImplementation(() => { events.push('readback'); });
+    const pending = waitForWebGLCompletion(h.context, () => {}, 1000);
+    await vi.runAllTimersAsync();
+    expect(await pending).toEqual({ waitMs: 256, polls: 64, signal: 'condition-satisfied' });
+    expect(events.filter(event => event === 'readback')).toHaveLength(1);
+    expect(events[events.length - 2]).toBe('readback'); expect(events[events.length - 1]).toBe('poll');
+    expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
+  });
+  it.each(['pack buffer', 'read framebuffer'] as const)('leaves a bound %s untouched and does not read back', async binding => {
+    const h = fixture(), bound = {}; h.gl.clientWaitSync.mockReturnValue(4);
+    h.gl.getParameter.mockImplementation(parameter =>
+      (binding === 'pack buffer' && parameter === h.gl.PIXEL_PACK_BUFFER_BINDING) ||
+      (binding === 'read framebuffer' && parameter === h.gl.READ_FRAMEBUFFER_BINDING) ? bound : null);
+    const pending = waitForWebGLCompletion(h.context, () => {}, 300);
+    const observed = expect(pending).rejects.toThrow(/timed out/);
+    await vi.runAllTimersAsync(); await observed;
+    expect(h.gl.readPixels).not.toHaveBeenCalled();
+    expect(h.gl.bindBuffer).not.toHaveBeenCalled(); expect(h.gl.bindFramebuffer).not.toHaveBeenCalled();
+    expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
+  });
+  it('does not use the fallback for an empty drawing buffer', async () => {
+    const h = fixture(); h.gl.drawingBufferWidth = 0; h.gl.clientWaitSync.mockReturnValue(4);
+    const pending = waitForWebGLCompletion(h.context, () => {}, 300);
+    const observed = expect(pending).rejects.toThrow(/timed out/);
+    await vi.runAllTimersAsync(); await observed;
+    expect(h.gl.getParameter).not.toHaveBeenCalled(); expect(h.gl.readPixels).not.toHaveBeenCalled();
     expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
   });
   it('does not accept a missing fence or an already lost context', async () => {
