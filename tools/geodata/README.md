@@ -371,6 +371,32 @@ cloud contains pavement, that it covers the shoulders, or that this is
 the only catalogue for an unindexed interval. If a footprint is invalid,
 the planner reports it rather than trying to repair it.
 
+### Group surveys around structure contacts
+
+Build with [both provincial road archives](#scan-structures-between-towns)
+and use the same pinned tile index as the preceding command. To plan the
+Calgary connector alone, run:
+
+```bash
+python3 tools/geodata/plan_copc_acquisition.py \
+  --build artifacts/temp/world-build-calgary-crossings \
+  --index artifacts/temp/canelevation-tiles.gpkg \
+  --structure-survey --from-m 1066853.448304168 \
+  > artifacts/temp/calgary-connector-survey.json
+```
+
+Remove `--from-m` and its value to plan the whole first-release route.
+Under `structureSurvey.windows`, each job groups contacts whose 50 m
+context intervals touch or overlap. `contacts` gives the original road
+and structure record IDs. `footprints` gives cloud IDs you can look up
+in the top-level `sources` list. `unindexedWindowsMetres` shows where
+you need to check another catalogue. If a job exceeds the sampler's
+2,000 m limit, sample it in smaller windows.
+
+The [pinned connector plan](../../evidence/recovery-20261207/calgary-structure-survey-plan.json)
+groups nine points into five windows. Finding a cloud footprint at a
+contact does not prove that the cloud contains a return from either road.
+
 ### Sample a CanElevation COPC window
 
 Use this for Cloud Optimized Point Clouds (`.copc.laz`), not regular

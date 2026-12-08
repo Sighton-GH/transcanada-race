@@ -124,6 +124,11 @@ Other catalogues may cover part of that distance. At Cypress Bowl, an
 indexed footprint spans the crossing, but the points still do not show
 the pavement beneath the deck.
 
+The [survey worklist](../evidence/recovery-20261207/calgary-structure-survey-plan.json)
+identifies the cloud footprints and gaps for each group of structure contacts.
+Start with the blocked Cypress span and seek a ground-level pavement survey.
+Another overhead image can help with visible lane edges, not under-deck height.
+
 The [provincial index scan](../evidence/recovery-20261207/lidarbc-gap-scan.json)
 identifies a second, older Cypress footprint. Its source metadata has a
 different reuse notice from the portal's open-data notice. Leave this cloud

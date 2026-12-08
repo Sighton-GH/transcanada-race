@@ -15,7 +15,7 @@ from shapely import from_wkb, is_valid_reason
 from shapely.geometry import LineString, Point
 from shapely.strtree import STRtree
 
-from audit_first_release import read_checked
+from audit_first_release import read_checked, release_crossings
 from package_refined_overlays import ROOT, encode, finite, require, sha
 from route_inputs import GEO, densify
 from structure_requests import candidate
@@ -26,6 +26,7 @@ TABLE = "index_lidartiles_tuileslidar"
 SRS_ID = 100000
 HOST = "canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com"
 SPACING_M = 100
+STRUCTURE_CONTEXT_M = 50
 
 
 def calgary_route(build):
@@ -150,7 +151,54 @@ def map_footprints(legs, axis, footprints):
     return sorted(sources, key=lambda row: (row["centrelineWindowsMetres"][0][0], row["sourceId"])), invalid
 
 
-def plan(build, index, start=0, end=None):
+def unindexed_windows(start, end, covered):
+    gaps = []
+    for lo, hi in covered:
+        if start < lo:
+            gaps.append([start, lo])
+        start = hi
+    if start < end:
+        gaps.append([start, end])
+    return gaps
+
+
+def structure_windows(contacts, sources, start, end):
+    jobs = []
+    for contact in sorted(contacts, key=lambda row: (row["startChainage"], row["endChainage"], row["structureSourceId"])):
+        a, b = contact["startChainage"], contact["endChainage"]
+        lo, hi = max(start, a), min(end, b)
+        if not (lo < hi or a == b == lo == hi):
+            continue
+        left, right = max(start, lo - STRUCTURE_CONTEXT_M), min(end, hi + STRUCTURE_CONTEXT_M)
+        if jobs and left <= jobs[-1]["intervalMetres"][1]:
+            job = jobs[-1]
+            job["intervalMetres"][1] = max(job["intervalMetres"][1], right)
+        else:
+            job = {"intervalMetres": [left, right], "contacts": []}
+            jobs.append(job)
+        job["contacts"].append({
+            "code": contact["code"], "sourceId": contact["sourceId"],
+            "structureSourceId": contact["structureSourceId"], "contactRangeMetres": [a, b],
+        })
+
+    for job in jobs:
+        left, right = job["intervalMetres"]
+        footprints = []
+        for source in sources:
+            spans = [[max(a, left), min(b, right)] for a, b in source["centrelineWindowsMetres"]
+                     if max(a, left) < min(b, right)]
+            if spans:
+                footprints.append({"sourceId": source["sourceId"], "centrelineWindowsMetres": spans})
+        covered = union_windows(span for row in footprints for span in row["centrelineWindowsMetres"])
+        job["footprints"] = footprints
+        job["unindexedWindowsMetres"] = unindexed_windows(left, right, covered)
+        for contact in job["contacts"]:
+            a, b = contact["contactRangeMetres"]
+            contact["wholeContactRangeIndexed"] = any(lo <= a <= b <= hi for lo, hi in covered)
+    return jobs
+
+
+def plan(build, index, start=0, end=None, *, structure_survey=False):
     ledger_raw = LEDGER.read_bytes()
     source = json.loads(ledger_raw)
     with index.open("rb") as stream:
@@ -166,15 +214,8 @@ def plan(build, index, start=0, end=None):
     axis = [p[2] for p in window]
     sources, invalid = map_footprints(legs, axis, selected_footprints(index, (min(lon), min(lat), max(lon), max(lat))))
     covered = union_windows(span for row in sources for span in row["centrelineWindowsMetres"])
-    gaps = []
-    prev = start
-    for a, b in covered:
-        if prev < a:
-            gaps.append([prev, a])
-        prev = b
-    if prev < end:
-        gaps.append([prev, end])
-    return {
+    gaps = unindexed_windows(start, end, covered)
+    result = {
         "schemaVersion": 1, "kind": "offline-copc-acquisition-plan",
         "productionReady": False, "roadSurfaceVerified": False, **bindings,
         "indexSource": source, "indexLedgerSha256": sha(ledger_raw),
@@ -187,6 +228,18 @@ def plan(build, index, start=0, end=None):
                        "vertical datum, pavement, structures, collision or playable road. "
                        "Invalid polygons are excluded. Gaps only mean absent from the selected index footprints.",
     }
+    if structure_survey:
+        folder = build / "first-release"
+        release = read_checked(folder, "manifest.json", bindings["sourceManifestSha256"])
+        require("structureCrossings" in release, "Recompile with both provincial road archives before planning a structure survey")
+        contacts, scan = release_crossings(folder, release, points[0][2], points[-1][2])
+        result["structureSurvey"] = {
+            "structureScanSha256": scan["sha256"], "contextMetres": STRUCTURE_CONTEXT_M,
+            "windows": structure_windows(contacts, sources, start, end),
+            "limitations": "Grouped provincial scan contacts, not measured structure limits. Index footprints check "
+                           "the centreline only. A partially selected overlap keeps its original extent.",
+        }
+    return result
 
 
 def main():
@@ -195,8 +248,9 @@ def main():
     parser.add_argument("--index", required=True, type=Path, help="Pinned CanElevation tile index GeoPackage")
     parser.add_argument("--from-m", default=0.0, type=float)
     parser.add_argument("--to-m", type=float, help="Last station; defaults to the Calgary end")
+    parser.add_argument("--structure-survey", action="store_true", help="Group pinned provincial contacts into windows with 50 m of context")
     args = parser.parse_args()
-    print(encode(plan(args.build, args.index, args.from_m, args.to_m)).decode(), end="")
+    print(encode(plan(args.build, args.index, args.from_m, args.to_m, structure_survey=args.structure_survey)).decode(), end="")
 
 
 if __name__ == "__main__":

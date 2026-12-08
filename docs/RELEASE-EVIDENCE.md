@@ -9,6 +9,18 @@ passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.
 The length regressions exercise synthetic routes, not the Calgary finish.
 
+The [fixed-step timing trial](../evidence/recovery-20261207/fixed-step-wall-diagnostics.json)
+separates time inside fixed-step bodies from time elsewhere in the timer
+callback. The headed run timed out twice during startup. SwiftShader
+started, but both driving cases paused. The isolated build passed its
+unit tests and static budget check; it does not pass browser or release
+acceptance.
+
+The [offline structure survey plan](../evidence/recovery-20261207/calgary-structure-survey-plan.json)
+is byte-identical on repeat and passes all 103 geodata tests. It groups
+contacts for data acquisition only. The game packages, coverage and
+release verdict are unchanged.
+
 The [excerpt stop regression](../evidence/recovery-20261207/excerpt-stop-296fa19.json)
 passed on clean `296fa19` without changing the coverage or boarding rules.
 The standard browser suite still failed on both renderers: two GTX startup

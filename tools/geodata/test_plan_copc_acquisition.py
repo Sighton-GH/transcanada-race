@@ -2,7 +2,7 @@ import unittest
 
 from shapely.geometry import LineString, MultiPolygon, Polygon, box
 
-from plan_copc_acquisition import map_footprints, union_windows, window_points
+from plan_copc_acquisition import map_footprints, structure_windows, union_windows, window_points
 from route_inputs import GEO
 
 
@@ -33,6 +33,42 @@ class CopcAcquisitionPlanTests(unittest.TestCase):
         self.assertEqual(middle, points[1])
         self.assertAlmostEqual(GEO.inv(*a, *start[:2])[2], GEO.inv(*a, *b)[2] / 2, places=5)
         self.assertAlmostEqual(GEO.inv(*b, *end[:2])[2], GEO.inv(*b, *c)[2] / 2, places=5)
+
+    def test_groups_close_contacts_without_treating_footprint_near_contact_as_covering_it(self):
+        def contact(source, start, end):
+            kind = "crossing" if start == end else "overlap"
+            return {"code": f"structure-{kind}-height-unverified", "startChainage": start, "endChainage": end,
+                    "sourceId": "highway", "structureSourceId": source}
+
+        jobs = structure_windows([contact("far", 390, 390), contact("span", 200, 211),
+                                  contact("point", 140, 140), contact("outside", 0, 120)], [
+            {"sourceId": "nrcan-copc:1", "centrelineWindowsMetres": [[120, 145], [201, 205]]},
+            {"sourceId": "nrcan-copc:2", "centrelineWindowsMetres": [[205, 240]]},
+        ], 120, 400)
+        self.assertEqual([job["intervalMetres"] for job in jobs], [[120, 261], [340, 400]])
+        self.assertEqual(jobs[0]["contacts"], [
+            {"code": "structure-crossing-height-unverified", "sourceId": "highway", "structureSourceId": "point",
+             "contactRangeMetres": [140, 140], "wholeContactRangeIndexed": True},
+            {"code": "structure-overlap-height-unverified", "sourceId": "highway", "structureSourceId": "span",
+             "contactRangeMetres": [200, 211], "wholeContactRangeIndexed": False},
+        ])
+        self.assertEqual(jobs[0]["unindexedWindowsMetres"], [[145, 201], [240, 261]])
+        self.assertEqual(jobs[1]["footprints"], [])
+        self.assertEqual(jobs[1]["unindexedWindowsMetres"], [[340, 400]])
+
+    def test_preserves_contact_extent_outside_the_plan_window(self):
+        contacts = [
+            {"code": "structure-overlap-height-unverified", "sourceId": "highway", "structureSourceId": "span",
+             "startChainage": 10, "endChainage": 60},
+            {"code": "structure-crossing-height-unverified", "sourceId": "highway", "structureSourceId": "end",
+             "startChainage": 65, "endChainage": 65},
+        ]
+        job, = structure_windows(contacts, [{"sourceId": "nrcan-copc:1", "centrelineWindowsMetres": [[55, 65]]}],
+                                 55, 65)
+        self.assertEqual(job["intervalMetres"], [55, 65])
+        self.assertEqual(job["unindexedWindowsMetres"], [])
+        self.assertEqual([row["contactRangeMetres"] for row in job["contacts"]], [[10, 60], [65, 65]])
+        self.assertEqual([row["wholeContactRangeIndexed"] for row in job["contacts"]], [False, True])
 
 
 if __name__ == '__main__':

@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G16"],
+  "scope": "Diagnostic-only excerpt build; no timing, readiness or movement rules changed",
+  "sourceSha": "d2d3c2fe62b6306bb00ab2273e629daa74deafcb",
+  "sourceWorktreeClean": false,
+  "testedSourcePatchSha256": "3a67e503f9f83a774046d9911ca599db4c0ce41ecbb04baae3003a0c8bca1e4f",
+  "testedSourceSha256": {
+    "src/app/game.ts": "1628f3d3b3ba4bb3f9a8ee2f333ef954f441eab980dc0374635c2d39e2dee11a",
+    "tests/runtime-ui.test.ts": "e439cbe5bc5896828287349f74e73d34473baec46ec390f94dddae622abe9c6b"
+  },
+  "localArtifacts": "artifacts/temp/recovery/fixed-step-wall.OZCwtbLZ/",
+  "buildHash": "69358e39f7366a50da99dc585c006db8d7f01a50fb0a51c5ec942fc50deb94ba",
+  "buildManifestSha256": "8a3a07a79be5577b67669c2701806e4ccaef0f7bf2076e269d403196f83a28ad",
+  "verification": {
+    "command": "TCR_BROWSER_DIST=\"$run/dist\" npm run verify",
+    "verifyLogSha256": "738f39e0a26b48e3f987e5bf5ccd4438426837ac45cc688528b8ecce7071c4fc",
+    "initialTypecheckFailureLogSha256": "b681b9c9250ef89a25b280b1a29cf4d8e98a0b57eddf903e59b581a39ca942f2",
+    "verifyExitCode": 0,
+    "runtimeUiTestsPassed": 67,
+    "implementationTestsPassed": 679,
+    "staticFilesIncludingManifest": 200,
+    "staticTotalBytesIncludingManifest": 35762750,
+    "releaseCheckExitCode": 1,
+    "releaseCheckLimitation": "The release checker read the default dist path instead of the isolated build, and independently found an unfrozen candidate and open requirements. The static budget check used the isolated build.",
+    "openRequirements": 76,
+    "openCriteria": 448
+  },
+  "browserCommand": "npm run test:browser -- --project=chromium --output=\"$run/$renderer\" tests/browser/game.spec.ts tests/browser/race-grid.spec.ts",
+  "playwrightVersion": "1.57.0",
+  "browserRuns": [
+    {
+      "renderer": "Headed Chromium with hardware rendering requested, DISPLAY=:0",
+      "report": "gtx-report.json",
+      "reportSha256": "da398241595bebe721d2686322b9b07d44d8c4ee5915d2aeebfeb8e166458c32",
+      "startedAt": "2026-12-08T23:00:32.340Z",
+      "exitCode": 1,
+      "passed": 2,
+      "failed": 2,
+      "failures": [
+        {
+          "scenario": "Paused rendering completion diagnostic",
+          "lastPendingEffect": "postprocess variant 95bf90c6",
+          "firstDrawAtMs": 5987.7,
+          "effectsReadyAtMs": 45754.1,
+          "traceSha256": "09bcfa515791b8ef6e4085849614b9e953792d7366ffbca03e233d9ce5f64932"
+        },
+        {
+          "scenario": "Production bootstrap",
+          "lastPendingEffect": "default variant 809ee07f, atmospheric-sky",
+          "firstDrawAtMs": 11127.5,
+          "lastPendingEffectAtMs": 23086.4,
+          "traceSha256": "ff6f42663026596d135c644b15098fcb24ce377eac2de9cc969f96110f50ae9e"
+        }
+      ],
+      "limitations": "Both driving cases passed. The device evidence normally attached by bootstrap was not reached; the requested hardware configuration is recorded, not a new renderer identification."
+    },
+    {
+      "renderer": "Headless Chromium configured for SwiftShader WebGL 2",
+      "report": "swiftshader-report.json",
+      "reportSha256": "5cf5a985a9ea76fabe440effa7e093a0d6dae60ecaa3db5c1ba2c45aa1d5b52c",
+      "startedAt": "2026-12-08T23:02:51.236Z",
+      "exitCode": 1,
+      "passed": 2,
+      "failed": 2,
+      "failures": [
+        {
+          "scenario": "Free drive, pause, replay, photo and reload",
+          "source": "timer-presentation-age",
+          "wallGapMs": 256.6,
+          "simulationCallbackWallMs": 28.8,
+          "simulationStepWallMs": 28.6,
+          "simulationStepCountSinceLastFrame": 30,
+          "progressMetres": 1.32,
+          "simulationSeconds": 1.242,
+          "traceSha256": "8efbb38b376063ab49355b42007ebe4f95dcec485fbb06438b683c7b88e85701"
+        },
+        {
+          "scenario": "Race grid, drive, pause, save and reload",
+          "source": "raf-presentation-age",
+          "wallGapMs": 381.1,
+          "simulationCallbackWallMs": 358.8,
+          "simulationStepWallMs": 358.7,
+          "simulationStepCountSinceLastFrame": 7,
+          "progressMetres": 0,
+          "simulationSeconds": 0.058,
+          "releasedRivals": 0,
+          "traceSha256": "55f69ffe17af41da006b3aa9b3570e36ed5a3d4f59f62675c45b7d691d9a94f9"
+        }
+      ]
+    }
+  ],
+  "limitations": "Wall time within a fixed-step body includes descheduling and is not pure physics CPU time or GPU time. The two software failures are not evidence of one cause. No new two-core test, cockpit gate, exact-candidate browser pass or release acceptance."
+}

@@ -82,7 +82,8 @@
         "evidence/recovery-20261207/cypress-join-audit.json",
         "evidence/recovery-20261207/calgary-provincial-crossings.json",
         "evidence/recovery-20261207/calgary-structure-overlaps.json",
-        "evidence/recovery-20261207/calgary-connector-structure-returns.json"
+        "evidence/recovery-20261207/calgary-connector-structure-returns.json",
+        "evidence/recovery-20261207/calgary-structure-survey-plan.json"
       ],
       "ownerWaiver": null,
       "closureChecks": []
@@ -489,6 +490,15 @@
           "actual": "The standard SwiftShader free drive and race reached 0.36 m and 22.83 m before timer presentation-age gaps of 261.3 ms and 256.6 ms paused the game.",
           "interpretation": "Neither run reached save or reload. The isolated build includes only the complete-route length patch, which does not affect incomplete route validation or timing.",
           "evidence": "evidence/recovery-20261207/calgary-complete-length.json"
+        },
+        {
+          "observedAt": "2026-12-08T23:02:51.236Z",
+          "sourceSha": "d2d3c2fe62b6306bb00ab2273e629daa74deafcb",
+          "sourceWorktreeClean": false,
+          "buildHash": "69358e39f7366a50da99dc585c006db8d7f01a50fb0a51c5ec942fc50deb94ba",
+          "actual": "SwiftShader paused a free drive at 1.32 m after a 256.6 ms gap and the race at 0 m after a 381.1 ms gap.",
+          "interpretation": "Callback wall time was 28.8 ms and 358.8 ms, respectively. One event was mostly outside the callback, the other mostly inside fixed steps. CPU, GPU and scheduling contributions remain unverified.",
+          "evidence": "evidence/recovery-20261207/fixed-step-wall-diagnostics.json"
         }
       ]
     },
@@ -716,6 +726,15 @@
           "actual": "Both physical GTX driving cases passed. The paused rendering diagnostic and menu/bootstrap timed out before readiness. The last pending effects were the atmospheric sky and road asphalt respectively.",
           "interpretation": "The two runs have different last pending effects. Neither the marks nor a later successful drive establish a common cause or a reliable startup.",
           "evidence": "evidence/recovery-20261207/calgary-complete-length.json"
+        },
+        {
+          "observedAt": "2026-12-08T23:00:32.340Z",
+          "sourceSha": "d2d3c2fe62b6306bb00ab2273e629daa74deafcb",
+          "sourceWorktreeClean": false,
+          "buildHash": "69358e39f7366a50da99dc585c006db8d7f01a50fb0a51c5ec942fc50deb94ba",
+          "actual": "Two headed Chromium startup cases timed out. The last pending effect was a postprocess variant in one case and the sky material in the other. Both driving cases passed.",
+          "interpretation": "The diagnostic patch is isolated. The effect observations do not establish a common cause or remove the readiness gate.",
+          "evidence": "evidence/recovery-20261207/fixed-step-wall-diagnostics.json"
         }
       ]
     }

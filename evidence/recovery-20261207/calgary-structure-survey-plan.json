@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22"],
+  "scope": "Offline grouping of provincial map-line contacts and intersection with CanElevation centreline footprint windows",
+  "baseSourceSha": "01c80aa3ae36aa951f5210cba49f5948834409d5",
+  "sourceWorktreeClean": false,
+  "testedSourceSha256": {
+    "tools/geodata/plan_copc_acquisition.py": "a90ebb2115da7b9a609150904a11563b5303dcaa81a58025f3bb9740673f7723",
+    "tools/geodata/test_plan_copc_acquisition.py": "04161ed38b4315a46c861d780f0a397c905b5f43b8eeb7536760bb754df21f76",
+    "tools/geodata/audit_first_release.py": "3df1d7e9f90cb85ba09cba940479c8e3ed31df3b988bd253009857338ada3c13"
+  },
+  "sourceManifestSha256": "daa69626f9e79bfd0ce35256d63b0da21a2ca29234327f268a616d376c652f69",
+  "structureScanSha256": "d93054c2ede3eb4850f2573d15a3094494e6cbd06ef57459720fb652cd98c61c",
+  "indexLedgerSha256": "397919080d1f8570869cb442de24dc80b5e04606f0810e4546181b1bafa1a89d",
+  "indexSha256": "d2228e6eb9d168db44f623297f5611cb29d97ce0df2320e5eaad3a71feddbb41",
+  "contextMetresEachSide": 50,
+  "results": [
+    {
+      "intervalMetres": [0, 1078727.2665299037],
+      "contacts": 138,
+      "surveyWindows": 99,
+      "contactsWithinIndexedFootprint": 119,
+      "surveyWindowsWithoutIndexedFootprints": 14,
+      "planSha256": "9f72bd2e9dde7043f556b539fdea119887e30e8c0fbf05a648ec4e7bdc816d12"
+    },
+    {
+      "intervalMetres": [1066853.448304168, 1078727.2665299037],
+      "contacts": 9,
+      "surveyWindows": 5,
+      "contactsWithinIndexedFootprint": 9,
+      "surveyWindowsWithoutIndexedFootprints": 0,
+      "planSha256": "9284f738a499b1b32b0e76c31a6eff93afd0f5ddc4ecb17e0344d5a09f6b651a"
+    },
+    {
+      "intervalMetres": [7913.865871815441, 8500],
+      "contacts": 1,
+      "surveyWindows": 1,
+      "contactsWithinIndexedFootprint": 1,
+      "surveyWindowsWithoutIndexedFootprints": 0,
+      "planSha256": "1fb111a73b36326efdd11a953ef21ab86d22a39a99f09ae5fb52b96e99b2db76"
+    }
+  ],
+  "verification": {
+    "command": "python3 -m unittest discover -s tools/geodata",
+    "testsPassed": 103,
+    "testLogSha256": "bd7028b1d43a56e17a09173f8ee045f827c17c005580c949a3e70d5f769705b7",
+    "initialTestFixtureFailureSha256": "382f32900697d94704802dc4844f35527e99db0669bdbeeba1ba6d6569a45085",
+    "repeatPlanByteIdentical": true,
+    "defaultPlanSha256": "5db840a45bf7db71704d462811d4f1546f2823ead6d376366a6ff9dc03f4769f",
+    "defaultPlanMatchesPreviousExceptSourceManifestHash": true,
+    "contactsAndFootprintMatchesCheckedIndependentlyAgainstInputs": true,
+    "localArtifacts": "artifacts/temp/recovery/calgary-structure-survey.P6MuXq6h/",
+    "reproduction": "tools/geodata/README.md#group-surveys-around-structure-contacts"
+  },
+  "additionalGeneratedRoadMetres": 0,
+  "additionalCollisionVerifiedMetres": 0,
+  "additionalContinuouslyPlayableMetres": 0,
+  "productionReady": false,
+  "limitations": "One catalogue and only the provincial map-line contacts. A reported intersection does not imply usable returns, pavement, cover at the shoulders, a clear structure, verified collision, or verified turns."
+}

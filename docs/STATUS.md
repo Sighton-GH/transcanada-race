@@ -62,6 +62,12 @@ to look for other sources. This is footprint overlap, not inspected road
 or collision. The first remote Calgary branch sample has an unverified
 vertical datum. No playable distance changed.
 
+The [structure survey worklist](../evidence/recovery-20261207/calgary-structure-survey-plan.json)
+groups the 138 contacts into 99 sampling windows. Nineteen contacts are
+outside the selected CanElevation footprints. The nine Calgary connector
+contacts fall in five windows; even where a footprint exists, both
+surfaces still need evidence.
+
 The [provincial LiDAR scan](../evidence/recovery-20261207/lidarbc-gap-scan.json)
 found another 101.950 km of indexed centreline in the federal gaps it checked.
 Of those checked gaps, 461.547 km still have no footprint in either index.
@@ -98,6 +104,13 @@ verified Calgary bay.
 The [two-core SwiftShader retest](../evidence/recovery-20261207/swiftshader-constrained-1b71830.json)
 reused the same clean default build. Both driving cases paused after four
 simulation ticks. The runtime checkpoint remains on the development branch.
+
+The [fixed-step timing trial](../evidence/recovery-20261207/fixed-step-wall-diagnostics.json)
+passed 679 implementation tests, but two browser cases failed per renderer.
+The software-rendered free drive spent 28.8 ms of a 256.6 ms gap in
+simulation callbacks. The race spent 358.7 ms of a 381.1 ms gap inside
+fixed-step bodies. These elapsed times can include thread descheduling.
+The diagnostic patch remains isolated; the 250 ms cutoff is unchanged.
 
 ## Generated world checkpoint
 
