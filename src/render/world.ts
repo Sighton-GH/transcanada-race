@@ -15,6 +15,7 @@ import {buildRoadGeometry} from '../world/road-surface';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSurface,visualIndices} from './mesh-geometry';
+import {buildRoadMarkings} from './road-markings';
 import {scannedSurface,groundUvMetres} from './surface-materials';
 import {VegetationSelection,selectVegetationMatrices} from './vegetation-selection';
 import type {VegetationPosition} from './vegetation-selection';
@@ -28,8 +29,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:DynamicTexture[]=[],trees:Mesh[]=[];
  const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1);
  const scanned=[asphaltSurface,groundSurface,shoulderSurface],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
- const white=new StandardMaterial('reflective-white',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
- const yellow=new StandardMaterial('yellow-centreline',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
+ const white=new StandardMaterial('provisional-two-way-development-edge-line',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
+ const yellow=new StandardMaterial('provisional-two-way-development-centreline',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
  const groundGeometry=buildGroundGeometry(terrainGrid,samples),{positions:spos,indices:sidx}=groundGeometry.shoulder;
  const roadSurface={positions:new Float32Array(rpos),indices:new Uint32Array(ridx)};
@@ -48,8 +49,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const {positions:terrainPos,indices:tidx,uvs:tuv,colors}=groundGeometry.terrain;
  spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors);
  // Essential road markings have the same size and geometry on every quality preset.
- function ribbon(offset:(width:number)=>number,mat:StandardMaterial,dashed:boolean){const pos:number[]=[],idx:number[]=[],uv:number[]=[];for(let s=0;s<route.length;s+=dashed?12:8){const len=Math.min(dashed?4.5:8,route.length-s),a=route.sample(s),b=route.sample(s+len);const n=pos.length/3;for(const p of [a,b])for(const side of [-1,1]){const o=offset(p.width)+side*0.075;pos.push(p.x+Math.cos(p.heading)*o,p.y+0.135,p.z-Math.sin(p.heading)*o);uv.push(side,0);}idx.push(n,n+2,n+1,n+1,n+2,n+3);}spatialSurface('road-marking',pos,idx,uv,mat);}
- ribbon(()=>-0.15,yellow,false);ribbon(()=>0.15,yellow,false);ribbon(w=>-w/2+0.3,white,false);ribbon(w=>w/2-0.3,white,false);if(samples.some(p=>p.width>11)){ribbon(w=>-w/4,white,true);ribbon(w=>w/4,white,true);}
+ const roadMarkings=buildRoadMarkings(samples);
+ spatialSurface('road-marking-provisional-two-way-development-center',roadMarkings.center.positions,roadMarkings.center.indices,roadMarkings.center.uvs,yellow);
+ spatialSurface('road-marking-provisional-two-way-development-edges',roadMarkings.edges.positions,roadMarkings.edges.indices,roadMarkings.edges.uvs,white);
  const wm=new PBRMaterial('moving-coastal-water',scene);wm.albedoColor=new Color3(0.025,0.12,0.145);wm.metallic=0;wm.indexOfRefraction=1.333;wm.roughness=0.19;wm.alpha=1;materials.push(wm);
  const water=MeshBuilder.CreateGround('Howe-Sound',{width:24000,height:24000,subdivisions:64,updatable:true},scene);water.position.set(0,terrainGrid.waterLevelLocal,0);water.parent=root;water.material=wm;water.receiveShadows=true;
  const waterPositions=water.getVerticesData('position')!,waterNormals=water.getVerticesData('normal')!;
