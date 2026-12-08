@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G24"],
+  "scope": "Exact endpoints in the existing official town topology; no turn, access, elevation or collision validation",
+  "baseSourceSha": "b13759bcbc80d91f7ccb736aea46e23fab3f22da",
+  "testedSourceSha256": {
+    "tools/geodata/audit_route_links.py": "3ae4461873a9f3a4e31b6085d897e8349ea150e68125e5e29ef8211f9eb33cec",
+    "tools/geodata/test_audit_route_links.py": "5f1e18cb4ab4e55783edb37af7c16362f356278c6a62e27e35ea3271b1329d45",
+    "tools/geodata/audit_first_release.py": "72790c53a8b33b1db204c1e91a4b08076eaeaf35b84f9e6ca2daba94738b6830"
+  },
+  "sourceManifestSha256": "daa69626f9e79bfd0ce35256d63b0da21a2ca29234327f268a616d376c652f69",
+  "approachSha256": "06756bbc748caa149a7cf21605c9a58691f7c74cd3a3c81b00381222aaf747c1",
+  "sourceCRS": "EPSG:4617",
+  "verticalDatum": null,
+  "sourceLicence": "https://open.canada.ca/en/open-government-licence-canada",
+  "results": [
+    {
+      "townId": "bc-municipality-121",
+      "intervalMetres": [7913.865871815441, 7913.865871815441],
+      "topologySha256": "4b343c52287c0fc619309c71060f26fce085eb8606d708888a18d7150a84534c",
+      "auditSha256": "41fed512a9afac9583bc4c1f64954686444b8003a1ca8154fa529ba58e632c74",
+      "exactEndpointLinks": 1,
+      "linksWithOfficialJunctionRecord": 1,
+      "firstLinkOfficialJunctionRows": [125812]
+    },
+    {
+      "townId": "calgary-erra-cqp9",
+      "intervalMetres": [1066853.448304168, 1078727.2665299037],
+      "topologySha256": "4be7e8bdee1a881bb5855ca5ec53c3e12463496d96a0d8850a567e92218db0fb",
+      "auditSha256": "479635bf50f7bc7354683124ae7fd2f32fd052a9096d63d5ab93b3faf5c16485",
+      "exactEndpointLinks": 29,
+      "linksWithOfficialJunctionRecord": 25,
+      "firstLinkOfficialJunctionRows": [140008]
+    }
+  ],
+  "verification": {
+    "testsPassed": 106,
+    "testLogSha256": "36a13e694e0ab67be5ea420f6e65e433dc78f799d1ffee3426efb8a72bf754eb",
+    "repeatOutputsByteIdentical": true,
+    "comparedWithOriginalRoadVerticesAndOfficialRows": true,
+    "localArtifacts": "artifacts/temp/recovery/route-link-audit.BrlQOhek/",
+    "reviewBaseSha": "b13759bcbc80d91f7ccb736aea46e23fab3f22da",
+    "reviewArtifacts": "artifacts/temp/recovery/first-release-review.z9KxI6ih/",
+    "swe21ReviewStatuses": {
+      "generator": "timeout",
+      "road-structures": "completed",
+      "towns": "completed",
+      "streaming": "timeout",
+      "renderer": "completed",
+      "qa": "completed"
+    },
+    "reproduction": "tools/geodata/README.md#audit-exact-road-joins"
+  },
+  "productionReady": false,
+  "additionalContinuouslyPlayableMetres": 0
+}

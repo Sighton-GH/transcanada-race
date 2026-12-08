@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22"],
+  "scope": "Second Calgary connector structure survey window; native returns only",
+  "sourceSha": "b13759bcbc80d91f7ccb736aea46e23fab3f22da",
+  "sourceManifestSha256": "daa69626f9e79bfd0ce35256d63b0da21a2ca29234327f268a616d376c652f69",
+  "approachSha256": "06756bbc748caa149a7cf21605c9a58691f7c74cd3a3c81b00381222aaf747c1",
+  "surveyPlanSha256": "9284f738a499b1b32b0e76c31a6eff93afd0f5ddc4ecb17e0344d5a09f6b651a",
+  "cloud": {
+    "sourceId": "nrcan-copc:196302",
+    "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/NRCAN/Calgary_West_utm11_2020/AB_Calgary2020_20201004_NAD83CSRS_UTM11_1km_E7070_N56640_CLASS.copc.laz",
+    "etag": "\"6e4bd3b4e93f68205a2fd5416ed0f6b8-38\"",
+    "cloudBytes": 312646900,
+    "rangeBytesRead": 6349724,
+    "rangeCount": 24,
+    "horizontalCRS": "EPSG:2955",
+    "headerVerticalCRS": null,
+    "retainedReturns": 163226,
+    "licence": "https://open.canada.ca/en/open-government-licence-canada",
+    "attribution": "Contains information licensed under the Open Government Licence - Canada."
+  },
+  "projectMetadata": {
+    "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/Metadata_PointCloud_NRCAN.gdb.zip",
+    "archiveSha256": "0ebb52174e65525b4606c8122fac66a5196c8802cc5b468dd3ea961bce99c4b9",
+    "project": "NRCAN_Calgary_West_utm11_2020_PointCloud",
+    "reportedProjectHeightDatum": "CGVD2013",
+    "usedToInterpretOrTransformReturns": false
+  },
+  "intervalMetres": [1070350.869060315, 1070466.8667271552],
+  "halfWidthMetres": 15,
+  "auditStepMetres": 2,
+  "auditCentreHalfWidthMetres": 3,
+  "contactObservations": [
+    {
+      "structureSourceId": "NRN_AB_17_0_ROADSEG:a14c9caaa45643acb1652b020c4acbcd:112272:0",
+      "estimatedChainageMetres": 1070400.869060315,
+      "observedBinMetres": [1070400.869060315, 1070402.869060315],
+      "centreGroundClassReturns": 0,
+      "groundClassReturnsInEntireBand": 0
+    },
+    {
+      "structureSourceId": "NRN_AB_17_0_ROADSEG:237d37f7db7f49dca990a9e15ea00e28:112122:0",
+      "estimatedChainageMetres": 1070416.8667271552,
+      "observedBinMetres": [1070414.869060315, 1070416.869060315],
+      "centreGroundClassReturns": 0,
+      "groundClassReturnsInEntireBand": 149
+    }
+  ],
+  "sampleManifestSha256": "c0b6420ef42c2f8805b59d1c07263964e703ee0c6ec1e70653c286f89ee1bc9c",
+  "sampleArraySha256": "9dd4b9cdef74d9eaa0dc800d8b0a6a935d9afd555eb20f0a9bd1ee5d8d571c2e",
+  "auditSha256": "3b297de63d7e9a7e5fee051b17ace1c3947496723ae61b542d4a84a9c4cc69fa",
+  "localArtifacts": "artifacts/temp/recovery/calgary-second-survey-window.7nmcg64z/",
+  "productionReady": false,
+  "additionalContinuouslyPlayableMetres": 0,
+  "limitations": "Project metadata and the cloud header are recorded separately. Raw native Z was not compared across sources or transformed. Neither class-2 returns beside the centreline nor a published footprint establishes paved surfaces or clearance."
+}

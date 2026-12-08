@@ -157,6 +157,31 @@ candidate; `--limit` caps examples per group, not the counts.
 `terrain.status` indicates whether there is an offline terrain plan or
 mesh manifest. It does not count driveable roads or certify collision.
 
+### Audit exact road joins
+
+Use the existing [Calgary compiler output](#scan-structures-between-towns).
+No new source download is needed. Check every source-road transition on
+the Calgary approach:
+
+```bash
+python3 tools/geodata/audit_route_links.py \
+  --build artifacts/temp/world-build-calgary-crossings \
+  --town calgary-erra-cqp9 --from-m 1066853.448304168
+```
+
+To check just the current excerpt's end, use `--town bc-municipality-121
+--from-m 7913.865871815441 --to-m 7913.865871815441` instead. Each result in
+`links` shows the incoming and outgoing source vertices, the shared town
+node if both are exact endpoints, and any official junction records at
+that node. An interior vertex or a nearby point is not an endpoint.
+`coincidentInteriorSourceRoads` lists other road records crossing the exact
+node at an interior vertex; it does not join them to the route.
+
+`roadLinkedPassageRows` lists records attached to either road, not
+turn restrictions. If a town has no official bindings, these fields are
+`null` rather than empty. Grade, permitted turns and current public
+access stay `unknown`. The audit cannot promote a road for gameplay.
+
 ### Generate terrain for the Calgary trip (G02, G03, G19, G22)
 
 Use the same Node, Python and Alberta NRN inputs as the Calgary build.
@@ -493,6 +518,14 @@ retained 174,037 returns. Its first contact bin (1,068,682 to 1,068,684 m)
 has no ground-class returns in the sampled band. The file's vertical
 datum is unverified, so the audit does not establish the height or
 vertical order of either road.
+
+The [second Calgary window](../../evidence/recovery-20261207/calgary-second-structure-window.json)
+uses the same two commands. Set the interval to `1070350.869060315
+1070466.8667271552` in both and use object `196302` with the URL, ETag
+and byte length in the evidence. Neither contact bin has centre-band
+ground returns. Keep raw heights separate even though the project-level
+metadata lists CGVD2013: this object's LAS header specifies only a
+horizontal CRS.
 
 ### Sample the Metro Vancouver archive at Cypress Bowl
 

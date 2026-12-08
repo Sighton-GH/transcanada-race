@@ -68,6 +68,13 @@ outside the selected CanElevation footprints. The nine Calgary connector
 contacts fall in five windows; even where a footprint exists, both
 surfaces still need evidence.
 
+The [exact-road-join audit](../evidence/recovery-20261207/calgary-route-link-audit.json)
+finds shared endpoints at the excerpt boundary and all 29 Calgary
+approach joins. Official junction rows match 25 of the 29 Calgary joins.
+The [second Calgary LiDAR window](../evidence/recovery-20261207/calgary-second-structure-window.json)
+contains no centre-band ground returns in either contact bin. Shared
+endpoints do not resolve grade, turn permission or pavement height.
+
 The [provincial LiDAR scan](../evidence/recovery-20261207/lidarbc-gap-scan.json)
 found another 101.950 km of indexed centreline in the federal gaps it checked.
 Of those checked gaps, 461.547 km still have no footprint in either index.

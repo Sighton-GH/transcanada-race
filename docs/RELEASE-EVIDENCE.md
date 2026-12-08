@@ -21,6 +21,11 @@ is byte-identical on repeat and passes all 103 geodata tests. It groups
 contacts for data acquisition only. The game packages, coverage and
 release verdict are unchanged.
 
+The [route-join audit](../evidence/recovery-20261207/calgary-route-link-audit.json)
+passed all 106 geodata tests. Repeat runs returned byte-identical endpoint
+and junction records. These are offline horizontal source checks, not
+collision or permitted-turn evidence.
+
 The [excerpt stop regression](../evidence/recovery-20261207/excerpt-stop-296fa19.json)
 passed on clean `296fa19` without changing the coverage or boarding rules.
 The standard browser suite still failed on both renderers: two GTX startup

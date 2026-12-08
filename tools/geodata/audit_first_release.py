@@ -26,7 +26,7 @@ BLOCKER_GROUP = {
 MAX_INPUT_BYTES = 16 * 1024 * 1024
 
 
-def read_checked(folder, name, digest, expected_bytes=None, compressed=False):
+def read_checked(folder, name, digest, expected_bytes=None, compressed=False, *, max_expanded_bytes=MAX_INPUT_BYTES):
     require(isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest), "Invalid source digest")
     with (folder / name).open("rb") as stream:
         raw = stream.read(MAX_INPUT_BYTES + 1)
@@ -34,8 +34,8 @@ def read_checked(folder, name, digest, expected_bytes=None, compressed=False):
             and sha(raw) == digest, f"Bad source artifact: {name}")
     if compressed:
         with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
-            raw = stream.read(MAX_INPUT_BYTES + 1)
-        require(len(raw) <= MAX_INPUT_BYTES, f"Expanded source artifact exceeds the audit bound: {name}")
+            raw = stream.read(max_expanded_bytes + 1)
+        require(len(raw) <= max_expanded_bytes, f"Expanded source artifact exceeds the audit bound: {name}")
     return json.loads(raw)
 
 

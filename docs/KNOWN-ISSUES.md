@@ -93,6 +93,13 @@ links official junctions at 39,150 exact road-end positions and records
 601 blocked passages. Another 4,209 positions remain unmatched. The records
 do not verify access or turns; Calgary streets are still offline.
 
+The [route-join audit](../evidence/recovery-20261207/calgary-route-link-audit.json)
+checks the specific route transitions, rather than counting the town's
+records. The highway-to-approach join has an exact NRN junction match
+and four of the 29 approach joins have no junction record. Keep all
+turns unverified until independent direction, grade and access evidence
+supports them.
+
 Required next action: Complete lawful town inventory/polygons/coverage and connect all included public roads to production rendering/collision/streaming.
 
 ## TCR-003 — Geographic lane, elevation and structure acceptance remains unresolved
