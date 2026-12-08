@@ -8,6 +8,28 @@ This increment implements the coordinate and loading machinery needed by D01 and
 
 ## Exact coordinate contract
 
+### Check the refined height proposals offline
+
+The original national packages reference the first Ottawa-v2 road profile.
+The `national-overlays-ottawa-v2-refined-v1` directory pairs each package with
+the later native-repair profile. An overlay records the base tile hash, refined
+profile hash, distance along the route, profile index and proposed heights in
+both vertical datums. Neither height is a verified road surface.
+
+From the repository root, run `python3 tools/geodata/audit_refined_overlays.py`.
+It needs Python 3 and the checked-in geography, not a network connection. The
+audit walks consecutive source observations independently of the packager and
+checks every output station. It should report 234 packages, 233 equal seams
+and 1,077 rows without a numeric proposal out of 521,166 rows including seams.
+`verifiedRoadSamples` must still be zero. Consult each referenced profile's
+`blockingReasons` and its adjacent `transitionAudits` before using its heights.
+
+To reproduce the overlays, run `python3 tools/geodata/package_refined_overlays.py`.
+It checks existing output bytes rather than replacing a conflicting file.
+Do not copy these files into `public/world`.
+
+### Reference frames
+
 `LocalFrame` uses WGS84 ECEF Cartesian metres and local **east/up/north** axes. The affine point conversion and direction conversion are separate:
 
 ```ts
