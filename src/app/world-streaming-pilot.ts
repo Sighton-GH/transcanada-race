@@ -2,6 +2,8 @@ import { NationalStreamingCoordinator } from '../world/national-streaming';
 import type { NationalInstaller, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
 import { parseNationalManifest } from '../world/national-data';
 import type { NationalTileData, NationalTileDescriptor, PilotSurfaceKind } from '../world/national-data';
+import { LocalFrame } from '../world/geodesy';
+import type { Geodetic } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
 import type { SurfaceMesh } from '../render/world';
@@ -10,12 +12,6 @@ import type { PhysicsWorld } from './physics-world';
 
 type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
-interface PilotPayloadSurface {
-  kind: PilotSurfaceKind;
-  positions: readonly number[];
-  indices: readonly number[];
-  uvs: readonly number[];
-}
 interface PilotSurfaceLease {
   tileId: string;
   kind: PilotSurfaceKind;
@@ -46,10 +42,6 @@ const ACCOUNTING_OBJECT_BYTES_PER_SURFACE = 4096;
 function record(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`Invalid ${label}`);
   return value as Record<string, unknown>;
-}
-function dense(value: readonly unknown[]): boolean {
-  for (let index = 0; index < value.length; index++) if (!Object.hasOwn(value, index)) return false;
-  return true;
 }
 function assertActive(signal: AbortSignal): void {
   if (signal.aborted) throw new DOMException('World streaming pilot cancelled', 'AbortError');
@@ -100,25 +92,12 @@ async function fetchPilotManifest(signal: AbortSignal): Promise<unknown> {
 }
 function validatePilotManifest(value: unknown, route: WorldRoute, routeHash: string, terrainHash: string): void {
   const manifest = record(value, 'streaming pilot manifest');
-  if (manifest.kind !== 'development-national-world-manifest' || manifest.pilotMeshSchema !== 1 || manifest.canonicalLengthMetres !== route.length || manifest.pilotRouteSha256 !== routeHash || manifest.pilotTerrainSha256 !== terrainHash) throw new Error('Streaming pilot manifest does not match this development route and terrain');
+  if (manifest.kind !== 'development-national-world-manifest' || manifest.pilotMeshSchema !== 2 || manifest.canonicalLengthMetres !== route.length || manifest.pilotRouteSha256 !== routeHash || manifest.pilotTerrainSha256 !== terrainHash) throw new Error('Streaming pilot manifest does not match this development route and terrain');
   if (!Array.isArray(manifest.tiles) || manifest.tiles.length !== 2) throw new Error('Streaming pilot requires exactly two tile descriptors');
   for (const input of manifest.tiles) {
     const tile = record(input, 'streaming pilot tile descriptor');
     if (typeof tile.path !== 'string' || !PILOT_TILE_PATH.test(tile.path) || tile.path !== `world/stream-pilot/tile-${tile.sha256}.bin`) throw new Error('Streaming pilot tile path must match its checksum in the fixed development namespace');
   }
-}
-function validatePayloadSurface(value: unknown): PilotPayloadSurface {
-  const surface = record(value, 'streaming pilot surface') as unknown as PilotPayloadSurface;
-  const positions = surface.positions, indices = surface.indices, uvs = surface.uvs;
-  if (!SURFACE_KINDS.includes(surface.kind) || !Array.isArray(positions) || !Array.isArray(indices) || !Array.isArray(uvs) || !dense(positions) || !dense(indices) || !dense(uvs)) throw new Error('Invalid streaming pilot surface arrays');
-  if (positions.length < 9 || positions.length % 3 || indices.length < 3 || indices.length % 3 || uvs.length !== positions.length / 3 * 2) throw new Error('Invalid streaming pilot surface dimensions');
-  if (!positions.every(value => Number.isFinite(value) && Math.abs(value) <= 100000) || !uvs.every(Number.isFinite)) throw new Error('Invalid streaming pilot surface coordinates');
-  const vertices = positions.length / 3;
-  for (let index = 0; index < indices.length; index++) {
-    if (!Number.isSafeInteger(indices[index]) || indices[index]! < 0 || indices[index]! >= vertices) throw new Error('Streaming pilot surface index is outside its vertex bounds');
-    if (index % 3 === 2 && (indices[index] === indices[index - 1] || indices[index] === indices[index - 2] || indices[index - 1] === indices[index - 2])) throw new Error('Streaming pilot surface contains a degenerate triangle');
-  }
-  return surface;
 }
 function surfaceAccounting(positionsLength: number, indicesLength: number, uvLength: number): PilotSurfaceAccounting {
   const triangles = indicesLength / 3;
@@ -131,16 +110,24 @@ function surfaceAccounting(positionsLength: number, indicesLength: number, uvLen
   if (!Number.isSafeInteger(totalBytes)) throw new Error('Streaming pilot surface accounting overflow');
   return { sharedMeshBytes, collisionBytes, renderConversionBytes, renderResidentBytes, renderIntermediateBytes, objectOverheadBytes: ACCOUNTING_OBJECT_BYTES_PER_SURFACE, totalBytes };
 }
-function prepareSurfaces(tile: Readonly<NationalTileData>): PilotSurfaceLease[] {
-  const payloads = tile.pilotSurfaces;
-  if (!Array.isArray(payloads) || payloads.length !== SURFACE_KINDS.length || !dense(payloads)) throw new Error('Streaming pilot tile does not contain its three surfaces');
-  const kinds = new Set<PilotSurfaceKind>();
-  return payloads.map(input => {
-    const payload = validatePayloadSurface(input);
-    if (kinds.has(payload.kind)) throw new Error('Streaming pilot tile duplicates a surface kind');
-    kinds.add(payload.kind);
-    const mesh: SurfaceMesh = { positions: Float32Array.from(payload.positions), indices: Uint32Array.from(payload.indices) };
-    if (!mesh.positions.every(Number.isFinite)) throw new Error('Streaming pilot mesh positions exceed Float32 range');
+function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute): PilotSurfaceLease[] {
+  const { pilotSurfaces: payloads, pilotMeshOrigin: origin } = tile;
+  if (!payloads || !origin) throw new Error('Streaming pilot tile does not contain framed surfaces');
+  const midpoint = route.sample((tile.startChainage + tile.endChainage) / 2);
+  if (Math.abs(origin.lat - midpoint.lat) > 1e-9 || Math.abs(origin.lon - midpoint.lon) > 1e-9 || Math.abs(origin.height - midpoint.height) > .001) {
+    throw new Error('Streaming pilot mesh origin does not match the source route midpoint');
+  }
+  const { matrix: m, translation: t } = new LocalFrame(origin).transformTo(frame);
+  return payloads.map(payload => {
+    const positions = new Float32Array(payload.positions.length);
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = payload.positions[i]!, y = payload.positions[i + 1]!, z = payload.positions[i + 2]!;
+      positions[i] = m[0] * x + m[1] * y + m[2] * z + t.x;
+      positions[i + 1] = m[3] * x + m[4] * y + m[5] * z + t.y;
+      positions[i + 2] = m[6] * x + m[7] * y + m[8] * z + t.z;
+    }
+    if (!positions.every(n => Number.isFinite(n) && Math.abs(n) <= 100000)) throw new Error('Streaming pilot mesh exceeds the installed coordinate bounds');
+    const mesh: SurfaceMesh = { positions, indices: Uint32Array.from(payload.indices) };
     const accounting = surfaceAccounting(mesh.positions.length, mesh.indices.length, payload.uvs.length);
     return { tileId: tile.id, kind: payload.kind, mesh, uvs: payload.uvs, collision: null, visualDispose: null, accountedBytes: accounting.totalBytes };
   });
@@ -154,6 +141,7 @@ export class WorldStreamingPilot {
     private readonly coordinator: NationalStreamingCoordinator,
     private readonly descriptors: readonly Readonly<NationalTileDescriptor>[],
     private readonly surfaces: readonly PilotSurfaceLease[],
+    private readonly meshOrigins: ReadonlyMap<string, Geodetic>,
     private readonly removeAbortListener: () => void,
     renderer: PilotRenderer,
     readonly seamM: number,
@@ -174,13 +162,14 @@ export class WorldStreamingPilot {
       if (manifest.kind !== 'development-national-world-manifest') throw new Error('Streaming pilot manifest kind changed during validation');
       const descriptors = new Map(manifest.tiles.map(tile => [tile.id, tile]));
       const committedSurfaces: PilotSurfaceLease[] = [];
+      const meshOrigins = new Map<string, Geodetic>();
       const installer: NationalInstaller = {
         prepare: async (tile, context) => {
           assertActive(signal);
           assertActive(context.signal);
           const descriptor = descriptors.get(tile.id);
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
-          const leases = prepareSurfaces(tile);
+          const leases = prepareSurfaces(tile, context.frame, route);
           assertActive(signal);
           assertActive(context.signal);
           const residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
@@ -220,6 +209,7 @@ export class WorldStreamingPilot {
                 });
               }
               committedSurfaces.push(...leases);
+              meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
               return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes, dispose: release };
             },
             discard: release,
@@ -248,7 +238,7 @@ export class WorldStreamingPilot {
       assertActive(signal);
       if (!readiness.ready) throw new Error(`Streaming pilot collision coverage is not ready; missing=${readiness.missingCollisionIds.join(',') || 'none'} blockers=${Object.entries(readiness.blockers).map(([id, reasons]) => `${id}:${reasons.join('|')}`).join(',') || 'none'}`);
       if (committedSurfaces.length !== SURFACE_KINDS.length * 2) throw new Error('Streaming pilot did not install every payload surface');
-      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, () => signal.removeEventListener('abort', abortStartup), renderer, manifest.tiles[0]!.endChainage);
+      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), renderer, manifest.tiles[0]!.endChainage);
     } catch (error) {
       signal.removeEventListener('abort', abortStartup);
       let cleanupError: unknown;
@@ -291,8 +281,9 @@ export class WorldStreamingPilot {
     if (!Number.isFinite(chainage)) return '';
     return (this.descriptors.find(tile => chainage >= tile.startChainage && chainage < tile.endChainage) ?? this.descriptors.at(-1))?.id ?? '';
   }
-  diagnostics(chainage: number): { ids: string[]; seamM: number; currentTileId: string } {
-    return { ids: this.coordinator.installedIds, seamM: this.seamM, currentTileId: this.tileIdAt(chainage) };
+  diagnostics(chainage: number): { ids: string[]; seamM: number; currentTileId: string; meshOrigins: Geodetic[] } {
+    const ids = this.coordinator.installedIds;
+    return { ids, seamM: this.seamM, currentTileId: this.tileIdAt(chainage), meshOrigins: ids.map(id => ({...this.meshOrigins.get(id)!})) };
   }
   dispose(): void {
     if (this.disposed) return;

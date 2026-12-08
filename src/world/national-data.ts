@@ -1,4 +1,4 @@
-import { assertGeodetic, geodesicDistance, geodeticToEcef } from './geodesy';
+import { assertGeodetic, geodesicDistance, geodeticToEcef, LocalFrame } from './geodesy';
 import type { Geodetic } from './geodesy';
 import { sha256 } from './route';
 import { readBoundedBytes } from './bounded-bytes';
@@ -30,7 +30,7 @@ export interface NationalTileDescriptor {
 export interface NationalManifest {
   schemaVersion: 1;
   kind: 'unverified-national-geographic-build-manifest' | 'verified-national-world-manifest' | 'development-national-world-manifest';
-  pilotMeshSchema?: 1;
+  pilotMeshSchema?: 2;
   fullRouteComplete: boolean;
   productionReady: boolean;
   publicRuntimeManifest: boolean;
@@ -50,7 +50,7 @@ export interface NationalSourceSection {
 export interface NationalTileData {
   schemaVersion: 1;
   kind: 'unverified-geographic-build-tile' | 'verified-national-world-tile' | 'development-national-world-tile';
-  pilotMeshSchema?: 1;
+  pilotMeshSchema?: 2;
   id: string;
   fullRouteComplete: boolean;
   productionReady: boolean;
@@ -70,6 +70,8 @@ export interface NationalTileData {
   reconstructionCandidates?: Readonly<Record<string, unknown>>;
   pilotSurfaces?: readonly PilotSurface[];
   pilotRoadEdges?: { start: readonly number[]; end: readonly number[] };
+  pilotMeshOrigin?: Geodetic;
+  pilotShoulderEdges?: { start: readonly number[]; end: readonly number[] };
   [key: string]: unknown;
 }
 const HASH = /^[a-f0-9]{64}$/;
@@ -132,33 +134,36 @@ function validatePilotSurface(input: unknown): void {
   const uvs = finiteDenseNumericArray(surface.uvs, 'national pilot surface UVs', 2);
   if (uvs.length !== vertexCount * 2) throw new Error('National pilot UV count does not match vertices');
 }
-function validatePilotSurfaces(value: unknown): Record<string, unknown> {
+function validatePilotSurfaces(value: unknown): Map<PilotSurfaceKind, Record<string, unknown>> {
   if (!Array.isArray(value) || !denseArray(value) || value.length !== PILOT_SURFACE_KINDS.length) throw new Error('National pilot tile must contain exactly one road, terrain and shoulder surface');
-  const counts: Record<PilotSurfaceKind, number> = { road: 0, terrain: 0, shoulder: 0 };
-  let road: Record<string, unknown> | undefined;
+  const surfaces = new Map<PilotSurfaceKind, Record<string, unknown>>();
   for (const input of value) {
     const surface = record(input, 'national pilot surface');
     validatePilotSurface(surface);
     const kind = surface.kind as PilotSurfaceKind;
-    counts[kind]++;
-    if (kind === 'road') road = surface;
+    if (surfaces.has(kind)) throw new Error('National pilot tile must contain exactly one road, terrain and shoulder surface');
+    surfaces.set(kind, surface);
   }
-  if (!road || PILOT_SURFACE_KINDS.some(kind => counts[kind] !== 1)) throw new Error('National pilot tile must contain exactly one road, terrain and shoulder surface');
-  return road;
+  return surfaces;
 }
-function validatePilotRoadEdge(value: unknown): readonly number[] {
-  if (!Array.isArray(value) || !denseArray(value) || value.length !== 6 || value.some(entry => !finite(entry))) throw new Error('Invalid national pilot road edge');
+function validatePilotMeshEdge(value: unknown, kind: string): readonly number[] {
+  if (!Array.isArray(value) || !denseArray(value) || value.length !== 6 || value.some(entry => !finite(entry))) throw new Error(`Invalid national pilot ${kind} edge`);
   return value as readonly number[];
 }
-function validatePilotRoadEdges(value: unknown, road: Record<string, unknown>): void {
-  const edges = record(value, 'national pilot road edges');
-  const start = validatePilotRoadEdge(edges.start), end = validatePilotRoadEdge(edges.end);
-  const positions = road.positions as readonly number[];
-  if (positions.length < 12) throw new Error('Invalid national pilot road strip for edge validation');
+function validatePilotMeshEdges(value: unknown, surface: Record<string, unknown>, kind: string): void {
+  const edges = record(value, `national pilot ${kind} edges`);
+  const start = validatePilotMeshEdge(edges.start, kind), end = validatePilotMeshEdge(edges.end, kind);
+  const positions = surface.positions as readonly number[];
+  if (positions.length < 12) throw new Error(`Invalid national pilot ${kind} strip for edge validation`);
   const endOffset = positions.length - 6;
   for (let component = 0; component < 6; component++) {
-    if (!Object.is(start[component], positions[component]) || !Object.is(end[component], positions[endOffset + component])) throw new Error('National pilot road edge does not match road mesh vertices');
+    if (!Object.is(start[component], positions[component]) || !Object.is(end[component], positions[endOffset + component])) throw new Error(`National pilot ${kind} edge does not match mesh vertices`);
   }
+}
+function validatePilotMeshOrigin(value: unknown): void {
+  const origin = record(value, 'national pilot mesh origin');
+  if (!finite(origin.lat) || !finite(origin.lon) || !plausibleWorldHeight(origin.height)) throw new Error('Invalid national pilot mesh origin');
+  assertGeodetic({ lat: origin.lat, lon: origin.lon, height: origin.height });
 }
 export function parseNationalManifest(value: unknown): Readonly<NationalManifest> {
   const m = record(value, 'national manifest');
@@ -174,7 +179,7 @@ export function parseNationalManifest(value: unknown): Readonly<NationalManifest
   }
   if (Math.abs(end - m.canonicalLengthMetres) > 1e-4 || bytes !== m.totalPackageBytes) throw new Error('National manifest coverage or byte total mismatch');
   if (m.kind === DEVELOPMENT_MANIFEST_KIND) {
-    if (m.pilotMeshSchema !== 1) throw new Error('Invalid development national pilot mesh schema');
+    if (m.pilotMeshSchema !== 2) throw new Error('Invalid development national pilot mesh schema');
     if (m.fullRouteComplete || m.productionReady || m.publicRuntimeManifest || m.tiles.some(t => t.productionReady || t.collisionReady)) throw new Error('Development national pilot cannot assert production readiness');
   } else if (m.pilotMeshSchema !== undefined) throw new Error('National pilot mesh schema requires the development manifest kind');
   if (m.kind === 'unverified-national-geographic-build-manifest' && (m.productionReady || m.publicRuntimeManifest || m.fullRouteComplete || m.tiles.some(t => t.productionReady || t.collisionReady))) throw new Error('Unverified national build cannot assert production readiness');
@@ -211,10 +216,13 @@ export function parseNationalTile(value: unknown, descriptor: Readonly<NationalT
   if (Math.abs(coveredChainage - descriptor.endChainage) > 1e-4) throw new Error('National source provenance coverage gap, overlap or ordering mismatch');
   if ((manifest.kind === DEVELOPMENT_MANIFEST_KIND) !== (t.kind === DEVELOPMENT_TILE_KIND)) throw new Error('Development national pilot manifest/tile kind mismatch');
   if (t.kind === DEVELOPMENT_TILE_KIND) {
-    if (t.pilotMeshSchema !== 1 || manifest.pilotMeshSchema !== 1) throw new Error('Invalid development national pilot mesh schema');
+    if (t.pilotMeshSchema !== 2 || manifest.pilotMeshSchema !== 2) throw new Error('Invalid development national pilot mesh schema');
     if (t.fullRouteComplete || t.productionReady || t.collisionReady || t.roadSurfaceReady || descriptor.productionReady || descriptor.collisionReady) throw new Error('Development national pilot cannot assert production readiness');
-    validatePilotRoadEdges(t.pilotRoadEdges, validatePilotSurfaces(t.pilotSurfaces));
-  } else if (t.pilotMeshSchema !== undefined || t.pilotSurfaces !== undefined || t.pilotRoadEdges !== undefined) throw new Error('National pilot mesh fields require the development tile kind');
+    validatePilotMeshOrigin(t.pilotMeshOrigin);
+    const surfaces = validatePilotSurfaces(t.pilotSurfaces);
+    validatePilotMeshEdges(t.pilotRoadEdges, surfaces.get('road')!, 'road');
+    validatePilotMeshEdges(t.pilotShoulderEdges, surfaces.get('shoulder')!, 'shoulder');
+  } else if (t.pilotMeshSchema !== undefined || t.pilotSurfaces !== undefined || t.pilotRoadEdges !== undefined || t.pilotShoulderEdges !== undefined || t.pilotMeshOrigin !== undefined) throw new Error('National pilot mesh fields require the development tile kind');
   if (t.kind === 'unverified-geographic-build-tile' && (t.productionReady || t.collisionReady || t.roadSurfaceReady || t.fullRouteComplete)) throw new Error('Unverified national tile cannot assert production readiness');
   if ((t.kind === 'verified-national-world-tile' && (manifest.kind !== 'verified-national-world-manifest' || !descriptor.productionReady || !descriptor.collisionReady)) || (t.productionReady && !descriptor.productionReady) || (t.collisionReady && !descriptor.collisionReady) || (t.roadSurfaceReady && (!descriptor.productionReady || !descriptor.collisionReady)) || (t.fullRouteComplete && !manifest.fullRouteComplete)) throw new Error('Verified national tile cannot promote an unverified manifest descriptor');
   // A fully separate candidate column may exist, but cannot fill a null road sample.
@@ -250,8 +258,19 @@ export function assertNationalSeam(left: Readonly<NationalTileData>, right: Read
   }
   if (left.kind === DEVELOPMENT_TILE_KIND || right.kind === DEVELOPMENT_TILE_KIND) {
     if (left.kind !== right.kind) throw new Error('National development pilot seam kind mismatch');
-    if (!left.pilotRoadEdges || !right.pilotRoadEdges) throw new Error('National development pilot seam road edge mismatch');
-    for (let component = 0; component < 6; component++) if (!Object.is(left.pilotRoadEdges.end[component], right.pilotRoadEdges.start[component])) throw new Error('National development pilot seam road edge mismatch');
+    if (!left.pilotMeshOrigin || !right.pilotMeshOrigin) throw new Error('National development pilot seam has no mesh frame');
+    const lFrame = new LocalFrame(left.pilotMeshOrigin), rFrame = new LocalFrame(right.pilotMeshOrigin);
+    for (const [kind, l, r] of [
+      ['road', left.pilotRoadEdges?.end, right.pilotRoadEdges?.start],
+      ['shoulder', left.pilotShoulderEdges?.end, right.pilotShoulderEdges?.start],
+    ] as const) {
+      if (!l || !r) throw new Error(`National development pilot seam ${kind} edge mismatch`);
+      for (let i = 0; i < 6; i += 3) {
+        const p = lFrame.localToEcef({ x: l[i]!, y: l[i + 1]!, z: l[i + 2]! });
+        const q = rFrame.localToEcef({ x: r[i]!, y: r[i + 1]!, z: r[i + 2]! });
+        if (Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > .002) throw new Error(`National development pilot seam ${kind} edge mismatch`);
+      }
+    }
   }
 }
 function cancelled(signal?: AbortSignal): void { if (signal?.aborted) throw new DOMException('National package load cancelled', 'AbortError'); }

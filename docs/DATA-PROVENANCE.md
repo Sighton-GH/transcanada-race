@@ -36,6 +36,10 @@ Bowl Road, the NRN bridge line intersects the highway near chainage 8,267.8 m.
 The largest centreline difference between the two rasters is 8.57 m at
 8,262 m. A visible bridge surface is not the highway below. Both returns
 are preserved separately; neither has been adopted as the highway height.
+The [provincial bridge inventory check](../evidence/recovery-20261207/cypress-bowl-bmis-02558.json)
+and West Vancouver's traffic notice independently identify Cypress Bowl
+Road as the upper crossing. The inventory provides a bridge ID and
+horizontal alignment, not its deck elevation or the clearance below it.
 
 ## Rights and required attribution
 

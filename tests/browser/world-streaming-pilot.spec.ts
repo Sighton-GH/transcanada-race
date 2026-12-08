@@ -42,6 +42,8 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
  expect(start!.currentTileId).toBe(start!.ids[0]);
  expect(start!.seamM).toBeGreaterThan(0);
  expect(start!.originShifts).toBe(0);
+ expect(start!.meshOrigins).toHaveLength(2);
+ expect(Math.abs(start!.meshOrigins[1]!.lon-start!.meshOrigins[0]!.lon)).toBeGreaterThan(.01);
  const tileRequests=requests.filter(p=>p.endsWith('.bin'));
  expect(tileRequests).toHaveLength(2);
  expect(new Set(tileRequests).size).toBe(2);
@@ -59,6 +61,7 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
  }),contentType:'application/json'});
  expect(crossed!.currentTileId).toBe(start!.ids[1]);
  expect(crossed!.ids).toEqual(start!.ids);
+ expect(crossed!.meshOrigins).toEqual(start!.meshOrigins);
  expect(crossed!.originShifts).toBe(1);
  expect(crossed!.collisionOrigin).not.toEqual(start!.collisionOrigin);
  expect(initial.campaign.rivals).toHaveLength(15);
@@ -104,6 +107,7 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
   const savedPose=saved.vehicle.position,loadedPose=loaded.vehicle.position;
   expect(Math.hypot(loadedPose.x-savedPose.x,loadedPose.y-savedPose.y,loadedPose.z-savedPose.z)).toBeLessThan(2);
   expect((await getPilot())!.currentTileId).toBe(start!.ids[1]);
+  expect((await getPilot())!.meshOrigins).toEqual(start!.meshOrigins);
   await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().elapsedS)).toBeGreaterThan(saved.campaign.elapsedS+.5);
   const resumed=await page.evaluate(()=>({diagnostics:window.__tcr.diagnostics(),vehicle:window.__tcr.driveTelemetry()}));
   expect(resumed.vehicle.paused).toBe(false);

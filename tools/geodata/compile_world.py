@@ -399,25 +399,23 @@ def compile_pilot(manifest, source_desc, source, folder, cache, compiler_hash):
     rows = pilot_samples(route, source)
     mesh_arrays = json.loads(geometry)
     split = next(i for i, p in enumerate(rows) if p[2] == PILOT_SEAM_M)
-    common = dict(schemaVersion=1, pilotMeshSchema=1, fullRouteComplete=False, productionReady=False,
+    common = dict(schemaVersion=1, pilotMeshSchema=2, fullRouteComplete=False, productionReady=False,
                   candidateContentSha256=manifest["candidateContentSha256"], maximumGeometrySpacingMetres=12)
     descriptors = []
-    last_road = None
-    for i, (samples, meshes) in enumerate(zip((rows[:split + 1], rows[split:]), mesh_arrays, strict=True)):
+    for i, (samples, mesh_tile) in enumerate(zip((rows[:split + 1], rows[split:]), mesh_arrays, strict=True)):
         start, end = samples[0][2], samples[-1][2]
         sections = pilot_sections(source, start, end)
-        road = meshes[0]["positions"]
-        if last_road is not None:
-            require(road[:6] == last_road[-6:], "Pilot road edge mismatch")
-            require(meshes[2]["positions"][:6] == last_shoulder[-6:], "Pilot shoulder edge mismatch")
-        last_road, last_shoulder = road, meshes[2]["positions"]
+        origin, meshes = mesh_tile["origin"], mesh_tile["surfaces"]
+        road, shoulder = meshes[0]["positions"], meshes[2]["positions"]
         tile_id = f"horseshoe-pilot-{i:02d}"
         raw = encode(dict(common, kind="development-national-world-tile", id=tile_id,
                           collisionReady=False, roadSurfaceReady=False, startChainage=start, endChainage=end,
-                          coordinateReferenceSystem="EPSG:4979 sample references; preview mesh in excerpt local metres",
+                          coordinateReferenceSystem="EPSG:4979 sample references; each mesh uses its own east/up/north frame",
                           heightDatum="HRDEM road reconstruction with estimated geoid conversion; not a survey",
                           sampleFields=FIELDS, samples=samples, sourceSections=sections, blockers=[],
-                          pilotSurfaces=meshes, pilotRoadEdges={"start": road[:6], "end": road[-6:]},
+                          pilotMeshOrigin=origin, pilotSurfaces=meshes,
+                          pilotRoadEdges={"start": road[:6], "end": road[-6:]},
+                          pilotShoulderEdges={"start": shoulder[:6], "end": shoulder[-6:]},
                           laneEvidence=lane_rows(sections), measuredSourceIds=route["sourceIds"],
                           estimates=["Estimated road widths and reconstructed height profile",
                                      "Legacy preview mesh uses consistent excerpt datum approximation"]))

@@ -9,6 +9,7 @@ const bundled = await build({
   stdin: {
     contents: `
       export { WorldRoute } from './src/world/route';
+      export { LocalFrame } from './src/world/geodesy';
       export { TerrainGrid } from './src/world/terrain';
       export { buildRoadGeometry } from './src/world/road-surface';
       export { buildGroundGeometry } from './src/world/ground-surface';
@@ -17,7 +18,7 @@ const bundled = await build({
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'node24',
 });
-const { WorldRoute, TerrainGrid, buildRoadGeometry, buildGroundGeometry } = await import(
+const { WorldRoute, LocalFrame, TerrainGrid, buildRoadGeometry, buildGroundGeometry } = await import(
   `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].contents).toString('base64')}`);
 const [routeFile, terrainFile, seamText] = process.argv.slice(2);
 const route = new WorldRoute(JSON.parse(readFileSync(routeFile, 'utf8')));
@@ -65,9 +66,24 @@ const shoulders = {
   ...ground.shoulder,
   uvs: ground.shoulder.positions.flatMap((_, i, ary) => i % 3 === 0 ? [ary[i], ary[i + 2]] : []),
 };
-const tiles = [[0, row], [row, road.samples.length - 1]].map(([start, end], i) => [
-  strip('road', road, start, end),
-  terrainSubset(grouped[i]),
-  strip('shoulder', shoulders, start, end),
-]);
+const tiles = [[0, row], [row, road.samples.length - 1]].map(([start, end], i) => {
+  const center = route.sample((Math.max(0, road.samples[start].chainage) + road.samples[end].chainage) / 2);
+  const origin = {lat: center.lat, lon: center.lon, height: center.height};
+  const toTile = route.frame.transformTo(new LocalFrame(origin));
+  const surfaces = [
+    strip('road', road, start, end),
+    terrainSubset(grouped[i]),
+    strip('shoulder', shoulders, start, end),
+  ];
+  for (const {positions} of surfaces) {
+    for (let k = 0; k < positions.length; k += 3) {
+      const {x, y, z} = toTile.point({x: positions[k], y: positions[k + 1], z: positions[k + 2]});
+      // Retain sub-millimetre seam precision across independently anchored tiles.
+      positions[k] = Math.round(x * 1e6) / 1e6;
+      positions[k + 1] = Math.round(y * 1e6) / 1e6;
+      positions[k + 2] = Math.round(z * 1e6) / 1e6;
+    }
+  }
+  return {origin, surfaces};
+});
 process.stdout.write(JSON.stringify(tiles));

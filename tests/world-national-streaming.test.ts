@@ -66,6 +66,64 @@ function coordinator(f: ReturnType<typeof fixture>, options: Partial<NationalStr
 function distance(a: Vec3, b: Vec3): number { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
 function forward(q: Quaternion): Vec3 { return { x: 2 * (q.x * q.z + q.w * q.y), y: 2 * (q.y * q.z - q.w * q.x), z: 1 - 2 * (q.x * q.x + q.y * q.y) }; }
 
+describe('version 2 development pilot mesh frames', () => {
+  function framedFixture() {
+    const f = fixture(2);
+    const base = new LocalFrame(origin);
+    f.manifest = { ...f.manifest, kind: 'development-national-world-manifest', pilotMeshSchema: 2, publicRuntimeManifest: false };
+    const tiles = f.tiles.map((tile, index): NationalTileData => {
+      const meshOrigin = base.toGlobal({x: tile.startChainage + 500, y: 0, z: 0});
+      const frame = new LocalFrame(meshOrigin);
+      const makeSurface = (kind: 'road' | 'terrain' | 'shoulder', halfWidth: number) => {
+        const positions = [tile.startChainage, tile.endChainage].flatMap(x =>
+          [-halfWidth, halfWidth].flatMap(z => {
+            const v = frame.ecefToLocal(base.localToEcef({x, y: 0, z}));
+            return [v.x, v.y, v.z];
+          }));
+        return {kind, positions, indices: [0, 1, 2, 1, 3, 2], uvs: [0, 0, 1, 0, 0, 1, 1, 1]};
+      };
+      const road = makeSurface('road', 4), terrain = makeSurface('terrain', 30), shoulder = makeSurface('shoulder', 8);
+      Object.assign(f.descriptors[index]!, { productionReady: false, collisionReady: false });
+      return { ...tile, kind: 'development-national-world-tile', pilotMeshSchema: 2, productionReady: false, collisionReady: false, roadSurfaceReady: false,
+        pilotMeshOrigin: meshOrigin, pilotSurfaces: [road, terrain, shoulder],
+        pilotRoadEdges: { start: road.positions.slice(0, 6), end: road.positions.slice(-6) },
+        pilotShoulderEdges: { start: shoulder.positions.slice(0, 6), end: shoulder.positions.slice(-6) } };
+    });
+    for (const [index, tile] of tiles.entries()) replaceTile(f, index, tile);
+    return f;
+  }
+
+  it('accepts distinct local edge numbers at the same ECEF points and blocks a shifted shoulder before prepare', async () => {
+    const f = framedFixture();
+    const manifest = parseNationalManifest(f.manifest);
+    const left = parseNationalTile(structuredClone(f.tiles[0]!), manifest.tiles[0]!, manifest);
+    const right = parseNationalTile(structuredClone(f.tiles[1]!), manifest.tiles[1]!, manifest);
+    expect(left.pilotRoadEdges!.end).not.toEqual(right.pilotRoadEdges!.start);
+    expect(() => assertNationalSeam(left, right)).not.toThrow();
+    const altered = f.tiles[1]!;
+    const shoulder = altered.pilotSurfaces!.find(surface => surface.kind === 'shoulder')!;
+    const shifted = [...shoulder.positions];
+    shifted[1]! += .01;
+    replaceTile(f, 1, { ...altered, pilotSurfaces: altered.pilotSurfaces!.map(s => s === shoulder ? {...s, positions: shifted} : s),
+      pilotShoulderEdges: {start: shifted.slice(0, 6), end: shifted.slice(-6)} });
+    const prepare = vi.fn(testInstaller(f).prepare);
+    const manager = coordinator(f, { allowDevelopmentPilot: true, installer: { prepare } });
+    await expect(manager.prepareCoverage(demand(990, 10))).rejects.toThrow(/seam shoulder edge mismatch/);
+    expect(prepare).not.toHaveBeenCalled();
+    expect(manager.installedTileCount).toBe(0);
+  });
+
+  it('rejects invalid or absent origins and edge metadata not backed by the mesh', () => {
+    const f = framedFixture();
+    const tile = f.tiles[0]!, d = f.descriptors[0]!;
+    expect(() => parseNationalManifest({ ...f.manifest, pilotMeshSchema: 1 })).toThrow(/pilot mesh schema/);
+    for (const meshOrigin of [undefined, { ...tile.pilotMeshOrigin!, lon: 181 }, { ...tile.pilotMeshOrigin!, height: 1e6 }]) {
+      expect(() => parseNationalTile({ ...tile, pilotMeshOrigin: meshOrigin }, d, f.manifest)).toThrow(/pilot mesh origin|geographic coordinate/);
+    }
+    expect(() => parseNationalTile({ ...tile, pilotRoadEdges: { ...tile.pilotRoadEdges!, start: [0, 0, 0, 0, 0, 0] } }, d, f.manifest)).toThrow(/road edge does not match/);
+  });
+});
+
 describe('actual Ottawa-v2 source packages, separate from production collision acceptance', () => {
   it('checks actual compressed/content hashes, source rows and seams while retaining all false readiness flags', async () => {
     const manifest = parseNationalManifest(JSON.parse(readFileSync('assets/geodata/national-packages-ottawa-v2/manifest.json', 'utf8')));

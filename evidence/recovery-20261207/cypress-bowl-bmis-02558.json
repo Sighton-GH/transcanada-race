@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "scope": "G02, G03, G19, G22: independent evidence for the vertical order of the Cypress Bowl crossing. No height or turn is verified.",
+  "acquiredUTC": "2026-12-08T10:39:52Z",
+  "catalogueUrl": "https://catalogue.data.gov.bc.ca/dataset/86732641-963e-4329-8aeb-5bbfe35d2dde",
+  "catalogueModified": "2026-12-03T13:49:16.155270",
+  "licence": "Open Government Licence - British Columbia",
+  "licenceUrl": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+  "attribution": "Contains information licensed under the Open Government Licence - British Columbia.",
+  "source": {
+    "endpoint": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/608/query",
+    "query": {
+      "where": "BMIS_STRUCTURE_NUMBER = '02558'",
+      "outFields": "BMIS_STRUCTURE_NUMBER,BMIS_STRUCTURE_NAME,CROSS_SECTION_POSITION,BMIS_STRUCTURE_TYPE,START_EVENT_LOCATION,END_EVENT_LOCATION,HIGHWAY_NUMBER,FEATURE_LENGTH_M,OBJECTID",
+      "orderByFields": "OBJECTID",
+      "outSR": 3005,
+      "f": "json"
+    },
+    "archive": "cypress-bowl-bmis-02558.json.gz",
+    "sha256": "1f42dc48c0447d37035bfabede280166a437d26aa3dbe823ae2d9c5c42b7962c",
+    "contentSha256": "f719df2dbfd8f4ccd6390d4946df106094e44d25f2abe9a511869d8d82eca551",
+    "compressedBytes": 749,
+    "contentBytes": 2853
+  },
+  "independentReference": {
+    "url": "https://westvancouver.ca/services/transportation/traffic-updates",
+    "observedUTC": "2026-12-08",
+    "finding": "The district's seismic upgrade notice identifies the Cypress Bowl bridge as crossing over Highway 1."
+  },
+  "comparison": {
+    "coordinateSystem": "EPSG:3005, BC Albers planar metres",
+    "canonicalCrossingChainageEstimateMetres": 8267.833086314697,
+    "canonicalHighwaySourceId": "NRN_BC_14_0_ROADSEG:f666437ae8124fc6af40c219cab2da17:144790:0",
+    "municipalBridgeSourceId": "NRN_BC_14_0_ROADSEG:4deb84f8a02040caa6d895c7bc61caa6:133973:0",
+    "bmisCrossRoadObjectId": 3345027,
+    "bmisHighwayObjects": [3344345, 3345262],
+    "bmisCrossRoadDistanceFromNrnCrossingMetres": 0.1743,
+    "nearestHighwayObjectId": 3345262,
+    "nearestHighwayObjectDistanceFromNrnCrossingMetres": 0.0467,
+    "finding": "The BMIS cross-road line intersects the canonical highway line. The nearby Highway 1 lines are records of that same overhead structure, not additional deck roadways. Cypress Bowl Road is above the canonical highway."
+  },
+  "limitations": [
+    "The horizontal offsets measure agreement between source lines; they are not survey accuracy.",
+    "The inventory lines contain no elevation. Neither the lower pavement height, upper deck profile, clearance nor permitted turns can be read from this evidence.",
+    "The provincial tender drawings are a project reference only and are not redistributed or used as a geometry input."
+  ],
+  "roadSurfaceVerified": false,
+  "collisionReady": false,
+  "productionReady": false
+}

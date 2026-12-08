@@ -37,13 +37,18 @@ bound to those endpoints and source road IDs. A shared endpoint does not
 establish an accessible turn or a same-grade road connection. These archives
 are offline evidence, not driveable networks.
 
-`pilot/manifest.json` lists two Horseshoe Bay meshes from the existing
-opening road and terrain builders. The pilot leaves
-the national height fields and all publication flags untouched. Its road
-uses the excerpt's existing HRDEM-based reconstruction, not missing heights
-filled from terrain. The terrain and route still use the excerpt's stated
-datum approximation. Generated mesh length does not establish collision or
-driving coverage.
+`pilot/manifest.json` lists two Horseshoe Bay tiles from the existing road
+and terrain builders. Pilot mesh schema 2 stores each tile's vertices in
+metres east, up and north of its own geographic midpoint. The loader checks
+both road and shoulder edges before installing either tile, then converts
+the vertices into the active excerpt frame for both rendering and collision.
+If you have schema 1 pilot files, regenerate them with the compiler; they
+are not accepted by the current pilot loader. Existing saves are unchanged.
+
+The road still uses the excerpt's HRDEM-based reconstruction and stated
+vertical-datum approximation. The compiler does not fill missing road
+heights with terrain or change any national publication flag. Generated
+mesh length does not establish collision or driving coverage.
 
 ### Include Calgary in the offline build (G02, G03, G19, G22, G24)
 
