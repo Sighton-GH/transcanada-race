@@ -16,6 +16,7 @@ import type { GameSnapshot } from '../src/storage/save';
 import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
 import type { FixedClock } from '../src/app/timing';
+import type { RouteMetadata } from '../src/race/types';
 const mocks=vi.hoisted(()=>({createRenderer:vi.fn(),audioUnlock:vi.fn(async():Promise<void>=>undefined),audioPause:vi.fn(async():Promise<void>=>undefined)}));
 vi.mock('../src/render/renderer',()=>({GameRenderer:{create:mocks.createRenderer}}));
 vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;update=vi.fn();playUI=vi.fn();diagnostics=vi.fn(()=>({nodes:0,spatialIds:[],state:'locked',running:false,muted:false}));updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
@@ -62,6 +63,21 @@ it('labels the playable excerpt separately from the planned Calgary trip',()=>{
  expect(document.querySelector('.development-note')?.textContent).toContain('Calgary is not yet driveable');
  expect(document.querySelector('#coverage-label')?.textContent).toBe(`${(h.route.length/1000).toFixed(2)} km playable · 1:1 scale`);
 });
+it.each([{complete:false,status:'coverage-end',mode:'paused'},{complete:true,status:'racing',mode:'driving'}])(
+ 'pauses at the excerpt safety buffer only with incomplete coverage ($complete)',({complete,status,mode})=>{
+  const h=runtime();
+  const progress=h.route.length-6;
+  const {x,y,z}=h.route.sample(progress);
+  h.game.vehicle.position={x,y:y+.7,z};
+  h.set('mode','driving');
+  h.set('routeMetadata',{...(h.get('routeMetadata') as RouteMetadata),complete,progressIsContinuous:true});
+  Object.assign(h.game.campaign,{paused:false,progressM:progress,validatedProgressM:progress});
+  h.call<void>('step',1/120);
+  expect(h.game.campaign.status).toBe(status);
+  expect(h.game.campaign.paused).toBe(!complete);
+  expect(h.get('mode')).toBe(mode);
+  expect(h.game.campaign.finishRank).toBeNull();
+ });
 describe('safe progress and recovery persistence',()=>{
  it('preserves an actual checkpoint separately from a later manual save across a verified round trip',async()=>{
   const checkpoint=snapshotFor(),manual=structuredClone(checkpoint);manual.campaign.elapsedS=60;manual.campaign.worldUtcMs+=60_000;manual.campaign.progressM=30;manual.campaign.validatedProgressM=30;
