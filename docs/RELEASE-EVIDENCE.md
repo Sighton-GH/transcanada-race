@@ -24,6 +24,13 @@ is source evidence for G02, G03 and G22 only. The compiler now reports
 crossings that a highway-only profile misses. No worklist, LiDAR return
 or candidate elevation has been admitted to the game's road collision.
 
+[Offline tooling verification](../evidence/recovery-20261207/structure-crossings-6655fc9.json)
+identifies the clean checkpoint and the cache-hit byte comparison. Its
+static and register audits pass; its release check fails as required.
+[Two-core SwiftShader investigation](../evidence/recovery-20261207/swiftshader-two-core.json)
+preserves both failed unchanged driving cases and two rejected experiments.
+These separate runs are not performance certification of the new build.
+
 ## Physical GPU development retest
 
 `0e915cd` passed the real race on hardware but failed it in

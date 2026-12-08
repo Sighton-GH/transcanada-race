@@ -17,6 +17,13 @@ the retest record. Compare frame and render work on the unchanged Minimum
 preset against those traces; do not change the stall threshold, readiness
 or movement checks. Keep the next renderer change off `main` until verified.
 
+Use the [two-core reproduction](../evidence/recovery-20261207/swiftshader-two-core.json)
+to continue TCR-016/TCR-020. The exact local build is still under
+`artifacts/temp/recovery/cockpit-89df3ec/dist`. The paused race's long timer
+task spent sampled time in Rapier. Record individual Rapier steps and
+browser CPU scheduling against the long callback before changing live
+collision. Do not reapply either failed trial from the saved patches.
+
 Run the [offline compiler](../tools/geodata/README.md#compile-world-inputs-offline)
 from the repository root. `artifacts/temp/recovery/compiled-world-v4/`
 holds 234 Ottawa-v2 worklists, 21 full municipal topology archives and two

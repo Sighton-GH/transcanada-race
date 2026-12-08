@@ -23,6 +23,15 @@ are in that same ignored directory. Do not commit the environment or database.
 
 Workers use the free SWE-2.1 model and disjoint sparse worktrees or read-only review contexts. Do not run nested workers. Do not copy `node_modules`, browser caches, `dist`, or source geography into specialist trees. Run verification from the integration checkout after reviewing the changes. Keep old failures and tests; record new findings against the exact code tested.
 
+## Opening seam and constrained browser checkpoint, December 8
+
+`6655fc9` adds native elevation windows and municipal structure-contact
+worklists. Neither experiment for the two-core SwiftShader stalls was
+integrated. The patches from `minimum-water-candidate`, `depth-order-candidate`
+and `rapier-cold-start` are preserved in the [failure archive](../evidence/recovery-20261207/swiftshader-two-core.json);
+those three worktrees were removed after checking the patch bytes. No new
+worker or browser test from this checkpoint is still running.
+
 ## Calgary source and browser checkpoint, December 8
 
 `main` is at `89df3ec`. The GTX 745 and local SwiftShader browser checks passed;

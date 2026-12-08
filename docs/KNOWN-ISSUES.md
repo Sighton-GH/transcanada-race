@@ -353,6 +353,15 @@ occurred on reload. The race test reports a hidden HUD after the pause,
 not a separate standings defect. The report does not identify the cause
 of either gap. See [build and diagnostic hashes](../evidence/recovery-20261207/world-pilot-retest.json).
 
+A [two-core local SwiftShader run](../evidence/recovery-20261207/swiftshader-two-core.json)
+reproduced both pauses on the original build. A separately instrumented
+race paused after a 441.4 ms gap, with a 417.6 ms simulation callback
+sampling mostly in Rapier's step. That wall-clock trace includes scheduling
+and does not establish the cause on GitHub. Neither cheaper Minimum
+rendering nor a disposable Rapier priming pass fixed both driving cases.
+Both trials were removed. Keep the thresholds and readiness unchanged;
+measure the remaining physics/collision and compositor costs separately.
+
 ## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
 
 **P1 / OPEN** · Observed against clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`.

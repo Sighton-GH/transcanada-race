@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "scope": "Local diagnosis for open TCR-016 and TCR-020. Not the hosted runner, representative hardware performance, or release acceptance.",
+  "environment": {
+    "os": "Linux Mint 22.3, kernel 7.0.0-34-generic",
+    "chromium": "143.0.7499.4",
+    "node": "24.22.3",
+    "gpuRenderer": "ANGLE Vulkan SwiftShader Device (Subzero), WebGL 2",
+    "cpuAffinity": "taskset -c 0,1 on Intel Core i7-6700",
+    "settings": "Minimum, target 30 fps, 1440 x 900 viewport",
+    "drivingTests": "tests/browser/game.spec.ts actual free drive and tests/browser/race-grid.spec.ts actual campaign; serial, no retries",
+    "packageLockSha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211"
+  },
+  "baseline": {
+    "sourceSha": "89df3ec3654652ac959180cdbf6f48957ad7783d",
+    "sourceTree": "0b94d5fa4f2d324ac28984fd4891faa9c34d7a45",
+    "dirty": false,
+    "buildHash": "c73ac184ff463eaa884abd022cc475c6ae53b95fde7ce328e087f1718953d7e4",
+    "report": "limited-cpu-89df3ec/browser-report.json",
+    "reportSha256": "08ccf3c9fcc14850ab8079156f2b3bb96a7d2b440ed165921d15b685ed9d8c43",
+    "browserExit": 1,
+    "observed": "Both paused at 0 m and 0.033 s. Gaps: 324.6 ms in free drive; 333.2 ms in the race."
+  },
+  "minimumRenderTrial": {
+    "baseSha": "2dca93ff915091ea544515ed2f31f5b63a2b8dff",
+    "baseTree": "5261bac56c0d28dbc2fa5be21c0b4c3bbc6197d5",
+    "dirty": true,
+    "buildHash": "d1370d00188495bff97d8162d6bf29dbff3d3423f691770a0b730bcb2729abf5",
+    "patchSha256": "d60fbec4a74a6a73401c2e6fe064f9291b97b95b3bddd5844df1e74be76f761a",
+    "report": "swiftshader-minimum-trial/browser-report.json",
+    "reportSha256": "1cabf598caaa18846d730cdb8cc8ce82e8a79b3644c98819f05aa3ae3fb55b44",
+    "browserExit": 1,
+    "observed": "The combined cheaper water and opaque draw-order trial failed both cases. Gaps: 254.8 ms in free drive; 265.1 ms in the race. Patch not adopted."
+  },
+  "rapierPrimingTrial": {
+    "baseSha": "2dca93ff915091ea544515ed2f31f5b63a2b8dff",
+    "baseTree": "5261bac56c0d28dbc2fa5be21c0b4c3bbc6197d5",
+    "dirty": true,
+    "buildHash": "e7961478137ded917ab6f5e968ad428ed37a8aaff65d63f00d188b95b8617e8c",
+    "patchSha256": "04d2f62f43ecb37a73dd2b2a16feefab0fc677ab23717bfe83e326dd2d26db7a",
+    "report": "rapier-cold-start-trial/browser-report.json",
+    "reportSha256": "35371ae1a5a5c727059e6f8aead8fc50b1ebdc39985c6fe7c66f798805447fa4",
+    "browserExit": 1,
+    "observed": "A disposable solver warmup before the real world did not prevent either safety pause. Gaps: 257.6 ms in free drive; 254.2 ms in the race. Patch not adopted."
+  },
+  "profileOfBaselineBuild": {
+    "report": "swiftshader-stall-cpu-profile/report.json",
+    "reportSha256": "556d15dac433df7106deebf69845b06dbfe993f26e01513b643e02b40f5838b5",
+    "chromeTraceSha256": "8ff76655f0b1995240b61fc283a5b4df4899a5fd053703eae9506846c32589af",
+    "cpuProfileSha256": "0aa2246652fc95e529ef09467ab188a0dd9d9293c4d97a589d68e7670af5743d",
+    "observed": "Separate interactive diagnostic, not the Playwright gate. At 0 m and 0.050 s after six ticks, a 441.4 ms gap triggered the pause. A 417.6 ms simulation callback consumed 135.8 ms renderer-thread CPU. The largest sampled stack under this callback was Rapier WASM via stepWithEvents (311.4 ms of summed profiler wall intervals).",
+    "limitation": "Profiling adds overhead. Wall intervals include scheduling, so neither the 311.4 ms sample aggregation nor fence waits isolate CPU or GPU duration. The trace does not establish the cause on the hosted runner or in later frames."
+  },
+  "rawArchive": {
+    "path": "evidence/recovery-20261207/swiftshader-two-core-raw.tar.gz",
+    "sha256": "c16ee1b4f782258e2a9e99d4ae2e8cf3840253e58a5710cc92773bb3bb179e5e"
+  },
+  "rawPathsRelativeTo": "The committed archive; full local Playwright traces and screenshots also remain under artifacts/temp/recovery/",
+  "stallLimitMillisecondsUnchanged": 250,
+  "releaseStatus": "OPEN"
+}

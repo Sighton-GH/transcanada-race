@@ -64,6 +64,12 @@ driving cases on SwiftShader. The initial free drive paused at 0.35 m
 after a 262.3 ms gap. The race paused at 0 m with all 15 rivals still queued
 after a 251.5 ms gap. The local results do not clear this failure.
 
+Two-core local SwiftShader also failed both cases. Neither a cheaper water
+and opaque draw-order trial nor pre-driving Rapier priming fixed them.
+Both trials were removed. The [timing capture](../evidence/recovery-20261207/swiftshader-two-core.json)
+locates a long physics callback in one reproduced race, not a proven cause
+for every slowdown. The safety cutoff and test assertions are unchanged.
+
 ## Opening highway: independent lane inventory
 
 BC's [highway profile and road inventory snapshot](../assets/geodata/bc-mot-horseshoe-inventory-2861b32abd46a157.json)

@@ -72,7 +72,9 @@
       "nextAction": "Resolve source topology/vertical confidence and traverse actual generated collision surfaces per segment, structure and seam.",
       "rootCauseHypothesis": "The packaged excerpt declares unknown authoritative direction and provisional vertical treatment; national structure and seam evidence is incomplete.",
       "evidence": [
-        "docs/AUDIT-2026-12-07.md"
+        "docs/AUDIT-2026-12-07.md",
+        "evidence/recovery-20261207/opening-seam-elevation.json",
+        "evidence/recovery-20261207/structure-crossings-6655fc9.json"
       ],
       "ownerWaiver": null,
       "closureChecks": []
@@ -441,6 +443,15 @@
           "actual": "CI run 47921605396/job 146985819595: 256 tests across 24 files and browser bootstrap pass, but production driving fails the >1 m distance assertion with distance 0 m, physical steps 0, elapsed time 0 s and one safety pause. Later pause/photo/replay/save/reload assertions are not reached.",
           "interpretation": "The immediate failure occurs before physics. The precise cost outside the measured draw body is not isolated; completion, browser scheduling/compositor and unmeasured update/UI work remain candidates. No acceptance or stall limit was relaxed.",
           "evidence": "evidence/ci-67ff426/inspection-or-audit.json"
+        },
+        {
+          "observedAt": "2026-12-08T09:38:36Z",
+          "sourceSha": "89df3ec3654652ac959180cdbf6f48957ad7783d",
+          "sourceWorktreeClean": true,
+          "buildHash": "c73ac184ff463eaa884abd022cc475c6ae53b95fde7ce328e087f1718953d7e4",
+          "actual": "Local two-core SwiftShader stopped both unchanged driving cases at 0 m after only 0.033 s of simulation. Free drive and race gaps were 324.6 ms and 333.2 ms.",
+          "interpretation": "Local reproduction under constrained CPU affinity, not an emulation of the hosted runner. Both attempted repairs failed the same two tests.",
+          "evidence": "evidence/recovery-20261207/swiftshader-two-core.json"
         }
       ]
     },
@@ -567,6 +578,15 @@
           "actual": "Hosted SwiftShader passed startup and the paused profile but hit 262.3 ms and 251.5 ms safety gaps during the initial free drive and race. The race stopped while all 15 rivals were still queued.",
           "interpretation": "The local dual-renderer pass does not close this issue. These hosted pauses are not the restored-rig defect. Measure the running renderer before changing any performance path; preserve the cutoff and movement checks.",
           "evidence": "evidence/recovery-20261207/world-pilot-retest.json"
+        },
+        {
+          "observedAt": "2026-12-08T10:12:00Z",
+          "sourceSha": "89df3ec3654652ac959180cdbf6f48957ad7783d",
+          "sourceWorktreeClean": true,
+          "buildHash": "c73ac184ff463eaa884abd022cc475c6ae53b95fde7ce328e087f1718953d7e4",
+          "actual": "A separately profiled local two-core SwiftShader race paused at 0 m and 0.050 s. Its 441.4 ms gap included a 417.6 ms simulation callback; the largest stack sampled was Rapier stepWithEvents.",
+          "interpretation": "Wall-clock sample intervals include scheduling. This is not an isolated GPU benchmark or a proven hosted root cause. Cheaper Minimum rendering and solver priming trials failed and were not retained.",
+          "evidence": "evidence/recovery-20261207/swiftshader-two-core.json"
         }
       ]
     },

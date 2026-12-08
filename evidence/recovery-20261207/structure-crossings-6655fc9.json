@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "scope": "Development verification for the offline compiler. No release candidate or new browser acceptance.",
+  "sourceSha": "6655fc9528cbaf91e796b56989a2a190ec367e71",
+  "sourceTree": "f794e9c6306ee4b74ec47e78010ee54c2fdfaba1",
+  "dirty": false,
+  "packageLockSha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211",
+  "buildHash": "7903659faf6006f1b03f6f6a5df4bc22b9b38705ad3d3dbb584c996f863c7c61",
+  "buildManifestSha256": "a5bc7428d7b28ae2f5fe33e247d7c1185541688b2879a8821278644d392f4e82",
+  "verify": { "command": "npm run verify", "exit": 0, "testsPassed": 651, "budgetAudit": "PASS", "registerAudit": "PASS" },
+  "releaseCheck": { "command": "npm run release:check", "exit": 1, "verdict": "PRE-RELEASE", "openRequirements": 76, "openAtomicCriteria": 448 },
+  "testLogs": {
+    "localDirectory": "artifacts/temp/recovery/structure-crossings-gate-6655fc9",
+    "verifyLogSha256": "396d35f8c5872c5aea6887ff0954fae6a7aa5fb15b3ce030634fff96cd6a17a7",
+    "releaseCheckLogSha256": "9053c22b4ce049918ae9ee7ee7b49cc3b643b3bd4eb44e8062ac8cb4a09b4673"
+  },
+  "offlineCompiler": {
+    "testCommand": "artifacts/temp/recovery/geo-env/bin/python -m unittest discover -s tools/geodata -p 'test_*.py'",
+    "testsPassed": 50,
+    "testSourceNote": "Ran against the same compiler and test bytes before the source commit.",
+    "compileWorldSha256": "ee68bf87b93cacaf788c7f4f7ab6ddc0dcea55272bf24993b4502da28e6898f5",
+    "structureCrossingsSha256": "0e39ba6415fce471f79b65ebcd6d5276a96cf41ba4338566336509389adb53c1",
+    "commands": [
+      "artifacts/temp/recovery/geo-env/bin/python tools/geodata/compile_world.py --output artifacts/temp/recovery/structure-crossings-build-a --cache artifacts/temp/recovery/structure-crossings-cache",
+      "artifacts/temp/recovery/geo-env/bin/python tools/geodata/compile_world.py --output artifacts/temp/recovery/structure-crossings-build-b --cache artifacts/temp/recovery/structure-crossings-cache",
+      "diff -qr artifacts/temp/recovery/structure-crossings-build-a artifacts/temp/recovery/structure-crossings-build-b",
+      "artifacts/temp/recovery/geo-env/bin/python tools/geodata/compile_world.py --output artifacts/temp/recovery/structure-crossings-with-calgary --cache artifacts/temp/recovery/structure-crossings-cache --alberta-nrn artifacts/temp/recovery/NRN_AB_17_0_GPKG_en.gpkg"
+    ],
+    "commandExitStatuses": [0, 0, 0, 0],
+    "repeatCacheHits": { "nationalWorklists": 234, "municipalTopology": 21, "pilotMesh": 1 },
+    "bridgeContacts": 87,
+    "tilesWithContacts": 10,
+    "nationalManifestSha256": "6e392a1b608238eae6891dd9e1c4d477dfff7cb23d6ef4969610b6beffc88d23",
+    "townManifestSha256": "440ae715e1f1ddf87f849810a6eaf3289afbc6632483ab1dbcfc0cc96997414c",
+    "pilotManifestSha256": "1f00a391ce71a403fe7826ca76c0e1d18c42c924f496b30efc1b0a6bf6cae294",
+    "calgaryManifestSha256": "691776f4e321aa5b3c95f7fd4dcde80b6a1bf4db029eb7745aad051f173590c3",
+    "newCollisionVerifiedMetres": 0,
+    "newContinuouslyPlayableMetres": 0
+  }
+}
