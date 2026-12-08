@@ -18,7 +18,8 @@ from urllib.request import Request, urlopen
 
 class RangeArchive(io.RawIOBase):
     def __init__(self, url: str, cache_root: Path, budget_bytes: int = 256 * 1024**2,
-                 maximum_request_bytes: int = 32 * 1024**2, opener=urlopen, sleeper=time.sleep):
+                 maximum_request_bytes: int = 32 * 1024**2, opener=urlopen, sleeper=time.sleep,
+                 *, expected_etag: str | None = None, expected_size: int | None = None):
         super().__init__()
         if not url.startswith('https://') or budget_bytes < 8 or maximum_request_bytes < 8:
             raise ValueError('Invalid public archive URL or byte limits')
@@ -35,6 +36,9 @@ class RangeArchive(io.RawIOBase):
         self.size: int | None = None
         self.last_modified: str | None = None
         initial = self._download(0, 8)
+        if (expected_etag is not None and self.etag != expected_etag
+                or expected_size is not None and self.size != expected_size):
+            raise ValueError('Archive does not match the pinned ETag and size')
         key = hashlib.sha256((url + '\n' + str(self.etag)).encode()).hexdigest()[:24]
         self.cache = Path(cache_root) / key
         self.cache.mkdir(parents=True, exist_ok=True)

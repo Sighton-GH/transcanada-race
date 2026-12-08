@@ -299,29 +299,78 @@ should report 396,345 returns retained inside the source-aligned window and
 write them to `artifacts/temp/recovery/cypress-lidar-159711-window.npy`.
 Keep both the raw cloud and the generated window out of the game and Git.
 
+### Locate CanElevation tiles along the Calgary route
+
+First compile the [Calgary source inputs](#include-calgary-in-the-offline-build-g02-g03-g19-g22-g24)
+into `artifacts/temp/world-build-calgary`. Download the 461 MB tile index once
+and keep it in `artifacts/temp/` for later runs. The planner checks the
+exact size and SHA-256 from the [source ledger](../../assets/geodata/canelevation-copc-index.json).
+
+```bash
+curl --fail --show-error --silent --max-time 600 \
+  --header 'If-Match: "e1a3e2377f3142faad70252a7e0b45b6-55"' \
+  --output artifacts/temp/canelevation-tiles.gpkg \
+  https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/Index_LiDARtiles_tuileslidar.gpkg
+
+python3 tools/geodata/plan_copc_acquisition.py \
+  --build artifacts/temp/world-build-calgary \
+  --index artifacts/temp/canelevation-tiles.gpkg \
+  > artifacts/temp/calgary-copc-plan.json
+```
+
+The plan lists the cloud ID, URL and affected chainage intervals for
+each intersecting footprint. To plan a smaller window, add `--from-m 7913.866
+--to-m 8500`; this should list `nrcan-copc:64049`. The report separates
+indexed and unindexed centreline distance. It does not establish that a
+cloud contains pavement, that it covers the shoulders, or that this is
+the only catalogue for an unindexed interval. If a footprint is invalid,
+the planner reports it rather than trying to repair it.
+
 ### Sample a CanElevation COPC window
 
-Use this for a local Cloud Optimized Point Cloud (`.copc.laz`), not a
-regular LidarBC LAZ file. Install the pinned Python dependencies and
-download the published source first. To reproduce the older Cypress
-comparison, use the [source URL and hash for tile 64049](../../evidence/recovery-20261207/cypress-nrcan-64049.json).
-Save the input as `artifacts/temp/nrcan-64049.copc.laz`.
+Use this for Cloud Optimized Point Clouds (`.copc.laz`), not regular
+LidarBC LAZ files. Install the pinned Python dependencies. For one
+repeatable window, the source identity and full-object size are already
+known. The cache stores the small byte ranges that laspy needs:
+
+```bash
+python3 tools/geodata/sample_copc_road_window.py \
+  --interval 8244 8292 --half-width 6 \
+  --remote-cloud 64049 '"87ce30b928d42411d33e9120291ec8c2-31"' 258198882 \
+  https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/bc_092g035_1_3_3_xyes_8_utm10_2018.copc.laz \
+  --range-cache artifacts/temp/copc-ranges \
+  --output artifacts/temp/nrcan-64049-window
+```
+
+For another tile, use the URL from the plan and obtain its exact `ETag`
+and `Content-Length` with `curl -I`. Keep the literal double quotes in
+the ETag. If querying the Calgary branch, add `--calgary-build
+artifacts/temp/world-build-calgary` so the sampler follows the compiled
+approach rather than Ottawa-v2 east of the branch. Use a new output
+directory each time. Run one writer per cache. The remote reader fails
+if the source changes or exceeds its per-object download cap; it does
+not fall back to downloading the whole object.
+
+If the entire source file is already available, use `--cloud` instead
+of `--remote-cloud` and omit `--range-cache`. This example expects the
+[pinned local file](../../evidence/recovery-20261207/cypress-nrcan-64049.json):
 
 ```bash
 python3 tools/geodata/sample_copc_road_window.py \
   --interval 8244 8292 --half-width 6 \
   --cloud 64049 cf67415392891d8d176188888780de5189ed5f6776dd87a890f6c84f242fc84d artifacts/temp/nrcan-64049.copc.laz \
-  --output artifacts/temp/nrcan-64049-window
+  --output artifacts/temp/nrcan-64049-local-window
 ```
 
 Inspect `manifest.json` in the new output directory. For this example,
 it lists 7,452 retained returns and an unverified vertical datum. The
-script hashes the local file, uses [laspy's spatial reader](https://laspy.readthedocs.io/en/latest/api/laspy.copc.html)
-to read the source bounding box at full resolution, and keeps points
-inside the requested strip along the route. The height column is raw
-native Z, not a road profile. Do not compare absolute heights from
-files with an unverified vertical datum or pass these arrays to the
-LidarBC fitter. Do not commit the input or output point-cloud files.
+array is identical in the local and remote checks. A local read records
+the whole-file SHA-256. A remote read records the URL, strong ETag,
+size and hashes of the bytes used by [laspy's spatial reader](https://laspy.readthedocs.io/en/latest/api/laspy.copc.html).
+The height column is raw native Z, not a road profile. Do not compare
+absolute heights from files with an unverified vertical datum or pass
+these arrays to the LidarBC fitter. Keep the index, range cache, source
+files and generated arrays out of Git and the game.
 
 ### Compile the Cypress Bowl research ribbon
 

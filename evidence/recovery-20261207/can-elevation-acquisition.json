@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G19", "G22"],
+  "scope": "Offline footprint selection and pinned byte-range reads; no runtime assets, verified pavement, collision or playable distance",
+  "baseSourceSha": "079604e708f40f4b14fa5033278120d3df6f6ab3",
+  "date": "2026-12-08",
+  "toolsSha256": {
+    "tools/geodata/plan_copc_acquisition.py": "9e5431ff34c215dfba3c368036f1ba990778cd6c39bfd167784ca8a79dc89b9b",
+    "tools/geodata/sample_copc_road_window.py": "36b7fdb6590aa4c8930e627a8af7fe447cf89c9a879051819ce40ee8621afca0",
+    "tools/geodata/http_ranges.py": "8ad09a419902e2c026eeda496bf84ac776bc686b0d1b0a72f21b5ee53a5e8896"
+  },
+  "pinnedInputs": {
+    "indexLedger": "assets/geodata/canelevation-copc-index.json",
+    "indexLedgerSha256": "397919080d1f8570869cb442de24dc80b5e04606f0810e4546181b1bafa1a89d",
+    "catalogueLicenceObserved": "Open Government Licence - Canada",
+    "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "calgarySourceManifestSha256": "04ad7b0856eab48b2a37e001fa993fd2fe16181a7a572fa518625cacfbfe3d33",
+    "calgaryApproachSha256": "06756bbc748caa149a7cf21605c9a58691f7c74cd3a3c81b00381222aaf747c1"
+  },
+  "indexPlan": {
+    "centrelineMetres": 1078727.2665299037,
+    "indexedCentrelineMetres": 407458.0270446411,
+    "unindexedCentrelineMetres": 671269.2394852627,
+    "indexTilesIntersectingCentreline": 621,
+    "indexProjects": 9,
+    "unindexedIntervals": 320,
+    "explanation": "Index polygons from one pinned snapshot; even small tile-edge gaps are retained. Point-touch intersections do not add length. Valid overlapping windows are unioned once.",
+    "repeatOutputByteIdentical": true,
+    "wholePlanSha256": "58b9dbdfc2e0a331dc4bc63d7bd827c0fe3144ae5f6859e8c02530414f0e7913",
+    "cypressPlanSha256": "d56778cd56ee91c2923c693caaff2ed9ec16ce3a7ade60c67cca54d9317c6255",
+    "cypressSelectedSource": "nrcan-copc:64049",
+    "cypressIntervalMetres": [7913.865871815441, 8500]
+  },
+  "rangeChecks": [
+    {
+      "sourceId": "nrcan-copc:64049",
+      "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/bc_092g035_1_3_3_xyes_8_utm10_2018.copc.laz",
+      "etag": "\"87ce30b928d42411d33e9120291ec8c2-31\"",
+      "horizontalCRS": "EPSG:3157",
+      "verticalCRS": null,
+      "sourceBytes": 258198882,
+      "cachedSourceBytesIncludingProbe": 3678081,
+      "cachedRangeCountIncludingProbe": 12,
+      "intervalMetres": [8244, 8292],
+      "halfWidthMetres": 6,
+      "retainedReturns": 7452,
+      "arraySha256": "97dd3578e2ecf9ec191199f12a2266bb875546cf59e5ab6eb177c8a1f5e137f5",
+      "manifestSha256": "f06f1dd737ce87ba994918ea87250417c194ebfba90b841f709bd46188f93165",
+      "localManifestSha256": "4fed431458837f6e1187fd43921b7908fec98e3a4a8200bfba17657d352834e2",
+      "localArrayByteIdentical": true,
+      "warmRepeatArrayAndManifestByteIdentical": true
+    },
+    {
+      "sourceId": "nrcan-copc:196346",
+      "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/NRCAN/Calgary_West_utm11_2020/AB_Calgary2020_20201004_NAD83CSRS_UTM11_1km_E7080_N56610_CLASS.copc.laz",
+      "etag": "\"693b1bae1c6c6ccd7afe35144dcffb8e-44\"",
+      "horizontalCRS": "EPSG:2955",
+      "verticalCRS": null,
+      "sourceBytes": 365632759,
+      "cachedSourceBytesIncludingProbe": 13077082,
+      "cachedRangeCountIncludingProbe": 46,
+      "intervalMetres": [1066750, 1067000],
+      "halfWidthMetres": 10,
+      "retainedReturns": 235640,
+      "arraySha256": "3820e39b8a9ef58e8384013fd08696d62e64bab212dfcab82f37530d6f89ee93",
+      "manifestSha256": "ff2b9f315e6e016e919480e9302bfb7a5312d5f4d872d6c13dc0929a47671c0b",
+      "limitations": "Raw returns on both sides of the Calgary source-road join. No pavement classification, vertical transformation, permitted-turn or seam check."
+    }
+  ],
+  "reproduction": {
+    "document": "tools/geodata/README.md",
+    "localBuild": "artifacts/temp/recovery/cypress-carriageway-lidar/research-build-c",
+    "localIndex": "artifacts/temp/recovery/release-next.j4uvUc8J/tiles-index.gpkg",
+    "localOutputs": "artifacts/temp/recovery/release-next.j4uvUc8J/",
+    "geodataCheck": "PYTHONPATH=\"$PWD/artifacts/temp/recovery/laz-reader\" PYTHONDONTWRITEBYTECODE=1 artifacts/temp/recovery/geo-env/bin/python -m unittest discover -s tools/geodata",
+    "geodataTestsPassed": 85
+  },
+  "notUsedForGeometry": [
+    {
+      "reference": "https://www2.gov.bc.ca/gov/content/transportation/transportation-infrastructure/contracting-to-transportation/highway-bridge-construction/unofficial-tender-documents/project-no-13329-0000",
+      "reason": "1975 Cypress Bowl Road record drawings and 2026 reference documents published for viewing. No confirmed reuse licence; no drawing or derived heights integrated."
+    },
+    {
+      "reference": "https://mapping.westvancouver.ca/server/rest/services/Basemap_Standard_NAD83UTM10/MapServer/32?f=pjson",
+      "reason": "Pavement candidate returned HTTP 403. No pavement lines or polygons adopted."
+    }
+  ],
+  "newContinuouslyPlayableMetres": 0,
+  "productionReady": false
+}

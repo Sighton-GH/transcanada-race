@@ -100,6 +100,12 @@ The [first-release audit](../tools/geodata/README.md#find-the-next-road-and-stru
 puts the nearest blockers for any chainage window in one report. It does not
 replace a survey or close a geometry gate.
 
+The [CanElevation acquisition plan](../evidence/recovery-20261207/can-elevation-acquisition.json)
+leaves 671.269 km of the Calgary candidate outside its selected footprints.
+Other catalogues may cover part of that distance. At Cypress Bowl, an
+indexed footprint spans the crossing, but the points still do not show
+the pavement beneath the deck.
+
 The municipal crossing check found a separate NRN bridge at Cypress Bowl
 Road near Ottawa-v2 chainage 8,267.8 m. The new LiDAR window has DSM returns
 up to 8.57 m above DTM along the highway centreline there. The lower road

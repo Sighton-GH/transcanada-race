@@ -1,5 +1,16 @@
 # Development checkpoints
 
+## Plan point-cloud acquisition for the Calgary route
+
+- The pinned federal tile index overlaps 407.458 km of the 1,078.727 km
+  route centreline. The plan records source IDs and uncovered intervals
+  without changing the route or marking any pavement verified.
+- The Cypress window downloaded 3.68 MB by range and matched the array
+  from the 258.20 MB local cloud byte-for-byte. The Calgary branch window
+  also loaded by range; neither cloud header establishes its vertical datum.
+- The [source and verification record](../evidence/recovery-20261207/can-elevation-acquisition.json)
+  links the commands, hashes and remaining geography blockers.
+
 ## Read narrow source windows and reproduce the software pause
 
 - `sample_copc_road_window.py` uses the existing laspy reader to query a

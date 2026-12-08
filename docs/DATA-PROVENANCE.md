@@ -103,11 +103,21 @@ Neither the report nor the raw point cloud is redistributed.
 
 The offline [COPC window tool](../tools/geodata/README.md#sample-a-canelevation-copc-window)
 uses the existing BSD-licensed laspy dependency's spatial reader. It
-checks each input file's SHA-256 and reads its own coordinate metadata.
+checks locally stored files by SHA-256 or remote byte ranges by pinned
+object size, strong ETag and per-range SHA-256. Both paths read the file's
+coordinate metadata.
 The catalogue's general datum description does not override a file
 header that lacks a recognized vertical datum. The tool keeps raw Z
 and classification in a separate research format. It does not produce
 a road mesh or package point clouds in the game.
+
+The [CanElevation index ledger](../assets/geodata/canelevation-copc-index.json)
+identifies the licensed GeoPackage snapshot and its NAD83(CSRS98) footprint
+coordinates. The [acquisition planner](../tools/geodata/README.md#locate-canelevation-tiles-along-the-calgary-route)
+uses the compiler's Ottawa-v2 prefix and Calgary branch. Neither the
+index nor its intersection report is used as a road-height source.
+The 2026 provincial Cypress Bowl tender references are research leads only.
+They have no confirmed redistribution licence and supply no game geometry.
 
 ## Rights and required attribution
 

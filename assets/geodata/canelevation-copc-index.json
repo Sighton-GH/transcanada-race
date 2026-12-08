@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "canelevation-copc-tile-index-2026-11-26",
+  "catalogue": "https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947",
+  "resourceId": "bef144fd-2a02-4e93-bff0-4f7ccf5f29f2",
+  "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/Index_LiDARtiles_tuileslidar.gpkg",
+  "etag": "\"e1a3e2377f3142faad70252a7e0b45b6-55\"",
+  "bytes": 460947456,
+  "sha256": "d2228e6eb9d168db44f623297f5611cb29d97ce0df2320e5eaad3a71feddbb41",
+  "dateAcquired": "2026-12-08",
+  "licence": "https://open.canada.ca/en/open-government-licence-canada",
+  "attribution": "Contains information licensed under the Open Government Licence - Canada.",
+  "geometryColumn": "index_lidartiles_tuileslidar.geom",
+  "geometryCRS": "GeoPackage SRS 100000 (GCS_North_American_1983_CSRS98; longitude, latitude)",
+  "scope": "Indexed horizontal footprints only. The file does not identify the cloud's vertical datum or the surfaces observed inside the footprint."
+}

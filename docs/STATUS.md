@@ -30,6 +30,13 @@ reports the next height, turn and seam blockers by source ID and chainage.
 Start with the excerpt-end mismatch and the separate covered-road gap at
 Cypress Bowl; generated terrain resolves neither.
 
+The [CanElevation acquisition plan](../evidence/recovery-20261207/can-elevation-acquisition.json)
+finds indexed point-cloud footprints along 407.458 km of the Calgary
+candidate. It identifies 621 tiles across nine projects and lists where
+to look for other sources. This is footprint overlap, not inspected road
+or collision. The first remote Calgary branch sample has an unverified
+vertical datum. No playable distance changed.
+
 ## Generated world checkpoint
 
 Development commit `1c362c2` stores the two existing meshes in distinct
