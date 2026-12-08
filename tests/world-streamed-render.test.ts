@@ -1,0 +1,210 @@
+import {afterEach,describe,expect,it,vi} from 'vitest';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine';
+import {Scene} from '@babylonjs/core/scene';
+import {Vector3} from '@babylonjs/core/Maths/math.vector';
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
+import type {Mesh} from '@babylonjs/core/Meshes/mesh';
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
+import {buildWorld} from '../src/render/world';
+import type {SurfaceMesh,WorldVisual} from '../src/render/world';
+import {GameRenderer} from '../src/render/renderer';
+import {QUALITY} from '../src/render/quality';
+import {LocalFrame,geodesicDistance} from '../src/world/geodesy';
+import {WorldRoute} from '../src/world/route';
+import type {RouteCoordinate} from '../src/world/route';
+import {TerrainGrid} from '../src/world/terrain';
+
+const engines:NullEngine[]=[];
+afterEach(()=>{for(const engine of engines.splice(0))engine.dispose();});
+
+function context2dStub():CanvasRenderingContext2D{
+ const target:object={
+  createImageData:(width:number,height:number)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+  getImageData:(_x:number,_y:number,width:number,height:number)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+  measureText:()=>({width:0}),
+ };
+ return new Proxy(target,{
+  get:(object,property)=>{
+   if(Reflect.has(object,property))return Reflect.get(object,property);
+   if(property===Symbol.toPrimitive)return undefined;
+   const noop=()=>undefined;Reflect.set(object,property,noop);return noop;
+  },
+  set:(object,property,value)=>{Reflect.set(object,property,value);return true;},
+ }) as unknown as CanvasRenderingContext2D;
+}
+function canvasStub(width=300,height=150):HTMLCanvasElement{
+ const context=context2dStub(),target:object={width,height,style:{},getContext:(type:string)=>type==='2d'?context:null,toDataURL:()=>'',remove:()=>undefined};
+ const canvas=new Proxy(target,{
+  get:(object,property)=>{
+   if(Reflect.has(object,property))return Reflect.get(object,property);
+   if(property===Symbol.toPrimitive)return undefined;
+   const noop=()=>undefined;Reflect.set(object,property,noop);return noop;
+  },
+  set:(object,property,value)=>{Reflect.set(object,property,value);return true;},
+ }) as unknown as HTMLCanvasElement;
+ Reflect.set(context,'canvas',canvas);return canvas;
+}
+function elementStub(tag:string):HTMLElement{
+ const target:object={tagName:tag.toUpperCase(),style:{},width:1,height:1,naturalWidth:1,naturalHeight:1,complete:true,remove:()=>undefined,setAttribute:()=>undefined,appendChild:()=>undefined};
+ return new Proxy(target,{
+  get:(object,property)=>{
+   if(Reflect.has(object,property))return Reflect.get(object,property);
+   if(property===Symbol.toPrimitive)return undefined;
+   const noop=()=>undefined;Reflect.set(object,property,noop);return noop;
+  },
+  set:(object,property,value)=>{Reflect.set(object,property,value);return true;},
+ }) as unknown as HTMLElement;
+}
+function installCanvasStubs(engine:NullEngine):()=>void{
+ engine.createCanvas=(width,height)=>canvasStub(width,height) as unknown as ReturnType<NullEngine['createCanvas']>;
+ const globalScope=globalThis as unknown as {document?:Document},original=globalScope.document;
+ globalScope.document={createElement:(tag:string)=>tag.toLowerCase()==='canvas'?canvasStub():elementStub(tag),createElementNS:(_namespace:string,tag:string)=>tag.toLowerCase()==='canvas'?canvasStub():elementStub(tag)} as unknown as Document;
+ return()=>{if(original===undefined)delete globalScope.document;else globalScope.document=original;};
+}
+function syntheticRoute():WorldRoute{
+ const origin={lat:49.373323,lon:-123.2720333,height:20},frame=new LocalFrame(origin);
+ const coordinates=[0,50,100,150,200].map(x=>frame.toGlobal({x,y:0,z:0}));let chainage=0;
+ const points:RouteCoordinate[]=coordinates.map((point,index)=>{
+  if(index>0)chainage+=geodesicDistance(coordinates[index-1]!,point);
+  return {...point,chainage,width:8,sourceId:'streamed-render-test-fixture'};
+ });
+ return new WorldRoute({schemaVersion:1,id:'streamed-render-test-route',title:'Synthetic streamed render fixture',fullRouteComplete:false,elevationStatus:'synthetic',sourceIds:['streamed-render-test-fixture'],origin,points});
+}
+function syntheticTerrain():TerrainGrid{
+ const positions:number[]=[],columns=21,rows=61;
+ for(let row=0;row<rows;row++)for(let column=0;column<columns;column++)positions.push(-100+column*20,0,-600+row*20);
+ return new TerrainGrid({schemaVersion:1,id:'streamed-render-test-terrain',sourceId:'streamed-render-test-fixture',origin:{lat:49.373323,lon:-123.2720333,height:20},columns,rows,positions,waterLevelLocal:-4,heightDatum:'synthetic',nativeResolutionMetres:20,renderGridSpacingMetres:[20,20]});
+}
+function worldFixture(profile=QUALITY.High):{scene:Scene;world:WorldVisual}{
+ const engine=new NullEngine();engines.push(engine);const scene=new Scene(engine),restoreDocument=installCanvasStubs(engine);
+ let world!:WorldVisual;
+ try{world=buildWorld(scene,syntheticRoute(),syntheticTerrain(),profile);}finally{restoreDocument();}
+ return {scene,world};
+}
+function tileSurface(offsetX:number):{surface:SurfaceMesh;uvs:number[]}{
+ const positions=new Float32Array([offsetX,.25,0,offsetX+12.5,.25,0,offsetX,1.5,14,offsetX+12.5,2.5,14]);
+ const indices=new Uint32Array([0,1,2,1,3,2]);
+ return {surface:{positions,indices},uvs:[offsetX,0,offsetX+12.5,0,offsetX,14,offsetX+12.5,14]};
+}
+function pointKey(positions:ArrayLike<number>,vertex:number):string{
+ return `${positions[vertex*3]},${positions[vertex*3+1]},${positions[vertex*3+2]}`;
+}
+function triangleKeys(positions:ArrayLike<number>,indices:ArrayLike<number>):string[]{
+ const keys:string[]=[];
+ for(let i=0;i<indices.length;i+=3)keys.push([indices[i]!,indices[i+1]!,indices[i+2]!].map(vertex=>pointKey(positions,vertex)).sort().join('|'));
+ return keys.sort();
+}
+function meshTriangleKeys(meshes:Mesh[]):string[]{
+ const keys:string[]=[];
+ for(const mesh of meshes){
+  const positions=mesh.getVerticesData(VertexBuffer.PositionKind)!,indices=mesh.getIndices()!;
+  keys.push(...triangleKeys(positions,indices));
+ }
+ return keys.sort();
+}
+function expectTileUvs(meshes:Mesh[],surface:SurfaceMesh,uvs:readonly number[]){
+ const expected=new Map<string,string>();
+ for(let vertex=0;vertex<surface.positions.length/3;vertex++)expected.set(pointKey(surface.positions,vertex),`${uvs[vertex*2]},${uvs[vertex*2+1]}`);
+ for(const mesh of meshes){
+  const positions=mesh.getVerticesData(VertexBuffer.PositionKind)!,actualUvs=mesh.getVerticesData(VertexBuffer.UVKind)!;
+  for(let vertex=0;vertex<positions.length/3;vertex++)expect(`${actualUvs[vertex*2]},${actualUvs[vertex*2+1]}`).toBe(expected.get(pointKey(positions,vertex)));
+ }
+}
+function installed(scene:Scene,id:string,kind:'road'|'terrain'|'shoulder'):Mesh[]{
+ return scene.meshes.filter(mesh=>mesh.name.startsWith(`streamed-${kind}-${id}-`)) as Mesh[];
+}
+
+describe('G03/G15/G22 streamed surface render installer',()=>{
+ it('disables only the captured legacy road, shoulder and terrain arrays without touching collision data',()=>{
+  const {scene,world}=worldFixture();
+  const legacyRoad=scene.meshes.filter(mesh=>mesh.name.startsWith('source-backed-road-')),legacyShoulders=scene.meshes.filter(mesh=>mesh.name.startsWith('road-shoulders-')),legacyTerrain=scene.meshes.filter(mesh=>mesh.name.startsWith('source-terrain-'));
+  expect(legacyRoad.length).toBeGreaterThan(0);expect(legacyShoulders.length).toBeGreaterThan(0);expect(legacyTerrain.length).toBeGreaterThan(0);
+  const retained=scene.meshes.filter(mesh=>![...legacyRoad,...legacyShoulders,...legacyTerrain].includes(mesh)),retainedEnabled=retained.map(mesh=>mesh.isEnabled());
+  const roadPositions=Array.from(world.road.positions),roadIndices=Array.from(world.road.indices),terrainPositions=Array.from(world.terrain.positions),terrainIndices=Array.from(world.terrain.indices);
+  const tile=tileSurface(300);
+  expect(()=>world.installStreamedSurface('gated','road',tile.surface,tile.uvs)).toThrow(/not enabled/);
+  world.useStreamedSurfaces();
+  for(const mesh of [...legacyRoad,...legacyShoulders,...legacyTerrain])expect(mesh.isEnabled()).toBe(false);
+  expect(retained.map(mesh=>mesh.isEnabled())).toEqual(retainedEnabled);
+  expect(world.roadMeshes).toHaveLength(0);
+  world.useStreamedSurfaces();
+  expect(retained.map(mesh=>mesh.isEnabled())).toEqual(retainedEnabled);
+  expect(Array.from(world.road.positions)).toEqual(roadPositions);expect(Array.from(world.road.indices)).toEqual(roadIndices);
+  expect(Array.from(world.terrain.positions)).toEqual(terrainPositions);expect(Array.from(world.terrain.indices)).toEqual(terrainIndices);
+  world.dispose();
+ });
+
+ it('installs exact typed triangles and UVs under a nonzero root, then removes only the owning tile',()=>{
+  const {scene,world}=worldFixture();
+  world.useStreamedSurfaces();world.root.position.set(120,15,-30);
+  const first=tileSurface(595),second=tileSurface(500);
+  const firstPositions=Array.from(first.surface.positions),firstIndices=Array.from(first.surface.indices),firstUvs=Array.from(first.uvs);
+  const disposeFirst=world.installStreamedSurface('tile-a','road',first.surface,first.uvs);
+  world.installStreamedSurface('tile-b','road',second.surface,second.uvs);
+  const firstMeshes=installed(scene,'tile-a','road'),secondMeshes=installed(scene,'tile-b','road');
+  expect(firstMeshes.length).toBeGreaterThan(1);expect(secondMeshes.length).toBeGreaterThan(0);
+  expect(meshTriangleKeys(firstMeshes)).toEqual(triangleKeys(first.surface.positions,first.surface.indices));
+  expect(meshTriangleKeys(secondMeshes)).toEqual(triangleKeys(second.surface.positions,second.surface.indices));
+  expect(Array.from(first.surface.positions)).toEqual(firstPositions);expect(Array.from(first.surface.indices)).toEqual(firstIndices);expect(Array.from(first.uvs)).toEqual(firstUvs);
+  expectTileUvs(firstMeshes,first.surface,first.uvs);expectTileUvs(secondMeshes,second.surface,second.uvs);
+  for(const mesh of [...firstMeshes,...secondMeshes]){expect(mesh.parent).toBe(world.root);expect(mesh.useVertexColors).toBe(false);expect(mesh.receiveShadows).toBe(true);}
+  const positions=firstMeshes[0]!.getVerticesData(VertexBuffer.PositionKind)!;firstMeshes[0]!.computeWorldMatrix(true);
+  const transformed=Vector3.TransformCoordinates(new Vector3(positions[0]!,positions[1]!,positions[2]!),firstMeshes[0]!.getWorldMatrix());
+  expect(transformed.x).toBeCloseTo(positions[0]!+120);expect(transformed.y).toBeCloseTo(positions[1]!+15);expect(transformed.z).toBeCloseTo(positions[2]!-30);
+  expect(world.roadMeshes).toHaveLength(firstMeshes.length+secondMeshes.length);
+  expect(()=>world.installStreamedSurface('tile-a','road',first.surface,first.uvs)).toThrow(/already installed/);
+  const sharedMaterial=firstMeshes[0]!.material;
+  expect(sharedMaterial).toBe(secondMeshes[0]!.material);
+  disposeFirst();
+  for(const mesh of firstMeshes)expect(scene.meshes).not.toContain(mesh);
+  for(const mesh of secondMeshes){expect(scene.meshes).toContain(mesh);expect(mesh.isEnabled()).toBe(true);}
+  expect(scene.materials).toContain(sharedMaterial);
+  expect(new Set(world.roadMeshes)).toEqual(new Set(secondMeshes));
+  disposeFirst();
+  expect(new Set(world.roadMeshes)).toEqual(new Set(secondMeshes));
+  const reinstall=world.installStreamedSurface('tile-a','road',first.surface,first.uvs);
+  expect(installed(scene,'tile-a','road').length).toBeGreaterThan(0);
+  reinstall();
+  world.dispose();
+  expect(world.roadMeshes).toHaveLength(0);
+ });
+
+ it('follows the shared scanned PBR and Minimum materials without owning them',()=>{
+  const {scene,world}=worldFixture(QUALITY.Minimum);
+  world.useStreamedSurfaces();
+  const tile=tileSurface(700),dispose=world.installStreamedSurface('material-tile','terrain',tile.surface,tile.uvs),meshes=installed(scene,'material-tile','terrain');
+  expect(meshes.length).toBeGreaterThan(0);
+  const minimum=meshes[0]!.material as StandardMaterial;
+  expect(minimum).toBeInstanceOf(StandardMaterial);expect(minimum).not.toBeInstanceOf(PBRMaterial);
+  for(const mesh of meshes)expect(mesh.material).toBe(minimum);
+  world.setQuality(QUALITY.High);
+  const pbr=meshes[0]!.material as PBRMaterial;
+  expect(pbr).toBeInstanceOf(PBRMaterial);
+  for(const mesh of meshes)expect(mesh.material).toBe(pbr);
+  dispose();dispose();
+  expect(scene.materials).toContain(pbr);expect(scene.materials).toContain(minimum);
+  world.setQuality(QUALITY.Minimum);
+  expect(scene.materials).toContain(pbr);expect(scene.materials).toContain(minimum);
+  world.dispose();
+ });
+
+ it('delegates renderer streaming calls without constructing a browser renderer',()=>{
+  const renderer=Object.create(GameRenderer.prototype) as GameRenderer,tile=tileSurface(900),disposeWorld=vi.fn();
+  const world={
+   roadMeshes:[] as Mesh[],
+   useStreamedSurfaces:vi.fn(),
+   installStreamedSurface:vi.fn((_id:string,kind:'road'|'terrain'|'shoulder')=>{
+    if(kind==='road')world.roadMeshes.push({} as Mesh,{} as Mesh);
+    return disposeWorld;
+   }),
+  } as unknown as WorldVisual;
+  Reflect.set(renderer,'world',world);
+  renderer.useStreamedSurfaces();
+  expect(world.useStreamedSurfaces).toHaveBeenCalledOnce();
+  const dispose=renderer.installStreamedSurface('renderer-tile','road',tile.surface,tile.uvs);
+  expect(world.installStreamedSurface).toHaveBeenCalledWith('renderer-tile','road',tile.surface,tile.uvs);
+  dispose();
+  expect(disposeWorld).toHaveBeenCalledOnce();
+ });
+});

@@ -24,7 +24,7 @@ import {createRoadVehicleVisual} from './road-vehicles';
 import {HelicopterVisual} from './helicopter';
 import type {CarVisual} from './car';
 import {buildWorld} from './world';
-import type {WorldVisual} from './world';
+import type {SurfaceMesh,WorldVisual} from './world';
 import {profileFor,AdaptiveQuality} from './quality';
 import {solarDirection} from './solar';
 import {WeatherVisual} from './weather';
@@ -84,6 +84,20 @@ export class GameRenderer {
   if(settings.api!=='webgl2'&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance'});try{await gpu.initAsync();engine=gpu;api='WebGPU';}catch(e){gpu.dispose();throw e;}}else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
   if(!engine){const antialias=settings.quality!=='Minimum';const gl=new Engine(canvas,antialias,{preserveDrawingBuffer:false,stencil:true,powerPreference:'high-performance',antialias,failIfMajorPerformanceCaveat:false},false);if(gl.webGLVersion<2){gl.dispose();throw new Error('WebGL 2 is unavailable. Enable hardware acceleration in a current desktop browser.');}engine=gl;}
   return new GameRenderer(engine,api,reason,canvas,route,terrain,settings,def,onLost);
+ }
+ useStreamedSurfaces(){this.world.useStreamedSurfaces();}
+ installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[]):()=>void{
+  const previousLength=this.world.roadMeshes.length,dispose=this.world.installStreamedSurface(id,kind,surface,uvs);
+  if(kind!=='road')return dispose;
+  const installed=this.world.roadMeshes.slice(previousLength);
+  let active=true;
+  return()=>{
+   if(active){
+    active=false;const renderList=this.shadow?.getShadowMap()?.renderList;
+    if(renderList)for(const mesh of installed)if(renderList.includes(mesh))this.shadow?.removeShadowCaster(mesh);
+   }
+   dispose();
+  };
  }
  setQuality(settings:Settings){this.settings=settings;const profile=profileFor(settings.quality);const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.engine.setHardwareScalingLevel(1/(Math.min(devicePixelRatio||1,1.5)*scale));this.camera.fov=settings.fov*Math.PI/180;this.scene.fogDensity=1/profile.viewDistance*.55;
   this.treesCount=this.world.setQuality(profile);this.weather.setQuality(profile);

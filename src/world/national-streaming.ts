@@ -66,6 +66,7 @@ export interface NationalStreamingOptions {
   maximumCompressedBytes?: number;
   maximumContentBytes?: number;
   retentionMetres?: number;
+  allowDevelopmentPilot?: boolean;
 }
 export interface NationalReadiness {
   ready: boolean;
@@ -186,7 +187,7 @@ export class NationalStreamingCoordinator {
     for (const tile of required) {
       const resident = this.residents.get(tile.id);
       if (resident) {
-        const reasons = nationalCollisionBlockers(this.manifest, tile, resident.data);
+        const reasons = nationalCollisionBlockers(this.manifest, tile, resident.data, this.options.allowDevelopmentPilot === true);
         if (reasons.length) blockers[tile.id] = reasons;
       }
     }
@@ -390,7 +391,7 @@ export class NationalStreamingCoordinator {
       // Load and validate every adjoining seam before committing any new collision.
       const entries: Resident[] = [];
       for (const tile of required) entries.push(await this.load(tile, generation, controller.signal));
-      if (entries.some(entry => nationalCollisionBlockers(this.manifest, entry.descriptor, entry.data).length)) return this.readiness(request);
+      if (entries.some(entry => nationalCollisionBlockers(this.manifest, entry.descriptor, entry.data, this.options.allowDevelopmentPilot === true).length)) return this.readiness(request);
       const staged = await this.stageBatch(entries, generation, controller.signal);
       this.commitBatch(staged, generation, controller.signal);
       this.assertCurrent(generation, controller.signal);

@@ -3,6 +3,7 @@
 import argparse
 import bisect
 import gzip
+import io
 import json
 import math
 from pathlib import Path
@@ -16,6 +17,8 @@ PUBLIC = ROOT / "public"
 DATA = ROOT / "assets/geodata"
 NATIONAL = DATA / "national-packages-ottawa-v2/manifest.json"
 TOWN_INVENTORY = DATA / "national-town-inventory.json"
+OPENING_REPORT = DATA / "horseshoe-build-report.json"
+OPENING_HEIGHTS = DATA / "horseshoe-hrdem-samples.json"
 PILOT_SEAM_M = 32
 FIELDS = ["longitude", "latitude", "canonicalChainageMetres", "groundCGVD2013Metres",
           "groundWGS84EllipsoidalMetres", "roadSurfaceWGS84EllipsoidalMetres"]
@@ -46,6 +49,13 @@ def atomic_write(path, raw):
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
+
+
+def pack(raw):
+    stream = io.BytesIO()
+    with gzip.GzipFile(filename="", mode="wb", compresslevel=6, mtime=0, fileobj=stream) as zipped:
+        zipped.write(raw)
+    return stream.getvalue()
 
 
 def cached(cache, inputs, build):
@@ -179,7 +189,7 @@ def compile_town_inputs(folder, cache, compiler_hash):
             require(sha(raw) == entry["sourceContentSha256"] and len(collection["features"]) == entry["roadCount"],
                     f"Incomplete municipal extraction: {entry['id']}")
             # Carry entire licensed road geometries, not a corridor-clipped network.
-            return gzip.compress(encode(collection), mtime=0)
+            return pack(encode(collection))
 
         packed, _ = cached(cache, [compiler_hash, "municipal-road-input", entry["sourceSha256"]], publish_input)
         digest = sha(packed)
@@ -221,18 +231,23 @@ def pilot_samples(route, national_tile):
     axis = [p["chainage"] for p in points]
     ground = national_tile["samples"]
     ground_axis = [p[2] for p in ground]
+    ground_positions = [p[:2] for p in ground]
     elevations = [(p[3], p[4] - p[3]) for p in ground]
 
     def lerp_route(a, b, fraction):
         return {k: mix(a[k], b[k], fraction) for k in ("lon", "lat", "height")}
 
-    def lerp_ground(a, b, fraction):
-        return (mix(a[0], b[0], fraction), mix(a[1], b[1], fraction))
+    def lerp_row(a, b, fraction):
+        return tuple(mix(x, y, fraction) for x, y in zip(a, b, strict=True))
 
     rows = []
     for s in stations:
         p = interpolation(s, axis, points, lerp_route)
-        terrain_ortho, geoid_offset = interpolation(s, ground_axis, elevations, lerp_ground)
+        # Bind the old excerpt to this national alignment before inheriting its metadata.
+        xy = interpolation(s, ground_axis, ground_positions, lerp_row)
+        require(horizontal_gap_metres((p["lon"], p["lat"]), xy) <= .02,
+                f"Preview route differs from Ottawa-v2 at {s:.3f} m; rebind source intervals")
+        terrain_ortho, geoid_offset = interpolation(s, ground_axis, elevations, lerp_row)
         # Offset converts the datum, not the road surface. The independent HRDEM
         # reconstruction is the only road-height input to this development pilot.
         rows.append([p["lon"], p["lat"], s, terrain_ortho, terrain_ortho + geoid_offset,
@@ -249,10 +264,14 @@ def pilot_sections(tile, start, end):
     return spans
 
 
-def compile_pilot(manifest, source, folder, cache, compiler_hash):
+def compile_pilot(manifest, source_desc, source, folder, cache, compiler_hash):
     world = json.loads((PUBLIC / "world/route-manifest.json").read_bytes())
     route_file, route = verified_public(world["route"])
     terrain_file, terrain = verified_public(world["terrain"])
+    report = json.loads(OPENING_REPORT.read_bytes())
+    require(report["routeSha256"] == world["route"]["sha256"] and report["terrainSha256"] == world["terrain"]["sha256"]
+            and report["hrdemSamplesSha256"] == sha(OPENING_HEIGHTS.read_bytes()),
+            "Preview meshes no longer match their recorded elevation sources")
     require(route["origin"] == terrain["origin"] and not route["fullRouteComplete"], "Invalid pilot frames")
     require(all(p["height"] is not None and math.isfinite(p["height"]) for p in route["points"]),
             "Missing independent excerpt road heights")
@@ -287,7 +306,7 @@ def compile_pilot(manifest, source, folder, cache, compiler_hash):
                           laneEvidence=lane_rows(sections), measuredSourceIds=route["sourceIds"],
                           estimates=["Estimated road widths and reconstructed height profile",
                                      "Legacy preview mesh uses consistent excerpt datum approximation"]))
-        zipped = gzip.compress(raw, compresslevel=6, mtime=0)
+        zipped = pack(raw)
         digest = sha(zipped)
         path = f"tile-{digest}.json.gz"
         atomic_write(folder / path, zipped)
@@ -298,6 +317,8 @@ def compile_pilot(manifest, source, folder, cache, compiler_hash):
     pilot_manifest = dict(common, kind="development-national-world-manifest", publicRuntimeManifest=False,
                           canonicalLengthMetres=length, pilotRouteSha256=world["route"]["sha256"],
                           pilotTerrainSha256=world["terrain"]["sha256"], tileCount=len(descriptors),
+                          pilotOttawaSourceTileSha256=source_desc["contentSha256"],
+                          pilotRoadObservationsSha256=report["hrdemSamplesSha256"],
                           totalPackageBytes=sum(d["bytes"] for d in descriptors), tiles=descriptors,
                           generatedMeshMetres=length, collisionVerifiedMetres=0, continuouslyPlayableMetres=0,
                           attribution=world["attribution"], knownLimitations=world["knownLimitations"])
@@ -320,9 +341,10 @@ def main():
     require(folder != cache and folder not in cache.parents and cache not in folder.parents,
             "Output and cache must be separate directories")
     compiler_hash = sha(b"".join(path.read_bytes() for path in [
-        Path(__file__), Path(__file__).with_name("compile_preview_mesh.mjs"), ROOT / "package-lock.json",
+        Path(__file__), Path(__file__).with_name("compile_preview_mesh.mjs"),
+        Path(__file__).with_name("package_refined_overlays.py"), ROOT / "package-lock.json",
         *(ROOT / "src/world" / name for name in ("route.ts", "geodesy.ts", "road-surface.ts", "ground-surface.ts",
-                                                "terrain.ts", "terrain-surface.ts", "surface-sampler.ts")),
+                                                "terrain.ts", "terrain-surface.ts", "surface-sampler.ts", "bounded-bytes.ts")),
     ]))
     manifest = json.loads(NATIONAL.read_bytes())
     require(manifest["candidateVersion"] == "ottawa-v2" and not manifest["productionReady"]
@@ -338,7 +360,8 @@ def main():
         print(f"Municipal inputs: {compile_town_inputs(towns, cache, compiler_hash)} full official-polygon road collections.")
     pilot = folder / "pilot"
     pilot.mkdir(exist_ok=True)
-    length, count, hit = compile_pilot(manifest, checked_tile(manifest["tiles"][0]), pilot, cache, compiler_hash)
+    first_tile = manifest["tiles"][0]
+    length, count, hit = compile_pilot(manifest, first_tile, checked_tile(first_tile), pilot, cache, compiler_hash)
     print(f"Pilot: {count} tiles, {length:.3f} m generated, mesh cache {'hit' if hit else 'miss'}.")
     print("Collision verification and continuously playable distance require the browser gate.")
 

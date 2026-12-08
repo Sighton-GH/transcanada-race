@@ -57,11 +57,11 @@ export class PhysicsWorld {
   private rolledOverS = 0;
   private disposed = false;
 
-  static async create(roadSurface: SurfaceMesh, terrainSurface: SurfaceMesh | null, vehicleState: VehicleState): Promise<PhysicsWorld> {
+  static async create(roadSurface: SurfaceMesh | null, terrainSurface: SurfaceMesh | null, vehicleState: VehicleState): Promise<PhysicsWorld> {
     initialization ??= RAPIER.init(); await initialization;
     const instance = new PhysicsWorld(vehicleState);
     try {
-      instance.addSurface(roadSurface);
+      if (roadSurface) instance.addSurface(roadSurface);
       if (terrainSurface) instance.addSurface(terrainSurface);
       instance.setVehicle(vehicleState);
       return instance;

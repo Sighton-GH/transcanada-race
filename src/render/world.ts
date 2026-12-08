@@ -22,7 +22,7 @@ import {VegetationSelection,selectVegetationMatrices} from './vegetation-selecti
 import type {VegetationPosition} from './vegetation-selection';
 import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
 export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;}
-export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];useStreamedSurfaces():void;installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[]):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -45,17 +45,25 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const groundSampler=new SurfaceSampler([groundGeometry.surface,roadSurface]);
  // Every original triangle and metre-scaled UV survives. Smaller bounds let
  // the camera cull distant bends instead of submitting the entire highway.
- function spatialSurface(name:string,positions:number[],indices:number[],uvs:number[],material:PBRMaterial|StandardMaterial,colors:number[]=[],surface?:ScannedSurface){
+ const unbindScannedMesh=(mesh:Mesh)=>{for(let i=scannedMeshBindings.length-1;i>=0;i--)if(scannedMeshBindings[i]!.mesh===mesh)scannedMeshBindings.splice(i,1);};
+ function spatialSurface(name:string,positions:number[],indices:number[],uvs:number[],material:PBRMaterial|StandardMaterial,colors:number[]=[],surface?:ScannedSurface,reclaim?:Array<()=>void>){
   return partitionSurface(positions,indices,uvs,colors).map(chunk=>{
    const mesh=new Mesh(name+'-'+chunk.key,scene),data=new VertexData();
-   data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
-   data.applyToMesh(mesh);mesh.parent=root;if(surface)bindScannedMesh(mesh,surface);else mesh.material=material;mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
+   let released=false;
+   reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
+   try{
+    data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
+    data.applyToMesh(mesh);mesh.parent=root;if(surface)bindScannedMesh(mesh,surface);else mesh.material=material;mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
+   }catch(error){
+    if(!reclaim){unbindScannedMesh(mesh);mesh.dispose(false,false);}
+    throw error;
+   }
   });
  }
- const roadMeshes=spatialSurface('source-backed-road',rpos,ridx,ruv,asphalt,[],asphaltSurface);
- spatialSurface('road-shoulders',spos,sidx,groundUvMetres(spos),shoulder,[],shoulderSurface);
+ const initialRoadMeshes=spatialSurface('source-backed-road',rpos,ridx,ruv,asphalt,[],asphaltSurface),roadMeshes=[...initialRoadMeshes];
+ const initialShoulderMeshes=spatialSurface('road-shoulders',spos,sidx,groundUvMetres(spos),shoulder,[],shoulderSurface);
  const {positions:terrainPos,indices:tidx,uvs:tuv,colors}=groundGeometry.terrain;
- spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface);
+ const initialTerrainMeshes=spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface);
  // Essential road markings have the same size and geometry on every quality preset.
  const roadMarkings=buildRoadMarkings(samples);
  spatialSurface('road-marking-provisional-two-way-development-center',roadMarkings.center.positions,roadMarkings.center.indices,roadMarkings.center.uvs,yellow);
@@ -111,12 +119,47 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const cable=MeshBuilder.CreateTube('station-abstract-energy-loop',{path:[new Vector3(.72,1.35,0),new Vector3(1,.9,0),new Vector3(1,.35,0),new Vector3(.76,.3,0),new Vector3(.68,.85,0)],radius:.025,tessellation:8},scene);cable.parent=node;cable.material=stationTrim;
   for(const z of [-1.1,1.1]){const bollard=MeshBuilder.CreateCylinder('energy-bollard',{height:.8,diameter:.12,tessellation:10},scene);bollard.parent=node;bollard.position.set(-.65,.4,z);bollard.material=stationLight;}
  }
+ const removeMeshIdentity=(array:Mesh[],mesh:Mesh)=>{for(let i=array.length-1;i>=0;i--)if(array[i]===mesh)array.splice(i,1);};
+ let streamedSurfacesActive=false;
+ const useStreamedSurfaces=()=>{
+  if(streamedSurfacesActive)return;
+  for(const mesh of [...initialRoadMeshes,...initialShoulderMeshes,...initialTerrainMeshes])mesh.setEnabled(false);
+  for(const mesh of initialRoadMeshes)removeMeshIdentity(roadMeshes,mesh);
+  streamedSurfacesActive=true;
+ };
+ type StreamedSurfaceKind='road'|'terrain'|'shoulder';
+ const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface};
+ const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
+ const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[])=>{
+  if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
+  const key=`${id}:${kind}`;
+  if(streamedInstallations.has(key))throw new Error(`Streamed surface is already installed: ${key}`);
+  if(surface.positions.length%3!==0||surface.indices.length%3!==0||uvs.length!==(surface.positions.length/3)*2)throw new Error(`Streamed surface arrays are inconsistent: ${key}`);
+  const reclaim:Array<()=>void>=[];
+  let installed:Mesh[];
+  try{
+   installed=spatialSurface(`streamed-${kind}-${id}`,Array.from(surface.positions),Array.from(surface.indices),Array.from(uvs),streamedScanned[kind].material,[],streamedScanned[kind],reclaim);
+   for(const mesh of installed)mesh.useVertexColors=false;
+  }catch(error){
+   for(const release of reclaim.splice(0))release();
+   throw error;
+  }
+  let disposed=false;
+  const dispose=()=>{
+   if(disposed)return;disposed=true;streamedInstallations.delete(key);
+   if(kind==='road')for(const mesh of installed)removeMeshIdentity(roadMeshes,mesh);
+   for(const release of reclaim.splice(0))release();
+  };
+  streamedInstallations.set(key,{meshes:installed,dispose});
+  if(kind==='road')roadMeshes.push(...installed);
+  return dispose;
+ };
  let lastWaterFrame=-1;
- return {root,road:roadSurface,terrain:groundGeometry.surface,roadMeshes,water,trees,setQuality,update:(time,wetness,season,focus)=>{
+ return {root,road:roadSurface,terrain:groundGeometry.surface,roadMeshes,water,trees,useStreamedSurfaces,installStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
   if(focus)selectTrees(focus);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);
   const wetSpecular=.12*wetness;asphaltSurface.minimumMaterial.specularColor.setAll(wetSpecular);
   if(season==='winter')ground.albedoColor.set(.85,.88,.9);else if(season==='autumn')ground.albedoColor.set(1,.93,.82);else ground.albedoColor.set(1,1,1);
- },dispose:()=>{root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
+ },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
 }

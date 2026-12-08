@@ -56,7 +56,12 @@ class WorldCompilerTests(unittest.TestCase):
     def test_preview_keeps_road_and_ground_values_separate(self):
         example = {"points": [{"lon": -120, "lat": 53, "height": 52, "chainage": 0},
                               {"lon": -120, "lat": 53.0005, "height": 54, "chainage": 55}]}
-        rows = pilot_samples(example, tile(0, 55, "demo"))
+        route_source = tile(0, 55, "demo")
+        route_source["samples"][-1][1] = 53.0005
+        rows = pilot_samples(example, route_source)
         self.assertEqual([p[2] for p in rows], [0, 32, 55])
         self.assertEqual([p[4] for p in rows], [0, 0, 0])
         self.assertEqual((rows[0][5], rows[-1][5]), (32, 34))
+        route_source["samples"][-1][0] = -119.99
+        with self.assertRaisesRegex(ValueError, "Preview route differs from Ottawa-v2"):
+            pilot_samples(example, route_source)
