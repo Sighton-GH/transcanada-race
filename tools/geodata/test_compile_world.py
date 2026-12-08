@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compile_world import build_worklist, cached, pilot_samples, seam_status, source_window
+from compile_world import build_worklist, cached, junction_evidence, pilot_samples, seam_status, source_window
 
 
 def tile(start, end, source_id, structure="None", road=None):
@@ -65,3 +65,23 @@ class WorldCompilerTests(unittest.TestCase):
         route_source["samples"][-1][0] = -119.99
         with self.assertRaisesRegex(ValueError, "Preview route differs from Ottawa-v2"):
             pilot_samples(example, route_source)
+
+    def test_positional_junctions_cannot_bind_to_a_reordered_town(self):
+        source = {"id": "test-town", "sourceBoundaryId": 4, "sourceSha256": "source-a"}
+        nodes = [{"xy": [0, 0]}, {"xy": [1, 1]}]
+        roads = [{"sourceId": "source-road"}]
+        incidence = {"townId": "test-town", "municipalSourceSha256": "source-a",
+                     "boundarySourceId": 4, "nodes": nodes}
+        binding = {
+            "kind": "offline-nrn-junction-bindings", "townId": "test-town", "sourceCRS": "EPSG:4617",
+            "license": "fixture", "nodeBindings": [{"node": 0, "junctions": [{"nid": "source-position"}]},
+                                                   {"node": 1, "junctions": []}],
+            "blockedPassages": [{"nid": "source-barrier", "sourceRoads": ["source-road"]}],
+        }
+        evidence = junction_evidence(nodes, roads, source, binding, incidence)
+        self.assertEqual(evidence["nodeBindings"][0]["junctions"], [{"nid": "source-position"}])
+        self.assertEqual(evidence["blockedPassages"][0]["sourceRoads"], ["source-road"])
+        with self.assertRaisesRegex(ValueError, "ordered road endpoints"):
+            junction_evidence(nodes[::-1], roads, source, binding, incidence)
+        with self.assertRaisesRegex(ValueError, "missing source roads"):
+            junction_evidence(nodes, [], source, binding, incidence)

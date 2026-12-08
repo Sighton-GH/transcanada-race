@@ -10,13 +10,19 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from build_town_incidence import build as build_source_incidence
 from package_refined_overlays import ROOT, encode, require, sha
 
 
 PUBLIC = ROOT / "public"
 DATA = ROOT / "assets/geodata"
 NATIONAL = DATA / "national-packages-ottawa-v2/manifest.json"
+NATIONAL_ROUTE = DATA / "national-route-candidate-ottawa-v2.json.gz"
 TOWN_INVENTORY = DATA / "national-town-inventory.json"
+BC_BOUNDARIES = DATA / "bc-municipal-boundaries-provenance.json"
+WEST_VANCOUVER = "bc-municipality-121"
+WEST_VANCOUVER_BINDINGS = DATA / "town-junctions-bc-municipality-121-b5a41cde448af1c5.json.gz"
+WEST_VANCOUVER_BOUNDARY_SHA256 = "03958647d2bd6a9e0601c1b7f767bf41f7c5cffa6a7e137ac60babe53d58dea9"
 OPENING_REPORT = DATA / "horseshoe-build-report.json"
 OPENING_HEIGHTS = DATA / "horseshoe-hrdem-samples.json"
 PILOT_SEAM_M = 32
@@ -175,34 +181,126 @@ def compile_national(manifest, folder, cache, compiler_hash):
     return len(results), cache_hits
 
 
-def compile_town_inputs(folder, cache, compiler_hash):
+def read_town_boundaries():
+    provenance = json.loads(BC_BOUNDARIES.read_bytes())
+    raw = (ROOT / provenance["sourcePath"]).read_bytes()
+    require(len(raw) == provenance["sourceBytes"] and sha(raw) == provenance["sourceSha256"],
+            "Changed BC municipal boundary archive")
+    content = gzip.decompress(raw)
+    require(sha(content) == provenance["sourceContentSha256"], "Changed BC municipal boundary content")
+    boundaries = json.loads(content)
+    require(boundaries["crs"]["properties"]["name"] == "urn:ogc:def:crs:EPSG::4617"
+            and provenance["exportCRS"] == "EPSG:4617"
+            and len(boundaries["features"]) == provenance["featureCount"], "Invalid BC municipal boundary snapshot")
+    by_id = {f["properties"]["LGL_ADMIN_AREA_ID"]: f for f in boundaries["features"]}
+    require(len(by_id) == provenance["featureCount"], "Duplicate municipal boundary ID")
+    return provenance, by_id
+
+
+def read_town_binding():
+    raw = WEST_VANCOUVER_BINDINGS.read_bytes()
+    digest = sha(raw)
+    require(digest == "b5a41cde448af1c5825c06e833f9650614c403c11ba193a7b9af398d137c9c88",
+            "Changed West Vancouver official junction binding")
+    binding = json.loads(gzip.decompress(raw))
+    incidence_raw = (ROOT / binding["incidencePath"]).read_bytes()
+    require(sha(incidence_raw) == binding["incidenceSha256"], "Invalid jurisdiction incidence binding")
+    return binding, json.loads(gzip.decompress(incidence_raw)), digest
+
+
+def junction_evidence(nodes, roads, source, binding, incidence):
+    require(binding["kind"] == "offline-nrn-junction-bindings" and binding["sourceCRS"] == "EPSG:4617"
+            and binding["townId"] == incidence["townId"] == source["id"]
+            and incidence["municipalSourceSha256"] == source["sourceSha256"]
+            and incidence["boundarySourceId"] == source["sourceBoundaryId"],
+            "Official junctions do not match this municipal snapshot")
+    # A positional binding must match the full ordered incidence, not just the node count.
+    require(nodes == incidence["nodes"], "Official junctions no longer match ordered road endpoints")
+    require([row["node"] for row in binding["nodeBindings"]] == list(range(len(nodes))),
+            "Invalid positional junction binding")
+    road_ids = {road["sourceId"] for road in roads}
+    require(all(record["sourceRoads"] and set(record["sourceRoads"]) <= road_ids
+                for record in binding["blockedPassages"]), "Blocked passage references missing source roads")
+    return {"sourceCRS": binding["sourceCRS"], "license": binding["license"],
+            "nodeBindings": binding["nodeBindings"], "blockedPassages": binding["blockedPassages"]}
+
+
+def compile_town_inputs(manifest, folder, cache, compiler_hash):
+    from shapely.geometry import shape
+    from shapely.prepared import prep
+
     inventory = json.loads(TOWN_INVENTORY.read_bytes())
-    towns = []
+    provenance, boundaries = read_town_boundaries()
+    route_raw = gzip.decompress(NATIONAL_ROUTE.read_bytes())
+    require(sha(route_raw) == manifest["candidateContentSha256"], "Wrong national route for town incidence")
+    route = json.loads(route_raw)
+    binding, incidence, binding_digest = read_town_binding()
+    towns, cache_hits = [], 0
     for entry in inventory["officialBoundaryExtractions"]:
+        boundary = boundaries.get(entry["sourceBoundaryId"])
+        require(entry["fullSourcePolygonExtraction"] and entry["boundarySource"] == provenance["sourcePath"]
+                and boundary is not None and boundary["properties"]["ADMIN_AREA_NAME"] == entry["officialName"],
+                f"Municipal road collection has no matching official polygon: {entry['id']}")
+        boundary_geometry = boundary["geometry"]
+        boundary_hash = sha(encode(boundary_geometry))
         source = (ROOT / entry["sourcePath"]).read_bytes()
         require(len(source) == entry["sourceBytes"] and sha(source) == entry["sourceSha256"],
                 f"Invalid whole-town source: {entry['id']}")
+        raw = gzip.decompress(source)
+        collection = json.loads(raw)
+        require(sha(raw) == entry["sourceContentSha256"] and len(collection["features"]) == entry["roadCount"]
+                and collection["crs"]["properties"]["name"] == provenance["exportCRS"],
+                f"Invalid municipal extraction or CRS: {entry['id']}")
+        is_bound = entry["id"] == WEST_VANCOUVER
 
-        def publish_input():
-            raw = gzip.decompress(source)
-            collection = json.loads(raw)
-            require(sha(raw) == entry["sourceContentSha256"] and len(collection["features"]) == entry["roadCount"],
-                    f"Incomplete municipal extraction: {entry['id']}")
-            # Carry entire licensed road geometries, not a corridor-clipped network.
-            return pack(encode(collection))
+        def build_town():
+            polygon = shape(boundary_geometry)
+            require(polygon.geom_type in ("Polygon", "MultiPolygon") and polygon.is_valid and not polygon.is_empty,
+                    f"Invalid municipal polygon: {entry['id']}")
+            prepared = prep(polygon)
+            require(all(prepared.intersects(shape(road["geometry"])) for road in collection["features"]),
+                    f"Road collection includes a nonintersecting road: {entry['id']}")
+            nodes, roads = build_source_incidence(collection["features"], route)
+            official = (junction_evidence(nodes, roads, entry, binding, incidence)
+                        if is_bound else None)
+            return pack(encode({
+                "schemaVersion": 1, "kind": "offline-town-topology", "boundaryId": entry["id"],
+                "sourceCRS": provenance["exportCRS"], "boundaryGeometry": boundary_geometry,
+                "roadCollection": collection, "sourceRoads": roads, "nodes": nodes,
+                "officialJunctionEvidence": official, "junctionsVerified": False,
+                "publicAccessVerified": False, "collisionReady": False, "productionReady": False,
+            }))
 
-        packed, _ = cached(cache, [compiler_hash, "municipal-road-input", entry["sourceSha256"]], publish_input)
+        # Only overlapping route sections and the adopted polygon affect this graph.
+        # Source changes for other towns must not invalidate its local topology.
+        source_ids = {feature["properties"]["sourceId"] for feature in collection["features"]}
+        matches = [[i, section["sourceId"], section["reversed"], section["startChainage"], section["endChainage"],
+                    [row[:3] for row in route["points"][section["startVertex"]:section["endVertex"] + 1]]]
+                   for i, section in enumerate(route["sourceSections"]) if section["sourceId"] in source_ids]
+        if is_bound:
+            require(boundary_hash == WEST_VANCOUVER_BOUNDARY_SHA256,
+                    "West Vancouver official junctions must be rebound after its polygon changes")
+        packed, hit = cached(cache, [compiler_hash, "municipal-topology", entry["id"],
+                                     entry["sourceSha256"], boundary_hash, sha(encode(matches)),
+                                     binding_digest if is_bound else None], build_town)
         digest = sha(packed)
-        name = f"roads-{digest}.geojson.gz"
+        name = f"topology-{digest}.json.gz"
         atomic_write(folder / name, packed)
         towns.append({"boundaryId": entry["id"], "officialName": entry["officialName"],
-                      "roadCount": entry["roadCount"], "path": name, "sha256": digest,
+                      "roadCount": entry["roadCount"], "path": name, "sha256": digest, "bytes": len(packed),
+                      "boundarySourceId": entry["sourceBoundaryId"], "boundaryGeometrySha256": boundary_hash,
+                      "sourceSha256": entry["sourceSha256"], "canonicalSourceSectionMatches": len(matches),
+                      "officialJunctionBindingSha256": binding_digest if is_bound else None,
                       "licenceAttribution": entry["attribution"], "source": entry["sourcePath"],
                       "junctionsVerified": False, "publicAccessVerified": False, "continuouslyPlayable": False})
-    atomic_write(folder / "manifest.json", encode({"schemaVersion": 1, "towns": towns,
+        cache_hits += int(hit)
+    atomic_write(folder / "manifest.json", encode({"schemaVersion": 2, "towns": towns,
+                "candidateContentSha256": manifest["candidateContentSha256"],
+                "boundarySource": provenance["sourcePath"], "boundarySourceSha256": provenance["sourceSha256"],
+                "boundarySourceLicense": provenance["license"],
                 "pendingBoundaries": [t["id"] for t in inventory["townCandidates"] if not t.get("boundaryIds")],
                 "productionReady": False, "policy": "Whole official-polygon source roads; access and collisions not verified"}))
-    return len(towns)
+    return len(towns), cache_hits
 
 
 def verified_public(desc):
@@ -343,7 +441,8 @@ def main():
             "Output and cache must be separate directories")
     compiler_hash = sha(b"".join(path.read_bytes() for path in [
         Path(__file__), Path(__file__).with_name("compile_preview_mesh.mjs"),
-        Path(__file__).with_name("package_refined_overlays.py"), ROOT / "package-lock.json",
+        Path(__file__).with_name("package_refined_overlays.py"), Path(__file__).with_name("build_town_incidence.py"),
+        Path(__file__).with_name("requirements.txt"), ROOT / "package-lock.json",
         *(ROOT / "src/world" / name for name in ("route.ts", "geodesy.ts", "road-surface.ts", "ground-surface.ts",
                                                 "terrain.ts", "terrain-surface.ts", "surface-sampler.ts", "bounded-bytes.ts")),
     ]))
@@ -358,7 +457,8 @@ def main():
         print(f"National worklists: {count} tiles, {hits} cache hits, 0 m generated or verified for driving.")
         towns = folder / "towns"
         towns.mkdir(exist_ok=True)
-        print(f"Municipal inputs: {compile_town_inputs(towns, cache, compiler_hash)} full official-polygon road collections.")
+        count, hits = compile_town_inputs(manifest, towns, cache, compiler_hash)
+        print(f"Municipal topology: {count} whole official-polygon road collections, {hits} cache hits.")
     pilot = folder / "pilot"
     pilot.mkdir(exist_ok=True)
     first_tile = manifest["tiles"][0]
