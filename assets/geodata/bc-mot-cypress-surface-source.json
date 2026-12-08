@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "acquiredUTC": "2026-12-08T23:50:36Z",
+  "catalogue": "https://catalogue.data.gov.bc.ca/api/3/action/package_show?id=3a77f19f-2f49-416c-ad32-75e8d06e6c5a",
+  "catalogueModified": "2026-11-27T14:01:19.827731",
+  "licence": "Open Government Licence - British Columbia",
+  "licenceURL": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+  "attribution": "Contains information licensed under the Open Government Licence - British Columbia.",
+  "selection": "All Highway 1 surface events returned for anchors 3342198, 3342201 and 3365317; 3365317 is on the opposite carriageway.",
+  "idQuery": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/339/query?where=HIGHWAY_NUMBER+%3D+%271%27+AND+CHRIS_ANCHOR_SECTION_ID+IN+%283342198%2C3342201%2C3365317%29&returnIdsOnly=true&f=json",
+  "featureQuery": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/339/query?objectIds=28647589%2C28647680%2C28647686%2C28647687%2C28647702%2C28647707%2C28647717%2C28647718%2C28647719&outFields=OBJECTID%2CCHRIS_ROAD_SURFACE_TYPE_ID%2CCHRIS_ANCHOR_SECTION_ID%2CSURFACE_TYPE%2CHIGHWAY_NUMBER%2CSTART_EVENT_LOCATION%2CEND_EVENT_LOCATION%2CYEAR_PAVED&returnGeometry=true&returnM=true&returnZ=false&outSR=3005&orderByFields=OBJECTID&f=json",
+  "objectIds": [28647589, 28647680, 28647686, 28647687, 28647702, 28647707, 28647717, 28647718, 28647719],
+  "spatialReference": "EPSG:3005",
+  "archive": "bc-mot-cypress-surface-1972b0cd62bbfad3.json.gz",
+  "sha256": "009c7deb92e67d722791b93467895bf974c3b1b3f66077e603aff6ed201cb57d",
+  "bytes": 2487,
+  "contentSha256": "1972b0cd62bbfad3c3497ba6e45615a295f73e2015fe3fced208f35050ec80fd",
+  "contentBytes": 9333
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G24"],
+  "kind": "offline-bc-road-event-audit-observation",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "inventoryManifestSha256": "2861b32abd46a15790b546801c05138e1b20b8fd9af02f11af7bab0e12440f77",
+  "surfaceManifestSha256": "905c177971d20e2a1e5aee20476b686063110edea98cfd212681e24fee7defb7",
+  "surfaceArchiveSha256": "009c7deb92e67d722791b93467895bf974c3b1b3f66077e603aff6ed201cb57d",
+  "command": "python3 tools/geodata/audit_bc_road_events.py --from-m 7776 --to-m 8280",
+  "reportSha256": "b4ee896c076e52b3f57b2fa64244bac3c61d559b9d550d66fc57a91a2a83b7ae",
+  "repeatReportSha256": "b4ee896c076e52b3f57b2fa64244bac3c61d559b9d550d66fc57a91a2a83b7ae",
+  "intervalMetres": [7776, 8280],
+  "maximumStationSpacingMetres": 4,
+  "matches": 136,
+  "eastboundRoadFeatureId": 21424,
+  "westboundRoadFeatureId": 21118,
+  "maximumEastboundLineOffsetMetres": 0.11602970934642245,
+  "minimumWestMinusEastLineOffsetMetres": 13.68130194094797,
+  "matchedRecords": [
+    {"anchorId": 3342198, "profileId": 17051922, "laneCount": 2, "divided": "Yes", "surfaceObjectId": 28647718, "material": "Hot Mix", "stations": 37},
+    {"anchorId": 3342201, "profileId": 17051923, "laneCount": 2, "divided": "Yes", "surfaceObjectId": 28647719, "material": "Hot Mix", "stations": 99}
+  ],
+  "excludedWestboundSurfaceObjectIds": [28647589],
+  "unassignedProfileObjectIds": [17820035, 17820037, 17820038],
+  "limitations": "The offsets compare map lines, not survey accuracy. The two selected records share a resurfacing event ID, not a single anchor. Neither the inventory year nor the line geometry establishes current pavement condition, width, height, shoulder geometry, clearance, legal turns or continuous coverage.",
+  "roadSurfaceVerified": false,
+  "collisionReady": false,
+  "productionReady": false,
+  "newPlayableMetres": 0
+}

@@ -75,6 +75,12 @@ The [second Calgary LiDAR window](../evidence/recovery-20261207/calgary-second-s
 contains no centre-band ground returns in either contact bin. Shared
 endpoints do not resolve grade, turn permission or pavement height.
 
+The [Cypress inventory audit](../evidence/recovery-20261207/cypress-lane-surface-inventory.json)
+matches 136 stations, from 7,776 to 8,280 m, to two eastbound lanes and
+hot-mix asphalt in historical BC records. It rejects the nearby westbound
+record. The pavement edges, shoulder heights and the surface under the
+bridge remain unverified. No playable road was added.
+
 The [provincial LiDAR scan](../evidence/recovery-20261207/lidarbc-gap-scan.json)
 found another 101.950 km of indexed centreline in the federal gaps it checked.
 Of those checked gaps, 461.547 km still have no footprint in either index.

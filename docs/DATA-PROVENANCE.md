@@ -4,6 +4,20 @@
 
 No Google Maps, Google Earth, Street View, commercial game assets, paid APIs or runtime government-service proxy is used. Geographic downloads are offline preprocessing inputs. The browser uses checked, same-origin immutable packages.
 
+### Cypress Bowl road inventory
+
+The [Surface Type snapshot](../assets/geodata/bc-mot-cypress-surface-source.json)
+pins all nine Highway 1 events returned for the three selected provincial
+anchors. It preserves BC Albers coordinates and the inventory's local
+kilometre measures, which are not elevations. The
+[lane and material audit](../evidence/recovery-20261207/cypress-lane-surface-inventory.json)
+matches samples against the pinned provincial carriageway, lane and surface
+records without changing Ottawa-v2. Historical material records are not
+pavement edge, grade or clearance measurements.
+
+Contains information licensed under the
+[Open Government Licence - British Columbia](https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61).
+
 ### LidarBC gap scan
 
 The [gap scan](../evidence/recovery-20261207/lidarbc-gap-scan.json) uses

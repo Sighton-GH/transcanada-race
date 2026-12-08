@@ -26,6 +26,12 @@ passed all 106 geodata tests. Repeat runs returned byte-identical endpoint
 and junction records. These are offline horizontal source checks, not
 collision or permitted-turn evidence.
 
+The [Cypress lane and surface check](../evidence/recovery-20261207/cypress-lane-surface-inventory.json)
+matches 136 stations to pinned eastbound inventory records and gives a
+byte-identical report on repeat. It needs no live service. Lane count and
+historical material are separate from missing road elevations and do not
+add generated or verified collision geometry.
+
 The [excerpt stop regression](../evidence/recovery-20261207/excerpt-stop-296fa19.json)
 passed on clean `296fa19` without changing the coverage or boarding rules.
 The standard browser suite still failed on both renderers: two GTX startup

@@ -169,6 +169,12 @@ vertical datum prevents an absolute comparison with the 2025 cloud.
 The covered floor and clearance still need independently located
 pavement and structure measurements.
 
+The [provincial inventory check](../evidence/recovery-20261207/cypress-lane-surface-inventory.json)
+finds two eastbound lanes and hot-mix asphalt at the sampled stations.
+This records lane count and historical material, not the current pavement
+width, surface heights or clearance. The bridge and excerpt-join height
+blockers remain open.
+
 The [join audit](../evidence/recovery-20261207/cypress-join-audit.json)
 finds that the old profile deviates from the original ground samples
 near its endpoint, not just from the newer survey returns. Use the

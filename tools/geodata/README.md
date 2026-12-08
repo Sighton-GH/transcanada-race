@@ -293,6 +293,32 @@ heights or legal turns. The query is for the highway excerpt, not a town boundar
 Contains information licensed under the
 [Open Government Licence - British Columbia](https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61).
 
+### Check Cypress Bowl lane counts and road material (G02, G03, G19, G24)
+
+With the pinned Python packages installed, run this from the repository root.
+It uses the checked-in Ottawa-v2, Highway Profile, Road Features Inventory and
+[Surface Type snapshots](../../assets/geodata/bc-mot-cypress-surface-source.json)
+without making network requests.
+
+```bash
+mkdir -p artifacts/temp
+python3 tools/geodata/audit_bc_road_events.py --from-m 7776 --to-m 8280 \
+  > artifacts/temp/cypress-lane-surface-inventory.json
+```
+
+The pinned window produces 136 `inventory-match` stations. Each gives the
+distance from Horseshoe Bay, the federal road ID, the provincial lane record
+and the surface record. The audit checks the records against the eastbound
+line and matches the two inventories by the same anchor. An anchor is a
+locally measured section; its kilometre values restart on other sections.
+These values are not heights or game distances. A westbound record cannot
+fill a gap, and ambiguous records stay unassigned.
+
+Use this to choose the lane layout and material to investigate, not to
+derive pavement edges or collision. The check samples stations; it does
+not certify the road between them or the covered surface at Cypress Bowl.
+See the [repeat result](../../evidence/recovery-20261207/cypress-lane-surface-inventory.json).
+
 ### National source pipeline
 
 Install the pinned Python preprocessing requirements with `python -m pip install -r tools/geodata/requirements.txt`.
