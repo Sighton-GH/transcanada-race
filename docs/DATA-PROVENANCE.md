@@ -54,6 +54,11 @@ Contains information licensed under the [Open Government Licence – Metro Vanco
   links `BLKPASSAGE` rows by the source road identifier. Both layers use
   EPSG:4617 and come from the same pinned GeoPackage as the road lines.
   Neither match certifies a permitted turn, public access or road height.
+- The [first-release crossing scan](../evidence/recovery-20261207/calgary-provincial-crossings.json)
+  compares the candidate road line with separately tagged structure lines
+  from the pinned BC 14 and Alberta 17 GeoPackages. It keeps each source
+  row ID and estimates chainage on the original source line. The scan uses
+  no structure or road elevations.
 
 ### Terrain and road heights
 

@@ -229,7 +229,7 @@ def build_release_inputs(provenance, route, database):
     return approach, town
 
 
-def compile_calgary(base, national, output, cache, database, compiler_hash, *, cached, atomic_write, pack):
+def compile_calgary(base, national, output, cache, database, compiler_hash, *, cached, atomic_write, pack, bc_database=None):
     provenance_bytes = PROVENANCE.read_bytes()
     provenance = json.loads(provenance_bytes)
     require(provenance["schemaVersion"] == 1, "Unknown Calgary source version")
@@ -286,5 +286,12 @@ def compile_calgary(base, national, output, cache, database, compiler_hash, *, c
               "roadApproachOnly": True, "fictionalBoardingImplemented": False,
               "generatedMeshMetres": 0, "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
               "productionReady": False}
+    if bc_database is not None:
+        from compile_release_crossings import compile_release_crossings
+
+        result["structureCrossings"] = compile_release_crossings(
+            json.loads(route_raw), base["candidateContentSha256"], approach, approach_input["sha256"], bc_database,
+            database, provenance["roads"], output, cache, cached=cached, atomic_write=atomic_write,
+        )
     atomic_write(output / "manifest.json", encode(result))
     return result, hit

@@ -69,6 +69,32 @@ def terrain_status(folder, release):
     return result
 
 
+def release_crossings(folder, release, start, end):
+    ref = release.get("structureCrossings")
+    if ref is None:
+        return [], {"status": "not-scanned-at-provincial-level"}
+    name = f"crossings-{ref['sha256']}.json"
+    require(ref["path"] == name, "Invalid provincial structure scan address")
+    scan = read_checked(folder, name, ref["sha256"], ref["bytes"])
+    require(scan["schemaVersion"] == 1 and scan["kind"] == "offline-first-release-structure-crossings"
+            and scan["productionReady"] is False and scan["candidateContentSha256"] == release["candidateContentSha256"]
+            and scan["approachSha256"] == release["approach"]["sha256"]
+            and scan["highwayEndChainageMetres"] == release["highwayEndChainageMetres"]
+            and scan["sourceLengthMetres"] == release["sourceLengthMetres"]
+            and scan["pointContacts"] == ref["pointContacts"] == len(scan["blockers"]), "Mismatched provincial structure scan")
+    require(all(row["code"] == "structure-crossing-height-unverified"
+                and isinstance(row["structureSourceId"], str) and row["structureSourceId"]
+                and finite(row["startChainage"])
+                and 0 <= row["startChainage"] == row["endChainage"] <= release["sourceLengthMetres"]
+                for row in scan["blockers"]), "Invalid provincial point contact")
+    rows = list(select_blockers(scan["blockers"], 0, release["sourceLengthMetres"], start, end))
+    return rows, {"status": "offline-point-contacts", "sha256": ref["sha256"], "pointContactsInWindow": len(rows)}
+
+
+def contact_key(row):
+    return row["structureSourceId"], row["startChainage"], row["endChainage"]
+
+
 def audit(build, start=0, end=None, limit=5):
     folder = build / "first-release"
     raw = (folder / "manifest.json").read_bytes()
@@ -108,6 +134,14 @@ def audit(build, start=0, end=None, limit=5):
                 "Mismatched Calgary approach")
         candidates.extend(select_blockers(approach["blockers"], branch, finish, start, end))
 
+    contacts, structure_scan = release_crossings(folder, release, start, end)
+    if contacts:
+        # Prefer the provincial scan's owner at the Calgary branch. Keep legacy contacts that did not match.
+        matches = {contact_key(row) for row in contacts}
+        candidates = [row for row in candidates if row["code"] != "structure-crossing-height-unverified"
+                      or contact_key(row) not in matches]
+        candidates.extend(contacts)
+
     groups = defaultdict(lambda: {"records": 0, "nearest": []})
     seen = set()
     for row in sorted(candidates, key=lambda row: (row["startChainage"], row["endChainage"], row["code"], row["sourceId"])):
@@ -124,6 +158,7 @@ def audit(build, start=0, end=None, limit=5):
         "sourceManifestSha256": sha(raw), "candidateContentSha256": release["candidateContentSha256"],
         "startChainage": start, "endChainage": end, "sourceLengthMetres": finish, "uniqueBlockerRecords": len(seen),
         "blockers": dict(sorted(groups.items())), "terrain": terrain_status(folder, release),
+        "structureCrossings": structure_scan,
         "limitations": "Records, not unique roads or distance verified. Terrain status lists offline artifacts only. "
                        "No inference about playable distance or missing evidence outside the recorded worklists.",
     }

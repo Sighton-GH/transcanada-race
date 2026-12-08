@@ -99,6 +99,35 @@ or model a real airport interior, airfield or boarding procedure. The
 fictional boarding scene remains to be built. Ottawa-v2 and the later PEI
 coverage are unchanged.
 
+### Scan structures between towns
+
+To check the first-release highway and Calgary approach against both
+provincial road layers, add the English BC 14 GeoPackage to the Calgary
+compile. Use the BC NRN ZIP identified in
+[the source ledger](../../assets/geodata/national-source-report.json).
+Verify its archive SHA-256 and extract `NRN_BC_14_0_GPKG_en.gpkg`; the
+compiler verifies the extracted database hash. Use your actual paths if
+the extracted files are not in `Downloads`.
+
+```bash
+python3 tools/geodata/compile_world.py \
+  --output artifacts/temp/world-build-calgary-crossings \
+  --cache artifacts/temp/world-compiler-cache \
+  --alberta-nrn "$HOME/Downloads/NRN_AB_17_0_GPKG_en.gpkg" \
+  --bc-nrn "$HOME/Downloads/NRN_BC_14_0_GPKG_en.gpkg" \
+  --terrain-plan
+python3 tools/geodata/audit_first_release.py --build artifacts/temp/world-build-calgary-crossings
+```
+
+The compiler prints `Calgary structure scan:` and records the filename and
+SHA-256 under `structureCrossings` in `first-release/manifest.json`. The
+audit lists matching contacts by source record and distance from Horseshoe
+Bay, including on the Calgary approach. The [first repeat build](../../evidence/recovery-20261207/calgary-provincial-crossings.json)
+found 138 contacts, 51 not in the municipal-only scan. These are map-line
+intersections, not confirmed physical crossings. The scan does not measure
+road height or clearance, and does not detect coincident lines, nearby
+nonintersecting lines, or structures absent from the road archives.
+
 ### Find the next road and structure blockers
 
 After compiling with `--alberta-nrn`, run the audit on that output

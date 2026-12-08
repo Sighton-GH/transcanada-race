@@ -30,6 +30,11 @@ The [Calgary junction build](../evidence/recovery-20261207/calgary-town-junction
 passed 94 geodata tests and produced identical offline outputs with and
 without a warm cache. It adds source evidence, not drivable roads.
 
+The [BC and Alberta crossing build](../evidence/recovery-20261207/calgary-provincial-crossings.json)
+passed 97 geodata tests and produced byte-identical outputs on repeat. The
+audit preserves the Cypress height blockers and identifies nine contacts on
+the Calgary approach. The runtime assets are unchanged.
+
 ## Two-tile streaming pilot
 
 [Clean `1b71830`](../evidence/recovery-20261207/stream-surfaces-1b71830.json)

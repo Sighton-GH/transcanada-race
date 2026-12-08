@@ -48,6 +48,11 @@ The national recovery branch `dev/national-recovery-2026-12-07` restored exclude
 | TCR-020 | P1 | OPEN | Renderer frame lifecycle and timing measurements require corrected-build verification | D18, G01, G15, G16 |
 | TCR-021 | P1 | OPEN | Physical NVIDIA Chromium fails to complete production warmup | D01, G01, G16 |
 
+The [BC and Alberta structure scan](../evidence/recovery-20261207/calgary-provincial-crossings.json)
+adds 51 survey leads for TCR-003. It does not establish which surface is
+higher, the height of either surface, or whether a turn is allowed. Pending
+evidence still blocks collision at Cypress Bowl and along the Calgary route.
+
 ## TCR-001 — Full continuous production world is unavailable
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.

@@ -36,6 +36,12 @@ reports the next height, turn and seam blockers by source ID and chainage.
 Start with the excerpt-end mismatch and the separate covered-road gap at
 Cypress Bowl; generated terrain resolves neither.
 
+The [provincial crossing scan](../evidence/recovery-20261207/calgary-provincial-crossings.json)
+finds 138 unverified point contacts across the first-release route, including
+nine on the Calgary connector. That is 51 more than the municipal scan
+found. The approach, checkpoints, terrain plan and playable excerpt are
+unchanged.
+
 The [CanElevation acquisition plan](../evidence/recovery-20261207/can-elevation-acquisition.json)
 finds indexed point-cloud footprints along 407.458 km of the Calgary
 candidate. It identifies 621 tiles across nine projects and lists where

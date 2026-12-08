@@ -34,7 +34,7 @@ def point_contacts(geometry):
             yield from point_contacts(item)
 
 
-def crossing_blockers(route, structures):
+def crossing_blockers(route, structures, *, exclude_shared_structure_id=True):
     """Locate point intersections on original EPSG:4617 chords, not road joins.
 
     Interpolate the existing geodesic chainage between the bracketing source
@@ -75,7 +75,8 @@ def crossing_blockers(route, structures):
                     a, b = points[index][2], points[index + 1][2]
                     station = a + (b - a) * fraction
                 if any(s["sourceId"] == source_id or
-                       (structure_id not in (None, "None", "Unknown", "") and s.get("structureId") == structure_id)
+                       (exclude_shared_structure_id and structure_id not in (None, "None", "Unknown", "")
+                        and s.get("structureId") == structure_id)
                        for s in neighbours):
                     continue  # Existing canonical structure, not a separate crossing.
                 results[source_id, station] = {

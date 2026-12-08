@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22"],
+  "scope": "Offline structure contact scan along the Horseshoe Bay to Calgary source candidate, not structure or collision acceptance.",
+  "baseSourceSha": "f78f48021d0674250f0ca9fc3056ea1aa944c41e",
+  "testedSourceSha256": {
+    "tools/geodata/audit_first_release.py": "1349bcd53ac17e372f75ae6ad4fc4f0406c9a4551d2b6bafcc6e19a4c8ac9e9c",
+    "tools/geodata/compile_calgary.py": "984e0a7a418b24d8b4de9bff4ed5eee7729838e5cb4ea10f14d3df9a381d38d7",
+    "tools/geodata/compile_release_crossings.py": "ef1188b79db20c07998b203ab32fbd8952d82cf2c9edc951bf3622e09be0b499",
+    "tools/geodata/compile_world.py": "04dfd08935f5e084e9c3018c9e251bc6826545e0df6f2a6c48e2bcfd279abc9b",
+    "tools/geodata/structure_crossings.py": "4550240a6ac12c3441f69a5ec7528be00ff6f3142c7951f50fc99bc0717d067f",
+    "tools/geodata/test_audit_first_release.py": "1181345a9f78506c9eeecff548bb6b6282d8b895b7f166b54fb2b10b4cc3a013",
+    "tools/geodata/test_compile_release_crossings.py": "121749bfd570f1a1dcb38d5d0e5cb4aed2c4f593df841986638e1915501643ea"
+  },
+  "sourceManifestSha256": "c904da83974c01d96a67c3a6e009764df24b1492216b16f232fc58076d1661e1",
+  "structureScanSha256": "5de9ea013757f998662e9ac84837eaa4ecb857db827ed2f2b8a4de457ace7f15",
+  "sourceLengthMetres": 1078727.2665299037,
+  "sourceLinesScanned": {"bcNrn14": 4998, "albertaNrn17": 7642},
+  "unverifiedPointContacts": 138,
+  "existingMunicipalPointContactsRetained": 87,
+  "additionalPointContacts": 51,
+  "additionalPointContactsByRouteSection": {"bcHighway": 10, "albertaHighway": 32, "calgaryApproach": 9},
+  "cypressContactChainageMetres": 8267.833086314697,
+  "firstCalgaryApproachContactChainageMetres": 1068682.8353184166,
+  "geodataTestsPassed": 97,
+  "recursiveComparisonExit": 0,
+  "artifactsSha256": {
+    "audit.json": "bd1e3e8fbac7a44fc63ce7d2955ce3c3b8a1f069125db74fd2189f44d6a43ba2",
+    "audit-cypress.json": "d6c37decfea53f4c93993fc30d258c5a7d231e9b30cc9a54d1d8e5f1f725858a",
+    "audit-calgary.json": "0a694c3d3545cc78e32eae916d83aea0b65f60625dacce584dfea448aec15e63",
+    "geodata.log": "a92a4898e97ba0b7890a865abe6c3843d553c5a56bcc5767f8ad0dae1315ddc8"
+  },
+  "localArtifacts": "artifacts/temp/recovery/calgary-crossings.Htug1Uft/",
+  "previousEnvironmentFailure": "artifacts/temp/recovery/calgary-crossings.thrjuTe0/geodata.log",
+  "instructions": "tools/geodata/README.md#scan-structures-between-towns",
+  "approachCheckpointTerrainPlanAndPilotBytesUnchanged": true,
+  "additionalGeneratedRoadMetres": 0,
+  "additionalCollisionVerifiedMetres": 0,
+  "additionalContinuouslyPlayableMetres": 0,
+  "productionReady": false,
+  "limitations": "Point contacts are not unique physical structures, vertical order, clearances or permitted connections. Coincident lines, near misses and unrecorded structures are outside the scan."
+}

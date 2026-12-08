@@ -449,6 +449,7 @@ def main():
     parser.add_argument("--cache", type=Path, required=True, help="Shared content-addressed cache outside public/")
     parser.add_argument("--pilot-only", action="store_true", help="Skip Ottawa-v2 worklists and full town inputs")
     parser.add_argument("--alberta-nrn", type=Path, help="Add Calgary source inputs from the pinned English NRN AB 17 GeoPackage")
+    parser.add_argument("--bc-nrn", type=Path, help="Scan BC and Alberta structure crossings along the Calgary trip")
     parser.add_argument("--cypress-window", type=Path, help="Add offline Cypress road research from the pinned projected LiDAR window")
     parser.add_argument("--terrain-plan", action="store_true", help="List native MRDEM blocks for first-release scenery")
     parser.add_argument("--terrain-block-cache", type=Path, help="Build offline scenery meshes from the acquired MRDEM block cache")
@@ -457,6 +458,8 @@ def main():
     terrain_requested = args.terrain_plan or args.terrain_block_cache is not None
     if args.pilot_only and (args.alberta_nrn or args.cypress_window):
         parser.error("--alberta-nrn and --cypress-window need the Ottawa-v2 inputs; omit --pilot-only")
+    if args.bc_nrn and not args.alberta_nrn:
+        parser.error("--bc-nrn requires --alberta-nrn")
     if terrain_requested and (args.pilot_only or not args.alberta_nrn):
         parser.error("First-release terrain needs --alberta-nrn; omit --pilot-only")
     if bool(args.cypress_window or args.terrain_block_cache) != bool(args.geoid):
@@ -530,11 +533,13 @@ def main():
                 sha(encode([compiler_hash, *(sha(Path(__file__).with_name(name).read_bytes()) for name in (
                     "compile_calgary.py", "bind_town_junctions.py", "route_inputs.py",
                 ))])),
-                cached=cached, atomic_write=atomic_write, pack=pack,
+                cached=cached, atomic_write=atomic_write, pack=pack, bc_database=args.bc_nrn,
             )
             print(f"Calgary source: {result['approach']['sourceSections']} approach sections, "
                   f"{result['town']['roadCount']} city roads, {len(result['checkpoints'])} scheduled checkpoints, "
                   f"cache {'hit' if hit else 'miss'}; no new drivable meshes.")
+            if args.bc_nrn:
+                print(f"Calgary structure scan: {result['structureCrossings']['pointContacts']} first-release point contacts; no heights verified.")
             if terrain_requested:
                 from compile_terrain import compile_terrain
 
