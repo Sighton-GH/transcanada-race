@@ -1,0 +1,21 @@
+readback log BJS - [21:05:39]: Babylon.js v9.38.1 - WebGL2 - Parallel shader compilation
+readback {
+  ready: true,
+  exp: {
+    n: 40,
+    f: 2,
+    read: { ms: 58.299999952316284, pixel: [Array], err: 0 }
+  },
+  alert: undefined
+}
+flag log BJS - [21:05:44]: Babylon.js v9.38.1 - WebGL2 - Parallel shader compilation
+flag error Error: WebGL rendering completion timed out.
+    at j3 (http://127.0.0.1:4188/assets/index-kAqibneE.js:67:296981)
+    at async http://127.0.0.1:4188/assets/index-kAqibneE.js:67:310
+flag { ready: false, exp: { n: 2429, f: 1 }, alert: undefined }
+readbackbefore log BJS - [21:06:05]: Babylon.js v9.38.1 - WebGL2 - Parallel shader compilation
+readbackbefore {
+  ready: true,
+  exp: { n: 12, read: { ms: 25, pixel: [Array], err: 0 }, f: 2 },
+  alert: undefined
+}

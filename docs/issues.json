@@ -568,7 +568,7 @@
       "reproduction": "On the GTX 745 host, build 8451d116b494670380fac331b9bc42816340a442; run DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4187 npx playwright test --project=chromium.",
       "expected": "The actual menu becomes ready and driving, photo, replay and save tests run without an error.",
       "actual": "All three tests timed out waiting for diagnostics before menu readiness. A separate physical-GPU reproduction reached 159 draw calls, then polled an unsignaled warmup fence until the 10 s error. A separately instrumented run did reach the menu; success is not reliable.",
-      "nextAction": "Repair and verify paused warmup on the physical device without accepting an unsignaled fence or weakening driving assertions. Repeat all cases including cold boot.",
+      "nextAction": "Carry the repaired paused completion path into a frozen release candidate and repeat cold physical-device browser tests and long-session performance checks.",
       "rootCauseHypothesis": "The command stream does not consistently make progress after asynchronous ANGLE submission during paused preparation. The failing fence was directly observed; the underlying driver cause is not established.",
       "evidence": [
         "evidence/recovery-20261207/before.json",
@@ -576,7 +576,18 @@
         "evidence/recovery-20261207/fence-timeout.log"
       ],
       "ownerWaiver": null,
-      "closureChecks": []
+      "closureChecks": [],
+      "observations": [
+        {
+          "observedAt": "2026-12-08T05:20:43.610Z",
+          "sourceSha": "a64ea4f384f328cac643d60d02f9801d48cb51d9",
+          "sourceWorktreeClean": true,
+          "buildHash": "bbb04f2778db0cda39e293f56a407ffe9f7a3ac21effd37b434721f199eb14f1",
+          "actual": "All three physical-device Chromium scenarios passed, including real fence completion, drive, replay, photo and reload on the excerpt.",
+          "interpretation": "Independent second build after 8d00fa5. Development verification; not acceptance on a frozen release candidate.",
+          "evidence": "evidence/recovery-20261207/after-a64ea4f.json"
+        }
+      ]
     }
   ]
 }

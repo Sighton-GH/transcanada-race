@@ -1,0 +1,11 @@
+{
+  "scope": "Offline candidate proposals only; no verified road heights, collision or playable coverage added.",
+  "manifestSha256": "48e1af13eff515cecbcbc74391bd4e83a88f9d64e1e30cfafcdddd50338a1098",
+  "packages": 234,
+  "samplesIncludingSeams": 521166,
+  "unchangedSeams": 233,
+  "missingProposals": 1077,
+  "maximumInterpolationDifferenceMetres": 4.547473508864641e-13,
+  "verifiedRoadSamples": 0,
+  "productionReady": false
+}

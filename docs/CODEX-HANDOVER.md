@@ -2,6 +2,26 @@
 
 This is a development branch, not a release candidate. Start with `AGENTS.md`, the complete v3 prompt pack, `STATUS.md`, `KNOWN-ISSUES.md` and `AUDIT-EVIDENCE-PROTOCOL.md` before editing. Use `ACTIVE-WORK.md` for file ownership and `DEVELOPMENT-LOG.md` for executed checkpoints.
 
+## Resume after the hardware repair
+
+Use `a64ea4f` or a later reviewed descendant on the development branch. The
+28 streaming lifecycle tests at `704dfa8` cover batch staging, rollback,
+async cleanup and abort-listener reentrancy with synthetic packages. The
+[physical browser retest](../evidence/recovery-20261207/after-a64ea4f.json) on
+`a64ea4f` passed all three scenarios for the 7,913.866 m excerpt. The
+[offline overlay audit](../evidence/recovery-20261207/refined-overlay-audit.json)
+does not change playable coverage. For production integration, first resolve
+the missing and unverified profiles and prove the shared rendered/physical
+road surface; do not substitute the proposals for the verified height column.
+
+## Before the hardware repair
+
+- Canonical integration baseline: `origin/main` `60276d9e94c20171887eed03acaee4bd05c6d84e`. [CI run 47970559291](https://github.com/Sighton-GH/transcanada-race/actions/runs/47970559291) passed 506 implementation tests and all three Chromium SwiftShader cases for that exact main. Treat this as software-rendered CI evidence for main only.
+- National recovery: `dev/national-recovery-2026-12-07` restored excluded source at `52b9049` while preserving historical failing evidence. At `fc8ec04`, 67 integration tests in 8 files passed across geodesy, loader/provenance, wiper and whole-source-walk scope. This is not a full-suite pass and not national promotion.
+- Physical-GPU browser result: clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`, timed out before readiness in all three standard cases on headed, sandboxed GTX 745 Chromium 143. A separate instrumented reproduction measured 159 draw calls and then observed a 10 s unsignaled warmup fence. One separate instrumented run reached the menu, where visual review found a visibly false interior white divider at the two-lane 9.2 m spawn. TCR-021 is open in [the issue register](issues.json) with [before evidence](../evidence/recovery-20261207/before.json); no final cause is certified.
+- Runtime validation: the matching Node 24.22.3 runtime path is `/home/bryan/.npm/_npx/3d6123f67c8f9b45/node_modules/node-linux-x64/bin`; `npm ci` preserved the lockfile. Headed GTX acceleration was real but is not performance acceptance.
+- Current limits: playable coverage is 7,913.866 m; zero release gates are certified and all 448 atomic obligations remain open. No full-suite, driving, release or deployment success is claimed for the new development increment. Do not treat older notes below as current status unless they are tied to the exact commit and evidence they cite.
+
 ## Resume from Git, not from the old workspace
 
 - On 7 December 2026 the canonical remote `main` was `60276d9e94c20171887eed03acaee4bd05c6d84e`. The public repository had no GitHub issues; `docs/issues.json` is the defect register.
@@ -17,8 +37,8 @@ The public runtime manifest covers **7,913.866 m**, not the 5,844,195.535 m Otta
 
 ## Hardware and outstanding proof
 
-Recovery host: Linux Mint 22.3, kernel 7.0.0-34-generic; Intel i7-6700, 4 cores/8 threads, 31 GiB RAM (23 GiB available at startup); NVIDIA GTX 745, 4096 MiB, driver 580.178.04. `DISPLAY=:0 glxinfo -B` reported direct NVIDIA rendering. Browser acceleration is a separate check. Project filesystem: 168 GiB, about 17 GiB free at startup; do not duplicate the national dataset or install dependencies per worker.
+Recovery host: Linux Mint 22.3, kernel 7.0.0-34-generic; Intel i7-6700, 4 cores/8 threads, 31 GiB RAM (23 GiB available at startup); NVIDIA GTX 745, 4096 MiB, driver 580.178.04. `DISPLAY=:0 glxinfo -B` reported direct NVIDIA rendering. The headed Chromium recovery run separately validated real GTX acceleration, but its timeouts are not performance acceptance. Project filesystem: 168 GiB, about 17 GiB free at startup; do not duplicate the national dataset or install dependencies per worker.
 
-System Node 22.23.3 is older than this project's required Node 24; use the pinned CI version 24.22.3. Python 3.12.3, npm 12.2.0, Git 2.43.0, GitHub CLI, FFmpeg, Xvfb and Playwright browser caches are present. No Blender, GDAL CLI, or image-generation CLI was identified on PATH. No credentials belong in project records.
+Baseline software inventory: system Node 22.23.3 is older than this project's required Node 24. Use the validated matching Node 24.22.3 runtime at `/home/bryan/.npm/_npx/3d6123f67c8f9b45/node_modules/node-linux-x64/bin`; the recovery `npm ci` preserved the lockfile. Python 3.12.3, npm 12.2.0, Git 2.43.0, GitHub CLI, FFmpeg, Xvfb and Playwright browser caches were present. No Blender, GDAL CLI, or image-generation CLI was identified on PATH. No credentials belong in project records.
 
 All 44 decisions, 32 gates and 448 atomic criteria remain binding. No gate is certified. A physical-GPU context alone does not certify G16, a collision fixture does not certify G03, and neither can substitute for full-route production traversal, whole-town exploration, art/audio inspection, or the two-hour gameplay soak.

@@ -1,0 +1,28 @@
+$ node node_modules/vitest/vitest.mjs run tests/world-national-streaming.test.ts --maxWorkers=1
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  22:10:01
+   Duration  995ms (tests 84%, transform 8%, import 7%, worker 1%)
+
+vitest_rc=0
+$ node node_modules/eslint/bin/eslint.js src/world/national-streaming.ts tests/world-national-streaming.test.ts
+eslint_rc=0
+
+-- follow-up final verification --
+$ node node_modules/vitest/vitest.mjs run tests/world-national-streaming.test.ts --maxWorkers=1
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+
+ Test Files  1 passed (1)
+      Tests  28 passed (28)
+   Start at  22:13:09
+   Duration  1.12s (tests 84%, transform 8%, import 6%, worker 1%)
+
+vitest_rc=0
+$ node node_modules/eslint/bin/eslint.js src/world/national-streaming.ts tests/world-national-streaming.test.ts
+eslint_rc=0

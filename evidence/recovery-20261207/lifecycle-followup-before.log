@@ -1,0 +1,40 @@
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+ ❯ tests/world-national-streaming.test.ts (28 tests | 2 failed) 826ms
+   ❯ national collision lifecycle (explicit synthetic fixtures) (23)
+     × acquires discard ownership before rejecting a malformed stage missing commit 4ms
+     × fails closed when a malformed stage has no callable discard to certify cleanup 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > acquires discard ownership before rejecting a malformed stage missing commit
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ tests/world-national-streaming.test.ts:342:21
+    340|     const manager = coordinator(f, { installer });
+    341|     await expect(manager.prepareCoverage(demand())).rejects.toThrow(/I…
+    342|     expect(discard).toHaveBeenCalledOnce(); expect(manager.installedTi…
+       |                     ^
+    343|   });
+    344|   it('fails closed when a malformed stage has no callable discard to c…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/world-national-streaming.test.ts > national collision lifecycle (explicit synthetic fixtures) > fails closed when a malformed stage has no callable discard to certify cleanup
+TypeError: .toMatch() expects to receive a string, but got undefined
+ ❯ tests/world-national-streaming.test.ts:352:52
+    350|     const manager = coordinator(f, { installer });
+    351|     await expect(manager.prepareCoverage(demand())).rejects.toThrow(/d…
+    352|     expect(manager.readiness(demand()).fatalError).toMatch(/discard/);…
+       |                                                    ^
+    353|   });
+    354|   it('prevents abort listeners from nesting rebase or replacement whil…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 26 passed (28)
+   Start at  22:11:48
+   Duration  1.16s (tests 83%, transform 10%, import 6%, worker 1%)
+

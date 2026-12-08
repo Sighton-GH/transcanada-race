@@ -1,5 +1,21 @@
 # Development checkpoints
 
+## 2026-12-07: excerpt driving restored on physical WebGL 2
+
+`e338744` keeps the actual warmup fence on the paused path and allows one
+guarded pixel readback if the command stream stops progressing. `8208695`
+removes false lane paint; `8d00fa5` adds offline bridge deck and parapet meshes
+from measured stations and published design dimensions, not a promoted bridge.
+`704dfa8` stages national collider batches atomically. The eight initial failing
+lifecycle cases are preserved alongside the final 28-case focused run.
+
+Both `8d00fa5` and `a64ea4f` passed all three production browser tests on the
+GTX 745. The exact `a64ea4f` build hash is
+`bbb04f2778db0cda39e293f56a407ffe9f7a3ac21effd37b434721f199eb14f1`.
+The full implementation suite at `704dfa8` passed 574 tests in 53 files;
+documentation was changing in that checkout. Reproduction commands, failures
+and outputs are under `evidence/recovery-20261207`. Main remains `60276d9`.
+
 ## 2026-12-07: national source recovered without replacing main
 
 Cloned the canonical public repository into an empty workspace, fetched both branches, inspected their ancestry and checked GitHub issues and the latest main CI result. No prior local edits were present. Pushed `52b9049` to `dev/national-recovery-2026-12-07`. Main and the original recovery ref were not modified.

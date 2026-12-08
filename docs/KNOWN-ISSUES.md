@@ -4,6 +4,19 @@
 
 The independent review inspected the actual CI menu image and failed movement report from a514370, in addition to source. Live worktree repairs do not retroactively change that evidence. See [audit](AUDIT-2026-12-07.md) and the machine-readable [issue register](issues.json).
 
+TCR-021 reproduced on `8451d11` but not on the two subsequent hardware builds
+`8d00fa5` and `a64ea4f`. Both passed the three original scenarios with the fence
+requirement intact. See [build and device evidence](../evidence/recovery-20261207/after-a64ea4f.json).
+The corrected lane paint is visible in the driving capture. The cut end of the
+road in the menu, coarse terrain and repetitive tree silhouettes still limit the
+visual result. This development retest is not a release-candidate closure.
+
+## Before the hardware repair
+
+TCR-021 is newly open in [the issue register](issues.json) with [before evidence](../evidence/recovery-20261207/before.json). Exact `origin/main` `60276d9e94c20171887eed03acaee4bd05c6d84e` passed 506 implementation tests and three Chromium SwiftShader cases in [GitHub CI run 47970559291](https://github.com/Sighton-GH/transcanada-race/actions/runs/47970559291), but that software-rendered main result does not close the separate physical-device failure. On clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`, all three standard cases timed out before readiness on headed, sandboxed GTX 745 Chromium 143. A separate instrumented reproduction measured 159 draw calls and then observed a 10 s unsignaled warmup fence. One separate instrumented run reached the menu, where visual review found a visibly false interior white divider at the two-lane 9.2 m spawn. No final cause is certified.
+
+The national recovery branch `dev/national-recovery-2026-12-07` restored excluded source at `52b9049` while preserving historical failing evidence. Its scoped `fc8ec04` result was 67 integration tests in 8 files across geodesy, loader/provenance, wiper and whole-source-walk coverage; it is not national promotion. Playable coverage remains 7,913.866 m, zero release gates are certified, and all 448 atomic obligations remain open. The entries and follow-ups below are historical exact-candidate records unless expressly tied to the current checkpoint; partial repairs do not close them.
+
 | ID | Severity | State | Finding | Requirements |
 |---|---|---|---|---|
 | TCR-001 | P1 | OPEN | Full continuous production world is unavailable | D02, D27, G02, G03, G04, G22 |
@@ -26,6 +39,7 @@ The independent review inspected the actual CI menu image and failed movement re
 | TCR-018 | P1 | BLOCKED | Both free-host preview behaviors are not yet demonstrated | D14, G18 |
 | TCR-019 | P1 | OPEN | Cockpit mirrors and wipers are not complete | G15, G17, G23 |
 | TCR-020 | P1 | OPEN | Renderer frame lifecycle and timing measurements require corrected-build verification | D18, G01, G15, G16 |
+| TCR-021 | P1 | OPEN | Physical NVIDIA Chromium fails to complete production warmup | D01, G01, G16 |
 
 ## TCR-001 — Full continuous production world is unavailable
 
@@ -276,3 +290,17 @@ Actual: The old renderer omitted beginFrame/endFrame. Its CI fps=60 field is an 
 Required next action: Rerun production Chromium and available WebGPU after committing the repair; verify actual movement, frame lifecycle and truthful frame statistics without disabling the stall safety pause.
 
 2026-12-07 follow-up on clean `67ff4265085e81c3987c28d7c2c11e4c8f523c4b`: normal engine frame lifecycle is present, but actual driving still fails. Its 950 ms rendered-interval sample includes paused warmup because the ordinary-render timestamp is not reset on resume. The reported 5,096/3,884 draw counts are cumulative; pinned Babylon resets this counter through `SceneInstrumentation`, which the tested app did not instantiate. Draw submission timing does not measure asynchronous WebGL completion. Per-draw counter/timing repair, independent completion profiling and a new exact-build browser run are required. Evidence: `evidence/ci-67ff426/inspection-or-audit.json`. Status remains OPEN.
+
+## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
+
+**P1 / OPEN** · Observed against clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`.
+
+Reproduce: On the GTX 745 host, build the exact source and run `DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4187 npx playwright test --project=chromium` with headed sandboxed Chromium 143. Full host and browser details are in [before evidence](../evidence/recovery-20261207/before.json).
+
+Expected: The actual menu becomes ready and the driving, photo, replay and save cases run without an error.
+
+Actual: All three standard cases timed out while waiting for diagnostics before menu readiness. A separate physical-GPU instrumented reproduction measured 159 draw calls, then polled an unsignaled warmup fence until the 10 s error. A different instrumented run did reach the menu, but that single result does not establish reliable readiness; visual review of that menu found a visibly false interior white divider at the two-lane 9.2 m spawn. Headed GTX acceleration was real, but neither the acceleration context nor the one menu-reaching run is performance acceptance. No final cause is certified.
+
+Required next action: Repair and verify paused warmup on the physical device without accepting an unsignaled fence or weakening driving assertions. Repeat all standard cases, including cold boot, on the exact candidate before considering closure.
+
+Evidence: [issue register](issues.json), [before.json](../evidence/recovery-20261207/before.json), `evidence/recovery-20261207/browser-before.json` and `evidence/recovery-20261207/fence-timeout.log`. Status remains OPEN.

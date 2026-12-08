@@ -1,0 +1,60 @@
+{
+  "sourceSha": "a64ea4f384f328cac643d60d02f9801d48cb51d9",
+  "treeSha": "15147efe89075f60a6ef015eec72e02655ac6e41",
+  "clean": true,
+  "packageLockSha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211",
+  "buildHash": "bbb04f2778db0cda39e293f56a407ffe9f7a3ac21effd37b434721f199eb14f1",
+  "buildManifestSha256": "ff0179d316f08fe93567fe838647baa75d55bc76088506296e8a087dc0fd6c9c",
+  "scope": "Development only. Short free-drive and menu checks on the excerpt; no gate closure, national route or representative hardware performance certification.",
+  "command": "DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4187 node node_modules/playwright/cli.js test --project=chromium",
+  "stats": {
+    "startTime": "2026-12-08T05:20:43.610Z",
+    "duration": 41440.02,
+    "expected": 3,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "observed": {
+    "gpu-renderer-evidence": {
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)",
+      "vendor": "Google Inc. (NVIDIA Corporation)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "browserVersion": "143.0.7499.4",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sandboxNote": "chromiumSandbox enabled; headed run via TCR_CHROMIUM_GPU=1"
+    },
+    "actual-keyboard-driving-trace": {
+      "samples": 44,
+      "maxSpeedMps": 11.04674134558011,
+      "lastChainageM": 24.82827899763813
+    },
+    "actual-photo-export-pixels": {
+      "width": 864,
+      "height": 540,
+      "min": 37.666666666666664,
+      "max": 212,
+      "colours": 1893
+    },
+    "actual-replay-transfer": {
+      "frames": 44,
+      "compressedBytes": 13708,
+      "expandedBytes": 83475,
+      "datasetId": "nrn-bc-horseshoe-development-v1",
+      "routeHash": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461"
+    }
+  },
+  "artifactSha256": {
+    "a64-01-menu.jpg": "312c562777503816e6c5b0995ef0fbe0b2e21b6d3f791841ae196117f1e2da40",
+    "a64-03-driving.jpg": "011af5c59aa92c7d1270278ab543f01c0040bd6430e1ea431fc6b6b49dbd7b37",
+    "a64-07-photo-export.png": "8c5d4e1cb9965574052ede30289e0a99e48b3664dfdfd3a215717188966f1068",
+    "a64-08-exported-replay.tcrreplay": "34195d7f99b1c325ec52ca62868d9ddaa5633858ec9b9146b1596963e9240feb",
+    "browser-a64ea4f.json": "a74acdd2e94aaf60c8138766a9f48c28ebaa61795dcc5a5cf642bf9ce32b2b2b",
+    "budget-a64ea4f.log": "3f1e711bca81b23c7d3f2199cc9f9e4fa9289781f9fe8d6ecd3d303f18190594",
+    "build-a64ea4f.json": "ff0179d316f08fe93567fe838647baa75d55bc76088506296e8a087dc0fd6c9c",
+    "focused-a64ea4f.log": "831fb8ce1b2fe2f7c6bad27866f17179e40175e7134059392debf2c882d6789c"
+  }
+}

@@ -1,0 +1,9 @@
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+
+ Test Files  3 passed (3)
+      Tests  21 passed (21)
+   Start at  22:20:02
+   Duration  907ms (tests 78%, transform 11%, import 9%, worker 2%)
+
