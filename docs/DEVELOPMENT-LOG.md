@@ -1,5 +1,15 @@
 # Development checkpoints
 
+## Raw LiDAR at the first unbuilt crossing
+
+- `21876c6` adds a source-referenced seam-height discrepancy and a covered
+  lower-road observation gap to the Ottawa-v2 worklist. The whole source
+  comparison stays offline and cannot supply a drivable height.
+- 54 geodata tests passed. Two offline runs were byte-identical. Compared
+  with `1c362c2`, only one tile worklist changed. Both pilot packages,
+  Calgary's checkpoint positions, and the default build's assets did not
+  change. See the [compiler evidence](../evidence/recovery-20261207/cypress-height-worklist-21876c6.json).
+
 ## Tile-local meshes and the Cypress Bowl inventory
 
 - `1c362c2` compiles the two existing pilot meshes in independent

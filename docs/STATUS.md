@@ -60,6 +60,14 @@ The [provincial inventory](../evidence/recovery-20261207/cypress-bowl-bmis-02558
 confirms that Cypress Bowl Road is above Highway 1. It does not establish
 either pavement height.
 
+On `21876c6`, the compiler attaches two height blockers to `canada-0000`:
+the packaged profile ends 0.97 m below the median ground-classified return
+at the seam, and the 8,264–8,272 m centreline band has only upper returns.
+The [LiDAR source](../assets/geodata/cypress-bowl-lidar-2025.json)
+and [worklist checks](../evidence/recovery-20261207/cypress-height-worklist-21876c6.json)
+show where the comparisons apply. Keep both surfaces unverified. The
+static game and pilot meshes are byte-identical to the tile-frame checkpoint.
+
 ## Renderer retest
 
 `main` advanced to `89df3ec`. All four standard Chromium scenarios passed

@@ -33,6 +33,12 @@ is still a failure; the unchanged retry and the local SwiftShader test
 passed. Keep the startup defect open. Do not use port 4198; an earlier
 preview occupies it.
 
+`21876c6` adds offline Cypress Bowl height blockers. The test-only worker
+patch is integrated and archived locally as `height-evidence-tests-reviewed.py`.
+Compiler gates finished; no workers or browser test runs remain active.
+Next: resolve the raw returns against the two carriageway lines, in
+parallel with timing the GTX pilot startup phases.
+
 ## Opening seam and constrained browser checkpoint, December 8
 
 `6655fc9` adds native elevation windows and municipal structure-contact

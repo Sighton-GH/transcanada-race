@@ -106,6 +106,12 @@ See the [sample and source IDs](../evidence/recovery-20261207/opening-seam-eleva
 The [BC inventory and district notice](../evidence/recovery-20261207/cypress-bowl-bmis-02558.json)
 confirm which road is above the other. Neither supplies the pavement height
 or clearance. Do not use the high return as the highway elevation.
+The newer [point cloud](../assets/geodata/cypress-bowl-lidar-2025.json)
+finds a 0.97 m discrepancy at the existing route end and no ground-class
+returns in the six-metre centreline band from 8,264 to 8,272 m. These are
+separate compiler blockers. Reconcile the excerpt against the visible
+approach before generating the next tile; resolve the covered span and
+carriageway heights before extending through the bridge.
 
 ## TCR-004 — Civilian traffic model has no runtime rendered or physical actors
 

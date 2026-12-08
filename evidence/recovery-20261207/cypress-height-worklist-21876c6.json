@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "scope": "G02/G03/G19/G22 development evidence: classify missing road-height data, not road-surface or release acceptance.",
+  "sourceSha": "21876c6cc6406a0f27ee75f17c67f8c3c0897b3b",
+  "sourceTree": "fad586137dff9bf453c1431aa02708c79b5e4fca",
+  "testedUTC": "2026-12-08",
+  "pointCloudRecord": {
+    "path": "../../assets/geodata/cypress-bowl-lidar-2025.json",
+    "sha256": "4348cb0cbde99c67f6fb7ff161482ea6e5e19c2ec590de52613533dc81e00128"
+  },
+  "pointCloudMethod": {
+    "path": "cypress-bowl-lidar-159711-method.tar.gz",
+    "sha256": "31912a7951c1e7b07f8210be848b293be620d1086c5e8d40c2580761030db5a5",
+    "bytes": 2030
+  },
+  "compiler": {
+    "command": "python3 tools/geodata/compile_world.py --output artifacts/temp/world-build-calgary --cache artifacts/temp/world-compiler-cache --alberta-nrn artifacts/temp/recovery/NRN_AB_17_0_GPKG_en.gpkg",
+    "firstExit": 0,
+    "repeatExit": 0,
+    "byteComparisonExit": 0,
+    "manifestSha256": "dd70fd700e19258a1c6b9a83071d67c3bc19760185046fe22b7cd3824ef701a5",
+    "changedWorklistIdsComparedWith1c362c2": ["canada-0000"],
+    "changedWorklistSha256": "30b7913869421a29e852c60eb79ca87f25b485cf0181cddcdff462ae8e401ff6",
+    "repeatCacheHits": {"nationalWorklists": 234, "townArchives": 21, "calgary": true, "pilotMesh": true},
+    "checkpoints": {"ottawaV2": 233, "calgary": 43},
+    "unchangedPilotManifestAndMeshBytes": true,
+    "additionalGeneratedMetres": 0,
+    "additionalCollisionVerifiedMetres": 0,
+    "additionalContinuouslyPlayableMetres": 0
+  },
+  "checks": {
+    "python": {"exit": 0, "testsPassed": 54},
+    "typecheck": {"exit": 0},
+    "lint": {"exit": 0},
+    "isolatedBuild": {"exit": 0, "sourceWorktreeClean": false, "note": "Untracked sandbox-generated config stubs were visible only during the run. The out-dir also changed the source-map paths. Kept separately; not the exact-build claim."},
+    "defaultBuild": {"exit": 0, "sourceWorktreeClean": true, "buildHash": "01d231290000c7fc0232e34e65e189ea75544b2d04861ded6a7ec2eefc2735aa", "manifestSha256": "766545bcb308b60b1365b771ecb4a4f0acd0e52f8f149d815ea62f46a1efb238", "assetListMatches1c362c2": true},
+    "staticBudget": {"exit": 0, "totalFiles": 200, "totalBytesIncludingManifest": 35727250}
+  },
+  "browserScope": "No new browser run for this compiler-only change. The checked-in runtime files, default asset list, and both generated pilot meshes match the 1c362c2 browser evidence. Its initial startup failure remains open.",
+  "raw": {
+    "path": "cypress-height-worklist-21876c6-raw.tar.gz",
+    "sha256": "4633ae86f96a1c3b88687dc3da59cd68ad86d3c11978a704c523e0e41192159f",
+    "bytes": 86852
+  }
+}

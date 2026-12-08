@@ -16,12 +16,24 @@ until the startup reliability comparison is resolved.
 
 For the first unbuilt crossing, the [BC bridge inventory](../evidence/recovery-20261207/cypress-bowl-bmis-02558.json)
 confirms the split between upper Cypress Bowl Road and lower Highway 1.
-The 2025 LidarBC point cloud, object `159711`, is cached at
-`artifacts/temp/recovery/cypress-lidar-159711.laz`. Use classified raw
-returns to check whether the lower highway is actually observed through the
-occlusion; if not, keep the gap blocked and use independent measured
-approaches and a documented reconstruction. Do not publish a terrain
-substitution or extrapolate a verified surface beyond the evidence.
+The [2025 LidarBC cloud check](../assets/geodata/cypress-bowl-lidar-2025.json)
+found no low returns inside the sampled centreline band beneath the deck.
+It also found an approximately 0.97 m mismatch between the existing
+reconstruction and the surrounding ground returns at the excerpt end.
+Commit `21876c6` pins both blockers; the [exact checks](../evidence/recovery-20261207/cypress-height-worklist-21876c6.json)
+are archived. The raw cloud and projected window are in
+`artifacts/temp/recovery/cypress-lidar-159711.laz` and
+`artifacts/temp/recovery/cypress-lidar-159711-window.npy`. Do not repeat
+the cloud scan just to get the same statistics.
+
+Next use the projected returns to separate the visible carriageways
+and reconcile an overlap with the existing profile. Keep the covered
+span blocked until independent evidence supports the lower pavement.
+Run the same offline compile and physical/software pilot tests against
+any new mesh, with the 250 ms safety cutoff unchanged. For the GTX
+startup timeout, first measure fetch/decode, Rapier insertion and
+Babylon upload separately; the loading screen does not identify the
+slow phase. The old preview on port 4198 is not the test build.
 
 The first-release target is Horseshoe Bay to Calgary via the Trans-Canada,
 ending with fictional aircraft boarding. Keep the Ottawa-v2 national source
