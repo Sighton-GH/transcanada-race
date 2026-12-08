@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22"],
+  "scope": "Offline point and exact 2D line contacts along the Calgary source candidate; not physical crossings or collision evidence",
+  "testedDateUtc": "2026-12-08",
+  "baseSourceSha": "d2d3c2fe62b6306bb00ab2273e629daa74deafcb",
+  "sourceWorktreeClean": false,
+  "testedSourceSha256": {
+    "tools/geodata/audit_first_release.py": "3df1d7e9f90cb85ba09cba940479c8e3ed31df3b988bd253009857338ada3c13",
+    "tools/geodata/compile_release_crossings.py": "0bed571c74a5fbd233c82b499966dda45f793149500225856f8a23c263ac1872",
+    "tools/geodata/compile_world.py": "c07af9779ed4f3c98ab49eb9e0d7b30ff5e02fe4e0f3298c6ef79fabadd6ec07",
+    "tools/geodata/structure_crossings.py": "3b19f804e186c267821ee0645ececa22e019e2059879a88d99e7ca70a35ad46d",
+    "tools/geodata/test_audit_first_release.py": "2c1a63c88a55fc1b725c7bdefc637d0925af3ca656d3a59da39f2f1effb5ac95",
+    "tools/geodata/test_structure_overlaps.py": "cf59549d5f5455522931d757b0b28cdfd9eaa201a411c32199b0c58320044edd",
+    "tools/geodata/test_compile_release_crossings.py": "121749bfd570f1a1dcb38d5d0e5cb4aed2c4f593df841986638e1915501643ea",
+    "tools/geodata/compile_calgary.py": "984e0a7a418b24d8b4de9bff4ed5eee7729838e5cb4ea10f14d3df9a381d38d7",
+    "tools/geodata/requirements.txt": "3ac59a6114fc87a0cd400ce25f3401c12e731aa6da09820dfb2eafe1f2bd4e75"
+  },
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "sourceManifestSha256": "daa69626f9e79bfd0ce35256d63b0da21a2ca29234327f268a616d376c652f69",
+  "approachSha256": "06756bbc748caa149a7cf21605c9a58691f7c74cd3a3c81b00381222aaf747c1",
+  "structureScanSha256": "d93054c2ede3eb4850f2573d15a3094494e6cbd06ef57459720fb652cd98c61c",
+  "sourceLengthMetres": 1078727.2665299037,
+  "sourceCRS": "EPSG:4617",
+  "sourceLayers": {
+    "bc": {"edition": 14, "rows": 4998, "databaseSha256": "4ffe4d6b719bdc32abda697fab8ccb2773b2958b80436a46cee929a0e2aef730"},
+    "ab": {"edition": 17, "rows": 7642, "databaseSha256": "6d5bac4735e21403d85ac62ceca5de939cd38ac8e81b0fa6aa07f84908fe2a81"}
+  },
+  "unverifiedPointContacts": 138,
+  "unverifiedOverlapSpans": 0,
+  "calgaryApproachPointContacts": 9,
+  "pointContactRowsIdenticalToVersion1": true,
+  "otherCompilerOutputsByteIdenticalToVersion1": true,
+  "verification": {
+    "node": "24.22.3",
+    "python": "3.12.3",
+    "command": "python3 -m unittest discover -s tools/geodata",
+    "testExitCode": 0,
+    "testsPassed": 101,
+    "coldWarmComparisonExitCode": 0,
+    "reproduction": "tools/geodata/README.md#scan-structures-between-towns",
+    "localArtifacts": "artifacts/temp/recovery/calgary-structure-v2.UGkTWslc/",
+    "artifactSha256": {
+      "geodata.log": "b2ae936101b67742e4270b21865348c4bbefe884b4f21f822453b987b848c0d2",
+      "cold.log": "24ae033f6cc25be019f522babe9b4e3ab982bcff683f4c83ea4e4cc436a381e6",
+      "warm.log": "21f9a89e76ef5e9288d94685bed88c343722a0b54f72b224fa24f5540916dc5c",
+      "audit.json": "977f548782faa003c3177825e1d1393b2491d5ced9ee51a85893017a577ee3ee",
+      "audit-cypress.json": "c9f863f823685da2bce8488e83b2f6418f4e42fa5d01a1cbe2196282e2a1f3ff",
+      "audit-calgary.json": "a6bcce59a696b649eb0ecad326ebe0ec233c5385c31b5b49416a8e8dad3776ac"
+    },
+    "preservedEnvironmentFailure": {
+      "path": "artifacts/temp/recovery/calgary-structure-overlap-gate.TAdCwJl7/geodata.log",
+      "sha256": "5303ea3a5c5ae7c90acaa18911b22b1d12872e4ab763541423e400234a25d078",
+      "reason": "The first run lacked laspy and stopped before compilation. The successful run used all pinned requirements, without changing any tests."
+    }
+  },
+  "additionalGeneratedRoadMetres": 0,
+  "additionalCollisionVerifiedMetres": 0,
+  "additionalContinuouslyPlayableMetres": 0,
+  "productionReady": false,
+  "limitations": "Synthetic fixtures exercise the overlap path; zero matches in the pinned scan does not establish absence of real overlaps, structures or clearance problems. Keep distinct provincial rows even if identification fields are shared. BC rows 2395 and 65040 share NID b15881247a75445bbd56eac3302c8fd9 but have different structure IDs and different geometries. No source height or turn is verified."
+}

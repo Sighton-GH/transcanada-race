@@ -15,6 +15,7 @@ BLOCKER_GROUP = {
     "covered-road-lower-surface-unobserved": "structureHeight",
     "missing-deck-or-covered-road-height": "structureHeight",
     "structure-crossing-height-unverified": "structureHeight",
+    "structure-overlap-height-unverified": "structureHeight",
     "excerpt-road-profile-reconciliation-required": "observedRoadDiscrepancy",
     "missing-road-height": "roadHeight",
     "permitted-turns-unverified": "permittedTurns",
@@ -76,19 +77,36 @@ def release_crossings(folder, release, start, end):
     name = f"crossings-{ref['sha256']}.json"
     require(ref["path"] == name, "Invalid provincial structure scan address")
     scan = read_checked(folder, name, ref["sha256"], ref["bytes"])
-    require(scan["schemaVersion"] == 1 and scan["kind"] == "offline-first-release-structure-crossings"
+    version = scan["schemaVersion"]
+    require(type(version) is int and version in (1, 2) and scan["kind"] == "offline-first-release-structure-crossings"
             and scan["productionReady"] is False and scan["candidateContentSha256"] == release["candidateContentSha256"]
             and scan["approachSha256"] == release["approach"]["sha256"]
             and scan["highwayEndChainageMetres"] == release["highwayEndChainageMetres"]
             and scan["sourceLengthMetres"] == release["sourceLengthMetres"]
-            and scan["pointContacts"] == ref["pointContacts"] == len(scan["blockers"]), "Mismatched provincial structure scan")
-    require(all(row["code"] == "structure-crossing-height-unverified"
-                and isinstance(row["structureSourceId"], str) and row["structureSourceId"]
-                and finite(row["startChainage"])
-                and 0 <= row["startChainage"] == row["endChainage"] <= release["sourceLengthMetres"]
-                for row in scan["blockers"]), "Invalid provincial point contact")
+            and isinstance(scan["blockers"], list), "Mismatched provincial structure scan")
+    points, spans = 0, 0
+    for row in scan["blockers"]:
+        code = row["code"]
+        lo, hi = row["startChainage"], row["endChainage"]
+        require(isinstance(row["structureSourceId"], str) and row["structureSourceId"]
+                and finite(lo) and finite(hi) and 0 <= lo <= hi <= release["sourceLengthMetres"],
+                "Invalid provincial structure contact")
+        if code == "structure-crossing-height-unverified" and lo == hi:
+            points += 1
+        elif version == 2 and code == "structure-overlap-height-unverified" and lo < hi:
+            spans += 1
+        else:
+            raise ValueError("Invalid provincial structure contact")
+    for key, count in [("pointContacts", points)] + ([("overlapSpans", spans)] if version == 2 else []):
+        require(type(scan.get(key)) is type(ref.get(key)) is int and scan[key] == ref[key] == count,
+                "Mismatched provincial structure scan counts")
     rows = list(select_blockers(scan["blockers"], 0, release["sourceLengthMetres"], start, end))
-    return rows, {"status": "offline-point-contacts", "sha256": ref["sha256"], "pointContactsInWindow": len(rows)}
+    window_points = sum(row["code"] == "structure-crossing-height-unverified" for row in rows)
+    summary = {"status": "offline-structure-contacts" if version == 2 else "offline-point-contacts",
+               "sha256": ref["sha256"], "pointContactsInWindow": window_points}
+    if version == 2:
+        summary["overlapSpansInWindow"] = len(rows) - window_points
+    return rows, summary
 
 
 def contact_key(row):
@@ -136,10 +154,16 @@ def audit(build, start=0, end=None, limit=5):
 
     contacts, structure_scan = release_crossings(folder, release, start, end)
     if contacts:
-        # Prefer the provincial scan's owner at the Calgary branch. Keep legacy contacts that did not match.
-        matches = {contact_key(row) for row in contacts}
+        # Prefer the provincial owner and omit municipal points already described by the same source span.
+        matches = {contact_key(row) for row in contacts if row["code"] == "structure-crossing-height-unverified"}
+        spans = defaultdict(list)
+        for row in contacts:
+            if row["code"] == "structure-overlap-height-unverified":
+                spans[row["structureSourceId"]].append((row["startChainage"], row["endChainage"]))
         candidates = [row for row in candidates if row["code"] != "structure-crossing-height-unverified"
-                      or contact_key(row) not in matches]
+                      or (contact_key(row) not in matches and not any(
+                          lo <= row["startChainage"] == row["endChainage"] <= hi
+                          for lo, hi in spans.get(row["structureSourceId"], ())))]
         candidates.extend(contacts)
 
     groups = defaultdict(lambda: {"records": 0, "nearest": []})

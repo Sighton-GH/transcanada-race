@@ -47,6 +47,13 @@ finds 138 unverified point contacts across the first-release route, including
 nine on the Calgary connector. That is 51 more than the municipal scan
 found. The approach, checkpoints, terrain plan and playable excerpt are
 unchanged.
+The [version-2 rebuild](../evidence/recovery-20261207/calgary-structure-overlaps.json)
+adds detection of exact coincident spans without changing those 138 points.
+The pinned lines produced no spans; synthetic tests cover overlap handling.
+The [first Calgary contact sample](../evidence/recovery-20261207/calgary-connector-structure-returns.json)
+found no ground-class returns in the first contact's 2 m bin, even in the
+30 m wide sample. The cloud's vertical datum is unverified. Both contacts
+remain blocked and playable coverage stays at 7.914 km.
 
 The [CanElevation acquisition plan](../evidence/recovery-20261207/can-elevation-acquisition.json)
 finds indexed point-cloud footprints along 407.458 km of the Calgary

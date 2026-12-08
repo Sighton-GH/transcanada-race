@@ -119,14 +119,22 @@ python3 tools/geodata/compile_world.py \
 python3 tools/geodata/audit_first_release.py --build artifacts/temp/world-build-calgary-crossings
 ```
 
-The compiler prints `Calgary structure scan:` and records the filename and
-SHA-256 under `structureCrossings` in `first-release/manifest.json`. The
-audit lists matching contacts by source record and distance from Horseshoe
-Bay, including on the Calgary approach. The [first repeat build](../../evidence/recovery-20261207/calgary-provincial-crossings.json)
-found 138 contacts, 51 not in the municipal-only scan. These are map-line
-intersections, not confirmed physical crossings. The scan does not measure
-road height or clearance, and does not detect coincident lines, nearby
-nonintersecting lines, or structures absent from the road archives.
+The compiler prints `Calgary structure scan:` with separate counts for
+point contacts and exact 2D line overlaps. `structureCrossings` in
+`first-release/manifest.json` gives the filename, SHA-256 and counts.
+The audit accepts both the old point-only scan and the new format. It lists
+the source records and distance from Horseshoe Bay, including on the Calgary
+approach. The [pinned rebuild](../../evidence/recovery-20261207/calgary-structure-overlaps.json)
+found the same 138 point contacts (nine on the approach) and no exact
+overlaps. The overlap cases in the tests use synthetic geometry.
+
+Use these results to choose where to look for surveys. Map-line contacts do
+not establish road height, vertical order, clearance or a permitted turn.
+Nearby lines that do not intersect and structures missing from the source
+archives are outside the scan. For a rerun, use a new output directory and
+the same cache. Run `python3 -m unittest discover -s tools/geodata` in the
+environment with all packages in `requirements.txt`, including `laspy` and
+`lazrs`, installed.
 
 ### Find the next road and structure blockers
 
@@ -432,6 +440,33 @@ The report keeps clouds and their vertical datums separate. Class 2 means
 the source classified the point as ground, not pavement. Missing returns
 do not prove the road is absent, and the report does not certify collision
 or playable distance.
+
+### Inspect returns at the first Calgary approach contacts
+
+Use a [Calgary build with both provincial road archives](#scan-structures-between-towns).
+From the repository root, run the following in the pinned Python environment.
+The range reader downloads only the requested part of the cloud. Change
+`window` to a new directory if that output already exists.
+
+```bash
+window=artifacts/temp/calgary-first-structure-sample
+python3 tools/geodata/sample_copc_road_window.py \
+  --calgary-build artifacts/temp/world-build-calgary-crossings \
+  --interval 1068640 1068740 --half-width 15 \
+  --remote-cloud 196301 '"8138d72a1bd70bfe1d91524a0aba6369-38"' 315277739 \
+  https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/NRCAN/Calgary_West_utm11_2020/AB_Calgary2020_20201004_NAD83CSRS_UTM11_1km_E7070_N56630_CLASS.copc.laz \
+  --range-cache artifacts/temp/copc-ranges --output "$window"
+sha256sum "$window/manifest.json"
+```
+
+The sampler writes the route and cloud identities to `manifest.json`.
+Run `audit_lidar_returns.py` as in the preceding section, using this
+directory and the displayed manifest hash, `--interval 1068640 1068740`,
+`--step-m 2` and `--centre-half-width-m 3`. The [recorded audit](../../evidence/recovery-20261207/calgary-connector-structure-returns.json)
+retained 174,037 returns. Its first contact bin (1,068,682 to 1,068,684 m)
+has no ground-class returns in the sampled band. The file's vertical
+datum is unverified, so the audit does not establish the height or
+vertical order of either road.
 
 ### Sample the Metro Vancouver archive at Cypress Bowl
 

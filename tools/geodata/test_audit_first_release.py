@@ -84,11 +84,12 @@ class FirstReleaseAudit(unittest.TestCase):
             manifest = {"schemaVersion": 1, "kind": "offline-first-release-source-manifest",
                         "productionReady": False, "candidateContentSha256": "fixture",
                         "highwayEndChainageMetres": 40, "sourceLengthMetres": 60}
-            work = write("national/work-{}.json", {
+            work_input = {
                 "schemaVersion": 1, "kind": "offline-world-tile-worklist", "id": "a",
                 "startChainage": 0, "endChainage": 40, "productionReady": False, "collisionReady": False,
                 "blockers": [crossing("highway", "shared", 40), crossing("highway", "legacy-only", 20)],
-            })
+            }
+            work = write("national/work-{}.json", work_input)
             manifest["highwayPrefix"] = [{"id": "a", "startChainage": 0, "endChainage": 40,
                                          "worklist": f"../national/{work['path']}", "worklistSha256": work["sha256"]}]
             approach = write("first-release/approach-{}.json.gz", {
@@ -112,4 +113,47 @@ class FirstReleaseAudit(unittest.TestCase):
             manifest["structureCrossings"] = {**write("first-release/crossings-{}.json", scan), "pointContacts": 2}
             (first / "manifest.json").write_bytes(encode(manifest))
             with self.assertRaisesRegex(ValueError, "Mismatched provincial structure scan"):
+                audit(root)
+
+            scan["approachSha256"] = approach["sha256"]
+            scan["schemaVersion"] = 2
+            work = write("national/work-{}.json", {**work_input, "blockers": [*work_input["blockers"], crossing("highway", "coincident-source", 21)]})
+            manifest["highwayPrefix"][0].update(worklist=f"../national/{work['path']}", worklistSha256=work["sha256"])
+            scan["overlapSpans"] = 2
+            scan["blockers"].append({**blocker("structure-overlap-height-unverified", "highway", 16, 24),
+                                     "structureSourceId": "coincident-source"})
+            scan["blockers"].append({**blocker("structure-overlap-height-unverified", "calgary", 46, 54),
+                                     "structureSourceId": "coincident-source"})
+            manifest["structureCrossings"] = {**write("first-release/crossings-{}.json", scan),
+                                              "pointContacts": 2, "overlapSpans": 2}
+            (first / "manifest.json").write_bytes(encode(manifest))
+
+            result = audit(root, 20, 22)
+            self.assertEqual(result["blockers"]["structureHeight"]["records"], 2)
+            self.assertEqual([row["structureSourceId"] for row in result["blockers"]["structureHeight"]["nearest"]], ["legacy-only", "coincident-source"])
+            self.assertEqual(result["structureCrossings"]["overlapSpansInWindow"], 1)
+
+            result = audit(root, 49, 52)
+            self.assertEqual(result["structureCrossings"]["pointContactsInWindow"], 1)
+            self.assertEqual(result["structureCrossings"]["overlapSpansInWindow"], 1)
+            overlap = result["blockers"]["structureHeight"]["nearest"][0]
+            self.assertEqual(overlap["code"], "structure-overlap-height-unverified")
+            self.assertEqual((overlap["startChainage"], overlap["endChainage"]), (49, 52))
+            self.assertEqual(overlap["sourceId"], "calgary")
+            self.assertEqual(overlap["structureSourceId"], "coincident-source")
+            result = audit(root, 54, 59)
+            self.assertEqual(result["structureCrossings"]["overlapSpansInWindow"], 0)
+            self.assertNotIn("structureHeight", result["blockers"])
+
+            manifest["structureCrossings"] = {**manifest["structureCrossings"], "overlapSpans": 0}
+            (first / "manifest.json").write_bytes(encode(manifest))
+            with self.assertRaisesRegex(ValueError, "Mismatched provincial structure scan counts"):
+                audit(root)
+
+            scan["blockers"][-1]["endChainage"] = 46
+            scan["overlapSpans"] = 1
+            manifest["structureCrossings"] = {**write("first-release/crossings-{}.json", scan),
+                                              "pointContacts": 2, "overlapSpans": 1}
+            (first / "manifest.json").write_bytes(encode(manifest))
+            with self.assertRaisesRegex(ValueError, "Invalid provincial structure contact"):
                 audit(root)

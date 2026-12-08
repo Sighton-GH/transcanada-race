@@ -110,6 +110,14 @@ The [first-release audit](../tools/geodata/README.md#find-the-next-road-and-stru
 puts the nearest blockers for any chainage window in one report. It does not
 replace a survey or close a geometry gate.
 
+The [version-2 structure scan](../evidence/recovery-20261207/calgary-structure-overlaps.json)
+also flags exact coincident spans and leaves separate road records in the
+worklist even if they share an NRN identifier. It found no spans in this
+pinned build. The [first Calgary contact sample](../evidence/recovery-20261207/calgary-connector-structure-returns.json)
+found no ground-class returns in its 2 m bin and did not establish the
+cloud's vertical datum. Obtain independent pavement and clearance
+measurements before using this window for road or collision geometry.
+
 The [CanElevation acquisition plan](../evidence/recovery-20261207/can-elevation-acquisition.json)
 leaves 671.269 km of the Calgary candidate outside its selected footprints.
 Other catalogues may cover part of that distance. At Cypress Bowl, an

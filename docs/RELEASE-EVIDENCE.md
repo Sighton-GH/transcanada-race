@@ -40,6 +40,14 @@ passed 97 geodata tests and produced byte-identical outputs on repeat. The
 audit preserves the Cypress height blockers and identifies nine contacts on
 the Calgary approach. The runtime assets are unchanged.
 
+The [version-2 structure build](../evidence/recovery-20261207/calgary-structure-overlaps.json)
+passed all 101 geodata tests and produced byte-identical cold and cached
+builds. Only the scan and its manifest entry differ from version 1.
+The [first Calgary contact sample](../evidence/recovery-20261207/calgary-connector-structure-returns.json)
+read 9.43 MB of a 315.28 MB cloud. Its results are native return counts,
+not evidence of surveyed road height or collision. No runtime assets or
+playable distance changed.
+
 ## Two-tile streaming pilot
 
 [Clean `1b71830`](../evidence/recovery-20261207/stream-surfaces-1b71830.json)

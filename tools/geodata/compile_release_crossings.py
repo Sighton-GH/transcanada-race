@@ -88,20 +88,26 @@ def compile_release_crossings(national, candidate_hash, approach, approach_hash,
                 found = provincial_structures(db, province)
             structures.update(found)
             scanned[province] = len(found)
-        # A shared structure ID can identify multiple segments or decks, not a confirmed self-contact.
-        blockers = crossing_blockers(route, structures, exclude_shared_structure_id=False)
+        # NIDs and structure IDs can be shared by distinct fragments, approaches or decks.
+        # On the provincial scan only the exact canonical row is a confirmed self-contact.
+        blockers = crossing_blockers(route, structures, exclude_shared_structure_id=False, include_overlaps=True)
+        point_count = sum(row["code"] == "structure-crossing-height-unverified" for row in blockers)
         return encode({
-            "schemaVersion": 1, "kind": "offline-first-release-structure-crossings",
+            "schemaVersion": 2, "kind": "offline-first-release-structure-crossings",
             "candidateContentSha256": candidate_hash, "approachSha256": approach_hash,
             "highwayEndChainageMetres": approach["points"][0][2], "sourceLengthMetres": route["points"][-1][2],
             "sources": sources, "structureTypes": list(STRUCTURE_TYPES), "sourceLinesScanned": scanned,
-            "pointContacts": len(blockers), "blockers": blockers, "productionReady": False,
-            "limitations": "Point contacts against source chords in EPSG:4617, not verified elevations, turns or access. "
-                           "Coincident lines, structures missing from the source layers and near misses are not measured.",
+            "pointContacts": point_count, "overlapSpans": len(blockers) - point_count,
+            "blockers": blockers, "productionReady": False,
+            "limitations": "Point and exact 2D line contacts against source chords in EPSG:4617, not verified "
+                           "elevations, turns or access. Structures missing from the source layers and near "
+                           "misses are not measured.",
         })
 
     raw, _ = cached(cache, [inputs, sources, candidate_hash, approach_hash], build)
     digest = sha(raw)
     name = f"crossings-{digest}.json"
     atomic_write(output / name, raw)
-    return {"path": name, "sha256": digest, "bytes": len(raw), "pointContacts": json.loads(raw)["pointContacts"]}
+    result = json.loads(raw)
+    return {"path": name, "sha256": digest, "bytes": len(raw),
+            "pointContacts": result["pointContacts"], "overlapSpans": result["overlapSpans"]}

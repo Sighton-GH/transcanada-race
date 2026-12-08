@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22"],
+  "scope": "Native LiDAR returns at the first two Calgary approach map-line contacts; not a verified pavement, deck or collision profile",
+  "observedDateUtc": "2026-12-08",
+  "sourceSha": "d2d3c2fe62b6306bb00ab2273e629daa74deafcb",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "sampledSourceManifestSha256": "c904da83974c01d96a67c3a6e009764df24b1492216b16f232fc58076d1661e1",
+  "approachSha256": "06756bbc748caa149a7cf21605c9a58691f7c74cd3a3c81b00381222aaf747c1",
+  "toolsSha256": {
+    "tools/geodata/sample_copc_road_window.py": "36b7fdb6590aa4c8930e627a8af7fe447cf89c9a879051819ce40ee8621afca0",
+    "tools/geodata/http_ranges.py": "8ad09a419902e2c026eeda496bf84ac776bc686b0d1b0a72f21b5ee53a5e8896",
+    "tools/geodata/audit_lidar_returns.py": "5317e65fd9f0406445452a0e11dd4f7cb196c10a8ddb634cc2667aa846fcd53d"
+  },
+  "cloud": {
+    "sourceId": "nrcan-copc:196301",
+    "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/NRCAN/Calgary_West_utm11_2020/AB_Calgary2020_20201004_NAD83CSRS_UTM11_1km_E7070_N56630_CLASS.copc.laz",
+    "etag": "\"8138d72a1bd70bfe1d91524a0aba6369-38\"",
+    "sizeBytes": 315277739,
+    "rangeReadBytes": 9430083,
+    "rangeCount": 35,
+    "horizontalCRS": "EPSG:2955",
+    "sourceRouteCRS": "EPSG:4617",
+    "verticalCRS": null,
+    "licence": "https://open.canada.ca/en/open-government-licence-canada",
+    "attribution": "Contains information licensed under the Open Government Licence - Canada."
+  },
+  "intervalMetres": [1068640, 1068740],
+  "halfWidthMetres": 15,
+  "auditStepMetres": 2,
+  "auditCentreHalfWidthMetres": 3,
+  "retainedReturns": 174037,
+  "contactObservations": [
+    {
+      "structureSourceId": "NRN_AB_17_0_ROADSEG:c370c7bfdb7f4f799b9ea098d9d05c4e:112403:0",
+      "estimatedChainageMetres": 1068682.8353184166,
+      "observedBinMetres": [1068682, 1068684],
+      "centreGroundClassReturns": 0,
+      "otherCentreReturns": 715,
+      "groundClassReturnsInEntireBand": 0
+    },
+    {
+      "structureSourceId": "NRN_AB_17_0_ROADSEG:6ca800f27e3341838c68028d52be5ce8:112400:0",
+      "estimatedChainageMetres": 1068700.2705511013,
+      "observedBinMetres": [1068700, 1068702],
+      "centreGroundClassReturns": 340,
+      "otherCentreReturns": 433,
+      "groundClassReturnsInEntireBand": 1059
+    }
+  ],
+  "reproduction": "tools/geodata/README.md#inspect-returns-at-the-first-calgary-approach-contacts",
+  "localArtifacts": "artifacts/temp/recovery/calgary-connector-structure-returns.x6WTolHf/",
+  "sampleManifestSha256": "7e9edf96c0e225a3119a0f8a57a8cc1d4de08d77a2b9ee3931661b5392ea94dc",
+  "sampleArraySha256": "596c78a4019a1cf9d9da7f8f3f738c847dae8baf999402fe75a95b612690ed7e",
+  "auditSha256": "e7b712dc6f69585d8f0d6d4d78e48f3d1f525cdfe40c330f8f791d46d2d9b970",
+  "additionalGeneratedRoadMetres": 0,
+  "additionalCollisionVerifiedMetres": 0,
+  "additionalContinuouslyPlayableMetres": 0,
+  "productionReady": false,
+  "limitations": "The metres around each contact are intervals of canonical chainage, not measured bridge extents. The COPC header declares no vertical CRS; positions were projected horizontally and native heights were not transformed. A class-2 return does not establish pavement or exactly which surface was observed. Neither map-line contact is cleared."
+}

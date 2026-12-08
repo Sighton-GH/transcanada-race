@@ -539,7 +539,9 @@ def main():
                   f"{result['town']['roadCount']} city roads, {len(result['checkpoints'])} scheduled checkpoints, "
                   f"cache {'hit' if hit else 'miss'}; no new drivable meshes.")
             if args.bc_nrn:
-                print(f"Calgary structure scan: {result['structureCrossings']['pointContacts']} first-release point contacts; no heights verified.")
+                crossings = result["structureCrossings"]
+                print(f"Calgary structure scan: {crossings['pointContacts']} point contacts and "
+                      f"{crossings['overlapSpans']} overlapping spans; no heights verified.")
             if terrain_requested:
                 from compile_terrain import compile_terrain
 
