@@ -1,0 +1,43 @@
+{
+  "scope": "Offline source inputs for G02, G03, G19, G22 and G24. Not a playable route or release gate decision.",
+  "sourceCommit": "0ac638d77710d36a1c7185a1187f985c678f9081",
+  "testedSource": {
+    "note": "Both runs used the final compiler, test and input bytes before the source commit.",
+    "compileWorldSha256": "547b99e7e304810662c3d716f65d9b4c25b27567977cf4af016dd074d138a769",
+    "compileCalgarySha256": "efe8bb95e0ecc95484f00cc783e5f5844afd3c6f6de214b303ae6bbfda7dc145",
+    "testCompileCalgarySha256": "bb0a2be27e8156803f7b4009dec3b728873b138fde3f361a317166742f9d0a4c",
+    "inputProvenanceSha256": "7968a00918703eb3d9ac9bae39cb084a3f844f89d69a03b904de27b4133b10d6"
+  },
+  "command": "artifacts/temp/recovery/geo-env/bin/python tools/geodata/compile_world.py --output artifacts/temp/recovery/calgary-final-2 --cache artifacts/temp/recovery/world-compiler-cache --alberta-nrn artifacts/temp/recovery/NRN_AB_17_0_GPKG_en.gpkg",
+  "compilerExitCodes": [0, 0],
+  "comparisonExitCode": 0,
+  "geodataTestsPassed": 47,
+  "secondRunCacheHits": { "nationalWorklists": 234, "bcMunicipalTopology": 21, "calgary": 1, "pilotMesh": 1 },
+  "outputRoot": "artifacts/temp/recovery/calgary-final-2/first-release",
+  "manifestSha256": "73d72bdf4055e35709ef93c4056ea5b9e1903702b47f820db2c5f3d3e8133cca",
+  "approachSha256": "06756bbc748caa149a7cf21605c9a58691f7c74cd3a3c81b00381222aaf747c1",
+  "municipalTopologySha256": "87bbb3c75256d7f24fa27aaf39d8c2b34d33af54a04151585e170b58e0e72bff",
+  "highwayPrefixMetres": 1066853.448304168,
+  "airportApproachMetres": 11873.818225735798,
+  "sourceLengthMetres": 1078727.2665299037,
+  "firstReleaseHighwayWorklistWindows": 43,
+  "airportApproachSections": 29,
+  "airportApproachVertices": 211,
+  "airportApproachBlockersByCode": {
+    "missing-road-height": 29,
+    "permitted-turns-unverified": 29,
+    "unverified-road-seam": 29
+  },
+  "calgaryRoadRecords": 62243,
+  "calgaryDistinctEndpointPositions": 43359,
+  "calgaryRoadRecordsExtendingOutsidePolygon": 186,
+  "calgaryOttawaV2SourceSectionMatches": 139,
+  "scheduledCheckpoints": 43,
+  "unchangedUpstreamCheckpoints": 42,
+  "regeneratedCheckpointChainageMetres": 1075000,
+  "checkpointCoordinateReferenceSystem": "OGC:CRS84",
+  "additionalGeneratedMeshMetres": 0,
+  "additionalCollisionVerifiedMetres": 0,
+  "additionalContinuouslyPlayableMetres": 0,
+  "fictionalBoardingImplemented": false
+}

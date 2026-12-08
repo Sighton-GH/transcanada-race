@@ -23,7 +23,21 @@ are in that same ignored directory. Do not commit the environment or database.
 
 Workers use the free SWE-2.1 model and disjoint sparse worktrees or read-only review contexts. Do not run nested workers. Do not copy `node_modules`, browser caches, `dist`, or source geography into specialist trees. Run verification from the integration checkout after reviewing the changes. Keep old failures and tests; record new findings against the exact code tested.
 
-## World compiler pilot, December 8
+## Calgary source and browser checkpoint, December 8
+
+`main` is at `89df3ec`. The GTX 745 and local SwiftShader browser checks passed;
+hosted SwiftShader still fails at initial driving. The separate development
+checkpoint `0ac638d` adds the Calgary source compiler. Neither increment
+adds playable distance or certifies a release gate.
+
+The two short CLI read-only follow-ups for restore review and road heights
+timed out without a report. No specialist browser run is active. The
+`pilot-topology` and `pilot-resume` worktrees still have draft files:
+do not delete or apply them without checking the saved patches against the
+integrated versions. The clean detached `gpu-run` checkout and the
+`cockpit-89df3ec` build are the exact browser retest inputs.
+
+## World compiler pilot assignments (historical)
 
 These sparse worktrees started from `7ec16fe`. The `pilot-*-worker-isolated.log`
 files preserve their CLI output under `artifacts/temp/recovery/`. Before

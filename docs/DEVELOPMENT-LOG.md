@@ -1,5 +1,49 @@
 # Development checkpoints
 
+## Calgary first-release source inputs
+
+- The offline compiler binds a 29-section Alberta NRN approach to the
+  unmodified Ottawa-v2 chainage. The candidate ends at 1,078.727 km.
+  All 43 regular checkpoints retain 25 km spacing.
+- The official Calgary boundary selects 62,243 source road records
+  without clipping them; 186 of the records extend beyond the polygon.
+  This is an endpoint inventory, not a navigable town graph.
+- The 47-test geodata suite passed. The repeat build reused 234 highway
+  worklists, 21 BC towns, the Calgary inputs and the pilot, and produced
+  byte-identical outputs. No new driving coverage was generated.
+  See the [compiler record](../evidence/recovery-20261207/calgary-source-0ac638d.json).
+
+## Bounded restore and cockpit retest
+
+- Keep nearby saved vehicle visuals through the first frames before physics
+  promotes the bodies. Their budget is the existing physical-actor limit.
+  `npm run verify` passed 651 tests and both static audits.
+- Both Chromium renderers passed the opt-in seam, origin shift, save and
+  reload. Clean `89df3ec` passed all four standard cases and a separate live
+  cockpit drive on both renderers. `main` advanced to that commit.
+- [Development evidence](../evidence/recovery-20261207/world-pilot-retest.json)
+  separates the opt-in and default builds and retains the earlier failures.
+  No coverage or release gate was added by the renderer fix.
+- Hosted SwiftShader on `89df3ec` still paused both driving cases at the
+  start. The exact hosted manifest and browser report are preserved under
+  `artifacts/temp/recovery/ci-89df3ec-decoded/`.
+
+## Whole-town topology and browser pilot
+
+- The compiler writes 21 offline municipal topology archives with 83,361
+  road-feature memberships, 61,331 endpoint positions counted across
+  towns and 530 exact Ottawa-v2 section matches. West Vancouver preserves
+  the official junction matches and blocked passage. No road became
+  driveable from this work.
+- The second offline run reused all 234 highway worklists, all 21 town
+  archives and the pilot meshes. The geodata suite passed 44 tests.
+  `npm run verify` passed 649 tests and both static audits; it does not
+  certify the opt-in browser test.
+- The new [one-command pilot](../tools/geodata/README.md#run-the-two-tile-browser-check)
+  built the game, loaded both meshes and drove past the seam on the GTX
+  745. It failed live driving after reload with a 262.1 ms interruption.
+  See [exact builds, distances and diagnosis](../evidence/recovery-20261207/world-pilot-retest.json).
+
 ## World compiler and renderer follow-up
 
 - `7ec16fe` passed `npm run verify` with 645 tests and four GTX 745

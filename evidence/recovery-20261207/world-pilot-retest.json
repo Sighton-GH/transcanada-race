@@ -1,0 +1,182 @@
+{
+  "scope": "Development evidence for G02, G03, G15, G16, G22 and G24; no release gate is certified.",
+  "sourceSha": "12ccfacb35a7a07bc9d5eab78d4a8ad667653384",
+  "sourceWorktreeClean": false,
+  "mainAtTest": "0e915cdc64c9a0e2aad5e6a38877651e4f20e524",
+  "device": {
+    "os": "Linux Mint 22.3",
+    "cpu": "Intel Core i7-6700",
+    "browser": "Chromium 143.0.7499.4 via Playwright 1.57.0",
+    "viewport": [1440, 900],
+    "quality": "Minimum",
+    "physical": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0), driver 580.178.04",
+    "software": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "compiler": {
+    "command": "python3 tools/geodata/compile_world.py --output artifacts/temp/recovery/compiled-world-v4 --cache artifacts/temp/recovery/world-compiler-cache",
+    "pythonEnvironment": "artifacts/temp/recovery/geo-env",
+    "unitTestsPassed": 44,
+    "nationalWorklists": 234,
+    "nationalCheckpointCount": 233,
+    "checkpointSpacingMetres": 25000,
+    "municipalTopologyArchives": 21,
+    "roadFeatureMemberships": 83361,
+    "endpointPositionsSummedAcrossTowns": 61331,
+    "matchedOttawaV2SectionMemberships": 530,
+    "westVancouverOfficialJunctionPositions": 1658,
+    "westVancouverBlockedPassages": 1,
+    "secondRunCacheHits": { "nationalWorklists": 234, "municipalTopology": 21, "pilotMesh": 1 },
+    "pilotGeneratedMeshMetres": 7913.866240722993,
+    "additionalGeneratedMeshMetresBeyondExcerpt": 0,
+    "pilotCollisionEvidence": "Both tiles installed from their checked payloads. The car crossed chainage 32 m with a shared-frame origin translation and still had four grounded wheels at chainage 54.922 m on the script run. Neither untouched endpoint nor the remaining mesh length is proved by this drive.",
+    "pilotFullContinuousAcceptanceMetres": 0,
+    "additionalContinuouslyPlayableMetresBeyondExcerpt": 0
+  },
+  "automatedProductionCheck": {
+    "command": "env -u TCR_BROWSER_DIST -u VITE_TCR_ENABLE_WORLD_PILOT npm run verify",
+    "exitCode": 0,
+    "testsPassed": 649,
+    "testFilesPassed": 61,
+    "staticFilesIncludingBuildManifest": 200,
+    "staticTotalBytes": 35719462,
+    "buildHash": "06712eea3d41762fea5af351a580c105558af9461510d3058563ca8cbd2d141b",
+    "openRequirements": 76,
+    "openCriteria": 448,
+    "log": "artifacts/temp/recovery/pilot-checkpoint-checks/verify.log"
+  },
+  "browserRuns": [
+    {
+      "name": "Attempt 4: same runtime, serial",
+      "root": "artifacts/temp/recovery/pilot-browser-attempt-4",
+      "buildHash": "29f8fa29f1f2d8a8c1c1c0ba8a4d620b0fe45f0d76cb0d12aa13fef0e7618f78",
+      "hardware": { "exitCode": 1, "preReloadChainageMetres": 54.718343375686814, "groundedWheels": 4, "postReloadStallMs": 259.8 },
+      "swiftShader": { "exitCode": 1, "preReloadChainageMetres": 54.92498705439598, "groundedWheels": 4, "postReloadStallMs": 366.6 }
+    },
+    {
+      "name": "Attempt 5: prepare restored actors while paused, serial; patch not integrated",
+      "root": "artifacts/temp/recovery/pilot-browser-attempt-5",
+      "sourcePatchSha256": "50c1191c6efd88f43ce73473d366a532b6d16d0511752e94d21fead90cd3e5e7",
+      "buildHash": "4a768fd07ead396913b576c2d6bbea1625494c17c45896ea80c38479a8f49639",
+      "hardware": { "exitCode": 1, "preReloadChainageMetres": 55.324452840693354, "groundedWheels": 4, "postReloadStallMs": 261.8 },
+      "swiftShader": { "exitCode": 1, "chainageMetresAtPauseBeforeSeam": 0.6528294823721063, "initialDriveStallMs": 250.7 }
+    },
+    {
+      "name": "One-command pilot reproduction: GTX 745",
+      "command": "DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4207 TCR_GEODATA_PYTHON=artifacts/temp/recovery/geo-env/bin/python bash tools/geodata/verify_preview_pilot.sh",
+      "root": "artifacts/temp/world-pilot.qiVP1BgL",
+      "buildHash": "05f38e19bb2728260936d007ff70e1d848e40fe226d25a78731d664b3cec73ae",
+      "sourcePatchSha256": "864eb746d1104442dc5390d08a8a5d477ddc6ddf65dc1afb6252627eb017e873",
+      "reportSha256": "9b67136a8c6930dfe210eabc6a08fcd2093ab1a9f549edf2c07ab603c80acd39",
+      "traceSha256": "e3c5c5be5255da9122467bc06489298a842d43fe83a10cb57e8e917cdcf2d1f0",
+      "exitCode": 1,
+      "preReloadChainageMetres": 54.92203945076854,
+      "groundedWheels": 4,
+      "seamChainageMetres": 32,
+      "originShifts": 1,
+      "preReloadCollisionOriginMetres": { "x": 0, "y": 0, "z": -32 },
+      "postReloadTileId": "horseshoe-pilot-01",
+      "postReloadStallMs": 262.1,
+      "visualInspection": "Road, edge markings and car render beyond the seam. The terrain looks bare and angular and the two-way centre paint is still provisional."
+    },
+    {
+      "name": "Chromium DevTools CPU profile: GTX 745, same build as script reproduction",
+      "root": "artifacts/temp/recovery/pilot-reload-cpu",
+      "testPatchSha256": "664418136083f4c3ef8a309d82d7ad4156144fb06a2feb4e714053ee7ddd2e2f",
+      "reportSha256": "d618aca46d8ce36f9a9ad955fc32fe4e2962ea7efeedaee7aead1e4733495231",
+      "traceSha256": "5b2965ab72ca21a9651936041ed458de8e5292604643d0605f9c80b8c4a3e385",
+      "exitCode": 1,
+      "postReloadStallMs": 254.6,
+      "failingFrameDrawSectionMs": 236,
+      "sampledActorBuildBlocksMs": [74.9, 67.1],
+      "interpretation": "The profile samples main-thread mesh/material creation and batching within the driving-frame visual update. This is distinct from paused shader preparation. It does not identify every stall or measure isolated GPU time."
+    }
+  ],
+  "boundedRestore": {
+    "scope": "Development verification only. The opt-in pilot and the default build are different artifacts.",
+    "implementationCommit": "89df3ec3654652ac959180cdbf6f48957ad7783d",
+    "pilot": {
+      "sourceSha": "6d359736126db92c683c3217ccbb2ace83f09d63",
+      "sourceWorktreeClean": false,
+      "sourcePatchSha256": "30e1c1f0bb9377904d649ca75ad9c3f536508dad625cef5d08fe6e4dec0109e2",
+      "buildHash": "b0d6d156237b59f9f57892bd805296655a4728ea5d10fcb302798583767ad2f1",
+      "seamMetres": 32,
+      "hardware": {
+        "root": "artifacts/temp/world-pilot.4zQzRQZZ",
+        "reportSha256": "5e73427ac70d689c8f394fee4ea0334bd642f560247c0c3713763ebfc1a0c534",
+        "exitCode": 0,
+        "preReloadChainageMetres": 55.12911008635818,
+        "resumedChainageMetres": 55.010505190765045,
+        "groundedWheels": 4,
+        "originShiftsOnApproach": 1,
+        "resumedStalls": 0
+      },
+      "swiftShader": {
+        "root": "artifacts/temp/world-pilot.C6pYdF2e",
+        "reportSha256": "ee8ce504b393749cd25473f4c4398c7953030ee134b676342baecf2600b1541a",
+        "exitCode": 0,
+        "preReloadChainageMetres": 55.33830317758019,
+        "resumedChainageMetres": 54.80668589838944,
+        "groundedWheels": 4,
+        "originShiftsOnApproach": 1,
+        "resumedStalls": 0
+      }
+    },
+    "fullLocalVerify": {
+      "root": "artifacts/temp/recovery/bounded-restore-verified",
+      "sourceSha": "6d359736126db92c683c3217ccbb2ace83f09d63",
+      "sourceWorktreeClean": false,
+      "buildHash": "7903659faf6006f1b03f6f6a5df4bc22b9b38705ad3d3dbb584c996f863c7c61",
+      "exitCode": 0,
+      "testsPassed": 651,
+      "productionCasesPassedPerRenderer": 4,
+      "productionCasesSkippedPerRenderer": 1,
+      "staticFilesIncludingBuildManifest": 200,
+      "staticTotalBytes": 35725737,
+      "openRequirements": 76,
+      "openCriteria": 448
+    },
+    "cleanBrowserBuild": {
+      "root": "artifacts/temp/recovery/cockpit-89df3ec",
+      "sourceSha": "89df3ec3654652ac959180cdbf6f48957ad7783d",
+      "sourceWorktreeClean": true,
+      "buildHash": "c73ac184ff463eaa884abd022cc475c6ae53b95fde7ce328e087f1718953d7e4",
+      "manifestSha256": "e2dc86b6e6435925f3c3892602862d5777eb00a91b8df503cf891c0e3bd34d29",
+      "productionCasesPassedPerRenderer": 4,
+      "productionCasesSkippedPerRenderer": 1,
+      "hardwareProductionReportSha256": "386ee2eb3e932cf9a029191ecfc68d68d472b8c1404b8c0c6597beb81f952971",
+      "swiftShaderProductionReportSha256": "8e325f02be6845ffe62c7278d25f7d06de593c88c8b318561da0915dd5cec13c",
+      "hardwareCockpitReportSha256": "b789892f7c6dff17f7b5520c2f1320e5d5a2f440d9499b595a3b2cbdedd4dc76",
+      "swiftShaderCockpitReportSha256": "7bb4da974c268bfa9ee5f77be9844c6887bbe8a05acf30e9fbfa816d5004c4ed",
+      "hardwareCockpitProgressMetres": 21.30785143348129,
+      "swiftShaderCockpitProgressMetres": 20.401276227413895,
+      "cockpitStallsOnEitherRenderer": 0,
+      "visualInspection": "The instrument display, steering wheel and rear-view image are visible in both cockpit captures. The bare slopes, low-detail trees and coarse mirror image are not final art. The SwiftShader capture shows the cockpit speed display lagging the HUD. The check is one car in dry daylight on Minimum with reduced motion; it does not cover wipers, all mirrors or other settings."
+    },
+    "hostedSwiftShaderFailure": {
+      "run": "https://github.com/Sighton-GH/transcanada-race/actions/runs/48027852442",
+      "sourceSha": "89df3ec3654652ac959180cdbf6f48957ad7783d",
+      "sourceWorktreeClean": true,
+      "buildHash": "7903659faf6006f1b03f6f6a5df4bc22b9b38705ad3d3dbb584c996f863c7c61",
+      "buildManifestSha256": "6cda7b8f4934677edb7d888902af3a61601c5a223a459f22295b9d269427153b",
+      "browserReportSha256": "50e65cde058e2311aaaade46f84da06b5a21f3bfcac36c03768026c5989d8dc4",
+      "log": "artifacts/temp/recovery/ci-89df3ec.log",
+      "logSha256": "4f39c4bf0e9cb488996acb8d1a46bd1e0c525ee33f468ba597320dcceee47507",
+      "decodedRoot": "artifacts/temp/recovery/ci-89df3ec-decoded",
+      "verificationTestsPassed": 651,
+      "productionCasesPassed": 2,
+      "productionCasesFailed": 2,
+      "productionCasesSkipped": 1,
+      "freeDrive": {"stallMs": 262.3, "simulationSeconds": 0.9083333333333325, "progressMetres": 0.3529357911509598},
+      "raceGrid": {"stallMs": 251.5, "simulationSeconds": 0.6833333333333333, "progressMetres": 0, "queuedRivals": 15},
+      "interpretation": "Both stalls occurred during initial driving, not during saved-rival restoration. The race-grid HUD was hidden because the game had already paused. These observations do not identify the cause of either scheduling gap."
+    },
+    "preservedFailures": {
+      "initialFixtureGate": "artifacts/temp/recovery/pilot-bounded-gates/verify.log",
+      "staleProductionSwiftShaderReport": "artifacts/temp/recovery/pilot-bounded-gates/production-software.json",
+      "staleProductionSwiftShaderTraceSha256": "19f8fde4656ecdfda63ea562b6ed9efd476b4202933bdb2143d3cdf49a9b0ac0",
+      "staleProductionNote": "The first verify run stopped at constructor-bypassing test fixtures. The initial production checks reused an older default build and are excluded as evidence for the bounded fix.",
+      "initialCleanPreviewGate": "artifacts/temp/recovery/cockpit-89df3ec/environment-gate.txt"
+    }
+  },
+  "deployment": "None. No pilot assets, unverified national tiles or town archives are included in the default static build."
+}

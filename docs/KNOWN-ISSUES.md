@@ -60,6 +60,11 @@ Actual: The live manifest declares fullRouteComplete=false and a 7,913.866 m exc
 
 Required next action: Finish audited source topology, heights, terrain, structures, collision packages and runtime streamed traversal. No geographic compression.
 
+The owner's first-release scope ends at Calgary airport with fictional
+boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)
+has no verified new road surfaces or playable distance. The longer Ottawa-v2
+candidate is preserved.
+
 ## TCR-002 — Town inventory and complete drivable public networks are missing
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
@@ -316,6 +321,31 @@ and 266.6 ms on a separate software run. The four headed GTX 745 scenarios
 passed; these are not interchangeable results. Raw reports, failed traces and
 screenshots are in `artifacts/temp/recovery/renderer-7ec16fe/`.
 
+Earlier runs of the two-tile pilot reproduced a separate post-save interruption.
+Both GTX 745 and SwiftShader crossed the 32 m seam and translated the origin
+with four grounded wheels. Both resumed on the second tile but hit the
+unchanged 250 ms safety limit. On GTX 745 a CPU profile of the failing frame
+sampled about 75 ms and 67 ms building and batching vehicles in two blocks of
+the live visual update. Paused preparation alone did not cure the failure.
+SwiftShader also failed before the seam on a later run, before any rival
+released. These are different observations, not a single diagnosed cause.
+See the [pilot builds and traces](../evidence/recovery-20261207/world-pilot-retest.json).
+
+The bounded restore fix preserves prepared vehicle rigs until physics
+promotes the corresponding actors. Both renderers then passed the
+two-tile save/reload test. Clean `89df3ec` passed the four production
+cases and the Minimum cockpit drive on both renderers. Keep TCR-020 open:
+the WebGPU, frame statistics and representative performance matrix have
+not been verified. SwiftShader's cockpit capture also shows the instrument
+speed lagging the HUD at the sampled frame.
+
+[Hosted CI](https://github.com/Sighton-GH/transcanada-race/actions/runs/48027852442)
+on clean `89df3ec` recorded safety gaps of 262.3 ms in free drive and
+251.5 ms in the race grid before any rivals were released. Neither error
+occurred on reload. The race test reports a hidden HUD after the pause,
+not a separate standings defect. The report does not identify the cause
+of either gap. See [build and diagnostic hashes](../evidence/recovery-20261207/world-pilot-retest.json).
+
 ## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
 
 **P1 / OPEN** · Observed against clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`.
@@ -328,4 +358,9 @@ Actual: All three standard cases timed out while waiting for diagnostics before 
 
 Required next action: Repair and verify paused warmup on the physical device without accepting an unsignaled fence or weakening driving assertions. Repeat all standard cases, including cold boot, on the exact candidate before considering closure.
 
-Evidence: [issue register](issues.json), [before.json](../evidence/recovery-20261207/before.json), `evidence/recovery-20261207/browser-before.json` and `evidence/recovery-20261207/fence-timeout.log`. Status remains OPEN.
+Clean `89df3ec` reached the menu and passed all four headed GTX 745
+production checks, including paused GPU completion. The older failure
+remains on record. Cold boot and soak tests on a frozen release candidate
+are still pending. Evidence: [issue register](issues.json),
+[before](../evidence/recovery-20261207/before.json) and
+[retest](../evidence/recovery-20261207/world-pilot-retest.json). Status remains OPEN.

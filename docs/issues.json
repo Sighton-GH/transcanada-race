@@ -549,6 +549,24 @@
           "actual": "Normal engine frame lifecycle is present in the tested source, but the drive still fails. The 950 ms rendered-interval sample includes paused warmup because lastRender is not reset on resume. Diagnostics drawCalls 5096/3884 are cumulative: beginFrame/endFrame do not reset Babylon _drawCalls, and the app has no SceneInstrumentation reset.",
           "interpretation": "Corrected source now needs per-frame counter and resume-timing repair plus exact-build browser verification. CPU draw timing and asynchronous frame spacing do not independently measure GPU completion. No issue closure or full device/performance acceptance is justified.",
           "evidence": "evidence/ci-67ff426/inspection-or-audit.json"
+        },
+        {
+          "observedAt": "2026-12-08T08:09:31Z",
+          "sourceSha": "12ccfacb35a7a07bc9d5eab78d4a8ad667653384",
+          "sourceWorktreeClean": false,
+          "buildHash": "05f38e19bb2728260936d007ff70e1d848e40fe226d25a78731d664b3cec73ae",
+          "actual": "The GTX 745 pilot crossed the seam, saved and reopened on the second tile, then stopped on a 254.6 ms gap. The profiling run sampled two vehicle construction blocks in the 236 ms live draw section. A separate SwiftShader run stopped during initial driving before any rival released.",
+          "interpretation": "Move expensive actor preparation out of ordinary driving frames and measure the exact changed build. A sampled main-thread cost does not identify every stall or certify any GPU target or release gate.",
+          "evidence": "evidence/recovery-20261207/world-pilot-retest.json"
+        },
+        {
+          "observedAt": "2026-12-08T09:21:49Z",
+          "sourceSha": "89df3ec3654652ac959180cdbf6f48957ad7783d",
+          "sourceWorktreeClean": true,
+          "buildHash": "7903659faf6006f1b03f6f6a5df4bc22b9b38705ad3d3dbb584c996f863c7c61",
+          "actual": "Hosted SwiftShader passed startup and the paused profile but hit 262.3 ms and 251.5 ms safety gaps during the initial free drive and race. The race stopped while all 15 rivals were still queued.",
+          "interpretation": "The local dual-renderer pass does not close this issue. These hosted pauses are not the restored-rig defect. Measure the running renderer before changing any performance path; preserve the cutoff and movement checks.",
+          "evidence": "evidence/recovery-20261207/world-pilot-retest.json"
         }
       ]
     },

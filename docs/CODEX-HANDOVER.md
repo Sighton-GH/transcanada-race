@@ -6,29 +6,51 @@ This is a development branch, not a release candidate. Start with `AGENTS.md`, t
 
 The first-release target is Horseshoe Bay to Calgary via the Trans-Canada,
 ending with fictional aircraft boarding. Keep the Ottawa-v2 national source
-and old release gates. `main` is `0e915cd`; `7ec16fe` is the reviewed renderer
-checkpoint on `dev/national-recovery-2026-12-07`. The GTX 745 standard and
-cockpit runs passed there. SwiftShader still failed the two driving flows;
-retain the full reports, build manifest, and traces under
+and the mandatory release gates. `main` advanced to `89df3ec` after the
+production and cockpit checks passed on GTX 745 and SwiftShader. Keep
+the earlier failed SwiftShader reports at
 `artifacts/temp/recovery/renderer-7ec16fe/`.
+The [hosted result](https://github.com/Sighton-GH/transcanada-race/actions/runs/48027852442)
+on that commit is red: SwiftShader paused both initial drives, before any
+rival release or restore. The checksums and exact build identities are in
+the retest record. Compare frame and render work on the unchanged Minimum
+preset against those traces; do not change the stall threshold, readiness
+or movement checks. Keep the next renderer change off `main` until verified.
 
-The new offline compiler runs from the root; see the [command](../tools/geodata/README.md#compile-world-inputs-offline).
-The output is under `artifacts/temp/recovery/compiled-world-v2/` and includes
-234 Ottawa-v2 worklists, 21 whole municipal-polygon source road collections,
-and two meshes totaling 7,913.866 m of generated opening geometry. On the
-second run the 234 worklists and preview meshes hit the cache. No new
-collision-verified or continuously playable distance is recorded by that
-command.
+Run the [offline compiler](../tools/geodata/README.md#compile-world-inputs-offline)
+from the repository root. `artifacts/temp/recovery/compiled-world-v4/`
+holds 234 Ottawa-v2 worklists, 21 full municipal topology archives and two
+opening meshes totaling 7,913.866 m. The repeat run reused all these outputs.
+No new road is counted as verified or continuously playable by the compiler.
 
-The browser pilot must build with `VITE_TCR_ENABLE_WORLD_PILOT=1`, use
-`?diagnostics&stream-pilot`, and load only the separately generated pilot
-manifest and two gzip assets. Do not copy the national worklists or any
-unverified national tiles into the deploy directory. Check `ACTIVE-WORK.md`
-and the worktree statuses for the loader, render and topology diffs. First run
-the targeted serial Chromium pilot on the GTX 745, then software. If there is
-a failure, preserve it. A crossing proves only the traversed span and the
-pilot's floating-origin translation in the original tangent frame, not a full
-national tangent-frame rotation.
+To add the Calgary source candidate, follow the [offline Calgary
+instructions](../tools/geodata/README.md#include-calgary-in-the-offline-build-g02-g03-g19-g22-g24).
+The verified local GeoPackage is `artifacts/temp/recovery/NRN_AB_17_0_GPKG_en.gpkg`.
+Development commit `0ac638d` writes the highway worklist windows, a landside airport approach
+candidate, the whole-city road and endpoint archive, and scheduled checkpoint
+locations. Next, resolve source-backed road elevations and junctions for the
+first section beyond the opening; do not treat candidate heights as verified
+or substitute terrain for asphalt. Then extend the same collision/render
+loader and verify an actual frame rotation before publishing any new road.
+The final repeat run and hashes are in
+[Calgary source evidence](../evidence/recovery-20261207/calgary-source-0ac638d.json).
+
+Run the [two-tile Chromium script](../tools/geodata/README.md#run-the-two-tile-browser-check)
+one renderer at a time. It builds the opt-in game and serves the generated
+gzip payloads as `.bin` so the app can validate and decompress the original
+bytes. Do not copy worklists, municipal archives or unverified national
+tiles into `public/` or the default `dist/`. The
+[evidence record](../evidence/recovery-20261207/world-pilot-retest.json)
+identifies the earlier failures and the successful bounded restore runs.
+Both renderers crossed the seam and resumed on tile 2.
+
+The GTX profile found substantial actor construction in a live frame
+after reload. The fix retains prepared rigs across the promotion gap
+without changing collision, the GPU fence or the 250 ms safety pause.
+Extend the browser drive through more generated collider meshes and test
+a national tangent-frame rotation. The pilot only shifts the origin
+within one tangent frame. Keep generated, collision-verified and
+continuously playable distances separate.
 
 ## Resume after the hardware repair
 

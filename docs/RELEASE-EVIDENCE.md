@@ -2,6 +2,23 @@
 
 **PRE-RELEASE. No mandatory release gate is certified.**
 
+## Two-tile streaming pilot
+
+The [development retest](../evidence/recovery-20261207/world-pilot-retest.json)
+records both generated asset requests, a real keyboard drive across the
+32 m seam, a shared origin translation and four wheels grounded on tile 2.
+Earlier builds failed at reload or earlier. The bounded restore retest
+passed on GTX 745 and SwiftShader. It does not verify the rest of the
+7.914 km mesh, a national tangent-frame rotation or any release gate.
+
+The clean `89df3ec` default build passed all four production Chromium
+scenarios and a short live Minimum cockpit drive on both renderers. The
+default and opt-in build hashes and failed traces are recorded separately.
+The short runs do not establish performance or soak acceptance.
+Hosted SwiftShader failed the two driving cases on that commit, before any
+reload or rival release. Retain the [hosted and local evidence](../evidence/recovery-20261207/world-pilot-retest.json)
+as separate results.
+
 ## Physical GPU development retest
 
 `0e915cd` passed the real race on hardware but failed it in

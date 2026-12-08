@@ -6,18 +6,55 @@
 
 The owner set the first-release trip from Horseshoe Bay along the
 Trans-Canada Highway to Calgary, ending with a fictional aircraft boarding
-sequence. The exact public-road connector and the fictional terminal still
-need implementation. The later PEI trip and Ottawa-v2 source are preserved.
+sequence. The source candidate is 1,078.727 km, including an 11.874 km Calgary
+approach. The compiler locates 43 scheduled checkpoints and collects 62,243
+NRN road records for the whole official Calgary polygon. Neither the approach
+nor the city routes have verified turns, road heights or collision, and the
+fictional terminal is not implemented. The later PEI trip and Ottawa-v2
+source are preserved.
 Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
 for the two-tile Horseshoe Bay pilot and the national source worklists.
 
+## Generated world checkpoint
+
+| Scope | Mesh generated | Collision verified | Continuously playable |
+| --- | ---: | ---: | ---: |
+| Existing development excerpt | 7.914 km | 7.902 km in the ten-car Rapier test, which excludes the spawn and far endpoint | 7.914 km packaged (unchanged) |
+| Two-tile streaming pilot | 7.914 km (same route) | Browser seam drive to 55.129 m on GTX 745 and 55.338 m on SwiftShader | 0 km added beyond the existing excerpt |
+| Ottawa-v2 beyond the excerpt | 0 km (234 source worklists only) | 0 km | 0 km |
+
+The pilot uses one road mesh for Babylon rendering and Rapier collision.
+Its origin shift translates both coordinate systems within the excerpt's
+original tangent frame. It does not verify a national tangent-frame change
+or the full generated length. The
+[browser retests](../evidence/recovery-20261207/world-pilot-retest.json)
+record the earlier safety pauses and the later successful seam, save and
+reload checks. Both renderers resumed on tile 2 with four grounded wheels
+and no stall. The pilot assets remain outside the regular build. Bare,
+angular terrain and provisional two-way paint still need correction.
+
+The compiler also emits 21 whole-municipality road and endpoint archives. It
+checks the official polygon for each collection and retains the complete
+source line, even when it crosses the boundary. West Vancouver carries
+1,658 source junction matches and one road-linked blocked passage. This
+does not prove permitted turns, public access or collision. Ottawa-v2 keeps
+the original chainage and 25 km checkpoints; unresolved road/deck heights
+remain blockers, not terrain-derived road surfaces.
+
 ## Renderer retest
 
-`7ec16fe` passed 645 implementation tests and all four standard Chromium
-scenarios on the GTX 745. A separate cockpit drive reached 20.67 m with no
-safety pause. SwiftShader passed the menu and paused diagnostic cases but
-failed both driving scenarios on 262.1 ms and 266.6 ms stalls. `main` remains
-at `0e915cd`. The 250 ms cutoff, readiness and driving assertions are unchanged.
+`main` advanced to `89df3ec`. All four standard Chromium scenarios passed
+on both the physical GTX 745 and SwiftShader on that clean build. Cockpit
+driving on Minimum reached 21.31 m and 20.40 m respectively and switched
+back to chase without a safety pause. The bounded restore work passed 651
+implementation tests. The 250 ms cutoff, readiness and driving assertions
+are unchanged. Full cockpit, WebGPU, performance and soak coverage remain open.
+
+[Hosted CI](https://github.com/Sighton-GH/transcanada-race/actions/runs/48027852442)
+on `89df3ec` also passed 651 tests and the build checks, but failed both
+driving cases on SwiftShader. The initial free drive paused at 0.35 m
+after a 262.3 ms gap. The race paused at 0 m with all 15 rivals still queued
+after a 251.5 ms gap. The local results do not clear this failure.
 
 ## Opening highway: independent lane inventory
 
@@ -63,7 +100,7 @@ acceptance. All 448 atomic criteria remain open.
 
 ## Earlier local-recovery observations
 
-`origin/main` is `60276d9e94c20171887eed03acaee4bd05c6d84e`. [GitHub CI run 47970559291](https://github.com/Sighton-GH/transcanada-race/actions/runs/47970559291) passed 506 implementation tests and all three Chromium SwiftShader cases for that exact main; this remains software-rendered CI evidence for main only. `dev/national-recovery-2026-12-07` restored the excluded national source at `52b9049` while preserving its historical failing evidence. At `fc8ec04`, 67 integration tests in 8 files passed across geodesy, loader/provenance, wiper and whole-source-walk scope. That scoped result is not a national promotion or full-suite pass.
+At the first recovery checkpoint, `origin/main` was `60276d9e94c20171887eed03acaee4bd05c6d84e`. [GitHub CI run 47970559291](https://github.com/Sighton-GH/transcanada-race/actions/runs/47970559291) passed 506 implementation tests and all three Chromium SwiftShader cases for that exact main; this remains software-rendered CI evidence for that commit only. `dev/national-recovery-2026-12-07` restored the excluded national source at `52b9049` while preserving its historical failing evidence. At `fc8ec04`, 67 integration tests in 8 files passed across geodesy, loader/provenance, wiper and whole-source-walk scope. That scoped result is not a national promotion or full-suite pass.
 
 A clean local recovery build of `8451d116b494670380fac331b9bc42816340a442` (`56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`) did **not** reproduce the software CI result on headed, sandboxed GTX 745 Chromium 143: all three standard cases timed out before readiness. A separate instrumented reproduction measured 159 draw calls and then left the warmup fence unsignaled for 10 s. One separate instrumented run reached the menu; visual review found a visibly false interior white divider at the two-lane 9.2 m spawn. TCR-021 is open in [the issue register](issues.json) with [before evidence](../evidence/recovery-20261207/before.json); no final cause is certified.
 
