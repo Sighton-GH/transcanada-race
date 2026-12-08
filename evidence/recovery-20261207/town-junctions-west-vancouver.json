@@ -1,0 +1,21 @@
+{
+  "path": "assets/geodata/town-junctions-bc-municipality-121-b5a41cde448af1c5.json.gz",
+  "sha256": "b5a41cde448af1c5825c06e833f9650614c403c11ba193a7b9af398d137c9c88",
+  "matchedNodes": 1658,
+  "unmatchedNodes": 217,
+  "sourceTypes": {
+    "Intersection": 1167,
+    "Dead End": 488,
+    "Ferry": 3
+  },
+  "blockedPassages": 1,
+  "fullTownPlayable": false,
+  "roadEnds": 4664,
+  "totalEndpointPositions": 1875,
+  "observedSourceJunctions": 1658,
+  "independentCheck": "Shapely WKB decode of all source junctions; exact identity, source type, node membership and ROADNID blockage set compared.",
+  "acquisitionDate": "2026-12-07",
+  "databaseSha256": "4ffe4d6b719bdc32abda697fab8ccb2773b2958b80436a46cee929a0e2aef730",
+  "archiveSha256": "9ae6fb8069a46c4a745571871bf068bdd9d978da745001fd0f8462bfb3b82842",
+  "sourceUrl": "https://geo.statcan.gc.ca/nrn_rrn/bc/nrn_rrn_bc_GPKG.zip"
+}
