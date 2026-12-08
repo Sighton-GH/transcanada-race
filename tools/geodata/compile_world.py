@@ -450,12 +450,17 @@ def main():
     parser.add_argument("--pilot-only", action="store_true", help="Skip Ottawa-v2 worklists and full town inputs")
     parser.add_argument("--alberta-nrn", type=Path, help="Add Calgary source inputs from the pinned English NRN AB 17 GeoPackage")
     parser.add_argument("--cypress-window", type=Path, help="Add offline Cypress road research from the pinned projected LiDAR window")
-    parser.add_argument("--geoid", type=Path, help="Local pinned CGG2013a GeoTIFF for --cypress-window")
+    parser.add_argument("--terrain-plan", action="store_true", help="List native MRDEM blocks for first-release scenery")
+    parser.add_argument("--terrain-block-cache", type=Path, help="Build offline scenery meshes from the acquired MRDEM block cache")
+    parser.add_argument("--geoid", type=Path, help="Local pinned CGG2013a GeoTIFF for the Cypress ribbon or terrain meshes")
     args = parser.parse_args()
+    terrain_requested = args.terrain_plan or args.terrain_block_cache is not None
     if args.pilot_only and (args.alberta_nrn or args.cypress_window):
         parser.error("--alberta-nrn and --cypress-window need the Ottawa-v2 inputs; omit --pilot-only")
-    if bool(args.cypress_window) != bool(args.geoid):
-        parser.error("--cypress-window and --geoid must be supplied together")
+    if terrain_requested and (args.pilot_only or not args.alberta_nrn):
+        parser.error("First-release terrain needs --alberta-nrn; omit --pilot-only")
+    if bool(args.cypress_window or args.terrain_block_cache) != bool(args.geoid):
+        parser.error("--geoid is required with --cypress-window or --terrain-block-cache")
     folder, cache = args.output.resolve(), args.cache.resolve()
     for path in (folder, cache):
         require(path != PUBLIC and PUBLIC not in path.parents, "Do not publish offline artifacts into public/")
@@ -529,6 +534,23 @@ def main():
             print(f"Calgary source: {result['approach']['sourceSections']} approach sections, "
                   f"{result['town']['roadCount']} city roads, {len(result['checkpoints'])} scheduled checkpoints, "
                   f"cache {'hit' if hit else 'miss'}; no new drivable meshes.")
+            if terrain_requested:
+                from compile_terrain import compile_terrain
+
+                here = Path(__file__).parent
+                inputs = [here / name for name in ("compile_terrain.py", "route_inputs.py", "requirements.txt")]
+                if args.terrain_block_cache is not None:
+                    inputs += [here / name for name in ("acquire_terrain_blocks.py", "compile_terrain_mesh.mjs",
+                                                        "vertical.py", "build_horseshoe.py")]
+                    inputs += [ROOT / "package-lock.json"]
+                    inputs += [ROOT / "src/world" / name for name in ("terrain.ts", "terrain-surface.ts", "route.ts",
+                                                                      "bounded-bytes.ts", "geodesy.ts")]
+                planned, built, hits = compile_terrain(
+                    route, result, release, cache, sha(encode([sha(path.read_bytes()) for path in inputs])),
+                    args.terrain_block_cache, args.geoid, cached=cached, atomic_write=atomic_write, pack=pack,
+                )
+                print(f"Calgary trip terrain: {planned} native ground patches planned, {built} meshed, "
+                      f"{hits} cache hits; no road, collision or playable metres added.")
     pilot = folder / "pilot"
     pilot.mkdir(exist_ok=True)
     first_tile = manifest["tiles"][0]

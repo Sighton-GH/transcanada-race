@@ -4,6 +4,22 @@
 
 No Google Maps, Google Earth, Street View, commercial game assets, paid APIs or runtime government-service proxy is used. Geographic downloads are offline preprocessing inputs. The browser uses checked, same-origin immutable packages.
 
+### Calgary route terrain patches
+
+- The offline compiler selects 30 m CanElevation MRDEM ground pixels
+  (`EPSG:3979`, CGVD2013 heights) along the Ottawa-v2 prefix and the Calgary
+  connector. The acquisition helper fetches only the needed native blocks
+  from the version in the
+  [source ledger](../assets/geodata/national-elevation-provenance-ottawa-v2.json).
+- Adjacent patches share the same source pixels along each edge. The meshes
+  use a CGG2013a conversion and a separate local geographic frame for each
+  patch. The output manifest records the block digests and carries the
+  MRDEM, Copernicus and Open Government Licence attributions.
+- The [offline seam check](../evidence/recovery-20261207/calgary-terrain-tools.json)
+  compares shared vertices in one Earth-centred frame. It does not establish
+  source accuracy or missing highway, deck or tunnel heights. No raw blocks
+  or generated Calgary terrain are published with the game.
+
 ### National Road Network
 
 - Catalogue: https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f

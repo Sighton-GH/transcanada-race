@@ -91,6 +91,71 @@ or model a real airport interior, airfield or boarding procedure. The
 fictional boarding scene remains to be built. Ottawa-v2 and the later PEI
 coverage are unchanged.
 
+### Generate terrain for the Calgary trip (G02, G03, G19, G22)
+
+Use the same Node, Python and Alberta NRN inputs as the Calgary build.
+To build meshes, also download the [CGG2013a geoid grid](https://cdn.proj.org/ca_nrc_CGG2013an83.tif).
+The compiler checks its checksum. The grid converts source elevations to
+the height system used by the game's geographic frames.
+
+1. List the native terrain blocks needed for the trip. This does not
+   fetch any data.
+
+   ```bash
+   ALBERTA="$HOME/Downloads/NRN_AB_17_0_GPKG_en.gpkg"
+   GEOID="$HOME/Downloads/ca_nrc_CGG2013an83.tif"
+   PLAN=artifacts/temp/calgary-terrain-plan
+   CACHE=artifacts/temp/world-compiler-cache
+   BLOCKS=artifacts/temp/mrdem-terrain-blocks
+   python3 tools/geodata/compile_world.py \
+     --alberta-nrn "$ALBERTA" --terrain-plan --output "$PLAN" --cache "$CACHE"
+   ```
+
+   Set `ALBERTA` and `GEOID` to the files you downloaded if they are
+   elsewhere. Look for `first-release/terrain-plan.json` in the output.
+
+2. Fetch just the listed blocks from the pinned 30 m CanElevation raster.
+   This is the only network step; the helper reuses and checks cached
+   blocks. Use the same `BLOCKS` directory next time.
+
+   ```bash
+   python3 tools/geodata/acquire_terrain_blocks.py \
+     --plan "$PLAN/first-release/terrain-plan.json" --cache "$BLOCKS"
+   ```
+
+   If the source version changes or a block fails verification, stop
+   before meshing. Review the source ledger before accepting new pixels.
+
+3. Build the meshes offline in a new output directory.
+
+   ```bash
+   python3 tools/geodata/compile_world.py \
+     --alberta-nrn "$ALBERTA" --output artifacts/temp/calgary-terrain-meshes \
+     --cache "$CACHE" --terrain-block-cache "$BLOCKS" --geoid "$GEOID"
+   ```
+
+   `first-release/terrain/manifest.json` lists the mesh paths, their
+   checksums and the source blocks. The compiler stops if pixels needed
+   by a patch are missing; it does not estimate heights for them.
+
+4. Check that adjacent mesh edges meet in spite of their different tile
+   origins:
+
+   ```bash
+   python3 tools/geodata/audit_terrain_patches.py \
+     artifacts/temp/calgary-terrain-meshes/first-release/terrain
+   ```
+
+   Look for `"unsafeEdges":[]` in the report. This checks joins between
+   generated ground patches, not road grade or in-game collision.
+
+Each patch spans 64 native sample intervals per side and shares its
+outer row or column with its neighbour. Changing a pixel rebuilds only
+patches that use it, including both patches if it is on a shared edge.
+The patches cover a margin around the route for scenery; they do not
+establish whole-town terrain or driveable coverage. They contain no
+road, shoulder, collision or structure work, and must not go in `public/`.
+
 ### Run the two-tile browser check
 
 Install Chromium with `npx playwright install chromium` if the pinned

@@ -18,6 +18,14 @@ and Ottawa-v2 source are preserved.
 Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
 for the two-tile Horseshoe Bay pilot and the national source worklists.
 
+The [Calgary terrain build](../evidence/recovery-20261207/calgary-terrain-tools.json)
+uses 105 native raster blocks to generate 1,212 ground patches along
+the candidate route. The edge checker found no mismatches in 1,756
+shared edges. A second offline build reused every patch and produced
+byte-identical output. These meshes stay out of the game until they can
+be built and checked with the road and structures. They add no playable
+distance.
+
 ## Generated world checkpoint
 
 Development commit `1c362c2` stores the two existing meshes in distinct
