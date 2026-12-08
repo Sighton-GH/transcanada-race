@@ -34,6 +34,17 @@ export interface WorldManifest {
   knownLimitations: string[];
 }
 export interface RouteProjection { chainage: number; lateral: number; distance: number; sample: RouteSample }
+function validSha256(value: string): boolean { return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value); }
+function validPackageDescriptor(descriptor: {url: string; sha256: string; bytes: number}): boolean {
+  return !!descriptor && typeof descriptor.url === 'string' && /^\/world\/[a-zA-Z0-9_./-]+$/.test(descriptor.url) && !descriptor.url.includes('..') && validSha256(descriptor.sha256) && Number.isInteger(descriptor.bytes) && descriptor.bytes > 0;
+}
+export function validateWorldManifest(m: WorldManifest): void {
+  if (!m || typeof m !== 'object' || m.schemaVersion !== 1 || typeof m.id !== 'string' || !m.id || typeof m.title !== 'string' || !m.title || typeof m.fullRouteComplete !== 'boolean' || typeof m.coverage !== 'string' || !m.coverage || !Array.isArray(m.attribution) || !m.attribution.every(a => typeof a === 'string') || !Array.isArray(m.knownLimitations) || !m.knownLimitations.every(a => typeof a === 'string')) throw new Error('Invalid world manifest');
+  if (!Number.isFinite(m.totalLength) || m.totalLength <= 0) throw new Error('Invalid world manifest totalLength');
+  const route = m.route;
+  if (!route || typeof route.id !== 'string' || !route.id || !validPackageDescriptor(route) || !Number.isFinite(route.startChainage) || !Number.isFinite(route.endChainage) || route.endChainage <= route.startChainage) throw new Error('Invalid world manifest route descriptor');
+  if (m.terrain !== undefined && !validPackageDescriptor(m.terrain)) throw new Error('Invalid world manifest terrain descriptor');
+}
 export function validateRoute(data: RoutePackage): void {
   if (data.schemaVersion !== 1 || !Array.isArray(data.points) || data.points.length < 2) throw new Error('Unsupported or empty route');
   assertGeodetic(data.origin);
@@ -133,13 +144,15 @@ export async function loadWorldManifest(fetcher: typeof fetch = fetch): Promise<
   const r = await fetcher('/world/route-manifest.json', { cache: 'no-cache' });
   if (!r.ok) throw new Error(`World manifest unavailable (${r.status})`);
   const m = await r.json() as WorldManifest;
-  if (m.schemaVersion !== 1 || !m.route || !Array.isArray(m.attribution) || !Array.isArray(m.knownLimitations)) throw new Error('Invalid world manifest');
+  validateWorldManifest(m);
   return m;
 }
-export async function loadWorldRoute(fetcher: typeof fetch = fetch): Promise<WorldRoute> {
-  const m = await loadWorldManifest(fetcher);
+export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: WorldManifest): Promise<WorldRoute> {
+  const m = manifest ?? (await loadWorldManifest(fetcher));
+  validateWorldManifest(m);
   const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
   const route = new WorldRoute(data);
+  if (route.id !== m.route.id) throw new Error('World route identity mismatch');
   if (Math.abs(route.length - m.totalLength) > 0.01 || route.fullRouteComplete !== m.fullRouteComplete) throw new Error('World manifest coverage mismatch');
   return route;
 }

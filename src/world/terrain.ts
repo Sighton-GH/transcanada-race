@@ -1,4 +1,6 @@
-import { fetchVerifiedJson, loadWorldManifest } from './route';
+import { fetchVerifiedJson, loadWorldManifest, validateWorldManifest } from './route';
+import type { WorldManifest } from './route';
+import { assertGeodetic } from './geodesy';
 import type { Geodetic } from './geodesy';
 export interface TerrainPackage {
   schemaVersion: 1;
@@ -24,7 +26,8 @@ export class TerrainGrid {
   private readonly corridorGround = new Map<string, number>();
   constructor(readonly data: TerrainPackage) {
     const { columns, rows, positions } = data;
-    if (data.schemaVersion !== 1 || !Number.isInteger(columns) || !Number.isInteger(rows) || columns < 2 || rows < 2 || columns > 1024 || rows > 1024 || !Array.isArray(positions) || positions.length !== columns * rows * 3 || !positions.every(Number.isFinite)) throw new Error('Invalid terrain package');
+    if (data.schemaVersion !== 1 || !Number.isInteger(columns) || !Number.isInteger(rows) || columns < 2 || rows < 2 || columns > 1024 || rows > 1024 || !Array.isArray(positions) || positions.length !== columns * rows * 3 || !positions.every(Number.isFinite) || !Number.isFinite(data.waterLevelLocal) || !Number.isFinite(data.nativeResolutionMetres) || !Array.isArray(data.renderGridSpacingMetres) || !data.renderGridSpacingMetres.every(Number.isFinite)) throw new Error('Invalid terrain package');
+    assertGeodetic(data.origin);
     this.columns = columns; this.rows = rows; this.positions = positions; this.waterLevelLocal = data.waterLevelLocal;
     if (data.corridorGround !== undefined) {
       const ground = data.corridorGround;
@@ -72,8 +75,9 @@ export class TerrainGrid {
     return u >= -1e-8 && v >= -1e-8 && w >= -1e-8 ? u * p[a + 1]! + v * p[b + 1]! + w * p[c + 1]! : undefined;
   }
 }
-export async function loadWorldTerrain(fetcher: typeof fetch = fetch): Promise<TerrainGrid> {
-  const manifest = await loadWorldManifest(fetcher);
-  if (!manifest.terrain) throw new Error('Terrain coverage unavailable');
-  return new TerrainGrid(await fetchVerifiedJson<TerrainPackage>(manifest.terrain, fetcher));
+export async function loadWorldTerrain(fetcher: typeof fetch = fetch, manifest?: WorldManifest): Promise<TerrainGrid> {
+  const m = manifest ?? (await loadWorldManifest(fetcher));
+  validateWorldManifest(m);
+  if (!m.terrain) throw new Error('Terrain coverage unavailable');
+  return new TerrainGrid(await fetchVerifiedJson<TerrainPackage>(m.terrain, fetcher));
 }

@@ -15,9 +15,8 @@ import {PhysicsWorld} from './physics-world';
 import {consumedEnergyMj} from '../vehicles/energy';
 import {PhysicalAgentCoordinator} from '../ai/physical-agents';
 import {WorldActorManager} from '../ai/world-actors';
-import {loadWorldRoute,loadWorldManifest} from '../world/route';
+import {loadWorld} from '../world/load-world';
 import type {WorldRoute,WorldManifest} from '../world/route';
-import {loadWorldTerrain} from '../world/terrain';
 import type {TerrainGrid} from '../world/terrain';
 import {VEHICLES,getVehicleDefinition,createVehicleState,requestService,cancelService,validateVehicleState,TUNING_PRESETS,STOCK_TUNING} from '../vehicles';
 import type {VehicleState,VehicleInput,VehicleTuning} from '../vehicles';
@@ -78,7 +77,7 @@ export class TransCanadaGame {
   document.addEventListener('keydown',e=>{if(!this.remapping)return;e.preventDefault();e.stopImmediatePropagation();if(this.profileBusy)return;if(e.code==='Escape'){this.remapping=null;this.ui.controls(this.settings);return;}const action=this.remapping,conflict=Object.entries(this.settings.bindings).find(([a,c])=>a!==action&&c===e.code);if(conflict){this.ui.toast(`That key is assigned to ${conflict[0]}. Choose another.`);return;}const proposed=validateSettings({...this.settings,bindings:{...this.settings.bindings,[action]:e.code}});if(proposed.bindings[action]!==e.code){this.ui.toast('Use a letter, number, arrow, Shift, Space, + or −.');return;}this.settings=proposed;this.remapping=null;this.applySettings();this.ui.controls(this.settings);},{capture:true,signal:this.abort.signal});
  }
  async initialize(){this.ready=false;this.ui.loading('Verifying geographic source packages…');
-  [this.manifest,this.route,this.terrain]=await Promise.all([loadWorldManifest(),loadWorldRoute(),loadWorldTerrain()]);
+  ({manifest:this.manifest,route:this.route,terrain:this.terrain}=await loadWorld());
   this.spawnVehicle(this.vehicle.definitionId);this.ui.loading('Building road surfaces, terrain and the vehicle…');
   this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost());
   this.ui.loading('Starting the vehicle simulation…');this.physics=await PhysicsWorld.create(this.renderer.world.road,this.renderer.world.terrain,this.vehicle);
