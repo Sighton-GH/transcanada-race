@@ -86,7 +86,7 @@
       "id": "TCR-004",
       "severity": "P1",
       "status": "OPEN",
-      "title": "Civilian traffic model has no runtime rendered or physical actors",
+      "title": "Civilian actor acceptance on verified road and town networks is incomplete",
       "requirements": [
         "D07",
         "G10"
@@ -97,7 +97,7 @@
       "reproduction": "Follow campaign.traffic.agents from stepTraffic to renderer and PhysicsWorld.",
       "expected": "Traffic must be visible, correctly directed, collidable and causally integrated with the player.",
       "actual": "Traffic scalar state advances; renderer iterates physical rivals only and no civilian rigid-body integration is present.",
-      "nextAction": "Create dedicated civilian definitions, render and physical state handoff, collision feedback and real production traffic tests.",
+      "nextAction": "WorldActorManager now provides civilian rigid bodies and rendering on the excerpt. Validate the expanded route's lane directions and junctions, then verify interactions, collisions and save recovery in the browser.",
       "rootCauseHypothesis": "Traffic scalar state advances; renderer iterates physical rivals only and no civilian rigid-body integration is present.",
       "evidence": [
         "docs/AUDIT-2026-12-07.md"
@@ -109,7 +109,7 @@
       "id": "TCR-005",
       "severity": "P1",
       "status": "OPEN",
-      "title": "Pursuit units and helicopter are requests rather than actual actors",
+      "title": "Fictional pursuit actor acceptance on the release route is incomplete",
       "requirements": [
         "D10",
         "D31",
@@ -122,7 +122,7 @@
       "reproduction": "Trace requestedGroundUnits/helicopterRequested and runtime nearbyPursuers.",
       "expected": "Fictional ground units/helicopter must exist, animate and cause fair capture/reset/finish transitions.",
       "actual": "State counters and synthesized cues exist; no ground/helicopter scene actors are consumed and nearbyPursuers is not supplied by runtime.",
-      "nextAction": "Integrate finite shared-physics units and animated helicopter, observable presence, encounter fairness and full reset/finish tests.",
+      "nextAction": "Ground and air actors now have a runtime path on the excerpt. Verify encounter fairness, physical capture, reset and finish in the browser on the complete first-release world.",
       "rootCauseHypothesis": "State counters and synthesized cues exist; no ground/helicopter scene actors are consumed and nearbyPursuers is not supplied by runtime.",
       "evidence": [
         "docs/AUDIT-2026-12-07.md"

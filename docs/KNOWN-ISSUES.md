@@ -29,8 +29,8 @@ The national recovery branch `dev/national-recovery-2026-12-07` restored exclude
 | TCR-001 | P1 | OPEN | Full continuous production world is unavailable | D02, D27, G02, G03, G04, G22 |
 | TCR-002 | P1 | OPEN | Town inventory and complete drivable public networks are missing | D28, G24 |
 | TCR-003 | P1 | OPEN | Geographic lane, elevation and structure acceptance remains unresolved | G02, G03, G22, G24 |
-| TCR-004 | P1 | OPEN | Civilian traffic model has no runtime rendered or physical actors | D07, G10 |
-| TCR-005 | P1 | OPEN | Pursuit units and helicopter are requests rather than actual actors | D10, D31, G11, G26 |
+| TCR-004 | P1 | OPEN | Civilian actor acceptance on verified road and town networks is incomplete | D07, G10 |
+| TCR-005 | P1 | OPEN | Fictional pursuit actor acceptance on the release route is incomplete | D10, D31, G11, G26 |
 | TCR-006 | P1 | OPEN | Fictional controlled aircraft finale is unavailable | D11, D41, G04, G14 |
 | TCR-007 | P1 | OPEN | Actual Chromium frame shows terrain occluding the car and scene | D01, D24, D27, D35, G15, G23 |
 | TCR-008 | P1 | BLOCKED | Representative GPU performance and two-hour soak are unverified | D18, G16 |
@@ -118,7 +118,7 @@ vertical datum prevents an absolute comparison with the 2025 cloud.
 The covered floor and clearance still need independently located
 pavement and structure measurements.
 
-## TCR-004 — Civilian traffic model has no runtime rendered or physical actors
+## TCR-004 — Civilian actor acceptance on verified road and town networks is incomplete
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -126,11 +126,13 @@ Reproduce: Follow campaign.traffic.agents from stepTraffic to renderer and Physi
 
 Expected: Traffic must be visible, correctly directed, collidable and causally integrated with the player.
 
-Actual: Traffic scalar state advances; renderer iterates physical rivals only and no civilian rigid-body integration is present.
+Original finding: Traffic scalar state advanced without civilian rigid bodies.
 
-Required next action: Create dedicated civilian definitions, render and physical state handoff, collision feedback and real production traffic tests.
+Current state: `WorldActorManager` now integrates nearby civilians with physics
+and rendering. The release still needs verified lane directions and junctions,
+plus browser tests of traffic, collision and save recovery on the expanded route.
 
-## TCR-005 — Pursuit units and helicopter are requests rather than actual actors
+## TCR-005 — Fictional pursuit actor acceptance on the release route is incomplete
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -138,9 +140,12 @@ Reproduce: Trace requestedGroundUnits/helicopterRequested and runtime nearbyPurs
 
 Expected: Fictional ground units/helicopter must exist, animate and cause fair capture/reset/finish transitions.
 
-Actual: State counters and synthesized cues exist; no ground/helicopter scene actors are consumed and nearbyPursuers is not supplied by runtime.
+Original finding: Runtime supplied neither scene actors nor physical capture
+presence.
 
-Required next action: Integrate finite shared-physics units and animated helicopter, observable presence, encounter fairness and full reset/finish tests.
+Current state: The excerpt integrates fictional ground units and an animated
+helicopter. Encounter fairness, capture, reset and finish still need browser
+evidence on the complete first-release route.
 
 ## TCR-006 — Fictional controlled aircraft finale is unavailable
 
@@ -396,6 +401,10 @@ The [flush trial](../evidence/recovery-20261207/pilot-flush-69a906f.json)
 passed once on GTX 745, but the reload still waited 15.12 s for scene
 readiness after the first draw. SwiftShader reached the menu and then hit
 the TCR-016 safety pause before the car moved. The flush was not retained.
+On [clean `5d7c782`](../evidence/recovery-20261207/groundwork-5d7c782.json),
+the opt-in GTX run completed scene readiness 15.06 s after its first draw.
+It crossed the seam but did not travel far enough for the save/reload check.
+The default GTX drive and reload passed. Neither run certifies reliable startup.
 
 **P1 / OPEN** · Observed against clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`.
 

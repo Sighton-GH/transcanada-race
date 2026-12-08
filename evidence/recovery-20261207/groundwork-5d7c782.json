@@ -1,0 +1,70 @@
+{
+  "scope": "G01/G03/G12/G14/G16/G17/G18/G19/G22 development verification only",
+  "sourceSha": "5d7c78217236b60b6ef6da58cb7dc184364feeb0",
+  "dirty": false,
+  "buildHash": "9deda188a03c7eb9a033b8a5559f640042c7ae0d83f4828a53fc3e6149f652de",
+  "pilotBuildHash": "956cd75ab76ca35457d172659c1c0e51cd3249686604e920006ebfa291fd6f67",
+  "environment": {
+    "browser": "Chromium 143.0.7499.4, Playwright 1.57.0, WebGL 2, 1440x900",
+    "physical": "Headed sandboxed ANGLE OpenGL on NVIDIA GTX 745",
+    "software": "Headless ANGLE SwiftShader"
+  },
+  "verification": {
+    "npm run verify": {"status": "PASS", "unitFiles": 65, "unitTests": 661},
+    "python -m unittest discover -s tools/geodata -p 'test_*.py'": {"status": "PASS", "tests": 59},
+    "compile_world.py with pinned Calgary, Cypress and geoid inputs, twice": {
+      "status": "PASS",
+      "recursiveDiffExit": 0,
+      "secondRun": "All 234 highway worklists and 21 municipal outputs reused; Calgary, Cypress and pilot caches hit.",
+      "newContinuouslyPlayableMetres": 0
+    },
+    "npm run release:check": {"status": "FAIL", "openMandatoryRequirements": 76, "openAtomicCriteria": 448}
+  },
+  "browsers": [
+    {
+      "startUTC": "2026-12-08T18:26:05.174Z",
+      "renderer": "GTX 745",
+      "command": "TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4216 npm run test:browser -- --project=chromium tests/browser/game.spec.ts",
+      "status": "PASS",
+      "passed": 3,
+      "observations": "Physical keyboard drive to 26.788 m, stop, photo export, replay export/import, save and continue after reload. No safety pause observed.",
+      "reportSha256": "4ff6b2f73d0b1fb0dab1d4949bb1d4ce09f5f5fb3a0fd3122ebbd36a0503edf3"
+    },
+    {
+      "startUTC": "2026-12-08T18:27:23.074Z",
+      "renderer": "SwiftShader",
+      "command": "TCR_PREVIEW_PORT=4217 npm run test:browser -- --project=chromium tests/browser/game.spec.ts",
+      "status": "FAIL",
+      "passed": 2,
+      "failed": 1,
+      "observations": "One safety pause during the initial drive, at validated chainage 0.253 m and 0.892 s of simulation. Photo, replay and reload were not reached in that case.",
+      "reportSha256": "d05a95b306905ac393a64aa6d0af0a3430d5669434327bfa074cb4f725be6f62"
+    },
+    {
+      "startUTC": "2026-12-08T18:29:17.803Z",
+      "renderer": "GTX 745",
+      "command": "TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4218 bash tools/geodata/verify_preview_pilot.sh",
+      "status": "FAIL",
+      "passed": 0,
+      "failed": 1,
+      "firstDrawToSceneReadyMs": 15055.3,
+      "observations": "Reached readiness, then crossed 32 m seam and shifted origin once with four grounded wheels and no pause. Stopped at 41.476 m; assertion requires more than 44 m. Save and reload were not reached.",
+      "reportSha256": "1c5a35160bdab6027902cee22c9d52b14364f226cbf26f825a5037648ba10c4a",
+      "localArtifacts": "artifacts/temp/world-pilot.RulMdqzn"
+    },
+    {
+      "startUTC": "2026-12-08T18:30:40.480Z",
+      "renderer": "SwiftShader",
+      "command": "TCR_PREVIEW_PORT=4219 bash tools/geodata/verify_preview_pilot.sh",
+      "status": "FAIL",
+      "passed": 0,
+      "failed": 1,
+      "firstDrawToSceneReadyMs": 1449,
+      "observations": "Reached readiness. One safety pause at progression 1.913 m and 1.033 s of simulation; seam crossing and reload not reached.",
+      "reportSha256": "2a37f47fbb0b1cca13f0c76e61282447854f2b5133d088effb5e183365c48d74",
+      "localArtifacts": "artifacts/temp/world-pilot.SorILqAY"
+    }
+  ],
+  "localArtifacts": "artifacts/temp/recovery/verified-groundwork-5d7c782",
+  "verdict": "Pre-release checkpoint on the development branch. No graphics, finale or full-coverage gate is closed."
+}

@@ -2,6 +2,17 @@
 
 **PRE-RELEASE. No mandatory release gate is certified.**
 
+## Blastline groundwork
+
+The [clean `5d7c782` verification](../evidence/recovery-20261207/groundwork-5d7c782.json)
+records 661 implementation tests, 59 Python tests and byte-identical
+repeated world compiles. Default Chromium passed all three cases on the
+GTX 745; on SwiftShader the driving case stopped at the safety pause.
+Both opt-in pilot runs reached the menu, but neither passed the unchanged
+drive-and-reload gate. The GTX crossed the seam but stopped 2.52 m short
+of the minimum test distance. SwiftShader paused before the seam. The
+release check remains closed; the checkpoint is on the development branch.
+
 ## Two-tile streaming pilot
 
 [Startup diagnostics on `3494cbc`](../evidence/recovery-20261207/pilot-startup-3494cbc.json)
