@@ -1,0 +1,319 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
+import { CockpitMirrors } from '../src/render/cockpit-mirrors';
+import type { CarMirrorSurface } from '../src/render/car';
+import { GameRenderer } from '../src/render/renderer';
+import { defaultSettings } from '../src/app/settings';
+import { createCampaign } from '../src/race/campaign';
+import { createVehicleState, VEHICLES } from '../src/vehicles';
+
+const fixtures: Array<{ scene: Scene; engine: NullEngine }> = [];
+
+function fixture() {
+  const engine = new NullEngine({ renderWidth: 128, renderHeight: 128, textureSize: 128, deterministicLockstep: true, lockstepMaxSteps: 4 });
+  const context = { fillStyle: '', font: '', fillRect() {}, fillText() {}, clearRect() {} };
+  engine.createCanvas = (width, height) => ({ width, height, getContext: () => context, remove() {} }) as unknown as ReturnType<NullEngine['createCanvas']>;
+  const scene = new Scene(engine);
+  fixtures.push({ scene, engine });
+  return scene;
+}
+
+afterEach(() => {
+  for (const { scene, engine } of fixtures.splice(0)) {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+interface TestMirror {
+  mesh: Mesh;
+  material: PBRMaterial;
+  surface: CarMirrorSurface;
+}
+
+function makeMirror(scene: Scene, parent: TransformNode, name: string, normal = new Vector3(0, 0, -1), up = Vector3.Up()): TestMirror {
+  const material = new PBRMaterial(`${name}-material`, scene);
+  material.metallic = 1;
+  material.roughness = .04;
+  const mesh = MeshBuilder.CreatePlane(name, { width: .2, height: .07 }, scene);
+  mesh.material = material;
+  mesh.parent = parent;
+  return { mesh, material, surface: { mesh, normal, up } };
+}
+
+function worldMatrix(node: TransformNode): Matrix {
+  if (node.parent instanceof TransformNode) worldMatrix(node.parent);
+  return node.computeWorldMatrix(true);
+}
+
+function expectVectorClose(actual: Vector3, expected: Vector3, epsilon = .0001): void {
+  expect(Vector3.Distance(actual, expected), `expected [${actual.toString()}] to be near [${expected.toString()}]`).toBeLessThan(epsilon);
+}
+
+function rendererFixture() {
+  const scene = fixture();
+  const engine = scene.getEngine() as NullEngine;
+  const camera = new FreeCamera('driving-camera', new Vector3(0, 1, -2), scene);
+  const orbit = new ArcRotateCamera('showroom-photo-camera', -2, 1.15, 8, Vector3.Zero(), scene);
+  scene.activeCamera = camera;
+  const root = new TransformNode('player-rig', scene);
+  const mirror = makeMirror(scene, root, 'renderer-rear-view-mirror');
+  mirror.mesh.position.set(0, 1, .5);
+  const playerUpdate = vi.fn();
+  const playerSetWeather = vi.fn();
+  const playerDispose = vi.fn();
+  const player = {
+    root, wheels: [], paint: null, lamps: null, cockpitEye: new Vector3(0, .7, .1), meshes: [], mirrorSurfaces: [mirror.surface],
+    update: playerUpdate, setWeather: playerSetWeather, dispose: playerDispose,
+  };
+  const sky = MeshBuilder.CreateBox('sky-fixture', { size: .1 }, scene);
+  sky.material = new StandardMaterial('sky-material', scene);
+  const worldUpdate = vi.fn();
+  const weatherUpdate = vi.fn();
+  const draw = vi.fn();
+  let admitted = false;
+  const frameQueue = {
+    canSubmit: vi.fn(() => admitted), submittedFrame: vi.fn(), clear: vi.fn(), diagnostics: vi.fn(() => ({ inFlight: 0 })),
+  };
+  const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
+  Object.assign(renderer, {
+    engine, scene, camera, orbit, canvas: { toBlob: vi.fn() }, api: 'WebGL 2', fallbackReason: '',
+    settings: { ...defaultSettings(), quality: 'Minimum' }, mode: 'cockpit', route: { sample: () => ({ lat: 49.37, lon: -123.27, x: 0, y: 0, z: 0 }) }, origin: Vector3.Zero(),
+    player,
+    world: { root: new TransformNode('world', scene), water: MeshBuilder.CreateBox('water-fixture', { size: .1 }, scene), trees: [], update: worldUpdate, dispose: vi.fn() },
+    weather: { update: weatherUpdate, dispose: vi.fn(), count: 0 }, sky,
+    sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0 }, hemi: { intensity: 0 }, aircraftLight: { intensity: 0 },
+    support: new TransformNode('support', scene), supportBeam: MeshBuilder.CreateBox('support-beam', { size: .1 }, scene),
+    npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },
+    frameQueue, preparationAbort: new AbortController(), warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,
+    captureRequested: false, replayFrame: null, drawTrace: [], lastLightTime: -Infinity, lastScale: 1,
+    seaTime: 0, weatherRain: 0, shadow: null, observer: { disconnect: vi.fn() }, drawFrame: draw, prewarmActors: vi.fn(async () => undefined),
+    mirrors: null, pendingVisualUpdate: null, disposed: false, reflectionSize: 32, menuMotionS: 0, menuOrbitRelease: null,
+  });
+  const state = createVehicleState(VEHICLES[0]!);
+  const campaign = createCampaign({ carId: state.definitionId, vehicleIds: VEHICLES.map(def => def.id), seed: 12 });
+  campaign.paused = true;
+  return {
+    renderer, scene, engine, camera, root, mirror, state, campaign, playerUpdate, playerSetWeather, playerDispose, worldUpdate, weatherUpdate, draw, frameQueue,
+    admit(value: boolean) { admitted = value; },
+  };
+}
+
+describe('cockpit planar mirrors', () => {
+  it('restores original reflection ownership and releases resources after normal and partial construction', () => {
+    const scene = fixture();
+    const root = new TransformNode('player-rig', scene);
+    const good = makeMirror(scene, root, 'rear-view-mirror');
+    const badMesh = MeshBuilder.CreatePlane('materialless-mirror', { width: .2, height: .07 }, scene);
+    badMesh.parent = root;
+    const rendererCount = scene.objectRenderers.length;
+
+    expect(() => new CockpitMirrors(scene, [good.surface, { mesh: badMesh, normal: new Vector3(0, 0, -1), up: Vector3.Up() }], root)).toThrow(/reflectionTexture/);
+    expect(good.material.reflectionTexture).toBeNull();
+    expect(scene.objectRenderers).toHaveLength(rendererCount);
+    expect(scene.textures.some(texture => texture.name.startsWith('cockpit-mirror-'))).toBe(false);
+
+    const original = new DynamicTexture('original-reflection', { width: 4, height: 4 }, scene, false);
+    good.material.reflectionTexture = original;
+    const mirrors = new CockpitMirrors(scene, [good.surface], root);
+    const live = good.material.reflectionTexture;
+    expect(live).toBeInstanceOf(MirrorTexture);
+    expect(good.mesh.material).toBe(good.material);
+    expect(scene.objectRenderers).toHaveLength(rendererCount + 1);
+
+    mirrors.dispose();
+    expect(good.material.reflectionTexture).toBe(original);
+    expect(good.mesh.material).toBe(good.material);
+    expect(scene.objectRenderers).toHaveLength(rendererCount);
+    expect(scene.textures).toContain(original);
+    expect(scene.textures).not.toContain(live);
+    expect(scene.textures.some(texture => texture.name.startsWith('cockpit-mirror-'))).toBe(false);
+    mirrors.dispose();
+  });
+
+  it('updates the optical plane for translation, rotation and floating-origin rebasing without reapplying mesh rotation', () => {
+    const scene = fixture();
+    const root = new TransformNode('player-rig', scene);
+    root.position.set(1200, -12, 4300);
+    root.rotationQuaternion = Quaternion.RotationYawPitchRoll(.63, -.18, .09);
+    const meshRotation = Matrix.RotationYawPitchRoll(.35, .12, -.08);
+    const localNormal = Vector3.TransformNormal(new Vector3(0, 0, -1), meshRotation).normalize();
+    const localUp = Vector3.TransformNormal(new Vector3(0, 1, 0), meshRotation).normalize();
+    const mirror = makeMirror(scene, root, 'side-mirror', localNormal, localUp);
+    mirror.mesh.position.set(.45, .9, .2);
+    mirror.mesh.rotation.set(.12, .35, -.08);
+    const mirrors = new CockpitMirrors(scene, [mirror.surface], root);
+    const texture = mirror.material.reflectionTexture as MirrorTexture;
+
+    const assertCurrentPlane = () => {
+      const meshWorld = worldMatrix(mirror.mesh);
+      const center = Vector3.TransformCoordinates(Vector3.Zero(), meshWorld);
+      const expectedNormal = Vector3.TransformNormal(localNormal, worldMatrix(root)).normalize();
+      const eye = center.add(expectedNormal.scale(2.5));
+      mirrors.update(eye, 128);
+      expectVectorClose(texture.mirrorPlane.normal, expectedNormal.scale(-1));
+      expect(texture.mirrorPlane.signedDistanceTo(center)).toBeCloseTo(0, 5);
+      expect(texture.mirrorPlane.signedDistanceTo(eye)).toBeLessThan(0);
+      expect(texture.mirrorPlane.signedDistanceTo(center.add(expectedNormal.scale(3)))).toBeLessThan(0);
+      expect(texture.mirrorPlane.signedDistanceTo(center.subtract(expectedNormal.scale(3)))).toBeGreaterThan(0);
+      return { center, expectedNormal, eye };
+    };
+
+    assertCurrentPlane();
+    root.position.set(-240, 5, 1200);
+    root.rotationQuaternion = Quaternion.RotationYawPitchRoll(-.8, .22, .14);
+    assertCurrentPlane();
+    expect(texture.getRenderWidth()).toBe(128);
+    expect(texture.getRenderHeight()).toBe(128);
+
+    const center = Vector3.TransformCoordinates(Vector3.Zero(), worldMatrix(mirror.mesh));
+    const normal = Vector3.TransformNormal(localNormal, worldMatrix(root)).normalize();
+    const eye = center.add(normal.scale(2));
+    mirrors.update(eye, 4096);
+    expect(texture.getRenderWidth()).toBe(512);
+    mirrors.update(eye, -3);
+    expect(texture.getRenderWidth()).toBe(16);
+    mirrors.dispose();
+  });
+
+  it('reflects from the supplied driving eye and builds a live render list with optical feedback exclusions', () => {
+    const scene = fixture();
+    const root = new TransformNode('player-rig', scene);
+    const first = makeMirror(scene, root, 'rear-view-mirror');
+    const second = makeMirror(scene, root, 'left-mirror');
+    second.mesh.position.x = -1;
+    first.mesh.position.set(0, 1.1, .3);
+    const ownBody = MeshBuilder.CreateBox('own-body', { size: .5 }, scene);
+    ownBody.parent = root;
+    const target = MeshBuilder.CreateBox('rival-vehicle', { size: 1 }, scene);
+    target.position.set(.5, .8, -5);
+    const forwardMarker = MeshBuilder.CreateBox('forward-marker', { size: .5 }, scene);
+    forwardMarker.position.set(0, .8, 5);
+    const feedbackMaterial = new PBRMaterial('feedback-material', scene);
+    const feedback = MeshBuilder.CreateBox('feedback-mirror', { size: .4 }, scene);
+    feedback.material = feedbackMaterial;
+
+    const mirrors = new CockpitMirrors(scene, [first.surface, second.surface], root);
+    const center = Vector3.TransformCoordinates(Vector3.Zero(), worldMatrix(first.mesh));
+    const normal = Vector3.TransformNormal(first.surface.normal, worldMatrix(root)).normalize();
+    const eye = center.add(normal.scale(2));
+    mirrors.update(eye, 64);
+    const texture = first.material.reflectionTexture as MirrorTexture;
+    feedbackMaterial.reflectionTexture = texture;
+
+    const camera = new FreeCamera('driving-camera', eye.add(new Vector3(.17, .04, -.11)), scene);
+    camera.setTarget(center);
+    scene.activeCamera = camera;
+    let mirroredEye: Vector3 | null = null;
+    let reflectedView: Matrix | null = null;
+    let rearDistance = 0;
+    let eyeDistance = 0;
+    let forwardDistance = 0;
+    texture.onBeforeRenderObservable.add(() => {
+      mirroredEye = scene._mirroredCameraPosition?.clone() ?? null;
+      reflectedView = scene.getViewMatrix().clone();
+      rearDistance = texture.mirrorPlane.signedDistanceTo(target.position);
+      eyeDistance = texture.mirrorPlane.signedDistanceTo(eye);
+      forwardDistance = texture.mirrorPlane.signedDistanceTo(forwardMarker.position);
+    });
+    texture.render();
+
+    const list = texture.renderList ?? [];
+    expect(list).toContain(target);
+    expect(list).toContain(forwardMarker);
+    expect(list).not.toContain(ownBody);
+    expect(list).not.toContain(first.mesh);
+    expect(list).not.toContain(second.mesh);
+    expect(list).not.toContain(feedback);
+    expect(rearDistance).toBeLessThan(0);
+    expect(eyeDistance).toBeLessThan(0);
+    expect(forwardDistance).toBeGreaterThan(0);
+    expect(mirroredEye).not.toBeNull();
+    expect(reflectedView).not.toBeNull();
+
+    const expectedEye = Vector3.TransformCoordinates(eye, Matrix.Reflection(texture.mirrorPlane));
+    expectVectorClose(mirroredEye!, expectedEye);
+    const eyeInReflectedView = Vector3.TransformCoordinates(mirroredEye!, reflectedView!);
+    expect(eyeInReflectedView.length()).toBeLessThan(.0001);
+    mirrors.dispose();
+  });
+
+  it('creates the real texture only when a cockpit frame is admitted, at the renderer resolution floor', () => {
+    const h = rendererFixture();
+    const internals = h.renderer as unknown as { mirrors: CockpitMirrors | null };
+    h.renderer.update(h.state, h.campaign, 1 / 60);
+    expect(h.renderer.render(16)).toBe(false);
+    expect(h.mirror.material.reflectionTexture).toBeNull();
+    expect(h.scene.textures.some(texture => texture.name.startsWith('cockpit-mirror-'))).toBe(false);
+    expect(h.playerUpdate).not.toHaveBeenCalled();
+    expect(h.draw).not.toHaveBeenCalled();
+
+    h.admit(true);
+    expect(h.renderer.render(32)).toBe(true);
+    const texture = h.mirror.material.reflectionTexture;
+    expect(texture).toBeInstanceOf(MirrorTexture);
+    expect((texture as MirrorTexture).getRenderWidth()).toBe(128);
+    expect((texture as MirrorTexture).getRenderHeight()).toBe(128);
+    expect(h.scene.textures).toContain(texture);
+    expect(internals.mirrors).toBeInstanceOf(CockpitMirrors);
+    expect(h.playerUpdate).toHaveBeenCalledOnce();
+    expect(h.draw).toHaveBeenCalledOnce();
+    expect(h.frameQueue.submittedFrame).toHaveBeenCalledOnce();
+  });
+
+  it.each(['chase', 'menu'] as const)('does not create or draw mirror textures in %s mode', mode => {
+    const h = rendererFixture();
+    h.admit(true);
+    h.renderer.setCamera(mode);
+    h.renderer.update(h.state, h.campaign, 1 / 60);
+    expect(h.renderer.render(16)).toBe(true);
+    expect(h.mirror.material.reflectionTexture).toBeNull();
+    expect(h.scene.textures.some(texture => texture.name.startsWith('cockpit-mirror-'))).toBe(false);
+    expect((h.renderer as unknown as { mirrors: CockpitMirrors | null }).mirrors).toBeNull();
+  });
+
+  it('restores mirror ownership and releases the texture when switching out of cockpit', () => {
+    const h = rendererFixture();
+    h.admit(true);
+    h.renderer.update(h.state, h.campaign, 1 / 60);
+    expect(h.renderer.render(16)).toBe(true);
+    const texture = h.mirror.material.reflectionTexture;
+    expect(texture).toBeInstanceOf(MirrorTexture);
+
+    h.renderer.setCamera('chase');
+    expect(h.mirror.material.reflectionTexture).toBeNull();
+    expect(h.scene.textures).not.toContain(texture);
+    expect(h.scene.textures.some(candidate => candidate.name.startsWith('cockpit-mirror-'))).toBe(false);
+    expect((h.renderer as unknown as { mirrors: CockpitMirrors | null }).mirrors).toBeNull();
+  });
+
+  it('releases mirrors before player disposal during renderer disposal', () => {
+    const h = rendererFixture();
+    h.admit(true);
+    h.renderer.update(h.state, h.campaign, 1 / 60);
+    expect(h.renderer.render(16)).toBe(true);
+    expect(h.mirror.material.reflectionTexture).toBeInstanceOf(MirrorTexture);
+    let reflectionWhenPlayerDisposed: unknown = 'not-disposed';
+    h.playerDispose.mockImplementation(() => {
+      reflectionWhenPlayerDisposed = h.mirror.material.reflectionTexture;
+    });
+
+    h.renderer.dispose();
+    const fixtureIndex = fixtures.findIndex(candidate => candidate.scene === h.scene);
+    if (fixtureIndex >= 0) fixtures.splice(fixtureIndex, 1);
+    expect(reflectionWhenPlayerDisposed).toBeNull();
+    expect(h.playerDispose).toHaveBeenCalledOnce();
+    expect((h.renderer as unknown as { mirrors: CockpitMirrors | null }).mirrors).toBeNull();
+  });
+});
