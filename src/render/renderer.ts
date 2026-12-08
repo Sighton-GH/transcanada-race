@@ -30,7 +30,7 @@ import {WeatherVisual} from './weather';
 import type {Settings} from '../app/settings';
 import type {VehicleState,VehicleDefinition} from '../vehicles/types';
 import {getVehicleDefinition} from '../vehicles/definitions';
-import {createVehicleState} from '../vehicles/state';
+import {replayVehicleState} from './replay-vehicle';
 import type {ReplayFrame} from '../race/replay';
 import type {WorldRoute} from '../world/route';
 import type {TerrainGrid} from '../world/terrain';
@@ -135,7 +135,7 @@ export class GameRenderer {
   const profile=profileFor(this.settings.quality);this.scene.fogDensity=1.9/profile.viewDistance+campaign.weather.fog*.006+this.weatherRain*.00035;this.weather.update(campaign.weather,this.seaTime,this.scene.activeCamera?.position??pos);
   const live=new Set<string>();
   const draw=(id:string,carId:string,position:{x:number;y:number;z:number},heading:number,vehicle?:VehicleState)=>{live.add(id);let visual=this.npc.get(id);if(visual&&visual.root.name!==carId+'-rig'){visual.dispose();this.npc.delete(id);visual=undefined;}if(!visual){const definition=getVehicleDefinition(carId);visual=definition.bodyStyle&&definition.bodyStyle!=='hypercar'?createRoadVehicleVisual(this.scene,definition):createCarVisual(this.scene,definition,false);this.npc.set(id,visual);for(const mesh of visual.meshes)this.shadow?.addShadowCaster(mesh);}visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);const q=vehicle?.rotation;visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5);return visual;};
-  if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;let cached=this.visualStates.get(v.id);if(!cached||cached.definitionId!==v.carId){cached=createVehicleState(v.carId);this.visualStates.set(v.id,cached);}cached.heading=v.heading;cached.speedMps=v.speedMps;cached.steeringAngleRad=v.steer;cached.damage.body=v.damage;cached.rotation=v.rotation?{...v.rotation}:undefined;if(v.paint)cached.cosmetics.paint=v.paint;for(const key of Object.keys(cached.wheels) as (keyof typeof cached.wheels)[]){const recorded=v.wheels?.[key];cached.wheels[key].angleRad=recorded?.angleRad??v.wheelAngle;if(recorded){cached.wheels[key].compressionM=recorded.compressionM;cached.wheels[key].angularSpeedRad=recorded.angularSpeedRad;}}draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
+  if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
   else {
    for(const r of campaign.rivals){if(!['racing','servicing'].includes(r.status)||Math.abs(r.progressM-campaign.progressM)>450)continue;const physical=this.physicalStates.get(r.id);if(physical)draw(r.id,r.carId,physical.position,physical.heading,physical);}
    for(const actor of this.worldActors.ground.values()){const v=actor.vehicle;draw(actor.id,v.definitionId,v.position,v.heading,v).setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}

@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { createVehicleState } from '../src/vehicles/state';
+import { VEHICLES } from '../src/vehicles/definitions';
+import { createCampaign } from '../src/race/campaign';
+import { importReplay, sampleReplay, type ReplayData, type ReplayFrame, type ReplayVehicle } from '../src/race/replay';
+import { captureVehiclePresentation, replayVehicleState } from '../src/render/replay-vehicle';
+
+function fixture() {
+  const vehicle = createVehicleState(VEHICLES[0]!, { x: 10, y: 4, z: 30 });
+  vehicle.cosmetics = { paint: '#326699', metallic: .7, wheelColor: '#555555', stripe: true };
+  vehicle.damage.body = .2; vehicle.damage.wheels.frontLeft = .4; vehicle.accelerationMps2 = -2;
+  vehicle.service = { phase: 'transferring', mode: 'mobile', resource: 'electric', phaseTimeS: 2, deliveredL: 0, deliveredKwh: 1, cooldownS: 0, reason: '' };
+  vehicle.engineRpm = 3100; vehicle.gear = 2; vehicle.batteryKwh = 60; vehicle.nitro = 40;
+  const record: ReplayVehicle = { id: 'player', carId: vehicle.definitionId, x: 10, y: 4, z: 30, heading: .5, speedMps: 12, steer: .1, wheelAngle: 2, damage: .2,
+    paint: vehicle.cosmetics.paint, presentation: captureVehiclePresentation(vehicle), sound: { rpm: 3100, gear: 2, load: .5, slip: .01, turbo: .2, nitro: false } };
+  const campaign = createCampaign({ carId: vehicle.definitionId, vehicleIds: VEHICLES.map(v => v.id), seed: 44 });
+  const first: ReplayFrame = { timeS: 0, worldUtcMs: campaign.worldUtcMs, progressM: 10, vehicles: [record], weather: campaign.weather, events: [], season: 'winter' };
+  const last = structuredClone(first); last.timeS = 2; last.worldUtcMs += 2000; last.progressM = 40;
+  last.vehicles[0]!.presentation!.batteryKwh = 40; last.vehicles[0]!.presentation!.nitro = 20; last.vehicles[0]!.presentation!.service.phaseTimeS = 4;
+  const data: ReplayData = { version: 1, datasetId: 'fixture', routeHash: 'fixturehash', capacity: 20, sampleHz: 10, frames: [first, last] };
+  return { vehicle, record, data };
+}
+describe('detached recorded vehicle presentation', () => {
+  it('captures finish, damage, service, instruments and resources without sharing live state', () => {
+    const f = fixture(); f.vehicle.cosmetics.paint = '#eeeeee'; f.vehicle.damage.wheels.frontLeft = 0; f.vehicle.service.phase = 'idle';
+    const rendered = replayVehicleState(f.record);
+    expect(rendered).toMatchObject({ position: { x: 10, y: 4, z: 30 }, engineRpm: 3100, gear: 2, batteryKwh: 60, accelerationMps2: -2,
+      cosmetics: { paint: '#326699', metallic: .7, wheelColor: '#555555', stripe: true }, damage: { body: .2, wheels: { frontLeft: .4 } }, service: { phase: 'transferring' } });
+    rendered.cosmetics.paint = '#ffffff'; rendered.damage.wheels.frontLeft = 1; rendered.service.phaseTimeS = 99;
+    expect(f.record.presentation!.cosmetics.paint).toBe('#326699'); expect(f.record.presentation!.damage.wheels.frontLeft).toBe(.4); expect(f.record.presentation!.service.phaseTimeS).toBe(2);
+  });
+  it('interpolates continuous readouts but keeps discrete phases and recorded finish', () => {
+    const f = fixture(), restored = importReplay(JSON.stringify(f.data), 'fixture', 'fixturehash');
+    const sample = sampleReplay(restored, 1)!; expect(sample.season).toBe('winter');
+    expect(sample.vehicles[0]!.presentation).toMatchObject({ batteryKwh: 50, nitro: 30, service: { phaseTimeS: 3 }, cosmetics: { paint: '#326699' } });
+    restored.frames[1]!.vehicles[0]!.presentation!.service.phase = 'complete';
+    expect(sampleReplay(restored, 1)!.vehicles[0]!.presentation!.service).toMatchObject({ phase: 'transferring', phaseTimeS: 2 });
+  });
+  it('plays legacy v1 frames using deterministic defaults without requiring live state', () => {
+    const f = fixture(); for (const frame of f.data.frames) { delete frame.vehicles[0]!.presentation; delete frame.season; }
+    const legacy = importReplay(JSON.stringify(f.data), 'fixture', 'fixturehash'); const visual = replayVehicleState(sampleReplay(legacy, 1)!.vehicles[0]!);
+    expect(visual.service.phase).toBe('idle'); expect(visual.cosmetics.paint).toBe('#326699'); expect(visual.damage.body).toBe(.2); expect(visual.engineRpm).toBe(3100);
+  });
+  it.each(['metallic', 'wheel-colour', 'conflicting-paint', 'conflicting-damage', 'wheel-damage', 'negative-fuel', 'service-phase'] as const)('rejects invalid %s from an imported replay', kind => {
+    const f = fixture(), p = f.data.frames[0]!.vehicles[0]!.presentation!;
+    if (kind === 'metallic') p.cosmetics.metallic = 2;
+    if (kind === 'wheel-colour') p.cosmetics.wheelColor = 'red';
+    if (kind === 'conflicting-paint') p.cosmetics.paint = '#abcdef';
+    if (kind === 'conflicting-damage') p.damage.body = .8;
+    if (kind === 'wheel-damage') p.damage.wheels.rearRight = -.1;
+    if (kind === 'negative-fuel') p.fuelL = -1;
+    if (kind === 'service-phase') Object.assign(p.service, { phase: 'teleported' });
+    expect(() => importReplay(JSON.stringify(f.data), 'fixture', 'fixturehash')).toThrow(/replay/i);
+  });
+  it('does not let additional presentation fields override the validated pose or model', () => {
+    const f = fixture(); Object.assign(f.record.presentation!, { position: { x: 1e50, y: 1e50, z: 1e50 }, definitionId: 'untrusted' });
+    const rendered = replayVehicleState(f.record); expect(rendered.definitionId).toBe(f.record.carId); expect(rendered.position).toEqual({ x: 10, y: 4, z: 30 });
+  });
+});

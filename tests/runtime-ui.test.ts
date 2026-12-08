@@ -253,6 +253,7 @@ describe('runtime audio integration without browser sound acceptance',()=>{
   const h=runtime();recordDrive(h);const authoritative=JSON.stringify({vehicle:h.game.vehicle,campaign:h.game.campaign});await h.call('action','replay');await h.call('action','replay-play');
   const audio=h.get('audio') as {update:ReturnType<typeof vi.fn>};h.game.vehicle.engineRpm=9999;h.game.campaign.pursuit.heat=99;h.call<void>('renderReplay',.016);
   expect(audio.update.mock.lastCall?.[0]).toMatchObject({rpm:3100,throttle:.7,pursuit:.25});
+  expect(h.renderer.update.mock.lastCall?.[0]).toMatchObject({engineRpm:3100});
   h.game.vehicle.engineRpm=4100;h.game.campaign.pursuit.heat=25;expect(JSON.stringify({vehicle:h.game.vehicle,campaign:h.game.campaign})).toBe(authoritative);
   const cursor=document.createElement('input');cursor.id='replay-cursor';cursor.value='.5';await h.call('change',{target:cursor});expect(h.get('replayPlaying')).toBe(false);expect(mocks.audioPause).toHaveBeenCalled();
   await h.call('action','replay-play');window.dispatchEvent(new Event('blur'));expect(h.get('replayPlaying')).toBe(false);expect(h.get('mode')).toBe('replay');expect(h.game.campaign.paused).toBe(true);
@@ -266,5 +267,21 @@ describe('runtime audio integration without browser sound acceptance',()=>{
   for(const key of ['master','engine','vehicles','environment','music','ui','siren'])expect(document.querySelector(`[data-setting="${key}"]`)).not.toBeNull();
   for(const key of ['muted','reducedAudio','audioCaptions']){const input=document.querySelector<HTMLInputElement>(`[data-setting="${key}"]`)!;input.checked=key!=='audioCaptions';await h.call('change',{target:input});}
   expect(h.game.settings).toMatchObject({muted:true,reducedAudio:true,audioCaptions:false});expect(JSON.parse(localStorage.getItem('transcanada-race:settings:v1')!)).toMatchObject({muted:true,reducedAudio:true,audioCaptions:false});expect(h.game.campaign.pursuit).toEqual(pursuit);
+ });
+});
+describe('recorded finish and garage presentation',()=>{
+ it('plays recorded cosmetics, component damage, service and season without borrowing paused live state',async()=>{
+  const h=runtime();h.game.vehicle.cosmetics={paint:'#234567',metallic:.6,wheelColor:'#aaaaaa',stripe:true};h.game.vehicle.damage.wheels.frontLeft=.4;h.game.vehicle.service.phase='transferring';h.game.vehicle.accelerationMps2=-3;h.game.campaign.season='winter';
+  h.call<void>('recordReplayFrame',{throttle:.2,brake:.4,steer:0});h.game.campaign.elapsedS=1;h.game.campaign.worldUtcMs+=1000;h.call<void>('recordReplayFrame',{throttle:.2,brake:.4,steer:0});
+  await h.call('action','replay');h.game.vehicle.cosmetics.paint='#ffffff';h.game.vehicle.damage.wheels.frontLeft=0;h.game.vehicle.service.phase='idle';h.game.vehicle.accelerationMps2=0;h.game.campaign.season='summer';const before=h.call<GameSnapshot<VehicleState>>('snapshot');
+  h.call<void>('renderReplay',.016);const [vehicle,campaign]=h.renderer.update.mock.lastCall!;
+  expect(vehicle).toMatchObject({cosmetics:{paint:'#234567',metallic:.6,wheelColor:'#aaaaaa',stripe:true},damage:{wheels:{frontLeft:.4}},service:{phase:'transferring'},accelerationMps2:-3});expect(campaign).toMatchObject({season:'winter',elapsedS:0});expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);
+ });
+ it('exposes all finish controls and persists them through the actual save codec',async()=>{
+  const h=runtime();h.game.ui.garage(h.game.vehicle);
+  const values={paint:'#234567',metallic:'0.35',wheelColor:'#abcdef'};
+  for(const [key,value] of Object.entries(values)){const input=document.querySelector<HTMLInputElement>(`[data-cosmetic="${key}"]`)!;expect(input).not.toBeNull();input.value=value;await h.call('change',{target:input});}
+  const stripe=document.querySelector<HTMLInputElement>('[data-cosmetic="stripe"]')!;stripe.checked=true;await h.call('change',{target:stripe});
+  const restored=await decodeSave<VehicleState>(await encodeSave(h.call<GameSnapshot<VehicleState>>('snapshot')));expect(restored.vehicle.cosmetics).toEqual({paint:'#234567',metallic:.35,wheelColor:'#abcdef',stripe:true});
  });
 });

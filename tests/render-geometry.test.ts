@@ -92,7 +92,7 @@ function meshBounds(meshes: Mesh[]) {
   }
   return { min, max, size: max.subtract(min) };
 }
-function bodyWinding(mesh: Mesh, def: VehicleDefinition) {
+function bodyWinding(mesh: Mesh, def: VehicleDefinition, ordinary = false) {
   const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, indices = mesh.getIndices()!;
   let frontFaces = 0, rearFaces = 0, upperFaces = 0, sideFaces = 0;
   for (let i = 0; i < indices.length; i += 3) {
@@ -101,15 +101,19 @@ function bodyWinding(mesh: Mesh, def: VehicleDefinition) {
     const normal = Vector3.Cross(c.subtract(a), b.subtract(a)); if (normal.lengthSquared() < 1e-16) continue; normal.normalize();
     if ([a, b, c].every(p => Math.abs(p.z - def.lengthM / 2) < .00001)) { expect(normal.z).toBeGreaterThan(.99); frontFaces++; }
     if ([a, b, c].every(p => Math.abs(p.z + def.lengthM / 2) < .00001)) { expect(normal.z).toBeLessThan(-.99); rearFaces++; }
-    if (Math.max(a.z, b.z, c.z) - Math.min(a.z, b.z, c.z) > .00001 && Math.min(a.x, b.x, c.x) < 0 && Math.max(a.x, b.x, c.x) > 0 && [a, b, c].every(p => p.y + def.cogHeightM > def.heightM * .4)) { expect(normal.y).toBeGreaterThan(.1); upperFaces++; }
-    if ([a, b, c].every(p => p.x > def.widthM * .43)) { expect(normal.x).toBeGreaterThan(0); sideFaces++; }
-    if ([a, b, c].every(p => p.x < -def.widthM * .43)) { expect(normal.x).toBeLessThan(0); sideFaces++; }
+    if (Math.max(a.z,b.z,c.z)-Math.min(a.z,b.z,c.z)>.00001 && (ordinary?Math.min(a.x,b.x,c.x)<0&&Math.max(a.x,b.x,c.x)>0:[a,b,c].every(p=>Math.abs(p.x)<def.widthM*.35)) && [a,b,c].every(p=>p.y+def.cogHeightM>def.heightM*.4)) { expect(normal.y).toBeGreaterThan(.1); upperFaces++; }
+    if ([a,b,c].every(p=>p.x>def.widthM*.43) && (ordinary || Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>2*(Math.max(a.x,b.x,c.x)-Math.min(a.x,b.x,c.x)))) { expect(normal.x).toBeGreaterThan(0); sideFaces++; }
+    if ([a,b,c].every(p=>p.x< -def.widthM*.43) && (ordinary || Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>2*(Math.max(a.x,b.x,c.x)-Math.min(a.x,b.x,c.x)))) { expect(normal.x).toBeLessThan(0); sideFaces++; }
   }
   expect(frontFaces).toBeGreaterThan(0); expect(rearFaces).toBeGreaterThan(0); expect(upperFaces).toBeGreaterThan(0); expect(sideFaces).toBeGreaterThan(0);
   return { frontFaces, rearFaces, upperFaces, sideFaces };
 }
-function cabinWinding(mesh: Mesh) {
+function cabinWinding(mesh:Mesh,def:VehicleDefinition,ordinary:boolean) {
   const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, indices = mesh.getIndices()!;
+  if(!ordinary){
+    let faces=0;const inside=new Vector3(0,def.heightM*.75-def.cogHeightM,-def.lengthM*.025);
+    for(let i=0;i<indices.length;i+=3){const a=Vector3.FromArray(positions,indices[i]!*3),b=Vector3.FromArray(positions,indices[i+1]!*3),c=Vector3.FromArray(positions,indices[i+2]!*3),normal=Vector3.Cross(c.subtract(a),b.subtract(a));expect(normal.lengthSquared()).toBeGreaterThan(1e-15);normal.normalize();expect(Vector3.Dot(normal,a.add(b).add(c).scale(1/3).subtract(inside))).toBeGreaterThan(0);faces++;}expect(faces).toBeGreaterThan(60);return;
+  }
   let roof = 0, sides = 0;
   for (let i = 0; i < indices.length; i += 3) {
     const points = [0, 1, 2].map(j => Vector3.FromArray(positions, indices[i + j]! * 3)), [a, b, c] = points;
@@ -246,8 +250,8 @@ function auditVehicle(def: VehicleDefinition, detailed: boolean, ordinary = fals
     if (phase === 'before') {
       before = rigSnapshot(meshes, protectedMeshes); authoredCount = meshes.length;
       const body = meshes.find(mesh => mesh.name === (ordinary ? 'ordinary-formed-panels' : 'sculpted-body'));
-      if (body) winding = bodyWinding(body, def);
-      const cabin = meshes.find(mesh => mesh.name === (ordinary ? 'ordinary-window-surfaces' : 'swept-glazing')); expect(cabin).toBeDefined(); cabinWinding(cabin!);
+      if (body) winding = bodyWinding(body,def,ordinary);
+      const cabin = meshes.find(mesh => mesh.name === (ordinary ? 'ordinary-window-surfaces' : 'swept-glazing')); expect(cabin).toBeDefined(); cabinWinding(cabin!,def,ordinary);
     } else after = rigSnapshot(meshes, protectedMeshes);
   };
   const visual = ordinary ? createRoadVehicleVisual(scene, def) : createCarVisual(scene, def, detailed);
@@ -276,17 +280,18 @@ function auditVehicle(def: VehicleDefinition, detailed: boolean, ordinary = fals
     const expectedWorld = Vector3.TransformCoordinates(mount, worldMatrix(visual.root));
     expect(Vector3.Distance(worldMatrix(wheel.spin).getTranslation(), expectedWorld)).toBeLessThan(.00003);
     const rubber = visual.meshes.filter(mesh => mesh.parent === wheel.spin && /rubber|tires/.test(mesh.material!.name)); expect(rubber.length).toBe(1);
-    const inverse = worldMatrix(wheel.spin).clone().invert(); let maxRadiusError = 0, wheelVertexCount = 0;
+    const inverse = worldMatrix(wheel.spin).clone().invert(); let maxRadiusError=0,wheelVertexCount=0,maxRadius=0,minRadius=Infinity;
     for (const mesh of rubber) { const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, transform = worldMatrix(mesh).multiply(inverse);
       for (let p = 0; p < positions.length; p += 3) { const local = Vector3.TransformCoordinates(Vector3.FromArray(positions, p), transform), radius = Math.hypot(local.y, local.z);
-        if (radius > .001) maxRadiusError = Math.max(maxRadiusError, Math.abs(radius - def.wheelRadiusM)); wheelVertexCount++; }
+        if(radius>.001){maxRadius=Math.max(maxRadius,radius);minRadius=Math.min(minRadius,radius);maxRadiusError=Math.max(maxRadiusError,Math.abs(radius-def.wheelRadiusM));}wheelVertexCount++; }
     }
-    expect(wheelVertexCount).toBeGreaterThan(0); expect(maxRadiusError, 'Tire geometry no longer rotates about its physical axle').toBeLessThan(.00003);
+    expect(wheelVertexCount).toBeGreaterThan(0);if(ordinary)expect(maxRadiusError,'Tire geometry no longer rotates about its physical axle').toBeLessThan(.00003);else{expect(Math.abs(maxRadius-def.wheelRadiusM),'Rounded tire exceeded its physical radius beyond world-matrix roundoff').toBeLessThan(.00003);expect(minRadius,'Rounded tire bead became a filled disc').toBeGreaterThan(def.wheelRadiusM*.70);}
   }
   visual.update(state, false); expect(visual.lamps.emissiveColor.r).toBeLessThan(1);
-  state.damage.body = .5; visual.update(state, true);
+  const priorBody=ordinary?[]:[...visual.meshes.find(mesh=>mesh.name==='sculpted-body')!.getVerticesData(VertexBuffer.PositionKind)!];
+  state.damage.body=.5;visual.update(state,true);
   if (ordinary) expect(scene.transformNodes.find(node => node.name === 'coachwork')!.scaling.y).toBe(.96);
-  else expect(visual.meshes.find(mesh => mesh.name === 'sculpted-body')!.scaling.y).toBe(.965);
+  else{const changedBody=visual.meshes.find(mesh=>mesh.name==='sculpted-body')!;expect(changedBody.scaling.y).toBe(1);const changed=changedBody.getVerticesData(VertexBuffer.PositionKind)!,difference=Math.max(...changed.map((n,i)=>Math.abs(n-priorBody[i]!)));expect(difference).toBeGreaterThan(.01);expect(difference).toBeLessThan(.04);}
   if (def.emergencyRole === 'police') {
     const blue = visual.meshes.find(mesh => mesh.name === 'waypoint-blue-lamp')!.material as PBRMaterial;
     const red = visual.meshes.find(mesh => mesh.name === 'waypoint-red-lamp')!.material as PBRMaterial;

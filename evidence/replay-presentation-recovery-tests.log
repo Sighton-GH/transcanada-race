@@ -1,0 +1,10 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+ RUN  v5.1.2 /workspace/scratch/3eeb8319a624/transcanada-race
+
+
+ Test Files  4 passed (4)
+      Tests  78 passed (78)
+   Start at  18:27:08
+   Duration  1.03s (tests 53%, import 19%, transform 14%, environment 13%, worker 1%)
+
