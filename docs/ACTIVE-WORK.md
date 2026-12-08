@@ -35,9 +35,16 @@ preview occupies it.
 
 `21876c6` adds offline Cypress Bowl height blockers. The test-only worker
 patch is integrated and archived locally as `height-evidence-tests-reviewed.py`.
-Compiler gates finished; no workers or browser test runs remain active.
-Next: resolve the raw returns against the two carriageway lines, in
-parallel with timing the GTX pilot startup phases.
+Compiler gates finished. The [eastbound comparison](../evidence/recovery-20261207/cypress-approach.json)
+identifies the next source section. Extend the LiDAR scan backwards before
+reconciling the packaged height profile.
+
+`3494cbc` adds opt-in startup measurements. Its finished GTX run stalled at
+Babylon scene readiness, after installing all tile surfaces. The measurements
+are archived in [the startup record](../evidence/recovery-20261207/pilot-startup-3494cbc.json).
+`pilot-legacy-lease` owns the separate two-file experiment to remove
+the superseded Babylon meshes. Keep that patch off the development branch
+unless the original hardware failure and the software seam are retested.
 
 ## Opening seam and constrained browser checkpoint, December 8
 

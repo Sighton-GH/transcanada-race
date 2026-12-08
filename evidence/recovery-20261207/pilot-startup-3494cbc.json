@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "scope": "G03/G16/G22 and TCR-021 development startup diagnosis; not a fix, benchmark matrix or release criterion.",
+  "sourceSha": "3494cbc120385893bb652e9b37fd87659d4e5272",
+  "sourceTree": "21b4e26f316090f6ad10b1a8f25585c82f3d6e4a",
+  "sourceWorktreeClean": true,
+  "packageLockSha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211",
+  "environment": {
+    "node": "24.22.3",
+    "chromium": "143.0.7499.4",
+    "gtx": "Headed sandboxed Chromium WebGL 2, ANGLE OpenGL, GTX 745, NVIDIA 580.178.04",
+    "swiftshader": "Headless Chromium WebGL 2, ANGLE SwiftShader",
+    "viewport": "1440 x 900; serial local runs"
+  },
+  "defaultBuild": {
+    "buildHash": "f5989b1384d0157ad9d44944a786a99a62953a5a86631f77f814dc2bb280d6b0",
+    "manifestSha256": "b4404660cb38ebc2648e0d85955ce5ed3cc106c342b1096bfe77a0d2f49f2d79",
+    "staticBudgetAuditExit": 0,
+    "staticFilesIncludingManifest": 200,
+    "staticBytesIncludingManifest": 35729846
+  },
+  "pilotBuild": {
+    "buildHash": "763f0fcbb7ae46bd0478830f5977664351970a0857eec8d73858c21f400a6300",
+    "manifestSha256": "e11dd1010ea0a76c372a26b7778de26bbb38b29a2019568b3226328b396df026",
+    "published": false
+  },
+  "checks": {
+    "verify": {"exit": 0, "testFiles": 62, "testsPassed": 653},
+    "releaseCheck": {"exit": 1, "status": "PRE-RELEASE", "openRequirements": 76, "openCriteria": 448}
+  },
+  "browserRuns": [
+    {
+      "build": "pilot",
+      "renderer": "GTX 745",
+      "startUTC": "2026-12-08T11:42:42.776Z",
+      "exit": 1,
+      "report": "pilot-gtx.json",
+      "coverageCompletedAtMs": 6779.9,
+      "firstDrawReturnedAtMs": 6860.1,
+      "sceneReadyAtMs": null,
+      "fenceReadyAtMs": null,
+      "observed": "Both tiles installed. Babylon's scene readiness did not resolve before the 30 s diagnostic poll expired. Actor shader warmup and WebGL fence wait follow scene readiness and were not reached."
+    },
+    {
+      "build": "pilot",
+      "renderer": "SwiftShader",
+      "startUTC": "2026-12-08T11:43:19.432Z",
+      "exit": 0,
+      "report": "pilot-swiftshader.json",
+      "coverageCompletedAtMs": 5162,
+      "firstDrawReturnedAtMs": 5344.8,
+      "sceneReadyAtMs": 6492.2,
+      "fenceReadyAtMs": 8223.6,
+      "seamMetres": 32,
+      "drivenChainageMetres": 54.70285281798433,
+      "resumedChainageMetres": 54.28407723044013,
+      "originShifts": 1,
+      "groundedWheelsAfterReload": 4,
+      "stallsAfterReload": 0
+    },
+    {"build": "default", "renderer": "GTX 745", "startUTC": "2026-12-08T11:43:53.059Z", "exit": 0, "passed": 4, "report": "default-gtx.json"},
+    {"build": "default", "renderer": "SwiftShader", "startUTC": "2026-12-08T11:44:59.466Z", "exit": 0, "passed": 4, "report": "default-swiftshader.json"}
+  ],
+  "measurementNotes": "Startup timestamps are browser Performance API milliseconds since navigation. Time between resource completion and mesh preparation can include decoding, validation and scheduling. Visual installation timings are CPU-side and not GPU completion.",
+  "visualInspection": "The GTX failed frame is the loading overlay after installation. The SwiftShader post-seam screenshot shows the car on continuous pavement; provisional double-yellow markings, sparse trees and bare angular ground remain.",
+  "raw": {
+    "path": "pilot-startup-3494cbc-raw.tar.gz",
+    "sha256": "c0a4589fadaa947c7673714d01ed12a6a2f573902bba1352492107c856f6eded",
+    "bytes": 12290439
+  }
+}

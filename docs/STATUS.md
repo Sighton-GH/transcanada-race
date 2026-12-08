@@ -68,6 +68,21 @@ and [worklist checks](../evidence/recovery-20261207/cypress-height-worklist-2187
 show where the comparisons apply. Keep both surfaces unverified. The
 static game and pilot meshes are byte-identical to the tile-frame checkpoint.
 
+The [carriageway comparison](../evidence/recovery-20261207/cypress-approach.json)
+matches all 130 sampled stations near the Cypress Bowl crossing to the
+provincial eastbound line rather than the westbound line. The 343 m
+approach before the crossing section has ground-classified returns in
+each of the sampled bands. The cached window overlaps the packaged road
+by only 3.87 m. A longer overlap is needed to reconcile the height
+disagreement before installing any of the approach.
+
+On the [instrumented build](../evidence/recovery-20261207/pilot-startup-3494cbc.json),
+the GTX 745 timed out waiting for Babylon scene readiness after both
+tiles installed and the first draw returned. It had not reached the
+GPU fence wait. SwiftShader drove across the seam and reloaded on tile 2
+with four wheels grounded. All four default scenarios passed locally on
+both renderers. TCR-021 remains open.
+
 ## Renderer retest
 
 `main` advanced to `89df3ec`. All four standard Chromium scenarios passed

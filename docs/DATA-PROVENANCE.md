@@ -54,6 +54,14 @@ These measurements do not verify the lower pavement height, deck profile,
 or clearance. The compiler reports both constraints without changing
 the existing road.
 
+The [approach comparison](../evidence/recovery-20261207/cypress-approach.json)
+uses full provincial carriageway lines from the existing BC highway inventory.
+From the packaged end to 8,400 m, the sampled Ottawa-v2 line consistently
+follows the eastbound record. The line agreement measures distance between
+datasets, not geographic accuracy. Each of the 86 station bins on the
+visible 343 m approach contains ground returns in all three lateral bands.
+This is not a pavement fit or evidence of the full carriageway width.
+
 ## Rights and required attribution
 
 Both NRN and elevation catalogues identify **Open Government Licence – Canada**, version 2.0: https://open.canada.ca/en/open-government-licence-canada . Its terms were read at acquisition. The licence allows copying, adaptation and redistribution with attribution; it excludes official insignia, endorsement and third-party rights not licensed by the provider. The game uses no government logos or endorsement claims.

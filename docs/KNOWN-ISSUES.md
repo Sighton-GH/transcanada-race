@@ -380,6 +380,13 @@ passed a separate retry, and all four default cases passed locally. The
 does not isolate the time spent waiting or establish that this was the
 original GPU fence failure. Keep both results and TCR-021 open.
 
+The [instrumented `3494cbc` pilot](../evidence/recovery-20261207/pilot-startup-3494cbc.json)
+reproduced the startup symptom on GTX 745. Both tiles installed by
+6.78 s after navigation; the first draw returned at 6.86 s.
+`scene.whenReadyAsync(true)` did not resolve before the readiness check
+expired. The GPU fence and actor preparation had not started. This
+isolates the phase, not which Babylon resource was pending.
+
 **P1 / OPEN** · Observed against clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`.
 
 Reproduce: On the GTX 745 host, build the exact source and run `DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4187 npx playwright test --project=chromium` with headed sandboxed Chromium 143. Full host and browser details are in [before evidence](../evidence/recovery-20261207/before.json).

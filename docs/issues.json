@@ -636,6 +636,15 @@
           "actual": "The opt-in GTX 745 tile-frame build received both tiles and timed out before diagnostics became available. An unchanged retry passed the seam, save and reload test.",
           "interpretation": "Preserve the original startup failure. The loading screen and trace do not isolate the time spent in collision setup versus rendering or prove the original fence failure recurred.",
           "evidence": "evidence/recovery-20261207/tile-frames-1c362c2.json"
+        },
+        {
+          "observedAt": "2026-12-08T11:42:42.776Z",
+          "sourceSha": "3494cbc120385893bb652e9b37fd87659d4e5272",
+          "sourceWorktreeClean": true,
+          "buildHash": "763f0fcbb7ae46bd0478830f5977664351970a0857eec8d73858c21f400a6300",
+          "actual": "The opt-in GTX 745 run installed both tiles and returned from the first draw, then timed out before Babylon scene readiness resolved. Actor compilation and the fence had not started.",
+          "interpretation": "This reproduction is earlier than the original unsignaled-fence failure. Tile download and collision insertion completed. The unready resource is not yet identified.",
+          "evidence": "evidence/recovery-20261207/pilot-startup-3494cbc.json"
         }
       ]
     }

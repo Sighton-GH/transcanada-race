@@ -26,14 +26,22 @@ are archived. The raw cloud and projected window are in
 `artifacts/temp/recovery/cypress-lidar-159711-window.npy`. Do not repeat
 the cloud scan just to get the same statistics.
 
-Next use the projected returns to separate the visible carriageways
-and reconcile an overlap with the existing profile. Keep the covered
-span blocked until independent evidence supports the lower pavement.
-Run the same offline compile and physical/software pilot tests against
-any new mesh, with the 250 ms safety cutoff unchanged. For the GTX
-startup timeout, first measure fetch/decode, Rapier insertion and
-Babylon upload separately; the loading screen does not identify the
-slow phase. The old preview on port 4198 is not the test build.
+The [carriageway report](../evidence/recovery-20261207/cypress-approach.json)
+selects the visible eastbound source section ending at 8,256.803 m.
+Extend the projected LiDAR window backwards first, using the pinned raw
+cloud and the same datum, so the fit can reconcile both sides of the
+7,913.866 m seam. Do not fit a metre of correction into the 3.87 m of
+overlap in the cached window. Keep the covered span blocked. Run the
+same compiler and physical/software pilot checks against any new mesh,
+with the 250 ms safety cutoff unchanged.
+
+For the GTX startup timeout, start with the
+[instrumented `3494cbc` failure](../evidence/recovery-20261207/pilot-startup-3494cbc.json).
+The last mark is `warmup:first-draw`, after both surfaces finished
+installing. Babylon did not report the scene ready. If removing the
+superseded legacy visuals does not fix it, capture which drawable or
+pending resource keeps `scene.isReady(true)` false. Do not skip this
+check or accept an unsignaled fence. Port 4198 is not the tested build.
 
 The first-release target is Horseshoe Bay to Calgary via the Trans-Canada,
 ending with fictional aircraft boarding. Keep the Ottawa-v2 national source

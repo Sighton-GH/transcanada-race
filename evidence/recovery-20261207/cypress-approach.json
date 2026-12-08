@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "scope": "G02/G03/G19/G22 development evidence: identify the canonical route's carriageway and a visible approach, not verify pavement or turns.",
+  "testedUTC": "2026-12-08",
+  "candidateVersion": "ottawa-v2",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "provincialSource": {
+    "record": "../../assets/geodata/bc-mot-horseshoe-inventory-2861b32abd46a157.json",
+    "roadFeaturesContentSha256": "c96c619cfa7ea9df8c020ca27178419b2e53a090c125005c6f6a3519b494ca73",
+    "eastboundRecordId": 21424,
+    "westboundRecordId": 21118,
+    "attribution": "Contains information licensed under the Open Government Licence - British Columbia."
+  },
+  "projectedLiDARWindowSha256": "cdc8340e8338a4a6997aa333321dabc80dafcde10a7e4dee95bf0b95fe486454",
+  "horizontalComparison": {
+    "planarCRS": "EPSG:3005",
+    "endChainageMetres": 8400,
+    "maximumStationStepMetres": 4,
+    "samples": 130,
+    "nearerEastbound": 130,
+    "strictlyIncreasingEastboundSteps": 129,
+    "maximumEastboundOffsetMetres": 0.09549280111290691,
+    "minimumWestboundOffsetMetres": 12.31811248658423,
+    "atCrossingEastboundOffsetMetres": 0.046727646562491204,
+    "atCrossingWestboundOffsetMetres": 13.866606690329116
+  },
+  "visibleApproach": {
+    "sourceId": "NRN_BC_14_0_ROADSEG:f666437ae8124fc6af40c219cab2da17:167311:0",
+    "startChainageMetres": 7913.865871815441,
+    "endChainageMetres": 8256.80297735318,
+    "sourceSpanMetres": 342.9371055377387,
+    "liDARStationBinMetres": 4,
+    "liDARLateralBandEdgesMetres": [-3, -1, 1, 3],
+    "binsWithGroundInAllThreeBands": 86,
+    "totalBins": 86,
+    "windowOverlapBeforePackagedEndMetres": 3.8658718154410963
+  },
+  "limits": [
+    "The two official lines establish which carriageway the candidate follows in this window, not centimetre survey accuracy, road widths, pavement, marking placement or permitted turns.",
+    "The reported counts are ground-class returns near the canonical line, not a fitted road profile or proof of pavement over the full width.",
+    "The cached point window starts only 3.87 m before the existing road end. Acquire a longer overlap in the same datum before reconciling the existing profile. Keep the covered span blocked."
+  ],
+  "additionalGeneratedMetres": 0,
+  "additionalCollisionVerifiedMetres": 0,
+  "additionalContinuouslyPlayableMetres": 0,
+  "productionReady": false,
+  "raw": {
+    "path": "cypress-approach-raw.tar.gz",
+    "sha256": "0fc8aeb0a6834f091154024be522d1283d512a16aff1a89d88921696935583f4",
+    "bytes": 5094,
+    "observationsSha256": "f25fdace343110d6d16c54683875bdb728d2d1f9c114732e787294b2feda8eff"
+  }
+}

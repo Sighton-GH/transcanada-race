@@ -1,5 +1,17 @@
 # Development checkpoints
 
+## Locate the streamed startup wait and visible approach
+
+- `3494cbc` records opt-in startup times without changing readiness, the
+  250 ms safety pause or driving checks. Standard Chromium passed on both
+  local renderers. The GTX pilot timed out during Babylon scene readiness;
+  the SwiftShader pilot crossed the seam and reloaded. See the
+  [recorded results](../evidence/recovery-20261207/pilot-startup-3494cbc.json).
+- A [separate source check](../evidence/recovery-20261207/cypress-approach.json)
+  identifies the eastbound carriageway and ground-class coverage on the
+  343 m approach to the crossing. A seam mismatch and a gap under the deck
+  still block new drivable geometry.
+
 ## Raw LiDAR at the first unbuilt crossing
 
 - `21876c6` adds a source-referenced seam-height discrepancy and a covered
