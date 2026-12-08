@@ -224,6 +224,163 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit: async () => undefined, rollback }) })).toThrow(/Asynchronous/);
     expect(rollback).toHaveBeenCalledOnce(); expect(manager.frame).toBe(oldFrame); expect(manager.canAdvance(demand())).toBe(false);
   });
+  it('binds each coverage request to the demand values present at entry', async () => {
+    const f = fixture(), manager = coordinator(f), input = demand();
+    const loading = manager.prepareCoverage(input);
+    input.chainage = 3000; input.velocityMps = 70;
+    const result = await loading;
+    expect(result.ready).toBe(true); expect(result.requiredTileIds).toEqual(['synthetic-0']); expect(manager.canAdvance(demand())).toBe(true);
+  });
+  it('rejects derived lookahead overflow instead of expanding to every package', () => {
+    const f = fixture(), manager = coordinator(f);
+    expect(() => manager.required({ ...demand(), velocityMps: Number.MAX_VALUE })).toThrow(/demand/);
+    expect(() => manager.required({ ...demand(0, 2), latencySeconds: Number.MAX_VALUE })).toThrow(/demand/);
+  });
+  it('withholds every new collision in a two-tile batch when a later stage is delayed and then fails', async () => {
+    const f = fixture(), installed = new Set<string>(), events: string[] = [], gate = deferred<NationalStagedTile>(), backing = testInstaller(f, installed, events);
+    const installer: NationalInstaller = { prepare: (tile, context) => {
+      if (tile.id !== 'synthetic-1') return backing.prepare(tile, context);
+      events.push('prepare:' + tile.id); return gate.promise;
+    } };
+    const manager = coordinator(f, { installer });
+    const loading = manager.prepareCoverage(demand(990));
+    await vi.waitFor(() => expect(events).toEqual(['prepare:synthetic-0', 'prepare:synthetic-1']));
+    expect(events).not.toContain('commit:synthetic-0'); expect(installed.size).toBe(0); expect(manager.installedTileCount).toBe(0); expect(manager.canAdvance(demand(990))).toBe(false);
+    gate.reject(new Error('second stage failed'));
+    await expect(loading).rejects.toThrow(/second stage failed/);
+    expect(events).toEqual(['prepare:synthetic-0', 'prepare:synthetic-1', 'discard:synthetic-0']); expect(installed.size).toBe(0); expect(manager.installedTileCount).toBe(0); expect(manager.accountedInstalledBytes).toBe(0); expect(manager.pendingOperationCount).toBe(0);
+  });
+  it('rolls back a partially committed batch once per successful resource in reverse order', async () => {
+    const f = fixture(), installed = new Set<string>(), events: string[] = [];
+    const installer: NationalInstaller = { prepare: async tile => {
+      events.push('prepare:' + tile.id);
+      const descriptor = f.descriptors.find(d => d.id === tile.id)!;
+      return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes: 128,
+        commit: () => {
+          events.push('commit:' + tile.id);
+          if (tile.id === 'synthetic-1') throw new Error('second commit failed');
+          installed.add(tile.id);
+          return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes: 128, dispose: () => { events.push('dispose:' + tile.id); installed.delete(tile.id); } };
+        },
+        discard: () => { events.push('discard:' + tile.id); installed.delete(tile.id); },
+      };
+    } };
+    const manager = coordinator(f, { installer });
+    await expect(manager.prepareCoverage(demand(990))).rejects.toThrow(/second commit failed/);
+    expect(events).toEqual(['prepare:synthetic-0', 'prepare:synthetic-1', 'commit:synthetic-0', 'commit:synthetic-1', 'discard:synthetic-1', 'dispose:synthetic-0']);
+    expect(installed.size).toBe(0); expect(manager.installedTileCount).toBe(0); expect(manager.accountedInstalledBytes).toBe(0); expect(manager.pendingOperationCount).toBe(0);
+  });
+  it('invalidates superseded pending work before rejecting an over-budget demand', async () => {
+    const f = fixture(), installed = new Set<string>(), events: string[] = [], gate = deferred<NationalStagedTile>(), backing = testInstaller(f, installed, events);
+    const installer: NationalInstaller = { prepare: (tile, context) => {
+      if (tile.id !== 'synthetic-2') return backing.prepare(tile, context);
+      events.push('prepare:' + tile.id); return gate.promise;
+    } };
+    const manager = coordinator(f, { installer, maximumResidentTiles: 3 });
+    expect((await manager.prepareCoverage(demand(990))).ready).toBe(true);
+    const pending = manager.prepareCoverage(demand(1990));
+    await vi.waitFor(() => expect(events).toContain('prepare:synthetic-2'));
+    const cancelled = expect(pending).rejects.toThrow(/cancelled/);
+    await expect(manager.prepareCoverage(demand(2990))).rejects.toThrow(/configured budget/);
+    const descriptor = f.descriptors[2]!;
+    gate.resolve({ tileId: 'synthetic-2', sourceContentSha256: descriptor.contentSha256, residentBytes: 128,
+      commit: () => { events.push('commit:synthetic-2'); installed.add('synthetic-2'); return { tileId: 'synthetic-2', sourceContentSha256: descriptor.contentSha256, residentBytes: 128, dispose: () => { events.push('dispose:synthetic-2'); installed.delete('synthetic-2'); } }; },
+      discard: () => { events.push('discard:synthetic-2'); installed.delete('synthetic-2'); },
+    });
+    await cancelled;
+    expect(events).not.toContain('commit:synthetic-2'); expect(events).toContain('discard:synthetic-2'); expect(installed.has('synthetic-2')).toBe(false);
+    expect(manager.canAdvance(demand(990))).toBe(true); expect([...installed]).toEqual(['synthetic-0', 'synthetic-1']);
+  });
+  it('poisons collision state for an asynchronous rollback and consumes its rejection', async () => {
+    const f = fixture(), manager = coordinator(f); await manager.prepareCoverage(demand());
+    let rollbackStarted = false;
+    const rollback = (async () => { rollbackStarted = true; throw new Error('late rollback rejection'); }) as unknown as () => void;
+    expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit() { throw new Error('commit failed'); }, rollback }) })).toThrow(/Asynchronous|rollback failed/);
+    expect(rollbackStarted).toBe(true); expect(manager.readiness(demand()).fatalError).toMatch(/Asynchronous|rollback/); expect(manager.canAdvance(demand())).toBe(false);
+    manager.clear(); expect(manager.readiness(demand()).fatalError).toMatch(/Asynchronous|rollback/);
+  });
+  it('poisons asynchronous disposal, retains the lease, and permits a later synchronous retry', async () => {
+    const f = fixture();
+    let asynchronous = true, disposed = false;
+    const dispose = (() => {
+      if (asynchronous) return Promise.resolve();
+      disposed = true; return undefined;
+    }) as unknown as () => void;
+    const installer: NationalInstaller = { prepare: async tile => {
+      const descriptor = f.descriptors.find(d => d.id === tile.id)!;
+      return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes: 128,
+        commit: () => ({ tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes: 128, dispose }),
+        discard: () => undefined,
+      };
+    } };
+    const manager = coordinator(f, { installer });
+    expect((await manager.prepareCoverage(demand())).ready).toBe(true);
+    expect(() => manager.clear()).toThrow(/disposal failed|Asynchronous|cleanup incomplete/);
+    expect(manager.residentTileCount).toBe(1); expect(disposed).toBe(false);
+    asynchronous = false;
+    expect(() => manager.clear()).not.toThrow();
+    expect(disposed).toBe(true); expect(manager.residentTileCount).toBe(0); expect(manager.readiness(demand()).fatalError).toBeTruthy(); expect(manager.canAdvance(demand())).toBe(false);
+  });
+  it('blocks reentrant disposal inside a rebase commit before closed can change', async () => {
+    const f = fixture(), manager = coordinator(f); await manager.prepareCoverage(demand());
+    let reentrantError: unknown, readinessDuringCommit: boolean | undefined;
+    expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit() {
+      try { manager.dispose(); } catch (error) { reentrantError = error; }
+      readinessDuringCommit = manager.canAdvance(demand());
+    }, rollback() {} }) })).not.toThrow();
+    expect(reentrantError).toBeInstanceOf(Error); expect(String((reentrantError as Error).message)).toMatch(/transaction/);
+    expect(readinessDuringCommit).toBe(false); expect(manager.canAdvance(demand())).toBe(true);
+  });
+  it('acquires discard ownership before rejecting a malformed stage missing commit', async () => {
+    const f = fixture(), discard = vi.fn();
+    const installer: NationalInstaller = { prepare: async tile => {
+      const descriptor = f.descriptors.find(d => d.id === tile.id)!;
+      return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes: 128, discard } as unknown as NationalStagedTile;
+    } };
+    const manager = coordinator(f, { installer });
+    await expect(manager.prepareCoverage(demand())).rejects.toThrow(/Invalid staged national collision allocation/);
+    expect(discard).toHaveBeenCalledOnce(); expect(manager.installedTileCount).toBe(0); expect(manager.accountedInstalledBytes).toBe(0); expect(manager.pendingOperationCount).toBe(0);
+  });
+  it('fails closed when a malformed stage has no callable discard to certify cleanup', async () => {
+    const f = fixture();
+    const installer: NationalInstaller = { prepare: async tile => {
+      const descriptor = f.descriptors.find(d => d.id === tile.id)!;
+      return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes: 128, commit: () => { throw new Error('must not commit'); } } as unknown as NationalStagedTile;
+    } };
+    const manager = coordinator(f, { installer });
+    await expect(manager.prepareCoverage(demand())).rejects.toThrow(/discard|allocation/);
+    expect(manager.readiness(demand()).fatalError).toMatch(/discard/); expect(manager.canAdvance(demand())).toBe(false);
+  });
+  it('prevents abort listeners from nesting rebase or replacement while the winning generation installs', async () => {
+    const f = fixture(), installed = new Set<string>(), events: string[] = [], gate = deferred<NationalStagedTile>(), backing = testInstaller(f, installed, events);
+    const managerBox: { current?: NationalStreamingCoordinator } = {};
+    let nestedRebaseError: unknown, nestedCoverageError: unknown, nestedCoverageFulfilled = false;
+    const installer: NationalInstaller = { prepare: (tile, context) => {
+      if (tile.id !== 'synthetic-0') return backing.prepare(tile, context);
+      events.push('prepare:' + tile.id);
+      context.signal.addEventListener('abort', () => {
+        try { managerBox.current!.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit() {}, rollback() {} }) }); } catch (error) { nestedRebaseError = error; }
+        manager.prepareCoverage(demand(2990)).then(() => { nestedCoverageFulfilled = true; }, error => { nestedCoverageError = error; });
+      }, { once: true });
+      return gate.promise;
+    } };
+    const manager = coordinator(f, { installer });
+    managerBox.current = manager;
+    const initial = manager.prepareCoverage(demand());
+    await vi.waitFor(() => expect(events).toEqual(['prepare:synthetic-0']));
+    const winning = manager.prepareCoverage(demand(1990));
+    await vi.waitFor(() => expect(events).toContain('prepare:synthetic-2'));
+    const descriptor = f.descriptors[0]!;
+    gate.resolve({ tileId: 'synthetic-0', sourceContentSha256: descriptor.contentSha256, residentBytes: 128,
+      commit: () => { events.push('commit:synthetic-0'); installed.add('synthetic-0'); return { tileId: 'synthetic-0', sourceContentSha256: descriptor.contentSha256, residentBytes: 128, dispose: () => { events.push('dispose:synthetic-0'); installed.delete('synthetic-0'); } }; },
+      discard: () => { events.push('discard:synthetic-0'); installed.delete('synthetic-0'); },
+    });
+    await expect(initial).rejects.toThrow(/cancelled/);
+    expect((await winning).ready).toBe(true);
+    await vi.waitFor(() => expect(nestedCoverageError).toBeInstanceOf(Error));
+    expect(nestedCoverageFulfilled).toBe(false); expect(nestedRebaseError).toBeInstanceOf(Error); expect(String((nestedRebaseError as Error).message)).toMatch(/transaction/); expect(String((nestedCoverageError as Error).message)).toMatch(/transaction/);
+    expect(events).toContain('discard:synthetic-0'); expect(events).not.toContain('commit:synthetic-0'); expect([...installed]).toEqual(['synthetic-1', 'synthetic-2']);
+  });
   it('installs actual Rapier triangles and rebases their rigid bodies with a moving body without altering resources', async () => {
     await RAPIER.init();
     const f = fixture(2), world = new RAPIER.World({ x: 0, y: 0, z: 0 });

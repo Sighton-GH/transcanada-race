@@ -83,6 +83,15 @@ interface Resident {
   installed?: NationalInstalledTile;
 }
 interface PendingReservation { sourceBytes: number; installationBytes: number; tileCount: number }
+interface CleanupLease { label: string; cleanup(): void; reservation: PendingReservation }
+type StageOwnership = 'none' | 'stage' | 'installed' | 'transferred' | 'retained' | 'released';
+interface StageRecord {
+  resident: Resident;
+  reservation: PendingReservation;
+  stage?: NationalStagedTile;
+  committed?: NationalInstalledTile;
+  ownership: StageOwnership;
+}
 function positive(value: number, label: string): number {
   if (!Number.isSafeInteger(value) || value < 1) throw new Error(`Invalid ${label}`);
   return value;
@@ -97,6 +106,7 @@ export class NationalStreamingCoordinator {
   private currentFrame: LocalFrame;
   private readonly residents = new Map<string, Resident>();
   private readonly reservations = new Set<PendingReservation>();
+  private readonly cleanupLeases = new Set<CleanupLease>();
   private readonly controllers = new Set<AbortController>();
   private readonly maximumResidentTiles: number;
   private readonly sourceBudgetBytes: number;
@@ -109,6 +119,7 @@ export class NationalStreamingCoordinator {
   private tick = 0;
   private closed = false;
   private rebasing = false;
+  private syncBoundaryDepth = 0;
   private fatalError: string | undefined;
   private activePreparation: { key: string; generation: number; promise: Promise<NationalReadiness> } | undefined;
   constructor(manifest: unknown, private readonly options: NationalStreamingOptions) {
@@ -130,17 +141,41 @@ export class NationalStreamingCoordinator {
   get loadedIds(): string[] { return [...this.residents.keys()]; }
   get installedIds(): string[] { return [...this.residents].filter(([, v]) => v.installed).map(([id]) => id); }
   data(id: string): Readonly<NationalTileData> | undefined { return this.residents.get(id)?.data; }
+  private assertMutationAllowed(action: string): void {
+    if (this.syncBoundaryDepth) throw new Error(`Cannot ${action} during a synchronous national collision transaction`);
+  }
   private assertOpen(): void {
     if (this.closed) throw new Error('National coordinator is disposed');
     if (this.fatalError) throw new Error(this.fatalError);
     if (this.rebasing) throw new Error('National frame transaction is in progress');
+  }
+  private poison(message: string): Error {
+    if (!this.fatalError) this.fatalError = message;
+    return new Error(this.fatalError);
+  }
+  private assertSync(result: unknown, label: string): void {
+    const objectLike = result !== null && (typeof result === 'object' || typeof result === 'function');
+    const promiseLike = objectLike && typeof (result as { then?: unknown }).then === 'function';
+    if (!promiseLike && typeof result !== 'function') return;
+    if (promiseLike) void Promise.resolve(result).catch(() => {});
+    throw this.poison(`Asynchronous ${label} is unsupported; collision state is unavailable`);
+  }
+  private runSyncCallback<T>(label: string, callback: () => T): T {
+    this.syncBoundaryDepth++;
+    try {
+      const result = callback();
+      this.assertSync(result, label);
+      return result;
+    } finally { this.syncBoundaryDepth--; }
   }
   required(demand: NationalDemand): readonly Readonly<NationalTileDescriptor>[] {
     const { chainage, velocityMps, latencySeconds, brakingDecelerationMps2 } = demand;
     if (![chainage, velocityMps, latencySeconds, brakingDecelerationMps2].every(Number.isFinite) || chainage < 0 || chainage > this.manifest.canonicalLengthMetres || latencySeconds < 0 || brakingDecelerationMps2 <= 0) throw new Error('Invalid national streaming demand');
     const speed = Math.abs(velocityMps);
     const stoppingDistance = speed * speed / (2 * brakingDecelerationMps2);
-    const ahead = Math.max(this.retentionMetres, stoppingDistance + speed * (latencySeconds + 2) + this.retentionMetres);
+    const lookahead = stoppingDistance + speed * (latencySeconds + 2) + this.retentionMetres;
+    const ahead = Math.max(this.retentionMetres, lookahead);
+    if (![stoppingDistance, lookahead, ahead].every(Number.isFinite)) throw new Error('Invalid national streaming demand');
     const from = Math.max(0, chainage - (velocityMps < 0 ? ahead : this.retentionMetres));
     const to = Math.min(this.manifest.canonicalLengthMetres, chainage + (velocityMps < 0 ? this.retentionMetres : ahead));
     return this.manifest.tiles.filter(tile => tile.endChainage >= from && tile.startChainage <= to);
@@ -155,7 +190,8 @@ export class NationalStreamingCoordinator {
       }
     }
     const missingCollisionIds = required.filter(tile => !this.residents.get(tile.id)?.installed).map(tile => tile.id);
-    return { ready: !this.closed && !this.fatalError && !this.rebasing && required.length > 0 && missingCollisionIds.length === 0, generation: this.generation, requiredTileIds: required.map(tile => tile.id), missingCollisionIds, blockers, ...(this.fatalError ? { fatalError: this.fatalError } : {}) };
+    const unavailable = this.closed || !!this.fatalError || this.rebasing || this.syncBoundaryDepth > 0;
+    return { ready: !unavailable && required.length > 0 && missingCollisionIds.length === 0 && Object.keys(blockers).length === 0, generation: this.generation, requiredTileIds: required.map(tile => tile.id), missingCollisionIds, blockers, ...(this.fatalError ? { fatalError: this.fatalError } : {}) };
   }
   canAdvance(demand: NationalDemand): boolean { return this.readiness(demand).ready; }
   private sourceCost(tile: Readonly<NationalTileDescriptor>): number { return tile.bytes + tile.contentBytes * 4; }
@@ -163,9 +199,12 @@ export class NationalStreamingCoordinator {
   private evict(id: string): void {
     const resident = this.residents.get(id);
     if (!resident) return;
-    try { resident.installed?.dispose(); } catch (error) {
-      this.fatalError = `National collision disposal failed: ${id}`;
-      throw new AggregateError([error], this.fatalError);
+    if (resident.installed) {
+      const installed = resident.installed;
+      try { this.runSyncCallback(`national collision disposal for ${id}`, () => installed.dispose()); } catch (error) {
+        if (!this.fatalError) this.fatalError = `National collision disposal failed: ${id}`;
+        throw new AggregateError([error], this.fatalError);
+      }
     }
     this.residents.delete(id);
   }
@@ -184,7 +223,11 @@ export class NationalStreamingCoordinator {
   private invalidatePending(): void {
     this.generation++;
     this.activePreparation = undefined;
-    for (const controller of this.controllers) controller.abort();
+    this.requestedPins = new Set();
+    this.syncBoundaryDepth++;
+    try {
+      for (const controller of this.controllers) controller.abort();
+    } finally { this.syncBoundaryDepth--; }
   }
   private checkSeams(tile: Readonly<NationalTileData>): void {
     const index = this.manifest.tiles.findIndex(t => t.id === tile.id);
@@ -210,69 +253,127 @@ export class NationalStreamingCoordinator {
       return resident;
     } finally { this.reservations.delete(reservation); }
   }
-  private validAllocation(value: NationalStagedTile | NationalInstalledTile, descriptor: Readonly<NationalTileDescriptor>): boolean {
+  private validAllocation(value: NationalStagedTile | NationalInstalledTile | undefined, descriptor: Readonly<NationalTileDescriptor>): boolean {
     return value?.tileId === descriptor.id && value.sourceContentSha256 === descriptor.contentSha256 && Number.isSafeInteger(value.residentBytes) && value.residentBytes > 0 && value.residentBytes <= this.maximumInstalledBytesPerTile;
   }
-  private async install(resident: Resident, generation: number, signal: AbortSignal): Promise<void> {
-    if (resident.installed || nationalCollisionBlockers(this.manifest, resident.descriptor, resident.data).length) return;
-    this.assertCurrent(generation, signal);
-    this.makeRoom(0, 0, this.maximumInstalledBytesPerTile);
-    const reservation = { sourceBytes: 0, installationBytes: this.maximumInstalledBytesPerTile, tileCount: 0 };
-    this.reservations.add(reservation);
-    let stage: NationalStagedTile | undefined, installed: NationalInstalledTile | undefined;
-    let committed = false;
+  private cleanupStageRecord(record: StageRecord): unknown[] {
+    let cleanup: (() => void) | undefined, label = '';
+    const committed = record.committed, stage = record.stage;
+    if (record.ownership === 'installed' && committed) {
+      label = `national collision rollback disposal for ${record.resident.descriptor.id}`;
+      cleanup = () => committed.dispose();
+    } else if (record.ownership === 'stage' && stage) {
+      label = `national collision stage discard for ${record.resident.descriptor.id}`;
+      cleanup = () => stage.discard();
+    } else {
+      if (record.ownership === 'none') record.ownership = 'released';
+      if (record.ownership === 'released') this.reservations.delete(record.reservation);
+      return [];
+    }
     try {
-      stage = await this.options.installer.prepare(resident.data, { frame: this.currentFrame, generation, signal, maximumResidentBytes: this.maximumInstalledBytesPerTile });
-      this.assertCurrent(generation, signal);
-      if (!this.validAllocation(stage, resident.descriptor) || typeof stage.commit !== 'function' || typeof stage.discard !== 'function') throw new Error('Invalid staged national collision allocation');
-      installed = stage.commit();
-      this.assertCurrent(generation, signal);
-      if (!this.validAllocation(installed, resident.descriptor) || typeof installed.dispose !== 'function' || installed.residentBytes !== stage.residentBytes) throw new Error('Invalid committed national collision allocation');
-      resident.installed = installed;
-      committed = true;
+      this.runSyncCallback(label, cleanup);
+      record.ownership = 'released';
+      this.reservations.delete(record.reservation);
+      return [];
     } catch (error) {
-      const errors: unknown[] = [error];
-      if (!committed) {
-        try { installed?.dispose?.(); } catch (cleanup) { errors.push(cleanup); }
-        try { stage?.discard?.(); } catch (cleanup) { errors.push(cleanup); }
+      record.ownership = 'retained';
+      this.cleanupLeases.add({ label, cleanup, reservation: record.reservation });
+      return [error];
+    }
+  }
+  private rollbackStageRecords(records: readonly StageRecord[]): unknown[] {
+    const errors: unknown[] = [];
+    for (const record of [...records].reverse()) errors.push(...this.cleanupStageRecord(record));
+    return errors;
+  }
+  private failAfterRollback(records: readonly StageRecord[], error: unknown): never {
+    const cleanupErrors = this.rollbackStageRecords(records);
+    if (cleanupErrors.length) {
+      if (!this.fatalError) this.fatalError = 'National installation rollback failed';
+      throw new AggregateError([error, ...cleanupErrors], this.fatalError);
+    }
+    throw error;
+  }
+  private async stageBatch(entries: readonly Resident[], generation: number, signal: AbortSignal): Promise<StageRecord[]> {
+    const records: StageRecord[] = [];
+    try {
+      for (const resident of entries) {
+        if (resident.installed) continue;
+        this.assertCurrent(generation, signal);
+        this.makeRoom(0, 0, this.maximumInstalledBytesPerTile);
+        const reservation = { sourceBytes: 0, installationBytes: this.maximumInstalledBytesPerTile, tileCount: 0 };
+        this.reservations.add(reservation);
+        const record: StageRecord = { resident, reservation, ownership: 'none' };
+        records.push(record);
+        const stage = await this.options.installer.prepare(resident.data, { frame: this.currentFrame, generation, signal, maximumResidentBytes: this.maximumInstalledBytesPerTile });
+        if (!stage || (typeof stage !== 'object' && typeof stage !== 'function')) throw new Error('Invalid staged national collision allocation');
+        record.stage = stage;
+        if (typeof stage.discard !== 'function') {
+          record.ownership = 'retained';
+          throw this.poison('Invalid staged national collision allocation without callable discard; collision state is unavailable');
+        }
+        record.ownership = 'stage';
+        if (typeof stage.commit !== 'function' || !this.validAllocation(stage, resident.descriptor)) throw new Error('Invalid staged national collision allocation');
+        reservation.installationBytes = stage.residentBytes;
+        this.assertCurrent(generation, signal);
       }
-      if (errors.length > 1) {
-        this.fatalError = `National installation rollback failed: ${resident.descriptor.id}`;
-        throw new AggregateError(errors, this.fatalError);
+      return records;
+    } catch (error) { this.failAfterRollback(records, error); }
+  }
+  private commitBatch(records: readonly StageRecord[], generation: number, signal: AbortSignal): void {
+    try {
+      this.assertCurrent(generation, signal);
+      for (const record of records) {
+        if (!record.stage) throw new Error('Invalid staged national collision allocation');
+        const stage = record.stage;
+        const committed = this.runSyncCallback(`national collision commit for ${record.resident.descriptor.id}`, () => stage.commit());
+        record.committed = committed;
+        this.assertCurrent(generation, signal);
+        if (!this.validAllocation(committed, record.resident.descriptor) || typeof committed.dispose !== 'function' || committed.residentBytes !== stage.residentBytes) throw new Error('Invalid committed national collision allocation');
+        record.ownership = 'installed';
       }
-      throw error;
-    } finally { this.reservations.delete(reservation); }
+      this.assertCurrent(generation, signal);
+      for (const record of records) {
+        record.resident.installed = record.committed;
+        record.ownership = 'transferred';
+        this.reservations.delete(record.reservation);
+      }
+    } catch (error) { this.failAfterRollback(records, error); }
   }
   /** A new demand supersedes asynchronous work, while the last installed near coverage stays pinned. */
-  async prepareCoverage(demand: NationalDemand): Promise<NationalReadiness> {
+  async prepareCoverage(input: NationalDemand): Promise<NationalReadiness> {
+    this.assertMutationAllowed('prepare national coverage');
     this.assertOpen();
-    const required = this.required(demand);
+    const request = { ...input };
+    const required = this.required(request);
     const key = required.map(tile => tile.id).join(':');
     if (this.activePreparation?.key === key && this.activePreparation.generation === this.generation) return this.activePreparation.promise;
-    if (!this.activePreparation && required.length === this.committedPins.size && required.every(tile => this.committedPins.has(tile.id)) && this.canAdvance(demand)) return this.readiness(demand);
+    if (!this.activePreparation && required.length === this.committedPins.size && required.every(tile => this.committedPins.has(tile.id)) && this.canAdvance(request)) return this.readiness(request);
+    this.invalidatePending();
     const union = new Set([...this.committedPins, ...required.map(tile => tile.id)]);
     const unionCost = this.manifest.tiles.filter(tile => union.has(tile.id)).reduce((sum, tile) => sum + this.sourceCost(tile), 0);
     if (union.size > this.maximumResidentTiles || unionCost > this.sourceBudgetBytes) throw new Error('Requested and pinned national coverage exceed the configured budget');
-    this.invalidatePending();
     const generation = this.generation, controller = new AbortController();
     this.controllers.add(controller);
     this.requestedPins = new Set(required.map(tile => tile.id));
     // Defer work by one microtask so an immediate repeated frame request observes
     // the same in-flight generation before even the first fetch can start.
-    const promise = Promise.resolve().then(() => this.prepareRequired(required, demand, generation, controller));
+    const promise = Promise.resolve().then(() => this.prepareRequired(required, request, generation, controller));
     this.activePreparation = { key, generation, promise };
     try { return await promise; } finally {
       if (this.activePreparation?.promise === promise) this.activePreparation = undefined;
     }
   }
-  private async prepareRequired(required: readonly Readonly<NationalTileDescriptor>[], demand: NationalDemand, generation: number, controller: AbortController): Promise<NationalReadiness> {
+  private async prepareRequired(required: readonly Readonly<NationalTileDescriptor>[], request: NationalDemand, generation: number, controller: AbortController): Promise<NationalReadiness> {
     try {
       // Load and validate every adjoining seam before committing any new collision.
       const entries: Resident[] = [];
       for (const tile of required) entries.push(await this.load(tile, generation, controller.signal));
-      for (const entry of entries) await this.install(entry, generation, controller.signal);
+      if (entries.some(entry => nationalCollisionBlockers(this.manifest, entry.descriptor, entry.data).length)) return this.readiness(request);
+      const staged = await this.stageBatch(entries, generation, controller.signal);
+      this.commitBatch(staged, generation, controller.signal);
       this.assertCurrent(generation, controller.signal);
-      const state = this.readiness(demand);
+      const state = this.readiness(request);
       if (state.ready) {
         this.committedPins = new Set(state.requiredTileIds);
         for (const id of [...this.residents.keys()]) if (!this.pinned(id)) this.evict(id);
@@ -282,42 +383,57 @@ export class NationalStreamingCoordinator {
   }
   /** Call at a simulation tick boundary. No callback may asynchronously finish a partial rebase. */
   rebase(origin: Geodetic, adapter: NationalRebaseAdapter): RigidFrameTransform {
+    this.assertMutationAllowed('rebase the national frame');
     this.assertOpen();
     const oldFrame = this.currentFrame, newFrame = new LocalFrame(origin), transform = oldFrame.transformTo(newFrame);
     this.invalidatePending();
     this.rebasing = true;
     let transaction: NationalRebaseTransaction | undefined;
     try {
-      transaction = adapter.prepare(transform, { oldFrame, newFrame, installed: [...this.residents.values()].flatMap(value => value.installed ? [value.installed] : []) });
+      transaction = this.runSyncCallback('national frame preparation', () => adapter.prepare(transform, { oldFrame, newFrame, installed: [...this.residents.values()].flatMap(value => value.installed ? [value.installed] : []) }));
       if (!transaction || typeof transaction.commit !== 'function' || typeof transaction.rollback !== 'function') throw new Error('Invalid national frame transaction');
-      const result: unknown = transaction.commit();
-      if (result && typeof result === 'object' && 'then' in result) {
-        this.fatalError = 'Asynchronous national frame commit is unsupported; collision state is unavailable';
-        throw new Error(this.fatalError);
-      }
+      this.runSyncCallback('national frame commit', () => transaction!.commit());
       this.currentFrame = newFrame;
       return transform;
     } catch (error) {
       if (transaction && typeof transaction.rollback === 'function') {
-        try { transaction.rollback(); } catch (rollbackError) {
-          this.fatalError = 'National frame rollback failed; collision state is unavailable';
+        try { this.runSyncCallback('national frame rollback', () => transaction!.rollback()); } catch (rollbackError) {
+          if (!this.fatalError) this.fatalError = 'National frame rollback failed; collision state is unavailable';
           throw new AggregateError([error, rollbackError], this.fatalError);
         }
       }
       throw error;
     } finally { this.rebasing = false; }
   }
+  private attemptRetainedCleanup(errors: unknown[]): void {
+    for (const lease of [...this.cleanupLeases]) {
+      try {
+        this.runSyncCallback(lease.label, lease.cleanup);
+        this.cleanupLeases.delete(lease);
+        this.reservations.delete(lease.reservation);
+      } catch (error) { errors.push(error); }
+    }
+  }
   /** Cancels in-flight work and attempts every resource cleanup even after one disposer fails. */
   clear(): void {
+    this.assertMutationAllowed('clear national collision resources');
     if (this.rebasing) throw new Error('Cannot clear during a national frame transaction');
     this.invalidatePending();
     this.committedPins.clear(); this.requestedPins.clear();
     const errors: unknown[] = [];
+    this.attemptRetainedCleanup(errors);
     for (const id of [...this.residents.keys()]) try { this.evict(id); } catch (error) { errors.push(error); }
-    if (errors.length) throw new AggregateError(errors, 'National resource cleanup incomplete');
+    if (errors.length) {
+      const first = errors[0] instanceof Error ? errors[0].message : String(errors[0]);
+      throw new AggregateError(errors, `National resource cleanup incomplete: ${first}`);
+    }
     // A failed frame rollback may have changed dynamic bodies that this package
     // cache does not own. Cleanup cannot certify their coordinates; create a new
     // coordinator/world from a known snapshot after such an unrecoverable error.
   }
-  dispose(): void { this.closed = true; this.clear(); }
+  dispose(): void {
+    this.assertMutationAllowed('dispose the national coordinator');
+    this.closed = true;
+    this.clear();
+  }
 }
