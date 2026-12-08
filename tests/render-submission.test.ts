@@ -36,13 +36,13 @@ function fixture() {
   const sky = new Mesh('sky', scene); Object.assign(sky, { material: { emissiveColor: Color3.White() } });
   const water = new Mesh('water', scene), tree = new Mesh('tree', scene);
   new Mesh('source-terrain-fixture', scene); new Mesh('source-backed-road-fixture', scene);
-  const playerUpdate = vi.fn(), worldUpdate = vi.fn(), weatherUpdate = vi.fn(), draw = vi.fn();
+  const playerUpdate = vi.fn(), playerSetWeather = vi.fn(), worldUpdate = vi.fn(), weatherUpdate = vi.fn(), draw = vi.fn();
   const preparationAbort = new AbortController();
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   Object.assign(renderer, {
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase',
     route: { sample: () => ({ lat: 49.37, lon: -123.27 }) }, origin: Vector3.Zero(),
-    player: { root, cockpitEye: new Vector3(0, 0.7, 0), meshes: [], update: playerUpdate, setWeather: vi.fn(), dispose: vi.fn() },
+    player: { root, cockpitEye: new Vector3(0, 0.7, 0), meshes: [], update: playerUpdate, setWeather: playerSetWeather, dispose: vi.fn() },
     world: { root: new TransformNode('world', scene), water, trees: [tree], update: worldUpdate, dispose: vi.fn() },
     weather: { update: weatherUpdate, dispose: vi.fn() }, sky,
     sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0 }, hemi: { intensity: 0 }, aircraftLight: { intensity: 0 },
@@ -57,7 +57,7 @@ function fixture() {
   const state = createVehicleState(VEHICLES[0]!);
   const campaign = createCampaign({ carId: state.definitionId, vehicleIds: VEHICLES.map(def => def.id), seed: 12 });
   campaign.paused = true;
-  const h = { renderer, engine, scene, camera, root, queue, gl, canvas, state, campaign, playerUpdate, worldUpdate, weatherUpdate, draw, preparationAbort,
+  const h = { renderer, engine, scene, camera, root, queue, gl, canvas, state, campaign, playerUpdate, playerSetWeather, worldUpdate, weatherUpdate, draw, preparationAbort,
     signal: (value: boolean) => { signaled = value; },
     uploadCount: () => playerUpdate.mock.calls.length + worldUpdate.mock.calls.length + weatherUpdate.mock.calls.length,
   };
@@ -95,6 +95,36 @@ describe('renderer admission covers cosmetic uploads', () => {
     expect(h.weatherUpdate).toHaveBeenCalledOnce(); expect(h.draw).toHaveBeenCalledOnce();
     expect(h.playerUpdate.mock.invocationCallOrder[0]).toBeLessThan(h.draw.mock.invocationCallOrder[0]!);
     expect(h.queue.diagnostics().inFlight).toBe(1);
+  });
+
+  it.each([
+    { kind: 'rain', intensity: .55, wetness: .62, elapsedS: 12, wiperActive: true },
+    { kind: 'snow', intensity: .02, wetness: .48, elapsedS: 18, wiperActive: true },
+    { kind: 'fog', intensity: .4, wetness: .31, elapsedS: 24, wiperActive: false },
+  ] as const)('submits $kind car weather through real update/render', ({ kind, intensity, wetness, elapsedS, wiperActive }) => {
+    const h = fixture();
+    const weather = { ...h.campaign.weather, kind, target: kind, intensity, wetness, fog: kind === 'fog' ? .72 : 0 };
+    h.renderer.update(h.state, { ...h.campaign, elapsedS, weather }, 1 / 60);
+    expect(h.renderer.render(16)).toBe(true);
+    expect(h.playerSetWeather).toHaveBeenCalledExactlyOnceWith({ wetness, wiperActive, timeS: elapsedS });
+  });
+
+  it('uses recorded replay time for car weather and defers every weather upload rejected by the frame queue', () => {
+    const h = fixture();
+    const weather = { ...h.campaign.weather, kind: 'rain' as const, target: 'rain' as const, intensity: .7, wetness: .83 };
+    const recordedTimeS = 31.25;
+    h.renderer.setReplayFrame({
+      timeS: recordedTimeS, worldUtcMs: h.campaign.worldUtcMs, progressM: h.campaign.progressM, season: h.campaign.season,
+      vehicles: [], aircraft: [], weather, events: [],
+    });
+    const campaign = { ...h.campaign, elapsedS: 88, weather };
+    h.signal(false); h.queue.submittedFrame();
+    h.renderer.update(h.state, campaign, 1 / 60);
+    expect(h.renderer.render(16)).toBe(false);
+    expect(h.playerUpdate).not.toHaveBeenCalled(); expect(h.playerSetWeather).not.toHaveBeenCalled();
+    h.signal(true);
+    expect(h.renderer.render(32)).toBe(true);
+    expect(h.playerSetWeather).toHaveBeenCalledExactlyOnceWith({ wetness: weather.wetness, wiperActive: true, timeS: recordedTimeS });
   });
 
   it('preserves a requested photo through deferral and requests image encoding only after an admitted draw', () => {
