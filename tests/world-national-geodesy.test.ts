@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { LocalFrame, RigidFrameTransform, rebaseKinematics } from '../src/world/geodesy';
-import type { Quaternion, Vec3 } from '../src/world/geodesy';
+import { ecefToGeodetic, geodeticToEcef, LocalFrame, RigidFrameTransform, rebaseKinematics } from '../src/world/geodesy';
+import type { Quaternion, RotationMatrix, Vec3 } from '../src/world/geodesy';
 
 function distance(a: Vec3, b: Vec3): number { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
 function norm(a: Vec3): number { return Math.hypot(a.x, a.y, a.z); }
@@ -24,6 +24,17 @@ describe('national ECEF/local-frame transforms (numeric coordinates; not source 
       const frame = new LocalFrame(origin);
       for (const p of [{ x: 1700.5, y: -8.25, z: -2400.75 }, { x: 5e6, y: -2e6, z: 3e6 }]) expect(distance(frame.ecefToLocal(frame.localToEcef(p)), p)).toBeLessThan(4e-9);
     }
+  });
+  it('inverts generated WGS84 coordinates near both poles to micrometre height precision', () => {
+    for (const lat of [89.999999, -89.999999]) {
+      const original = { lat, lon: -123.27204873215837, height: 345.67 };
+      const inverse = ecefToGeodetic(geodeticToEcef(original));
+      expect(Math.abs(inverse.lat - lat)).toBeLessThan(1e-10);
+      expect(Math.abs(inverse.height - original.height)).toBeLessThan(1e-6);
+    }
+  });
+  it('rejects the exact geocentre where ECEF inversion is undefined', () => {
+    expect(() => ecefToGeodetic({ x: 0, y: 0, z: 0 })).toThrow(/geocentre/);
   });
   it('changes direction and quaternion consistently across large rotations, including quaternion branch cases', () => {
     const from = new LocalFrame(western), v = { x: 87, y: -4, z: 112 };
@@ -68,9 +79,19 @@ describe('national ECEF/local-frame transforms (numeric coordinates; not source 
     const translationOnlyError = distance(east.directionToEcef({ x: 75, y: -1, z: 88 }), globalVelocity);
     expect(translationOnlyError).toBeGreaterThan(50);
   });
+  it('rejects overflowing rotated vector sums and point transforms', () => {
+    const s = Math.SQRT1_2;
+    const rotated = new RigidFrameTransform([s, -s, 0, s, s, 0, 0, 0, 1], { x: 0, y: 0, z: 0 });
+    expect(() => rotated.direction({ x: Number.MAX_VALUE, y: Number.MAX_VALUE, z: 0 })).toThrow(/vector/);
+    const translated = new RigidFrameTransform([1, 0, 0, 0, 1, 0, 0, 0, 1], { x: Number.MAX_VALUE, y: 0, z: 0 });
+    expect(() => translated.point({ x: Number.MAX_VALUE, y: 0, z: 0 })).toThrow(/vector/);
+  });
   it('rejects scale/reflection/nonfinite transforms and freezes origin inputs against mutation', () => {
     expect(() => new RigidFrameTransform([2, 0, 0, 0, 1, 0, 0, 0, 1], { x: 0, y: 0, z: 0 })).toThrow(/scale/);
     expect(() => new RigidFrameTransform([-1, 0, 0, 0, 1, 0, 0, 0, 1], { x: 0, y: 0, z: 0 })).toThrow(/handedness/);
+    const sparse: number[] = Array(9);
+    sparse[0] = 1; sparse[4] = 1; sparse[8] = 1;
+    expect(() => new RigidFrameTransform(sparse as unknown as RotationMatrix, { x: 0, y: 0, z: 0 })).toThrow(/rotation/);
     const origin = { ...western }, frame = new LocalFrame(origin), global = frame.localToEcef({ x: 0, y: 0, z: 0 });
     origin.lat = 0; expect(frame.origin.lat).toBe(western.lat); expect(frame.localToEcef({ x: 0, y: 0, z: 0 })).toEqual(global);
     expect(() => frame.directionToEcef({ x: NaN, y: 0, z: 0 })).toThrow(/vector/);

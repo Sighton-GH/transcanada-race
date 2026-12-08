@@ -17,22 +17,31 @@ export function geodeticToEcef(p: Geodetic): Vec3 {
   assertGeodetic(p);
   const phi = p.lat * rad, lambda = p.lon * rad;
   const n = A / Math.sqrt(1 - E2 * Math.sin(phi) ** 2);
-  return { x: (n + p.height) * Math.cos(phi) * Math.cos(lambda), y: (n + p.height) * Math.cos(phi) * Math.sin(lambda), z: (n * (1 - E2) + p.height) * Math.sin(phi) };
+  return checkedVector({ x: (n + p.height) * Math.cos(phi) * Math.cos(lambda), y: (n + p.height) * Math.cos(phi) * Math.sin(lambda), z: (n * (1 - E2) + p.height) * Math.sin(phi) });
 }
 export function ecefToGeodetic(p: Vec3): Geodetic {
   if (![p.x, p.y, p.z].every(Number.isFinite)) throw new Error('Invalid ECEF coordinate');
   const rho = Math.hypot(p.x, p.y);
-  if (rho < 1e-8) return { lat: p.z >= 0 ? 90 : -90, lon: 0, height: Math.abs(p.z) - A * (1 - F) };
+  if (rho === 0) {
+    if (p.z === 0) throw new Error('ECEF inverse is undefined at the geocentre');
+    return { lat: p.z > 0 ? 90 : -90, lon: 0, height: Math.abs(p.z) - A * (1 - F) };
+  }
   let phi = Math.atan2(p.z, rho * (1 - E2));
-  let height = 0;
+  let converged = false;
   for (let i = 0; i < 12; i++) {
-    const n = A / Math.sqrt(1 - E2 * Math.sin(phi) ** 2);
-    height = rho / Math.cos(phi) - n;
-    const next = Math.atan2(p.z, rho * (1 - E2 * n / (n + height)));
-    if (Math.abs(next - phi) < 1e-13) { phi = next; break; }
+    const sinPhi = Math.sin(phi);
+    const n = A / Math.sqrt(1 - E2 * sinPhi ** 2);
+    const next = Math.atan2(p.z + E2 * n * sinPhi, rho);
+    if (!Number.isFinite(next)) throw new Error('ECEF inverse produced a nonfinite result');
+    if (Math.abs(next - phi) < 1e-13) { phi = next; converged = true; break; }
     phi = next;
   }
-  return { lat: phi / rad, lon: Math.atan2(p.y, p.x) / rad, height };
+  if (!converged) throw new Error('ECEF inverse did not converge');
+  const sinPhi = Math.sin(phi), cosPhi = Math.cos(phi);
+  const height = rho * cosPhi + p.z * sinPhi - A * Math.sqrt(1 - E2 * sinPhi ** 2);
+  const result = { lat: phi / rad, lon: Math.atan2(p.y, p.x) / rad, height };
+  if (![result.lat, result.lon, result.height].every(Number.isFinite)) throw new Error('ECEF inverse produced a nonfinite result');
+  return result;
 }
 export class LocalFrame {
   readonly origin: Readonly<Geodetic>;
@@ -54,23 +63,23 @@ export class LocalFrame {
   ecefToLocal(q: Vec3): Vec3 {
     assertVector(q);
     const x = q.x - this.ecefOrigin.x, y = q.y - this.ecefOrigin.y, z = q.z - this.ecefOrigin.z;
-    return { x: -this.sl * x + this.cl * y, y: this.cp * this.cl * x + this.cp * this.sl * y + this.sp * z, z: -this.sp * this.cl * x - this.sp * this.sl * y + this.cp * z };
+    return checkedVector({ x: -this.sl * x + this.cl * y, y: this.cp * this.cl * x + this.cp * this.sl * y + this.sp * z, z: -this.sp * this.cl * x - this.sp * this.sl * y + this.cp * z });
   }
   toGlobal(p: Vec3): Geodetic {
     return ecefToGeodetic(this.localToEcef(p));
   }
   localToEcef(p: Vec3): Vec3 {
     assertVector(p);
-    return { x: this.ecefOrigin.x - this.sl * p.x + this.cp * this.cl * p.y - this.sp * this.cl * p.z, y: this.ecefOrigin.y + this.cl * p.x + this.cp * this.sl * p.y - this.sp * this.sl * p.z, z: this.ecefOrigin.z + this.sp * p.y + this.cp * p.z };
+    return checkedVector({ x: this.ecefOrigin.x - this.sl * p.x + this.cp * this.cl * p.y - this.sp * this.cl * p.z, y: this.ecefOrigin.y + this.cl * p.x + this.cp * this.sl * p.y - this.sp * this.sl * p.z, z: this.ecefOrigin.z + this.sp * p.y + this.cp * p.z });
   }
   /** Directions, forces and velocities rotate only; origins never enter this path. */
   directionToEcef(p: Vec3): Vec3 {
     assertVector(p);
-    return { x: -this.sl * p.x + this.cp * this.cl * p.y - this.sp * this.cl * p.z, y: this.cl * p.x + this.cp * this.sl * p.y - this.sp * this.sl * p.z, z: this.sp * p.y + this.cp * p.z };
+    return checkedVector({ x: -this.sl * p.x + this.cp * this.cl * p.y - this.sp * this.cl * p.z, y: this.cl * p.x + this.cp * this.sl * p.y - this.sp * this.sl * p.z, z: this.sp * p.y + this.cp * p.z });
   }
   directionFromEcef(p: Vec3): Vec3 {
     assertVector(p);
-    return { x: -this.sl * p.x + this.cl * p.y, y: this.cp * this.cl * p.x + this.cp * this.sl * p.y + this.sp * p.z, z: -this.sp * this.cl * p.x - this.sp * this.sl * p.y + this.cp * p.z };
+    return checkedVector({ x: -this.sl * p.x + this.cl * p.y, y: this.cp * this.cl * p.x + this.cp * this.sl * p.y + this.sp * p.z, z: -this.sp * this.cl * p.x - this.sp * this.sl * p.y + this.cp * p.z });
   }
   transformTo(destination: LocalFrame): RigidFrameTransform {
     const x = destination.directionFromEcef(this.directionToEcef({ x: 1, y: 0, z: 0 }));
@@ -82,6 +91,7 @@ export class LocalFrame {
 function assertVector(p: Vec3): void {
   if (![p.x, p.y, p.z].every(Number.isFinite)) throw new Error('Invalid Cartesian vector');
 }
+function checkedVector(p: Vec3): Vec3 { assertVector(p); return p; }
 function normalizedQuaternion(q: Quaternion): Quaternion {
   const length = Math.hypot(q.x, q.y, q.z, q.w);
   if (!Number.isFinite(length) || length < 1e-12) throw new Error('Invalid quaternion');
@@ -115,24 +125,25 @@ export class RigidFrameTransform {
   readonly quaternion: Readonly<Quaternion>;
   constructor(matrix: RotationMatrix, translation: Vec3) {
     assertVector(translation);
-    if (matrix.length !== 9 || !matrix.every(Number.isFinite)) throw new Error('Invalid frame rotation');
+    const entries = Array.from(matrix);
+    if (entries.length !== 9 || !entries.every(Number.isFinite)) throw new Error('Invalid frame rotation');
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-      const dot = matrix[a] * matrix[b] + matrix[a + 3] * matrix[b + 3] + matrix[a + 6] * matrix[b + 6];
-      if (Math.abs(dot - (a === b ? 1 : 0)) > 1e-10) throw new Error('Frame rotation changes metric scale');
+      const dot = entries[a] * entries[b] + entries[a + 3] * entries[b + 3] + entries[a + 6] * entries[b + 6];
+      if (!Number.isFinite(dot) || Math.abs(dot - (a === b ? 1 : 0)) > 1e-10) throw new Error('Frame rotation changes metric scale');
     }
-    const det = matrix[0] * (matrix[4] * matrix[8] - matrix[5] * matrix[7]) - matrix[1] * (matrix[3] * matrix[8] - matrix[5] * matrix[6]) + matrix[2] * (matrix[3] * matrix[7] - matrix[4] * matrix[6]);
-    if (Math.abs(det - 1) > 1e-10) throw new Error('Frame rotation reflects handedness');
-    this.matrix = Object.freeze([...matrix]) as RotationMatrix;
+    const det = entries[0] * (entries[4] * entries[8] - entries[5] * entries[7]) - entries[1] * (entries[3] * entries[8] - entries[5] * entries[6]) + entries[2] * (entries[3] * entries[7] - entries[4] * entries[6]);
+    if (!Number.isFinite(det) || Math.abs(det - 1) > 1e-10) throw new Error('Frame rotation reflects handedness');
+    this.matrix = Object.freeze(entries) as RotationMatrix;
     this.translation = Object.freeze({ ...translation });
     this.quaternion = Object.freeze(matrixQuaternion(this.matrix));
   }
   direction(p: Vec3): Vec3 {
     assertVector(p); const m = this.matrix;
-    return { x: m[0] * p.x + m[1] * p.y + m[2] * p.z, y: m[3] * p.x + m[4] * p.y + m[5] * p.z, z: m[6] * p.x + m[7] * p.y + m[8] * p.z };
+    return checkedVector({ x: m[0] * p.x + m[1] * p.y + m[2] * p.z, y: m[3] * p.x + m[4] * p.y + m[5] * p.z, z: m[6] * p.x + m[7] * p.y + m[8] * p.z });
   }
   point(p: Vec3): Vec3 {
     const q = this.direction(p);
-    return { x: q.x + this.translation.x, y: q.y + this.translation.y, z: q.z + this.translation.z };
+    return checkedVector({ x: q.x + this.translation.x, y: q.y + this.translation.y, z: q.z + this.translation.z });
   }
   rotation(q: Quaternion): Quaternion {
     const a = this.quaternion, b = normalizedQuaternion(q);
