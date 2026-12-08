@@ -1,0 +1,21 @@
+{
+  "createdAt": "2026-12-08T01:36:48.210Z",
+  "baselineCommit": "449430fcefd0a2d0ae91c01aceef9c9cc98886d2",
+  "mechanicsUnchanged": true,
+  "beforeMechanicalSha256": "fdd82b1615fefd895ab45608e648d07b0cfdea493258cd7a23bc19c0eecfa316",
+  "afterMechanicalSha256": "fdd82b1615fefd895ab45608e648d07b0cfdea493258cd7a23bc19c0eecfa316",
+  "matrixMechanicalSha256": "fdd82b1615fefd895ab45608e648d07b0cfdea493258cd7a23bc19c0eecfa316",
+  "vehicles": 10,
+  "parameters": 321,
+  "referenceClaims": 43,
+  "estimates": 278,
+  "testsBefore": {
+    "pass": 3,
+    "fail": 1
+  },
+  "testsAfter": {
+    "pass": 4,
+    "fail": 0
+  },
+  "scope": "Provenance integrity only. Not evidence that all vehicle physics, visual, full-route or release gates pass."
+}

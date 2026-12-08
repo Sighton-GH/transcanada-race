@@ -1,0 +1,10 @@
+{
+  "createdAt": "2026-12-08T01:36:10.690509+00:00",
+  "baselineCommit": "449430f",
+  "state": "Attribution failure before metadata repair;3 passing,1 failing; no mechanics changed",
+  "sha256": {
+    "src/vehicles/definitions.ts": "e230ee1f9e94e9174e8a6769d67c787397f03409986951a60f8e262b1721816f",
+    "tests/vehicle-reference.test.ts": "6b47819964dab29bc7a51c8bddbfe44de6513834bbcde685fe9d149479352001",
+    "assets/vehicle-reference-data/reference-dossiers.json": "2cc0b0445b98c9909a8f7c9b22ee87d72564e63457610a3296b97fcec430f7d5"
+  }
+}

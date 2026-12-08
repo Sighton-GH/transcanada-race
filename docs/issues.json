@@ -258,10 +258,21 @@
       "nextAction": "Calibrate declared stock configurations and inspect all ten cars, cockpit, wheels and damage on actual production scenes.",
       "rootCauseHypothesis": "Synthetic longitudinal tests and actual Rapier fixtures cover subsets. Full per-car 3D calibration, production collisions and damage-art inspections remain absent.",
       "evidence": [
-        "docs/AUDIT-2026-12-07.md"
+        "docs/AUDIT-2026-12-07.md",
+        "evidence/vehicle-independent-recovery-audit.json"
       ],
       "ownerWaiver": null,
-      "closureChecks": []
+      "closureChecks": [],
+      "observations": [
+        {
+          "observedAt": "2026-12-08T01:36:53.547004+00:00",
+          "sourceSha": "9ba3b53804befbb612e9f03bcc3d546afbd4acce",
+          "sourceWorktreeClean": false,
+          "actual": "Recovered rolling/work and orthonormal tyre-basis repairs have 116 unique fresh passing scoped checks. A further complete wheel-reaction check fails: chassis-up suspension support adds ground-tangent force; one compound-tilt case is 1.61667 times mu times actual surface-normal load.",
+          "interpretation": "Tyre-only component guarantees are scoped. Full suspension/contact treatment, comparable all-car calibration and damage/art acceptance remain open. Four lost reference-integrity tests are excluded. No issue or criterion is closed.",
+          "evidence": "evidence/vehicle-independent-recovery-audit.json"
+        }
+      ]
     },
     {
       "id": "TCR-011",

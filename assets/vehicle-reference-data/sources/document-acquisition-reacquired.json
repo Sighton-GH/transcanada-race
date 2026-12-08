@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "inspectedOn": "2026-12-07",
+  "method": "Direct HTTPS attempts; document facts were independently inspected through the web retrieval/index or PDF rendering described in reference-dossiers.json",
+  "attempts": [
+    {
+      "id": "p1-final",
+      "url": "https://windingroad.com/articles/news/mclaren-delivers-first-p1-confirms-performance-specs/",
+      "result": "HTTP403",
+      "rawBodyAcquired": false,
+      "sha256": null
+    },
+    {
+      "id": "speedtail-model",
+      "url": "https://www.mclaren.com/cars/gl_en/ultimate-models/mclaren-speedtail",
+      "result": "HTTP403",
+      "rawBodyAcquired": false,
+      "sha256": null
+    },
+    {
+      "id": "regera-2016",
+      "url": "https://device.report/m/8e1eb0d5c8c770787b795bcc5c4db845c43e1096dcce5dde8b24e7d9f9806f56.pdf",
+      "result": "HTTP403",
+      "rawBodyAcquired": false,
+      "sha256": null
+    }
+  ],
+  "scope": "No raw body hash is invented when direct acquisition failed. The separate NHTSA source was successfully acquired and retained."
+}

@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-08T01:36:53.547004+00:00",
+  "scope": "Recovered rolling-resistance and tangent-basis repair; fresh executions after scratch loss. This is not a complete physics or release acceptance.",
+  "baseHeadDuringRuns": "9ba3b53804befbb612e9f03bcc3d546afbd4acce",
+  "workingTreeModifiedDuringRuns": true,
+  "preservedSourceCheckpoint": "9a995914e83c0a0fd597ec9531479125095b72ac",
+  "exactSourceSha256": {
+    "src/app/physics-world.ts": "5726ece2e9c9d020ec38c160c8c417d6705d3bcf5c6b6a7809f091ce02a5063e",
+    "src/vehicles/dynamics.ts": "aead9cd86bb9690abe6c49839eb6d3d546dad34fd26190659a9eea834f54f9eb",
+    "src/vehicles/powertrain.ts": "ecc6816ca34d4c63786dfe1657b034bdcacb4269c45d6a7754d3d190003d2a8d",
+    "src/vehicles/suspension.ts": "7c5cbd080f281a10d1c1268ab603c9c2a2677960bfa05d5a9833d478f5b60f3e",
+    "src/vehicles/definitions.ts": "e230ee1f9e94e9174e8a6769d67c787397f03409986951a60f8e262b1721816f",
+    "tests/vehicle-independent-audit.test.ts": "0684bf90da08bf274669f3fb0bc93e0ce92a800e24a64f7999224c6ab5319aaf"
+  },
+  "newExecutionResults": [
+    {
+      "path": "evidence/vehicle-core-recovery-tests.json",
+      "passed": 41,
+      "failed": 0,
+      "files": [
+        "vehicle-calibration.test.ts",
+        "vehicle-handling.test.ts",
+        "vehicle-physics.test.ts",
+        "vehicle-powertrain.test.ts",
+        "vehicle-suspension.test.ts"
+      ]
+    },
+    {
+      "path": "evidence/vehicle-rapier-recovery-tests.json",
+      "passed": 2,
+      "failed": 0,
+      "files": [
+        "vehicle-rapier-calibration.test.ts"
+      ]
+    },
+    {
+      "path": "evidence/vehicle-independent-recovered-final-tests.json",
+      "passed": 8,
+      "failed": 0,
+      "files": [
+        "vehicle-independent-audit.test.ts"
+      ]
+    },
+    {
+      "path": "evidence/vehicle-independent-recovered-road-tests.json",
+      "passed": 65,
+      "failed": 0,
+      "files": [
+        "packaged-road-physics.test.ts",
+        "packaged-start-physics.test.ts",
+        "physical-agents.test.ts",
+        "physics-world.test.ts",
+        "world-actor-audit.test.ts",
+        "world-actors.test.ts"
+      ]
+    }
+  ],
+  "uniquePassingChecks": 116,
+  "counterfactualBefore": {
+    "total": 8,
+    "passed": 5,
+    "failed": 3,
+    "origin": "Fresh isolated snapshot made from recovered source with only the passive-rolling/work and tangent-basis corrections removed. This is not a recovered lost run."
+  },
+  "historyLimit": "The old unpublished 29-artifact manifest and its unprinted hashes were lost. They are not reconstructed or claimed here. Four old reference-integrity tests remain unrecovered and are excluded; 120 is not the fresh total.",
+  "repairedDefects": [
+    {
+      "id": "VI-001",
+      "description": "Rolling was applied after clipping and longitudinal telemetry/work did not consistently match delivered contact force.",
+      "beforeWorstAxleCircleExcessPercent": 4.5592705167173175,
+      "afterMaximumAxleCircleRatio": 1
+    },
+    {
+      "id": "VI-002",
+      "description": "Independently projected chassis forward/right were not orthogonal on compound tilt. Contact-plane tyre-vector magnitudes and handedness now match their declared components.",
+      "beforeWorstTyreVectorN": 16697.082196149728,
+      "beforeDeclaredCircleN": 16183.999999999998,
+      "afterMaximumTyreVectorNormDiscrepancyN": 0.00025584267677913886,
+      "scopeLimit": "The independent fixture removes the declared suspension vector. It did not establish a Coulomb bound for the complete wheel reaction; VI-003 remains open."
+    }
+  ],
+  "additionalFinding": {
+    "id": "VI-003",
+    "status": "OPEN",
+    "scope": "Complete force supplied by a single raycast wheel, including its suspension support; distinct from separately solved chassis collisions.",
+    "fixture": {
+      "car": "aurora-e",
+      "compoundTiltRad": 0.6,
+      "lateralVelocityMps": -0.5,
+      "wheel": "frontRight"
+    },
+    "totalGroundTangentN": 21594.283797406722,
+    "actualGroundNormalN": 9540.879597595049,
+    "tyreGrip": 1.4,
+    "muNormalN": 13357.231436633068,
+    "ratio": 1.6166736273044582,
+    "cause": "Suspension support is still applied along chassis up. That support direction contains a ground-tangential component, outside the clipped tyre component.",
+    "nextAction": "Compute spring, damper and anti-roll forces in their axial units, then project normal reaction consistently using n\u00b7up and apply it along the surface normal. Add virtual-work and complete-contact circle checks without relaxing tolerances."
+  },
+  "otherValidation": {
+    "typecheck": "PASS",
+    "scopedLint": "PASS",
+    "scopedDiffCheck": "PASS",
+    "releaseGates": "ALL OPEN; no criterion or issue closed"
+  },
+  "referenceRightsScope": "The inspected vehicle-reference-data snapshot contains JSON and Markdown factual/development records, with no redistributed manufacturer webpage/image/model copies. The lost ten-dossier reference increment and four integrity tests are being reacquired separately; road-legality metadata is not a universal certification.",
+  "artifactSha256": {
+    "evidence/vehicle-core-recovery-tests.json": "61da375d404cac68808581326b5984ba88949aa8053f49e2cc9e554d0586cbb0",
+    "evidence/vehicle-rapier-recovery-tests.json": "5454353d018256155bb59ac6cb8b90e54a4af8a96cdd296b139362266bc45067",
+    "evidence/vehicle-independent-recovered-final-tests.json": "b5cd027a851557186e95faf0e583a30762fd4521d167677c087a317257bc887a",
+    "evidence/vehicle-independent-recovered-road-tests.json": "3948043da0e9a99d067edb4eb91e77f45e7f9491ba47c5cd3935ffb053363262",
+    "evidence/vehicle-independent-recovered-before-tests.json": "4ed9c32ad480ce63f620fd75e122738dc2593649e7b38e11f93ac74aa06c467d",
+    "evidence/vehicle-independent-recovered-before-measurements.json": "d45484e157eded5561bedd745fd89724cb26b5e5c3b1fcdc43cb038320d47235",
+    "evidence/vehicle-independent-recovered-measurements.json": "321ad9c526c027d85b807ff4bdbd7a56d1fe087bf8951438eb0e7bf4f44c5aa8",
+    "evidence/vehicle-independent-recovered-before-dynamics.ts.txt": "bb27eb6767ed510a656eb3a910fe499f827e77b97b7f7d4c06e7f86ab63a5292",
+    "evidence/vehicle-independent-recovered-before-physics-world.ts.txt": "13adb21636da4d6c20ce6a59842c6d7d8e515ca67f2c7ab53a9dc80f35452123",
+    "assets/vehicle-reference-data/calibration.json": "27bb9d56fd1ae21f0ecbddfde509048fbafa7625ccf98d7381afc5d2cb01b0e3",
+    "assets/vehicle-reference-data/rapier-calibration.json": "84c5586947e9dd4e745e9e14108ec7c7bf1e84ba30ea4338169a813be7ebd44a",
+    "assets/vehicle-reference-data/packaged-road-physics.json": "8e795e086eb2c231141d3a1e275761babcda5a1e3aa138c597c99b4046430ec2",
+    "assets/vehicle-reference-data/packaged-start-physics.json": "1528734b08ade0c3244191a6112be53beeadf7c3f0396e7a2345241bd0b52a16"
+  }
+}

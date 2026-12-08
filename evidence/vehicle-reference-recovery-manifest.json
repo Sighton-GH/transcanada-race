@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-08T01:40:00.151Z",
+  "baselineCommit": "449430fcefd0a2d0ae91c01aceef9c9cc98886d2",
+  "state": "Coherent provenance-only increment; mandatory release gates remain open",
+  "scope": {
+    "dossiers": 10,
+    "primaryDocuments": 33,
+    "mechanicalProperties": 321,
+    "publishedReferenceAdoptions": 43,
+    "estimatedProperties": 278,
+    "mechanicsUnchanged": true,
+    "mechanicalSha256": "fdd82b1615fefd895ab45608e648d07b0cfdea493258cd7a23bc19c0eecfa316"
+  },
+  "verification": {
+    "before": {
+      "passed": 3,
+      "failed": 1,
+      "reason": "Unsupported Regera acceleration source attribution"
+    },
+    "after": {
+      "passed": 4,
+      "failed": 0
+    },
+    "typecheckExitCode": 0,
+    "scopedEslintExitCode": 0,
+    "numericalOrVisualReleaseAcceptance": false
+  },
+  "history": {
+    "beforeDossierBlob": "339f12ceaa1cc2aaddede516740c9389510c3df5",
+    "beforeReferenceTestBlob": "614daff25602c280e2d433f180047dff1de0295c",
+    "note": "Fresh semantic reconstruction. Earlier unpublished38-document dossier/raw reports lost; no old hashes invented."
+  },
+  "blobs": [
+    {
+      "path": "src/vehicles/definitions.ts",
+      "sha": "99db1fc8f02a8a5a8d20b0f43e0241a1a716e2b0"
+    },
+    {
+      "path": "src/vehicles/provenance.ts",
+      "sha": "46341b4bccdb73e7c6f655ff132791543c69a9c6"
+    },
+    {
+      "path": "tests/vehicle-reference.test.ts",
+      "sha": "053047c56436b47b1341446e744be33828d6802b"
+    },
+    {
+      "path": "assets/vehicle-reference-data/reference-dossiers.json",
+      "sha": "0bf1eaed61855085415b0e7e037472ce19c39e52"
+    },
+    {
+      "path": "assets/vehicle-reference-data/simulation-parameters.json",
+      "sha": "5de7b2d5b1befb577612a805075a736361b234b0"
+    },
+    {
+      "path": "assets/vehicle-reference-data/sources/nhtsa-show-display-reacquired.json",
+      "sha": "746315d0019a93aab2e15fa693061580559f2abd"
+    },
+    {
+      "path": "assets/vehicle-reference-data/sources/show-display-eligible-2026-03-17.xlsx",
+      "sha": "75568486740d2cabbe86251bb6b26e79693207a3"
+    },
+    {
+      "path": "assets/vehicle-reference-data/sources/document-acquisition-reacquired.json",
+      "sha": "51a8561d9e96f7a9b9028368e1e2bfa4c0bdec58"
+    },
+    {
+      "path": "assets/vehicle-reference-data/README.md",
+      "sha": "c08d8deead819626df9fa54fdcbc1fbe35ef17a0"
+    },
+    {
+      "path": "docs/VEHICLE-CALIBRATION.md",
+      "sha": "892a24fc0f9af2bde35058d056f75dffc50635ee"
+    },
+    {
+      "path": "docs/VEHICLE-REFERENCES.md",
+      "sha": "b7a701c92265619a8e7a9b7690e08d3261c90557"
+    },
+    {
+      "path": "evidence/vehicle-reference-recovery-before-tests.json",
+      "sha": "e1d6d1348bdb17f845c2d7a09fa3f8157701e342"
+    },
+    {
+      "path": "evidence/vehicle-reference-recovery-before-source.json",
+      "sha": "9b8ff5d03217b6f927e8eaf3cae46ef46abc3dd1"
+    },
+    {
+      "path": "evidence/vehicle-reference-recovery-final-tests.json",
+      "sha": "4b6406ca2928cb7ad277ffcb9c21c15fbbe5a08e"
+    },
+    {
+      "path": "evidence/vehicle-reference-recovery-audit.json",
+      "sha": "0abc84b77748a6c71437fd250cd2273c02a288a9"
+    }
+  ]
+}

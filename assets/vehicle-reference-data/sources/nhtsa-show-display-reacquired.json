@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "sourceUrl": "https://www.nhtsa.gov/sites/nhtsa.gov/files/2026-03/show-display-eligible-03172026.xlsx",
+  "acquiredAt": "2026-12-08T01:27:32.137403+00:00",
+  "bytes": 14878,
+  "sha256": "3271244ff7d7dfe8113e592f13ef571321c9c86f9f61f89b533d29230233065f",
+  "method": "Direct HTTPS XLSX acquisition; native Office XML string/cell parsing",
+  "matches": [
+    {
+      "worksheet": "xl/worksheets/sheet1.xml",
+      "row": "62",
+      "values": [
+        "2020",
+        "McLaren",
+        "Speedtail"
+      ]
+    }
+  ],
+  "scope": "Restricted Show or Display model eligibility, not unrestricted FMVSS certification or automatic registration",
+  "recovery": "Fresh acquisition after workspace loss; no prior hash assumed"
+}

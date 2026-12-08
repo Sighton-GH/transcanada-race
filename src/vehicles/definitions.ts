@@ -33,7 +33,11 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
     "notes": "Later sheet's 5.8 s to 200 differs from launch 5.5 s. Maker 1176/1177 kW are differing rounding. Sheet 1995 kg is base-homologation DIN mass excluding the stated 23 kg reduction. The 300+ record configuration is excluded.",
     "legalityVerified": true,
     "productionStatus": "customer-production",
-    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#atlas-v16"
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#atlas-v16",
+    "sources": [
+      "https://bugatti-newsroom.imgix.net/6673edce31d99cf64fc74087/211122_BU_Chiron%20Super%20Sport_ENG.pdf",
+      "https://newsroom.bugatti.com/en/press-releases/the-bugatti-chiron-super-sport-the-quintessence-of-luxury-and-speed"
+    ]
   },
   "northstar-rs": {
     "trim": "Koenigsegg Agera RS, base gasoline powertrain without 1 MW upgrade",
@@ -51,17 +55,21 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
       "source": "https://www.koenigsegg.com/technical-specifications-agera-rs",
       "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
     },
-    "notes": "Maker page conflicts: 865 kW/1160 hp/1280 Nm powertrain versus 960 hp/1100 Nm performance section. Acceleration targets are quarantined. Record 446.97 km/h is separate; 430 km/h game envelope is estimated.",
+    "notes": "Maker page conflicts: 865 kW/1160 hp/1280 Nm powertrain versus 960 hp/1100 Nm performance section. Acceleration targets are quarantined. The customer record is separate; exact record-car options are not resolved by the current model page. The 430 km/h game envelope is estimated.",
     "legalityVerified": true,
     "productionStatus": "customer-production",
-    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#northstar-rs"
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#northstar-rs",
+    "sources": [
+      "https://www.koenigsegg.com/model/agera-rs",
+      "https://www.koenigsegg.com/technical-specifications-agera-rs"
+    ]
   },
   "boreal-absolut": {
     "trim": "Koenigsegg Jesko Absolut, gasoline configuration",
     "legalityBasis": "manufacturer-road-use-offer",
     "legality": "Manufacturer offers the production road-car configuration; this verifies the scope of that offer, not every individual registration.",
     "jurisdiction": "Manufacturer customer road-car offer",
-    "productionEvidence": "Limited 125-car Jesko family with customer Absolut variant.",
+    "productionEvidence": "Manufacturer 2024 release identifies the Absolut as a homologated standard production trim; 2025 release discusses software rollout to customer Absolut cars.",
     "topSpeedBasis": "estimate",
     "accelerationProtocol": {
       "timing": "undisclosed",
@@ -72,10 +80,16 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
       "source": "https://www.koenigsegg.com/model/jesko-absolut",
       "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
     },
-    "notes": "Gasoline and E85 outputs differ. The 1500 Nm claim does not establish a gasoline torque curve. E85 Cup 2 R record configurations and theoretical speeds are excluded.440 km/h stock envelope is estimated.",
+    "notes": "Gasoline and E85 outputs differ. The 1500 Nm claim does not establish a gasoline torque curve. E85 Cup 2 R record configurations and theoretical speeds are excluded. 440 km/h stock envelope is estimated.",
     "legalityVerified": true,
     "productionStatus": "customer-production",
-    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#boreal-absolut"
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#boreal-absolut",
+    "sources": [
+      "https://www.koenigsegg.com/model/jesko-absolut",
+      "https://news.cision.com/koenigsegg/r/koenigsegg-jesko-absolut-breaks-0-400-0-km-h-record---again---plus-three-more-%2Cc4009649",
+      "https://news.cision.com/koenigsegg/r/koenigsegg-reclaims-0-400-0-km-h-world-record-with-jesko-absolut%2Cc4216801",
+      "https://www.koenigsegg.com/technical-specifications-jesko-absolut"
+    ]
   },
   "meridian-h": {
     "trim": "Koenigsegg Regera production hybrid reference",
@@ -92,14 +106,20 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
       "tyres": null,
       "surface": null,
       "fuel": "E85 output reference; exact acceleration-test fuel undisclosed",
-      "verification": "Manufacturer-authored 2016 release preserved as a labelled primary-document reprint",
-      "source": "https://www.caricos.com/cars/k/koenigsegg/2017_koenigsegg_regera/",
+      "verification": "Manufacturer-headed March 2016 press PDF with manufacturer contact, visually inspected on a third-party archive; official original URL not recovered",
+      "source": "https://device.report/m/8e1eb0d5c8c770787b795bcc5c4db845c43e1096dcce5dde8b24e7d9f9806f56.pdf",
       "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
     },
-    "notes": "Greater-than 1.11 MW/2000 Nm are not exact sourced peaks. Adopted exact output, effective curve, energy split and 410 km/h envelope are estimates. Battery/dry-mass revisions remain distinct.",
+    "notes": "March 2016 production claims are distinct from later hardware and 2023 record conditions. Greater-than 1.11 MW/2000 Nm are not exact peaks; adopted output, curve, hybrid split and 410 km/h envelope remain estimates. Archived manufacturer PDF replaces unsupported Caricos attribution.",
     "legalityVerified": true,
     "productionStatus": "customer-production",
-    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#meridian-h"
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#meridian-h",
+    "sources": [
+      "https://device.report/m/8e1eb0d5c8c770787b795bcc5c4db845c43e1096dcce5dde8b24e7d9f9806f56.pdf",
+      "https://news.cision.com/koenigsegg/r/long-live-the-king--the-koenigsegg-regera-sets-a-new-world-record-for-homologated-production-cars-0-%2Cc3788665",
+      "https://www.koenigsegg.com/model/regera",
+      "https://www.koenigsegg.com/technical-specifications-regera"
+    ]
   },
   "aurora-e": {
     "trim": "Rimac Nevera standard production configuration, not Nevera R",
@@ -125,7 +145,13 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
     "notes": "Customer 352 km/h is distinct from supervised 412 km/h. Standard 1408 kW/2340 Nm/120 kWh excludes Nevera R. Equivalent ratio and seven-point curve are explicitly estimated; nitro is fictional.",
     "legalityVerified": true,
     "productionStatus": "customer-production",
-    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#aurora-e"
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#aurora-e",
+    "sources": [
+      "https://www.rimac-automobili.com/nevera/",
+      "https://www.rimac-newsroom.com/press-releases/rimac-automobili/rimac-nevera-completes-final-crash-test",
+      "https://www.rimac-newsroom.com/press-releases/rimac-automobili/record-breaking-rimac-nevera-hits-412kph-to-become-world-s-fastest-production-ele",
+      "https://www.rimac-newsroom.com/press-releases/rimac-automobili/rimac-nevera-sets-23-performance-records-in-a-single-day"
+    ]
   },
   "longbow-gt": {
     "trim": "McLaren Speedtail customer Velocity configuration",
@@ -152,8 +178,11 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
     "productionStatus": "customer-production",
     "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#longbow-gt",
     "sources": [
+      "https://www.motorshow.me/uploadImages/GalleryDocs/Doc7434.pdf",
+      "https://www.nhtsa.gov/sites/nhtsa.gov/files/2026-03/show-display-eligible-03172026.xlsx",
+      "https://www.nhtsa.gov/sites/nhtsa.gov/files/documents/how_to_import_show_display_10152012-tag.pdf",
       "https://daytona.co.za/blogs/news/secrets-of-the-speedtail-the-race-bred-electric-drive-and-ground-breaking-battery-technology-in-mclaren-s-hybrid-hyper-gt",
-      "https://www.nhtsa.gov/sites/nhtsa.gov/files/2026-03/show-display-eligible-03172026.xlsx"
+      "https://www.mclaren.com/cars/gl_en/ultimate-models/mclaren-speedtail"
     ]
   },
   "monarch-ss": {
@@ -171,14 +200,19 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
       "tyres": null,
       "surface": null,
       "fuel": "Exact test fuel grade undisclosed",
-      "verification": "Manufacturer performance claim; raw records not supplied",
-      "source": "https://newsroom.bugatti.com/en/press-releases/bugatti-presents-veyron-16-4-super-sport-to-public",
+      "verification": "Bugatti 2020 retrospective supplies the Super Sport 2.5 s claim; 2021 Super Sport Legends supplies 6.7 s. Both primary URLs are retained.",
+      "source": "https://newsroom.bugatti.com/en/press-releases/bugatti-super-sport-legends",
       "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
     },
     "notes": "Customer 415 km/h limit differs from 431.072 km/h record. Rollout and complete acceleration conditions are undisclosed; event-date source conflicts remain distinct.",
     "legalityVerified": true,
     "productionStatus": "customer-production",
-    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#monarch-ss"
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#monarch-ss",
+    "sources": [
+      "https://newsroom.bugatti.com/en/press-releases/bugatti-presents-veyron-16-4-super-sport-to-public",
+      "https://newsroom.bugatti.com/en/press-releases/bugatti-super-sport-legends",
+      "https://newsroom.bugatti.com/en/press-releases/15-years-of-the-bugatti-veyron-164-six-personal-favorites"
+    ]
   },
   "vector-h": {
     "trim": "McLaren P1 road car, not GTR",
@@ -198,10 +232,15 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
       "source": "https://windingroad.com/articles/news/mclaren-delivers-first-p1-confirms-performance-specs/",
       "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
     },
-    "notes": "Final 2.8/6.8 s supersede older less-than bounds. Manufacturer release text, not host editorial assertions, supplies the facts. GTR data is excluded.",
+    "notes": "Final 2.8/6.8 s supersede earlier prototype bounds. Current manufacturer table confirms 916 PS, 900 Nm and 1490 kg DIN. Final-release 30.2 m differs from rounded current-table 30 m; rollout and test mass remain undisclosed. GTR data is excluded.",
     "legalityVerified": true,
     "productionStatus": "customer-production",
-    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#vector-h"
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#vector-h",
+    "sources": [
+      "https://www.prnewswire.com/news-releases/mclaren-automotive-announces-performance-figures-for-the-mclaren-p1-193258031.html",
+      "https://windingroad.com/articles/news/mclaren-delivers-first-p1-confirms-performance-specs/",
+      "https://www.mclaren.com/cars/gl_en/ultimate-models/mclaren-p1"
+    ]
   },
   "vesper-e": {
     "trim": "Automobili Pininfarina Battista homologated production configuration",
@@ -220,7 +259,7 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
       "surface": null,
       "fuel": "Battery electric; starting charge undisclosed",
       "verification": "Manufacturer performance claim; raw records not supplied",
-      "source": "https://www.automobili-pininfarina.com/media-hub/press-releases/automobili-pininfarina-confirms-record-breaking-battista-performance-uae",
+      "source": "https://www.automobili-pininfarina.com/media-hub/press-releases/new-battista-edizione-nino-farina-tribute-racing-legend-set-world-dynamic",
       "limitations": "Rollout, driver/test mass, atmospheric conditions and exact launch control are not disclosed. Numerical comparison remains diagnostic."
     },
     "notes": "Production 2340 Nm replaces show-car 2300 Nm. Later maker confirmation supports 4.75 s to 200 after initial 4.75/4.79 inconsistency. Rollout is undisclosed. Mass/gearing/effective curve remain estimates.",
@@ -228,13 +267,14 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
     "productionStatus": "customer-production",
     "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#vesper-e",
     "sources": [
+      "https://www.automobili-pininfarina.com/media-hub/press-releases/automobili-pininfarina-confirms-record-breaking-battista-performance-uae",
       "https://www.automobili-pininfarina.com/media-hub/press-releases/new-battista-edizione-nino-farina-tribute-racing-legend-set-world-dynamic"
     ]
   },
   "kestrel-918": {
     "trim": "Porsche 918 Spyder base configuration without Weissach",
     "legalityBasis": "manufacturer-homologation",
-    "productionEvidence": "Manufacturer records 918 cars produced from 2013 untilJune 2015.",
+    "productionEvidence": "Manufacturer records 918 cars produced from 2013 until June 2015.",
     "acceleration100Seconds": 2.6,
     "acceleration200Seconds": 7.3,
     "accelerationKind": "manufacturer-claim",
@@ -251,7 +291,13 @@ const referenceProfiles: Readonly<Record<string, Partial<ReferenceEvidence>>> = 
     "notes": "Base 1675 kg differs from 1634 kg Weissach convention. Prototype and package results are separate. Exact test mass/rollout are not assumed. Hybrid control and effective torque are game estimates.",
     "legalityVerified": true,
     "productionStatus": "customer-production",
-    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#kestrel-918"
+    "dossierPath": "assets/vehicle-reference-data/reference-dossiers.json#kestrel-918",
+    "sources": [
+      "https://newsroom.porsche.com/en/products/918-spyder-10713.html",
+      "https://newsroom.porsche.com/en/press-kits/Porsche-Museum/Porsche-918-Spyder.html",
+      "https://newsroom.porsche.com/en/products/porsche-918-spyder-manufaktory-end-of-production-11123.html",
+      "https://newsroom.porsche.com/en/products/918-spyder-new-record-10749"
+    ]
   }
 };
 
@@ -293,7 +339,7 @@ export const VEHICLES: readonly VehicleDefinition[] = [
     reference: source('Koenigsegg Agera RS, base petrol powertrain', 2015,
       ['https://www.koenigsegg.com/model/agera-rs', 'https://www.koenigsegg.com/technical-specifications-agera-rs'],
       { legalityVerified: true, jurisdiction: 'Worldwide manufacturer homologation claim', legality: 'Manufacturer explicitly states road legality and worldwide homologation; 25 customer cars produced 2015–2018.',
-        measuredTopSpeedKmh: 446.97, notes: '446.97 km/h is the manufacturer-reported bidirectional record of a customer record car; its optional 1 MW configuration is distinct from the 865 kW base modeled here. Configured 430 km/h envelope is an estimate. Source specification page has inconsistent performance section; acceleration targets remain unverified.' }),
+        measuredTopSpeedKmh: 446.97, notes: '446.97 km/h is the manufacturer-reported bidirectional record of a customer record car; its exact option configuration is not resolved by the current model page and is not assumed equivalent to the 865 kW base modeled here. Configured 430 km/h envelope is an estimate. Source specification page has inconsistent performance section; acceleration targets remain unverified.' }),
     sourcedParameters: ['massKg', 'peakPowerW', 'peakTorqueNm'],
   }),
   car({ id: 'boreal-absolut', name: 'Boreal X', description: 'A narrow teardrop canopy, low-drag tail and high-revving twin-turbo powertrain.',
@@ -369,7 +415,7 @@ export const VEHICLES: readonly VehicleDefinition[] = [
         legalityVerified: true, jurisdiction: 'United States manufacturer commercial road-use announcement',
         legality: 'Manufacturer press release specifies US price and configuration for road and track use.',
         notes: 'Manufacturer 916 PS combined output. Less-than acceleration claims are bounds, not exact calibration numbers. PR Newswire source is a manufacturer-issued press release, not third-party analysis.' }),
-    sourcedParameters: ['peakPowerW', 'peakTorqueNm', 'stockTopSpeedMps'],
+    sourcedParameters: ['massKg', 'peakPowerW', 'peakTorqueNm', 'stockTopSpeedMps'],
   }),
   car({ id: 'vesper-e', name: 'Vesper E', description: 'An electric hyper-GT combining sculpted rear haunches and instant all-wheel torque.',
     baseColor: '#b62748', silhouette: 'sculpted', propulsion: 'electric', turbocharged: false,

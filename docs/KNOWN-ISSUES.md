@@ -147,6 +147,8 @@ Expected: Per-car force/handling calibration must use comparable targets; finish
 
 Actual: Synthetic longitudinal tests and actual Rapier fixtures cover subsets. Full per-car 3D calibration, production collisions and damage-art inspections remain absent.
 
+Fresh recovery observation (2026-12-08): 116 scoped checks pass for the recovered rolling/work and tangent-basis repairs, but a complete wheel-reaction check remains wrong: chassis-up suspension support adds ground-tangent force, reaching 1.61667 times the actual surface-normal friction limit in one compound-tilt fixture. The tyre-only guarantee is not complete contact acceptance. Four lost reference-integrity tests are excluded. See [the independent recovery audit](../evidence/VEHICLE-INDEPENDENT-RECOVERY-AUDIT.md). No status or release criterion is closed.
+
 Required next action: Calibrate declared stock configurations and inspect all ten cars, cockpit, wheels and damage on actual production scenes.
 
 ## TCR-011 — Complete dynamic spatial audio and actual audio acceptance are missing

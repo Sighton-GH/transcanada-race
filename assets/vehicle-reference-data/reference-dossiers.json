@@ -1,0 +1,1500 @@
+{
+  "schemaVersion": 1,
+  "reacquiredOn": "2026-12-07",
+  "state": "development-reference-dossier; release gates remain open",
+  "recovery": "Semantic reconstruction from newly inspected primary documents after workspace losses. Does not recreate or claim missing earlier raw files, hashes or test results.",
+  "rights": "Numeric facts and original annotations only. No manufacturer photographs, models, recordings or full articles redistributed. Third-party hosts identify manufacturer-authored documents explicitly. NHTSA government source is retained for reproducible row/hash verification.",
+  "rules": {
+    "allCarsUnlocked": true,
+    "parameterFallback": "estimated",
+    "accelerationToleranceFraction": 0.1,
+    "topSpeedToleranceFraction": 0.05,
+    "neverEquateRecordWithCustomerLimiter": true,
+    "unknownTimingCannotPassMatchedGate": true
+  },
+  "sources": [
+    {
+      "id": "chiron-launch",
+      "author": "Bugatti",
+      "title": "The Bugatti Chiron Super Sport: the quintessence of luxury and speed",
+      "url": "https://newsroom.bugatti.com/en/press-releases/the-bugatti-chiron-super-sport-the-quintessence-of-luxury-and-speed",
+      "published": "2021-06-08",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "1176 kW launch value; customer offer and deliveries; earlier 5.5 s to 200 differs from later sheet."
+    },
+    {
+      "id": "chiron-sheet",
+      "author": "Bugatti",
+      "title": "Chiron Super Sport technical specifications",
+      "url": "https://bugatti-newsroom.imgix.net/6673edce31d99cf64fc74087/211122_BU_Chiron%20Super%20Sport_ENG.pdf",
+      "published": "2021-11-22",
+      "kind": "manufacturer",
+      "access": "pdf-text",
+      "reacquiredOn": "2026-12-07",
+      "note": "1995 kg is base-homologation DIN convention; sheet explicitly excludes the 23 kg variant reduction. 1177 kW differs by rounding from launch."
+    },
+    {
+      "id": "agera-model",
+      "author": "Koenigsegg",
+      "title": "Agera RS",
+      "url": "https://www.koenigsegg.com/model/agera-rs",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Road-use homologation statement, 25 examples in 2015–2018, base and MW outputs, customer record. Page's fastest-car superlative is not adopted as a current leaderboard."
+    },
+    {
+      "id": "agera-spec",
+      "author": "Koenigsegg",
+      "title": "Agera RS technical specifications",
+      "url": "https://www.koenigsegg.com/technical-specifications-agera-rs",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Powertrain and performance sections conflict; acceleration figures are quarantined."
+    },
+    {
+      "id": "jesko-model",
+      "author": "Koenigsegg",
+      "title": "Jesko Absolut",
+      "url": "https://www.koenigsegg.com/model/jesko-absolut",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "1280 bhp gasoline versus 1600 bhp E85; maximum speed remains a theoretical aim."
+    },
+    {
+      "id": "jesko-spec",
+      "author": "Koenigsegg",
+      "title": "Jesko Absolut technical specifications",
+      "url": "https://www.koenigsegg.com/technical-specifications-jesko-absolut",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Dimensions, fuel and curb mass; fuel basis of 1500 Nm is not stated."
+    },
+    {
+      "id": "jesko-2024",
+      "author": "Koenigsegg",
+      "title": "Jesko Absolut breaks 0–400–0 km/h record",
+      "url": "https://news.cision.com/koenigsegg/r/koenigsegg-jesko-absolut-breaks-0-400-0-km-h-record---again---plus-three-more-%2Cc4009649",
+      "published": "2024-07-01",
+      "kind": "manufacturer-issued-wire",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "E85, Cup 2 R, safety roll cage and One:1 driver seat; distinct from modeled gasoline configuration."
+    },
+    {
+      "id": "jesko-2025",
+      "author": "Koenigsegg",
+      "title": "Koenigsegg reclaims 0–400–0 km/h record",
+      "url": "https://news.cision.com/koenigsegg/r/koenigsegg-reclaims-0-400-0-km-h-world-record-with-jesko-absolut%2Cc4216801",
+      "published": "2025-08-12",
+      "kind": "manufacturer-issued-wire",
+      "access": "web-search-index",
+      "reacquiredOn": "2026-12-07",
+      "note": "Manufacturer confirms homologated road-car status and software updates for customer cars; record run used revised software on drying tarmac."
+    },
+    {
+      "id": "regera-model",
+      "author": "Koenigsegg",
+      "title": "Regera",
+      "url": "https://www.koenigsegg.com/model/regera",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "80 cars and current curb mass. Headline torque is not automatically combined-system torque."
+    },
+    {
+      "id": "regera-spec",
+      "author": "Koenigsegg",
+      "title": "Regera technical specifications",
+      "url": "https://www.koenigsegg.com/technical-specifications-regera",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Combined output uses greater-than bounds; current 75 kg pack/1420 kg dry mass differ from 2016 release."
+    },
+    {
+      "id": "regera-2016",
+      "author": "Koenigsegg Automotive AB",
+      "title": "Introduction of the Production Specification Koenigsegg Regera",
+      "url": "https://device.report/m/8e1eb0d5c8c770787b795bcc5c4db845c43e1096dcce5dde8b24e7d9f9806f56.pdf",
+      "published": "2016-03",
+      "kind": "manufacturer-document-reprint",
+      "access": "pdf-text-and-visual",
+      "reacquiredOn": "2026-12-07",
+      "note": "Five-page manufacturer-headed press document with named manufacturer contact, observed on third-party archive. Official original URL was not recovered. Host is not the manufacturer; document authorship is inferred from visible provenance, not a digital signature. Direct body download returned HTTP403; no invented checksum."
+    },
+    {
+      "id": "regera-2023",
+      "author": "Koenigsegg",
+      "title": "Regera 0–400–0 km/h record",
+      "url": "https://news.cision.com/koenigsegg/r/long-live-the-king--the-koenigsegg-regera-sets-a-new-world-record-for-homologated-production-cars-0-%2Cc3788665",
+      "published": "2023-06-16",
+      "kind": "manufacturer-issued-wire",
+      "access": "web-search-index",
+      "reacquiredOn": "2026-12-07",
+      "note": "80-car run, first deliveries 2018, production ended 2022; Cup 2 R and smoother track distinguish the record from original release."
+    },
+    {
+      "id": "nevera-model",
+      "author": "Rimac Automobili",
+      "title": "Nevera technical specification",
+      "url": "https://www.rimac-automobili.com/nevera/",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Standard Nevera section: 1408 kW, 2340 Nm motor torque, 13430 Nm wheel torque, 120 kWh, 2300 kg; excludes Nevera R."
+    },
+    {
+      "id": "nevera-records",
+      "author": "Rimac Automobili",
+      "title": "Nevera sets 23 performance records in a single day",
+      "url": "https://www.rimac-newsroom.com/press-releases/rimac-automobili/rimac-nevera-sets-23-performance-records-in-a-single-day",
+      "published": "2023-05-17",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "One-foot rollout, road-legal Cup 2 R, non-prepared ATP asphalt. Both instrument-provider result columns retained."
+    },
+    {
+      "id": "nevera-speed",
+      "author": "Rimac Automobili",
+      "title": "Nevera reaches 412 km/h",
+      "url": "https://www.rimac-newsroom.com/press-releases/rimac-automobili/record-breaking-rimac-nevera-hits-412kph-to-become-world-s-fastest-production-ele",
+      "published": "2022-11-15",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Regular customer limiter 352 km/h; supervised 412 km/h and production deliveries separately reported."
+    },
+    {
+      "id": "nevera-homologation",
+      "author": "Rimac Automobili",
+      "title": "Nevera completes final crash test",
+      "url": "https://www.rimac-newsroom.com/press-releases/rimac-automobili/rimac-nevera-completes-final-crash-test",
+      "published": "2022-02-17",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "EU passive-safety tests completed 2021, final US test January 2022. A manufacturer programme report, not individual certification."
+    },
+    {
+      "id": "speedtail-model",
+      "author": "McLaren Automotive",
+      "title": "McLaren Speedtail facts and figures",
+      "url": "https://www.mclaren.com/cars/gl_en/ultimate-models/mclaren-speedtail",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-search-index",
+      "reacquiredOn": "2026-12-07",
+      "note": "Manufacturer search-indexed specification table read; direct page parser exposes only shell and local HTTPS download returned403. Table's 1070 PS/1036 bhp pair and old prose are inconsistent; final 2020 release resolves power."
+    },
+    {
+      "id": "speedtail-launch",
+      "author": "McLaren Automotive",
+      "title": "The McLaren Speedtail: a momentous unity of art, technology and velocity",
+      "url": "https://www.motorshow.me/uploadImages/GalleryDocs/Doc7434.pdf",
+      "published": "2018-10-26",
+      "kind": "manufacturer-document-reprint",
+      "access": "pdf-text-and-visual",
+      "reacquiredOn": "2026-12-07",
+      "note": "Twelve-page McLaren MEDIA release reproduced at MotorShow; first page visually inspected. 106 reserved customer road cars from GBP 1.75 m net; launch 1050 PS superseded."
+    },
+    {
+      "id": "speedtail-final",
+      "author": "McLaren Automotive",
+      "title": "Secrets of the Speedtail: electric drive and battery technology",
+      "url": "https://daytona.co.za/blogs/news/secrets-of-the-speedtail-the-race-bred-electric-drive-and-ground-breaking-battery-technology-in-mclaren-s-hybrid-hyper-gt",
+      "published": "2020-05-07",
+      "kind": "manufacturer-document-reprint",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Manufacturer text with Ends, notes to editors and McLaren press contacts, reproduced by Daytona retailer. Final 1070 PS/1150 Nm/1.647 kWh."
+    },
+    {
+      "id": "nhtsa-eligibility",
+      "author": "US National Highway Traffic Safety Administration",
+      "title": "Show or Display eligible vehicles",
+      "url": "https://www.nhtsa.gov/sites/nhtsa.gov/files/2026-03/show-display-eligible-03172026.xlsx",
+      "published": "2026-03-17",
+      "kind": "government",
+      "access": "direct-body-hash",
+      "reacquiredOn": "2026-12-07",
+      "note": "XLSX row 62:2020 McLaren Speedtail. Model eligibility only; restrictions remain. Government source bytes are retained with a fresh SHA256."
+    },
+    {
+      "id": "nhtsa-instructions",
+      "author": "US National Highway Traffic Safety Administration",
+      "title": "How to import a vehicle for Show or Display",
+      "url": "https://www.nhtsa.gov/sites/nhtsa.gov/files/documents/how_to_import_show_display_10152012-tag.pdf",
+      "published": "2012-10-15",
+      "kind": "government",
+      "access": "pdf-text",
+      "reacquiredOn": "2026-12-07",
+      "note": "Individual permission, mileage limit and independent EPA requirements; eligibility is not unrestricted FMVSS certification."
+    },
+    {
+      "id": "veyron-launch",
+      "author": "Bugatti",
+      "title": "Bugatti presents Veyron 16.4 Super Sport to public",
+      "url": "https://newsroom.bugatti.com/en/press-releases/bugatti-presents-veyron-16-4-super-sport-to-public",
+      "published": "2010-08-13",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "882 kW/1500 Nm,415 km/h customer limit versus 431.072 record; customer production offer. Does not supply both adopted acceleration figures."
+    },
+    {
+      "id": "veyron-history",
+      "author": "Bugatti",
+      "title": "15 years of Veyron 16.4: six personal favorites",
+      "url": "https://newsroom.bugatti.com/en/press-releases/15-years-of-the-bugatti-veyron-164-six-personal-favorites",
+      "published": "2020-06-18",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Super Sport-specific section supplies2.5 s to 100 and415 km/h; not borrowed from base 1001 PS trim."
+    },
+    {
+      "id": "veyron-legends",
+      "author": "Bugatti",
+      "title": "Bugatti's Super Sport Legends",
+      "url": "https://newsroom.bugatti.com/en/press-releases/bugatti-super-sport-legends",
+      "published": "2021-06-04",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Super Sport-specific6.7 s to 200,415 km/h,48 cars; record month conflicts with contemporaneous launch, so no reconciled day is invented."
+    },
+    {
+      "id": "p1-us",
+      "author": "McLaren Automotive",
+      "title": "McLaren announces performance figures for the P1",
+      "url": "https://www.prnewswire.com/news-releases/mclaren-automotive-announces-performance-figures-for-the-mclaren-p1-193258031.html",
+      "published": "2013-02-26",
+      "kind": "manufacturer-issued-wire",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "News supplied by manufacturer. US customer road/track offer,916 PS/900 Nm/350limiter. Prototype footnote and less-than acceleration bounds retained."
+    },
+    {
+      "id": "p1-final",
+      "author": "McLaren Automotive",
+      "title": "Performance figures for P1 confirmed as first customer car delivered",
+      "url": "https://windingroad.com/articles/news/mclaren-delivers-first-p1-confirms-performance-specs/",
+      "published": "2013-10-21",
+      "kind": "manufacturer-document-reprint",
+      "access": "web-search-index",
+      "reacquiredOn": "2026-12-07",
+      "note": "Winding Road explicitly separates its editorial introduction from the reproduced press release; only the latter supports facts. Web open/local download blocked; full indexed release inspected. No original media-host or body checksum is asserted."
+    },
+    {
+      "id": "battista-2022",
+      "author": "Automobili Pininfarina",
+      "title": "Battista performance confirmed in UAE",
+      "url": "https://www.automobili-pininfarina.com/media-hub/press-releases/automobili-pininfarina-confirms-record-breaking-battista-performance-uae",
+      "published": "2022-11-21",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Production homologation and customer deliveries;1.86 s/31 m. Same article conflicts4.75 versus 4.79 s to 200; preserved. Page header is21 November, body dateline22 November; both dates are retained."
+    },
+    {
+      "id": "battista-2023",
+      "author": "Automobili Pininfarina",
+      "title": "Battista Edizione Nino Farina debut",
+      "url": "https://www.automobili-pininfarina.com/media-hub/press-releases/new-battista-edizione-nino-farina-tribute-racing-legend-set-world-dynamic",
+      "published": "2023-07-11",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Common Battista powertrain/performance section explicitly shares1400 kW/2340 Nm/120 kWh/1.86/4.75/350 with standard model; edition livery is not adopted."
+    },
+    {
+      "id": "918-homologation",
+      "author": "Porsche AG",
+      "title": "The super sportscar",
+      "url": "https://newsroom.porsche.com/en/products/918-spyder-10713.html",
+      "published": "2014-06-04",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "652 kW and global road-homologation statement. Manufacturer statement, not universal registration advice."
+    },
+    {
+      "id": "918-performance",
+      "author": "Porsche AG",
+      "title": "918 Spyder: New record",
+      "url": "https://newsroom.porsche.com/en/products/918-spyder-new-record-10749",
+      "published": "2014-11-28",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Published2.6/7.3 s and652 kW. Timing/rollout and exact test mass are not disclosed."
+    },
+    {
+      "id": "918-production",
+      "author": "Porsche AG",
+      "title": "Number918 comes off the line",
+      "url": "https://newsroom.porsche.com/en/products/porsche-918-spyder-manufaktory-end-of-production-11123.html",
+      "published": "2015-06-19",
+      "kind": "manufacturer",
+      "access": "web-open",
+      "reacquiredOn": "2026-12-07",
+      "note": "Final 918 after21 months; production road-car programme, distinct from prototype."
+    },
+    {
+      "id": "918-museum",
+      "author": "Porsche AG",
+      "title": "Porsche 918 Spyder museum specification",
+      "url": "https://newsroom.porsche.com/en/press-kits/Porsche-Museum/Porsche-918-Spyder.html",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-search-index",
+      "reacquiredOn": "2026-12-07",
+      "note": "2015 model 652 kW/345 km/h,918-car production and road homologation."
+    },
+    {
+      "id": "p1-model",
+      "author": "McLaren Automotive",
+      "title": "McLaren P1 facts and figures",
+      "url": "https://www.mclaren.com/cars/gl_en/ultimate-models/mclaren-p1",
+      "published": null,
+      "kind": "manufacturer",
+      "access": "web-search-index",
+      "reacquiredOn": "2026-12-07",
+      "note": "Current manufacturer table confirms900 Nm/916 PS/1490 kgDIN and2.8/6.8 s. Rounded30 m braking differs from30.2 m final 2013release; retain original exactrelease claim without mixing test conditions."
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "atlas-v16",
+      "trim": "Bugatti Chiron Super Sport",
+      "configuration": "Customer Top Speed mode; stock road car, not 300+ record car",
+      "legality": {
+        "basis": "manufacturer-homologation",
+        "jurisdiction": "European manufacturer base-Chiron homologation statement",
+        "sourceIds": [
+          "chiron-sheet"
+        ],
+        "scope": "Verifies cited manufacturer statement, not an individual VIN or every jurisdiction"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "chiron-launch"
+        ],
+        "offerDate": "2021-06-08",
+        "note": "Customer offer EUR 3.2 million net; early2022 deliveries"
+      },
+      "parameterFacts": {
+        "massKg": {
+          "value": 1995,
+          "unit": "kg",
+          "sourceId": "chiron-sheet",
+          "note": "Published base-homologation DIN convention; not measured Super Sport as-tested mass"
+        },
+        "peakPowerW": {
+          "value": 1176,
+          "unit": "kW",
+          "sourceId": "chiron-launch",
+          "note": "Launch rounding retained",
+          "conversion": {
+            "factor": 1000
+          }
+        },
+        "peakTorqueNm": {
+          "value": 1600,
+          "unit": "Nm",
+          "sourceId": "chiron-sheet",
+          "note": ""
+        },
+        "fuelCapacityL": {
+          "value": 100,
+          "unit": "L",
+          "sourceId": "chiron-sheet",
+          "note": ""
+        },
+        "stockTopSpeedMps": {
+          "value": 440,
+          "unit": "km/h",
+          "sourceId": "chiron-sheet",
+          "note": "Top Speed mode",
+          "conversion": {
+            "factor": 0.2777777777777778
+          }
+        }
+      },
+      "performance": {
+        "acceleration100": {
+          "value": 2.4,
+          "sourceIds": [
+            "chiron-sheet"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration200": {
+          "value": 5.8,
+          "sourceIds": [
+            "chiron-sheet"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration300": {
+          "value": 12.1,
+          "sourceIds": [
+            "chiron-sheet"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "braking100To0M": {
+          "value": 33,
+          "sourceIds": [
+            "chiron-sheet"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "customerLimiterKmh": {
+          "value": 440,
+          "sourceIds": [
+            "chiron-sheet"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "measuredTopSpeedKmh": null,
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "undisclosed",
+          "rolloutM": null,
+          "eligibleForMatchedAccelerationGate": false,
+          "reason": "Published launch time does not disclose the timing trigger/rollout. Retain standing and rollout simulation clocks; do not select whichever looks closer.",
+          "tyres": "Bugatti-specific Michelin Pilot Sport Cup 2",
+          "fuel": "Unspecified test grade",
+          "surface": null
+        }
+      },
+      "excludedConfigurations": [
+        "Chiron Super Sport300+ record configuration",
+        "Other drive modes limited to 380 km/h"
+      ],
+      "conflicts": [
+        "Launch 5.5 s to 200 differs from later sheet 5.8 s; later sheet used.",
+        "1176 kW launch versus 1177 kW sheet rounding.",
+        "1995 kg footnote retains base homologation despite23 kg construction reduction."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    },
+    {
+      "id": "northstar-rs",
+      "trim": "Koenigsegg Agera RS",
+      "configuration": "Base gasoline 865 kW configuration, without optional 1 MW package",
+      "legality": {
+        "basis": "manufacturer-homologation",
+        "jurisdiction": "Worldwide manufacturer claim",
+        "sourceIds": [
+          "agera-model"
+        ],
+        "scope": "Manufacturer road legality/safety/emissions statement, not per-VIN certification"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "agera-model"
+        ],
+        "count": 25,
+        "period": "2015–2018"
+      },
+      "parameterFacts": {
+        "massKg": {
+          "value": 1395,
+          "unit": "kg",
+          "sourceId": "agera-model",
+          "note": "Curb weight"
+        },
+        "peakPowerW": {
+          "value": 865,
+          "unit": "kW",
+          "sourceId": "agera-spec",
+          "note": "Powertrain section selected; inconsistent Performance section quarantined",
+          "conversion": {
+            "factor": 1000
+          }
+        },
+        "peakTorqueNm": {
+          "value": 1280,
+          "unit": "Nm",
+          "sourceId": "agera-spec",
+          "note": ""
+        }
+      },
+      "performance": {
+        "acceleration100": null,
+        "acceleration200": null,
+        "acceleration300": null,
+        "braking100To0M": null,
+        "customerLimiterKmh": null,
+        "measuredTopSpeedKmh": {
+          "value": 446.97,
+          "sourceIds": [
+            "agera-model"
+          ],
+          "kind": "manufacturer-reported-measurement"
+        },
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "undisclosed",
+          "rolloutM": null,
+          "eligibleForMatchedAccelerationGate": false,
+          "reason": "Published launch time does not disclose the timing trigger/rollout. Retain standing and rollout simulation clocks; do not select whichever looks closer.",
+          "fuel": "Base gasoline",
+          "tyres": null,
+          "surface": null
+        },
+        "recordConditions": "Manufacturer reports customer-owned car, Nevada2017-11-04, average of opposite-direction runs; option configuration not fully resolved by the model page. Not a base-car calibration target."
+      },
+      "excludedConfigurations": [
+        "Optional 1 MW package",
+        "Record-car speed as a base 865 kW calibration target"
+      ],
+      "conflicts": [
+        "Model page1150 BHP differs from technical page1160hp/865 kW.",
+        "Technical page Powertrain1280 Nm conflicts with Performance1100 Nm/960hp;3 s/8 s/30.5 m are quarantined.",
+        "430 km/h game stock envelope is estimated."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    },
+    {
+      "id": "boreal-absolut",
+      "trim": "Koenigsegg Jesko Absolut",
+      "configuration": "Gasoline 1280 bhp; customer low-drag road-car variant",
+      "legality": {
+        "basis": "manufacturer-road-use-offer",
+        "jurisdiction": "Manufacturer fully homologated production-road-car statement",
+        "sourceIds": [
+          "jesko-model",
+          "jesko-2024",
+          "jesko-2025"
+        ],
+        "scope": "Published trim-level production and road-use claim; individual registration not established"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "jesko-2025"
+        ],
+        "note": "Manufacturer explicitly discusses software rollout to customer Absolut cars"
+      },
+      "parameterFacts": {
+        "massKg": {
+          "value": 1390,
+          "unit": "kg",
+          "sourceId": "jesko-spec",
+          "note": ""
+        },
+        "lengthM": {
+          "value": 4845,
+          "unit": "mm",
+          "sourceId": "jesko-spec",
+          "note": "",
+          "conversion": {
+            "factor": 0.001
+          }
+        },
+        "widthM": {
+          "value": 2030,
+          "unit": "mm",
+          "sourceId": "jesko-spec",
+          "note": "",
+          "conversion": {
+            "factor": 0.001
+          }
+        },
+        "heightM": {
+          "value": 1210,
+          "unit": "mm",
+          "sourceId": "jesko-spec",
+          "note": "",
+          "conversion": {
+            "factor": 0.001
+          }
+        },
+        "wheelbaseM": {
+          "value": 2700,
+          "unit": "mm",
+          "sourceId": "jesko-spec",
+          "note": "",
+          "conversion": {
+            "factor": 0.001
+          }
+        },
+        "peakPowerW": {
+          "value": 1280,
+          "unit": "bhp",
+          "sourceId": "jesko-model",
+          "note": "Mechanical horsepower conversion rounded to 954500W",
+          "conversion": {
+            "factor": 745.699871582
+          }
+        },
+        "redlineRpm": {
+          "value": 8500,
+          "unit": "rpm",
+          "sourceId": "jesko-model",
+          "note": ""
+        },
+        "dragAreaM2": {
+          "value": 0.278,
+          "unit": "Cd",
+          "sourceId": "jesko-model",
+          "note": "Cd multiplied by stated1.88 m² frontal area",
+          "conversion": {
+            "factor": 1.88
+          }
+        },
+        "fuelCapacityL": {
+          "value": 72,
+          "unit": "L",
+          "sourceId": "jesko-spec",
+          "note": ""
+        }
+      },
+      "performance": {
+        "acceleration100": null,
+        "acceleration200": null,
+        "acceleration300": null,
+        "braking100To0M": null,
+        "customerLimiterKmh": null,
+        "measuredTopSpeedKmh": null,
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "undisclosed",
+          "rolloutM": null,
+          "eligibleForMatchedAccelerationGate": false,
+          "reason": "Published launch time does not disclose the timing trigger/rollout. Retain standing and rollout simulation clocks; do not select whichever looks closer.",
+          "fuel": "Gasoline 1280 bhp; not 1600 bhp E85",
+          "tyres": "Cup 2 or optionalCup 2 R per specification",
+          "surface": null
+        }
+      },
+      "excludedConfigurations": [
+        "E85 record runs",
+        "2024 roll cage and One:1 driver-seat configuration",
+        "2025 Absolut Overdrive record software",
+        "Unmeasured theoretical top speed"
+      ],
+      "conflicts": [
+        "1500 Nm source does not identify gasoline basis; adopted torque remains estimated.",
+        "440 km/h stock simulation envelope is an estimate;412 km/h reached during record is not proven maximum."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    },
+    {
+      "id": "meridian-h",
+      "trim": "Koenigsegg Regera",
+      "configuration": "Production direct-drive hybrid; E85 output basis; initial acceleration release retained separately from later hardware",
+      "legality": {
+        "basis": "manufacturer-homologation",
+        "jurisdiction": "Worldwide-sale homologation statement",
+        "sourceIds": [
+          "regera-2016",
+          "regera-2023"
+        ],
+        "scope": "Manufacturer document and later homologated-production statement; not blanket individual registration"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "regera-model",
+          "regera-2023"
+        ],
+        "count": 80,
+        "period": "Customer deliveries2018; production ended2022"
+      },
+      "parameterFacts": {
+        "massKg": {
+          "value": 1590,
+          "unit": "kg",
+          "sourceId": "regera-spec",
+          "note": "Curb including all fluids and full fuel tank"
+        },
+        "batteryCapacityKwh": {
+          "value": 4.5,
+          "unit": "kWh",
+          "sourceId": "regera-spec",
+          "note": ""
+        },
+        "fuelCapacityL": {
+          "value": 82,
+          "unit": "L",
+          "sourceId": "regera-spec",
+          "note": ""
+        }
+      },
+      "performance": {
+        "acceleration100": {
+          "value": 2.8,
+          "sourceIds": [
+            "regera-2016"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration200": {
+          "value": 6.6,
+          "sourceIds": [
+            "regera-2016"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration300": {
+          "value": 10.9,
+          "sourceIds": [
+            "regera-2016"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "braking100To0M": null,
+        "customerLimiterKmh": null,
+        "measuredTopSpeedKmh": null,
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "undisclosed",
+          "rolloutM": null,
+          "eligibleForMatchedAccelerationGate": false,
+          "reason": "Published launch time does not disclose the timing trigger/rollout. Retain standing and rollout simulation clocks; do not select whichever looks closer.",
+          "fuel": "E85 output basis; acceleration-run fuel not disclosed",
+          "tyres": null,
+          "surface": null
+        }
+      },
+      "excludedConfigurations": [
+        "2015 concept",
+        "2023 Cup 2 R/smoother-runway record conditions",
+        "Predicted0–400 in20 s treated as measured result"
+      ],
+      "conflicts": [
+        "2016 pack 90 kg/dry 1470 kg differs from current 75 kg/dry 1420 kg; these are distinct revisions.",
+        "Combined power over 1.11 MW/torque over 2000 Nm are bounds. Exact1110000W/2000 Nm adoption is estimated.",
+        "Current Caricos article is editorial and is excluded as evidence; archived manufacturer PDF replaces prior misattribution.",
+        "410 km/h stock envelope estimated."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    },
+    {
+      "id": "aurora-e",
+      "trim": "Rimac Nevera",
+      "configuration": "Standard production Nevera1408 kW/120 kWh; customer 352 km/h limiter",
+      "legality": {
+        "basis": "manufacturer-homologation",
+        "jurisdiction": "Manufacturer EU/US programme and global model statement",
+        "sourceIds": [
+          "nevera-model",
+          "nevera-homologation"
+        ],
+        "scope": "Verified scope of manufacturer homologation reporting; not individual registration"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "nevera-speed",
+          "nevera-records"
+        ],
+        "note": "2022/2023 releases confirm worldwide deliveries",
+        "countLimit": 150
+      },
+      "parameterFacts": {
+        "massKg": {
+          "value": 2300,
+          "unit": "kg",
+          "sourceId": "nevera-model",
+          "note": ""
+        },
+        "peakPowerW": {
+          "value": 1408,
+          "unit": "kW",
+          "sourceId": "nevera-model",
+          "note": "",
+          "conversion": {
+            "factor": 1000
+          }
+        },
+        "peakTorqueNm": {
+          "value": 2340,
+          "unit": "Nm",
+          "sourceId": "nevera-model",
+          "note": "Motor torque; distinct from13430 Nm at wheels"
+        },
+        "batteryCapacityKwh": {
+          "value": 120,
+          "unit": "kWh",
+          "sourceId": "nevera-model",
+          "note": ""
+        },
+        "stockTopSpeedMps": {
+          "value": 352,
+          "unit": "km/h",
+          "sourceId": "nevera-speed",
+          "note": "Regular customer limiter",
+          "conversion": {
+            "factor": 0.2777777777777778
+          }
+        }
+      },
+      "performance": {
+        "acceleration100": {
+          "value": 1.81,
+          "sourceIds": [
+            "nevera-records"
+          ],
+          "kind": "manufacturer-reported-measurement"
+        },
+        "acceleration200": {
+          "value": 4.42,
+          "sourceIds": [
+            "nevera-records"
+          ],
+          "kind": "manufacturer-reported-measurement"
+        },
+        "acceleration300": {
+          "value": 9.22,
+          "sourceIds": [
+            "nevera-records"
+          ],
+          "kind": "manufacturer-reported-measurement"
+        },
+        "braking100To0M": {
+          "value": 28.96,
+          "sourceIds": [
+            "nevera-records"
+          ],
+          "kind": "manufacturer-reported-measurement"
+        },
+        "customerLimiterKmh": {
+          "value": 352,
+          "sourceIds": [
+            "nevera-speed"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "measuredTopSpeedKmh": {
+          "value": 412,
+          "sourceIds": [
+            "nevera-speed"
+          ],
+          "kind": "manufacturer-reported-measurement"
+        },
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "one-foot-rollout",
+          "rolloutM": 0.3048,
+          "eligibleForMatchedAccelerationGate": true,
+          "reason": "Match the disclosed timing basis; ±10% numerical fixture target is still not full physical validation.",
+          "tyres": "Road-legal Michelin Cup 2 R",
+          "surface": "Non-prepared asphalt, Automotive Testing Papenburg",
+          "fuel": "Battery electric; exactSOC and thermal state undisclosed",
+          "verifier": "Dewesoft column selected consistently; independent verifier reporting is from manufacturer source",
+          "alternativeResults": {
+            "verifier": "Racelogic",
+            "acceleration100": 1.82,
+            "acceleration200": 4.42,
+            "acceleration300": 9.23,
+            "braking100To0M": 29.12
+          }
+        }
+      },
+      "excludedConfigurations": [
+        "Nevera R108 kWh/1550 kW",
+        "Supervised412 km/h as ordinary customer limiter"
+      ],
+      "conflicts": [
+        "13430 Nm wheel torque is not motor torque. Equivalent final drive uses estimated95% efficiency and is not a sourced gearbox ratio.",
+        "Model tyre table lists PilotSport4S; record configuration explicitly usesCup 2 R.",
+        "Seven-point torque curve, mass distribution and tyre grip are calibrated estimates."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    },
+    {
+      "id": "longbow-gt",
+      "trim": "McLaren Speedtail",
+      "configuration": "Final 2020 customer Velocity configuration,1070 PS/1150 Nm",
+      "legality": {
+        "basis": "manufacturer-road-use-offer",
+        "jurisdiction": "UK customer road-car offer; restricted US2020 Show or Display eligibility",
+        "sourceIds": [
+          "speedtail-launch",
+          "nhtsa-eligibility",
+          "nhtsa-instructions"
+        ],
+        "scope": "US eligibility requires individual permission and does not confer unrestricted FMVSS certification; EPA requirements remain"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "speedtail-launch",
+          "speedtail-final"
+        ],
+        "countLimit": 106,
+        "offerDate": "2018-10-26",
+        "note": "Launch states106 reserved, GBP 1.75 million net"
+      },
+      "parameterFacts": {
+        "massKg": {
+          "value": 1597,
+          "unit": "kg",
+          "sourceId": "speedtail-model",
+          "note": "DIN kerb mass from manufacturer-indexed table"
+        },
+        "peakPowerW": {
+          "value": 1070,
+          "unit": "PS",
+          "sourceId": "speedtail-final",
+          "note": "Metric horsepower converted and rounded to 787000W",
+          "conversion": {
+            "factor": 735.49875
+          }
+        },
+        "peakTorqueNm": {
+          "value": 1150,
+          "unit": "Nm",
+          "sourceId": "speedtail-final",
+          "note": ""
+        },
+        "batteryCapacityKwh": {
+          "value": 1.647,
+          "unit": "kWh",
+          "sourceId": "speedtail-final",
+          "note": ""
+        },
+        "stockTopSpeedMps": {
+          "value": 403,
+          "unit": "km/h",
+          "sourceId": "speedtail-final",
+          "note": "Velocity configuration",
+          "conversion": {
+            "factor": 0.2777777777777778
+          }
+        }
+      },
+      "performance": {
+        "acceleration100": {
+          "value": 3,
+          "sourceIds": [
+            "speedtail-model"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration200": {
+          "value": 6.6,
+          "sourceIds": [
+            "speedtail-model"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration300": {
+          "value": 13,
+          "sourceIds": [
+            "speedtail-final"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "braking100To0M": {
+          "value": 32,
+          "sourceIds": [
+            "speedtail-model"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "customerLimiterKmh": null,
+        "claimedTopSpeedKmh": {
+          "value": 403,
+          "sourceIds": [
+            "speedtail-final"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "measuredTopSpeedKmh": null,
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "undisclosed",
+          "rolloutM": null,
+          "eligibleForMatchedAccelerationGate": false,
+          "reason": "Published launch time does not disclose the timing trigger/rollout. Retain standing and rollout simulation clocks; do not select whichever looks closer.",
+          "fuel": "Test grade undisclosed",
+          "tyres": null,
+          "surface": null
+        }
+      },
+      "excludedConfigurations": [
+        "2018 launch 1050 PS instead of final 1070 PS",
+        "US unrestricted-road-certification assertion"
+      ],
+      "conflicts": [
+        "Current model table's1070 PS/1036 bhp conversion conflicts; use final 2020 PS release.",
+        "Old prose1430 kg dry/12.8 s differs from table 1499 kg lightest dry/1597 kgDIN and13 s final release.",
+        "NHTSA restricted2020model eligibility is not universal approval."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    },
+    {
+      "id": "monarch-ss",
+      "trim": "Bugatti Veyron 16.4 Super Sport",
+      "configuration": "Ordinary customer 415 km/h limited configuration",
+      "legality": {
+        "basis": "manufacturer-road-use-offer",
+        "jurisdiction": "Manufacturer road-car production offer",
+        "sourceIds": [
+          "veyron-launch",
+          "veyron-legends"
+        ],
+        "scope": "Road-legal series-production statement, not individual registration"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "veyron-launch",
+          "veyron-history",
+          "veyron-legends"
+        ],
+        "count": 48,
+        "offerDate": "2010"
+      },
+      "parameterFacts": {
+        "peakPowerW": {
+          "value": 882,
+          "unit": "kW",
+          "sourceId": "veyron-launch",
+          "note": "",
+          "conversion": {
+            "factor": 1000
+          }
+        },
+        "peakTorqueNm": {
+          "value": 1500,
+          "unit": "Nm",
+          "sourceId": "veyron-launch",
+          "note": ""
+        },
+        "stockTopSpeedMps": {
+          "value": 415,
+          "unit": "km/h",
+          "sourceId": "veyron-launch",
+          "note": "Customer limit",
+          "conversion": {
+            "factor": 0.2777777777777778
+          }
+        }
+      },
+      "performance": {
+        "acceleration100": {
+          "value": 2.5,
+          "sourceIds": [
+            "veyron-history"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration200": {
+          "value": 6.7,
+          "sourceIds": [
+            "veyron-legends"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration300": null,
+        "braking100To0M": null,
+        "customerLimiterKmh": {
+          "value": 415,
+          "sourceIds": [
+            "veyron-launch"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "measuredTopSpeedKmh": {
+          "value": 431.072,
+          "sourceIds": [
+            "veyron-launch"
+          ],
+          "kind": "manufacturer-reported-measurement"
+        },
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "undisclosed",
+          "rolloutM": null,
+          "eligibleForMatchedAccelerationGate": false,
+          "reason": "Published launch time does not disclose the timing trigger/rollout. Retain standing and rollout simulation clocks; do not select whichever looks closer.",
+          "fuel": "Undisclosed test grade",
+          "tyres": null,
+          "surface": null
+        },
+        "recordConditions": "Opposite-direction average in record configuration; separate from customer limit"
+      },
+      "excludedConfigurations": [
+        "Base 1001 PS Veyron",
+        "431.072 km/h record configuration as customer limiter"
+      ],
+      "conflicts": [
+        "Launch and later history disagree on record month; retain source dates without inventing reconciliation.",
+        "Both acceleration figures require later manufacturer publications;2010launch alone is insufficient."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    },
+    {
+      "id": "vector-h",
+      "trim": "McLaren P1",
+      "configuration": "Production road P1, not track-onlyGTR",
+      "legality": {
+        "basis": "manufacturer-road-use-offer",
+        "jurisdiction": "US manufacturer road/track commercial offer and UK customer delivery",
+        "sourceIds": [
+          "p1-us",
+          "p1-final"
+        ],
+        "scope": "Manufacturer offered production road car; not per-VIN certification"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "p1-us",
+          "p1-final"
+        ],
+        "countLimit": 375,
+        "offerDate": "2013-02-26",
+        "note": "US offerUSD1.15 million; final release reports firstUKcustomer delivery"
+      },
+      "parameterFacts": {
+        "peakPowerW": {
+          "value": 916,
+          "unit": "PS",
+          "sourceId": "p1-model",
+          "note": "Metric horsepower conversion rounded to 674000W; current production-model table",
+          "conversion": {
+            "factor": 735.49875
+          }
+        },
+        "peakTorqueNm": {
+          "value": 900,
+          "unit": "Nm",
+          "sourceId": "p1-model",
+          "note": ""
+        },
+        "stockTopSpeedMps": {
+          "value": 350,
+          "unit": "km/h",
+          "sourceId": "p1-final",
+          "note": "Electronic limiter",
+          "conversion": {
+            "factor": 0.2777777777777778
+          }
+        },
+        "massKg": {
+          "value": 1490,
+          "unit": "kg",
+          "sourceId": "p1-model",
+          "note": "Manufacturer DIN kerb convention; driver/test mass not specified"
+        }
+      },
+      "performance": {
+        "acceleration100": {
+          "value": 2.8,
+          "sourceIds": [
+            "p1-final"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration200": {
+          "value": 6.8,
+          "sourceIds": [
+            "p1-final"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration300": {
+          "value": 16.5,
+          "sourceIds": [
+            "p1-final"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "braking100To0M": {
+          "value": 30.2,
+          "sourceIds": [
+            "p1-final"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "customerLimiterKmh": {
+          "value": 350,
+          "sourceIds": [
+            "p1-final"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "measuredTopSpeedKmh": null,
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "undisclosed",
+          "rolloutM": null,
+          "eligibleForMatchedAccelerationGate": false,
+          "reason": "Published launch time does not disclose the timing trigger/rollout. Retain standing and rollout simulation clocks; do not select whichever looks closer.",
+          "fuel": "Undisclosed test grade",
+          "tyres": "Bespoke PirelliPZeroCorsa; source does not give compound data",
+          "surface": null
+        }
+      },
+      "excludedConfigurations": [
+        "P1 GTR track-only",
+        "February2013prototype less-than3/<7/<17 bounds as exact measurements"
+      ],
+      "conflicts": [
+        "Final release is a labelled manufacturer-text reprint; host editorial paragraph excluded.",
+        "Current maker page confirms1490 kgDIN; this does not establish the acceleration-run mass. Battery4.7 kWh and hybrid energy split remain estimates.",
+        "Current model page rounds braking to 30 m; October 2013release gives30.2 m. Retain explicitly sourced release figure."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    },
+    {
+      "id": "vesper-e",
+      "trim": "Automobili Pininfarina Battista",
+      "configuration": "Homologated production Battista2340 Nm; shared final powertrain, not initial show-car torque",
+      "legality": {
+        "basis": "manufacturer-homologation",
+        "jurisdiction": "Manufacturer production homologation and Italy road-legal statement",
+        "sourceIds": [
+          "battista-2022"
+        ],
+        "scope": "Published trim-level manufacturer statement, not universal individual certification"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "battista-2022",
+          "battista-2023"
+        ],
+        "countLimit": 150,
+        "note": "2022production release confirms customer deliveries"
+      },
+      "parameterFacts": {
+        "peakPowerW": {
+          "value": 1400,
+          "unit": "kW",
+          "sourceId": "battista-2023",
+          "note": "Common standard-Battista performance section",
+          "conversion": {
+            "factor": 1000
+          }
+        },
+        "peakTorqueNm": {
+          "value": 2340,
+          "unit": "Nm",
+          "sourceId": "battista-2022",
+          "note": ""
+        },
+        "batteryCapacityKwh": {
+          "value": 120,
+          "unit": "kWh",
+          "sourceId": "battista-2023",
+          "note": ""
+        },
+        "stockTopSpeedMps": {
+          "value": 350,
+          "unit": "km/h",
+          "sourceId": "battista-2023",
+          "note": "",
+          "conversion": {
+            "factor": 0.2777777777777778
+          }
+        }
+      },
+      "performance": {
+        "acceleration100": {
+          "value": 1.86,
+          "sourceIds": [
+            "battista-2022"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration200": {
+          "value": 4.75,
+          "sourceIds": [
+            "battista-2023"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration300": null,
+        "braking100To0M": {
+          "value": 31,
+          "sourceIds": [
+            "battista-2022"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "customerLimiterKmh": null,
+        "claimedTopSpeedKmh": {
+          "value": 350,
+          "sourceIds": [
+            "battista-2023"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "measuredTopSpeedKmh": null,
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "undisclosed",
+          "rolloutM": null,
+          "eligibleForMatchedAccelerationGate": false,
+          "reason": "Published launch time does not disclose the timing trigger/rollout. Retain standing and rollout simulation clocks; do not select whichever looks closer.",
+          "fuel": "Battery electric; SOC undisclosed",
+          "tyres": null,
+          "surface": null
+        }
+      },
+      "excludedConfigurations": [
+        "Show-car2300 Nm used as production torque",
+        "NinoFarina livery/edition construed as standard reference body"
+      ],
+      "conflicts": [
+        "Initial 2022article4.75 s bullet/4.79 s prose conflict; later common-performance section confirms4.75.",
+        "2200 kg mass,6.5effectivefinaldrive and tyre curves remain estimated."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    },
+    {
+      "id": "kestrel-918",
+      "trim": "Porsche 918 Spyder",
+      "configuration": "Base production configuration without Weissach package",
+      "legality": {
+        "basis": "manufacturer-homologation",
+        "jurisdiction": "Porsche global road-homologation statement",
+        "sourceIds": [
+          "918-homologation",
+          "918-museum"
+        ],
+        "scope": "Manufacturer assertion, not a VIN or every jurisdiction certificate"
+      },
+      "production": {
+        "status": "customer-production",
+        "sourceIds": [
+          "918-production",
+          "918-museum"
+        ],
+        "count": 918,
+        "period": "2013–2015"
+      },
+      "parameterFacts": {
+        "peakPowerW": {
+          "value": 652,
+          "unit": "kW",
+          "sourceId": "918-homologation",
+          "note": "Combined system power, not sum of isolated motor peaks",
+          "conversion": {
+            "factor": 1000
+          }
+        },
+        "stockTopSpeedMps": {
+          "value": 345,
+          "unit": "km/h",
+          "sourceId": "918-museum",
+          "note": "",
+          "conversion": {
+            "factor": 0.2777777777777778
+          }
+        }
+      },
+      "performance": {
+        "acceleration100": {
+          "value": 2.6,
+          "sourceIds": [
+            "918-performance"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration200": {
+          "value": 7.3,
+          "sourceIds": [
+            "918-performance"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "acceleration300": null,
+        "braking100To0M": null,
+        "customerLimiterKmh": null,
+        "claimedTopSpeedKmh": {
+          "value": 345,
+          "sourceIds": [
+            "918-museum"
+          ],
+          "kind": "manufacturer-claim"
+        },
+        "measuredTopSpeedKmh": null,
+        "theoreticalTopSpeedKmh": null,
+        "protocol": {
+          "timing": "undisclosed",
+          "rolloutM": null,
+          "eligibleForMatchedAccelerationGate": false,
+          "reason": "Published launch time does not disclose the timing trigger/rollout. Retain standing and rollout simulation clocks; do not select whichever looks closer.",
+          "fuel": "Undisclosed test grade",
+          "tyres": null,
+          "surface": null
+        }
+      },
+      "excludedConfigurations": [
+        "Weissach lighter package",
+        "Prototype timing as final production timing"
+      ],
+      "conflicts": [
+        "1675 kg game mass/6.8 kWh remain estimated until exact base-spec primary document is reacquired.",
+        "Effective1100 Nm and simplified hybrid control are estimates; not Porsche ECU reproduction."
+      ],
+      "calibrationGaps": [
+        "Full engine/motor maps and drivetrain losses are unavailable; estimated effective curves remain labelled.",
+        "Load-sensitive tyre curves, thermal maps and test mass are not reproduced from manufacturer telemetry.",
+        "A numeric fixture match does not establish finished handling, art quality or mandatory release acceptance."
+      ]
+    }
+  ]
+}
