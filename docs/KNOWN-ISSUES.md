@@ -325,6 +325,11 @@ Required next action: Bind audited national chapters to route, complete cinemati
 
 ## TCR-016 — Actual production Chromium driving test fails before movement
 
+On the [complete-route length build](../evidence/recovery-20261207/calgary-complete-length.json),
+SwiftShader paused in free drive at 0.36 m and in the race at 22.83 m, after
+261.3 ms and 256.6 ms without a presentation frame. Neither case reached
+its save and reload checks. The 250 ms cutoff is unchanged.
+
 On [clean `296fa19`](../evidence/recovery-20261207/excerpt-stop-296fa19.json),
 the local SwiftShader race moved 8.04 m before the safety pause. The animation
 frame interval was 266.7 ms; the recorded simulation callbacks account for
@@ -458,6 +463,12 @@ before changing runtime behavior. Fence-completion samples include
 browser scheduling; they are not GPU execution times.
 
 ## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
+
+The [complete-route length build](../evidence/recovery-20261207/calgary-complete-length.json)
+passed both GTX driving cases but missed readiness in the two other cases.
+The last pending effect was the sky in one run and asphalt in the other.
+Both had zero pending data items. Code and traces do not establish a single
+cause for the long wait.
 
 On [clean `296fa19`](../evidence/recovery-20261207/excerpt-stop-296fa19.json),
 two of four default GTX cases timed out before the ready flag. Both

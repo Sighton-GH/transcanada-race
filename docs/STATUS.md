@@ -18,6 +18,12 @@ and Ottawa-v2 source are preserved.
 Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
 for the two-tile Horseshoe Bay pilot and the national source worklists.
 
+The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
+rejects unequal canonical and available lengths before campaign state changes.
+The boarding check is unchanged. Both GTX driving tests passed, but two
+other GTX cases timed out during preparation and both SwiftShader driving
+tests hit the safety pause. No actual Calgary drive or boarding was tested.
+
 The [Calgary junction build](../evidence/recovery-20261207/calgary-town-junctions.json)
 matches 39,150 of 43,359 distinct road-end positions to official junctions
 and retains 601 blocked-passage records. The two offline builds match byte

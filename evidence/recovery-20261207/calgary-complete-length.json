@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "scope": "Complete route length validation and pre-release excerpt smoke, not Calgary traversal",
+  "requirements": ["G01", "G04", "G14", "G16"],
+  "sourceSha": "d529ab59d61f489ba39d2f6030ae67d7969c8e0e",
+  "sourceWorktreeClean": false,
+  "testedSourcePatchSha256": "38e2311efd78ad06de85c94863a743a0847a51011ebf064a61885b40d5f692c3",
+  "testedSourcePatchPaths": ["src/race/campaign.ts", "tests/campaign.test.ts"],
+  "localArtifacts": "artifacts/temp/recovery/calgary-boarding-length.wypFVVBm/",
+  "buildHash": "99b0ea7a250c2d6ae5baa445a7801bb411ce56d0fdc6a11d318a3dcdac545b46",
+  "buildManifestSha256": "46dde203c1b4b9803e84ace05a1b0d11ea46fc7322ff3ada0bed6eebf1ac0f90",
+  "verification": {
+    "command": "TCR_BROWSER_DIST=\"$run/dist\" npm run verify",
+    "verifyLogSha256": "afd3f3f021f6cd90b7bc6099e041b03ff16802c0e96c767239594d951ec67ec4",
+    "exitCode": 0,
+    "focusedCampaignAndBoardingTestsPassed": 36,
+    "implementationTestFilesPassed": 67,
+    "implementationTestsPassed": 678,
+    "staticFiles": 199,
+    "staticTotalBytes": 35726528,
+    "releaseCheckExitCode": 1,
+    "openRequirements": 76,
+    "openCriteria": 448
+  },
+  "browserCommand": "npm run test:browser -- --project=chromium --output=\"$run/$renderer\" tests/browser/game.spec.ts tests/browser/race-grid.spec.ts",
+  "browserRuns": [
+    {
+      "renderer": "Requested GTX 745, not reached",
+      "report": "browser-1.json",
+      "reportSha256": "acdb4ad0bc797ae40ca3086ce331f94c92b4c3e7fd7ccc63e9a1ff030284dfa7",
+      "exitCode": 1,
+      "passed": 0,
+      "failed": 4,
+      "result": "Headed Chromium exited at launch because DISPLAY was missing. Not a runtime measurement."
+    },
+    {
+      "renderer": "ANGLE SwiftShader, headless WebGL 2",
+      "report": "browser-0.json",
+      "reportSha256": "6c3735d1982136287779306f936df72107f48904fda0a4249fc5b1d31977c7a0",
+      "exitCode": 1,
+      "passed": 2,
+      "failed": 2,
+      "failures": [
+        {
+          "scenario": "Free drive, pause, replay, photo and reload",
+          "source": "timer-presentation-age",
+          "wallGapMs": 261.3,
+          "progressMetres": 0.36,
+          "simulationSeconds": 0.892,
+          "traceSha256": "05612a37822b89d1b4222c5551737457d0e0783b6e4ee159d3cab9839d486631"
+        },
+        {
+          "scenario": "Race grid, drive, pause, save and reload",
+          "source": "timer-presentation-age",
+          "wallGapMs": 256.6,
+          "progressMetres": 22.83,
+          "simulationSeconds": 3.417,
+          "traceSha256": "aba1871d9b06fc51c87b1b66c188b4f596c2abcbd00dfefa00a40052644a18e1"
+        }
+      ]
+    },
+    {
+      "renderer": "ANGLE OpenGL on NVIDIA GeForce GTX 745, headed and sandboxed, DISPLAY=:0",
+      "report": "browser-gtx-display.json",
+      "reportSha256": "a2cc68c20e3f7b172408d8e6f9fc124e0da0eebf9f6b21837ba15a963dd6359d",
+      "exitCode": 1,
+      "passed": 2,
+      "failed": 2,
+      "result": "Both driving and reload scenarios passed. The paused rendering diagnostic and menu/bootstrap cases timed out waiting for readiness.",
+      "failures": [
+        {
+          "scenario": "Paused rendering completion diagnostic",
+          "firstDrawAtMs": 5945.2,
+          "lastPendingEffect": "default variant 809ee07f, atmospheric-sky",
+          "effectsReadyAtMs": 54699.9,
+          "traceSha256": "2baf836c884eb8f05703ad5f700992fa8ba2c9f1281ae4ae78669f075f1934bd"
+        },
+        {
+          "scenario": "Production bootstrap",
+          "firstDrawAtMs": 10071.2,
+          "lastPendingEffect": "pbr variant c7eaf1f5, asphalt on four source road meshes",
+          "effectsReadyAtMs": 34572.3,
+          "traceSha256": "8e4101b9c7bd03b446592a9f5a674da4292a90a54b9c4c5ca2f58f6b9ff878e4"
+        }
+      ]
+    }
+  ],
+  "limitations": "The exact-length regressions use synthetic complete routes. The actual browsers never exercise a complete route. Effects-ready marks are not menu-ready, GPU execution time, or evidence of one common cause.",
+  "releaseAccepted": false
+}

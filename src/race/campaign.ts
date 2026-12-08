@@ -37,7 +37,7 @@ export function createCampaign(options: CampaignOptions): CampaignState {
 function validateRoute(route: RouteMetadata): void {
   for (const [name, value] of Object.entries({ lengthM: route.lengthM, availableLengthM: route.availableLengthM })) assertFinite(value, name);
   if (!route.id || !route.hash || route.lengthM <= 0 || route.availableLengthM <= 0 || route.availableLengthM > route.lengthM + .01) throw new Error('Invalid route metadata');
-  if (route.complete && Math.abs(route.availableLengthM - route.lengthM) > .01) throw new Error('A complete route cannot have unavailable geometry');
+  if (route.complete && route.availableLengthM !== route.lengthM) throw new Error('A complete route must have matching canonical and available lengths');
   let last = -1;
   for (const chapter of route.chapters ?? []) {
     chapterById(chapter.id); assertFinite(chapter.startM, 'chapter start');

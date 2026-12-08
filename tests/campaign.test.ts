@@ -77,6 +77,13 @@ describe('campaign clock, checkpoints and completion', () => {
     expect(state.status).toBe('coverage-end'); expect(state.finishRank).toBeNull(); expect(state.paused).toBe(true);
     expect(() => completeFinale(state)).toThrow(/valid trigger/);
   });
+  it.each([99.995, 100.005])('rejects a complete route with mismatched available length %s before stepping', availableLengthM => {
+    const state = createCampaign(options);
+    const snapshot = structuredClone(state);
+    const short = { ...route, lengthM: 100, availableLengthM, calgaryBoardingBay: bay };
+    expect(() => stepCampaign(state, 1 / 120, telemetry(), short)).toThrow(/matching canonical and available lengths/);
+    expect(state).toEqual(snapshot);
+  });
   it('requires validated full traversal and 60 sustained qualifying rest ticks before finish', () => {
     const state = createCampaign(options); const short = { ...route, lengthM: 100, availableLengthM: 100, calgaryBoardingBay: bay };
     enterFinale(state, short);

@@ -478,6 +478,15 @@
           "actual": "On the same build as the standard local passes, two-core SwiftShader paused free drive and campaign after four fixed simulation steps. The recorded presentation-age gaps were 334.0 ms and 330.1 ms.",
           "interpretation": "The pause predates the movement assertions. Callback wall time is not isolated renderer-thread CPU time. The safety limit and assertions are unchanged.",
           "evidence": "evidence/recovery-20261207/swiftshader-constrained-1b71830.json"
+        },
+        {
+          "observedAt": "2026-12-08T22:13:12.815Z",
+          "sourceSha": "d529ab59d61f489ba39d2f6030ae67d7969c8e0e",
+          "sourceWorktreeClean": false,
+          "buildHash": "99b0ea7a250c2d6ae5baa445a7801bb411ce56d0fdc6a11d318a3dcdac545b46",
+          "actual": "The standard SwiftShader free drive and race reached 0.36 m and 22.83 m before timer presentation-age gaps of 261.3 ms and 256.6 ms paused the game.",
+          "interpretation": "Neither run reached save or reload. The isolated build includes only the complete-route length patch, which does not affect incomplete route validation or timing.",
+          "evidence": "evidence/recovery-20261207/calgary-complete-length.json"
         }
       ]
     },
@@ -696,6 +705,15 @@
           "actual": "The clean GTX pilot timed out between the first draw and scene readiness. A later diagnostic-only build passed and waited 14.09 s between those marks.",
           "interpretation": "The earlier failures still stand. The instrumented run does not identify the pending resource or prove reliable startup.",
           "evidence": "evidence/recovery-20261207/chainage-and-stall-context.json"
+        },
+        {
+          "observedAt": "2026-12-08T22:18:35.472Z",
+          "sourceSha": "d529ab59d61f489ba39d2f6030ae67d7969c8e0e",
+          "sourceWorktreeClean": false,
+          "buildHash": "99b0ea7a250c2d6ae5baa445a7801bb411ce56d0fdc6a11d318a3dcdac545b46",
+          "actual": "Both physical GTX driving cases passed. The paused rendering diagnostic and menu/bootstrap timed out before readiness. The last pending effects were the atmospheric sky and road asphalt respectively.",
+          "interpretation": "The two runs have different last pending effects. Neither the marks nor a later successful drive establish a common cause or a reliable startup.",
+          "evidence": "evidence/recovery-20261207/calgary-complete-length.json"
         }
       ]
     }

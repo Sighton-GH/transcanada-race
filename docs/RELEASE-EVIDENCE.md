@@ -4,6 +4,11 @@
 
 ## Blastline groundwork
 
+The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
+passed 678 implementation tests and the isolated static budget check. The
+browser smoke on the same build still exposed startup and pacing failures.
+The length regressions exercise synthetic routes, not the Calgary finish.
+
 The [excerpt stop regression](../evidence/recovery-20261207/excerpt-stop-296fa19.json)
 passed on clean `296fa19` without changing the coverage or boarding rules.
 The standard browser suite still failed on both renderers: two GTX startup
