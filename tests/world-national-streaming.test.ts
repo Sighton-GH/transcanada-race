@@ -1,0 +1,275 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { LocalFrame, rebaseKinematics } from '../src/world/geodesy';
+import type { Quaternion, Vec3 } from '../src/world/geodesy';
+import { assertNationalSeam, NATIONAL_SAMPLE_FIELDS, nationalCollisionBlockers, parseNationalManifest, parseNationalTile, readBoundedBytes, readNationalPackage } from '../src/world/national-data';
+import type { NationalManifest, NationalSample, NationalTileData, NationalTileDescriptor } from '../src/world/national-data';
+import { NationalStreamingCoordinator } from '../src/world/national-streaming';
+import type { NationalDemand, NationalInstaller, NationalStagedTile, NationalStreamingOptions } from '../src/world/national-streaming';
+
+const origin = { lat: 49.373328658994055, lon: -123.27204873215837, height: 50 };
+const hash = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
+const owned: NationalStreamingCoordinator[] = [];
+afterEach(() => { for (const manager of owned) manager.dispose(); owned.length = 0; });
+function fixture(count = 4) {
+  const frame = new LocalFrame(origin), payloads = new Map<string, Uint8Array<ArrayBuffer>>(), tiles: NationalTileData[] = [];
+  const descriptors: NationalTileDescriptor[] = [];
+  for (let index = 0; index < count; index++) {
+    const start = index * 1000, end = start + 1000;
+    const samples: NationalSample[] = [];
+    for (let chainage = start; chainage <= end; chainage += 10) {
+      const p = frame.toGlobal({ x: chainage, y: 0, z: 0 });
+      samples.push([p.lon, p.lat, chainage, p.height, p.height, p.height]);
+    }
+    const tile: NationalTileData = { schemaVersion: 1, kind: 'verified-national-world-tile', id: `synthetic-${index}`, fullRouteComplete: false, productionReady: true, collisionReady: true, roadSurfaceReady: true, startChainage: start, endChainage: end, candidateContentSha256: hash('synthetic national streaming test only'), coordinateReferenceSystem: 'EPSG:4979 WGS84 synthetic fixture', heightDatum: 'Synthetic ellipsoidal test geometry; no real road', sampleFields: [...NATIONAL_SAMPLE_FIELDS], samples, sourceSections: [{ sourceId: 'SYNTHETIC_TEST_ONLY', startChainage: start, endChainage: end }], maximumGeometrySpacingMetres: 10, blockers: [] };
+    tiles.push(tile);
+    const content = Buffer.from(JSON.stringify(tile)), bytes = Uint8Array.from(gzipSync(content)), path = `test-only/${index}.json.gz`;
+    descriptors.push({ id: tile.id, startChainage: start, endChainage: end, sampleCount: samples.length, sourceSectionCount: 1, productionReady: true, collisionReady: true, path, sha256: hash(bytes), bytes: bytes.byteLength, contentSha256: hash(content), contentBytes: content.byteLength, encoding: 'gzip' });
+    payloads.set('/' + path, bytes);
+  }
+  const manifest: NationalManifest = { schemaVersion: 1, kind: 'verified-national-world-manifest', fullRouteComplete: false, productionReady: false, publicRuntimeManifest: true, canonicalLengthMetres: count * 1000, candidateContentSha256: tiles[0]!.candidateContentSha256, maximumGeometrySpacingMetres: 10, tileCount: count, totalPackageBytes: descriptors.reduce((s, t) => s + t.bytes, 0), tiles: descriptors };
+  const fetcher = (async (url: string | URL | Request) => {
+    const bytes = payloads.get(String(url));
+    return bytes ? new Response(bytes.slice()) : new Response('missing', { status: 404 });
+  }) as typeof fetch;
+  return { manifest, tiles, descriptors, payloads, fetcher };
+}
+function replaceTile(f: ReturnType<typeof fixture>, index: number, tile: NationalTileData): void {
+  const content = Buffer.from(JSON.stringify(tile)), compressed = Uint8Array.from(gzipSync(content)), descriptor = f.descriptors[index]!;
+  f.manifest.totalPackageBytes += compressed.byteLength - descriptor.bytes;
+  Object.assign(descriptor, { sha256: hash(compressed), bytes: compressed.byteLength, contentSha256: hash(content), contentBytes: content.byteLength });
+  f.payloads.set('/' + descriptor.path, compressed); f.tiles[index] = tile;
+}
+function demand(chainage = 0, velocityMps = 0): NationalDemand { return { chainage, velocityMps, latencySeconds: 2, brakingDecelerationMps2: 2 }; }
+function deferred<T>() {
+  let resolve!: (value: T) => void, reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+function testInstaller(f: ReturnType<typeof fixture>, installed = new Set<string>(), events: string[] = []): NationalInstaller {
+  return { prepare: async tile => {
+    events.push('prepare:' + tile.id);
+    const descriptor = f.descriptors.find(d => d.id === tile.id)!;
+    return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes: 128,
+      commit: () => { events.push('commit:' + tile.id); installed.add(tile.id); return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes: 128, dispose: () => { events.push('dispose:' + tile.id); installed.delete(tile.id); } }; },
+      discard: () => { events.push('discard:' + tile.id); installed.delete(tile.id); },
+    };
+  } };
+}
+function coordinator(f: ReturnType<typeof fixture>, options: Partial<NationalStreamingOptions> = {}): NationalStreamingCoordinator {
+  const manager = new NationalStreamingCoordinator(f.manifest, { origin, resolveUrl: tile => '/' + tile.path, fetcher: f.fetcher, installer: testInstaller(f), retentionMetres: 100, maximumInstalledBytesPerTile: 1024, installedBudgetBytes: 4096, ...options });
+  owned.push(manager); return manager;
+}
+function distance(a: Vec3, b: Vec3): number { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
+function forward(q: Quaternion): Vec3 { return { x: 2 * (q.x * q.z + q.w * q.y), y: 2 * (q.y * q.z - q.w * q.x), z: 1 - 2 * (q.x * q.x + q.y * q.y) }; }
+
+describe('actual Ottawa-v2 source packages, separate from production collision acceptance', () => {
+  it('checks actual compressed/content hashes, source rows and seams while retaining all false readiness flags', async () => {
+    const manifest = parseNationalManifest(JSON.parse(readFileSync('assets/geodata/national-packages-ottawa-v2/manifest.json', 'utf8')));
+    expect(manifest.tileCount).toBe(234); expect(manifest.canonicalLengthMetres).toBe(5844195.535394364);
+    expect(manifest.tiles.every(tile => !tile.productionReady && !tile.collisionReady)).toBe(true);
+    const fetcher = (async (url: string | URL | Request) => new Response(Uint8Array.from(readFileSync(String(url))))) as typeof fetch;
+    let previous: Readonly<NationalTileData> | undefined;
+    for (const index of [0, 1, 233]) {
+      const descriptor = manifest.tiles[index]!;
+      const tile = await readNationalPackage(descriptor, manifest, descriptor.path, { fetcher });
+      expect(tile.samples.every(row => row[5] === null)).toBe(true);
+      expect(tile.reconstructionCandidates?.roadSurfaceVerified).toBe(false);
+      expect(nationalCollisionBlockers(manifest, descriptor, tile).length).toBeGreaterThan(3);
+      expect(() => Object.assign(tile, { roadSurfaceReady: true })).toThrow();
+      if (index === 1) assertNationalSeam(previous!, tile);
+      previous = tile;
+    }
+  });
+  it('never invokes a collision installer for real offline geographic candidates, even when source bytes are resident', async () => {
+    const manifest = JSON.parse(readFileSync('assets/geodata/national-packages-ottawa-v2/manifest.json', 'utf8'));
+    const prepare = vi.fn(async () => { throw new Error('Unverified source must never reach installation'); });
+    const manager = new NationalStreamingCoordinator(manifest, { origin, resolveUrl: tile => tile.path, fetcher: (async (url: string | URL | Request) => new Response(Uint8Array.from(readFileSync(String(url))))) as typeof fetch, installer: { prepare } });
+    owned.push(manager);
+    const result = await manager.prepareCoverage(demand(24990, 70));
+    expect(result.ready).toBe(false); expect(manager.residentTileCount).toBe(2); expect(manager.installedTileCount).toBe(0);
+    expect(result.missingCollisionIds).toEqual(['canada-0000', 'canada-0001']); expect(prepare).not.toHaveBeenCalled();
+    expect(manager.canAdvance(demand(24990, 70))).toBe(false);
+  });
+});
+
+describe('national package integrity and bounded allocation', () => {
+  it('rejects gaps, duplicate IDs, false candidate promotion, altered sample units and compressed geographic scale', () => {
+    const f = fixture();
+    const gap = structuredClone(f.manifest); (gap.tiles as NationalTileDescriptor[])[1]!.startChainage += 1;
+    expect(() => parseNationalManifest(gap)).toThrow(/coverage gap/);
+    const duplicate = structuredClone(f.manifest); (duplicate.tiles as NationalTileDescriptor[])[1]!.id = duplicate.tiles[0]!.id;
+    expect(() => parseNationalManifest(duplicate)).toThrow(/duplicate/);
+    expect(() => parseNationalManifest({ ...f.manifest, kind: 'unverified-national-geographic-build-manifest' })).toThrow(/cannot assert/);
+    const badFields = structuredClone(f.tiles[0]!); badFields.sampleFields = ['x', 'y', 'z'];
+    expect(() => parseNationalTile(badFields, f.descriptors[0]!, f.manifest)).toThrow(/schema/);
+    const compressed = structuredClone(f.tiles[0]!); compressed.samples = compressed.samples.map(row => [f.tiles[0]!.samples[0]![0] + (row[0] - f.tiles[0]!.samples[0]![0]) / 2, ...row.slice(1)] as unknown as NationalSample);
+    expect(() => parseNationalTile(compressed, f.descriptors[0]!, f.manifest)).toThrow(/metric chainage/);
+  });
+  it('rejects missing, corrupt, truncated, excess and decompressed-hash mismatched data', async () => {
+    const f = fixture(), descriptor = f.descriptors[0]!;
+    await expect(readNationalPackage(descriptor, f.manifest, '/missing', { fetcher: f.fetcher })).rejects.toThrow(/unavailable/);
+    await expect(readNationalPackage({ ...descriptor, sha256: '0'.repeat(64) }, f.manifest, '/' + descriptor.path, { fetcher: f.fetcher })).rejects.toThrow(/compressed checksum/);
+    await expect(readNationalPackage({ ...descriptor, contentSha256: '0'.repeat(64) }, f.manifest, '/' + descriptor.path, { fetcher: f.fetcher })).rejects.toThrow(/content checksum/);
+    await expect(readNationalPackage({ ...descriptor, bytes: descriptor.bytes + 1 }, f.manifest, '/' + descriptor.path, { fetcher: f.fetcher })).rejects.toThrow(/byte count/);
+    await expect(readNationalPackage({ ...descriptor, contentBytes: 10 }, f.manifest, '/' + descriptor.path, { fetcher: f.fetcher })).rejects.toThrow(/byte bound/);
+    await expect(readNationalPackage(descriptor, f.manifest, '/' + descriptor.path, { fetcher: f.fetcher, maximumCompressedBytes: 1 })).rejects.toThrow(/safety ceiling/);
+    await expect(readNationalPackage(descriptor, f.manifest, 'file:///tmp/package', { fetcher: f.fetcher })).rejects.toThrow(/URL/);
+  });
+  it('cancels an oversized stream at the declared allocation boundary', async () => {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({ pull(controller) { controller.enqueue(new Uint8Array(20)); }, cancel() { cancelled = true; } });
+    await expect(readBoundedBytes(stream, 10)).rejects.toThrow(/byte bound/);
+    expect(cancelled).toBe(true);
+  });
+});
+
+describe('national collision lifecycle (explicit synthetic fixtures)', () => {
+  it('coalesces repeated frame-by-frame demand for the same pending coverage instead of cancelling its own loader', async () => {
+    const f = fixture(), gate = deferred<Response>(), fetcher = vi.fn(() => gate.promise) as unknown as typeof fetch;
+    const manager = coordinator(f, { fetcher });
+    const completed = Promise.allSettled([manager.prepareCoverage(demand(0)), manager.prepareCoverage(demand(1)), manager.prepareCoverage(demand(2))]);
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalled());
+    gate.resolve(new Response(f.payloads.get('/' + f.descriptors[0]!.path)!.slice()));
+    const results = await completed;
+    expect(fetcher).toHaveBeenCalledOnce(); expect(results.map(result => result.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+    expect(manager.canAdvance(demand(2))).toBe(true); expect(manager.pendingOperationCount).toBe(0);
+  });
+  it('keeps collision unavailable until the asynchronous stage commits successfully', async () => {
+    const f = fixture(), gate = deferred<NationalStagedTile>(), installed = new Set<string>();
+    const prepare = vi.fn(() => gate.promise), manager = coordinator(f, { installer: { prepare } });
+    const loading = manager.prepareCoverage(demand());
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledOnce());
+    expect(manager.residentTileCount).toBe(1); expect(manager.canAdvance(demand())).toBe(false); expect(installed.size).toBe(0);
+    const stage = await testInstaller(f, installed).prepare(f.tiles[0]!, { frame: manager.frame, generation: 1, signal: new AbortController().signal, maximumResidentBytes: 1024 });
+    gate.resolve(stage);
+    expect((await loading).ready).toBe(true); expect(installed.has('synthetic-0')).toBe(true);
+    manager.clear(); expect(installed.size).toBe(0); expect(manager.residentTileCount).toBe(0);
+  });
+  it('discards an obsolete stage and never commits it after clear/rebase generation cancellation', async () => {
+    const f = fixture(), gate = deferred<NationalStagedTile>(), events: string[] = [];
+    const prepare = vi.fn(() => gate.promise), manager = coordinator(f, { installer: { prepare } });
+    const loading = manager.prepareCoverage(demand()); const rejected = expect(loading).rejects.toThrow(/cancelled/);
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledOnce());
+    manager.clear();
+    gate.resolve(await testInstaller(f, new Set(), events).prepare(f.tiles[0]!, { frame: manager.frame, generation: 1, signal: new AbortController().signal, maximumResidentBytes: 1024 }));
+    await rejected;
+    expect(events).toEqual(['prepare:synthetic-0', 'discard:synthetic-0']); expect(manager.accountedSourceBytes).toBe(0); expect(manager.accountedInstalledBytes).toBe(0); expect(manager.pendingOperationCount).toBe(0);
+  });
+  it('releases a delayed network response after disposal without resurrecting cached data', async () => {
+    const f = fixture(), gate = deferred<Response>(), fetcher = vi.fn(() => gate.promise) as unknown as typeof fetch;
+    const manager = coordinator(f, { fetcher });
+    const loading = manager.prepareCoverage(demand()); const rejected = expect(loading).rejects.toThrow(/cancelled/);
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+    manager.dispose();
+    gate.resolve(new Response(f.payloads.get('/' + f.descriptors[0]!.path)!.slice())); await rejected;
+    expect(manager.residentTileCount).toBe(0); expect(manager.pendingOperationCount).toBe(0); expect(manager.accountedSourceBytes).toBe(0);
+    await expect(manager.prepareCoverage(demand())).rejects.toThrow(/disposed/);
+  });
+  it('pins existing near collision if the next coverage union cannot fit; it never evicts beneath the car', async () => {
+    const f = fixture(), installed = new Set<string>(), manager = coordinator(f, { maximumResidentTiles: 2, installer: testInstaller(f, installed) });
+    expect((await manager.prepareCoverage(demand(990))).ready).toBe(true);
+    await expect(manager.prepareCoverage(demand(1990))).rejects.toThrow(/pinned national coverage/i);
+    expect(manager.canAdvance(demand(990))).toBe(true); expect([...installed]).toEqual(['synthetic-0', 'synthetic-1']); expect(manager.residentTileCount).toBe(2);
+  });
+  it('unloads old collision after new near coverage is ready and obeys signed stopping-distance demands', async () => {
+    const f = fixture(), installed = new Set<string>(), events: string[] = [], manager = coordinator(f, { maximumResidentTiles: 3, installer: testInstaller(f, installed, events) });
+    for (const position of [0, 990, 1490, 1990, 2490, 2990, 3490]) {
+      expect((await manager.prepareCoverage(demand(position))).ready).toBe(true);
+      expect(manager.residentTileCount).toBeLessThanOrEqual(2); expect(manager.installedTileCount).toBe(installed.size); expect(manager.accountedInstalledBytes).toBeLessThanOrEqual(4096);
+    }
+    expect([...installed]).toEqual(['synthetic-3']); expect(events).toContain('dispose:synthetic-0');
+    expect(manager.required(demand(2000, -70)).map(t => t.id)).toEqual(['synthetic-0', 'synthetic-1', 'synthetic-2']);
+    expect(manager.required(demand(1000, 70)).map(t => t.id)).toEqual(['synthetic-0', 'synthetic-1', 'synthetic-2']);
+    expect(() => manager.required({ ...demand(), brakingDecelerationMps2: 0 })).toThrow(/demand/);
+  });
+  it('rejects a vertical seam before installing any adjoining collision', async () => {
+    const f = fixture(), corrupt = structuredClone(f.tiles[1]!);
+    corrupt.samples = corrupt.samples.map((row, i) => i ? row : [row[0], row[1], row[2], row[3], row[4] + 1, row[5]! + 1]);
+    replaceTile(f, 1, corrupt);
+    const events: string[] = [], manager = coordinator(f, { installer: testInstaller(f, new Set(), events) });
+    await expect(manager.prepareCoverage(demand(990))).rejects.toThrow(/seam mismatch/);
+    expect(manager.installedTileCount).toBe(0); expect(events).toEqual([]); expect(manager.canAdvance(demand(990))).toBe(false);
+  });
+  it('cleans a partial installation failure and rejects claimed allocations above the configured cap', async () => {
+    const f = fixture(), installed = new Set<string>(); let discarded = 0;
+    const installer: NationalInstaller = { prepare: async tile => ({ tileId: tile.id, sourceContentSha256: f.descriptors[0]!.contentSha256, residentBytes: 128, commit() { installed.add(tile.id); throw new Error('Actual collider installation failed'); }, discard() { installed.delete(tile.id); discarded++; } }) };
+    const manager = coordinator(f, { installer });
+    await expect(manager.prepareCoverage(demand())).rejects.toThrow(/collider installation failed/);
+    expect(discarded).toBe(1); expect(installed.size).toBe(0); expect(manager.canAdvance(demand())).toBe(false);
+    const oversized = coordinator(f, { installer: { prepare: async tile => ({ tileId: tile.id, sourceContentSha256: f.descriptors[0]!.contentSha256, residentBytes: 1025, commit() { throw new Error('Must not commit'); }, discard() { discarded++; } }) } });
+    await expect(oversized.prepareCoverage(demand())).rejects.toThrow(/allocation/); expect(discarded).toBe(2);
+  });
+  it('rolls back failed frame transactions, and fails closed if rollback itself cannot restore the world', async () => {
+    const f = fixture(), manager = coordinator(f); await manager.prepareCoverage(demand());
+    const previous = manager.frame; let coordinate = 17;
+    expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit() { coordinate = 99; throw new Error('Renderer rebase failed'); }, rollback() { coordinate = 17; } }) })).toThrow(/Renderer rebase/);
+    expect(coordinate).toBe(17); expect(manager.frame).toBe(previous); expect(manager.canAdvance(demand())).toBe(true);
+    expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit() { throw new Error('Physics failed'); }, rollback() { throw new Error('Restore failed'); } }) })).toThrow(/rollback failed/);
+    expect(manager.readiness(demand()).fatalError).toMatch(/rollback failed/); expect(manager.canAdvance(demand())).toBe(false);
+  });
+  it('does not erase an unrecoverable mixed-frame error merely by clearing package resources', async () => {
+    const f = fixture(), manager = coordinator(f); await manager.prepareCoverage(demand());
+    expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit() { throw new Error('Partial body mutation'); }, rollback() { throw new Error('Body snapshot unavailable'); } }) })).toThrow(/rollback failed/);
+    manager.clear();
+    await expect(manager.prepareCoverage(demand())).rejects.toThrow(/rollback failed/);
+    expect(manager.canAdvance(demand())).toBe(false);
+  });
+  it('rejects asynchronous frame commits so readiness cannot precede completion of a rigid rebase', async () => {
+    const f = fixture(), manager = coordinator(f); await manager.prepareCoverage(demand());
+    const rollback = vi.fn(), oldFrame = manager.frame;
+    expect(() => manager.rebase({ ...origin, lon: origin.lon + .1 }, { prepare: () => ({ commit: async () => undefined, rollback }) })).toThrow(/Asynchronous/);
+    expect(rollback).toHaveBeenCalledOnce(); expect(manager.frame).toBe(oldFrame); expect(manager.canAdvance(demand())).toBe(false);
+  });
+  it('installs actual Rapier triangles and rebases their rigid bodies with a moving body without altering resources', async () => {
+    await RAPIER.init();
+    const f = fixture(2), world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+    const fixedBodies = new Set<number>();
+    const installer: NationalInstaller = { prepare: async (tile, context) => {
+      const positions: number[] = [], indices: number[] = [];
+      for (const row of tile.samples) {
+        const p = context.frame.toLocal({ lon: row[0], lat: row[1], height: row[5]! });
+        positions.push(p.x, p.y, p.z - 4, p.x, p.y, p.z + 4);
+      }
+      for (let i = 0; i < tile.samples.length - 1; i++) { const j = i * 2; indices.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+      const residentBytes = positions.length * 4 + indices.length * 4;
+      let body: RAPIER.RigidBody | undefined;
+      const dispose = () => { if (body && world.getRigidBody(body.handle)) { fixedBodies.delete(body.handle); world.removeRigidBody(body); body = undefined; } };
+      return { tileId: tile.id, sourceContentSha256: f.descriptors.find(d => d.id === tile.id)!.contentSha256, residentBytes,
+        commit: () => {
+          body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed()); fixedBodies.add(body.handle);
+          world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(positions), new Uint32Array(indices)), body);
+          return { tileId: tile.id, sourceContentSha256: f.descriptors.find(d => d.id === tile.id)!.contentSha256, residentBytes, dispose };
+        }, discard: dispose,
+      };
+    } };
+    const manager = coordinator(f, { installer, maximumInstalledBytesPerTile: 16384, installedBudgetBytes: 32768 });
+    try {
+      expect(world.colliders.len()).toBe(0); expect((await manager.prepareCoverage(demand())).ready).toBe(true); expect(world.colliders.len()).toBe(1);
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(50, 10, 0).setLinvel(22, -.5, 3).setAngvel({ x: .2, y: .3, z: -.1 }));
+      world.createCollider(RAPIER.ColliderDesc.cuboid(1, .5, 2), body); world.step();
+      expect(world.castRay(new RAPIER.Ray({ x: 100, y: 5, z: 0 }, { x: 0, y: -1, z: 0 }), 10, true)).not.toBeNull();
+      const oldFrame = manager.frame, globalPosition = oldFrame.localToEcef(body.translation()), globalVelocity = oldFrame.directionToEcef(body.linvel()), globalAngular = oldFrame.directionToEcef(body.angvel()), globalForward = oldFrame.directionToEcef(forward(body.rotation()));
+      const resources = { fuelLitres: 42.123, batteryKWh: 74.51, nitro: .314, damage: .27, time: 1598.77 }, before = JSON.stringify(resources);
+      const nextOrigin = oldFrame.toGlobal({ x: 1000, y: 0, z: 500 });
+      manager.rebase(nextOrigin, { prepare: transform => {
+        const bodies: { body: RAPIER.RigidBody; state: ReturnType<typeof rebaseKinematics> }[] = [];
+        world.forEachRigidBody(b => bodies.push({ body: b, state: { position: { ...b.translation() }, rotation: { ...b.rotation() }, linearVelocity: { ...b.linvel() }, angularVelocity: { ...b.angvel() } } }));
+        const apply = (rebase: boolean) => { for (const entry of bodies) { const s = rebase ? rebaseKinematics(entry.state, transform) : entry.state; entry.body.setTranslation(s.position, false); entry.body.setRotation(s.rotation, false); entry.body.setLinvel(s.linearVelocity, false); entry.body.setAngvel(s.angularVelocity, false); } };
+        return { commit: () => apply(true), rollback: () => apply(false) };
+      } });
+      expect(distance(manager.frame.localToEcef(body.translation()), globalPosition)).toBeLessThan(.0001);
+      expect(distance(manager.frame.directionToEcef(body.linvel()), globalVelocity)).toBeLessThan(2e-6);
+      expect(distance(manager.frame.directionToEcef(body.angvel()), globalAngular)).toBeLessThan(1e-7);
+      expect(distance(manager.frame.directionToEcef(forward(body.rotation())), globalForward)).toBeLessThan(2e-6);
+      expect(JSON.stringify(resources)).toBe(before); expect(manager.canAdvance(demand())).toBe(true); expect(fixedBodies.size).toBe(1);
+      world.propagateModifiedBodyPositionsToColliders(); world.step();
+      const rayPoint = oldFrame.transformTo(manager.frame).point({ x: 100, y: 5, z: 0 }), rayDirection = oldFrame.transformTo(manager.frame).direction({ x: 0, y: -1, z: 0 });
+      expect(world.castRay(new RAPIER.Ray(rayPoint, rayDirection), 10, true)).not.toBeNull();
+      manager.clear(); expect(fixedBodies.size).toBe(0); expect(world.colliders.len()).toBe(1);
+    } finally { manager.dispose(); world.free(); }
+  });
+});

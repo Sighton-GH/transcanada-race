@@ -1,0 +1,85 @@
+{
+  "recordedAt": "2026-12-08T02:02:01.721197+00:00",
+  "scopeStatus": "PASS",
+  "releaseGateStatus": "OPEN",
+  "scope": "24 national coordinate/decoder/lifecycle tests plus 63 existing geodesy/tile/terrain/excerpt/Rapier regressions. All-package source walk is not a national simulated/collision/visual traversal.",
+  "localBaseCommit": "2f320d420bc54082a3c97550dc8313642983c01e",
+  "sources": {
+    "src/world/geodesy.ts": "df9c1f4a5e6cdf608d81db9ec108ecd3ae8c1e7c95d62e8532b649d3834e895e",
+    "src/world/national-data.ts": "9ad44b3169ec81ff8bf259a7852ebade6881048e77d21d37d9d8e2f9a00c3680",
+    "src/world/national-streaming.ts": "4b8d6a14543a5a85a4d36f44d4414da28b05f042dfa2233dbcf79f13034ca725",
+    "tests/world-national-geodesy.test.ts": "85c19122cb68dd7653df8a671982d00c53faa730c8ace7e09d4037e93223d23b",
+    "tests/world-national-streaming.test.ts": "89085f6d2dcdfcf1f9c34df177abef7720b84f45a151e51c3e6f6c3691c37240",
+    "tests/world-national-source-walk.test.ts": "4b79a0f77c83438adbfab4a4510a140ef3527c4d848964e6021856dfe2b883ae",
+    "docs/NATIONAL-STREAMING.md": "7153195da0a70e31bdffeccb22315cd141ed8656325924c7092939c8a3b826b9",
+    "src/world/route.ts": "ee7c823eaa0b67fcf22d3ef09cfdbba56e03ca811136f550d03d671c6f4ab2ef",
+    "src/world/tiles.ts": "64bca679063ffe58ff57c29e5bf41ea10ebd686eefcc2eadcdc67583231fe5f4",
+    "src/world/terrain.ts": "e0570726b749c93d75735279c5715d9fb0e452a4fb7b6a86bb290fcffb02ebc8",
+    "src/world/road-surface.ts": "37999c665aadba8fda6ef11f3c58f65beee4e87129c4dc81895ec7eb471c2119",
+    "src/world/terrain-surface.ts": "4cc3a62f3b190e3cdcbbe6f7dbb2c9186ea4de73ce21bce1766f69f177cf43fd",
+    "src/app/physics-world.ts": "46b0b216b67795b7f6ec8a03a5f7b0d25e653510622d81a40a1b58baf7bef1c1",
+    "src/vehicles/dynamics.ts": "e581edf3e37ad30b9eb75e0bb1ed8b35e09cfcc9f8b9ca236fd03b305ae3eed5",
+    "src/vehicles/definitions.ts": "eb4c60578dbfdebdbc7d25dd92132b9e21a48cd884f3d2112b7891c167347a91",
+    "src/vehicles/types.ts": "65fd2b360ba18ff745af53e561bf28e0e87e497b2a54f35b842f659727531c75",
+    "package-lock.json": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211"
+  },
+  "reports": {
+    "world-national-final-tests": {
+      "tests": 23,
+      "passed": 23,
+      "failed": 0,
+      "sha256": "254840fdad92df2677c191cbec9c4a5156e4d073f265d1e3e39c586c1f0b7366"
+    },
+    "world-national-source-walk-tests": {
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "sha256": "0ef718633b5395c907cd4724636a619134d18444954ddfaddd5a0ff5253bd3f4"
+    },
+    "world-national-existing-regressions": {
+      "tests": 63,
+      "passed": 63,
+      "failed": 0,
+      "sha256": "098a01bfb70510025c69062f8040b1789cd19ec474b4e0eea739f380d1d3ec91"
+    },
+    "world-national-adversarial-before-tests": {
+      "tests": 17,
+      "passed": 15,
+      "failed": 2,
+      "sha256": "048cd3341c795bae9ee3a888cffd115e9211f969f410d5e67e68684047ba7bed"
+    }
+  },
+  "verification": {
+    "typecheckExitCode": 0,
+    "scopedEslintExitCode": 0,
+    "productionBuildExitCode": 0,
+    "productionBuildHash": "8388c4be3190efb160970368c31d86751f132817b94f25aa68a7e565d235e6ca",
+    "buildSourceSha": "2f320d420bc54082a3c97550dc8313642983c01e",
+    "buildDirty": true
+  },
+  "defects": [
+    {
+      "id": "NAT-STREAM-001",
+      "status": "REPAIRED",
+      "before": "Three identical pending coverage requests performed three fetches and canceled predecessors.",
+      "after": "One active preparation is shared for identical required tile IDs in the same generation.",
+      "beforeImplementationBlob": "8374a0ce221671666712372002bd9ee173249c13"
+    },
+    {
+      "id": "NAT-STREAM-002",
+      "status": "REPAIRED",
+      "before": "clear() erased a failed frame rollback and allowed coverage to become ready again.",
+      "after": "Unrecoverable frame/disposal errors remain sticky; world/coordinator recreation from a known snapshot is required.",
+      "beforeImplementationBlob": "8374a0ce221671666712372002bd9ee173249c13"
+    }
+  ],
+  "beforeEvidenceNote": "Earlier raw reports are retained. The first parser run had a syntax error in the new test file; it was corrected. The later physical forward-vector assertion was added after the 15/17 adversarial report, so that before report does not assert the final test-file hash.",
+  "remaining": [
+    "Source-supported road/profile/structure reconciliation and explicit width/camber estimates",
+    "Verified shared national collision/render geometry",
+    "Actual application installer and atomic full-frame rebase adapter",
+    "Whole-town networks and scenery",
+    "National streamed simulated traversal and browser visual/performance evidence",
+    "Independent code review of this increment"
+  ]
+}
