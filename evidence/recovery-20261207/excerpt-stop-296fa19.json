@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "scope": "Excerpt safety stop, synthetic complete-route regression and local browser verification; not Calgary acceptance",
+  "requirements": ["G01", "G04", "G08", "G09", "G14", "G16"],
+  "sourceSha": "296fa19b66bd4f09eb2ee21880e19a8b6777f7bf",
+  "sourceTree": "e71e7227c2efc0e56926c22b47313b454222f18e",
+  "sourceWorktreeClean": true,
+  "packageLockSha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211",
+  "buildHash": "ceb43a905678f18ce0549eff0b426e429e194e8a1d2754ffa336e0a6ef692c0a",
+  "buildManifestSha256": "87f3ed4d62ce3abcf655ba92ac86a5802b967da24a093326543bbd5d34835813",
+  "localArtifacts": "artifacts/temp/recovery/release-next.j4uvUc8J/verify.J7gekJHI/",
+  "regression": {
+    "test": "tests/runtime-ui.test.ts: pauses at the excerpt safety buffer only with incomplete coverage",
+    "before": "The incomplete fixture paused as expected. The complete fixture entered coverage-end six metres before the endpoint instead of continuing.",
+    "after": "Both fixtures passed. No changes to the verified-route or Calgary boarding conditions.",
+    "targetedCommand": "npx vitest run tests/runtime-ui.test.ts tests/campaign.test.ts tests/calgary-boarding.test.ts",
+    "targetedPassed": 93,
+    "verifyCommand": "TCR_BROWSER_DIST=\"$run/dist\" npm run verify",
+    "implementationTestsPassed": 666,
+    "verifyExitCode": 0,
+    "limitations": "The budget command inside verify audited the checkout's pre-existing root dist, not this isolated build. Its PASS does not apply to this artifact. The requirements audit validates structure only."
+  },
+  "environment": "Linux Mint desktop, Node 24.22.3, Chromium 143, Playwright 1.57.0, WebGL 2, 1440x900, one worker, no retries",
+  "browserCommand": "npm run test:browser -- --project=chromium --output=\"$run/$renderer\" tests/browser/game.spec.ts tests/browser/race-grid.spec.ts",
+  "browserRuns": [
+    {
+      "renderer": "ANGLE OpenGL on NVIDIA GeForce GTX 745, headed, sandboxed",
+      "settings": "DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4241",
+      "report": "gtx-report.json",
+      "reportSha256": "6ff5b261223cf1a509142e080f8266184ddbfabc860c6003d8c2151a48122dc1",
+      "exitCode": 1,
+      "passed": 2,
+      "failed": 2,
+      "summary": "Free drive, photo, replay and reload passed. Race driving, save and reload passed. The paused profile and bootstrap cases reached the loading overlay but not readiness diagnostics before the 30 s assertion expired.",
+      "inspection": "Startup screenshot shows the loading overlay labelled Starting the vehicle simulation. That label persists through renderer warmup and does not locate the pending stage. The race frame shows the road and car above ground but bare slopes, sparse trees and provisional road markings. This is not final scene acceptance."
+    },
+    {
+      "renderer": "ANGLE Vulkan SwiftShader, headless",
+      "settings": "TCR_CHROMIUM_GPU=0 TCR_PREVIEW_PORT=4242",
+      "report": "swiftshader-report.json",
+      "reportSha256": "c6c2a35250ceaa0571972e55e449a32526c2eaea9679cb8c2d71a7cdd6727b09",
+      "exitCode": 1,
+      "passed": 3,
+      "failed": 1,
+      "failure": {
+        "scenario": "Production race grid persists through driving, pause, save and reload",
+        "progressMetres": 8.04,
+        "activeSeconds": 1.95,
+        "stallSource": "raf-interval",
+        "stallWallMs": 266.7,
+        "measuredSimulationCallbacksWallMs": 32.2,
+        "frameQueueInFlight": 1,
+        "frameQueueSubmitted": 11,
+        "frameQueueDeferred": 90
+      },
+      "inspection": "The capture shows the safety pause dialog. This is a different trigger from the earlier two-core presentation-age runs. Neither animation spacing nor fence completion latency is isolated GPU time."
+    }
+  ],
+  "relatedOpenIssues": ["TCR-006", "TCR-016", "TCR-020", "TCR-021"],
+  "releaseAccepted": false
+}

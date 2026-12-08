@@ -4,6 +4,13 @@
 
 ## Blastline groundwork
 
+The [excerpt stop regression](../evidence/recovery-20261207/excerpt-stop-296fa19.json)
+passed on clean `296fa19` without changing the coverage or boarding rules.
+The standard browser suite still failed on both renderers: two GTX startup
+timeouts and one SwiftShader race pause. The isolated build is not a
+release candidate. The budget check inside this run audited the wrong
+output directory; do not use it as evidence for the isolated build.
+
 The [clean `5d7c782` verification](../evidence/recovery-20261207/groundwork-5d7c782.json)
 records 661 implementation tests, 59 Python tests and byte-identical
 repeated world compiles. Default Chromium passed all three cases on the

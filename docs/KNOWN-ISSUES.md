@@ -175,6 +175,11 @@ Expected: After driving to Calgary in the first release, enter the fictional boa
 
 Actual: The stricter campaign gate and a fictional aircraft model pass isolated tests. No runtime world supplies a verified Calgary bay, and the browser stops at the development coverage limit.
 
+The [excerpt buffer fix](../evidence/recovery-20261207/excerpt-stop-296fa19.json)
+keeps the safety stop for incomplete routes without applying it to a complete
+route. This removes one blocker in the runtime. It does not add a verified
+Calgary bay or exercise the boarding sequence in the browser.
+
 Required next action: Bind a fictional driveable approach, boarding bay and aircraft to the verified Calgary package. Connect physics telemetry, the cinematic and results to the browser lifecycle and test it after continuous traversal.
 
 ## TCR-007 — Actual Chromium frame shows terrain occluding the car and scene
@@ -293,6 +298,12 @@ Required next action: Bind audited national chapters to route, complete cinemati
 
 ## TCR-016 — Actual production Chromium driving test fails before movement
 
+On [clean `296fa19`](../evidence/recovery-20261207/excerpt-stop-296fa19.json),
+the local SwiftShader race moved 8.04 m before the safety pause. The animation
+frame interval was 266.7 ms; the recorded simulation callbacks account for
+32.2 ms of wall time, not the whole gap. Free drive passed. Keep the race
+failure open and distinguish it from the earlier before-movement failures.
+
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
 Reproduce: Run tests/browser/game.spec.ts second test on clean a514370 via CI run 47913811541.
@@ -410,6 +421,11 @@ before changing runtime behavior. Fence-completion samples include
 browser scheduling; they are not GPU execution times.
 
 ## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
+
+On [clean `296fa19`](../evidence/recovery-20261207/excerpt-stop-296fa19.json),
+two of four default GTX cases timed out before the ready flag. Both
+driving cases passed. The loading label on the failed build does not
+distinguish physics startup from renderer warmup.
 
 In the opt-in tile-frame build on `1c362c2`, the GTX 745 received both tiles
 but did not reach ready diagnostics within 30 seconds. The same artifact

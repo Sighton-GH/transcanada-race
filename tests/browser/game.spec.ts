@@ -3,6 +3,10 @@ import {readFileSync} from 'node:fs';
 import {decodeReplayFile} from '../../src/race/replay-file';
 import {ready,driveAlongProductionRoad} from './drive-fixture';
 test.afterEach(async({page},info)=>{
+ if(info.status!==info.expectedStatus){
+  const startup=await page.evaluate(()=>performance.getEntriesByType('mark').filter(mark=>mark.name.startsWith('tcr-startup:')||mark.name.startsWith('tcr-scene-readiness:')).map(mark=>({name:mark.name,startTime:mark.startTime,detail:(mark as PerformanceMark).detail})));
+  if(startup.length)await info.attach('startup-readiness-at-failure',{body:JSON.stringify(startup),contentType:'application/json'});
+ }
  const result=await page.evaluate(()=>window.__tcr?{diagnostics:window.__tcr.diagnostics(),snapshot:window.__tcr.snapshot()}:null);
  if(result)await info.attach('final-observed-state',{body:JSON.stringify(result,null,2),contentType:'application/json'});
  if(info.status!==info.expectedStatus&&result?.diagnostics.canProfileRendering){

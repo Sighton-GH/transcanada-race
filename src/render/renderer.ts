@@ -32,6 +32,7 @@ import type {Settings} from '../app/settings';
 import type {VehicleState,VehicleDefinition} from '../vehicles/types';
 import {getVehicleDefinition} from '../vehicles/definitions';
 import {replayVehicleState} from './replay-vehicle';
+import {observeWebGLReadiness} from './scene-readiness-observer';
 import type {ReplayFrame} from '../race/replay';
 import type {WorldRoute} from '../world/route';
 import type {TerrainGrid} from '../world/terrain';
@@ -124,18 +125,22 @@ export class GameRenderer {
   if(this.warmupTask)return this.warmupTask;
   const signal=this.preparationAbort.signal;if(this.disposed||signal.aborted)return Promise.reject(new Error('Renderer preparation was cancelled.'));
   this.warming=true;
+  let stopObserving=()=>{};
   const assertLive=()=>{if(this.disposed||signal.aborted)throw new Error('Renderer preparation was cancelled.');};
   let cancel:()=>void=()=>undefined;
   const cancelled=new Promise<never>((_resolve,reject)=>{cancel=()=>reject(signal.reason??new Error('Renderer preparation was cancelled.'));signal.addEventListener('abort',cancel,{once:true});});
   const preparing=Promise.resolve().then(async()=>{
-   assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);this.drawFrame();startupMark?.('warmup:first-draw');await this.scene.whenReadyAsync(true);assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
+   assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);this.drawFrame();startupMark?.('warmup:first-draw');
+   if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
+   try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
+   assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
    // actually signals. Chromium's finish() is only a flush, not this barrier.
    if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl,assertLive);startupMark?.('warmup:fence-ready');this.frameQueue?.clear();}
   });
-  const task=Promise.race([preparing,cancelled]).finally(()=>{signal.removeEventListener('abort',cancel);if(this.warmupTask===task){this.warming=false;this.warmupTask=null;}});this.warmupTask=task;return task;
+  const task=Promise.race([preparing,cancelled]).finally(()=>{stopObserving();signal.removeEventListener('abort',cancel);if(this.warmupTask===task){this.warming=false;this.warmupTask=null;}});this.warmupTask=task;return task;
  }
  private prewarmActors(){
   if(this.actorCompilation)return this.actorCompilation;

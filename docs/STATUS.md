@@ -37,6 +37,14 @@ to look for other sources. This is footprint overlap, not inspected road
 or collision. The first remote Calgary branch sample has an unverified
 vertical datum. No playable distance changed.
 
+On [clean `296fa19`](../evidence/recovery-20261207/excerpt-stop-296fa19.json),
+the excerpt still stops before unbuilt road. A synthetic complete route no
+longer stops at that buffer. All 666 implementation tests passed. The GTX
+745 passed both driving cases but timed out on two startup cases. SwiftShader
+passed three cases and paused the race at 8.04 m after a 266.7 ms animation
+frame gap. The route and safety thresholds are unchanged. The checkpoint
+does not meet the browser gate for `main`.
+
 ## Generated world checkpoint
 
 Development commit `1c362c2` stores the two existing meshes in distinct
