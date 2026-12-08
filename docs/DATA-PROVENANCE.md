@@ -41,6 +41,19 @@ and West Vancouver's traffic notice independently identify Cypress Bowl
 Road as the upper crossing. The inventory provides a bridge ID and
 horizontal alignment, not its deck elevation or the clearance below it.
 
+The [LidarBC point cloud record](../assets/geodata/cypress-bowl-lidar-2025.json)
+identifies object `159711`, acquired 26 August 2025. It preserves the source
+URL, archive checksum and processing method under the Open Government
+Licence - British Columbia. All heights in this comparison use CGVD2013
+orthometric metres. Near the packaged road end, 24 ground-classified
+returns have a median height of 145.88 m. The packaged reconstruction is
+144.91 m there. Within 3 m of the source centreline, the band from 8,264
+to 8,272 m contains 571 unclassified returns between 170.74 and 172.05 m
+and no ground-classified returns. Ground returns resume on either side.
+These measurements do not verify the lower pavement height, deck profile,
+or clearance. The compiler reports both constraints without changing
+the existing road.
+
 ## Rights and required attribution
 
 Both NRN and elevation catalogues identify **Open Government Licence – Canada**, version 2.0: https://open.canada.ca/en/open-government-licence-canada . Its terms were read at acquisition. The licence allows copying, adaptation and redistribution with attribution; it excludes official insignia, endorsement and third-party rights not licensed by the provider. The game uses no government logos or endorsement claims.

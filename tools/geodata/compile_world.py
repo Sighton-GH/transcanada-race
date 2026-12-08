@@ -12,6 +12,7 @@ import tempfile
 
 from build_town_incidence import build as build_source_incidence
 from package_refined_overlays import ROOT, encode, require, sha
+from road_height_evidence import height_blockers_for_tile, road_height_blockers
 from structure_crossings import collect_structures, crossing_blockers
 
 
@@ -26,6 +27,7 @@ WEST_VANCOUVER_BINDINGS = DATA / "town-junctions-bc-municipality-121-b5a41cde448
 WEST_VANCOUVER_BOUNDARY_SHA256 = "03958647d2bd6a9e0601c1b7f767bf41f7c5cffa6a7e137ac60babe53d58dea9"
 OPENING_REPORT = DATA / "horseshoe-build-report.json"
 OPENING_HEIGHTS = DATA / "horseshoe-hrdem-samples.json"
+OPENING_HEIGHT_EVIDENCE = DATA / "cypress-bowl-lidar-2025.json"
 PILOT_SEAM_M = 32
 FIELDS = ["longitude", "latitude", "canonicalChainageMetres", "groundCGVD2013Metres",
           "groundWGS84EllipsoidalMetres", "roadSurfaceWGS84EllipsoidalMetres"]
@@ -120,7 +122,7 @@ def seam_status(left, right):
     return issues
 
 
-def build_worklist(tile, left, right, crossings=()):
+def build_worklist(tile, left, right, crossings=(), height_blockers=()):
     chainages = [row[2] for row in tile["samples"]]
     missing = [row[5] is None for row in tile["samples"]]
     issues = []
@@ -138,6 +140,7 @@ def build_worklist(tile, left, right, crossings=()):
     issues.extend(seam_status(left, tile) if left else [])
     issues.extend(seam_status(tile, right) if right else [])
     issues.extend(crossings)
+    issues.extend(height_blockers)
     return {
         "schemaVersion": 1, "kind": "offline-world-tile-worklist",
         "id": tile["id"], "startChainage": tile["startChainage"], "endChainage": tile["endChainage"],
@@ -160,7 +163,8 @@ def tile_crossings(crossings, chainages, start, end):
     return crossings[bisect.bisect_left(chainages, start):bisect.bisect_right(chainages, end)]
 
 
-def compile_national(manifest, folder, cache, compiler_hash, crossings, crossing_inputs):
+def compile_national(manifest, folder, cache, compiler_hash, crossings, crossing_inputs,
+                     height_blockers, height_evidence):
     descriptors = manifest["tiles"]
     crossing_stations = [entry["chainageMetres"] for entry in crossings]
     left = None
@@ -169,9 +173,10 @@ def compile_national(manifest, folder, cache, compiler_hash, crossings, crossing
     for i, desc in enumerate(descriptors):
         right = checked_tile(descriptors[i + 1]) if i + 1 < len(descriptors) else None
         contacts = tile_crossings(crossings, crossing_stations, desc["startChainage"], desc["endChainage"])
+        observed = height_blockers_for_tile(height_blockers, desc["startChainage"], desc["endChainage"])
         issue_bytes, hit = cached(cache, [compiler_hash, desc["contentSha256"],
-                                  source_window(left, True), source_window(right, False), contacts],
-                                  lambda: encode(build_worklist(current, left, right, contacts)))
+                                  source_window(left, True), source_window(right, False), contacts, observed],
+                                  lambda: encode(build_worklist(current, left, right, contacts, observed)))
         cache_hits += hit
         digest = sha(issue_bytes)
         path = f"work-{digest}.json"
@@ -188,6 +193,7 @@ def compile_national(manifest, folder, cache, compiler_hash, crossings, crossing
             "method": "Point contacts with separate NRN bridge/tunnel lines; source-chord chainage estimate. "
                       "Not a verified vertical order, road height, permitted turn or complete structure inventory.",
         },
+        "roadHeightObservations": [height_evidence],
         "generatedMeshMetres": 0, "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
         "productionReady": False,
     }
@@ -239,15 +245,12 @@ def junction_evidence(nodes, roads, source, binding, incidence):
             "nodeBindings": binding["nodeBindings"], "blockedPassages": binding["blockedPassages"]}
 
 
-def compile_town_inputs(manifest, folder, cache, compiler_hash):
+def compile_town_inputs(manifest, route, folder, cache, compiler_hash):
     from shapely.geometry import shape
     from shapely.prepared import prep
 
     inventory = json.loads(TOWN_INVENTORY.read_bytes())
     provenance, boundaries = read_town_boundaries()
-    route_raw = gzip.decompress(NATIONAL_ROUTE.read_bytes())
-    require(sha(route_raw) == manifest["candidateContentSha256"], "Wrong national route for town incidence")
-    route = json.loads(route_raw)
     binding, incidence, binding_digest = read_town_binding()
     towns, cache_hits = [], 0
     structures = {}
@@ -461,6 +464,7 @@ def main():
         Path(__file__), Path(__file__).with_name("compile_preview_mesh.mjs"),
         Path(__file__).with_name("package_refined_overlays.py"), Path(__file__).with_name("build_town_incidence.py"),
         Path(__file__).with_name("structure_crossings.py"),
+        Path(__file__).with_name("road_height_evidence.py"),
         Path(__file__).with_name("requirements.txt"), ROOT / "package-lock.json",
         *(ROOT / "src/world" / name for name in ("route.ts", "geodesy.ts", "road-surface.ts", "ground-surface.ts",
                                                 "terrain.ts", "terrain-surface.ts", "surface-sampler.ts", "bounded-bytes.ts")),
@@ -470,15 +474,30 @@ def main():
             and not manifest["fullRouteComplete"] and not manifest["publicRuntimeManifest"], "Wrong source manifest")
     print("Ottawa-v2 remains a source candidate; no artifacts are published.")
     if not args.pilot_only:
+        route_raw = gzip.decompress(NATIONAL_ROUTE.read_bytes())
+        require(sha(route_raw) == manifest["candidateContentSha256"], "Wrong national route for town incidence")
+        route = json.loads(route_raw)
         towns = folder / "towns"
         towns.mkdir(exist_ok=True)
-        count, hits, crossings, crossing_inputs = compile_town_inputs(manifest, towns, cache, compiler_hash)
+        count, hits, crossings, crossing_inputs = compile_town_inputs(manifest, route, towns, cache, compiler_hash)
         print(f"Municipal topology: {count} whole official-polygon road collections, {hits} cache hits.")
+
+        evidence_raw = OPENING_HEIGHT_EVIDENCE.read_bytes()
+        evidence_digest = sha(evidence_raw)
+        evidence = json.loads(evidence_raw)
+        opening = json.loads((PUBLIC / "world/route-manifest.json").read_bytes())["route"]
+        _, excerpt = verified_public(opening)
+        height_blockers = road_height_blockers(evidence, evidence_digest, manifest["candidateContentSha256"],
+                                               route["sourceSections"], excerpt["points"][-1], opening["sha256"], crossings)
+        height_evidence = {"sourceId": evidence["source"]["id"], "path": OPENING_HEIGHT_EVIDENCE.relative_to(ROOT).as_posix(),
+                           "contentSha256": evidence_digest, "blockerCount": len(height_blockers)}
         national = folder / "national"
         national.mkdir(exist_ok=True)
-        count, hits = compile_national(manifest, national, cache, compiler_hash, crossings, crossing_inputs)
+        count, hits = compile_national(manifest, national, cache, compiler_hash, crossings, crossing_inputs,
+                                       height_blockers, height_evidence)
         print(f"National worklists: {count} tiles, {hits} cache hits, {len(crossings)} unverified structure contacts "
-              "from the municipal sources, 0 m generated or verified for driving.")
+              f"from the municipal sources, {len(height_blockers)} observation-backed height blockers, "
+              "0 m generated or verified for driving.")
         if args.alberta_nrn:
             from compile_calgary import compile_calgary
 

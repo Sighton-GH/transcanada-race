@@ -29,6 +29,16 @@ vertical order or permitted turns. The manifest lists which municipal sources
 were checked. Roads outside those sources and overlapping lines need separate
 review.
 
+For Cypress Bowl Road, the compiler also reads the pinned
+[2025 LiDAR observations](../../assets/geodata/cypress-bowl-lidar-2025.json).
+Find `roadHeightObservations` in `national/manifest.json` and the two
+additional blockers in the `canada-0000` worklist. One marks the height
+disagreement at the packaged road end. The other marks the unobserved
+lower road near the overpass. The compiler checks the records against the
+route hash, the source sections and the bridge contact. It does not put
+these observations in the road-height field. The build does not need the
+raw 438 MB point cloud.
+
 `towns/manifest.json` lists the output for each official municipality. Each
 `topology-*.json.gz` contains its adopted boundary, complete source road lines,
 their exact endpoint positions, and any exact Ottawa-v2 route matches. West
@@ -185,6 +195,23 @@ the missing elevations as null.
 Do not use the visible surface above a crossing as the road below it. The
 [opening seam record](../../evidence/recovery-20261207/opening-seam-elevation.json)
 locates this problem where Cypress Bowl Road crosses the highway.
+
+The newer [LidarBC point cloud record](../../assets/geodata/cypress-bowl-lidar-2025.json)
+has the exact `.laz` URL, size and checksum. To reproduce the underlying
+point-cloud window, put that file at `artifacts/temp/recovery/cypress-lidar-159711.laz`
+and install `laspy==2.6.1` and `lazrs==0.7.0` into the pinned Python
+environment. In a checkout where the output window does not already exist,
+run this from the repository root:
+
+```bash
+tar -xOf evidence/recovery-20261207/cypress-bowl-lidar-159711-method.tar.gz \
+  cypress-point-cloud.py | python3
+```
+
+The program verifies the downloaded file and prints its measurements. It
+should report 396,345 returns retained inside the source-aligned window and
+write them to `artifacts/temp/recovery/cypress-lidar-159711-window.npy`.
+Keep both the raw cloud and the generated window out of the game and Git.
 
 ### Verify and package the source data
 

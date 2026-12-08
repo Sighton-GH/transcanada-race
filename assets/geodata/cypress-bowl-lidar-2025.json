@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "kind": "offline-road-height-observations",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "horizontalCRS": "EPSG:3157",
+  "heightDatum": "CGVD2013 orthometric metres",
+  "roadSurfaceVerified": false,
+  "productionReady": false,
+  "source": {
+    "id": "lidarbc-point-cloud:159711",
+    "catalogueUrl": "https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal",
+    "indexLayerUrl": "https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/4",
+    "indexObjectId": 159711,
+    "indexQuerySha256": "d7b30aa307f3b496c060c27b90cd6bd381d13775e00fe2c71ccaf3a8ea5ccfa1",
+    "tile": "092g035_1_3_3",
+    "captureDate": "2025-08-26",
+    "acquiredDate": "2026-12-08",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/pointcloud/bc_092g035_1_3_3_xyes_8_utm10_20250826_20250826.laz",
+    "etag": "\"b9e5577c94cd5952641a895bbbe1e868-4\"",
+    "sha256": "3587e7f69fa604ea868bcd1d59a8c30fa1e1df68928f2199bc8fd020aaee39d0",
+    "bytes": 438340795,
+    "nativePoints": 73303021,
+    "metadataUrl": "https://nrs.objectstore.gov.bc.ca/gdwuts/metadata/accuracy_rpts/2024/op24bmrs001_summary.pdf",
+    "metadataSha256": "d55bc0a78460ac01c38fe773b4eaef797c83f8646080b16b337c498a1f54820a",
+    "licenceUrl": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+    "attribution": "Source: GeoBC, LidarBC Program. Contains information licensed under the Open Government Licence - British Columbia."
+  },
+  "method": {
+    "projectedWindowChainageMetres": [7910, 8400],
+    "projectedWindowHalfWidthMetres": 22,
+    "projectedWindowReturnCount": 396345,
+    "projectedWindowNpySha256": "cdc8340e8338a4a6997aa333321dabc80dafcde10a7e4dee95bf0b95fe486454",
+    "chainage": "Nearest point on an original Ottawa-v2 source leg in the LAZ CRS, with linear interpolation of the original geodesic station.",
+    "height": "Raw LiDAR returns; class 2 is ground-classified and class 1 is unclassified. No extrapolation or road fit."
+  },
+  "observations": [
+    {
+      "kind": "excerpt-seam-profile-disagreement",
+      "sourceId": "NRN_BC_14_0_ROADSEG:f666437ae8124fc6af40c219cab2da17:167311:0",
+      "previousSourceId": "NRN_BC_14_0_ROADSEG:76ee0b37b86d4af8b0284b6761b088ee:42074:0",
+      "startChainage": 7913.865871815441,
+      "chainageMetres": 7913.865871815441,
+      "endChainage": 7913.865871815441,
+      "excerptRouteSha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+      "excerptReconstructionMetres": 144.9093031261753,
+      "sample": {
+        "stationRadiusMetres": 0.5,
+        "halfWidthMetres": 1.5,
+        "groundClassCount": 24,
+        "groundClassMedianMetres": 145.88,
+        "groundClassRangeMetres": [145.81, 145.92],
+        "otherClassCount": 14,
+        "highScanAngleCount": 15
+      }
+    },
+    {
+      "kind": "covered-centreline-return-gap",
+      "sourceId": "NRN_BC_14_0_ROADSEG:f666437ae8124fc6af40c219cab2da17:144790:0",
+      "structureSourceId": "NRN_BC_14_0_ROADSEG:4deb84f8a02040caa6d895c7bc61caa6:133973:0",
+      "structureId": "fde88bf2968311d99c9f000ea65e52d8",
+      "startChainage": 8264,
+      "chainageMetres": 8267.833086314697,
+      "endChainage": 8272,
+      "sample": {
+        "halfWidthMetres": 3,
+        "endExclusive": true,
+        "groundClassCount": 0,
+        "otherClassCount": 571,
+        "otherClassMinimumMetres": 170.74,
+        "otherClassMedianMetres": 171.01,
+        "otherClassMaximumMetres": 172.05,
+        "beforeChainageMetres": [8262, 8264],
+        "beforeGroundClassCount": 4,
+        "beforeGroundClassMaximumMetres": 163.07,
+        "afterChainageMetres": [8272, 8274],
+        "afterGroundClassCount": 18,
+        "afterGroundClassMaximumMetres": 163.62
+      }
+    }
+  ],
+  "limitations": [
+    "The height comparison uses the orthometric values stored in the existing reconstructed profile, not its approximate runtime local coordinates.",
+    "Ground classification is not proof of a paved lane surface. Projected positions depend on the source alignment, not a survey of lane edges.",
+    "The sampled centreline gap does not define the whole bridge footprint, both carriageways, the lower pavement height, the upper deck profile or clearance. Outside the band some lower returns exist but still need lane and surface attribution.",
+    "The upper return band is consistent with the independently sourced vertical order; do not use that band or a DTM fill as Highway 1 pavement."
+  ]
+}
