@@ -1,0 +1,47 @@
+{
+  "scope": "G03/G16/G22 opt-in pilot experiment, not release evidence. Both runs used the same uncommitted source; the flush change was not retained.",
+  "sourceSha": "69a906ff04f6434e1943003519ebf54f73e5b7a1",
+  "dirty": true,
+  "applicationBuildHashBeforePilotAssets": "2560150ea4cd39deeca0d521b46b760ce77f6336d8bb94ac8735a3e31b1024d4",
+  "servedBuildHash": "7edda0b9eeb2d24108e54f1e6adbaa158cd41748c5927511f8ac69c37ab4cff8",
+  "trackedPatchSha256": "a22584f1dac380ec505c9349a66bb77690412e1146da846286fd9997377f90d1",
+  "expected": "Load and verify both tiles, wait for Babylon readiness and the GPU fence, then reach beyond the 32 m seam, rebase, save and reload without a safety pause.",
+  "experiment": "Opt-in WebGL 2 flush after invoking scene.whenReadyAsync(true); both Babylon readiness and the completion fence remain required.",
+  "baseCommand": "TCR_GEODATA_PYTHON=\"$PWD/artifacts/temp/recovery/geo-env/bin/python\"; export TCR_GEODATA_PYTHON; bash tools/geodata/verify_preview_pilot.sh",
+  "runs": [
+    {
+      "renderer": "Headed sandboxed Chromium WebGL 2, ANGLE OpenGL, GTX 745, NVIDIA 580.178.04",
+      "commandEnvironment": "DISPLAY=:0 XAUTHORITY=\"$HOME/.Xauthority\" TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4214",
+      "status": "PASS",
+      "firstDrawMs": 7210.0,
+      "sceneReadyMs": 10292.0,
+      "fenceReadyMs": 11136.6,
+      "readyMs": 11138.3,
+      "reloadFirstDrawToSceneReadyMs": 15120.5,
+      "driveChainageM": 55.10011043012999,
+      "originShiftsAfterSeam": 1,
+      "resumedChainageM": 54.958041899742895,
+      "resumedGroundedWheels": 4,
+      "resumedStalls": 0,
+      "localEvidence": "artifacts/temp/world-pilot.nkdrENAW",
+      "reportSha256": "01af2a58b24aef50c2acff18ab1dea3a944b7ea59932643054fef245fb9218f8"
+    },
+    {
+      "renderer": "Headless Chromium WebGL 2, ANGLE SwiftShader",
+      "commandEnvironment": "TCR_PREVIEW_PORT=4215",
+      "status": "FAIL",
+      "firstDrawMs": 7751.7,
+      "sceneReadyMs": 10005.8,
+      "fenceReadyMs": 13511.3,
+      "readyMs": 13516.5,
+      "stallGapMs": 250.10000000000218,
+      "raceElapsedS": 0.275,
+      "lastChainageM": 0,
+      "assertion": "tests/browser/world-streaming-pilot.spec.ts:77: car should not be paused after starting the race",
+      "localEvidence": "artifacts/temp/world-pilot.IgGiRbfx",
+      "reportSha256": "9049a0d3ae32c74b88d9e8a63f39c12c8a853c5eedda6e6a81708eea93072f03",
+      "traceSha256": "fec8ad963853cc10209ff04268c22bf11ccb9a228a6c9ce5aa7a7cab582555da"
+    }
+  ],
+  "verdict": "The GTX passed once on this build; its 15.12 s reload readiness delay does not establish reliability. SwiftShader reached readiness but failed before the seam. Neither open startup nor frame pacing issue is certified fixed."
+}

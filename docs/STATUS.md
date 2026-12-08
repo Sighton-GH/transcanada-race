@@ -10,8 +10,11 @@ sequence. The source candidate is 1,078.727 km, including an 11.874 km Calgary
 approach. The compiler locates 43 scheduled checkpoints and collects 62,243
 NRN road records for the whole official Calgary polygon. Neither the approach
 nor the city routes have verified turns, road heights or collision, and the
-fictional terminal is not implemented. The later PEI trip and Ottawa-v2
-source are preserved.
+fictional terminal is not connected to the game. The campaign code requires
+a complete matching route and a stopped car in an authored boarding bay;
+tests use synthetic geometry. The Switchback Cargo aircraft has a separate
+Babylon NullEngine test, not browser visual acceptance. The later PEI trip
+and Ottawa-v2 source are preserved.
 Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
 for the two-tile Horseshoe Bay pilot and the national source worklists.
 
@@ -73,8 +76,14 @@ matches all 130 sampled stations near the Cypress Bowl crossing to the
 provincial eastbound line rather than the westbound line. The 343 m
 approach before the crossing section has ground-classified returns in
 each of the sampled bands. The cached window overlaps the packaged road
-by only 3.87 m. A longer overlap is needed to reconcile the height
-disagreement before installing any of the approach.
+by only 3.87 m. The follow-up
+[Cypress ribbon compiler](../tools/geodata/README.md#compile-the-cypress-bowl-research-ribbon)
+uses the adjacent cloud to fit 480.803 m of exposed road across the old
+endpoint, including 342.937 m beyond it. The two research meshes agree
+at their shared station, but the west end does not join the existing
+road. They stop before the covered span and add no driveable distance.
+The [older point cloud](../evidence/recovery-20261207/cypress-nrcan-64049.json)
+also misses the lower carriageway at the crossing.
 
 On the [instrumented build](../evidence/recovery-20261207/pilot-startup-3494cbc.json),
 the GTX 745 timed out waiting for Babylon scene readiness after both
@@ -82,6 +91,10 @@ tiles installed and the first draw returned. It had not reached the
 GPU fence wait. SwiftShader drove across the seam and reloaded on tile 2
 with four wheels grounded. All four default scenarios passed locally on
 both renderers. TCR-021 remains open.
+The [flush experiment](../evidence/recovery-20261207/pilot-flush-69a906f.json)
+passed once on the GTX 745. On SwiftShader it reached readiness but
+paused at 0 m after a 250.1 ms frame gap. The flush is not in the
+development build. Keep the 250 ms cutoff and both readiness checks.
 
 ## Renderer retest
 

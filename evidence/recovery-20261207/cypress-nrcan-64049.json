@@ -1,0 +1,33 @@
+{
+  "kind": "offline-independent-source-native-return-check",
+  "schemaVersion": 1,
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "sourceId": "nrcan-copc:64049",
+  "project": "Lower_Mainland_2016",
+  "tileName": "bc_092g035_1_3_3_xyes_8_utm10_2018",
+  "catalogue": "https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947",
+  "indexLayer": "https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/lidar_point_cloud_canelevation_en/MapServer/1",
+  "sourceQuerySha256": "c3fa7639ff1a6ca17235a3e27bbdb152d215e8cfaec6bc484d7165d02af393d7",
+  "sourceUrl": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/bc_092g035_1_3_3_xyes_8_utm10_2018.copc.laz",
+  "sourceSha256": "cf67415392891d8d176188888780de5189ed5f6776dd87a890f6c84f242fc84d",
+  "sourceBytes": 258198882,
+  "sourcePointCount": 45038691,
+  "horizontalCRS": "EPSG:3157",
+  "heightDatum": "Not identified in this COPC file; native metres only",
+  "method": "Query a local COPC window with laspy 2.6.1, then project returns onto Ottawa-v2 with sample_lidar_road_window.py source_legs and project_returns. The comparison counts returns within 3 m of the centreline in 2 m half-open station bins; no datum transformation was applied.",
+  "intervalStartMetres": 8244,
+  "intervalEndMetresExclusive": 8292,
+  "outerWindowHalfWidthMetres": 6,
+  "pointsInOuterWindow": 7452,
+  "sixMetreCentrelineBand": [
+    {"rangeMetres": [8262, 8264], "totalReturns": 152, "groundClassReturns": 6},
+    {"rangeMetres": [8264, 8266], "totalReturns": 134, "groundClassReturns": 0},
+    {"rangeMetres": [8266, 8268], "totalReturns": 140, "groundClassReturns": 0},
+    {"rangeMetres": [8268, 8270], "totalReturns": 145, "groundClassReturns": 0},
+    {"rangeMetres": [8270, 8272], "totalReturns": 202, "groundClassReturns": 8},
+    {"rangeMetres": [8272, 8274], "totalReturns": 166, "groundClassReturns": 9}
+  ],
+  "result": "No ground-class returns at the crossing station in the independent older cloud. Returns over the gap are higher than the ground-class returns on each side in the same file. This does not resolve the lower-road surface, carriageway edges or clearance.",
+  "roadSurfaceVerified": false,
+  "productionReady": false
+}

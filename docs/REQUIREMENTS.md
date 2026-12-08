@@ -2,6 +2,12 @@
 
 **PRE-RELEASE. No complete hard gate is certified.** The locked scope remains all D01–D44 and G01–G32. The JSON register is authoritative for states, per-criterion implementation/test mappings and proof references. This document is its human-readable index.
 
+The [owner's first-release update](DECISIONS.md) sets Horseshoe Bay to
+Calgary Airport as the first playable trip and Blastline as the game name.
+The PEI and Confederation Bridge obligations below remain tracked for the
+later national campaign. A Calgary release still requires every applicable
+gate on the continuous first-release route; the current excerpt does not pass.
+
 A `NOT RUN` atomic state means that the whole acceptance clause has no accepted proof from a frozen clean release candidate; development tests may have exercised a narrower synthetic or dirty-worktree scope. `FAIL` means source-confirmed missing behavior or actual negative evidence. `BLOCKED` means a required capability/dependency is unavailable. No fixture, file, label, screenshot or test count implies gate completion.
 
 Parent status is derived from every child: FAIL if any child fails, otherwise BLOCKED if any is blocked, otherwise NOT RUN until all children pass. A passing child is never promoted to an entire compound gate. All decision rows are split into atomic obligations corresponding to the gate criteria below; shared acceptance references mean the same complete proof obligation, not an alternative implementation.
@@ -29,7 +35,7 @@ Parent status is derived from every child: FAIL if any child fails, otherwise BL
 | D17 | regenerating nitro and speed control | 4 | NOT RUN |
 | D18 | scalable graphics and hardware adaptation | 6 | BLOCKED |
 | D19 | checkpoints and quality without known actionable defects | 3 | FAIL |
-| D20 | official game name **TransCanada Race** | 1 | NOT RUN |
+| D20 | Official game name **Blastline** | 1 | NOT RUN |
 | D21 | electric hypercars included | 3 | NOT RUN |
 | D22 | nitro may exceed factory top speed (fictional enhancement, not a real performance claim) | 2 | NOT RUN |
 | D23 | desktop browser focus | 3 | BLOCKED |
@@ -369,7 +375,7 @@ The mapped implementation and existing tests are audit leads, not certificates. 
 | G17.06 | Essential dynamic vehicle/environment sounds are present and synchronized | FAIL | audio, browser |
 | G17.07 | Settings persist independently of campaign saves | NOT RUN | browser |
 | G17.08 | Unsupported platform/data errors are clear and recoverable | NOT RUN | browser |
-| G17.09 | User-facing title is TransCanada Race | NOT RUN | browser |
+| G17.09 | User-facing title is Blastline | NOT RUN | browser |
 
 ### G18 — Strict free hosting
 

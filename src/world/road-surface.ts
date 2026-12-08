@@ -22,11 +22,24 @@ export function buildRoadGeometry(route: WorldRoute): RoadGeometry {
   // Canonical chainage still starts at zero. Source approach is only starting-grid support.
   for (let s = 0; s < route.length; s += 8) samples.push(route.sample(s));
   samples.push(route.sample(route.length));
+  return { samples, ...buildRoadStrip(samples) };
+}
+
+/** Mesh a validated centreline window. Positive crossfall raises the right edge. */
+export function buildRoadStrip(samples: readonly RouteSample[], surfaceRiseM = ROAD_SURFACE_RISE_M,
+  crossfall?: readonly number[]): Omit<RoadGeometry, 'samples'> {
+  if (samples.length < 2 || !Number.isFinite(surfaceRiseM) || (crossfall && crossfall.length !== samples.length)) {
+    throw new Error('Invalid road strip window');
+  }
   const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
   for (let i = 0; i < samples.length; i++) {
     const p = samples[i]!, nx = Math.cos(p.heading), nz = -Math.sin(p.heading);
+    if (!Number.isFinite(p.chainage) || (i > 0 && p.chainage <= samples[i - 1]!.chainage)) throw new Error('Road strip stations must increase');
+    const slope = crossfall?.[i] ?? 0;
+    if (!Number.isFinite(slope)) throw new Error('Invalid road strip crossfall');
     for (const side of [-1, 1]) {
-      positions.push(p.x + nx * p.width / 2 * side, p.y + ROAD_SURFACE_RISE_M, p.z + nz * p.width / 2 * side);
+      const offset = p.width / 2 * side;
+      positions.push(p.x + nx * offset, p.y + surfaceRiseM + slope * offset, p.z + nz * offset);
       uvs.push(side === -1 ? 0 : p.width / 3, p.chainage / 3);
     }
     if (i > 0) {
@@ -34,7 +47,7 @@ export function buildRoadGeometry(route: WorldRoute): RoadGeometry {
       indices.push(a, c, b, b, c, d);
     }
   }
-  return { samples, positions, indices, uvs };
+  return { positions, indices, uvs };
 }
 
 export function buildRoadSurface(route: WorldRoute): { positions: Float32Array; indices: Uint32Array } {

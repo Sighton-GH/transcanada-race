@@ -1,6 +1,7 @@
 import type { TrafficState, TrafficLane } from '../ai/traffic';
 import type { WorldActorsState } from '../ai/world-actors';
 import type { VehicleState } from '../vehicles/types';
+import type { CalgaryArrival, CalgaryBoardingBay } from './calgary-boarding';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type WeatherKind = 'clear' | 'rain' | 'fog' | 'snow';
 export type PursuitDifficulty = 'relaxed' | 'balanced' | 'relentless';
@@ -66,6 +67,7 @@ export interface CampaignState {
 }
 export interface RouteMetadata {
   id: string; hash: string; lengthM: number; availableLengthM: number; complete: boolean;
+  calgaryBoardingBay?: CalgaryBoardingBay;
   chapters?: ReadonlyArray<{ id: string; startM: number }>;
   region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number; servicePointsM?: readonly number[];
   /** True only when ALL intervening route packages and collision surfaces are validated. */
@@ -79,7 +81,8 @@ export interface PlayerTelemetry {
   progressM: number; speedMps: number; distanceDeltaM?: number; damage?: number;
   /** Gross consumed energy delta in MJ, never a sum of litres and kWh. */
   energyUsed?: number; energyFraction?: number; collisionSeverity?: number;
-  onRoad?: boolean; lane?: number; nearbyPursuers?: number; serviceActive?: boolean; inFinaleTrigger?: boolean;
+  onRoad?: boolean; lane?: number; nearbyPursuers?: number; serviceActive?: boolean;
+  calgaryArrival?: CalgaryArrival;
   /** A fictional game incident, never real enforcement metadata. */
   raceIncident?: boolean;
 }

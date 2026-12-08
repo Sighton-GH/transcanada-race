@@ -13,6 +13,8 @@ const route: RouteMetadata = { id: 'synthetic-unit-fixture', hash: 'fixture-sha'
 const carId = VEHICLES[0]!.id;
 const options = { carId, vehicleIds: VEHICLES.map(v => v.id), seed: 1234, startUtcMs: Date.UTC(2026, 5, 21, 14) };
 const telemetry = (progressM = 0, speedMps = 0): PlayerTelemetry => ({ progressM, speedMps, onRoad: true, damage: 0, energyFraction: 1 });
+const bay = { centre: { x: 3, y: 2, z: 9 }, heading: Math.PI / 2 };
+const arrival = { centre: bay.centre, speedMps: .12, groundedWheels: 4, destroyed: false, damaged: false };
 function drive(state: CampaignState, seconds: number, speedMps = 30, world = route): void {
   const dt = 1 / 120;
   for (let i = 0; i < Math.round(seconds / dt); i++) stepCampaign(state, dt, telemetry(state.progressM + speedMps * dt, speedMps), world);
@@ -60,20 +62,44 @@ describe('campaign clock, checkpoints and completion', () => {
   });
   it('does not convert an incomplete geographic excerpt into a campaign finish', () => {
     const state = createCampaign(options);
-    const excerpt = { ...route, lengthM: 100, availableLengthM: 100, complete: false };
+    const excerpt = { ...route, lengthM: 100, availableLengthM: 100, complete: false, calgaryBoardingBay: bay };
     state.progressM = 99.4; state.validatedProgressM = 99.4;
-    stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), inFinaleTrigger: true }, excerpt);
+    stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: { ...arrival, speedMps: 36 } }, excerpt);
     expect(state.status).toBe('coverage-end'); expect(state.finishRank).toBeNull(); expect(state.paused).toBe(true);
     expect(() => completeFinale(state)).toThrow(/valid trigger/);
   });
-  it('requires validated full traversal and controlled finale trigger before finish', () => {
-    const state = createCampaign(options); const short = { ...route, lengthM: 100, availableLengthM: 100 };
+  it('requires validated full traversal and controlled boarding before finish', () => {
+    const state = createCampaign(options); const short = { ...route, lengthM: 100, availableLengthM: 100, calgaryBoardingBay: bay };
     state.progressM = 99.4; state.validatedProgressM = 99.4;
-    stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), inFinaleTrigger: true }, short);
+    stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: { ...arrival, speedMps: 36 } }, short);
     expect(state.status).toBe('finale');
-    stepCampaign(state, 1 / 120, { ...telemetry(99.71, 1), inFinaleTrigger: true }, short);
+    expect(state.checkpointEvents.filter(event => event.kind === 'finale')).toHaveLength(1);
+    expect(state.finishRank).toBeNull(); expect(state.finishTimeS).toBeNull();
+    stepCampaign(state, 1 / 120, { ...telemetry(99.7, .12), calgaryArrival: { ...arrival, groundedWheels: 3 } }, short);
+    expect(state.status).toBe('finale');
+    stepCampaign(state, 1 / 120, { ...telemetry(99.7, .12), calgaryArrival: arrival }, short);
     expect(state.status).toBe('cinematic');
-    completeFinale(state); expect(state.status).toBe('finished'); expect(state.finishTimeS).not.toBeNull();
+    const skipped = structuredClone(state); completeFinale(skipped); expect(skipped.status).toBe('finished');
+    const raceElapsedS = state.elapsedS;
+    for (let i = 0; i < 240; i++) stepCampaign(state, .05, { ...telemetry(99.7, 0), calgaryArrival: { ...arrival, speedMps: 0 } }, short);
+    expect(state.status).toBe('finished'); expect(state.elapsedS).toBe(raceElapsedS); expect(state.finishTimeS).toBe(raceElapsedS);
+  });
+  it('withholds finale without a boarding bay, continuous coverage, or campaign mode', () => {
+    const complete = { ...route, lengthM: 100, availableLengthM: 100 };
+    const withBay = { ...complete, calgaryBoardingBay: bay };
+    const enter = (world: RouteMetadata) => {
+      const state = createCampaign(options); state.progressM = 99.4; state.validatedProgressM = 99.4;
+      stepCampaign(state, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: { ...arrival, speedMps: 36 } }, world);
+      return state;
+    };
+    for (const state of [enter(complete), enter({ ...withBay, progressIsContinuous: false })]) {
+      expect(state.status).toBe('racing'); expect(state.checkpointEvents.filter(event => event.kind === 'finale')).toHaveLength(0);
+      expect(state.finishRank).toBeNull(); expect(state.finishTimeS).toBeNull();
+    }
+    const freeDrive = createCampaign({ ...options, mode: 'free-drive' });
+    freeDrive.progressM = 99.4; freeDrive.validatedProgressM = 99.4;
+    stepCampaign(freeDrive, 1 / 120, { ...telemetry(99.7, 36), calgaryArrival: { ...arrival, speedMps: 36 } }, withBay);
+    expect(freeDrive.status).toBe('racing'); expect(freeDrive.checkpointEvents.filter(event => event.kind === 'finale')).toHaveLength(0);
   });
   it('restores a detached consistent checkpoint with retry accounting', () => {
     const state = createCampaign(options); drive(state, 1); const snapshot = structuredClone(state);

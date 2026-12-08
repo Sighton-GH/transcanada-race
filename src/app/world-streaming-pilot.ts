@@ -135,7 +135,6 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
 
 /** Development-only two-tile collision/render installer. It never substitutes or restores legacy world surfaces. */
 export class WorldStreamingPilot {
-  private renderer: PilotRenderer | null;
   private disposed = false;
   private constructor(
     private readonly coordinator: NationalStreamingCoordinator,
@@ -143,9 +142,9 @@ export class WorldStreamingPilot {
     private readonly surfaces: readonly PilotSurfaceLease[],
     private readonly meshOrigins: ReadonlyMap<string, Geodetic>,
     private readonly removeAbortListener: () => void,
-    renderer: PilotRenderer,
+    private readonly rendererRef: { current: PilotRenderer | null },
     readonly seamM: number,
-  ) { this.renderer = renderer; }
+  ) {}
 
   static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void): Promise<WorldStreamingPilot> {
     assertActive(signal);
@@ -164,6 +163,7 @@ export class WorldStreamingPilot {
       const descriptors = new Map(manifest.tiles.map(tile => [tile.id, tile]));
       const committedSurfaces: PilotSurfaceLease[] = [];
       const meshOrigins = new Map<string, Geodetic>();
+      const rendererRef: { current: PilotRenderer | null } = { current: renderer };
       const installer: NationalInstaller = {
         prepare: async (tile, context) => {
           assertActive(signal);
@@ -178,6 +178,7 @@ export class WorldStreamingPilot {
           const residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
           if (!Number.isSafeInteger(residentBytes) || residentBytes < 1 || residentBytes > context.maximumResidentBytes) throw new Error('Streaming pilot tile exceeds its installed byte accounting bound');
           const cleanups: Array<(() => void) | undefined> = [];
+          let published = false;
           const release = () => {
             const errors: unknown[] = [];
             for (let index = cleanups.length - 1; index >= 0; index--) {
@@ -186,6 +187,14 @@ export class WorldStreamingPilot {
               try { cleanup(); cleanups[index] = undefined; } catch (error) { errors.push(error); }
             }
             if (errors.length) throw new AggregateError(errors, 'Streaming pilot resource cleanup incomplete');
+            if (published) {
+              for (const lease of leases) {
+                const index = committedSurfaces.indexOf(lease);
+                if (index !== -1) committedSurfaces.splice(index, 1);
+              }
+              meshOrigins.delete(tile.id);
+              published = false;
+            }
           };
           let commitAttempted = false;
           const stage: NationalStagedTile = {
@@ -195,6 +204,7 @@ export class WorldStreamingPilot {
             commit: () => {
               if (commitAttempted) throw new Error(`Streaming pilot stage commit attempted twice: ${tile.id}`);
               commitAttempted = true;
+              const visualTarget = rendererRef.current;
               for (const lease of leases) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.addSurface(lease.mesh);
@@ -205,18 +215,20 @@ export class WorldStreamingPilot {
                   lease.collision = null;
                 });
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
-                startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
-                const disposeVisual = renderer.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs);
-                lease.visualDispose = disposeVisual;
+                if (visualTarget) {
+                  startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
+                  lease.visualDispose = visualTarget.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs);
+                  startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
+                }
                 cleanups.push(() => {
                   if (!lease.visualDispose) return;
                   lease.visualDispose();
                   lease.visualDispose = null;
                 });
-                startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
               }
               committedSurfaces.push(...leases);
               meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
+              published = true;
               return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes, dispose: release };
             },
             discard: release,
@@ -247,7 +259,7 @@ export class WorldStreamingPilot {
       if (!readiness.ready) throw new Error(`Streaming pilot collision coverage is not ready; missing=${readiness.missingCollisionIds.join(',') || 'none'} blockers=${Object.entries(readiness.blockers).map(([id, reasons]) => `${id}:${reasons.join('|')}`).join(',') || 'none'}`);
       if (committedSurfaces.length !== SURFACE_KINDS.length * 2) throw new Error('Streaming pilot did not install every payload surface');
       startupMark?.('coverage:end');
-      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), renderer, manifest.tiles[0]!.endChainage);
+      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage);
     } catch (error) {
       signal.removeEventListener('abort', abortStartup);
       let cleanupError: unknown;
@@ -272,7 +284,7 @@ export class WorldStreamingPilot {
   detachRenderer(): void {
     if (this.disposed) return;
     this.releaseVisuals();
-    this.renderer = null;
+    this.rendererRef.current = null;
   }
   attachRenderer(renderer: PilotRenderer): void {
     if (this.disposed) throw new Error('World streaming pilot is disposed');
@@ -284,7 +296,7 @@ export class WorldStreamingPilot {
       try { this.releaseVisuals(); } catch (cleanupError) { throw new AggregateError([error, cleanupError], 'Streaming pilot renderer attachment and cleanup failed'); }
       throw error;
     }
-    this.renderer = renderer;
+    this.rendererRef.current = renderer;
   }
   tileIdAt(chainage: number): string {
     if (!Number.isFinite(chainage)) return '';
@@ -298,7 +310,7 @@ export class WorldStreamingPilot {
     if (this.disposed) return;
     this.removeAbortListener();
     this.coordinator.dispose();
-    this.renderer = null;
+    this.rendererRef.current = null;
     this.disposed = true;
   }
 }

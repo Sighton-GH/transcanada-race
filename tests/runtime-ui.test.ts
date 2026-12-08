@@ -54,6 +54,14 @@ function controlPerformanceNow(start=1000){
 function snapshotFor(route=routeFixture()):GameSnapshot<VehicleState>{const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position={x:0,y:0,z:0};return {schemaVersion:1,releaseId:'controller-fixture',datasetId:route.id,routeHash:'fixturehash',campaign:createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44}),vehicle,globalPosition:route.frame.toGlobal(vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:true,camera:'cockpit'}};}
 beforeEach(()=>{document.body.innerHTML='<div id="app"></div>';localStorage.clear();vi.clearAllMocks();mocks.audioUnlock.mockResolvedValue(undefined);mocks.audioPause.mockResolvedValue(undefined);});
 afterEach(async()=>{for(const game of fixtures.splice(0))await game.dispose();vi.restoreAllMocks();vi.unstubAllGlobals();});
+it('labels the playable excerpt separately from the planned Calgary trip',()=>{
+ const h=runtime();
+ h.game.ui.setMode('menu');
+ expect(document.querySelector('.wordmark')?.getAttribute('aria-label')).toBe('Blastline home');
+ expect(document.querySelector('.menu-description')?.textContent).toContain('fictional aircraft');
+ expect(document.querySelector('.development-note')?.textContent).toContain('Calgary is not yet driveable');
+ expect(document.querySelector('#coverage-label')?.textContent).toBe(`${(h.route.length/1000).toFixed(2)} km playable · 1:1 scale`);
+});
 describe('safe progress and recovery persistence',()=>{
  it('preserves an actual checkpoint separately from a later manual save across a verified round trip',async()=>{
   const checkpoint=snapshotFor(),manual=structuredClone(checkpoint);manual.campaign.elapsedS=60;manual.campaign.worldUtcMs+=60_000;manual.campaign.progressM=30;manual.campaign.validatedProgressM=30;

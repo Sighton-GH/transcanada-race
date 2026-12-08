@@ -10,6 +10,11 @@ after successful tile installation and before the fence. SwiftShader
 passed seam crossing and reload, and four default Chromium scenarios
 passed locally on each renderer. This identifies a phase, not a fix.
 
+[Flush experiment on `69a906f` plus local changes](../evidence/recovery-20261207/pilot-flush-69a906f.json):
+the GTX 745 passed the seam and reload case; SwiftShader reached the menu
+but failed at the start of driving when a 250.1 ms gap triggered the
+existing safety pause. The flush change was not retained.
+
 [Tile-frame verification on `1c362c2`](../evidence/recovery-20261207/tile-frames-1c362c2.json)
 binds separate default and opt-in builds to clean source. Four default
 Chromium cases passed on each local renderer. SwiftShader passed the

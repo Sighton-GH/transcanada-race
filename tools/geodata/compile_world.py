@@ -449,9 +449,13 @@ def main():
     parser.add_argument("--cache", type=Path, required=True, help="Shared content-addressed cache outside public/")
     parser.add_argument("--pilot-only", action="store_true", help="Skip Ottawa-v2 worklists and full town inputs")
     parser.add_argument("--alberta-nrn", type=Path, help="Add Calgary source inputs from the pinned English NRN AB 17 GeoPackage")
+    parser.add_argument("--cypress-window", type=Path, help="Add offline Cypress road research from the pinned projected LiDAR window")
+    parser.add_argument("--geoid", type=Path, help="Local pinned CGG2013a GeoTIFF for --cypress-window")
     args = parser.parse_args()
-    if args.pilot_only and args.alberta_nrn:
-        parser.error("--alberta-nrn requires the Ottawa-v2 worklists; omit --pilot-only")
+    if args.pilot_only and (args.alberta_nrn or args.cypress_window):
+        parser.error("--alberta-nrn and --cypress-window need the Ottawa-v2 inputs; omit --pilot-only")
+    if bool(args.cypress_window) != bool(args.geoid):
+        parser.error("--cypress-window and --geoid must be supplied together")
     folder, cache = args.output.resolve(), args.cache.resolve()
     for path in (folder, cache):
         require(path != PUBLIC and PUBLIC not in path.parents, "Do not publish offline artifacts into public/")
@@ -498,6 +502,19 @@ def main():
         print(f"National worklists: {count} tiles, {hits} cache hits, {len(crossings)} unverified structure contacts "
               f"from the municipal sources, {len(height_blockers)} observation-backed height blockers, "
               "0 m generated or verified for driving.")
+        if args.cypress_window:
+            from cypress_road_research import compile_research
+
+            geodata = Path(__file__).parent
+            research_hash = sha(b"".join(
+                [compiler_hash.encode(), *((geodata / name).read_bytes() for name in (
+                    "cypress_road_research.py", "sample_lidar_road_window.py", "route_inputs.py", "vertical.py"))]
+            ))
+            result, hit = compile_research(route, manifest["candidateContentSha256"], args.cypress_window, args.geoid,
+                                           folder / "cypress-research", cache, research_hash,
+                                           cached=cached, atomic_write=atomic_write, pack=pack)
+            print(f"Cypress research: {result['generatedMeshMetres']:.3f} m fitted road ribbon, "
+                  f"cache {'hit' if hit else 'miss'}; 0 m verified or playable.")
         if args.alberta_nrn:
             from compile_calgary import compile_calgary
 

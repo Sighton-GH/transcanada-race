@@ -213,6 +213,45 @@ should report 396,345 returns retained inside the source-aligned window and
 write them to `artifacts/temp/recovery/cypress-lidar-159711-window.npy`.
 Keep both the raw cloud and the generated window out of the game and Git.
 
+### Compile the Cypress Bowl research ribbon
+
+Use the compiler prerequisites listed above, including the pinned LAZ reader
+in `requirements.txt`. Download the [west point cloud](../../assets/geodata/cypress-bowl-lidar-overlap-2025.json),
+the [east point cloud](../../assets/geodata/cypress-bowl-lidar-2025.json),
+and the [CGG2013a geoid raster](https://cdn.proj.org/ca_nrc_CGG2013an83.tif).
+The source records give the cloud URLs and hashes. The geoid raster converts
+elevations above the height datum to heights above the WGS84 ellipsoid.
+Put the three files in `artifacts/temp/cypress-inputs` as `159031.laz`,
+`159711.laz`, and `ca_nrc_CGG2013an83.tif`.
+
+From the repository root, run the following commands. Use a new name for
+`artifacts/temp/cypress-window` if it already exists.
+
+```bash
+python3 tools/geodata/sample_lidar_road_window.py \
+  --interval 7750 8280 --half-width 6 \
+  --cloud 159031 879b8cb1dec05de87b2c90a8ed7c989c524c08a9425cb6b6da3420a075168c91 artifacts/temp/cypress-inputs/159031.laz \
+  --cloud 159711 3587e7f69fa604ea868bcd1d59a8c30fa1e1df68928f2199bc8fd020aaee39d0 artifacts/temp/cypress-inputs/159711.laz \
+  --output artifacts/temp/cypress-window
+
+python3 tools/geodata/compile_world.py \
+  --output artifacts/temp/world-build-cypress \
+  --cache artifacts/temp/world-compiler-cache \
+  --cypress-window artifacts/temp/cypress-window \
+  --geoid artifacts/temp/cypress-inputs/ca_nrc_CGG2013an83.tif
+```
+
+The compiler verifies the input hashes before it uses the cache. A
+successful run reports `480.803 m fitted road ribbon` and `0 m verified
+or playable`. `cypress-research/manifest.json` lists the two road-only
+meshes and their fitted heights, grades and crossfalls. Both use the same
+station at the old endpoint. The first mesh starts inside the existing
+excerpt; its west end is not joined to the packaged road.
+
+The ribbon stops at 8,256.803 m, before the section with no ground-class
+returns beneath the overpass. It has no verified lane edges, shoulder,
+terrain or collision. It is not a browser package.
+
 ### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.

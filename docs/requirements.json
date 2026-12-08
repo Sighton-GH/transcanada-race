@@ -526,7 +526,7 @@
     },
     {
       "id": "D20",
-      "requirement": "official game name **TransCanada Race**",
+      "requirement": "Official game name **Blastline**",
       "status": "NOT RUN",
       "implementation": [
         "src/app/game.ts",
@@ -4618,8 +4618,8 @@
     {
       "id": "D20.01",
       "parentId": "D20",
-      "requirement": "User-facing title is TransCanada Race",
-      "verification": "On the frozen candidate, exercise and record observable evidence for: User-facing title is TransCanada Race. Use the production path for browser/world/visual claims; label synthetic fixtures separately and include negative cases.",
+      "requirement": "User-facing title is Blastline",
+      "verification": "On the frozen candidate, check the title, menu, dialogs and save messages in the production browser build. The canonical repository and save identifiers retain their original names.",
       "status": "NOT RUN",
       "owner": "ui",
       "implementation": [
@@ -13566,8 +13566,8 @@
     {
       "id": "G17.09",
       "parentId": "G17",
-      "requirement": "User-facing title is TransCanada Race",
-      "verification": "On the frozen candidate, exercise and record observable evidence for: User-facing title is TransCanada Race. Use the production path for browser/world/visual claims; label synthetic fixtures separately and include negative cases.",
+      "requirement": "User-facing title is Blastline",
+      "verification": "On the frozen candidate, check the title, menu, dialogs and save messages in the production browser build. The canonical repository and save identifiers retain their original names.",
       "status": "NOT RUN",
       "owner": "ui",
       "implementation": [

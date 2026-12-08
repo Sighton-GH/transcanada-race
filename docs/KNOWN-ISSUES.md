@@ -112,6 +112,11 @@ returns in the six-metre centreline band from 8,264 to 8,272 m. These are
 separate compiler blockers. Reconcile the excerpt against the visible
 approach before generating the next tile; resolve the covered span and
 carriageway heights before extending through the bridge.
+The [older federal cloud](../evidence/recovery-20261207/cypress-nrcan-64049.json)
+also has no ground-class returns from 8,264 to 8,270 m. Its unknown
+vertical datum prevents an absolute comparison with the 2025 cloud.
+The covered floor and clearance still need independently located
+pavement and structure measurements.
 
 ## TCR-004 — Civilian traffic model has no runtime rendered or physical actors
 
@@ -143,11 +148,11 @@ Required next action: Integrate finite shared-physics units and animated helicop
 
 Reproduce: Inspect runtime RouteMetadata and finale trigger/render callers.
 
-Expected: Player-controlled fictional approach, animated aircraft cinematic, failure/skip/reload and final stats must work after PEI.
+Expected: After driving to Calgary in the first release, enter the fictional boarding bay, then see the aircraft sequence and results. Failure, skip, and reload must work in the game.
 
-Actual: Synthetic campaign state tests exist but runtime stops at coverage-end, supplies no finale geometry and has no aircraft scene.
+Actual: The stricter campaign gate and a fictional aircraft model pass isolated tests. No runtime world supplies a verified Calgary bay, and the browser stops at the development coverage limit.
 
-Required next action: Author fictional off-corridor approach, aircraft, trigger and cinematic/results lifecycle after completed national route.
+Required next action: Bind a fictional driveable approach, boarding bay and aircraft to the verified Calgary package. Connect physics telemetry, the cinematic and results to the browser lifecycle and test it after continuous traversal.
 
 ## TCR-007 — Actual Chromium frame shows terrain occluding the car and scene
 
@@ -386,6 +391,11 @@ reproduced the startup symptom on GTX 745. Both tiles installed by
 `scene.whenReadyAsync(true)` did not resolve before the readiness check
 expired. The GPU fence and actor preparation had not started. This
 isolates the phase, not which Babylon resource was pending.
+
+The [flush trial](../evidence/recovery-20261207/pilot-flush-69a906f.json)
+passed once on GTX 745, but the reload still waited 15.12 s for scene
+readiness after the first draw. SwiftShader reached the menu and then hit
+the TCR-016 safety pause before the car moved. The flush was not retained.
 
 **P1 / OPEN** · Observed against clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`.
 

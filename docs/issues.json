@@ -145,10 +145,10 @@
       "worktreeClean": false,
       "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
       "reproduction": "Inspect runtime RouteMetadata and finale trigger/render callers.",
-      "expected": "Player-controlled fictional approach, animated aircraft cinematic, failure/skip/reload and final stats must work after PEI.",
-      "actual": "Synthetic campaign state tests exist but runtime stops at coverage-end, supplies no finale geometry and has no aircraft scene.",
-      "nextAction": "Author fictional off-corridor approach, aircraft, trigger and cinematic/results lifecycle after completed national route.",
-      "rootCauseHypothesis": "Synthetic campaign state tests exist but runtime stops at coverage-end, supplies no finale geometry and has no aircraft scene.",
+      "expected": "Player-controlled fictional approach at Calgary for the first release, animated aircraft cinematic, failure/skip/reload and final stats.",
+      "actual": "The stricter campaign gate and fictional aircraft pass isolated tests. The runtime still stops at coverage-end and supplies no Calgary arrival or stage.",
+      "nextAction": "Bind the fictional approach, bay, aircraft and results to the verified continuous Calgary route and exercise the entire browser flow.",
+      "rootCauseHypothesis": "No verified Calgary surface or arrival scene is available to the browser.",
       "evidence": [
         "docs/AUDIT-2026-12-07.md"
       ],
@@ -645,6 +645,15 @@
           "actual": "The opt-in GTX 745 run installed both tiles and returned from the first draw, then timed out before Babylon scene readiness resolved. Actor compilation and the fence had not started.",
           "interpretation": "This reproduction is earlier than the original unsignaled-fence failure. Tile download and collision insertion completed. The unready resource is not yet identified.",
           "evidence": "evidence/recovery-20261207/pilot-startup-3494cbc.json"
+        },
+        {
+          "observedAt": "2026-12-08T18:12:03Z",
+          "sourceSha": "69a906ff04f6434e1943003519ebf54f73e5b7a1",
+          "sourceWorktreeClean": false,
+          "buildHash": "7edda0b9eeb2d24108e54f1e6adbaa158cd41748c5927511f8ac69c37ab4cff8",
+          "actual": "The GTX 745 passed the seam and reload case, with 15.12 s from first draw to scene readiness on reload. SwiftShader reached readiness but hit a 250.1 ms stall before movement.",
+          "interpretation": "One successful hardware run does not establish reliable startup. The existing threshold and both readiness checks were preserved; the flush trial was removed.",
+          "evidence": "evidence/recovery-20261207/pilot-flush-69a906f.json"
         }
       ]
     }

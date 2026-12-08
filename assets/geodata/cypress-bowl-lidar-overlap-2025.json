@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "kind": "offline-lidar-overlap-source",
+  "id": "lidarbc-point-cloud:159031",
+  "captureDate": "2025-08-26",
+  "acquiredDate": "2026-12-08",
+  "indexLayerUrl": "https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/4",
+  "indexObjectId": 159031,
+  "indexQuerySha256": "0d7c3ecf02e017f97888094ba39997d4888a6029b10d7884fcb57aa225459e57",
+  "tile": "092g034_2_4_4",
+  "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/pointcloud/bc_092g034_2_4_4_xyes_8_utm10_20250826_20250826.laz",
+  "sha256": "879b8cb1dec05de87b2c90a8ed7c989c524c08a9425cb6b6da3420a075168c91",
+  "bytes": 393764348,
+  "nativePoints": 64682991,
+  "companionSource": "cypress-bowl-lidar-2025.json",
+  "horizontalCRS": "EPSG:3157",
+  "verticalCRS": "EPSG:6647",
+  "licenceUrl": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+  "attribution": "Source: GeoBC, LidarBC Program. Contains information licensed under the Open Government Licence - British Columbia.",
+  "roadSurfaceVerified": false,
+  "productionReady": false
+}

@@ -62,6 +62,29 @@ datasets, not geographic accuracy. Each of the 86 station bins on the
 visible 343 m approach contains ground returns in all three lateral bands.
 This is not a pavement fit or evidence of the full carriageway width.
 
+The adjacent [west cloud](../assets/geodata/cypress-bowl-lidar-overlap-2025.json)
+provides a longer overlap. At 27 supported stations, the point-cloud
+heights differ from the original 1 m terrain samples by at most 0.067 m.
+The largest difference from the packaged reconstruction is 0.971 m at
+its east endpoint. Both clouds are from the same 2025 survey.
+
+The [offline ribbon compiler](../tools/geodata/README.md#compile-the-cypress-bowl-research-ribbon)
+keeps the raw returns separate from the fitted centre height, grade and
+crossfall. It preserves the Ottawa-v2 stations and uses CGG2013a to
+convert the fitted heights. The 6 m ribbon represents the fitted band,
+not the surveyed width of the highway. It stops at the source section
+boundary before the covered span. It does not update the excerpt or
+certify a road surface.
+
+The [older NRCan point cloud](../evidence/recovery-20261207/cypress-nrcan-64049.json)
+also has no ground-class returns from 8,264 to 8,270 m in that centreline
+band. It has eight ground returns in the next two metres. Its header
+does not identify a vertical datum, so this check compares counts and
+relative heights within the file. It cannot fill the 2025 coverage gap.
+The provincial seismic retrofit report describes boreholes at the
+Cypress Bowl Road abutments, not a current Highway 1 pavement survey.
+Neither the report nor the raw point cloud is redistributed.
+
 ## Rights and required attribution
 
 Both NRN and elevation catalogues identify **Open Government Licence – Canada**, version 2.0: https://open.canada.ca/en/open-government-licence-canada . Its terms were read at acquisition. The licence allows copying, adaptation and redistribution with attribution; it excludes official insignia, endorsement and third-party rights not licensed by the provider. The game uses no government logos or endorsement claims.

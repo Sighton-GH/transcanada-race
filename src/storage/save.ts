@@ -220,7 +220,7 @@ export async function decodeSave<TVehicle = unknown>(text: string, compatibility
   let envelope: unknown;
   try { envelope = JSON.parse(text); } catch { throw new SaveError('invalid', 'The save file is not valid JSON'); }
   assertJsonValue(envelope);
-  if (!isRecord(envelope) || envelope.format !== 'transcanada-race-save') throw new SaveError('invalid', 'This is not a TransCanada Race save');
+  if (!isRecord(envelope) || envelope.format !== 'transcanada-race-save') throw new SaveError('invalid', 'This is not a Blastline save');
   if (envelope.version !== 1) throw new SaveError('version', 'This save version is not supported; the existing save was preserved');
   if (typeof envelope.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(envelope.checksum)) throw new SaveError('checksum', 'The save checksum is missing or invalid');
   validateSnapshot(envelope.snapshot, compatibility);

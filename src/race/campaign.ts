@@ -5,6 +5,7 @@ import { createDirector, stepDirector } from './director';
 import { assertFinite, assertStep, clamp } from './random';
 import { createStory, enterChapter, chapterById, stepStory, dismissStory } from './story';
 import { createWeather, stepWeather, weatherGrip } from './weather';
+import { canBoardCalgaryFlight, hasCalgaryRouteCoverage } from './calgary-boarding';
 import type { CampaignOptions, CampaignState, CheckpointEvent, PlayerTelemetry, RouteMetadata } from './types';
 export * from './types';
 export { CHAPTERS } from './story';
@@ -57,6 +58,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   if (state.datasetId !== null && (state.datasetId !== route.id || state.routeHash !== route.hash)) throw new Error('The saved route dataset is incompatible with this world');
   state.datasetId = route.id; state.routeHash = route.hash;
   if (state.status === 'cinematic') {
+    if (!route.calgaryBoardingBay || !hasCalgaryRouteCoverage(state, route)) throw new Error('Calgary cinematic requires verified route and boarding coverage');
     state.cinematicS += dt;
     if (state.cinematicS >= 12) completeFinale(state);
     return;
@@ -106,11 +108,14 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
     state.status = 'coverage-end'; state.paused = true; return;
   }
   // A development excerpt can never certify a finish or enter the ending sequence.
-  if (route.complete && route.progressIsContinuous === true && state.validatedProgressM >= route.lengthM - .5 && state.status === 'racing') {
+  const bay = route.calgaryBoardingBay;
+  if (state.status === 'racing' && player.onRoad === true && bay && hasCalgaryRouteCoverage(state, route)) {
     state.status = 'finale'; addCheckpoint(state, route.lengthM, 'finale', 'final-approach');
-    state.story.objective = 'Follow the marked fictional airfield approach to the aircraft.';
+    state.story.objective = 'Stop in the marked boarding bay at the fictional airfield.';
+    return; // Preserve the approach checkpoint before switching to the cinematic.
   }
-  if (state.status === 'finale' && player.inFinaleTrigger && Math.abs(player.speedMps) < 6 && (player.damage ?? 0) < 1) {
+  if (bay && player.calgaryArrival && player.onRoad === true && player.damage === 0
+      && canBoardCalgaryFlight(state, route, bay, player.calgaryArrival)) {
     state.status = 'cinematic'; state.cinematicS = 0;
     state.finishTimeS = state.elapsedS; state.finishRank = getStandings(state).findIndex(row => row.id === 'player') + 1;
   }
