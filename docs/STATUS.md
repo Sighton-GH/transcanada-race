@@ -37,6 +37,13 @@ to look for other sources. This is footprint overlap, not inspected road
 or collision. The first remote Calgary branch sample has an unverified
 vertical datum. No playable distance changed.
 
+The [LidarBC fallback scan](../evidence/recovery-20261207/lidarbc-gap-scan.json)
+checked 563.497 km of federal-index gaps in British Columbia. Provincial
+footprints overlap another 101.950 km in those windows; 461.547 km of the
+checked gaps still have no footprint in either index. Smaller federal gaps
+and Alberta were not included. These are new source candidates, not new
+road surfaces. The playable distance is unchanged.
+
 ## Generated world checkpoint
 
 Development commit `1c362c2` stores the two existing meshes in distinct

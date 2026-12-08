@@ -106,6 +106,12 @@ Other catalogues may cover part of that distance. At Cypress Bowl, an
 indexed footprint spans the crossing, but the points still do not show
 the pavement beneath the deck.
 
+The [provincial index scan](../evidence/recovery-20261207/lidarbc-gap-scan.json)
+identifies a second, older Cypress footprint. Its source metadata has a
+different reuse notice from the portal's open-data notice. Leave this cloud
+out of the compiler until GeoBC confirms its reuse terms. The 2025 cloud
+remains the only provincial Cypress observation used here.
+
 The municipal crossing check found a separate NRN bridge at Cypress Bowl
 Road near Ottawa-v2 chainage 8,267.8 m. The new LiDAR window has DSM returns
 up to 8.57 m above DTM along the highway centreline there. The lower road

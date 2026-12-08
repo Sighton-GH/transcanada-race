@@ -4,6 +4,15 @@
 
 No Google Maps, Google Earth, Street View, commercial game assets, paid APIs or runtime government-service proxy is used. Geographic downloads are offline preprocessing inputs. The browser uses checked, same-origin immutable packages.
 
+### LidarBC gap scan
+
+The [gap scan](../evidence/recovery-20261207/lidarbc-gap-scan.json) uses
+the provincial index (EPSG:4326) and the pinned Ottawa-v2 and Calgary
+source line. The catalogue releases portal data under the Open Government
+Licence - British Columbia. Check each cloud's own terms and datum before
+use. No candidate cloud data, metadata PDFs or generated research windows
+from this scan are included in the game.
+
 ### Calgary route terrain patches
 
 - The offline compiler selects 30 m CanElevation MRDEM ground pixels

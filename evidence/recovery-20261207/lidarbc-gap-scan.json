@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G19", "G22"],
+  "date": "2026-12-08",
+  "scope": "Offline footprint intersection, not pavement, collision or coverage acceptance",
+  "baseSourceSha": "298cc172cc6206a22220bb5c8ea6b24f4742cf46",
+  "toolsSha256": {
+    "tools/geodata/plan_lidarbc_acquisition.py": "5651643cd954038a25f9cb9bf2496fb36c0da265f1656690818e803570b2bf12",
+    "tools/geodata/plan_copc_acquisition.py": "072b706301ec2cb8a49b6f811bdc663b40bd369e1c9ca56d9646147f935d9c16",
+    "tools/geodata/test_plan_lidarbc_acquisition.py": "fd7826a82c7c0354a7680d94ae43635fcad01f962ae5aeab0860b4db47983240"
+  },
+  "source": {
+    "catalogue": "https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal",
+    "portalLicenceNotice": "https://www2.gov.bc.ca/gov/content/data/geographic-data-services/topographic-data/lidarbc",
+    "layer": "https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/4",
+    "licence": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+    "attribution": "Source: GeoBC, LidarBC Program. Contains information licensed under the Open Government Licence - British Columbia.",
+    "horizontalCRS": "EPSG:4326",
+    "limitations": "Portal notice is not an independent review of every cloud's reuse terms. Each snapshot bounds returned content and records exact query URLs, response hashes and object IDs. Keep raw responses and point clouds out of the game and Git."
+  },
+  "route": {
+    "ottawaV2ContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "calgarySourceManifestSha256": "04ad7b0856eab48b2a37e001fa993fd2fe16181a7a572fa518625cacfbfe3d33",
+    "calgaryApproachSha256": "06756bbc748caa149a7cf21605c9a58691f7c74cd3a3c81b00381222aaf747c1",
+    "federalPlanSha256": "58b9dbdfc2e0a331dc4bc63d7bd827c0fe3144ae5f6859e8c02530414f0e7913"
+  },
+  "batch": {
+    "selection": "Take each CanElevation unindexed interval, clip at the first Alberta source section, omit intervals shorter than 1000 m, and split into consecutive windows at most 23000 m long before capture. Run plan offline for each pinned snapshot with the same federal plan.",
+    "firstAlbertaSourceId": "NRN_AB_17_0_ROADSEG:07067dd897fc476081e99d7f50433e59:9:0",
+    "firstAlbertaChainageMetres": 874859.6719892491,
+    "windows": 32,
+    "windowsWithNewOverlap": 11,
+    "uniqueProvincialSourceIds": 88,
+    "federalGapsCheckedMetres": 563497.0105530749,
+    "additionalIndexedMetres": 101949.8182368172,
+    "stillUnindexedInCheckedWindowsMetres": 461547.1923162577,
+    "firstAdditionalSpanMetres": [286685.4175083821, 299821.3600917726],
+    "windowListSha256": "b1bfad60ccbf6712ceba0ea50b10395ef5c06cd3faf6a70b1d934c3725c6f5ea",
+    "offlineReportHashListSha256": "dc8de4ad6a920ecc72283dc069b704088c96b267c1e2bded6db62ab93d17c43d",
+    "localCaptureDirectory": "artifacts/temp/recovery/release-next.j4uvUc8J/lidarbc-batch.aht482yC/",
+    "localOfflineReplayDirectory": "artifacts/temp/recovery/release-next.j4uvUc8J/lidarbc-batch.aht482yC/replay.byzoAv1J/"
+  },
+  "cypress": {
+    "snapshotManifestSha256": "11099695b2ed17313ead1831e22ad3ea88c1ecfb61cdff51e4ecbf7036c24011",
+    "intervalMetres": [7913.866, 8500.0],
+    "sources": ["lidarbc-point-cloud:105675", "lidarbc-point-cloud:159711"],
+    "olderCloud": {
+      "id": "lidarbc-point-cloud:105675",
+      "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/pointcloud/bc_092g035_1_3_3_xyes_8_utm10_20170713.laz",
+      "etag": "\"f90fbede81395837e953a77bc8926b82-17\"",
+      "bytes": 138295839,
+      "sha256": "1b8db741c2eebc49f20bca89f0030111edd954b29b7cf6872f943c880df1138c",
+      "metadataUrl": "https://nrs.objectstore.gov.bc.ca/gdwuts/metadata/accuracy_rpts/2016/l_001_emn_16_summary.pdf",
+      "metadataSha256": "f060150a1cf49a5f44ca17d86bad0ec04352668e5bdf9810b1e59e057be24d93",
+      "disposition": "Not sampled or used in the compiler. The legacy source summary requires a signed data-use agreement; consult GeoBC about permissions for the public copy before using it."
+    },
+    "pavementVerified": false
+  },
+  "verification": {
+    "geodataCommand": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/geodata -p 'test_*.py'",
+    "geodataTestsPassed": 89,
+    "federalPlanReproducedByteForByte": true,
+    "provincialReplayMatchedAllMeasuredFields": true
+  },
+  "release": {
+    "newGeneratedRoadMetres": 0,
+    "newCollisionVerifiedMetres": 0,
+    "newContinuouslyPlayableMetres": 0,
+    "productionReady": false
+  }
+}
