@@ -37,6 +37,12 @@ to look for other sources. This is footprint overlap, not inspected road
 or collision. The first remote Calgary branch sample has an unverified
 vertical datum. No playable distance changed.
 
+The [provincial LiDAR scan](../evidence/recovery-20261207/lidarbc-gap-scan.json)
+found another 101.950 km of indexed centreline in the federal gaps it checked.
+Of those checked gaps, 461.547 km still have no footprint in either index.
+This comparison excludes smaller federal gaps and Alberta. Footprint overlap
+does not establish usable road heights or add playable distance.
+
 On [clean `296fa19`](../evidence/recovery-20261207/excerpt-stop-296fa19.json),
 the excerpt still stops before unbuilt road. A synthetic complete route no
 longer stops at that buffer. All 666 implementation tests passed. The GTX

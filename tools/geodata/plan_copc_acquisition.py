@@ -115,6 +115,19 @@ def union_windows(windows):
     return merged
 
 
+def footprint_windows(legs, axis, footprint, candidates):
+    spans = []
+    for i in sorted(candidates):
+        leg = legs[i]
+        a, b = axis[i:i + 2]
+        for part in line_parts(leg.intersection(footprint)):
+            fractions = [leg.project(Point(part.coords[j]), normalized=True) for j in (0, -1)]
+            lo, hi = (a if f <= 0 else b if f >= 1 else a + f * (b - a) for f in sorted(fractions))
+            if lo < hi:
+                spans.append((lo, hi))
+    return union_windows(spans)
+
+
 def map_footprints(legs, axis, footprints):
     tree = STRtree(legs)
     sources, invalid = [], []
@@ -125,15 +138,7 @@ def map_footprints(legs, axis, footprints):
         if not footprint.is_valid:
             invalid.append({"sourceId": f"nrcan-copc:{fid}", "reason": is_valid_reason(footprint)})
             continue
-        spans = []
-        for i in sorted(candidates):
-            leg = legs[i]
-            a, b = axis[i:i + 2]
-            for part in line_parts(leg.intersection(footprint)):
-                fractions = [leg.project(Point(part.coords[j]), normalized=True) for j in (0, -1)]
-                lo, hi = (a if f <= 0 else b if f >= 1 else a + f * (b - a) for f in sorted(fractions))
-                if lo < hi:
-                    spans.append((lo, hi))
+        spans = footprint_windows(legs, axis, footprint, candidates)
         if not spans:
             continue
         parsed = urlsplit(url)
@@ -141,7 +146,7 @@ def map_footprints(legs, axis, footprints):
                 and parsed.path.startswith("/pointclouds_nuagespoints/") and parsed.path.endswith(".copc.laz"),
                 f"Unexpected CanElevation object URL: {fid}")
         sources.append({"sourceId": f"nrcan-copc:{fid}", "provider": provider, "project": project, "tile": name,
-                        "url": url, "centrelineWindowsMetres": union_windows(spans)})
+                        "url": url, "centrelineWindowsMetres": spans})
     return sorted(sources, key=lambda row: (row["centrelineWindowsMetres"][0][0], row["sourceId"])), invalid
 
 

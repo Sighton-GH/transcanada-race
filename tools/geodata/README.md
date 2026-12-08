@@ -372,6 +372,68 @@ absolute heights from files with an unverified vertical datum or pass
 these arrays to the LidarBC fitter. Keep the index, range cache, source
 files and generated arrays out of Git and the game.
 
+### Check what a LiDAR window actually observes
+
+Run this offline after sampling one or more clouds. Provide the output
+directory from the sampler and the original SHA-256 of its `manifest.json`.
+This example checks the federal Cypress window from the previous section.
+
+```bash
+python3 tools/geodata/audit_lidar_returns.py \
+  --window artifacts/temp/nrcan-64049-window \
+  --sha256 YOUR_WINDOW_MANIFEST_SHA256 \
+  --interval 8258 8280 --step-m 2 --centre-half-width-m 3
+```
+
+Replace `YOUR_WINDOW_MANIFEST_SHA256` with the pinned manifest hash. Adjust
+`--window` if the sampler used a different output path. The command
+prints one JSON report. Each 2 m interval reports return counts and
+native height ranges on the left, centre and right of the route line.
+A `null` range means there were no returns of that class in that band.
+
+The report keeps clouds and their vertical datums separate. Class 2 means
+the source classified the point as ground, not pavement. Missing returns
+do not prove the road is absent, and the report does not certify collision
+or playable distance.
+
+### Check LidarBC where the CanElevation index has gaps
+
+Run from the repository root with the pinned Python environment and a
+Calgary compiler output. Use `acquire` once per route window (at most
+25 km); it queries the provincial index without downloading point clouds.
+This example checks the first 12 km of a federal index gap near Ashcroft.
+
+```bash
+python3 tools/geodata/plan_lidarbc_acquisition.py acquire \
+  --build artifacts/temp/world-build-calgary \
+  --from-m 286685.418 --to-m 298685.418 \
+  --output artifacts/temp/lidarbc-ashcroft
+```
+
+The command prints the number of selected footprints and the snapshot
+manifest's SHA-256. Keep the three files in the new directory. Use the same
+directory and printed hash on later offline runs. To measure what LidarBC
+adds, pass a local CanElevation plan for a window covering the same route
+interval and its SHA-256. Omit both `--copc-plan` options for a LidarBC-only
+report.
+
+```bash
+snapshot=artifacts/temp/lidarbc-ashcroft
+copc=artifacts/temp/calgary-copc-plan.json
+python3 tools/geodata/plan_lidarbc_acquisition.py plan \
+  --build artifacts/temp/world-build-calgary \
+  --snapshot "$snapshot" --sha256 "$(sha256sum "$snapshot/manifest.json" | cut -d ' ' -f1)" \
+  --copc-plan "$copc" --copc-plan-sha256 "$(sha256sum "$copc" | cut -d ' ' -f1)" \
+  > artifacts/temp/lidarbc-ashcroft-plan.json
+```
+
+For a shared or restored snapshot, compare against the original printed
+hash instead of trusting a newly computed one. The plan lists candidate
+cloud IDs, indexed and unindexed chainage, and how much of the federal gap
+each index leaves unresolved. An indexed footprint does not establish
+point returns, pavement, shoulders, deck height or collision. Verify the
+individual cloud's reuse terms and height datum before using it.
+
 ### Compile the Cypress Bowl research ribbon
 
 Use the compiler prerequisites listed above, including the pinned LAZ reader
