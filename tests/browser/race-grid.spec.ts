@@ -18,19 +18,22 @@ test('D03/G09 production race grid persists through driving, pause, save and rel
  await page.getByRole('button',{name:/Begin the drive/}).click();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.diagnostics().mode)).toBe('driving');
  await expect(page.getByRole('dialog')).toBeHidden();
- await expect.poll(()=>page.evaluate(()=>window.__tcr.snapshot().campaign.paused)).toBe(false);
- const initial=await page.evaluate(()=>window.__tcr.snapshot()),initialRivalIds=rivalIds(initial);
+ await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().paused)).toBe(false);
+ const opening=await page.evaluate(()=>{
+  const snapshot=window.__tcr.snapshot(),diagnostics=window.__tcr.diagnostics(),hudPlace=document.querySelector('#hud-place');
+  return {snapshot,diagnostics,hudPlaceText:hudPlace?.textContent??''};
+ }),initial=opening.snapshot,initialRivalIds=rivalIds(initial);
  expect(initial.campaign.mode).toBe('campaign');
- const diagnosticRivals=await page.evaluate(()=>window.__tcr.diagnostics().rivals);
+ const diagnosticRivals=opening.diagnostics.rivals;
  expect(diagnosticRivals).toBe(15);
  expect(initialRivalIds).toHaveLength(15);
  expect(new Set(initialRivalIds).size).toBe(15);
  expect(new Set(['player',...initialRivalIds]).size).toBe(16);
  await expect(page.locator('#hud-place')).toBeVisible();
  await expect(page.locator('#hud-place span')).toHaveText('/16');
- const standingsText=await page.locator('#hud-place').textContent()??'';
+ const standingsText=opening.hudPlaceText;
  expect(standingsText).toMatch(/^([1-9]|1[0-6])\/16$/);
- const grid=await page.evaluate(()=>({queued:window.__tcr.snapshot().campaign.rivals.filter(r=>r.status==='queued').length,place:document.querySelector('#hud-place')?.textContent}));
+ const grid={queued:initial.campaign.rivals.filter(r=>r.status==='queued').length,place:opening.hudPlaceText};
  expect(grid).toEqual({queued:15,place:'1/16'});
  const keyboardTrace=await driveAlongProductionRoad(page);
  await info.attach('actual-race-keyboard-driving-trace',{body:JSON.stringify(keyboardTrace,null,2),contentType:'application/json'});
@@ -47,7 +50,7 @@ test('D03/G09 production race grid persists through driving, pause, save and rel
  expect(movingRivals.length).toBeGreaterThan(0);
  await page.getByRole('button',{name:/Pause/}).click();
  await expect(page.getByRole('dialog')).toBeVisible();
- await expect.poll(()=>page.evaluate(()=>window.__tcr.snapshot().campaign.paused)).toBe(true);
+ await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().paused)).toBe(true);
  const paused=await page.evaluate(()=>window.__tcr.snapshot());
  expect(rivalIds(paused)).toEqual(initialRivalIds);
  await page.waitForTimeout(500);
@@ -57,7 +60,7 @@ test('D03/G09 production race grid persists through driving, pause, save and rel
  await page.getByRole('button',{name:/Continue driving/}).click();
  await expect(page.getByRole('dialog')).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.diagnostics().mode)).toBe('driving');
- await expect.poll(()=>page.evaluate(()=>window.__tcr.snapshot().campaign.paused)).toBe(false);
+ await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().paused)).toBe(false);
  const resumed=await page.evaluate(()=>window.__tcr.snapshot());
  expect(rivalIds(resumed)).toEqual(initialRivalIds);
  await page.getByRole('button',{name:/Pause/}).click();
@@ -73,7 +76,7 @@ test('D03/G09 production race grid persists through driving, pause, save and rel
  await expect(continueJourney).toBeEnabled();
  await continueJourney.click();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.diagnostics().mode)).toBe('driving');
- await expect.poll(()=>page.evaluate(()=>window.__tcr.snapshot().campaign.paused)).toBe(false);
+ await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().paused)).toBe(false);
  const loaded=await page.evaluate(()=>window.__tcr.snapshot()),loadedRivalIds=rivalIds(loaded);
  await page.screenshot({path:info.outputPath('race-grid-reloaded.jpg'),type:'jpeg',quality:85});
  expect(loaded.campaign.mode).toBe('campaign');

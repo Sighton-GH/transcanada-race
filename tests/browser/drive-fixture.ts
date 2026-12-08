@@ -6,7 +6,8 @@ import {DEFAULT_BINDINGS} from '../../src/app/settings';
 import type {GameSnapshot} from '../../src/storage';
 import type {VehicleState} from '../../src/vehicles';
 import type {RenderingProfile} from '../../src/render/profile-rendering';
-declare global {interface Window {__tcr:{snapshot:()=>GameSnapshot<VehicleState>;diagnostics:()=>{mode:string;rivals:number;canProfileRendering:boolean;render:{api:string;trees:number;particles:number};clockSteps:number};profileRendering:()=>Promise<RenderingProfile>}}}
+import type {TransCanadaGame} from '../../src/app/game';
+declare global {interface Window {__tcr:{snapshot:()=>GameSnapshot<VehicleState>;driveTelemetry:()=>ReturnType<TransCanadaGame['driveTelemetry']>;diagnostics:()=>{mode:string;rivals:number;canProfileRendering:boolean;render:{api:string;trees:number;particles:number};clockSteps:number};profileRendering:()=>Promise<RenderingProfile>}}}
 export async function ready(page:Page,quality='Low'){
  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);
  await page.goto('/?diagnostics');await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();
@@ -22,21 +23,22 @@ export async function driveAlongProductionRoad(page:Page){
  const route=new WorldRoute(JSON.parse(readFileSync('dist'+manifest.route.url,'utf8')) as RoutePackage);
  const held=new Set<string>(),trace:{timeMs:number;chainageM:number;distanceFromCentreM:number;headingErrorRad:number;speedMps:number;lateralSpeedMps:number;steer:string|null}[]=[];
  const setKey=async(key:string,down:boolean)=>{if(down===held.has(key))return;if(down){held.add(key);await page.keyboard.down(key);}else{held.delete(key);await page.keyboard.up(key);}};
- const initial=await page.evaluate(()=>window.__tcr.snapshot().vehicle);
+ const initial=await page.evaluate(()=>window.__tcr.driveTelemetry());
  for(let target=initial.limiterTargetMps;target>40/3.6+.001;target-=10/3.6)await page.keyboard.press(DEFAULT_BINDINGS.targetDown);
  if(!initial.limiterEnabled)await page.keyboard.press(DEFAULT_BINDINGS.limiter);
- expect((await page.evaluate(()=>window.__tcr.snapshot().vehicle)).limiterEnabled).toBe(true);
+ expect((await page.evaluate(()=>window.__tcr.driveTelemetry())).limiterEnabled).toBe(true);
  const start=performance.now();
  try{while(performance.now()-start<8500){
-  const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.snapshot());
-  const v=state.vehicle,p=route.project(v.position.x,v.position.z,state.campaign.progressM,150),lookahead=Math.max(8,Math.abs(v.speedMps)*.9),target=route.sample(Math.min(route.length,p.chainage+lookahead));
+  const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.driveTelemetry());
+  if(state.paused)throw new Error(`Unexpected pause while driving at wall-clock ${elapsed.toFixed(0)}ms, simulation ${state.elapsedS.toFixed(3)}s, position x=${state.x.toFixed(2)},z=${state.z.toFixed(2)}, progressM=${state.progressM.toFixed(2)}, mode=${state.mode}`);
+  const v=state,p=route.project(v.x,v.z,v.progressM,150),lookahead=Math.max(8,Math.abs(v.speedMps)*.9),target=route.sample(Math.min(route.length,p.chainage+lookahead));
   const laneOffset=Math.min(2.2,target.width*.23),x=target.x+Math.cos(target.heading)*laneOffset,z=target.z-Math.sin(target.heading)*laneOffset;
-  const error=Math.atan2(Math.sin(Math.atan2(x-v.position.x,z-v.position.z)-v.heading),Math.cos(Math.atan2(x-v.position.x,z-v.position.z)-v.heading));
+  const error=Math.atan2(Math.sin(Math.atan2(x-v.x,z-v.z)-v.heading),Math.cos(Math.atan2(x-v.x,z-v.z)-v.heading));
   const desired=Math.atan2(2*getVehicleDefinition(v.definitionId).wheelbaseM*Math.sin(error),lookahead),correction=desired-v.steeringAngleRad;
   const steer=correction>.025?'KeyD':correction<-.025?'KeyA':null;
   await setKey('KeyA',steer==='KeyA');await setKey('KeyD',steer==='KeyD');await setKey('KeyW',elapsed<2200);await setKey('KeyS',elapsed>=2200);
   trace.push({timeMs:elapsed,chainageM:p.chainage,distanceFromCentreM:p.distance,headingErrorRad:error,speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,steer});
-  if(elapsed>=3800&&Math.abs(v.speedMps)<.25&&Math.abs(v.lateralSpeedMps)<.25&&Object.values(v.wheels).filter(wheel=>wheel.grounded).length>=3)break;
+  if(elapsed>=3800&&Math.abs(v.speedMps)<.25&&Math.abs(v.lateralSpeedMps)<.25&&v.groundedWheels>=3)break;
   await page.waitForTimeout(70);
  }}finally{for(const key of [...held])await setKey(key,false);}
  return trace;
