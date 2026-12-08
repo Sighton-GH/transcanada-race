@@ -1,0 +1,30 @@
+{
+  mode: 'driving',
+  t: 0,
+  chainage: 0,
+  rivals: 15,
+  ranks: '13/16',
+  status: { queued: 15 },
+  reason: undefined,
+  stalls: 0
+}
+{
+  mode: 'driving',
+  t: 1.824999999999996,
+  chainage: 0,
+  rivals: 15,
+  ranks: '13/16',
+  status: { racing: 1, queued: 14 },
+  reason: undefined,
+  stalls: 0
+}
+{
+  mode: 'driving',
+  t: 2.8749999999999925,
+  chainage: 0,
+  rivals: 15,
+  ranks: '13/16',
+  status: { racing: 1, queued: 14 },
+  reason: undefined,
+  stalls: 0
+}

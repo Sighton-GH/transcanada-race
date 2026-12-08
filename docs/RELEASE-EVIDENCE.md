@@ -4,6 +4,23 @@
 
 ## Physical GPU development retest
 
+An additional [campaign browser run](../evidence/recovery-20261207/a64-campaign-browser.json)
+used the same clean `a64ea4f` game build with an external worktree test. On the
+GTX 745, the player drove 24.55 m, two rivals moved, all 15 rival IDs survived
+pause/save/reload, and the run ID was preserved. The opening HUD nevertheless
+ranked the player 13th while all opponents were queued. The
+[start trace](../evidence/recovery-20261207/a64-grid-before.log) is a failure
+of opening standings, not evidence that the whole campaign passed.
+
+A separate [free-drive recording](../evidence/recovery-20261207/a64-drive-av.webm)
+captures the actual game canvas and its post-compressor Web Audio output from
+that build, at Minimum quality with music off. The keyboard drive reached
+17.76 m/s before braking. FFmpeg decoded 864 x 540 VP8 video and 48 kHz stereo
+Opus audio (299,520 channel samples; mean -28.9 dBFS, peak -18.4 dBFS).
+The [sampled frames](../evidence/recovery-20261207/a64-drive-contact.jpg)
+show the car moving past the service point and visibly repetitive vegetation.
+The non-silent waveform does not establish timbre, mix quality or AV sync.
+
 The [hardware retest](../evidence/recovery-20261207/after-a64ea4f.json) binds the
 clean source tree, lockfile, built assets, raw browser report and exported files.
 On `a64ea4f`, all three tests passed on the GTX 745, including the real drive,
