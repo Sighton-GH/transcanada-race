@@ -280,6 +280,17 @@ December 9, 2026. Crop bounds, pixel checksums and the shared geoid
 are recorded separately from the estimated road. Differences reflect
 the terrain products, not just their pixel size.
 
+The [centreline height comparison](../evidence/recovery-20261207/cypress-east-centreline-heights.json)
+adds LidarBC tile `160295` (GeoBC, Open Government Licence - British
+Columbia) and matching CanElevation 1 m digital surface model crops
+(Natural Resources Canada, Open Government Licence - Canada). The
+ledger pins both products and the raw cloud acquired December 9, 2026.
+All height columns use CGVD2013. The LiDAR column reports ground-class
+single-return medians near the mapped centreline. The DSM column
+reports the visible surface, which can include vegetation, structures
+or traffic. Neither records identified pavement, and the acquisitions
+do not establish an independent survey or support geometry.
+
 ## Manitoba municipal source polygons and export repair
 
 All 183 current official Manitoba municipal boundaries were acquired from https://open.canada.ca/data/en/dataset/ca91c981-d6ed-edbc-1a03-00808f3d46a7 and its published `MUNICIPALITY/FeatureServer/0` service. Its catalogue declares the reviewed OpenMB Information and Data Use License; required attribution accompanies derivatives.

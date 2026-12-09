@@ -141,11 +141,18 @@ The [section ground audit](../tools/geodata/README.md#locate-cuts-and-gaps-by-ro
 checks the next 1.52 km after the second-bridge fixture. The
 [1 m ground comparison](../tools/geodata/README.md#compare-30-m-ground-with-a-1-m-crop)
 shifts the worst cut west to 11,890–11,898 m and raises the required cut
-to 2.439 m. Compare independent road-height observations across the
-11,880–11,940 m window before changing grade or verge. At km 12.760–12.820,
-the finer terrain nearly meets the estimated pavement; verify that grade
-and test a bounded cut before connecting the section. The short crops
-do not establish conditions elsewhere in the 1.52 km window.
+to 2.439 m. The [centreline comparison](../evidence/recovery-20261207/cypress-east-centreline-heights.json)
+finds LiDAR ground-class heights up to 5.130 m above the baseline
+at the sampled stations. At 11,910 m the visible-surface raster is
+0.751 m above the LiDAR median. Identify the carriageway and check
+lateral height bands there before attempting a new estimate. The
+existing bounded fit rejects this western window.
+
+At km 12.760–12.820 the bounded fit passes and the 1 m ground mesh
+needs a 0.266 m cut. Audit the lateral ground and the joins beyond
+that 60 m crop before packaging an isolated drive. The centreline
+comparison and cut do not establish support or playable coverage
+anywhere in the 1.52 km window.
 
 ## Streamed surfaces and Cypress acquisition
 

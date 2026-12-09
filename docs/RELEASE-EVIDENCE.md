@@ -90,6 +90,13 @@ a correctly hashed crop that did not cover the road. The first cut
 still fails, and the second window's cut passes without proving
 support. No runtime geometry or browser acceptance changed.
 
+The [LiDAR and 1 m centreline comparison](../evidence/recovery-20261207/cypress-east-centreline-heights.json)
+reproduces both 15-bin reports and preserves the existing DTM-only
+report byte for byte. The western grade trial produced no mesh; the
+eastern 60 m trial cleared the 1.5 m terrain cut limit against both
+ground models. It remains an offline estimate with no support,
+collision or browser acceptance.
+
 The [shader startup comparison](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 used the same browser build and unchanged menu and fence requirements.
 On GTX 745 one of two native launches and both extension-hidden

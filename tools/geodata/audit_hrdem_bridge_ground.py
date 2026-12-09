@@ -1,7 +1,6 @@
 """Compare a pinned bridge road window with a native 1 m terrain crop."""
 
 import argparse
-import io
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +9,7 @@ from shapely import get_coordinates
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
 
-from acquire_hrdem_ground_crop import AFFINE, ETAG, NODATA, URL, checked_crop
+from acquire_hrdem_ground_crop import AFFINE, read_crop
 from audit_calgary_approach_ground import read_road_window_strips, road_verge
 from audit_first_release import read_checked
 from build_horseshoe import local_frame
@@ -23,33 +22,15 @@ from vertical import GEOID_SHA256, VerticalTransform
 
 
 def read_ground_crop(folder, digest, origin, geoid):
-    manifest = read_checked(folder, "manifest.json", digest)
-    require(manifest["kind"] == "offline-hrdem-1m-ground-crop" and manifest["schemaVersion"] == 1
-            and manifest["productionReady"] is False and manifest["path"] == "ground.npy"
-            and manifest["sourceUrl"] == URL and manifest["sourceETag"] == ETAG
-            and manifest["sourceCRS"] == "EPSG:3979" and tuple(manifest["sourceAffineTransform"]) == AFFINE
-            and manifest["verticalDatum"] == "CGVD2013 orthometric metres", "Mismatched 1 m terrain crop")
-    r, c, r1, c1 = checked_crop(manifest["sourceWindow"])
-    shape = (r1 - r, c1 - c)
-    pixel_bytes = 4 * shape[0] * shape[1]
-    with (folder / "ground.npy").open("rb") as source:
-        raw = source.read(pixel_bytes + 1024)
-    require(len(raw) == manifest["bytes"] and sha(raw) == manifest["sha256"], "Changed 1 m terrain crop")
-    with io.BytesIO(raw) as source:
-        require(np.lib.format.read_magic(source) == (1, 0), "Expected NPY v1 terrain crop")
-        dimensions, fortran, dtype = np.lib.format.read_array_header_1_0(source)
-        offset = source.tell()
-    require(dimensions == shape and not fortran and dtype == np.dtype("<f4") and len(raw) - offset == pixel_bytes
-            and sha(raw[offset:]) == manifest["pixelArraySha256"], "Invalid 1 m terrain pixels")
-    h = np.frombuffer(raw, dtype="<f4", offset=offset).reshape(shape)
-    require(np.isfinite(h).all() and (h != NODATA).all(), "Missing 1 m ground heights")
+    manifest, h = read_crop(folder, digest)
+    r, c, r1, c1 = manifest["sourceWindow"]
     require(geoid.is_file() and sha(geoid.read_bytes()) == GEOID_SHA256, "Supply the pinned local CGG2013a grid")
     vertical = VerticalTransform(geoid)
     x, y = np.meshgrid(AFFINE[2] + np.arange(c, c1) + .5, AFFINE[5] - np.arange(r1 - 1, r - 1, -1) - .5)
     lon, lat = Transformer.from_crs(3979, 4617, always_xy=True).transform(x.ravel(), y.ravel(), errcheck=True)
     ground = local_frame(origin)(*vertical.convert(lon, lat, h[::-1].ravel().astype(float))).T
     require(np.isfinite(ground).all(), "Invalid 1 m terrain coordinates")
-    return ground, regular_triangles(*shape), manifest["pixelArraySha256"]
+    return ground, regular_triangles(*h.shape), manifest["pixelArraySha256"]
 
 
 def crossfall_fit(points, station):

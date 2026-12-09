@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "scope": "Centreline height comparison and bounded research grade trials for two 60 m highway windows east of the second Cypress bridge.",
+  "sourceBaseSha": "017707e8aeb85d3c5f4f8a7c9021100507aa87f2",
+  "reproduction": "Compare centreline heights before refitting an exposed road in tools/geodata/README.md.",
+  "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "gradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+  "baseline": "evidence/recovery-20261207/cypress-east-1m-ground-comparison.json",
+  "observations": {
+    "lidarBC": {
+      "sourceId": "lidarbc-point-cloud:160295",
+      "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/pointcloud/bc_092g035_1_4_3_xyes_8_utm10_20250826_20250826.laz",
+      "metadataUrl": "https://nrs.objectstore.gov.bc.ca/gdwuts/metadata/accuracy_rpts/2024/op24bmrs001_summary.pdf",
+      "indexSnapshotSha256": "db750d3d5003a6fd393d8deb704673c42f279faa514d50cf2900043b5cf79fe8",
+      "indexPlanSha256": "25f44ff23a814479882d3ee5b7a3f1accfbf79d855883d81386dad78018e5570",
+      "captureDate": "2025-08-26",
+      "acquiredDate": "2026-12-09",
+      "assetETag": "\"e473a4de8bd3e86ac277b4af0ad61fe9-4\"",
+      "assetBytes": 426877762,
+      "cloudSha256": "e363ee912d912d819713bb7f9cf30a607b611bd61ea66dbddd303471673e8d67",
+      "nativePoints": 71467722,
+      "horizontalCRS": "EPSG:3157",
+      "verticalCRS": "EPSG:6647",
+      "licence": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+      "attribution": "Source: GeoBC, LidarBC Program. Contains information licensed under the Open Government Licence - British Columbia."
+    },
+    "hrdem": {
+      "dsmUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dsm.tif",
+      "dsmETag": "\"c54439cc879d959f68a2899b610a9308-497\"",
+      "acquiredDate": "2026-12-09",
+      "horizontalCRS": "EPSG:3979",
+      "licence": "https://open.canada.ca/en/open-government-licence-canada",
+      "attribution": "Natural Resources Canada, CanElevation HRDEM Mosaic 1 m. Contains information licensed under the Open Government Licence - Canada."
+    },
+    "heightDatum": "CGVD2013 orthometric metres",
+    "binsPerWindow": 15,
+    "binMetres": 4,
+    "lidarCentreHalfWidthMetres": 1.25,
+    "lidarFilter": "Classification 2, one return per pulse. The medians do not identify pavement.",
+    "rasterMethod": "Bilinear interpolation between pixel centres at the mapped centreline station. The DSM measures visible surfaces, not necessarily pavement."
+  },
+  "windows": [
+    {
+      "intervalMetres": [11880, 11940],
+      "sourceSectionId": "NRN_BC_14_0_ROADSEG:a066e93daba440799b1abc0746b151f2:35136:0",
+      "lidarIntervalMetres": [11736, 12136],
+      "lidarManifestSha256": "7160e4950b72171890f67c7399d7994d55de459f3097a0ecf9e311487739a3a9",
+      "lidarArraySha256": "722fe605fb4415ce39bf238a96f2535e01442e7b1cf03363ac4df8b3251e2281",
+      "dtmCropManifestSha256": "f6e993ea3f2e8a0674b0aee01f50d2b294dbda9a167858204435264c0eb97c11",
+      "dsmCropManifestSha256": "a1c882a1b88eb1a98c258b7826ae5a82a8c704a965d0c5d8ce34eae9b0639df6",
+      "dsmPixelArraySha256": "dcf1de0937c4dd74ce50e9578f25a9c3b6f56bd053fce772ba2425379e02cf0d",
+      "reportSha256": "bf01b524f2b9c719a9c56ab9b4423cf5cf15a28d655561ac50bc02f4285360ab",
+      "maximumLidarAboveBaselineMetres": 5.129585609567229,
+      "maximumLidarAboveBaselineStationMetres": 11914,
+      "maximumDsmMinusLidarMagnitudeMetres": 0.7510117535084078,
+      "maximumDsmMinusLidarMagnitudeStationMetres": 11910,
+      "stationsWithDsmMinusLidarMagnitudeOverHalfMetre": [11910],
+      "boundedFit": {
+        "status": "REJECTED",
+        "reason": "Exposed ground estimate differs from baseline at 11882.3 m",
+        "maximumAllowedDepartureFromBaselineMetres": 3,
+        "meshProduced": false
+      }
+    },
+    {
+      "intervalMetres": [12760, 12820],
+      "sourceSectionId": "NRN_BC_14_0_ROADSEG:56c40ae6ccac4ffa9fbd18a77331652c:80150:0",
+      "lidarIntervalMetres": [12596, 12864],
+      "lidarManifestSha256": "33a32f71e5ccad222163d093007ba88e67d5e0fb8034023b2b538a498b9ffbd8",
+      "lidarArraySha256": "cc071843d04f624d8a5b5ede0bcc1f638d16078d6b0eb16e402d7ddbd54215eb",
+      "dtmCropManifestSha256": "660d622ce6c3ca9bd4f91b4eb22b7da535a64615ed4f10cd0da634336599728e",
+      "dsmCropManifestSha256": "7a6b2dead95bac4c35020b7b810d647fa3add73ce0f725bdc06967abcd6409d8",
+      "dsmPixelArraySha256": "68d72c7235978e187f509d93ddee247fab52c6d92e861960d4d4f70634b04cbc",
+      "reportSha256": "654dc33c2daaf7375396d4a7c39763252043ee4a1a6553a3950753dcb8e0e8bf",
+      "maximumDsmMinusLidarMagnitudeMetres": 0.058765002770684305,
+      "boundedFit": {
+        "status": "OFFLINE_MESH",
+        "revisedKnots": 15,
+        "meshManifestSha256": "539fd97b5f3883df71b3e8373959775ed5c020aeda300c8e59ff9bef300d5819",
+        "comparisonReportSha256": "059d8b548af1aca45ca7b6d0d46004567fb29504dfea77c077d27f5bf7f2513c",
+        "cutLimitMetres": 1.5,
+        "mrdemRequiredCutMetres": 0,
+        "hrdemRequiredCutMetres": 0.26553389834796826,
+        "hrdemMaximumPavementAboveNativeMetres": 0.11454515098156703
+      }
+    }
+  ],
+  "verification": {
+    "centrelineReportsByteIdenticalOnRepeat": true,
+    "previousDtmReportByteIdentical": true,
+    "geodataTestsPassed": 154,
+    "geodataLogSha256": "af4cdca435ce3724480f715274aa14344881a3a59bfbf99417aa76253815373f",
+    "requirementsStatus": "PASS / PRE-RELEASE (register structure only)",
+    "requirementsLogSha256": "c99025a2d2055893f7e5a1d8a50cbc15526f45f96e3355be94484502d22752f8"
+  },
+  "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j",
+  "limitations": "Agreement does not establish independent acquisition or prove the series measures the intended carriageway. The western outlier and support remain unresolved. The eastern result covers only 60 m and does not check adjacent terrain joins, wheel contact or structural support.",
+  "productionReady": false,
+  "roadSurfaceVerified": false,
+  "structuralSupportVerified": false,
+  "collisionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

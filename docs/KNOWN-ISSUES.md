@@ -197,6 +197,14 @@ pavement gap in the second. Check road-height observations before
 shaping grade and support, and do not apply these local findings to
 the rest of the window.
 
+The [centreline height comparison](../evidence/recovery-20261207/cypress-east-centreline-heights.json)
+confirms a large disagreement with the old grade in the western
+window, but does not identify pavement. The DSM is 0.751 m higher than
+the LiDAR median at 11,910 m. The existing fit rejects the western
+correction. A bounded fit in the eastern window passes the full-width
+cut check against 1 m ground; support, adjacent seams, and driving
+remain unverified. No runtime road changed.
+
 The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
 proves headless tile turnover on the same road, not a new stretch of
 coverage. Live campaign demand must also keep collision under physical

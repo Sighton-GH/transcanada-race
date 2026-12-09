@@ -1340,6 +1340,82 @@ The [recorded comparison](../../evidence/recovery-20261207/cypress-east-1m-groun
 gives the pinned hashes, expected findings and exact peak locations.
 A cut verdict is not pavement, support or collision verification.
 
+#### Compare centreline heights before refitting an exposed road
+
+Run the previous comparison first so `OUT` contains the two `*-ground`
+directories and `CALGARY` and `GEOID` point to the same inputs. Use the
+pinned Python environment (including `laspy` and `lazrs`) and Node 24.
+The two new crops need network access. You also need LidarBC tile `160295`;
+use the [source ledger](../../evidence/recovery-20261207/cypress-east-centreline-heights.json)
+to fetch and check the 427 MB LAZ file. Replace `YOUR_LOCAL_LAZ_FILE` with
+the path to that file. The sampler checks its SHA-256 before reading it.
+
+The digital terrain model (DTM) represents bare earth. The digital surface
+model (DSM) includes objects visible from above. Neither identifies
+asphalt. This comparison reports both raster heights, a median of LiDAR
+ground-class single returns, and the old grade at the centre of each 4 m
+bin. It writes no road or terrain meshes.
+
+```bash
+CLOUD=YOUR_LOCAL_LAZ_FILE
+CLOUD_SHA=e363ee912d912d819713bb7f9cf30a607b611bd61ea66dbddd303471673e8d67
+GRADE_SHA=e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221
+for SITE in cut gap; do
+  case "$SITE" in
+    cut)
+      FIT=(11736 12136); CHECK=(11880 11940); PIXELS=(17527 23037 17635 23120)
+      LIDAR_SHA=7160e4950b72171890f67c7399d7994d55de459f3097a0ecf9e311487739a3a9
+      DTM_SHA=f6e993ea3f2e8a0674b0aee01f50d2b294dbda9a167858204435264c0eb97c11
+      DSM_SHA=a1c882a1b88eb1a98c258b7826ae5a82a8c704a965d0c5d8ce34eae9b0639df6
+      ;;
+    gap)
+      FIT=(12596 12864); CHECK=(12760 12820); PIXELS=(18055 23720 18145 23826)
+      LIDAR_SHA=33a32f71e5ccad222163d093007ba88e67d5e0fb8034023b2b538a498b9ffbd8
+      DTM_SHA=660d622ce6c3ca9bd4f91b4eb22b7da535a64615ed4f10cd0da634336599728e
+      DSM_SHA=7a6b2dead95bac4c35020b7b810d647fa3add73ce0f725bdc06967abcd6409d8
+      ;;
+  esac
+  python3 tools/geodata/sample_lidar_road_window.py \
+    --interval "${FIT[@]}" --half-width 18 --cloud 160295 "$CLOUD_SHA" "$CLOUD" \
+    --output "$OUT/$SITE-fit-returns" || break
+  python3 tools/geodata/acquire_hrdem_ground_crop.py --product dsm \
+    --pixels "${PIXELS[@]}" --output "$OUT/$SITE-visible" || break
+  python3 tools/geodata/compare_calgary_centreline.py \
+    --calgary-build "$CALGARY" --grade-sha256 "$GRADE_SHA" --interval "${CHECK[@]}" \
+    --lidar "$OUT/$SITE-fit-returns" "$LIDAR_SHA" --dtm "$OUT/$SITE-ground" "$DTM_SHA" \
+    --dsm "$OUT/$SITE-visible" "$DSM_SHA" > "$OUT/$SITE-centreline.json" || break
+done
+sha256sum "$OUT/cut-centreline.json" "$OUT/gap-centreline.json"
+```
+
+The reports should contain 15 bins each and match the hashes in the source
+ledger. At 11,910 m the LiDAR median is 117.500 m and the DSM is
+118.251 m. Check that discrepancy and identify the carriageway before using
+the heights as road anchors. At km 12.760-12.820 the two readings differ
+by at most 0.059 m; the DTM also tracks the centre, but does not prove
+support across the pavement width.
+
+To rebuild the eastern candidate with the existing bounded fit, run:
+
+```bash
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$CALGARY" --cache "$OUT/cache" --window 12760 12790 12820 \
+  --lidar-approach-window "$OUT/gap-fit-returns" 33a32f71e5ccad222163d093007ba88e67d5e0fb8034023b2b538a498b9ffbd8 \
+  --output "$OUT/gap-fit-mesh"
+python3 tools/geodata/compare_calgary_ground.py \
+  --calgary-build "$CALGARY" --window "$OUT/gap-fit-mesh" \
+  --window-sha256 539fd97b5f3883df71b3e8373959775ed5c020aeda300c8e59ff9bef300d5819 \
+  --crop "$OUT/gap-ground" --crop-sha256 660d622ce6c3ca9bd4f91b4eb22b7da535a64615ed4f10cd0da634336599728e \
+  --geoid "$GEOID" > "$OUT/gap-fit-comparison.json"
+```
+
+Expect `hrdem1m.cutCheck` to be `PASS` and `maximumCutMetres` to be
+about 0.266 m. For the western trial, use `--window 11880 11910 11940`
+and the `cut-fit-returns` directory and hash from the first command
+block. That trial should produce no mesh: the existing fit rejects a
+departure from the baseline at 11,882.3 m. Do not increase the limit
+to make the trial pass. Neither trial adds in-game road.
+
 #### Refit and audit the approach to the second Cypress east bridge
 
 Use Node 24, the pinned Python geodata dependencies, the Calgary

@@ -203,6 +203,14 @@ from 2.657 m to 0.084 m, and the finer ground needs a 0.797 m cut. Both
 results are still offline; no surveyed pavement or new playable road
 is established.
 
+The [centreline comparison](../evidence/recovery-20261207/cypress-east-centreline-heights.json)
+adds LiDAR and visible-surface heights at both sites. The existing
+western grade fit rejects the change; the largest sampled difference
+from the baseline is 5.130 m. At km 12.760–12.820 the bounded fit
+reduces the required 1 m terrain cut from 0.797 m to 0.266 m. The
+isolated mesh is not packaged for driving. The default route remains
+7.914 km.
+
 The [startup-only probe](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 reproduced the GTX timeout once on the same bridge build. A second
 native launch and two launches with the shader extension hidden
