@@ -66,6 +66,23 @@ describe('actual Rapier chassis and CCD (G06/G08; synthetic fixtures)', () => {
     }
     expect(states[1]).toEqual(states[0]); expect(states[2]).toEqual(states[0]);
   });
+  it('tracks the world-space lowest static collision across rebase, insertion and removal', async () => {
+    const w = await PhysicsWorld.create(null, null, createVehicleState('atlas-v16')); owned.push(w);
+    expect(w.lowestStaticCollisionY).toBeNull();
+    const surface = w.addSurface({
+      positions: new Float32Array([-1, -8, -1, 1, -7, -1, 0, -6, 1]),
+      indices: new Uint32Array([0, 1, 2]),
+    });
+    expect(w.lowestStaticCollisionY).toBe(-8);
+    w.rebase({ x: 100, y: 123, z: 200 });
+    expect(w.lowestStaticCollisionY).toBe(-8);
+    const box = w.addBoxObstacle({ x: 0, y: -20, z: 0 }, { x: 1, y: 2, z: 1 });
+    expect(w.lowestStaticCollisionY).toBe(-22);
+    w.removeObstacle(box);
+    expect(w.lowestStaticCollisionY).toBe(-8);
+    w.removeSurface(surface);
+    expect(w.lowestStaticCollisionY).toBeNull();
+  });
   it('origin rebases preserve global state and collision contacts', async () => {
     const w = await setup(); run(w, 2);
     const before = structuredClone(w.state.position);

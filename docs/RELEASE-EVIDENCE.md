@@ -64,8 +64,10 @@ open despite the passing recheck on identical bytes.
 The [first uninterrupted driving attempt](../evidence/recovery-20261207/cypress-opening-continuous.json)
 passed scene readiness and the WebGL fence on the GTX 745. The game
 then recorded a 257.5 ms presentation gap after nine fixed steps and
-paused at 0 m. It did not reach the near-end save and reload. The
-SwiftShader continuous case was not run.
+paused at 0 m. The [later SwiftShader attempt](../evidence/recovery-20261207/cypress-opening-continuous-swift.json)
+used the same build. It reached km 1.814 before the replay recorder
+threw `Invalid replay velocity`; the clock recorded no stall. Neither
+attempt reached the near-end save and reload.
 
 The [root-mounted local preview](../evidence/recovery-20261207/cypress-opening-root-preview.json)
 passed the static budget, and both renderers booted at the root URL,

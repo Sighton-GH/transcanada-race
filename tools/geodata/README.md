@@ -1179,7 +1179,12 @@ For a fresh free drive all the way from Horseshoe Bay, set
 `TCR_CYPRESS_CONTINUOUS=1` on the same verifier. Allow up to 28 minutes
 for the long case. It drives with normal keyboard input at actual
 play time and saves near the end; it does not seed progress or retry
-through a safety pause. See the [first GTX attempt](../../evidence/recovery-20261207/cypress-opening-continuous.json).
+through a safety pause. To repeat a traffic pattern while still
+starting at Horseshoe Bay, also set `TCR_CYPRESS_CONTINUOUS_SEED` to
+the campaign seed from a previous run. A failed run attaches the last
+available vehicle and campaign snapshot to its Playwright report.
+See the [GTX departure](../../evidence/recovery-20261207/cypress-opening-continuous.json)
+and the [SwiftShader traffic reproduction](../../evidence/recovery-20261207/cypress-opening-continuous-swift.json).
 
 #### Build a local preview that opens directly on the longer route
 

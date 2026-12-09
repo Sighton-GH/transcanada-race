@@ -11,6 +11,8 @@ test.afterEach(async ({page}, info) => {
     diagnostics: window.__tcr?.diagnostics(), telemetry: window.__tcr?.driveTelemetry(),
   })).catch(() => null);
   if (last) await info.attach('continuous-opening-last-state', {body: JSON.stringify(last), contentType: 'application/json'});
+  const snapshot = await page.evaluate(() => window.__tcr?.snapshot()).catch(() => null);
+  if (snapshot) await info.attach('continuous-opening-last-snapshot', {body: JSON.stringify(snapshot), contentType: 'application/json'});
 });
 
 test('G01/G03/G12/G16/G22 drives the Horseshoe Bay opening without seeding or reloading on the way', async ({page, browser, browserName, baseURL}, info) => {
@@ -38,6 +40,23 @@ test('G01/G03/G12/G16/G22 drives the Horseshoe Bay opening without seeding or re
   const diagnostics = () => page.evaluate(() => window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>);
   const snapshot = () => page.evaluate(() => window.__tcr.snapshot());
   const telemetry = () => page.evaluate(() => window.__tcr.driveTelemetry());
+  const seedText = process.env.TCR_CYPRESS_CONTINUOUS_SEED;
+  const seed = seedText === undefined ? undefined : Number(seedText);
+  if (seed !== undefined) {
+    expect(seedText).toMatch(/^\d+$/);
+    expect(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff).toBe(true);
+    // Repeat a traffic seed without injecting a save or changing the start position.
+    await page.addInitScript(value => {
+      const original = crypto.getRandomValues.bind(crypto);
+      crypto.getRandomValues = array => {
+        if (array instanceof Uint32Array && array.length === 1) {
+          array[0] = value;
+          return array;
+        }
+        return original(array);
+      };
+    }, seed);
+  }
   await ready(page, 'Minimum', '/?diagnostics&stream-pilot');
   const initial = await diagnostics();
   expect(initial.routeMetres).toBe(10960);
@@ -51,6 +70,7 @@ test('G01/G03/G12/G16/G22 drives the Horseshoe Bay opening without seeding or re
   await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
   const departure = await snapshot();
   expect(departure.datasetId).toBe('horseshoe-cypress-native-opening-v1');
+  if (seed !== undefined) expect(departure.campaign.seed).toBe(seed);
   expect(departure.campaign.validatedProgressM).toBeLessThan(5);
 
   const trace: Awaited<ReturnType<typeof driveAlongProductionRoad>> = [];

@@ -44,6 +44,15 @@ function random(state: TrafficState): number { let value: number; [state.rng, va
 function history(state: TrafficState, item: TrafficHistory): void {
   state.history.push(item); if (state.history.length > 64) state.history.shift();
 }
+function recordRetirement(state: TrafficState, vehicle: TrafficAgent): void {
+  state.retired++; history(state, { kind: 'retired', timeS: state.elapsedS, progressM: vehicle.progressM });
+}
+export function retireTrafficAgent(state: TrafficState, id: string): void {
+  const index = state.agents.findIndex(vehicle => vehicle.id === id);
+  if (index < 0) return;
+  const [vehicle] = state.agents.splice(index, 1);
+  recordRetirement(state, vehicle!);
+}
 function validateEnvironment(environment: TrafficEnvironment): void {
   if (![environment.playerProgressM, environment.routeLengthM, environment.availableLengthM].every(Number.isFinite) || environment.availableLengthM <= 0 || environment.availableLengthM > environment.routeLengthM) throw new Error('Invalid traffic route extent');
   const ids = new Set<number>();
@@ -142,6 +151,6 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     const far = Math.abs(vehicle.progressM - environment.playerProgressM) > visible + 2600;
     const outside = vehicle.progressM < 0 || vehicle.progressM > environment.availableLengthM;
     if (!far && !outside) return true;
-    state.retired++; history(state, { kind: 'retired', timeS: state.elapsedS, progressM: vehicle.progressM }); return false;
+    recordRetirement(state, vehicle); return false;
   });
 }

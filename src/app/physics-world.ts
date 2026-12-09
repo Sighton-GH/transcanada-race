@@ -52,8 +52,8 @@ export class PhysicsWorld {
   peakImpactDeltaVMps = 0;
   private queryNeedsRefresh = true;
   private chassisColliders: Collider[] = [];
-  private surfaces = new Set<Collider>();
-  private obstacles = new Set<Collider>();
+  private surfaces = new Map<Collider, number>();
+  private obstacles = new Map<Collider, number>();
   private events: RAPIER.EventQueue;
   private lastContactAt = new Map<string, number>();
   private agents = new Map<string, AgentRecord>();
@@ -83,12 +83,21 @@ export class PhysicsWorld {
     this.events = new RAPIER.EventQueue(true);
   }
 
+  get lowestStaticCollisionY(): number | null {
+    let lowest = Infinity;
+    for (const y of this.surfaces.values()) lowest = Math.min(lowest, y);
+    for (const y of this.obstacles.values()) lowest = Math.min(lowest, y);
+    return lowest === Infinity ? null : lowest;
+  }
+
   addSurface(surface: SurfaceMesh): Collider {
     this.assertLive();
     if (surface.positions.length < 9 || surface.positions.length % 3 || surface.indices.length < 3 || surface.indices.length % 3 || !surface.positions.every(Number.isFinite) || !surface.indices.every(i => i < surface.positions.length / 3)) throw new Error('Invalid physical surface mesh');
     const collider = this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices)
       .setTranslation(-this.origin.x, -this.origin.y, -this.origin.z).setFriction(0.6).setRestitution(0));
-    this.surfaces.add(collider); this.queryNeedsRefresh = true; return collider;
+    let lowest = Infinity;
+    for (let i = 1; i < surface.positions.length; i += 3) lowest = Math.min(lowest, surface.positions[i]!);
+    this.surfaces.set(collider, lowest); this.queryNeedsRefresh = true; return collider;
   }
   removeSurface(collider: Collider): void {
     if (this.surfaces.delete(collider)) this.world.removeCollider(collider, true);
@@ -99,7 +108,7 @@ export class PhysicsWorld {
     const p = sub(center, this.origin);
     const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
       .setTranslation(p.x, p.y, p.z).setFriction(0.5).setRestitution(0.05));
-    this.obstacles.add(collider); this.queryNeedsRefresh = true; return collider;
+    this.obstacles.set(collider, center.y - halfExtents.y); this.queryNeedsRefresh = true; return collider;
   }
   removeObstacle(collider: Collider): void {
     if (this.obstacles.delete(collider)) this.world.removeCollider(collider, true);
@@ -236,7 +245,7 @@ export class PhysicsWorld {
       // Query their local BVHs directly for this one tick; this avoids an airborne rebase frame.
       let hit: { timeOfImpact: number; normal: Vec3; collider: Collider } | null = null;
       if (this.queryNeedsRefresh) {
-        for (const collider of [...this.surfaces, ...this.obstacles]) {
+        for (const collider of [...this.surfaces.keys(), ...this.obstacles.keys()]) {
           const candidate = collider.castRayAndGetNormal(ray, reach, true);
           if (candidate && (!hit || candidate.timeOfImpact < hit.timeOfImpact)) hit = { timeOfImpact: candidate.timeOfImpact, normal: candidate.normal, collider };
         }
@@ -287,7 +296,7 @@ export class PhysicsWorld {
     if (![delta.x, delta.y, delta.z].every(Number.isFinite)) throw new Error('Invalid origin shift');
     this.origin.x += delta.x; this.origin.y += delta.y; this.origin.z += delta.z;
     this.world.forEachRigidBody(body => body.setTranslation(sub(body.translation(), delta), true));
-    for (const collider of [...this.surfaces, ...this.obstacles]) collider.setTranslation(sub(collider.translation(), delta));
+    for (const collider of [...this.surfaces.keys(), ...this.obstacles.keys()]) collider.setTranslation(sub(collider.translation(), delta));
     this.world.propagateModifiedBodyPositionsToColliders(); this.queryNeedsRefresh = true; this.syncState();
     for (const actor of this.agents.values()) this.syncActor(actor.state, actor.body);
   }

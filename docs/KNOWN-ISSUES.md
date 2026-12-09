@@ -47,6 +47,7 @@ The national recovery branch `dev/national-recovery-2026-12-07` restored exclude
 | TCR-019 | P1 | OPEN | Cockpit mirrors and wipers are not complete | G15, G17, G23 |
 | TCR-020 | P1 | OPEN | Renderer frame lifecycle and timing measurements require corrected-build verification | D18, G01, G15, G16 |
 | TCR-021 | P1 | OPEN | Physical NVIDIA Chromium fails to complete production warmup | D01, G01, G16 |
+| TCR-022 | P1 | OPEN | Live replay recording stops the Cypress opening drive | G01, G06, G31 |
 
 The [BC and Alberta structure scan](../evidence/recovery-20261207/calgary-provincial-crossings.json)
 adds 51 survey leads for TCR-003. It does not establish which surface is
@@ -75,6 +76,9 @@ uninterrupted browser drive or close TCR-016, TCR-020 or TCR-021.
 On the [fresh GTX departure](../evidence/recovery-20261207/cypress-opening-continuous.json),
 warmup passed, but the game paused after a 257.5 ms presentation gap at
 0 m. This was a driving pause, not a startup timeout.
+The [SwiftShader continuous drive](../evidence/recovery-20261207/cypress-opening-continuous-swift.json)
+failed separately at km 1.814 with a replay-recording exception and no
+clock stall (TCR-022).
 The separate [local preview](../evidence/recovery-20261207/cypress-opening-root-preview.json)
 passes the short departure and reload on both renderers. It does not
 resolve the interrupted drive or add coverage to the standard build.
@@ -836,3 +840,26 @@ remains on record. Cold boot and soak tests on a frozen release candidate
 are still pending. Evidence: [issue register](issues.json),
 [before](../evidence/recovery-20261207/before.json) and
 [retest](../evidence/recovery-20261207/world-pilot-retest.json). Status remains OPEN.
+
+## TCR-022: Live replay recording stops the Cypress opening drive
+
+Reproduce: Start the isolated 10.960 km build in SwiftShader Chromium
+and run the continuous free-drive test from Horseshoe Bay. Use the
+[recorded build and campaign seed](../evidence/recovery-20261207/cypress-opening-continuous-swift.json)
+to diagnose the runtime error.
+
+Expected: The keyboard drive continues unless the simulation reaches a
+legitimate recovery or end condition. Replay captures the actual scene.
+
+Actual: The game stopped at km 1.814 with `Invalid replay velocity`
+and an unrelated road-unavailable message. All four player wheels were
+grounded; the clock recorded no stall. A repeat with the same traffic
+seed stopped at km 1.544. Its snapshot shows a destroyed estate car
+falling at a world speed of 350.732 m/s, past the 350 m/s replay limit.
+It was more than 7 km below the world origin. This identifies the
+repeated replay error, not the cause of the car's original crash.
+
+Required next action: Retire actors that fall below all installed
+collision, without removing disabled vehicles still in the world.
+Keep replay-file validation unchanged and verify the continuous drive
+and near-end restore.

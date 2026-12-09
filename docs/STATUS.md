@@ -185,6 +185,9 @@ Bay. No default coverage changed.
 The [first uninterrupted browser attempt](../evidence/recovery-20261207/cypress-opening-continuous.json)
 on the same opening passed GTX startup, then paused at 0 m after a
 257.5 ms presentation gap. The pause happened before the keyboard drive.
+On the unchanged build, the [SwiftShader drive](../evidence/recovery-20261207/cypress-opening-continuous-swift.json)
+reached km 1.814 with four wheels grounded and no recorded clock stall.
+The replay recorder rejected a vehicle velocity and stopped the game.
 The full browser drive and near-end reload are still unverified.
 
 The [local opening preview](../evidence/recovery-20261207/cypress-opening-root-preview.json)

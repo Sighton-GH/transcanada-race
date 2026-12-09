@@ -8,7 +8,7 @@ import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { clamp, nextRandom } from '../race/random';
 import { PhysicalAgentCoordinator, routeFollowingControl } from './physical-agents';
 import type { PhysicalAgentContext, PhysicalRouteActor, RouteFollowerObstacle } from './physical-agents';
-import { DEFAULT_TRAFFIC_LANES } from './traffic';
+import { DEFAULT_TRAFFIC_LANES, retireTrafficAgent } from './traffic';
 import type { TrafficAgent, TrafficLane } from './traffic';
 import { createHelicopter, stepHelicopter } from './helicopter';
 import type { HelicopterState } from './helicopter';
@@ -38,6 +38,7 @@ export interface WorldActorOptions {
 }
 const MODEL_IDS: Record<WorldActorModel, string> = { sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric' };
 const MAX_GROUND = 102;
+const LOST_ACTOR_CLEARANCE_M = 20;
 const distance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 const angle = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
 function roadRotation(heading: number, grade: number) {
@@ -194,6 +195,14 @@ export class WorldActorManager {
   afterPhysics(campaign:CampaignState,context:PhysicalAgentContext,dt:number):void {
     if(this.preparedAt===null||Math.abs(dt-VEHICLE_FIXED_DT)>1e-10||Math.abs(this.coordinator.physics.state.elapsedS-this.preparedAt-dt)>1e-7)throw new Error('World actors require exactly one shared fixed physics tick');
     const state=this.attach(campaign);state.elapsedS=campaign.elapsedS+dt;
+    const floor = this.coordinator.physics.lowestStaticCollisionY;
+    if (floor !== null) for (const actor of state.ground) {
+      // Below every installed collider, this body cannot land on the world.
+      const live = this.coordinator.states.get(actor.id);
+      if (!live || !(live.position.y < floor - LOST_ACTOR_CLEARANCE_M)) continue;
+      this.retire(state, actor, 'Vehicle fell below all installed collision and could not continue.');
+      if (actor.kind === 'civilian') retireTrafficAgent(campaign.traffic, actor.id);
+    }
     const obstacles=this.obstacleSnapshot(campaign,context);
     for(const actor of this.registered.values()) {
       const previous=this.previousProgress.get(actor.id)??actor.progressM;
@@ -262,9 +271,9 @@ export class WorldActorManager {
     if((aircraft.phase==='departing'||aircraft.phase==='disabled')&&(distance(aircraft.position,player.position)>this.options.retirementRadiusM||(aircraft.phase==='departing'&&distance(aircraft.position,aircraft.home)<30&&distance(aircraft.position,player.position)>this.options.visibleRadiusM+100))){record(state,null,'retired','Aircraft left the simulated local area with its final resource record.',aircraft.id);state.helicopter=null;state.nextAircraftS=state.elapsedS+120;}
     this.scene.helicopter=state.helicopter;
   }
-  private retire(state:WorldActorsState,actor:WorldGroundActor):void {
+  private retire(state:WorldActorsState,actor:WorldGroundActor,detail='Actor departed outside the visible area; no visible vehicle was relocated.'):void {
     const preserved=this.coordinator.unregisterActor(actor.id);if(preserved)actor.vehicle=preserved;
-    record(state,actor,'retired','Actor departed outside the visible area; no visible vehicle was relocated.');state.retired++;
+    record(state,actor,'retired',detail);state.retired++;
     state.ground=state.ground.filter(other=>other.id!==actor.id);this.registered.delete(actor.id);this.managedTrafficIds.delete(actor.id);this.visible.delete(actor.id);
   }
   synchronize(campaign:CampaignState):void {

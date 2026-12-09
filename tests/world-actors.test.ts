@@ -117,6 +117,25 @@ describe('actual Rapier civilian and fictional pursuit actors',()=>{
   f.physics.addBoxObstacle({x:1.8,y:4.98,z:f.route.sample(1992).z},{x:3,y:4.98,z:3});
   for(let i=0;i<240;i++)tick(f);expect(actor.vehicle.position.y-f.physics.state.position.y).toBeGreaterThan(5);expect(f.manager.nearbyPursuers).toBe(0);expect(f.campaign.pursuit.captureS).toBe(0);
  });
+ it('retires a falling civilian below collision without re-spawning its traffic proxy',async()=>{
+  const f=await setup();f.campaign.worldActors=createWorldActors(77);
+  const traffic=trySpawnTraffic(f.campaign.traffic,DEFAULT_TRAFFIC_LANES[0]!,2050,{playerProgressM:2000,routeLengthM:f.route.length,availableLengthM:f.route.length})!;
+  const actor=actorFixture(f.route,traffic.id,traffic.kind,2050);f.campaign.worldActors.ground.push(actor);tick(f);
+  const body=f.coordinator.getPhysicalActor(actor.id)!.body;
+  const position=body.translation();
+  body.setTranslation({...position,y:2},true);body.setLinvel({x:0,y:-2,z:0},true);tick(f);
+  expect(f.manager.scene.ground.has(actor.id)).toBe(true);
+  body.setTranslation({...position,y:-21},true);body.setLinvel({x:0,y:-20,z:0},true);tick(f);
+  expect(f.coordinator.getPhysicalActor(actor.id)).toBeUndefined();
+  expect(f.physics.getAgent(actor.id)).toBeUndefined();
+  expect(f.manager.replayVehicles().map(vehicle=>vehicle.id)).not.toContain(actor.id);
+  expect(f.campaign.worldActors!.ground).toHaveLength(0);
+  expect(f.campaign.worldActors!.history.at(-1)).toMatchObject({id:actor.id,kind:'retired'});
+  expect(f.campaign.traffic.agents.some(item=>item.id===actor.id)).toBe(false);
+  expect(f.campaign.traffic.retired).toBe(1);
+  for(let i=0;i<8;i++)tick(f);
+  expect(f.physics.agentCount).toBe(0);expect(f.campaign.traffic.retired).toBe(1);
+ });
  it('cleans registered bodies after an interrupted fixed tick and rejects a campaign swap without reset',async()=>{
   const f=await setup();f.campaign.worldActors=createWorldActors(77);f.campaign.worldActors.ground.push(actorFixture(f.route,'traffic-44','van',2050));
   f.manager.beforePhysics(f.campaign,f.context);f.coordinator.prepare(f.campaign.rivals,f.context);expect(f.physics.agentCount).toBe(1);

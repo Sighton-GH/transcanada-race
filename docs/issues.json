@@ -786,6 +786,24 @@
           "evidence": "evidence/recovery-20261207/fixed-step-wall-diagnostics.json"
         }
       ]
+    },
+    {
+      "id": "TCR-022",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Live replay recording stops the Cypress opening drive",
+      "requirements": ["G01", "G06", "G10", "G12", "G31"],
+      "candidateSha": "0c54751ba55c9501ef7609c448738a5a4e1721a6",
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-09T19:34:24.723Z",
+      "reproduction": "Run the uninterrupted keyboard free drive on the frozen 10.960 km opening build in SwiftShader Chromium. The original run drew traffic seed 22135026.",
+      "expected": "Live recording stores a valid scene without interrupting normal driving or altering race state.",
+      "actual": "At 1813.667 m, ReplayRecorder.record threw Invalid replay velocity and the game displayed a road-unavailable error. No clock stall or player impact was recorded.",
+      "rootCauseHypothesis": "Reproduced: a destroyed civilian remained in Rapier while falling into the void. Its world speed of 350.732 m/s exceeded the unchanged replay limit. The snapshot does not establish the cause of the initial crash.",
+      "nextAction": "Retire lost world actors below installed collision and verify the uninterrupted drive and near-end reload without relaxing replay validation.",
+      "evidence": ["evidence/recovery-20261207/cypress-opening-continuous-swift.json"],
+      "ownerWaiver": null,
+      "closureChecks": []
     }
   ]
 }

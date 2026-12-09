@@ -7,8 +7,14 @@
 1. For G01/G03/G12/G16/G22, use the 10.960 km opening on an isolated
    preview. The seeded browser drives crossed the old cutoff and bridge;
    the fresh [GTX drive](../evidence/recovery-20261207/cypress-opening-continuous.json)
-   paused at 0 m after warmup. Read `lastStall` and the fixed-step wall
-   times before retrying. Do not adjust the safety cutoff.
+   paused at 0 m after warmup. The [SwiftShader drive](../evidence/recovery-20261207/cypress-opening-continuous-swift.json)
+   reached km 1.814, then stopped on a replay error without a clock stall
+   (TCR-022). The repeat with the same traffic seed identified a
+   destroyed car falling below the terrain. The lifecycle fix retires
+   the lost body and its traffic record before replay or autosave.
+   Rerun the full drive with the captured traffic seed and check the
+   near-end reload.
+   Keep the safety cutoff and replay file validation unchanged.
 2. For G02/G03/G06/G19/G22/G24, use the [Calgary development package](../evidence/recovery-20261207/calgary-exposed-pilot.json)
    as the two-tile baseline. Rapier crossed km 101.923 in both directions;
    the browser only drove from the west end. The [structure-aware batch](../evidence/recovery-20261207/calgary-structure-guard.json)
