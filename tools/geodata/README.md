@@ -977,6 +977,30 @@ installed. This is a headless Rapier test with a render-resource stub,
 not browser acceptance. It does not stream during the campaign or add
 playable road to the default game.
 
+#### Compare the preview end with the bridge approach
+
+Generate `artifacts/temp/cypress-east-v1` and the bridge research `WINDOW`
+with the 10,960 m endpoint using the preceding steps. Compare the paved
+edges at canonical chainage 10,240 m:
+
+```bash
+PILOT=artifacts/temp/cypress-east-v1/preview/world/stream-pilot
+REPORT=artifacts/temp/cypress-bridge-join.json
+python3 tools/geodata/audit_cypress_bridge_join.py \
+  --preview-pilot "$PILOT" \
+  --preview-pilot-sha256 "$(sha256sum "$PILOT/manifest.json" | cut -d ' ' -f 1)" \
+  --road-window "$WINDOW" \
+  --road-window-sha256 "$(sha256sum "$WINDOW/manifest.json" | cut -d ' ' -f 1)" \
+  > "$REPORT"
+```
+
+The report checks the exported mesh edges, not just the centreline. It
+compares the original edges and then applies an approximate height-datum
+offset for diagnosis. Read the two `status` values; a successful command
+can still report `FAIL` at the 2 mm edge limit. Even `PASS` would not check
+the verge, terrain, or driveable coverage. The bridge's bootstrap starts at
+10,248 m; this check uses the research mesh that extends west of it.
+
 ### Audit all Calgary mesh windows
 
 Use the same offline build supplied to the single-window command. Run

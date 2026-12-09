@@ -77,9 +77,14 @@ loads and releases real collision surfaces in Rapier within a two-tile
 budget. It does not change browser startup. Before enabling live eviction
 in the campaign, keep collision pinned for physical rivals and traffic
 until they demote safely, including airborne or damaged actors. Add
-reverse and save/reload coverage with the same rule. On the geography
-side, measure the join from the 10,240 m Cypress preview to the bridge
-fixture before combining them.
+reverse and save/reload coverage with the same rule.
+
+The [10,240 m edge comparison](../tools/geodata/README.md#compare-the-preview-end-with-the-bridge-approach)
+finds a 0.123 m gap even after accounting for the legacy height datum.
+Generate a short approach in one datum with a shared pavement-surface
+convention and match both shoulders before joining the road. Check the
+new full-width mesh against terrain and drive it through Rapier. Keep the
+existing preview and its save namespace separate until the join passes.
 
 ## Streamed surfaces and Cypress acquisition
 

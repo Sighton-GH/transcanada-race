@@ -94,6 +94,7 @@
         "evidence/recovery-20261207/calgary-cypress-bridge-fixture.json",
         "evidence/recovery-20261207/calgary-cypress-bridge-east-terrain.json",
         "evidence/recovery-20261207/calgary-cypress-tile-handoff.json",
+        "evidence/recovery-20261207/cypress-to-bridge-road-edges.json",
         "evidence/recovery-20261207/calgary-road-repair-worklist.json",
         "evidence/recovery-20261207/next-bridge-and-canyon-sources.json",
         "evidence/recovery-20261207/cypress-east-join.json"
@@ -459,6 +460,7 @@
         "evidence/recovery-20261207/webgl-attribution-3f6e302.json",
         "evidence/recovery-20261207/cypress-preview-browser-d464c06.json",
         "evidence/recovery-20261207/cypress-brdf-trial-e078bbc.json",
+        "evidence/recovery-20261207/cypress-handoff-clean-browser.json",
         "evidence/recovery-20261207/cypress-east-join.json"
       ],
       "ownerWaiver": null,

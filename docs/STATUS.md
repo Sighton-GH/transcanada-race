@@ -99,6 +99,11 @@ seams and never keeps more than two tiles installed. With the third
 tile missing, the test stops before the seam and keeps the current
 collision installed. Browser driving and default coverage are unchanged.
 
+The [Cypress-to-bridge comparison](../evidence/recovery-20261207/cypress-to-bridge-road-edges.json)
+checks the exported pavement at 10,240 m. The maximum gap is 18.860 m
+as packaged and 0.123 m after the diagnostic datum conversion. Both
+exceed the 2 mm seam limit. The packages cannot be joined as-is.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

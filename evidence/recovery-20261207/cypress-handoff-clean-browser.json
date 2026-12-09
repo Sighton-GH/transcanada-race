@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["D20", "G01", "G12", "G16", "G17", "G18"],
+  "scope": "Default Chromium smoke on the exact clean three-tile handoff checkpoint; browser campaign uses fixed coverage",
+  "sourceSha": "67fdc4c3f51be4cda8e90a84f2e163da1cc43f93",
+  "worktreeCleanAtBuild": true,
+  "buildHash": "afdd81fc8c7e17092654382c3edd25a9381423d967d81ef11875ae13d35cb922",
+  "buildManifestSha256": "7f4b145576bb7be2634e1b0da9093f9fb023a5e705518c24e93bf8ba4a1a0fb0",
+  "verification": {
+    "npmVerify": "PASS",
+    "vitestPassed": 687,
+    "vitestSkipped": 1,
+    "staticBudgetFiles": 200,
+    "staticBudgetBytes": 35773141,
+    "verdict": "PRE-RELEASE",
+    "verifyLogSha256": "5283581f932b54c541508cd42f373ccc1e4c42290e34b7c49746ae5d035a6297"
+  },
+  "browser": {
+    "renderer": "Chromium SwiftShader",
+    "command": "Playwright Chromium project, tests/browser/game.spec.ts and tests/browser/race-grid.spec.ts, serial lock and isolated dist",
+    "passed": 2,
+    "failed": 2,
+    "passedCases": ["Paused rendering diagnostic", "Production bootstrap including TransCanada Race title and wordmark"],
+    "safetyPauseThresholdMilliseconds": 250,
+    "movingHandoff": "NOT RUN",
+    "gtx745": "NOT RUN",
+    "freeDrive": {
+      "status": "FAIL",
+      "progressMetres": 22.757297716780798,
+      "simulationSeconds": 3.1833333333333247,
+      "gapMilliseconds": 259,
+      "stallSource": "timer-presentation-age",
+      "traceSha256": "81e9f65efee0adc79f128118adbc769b49d97f996503c208949841600430d12a"
+    },
+    "race": {
+      "status": "FAIL",
+      "progressMetres": 4.094817907568006,
+      "simulationSeconds": 1.6166666666666634,
+      "gapMilliseconds": 266.60000000000036,
+      "stallSource": "raf-interval",
+      "traceSha256": "d1a4e9d320296c75f96ed4fb26b7eebf18002d9ccf108feb3c188244923b9ac3"
+    },
+    "browserLogSha256": "620f5ea30ad6301ce1eaf9d7ede7ee587da4b2347ae2aeb60c82a99eefa35fda",
+    "browserReportSha256": "c0df7d331bce2c253011fd7c02385e3344ae087811c68035ceb50ac7ff8322c6"
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/tcr-handoff-clean.vxvmUy6U",
+  "newContinuouslyPlayableMetres": 0
+}
