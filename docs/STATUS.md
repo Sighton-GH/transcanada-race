@@ -81,6 +81,12 @@ hot-mix asphalt in historical BC records. It rejects the nearby westbound
 record. The pavement edges, shoulder heights and the surface under the
 bridge remain unverified. No playable road was added.
 
+The [Cypress worklist rebuild](../evidence/recovery-20261207/cypress-inventory-worklist.json)
+now puts those 136 observations in the first tile's compiler output.
+All 110 geodata tests passed. The repeat reused all 234 worklists and
+matched byte for byte. A synthetic correction rebuilt only that tile.
+No blockers, pilot meshes or Calgary checkpoints changed.
+
 The [clean inventory and build-audit checkpoint](../evidence/recovery-20261207/cypress-inventory-4d5bffc.json)
 passed 678 implementation tests and 108 geodata tests. Both Chromium
 runs passed three of four cases. On the GTX 745, one case waited for

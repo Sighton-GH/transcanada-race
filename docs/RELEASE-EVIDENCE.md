@@ -32,6 +32,11 @@ byte-identical report on repeat. It needs no live service. Lane count and
 historical material are separate from missing road elevations and do not
 add generated or verified collision geometry.
 
+The [compiler worklist check](../evidence/recovery-20261207/cypress-inventory-worklist.json)
+preserves those observations as a separate field in the first tile.
+Two offline builds produced identical output, and the pilot matches the
+previous build byte for byte. No additional road is ready for play.
+
 The [clean `4d5bffc` checks](../evidence/recovery-20261207/cypress-inventory-4d5bffc.json)
 use an isolated output directory containing a space, which the release
 checker now inspects. The checker rejects the build because it is not a

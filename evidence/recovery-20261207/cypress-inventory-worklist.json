@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G24"],
+  "sourceSha": "7848dbc842f56021e3bfce1ccaf8328026718979",
+  "baseSha": "df65816354b8be3eeb2619a67f7b24927431e24a",
+  "compilerSha256": "47a236e779c08d4c242fa752829dc790ed7796f1eda2a7a917edf739f8325362",
+  "command": "python tools/geodata/compile_world.py --output \"$OUT\" --cache \"$CACHE\" --alberta-nrn \"$AB\" --bc-nrn \"$BC\" --terrain-plan",
+  "geodataTests": {"command": "python -m unittest discover -s tools/geodata -p 'test_*.py'", "passed": 110, "exitCode": 0, "logSha256": "147c10b9168c635927bbc7327e0edaffdfe8bdb68b931edbafce9ce925bbcfd8"},
+  "rebuild": {
+    "outputsByteIdentical": true,
+    "cachedWorklists": 234,
+    "cachedMunicipalCollections": 21,
+    "nationalManifestSha256": "2de270d890909715a3e0222587e1c2d6d0a8e64dca45f7c5d36baad5670e693e",
+    "firstReleaseManifestSha256": "90e5240ff0bd2d25d01cb59876361d169039dcafd77aed5f30715034221b3c34",
+    "pilotManifestSha256": "0857dc07cc4b7c0a580e40f75c3c13e94a8b5b01c1b460c0243a34de2f5a9592"
+  },
+  "comparison": {
+    "baselineGeodataEvidence": "calgary-structure-overlaps.json",
+    "changedWorklists": ["canada-0000"],
+    "cypressWorklistSha256": "2ec2ef562c2da1abe9f34b98882d861630c2ba40ff2d0fa015847171cfa840f7",
+    "cypressStations": 136,
+    "blockersUnchanged": true,
+    "pilotAssetsByteIdentical": true,
+    "calgaryApproachTopologyTerrainPlanAndCheckpointsUnchanged": true
+  },
+  "syntheticCacheCheck": {"description": "Change one station in memory, then call the same compiler on a warm cache. No input file or certified road was changed.", "cachedWorklists": 233, "changedWorklists": ["canada-0000"]},
+  "remainingSource": {
+    "municipalPavementLayer": "https://mapping.westvancouver.ca/server/rest/services/Basemap_LightGrey_UTM/MapServer/51",
+    "municipalLidarCatalogue": "https://mapping.westvancouver.ca/OD/dbo_OPENDATA_FILES_view.php?editid1=9",
+    "access": "Both direct requests returned HTTP 403. The pavement layer has no Z coordinate; the bare-earth LiDAR catalogue lists CGVD28 but lower-road coverage is untested. No data from these sources was used.",
+    "needed": "Redistributable surveyed sections or ground-level measurements of the eastbound pavement and shoulders under Cypress Bowl Road, with vertical datum, bridge clearance and control metadata."
+  },
+  "newPlayableMetres": 0
+}
