@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G06", "G19", "G22"],
+  "scope": "Three-tile headless development handoff; no browser or campaign coverage change",
+  "sourceBaseSha": "ca3336c2e769e616bae414a6774c15dad7603b57",
+  "worktreeCleanAtTest": false,
+  "checkedInputSha256": {
+    "src/app/world-streaming-pilot.ts": "1b8c26e8e9e4536820ec43da5a6a570ddc1a18e0a9754916ed3f6ce09225455d",
+    "tools/geodata/compile_world.py": "b8e63d6573813a25edb34998399b1f55839434a4085364d3ed6f6933479d02fb",
+    "tools/geodata/compile_calgary_bridge_fixture.py": "0e2b89004894d41d0a4ea54937fd07691b3277689f54298b2d912abe23945ead",
+    "tests/cypress-tile-handoff.test.ts": "57ff8115c1ba163e071194c5b0e4f7c2dff4b6ac86985913745c395473b4dc65"
+  },
+  "reproduction": "Follow Test loading a third tile while driving in tools/geodata/README.md.",
+  "roadWindowSha256": "71e83acf126674d7e956b105f6f6a488a89c151c2a4540cbe457196f1b583556",
+  "fixtureManifestSha256": "b8ac97bbfd7d4b9aabdcccf5138e558647b37c0add23292835cfed4bec0fa284",
+  "pilotManifestSha256": "ace85509711d020dbfd1f2c47b713682383ad8d8782e33bf3add99a4ec4ead8e",
+  "canonicalIntervalMetres": [10248, 10960],
+  "canonicalSeamsMetres": [10320, 10800.087028379352],
+  "compressedTileBytes": 198143,
+  "repeatByteIdentical": true,
+  "previousTwoTileRuntimeAssetsByteIdentical": true,
+  "maximumInstalledTiles": 2,
+  "headlessDrive": {
+    "status": "PASS",
+    "fromMetres": 10260,
+    "toMetres": 10948.070758888567,
+    "steps": 7029,
+    "minimumWheelsAtCheckedSeams": 4,
+    "seamTicks": 322,
+    "rebasePositionDriftMetres": 9.5367431640625e-7,
+    "installedTileSequence": [[0], [0, 1], [1], [1, 2], [2]]
+  },
+  "missingThirdTile": {
+    "status": "PASS",
+    "responseStatus": 404,
+    "stoppedAtCanonicalMetres": 10720.492925342246,
+    "steps": 4732,
+    "installedTileSequence": [[0], [0, 1], [1]],
+    "observed": "The test driver did not step physics without required coverage. The failed load left tile 2 and the vehicle pose unchanged."
+  },
+  "verification": {
+    "headlessLog": "cypress-tile-handoff.log",
+    "headlessLogSha256": "28b9df3c16ea76e8526c29b44150a99a96134d555a17830b2b50416448e457e3",
+    "firstHeadlessAttemptLog": "cypress-tile-handoff-first-attempt.log",
+    "firstHeadlessAttemptLogSha256": "897e096aadb4eacad6d55faa0d1b1e709d14aa42100fa9ee885ed80667deffc7",
+    "publishedLogNormalization": "Removed the trailing blank line; raw logs remain in the local artifact directory.",
+    "firstHeadlessAttempt": "FAIL: a bit-exact pose assertion rejected sub-micrometre Rapier rounding. The final check uses the existing Cypress test's 1 mm tolerance.",
+    "firstGeodataAttempt": "BLOCKED: laspy not on Python import path; log retained in the local artifact directory.",
+    "firstGeodataAttemptLogSha256": "f2e96908d513e8639c312c77470db9142b402bb454186dd16ea88480065d63f0",
+    "geodataTestsPassed": 131,
+    "geodataLogSha256": "7f760b2fa7f81ddbea33871b5ff54d7468a4141c144cb592d9c5d982a035754d",
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "browser": "NOT RUN"
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/tcr-handoff.KYIeEOby",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

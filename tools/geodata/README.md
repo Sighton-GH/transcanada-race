@@ -949,6 +949,34 @@ sharing their vertices. It rejects a missing or mismatched patch rather
 than stretching terrain across the gap. The larger fixture is for the
 headless test; keep the original 168 m fixture for `--bridge` in Chromium.
 
+#### Test loading a third tile while driving
+
+Reuse `BUILD`, `WINDOW` and `CACHE` from the 10,960 m fixture. With Node 24
+and the pinned Python dependencies, run from the repository root:
+
+```bash
+HANDOFF=artifacts/temp/cypress-bridge-handoff
+python3 tools/geodata/compile_calgary_bridge_fixture.py \
+  --calgary-build "$BUILD" --road-window "$WINDOW" \
+  --road-window-sha256 "$(sha256sum "$WINDOW/manifest.json" | cut -d ' ' -f 1)" \
+  --cache "$CACHE" --end-m 10960 --handoff-seam-m 10800.087028379352 \
+  --output "$HANDOFF"
+TCR_CALGARY_HANDOFF_FIXTURE="$HANDOFF" \
+  npm test -- --silent=false tests/cypress-tile-handoff.test.ts
+```
+
+Look for three tile descriptors under `fixture-bridge-handoff/world/`.
+The extra split uses an existing mesh vertex; it does not change the
+alignment, grade or cuts. To check determinism, repeat with a new
+`HANDOFF` directory and the same cache, then compare both output trees.
+
+The two tests should pass: the first crosses both seams after loading and
+releasing tiles with at most two installed at once. The second returns
+404 for tile 3 and stops before the uncovered road, with tile 2 still
+installed. This is a headless Rapier test with a render-resource stub,
+not browser acceptance. It does not stream during the campaign or add
+playable road to the default game.
+
 ### Audit all Calgary mesh windows
 
 Use the same offline build supplied to the single-window command. Run

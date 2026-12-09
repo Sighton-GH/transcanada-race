@@ -159,6 +159,11 @@ The longer fixture requires a cut deeper than 1.5 m near 10,986 m
 and is blocked. The second mapped bridge and browser drives remain
 unverified.
 
+The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
+proves headless tile turnover on the same road, not a new stretch of
+coverage. Live campaign demand must also keep collision under physical
+rivals and traffic; the browser pilot still uses fixed coverage.
+
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer
 agrees with the estimated exposed deck. The [headless bridge drive](../evidence/recovery-20261207/calgary-cypress-bridge-drive.json)

@@ -92,6 +92,13 @@ to canonical chainage 10,948 m. The original bridge package is unchanged.
 The 11,130 m candidate fails the full-width cut limit at the verge near
 10,986 m. Neither result adds browser-verified or playable coverage.
 
+The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
+uses the same 712 m and adds a tile boundary at 10,800.087 m. The
+headless drive crosses both seams with four wheels grounded at the
+seams and never keeps more than two tiles installed. With the third
+tile missing, the test stops before the seam and keeps the current
+collision installed. Browser driving and default coverage are unchanged.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

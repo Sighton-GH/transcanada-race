@@ -1,0 +1,49 @@
+npm notice run transcanada-race@0.1.0 test
+npm notice run vitest run --silent=false tests/cypress-tile-handoff.test.ts tests/cypress-reconstruction.test.ts tests/world-national-streaming.test.ts
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+stdout | tests/cypress-reconstruction.test.ts > G03/G22 installs and traverses reconstructed Cypress tiles (fixture-bridge)
+{"scenario":"fixture-bridge","steps":1553,"from":10260,"to":10404.066113982673,"simulatedSeconds":12.941666666666666,"tileSeamM":10320,"minWheels":4,"shifted":true}
+{"bridgeTicks":378,"minimumBridgeGapM":0.14980130949373338}
+
+ ❯ tests/cypress-tile-handoff.test.ts (2 tests | 2 failed) 782ms
+   × G03/G06/G22 bounds Cypress collision handoff (missing third tile: false) 602ms
+   × G03/G06/G22 bounds Cypress collision handoff (missing third tile: true) 178ms
+stdout | tests/cypress-reconstruction.test.ts > G03/G22 installs and traverses reconstructed Cypress tiles (fixture-bridge-east)
+{"scenario":"fixture-bridge-east","steps":7029,"from":10260,"to":10948.070758888567,"simulatedSeconds":58.574999999999996,"tileSeamM":10320,"minWheels":4,"shifted":true}
+{"bridgeTicks":378,"minimumBridgeGapM":0.14980118335313763}
+{"minimumEastWheels":4}
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/cypress-tile-handoff.test.ts > G03/G06/G22 bounds Cypress collision handoff (missing third tile: false)
+ FAIL  tests/cypress-tile-handoff.test.ts > G03/G06/G22 bounds Cypress collision handoff (missing third tile: true)
+AssertionError: expected { x: 71.53614807128906, …(2) } to deeply equal { x: 71.53614807128906, …(2) }
+
+- Expected
++ Received
+
+  {
+    "x": 71.53614807128906,
+    "y": -1.6824510097503662,
+-   "z": 8.251526832580566,
++   "z": 8.25152587890625,
+  }
+
+ ❯ tests/cypress-tile-handoff.test.ts:94:34
+     92|         const pose = {...vehicle.position};
+     93|         physics.rebase({x: 32, y: 0, z: -32});
+     94|         expect(vehicle.position).toEqual(pose);
+       |                                  ^
+     95|         shifted = true;
+     96|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 37 passed | 2 skipped (41)
+   Start at  21:30:59
+   Duration  1.81s (tests 86%, import 7%, transform 6%, worker 1%)

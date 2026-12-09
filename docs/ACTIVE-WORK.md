@@ -72,9 +72,14 @@ to find exposed sections after Cypress. The extended headless fixture
 loads two terrain patches and reaches 10,948 m. The 11,130 m candidate
 fails at a verge near 10,986 m; review the shoulder and grade without
 increasing the cut limit. The next mapped bridge starts at 11,175.969 m.
-The coordinator now has a regression
-for late cancellation and post-rebase demand. The two-tile pilot still
-needs live demand, lease turnover and geographic rebasing in the game.
+The [three-tile handoff test](../tools/geodata/README.md#test-loading-a-third-tile-while-driving)
+loads and releases real collision surfaces in Rapier within a two-tile
+budget. It does not change browser startup. Before enabling live eviction
+in the campaign, keep collision pinned for physical rivals and traffic
+until they demote safely, including airborne or damaged actors. Add
+reverse and save/reload coverage with the same rule. On the geography
+side, measure the join from the 10,240 m Cypress preview to the bridge
+fixture before combining them.
 
 ## Streamed surfaces and Cypress acquisition
 

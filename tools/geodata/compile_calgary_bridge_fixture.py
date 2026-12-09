@@ -1,4 +1,4 @@
-"""Package the first Cypress east bridge for the opt-in two-tile browser loader."""
+"""Package the first Cypress east bridge and an optional headless handoff fixture."""
 
 import argparse
 import json
@@ -77,9 +77,10 @@ def native_ground_grid(patches, origin):
     return grid, seam_gap
 
 
-def fixture_geometry(window, tiles, patches, origin, tile_origins, deck):
+def fixture_geometry(window, tiles, patches, origin, tile_origins, deck, *, handoff_seam=None):
     stations = np.array([p["chainageMetres"] for p in window["terrainComparison"]["samples"][::3]])
     split, = np.flatnonzero(stations == SEAM)
+    extra_rows = [] if handoff_seam is None else [int(np.flatnonzero(stations == handoff_seam).item())]
     require(np.all(np.diff(stations) > 0) and stations[0] == SUPPORT and stations[-1] == window["endChainageMetres"]
             and all(bound in stations for bound in deck), "Missing exact road or structure boundaries")
     road_rows = []
@@ -116,24 +117,30 @@ def fixture_geometry(window, tiles, patches, origin, tile_origins, deck):
     ], fixed_vertices=boundary)
     report["maximumNativeTerrainSeamGapMetres"] = native_seam_gap
 
-    # Split by whole triangles. The same common-frame vertices bound both terrain tiles.
+    # Assign whole triangles from the common repaired grid, once each.
     centres = road.mean(axis=1)
-    tangent = (centres[split + 1] - centres[split - 1])[[0, 2]]
-    east = (positions[faces].mean(axis=1)[:, (0, 2)] - centres[split, [0, 2]]) @ tangent >= 0
+    face_centres = positions[faces].mean(axis=1)[:, (0, 2)]
+    tile_rows = [0, split, *extra_rows, len(stations) - 1]
+    face_tiles = np.zeros(len(faces), dtype=int)
+    for i, boundary_row in enumerate(tile_rows[1:-1]):
+        tangent = (centres[boundary_row + 1] - centres[boundary_row - 1])[[0, 2]]
+        after = (face_centres - centres[boundary_row, [0, 2]]) @ tangent >= 0
+        require(not np.any(after & (face_tiles != i)), "Bridge terrain partition planes cross within the mesh")
+        face_tiles[after] += 1
 
     def layer(kind, p, indices, uv, to):
         return {"kind": kind, "positions": transform(origin, to, p).ravel().tolist(),
                 "indices": indices.ravel().tolist(), "uvs": uv.ravel().tolist()}
 
     meshes = []
-    for tile_origin, start, end, after in zip(tile_origins, [0, split], [split, len(stations) - 1], [False, True], strict=True):
+    for i, (tile_origin, start, end) in enumerate(zip(tile_origins, tile_rows[:-1], tile_rows[1:], strict=True)):
         select = slice(start, end + 1)
         road_tile, shoulder_tile = (layer[select].reshape(-1, 3) for layer in (road, shoulder))
         road_indices = regular_triangles(end - start + 1, 2)
         road_uv = np.column_stack((np.tile([0, 1], end - start + 1)
                                    * np.linalg.norm((road[select, 1] - road[select, 0])[:, (0, 2)], axis=1).repeat(2) / 3,
                                    ((stations[select] - START) / 3).repeat(2)))
-        selected = faces[east == after]
+        selected = faces[face_tiles == i]
         require(len(selected) > 0, "Missing terrain on one side of fixture seam")
         ids, remap = np.unique(selected.ravel(), return_inverse=True)
         p = positions[ids]
@@ -145,7 +152,7 @@ def fixture_geometry(window, tiles, patches, origin, tile_origins, deck):
     return meshes, cropped.reshape(-1, 3).ravel().tolist(), cropped.shape[:2], report
 
 
-def compile_fixture(build, window_dir, window_hash, output, cache, *, end=END):
+def compile_fixture(build, window_dir, window_hash, output, cache, *, end=END, handoff_seam=None):
     build, window_dir, output, cache = map(require_offline, (build, window_dir, output, cache))
     require(output.parent.is_dir() and not output.exists() and all(
         output != p and output not in p.parents and p not in output.parents for p in (build, window_dir, cache)),
@@ -181,6 +188,10 @@ def compile_fixture(build, window_dir, window_hash, output, cache, *, end=END):
     route_points = road_support(rows, sections, SUPPORT, end)
     axis = [p["chainage"] for p in route_points]
     stations = {p["chainageMetres"] for p in window["terrainComparison"]["samples"]}
+    if handoff_seam is not None:
+        require(finite(handoff_seam) and SEAM < handoff_seam < end and handoff_seam in stations,
+                "The handoff seam must be an existing road station after the bridge split")
+        fixture_id = "cypress-lidar-bridge-handoff-fixture-v1"
     require(all(s in stations for s in axis if SUPPORT < s < end), "Road profile is missing a source knot")
     clipped = []
     for s in sorted({START, *stations}):
@@ -190,7 +201,9 @@ def compile_fixture(build, window_dir, window_hash, output, cache, *, end=END):
     geo = lambda p: {key: p[key] for key in ("lat", "lon", "height")}
     origin = geo(point_at(clipped, axis, 0))
     seam = SEAM - START
-    tile_origins = [geo(point_at(clipped, axis, s)) for s in (seam / 2, (seam + end - START) / 2)]
+    additional_seams = () if handoff_seam is None else (handoff_seam - START,)
+    tile_boundaries = [0, seam, *additional_seams, end - START]
+    tile_origins = [geo(point_at(clipped, axis, (a + b) / 2)) for a, b in zip(tile_boundaries, tile_boundaries[1:])]
     route = dict(schemaVersion=1, id=fixture_id, title="Cypress east bridge - isolated development fixture",
                  fullRouteComplete=False, origin=origin, elevationStatus="LiDAR-guided estimated deck and approaches",
                  sourceIds=list(dict.fromkeys([*(p["sourceId"] for p in clipped), fit["observationSourceId"]])),
@@ -208,10 +221,10 @@ def compile_fixture(build, window_dir, window_hash, output, cache, *, end=END):
                            (Path(__file__).name, "fit_approach_ground.py", "compile_world.py", "compile_calgary_road_window.py",
                             "audit_terrain_patches.py", "compile_cypress_preview.py", "requirements.txt")]))
     cache.mkdir(parents=True, exist_ok=True)
-    geometry, hit = cached(cache, [compiler, window_hash], lambda: encode(
-        fixture_geometry(window, tiles, patches, origin, tile_origins, deck)))
+    geometry, hit = cached(cache, [compiler, window_hash, handoff_seam], lambda: encode(
+        fixture_geometry(window, tiles, patches, origin, tile_origins, deck, handoff_seam=handoff_seam)))
     meshes, positions, (nrows, columns), report = json.loads(geometry)
-    world = output / "fixture-bridge/world"
+    world = output / ("fixture-bridge" if handoff_seam is None else "fixture-bridge-handoff") / "world"
     pilot = world / "stream-pilot"
     pilot.mkdir(parents=True)
 
@@ -243,13 +256,15 @@ def compile_fixture(build, window_dir, window_hash, output, cache, *, end=END):
     write_pilot_artifacts(source, source_desc, checked_tile(source_desc), pilot, cache, compiler, manifest, road_reference,
                           route_file, terrain_file, fit["windowManifestSha256"], seam_m=seam, chainage_offset=START,
                           mesh_arrays=meshes, ellipsoidal_road=True, estimates=limitations,
-                          height_datum="CGVD2013 source estimates converted to WGS84 ellipsoidal metres")
+                          height_datum="CGVD2013 source estimates converted to WGS84 ellipsoidal metres",
+                          additional_seams=additional_seams)
     audit = {**FLAGS, "kind": "offline-calgary-cypress-bridge-browser-fixture", "sourceWindowSha256": window_hash,
              "nativeTerrainPatches": window["terrainInputs"], "compilerSha256": compiler,
              "canonicalIntervalMetres": [START, end], "supportStartMetres": SUPPORT, "bridgeMetres": deck,
              "seamMetres": SEAM, "reconstruction": report, "requiredSeparationMetres": GROUND_MARGIN_M,
              "pilotManifestSha256": sha((pilot / "manifest.json").read_bytes()),
              "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0}
+    if handoff_seam is not None: audit["handoffSeamMetres"] = handoff_seam
     raw = encode(audit)
     atomic_write(output / "manifest.json", raw)
     return {"manifestSha256": sha(raw), "meshCacheHit": hit}
@@ -261,6 +276,7 @@ if __name__ == "__main__":
         parser.add_argument(f"--{arg}", type=Path, required=True)
     parser.add_argument("--road-window-sha256", required=True)
     parser.add_argument("--end-m", type=float, default=END, help="Canonical end matching the road window (default: 10416)")
+    parser.add_argument("--handoff-seam-m", type=float, help="Optional extra split at an existing canonical road station")
     args = parser.parse_args()
     print(json.dumps(compile_fixture(args.calgary_build, args.road_window, args.road_window_sha256,
-                                     args.output, args.cache, end=args.end_m)))
+                                     args.output, args.cache, end=args.end_m, handoff_seam=args.handoff_seam_m)))

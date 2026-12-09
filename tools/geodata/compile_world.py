@@ -352,9 +352,9 @@ def mix(a, b, fraction):
     return a + (b - a) * fraction
 
 
-def pilot_samples(route, national_tile, seam_m=PILOT_SEAM_M, chainage_offset=0, *, ellipsoidal_road=False):
+def pilot_samples(route, national_tile, seam_m=PILOT_SEAM_M, chainage_offset=0, *, ellipsoidal_road=False, additional_seams=()):
     points = route["points"]
-    stations = sorted({p["chainage"] for p in points} | {seam_m})
+    stations = sorted({p["chainage"] for p in points} | {seam_m, *additional_seams})
     axis = [p["chainage"] for p in points]
     ground = national_tile["samples"]
     ground_axis = [p[2] for p in ground]
@@ -410,9 +410,13 @@ def write_pilot_artifacts(manifest, source_desc, source, folder, cache, compiler
                           world, route, route_file, terrain_file, road_observation_sha256, *,
                           seam_m=PILOT_SEAM_M, chainage_offset=0, estimates=None,
                           height_datum="HRDEM road reconstruction with estimated geoid conversion; not a survey",
-                          mesh_arrays=None, ellipsoidal_road=False):
+                          mesh_arrays=None, ellipsoidal_road=False, additional_seams=()):
     length = route["points"][-1]["chainage"]
     require(length == world["totalLength"] and world["route"]["startChainage"] == 0, "Invalid pilot route span")
+    seams = (seam_m, *additional_seams)
+    require(0 < seams[0] and seams[-1] < length and all(a < b for a, b in zip(seams, seams[1:])),
+            "Pilot seams must be strictly ordered inside the route")
+    require(not additional_seams or mesh_arrays is not None, "Additional pilot seams require pre-split meshes")
     hit = False
     if mesh_arrays is None:
         inputs = [compiler_hash, world["route"]["sha256"], world["terrain"]["sha256"], seam_m]
@@ -420,12 +424,15 @@ def write_pilot_artifacts(manifest, source_desc, source, folder, cache, compiler
             ["node", str(Path(__file__).with_name("compile_preview_mesh.mjs")), str(route_file), str(terrain_file),
              str(seam_m)], cwd=ROOT))
         mesh_arrays = json.loads(geometry)
-    rows = pilot_samples(route, source, seam_m, chainage_offset, ellipsoidal_road=ellipsoidal_road)
-    split = next(i for i, p in enumerate(rows) if p[2] == seam_m)
+    rows = pilot_samples(route, source, seam_m, chainage_offset, ellipsoidal_road=ellipsoidal_road,
+                         additional_seams=additional_seams)
+    row_indices = {p[2]: i for i, p in enumerate(rows)}
+    edges = [0, *(row_indices[s] for s in seams), len(rows) - 1]
+    sample_groups = (rows[a:b + 1] for a, b in zip(edges, edges[1:]))
     common = dict(schemaVersion=1, pilotMeshSchema=2, fullRouteComplete=False, productionReady=False,
                   candidateContentSha256=manifest["candidateContentSha256"], maximumGeometrySpacingMetres=12)
     descriptors = []
-    for i, (samples, mesh_tile) in enumerate(zip((rows[:split + 1], rows[split:]), mesh_arrays, strict=True)):
+    for i, (samples, mesh_tile) in enumerate(zip(sample_groups, mesh_arrays, strict=True)):
         start, end = samples[0][2], samples[-1][2]
         sections = pilot_sections(source, start, end, chainage_offset)
         origin, meshes = mesh_tile["origin"], mesh_tile["surfaces"]

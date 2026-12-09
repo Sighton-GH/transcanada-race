@@ -1,0 +1,16 @@
+npm notice run transcanada-race@0.1.0 test
+npm notice run vitest run --silent=false tests/cypress-tile-handoff.test.ts
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+stdout | tests/cypress-tile-handoff.test.ts > G03/G06/G22 bounds Cypress collision handoff (missing third tile: false)
+{"missingThird":false,"blocked":false,"transitions":[{"chainage":12,"ids":["horseshoe-pilot-00"]},{"chainage":15.139450125598364,"ids":["horseshoe-pilot-00","horseshoe-pilot-01"]},{"chainage":104.01179758581833,"ids":["horseshoe-pilot-01"]},{"chainage":472.4929253422462,"ids":["horseshoe-pilot-01","horseshoe-pilot-02"]},{"chainage":584.1728310218731,"ids":["horseshoe-pilot-02"]}],"station":700.0707588885671,"steps":7029,"simulatedSeconds":58.574999999999996,"minimumWheels":4,"seamTicks":322,"shifted":true,"rebaseDriftM":9.5367431640625e-7}
+
+stdout | tests/cypress-tile-handoff.test.ts > G03/G06/G22 bounds Cypress collision handoff (missing third tile: true)
+{"missingThird":true,"blocked":true,"transitions":[{"chainage":12,"ids":["horseshoe-pilot-00"]},{"chainage":15.139450125598364,"ids":["horseshoe-pilot-00","horseshoe-pilot-01"]},{"chainage":104.01179758581833,"ids":["horseshoe-pilot-01"]}],"station":472.4929253422462,"steps":4732,"simulatedSeconds":39.43333333333333,"minimumWheels":4,"seamTicks":161,"shifted":true,"rebaseDriftM":9.5367431640625e-7}
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  21:33:24
+   Duration  1.99s (tests 88%, transform 7%, import 4%)
