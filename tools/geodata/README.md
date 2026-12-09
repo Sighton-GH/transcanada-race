@@ -1294,9 +1294,51 @@ instead stop the command. No terrain changes or game assets are written.
 
 For the pinned inputs, the first two sections exceed the cut limit.
 The last needs only about 0.70 m of cut, but its pavement sits up to
-2.66 m above native ground. See the
+2.66 m above the 30 m terrain model. See the
 [recorded run](../../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
 for the input hashes and exact intervals.
+
+#### Compare 30 m ground with a 1 m crop
+
+Use the same Calgary build, the pinned CGG2013a geoid used to build its
+grades, and network access to CanElevation for the crop step. Replace
+`YOUR_CALGARY_BUILD` and `YOUR_GEOID_TIF` with those local paths.
+This example checks two 60 m windows east of the second bridge.
+It compiles each road once and compares that same mesh against both
+ground models, without modifying either model.
+
+```bash
+CALGARY=YOUR_CALGARY_BUILD
+GEOID=YOUR_GEOID_TIF
+mkdir -p artifacts/temp
+OUT=$(mktemp -d artifacts/temp/calgary-ground-comparison.XXXXXXXX)
+for SITE in cut gap; do
+  case "$SITE" in
+    cut) WINDOW=(11880 11910 11940); PIXELS=(17527 23037 17635 23120) ;;
+    gap) WINDOW=(12760 12790 12820); PIXELS=(18055 23720 18145 23826) ;;
+  esac
+  python3 tools/geodata/compile_calgary_road_window.py \
+    --calgary-build "$CALGARY" --cache "$OUT/cache" \
+    --window "${WINDOW[@]}" --output "$OUT/$SITE-mesh" || break
+  python3 tools/geodata/acquire_hrdem_ground_crop.py \
+    --pixels "${PIXELS[@]}" --output "$OUT/$SITE-ground" || break
+  ROAD_SHA=$(sha256sum "$OUT/$SITE-mesh/manifest.json" | cut -d ' ' -f 1)
+  GROUND_SHA=$(sha256sum "$OUT/$SITE-ground/manifest.json" | cut -d ' ' -f 1)
+  python3 tools/geodata/compare_calgary_ground.py \
+    --calgary-build "$CALGARY" --window "$OUT/$SITE-mesh" --window-sha256 "$ROAD_SHA" \
+    --crop "$OUT/$SITE-ground" --crop-sha256 "$GROUND_SHA" --geoid "$GEOID" \
+    > "$OUT/$SITE.json" || break
+done
+```
+
+Check for two nonempty JSON reports, `cut.json` and `gap.json`.
+Read `mrdem30m` and `hrdem1m` side by side. The 1 m crop must cover
+the full road and verge, with no required cut at its outer boundary.
+The comparison accepts at most 65,536 pixels per crop. Use the
+original manifest hashes when restoring saved input directories.
+The [recorded comparison](../../evidence/recovery-20261207/cypress-east-1m-ground-comparison.json)
+gives the pinned hashes, expected findings and exact peak locations.
+A cut verdict is not pavement, support or collision verification.
 
 #### Refit and audit the approach to the second Cypress east bridge
 

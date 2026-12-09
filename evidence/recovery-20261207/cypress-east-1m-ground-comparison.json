@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "scope": "Two 60 m exposed-road windows east of the second Cypress bridge; both ground models compared to identical estimated pavement and verge.",
+  "sourceBaseSha": "d2d9464d90f4db26d3675029a904fb9c1d32cafb",
+  "baseline": "evidence/recovery-20261207/cypress-east-section-ground-audit.json",
+  "reproduction": "Compare 30 m ground with a 1 m crop in tools/geodata/README.md. Verify the manifest hashes and compare each repeated report byte for byte.",
+  "terrain": {
+    "mrdemManifestSha256": "fe5b549b196c52059fa45be70dde982519bbf2a58482953d7a99dd8bab04f2e2",
+    "hrdemUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+    "hrdemETag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+    "rasterCRS": "EPSG:3979",
+    "heightDatum": "CGVD2013 orthometric metres",
+    "geoidSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "attribution": "Natural Resources Canada, CanElevation MRDEM and HRDEM. Contains information licensed under the Open Government Licence - Canada."
+  },
+  "windows": [
+    {
+      "intervalMetres": [11880, 11940],
+      "roadWindowManifestSha256": "be6787a9806cef2ad8799d7a7c2aa3b1d99203d3fdcaf64c5c91b1822f85e8de",
+      "cropPixelBoundsRowColEndExclusive": [17527, 23037, 17635, 23120],
+      "cropManifestSha256": "f6e993ea3f2e8a0674b0aee01f50d2b294dbda9a167858204435264c0eb97c11",
+      "pixelArraySha256": "ff6fefa03c1e5247cb233bb5e08cb2a390f04967edffa84d66d8430d709c30db",
+      "mrdem30m": {
+        "cutCheck": "FAIL",
+        "requiredCutMetres": 1.8015863718388092,
+        "maximumPavementAboveGroundMetres": 0.7981773137476145
+      },
+      "hrdem1m": {
+        "cutCheck": "FAIL",
+        "requiredCutMetres": 2.4390035931349905,
+        "cutPeakIntervalMetres": [11890.254636323458, 11898.171065659095],
+        "maximumGroundAbovePavementMetres": 2.1532304846399803,
+        "maximumPavementAboveGroundMetres": 1.208518715655364
+      },
+      "reportSha256": "b90e593d4b76627dbbfeec3cedff37cecc2badcefa11d1f0c65eb09c9ad8bba5"
+    },
+    {
+      "intervalMetres": [12760, 12820],
+      "roadWindowManifestSha256": "ff97b522b59ec0d5ab91fb5bc0a68bb507274e3c8db4093d2c8af42c87ba9c63",
+      "cropPixelBoundsRowColEndExclusive": [18055, 23720, 18145, 23826],
+      "cropManifestSha256": "660d622ce6c3ca9bd4f91b4eb22b7da535a64615ed4f10cd0da634336599728e",
+      "pixelArraySha256": "2c4a312205b34b28c9809901ddc83ff1ac123b27155d76fb244724a40e007d1a",
+      "mrdem30m": {
+        "cutCheck": "PASS",
+        "requiredCutMetres": 0,
+        "maximumPavementAboveGroundMetres": 2.6570275716501346
+      },
+      "hrdem1m": {
+        "cutCheck": "PASS",
+        "requiredCutMetres": 0.7967523225608976,
+        "cutPeakIntervalMetres": [12760, 12761.230752475702],
+        "maximumPavementAboveGroundMetres": 0.0840672121862529,
+        "gapPeakIntervalMetres": [12806.876673874298, 12813.43833693715]
+      },
+      "reportSha256": "dfd4ab71f328ccfb08791535e0ddb91af6bee488086dc45a1856deaed2f10594"
+    }
+  ],
+  "verification": {
+    "reportsByteIdenticalOnRepeat": true,
+    "badCropChecksumRejected": true,
+    "validWrongCropRejectedForMissingCoverage": true,
+    "geodataTestsPassed": 153,
+    "geodataLogSha256": "e3836e7a5963b114a6514e5ca4a19c324f333c920abc241eecc1960b19c3b452",
+    "requirementsStatus": "PASS / PRE-RELEASE",
+    "requirementsLogSha256": "673a2519a0061b0112efa624cbe9936fe87923cd9af3c6752c6cb77bef8744f8",
+    "runtimeCoverageOrCollisionTested": false
+  },
+  "limitations": "The DEMs differ in processing and source, not just resolution. The findings apply only to each sampled 60 m interval. A cut pass remains a simulated clearance check. No pavement or support was measured.",
+  "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j/resolution-verify.JtVBOGdl",
+  "productionReady": false,
+  "structuralSupportVerified": false,
+  "newContinuouslyPlayableMetres": 0
+}

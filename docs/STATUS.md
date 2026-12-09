@@ -196,6 +196,13 @@ needs a 0.701 m cut but has pavement up to 2.657 m above native
 terrain. Neither the pavement nor its support has been verified;
 the compiler emitted no new runtime road.
 
+The [1 m ground comparison](../evidence/recovery-20261207/cypress-east-1m-ground-comparison.json)
+checks two 60 m windows on that same alignment. It increases the required
+cut at km 11.89 to 2.439 m. In the second window the pavement gap falls
+from 2.657 m to 0.084 m, and the finer ground needs a 0.797 m cut. Both
+results are still offline; no surveyed pavement or new playable road
+is established.
+
 The [startup-only probe](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 reproduced the GTX timeout once on the same bridge build. A second
 native launch and two launches with the shader extension hidden

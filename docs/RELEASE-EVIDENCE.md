@@ -84,6 +84,12 @@ reports for the km 11.300–12.820 window. The terrain cut check failed
 and support remains unverified. No collision package or browser
 test used this window.
 
+The [targeted 1 m comparison](../evidence/recovery-20261207/cypress-east-1m-ground-comparison.json)
+reproduced both reports byte for byte and rejected a wrong checksum and
+a correctly hashed crop that did not cover the road. The first cut
+still fails, and the second window's cut passes without proving
+support. No runtime geometry or browser acceptance changed.
+
 The [shader startup comparison](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 used the same browser build and unchanged menu and fence requirements.
 On GTX 745 one of two native launches and both extension-hidden

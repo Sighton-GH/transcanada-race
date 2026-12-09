@@ -138,13 +138,14 @@ approach transition from Horseshoe Bay rather than attaching the
 two development packages at their caps.
 
 The [section ground audit](../tools/geodata/README.md#locate-cuts-and-gaps-by-road-section)
-checks the next 1.52 km after the second-bridge fixture. Inspect the
-pavement estimate and native terrain near 11,906–11,914 m before
-changing the verge: the pavement alone needs a 1.531 m cut with the
-clearance margin. Check support separately near 12,813–12,820 m.
-Use a finer terrain or pavement observation where available;
-do not raise the cut limit or treat the small cut in the third
-section as proof of support.
+checks the next 1.52 km after the second-bridge fixture. The
+[1 m ground comparison](../tools/geodata/README.md#compare-30-m-ground-with-a-1-m-crop)
+shifts the worst cut west to 11,890–11,898 m and raises the required cut
+to 2.439 m. Compare independent road-height observations across the
+11,880–11,940 m window before changing grade or verge. At km 12.760–12.820,
+the finer terrain nearly meets the estimated pavement; verify that grade
+and test a bounded cut before connecting the section. The short crops
+do not establish conditions elsewhere in the 1.52 km window.
 
 ## Streamed surfaces and Cypress acquisition
 

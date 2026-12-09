@@ -273,6 +273,13 @@ frame. The road and 0.75 m verge are estimates; the DTM records
 native bare earth, not pavement or constructed support. No new
 survey or runtime asset is included.
 
+The [targeted ground comparison](../evidence/recovery-20261207/cypress-east-1m-ground-comparison.json)
+uses two additional crops from the same pinned CanElevation 1 m DTM
+under the Open Government Licence - Canada. Both were acquired on
+December 9, 2026. Crop bounds, pixel checksums and the shared geoid
+are recorded separately from the estimated road. Differences reflect
+the terrain products, not just their pixel size.
+
 ## Manitoba municipal source polygons and export repair
 
 All 183 current official Manitoba municipal boundaries were acquired from https://open.canada.ca/data/en/dataset/ca91c981-d6ed-edbc-1a03-00808f3d46a7 and its published `MUNICIPALITY/FeatureServer/0` service. Its catalogue declares the reviewed OpenMB Information and Data Use License; required attribution accompanies derivatives.
