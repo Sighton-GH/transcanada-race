@@ -24,15 +24,23 @@ export async function ready(page:Page,quality='Low',url='/?diagnostics'){
  * The previous100km/h departure exceeded the initial bend's safe entry speed.
  * Original movement, clock, safe-save and restore assertions remain intact.
  */
-export async function driveAlongProductionRoad(page:Page,options:{brakeAfterM:number;driveTimeoutMs?:number}|undefined=undefined){
+interface DriveSample {
+ timeMs:number;chainageM:number;distanceFromCentreM:number;headingErrorRad:number;
+ speedMps:number;lateralSpeedMps:number;groundedWheels:number;steer:string|null;
+}
+interface DriveOptions {
+ brakeAfterM:number;driveTimeoutMs?:number;limiterKph?:number;followRightLane?:boolean;trace?:DriveSample[];
+}
+export async function driveAlongProductionRoad(page:Page,options?:DriveOptions){
  const outDir=process.env.TCR_BROWSER_DIST??'dist';
  const manifest=JSON.parse(readFileSync(join(outDir,'world/route-manifest.json'),'utf8')) as WorldManifest;
  const route=new WorldRoute(JSON.parse(readFileSync(join(outDir,manifest.route.url),'utf8')) as RoutePackage);
- const held=new Set<string>(),trace:{timeMs:number;chainageM:number;distanceFromCentreM:number;headingErrorRad:number;speedMps:number;lateralSpeedMps:number;groundedWheels:number;steer:string|null}[]=[];
+ const held=new Set<string>(),trace=options?.trace??[];
  const setKey=async(key:string,down:boolean)=>{if(down===held.has(key))return;if(down){held.add(key);await page.keyboard.down(key);}else{held.delete(key);await page.keyboard.up(key);}};
  const initial=await page.evaluate(()=>window.__tcr.driveTelemetry());
- const limiterKph=options?30:40;
+ const limiterKph=options?.limiterKph??(options?30:40);
  for(let target=initial.limiterTargetMps;target>limiterKph/3.6+.001;target-=10/3.6)await page.keyboard.press(DEFAULT_BINDINGS.targetDown);
+ for(let target=initial.limiterTargetMps;target<limiterKph/3.6-.001;target+=10/3.6)await page.keyboard.press(DEFAULT_BINDINGS.targetUp);
  if(!initial.limiterEnabled)await page.keyboard.press(DEFAULT_BINDINGS.limiter);
  expect((await page.evaluate(()=>window.__tcr.driveTelemetry())).limiterEnabled).toBe(true);
  const start=performance.now();let braking=false;
@@ -40,7 +48,7 @@ export async function driveAlongProductionRoad(page:Page,options:{brakeAfterM:nu
   const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.driveTelemetry());
   if(state.paused)throw new Error(`Unexpected pause while driving at wall-clock ${elapsed.toFixed(0)}ms, simulation ${state.elapsedS.toFixed(3)}s, position x=${state.x.toFixed(2)},z=${state.z.toFixed(2)}, progressM=${state.progressM.toFixed(2)}, mode=${state.mode}`);
   const v=state,p=route.project(v.x,v.z,v.progressM,150),lookahead=Math.max(8,Math.abs(v.speedMps)*.9),target=route.sample(Math.min(route.length,p.chainage+lookahead));
-  const laneOffset=Math.min(2.2,target.width*.23)*(options?Math.max(0,1-p.chainage/24):1),x=target.x+Math.cos(target.heading)*laneOffset,z=target.z-Math.sin(target.heading)*laneOffset;
+  const laneOffset=Math.min(2.2,target.width*.23)*(options&&!options.followRightLane?Math.max(0,1-p.chainage/24):1),x=target.x+Math.cos(target.heading)*laneOffset,z=target.z-Math.sin(target.heading)*laneOffset;
   const error=Math.atan2(Math.sin(Math.atan2(x-v.x,z-v.z)-v.heading),Math.cos(Math.atan2(x-v.x,z-v.z)-v.heading));
   const desired=Math.atan2(2*getVehicleDefinition(v.definitionId).wheelbaseM*Math.sin(error),lookahead),correction=desired-v.steeringAngleRad;
   const steer=correction>.025?'KeyD':correction<-.025?'KeyA':null;

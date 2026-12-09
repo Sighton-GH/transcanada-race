@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22", "G24"],
+  "scope": "Offline materialization of exposed road/terrain candidates across all 561 audited first-release Calgary windows. Not a world or collision package.",
+  "inputRoadAuditSha256": "fa0006654fc79a81ef2ed4c5462d3ea77b1a1c79b435a27834419175ecb60082",
+  "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "gradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+  "intervalMetres": [0, 1078727.2665299037],
+  "checkpointCount": 43,
+  "results": {
+    "built": 81,
+    "screenedOut": 451,
+    "rejectedAtFullWidthCutLimit": 29,
+    "firstScreeningReasons": {"mappedStructure": 178, "unresolvedCrossing": 52, "unresolvedGrade": 6, "probeExceedsCutLimit": 215},
+    "builtWindowMetres": 155769.23076923098,
+    "collisionVerifiedMetres": 0,
+    "continuouslyPlayableMetres": 0
+  },
+  "determinism": {
+    "status": "PASS",
+    "outputManifestSha256": "9c4c5f6a307917c5fa6198c46449dca4334449f9b552b9d623c4f51314fe8fbb",
+    "identicalFilesPerBuild": 244,
+    "bytesPerBuild": 35104054,
+    "command": "diff -rq first repeat",
+    "logSha256": "50b4a9c7494e84bf8e005e57e82f07dbb403580d28cdc53bf872f071b7d82706"
+  },
+  "localArtifacts": "artifacts/temp/recovery/calgary-exposed-batch.eq345VaN",
+  "limitations": "Each built window has its own internal join. Adjacent windows are not wired together. Support, shared terrain edges between windows, loader behavior and driving are unverified.",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

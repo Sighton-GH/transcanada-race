@@ -45,7 +45,7 @@ test(opening ? 'G03/G12/G22 departs and reloads in the Horseshoe Bay opening' : 
   const diagnostics = () => page.evaluate(() => window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>);
   const telemetry = () => page.evaluate(() => window.__tcr.driveTelemetry());
   const snapshot = () => page.evaluate(() => window.__tcr.snapshot());
-  await ready(page, 'Minimum', '/?diagnostics&stream-pilot');
+  await ready(page, 'Minimum', process.env.VITE_TCR_ENABLE_WORLD_PILOT === 'opening' ? '/?diagnostics' : '/?diagnostics&stream-pilot');
   const pre = await diagnostics();
   const seam = pre.streamingPilot!.seamM;
   expect(pre.routeMetres).toBe(scenario.length);

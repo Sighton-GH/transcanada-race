@@ -167,6 +167,31 @@ underpass attempt timed out at startup; it passed on the unchanged build.
 These drives start near the crossings from test saves, not from Horseshoe
 Bay. No default coverage changed.
 
+The [first uninterrupted browser attempt](../evidence/recovery-20261207/cypress-opening-continuous.json)
+on the same opening passed GTX startup, then paused at 0 m after a
+257.5 ms presentation gap. The pause happened before the keyboard drive.
+The full browser drive and near-end reload are still unverified.
+
+The [local opening preview](../evidence/recovery-20261207/cypress-opening-root-preview.json)
+loads the same 10.960 km route as soon as you open its URL. GTX 745 and
+SwiftShader each drove about 59 m and reloaded with no pre-resume
+position drift. Both blocked a missing tile and refused a mismatched
+world without opening a save database. The standard build still loads
+7.914 km. This preview is not the Calgary release.
+
+The [Calgary exposed-road batch](../evidence/recovery-20261207/calgary-exposed-batch.json)
+built 81 independent road and terrain candidates totalling 155.769 km
+and kept all 43 checkpoint positions. It rejected 29 windows at the
+full-width cut limit and screened out 451 before materialization. The
+81 windows are not joined to each other or the opening. There is no
+new physics or browser coverage from this batch.
+
+The [first adjacent-window rebuild](../evidence/recovery-20261207/calgary-exposed-join.json)
+joins the road from km 100.000 to 103.846 at km 101.923 on a shared
+terrain mesh. The two runs matched byte for byte, with 31 shared
+terrain edges and a maximum full-width cut of 0.605 m. The surface
+and support still need game-loader and physics checks.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 rebuilds 336 m of exposed research road. The LiDAR-guided fit reduces
 the required cut from 1.570 m to 0.559 m, within the existing 1.5 m limit.

@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
 # Build and test an isolated Cypress fixture without editing public/ or dist/.
 set -euo pipefail
-if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east && "$2" != --bridge && "$2" != --approach && "$2" != --join && "$2" != --opening && "$2" != --second-bridge && "$2" != --second-bridge-east-cap ) ]]; then
-  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east|--bridge|--approach|--join|--opening|--second-bridge|--second-bridge-east-cap]\n' "$0" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east && "$2" != --bridge && "$2" != --approach && "$2" != --join && "$2" != --opening && "$2" != --opening-preview && "$2" != --second-bridge && "$2" != --second-bridge-east-cap ) ]]; then
+  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--second-bridge|--second-bridge-east-cap]\n' "$0" >&2
   exit 2
 fi
 kind=1
 folder=fixture
+mode=1
 case ${2:-} in
   --east) kind=east; folder=fixture-east ;;
   --bridge) kind=bridge; folder=fixture-bridge ;;
   --approach) kind=approach; folder=fixture-bridge ;;
   --join) kind=join; folder=fixture-join ;;
   --opening) kind=opening; folder=fixture-opening ;;
+  --opening-preview) kind=opening; folder=fixture-opening; mode=opening ;;
   --second-bridge) kind=second-bridge; folder=fixture-second-bridge ;;
   --second-bridge-east-cap) kind=second-bridge-east-cap; folder=fixture-second-bridge-east-cap ;;
 esac
@@ -25,7 +27,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 mkdir -p artifacts/temp
 run=$(mktemp -d "$PWD/artifacts/temp/cypress-browser.XXXXXXXX")
 printf 'Cypress build and evidence: %s\n' "$run"
-export VITE_TCR_ENABLE_WORLD_PILOT=1 TCR_CYPRESS_FIXTURE="$kind"
+export VITE_TCR_ENABLE_WORLD_PILOT="$mode" TCR_CYPRESS_FIXTURE="$kind"
 export TCR_BROWSER_DIST="$run/dist"
 export TCR_PREVIEW_PORT=${TCR_PREVIEW_PORT:-4343}
 export PLAYWRIGHT_JSON_OUTPUT_FILE="$run/browser-report.json"
@@ -36,13 +38,22 @@ fi
 git rev-parse HEAD > "$run/source-sha.txt"
 git status --porcelain > "$run/source-status.txt"
 npm run build 2>&1 | tee "$run/build.log"
-cp -- "$fixture/route-manifest.json" "$fixture"/route-[0-9a-f]*.json "$fixture"/terrain-[0-9a-f]*.json "$TCR_BROWSER_DIST/world/"
-mkdir "$TCR_BROWSER_DIST/world/stream-pilot"
-cp -- "$fixture/stream-pilot/manifest.json" "$fixture"/stream-pilot/tile-*.bin "$TCR_BROWSER_DIST/world/stream-pilot/"
+if [[ "$mode" == opening ]]; then
+  node scripts/stage-cypress-opening.mjs "$fixture" "$TCR_BROWSER_DIST"
+else
+  cp -- "$fixture/route-manifest.json" "$fixture"/route-[0-9a-f]*.json "$fixture"/terrain-[0-9a-f]*.json "$TCR_BROWSER_DIST/world/"
+  mkdir "$TCR_BROWSER_DIST/world/stream-pilot"
+  cp -- "$fixture/stream-pilot/manifest.json" "$fixture"/stream-pilot/tile-*.bin "$TCR_BROWSER_DIST/world/stream-pilot/"
+fi
 node scripts/build-manifest.mjs 2>&1 | tee -a "$run/build.log"
 npm run audit:budget 2>&1 | tee "$run/budget.log"
+if [[ "${TCR_CYPRESS_BUILD_ONLY:-0}" == 1 ]]; then
+  printf 'Preview command: TCR_BROWSER_DIST=%q npm run preview\n' "$TCR_BROWSER_DIST"
+  exit 0
+fi
 flock -E 75 -w "${TCR_BROWSER_LOCK_WAIT_S:-120}" /tmp/blastline-browser.lock \
   node node_modules/@playwright/test/cli.js test --reporter=list,json --project=chromium \
   --output="$run/browser" --grep 'reconstructed Cypress seam|missing adjacent source tile|Horseshoe Bay opening' \
   tests/browser/cypress-reconstruction.spec.ts tests/browser/cypress-opening-boundaries.spec.ts \
+  tests/browser/cypress-opening-continuous.spec.ts tests/browser/cypress-opening-preview.spec.ts \
   tests/browser/world-streaming-pilot.spec.ts 2>&1 | tee "$run/browser.log"

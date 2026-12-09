@@ -150,7 +150,8 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
 });
 
 test('G01/G03/G22 missing adjacent source tile prevents the browser from offering a drive',async({page,browserName},info)=>{
- test.skip(browserName!=='chromium'||process.env.VITE_TCR_ENABLE_WORLD_PILOT!=='1','Opt-in local pilot build.');
+ const mode=process.env.VITE_TCR_ENABLE_WORLD_PILOT;
+ test.skip(browserName!=='chromium'||(mode!=='1'&&mode!=='opening'),'Opt-in local pilot build.');
  const manifest=JSON.parse(readFileSync(join(process.env.TCR_BROWSER_DIST??'dist','world/stream-pilot/manifest.json'),'utf8')) as NationalManifest;
  expect(manifest.tiles).toHaveLength(2);
  expect(manifest.tiles[1]!.startChainage).toBeCloseTo(manifest.tiles[0]!.endChainage,4);
@@ -161,7 +162,7 @@ test('G01/G03/G22 missing adjacent source tile prevents the browser from offerin
   if(!injected.length){injected.push(path);await route.fulfill({status:404,body:'test-only missing pilot tile'});}
   else await route.continue();
  });
- await page.goto('/?diagnostics&stream-pilot');
+ await page.goto(mode==='opening'?'/?diagnostics':'/?diagnostics&stream-pilot');
  const error=page.getByRole('dialog');
  await expect(error).toContainText('The road is temporarily unavailable.');
  await expect(error).toContainText(`National package unavailable (404): ${missingTile.id}`);

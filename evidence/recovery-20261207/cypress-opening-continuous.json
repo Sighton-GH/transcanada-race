@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G03", "G12", "G16", "G22"],
+  "scope": "First uninterrupted Chromium free-drive attempt from Horseshoe Bay on the same isolated opening as the boundary checks. No seed, position overrides or intermediate reload.",
+  "browserHarnessSha256": "be348dc0bfc7ebf74b156212efaf4f32ee513fc93d356b7b77dce7665f2aa356",
+  "driveHelperSha256": "23277e7445378ab3afe1c01f19602d611afc35a54b4a9b48f1626fd78f2d4e7a",
+  "buildHash": "9450f8d317382d65665e004a1e2b71f920973d24345880c3193c57172afa1f8b",
+  "buildManifestSha256": "65f2878838706041ee0b093ec7f7b92cd7680e557335d90b84f0513a4ce9feb5",
+  "chromium": "143.0.7499.4",
+  "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+  "settings": "Minimum preset; WebGL 2; 30 fps cap; reduced motion; 1440x900",
+  "startup": {"status": "PASS", "sceneReadyAtMs": 6200.200000047684, "fenceReadyAtMs": 6677.800000071526},
+  "uninterruptedDrive": {
+    "status": "FAIL",
+    "exitCode": 1,
+    "reason": "Safety pause before beginning the keyboard drive.",
+    "progressMetres": 0,
+    "elapsedSimulationSeconds": 0.075,
+    "fixedSteps": 9,
+    "presentationGapMs": 257.5,
+    "stallSource": "raf-presentation-age",
+    "simulationCallbackWallMs": 246,
+    "groundedWheels": 4
+  },
+  "nearEndSaveReload": "NOT RUN",
+  "swiftShaderContinuous": "NOT RUN",
+  "localArtifacts": "artifacts/temp/recovery/opening-continuous.zWiHpkHv",
+  "reportSha256": "172c426c6c3127745d2987ce18ab2ea5946b5569bb60ddf88d13db6eb5685541",
+  "traceSha256": "c2ad9dc21309d9080f82b06a843ade4d7ffc7fcb7d85a19bebc13a45c1f3440f",
+  "limitations": "Simulation callback wall time includes scheduling and is not isolated physics CPU time. This differs from an earlier GTX startup timeout and does not identify the root cause.",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

@@ -59,8 +59,32 @@ tested the old cutoff, Cypress Bowl underpass, tile seam and east
 bridge on one 10.960 km build. The drives start from local test saves
 and use keyboard input through the crossings. Both renderers saved,
 reloaded and blocked a missing tile. The GTX startup timeout remains
-open despite the passing recheck on identical bytes. A continuous
-browser drive from Horseshoe Bay was not run.
+open despite the passing recheck on identical bytes.
+
+The [first uninterrupted driving attempt](../evidence/recovery-20261207/cypress-opening-continuous.json)
+passed scene readiness and the WebGL fence on the GTX 745. The game
+then recorded a 257.5 ms presentation gap after nine fixed steps and
+paused at 0 m. It did not reach the near-end save and reload. The
+SwiftShader continuous case was not run.
+
+The [root-mounted local preview](../evidence/recovery-20261207/cypress-opening-root-preview.json)
+passed the static budget, and both renderers booted at the root URL,
+drove about 59 m, saved and reloaded. Both refused to start when the
+adjacent tile was missing. A focused retest confirmed that the preview
+rejects the legacy world without opening a save database. The earlier
+runs stopped at a test assertion that confused an inert menu with a
+disabled button; those reports are preserved. This preview does not
+change the standard build. `npm run release:check` still rejects release.
+
+The [exposed-road batch](../evidence/recovery-20261207/calgary-exposed-batch.json)
+reproduced all 244 offline files byte for byte. It built 81 two-tile
+windows over 155.769 km without changing any checkpoint. The terrain
+checks only cover seams *inside* each window. Joins between windows,
+support, collision and browser driving are not verified.
+The [adjacent-pair trial](../evidence/recovery-20261207/calgary-exposed-join.json)
+rebuilds two consecutive windows on the same terrain lattice. Both
+outputs matched byte for byte across a 31-edge join. It writes no
+runtime package and does not exercise a checkpoint or a browser.
 
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 passed 141 geodata tests and reproduced the fitted mesh and audit

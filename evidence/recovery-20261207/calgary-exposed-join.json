@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22", "G24"],
+  "scope": "Two adjacent exposed Calgary windows rebuilt together on one native terrain lattice. This is offline geometry, not the runtime world format.",
+  "sourceRoadBatchSha256": "fa0006654fc79a81ef2ed4c5462d3ea77b1a1c79b435a27834419175ecb60082",
+  "windows": [
+    {"id": "window-0052", "sha256": "678faa4bc8bf56a576706f8def65494adb60442de40c6b710d717c74decf90d6"},
+    {"id": "window-0053", "sha256": "c9b81e99e3a26c732a5544e6c3fc46bb8c6fd6515f6e5c3b252f6a2f12c182cc"}
+  ],
+  "intervalMetres": [100000, 103846.15384615384],
+  "seamMetres": 101923.07692307692,
+  "inputPavementCapGapMetres": 7.913470697005813e-7,
+  "sharedOutputTerrainEdges": 31,
+  "fullWidthMaximumCutMetres": 0.6049684651544609,
+  "maximumSurfaceAboveNativeMetres": {"pavement": 0.31521742375077927, "verge": 0.20688600156790504},
+  "determinism": {
+    "status": "PASS",
+    "manifestSha256": "4aeb8f2e7ea435ab3742f6db783d35d78748ae38e201890a1014653a07e36e01",
+    "command": "diff -rq first repeat",
+    "logSha256": "c4983e876ec918707610e6e58d33e0945d682bdddc1294ab2f83570f0baafb96"
+  },
+  "localArtifacts": "artifacts/temp/recovery/calgary-exposed-join.x3kP2AlS",
+  "limitations": "One exercised join at km 101.923. Does not establish loadability by the browser, pavement support, collision, checkpoint recovery, or a continuous connection to Horseshoe Bay.",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

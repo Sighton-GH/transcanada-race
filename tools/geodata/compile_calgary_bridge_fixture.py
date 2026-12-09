@@ -45,9 +45,10 @@ def surface(folder, ref, prefix, kind):
     return mesh
 
 
-def native_ground_grid(patches, origin):
+def native_ground_grid(patches, origin, *, maximum_patches=4):
     by_cell = {(patch["row"], patch["column"]): patch for patch in patches}
-    require(1 <= len(by_cell) == len(patches) <= 4, "Expected one to four distinct native terrain patches")
+    require(1 <= len(by_cell) == len(patches) <= maximum_patches,
+            f"Expected one to {maximum_patches} distinct native terrain patches")
     keys = sorted(by_cell)
     north, west = np.min(keys, axis=0)
     south, east = np.max(keys, axis=0)

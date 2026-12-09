@@ -1175,6 +1175,31 @@ then drive across it and save and reload past it. They are not a single
 uninterrupted browser drive. The opening uses two fixed resident tiles
 and a bounded terrain band, with its own save namespace.
 
+For a fresh free drive all the way from Horseshoe Bay, set
+`TCR_CYPRESS_CONTINUOUS=1` on the same verifier. Allow up to 28 minutes
+for the long case. It drives with normal keyboard input at actual
+play time and saves near the end; it does not seed progress or retry
+through a safety pause. See the [first GTX attempt](../../evidence/recovery-20261207/cypress-opening-continuous.json).
+
+#### Build a local preview that opens directly on the longer route
+
+Build the opening first so `JOIN_ROOT/opening/fixture-opening/world`
+contains both tiles. From the repository root with Node.js 24 and the
+locked npm packages installed, run:
+
+```bash
+TCR_CYPRESS_BUILD_ONLY=1 \
+  bash tools/geodata/verify_cypress_preview.sh "$JOIN_ROOT/opening" --opening-preview
+```
+
+The script checks the route, terrain and tile hashes, then prints a
+`Preview command`. Run that command and open the local URL Vite prints.
+No `stream-pilot` flag is needed. The menu should show `10.96 km` and
+say that Calgary is not driveable. The preview keeps its own saves.
+Neither `public/` nor the standard `dist/` is changed. To run the
+serial Chromium smoke tests, leave out `TCR_CYPRESS_BUILD_ONLY=1`.
+This is a development build; do not use it for Cloudflare deployment.
+
 #### Replay a save from a pilot test trace
 
 Use Node 24, the Playwright Chromium bundled with the project, and
@@ -1241,6 +1266,59 @@ windows, including meshes with unresolved findings. The collision and
 playable counters stay at zero. Turn permissions remain in the source
 worklists. Run with a new output directory and the same cache to reuse
 unchanged geometry. The default game does not read these artifacts.
+
+#### Build exposed road and terrain candidates from the batch
+
+Use the same Calgary source build, the batch output from the preceding
+section and its manifest SHA-256. This step needs the pinned Python
+dependencies but no network. Point `CALGARY_BUILD` to the same path
+you passed to `--calgary-build` and `ROAD_BATCH` to the batch output.
+
+```bash
+CALGARY_BUILD=artifacts/temp/world-build-calgary-crossings
+ROAD_BATCH=artifacts/temp/calgary-road-audit
+ROAD_BATCH_SHA=$(sha256sum "$ROAD_BATCH/manifest.json" | cut -d ' ' -f 1)
+python3 tools/geodata/compile_calgary_exposed_fixture.py \
+  --build "$CALGARY_BUILD" --batch "$ROAD_BATCH" --batch-sha256 "$ROAD_BATCH_SHA" \
+  --output artifacts/temp/calgary-exposed --jobs 2
+```
+
+Use a new output directory. The tool preserves all source stations and
+checkpoint boundaries. It skips mapped structures, unresolved crossings,
+flagged grades and windows that already fail the sampled cut check.
+For the rest it checks both the pavement and verge against native
+terrain triangles. The build can succeed with rejected windows;
+consult `windows` in the output `manifest.json` for each result.
+
+On the [pinned build](../../evidence/recovery-20261207/calgary-exposed-batch.json),
+81 windows built and 29 more failed the full-width cut check.
+`builtWindowMetres` sums separate windows. It does not count joined or
+drivable road. Both collision and continuously playable counters
+should be zero. To rebuild a single audited window, replace
+`--batch` and `--batch-sha256` with `--window` pointing to the
+corresponding `window-NNNN` directory and `--window-sha256` from that
+window's `reportSha256` in the input batch manifest.
+
+To connect two adjacent windows, add `--adjacent-window` with the
+following directory and its manifest hash. This uses one native
+terrain grid under both windows, then splits at their common station.
+For the pinned batch, use:
+
+```bash
+python3 tools/geodata/compile_calgary_exposed_fixture.py \
+  --build "$CALGARY_BUILD" \
+  --window "$ROAD_BATCH/window-0052" \
+  --window-sha256 678faa4bc8bf56a576706f8def65494adb60442de40c6b710d717c74decf90d6 \
+  --adjacent-window "$ROAD_BATCH/window-0053" c9b81e99e3a26c732a5544e6c3fc46bb8c6fd6515f6e5c3b252f6a2f12c182cc \
+  --output artifacts/temp/calgary-exposed-join
+```
+
+The [adjacent-pair record](../../evidence/recovery-20261207/calgary-exposed-join.json)
+gives the full report hash for km 100.000 to 103.846. Expect the common
+station at km 101.923 and 31 terrain edges shared by the output tiles.
+The tool rejects gaps, different source manifests and terrain that
+does not cover both strips. This output is still offline and needs
+support and collision tests.
 
 #### Turn the batch findings into a repair queue
 

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G03", "G12", "G16", "G18", "G20", "G21", "G22"],
+  "scope": "Local pre-release build loading the same 10.960 km opening at the root URL. Default build assets and save namespace unchanged.",
+  "reproduction": "Use verify_cypress_preview.sh with --opening-preview as described in tools/geodata/README.md. Run Chromium serially with an isolated port.",
+  "sourceBaseSha": "692cf14fd37f8e75441f0d01f8752ea94890c5f0",
+  "worktreeCleanAtBuild": false,
+  "buildHash": "e7a9890bd8b62289ffe4f7bacda0c2c87c0a4f72a1f321b7a28e4b924daf5f11",
+  "buildManifestSha256": "b246cd0e06873bf7fa938ba63b11ac8302bb12d8d5a97bf0ccc8ce18540ace97",
+  "routeManifestSha256": "ca156c6d86753aa6e5ca66b0c6f416632173d70ee4effac7a9cbbc335c31264d",
+  "pilotManifestSha256": "0d3700bf9b9e3be40fa06c069c2bdc72c5828d14a936583f8c0f5cf3922696c8",
+  "staticBudget": {"status": "PASS", "files": 205, "totalBytes": 40853112},
+  "staticVerification": {
+    "status": "PASS",
+    "defaultBuildHash": "a78ba6d421cd19daa7a2c1ac279f6e5927af6caff2d47e67f4b7fd3f81fb7361",
+    "verifyLogSha256": "8194a3519dbac929980e2f1fee281727883df25d4ca529b5ad7a53911696d2cf",
+    "vitestPassed": 684,
+    "vitestSkipped": 17,
+    "geodataPassed": 161,
+    "focusedGeodataAfterJoinEdit": 9
+  },
+  "initialBrowserSetup": {
+    "status": "BLOCKED",
+    "reason": "The running preview held the Vite project lock. No Chromium test launched.",
+    "localArtifacts": "artifacts/temp/recovery/opening-root.3bQE4bSA"
+  },
+  "firstBrowserSmoke": {
+    "localArtifacts": "artifacts/temp/recovery/opening-root-smoke.kGpIcOwk",
+    "settings": "Chromium WebGL 2, Minimum, 30 fps cap, reduced motion, 1440x900. GTX launch used headed mode; SwiftShader is software rendering.",
+    "gtx745": {"passed": 3, "failed": 1, "departureMetres": 59.140445814285805, "restoreDriftMetres": 0, "stalls": 0, "groundedWheels": 4, "reportSha256": "13994f991cbcf9b73077ea467c15ee1b0535198e0315f03c693b90bf1d88d9c4", "menuSha256": "1bbb524056263b7c2fa2b025ea911ddf648ad8260108dbc45eb978ebf27b6ca4"},
+    "swiftShader": {"passed": 3, "failed": 1, "departureMetres": 59.06052749778882, "restoreDriftMetres": 0, "stalls": 0, "groundedWheels": 4, "reportSha256": "14514640eeee3fea9fc2803b568e670638cff3da44c6e3cbe7ed123cb34c1173"},
+    "passesOnBoth": ["Boot on / with two tiles and only the pilot save store", "Depart, save and reload", "Refuse to drive if the adjacent tile is missing"],
+    "failureOnBoth": "Wrong-world error appeared, but the harness checked the disabled attribute of a button inside the inert menu."
+  },
+  "wrongWorldRetest": {
+    "status": "PASS",
+    "checks": "The visible identity error provides a retry, the background menu is inert, no tile is requested, and no save database is opened.",
+    "localArtifacts": "artifacts/temp/recovery/opening-root-negative.lN2ltS6T",
+    "gtxReportSha256": "6cd52770502e1bf1143bbd27ab9dd940f38bfcdf6934185e4f242886ebf912c6",
+    "swiftShaderReportSha256": "c5a280c161f60907c4cabb8e41e1d2f9d8d61254a61a5253c7580ecf90201279"
+  },
+  "releaseCheck": {"status": "FAIL", "exitCode": 1, "openRequirements": 76, "openCriteria": 448, "verdict": "PRE-RELEASE", "logSha256": "82cbbad3a4e610ab3fadd06785b3d0e832f2e5fea0b4837cc132c8882cceee82"},
+  "limitations": "The browser drives do not reach the earlier 7.914 km cutoff on this build. Prior seeded crossing evidence and the failed uninterrupted drive are recorded separately. A visual inspection of the Minimum menu capture still showed sparse scenery and aliasing on road lines; no visual acceptance is claimed.",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

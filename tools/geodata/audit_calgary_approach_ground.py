@@ -116,7 +116,7 @@ def audit_strips(vertices, ground, axis, road, verge, sections):
     return report
 
 
-def read_native_ground_grid(build, window, origin, *, geoid_sha=None):
+def read_native_ground_grid(build, window, origin, *, geoid_sha=None, complete_rectangle=False):
     folder = build / "first-release/terrain"
     terrain = read_checked(folder, "manifest.json", window["terrainManifestSha256"])
     refs = window["terrainInputs"]
@@ -126,10 +126,20 @@ def read_native_ground_grid(build, window, origin, *, geoid_sha=None):
             and terrain["patchIntervals"] == PATCH
             and (geoid_sha is None or terrain["verticalTransformation"]["sourceSha256"] == geoid_sha)
             and all(ref in terrain["patches"] for ref in refs), "Unbound native terrain inputs")
+    maximum_patches = 6 if complete_rectangle else 4
+    if complete_rectangle:
+        addresses = {(ref["row"], ref["column"]): ref for ref in terrain["patches"]}
+        rows, columns = zip(*((ref["row"], ref["column"]) for ref in refs), strict=True)
+        require((max(rows) - min(rows) + 1) * (max(columns) - min(columns) + 1) <= maximum_patches,
+                "Combined native terrain rectangle exceeds six patches")
+        rectangle = [(row, column) for row in range(min(rows), max(rows) + 1)
+                     for column in range(min(columns), max(columns) + 1)]
+        require(all(address in addresses for address in rectangle), "Missing native terrain patch in the combined rectangle")
+        refs = [addresses[address] for address in rectangle]
     patches = [surface(folder, ref, "ground", "offline-mrdem-ground-patch") for ref in refs]
     require(all(all(ref[k] == patch[k] for k in ("row", "column", "pixelWindowSha256"))
                 for ref, patch in zip(refs, patches, strict=True)), "Mismatched native terrain patch metadata")
-    return native_ground_grid(patches, origin)
+    return native_ground_grid(patches, origin, maximum_patches=maximum_patches)
 
 
 def audit_approach(build, window_dir, window_sha):

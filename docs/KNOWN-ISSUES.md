@@ -72,6 +72,20 @@ passed the old cutoff, underpass and east bridge drives on both Chromium
 renderers. The first GTX underpass attempt still timed out at startup
 before passing on the unchanged build. These checks do not cover an
 uninterrupted browser drive or close TCR-016, TCR-020 or TCR-021.
+On the [fresh GTX departure](../evidence/recovery-20261207/cypress-opening-continuous.json),
+warmup passed, but the game paused after a 257.5 ms presentation gap at
+0 m. This was a driving pause, not a startup timeout.
+The separate [local preview](../evidence/recovery-20261207/cypress-opening-root-preview.json)
+passes the short departure and reload on both renderers. It does not
+resolve the interrupted drive or add coverage to the standard build.
+
+The [exposed-road batch](../evidence/recovery-20261207/calgary-exposed-batch.json)
+now includes 81 independent road and terrain windows. It only checks the
+seam inside each window, not across windows. A separate
+[adjacent-pair rebuild](../evidence/recovery-20261207/calgary-exposed-join.json)
+connects two windows in the mesh from km 100.000 to 103.846.
+It still needs the real collision loader and a drive. Bridges, tunnels
+and larger cuts need separate reconstruction.
 
 The owner's first-release scope ends at Calgary airport with fictional
 boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)

@@ -2,6 +2,21 @@
 
 ## First-release reconstruction priority
 
+### Next two checks
+
+1. For G01/G03/G12/G16/G22, use the 10.960 km opening on an isolated
+   preview. The seeded browser drives crossed the old cutoff and bridge;
+   the fresh [GTX drive](../evidence/recovery-20261207/cypress-opening-continuous.json)
+   paused at 0 m after warmup. Read `lastStall` and the fixed-step wall
+   times before retrying. Do not adjust the safety cutoff.
+2. For G02/G03/G19/G22/G24, start with the adjacent exposed-road windows
+   `window-0052` and `window-0053` from the
+   [Calgary batch](../evidence/recovery-20261207/calgary-exposed-batch.json).
+   Their [shared-lattice rebuild](../evidence/recovery-20261207/calgary-exposed-join.json)
+   now matches at km 101.923. Convert that pinned artifact to the
+   loader's development format and verify a fresh collision drive across
+   the join. Keep the 100 km checkpoint and all canonical stations fixed.
+
 The owner approved using documented geographic approximations to move the
 first release forward; see [decisions](DECISIONS.md). Keep original highway
 chainage and use measured approach anchors rather than the upper deck or
