@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G06", "G19", "G22"],
+  "sourceBaseSha": "aef81fd63656eed921aeeec252b1ddce59794f73",
+  "scope": "Extended headless development fixture across a native ground patch boundary; no browser or default game change",
+  "reproduction": "Follow Extend the headless fixture across a terrain-patch boundary in tools/geodata/README.md. For the negative check, build a fresh LiDAR-guided 10224/10320/11130 road window and pass --end-m 11130. It must fail before creating a fixture.",
+  "roadWindowSha256": "71e83acf126674d7e956b105f6f6a488a89c151c2a4540cbe457196f1b583556",
+  "fixtureManifestSha256": "e06a42692254267739142724a06635ad275123f790057ab835e272d487a96ce8",
+  "pilotManifestSha256": "50d13bb7f5eb390f80c92b451d5668f67eb99be943d0e6fdd8e69dabeee73b5f",
+  "defaultRouteManifestSha256": "e69b7a579fca1220f3099c4f83d798be155cf8e2d7d60b98c1c719c4400624de",
+  "canonicalIntervalMetres": [10248, 10960],
+  "compressedTileBytes": 190049,
+  "repeatByteIdentical": true,
+  "originalBridgeRuntimeAssetsByteIdentical": true,
+  "terrain": {
+    "sourcePatchRow": 1831,
+    "sourcePatchColumns": [271, 272],
+    "maximumNativeSharedEdgeGapMetres": 1.3170750482016655e-9,
+    "approximateCentrelineCrossingMetres": 10586.591166510056,
+    "triangleIntersectionsChecked": 1527,
+    "maximumLocalCutMetres": 1.2338217778998122,
+    "loweredVertices": 99,
+    "unchangedProtectedVertices": 10,
+    "unchangedBoundaryVertices": 216
+  },
+  "headlessDrive": {
+    "status": "PASS",
+    "fromMetres": 10260,
+    "toMetres": 10948.070758888567,
+    "roadTileSeamMetres": 10320,
+    "originShifted": true,
+    "minimumBridgeWheels": 4,
+    "minimumWheelsAfter10416Metres": 4,
+    "steps": 7029,
+    "log": "extended-loader.log",
+    "logSha256": "005f909bc7f31228d087533fdb35ccafb88032c70316a9c2494946525e2995a8"
+  },
+  "longerWindow": {
+    "status": "FAIL",
+    "roadWindowSha256": "4abc22fd1134f42c86e57b847f967c4b7d46386bce6b2e874c61ad4d4228e7d2",
+    "endChainageMetres": 11130,
+    "maximumVergeCutMetres": 1.5703832265271036,
+    "approximateConflictChainageMetres": 10986,
+    "maximumPermittedCutMetres": 1.5,
+    "observed": "Compiler refused to package the longer fixture. Review the elevated verge conflict rather than raising the cut limit.",
+    "log": "east-blocked-fixture.log",
+    "logSha256": "96030b0d6c220cbdd1ea9527286cff4eaae277e97deed3f4cc43201955432420"
+  },
+  "verification": {
+    "geodataTestsPassed": 131,
+    "geodataLogSha256": "531b7f28ca1cdf2805529d9afc67fd0c4fd54ac27a6a11b1f05012043cd18fcb",
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "browser": "NOT RUN"
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/triage.HFmqzIQ4",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

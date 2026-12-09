@@ -932,6 +932,23 @@ The Chromium check drives past the deck, shifts the physics origin,
 saves and reloads, then checks that denying the second tile blocks
 startup. The command does not change `public/` or the default `dist/`.
 
+#### Extend the headless fixture across a terrain-patch boundary
+
+In the road-window command, use `--window 10224 10320 10960`. Use fresh
+`WINDOW` and `FIXTURE` directories and pass `--end-m 10960` to the
+fixture compiler. The output contains 712 m from the same local zero
+and still splits the road at canonical chainage 10,320 m.
+
+```bash
+TCR_CALGARY_BRIDGE_EAST_FIXTURE="$FIXTURE" \
+  npm test -- --silent=false tests/cypress-reconstruction.test.ts
+```
+
+The compiler checks the native patch edges in a common frame before
+sharing their vertices. It rejects a missing or mismatched patch rather
+than stretching terrain across the gap. The larger fixture is for the
+headless test; keep the original 168 m fixture for `--bridge` in Chromium.
+
 ### Audit all Calgary mesh windows
 
 Use the same offline build supplied to the single-window command. Run

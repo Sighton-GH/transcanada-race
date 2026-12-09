@@ -84,6 +84,12 @@ drive through the game loader in Rapier. Chromium also loads both
 tiles, but both browser drive tests fail before reaching the seam.
 Playable distance does not change.
 
+The [extended headless fixture](../evidence/recovery-20261207/calgary-cypress-bridge-east-terrain.json)
+stitches two native terrain patches and drives through the game loader
+to canonical chainage 10,948 m. The original bridge package is unchanged.
+The 11,130 m candidate fails the full-width cut limit at the verge near
+10,986 m. Neither result adds browser-verified or playable coverage.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

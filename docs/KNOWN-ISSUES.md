@@ -152,8 +152,10 @@ structure blockers.
 
 The [terrain repair worklist](../evidence/recovery-20261207/calgary-road-repair-worklist.json)
 keeps the km 196 tunnel out of the shallow-cut queue. The next exposed
-road after the Cypress bridge fixture still needs a full-width check
-before its terrain can be packaged.
+road passes a [headless check to 10,948 m](../evidence/recovery-20261207/calgary-cypress-bridge-east-terrain.json).
+The longer fixture requires a cut deeper than 1.5 m near 10,986 m
+and is blocked. The second mapped bridge and browser drives remain
+unverified.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer

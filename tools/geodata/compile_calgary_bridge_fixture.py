@@ -9,12 +9,13 @@ from pyproj import Transformer
 from pyproj.enums import TransformDirection
 
 from audit_first_release import read_checked
-from compile_calgary_road_window import FLAGS, profile_rows, road_support
+from audit_terrain_patches import SEAM_TOLERANCE_M
+from compile_calgary_road_window import FLAGS, MAX_WINDOW_M, profile_rows, road_support
 from compile_cypress_preview import point_at
 from compile_terrain import CELL, PATCH
 from compile_world import NATIONAL, atomic_write, cached, checked_tile, write_pilot_artifacts
 from fit_approach_ground import GROUND_MARGIN_M, reconcile_ground, refine_grid, regular_triangles
-from package_refined_overlays import encode, require, sha
+from package_refined_overlays import encode, finite, require, sha
 from sample_copc_road_window import require_offline
 
 
@@ -43,10 +44,43 @@ def surface(folder, ref, prefix, kind):
     return mesh
 
 
-def fixture_geometry(window, tiles, patch, origin, tile_origins, deck):
+def native_ground_grid(patches, origin):
+    by_cell = {(patch["row"], patch["column"]): patch for patch in patches}
+    require(1 <= len(by_cell) == len(patches) <= 4, "Expected one to four distinct native terrain patches")
+    keys = sorted(by_cell)
+    north, west = np.min(keys, axis=0)
+    south, east = np.max(keys, axis=0)
+    require((south - north + 1) * (east - west + 1) == len(keys), "Native terrain patches must form a filled rectangle")
+    shape = ((south - north + 1) * PATCH + 1, (east - west + 1) * PATCH + 1)
+    grid = np.empty((*shape, 3))
+    written = np.zeros(shape, dtype=bool)
+    seam_gap = 0.
+    for row, column in keys:
+        patch = by_cell[row, column]
+        raw = patch["surface"]
+        require(raw["kind"] == "terrain"
+                and np.array_equal(raw["indices"], regular_triangles(PATCH + 1, PATCH + 1).ravel()),
+                "Wrong native terrain grid triangles")
+        patch_grid = transform(patch["origin"], origin, np.array(raw["positions"]).reshape(-1, 3))
+        patch_grid = patch_grid.reshape(PATCH + 1, PATCH + 1, 3)
+        require(np.isfinite(patch_grid).all(), "Invalid native terrain vertices")
+        # Patch addresses increase southward; vertices within a patch increase northward.
+        r, c = (south - row) * PATCH, (column - west) * PATCH
+        dest = grid[r:r + PATCH + 1, c:c + PATCH + 1]
+        seen = written[r:r + PATCH + 1, c:c + PATCH + 1]
+        if np.any(seen):
+            seam_gap = max(seam_gap, float(np.linalg.norm(dest[seen] - patch_grid[seen], axis=1).max()))
+            require(seam_gap <= SEAM_TOLERANCE_M, "Native terrain grid seam does not match")
+        dest[~seen] = patch_grid[~seen]
+        seen[:] = True
+    require(written.all(), "Incomplete native terrain grid")
+    return grid, seam_gap
+
+
+def fixture_geometry(window, tiles, patches, origin, tile_origins, deck):
     stations = np.array([p["chainageMetres"] for p in window["terrainComparison"]["samples"][::3]])
     split, = np.flatnonzero(stations == SEAM)
-    require(np.all(np.diff(stations) > 0) and stations[0] == SUPPORT and stations[-1] == END
+    require(np.all(np.diff(stations) > 0) and stations[0] == SUPPORT and stations[-1] == window["endChainageMetres"]
             and all(bound in stations for bound in deck), "Missing exact road or structure boundaries")
     road_rows = []
     for tile, (start, end) in zip(tiles, ((0, split), (split, len(stations) - 1)), strict=True):
@@ -66,14 +100,11 @@ def fixture_geometry(window, tiles, patch, origin, tile_origins, deck):
     shoulder[:, 1] += .75 * side
     shoulder[:, :, 1] -= .15
 
-    raw = patch["surface"]
-    require(raw["kind"] == "terrain" and np.array_equal(raw["indices"], regular_triangles(PATCH + 1, PATCH + 1).ravel()),
-            "Expected one native terrain grid")
-    grid = transform(patch["origin"], origin, np.array(raw["positions"]).reshape(-1, 3)).reshape(PATCH + 1, PATCH + 1, 3)
+    grid, native_seam_gap = native_ground_grid(patches, origin)
     nearest = [np.unravel_index(np.argmin(np.sum((grid[:, :, (0, 2)] - p[[0, 2]])**2, axis=2)), grid.shape[:2])
                for p in shoulder.reshape(-1, 3)]
     row0, col0 = np.maximum(np.min(nearest, axis=0) - 5, 0)
-    row1, col1 = np.minimum(np.max(nearest, axis=0) + 6, PATCH + 1)
+    row1, col1 = np.minimum(np.max(nearest, axis=0) + 6, grid.shape[:2])
     cropped = grid[row0:row1, col0:col1]
     positions, faces = refine_grid(cropped, 2)
     lattice = np.arange(len(positions)).reshape(2 * cropped.shape[0] - 1, 2 * cropped.shape[1] - 1)
@@ -83,6 +114,7 @@ def fixture_geometry(window, tiles, patch, origin, tile_origins, deck):
     positions, report = reconcile_ground(positions, faces, [
         (road.reshape(-1, 3), strip, protected), (shoulder.reshape(-1, 3), strip, protected),
     ], fixed_vertices=boundary)
+    report["maximumNativeTerrainSeamGapMetres"] = native_seam_gap
 
     # Split by whole triangles. The same common-frame vertices bound both terrain tiles.
     centres = road.mean(axis=1)
@@ -113,16 +145,20 @@ def fixture_geometry(window, tiles, patch, origin, tile_origins, deck):
     return meshes, cropped.reshape(-1, 3).ravel().tolist(), cropped.shape[:2], report
 
 
-def compile_fixture(build, window_dir, window_hash, output, cache):
+def compile_fixture(build, window_dir, window_hash, output, cache, *, end=END):
     build, window_dir, output, cache = map(require_offline, (build, window_dir, output, cache))
     require(output.parent.is_dir() and not output.exists() and all(
         output != p and output not in p.parents and p not in output.parents for p in (build, window_dir, cache)),
         "Choose a new fixture output separate from the inputs and cache")
     window = read_checked(window_dir, "manifest.json", window_hash)
+    require(finite(end) and END <= end <= SUPPORT + MAX_WINDOW_M, "Invalid bridge fixture end chainage")
+    end = int(end) if end == int(end) else end
+    fixture_id = FIXTURE_ID if end == END else "cypress-lidar-bridge-east-fixture-v1"
     require(window["kind"] == "offline-estimated-road-mesh-window" and all(window[k] == v for k, v in FLAGS.items())
-            and [window[k] for k in ("startChainageMetres", "seamChainageMetres", "endChainageMetres")] == [SUPPORT, SEAM, END]
-            and not window["crossingContacts"] and not window["reversedOrDegenerateRoadTriangles"],
-            "Expected the unblocked 10,224-10,416 m bridge research window")
+            and [window[k] for k in ("startChainageMetres", "seamChainageMetres", "endChainageMetres")] == [SUPPORT, SEAM, end]
+            and not window["crossingContacts"] and not window["reversedOrDegenerateRoadTriangles"]
+            and not window["gradeReviewWindows"],
+            f"Expected the unblocked 10,224-{end:,} m bridge research window")
     fit = window["lidarBridgeGrade"]
     bridge, = (s for s in window["sourceSections"] if s["structure"] == "Bridge")
     deck = [bridge["startChainage"], bridge["endChainage"]]
@@ -136,16 +172,16 @@ def compile_fixture(build, window_dir, window_hash, output, cache):
     require(grade["candidateContentSha256"] == terrain["candidateContentSha256"]
             == window["canonicalRouteSha256"] == source["candidateContentSha256"]
             and all(ref in terrain["patches"] for ref in window["terrainInputs"]), "Mismatched bridge sources")
-    rows, sections, refs = profile_rows(grade_dir, grade, SUPPORT - 32, END + 32)
+    rows, sections, refs = profile_rows(grade_dir, grade, SUPPORT - 32, end + 32)
     require(all(ref in window["profileInputs"] for ref in refs), "Wrong baseline profile tiles")
     geoid_offset = float(np.interp(START, [r[2] for r in rows], [r[5] - r[4] for r in rows]))
     corrections = {p["chainageMetres"]: p["reconstructedCGVD2013Metres"] - p["baselineCGVD2013Metres"]
                    for p in fit["fittedKnots"]}
     rows = [[*r[:5], r[5] + corrections.get(r[2], 0), r[6]] for r in rows]
-    route_points = road_support(rows, sections, SUPPORT, END)
+    route_points = road_support(rows, sections, SUPPORT, end)
     axis = [p["chainage"] for p in route_points]
     stations = {p["chainageMetres"] for p in window["terrainComparison"]["samples"]}
-    require(all(s in stations for s in axis if SUPPORT < s < END), "Road profile is missing a source knot")
+    require(all(s in stations for s in axis if SUPPORT < s < end), "Road profile is missing a source knot")
     clipped = []
     for s in sorted({START, *stations}):
         p = point_at(route_points, axis, s)
@@ -154,22 +190,26 @@ def compile_fixture(build, window_dir, window_hash, output, cache):
     geo = lambda p: {key: p[key] for key in ("lat", "lon", "height")}
     origin = geo(point_at(clipped, axis, 0))
     seam = SEAM - START
-    tile_origins = [geo(point_at(clipped, axis, s)) for s in (seam / 2, (seam + END - START) / 2)]
-    route = dict(schemaVersion=1, id=FIXTURE_ID, title="Cypress east bridge - isolated development fixture",
+    tile_origins = [geo(point_at(clipped, axis, s)) for s in (seam / 2, (seam + end - START) / 2)]
+    route = dict(schemaVersion=1, id=fixture_id, title="Cypress east bridge - isolated development fixture",
                  fullRouteComplete=False, origin=origin, elevationStatus="LiDAR-guided estimated deck and approaches",
                  sourceIds=list(dict.fromkeys([*(p["sourceId"] for p in clipped), fit["observationSourceId"]])),
                  points=[p for p in clipped if p["chainage"] >= 0], meshVertexJoinsFromM=0,
                  startApproach=[p for p in clipped if p["chainage"] <= 0])
     # Verify the upstream artifacts even on a cache hit.
     tiles = [surface(window_dir, ref, "road", "offline-estimated-road-mesh-tile") for ref in window["tiles"]]
-    ground, = window["terrainInputs"]
-    patch = surface(terrain_dir, ground, "ground", "offline-mrdem-ground-patch")
+    patches = []
+    for ref in window["terrainInputs"]:
+        patch = surface(terrain_dir, ref, "ground", "offline-mrdem-ground-patch")
+        require(all(patch[key] == ref[key] for key in ("row", "column", "pixelWindowSha256")),
+                "Mismatched native terrain grid metadata")
+        patches.append(patch)
     compiler = sha(encode([sha(Path(__file__).with_name(name).read_bytes()) for name in
                            (Path(__file__).name, "fit_approach_ground.py", "compile_world.py", "compile_calgary_road_window.py",
-                            "compile_cypress_preview.py", "requirements.txt")]))
+                            "audit_terrain_patches.py", "compile_cypress_preview.py", "requirements.txt")]))
     cache.mkdir(parents=True, exist_ok=True)
     geometry, hit = cached(cache, [compiler, window_hash], lambda: encode(
-        fixture_geometry(window, tiles, patch, origin, tile_origins, deck)))
+        fixture_geometry(window, tiles, patches, origin, tile_origins, deck)))
     meshes, positions, (nrows, columns), report = json.loads(geometry)
     world = output / "fixture-bridge/world"
     pilot = world / "stream-pilot"
@@ -184,7 +224,7 @@ def compile_fixture(build, window_dir, window_hash, output, cache):
 
     route_file, desc = write_payload("route", route)
     # Use the original grid for the engine bootstrap. The pilot installs the distinct refined terrain.
-    native = dict(schemaVersion=1, id=FIXTURE_ID, sourceId="nrcan-mrdem-30-dtm", origin=origin, rows=nrows,
+    native = dict(schemaVersion=1, id=fixture_id, sourceId="nrcan-mrdem-30-dtm", origin=origin, rows=nrows,
                   columns=columns, positions=positions, nativeResolutionMetres=CELL,
                   renderGridSpacingMetres=[CELL, CELL], heightDatum="WGS84 ellipsoidal to local east/up/north",
                   waterLevelLocal=geoid_offset - origin["height"])
@@ -193,10 +233,10 @@ def compile_fixture(build, window_dir, window_hash, output, cache):
     limitations = ["Isolated test window. Zero is 10,248 m from Horseshoe Bay.",
                    "Estimated deck, verge and approach cuts; no surveyed clearance or abutment geometry.",
                    "Not for production. Lane connections and terrain outside the window are not verified."]
-    length = END - START
-    manifest = dict(schemaVersion=1, id=FIXTURE_ID, title=route["title"], fullRouteComplete=False,
+    length = end - START
+    manifest = dict(schemaVersion=1, id=fixture_id, title=route["title"], fullRouteComplete=False,
                     totalLength=length, coverage=route["title"], attribution=attribution, knownLimitations=limitations,
-                    route=dict(**desc, id=FIXTURE_ID, startChainage=0, endChainage=length), terrain=ground_desc)
+                    route=dict(**desc, id=fixture_id, startChainage=0, endChainage=length), terrain=ground_desc)
     atomic_write(world / "route-manifest.json", encode(manifest))
     source_desc = source["tiles"][0]
     road_reference = {**route, "points": [{**p, "height": p["height"] + SURFACE_RISE_M} for p in route["points"]]}
@@ -205,8 +245,8 @@ def compile_fixture(build, window_dir, window_hash, output, cache):
                           mesh_arrays=meshes, ellipsoidal_road=True, estimates=limitations,
                           height_datum="CGVD2013 source estimates converted to WGS84 ellipsoidal metres")
     audit = {**FLAGS, "kind": "offline-calgary-cypress-bridge-browser-fixture", "sourceWindowSha256": window_hash,
-             "nativeTerrainPatchSha256": window["terrainInputs"][0]["sha256"], "compilerSha256": compiler,
-             "canonicalIntervalMetres": [START, END], "supportStartMetres": SUPPORT, "bridgeMetres": deck,
+             "nativeTerrainPatches": window["terrainInputs"], "compilerSha256": compiler,
+             "canonicalIntervalMetres": [START, end], "supportStartMetres": SUPPORT, "bridgeMetres": deck,
              "seamMetres": SEAM, "reconstruction": report, "requiredSeparationMetres": GROUND_MARGIN_M,
              "pilotManifestSha256": sha((pilot / "manifest.json").read_bytes()),
              "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0}
@@ -220,6 +260,7 @@ if __name__ == "__main__":
     for arg in ("calgary-build", "road-window", "output", "cache"):
         parser.add_argument(f"--{arg}", type=Path, required=True)
     parser.add_argument("--road-window-sha256", required=True)
+    parser.add_argument("--end-m", type=float, default=END, help="Canonical end matching the road window (default: 10416)")
     args = parser.parse_args()
     print(json.dumps(compile_fixture(args.calgary_build, args.road_window, args.road_window_sha256,
-                                     args.output, args.cache)))
+                                     args.output, args.cache, end=args.end_m)))
