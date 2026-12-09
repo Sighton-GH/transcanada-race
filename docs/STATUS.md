@@ -140,6 +140,14 @@ at the checked joins. The GTX 745 crossed the seam and deck and reloaded
 the save; SwiftShader paused at 2.90 m. Both refused to start with a
 missing adjacent tile. The default corridor and saves are unchanged.
 
+The [full development opening](../evidence/recovery-20261207/cypress-native-opening.json)
+packages 10.960 km from Horseshoe Bay through the east bridge. The
+loader and Rapier drove from the start to km 10.948 with four wheels
+grounded at the checked joins. Both Chromium runs drove about 59 m
+and correctly blocked a missing tile. The GTX 745 reloaded within
+the position tolerance; SwiftShader did not. Neither browser drove
+the full opening, and the default game still ends at 7.914 km.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

@@ -203,6 +203,12 @@ the GTX 745 passed the seam and save/reload checks, but SwiftShader
 paused at 2.90 m after a 265.8 ms presentation gap. The hardware capture
 still shows the provisional markings and the opening chapter label on
 the isolated drive. No browser, geographic or visual gate is closed.
+On the [full opening build](../evidence/recovery-20261207/cypress-native-opening.json),
+SwiftShader completed departure and reached the reload check without a
+stall, but the compared saved and loaded positions differed by 2.674 m
+against a less-than-2 m limit. The GTX 745 passed the same check. Measure
+the restored pose before resumed driving to distinguish restore drift
+from movement between the restore and assertion. Keep the tolerance.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer

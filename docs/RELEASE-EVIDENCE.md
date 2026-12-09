@@ -35,6 +35,12 @@ tests. Rapier crossed the blend, tile split and deck in both directions.
 GTX Chromium crossed and reloaded; SwiftShader paused before the split.
 Both passed the missing-tile test. This still adds no default coverage.
 
+The [full development opening](../evidence/recovery-20261207/cypress-native-opening.json)
+passed 696 implementation tests and 137 geodata tests. Rapier drove
+from Horseshoe Bay to km 10.948. Chromium tested departure and
+save/reload, not the full drive: the GTX passed, while SwiftShader
+exceeded the reload position tolerance. Both blocked a missing tile.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.
