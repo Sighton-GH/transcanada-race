@@ -81,10 +81,12 @@ reverse and save/reload coverage with the same rule.
 
 The [10,240 m edge comparison](../tools/geodata/README.md#compare-the-preview-end-with-the-bridge-approach)
 finds a 0.123 m gap even after accounting for the legacy height datum.
-Generate a short approach in one datum with a shared pavement-surface
-convention and match both shoulders before joining the road. Check the
-new full-width mesh against terrain and drive it through Rapier. Keep the
-existing preview and its save namespace separate until the join passes.
+The [earlier-start bridge fixture](../tools/geodata/README.md#drive-across-the-old-cypress-preview-endpoint)
+rebuilds the overlap and passes the full-width check and Rapier drive.
+Next, replace the end of the continuous preview with a common-frame
+join. Match both verge edges and the terrain as well as the pavement
+before testing a continuous drive. Keep the existing previews and their
+save namespaces separate until the join passes.
 
 ## Streamed surfaces and Cypress acquisition
 

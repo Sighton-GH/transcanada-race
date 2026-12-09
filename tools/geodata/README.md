@@ -949,6 +949,43 @@ sharing their vertices. It rejects a missing or mismatched patch rather
 than stretching terrain across the gap. The larger fixture is for the
 headless test; keep the original 168 m fixture for `--bridge` in Chromium.
 
+#### Drive across the old Cypress preview endpoint
+
+To start west of the old preview endpoint at 10,240 m, use the same
+`BUILD`, `LIDAR` and `CACHE` as the bridge example. Run from the
+repository root with Node 24 and the pinned Python dependencies:
+
+```bash
+APPROACH_WINDOW=artifacts/temp/cypress-bridge-approach-window
+APPROACH=artifacts/temp/cypress-bridge-approach
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$BUILD" --window 10176 10320 10960 \
+  --cache "$CACHE" --output "$APPROACH_WINDOW" \
+  --lidar-bridge-window "$LIDAR" d1e27e9a589a58472cfbf6937f80ee044b9f4edd2f1e8ce900af71947b1bab8a
+python3 tools/geodata/compile_calgary_bridge_fixture.py \
+  --calgary-build "$BUILD" --road-window "$APPROACH_WINDOW" \
+  --road-window-sha256 "$(sha256sum "$APPROACH_WINDOW/manifest.json" | cut -d ' ' -f 1)" \
+  --cache "$CACHE" --start-m 10200 --end-m 10960 --output "$APPROACH"
+TCR_CALGARY_BRIDGE_APPROACH_FIXTURE="$APPROACH" \
+  npm test -- --silent=false tests/cypress-reconstruction.test.ts
+```
+
+The focused test should report `fixture-bridge-approach`, reach at least
+10,948 m, and show `minimumPreviewEndWheels: 4`. The fixture uses one
+height datum and verge model throughout. Its local zero is 10,200 m
+from Horseshoe Bay, with 24 m of road behind it for the starting grid.
+It overlaps the earlier preview but does not connect to it.
+
+To check the seam, save and reload, and adjacent-tile failure in
+Chromium, run:
+
+```bash
+bash tools/geodata/verify_cypress_preview.sh "$APPROACH" --approach
+```
+
+This runs two browser tests on an isolated build. Read both results:
+blocking startup on a missing tile does not count as a passed drive.
+
 #### Test loading a third tile while driving
 
 Reuse `BUILD`, `WINDOW` and `CACHE` from the 10,960 m fixture. With Node 24

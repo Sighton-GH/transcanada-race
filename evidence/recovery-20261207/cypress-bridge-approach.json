@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G06", "G12", "G19", "G22"],
+  "scope": "Rebuild an isolated approach west of the 10,240 m Cypress preview endpoint. No connection between the previews.",
+  "sourceBaseSha": "6cc33e8c8dfcb54f29af63bfe69865e1923b5a42",
+  "worktreeCleanAtHeadlessTest": false,
+  "checkedInputSha256": {
+    "tools/geodata/compile_calgary_bridge_fixture.py": "c0f0eced8a2d11918a81034408d2b12bb62e1a4e6b8575e5cf2ea7b83d2a9e97",
+    "tests/cypress-reconstruction.test.ts": "5a6012a9494a4323941072a900aa39900e9f62307562ffb1a672ce0cbe4aeadd"
+  },
+  "reproduction": "Follow Drive across the old Cypress preview endpoint in tools/geodata/README.md.",
+  "sourceWindowManifestSha256": "70a25a8ff45aa1ad0d6916eb1c4abe0610ff1b9d090da8b0272ff00da25a571c",
+  "lidarManifestSha256": "d1e27e9a589a58472cfbf6937f80ee044b9f4edd2f1e8ce900af71947b1bab8a",
+  "nativeTerrainPatchSha256s": [
+    "2ea262d8e25537ac739a104e5754aff39b6c7770dc2d82bdf0cb289f5a779d31",
+    "3fa7e4717a06f231882d467dd1b9ddcdfb040aa1706d073be95c2a0d7bb08e1a"
+  ],
+  "fixtureManifestSha256": "54f376afc0c41c36e3b15b56590566d9d8517143f69733a5999ebd0cc7e57317",
+  "pilotManifestSha256": "0839bd1f0f687a7668167311731dfac13d53f4d8ff9865ffb26278508f48e7c3",
+  "repeatByteIdentical": true,
+  "previousTwoTileRuntimeAssetsByteIdentical": true,
+  "canonicalIntervalMetres": [10200, 10960],
+  "startSupportMetres": [10176, 10200],
+  "seamMetres": 10320,
+  "maximumCutMetres": 1.3280284750367979,
+  "protectedTerrainVerticesUnchanged": 10,
+  "headless": {
+    "status": "PASS",
+    "casesPassed": 3,
+    "casesSkipped": 2,
+    "fromMetres": 10208,
+    "toMetres": 10948.00570460753,
+    "simulatedSeconds": 62.93333333333333,
+    "minimumWheelsAtCheckedSeam": 4,
+    "ticksWithinEightMetresOfOldEndpoint": 161,
+    "minimumWheelsAtCheckedEndpoint": 4,
+    "bridgeTicks": 379,
+    "minimumBridgeGapMetres": 0.14980040589165,
+    "physicsOriginShifted": true,
+    "logSha256": "79d074fe56eda11c6ba0d4d0673261764d537a3fdf7cbe440e244748c7635e0d"
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/tcr-joined-approach.Ie7XEftH",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

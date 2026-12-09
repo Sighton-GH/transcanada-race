@@ -167,6 +167,8 @@ rivals and traffic; the browser pilot still uses fixed coverage.
 The [Cypress-to-bridge pavement comparison](../evidence/recovery-20261207/cypress-to-bridge-road-edges.json)
 still fails the 2 mm edge check after a diagnostic height-datum
 conversion. Rebuild the join instead of attaching the two packages.
+The longer bridge fixture crosses 10,240 m on one rebuilt surface,
+but there is still no connection to the earlier preview.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer

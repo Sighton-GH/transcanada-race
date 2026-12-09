@@ -24,7 +24,7 @@ export async function ready(page:Page,quality='Low',url='/?diagnostics'){
  * The previous100km/h departure exceeded the initial bend's safe entry speed.
  * Original movement, clock, safe-save and restore assertions remain intact.
  */
-export async function driveAlongProductionRoad(page:Page,options:{brakeAfterM:number}|undefined=undefined){
+export async function driveAlongProductionRoad(page:Page,options:{brakeAfterM:number;driveTimeoutMs?:number}|undefined=undefined){
  const outDir=process.env.TCR_BROWSER_DIST??'dist';
  const manifest=JSON.parse(readFileSync(join(outDir,'world/route-manifest.json'),'utf8')) as WorldManifest;
  const route=new WorldRoute(JSON.parse(readFileSync(join(outDir,manifest.route.url),'utf8')) as RoutePackage);
@@ -36,7 +36,7 @@ export async function driveAlongProductionRoad(page:Page,options:{brakeAfterM:nu
  if(!initial.limiterEnabled)await page.keyboard.press(DEFAULT_BINDINGS.limiter);
  expect((await page.evaluate(()=>window.__tcr.driveTelemetry())).limiterEnabled).toBe(true);
  const start=performance.now();let braking=false;
- try{while(performance.now()-start<(options?20000:8500)){
+ try{while(performance.now()-start<(options?.driveTimeoutMs??(options?20000:8500))){
   const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.driveTelemetry());
   if(state.paused)throw new Error(`Unexpected pause while driving at wall-clock ${elapsed.toFixed(0)}ms, simulation ${state.elapsedS.toFixed(3)}s, position x=${state.x.toFixed(2)},z=${state.z.toFixed(2)}, progressM=${state.progressM.toFixed(2)}, mode=${state.mode}`);
   const v=state,p=route.project(v.x,v.z,v.progressM,150),lookahead=Math.max(8,Math.abs(v.speedMps)*.9),target=route.sample(Math.min(route.length,p.chainage+lookahead));

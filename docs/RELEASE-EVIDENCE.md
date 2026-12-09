@@ -4,6 +4,12 @@
 
 ## Calgary route groundwork
 
+The [longer Cypress approach](../evidence/recovery-20261207/cypress-bridge-approach.json)
+passes the headless loader drive on a rebuilt 760 m fixture. It leaves
+ground beneath the mapped bridge deck intact and preserves the earlier
+two-tile runtime files. This is not a continuous drive from Horseshoe
+Bay or release evidence for G03 and G22.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

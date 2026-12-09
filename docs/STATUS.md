@@ -104,6 +104,12 @@ checks the exported pavement at 10,240 m. The maximum gap is 18.860 m
 as packaged and 0.123 m after the diagnostic datum conversion. Both
 exceed the 2 mm seam limit. The packages cannot be joined as-is.
 
+The [longer bridge approach](../evidence/recovery-20261207/cypress-bridge-approach.json)
+starts at 10,200 m and rebuilds both sides of that endpoint as one
+760 m fixture. Rapier crossed 10,240 m with four wheels grounded and
+reached 10,948 m. This is an isolated drive, not a join to the
+Horseshoe Bay preview. Default playable coverage is unchanged.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

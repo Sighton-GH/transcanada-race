@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build and test an isolated Cypress fixture without editing public/ or dist/.
 set -euo pipefail
-if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east && "$2" != --bridge ) ]]; then
-  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east|--bridge]\n' "$0" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east && "$2" != --bridge && "$2" != --approach ) ]]; then
+  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east|--bridge|--approach]\n' "$0" >&2
   exit 2
 fi
 kind=1
@@ -10,6 +10,7 @@ folder=fixture
 case ${2:-} in
   --east) kind=east; folder=fixture-east ;;
   --bridge) kind=bridge; folder=fixture-bridge ;;
+  --approach) kind=approach; folder=fixture-bridge ;;
 esac
 fixture=$(realpath -e -- "$1/$folder/world")
 if [[ ! -f "$fixture/route-manifest.json" || ! -f "$fixture/stream-pilot/manifest.json" ]]; then
