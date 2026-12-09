@@ -26,7 +26,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
         settled = true; resolve(request.result);
       };
       request.onerror = () => { settled = true; reject(storageError(request.error)); };
-      request.onblocked = () => { settled = true; reject(new SaveError('unavailable', 'Close older Blastline tabs to update save storage')); };
+      request.onblocked = () => { settled = true; reject(new SaveError('unavailable', 'Close older TransCanada Race tabs to update save storage')); };
     });
     const opening = this.opening;
     try {

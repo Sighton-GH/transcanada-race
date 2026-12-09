@@ -1,13 +1,19 @@
 # Implementation decisions
 
-Binding decisions are `docs/prompt-pack/18-DECISIONS.md` and `24-OWNER-FINAL-DECISIONS.md`; no owner requirement is reduced.
+Use the latest owner instructions where they supersede `docs/prompt-pack/18-DECISIONS.md` and `24-OWNER-FINAL-DECISIONS.md`.
 
-The owner renamed the game Blastline (D20) and set Calgary Airport as the
-first-release endpoint (D02, D11, D41). Player-facing references use
-Blastline. Save identifiers and the canonical Ottawa-v2 route to PEI
-remain in place. The first release follows the highway to Calgary and ends
-at a fictional airfield and aircraft, not a simulation of actual airport
-operations. All other owner decisions and acceptance gates remain in effect.
+The owner confirmed the game is TransCanada Race (D20). Calgary Airport
+remains the first-release endpoint (D02, D11, D41). The trip follows the
+highway and required connections to a fictional airfield and aircraft;
+it does not simulate actual airport operations. Save identifiers and the
+canonical Ottawa-v2 route to PEI are unchanged.
+
+For the first release, prioritize the highway and roads needed to reach
+the finish. Use roadside scenery for nearby towns and retain the offline
+town road data; full town exploration is not a first-release priority.
+Keep the town-specific criteria in D28 and G24 tracked for the later
+campaign. The 25 km checkpoint, recovery and reload checks in G24
+still apply to the first release.
 
 For the first release, the owner approved a geographically faithful
 reconstruction rather than a centimetre-accurate copy. Preserve the

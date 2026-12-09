@@ -2,7 +2,7 @@
 
 **PRE-RELEASE. No mandatory release gate is certified.**
 
-## Blastline groundwork
+## Calgary route groundwork
 
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The

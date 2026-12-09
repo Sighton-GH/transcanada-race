@@ -9,6 +9,11 @@ a terrain raster for the Cypress Bowl underpass. Reuse the existing
 compiler and two-tile loader. Keep source-data blockers distinct from
 rejection of a simulated surface at a seam.
 
+Prioritize the continuous highway and the Calgary Airport connector.
+Keep nearby towns visible from the route and preserve the source files.
+Do not prioritize full local street networks over highway continuity,
+checkpoint recovery or the fictional finish.
+
 The [Cypress preview](../tools/geodata/README.md#build-and-test-the-cypress-reconstruction-preview)
 and [Calgary grades](../tools/geodata/README.md#generate-estimated-grades-to-calgary)
 are offline development outputs. The Cypress test window is

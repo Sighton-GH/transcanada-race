@@ -105,7 +105,9 @@ and four of the 29 approach joins have no junction record. Keep all
 turns unverified until independent direction, grade and access evidence
 supports them.
 
-Required next action: Complete lawful town inventory/polygons/coverage and connect all included public roads to production rendering/collision/streaming.
+First-release work focuses on the required highway and Calgary links.
+Keep the full town-network issue open for the later campaign, with its
+source data and existing evidence intact.
 
 ## TCR-003: Geographic lane, elevation and structure acceptance remains unresolved
 

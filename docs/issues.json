@@ -44,7 +44,7 @@
       "reproduction": "Inspect town inventory, packaged manifest and route loader.",
       "expected": "Every included nearby town needs a source-backed polygon, full public-road graph, collisions and seamless highway connection.",
       "actual": "A West Vancouver source extract exists, but the runtime loads one highway line and no full town navigation network.",
-      "nextAction": "Complete lawful town inventory/polygons/coverage and connect all included public roads to production rendering/collision/streaming.",
+      "nextAction": "Retain the source inventory and full town-network issue for the later campaign; prioritize only the highway and required Calgary links for first-release driving.",
       "rootCauseHypothesis": "A West Vancouver source extract exists, but the runtime loads one highway line and no full town navigation network.",
       "evidence": [
         "docs/AUDIT-2026-12-07.md",

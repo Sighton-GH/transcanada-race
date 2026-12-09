@@ -15,6 +15,8 @@ a complete matching route and a stopped car in an authored boarding bay;
 tests use synthetic geometry. The Switchback Cargo aircraft has a separate
 Babylon NullEngine test, not browser visual acceptance. The later PEI trip
 and Ottawa-v2 source are preserved.
+The first release focuses on the highway and the connections needed to
+reach the finish. The offline town data is retained for later work.
 Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
 for the two-tile Horseshoe Bay pilot and the national source worklists.
 

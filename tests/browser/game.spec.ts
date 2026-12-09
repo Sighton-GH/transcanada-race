@@ -25,6 +25,8 @@ test('paused rendering completion diagnostic restores the actual scene and autho
 test('production bootstrap, ten cars, quality controls and source attribution',async({page,baseURL},info)=>{
  const errors:string[]=[],external:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const url=r.url();if((url.startsWith('blob:')||url.startsWith('data:'))===false&&new URL(url).origin!==new URL(baseURL!).origin)external.push(url);});
  await ready(page);await page.screenshot({path:info.outputPath('01-menu.jpg'),type:'jpeg',quality:85});
+ await expect(page).toHaveTitle('TransCanada Race');
+ await expect(page.getByRole('link',{name:'TransCanada Race home'})).toHaveText('TransCanada Race');
  if(process.env.TCR_CHROMIUM_GPU==='1'){
   const gpuEvidence=await page.evaluate(()=>{
    const canvas=document.querySelector('canvas');

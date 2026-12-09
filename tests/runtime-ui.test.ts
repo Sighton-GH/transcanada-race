@@ -58,7 +58,7 @@ afterEach(async()=>{for(const game of fixtures.splice(0))await game.dispose();vi
 it('labels the playable excerpt separately from the planned Calgary trip',()=>{
  const h=runtime();
  h.game.ui.setMode('menu');
- expect(document.querySelector('.wordmark')?.getAttribute('aria-label')).toBe('Blastline home');
+ expect(document.querySelector('.wordmark')?.getAttribute('aria-label')).toBe('TransCanada Race home');
  expect(document.querySelector('.menu-description')?.textContent).toContain('fictional aircraft');
  expect(document.querySelector('.development-note')?.textContent).toContain('Calgary is not yet driveable');
  expect(document.querySelector('#coverage-label')?.textContent).toBe(`${(h.route.length/1000).toFixed(2)} km playable · 1:1 scale`);
