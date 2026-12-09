@@ -41,6 +41,13 @@ from Horseshoe Bay to km 10.948. Chromium tested departure and
 save/reload, not the full drive: the GTX passed, while SwiftShader
 exceeded the reload position tolerance. Both blocked a missing tile.
 
+The [restore-boundary build](../evidence/recovery-20261207/cypress-opening-restore-boundary.json)
+passed 696 implementation tests and the build and budget checks.
+GTX Chromium verified the exact restored position and advanced the
+race clock after reload. SwiftShader paused during departure, before
+save/reload. Both blocked a missing tile. No browser or release gate
+is closed.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

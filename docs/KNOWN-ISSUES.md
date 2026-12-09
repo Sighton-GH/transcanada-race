@@ -208,7 +208,14 @@ SwiftShader completed departure and reached the reload check without a
 stall, but the compared saved and loaded positions differed by 2.674 m
 against a less-than-2 m limit. The GTX 745 passed the same check. Measure
 the restored pose before resumed driving to distinguish restore drift
-from movement between the restore and assertion. Keep the tolerance.
+from movement between the restore and assertion. The
+[trace review and retest](../evidence/recovery-20261207/cypress-opening-restore-boundary.json)
+show that the old assertion ran after 65 live ticks and 2.649 m of
+odometer travel. The player car and nearest rival took matching damage,
+consistent with contact after resume. The trace cannot verify the
+initial pose or the identity of the other collider. With those readings
+now instrumented, the GTX restored exactly; SwiftShader paused on a
+255.9 ms presentation gap at 17.11 m and never reached reload.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer

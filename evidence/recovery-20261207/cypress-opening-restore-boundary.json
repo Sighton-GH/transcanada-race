@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G06", "G12", "G16", "G30"],
+  "sourceSha": "c34b783818245577ad87a0b76f2f45883b206a9f",
+  "worktreeCleanAtTest": true,
+  "scope": "Departure and save/reload on the unchanged 10,960 m development opening. No browser seam traversal, terrain or campaign streaming changes.",
+  "historicalFailureAnalysis": {
+    "source": "cypress-native-opening.json",
+    "trace": "artifacts/temp/cypress-browser.27HQDlXo/browser/cypress-reconstruction-G03-4fb0f-n-the-Horseshoe-Bay-opening-chromium/trace.zip",
+    "traceCalls": ["call@539", "call@551", "call@553"],
+    "savedElapsedSeconds": 9.250000000000115,
+    "loadedElapsedSeconds": 9.791666666666751,
+    "resumedSimulationTicks": 65,
+    "odometerIncreaseMetres": 2.64940693893886,
+    "observedPositionChangeMetres": 2.673877188873161,
+    "playerAndNearestRivalStructureDamageIncrease": 0.018442021411906515,
+    "nearestRivalId": "mara-vale",
+    "interpretation": "The assertion compared a saved position with one sampled during live simulation. Matching damage and speeds are consistent with post-resume contact. The old trace did not record the restored body before simulation or identify the other collider."
+  },
+  "verification": {
+    "verify": "PASS",
+    "vitestPassed": 696,
+    "vitestSkipped": 1,
+    "defaultBuildHash": "2ba754764d5e2b37adfac203d1da4f15c6edb6c1b158c21960e2a3c3f722110b",
+    "defaultBudget": "PASS",
+    "openRequirements": 76,
+    "openCriteria": 448,
+    "verdict": "PRE-RELEASE",
+    "logSha256": "f8d51103761d711fc9d4503f0e461702e75784d91750d3663872b9f731512460",
+    "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-opening.YhCz3Dl3/restore-boundary.OuWQtDLl"
+  },
+  "chromium": {
+    "buildHash": "9450f8d317382d65665e004a1e2b71f920973d24345880c3193c57172afa1f8b",
+    "buildManifestSha256": "3e7e9d11210fec5000bd0973c050d6434cd30d6097d58bc8f18df0c46a407423",
+    "budget": "PASS",
+    "swiftShader": {
+      "departure": "FAIL",
+      "saveReload": "NOT RUN",
+      "missingAdjacentTile": "PASS",
+      "stoppedAtMetres": 17.112401313820342,
+      "groundedWheelsAtStop": 4,
+      "stalls": 1,
+      "stallSource": "raf-presentation-age",
+      "stallMilliseconds": 255.89999997615814,
+      "simulationCallbackWallMilliseconds": 26.99999988079071,
+      "reportSha256": "4670e8b9381a3d1958ac9ea835a9c8df323a01eb4f3ede3177927379064e4b18",
+      "traceSha256": "aaec85ffa2f21dde21aa400a65716df9aacc70415b6d9131edf2b1738838527b",
+      "localArtifacts": "artifacts/temp/cypress-browser.sNF5JsXh"
+    },
+    "gtx745": {
+      "departure": "PASS",
+      "saveReload": "PASS",
+      "missingAdjacentTile": "PASS",
+      "departureMetres": 59.542967335713236,
+      "groundedWheelsAfterReload": 4,
+      "stalls": 0,
+      "restoreBoundary": {
+        "clockPaused": true,
+        "restoreDriftMetres": 0,
+        "resumedElapsedSeconds": 0.07499999999999574,
+        "livePositionChangeMetres": 0.015433531023461004,
+        "resumedOdometerMetres": 0.015353389765593306,
+        "impactCount": 0
+      },
+      "restoreAttachmentSha256": "7e2f1916273598bc2a5c76642bbaad75d183fa253f413127a93ffb25b96c7df9",
+      "reportSha256": "6a9288eac43c4af4806bb4df750a3d992529a2256c6a8b1f428fed22892e2c39",
+      "screenshotSha256": "8074a1d5bcfddde5d741e6e451918ce4305842965cf73de01dd768e3f6bfacf2",
+      "visualReview": "Minimum preset, 1440x900: the departure capture shows sparse trees and provisional slopes. Not visual acceptance.",
+      "localArtifacts": "artifacts/temp/cypress-browser.L4Sjx2IH"
+    }
+  },
+  "newContinuouslyPlayableMetres": 0,
+  "releaseVerdict": "PRE-RELEASE. The earlier SwiftShader reload result is not superseded by this run."
+}

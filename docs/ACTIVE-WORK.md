@@ -96,11 +96,13 @@ that mesh at 10,240 m. The [exact join checks](../evidence/recovery-20261207/cyp
 passed in Rapier both ways and in GTX Chromium, but SwiftShader still
 pauses during driving. The [full development opening](../evidence/recovery-20261207/cypress-native-opening.json)
 uses the legacy heights in the west and native heights in the east
-on a shared lattice. The full Rapier drive passed. The Chromium test
-is for departure only; SwiftShader failed the saved-to-loaded pose
-comparison. Check that failure and use the cached LidarBC cloud to
-sample the next bridge and the conflict near 10,986 m. Keep the default
-game, existing save namespaces and campaign eviction unchanged.
+on a shared lattice. The full Rapier drive passed. The
+[Chromium retest](../evidence/recovery-20261207/cypress-opening-restore-boundary.json)
+separates the restored pose from subsequent movement. GTX matched the
+saved pose; SwiftShader paused before reaching reload. Retain the
+original failure and use the pre-resume and impact readings on the
+next run. Keep the default game, existing save namespaces and campaign
+eviction unchanged.
 
 ## Streamed surfaces and Cypress acquisition
 

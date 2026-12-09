@@ -148,6 +148,13 @@ and correctly blocked a missing tile. The GTX 745 reloaded within
 the position tolerance; SwiftShader did not. Neither browser drove
 the full opening, and the default game still ends at 7.914 km.
 
+The [restore-boundary retest](../evidence/recovery-20261207/cypress-opening-restore-boundary.json)
+measured the restored Rapier position before any resumed physics. The
+GTX 745 matched the saved position exactly and continued driving.
+SwiftShader paused at 17.11 m and did not reach reload. Both blocked
+a missing tile. The earlier SwiftShader position difference included
+0.542 seconds of live simulation; restore on that renderer remains unverified.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two
