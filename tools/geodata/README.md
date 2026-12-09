@@ -39,6 +39,14 @@ route hash, the source sections and the bridge contact. It does not put
 these observations in the road-height field. The build does not need the
 raw 438 MB point cloud.
 
+In the same `canada-0000` worklist, look for `roadInventoryEvidence` to
+see the pinned lane and material observations between 7,776 and 8,280 m.
+The worklist keeps each station's full road ID and match status.
+`national/manifest.json` lists the source report and checksum under
+`roadInventoryObservations`. Missing matches remain missing; the
+observations do not change the lane defaults, road height, turns or
+collision. Other tiles do not need to rebuild when these stations change.
+
 `towns/manifest.json` lists the output for each official municipality. Each
 `topology-*.json.gz` contains its adopted boundary, complete source road lines,
 their exact endpoint positions, and any exact Ottawa-v2 route matches. West
@@ -313,6 +321,13 @@ line and matches the two inventories by the same anchor. An anchor is a
 locally measured section; its kilometre values restart on other sections.
 These values are not heights or game distances. A westbound record cannot
 fill a gap, and ambiguous records stay unassigned.
+
+The report should match the SHA-256 in the
+[compiler input manifest](../../assets/geodata/bc-mot-cypress-inventory-audit.json).
+If a source is corrected, review the regenerated report and update its
+manifest before recompiling. The compiler checks the report's checksum,
+the two provincial source manifests and the exact canonical road at each
+station. Do not edit the observations by hand to resolve a missing match.
 
 Use this to choose the lane layout and material to investigate, not to
 derive pavement edges or collision. The check samples stations; it does

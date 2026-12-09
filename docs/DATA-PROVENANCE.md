@@ -15,6 +15,10 @@ matches samples against the pinned provincial carriageway, lane and surface
 records without changing Ottawa-v2. Historical material records are not
 pavement edge, grade or clearance measurements.
 
+The compiler uses the captured report listed in the
+[inventory audit manifest](../assets/geodata/bc-mot-cypress-inventory-audit.json).
+The report does not replace NRN metadata or supply pavement heights.
+
 Contains information licensed under the
 [Open Government Licence - British Columbia](https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61).
 

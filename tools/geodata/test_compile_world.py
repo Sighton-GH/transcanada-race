@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from compile_world import build_worklist, cached, junction_evidence, pilot_samples, seam_status, source_window, tile_crossings
+from road_inventory_evidence import inventory_for_tile
 from structure_crossings import collect_structures, crossing_blockers
 
 
@@ -16,6 +17,26 @@ def tile(start, end, source_id, structure="None", road=None):
 
 
 class WorldCompilerTests(unittest.TestCase):
+    def test_inventory_is_kept_separate_from_road_height_and_turn_blockers(self):
+        rows = [{"chainageMetres": 3, "sourceId": "approach", "status": "unmatched-surface", "surface": None},
+                {"chainageMetres": 5, "sourceId": "span", "status": "inventory-match", "surface": {"material": "Hot Mix"}}]
+        approach = tile(0, 5, "approach")
+        span = tile(5, 10, "span", structure="Bridge")
+        other = tile(10, 15, "other")
+        for left, subject, right, expected in [
+            (None, approach, span, rows), (approach, span, other, rows[1:]), (span, other, None, None),
+        ]:
+            plain = build_worklist(subject, left, right)
+            selected = inventory_for_tile(rows, subject["startChainage"], subject["endChainage"])
+            output = build_worklist(subject, left, right, inventory=selected)
+            if expected is not None:
+                evidence = output.pop("roadInventoryEvidence")
+                self.assertEqual(evidence["stations"], expected)
+                self.assertEqual(evidence["status"], "sampled-inventory-only")
+            self.assertEqual(plain, output)
+            self.assertFalse(output["collisionReady"])
+            self.assertFalse(output["productionReady"])
+
     def test_ground_is_not_promoted_to_a_missing_bridge_deck(self):
         before = tile(0, 5, "approach", road=22)
         bridge = tile(5, 10, "span", structure="Bridge")

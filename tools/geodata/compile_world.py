@@ -13,6 +13,7 @@ import tempfile
 from build_town_incidence import build as build_source_incidence
 from package_refined_overlays import ROOT, encode, require, sha
 from road_height_evidence import height_blockers_for_tile, road_height_blockers
+from road_inventory_evidence import inventory_for_tile, read_cypress_inventory
 from structure_crossings import collect_structures, crossing_blockers
 
 
@@ -122,7 +123,7 @@ def seam_status(left, right):
     return issues
 
 
-def build_worklist(tile, left, right, crossings=(), height_blockers=()):
+def build_worklist(tile, left, right, crossings=(), height_blockers=(), inventory=None):
     chainages = [row[2] for row in tile["samples"]]
     missing = [row[5] is None for row in tile["samples"]]
     issues = []
@@ -141,13 +142,16 @@ def build_worklist(tile, left, right, crossings=(), height_blockers=()):
     issues.extend(seam_status(tile, right) if right else [])
     issues.extend(crossings)
     issues.extend(height_blockers)
-    return {
+    work = {
         "schemaVersion": 1, "kind": "offline-world-tile-worklist",
         "id": tile["id"], "startChainage": tile["startChainage"], "endChainage": tile["endChainage"],
         "laneEvidence": lane_rows(tile["sourceSections"]), "blockers": issues,
         "meshStatus": "blocked-no-certified-road-and-2d-terrain",
         "collisionReady": False, "productionReady": False,
     }
+    if inventory is not None:
+        work["roadInventoryEvidence"] = inventory
+    return work
 
 
 def source_window(neighbor, end):
@@ -164,7 +168,7 @@ def tile_crossings(crossings, chainages, start, end):
 
 
 def compile_national(manifest, folder, cache, compiler_hash, crossings, crossing_inputs,
-                     height_blockers, height_evidence):
+                     height_blockers, height_evidence, inventory_source, inventory_stations):
     descriptors = manifest["tiles"]
     crossing_stations = [entry["chainageMetres"] for entry in crossings]
     left = None
@@ -174,9 +178,13 @@ def compile_national(manifest, folder, cache, compiler_hash, crossings, crossing
         right = checked_tile(descriptors[i + 1]) if i + 1 < len(descriptors) else None
         contacts = tile_crossings(crossings, crossing_stations, desc["startChainage"], desc["endChainage"])
         observed = height_blockers_for_tile(height_blockers, desc["startChainage"], desc["endChainage"])
-        issue_bytes, hit = cached(cache, [compiler_hash, desc["contentSha256"],
-                                  source_window(left, True), source_window(right, False), contacts, observed],
-                                  lambda: encode(build_worklist(current, left, right, contacts, observed)))
+        inventory = inventory_for_tile(inventory_stations, desc["startChainage"], desc["endChainage"])
+        inputs = [compiler_hash, desc["contentSha256"],
+                  source_window(left, True), source_window(right, False), contacts, observed]
+        if inventory is not None:
+            inputs.append(inventory)
+        issue_bytes, hit = cached(cache, inputs,
+                                  lambda: encode(build_worklist(current, left, right, contacts, observed, inventory)))
         cache_hits += hit
         digest = sha(issue_bytes)
         path = f"work-{digest}.json"
@@ -194,6 +202,7 @@ def compile_national(manifest, folder, cache, compiler_hash, crossings, crossing
                       "Not a verified vertical order, road height, permitted turn or complete structure inventory.",
         },
         "roadHeightObservations": [height_evidence],
+        "roadInventoryObservations": [inventory_source],
         "generatedMeshMetres": 0, "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
         "productionReady": False,
     }
@@ -477,6 +486,7 @@ def main():
         Path(__file__).with_name("package_refined_overlays.py"), Path(__file__).with_name("build_town_incidence.py"),
         Path(__file__).with_name("structure_crossings.py"),
         Path(__file__).with_name("road_height_evidence.py"),
+        Path(__file__).with_name("road_inventory_evidence.py"),
         Path(__file__).with_name("requirements.txt"), ROOT / "package-lock.json",
         *(ROOT / "src/world" / name for name in ("route.ts", "geodesy.ts", "road-surface.ts", "ground-surface.ts",
                                                 "terrain.ts", "terrain-surface.ts", "surface-sampler.ts", "bounded-bytes.ts")),
@@ -503,10 +513,12 @@ def main():
                                                route["sourceSections"], excerpt["points"][-1], opening["sha256"], crossings)
         height_evidence = {"sourceId": evidence["source"]["id"], "path": OPENING_HEIGHT_EVIDENCE.relative_to(ROOT).as_posix(),
                            "contentSha256": evidence_digest, "blockerCount": len(height_blockers)}
+        inventory_source, inventory_stations = read_cypress_inventory(manifest["candidateContentSha256"],
+                                                                      route["sourceSections"])
         national = folder / "national"
         national.mkdir(exist_ok=True)
         count, hits = compile_national(manifest, national, cache, compiler_hash, crossings, crossing_inputs,
-                                       height_blockers, height_evidence)
+                                       height_blockers, height_evidence, inventory_source, inventory_stations)
         print(f"National worklists: {count} tiles, {hits} cache hits, {len(crossings)} unverified structure contacts "
               f"from the municipal sources, {len(height_blockers)} observation-backed height blockers, "
               "0 m generated or verified for driving.")
