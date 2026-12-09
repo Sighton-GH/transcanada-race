@@ -14,7 +14,7 @@ from compile_calgary_road_window import FLAGS, MAX_WINDOW_M, profile_rows, road_
 from compile_cypress_preview import point_at
 from compile_terrain import CELL, PATCH
 from compile_world import NATIONAL, atomic_write, cached, checked_tile, write_pilot_artifacts
-from fit_approach_ground import GROUND_MARGIN_M, reconcile_ground, refine_grid, regular_triangles
+from fit_approach_ground import ApproachCutLimitError, GROUND_MARGIN_M, reconcile_ground, refine_grid, regular_triangles
 from package_refined_overlays import encode, finite, require, sha
 from sample_copc_road_window import require_offline
 
@@ -113,9 +113,15 @@ def fixture_geometry(window, tiles, patches, origin, tile_origins, deck, *, star
     boundary = np.r_[lattice[0], lattice[-1], lattice[1:-1, 0], lattice[1:-1, -1]]
     strip = regular_triangles(len(stations), 2)
     protected = np.repeat((stations[:-1] >= deck[0]) & (stations[:-1] < deck[1]), 2)
-    positions, report = reconcile_ground(positions, faces, [
-        (road.reshape(-1, 3), strip, protected), (shoulder.reshape(-1, 3), strip, protected),
-    ], fixed_vertices=boundary)
+    try:
+        positions, report = reconcile_ground(positions, faces, [
+            (road.reshape(-1, 3), strip, protected),
+            (shoulder.reshape(-1, 3), strip, protected),
+        ], fixed_vertices=boundary)
+    except ApproachCutLimitError as error:
+        at = error.face_index // 2
+        surface_kind = ('road', 'verge')[error.surface_index]
+        raise ValueError(f'{error}; {surface_kind} at {stations[at]:.3f}-{stations[at + 1]:.3f} m canonical chainage') from error
     report["maximumNativeTerrainSeamGapMetres"] = native_seam_gap
 
     # Assign whole triangles from the common repaired grid, once each.

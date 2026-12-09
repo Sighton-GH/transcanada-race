@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G06", "G19", "G22"],
+  "sourceBaseSha": "09779f40bf21d4967f3d52a23fc9828eb074d0c7",
+  "worktreeCleanAtTest": false,
+  "scope": "Isolated west extension of the native Cypress bridge fixture. No new default-game road or browser acceptance.",
+  "reproduction": "See Check the verge and terrain at the same join in tools/geodata/README.md.",
+  "blockedStart": {
+    "chainageMetres": 9584,
+    "sourceWindowManifestSha256": "3a441007cc4d72864044ca665415c81717b2d6e965e2817f888f75e66fea361b",
+    "failure": "Approach overlap exceeds the terrain cut limit: 1.636644 m (limit 1.5 m); verge at 9668.353-9672.437 m canonical chainage",
+    "outputWritten": false,
+    "logSha256": "cfab4bac5de48c9c7017b8f9f5ed46f0df759398f178f386c777eae849efa485"
+  },
+  "isolatedStart": {
+    "canonicalIntervalMetres": [9984, 10960],
+    "sourceWindowManifestSha256": "3c03891c9f62eca449d498d6ca70a710fda9095456a2f2de643ad318a470c4a7",
+    "fixtureManifestSha256": "c137db9d59284b44b153df0cc1ff0c89cf5661c6c0410a969c2d02453feffc18",
+    "runtimeAssetsMatchFrozenFixture": true,
+    "maximumCutMetres": 1.3280320529946972,
+    "drive": {
+      "result": "PASS: actual loader and Rapier with a render-resource stub",
+      "drivenCanonicalIntervalMetres": [9992, 10948.03888389761],
+      "minimumGroundedWheelsAtCheckedSeams": 4,
+      "bridgeTicks": 379,
+      "oldEndpointTicks": 161,
+      "originShift": true,
+      "logSha256": "fec81eb1a8302ef34d82df173247135d40beb27903945304ae7a48874e21a751"
+    }
+  },
+  "checks": {
+    "focusedGeodataTestsPassed": 4,
+    "focusedGeodataLogSha256": "e94a3e69b16b3b508c4367edcdaacee41b1ffb1125e70a9ec95c0001f3dffa05",
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "browser": "NOT RUN"
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/cut-detail.kOF6tmiD",
+  "newContinuouslyPlayableMetres": 0
+}

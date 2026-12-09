@@ -19,12 +19,14 @@ const cases = [
   {scenario: 'fixture-bridge', root: process.env.TCR_CALGARY_BRIDGE_FIXTURE, shift: 10248, from: 12},
   {scenario: 'fixture-bridge-east', root: process.env.TCR_CALGARY_BRIDGE_EAST_FIXTURE, shift: 10248, from: 12},
   {scenario: 'fixture-bridge-approach', root: process.env.TCR_CALGARY_BRIDGE_APPROACH_FIXTURE, shift: 10200, from: 8},
+  {scenario: 'fixture-bridge-west', root: process.env.TCR_CALGARY_BRIDGE_WEST_FIXTURE, shift: 9984, from: 8},
 ] as const;
 
 for (const {scenario, root: directory, shift, from} of cases) {
   it.skipIf(!directory)(`G03/G22 installs and traverses reconstructed Cypress tiles (${scenario})`, async () => {
     const bridgeEast = scenario === 'fixture-bridge-east';
-    const bridgeApproach = scenario === 'fixture-bridge-approach';
+    const bridgeWest = scenario === 'fixture-bridge-west';
+    const bridgeApproach = scenario === 'fixture-bridge-approach' || bridgeWest;
     const root = join(directory!, bridgeEast || bridgeApproach ? 'fixture-bridge' : scenario);
     const fetchFromFiles: typeof fetch = async input => {
       const url = new URL(String(input), 'http://test.invalid');
@@ -40,9 +42,9 @@ for (const {scenario, root: directory, shift, from} of cases) {
     expect(descriptors).toHaveLength(2);
     const bridge = scenario === 'fixture-bridge' || bridgeEast || bridgeApproach;
     const extended = east && scenario === 'preview';
-    expect(route.length).toBe(bridgeApproach ? 760 : bridgeEast ? 712 : bridge ? 168 : extended ? 10240 : scenario === 'preview' ? 8384 : 160);
+    expect(route.length).toBe(bridgeWest ? 976 : bridgeApproach ? 760 : bridgeEast ? 712 : bridge ? 168 : extended ? 10240 : scenario === 'preview' ? 8384 : 160);
     expect(descriptors[0]!.endChainage + shift).toBe(bridge ? 10320 : extended ? 8384 : 8272);
-    if (bridge) expect(route.id).toBe(bridgeApproach ? 'cypress-lidar-bridge-approach-10200-fixture-v1' : bridgeEast ? 'cypress-lidar-bridge-east-fixture-v1' : 'cypress-lidar-bridge-fixture-v1');
+    if (bridge) expect(route.id).toBe(bridgeApproach ? `cypress-lidar-bridge-approach-${shift}-fixture-v1` : bridgeEast ? 'cypress-lidar-bridge-east-fixture-v1' : 'cypress-lidar-bridge-fixture-v1');
     const road: IndexedSurface[] = [], terrain: IndexedSurface[] = [];
     const definition = getVehicleDefinition('atlas-v16');
     const start = route.sample(from);

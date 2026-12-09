@@ -86,8 +86,9 @@ The [earlier-start bridge fixture](../tools/geodata/README.md#drive-across-the-o
 rebuilds the overlap and passes the full-width check and Rapier drive.
 The [surface overlap audit](../evidence/recovery-20261207/cypress-surface-overlap.json)
 also finds a verge gap of up to 8.02 m and a terrain difference of up to
-1.66 m at 10,240 m. The native fixture passes the cut check from
-9,984 m but fails if it starts at 9,584 m. Start with the shorter candidate:
+1.66 m at 10,240 m. The native fixture starting at 9,984 m passes the cut
+check and drives to 10,948 m in Rapier. The 9,584 m start fails because
+of a 1.637 m cut near 9,670 m. Start with the shorter candidate:
 rebuild both verges near the transition, use one height frame, and
 partition shared terrain triangles rather than laying one terrain mesh
 over the other. Check the full width and both directions before testing

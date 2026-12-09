@@ -121,6 +121,10 @@ failures are still open. The [overlap audit](../evidence/recovery-20261207/cypre
 finds that at 10,240 m the estimated verge edges differ by up to 8.02 m
 and the terrain samples differ by up to 1.66 m. The two previews still
 cannot be joined as-is.
+The [isolated 9,984 m fixture](../evidence/recovery-20261207/cypress-west-approach.json)
+drove from 9,992 m to 10,948 m in Rapier with four wheels grounded at the
+checked joins. Starting the fixture at 9,584 m instead needs a 1.637 m
+verge cut near 9,670 m, beyond the 1.5 m limit.
 
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.

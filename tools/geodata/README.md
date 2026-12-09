@@ -1072,9 +1072,20 @@ To check a wider region for an approach cut, repeat the bridge
 compilation with fresh output folders. Set `--window 9960 10320 10960`
 for the road window and `--start-m 9984` for the fixture, keeping the
 same LiDAR input and `--end-m 10960`. The fixture should pass the full
-road and verge clearance check within the 1.5 m cut limit. A fixture
-starting at 9,584 m (window starting at 9,560 m) exceeds that limit.
-Neither candidate connects to the Horseshoe Bay preview.
+road and verge clearance check within the 1.5 m cut limit. Use the new
+fixture output as `TCR_CALGARY_BRIDGE_WEST_FIXTURE`:
+
+```bash
+TCR_CALGARY_BRIDGE_WEST_FIXTURE="$WEST_FIXTURE" \
+  npm test -- --silent=false tests/cypress-reconstruction.test.ts
+```
+
+Set `WEST_FIXTURE` to the directory passed to the fixture compiler's
+`--output`. The `fixture-bridge-west` case should drive from 9,992 m
+past the old preview endpoint at 10,240 m and the tile split at
+10,320 m. A fixture starting at 9,584 m (window starting at 9,560 m)
+needs a 1.637 m cut at the verge near 9,670 m, so the compiler
+rejects it. Neither fixture connects to the Horseshoe Bay preview.
 
 ### Audit all Calgary mesh windows
 

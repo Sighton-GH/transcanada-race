@@ -19,6 +19,11 @@ passed the isolated approach drive and missing-tile case; SwiftShader
 passed three standard default-game cases. These are different test
 sets, and neither result establishes reliable Chromium driving.
 
+The [9,984 m approach](../evidence/recovery-20261207/cypress-west-approach.json)
+rebuilt the same runtime assets and passed the isolated Rapier drive.
+The fixture is not connected to Horseshoe Bay and was not tested in
+Chromium.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

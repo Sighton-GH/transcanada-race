@@ -171,6 +171,10 @@ still fails the 2 mm edge check after a diagnostic height-datum
 conversion. Rebuild the join instead of attaching the two packages.
 The longer bridge fixture crosses 10,240 m on one rebuilt surface,
 but there is still no connection to the earlier preview.
+The [westward extension](../evidence/recovery-20261207/cypress-west-approach.json)
+crosses both the old endpoint and the bridge split in Rapier. Another
+400 m west would encounter a 1.637 m verge cut near 9,670 m, which the
+compiler rejects. Neither fixture adds coverage to the default game.
 On [clean `1290600`](../evidence/recovery-20261207/cypress-bridge-approach-browser.json),
 both browser runs blocked a missing adjacent tile. SwiftShader paused
 at 3.53 m of local progress after a 255.2 ms gap. The GTX 745 installed

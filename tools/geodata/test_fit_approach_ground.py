@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from fit_approach_ground import GROUND_MARGIN_M, reconcile_ground, refine_grid
+from fit_approach_ground import ApproachCutLimitError, GROUND_MARGIN_M, reconcile_ground, refine_grid
 
 
 class ApproachGroundTests(unittest.TestCase):
@@ -35,8 +35,10 @@ class ApproachGroundTests(unittest.TestCase):
     def test_rejects_missing_ground_and_excessive_depth(self):
         with self.assertRaisesRegex(ValueError, 'does not cover'):
             reconcile_ground(self.positions, self.indices, [self.box(7.25, .25, False)])
-        with self.assertRaisesRegex(ValueError, 'exceeds the terrain cut limit'):
-            reconcile_ground(self.positions, self.indices, [self.box(1.25, -2, False)])
+        with self.assertRaisesRegex(ApproachCutLimitError, r'2\.050000 m \(limit 1\.5 m\)') as found:
+            reconcile_ground(self.positions, self.indices, [self.box(5.25, .3, False), self.box(1.25, -2, False)])
+        self.assertEqual(found.exception.surface_index, 1)
+        self.assertIn(found.exception.face_index, (0, 1))
 
     def test_refinement_keeps_the_native_triangle_diagonal(self):
         grid = np.array([[[0, 0, 0], [1, 0, 0]], [[0, 0, 1], [1, 1, 1]]], dtype=float)

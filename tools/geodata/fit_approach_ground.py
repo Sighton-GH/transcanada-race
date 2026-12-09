@@ -12,6 +12,13 @@ GROUND_MARGIN_M = .05
 MAX_CUT_M = 1.5
 
 
+class ApproachCutLimitError(ValueError):
+    def __init__(self, required_m, surface_index, face_index):
+        super().__init__(f'Approach overlap exceeds the terrain cut limit: {required_m:.6f} m (limit {MAX_CUT_M:g} m)')
+        self.surface_index = surface_index
+        self.face_index = face_index
+
+
 def regular_triangles(rows, columns):
     a = np.arange(rows * columns).reshape(rows, columns)[:-1, :-1].ravel()
     return np.column_stack((a, a + columns, a + 1, a + 1, a + columns, a + columns + 1)).reshape(-1, 3)
@@ -49,8 +56,9 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=()):
     boundary = set(fixed_vertices)
     cuts = np.zeros(len(positions))
     comparisons = []
-    for vertices, faces, fixed in surfaces:
-        for face, preserve in zip(faces, fixed, strict=True):
+    peak = (0.0, -1, -1)
+    for surface_index, (vertices, faces, fixed) in enumerate(surfaces):
+        for face_index, (face, preserve) in enumerate(zip(faces, fixed, strict=True)):
             top = vertices[face]
             area = Polygon(top[:, (0, 2)])
             require(area.is_valid and area.area > 0 and not area.exterior.is_ccw, "Folded or degenerate road or verge")
@@ -69,12 +77,16 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=()):
                 if preserve:
                     protected.update(indices_j)
                 else:
-                    cuts[indices_j] = np.maximum(cuts[indices_j], delta + GROUND_MARGIN_M)
+                    depth = delta + GROUND_MARGIN_M
+                    cuts[indices_j] = np.maximum(cuts[indices_j], depth)
+                    if depth > peak[0]:
+                        peak = (depth, surface_index, face_index)
             require(abs(covered_area - area.area) <= max(1e-6, area.area * 1e-7), "Native terrain does not cover the full road and verge")
     require(comparisons, "No road and terrain overlaps to audit")
     require(not any(cuts[i] > 0 for i in protected), "An approach cut would alter native terrain beneath a protected structure")
     require(not any(cuts[i] > 0 for i in boundary), "An approach cut would alter the fixed terrain boundary")
-    require(float(cuts.max()) <= MAX_CUT_M, "Approach overlap exceeds the terrain cut limit")
+    if float(cuts.max()) > MAX_CUT_M:
+        raise ApproachCutLimitError(*peak)
     result = positions.copy()
     result[:, 1] -= cuts
     maximum = max(float((gw @ result[ids, 1] - road_y).max()) for ids, gw, road_y, _ in comparisons)
