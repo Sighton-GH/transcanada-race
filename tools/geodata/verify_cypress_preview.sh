@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Build and test an isolated Cypress fixture without editing public/ or dist/.
+set -euo pipefail
+if [[ $# != 1 ]]; then
+  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT\n' "$0" >&2
+  exit 2
+fi
+fixture=$(realpath -e -- "$1/fixture/world")
+if [[ ! -f "$fixture/route-manifest.json" || ! -f "$fixture/stream-pilot/manifest.json" ]]; then
+  printf 'Cypress output is missing its route or pilot manifest: %s\n' "$fixture" >&2
+  exit 2
+fi
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+mkdir -p artifacts/temp
+run=$(mktemp -d "$PWD/artifacts/temp/cypress-browser.XXXXXXXX")
+printf 'Cypress build and evidence: %s\n' "$run"
+export VITE_TCR_ENABLE_WORLD_PILOT=1 TCR_CYPRESS_FIXTURE=1
+export TCR_BROWSER_DIST="$run/dist"
+export TCR_PREVIEW_PORT=${TCR_PREVIEW_PORT:-4343}
+export PLAYWRIGHT_JSON_OUTPUT_FILE="$run/browser-report.json"
+if [[ "$TCR_PREVIEW_PORT" == 4173 ]]; then
+  printf 'Use a dedicated port instead of the reusable default preview on 4173.\n' >&2
+  exit 2
+fi
+git rev-parse HEAD > "$run/source-sha.txt"
+git status --porcelain > "$run/source-status.txt"
+npm run build 2>&1 | tee "$run/build.log"
+cp -- "$fixture/route-manifest.json" "$fixture"/route-[0-9a-f]*.json "$fixture"/terrain-[0-9a-f]*.json "$TCR_BROWSER_DIST/world/"
+mkdir "$TCR_BROWSER_DIST/world/stream-pilot"
+cp -- "$fixture/stream-pilot/manifest.json" "$fixture"/stream-pilot/tile-*.bin "$TCR_BROWSER_DIST/world/stream-pilot/"
+node scripts/build-manifest.mjs 2>&1 | tee -a "$run/build.log"
+npm run audit:budget 2>&1 | tee "$run/budget.log"
+flock -E 75 -w "${TCR_BROWSER_LOCK_WAIT_S:-120}" /tmp/blastline-browser.lock \
+  node node_modules/@playwright/test/cli.js test --reporter=list,json --project=chromium \
+  --output="$run/browser" --grep 'reconstructed Cypress seam|missing adjacent source tile' \
+  tests/browser/cypress-reconstruction.spec.ts tests/browser/world-streaming-pilot.spec.ts 2>&1 | tee "$run/browser.log"

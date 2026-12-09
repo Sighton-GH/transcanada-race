@@ -50,8 +50,10 @@ The national recovery branch `dev/national-recovery-2026-12-07` restored exclude
 
 The [BC and Alberta structure scan](../evidence/recovery-20261207/calgary-provincial-crossings.json)
 adds 51 survey leads for TCR-003. It does not establish which surface is
-higher, the height of either surface, or whether a turn is allowed. Pending
-evidence still blocks collision at Cypress Bowl and along the Calgary route.
+higher, the height of either surface, or whether a turn is allowed. The
+[reconstruction generator](../tools/geodata/README.md#build-and-test-the-cypress-reconstruction-preview)
+can test an estimated lower road without promoting it into the default
+game. The Cypress upper deck is still missing from that preview.
 
 ## TCR-001 — Full continuous production world is unavailable
 
@@ -116,6 +118,13 @@ Required next action: Resolve source topology/vertical confidence and traverse a
 The [first-release audit](../tools/geodata/README.md#find-the-next-road-and-structure-blockers)
 puts the nearest blockers for any chainage window in one report. It does not
 replace a survey or close a geometry gate.
+
+The [offline Calgary grade candidate](../tools/geodata/README.md#generate-estimated-grades-to-calgary)
+identifies 38 windows for review. Near 817.489 km the grade limiter moves
+the estimate by 43.132 m. Treat this as a mesh and structure review lead,
+not a valid pavement height. No continuous collision coverage to Calgary
+is verified. Check the Cypress preview in the browser and validate cuts,
+clearances and continuity before expanding runtime coverage.
 
 The [version-2 structure scan](../evidence/recovery-20261207/calgary-structure-overlaps.json)
 also flags exact coincident spans and leaves separate road records in the

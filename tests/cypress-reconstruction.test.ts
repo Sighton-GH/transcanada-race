@@ -1,0 +1,99 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it, vi } from 'vitest';
+import { routeFollowingControl } from '../src/ai/physical-agents';
+import { PhysicsWorld } from '../src/app/physics-world';
+import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
+import { createVehicleState, getVehicleDefinition, VEHICLE_FIXED_DT } from '../src/vehicles';
+import { loadWorld } from '../src/world/load-world';
+import { parseNationalManifest } from '../src/world/national-data';
+import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
+import { SurfaceSampler } from '../src/world/surface-sampler';
+import type { IndexedSurface } from '../src/world/surface-sampler';
+
+const directory = process.env.TCR_CYPRESS_OUTPUT;
+
+it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const)(
+  'G03/G22 installs and traverses reconstructed Cypress tiles (%s)', async (scenario, shift, from) => {
+    const root = join(directory!, scenario);
+    const fetchFromFiles: typeof fetch = async input => {
+      const url = new URL(String(input), 'http://test.invalid');
+      if (url.origin !== 'http://test.invalid' || !/^\/world\/[a-z\d/-]+\.(json|bin)$/.test(url.pathname)) {
+        return new Response(null, {status: 404});
+      }
+      return new Response(Uint8Array.from(readFileSync(join(root, url.pathname))));
+    };
+    const {route, manifest: worldManifest} = await loadWorld(fetchFromFiles);
+    const manifestData = JSON.parse(readFileSync(join(root, 'world/stream-pilot/manifest.json'), 'utf8'));
+    expect(manifestData.nationalChainageOffsetMetres ?? 0).toBe(shift);
+    const descriptors = parseNationalManifest(manifestData).tiles;
+    expect(descriptors).toHaveLength(2);
+    expect(descriptors[0]!.endChainage + shift).toBe(8272);
+    const road: IndexedSurface[] = [], terrain: IndexedSurface[] = [];
+    const definition = getVehicleDefinition('atlas-v16');
+    const start = route.sample(from);
+    const vehicle = createVehicleState(definition, {
+      x: start.x, y: start.y + ROAD_SURFACE_RISE_M + definition.cogHeightM, z: start.z,
+    });
+    vehicle.heading = start.heading;
+    const physics = await PhysicsWorld.create(null, null, vehicle);
+    const addSurface = vi.spyOn(physics, 'addSurface');
+    let pilot: WorldStreamingPilot | undefined;
+    vi.stubGlobal('fetch', fetchFromFiles);
+    try {
+      pilot = await WorldStreamingPilot.install(route, worldManifest.route.sha256, worldManifest.terrain!.sha256,
+        physics, {
+          useStreamedSurfaces: () => {},
+          installStreamedSurface: (_id, kind, mesh) => {
+            expect(addSurface.mock.calls.at(-1)![0]).toBe(mesh);
+            (kind === 'road' ? road : terrain).push(mesh);
+            return () => {};
+          },
+        }, new AbortController().signal);
+      expect(pilot.diagnostics(from).ids).toEqual(descriptors.map(desc => desc.id));
+      expect(road).toHaveLength(2);
+      expect(terrain).toHaveLength(4);
+      const roadSampler = new SurfaceSampler(road), terrainSampler = new SurfaceSampler(terrain);
+      for (let station = Math.max(from, 7776 - shift); station < route.length - 8; station += 2) {
+        const { x, z, heading, width } = route.sample(station);
+        for (const offset of [-width / 2 + .3, 0, width / 2 - .3]) {
+          const px = x + Math.cos(heading) * offset, pz = z - Math.sin(heading) * offset;
+          const p = roadSampler.sample(px, pz);
+          const g = terrainSampler.sample(px, pz);
+          expect(p, `Missing asphalt at ${station + shift} m / ${offset} m`).toBeDefined();
+          expect(g, `Missing ground at ${station + shift} m / ${offset} m`).toBeDefined();
+          expect(g!.height, `Ground hides the road at ${station + shift} m / ${offset} m`).toBeLessThan(p!.height);
+        }
+      }
+      physics.rebase({x: Math.round(start.x / 256) * 256, y: 0, z: Math.round(start.z / 256) * 256});
+      let station: number = from, shifted = false, minWheels = 4, steps = 0;
+      const finish = route.length - 12;
+      for (; steps < 120 * 120 && station < finish; steps++) {
+        const { input } = routeFollowingControl(vehicle, route, {
+          progressM: station, laneOffsetM: 0, targetSpeedMps: 16, endM: route.length, grip: 1,
+        });
+        physics.step(input);
+        station = route.project(vehicle.position.x, vehicle.position.z, station, 100).chainage;
+        if (!shifted && station > pilot.seamM) {
+          const pose = {...vehicle.position};
+          physics.rebase({x: 32, y: 0, z: -32});
+          expect(Math.hypot(vehicle.position.x - pose.x, vehicle.position.y - pose.y,
+            vehicle.position.z - pose.z)).toBeLessThan(.001);
+          shifted = true;
+        }
+        if (station >= 8264 - shift && station <= 8280 - shift) {
+          minWheels = Math.min(minWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
+        }
+        if (vehicle.destroyed) break;
+      }
+      console.info(JSON.stringify({scenario, steps, from: from + shift, to: station + shift,
+        simulatedSeconds: steps * VEHICLE_FIXED_DT, tileSeamM: pilot.seamM + shift, minWheels, shifted}));
+      expect(vehicle.destroyed).toBe(false);
+      expect(station).toBeGreaterThanOrEqual(finish);
+      expect(pilot.tileIdAt(station)).toBe(descriptors[1]!.id);
+      expect(shifted).toBe(true);
+      expect(minWheels).toBeGreaterThanOrEqual(3);
+    } finally {
+      try { pilot?.dispose(); } finally { physics.dispose(); vi.unstubAllGlobals(); }
+    }
+  }, 30_000);

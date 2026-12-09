@@ -249,7 +249,8 @@ export class WorldStreamingPilot {
         retentionMetres: route.length,
         sourceBudgetBytes: 128 * 1024 ** 2,
         installedBudgetBytes: 96 * 1024 ** 2,
-        maximumInstalledBytesPerTile: 64 * 1024 ** 2,
+        // Both pilot tiles stay pinned; staging reserves a full tile's allowance.
+        maximumInstalledBytesPerTile: 48 * 1024 ** 2,
       };
       assertActive(signal);
       coordinator = new NationalStreamingCoordinator(manifest, options);

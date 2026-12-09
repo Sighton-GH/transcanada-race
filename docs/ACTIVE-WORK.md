@@ -1,5 +1,41 @@
 # Development ownership
 
+## First-release reconstruction priority
+
+The owner approved using documented geographic approximations to move the
+first release forward; see [decisions](DECISIONS.md). Keep original highway
+chainage and use measured approach anchors rather than the upper deck or
+a terrain raster for the Cypress Bowl underpass. Reuse the existing
+compiler and two-tile loader. Keep source-data blockers distinct from
+rejection of a simulated surface at a seam.
+
+The [Cypress preview](../tools/geodata/README.md#build-and-test-the-cypress-reconstruction-preview)
+and [Calgary grades](../tools/geodata/README.md#generate-estimated-grades-to-calgary)
+are offline development outputs. The Cypress test window is
+8,224–8,384 m, with its tile boundary at 8,272 m. The 8,384 m preview
+also preserves the continuous route from the opening. Headless tests
+using the actual installer passed after reducing its per-tile staging
+reservation to half the existing two-tile budget. Preserve the earlier
+allocation failure.
+
+Next browser action: run `bash tools/geodata/verify_cypress_preview.sh`
+with the generated Cypress output path, then repeat with
+`TCR_CHROMIUM_GPU=1` on the GTX 745. Keep `/tmp/blastline-browser.lock`;
+another workspace held it during the headless tests. Check campaign
+movement, the collision origin shift, save/reload and the missing-tile
+case. Do not substitute the detached headless result for this browser
+check. For Calgary, convert profile tiles to road meshes against the
+native terrain, starting with the first grade-review window past Cypress.
+Keep terrain separate from the road collider.
+
+The offline Babylon BRDF trial is preserved in
+`artifacts/temp/recovery/brdf-startup-trial.xW6d5eob/`. The trial build and
+27 focused tests passed, but its browser lock wait was cancelled before
+launch. The offline predecode script is preserved in the same directory,
+not in the integration tree. Do not merge or count it as a startup fix.
+Resume the serial GTX 745 and SwiftShader runs for trial build `271d00d2`
+only when working on renderer startup again.
+
 ## Streamed surfaces and Cypress acquisition
 
 - Clean `1b71830` passed the full implementation suite and all 12 local

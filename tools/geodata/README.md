@@ -705,6 +705,84 @@ raw heights in two-metre steps along the highway; a `null` range means
 there are no returns in that category, not that the elevation is zero.
 The audit changes no route, game assets, collision or playable distance.
 
+### Build and test the Cypress reconstruction preview
+
+Generate `artifacts/temp/cypress-window` with the two-cloud command in
+[Compile the Cypress Bowl research ribbon](#compile-the-cypress-bowl-research-ribbon).
+Generate `artifacts/temp/recovery/cypress-lidar-159711-window.npy` with the
+single-cloud command in [Acquire LiDAR for one route window](#acquire-lidar-for-one-route-window).
+Use the pinned Python environment, Node 24 and the installed project
+dependencies. Neither downloaded cloud belongs in Git.
+
+```bash
+OUT=artifacts/temp/cypress-preview-v1
+python3 tools/geodata/compile_cypress_preview.py \
+  --fit-window artifacts/temp/cypress-window \
+  --wide-returns artifacts/temp/recovery/cypress-lidar-159711-window.npy \
+  --cache artifacts/temp/world-compiler-cache \
+  --output "$OUT"
+TCR_CYPRESS_OUTPUT="$OUT" npm test -- --silent=false tests/cypress-reconstruction.test.ts
+```
+
+Use a new `OUT` directory for a repeat build. The compiler prints a manifest
+hash and the two cached mesh builds should match the first build byte for
+byte. The headless test uses the game's tile loader and Rapier to drive
+across the join. It also checks that the road mesh passed to rendering is
+the same one installed for collision.
+
+`preview/` contains 8,384 m from Horseshoe Bay; `fixture/` isolates the
+160 m around the crossing for browser testing. The fixture's local zero
+means 8,224 m from Horseshoe Bay, not the start of the campaign. The
+compiler estimates the hidden pavement from exposed LiDAR returns on
+either side, blends the corrected approach into the existing route, and
+builds both tiles with the same road profile. The upper deck and real-world
+clearance are not modelled. Neither package is a release asset.
+
+With Playwright Chromium installed, use the same `OUT` value to drive,
+save and reload through the browser, and check that a missing tile blocks
+startup:
+
+```bash
+bash tools/geodata/verify_cypress_preview.sh "$OUT"
+```
+
+The script uses an isolated preview port and prints the folder containing
+the build manifest, browser report and captures. It waits for the shared
+browser lock before launching; exit code 75 means the browser did not run.
+On a workstation with an active hardware-accelerated display, repeat as
+`TCR_CHROMIUM_GPU=1 bash tools/geodata/verify_cypress_preview.sh "$OUT"`.
+The default public route and existing saves are not modified.
+
+### Generate estimated grades to Calgary
+
+First complete the [Calgary provincial structure scan](#include-calgary-in-the-offline-build-g02-g03-g19-g22-g24)
+and [acquire the terrain blocks and geoid grid](#generate-terrain-for-the-calgary-trip-g02-g03-g19-g22).
+If the scanned Calgary build already exists, reuse it:
+
+```bash
+python3 tools/geodata/compile_calgary_grade.py \
+  --calgary-build artifacts/temp/world-build-calgary-crossings \
+  --terrain-block-cache artifacts/temp/mrdem-terrain-blocks \
+  --geoid "$HOME/Downloads/ca_nrc_CGG2013an83.tif" \
+  --cache artifacts/temp/world-compiler-cache \
+  --output artifacts/temp/calgary-grade-v1
+```
+
+If compiling the full offline world in a single command instead, pass
+`--calgary-estimated-grade` to `compile_world.py` with the BC and Alberta
+road archives, `--terrain-block-cache` and `--geoid`. Look for
+`first-release/estimated-grade/manifest.json` in that output.
+
+The compiler retains the highway and Calgary connector's source vertices
+and 25 km checkpoint stations. It keeps ground observations separate
+from estimated road heights. Where a mapped crossing or a structure
+lacks a usable road profile, it estimates height from adjoining
+approaches, not from pixels inside the missing span. The manifest lists
+large grade corrections by source road ID and distance along the route.
+Use those entries to prioritize cut, fill and structure review. These
+44 profile tiles are not meshes and add no verified collision or playable
+distance. Do not publish them to the game.
+
 ### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.

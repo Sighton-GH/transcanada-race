@@ -1,0 +1,91 @@
+import { expect, test } from '@playwright/test';
+import { attachStartupOnFailure, driveAlongProductionRoad, ready } from './drive-fixture';
+import type { TransCanadaGame } from '../../src/app/game';
+
+test.afterEach(async ({page}, info) => {
+  await attachStartupOnFailure(page, info);
+  if (info.status === info.expectedStatus || page.isClosed()) return;
+  const last = await page.evaluate(() => ({
+    marks: performance.getEntriesByType('mark').filter(mark => mark.name.startsWith('tcr-pilot-startup:'))
+      .map(({name, startTime}) => ({name, startTime})),
+    diagnostics: window.__tcr?.diagnostics(), telemetry: window.__tcr?.driveTelemetry(),
+  })).catch(() => null);
+  if (last) await info.attach('cypress-failure', {body: JSON.stringify(last), contentType: 'application/json'});
+});
+
+test('G03/G12/G22 drives and reloads across the reconstructed Cypress seam', async ({page, browserName, baseURL}, info) => {
+  test.skip(browserName !== 'chromium' || process.env.TCR_CYPRESS_FIXTURE !== '1', 'Isolated Cypress preview build.');
+  const errors: string[] = [], external: string[] = [];
+  const origin = new URL(baseURL!).origin;
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (['http:', 'https:'].includes(url.protocol) && url.origin !== origin) external.push(request.url());
+  });
+  const diagnostics = () => page.evaluate(() => window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>);
+  const telemetry = () => page.evaluate(() => window.__tcr.driveTelemetry());
+  const snapshot = () => page.evaluate(() => window.__tcr.snapshot());
+  await ready(page, 'Minimum', '/?diagnostics&stream-pilot');
+  const pre = await diagnostics();
+  const seam = pre.streamingPilot!.seamM;
+  expect(pre.routeMetres).toBe(160);
+  expect(seam).toBe(48);
+  expect(pre.streamingPilot!.meshOrigins).toHaveLength(2);
+  expect(pre.fullRoute).toBe(false);
+  expect(pre.streamingPilot!.originShifts).toBe(0);
+  expect(await page.evaluate(() => performance.getEntriesByName('tcr-pilot-startup:warmup:fence-ready').length)).toBe(1);
+  await page.getByRole('button', { name: /Start driving/ }).click();
+  await page.locator('#start-mode').selectOption('campaign');
+  await page.getByRole('button', { name: /Begin the drive/ }).click();
+  await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
+  const initial = await snapshot();
+  expect(initial.campaign.rivals).toHaveLength(15);
+  const trace = await driveAlongProductionRoad(page, { brakeAfterM: seam + 20 });
+  const driven = await snapshot(), after = await diagnostics(), wheels = await telemetry();
+  expect(after.streamingPilot!.collisionOrigin).not.toEqual(pre.streamingPilot!.collisionOrigin);
+  expect(driven.campaign.runId).toBe(initial.campaign.runId);
+  expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS + 3);
+  expect(driven.campaign.rivals.map(rival => rival.id)).toEqual(initial.campaign.rivals.map(rival => rival.id));
+  await info.attach('cypress-crossing', {
+    body: JSON.stringify({canonicalOffsetM: 8224, trace, after, wheels}),
+    contentType: 'application/json',
+  });
+  expect(after.streamingPilot!.currentTileId).toBe(pre.streamingPilot!.ids[1]);
+  expect(after.streamingPilot!.originShifts).toBe(1);
+  expect(after.stalls).toBe(0);
+  expect(driven.campaign.validatedProgressM).toBeGreaterThan(seam + 12);
+  expect(driven.vehicle.distanceM).toBeGreaterThan(seam + 12);
+  expect(wheels.groundedWheels).toBeGreaterThanOrEqual(3);
+  expect(Math.abs(wheels.speedMps)).toBeLessThan(.5);
+  expect(wheels.paused).toBe(false);
+  await page.screenshot({path: info.outputPath('cypress-after-seam.jpg'), type: 'jpeg', quality: 85});
+  await page.getByRole('button', { name: /Pause/ }).click();
+  await page.getByRole('button', { name: 'Save drive', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText(/saved/i);
+  const saved = await snapshot();
+  await page.reload();
+  await page.getByRole('button', { name: /Continue journey/ }).click();
+  await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
+  const loaded = await snapshot();
+  expect(loaded.datasetId).toBe(saved.datasetId);
+  expect(loaded.routeHash).toBe(saved.routeHash);
+  expect(loaded.campaign.checkpointM).toBe(saved.campaign.checkpointM);
+  expect(loaded.campaign.nextCheckpointM).toBe(saved.campaign.nextCheckpointM);
+  expect(loaded.campaign.rivals.map(rival => rival.id)).toEqual(saved.campaign.rivals.map(rival => rival.id));
+  for (const [i, rival] of loaded.campaign.rivals.entries()) {
+    const previous = saved.campaign.rivals[i]!;
+    expect(rival.history.slice(0, previous.history.length)).toEqual(previous.history);
+    expect(rival.vehicle.distanceM).toBeGreaterThanOrEqual(previous.vehicle.distanceM);
+  }
+  const a = saved.vehicle.position, b = loaded.vehicle.position;
+  expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(2);
+  expect(loaded.campaign.runId).toBe(saved.campaign.runId);
+  expect(loaded.campaign.validatedProgressM).toBeGreaterThanOrEqual(saved.campaign.validatedProgressM);
+  expect((await diagnostics()).streamingPilot!.currentTileId).toBe(pre.streamingPilot!.ids[1]);
+  await expect.poll(async () => (await telemetry()).elapsedS).toBeGreaterThan(saved.campaign.elapsedS + .5);
+  expect((await telemetry()).groundedWheels).toBeGreaterThanOrEqual(3);
+  expect((await diagnostics()).stalls).toBe(0);
+  await info.attach('cypress-reloaded', {body: JSON.stringify({diagnostics: await diagnostics(), telemetry: await telemetry()}), contentType: 'application/json'});
+  expect(errors).toEqual([]);
+  expect(external).toEqual([]);
+});

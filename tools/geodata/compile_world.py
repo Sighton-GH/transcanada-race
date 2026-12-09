@@ -352,9 +352,9 @@ def mix(a, b, fraction):
     return a + (b - a) * fraction
 
 
-def pilot_samples(route, national_tile):
+def pilot_samples(route, national_tile, seam_m=PILOT_SEAM_M, chainage_offset=0):
     points = route["points"]
-    stations = sorted({p["chainage"] for p in points} | {PILOT_SEAM_M})
+    stations = sorted({p["chainage"] for p in points} | {seam_m})
     axis = [p["chainage"] for p in points]
     ground = national_tile["samples"]
     ground_axis = [p[2] for p in ground]
@@ -370,22 +370,22 @@ def pilot_samples(route, national_tile):
     rows = []
     for s in stations:
         p = interpolation(s, axis, points, lerp_route)
-        # Bind the old excerpt to this national alignment before inheriting its metadata.
-        xy = interpolation(s, ground_axis, ground_positions, lerp_row)
+        # Bind the preview to the national alignment before inheriting its metadata.
+        canonical = s + chainage_offset
+        xy = interpolation(canonical, ground_axis, ground_positions, lerp_row)
         require(horizontal_gap_metres((p["lon"], p["lat"]), xy) <= .02,
                 f"Preview route differs from Ottawa-v2 at {s:.3f} m; rebind source intervals")
-        terrain_ortho, geoid_offset = interpolation(s, ground_axis, elevations, lerp_row)
-        # Offset converts the datum, not the road surface. The independent HRDEM
-        # reconstruction is the only road-height input to this development pilot.
+        terrain_ortho, geoid_offset = interpolation(canonical, ground_axis, elevations, lerp_row)
+        # Offset converts the datum, not the road surface; use the preview's profile.
         rows.append([p["lon"], p["lat"], s, terrain_ortho, terrain_ortho + geoid_offset,
                      p["height"] + geoid_offset])
     return rows
 
 
-def pilot_sections(tile, start, end):
+def pilot_sections(tile, start, end, chainage_offset=0):
     spans = []
     for section in tile["sourceSections"]:
-        a, b = max(section["startChainage"], start), min(section["endChainage"], end)
+        a, b = max(section["startChainage"] - chainage_offset, start), min(section["endChainage"] - chainage_offset, end)
         if b > a:
             spans.append(dict(section, startChainage=a, endChainage=b))
     return spans
@@ -402,35 +402,44 @@ def compile_pilot(manifest, source_desc, source, folder, cache, compiler_hash):
     require(route["origin"] == terrain["origin"] and not route["fullRouteComplete"], "Invalid pilot frames")
     require(all(p["height"] is not None and math.isfinite(p["height"]) for p in route["points"]),
             "Missing independent excerpt road heights")
+    return write_pilot_artifacts(manifest, source_desc, source, folder, cache, compiler_hash,
+                                 world, route, route_file, terrain_file, report["hrdemSamplesSha256"])
+
+
+def write_pilot_artifacts(manifest, source_desc, source, folder, cache, compiler_hash,
+                          world, route, route_file, terrain_file, road_observation_sha256, *,
+                          seam_m=PILOT_SEAM_M, chainage_offset=0, estimates=None,
+                          height_datum="HRDEM road reconstruction with estimated geoid conversion; not a survey"):
     length = route["points"][-1]["chainage"]
     require(length == world["totalLength"] and world["route"]["startChainage"] == 0, "Invalid pilot route span")
-    inputs = [compiler_hash, world["route"]["sha256"], world["terrain"]["sha256"], PILOT_SEAM_M]
+    inputs = [compiler_hash, world["route"]["sha256"], world["terrain"]["sha256"], seam_m]
     geometry, hit = cached(cache, inputs, lambda: subprocess.check_output(
         ["node", str(Path(__file__).with_name("compile_preview_mesh.mjs")), str(route_file), str(terrain_file),
-         str(PILOT_SEAM_M)], cwd=ROOT))
-    rows = pilot_samples(route, source)
+         str(seam_m)], cwd=ROOT))
+    rows = pilot_samples(route, source, seam_m, chainage_offset)
     mesh_arrays = json.loads(geometry)
-    split = next(i for i, p in enumerate(rows) if p[2] == PILOT_SEAM_M)
+    split = next(i for i, p in enumerate(rows) if p[2] == seam_m)
     common = dict(schemaVersion=1, pilotMeshSchema=2, fullRouteComplete=False, productionReady=False,
                   candidateContentSha256=manifest["candidateContentSha256"], maximumGeometrySpacingMetres=12)
     descriptors = []
     for i, (samples, mesh_tile) in enumerate(zip((rows[:split + 1], rows[split:]), mesh_arrays, strict=True)):
         start, end = samples[0][2], samples[-1][2]
-        sections = pilot_sections(source, start, end)
+        sections = pilot_sections(source, start, end, chainage_offset)
         origin, meshes = mesh_tile["origin"], mesh_tile["surfaces"]
         road, shoulder = meshes[0]["positions"], meshes[2]["positions"]
         tile_id = f"horseshoe-pilot-{i:02d}"
         raw = encode(dict(common, kind="development-national-world-tile", id=tile_id,
                           collisionReady=False, roadSurfaceReady=False, startChainage=start, endChainage=end,
                           coordinateReferenceSystem="EPSG:4979 sample references; each mesh uses its own east/up/north frame",
-                          heightDatum="HRDEM road reconstruction with estimated geoid conversion; not a survey",
+                          heightDatum=height_datum,
                           sampleFields=FIELDS, samples=samples, sourceSections=sections, blockers=[],
                           pilotMeshOrigin=origin, pilotSurfaces=meshes,
                           pilotRoadEdges={"start": road[:6], "end": road[-6:]},
                           pilotShoulderEdges={"start": shoulder[:6], "end": shoulder[-6:]},
                           laneEvidence=lane_rows(sections), measuredSourceIds=route["sourceIds"],
-                          estimates=["Estimated road widths and reconstructed height profile",
-                                     "Legacy preview mesh uses consistent excerpt datum approximation"]))
+                          estimates=estimates if estimates is not None else
+                          ["Estimated road widths and reconstructed height profile",
+                           "Legacy preview mesh uses consistent excerpt datum approximation"]))
         zipped = pack(raw)
         digest = sha(zipped)
         # This gzip stream is the asset, not the HTTP transfer encoding.
@@ -444,10 +453,12 @@ def compile_pilot(manifest, source_desc, source, folder, cache, compiler_hash):
                           canonicalLengthMetres=length, pilotRouteSha256=world["route"]["sha256"],
                           pilotTerrainSha256=world["terrain"]["sha256"], tileCount=len(descriptors),
                           pilotOttawaSourceTileSha256=source_desc["contentSha256"],
-                          pilotRoadObservationsSha256=report["hrdemSamplesSha256"],
+                          pilotRoadObservationsSha256=road_observation_sha256,
                           totalPackageBytes=sum(d["bytes"] for d in descriptors), tiles=descriptors,
                           generatedMeshMetres=length, collisionVerifiedMetres=0, continuouslyPlayableMetres=0,
                           attribution=world["attribution"], knownLimitations=world["knownLimitations"])
+    if chainage_offset:
+        pilot_manifest["nationalChainageOffsetMetres"] = chainage_offset
     atomic_write(folder / "manifest.json", encode(pilot_manifest))
     return length, len(descriptors), hit
 
@@ -463,6 +474,7 @@ def main():
     parser.add_argument("--terrain-plan", action="store_true", help="List native MRDEM blocks for first-release scenery")
     parser.add_argument("--terrain-block-cache", type=Path, help="Build offline scenery meshes from the acquired MRDEM block cache")
     parser.add_argument("--geoid", type=Path, help="Local pinned CGG2013a GeoTIFF for the Cypress ribbon or terrain meshes")
+    parser.add_argument("--calgary-estimated-grade", action="store_true", help="Also compile the offline Calgary grade candidate")
     args = parser.parse_args()
     terrain_requested = args.terrain_plan or args.terrain_block_cache is not None
     if args.pilot_only and (args.alberta_nrn or args.cypress_window):
@@ -471,6 +483,8 @@ def main():
         parser.error("--bc-nrn requires --alberta-nrn")
     if terrain_requested and (args.pilot_only or not args.alberta_nrn):
         parser.error("First-release terrain needs --alberta-nrn; omit --pilot-only")
+    if args.calgary_estimated_grade and not (args.bc_nrn and args.terrain_block_cache):
+        parser.error("--calgary-estimated-grade requires the provincial scan and native terrain inputs")
     if bool(args.cypress_window or args.terrain_block_cache) != bool(args.geoid):
         parser.error("--geoid is required with --cypress-window or --terrain-block-cache")
     folder, cache = args.output.resolve(), args.cache.resolve()
@@ -571,6 +585,12 @@ def main():
                 )
                 print(f"Calgary trip terrain: {planned} native ground patches planned, {built} meshed, "
                       f"{hits} cache hits; no road, collision or playable metres added.")
+            if args.calgary_estimated_grade:
+                from compile_calgary_grade import release_profile
+
+                grade = release_profile(folder, release / "estimated-grade", cache, args.terrain_block_cache, args.geoid)
+                print(f"Calgary grade candidate: {grade['tiles']} tiles, {grade['cacheHits']} cache hits, "
+                      f"{grade['estimatedProfileMetres']:.3f} m of estimated profile; no road meshes or collision.")
     pilot = folder / "pilot"
     pilot.mkdir(exist_ok=True)
     first_tile = manifest["tiles"][0]

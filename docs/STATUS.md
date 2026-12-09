@@ -18,6 +18,21 @@ and Ottawa-v2 source are preserved.
 Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
 for the two-tile Horseshoe Bay pilot and the national source worklists.
 
+The [Cypress reconstruction](../tools/geodata/README.md#build-and-test-the-cypress-reconstruction-preview)
+extends the offline preview to 8.384 km. The new 470.134 m include an
+estimated lower road beneath the crossing. Both preview packages pass a
+headless traversal through the game's tile loader and Rapier, including
+the seam and a coordinate shift. This is not a browser drive or a survey
+of the underpass. Continuous playable coverage in the default game
+remains 7.914 km.
+
+The [Calgary grade compiler](../tools/geodata/README.md#generate-estimated-grades-to-calgary)
+now produces 44 offline profile tiles over the unchanged 1,078.727 km
+source route and 43 checkpoints. It flags 38 windows where limiting grade
+changed the estimated height by more than 2 m. The profile is not a road
+mesh; terrain cuts, clearance, lane connections and collision still need
+validation. It does not connect the fictional boarding area.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two
