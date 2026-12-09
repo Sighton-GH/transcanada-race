@@ -86,6 +86,17 @@ rebuilds two consecutive windows on the same terrain lattice. Both
 outputs matched byte for byte across a 31-edge join. It writes no
 runtime package and does not exercise a checkpoint or a browser.
 
+The [separate development packager](../evidence/recovery-20261207/calgary-exposed-pilot.json)
+produces byte-identical runtime inputs for that join and preserves the
+100 km checkpoint station. Fresh Rapier drives passed in both directions,
+crossing at km 101.923 with four grounded wheels and no impacts.
+The browser build passed departure and missing-tile checks on GTX 745
+and SwiftShader, not a seam crossing or checkpoint recovery. The
+odometer comparison failed on the first headless run; the passing
+retest measures actual body displacement and keeps the original failure.
+Typecheck, lint, 686 implementation tests and 161 geodata tests passed.
+The build passes the static budget. The release check still fails.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 passed 141 geodata tests and reproduced the fitted mesh and audit
 byte for byte. The bounded cut check passes, but the audit also records

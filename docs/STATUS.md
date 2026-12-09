@@ -189,8 +189,14 @@ new physics or browser coverage from this batch.
 The [first adjacent-window rebuild](../evidence/recovery-20261207/calgary-exposed-join.json)
 joins the road from km 100.000 to 103.846 at km 101.923 on a shared
 terrain mesh. The two runs matched byte for byte, with 31 shared
-terrain edges and a maximum full-width cut of 0.605 m. The surface
-and support still need game-loader and physics checks.
+terrain edges and a maximum full-width cut of 0.605 m.
+The [development package](../evidence/recovery-20261207/calgary-exposed-pilot.json)
+reuses that mesh in the game's two-tile loader. Rapier drove 3.826 km
+in each direction from fresh starts, with four wheels grounded at
+the seam and no impacts. Both Chromium renderers drove about 39 m
+and blocked a missing tile. Neither browser reached the seam.
+The 100 km checkpoint stayed in place, but recovery and support have
+not been verified. This stretch does not extend the opening.
 
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 rebuilds 336 m of exposed research road. The LiDAR-guided fit reduces

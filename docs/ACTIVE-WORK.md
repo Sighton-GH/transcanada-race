@@ -9,13 +9,15 @@
    the fresh [GTX drive](../evidence/recovery-20261207/cypress-opening-continuous.json)
    paused at 0 m after warmup. Read `lastStall` and the fixed-step wall
    times before retrying. Do not adjust the safety cutoff.
-2. For G02/G03/G19/G22/G24, start with the adjacent exposed-road windows
-   `window-0052` and `window-0053` from the
-   [Calgary batch](../evidence/recovery-20261207/calgary-exposed-batch.json).
-   Their [shared-lattice rebuild](../evidence/recovery-20261207/calgary-exposed-join.json)
-   now matches at km 101.923. Convert that pinned artifact to the
-   loader's development format and verify a fresh collision drive across
-   the join. Keep the 100 km checkpoint and all canonical stations fixed.
+2. For G02/G03/G06/G19/G22/G24, use the [Calgary development package](../evidence/recovery-20261207/calgary-exposed-pilot.json)
+   as the two-tile baseline. Rapier crossed km 101.923 in both directions;
+   the browser only drove from the west end. Keep bridge, tunnel and
+   unrecognized structure sections out of the ordinary-road batch.
+   Then use the consecutive exposed candidates `window-0249` through
+   `window-0253` (km 478.846 to 488.462) from the
+   [Calgary batch](../evidence/recovery-20261207/calgary-exposed-batch.json)
+   to test more than two tiles. These are candidates, not joined coverage.
+   Keep all canonical stations and checkpoint boundaries fixed.
 
 The owner approved using documented geographic approximations to move the
 first release forward; see [decisions](DECISIONS.md). Keep original highway

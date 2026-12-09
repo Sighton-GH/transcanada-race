@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G02", "G03", "G06", "G19", "G22", "G24"],
+  "scope": "Isolated package and two fresh headless drives on the Calgary alignment. Local route zero maps to canonical km 100; the starting checkpoint was preserved, not exercised. The fixture does not connect to Horseshoe Bay.",
+  "sourceBaseSha": "63b6dcbc163399186d365abf5ef30ee66536706a",
+  "candidateManifestSha256": "4aeb8f2e7ea435ab3742f6db783d35d78748ae38e201890a1014653a07e36e01",
+  "canonicalIntervalMetres": [100000, 103846.15384615384],
+  "canonicalSeamMetres": 101923.07692307692,
+  "checkpointMetres": [100000],
+  "packaging": {
+    "status": "PASS",
+    "repeat": "diff -rq first repeat: no differences",
+    "manifestSha256": "feeae276036d32425d2f7fb242c43a75dd5a151a1ce44479e99ebef20d2ef767",
+    "routeManifestSha256": "902b9539d63d6e8fb86a6d7e9bab69d6ecee00f06fa7aedad48a042eeec10e69",
+    "pilotManifestSha256": "84f9ccb72a2e8d32feb2d122bb15fe388f78afe998fac4f666a67f9b35a80a8a",
+    "maximumProfileCentreGapMetres": 0.000008698579029542274,
+    "localArtifacts": "artifacts/temp/recovery/calgary-pilot.HblE0rPQ"
+  },
+  "rapier": {
+    "status": "PASS",
+    "engine": "Rapier 0.21.0, 120 Hz fixed step, Atlas V16, 16 m/s controller target",
+    "recipe": "TCR_CALGARY_EXPOSED_PILOT=artifacts/temp/recovery/calgary-pilot.HblE0rPQ/first npm test -- --silent=false tests/calgary-exposed-pilot.test.ts",
+    "testSha256": "8b4fc0c2f01f6324a7b559626898d941512b3109bc55b3c9e7b6620c3d8959ac",
+    "runs": [
+      {"direction": 1, "fromCanonicalM": 100008, "toCanonicalM": 103834.17625037186, "ticks": 28964, "drivenHorizontalM": 3826.169700693014, "odometerM": 3822.5987436724895, "seamTicks": 120, "minimumSeamWheels": 4, "minimumWheelsAfterLaunch": 4, "maximumRebaseDriftM": 0, "impacts": 0},
+      {"direction": -1, "fromCanonicalM": 103838.15384615384, "toCanonicalM": 100011.97356540534, "ticks": 28968, "drivenHorizontalM": 3826.1737039770624, "odometerM": 3822.974542927405, "seamTicks": 121, "minimumSeamWheels": 4, "minimumWheelsAfterLaunch": 4, "maximumRebaseDriftM": 0, "impacts": 0}
+    ],
+    "initialRun": {
+      "status": "FAIL",
+      "reason": "The assertion compared the integrated vehicle odometer with a station interval. The retest measures per-step horizontal body displacement without counting origin shifts; the odometer discrepancy remains recorded.",
+      "log": "artifacts/temp/recovery/calgary-pilot-gates.p0xDR1zJ/drive.log",
+      "logSha256": "6f6368deb82f7a30f04ff6121cdd684289670131de9b984ce576c98ff006c24c"
+    },
+    "log": "artifacts/temp/recovery/calgary-pilot-recheck.JtmOojmH/tests.log",
+    "logSha256": "d255bb19039d9e1363eb63e33fa42e3ca6305fba4b0b939f014bb079531a4811"
+  },
+  "browser": {
+    "chromium": "143.0.7499.4",
+    "buildHash": "cede9059988a1e23e83f3f3df3a1ef7a2513cfda7908a531ff7f83abfe1b40bc",
+    "buildManifestSha256": "2ea83c4dcb714e255406a8cfe12536f748d7c3579356751fe9760f36de627a4b",
+    "dirtyBuild": true,
+    "settings": "Minimum preset, WebGL 2, 1440x900",
+    "recipe": "TCR_PREVIEW_PORT=4395 bash tools/geodata/verify_cypress_preview.sh artifacts/temp/recovery/calgary-pilot.HblE0rPQ/first --calgary-exposed",
+    "testSha256": "bc19dca8902b8f83ef72d2d50e96854db18de8ee7c845d1fca885b55f1cc95a5",
+    "localArtifacts": "artifacts/temp/recovery/calgary-pilot-gates.p0xDR1zJ",
+    "runs": [
+      {"renderer": "NVIDIA GTX 745", "status": "PASS", "departureProgressMetres": 39.25553762292817, "missingTile": "PASS", "groundedWheelsAtStop": 4, "stalls": 0, "reportSha256": "abf4215d335e66f9727bb689df094202426199a4269dd32c7fd03c858a9af1ec"},
+      {"renderer": "SwiftShader", "status": "PASS", "departureProgressMetres": 39.67138706021294, "missingTile": "PASS", "groundedWheelsAtStop": 4, "stalls": 0, "reportSha256": "e2050aa62ab209227c8db2c49ffb018901252a8363ce4d6a96fc73519d041551"}
+    ],
+    "visualReview": "The GTX screenshot shows a rendered road and car, repetitive scenery, and the campaign's Horseshoe Bay label on the isolated Calgary alignment. No visual or location-label acceptance.",
+    "seamDrive": "NOT RUN",
+    "saveReload": "NOT RUN"
+  },
+  "staticChecks": {"typecheck": "PASS", "lint": "PASS", "vitestPassed": 686, "vitestSkipped": 17, "geodataPassed": 161, "build": "PASS", "staticBudget": "PASS", "requirementsAudit": "PASS", "releaseCheck": "FAIL", "openRequirements": 76, "openCriteria": 448},
+  "limitations": "Two tiles resident throughout. Support, checkpoint recovery, adjoining spans and continuous browser driving are unverified. Estimates are not survey measurements. Neither the default world nor the 10.960 km opening changes.",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

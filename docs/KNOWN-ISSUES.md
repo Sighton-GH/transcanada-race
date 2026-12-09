@@ -84,8 +84,13 @@ now includes 81 independent road and terrain windows. It only checks the
 seam inside each window, not across windows. A separate
 [adjacent-pair rebuild](../evidence/recovery-20261207/calgary-exposed-join.json)
 connects two windows in the mesh from km 100.000 to 103.846.
-It still needs the real collision loader and a drive. Bridges, tunnels
-and larger cuts need separate reconstruction.
+The [isolated loader test](../evidence/recovery-20261207/calgary-exposed-pilot.json)
+crossed the seam in Rapier. Neither browser reached the seam in its
+departure test, and the isolated scene still shows the Horseshoe Bay
+chapter label. The vehicle odometer reads 3.2 to 3.6 m less than
+the body's measured horizontal travel over 3.826 km in Rapier; the
+cause is unverified. Bridges, tunnels and larger cuts need separate
+reconstruction. Playable distance in the default build is unchanged.
 
 The owner's first-release scope ends at Calgary airport with fictional
 boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)

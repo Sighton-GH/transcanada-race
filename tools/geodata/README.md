@@ -1318,7 +1318,41 @@ gives the full report hash for km 100.000 to 103.846. Expect the common
 station at km 101.923 and 31 terrain edges shared by the output tiles.
 The tool rejects gaps, different source manifests and terrain that
 does not cover both strips. This output is still offline and needs
-support and collision tests.
+support and collision tests before it can be used in a release.
+
+#### Load and drive the joined road in development
+
+Use the same `CALGARY_BUILD` and `ROAD_BATCH` as for the join, the
+joined output directory, and its manifest hash. Run from the repository
+root with the pinned geodata Python environment and Node 24. These
+commands use the two road windows and the joined mesh; they do not
+need a new download or write to `public/`.
+
+```bash
+JOIN=artifacts/temp/calgary-exposed-join
+PILOT=artifacts/temp/calgary-exposed-pilot
+python3 tools/geodata/package_calgary_exposed_pilot.py \
+  --build "$CALGARY_BUILD" --candidate "$JOIN" \
+  --candidate-sha256 4aeb8f2e7ea435ab3742f6db783d35d78748ae38e201890a1014653a07e36e01 \
+  --before "$ROAD_BATCH/window-0052" 678faa4bc8bf56a576706f8def65494adb60442de40c6b710d717c74decf90d6 \
+  --after "$ROAD_BATCH/window-0053" c9b81e99e3a26c732a5544e6c3fc46bb8c6fd6515f6e5c3b252f6a2f12c182cc \
+  --output "$PILOT"
+TCR_CALGARY_EXPOSED_PILOT="$PILOT" npm test -- \
+  --silent=false tests/calgary-exposed-pilot.test.ts
+TCR_PREVIEW_PORT=4395 bash tools/geodata/verify_cypress_preview.sh \
+  "$PILOT" --calgary-exposed
+```
+
+Use a fresh pilot output directory and an unused preview port. The
+packager prints the manifest hashes. The Rapier test reports final
+canonical stations and wheel contact for each direction. It starts from
+rest inside each cap, not from a save. The browser check drives only
+from the west end and verifies that startup rejects a missing second
+tile. See the [verification record](../../evidence/recovery-20261207/calgary-exposed-pilot.json)
+for the exact GTX and SwiftShader runs. The fixture uses metres
+relative to canonical km 100 and retains the source checkpoint
+coordinate. It neither tests checkpoint recovery nor connects to
+Horseshoe Bay.
 
 #### Turn the batch findings into a repair queue
 
