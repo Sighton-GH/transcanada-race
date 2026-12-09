@@ -54,6 +54,7 @@ describe('actual Rapier chassis and CCD (G06/G08; synthetic fixtures)', () => {
     run(w, 2);
     expect(w.state.position.z).toBeLessThan(50);
     expect(w.impactCount).toBeGreaterThan(0); expect(w.peakImpactDeltaVMps).toBeGreaterThan(20);
+    expect(w.lastImpact?.otherActorId).toBeNull();
     expect(w.state.destroyed).toBe(true); expect(w.state.damage.body).toBeGreaterThan(0.5);
   });
   it('30/60/120 display schedules produce the same 120 Hz physical result', async () => {
@@ -102,6 +103,7 @@ describe('actual Rapier chassis and CCD (G06/G08; synthetic fixtures)', () => {
     w.setAgentInput('rival-target', { throttle: 0, brake: 1, steer: 0 });
     run(w, 1.5);
     expect(w.impactCount).toBeGreaterThan(0);
+    expect(w.lastImpact?.otherActorId).toBe('rival-target');
     expect(w.state.damage.structure).toBeGreaterThan(0.1); expect(agent.state.damage.structure).toBeGreaterThan(0.1);
     expect(agent.state.position.z).toBeGreaterThan(41); // momentum transfer, not a ghost car.
   });

@@ -34,6 +34,7 @@ interface AgentRecord extends VehicleAgentHandle {
 export interface PhysicsImpact extends CollisionEvent {
   elapsedS: number;
   position: Vec3;
+  otherActorId: string | null;
 }
 
 /** Near-field authoritative 3D rigid-body vehicle. No normal-driving transform writes. */
@@ -304,7 +305,7 @@ export class PhysicsWorld {
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {
           this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaV);
-          this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin) };
+          this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? null };
         }
       }
     });

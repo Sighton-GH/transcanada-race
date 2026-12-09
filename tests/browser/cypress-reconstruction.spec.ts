@@ -87,7 +87,32 @@ test(opening ? 'G03/G12/G22 departs and reloads in the Horseshoe Bay opening' : 
   await page.reload();
   await page.getByRole('button', { name: /Continue journey/ }).click();
   await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
-  const loaded = await snapshot();
+  const {loaded, restored, impactCount, lastImpact} = await page.evaluate(() => {
+    const mark = performance.getEntriesByName('tcr-restore:before-resume', 'mark').at(-1) as PerformanceMark | undefined;
+    const restored = mark?.detail as {
+      position: {x: number; y: number; z: number}; runId: string; elapsedS: number; distanceM: number; clockPaused: boolean;
+    } | undefined;
+    const {impactCount, lastImpact} = window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>;
+    return {loaded: window.__tcr.snapshot(), restored, impactCount, lastImpact};
+  });
+  const a = saved.vehicle.position, b = loaded.vehicle.position;
+  const liveDriftM = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const resumedDistanceM = loaded.vehicle.distanceM - saved.vehicle.distanceM;
+  const restoreDriftM = restored ? Math.hypot(a.x - restored.position.x, a.y - restored.position.y, a.z - restored.position.z) : null;
+  await info.attach('cypress-restore-boundary', {body: JSON.stringify({
+    restored, restoreDriftM, liveDriftM, resumedDistanceM,
+    resumedElapsedS: loaded.campaign.elapsedS - saved.campaign.elapsedS,
+    beforeDamage: saved.vehicle.damage.structure, afterDamage: loaded.vehicle.damage.structure,
+    impactCount, lastImpact,
+  }), contentType: 'application/json'});
+  expect(restored).toBeDefined();
+  expect(restored!.clockPaused).toBe(true);
+  expect(restored!.runId).toBe(saved.campaign.runId);
+  expect(restored!.elapsedS).toBe(saved.campaign.elapsedS);
+  expect(restored!.distanceM).toBe(saved.vehicle.distanceM);
+  expect(restoreDriftM).toBeLessThan(2);
+  expect(resumedDistanceM).toBeGreaterThanOrEqual(0);
+  expect(liveDriftM).toBeLessThan(resumedDistanceM + 2);
   expect(loaded.datasetId).toBe(saved.datasetId);
   expect(loaded.routeHash).toBe(saved.routeHash);
   expect(loaded.campaign.checkpointM).toBe(saved.campaign.checkpointM);
@@ -98,8 +123,6 @@ test(opening ? 'G03/G12/G22 departs and reloads in the Horseshoe Bay opening' : 
     expect(rival.history.slice(0, previous.history.length)).toEqual(previous.history);
     expect(rival.vehicle.distanceM).toBeGreaterThanOrEqual(previous.vehicle.distanceM);
   }
-  const a = saved.vehicle.position, b = loaded.vehicle.position;
-  expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(2);
   expect(loaded.campaign.runId).toBe(saved.campaign.runId);
   expect(loaded.campaign.validatedProgressM).toBeGreaterThanOrEqual(saved.campaign.validatedProgressM);
   expect((await diagnostics()).streamingPilot!.currentTileId).toBe(expectedTile);
