@@ -1,0 +1,90 @@
+"""Reconcile an exposed road with native terrain without cutting beneath structures."""
+
+import numpy as np
+from shapely import get_coordinates
+from shapely.geometry import Polygon
+from shapely.strtree import STRtree
+
+from package_refined_overlays import require
+
+
+GROUND_MARGIN_M = .05
+MAX_CUT_M = 1.5
+
+
+def regular_triangles(rows, columns):
+    a = np.arange(rows * columns).reshape(rows, columns)[:-1, :-1].ravel()
+    return np.column_stack((a, a + columns, a + 1, a + 1, a + columns, a + columns + 1)).reshape(-1, 3)
+
+
+def refine_grid(grid, divisions):
+    """Subdivide each native triangle on the original diagonal, with shared edges."""
+    rows, columns, _ = grid.shape
+    y, x = np.indices(((rows - 1) * divisions + 1, (columns - 1) * divisions + 1))
+    i, j = np.minimum(y // divisions, rows - 2), np.minimum(x // divisions, columns - 2)
+    u, v = ((x - j * divisions) / divisions)[..., None], ((y - i * divisions) / divisions)[..., None]
+    a, b, c, d = grid[i, j], grid[i, j + 1], grid[i + 1, j], grid[i + 1, j + 1]
+    out = np.where(u + v <= 1, a + u * (b - a) + v * (c - a), d + (1 - u) * (c - d) + (1 - v) * (b - d))
+    return out.reshape(-1, 3), regular_triangles(*out.shape[:2])
+
+
+def height_weights(triangle, xy):
+    xz = triangle[:, (0, 2)]
+    uv = (xy - xz[0]) @ np.linalg.inv(xz[1:] - xz[0])
+    return np.column_stack((1 - uv.sum(axis=1), uv))
+
+
+def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=()):
+    """Lower only bounded approach conflicts; prove separation at all overlap vertices.
+
+    Each surface supplies positions, triangles and one protection flag per face.
+    The two height functions are affine on each overlap polygon, so checking
+    its vertices also bounds every point between them.
+    """
+    triangles = positions[indices]
+    polys = [Polygon(t[:, (0, 2)]) for t in triangles]
+    require(all(p.is_valid and p.area > 0 for p in polys), "Invalid native ground triangle")
+    tree = STRtree(polys)
+    protected = set()
+    boundary = set(fixed_vertices)
+    cuts = np.zeros(len(positions))
+    comparisons = []
+    for vertices, faces, fixed in surfaces:
+        for face, preserve in zip(faces, fixed, strict=True):
+            top = vertices[face]
+            area = Polygon(top[:, (0, 2)])
+            require(area.is_valid and area.area > 0 and not area.exterior.is_ccw, "Folded or degenerate road or verge")
+            covered_area = 0
+            for j in tree.query(area, predicate="intersects"):
+                overlap = area.intersection(polys[j])
+                if overlap.is_empty:
+                    continue
+                covered_area += overlap.area
+                xy = get_coordinates(overlap)
+                indices_j = indices[j]
+                gw = height_weights(triangles[j], xy)
+                road_y = height_weights(top, xy) @ top[:, 1]
+                delta = float((gw @ triangles[j, :, 1] - road_y).max())
+                comparisons.append((indices_j, gw, road_y, delta))
+                if preserve:
+                    protected.update(indices_j)
+                else:
+                    cuts[indices_j] = np.maximum(cuts[indices_j], delta + GROUND_MARGIN_M)
+            require(abs(covered_area - area.area) <= max(1e-6, area.area * 1e-7), "Native terrain does not cover the full road and verge")
+    require(comparisons, "No road and terrain overlaps to audit")
+    require(not any(cuts[i] > 0 for i in protected), "An approach cut would alter native terrain beneath a protected structure")
+    require(not any(cuts[i] > 0 for i in boundary), "An approach cut would alter the fixed terrain boundary")
+    require(float(cuts.max()) <= MAX_CUT_M, "Approach overlap exceeds the terrain cut limit")
+    result = positions.copy()
+    result[:, 1] -= cuts
+    maximum = max(float((gw @ result[ids, 1] - road_y).max()) for ids, gw, road_y, _ in comparisons)
+    require(maximum <= -GROUND_MARGIN_M + 1e-7, "Terrain still intersects the road, verge or protected structure")
+    return result, {
+        "intersectionTests": len(comparisons),
+        "nativeMaximumTerrainMinusSurfaceMetres": max(delta for *_, delta in comparisons),
+        "reconstructedMaximumTerrainMinusSurfaceMetres": maximum,
+        "loweredVertices": int(np.count_nonzero(cuts)),
+        "maximumCutMetres": float(cuts.max()),
+        "unchangedProtectedVertices": len(protected),
+        "unchangedBoundaryVertices": len(boundary),
+    }

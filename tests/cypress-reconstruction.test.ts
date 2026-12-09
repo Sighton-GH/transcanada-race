@@ -13,9 +13,14 @@ import type { IndexedSurface } from '../src/world/surface-sampler';
 
 const directory = process.env.TCR_CYPRESS_OUTPUT;
 const east = process.env.TCR_CYPRESS_EAST === '1';
+const cases = [
+  {scenario: 'preview', root: directory, shift: 0, from: 7700},
+  {scenario: 'fixture', root: directory, shift: 8224, from: 8},
+  {scenario: 'fixture-bridge', root: process.env.TCR_CALGARY_BRIDGE_FIXTURE, shift: 10248, from: 12},
+] as const;
 
-it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const)(
-  'G03/G22 installs and traverses reconstructed Cypress tiles (%s)', async (scenario, shift, from) => {
+for (const {scenario, root: directory, shift, from} of cases) {
+  it.skipIf(!directory)(`G03/G22 installs and traverses reconstructed Cypress tiles (${scenario})`, async () => {
     const root = join(directory!, scenario);
     const fetchFromFiles: typeof fetch = async input => {
       const url = new URL(String(input), 'http://test.invalid');
@@ -29,9 +34,11 @@ it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const
     expect(manifestData.nationalChainageOffsetMetres ?? 0).toBe(shift);
     const descriptors = parseNationalManifest(manifestData).tiles;
     expect(descriptors).toHaveLength(2);
+    const bridge = scenario === 'fixture-bridge';
     const extended = east && scenario === 'preview';
-    expect(route.length).toBe(extended ? 10240 : scenario === 'preview' ? 8384 : 160);
-    expect(descriptors[0]!.endChainage + shift).toBe(extended ? 8384 : 8272);
+    expect(route.length).toBe(bridge ? 168 : extended ? 10240 : scenario === 'preview' ? 8384 : 160);
+    expect(descriptors[0]!.endChainage + shift).toBe(bridge ? 10320 : extended ? 8384 : 8272);
+    if (bridge) expect(route.id).toBe('cypress-lidar-bridge-fixture-v1');
     const road: IndexedSurface[] = [], terrain: IndexedSurface[] = [];
     const definition = getVehicleDefinition('atlas-v16');
     const start = route.sample(from);
@@ -70,10 +77,11 @@ it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const
       }
       physics.rebase({x: Math.round(start.x / 256) * 256, y: 0, z: Math.round(start.z / 256) * 256});
       let station: number = from, shifted = false, minWheels = 4, steps = 0;
+      let bridgeTicks = 0, minimumBridgeGapM = Infinity;
       const finish = route.length - 12;
       for (; steps < 120 * (extended ? 240 : 120) && station < finish; steps++) {
         const { input } = routeFollowingControl(vehicle, route, {
-          progressM: station, laneOffsetM: 0, targetSpeedMps: 16, endM: route.length, grip: 1,
+          progressM: station, laneOffsetM: 0, targetSpeedMps: bridge ? 12 : 16, endM: route.length, grip: 1,
         });
         physics.step(input);
         station = route.project(vehicle.position.x, vehicle.position.z, station, 100).chainage;
@@ -88,6 +96,15 @@ it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const
             (extended && Math.abs(station - pilot.seamM) < 12)) {
           minWheels = Math.min(minWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
         }
+        if (bridge && 10301.751482969219 <= station + shift && station + shift <= 10339.370565141284) {
+          bridgeTicks++;
+          minWheels = Math.min(minWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
+          const {x, z} = vehicle.position;
+          const asphalt = roadSampler.sampleHeight(x, z), ground = terrainSampler.sampleHeight(x, z);
+          expect(asphalt).toBeDefined();
+          expect(ground).toBeDefined();
+          minimumBridgeGapM = Math.min(minimumBridgeGapM, asphalt! - ground!);
+        }
         if (vehicle.destroyed) break;
       }
       console.info(JSON.stringify({scenario, steps, from: from + shift, to: station + shift,
@@ -97,7 +114,14 @@ it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const
       expect(pilot.tileIdAt(station)).toBe(descriptors[1]!.id);
       expect(shifted).toBe(true);
       expect(minWheels).toBeGreaterThanOrEqual(3);
+      if (bridge) {
+        console.info(JSON.stringify({bridgeTicks, minimumBridgeGapM}));
+        expect(bridgeTicks).toBeGreaterThan(0);
+        expect(minWheels).toBe(4);
+        expect(minimumBridgeGapM).toBeGreaterThan(.1);
+      }
     } finally {
       try { pilot?.dispose(); } finally { physics.dispose(); vi.unstubAllGlobals(); }
     }
   }, 30_000);
+}

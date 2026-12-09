@@ -352,7 +352,7 @@ def mix(a, b, fraction):
     return a + (b - a) * fraction
 
 
-def pilot_samples(route, national_tile, seam_m=PILOT_SEAM_M, chainage_offset=0):
+def pilot_samples(route, national_tile, seam_m=PILOT_SEAM_M, chainage_offset=0, *, ellipsoidal_road=False):
     points = route["points"]
     stations = sorted({p["chainage"] for p in points} | {seam_m})
     axis = [p["chainage"] for p in points]
@@ -377,8 +377,8 @@ def pilot_samples(route, national_tile, seam_m=PILOT_SEAM_M, chainage_offset=0):
                 f"Preview route differs from Ottawa-v2 at {s:.3f} m; rebind source intervals")
         terrain_ortho, geoid_offset = interpolation(canonical, ground_axis, elevations, lerp_row)
         # Offset converts the datum, not the road surface; use the preview's profile.
-        rows.append([p["lon"], p["lat"], s, terrain_ortho, terrain_ortho + geoid_offset,
-                     p["height"] + geoid_offset])
+        road_height = p["height"] if ellipsoidal_road else p["height"] + geoid_offset
+        rows.append([p["lon"], p["lat"], s, terrain_ortho, terrain_ortho + geoid_offset, road_height])
     return rows
 
 
@@ -409,15 +409,18 @@ def compile_pilot(manifest, source_desc, source, folder, cache, compiler_hash):
 def write_pilot_artifacts(manifest, source_desc, source, folder, cache, compiler_hash,
                           world, route, route_file, terrain_file, road_observation_sha256, *,
                           seam_m=PILOT_SEAM_M, chainage_offset=0, estimates=None,
-                          height_datum="HRDEM road reconstruction with estimated geoid conversion; not a survey"):
+                          height_datum="HRDEM road reconstruction with estimated geoid conversion; not a survey",
+                          mesh_arrays=None, ellipsoidal_road=False):
     length = route["points"][-1]["chainage"]
     require(length == world["totalLength"] and world["route"]["startChainage"] == 0, "Invalid pilot route span")
-    inputs = [compiler_hash, world["route"]["sha256"], world["terrain"]["sha256"], seam_m]
-    geometry, hit = cached(cache, inputs, lambda: subprocess.check_output(
-        ["node", str(Path(__file__).with_name("compile_preview_mesh.mjs")), str(route_file), str(terrain_file),
-         str(seam_m)], cwd=ROOT))
-    rows = pilot_samples(route, source, seam_m, chainage_offset)
-    mesh_arrays = json.loads(geometry)
+    hit = False
+    if mesh_arrays is None:
+        inputs = [compiler_hash, world["route"]["sha256"], world["terrain"]["sha256"], seam_m]
+        geometry, hit = cached(cache, inputs, lambda: subprocess.check_output(
+            ["node", str(Path(__file__).with_name("compile_preview_mesh.mjs")), str(route_file), str(terrain_file),
+             str(seam_m)], cwd=ROOT))
+        mesh_arrays = json.loads(geometry)
+    rows = pilot_samples(route, source, seam_m, chainage_offset, ellipsoidal_road=ellipsoidal_road)
     split = next(i for i, p in enumerate(rows) if p[2] == seam_m)
     common = dict(schemaVersion=1, pilotMeshSchema=2, fullRouteComplete=False, productionReady=False,
                   candidateContentSha256=manifest["candidateContentSha256"], maximumGeometrySpacingMetres=12)

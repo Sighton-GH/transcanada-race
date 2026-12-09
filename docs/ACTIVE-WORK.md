@@ -39,12 +39,15 @@ passed the headless seam and wheel-contact checks. On the separate
 browser fixture, both drives failed before the seam. Both browsers
 refused to drive with a missing tile. Use the documented `--east` option
 for the next renderer retest.
-The [first bridge drive](../evidence/recovery-20261207/calgary-cypress-bridge-drive.json)
-checks the LiDAR-guided grade and separate native terrain in Rapier.
-The corrected centre drive passes, but native terrain remains above
-the estimated road near the edge of both approaches. Resolve those
-overlaps before packaging the window for Chromium. Leave the native
-ground below the mapped deck unchanged.
+
+The [bridge fixture](../tools/geodata/README.md#load-the-first-bridge-in-the-browser-pilot)
+resolves the approach overlap without lowering ground beneath the
+mapped deck. Both Chromium runs installed the tiles and blocked startup
+when the second tile was missing. The GTX 745 timed out in scene readiness.
+SwiftShader paused at 0.30 m after a 266 ms presentation gap. Rerun with
+`--bridge` after a renderer fix; do not change the fence or safety cutoff.
+The [bridge fixture report](../evidence/recovery-20261207/calgary-cypress-bridge-fixture.json)
+records the exact build and trace paths.
 
 The [Babylon BRDF trial](../evidence/recovery-20261207/cypress-brdf-trial-e078bbc.json)
 passed the GTX 745 seam and reload test once. SwiftShader reached the

@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G03", "G12", "G16", "G19", "G22"],
+  "scope": "Isolated browser package with an estimated bridge, verge and reconstructed approach terrain. No default game assets changed.",
+  "sourceBaseSha": "f600bfc1955684140e3d9a4c4e7004f862ade257",
+  "worktreeCleanAtBuild": false,
+  "reproduction": "Follow Load the first bridge in the browser pilot in tools/geodata/README.md. Use the same pinned Calgary files, the 10,224-10,416 m LiDAR-guided road window, and the --bridge option. For the GTX run set TCR_CHROMIUM_GPU=1 and DISPLAY=:0. The browser commands ran in series on port 4347.",
+  "runtimeAssets": {
+    "canonicalIntervalMetres": [10248, 10416],
+    "upstreamRoadSupportStartsMetres": 10224,
+    "seamChainageMetres": 10320,
+    "sourceRoadWindowSha256": "dbff4f7bba97f3194fe02676bca398caa0c5e1cd6ddce2c9438cf766e3bd1612",
+    "nativeGroundSha256": "2ea262d8e25537ac739a104e5754aff39b6c7770dc2d82bdf0cb289f5a779d31",
+    "fixtureManifestSha256": "86d61f74883356f05779ca5162b8e5d86b8f4a78e79142998e7e65672c63400c",
+    "browserRunFixtureManifestSha256": "cbb914b4b1fd451dcc89e01d1fc78d875e181092635029bcddbb14c648b6e07c",
+    "pilotManifestSha256": "6d5337680ded4cdfee630b952acf4ca8ae441164243f607f2929a23b98a502fb",
+    "browserBuildHash": "cc7601773a52518d3a4e55b5765a384cdd80e6fca9c8233f0672272d5bb2b290",
+    "compressedTileBytes": 59342,
+    "byteIdenticalWarmRebuild": true,
+    "buildBinding": "The final compiler verifies inputs even on cached builds. This changes the offline report's compiler digest only; all files under fixture-bridge and both browser build hashes match byte for byte."
+  },
+  "terrainReconstruction": {
+    "triangleIntersectionTests": 439,
+    "nativeMaximumTerrainMinusRoadOrVergeMetres": 1.1737089205171163,
+    "reconstructedMinimumSurfaceSeparationMetres": 0.05,
+    "maximumCutMetres": 1.2237089205171163,
+    "loweredVertices": 20,
+    "unchangedProtectedVertices": 10,
+    "unchangedBoundaryVertices": 112,
+    "limitations": "The separation is between generated surface triangles. It does not measure underside clearance or establish abutment, parapet, or pavement-edge geometry."
+  },
+  "headlessLoader": {
+    "status": "PASS",
+    "command": "TCR_CALGARY_BRIDGE_FIXTURE=PATH_TO_FIXTURE npm test -- --silent=false tests/cypress-reconstruction.test.ts",
+    "observed": "WorldStreamingPilot installed both development tiles. The mesh passed to rendering was the same object installed in Rapier. The vehicle crossed the seam and shifted origin, with all four wheels grounded on the mapped span.",
+    "fromMetres": 10260,
+    "toMetres": 10404.066113982673,
+    "bridgeTicks": 378,
+    "minimumGroundedWheels": 4,
+    "minimumRoadMinusTerrainOrVergeMetres": 0.14980130949373338,
+    "log": "integration.K05PTbB4/loader-rapier.log",
+    "logSha256": "c54fc1a886658770bc31ffe4beac2ad73b955806950e7816793c583df8fd1232"
+  },
+  "browser": {
+    "expected": "Load both hashed tiles, drive beyond the bridge, shift the physics origin, preserve progress and the race on reload, and refuse to offer a drive if either tile is unavailable.",
+    "settings": "Playwright Chromium, WebGL2, Minimum, 1440x900, one worker",
+    "gtx745": {
+      "driveAndReload": "FAIL",
+      "missingAdjacentTile": "PASS",
+      "observed": "Both tiles installed and the first draw returned. Scene readiness did not complete during the 30 s poll. The fence check did not start. Babylon reported rgbdDecode and then an atmospheric-sky effect pending at separate samples.",
+      "localPath": "artifacts/temp/cypress-browser.EL53g2hk",
+      "reportSha256": "b4bd0d7d756a63d592688b89e6e4b2cad2e3286b15796292e694df401076831d",
+      "traceSha256": "a512045f5ce16747382cc7bec89d4a49d149c798b04cd56d2d69c363be39b073"
+    },
+    "swiftShader": {
+      "driveAndReload": "FAIL",
+      "missingAdjacentTile": "PASS",
+      "observed": "Both tiles installed. The race hit the presentation-age safety pause before the seam. All four wheels were grounded when paused.",
+      "localProgressMetres": 0.29904948717025137,
+      "presentationGapMs": 266.10000002384186,
+      "localPath": "artifacts/temp/cypress-browser.DnO5X74R",
+      "reportSha256": "4fd31197b7870c926c77bc2e47a368ceec1d461f91c0a18822cc9c4808d72ddf",
+      "traceSha256": "ceb638b197ff5ab984b36c1a146cadfcb5d5be3bf56cbd07e0e6a6eace123158"
+    }
+  },
+  "verification": {
+    "geodataTestsPassed": 125,
+    "implementationTestsPassed": 682,
+    "verifyLogSha256": "184252f0946b84cf69958f5796032750e40cef4d6c43c64ba177e41c306e1fdd",
+    "staticBudgetStatus": "PASS",
+    "releaseVerdict": "PRE-RELEASE"
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/bridge-drive.rfdz7ct4/approach-support.H4XzMTKH",
+  "newCollisionVerifiedMetres": 0,
+  "newContinuouslyPlayableMetres": 0,
+  "productionReady": false
+}

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Build and test an isolated Cypress fixture without editing public/ or dist/.
 set -euo pipefail
-if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east ) ]]; then
-  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east]\n' "$0" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east && "$2" != --bridge ) ]]; then
+  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east|--bridge]\n' "$0" >&2
   exit 2
 fi
 kind=1
 folder=fixture
-if [[ $# == 2 ]]; then
-  kind=east
-  folder=fixture-east
-fi
+case ${2:-} in
+  --east) kind=east; folder=fixture-east ;;
+  --bridge) kind=bridge; folder=fixture-bridge ;;
+esac
 fixture=$(realpath -e -- "$1/$folder/world")
 if [[ ! -f "$fixture/route-manifest.json" || ! -f "$fixture/stream-pilot/manifest.json" ]]; then
   printf 'Cypress output is missing its route or pilot manifest: %s\n' "$fixture" >&2

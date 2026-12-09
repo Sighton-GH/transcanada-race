@@ -15,8 +15,12 @@ test.afterEach(async ({page}, info) => {
 
 test('G03/G12/G22 drives and reloads across the reconstructed Cypress seam', async ({page, browserName, baseURL}, info) => {
   const fixture = process.env.TCR_CYPRESS_FIXTURE;
-  test.skip(browserName !== 'chromium' || (fixture !== '1' && fixture !== 'east'), 'Isolated Cypress preview build.');
-  const east = fixture === 'east';
+  test.skip(browserName !== 'chromium' || (fixture !== '1' && fixture !== 'east' && fixture !== 'bridge'), 'Isolated Cypress preview build.');
+  const scenario = fixture === 'bridge'
+    ? {length: 168, seam: 72, offset: 10248, dataset: 'cypress-lidar-bridge-fixture-v1', brakeAfterM: 104, minimumProgressM: 96}
+    : {length: 160, seam: 48, offset: fixture === 'east' ? 8336 : 8224,
+      dataset: fixture === 'east' ? 'cypress-east-join-fixture-v1' : 'cypress-reconstruction-fixture-v1',
+      brakeAfterM: 68, minimumProgressM: 60};
   const errors: string[] = [], external: string[] = [];
   const origin = new URL(baseURL!).origin;
   page.on('pageerror', error => errors.push(error.message));
@@ -30,8 +34,8 @@ test('G03/G12/G22 drives and reloads across the reconstructed Cypress seam', asy
   await ready(page, 'Minimum', '/?diagnostics&stream-pilot');
   const pre = await diagnostics();
   const seam = pre.streamingPilot!.seamM;
-  expect(pre.routeMetres).toBe(160);
-  expect(seam).toBe(48);
+  expect(pre.routeMetres).toBe(scenario.length);
+  expect(seam).toBe(scenario.seam);
   expect(pre.streamingPilot!.meshOrigins).toHaveLength(2);
   expect(pre.fullRoute).toBe(false);
   expect(pre.streamingPilot!.originShifts).toBe(0);
@@ -41,16 +45,16 @@ test('G03/G12/G22 drives and reloads across the reconstructed Cypress seam', asy
   await page.getByRole('button', { name: /Begin the drive/ }).click();
   await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
   const initial = await snapshot();
-  expect(initial.datasetId).toBe(east ? 'cypress-east-join-fixture-v1' : 'cypress-reconstruction-fixture-v1');
+  expect(initial.datasetId).toBe(scenario.dataset);
   expect(initial.campaign.rivals).toHaveLength(15);
-  const trace = await driveAlongProductionRoad(page, { brakeAfterM: seam + 20 });
+  const trace = await driveAlongProductionRoad(page, { brakeAfterM: scenario.brakeAfterM });
   const driven = await snapshot(), after = await diagnostics(), wheels = await telemetry();
   expect(after.streamingPilot!.collisionOrigin).not.toEqual(pre.streamingPilot!.collisionOrigin);
   expect(driven.campaign.runId).toBe(initial.campaign.runId);
   expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS + 3);
   expect(driven.campaign.rivals.map(rival => rival.id)).toEqual(initial.campaign.rivals.map(rival => rival.id));
   await info.attach('cypress-crossing', {
-    body: JSON.stringify({canonicalOffsetM: east ? 8336 : 8224, trace, after, wheels}),
+    body: JSON.stringify({canonicalOffsetM: scenario.offset, trace, after, wheels}),
     contentType: 'application/json',
   });
   expect(after.streamingPilot!.currentTileId).toBe(pre.streamingPilot!.ids[1]);
@@ -58,6 +62,9 @@ test('G03/G12/G22 drives and reloads across the reconstructed Cypress seam', asy
   expect(after.stalls).toBe(0);
   expect(driven.campaign.validatedProgressM).toBeGreaterThan(seam + 12);
   expect(driven.vehicle.distanceM).toBeGreaterThan(seam + 12);
+  if (fixture === 'bridge') {
+    expect(driven.campaign.validatedProgressM).toBeGreaterThan(scenario.minimumProgressM);
+  }
   expect(wheels.groundedWheels).toBeGreaterThanOrEqual(3);
   expect(Math.abs(wheels.speedMps)).toBeLessThan(.5);
   expect(wheels.paused).toBe(false);

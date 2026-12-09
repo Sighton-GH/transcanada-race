@@ -897,6 +897,41 @@ Omit `--lidar-bridge-window` and use a fresh `OUT` to reproduce the
 original approach failure. Neither run establishes browser loading,
 full-width approach coverage or real clearance under the bridge.
 
+#### Load the first bridge in the browser pilot
+
+Use the same `BUILD` and `LIDAR` as the Rapier check. Start the mesh
+24 m earlier this time to give the browser fixture a physical approach
+behind its local start. Use two new output directories:
+
+```bash
+CACHE=artifacts/temp/world-compiler-cache
+WINDOW=artifacts/temp/cypress-bridge-with-start-support
+FIXTURE=artifacts/temp/cypress-bridge-browser
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$BUILD" --window 10224 10320 10416 \
+  --cache "$CACHE" --output "$WINDOW" \
+  --lidar-bridge-window "$LIDAR" d1e27e9a589a58472cfbf6937f80ee044b9f4edd2f1e8ce900af71947b1bab8a
+python3 tools/geodata/compile_calgary_bridge_fixture.py \
+  --calgary-build "$BUILD" --road-window "$WINDOW" \
+  --road-window-sha256 "$(sha256sum "$WINDOW/manifest.json" | cut -d ' ' -f 1)" \
+  --cache "$CACHE" --output "$FIXTURE"
+TCR_CALGARY_BRIDGE_FIXTURE="$FIXTURE" \
+  npm test -- --silent=false tests/cypress-reconstruction.test.ts
+bash tools/geodata/verify_cypress_preview.sh "$FIXTURE" --bridge
+```
+
+The compiler writes two tiles under `fixture-bridge/world/`. It checks
+the full road and verge against native terrain triangles. It lowers
+conflicting terrain only on the approaches and rejects cuts deeper
+than 1.5 m, cuts below the mapped deck, and cuts at the terrain boundary.
+The report lists the cuts and the minimum remaining separation.
+The verge and cuts are estimates; they do not establish real pavement
+edges, abutments, or underside clearance.
+
+The Chromium check drives past the deck, shifts the physics origin,
+saves and reloads, then checks that denying the second tile blocks
+startup. The command does not change `public/` or the default `dist/`.
+
 ### Audit all Calgary mesh windows
 
 Use the same offline build supplied to the single-window command. Run

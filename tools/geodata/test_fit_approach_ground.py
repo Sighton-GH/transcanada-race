@@ -1,0 +1,45 @@
+import unittest
+
+import numpy as np
+
+from fit_approach_ground import GROUND_MARGIN_M, reconcile_ground, refine_grid
+
+
+class ApproachGroundTests(unittest.TestCase):
+    def setUp(self):
+        x, z = np.meshgrid(np.arange(9.), np.arange(4.))
+        self.grid = np.stack((x, np.zeros_like(x), z), axis=-1)
+        self.positions, self.indices = refine_grid(self.grid, 2)
+        self.faces = np.array([[0, 2, 1], [1, 2, 3]])
+
+    def box(self, x, y, protect):
+        vertices = np.array([[x, y, 1.25], [x + 1, y, 1.25], [x, y, 1.75], [x + 1, y, 1.75]])
+        return vertices, self.faces, [protect, protect]
+
+    def test_reconciles_only_the_exposed_approach(self):
+        surfaces = [self.box(1.25, -.25, False), self.box(5.25, 1, True)]
+        result, report = reconcile_ground(self.positions, self.indices, surfaces)
+        np.testing.assert_array_equal(result[:, (0, 2)], self.positions[:, (0, 2)])
+        np.testing.assert_array_equal(result[result[:, 0] >= 4], self.positions[self.positions[:, 0] >= 4])
+        self.assertGreater(report['loweredVertices'], 0)
+        self.assertAlmostEqual(report['nativeMaximumTerrainMinusSurfaceMetres'], .25)
+        self.assertLessEqual(report['reconstructedMaximumTerrainMinusSurfaceMetres'], -GROUND_MARGIN_M + 1e-7)
+
+    def test_refuses_to_lower_ground_under_a_protected_deck(self):
+        surfaces = [self.box(1.25, -.25, False), self.box(1.25, 1, True)]
+        with self.assertRaisesRegex(ValueError, 'alter native terrain beneath'):
+            reconcile_ground(self.positions, self.indices, surfaces)
+        with self.assertRaisesRegex(ValueError, 'still intersects'):
+            reconcile_ground(self.positions, self.indices, [self.box(5.25, -.25, True)])
+
+    def test_rejects_missing_ground_and_excessive_depth(self):
+        with self.assertRaisesRegex(ValueError, 'does not cover'):
+            reconcile_ground(self.positions, self.indices, [self.box(7.25, .25, False)])
+        with self.assertRaisesRegex(ValueError, 'exceeds the terrain cut limit'):
+            reconcile_ground(self.positions, self.indices, [self.box(1.25, -2, False)])
+
+    def test_refinement_keeps_the_native_triangle_diagonal(self):
+        grid = np.array([[[0, 0, 0], [1, 0, 0]], [[0, 0, 1], [1, 1, 1]]], dtype=float)
+        positions, indices = refine_grid(grid, 2)
+        self.assertEqual(len(indices), 8)
+        np.testing.assert_array_equal(positions[4], [.5, 0, .5])
