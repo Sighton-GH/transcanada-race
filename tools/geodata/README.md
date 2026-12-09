@@ -1347,6 +1347,49 @@ identify bridge width, the underside or abutments, and cannot fill a
 covered road. Review `terrainComparison` and test the complete
 geometry and collision before making a runtime package.
 
+#### Check the complete deck width against 1 m ground
+
+Use the same Node 24, Python, Calgary build and cached LidarBC cloud
+as in the previous step. Set `GEOID` to the local pinned CGG2013a
+GeoTIFF used by the Calgary grade compiler. The ground crop command
+also needs network access to the CanElevation raster. It reads a
+306 by 382 pixel window, not the entire raster. The remaining steps
+use local inputs.
+
+Extend the cloud sample west to 10,680 m so the height correction has
+settled before the 360 m audit window. Use fresh output directories:
+
+```bash
+GROUND_RUN=$(mktemp -d artifacts/temp/cypress-deck-ground.XXXXXXXX)
+python3 tools/geodata/sample_lidar_road_window.py \
+  --interval 10680 11300 --half-width 18 \
+  --cloud 159712 558450acb04131f5a5d6c020e81bc66f8cffec09757c7ef15010e6b063e8d84e "$CLOUD" \
+  --output "$GROUND_RUN/returns"
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$CALGARY" --cache "$OUT/cache" --window 10940 11168 11300 \
+  --lidar-bridge-window "$GROUND_RUN/returns" 958361769a95e644f0b1bd8b80422d1d308c0af7246f2e97dfdd42f04121a998 \
+  --hrdem-bridge-deck --output "$GROUND_RUN/deck"
+python3 tools/geodata/acquire_hrdem_ground_crop.py \
+  --pixels 16763 22465 17069 22847 --output "$GROUND_RUN/ground"
+python3 tools/geodata/audit_hrdem_bridge_ground.py \
+  --window "$GROUND_RUN/deck" \
+  --window-sha256 "$(sha256sum "$GROUND_RUN/deck/manifest.json" | cut -d ' ' -f 1)" \
+  --crop "$GROUND_RUN/ground" \
+  --crop-sha256 887d4e4fec856f1c8a2a3f433cdd748bfc0d1b0cb3d5a89e80634c218f57f360 \
+  --geoid "$GEOID" \
+  --lidar-crossfall "$GROUND_RUN/returns" 958361769a95e644f0b1bd8b80422d1d308c0af7246f2e97dfdd42f04121a998 \
+  > "$GROUND_RUN/clearance.json"
+```
+
+Read `deckClearanceCheck` under both `flat` and `crossfall` (the
+estimated slope across the road). A negative minimum gap means the
+terrain intersects the surface; a positive gap under 0.05 m still
+fails. This run should report 0.026 m of pavement clearance with
+crossfall and a -0.157 m verge gap. Check `extents` for the approach
+and deck intervals where the largest differences occur. The audit
+does not move the native ground, measure the deck underside, or
+write game assets.
+
 ### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.

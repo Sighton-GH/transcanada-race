@@ -15,15 +15,7 @@ from package_refined_overlays import encode, finite, require
 from sample_copc_road_window import require_offline
 
 
-def audit_approach(build, window_dir, window_sha):
-    build, window_dir = map(require_offline, (build, window_dir))
-    window = read_checked(window_dir, "manifest.json", window_sha)
-    sections = window["sourceSections"]
-    require(window["kind"] == "offline-estimated-road-mesh-window"
-            and all(window[k] == value for k, value in FLAGS.items())
-            and sections and all(s["structure"] == "None" for s in sections)
-            and not (window["reversedOrDegenerateRoadTriangles"] or window["crossingContacts"]
-                     or window["gradeReviewWindows"]), "Expected an unblocked exposed road window")
+def read_road_window_strips(window_dir, window):
     begin, seam, end = (window[k] for k in ("startChainageMetres", "seamChainageMetres", "endChainageMetres"))
     probes = window["terrainComparison"]["samples"]
     axis = [p["chainageMetres"] for p in probes[::3]]
@@ -46,6 +38,10 @@ def audit_approach(build, window_dir, window_sha):
     seam_gap = float(np.linalg.norm(road_tiles[0][-2:] - road_tiles[1][:2], axis=1).max())
     require(seam_gap <= SEAM_TOLERANCE_M, "Road window edges do not meet")
     road = np.vstack((road_tiles[0], road_tiles[1][2:])).reshape(-1, 2, 3)
+    return origin, axis, road, seam_gap
+
+
+def road_verge(road):
     side = road[:, 1] - road[:, 0]
     side[:, 1] = 0
     widths = np.linalg.norm(side, axis=1)
@@ -55,7 +51,20 @@ def audit_approach(build, window_dir, window_sha):
     verge[:, 0] -= VERGE_M * side
     verge[:, 1] += VERGE_M * side
     verge[:, :, 1] -= VERGE_DROP_M
+    return verge
 
+
+def audit_approach(build, window_dir, window_sha):
+    build, window_dir = map(require_offline, (build, window_dir))
+    window = read_checked(window_dir, "manifest.json", window_sha)
+    sections = window["sourceSections"]
+    require(window["kind"] == "offline-estimated-road-mesh-window"
+            and all(window[k] == value for k, value in FLAGS.items())
+            and sections and all(s["structure"] == "None" for s in sections)
+            and not (window["reversedOrDegenerateRoadTriangles"] or window["crossingContacts"]
+                     or window["gradeReviewWindows"]), "Expected an unblocked exposed road window")
+    origin, axis, road, seam_gap = read_road_window_strips(window_dir, window)
+    verge = road_verge(road)
     folder = build / "first-release/terrain"
     terrain = read_checked(folder, "manifest.json", window["terrainManifestSha256"])
     refs = window["terrainInputs"]
@@ -74,7 +83,7 @@ def audit_approach(build, window_dir, window_sha):
     report = {
         **FLAGS, "kind": "offline-calgary-approach-ground-audit", "roadWindowManifestSha256": window_sha,
         "nativeTerrainManifestSha256": window["terrainManifestSha256"], "nativePatchSeamGapMetres": native_gap,
-        "roadSeamGapMetres": seam_gap, "intervalMetres": [begin, end], "collisionVerifiedMetres": 0,
+        "roadSeamGapMetres": seam_gap, "intervalMetres": [axis[0], axis[-1]], "collisionVerifiedMetres": 0,
         "continuouslyPlayableMetres": 0,
         "limitations": "Cuts are simulated for this report only. A positive gap measures road or verge above native "
                        "bare earth, not embankment geometry or structural support. No game surfaces are emitted.",
