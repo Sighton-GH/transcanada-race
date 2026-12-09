@@ -32,12 +32,64 @@ function reframe(positions, transform) {
   }
 }
 
-function buildRoadWindow({ route: data, crossfall, seam, ground }) {
+function buildClippedRoadStrip(route, interval, seam, crossfall) {
+  const [start, end] = interval;
+  const knots = route.points;
+  if (interval.length !== 2 || !(knots[0].chainage <= start && start < seam && seam < end && end <= route.length)
+      || crossfall !== undefined) throw new Error('Invalid clipped road window');
+  // Anchor each joined edge in its own tangent plane, independent of the window frame.
+  const edges = knots.map((point, i) => {
+    const frame = new LocalFrame(point);
+    const before = i > 0 ? frame.toLocal(knots[i - 1]) : null;
+    const after = i + 1 < knots.length ? frame.toLocal(knots[i + 1]) : null;
+    const incoming = before ? Math.atan2(-before.x, -before.z) : Math.atan2(after.x, after.z);
+    const outgoing = after ? Math.atan2(after.x, after.z) : incoming;
+    const half = Math.atan2(Math.sin(outgoing - incoming), Math.cos(outgoing - incoming)) / 2;
+    const scale = 1 / Math.cos(half);
+    if (!(scale <= 2)) throw new Error(`Road corner is too sharp at ${point.chainage} m (${point.sourceId})`);
+    const heading = incoming + half;
+    const radius = point.width * scale / 2;
+    return [-1, 1].map(side => route.frame.ecefToLocal(frame.localToEcef({
+      x: side * radius * Math.cos(heading), y: 0, z: -side * radius * Math.sin(heading),
+    })));
+  });
+  const anchors = [...new Set([start, seam, end, ...knots.map(p => p.chainage).filter(s => start < s && s < end)])]
+    .sort((a, b) => a - b);
+  const stations = [start];
+  for (let i = 1; i < anchors.length; i++) {
+    const a = anchors[i - 1], b = anchors[i], legs = Math.ceil((b - a) / 8);
+    for (let j = 1; j < legs; j++) stations.push(a + (b - a) * j / legs);
+    stations.push(b);
+  }
+  const atKnot = new Map(knots.map(point => [point.chainage, point]));
+  const points = stations.map(station => ({ ...route.sample(station), ...atKnot.get(station) }));
+  const road = buildRoadStrip(points, 0);
+  let leg = 0;
+  for (const [i, station] of stations.entries()) {
+    while (leg + 2 < knots.length && knots[leg + 1].chainage <= station) leg++;
+    const a = knots[leg].chainage, b = knots[leg + 1].chainage;
+    const t = (station - a) / (b - a);
+    for (let side = 0; side < 2; side++) {
+      const p = edges[leg][side], q = edges[leg + 1][side], j = 6 * i + 3 * side;
+      road.positions[j] = p.x + (q.x - p.x) * t;
+      road.positions[j + 1] = p.y + (q.y - p.y) * t;
+      road.positions[j + 2] = p.z + (q.z - p.z) * t;
+    }
+  }
+  return { points, road };
+}
+
+function buildRoadWindow({ route: data, crossfall, seam, ground, interval }) {
   const route = new WorldRoute(data);
-  const points = route.points.map(point => ({...route.sample(point.chainage), ...point}));
+  let points, road;
+  if (interval === undefined) {
+    points = route.points.map(point => ({...route.sample(point.chainage), ...point}));
+    road = buildRoadStrip(points, 0, crossfall);
+  } else {
+    ({ points, road } = buildClippedRoadStrip(route, interval, seam, crossfall));
+  }
   const row = points.findIndex(point => point.chainage === seam);
-  if (row <= 0 || row >= points.length - 1) throw new Error('Window seam must be an interior source station');
-  const road = buildRoadStrip(points, 0, crossfall);
+  if (row <= 0 || row >= points.length - 1) throw new Error('Window seam must be an interior mesh station');
   const tiles = [[0, row], [row, points.length - 1]].map(([start, end]) => {
     const center = route.sample((points[start].chainage + points[end].chainage) / 2);
     const origin = {lat: center.lat, lon: center.lon, height: center.height};

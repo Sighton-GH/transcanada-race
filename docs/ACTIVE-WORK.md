@@ -53,9 +53,11 @@ readiness fence, safety cutoff or movement assertions.
 
 The [batch audit](../tools/geodata/README.md#audit-all-calgary-mesh-windows)
 reports folds, grade corrections, terrain comparisons and structure
-intervals across the full Calgary alignment. Start with the eight folded
-triangles and distinguish mapped tunnels from exposed roads when reviewing
-terrain differences. The next bridge east of Cypress is the first test
+intervals across the full Calgary alignment. The
+[joined edges](../evidence/recovery-20261207/calgary-joined-road-edges.json)
+resolve the eight recorded folds without changing the profile or checkpoints.
+Distinguish mapped tunnels from exposed roads when reviewing terrain
+differences. The next bridge east of Cypress is the first test
 for separate deck and ground surfaces. The coordinator now has a regression
 for late cancellation and post-rebase demand. The two-tile pilot still
 needs live demand, lease turnover and geographic rebasing in the game.

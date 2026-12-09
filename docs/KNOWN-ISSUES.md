@@ -132,9 +132,9 @@ clearances and continuity before expanding runtime coverage.
 The road-window mesh comparison finds native terrain 48.263 m above the
 estimate near 817,496 m on `NRN_BC_14_0_ROADSEG:7c2f2443a9b94a1da83a5a376fb5c15c:168166:0`.
 It also reports a reversed triangle in the 0.291 m between the artificial
-window start at 24,750 m and its first original station. Check the
-cross-section at that bend before using the mesh. Neither window provides
-collision or deck clearance evidence. The [follow-up canyon check](../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
+window start at 24,750 m and its first original station. Rebuild older
+meshes with the joined-edge compiler before using them. Neither window
+provides collision or deck clearance evidence. The [follow-up canyon check](../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
 found the height disagreement before the ellipsoid transformation and
 no covering point cloud in the two checked indexes. The BC road inventory
 provides a nearby divided Highway 1 alignment, not a grade or confirmed
@@ -144,8 +144,11 @@ The [batch mesh audit](../tools/geodata/README.md#audit-all-calgary-mesh-windows
 adds route-wide findings. The largest terrain difference is 134.469 m
 above the estimated road at 195,954.786 m, within a mapped tunnel span.
 That comparison does not establish the tunnel floor. Review the approach
-and portals with separate structure geometry. The eight folded triangles
-need repair even though all 560 inter-window road-edge checks pass.
+and portals with separate structure geometry. The
+[rebuild with joined edges](../evidence/recovery-20261207/calgary-joined-road-edges.json)
+reports no folded triangles across the 561 batch windows. Road edges
+still join within 2 mm, but the rebuild does not resolve terrain or
+structure blockers.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer

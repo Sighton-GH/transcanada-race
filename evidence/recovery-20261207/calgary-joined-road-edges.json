@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22", "G24"],
+  "scope": "Offline Calgary estimated mesh geometry; no new collision or browser acceptance",
+  "sourceBaseSha": "d58e1bf170af028436f3cb3c7e232a634e26e506",
+  "worktreeCleanAtBuild": false,
+  "beforeEvidence": "evidence/recovery-20261207/calgary-road-batch.json",
+  "inputs": {
+    "windowScriptSha256": "5e8e870e77a2e7416a1b88e21b68450677f5847c09b22933eda936628ebb439f",
+    "meshScriptSha256": "9103769b6ff65db4273e7697abf387ac4e512eae6f5c98b1419b4d7310f00725",
+    "gradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+    "terrainManifestSha256": "fe5b549b196c52059fa45be70dde982519bbf2a58482953d7a99dd8bab04f2e2"
+  },
+  "finding": "All eight prior folded triangles end where the sampled heading changes at an original grade knot. Five start at artificial window or tile stations less than one metre before the turn.",
+  "method": "Keep original grade knots and neighboring tangents. Join both offset edges at each knot in a station-local geographic frame, then interpolate the joined edges at window and tile boundaries. Keep the original winding test and the 2 mm seam threshold.",
+  "reproduction": "Use the pinned offline Calgary inputs and the batch command in tools/geodata/README.md. Repeat with a new output directory and the same cache. Compare manifest hashes and check every window's foldedTriangles and the interWindowSeams statuses.",
+  "outputs": {
+    "manifestSha256": "fa0006654fc79a81ef2ed4c5462d3ea77b1a1c79b435a27834419175ecb60082",
+    "manifestByteIdenticalOnRepeat": true,
+    "repeatMeshCacheHits": 561,
+    "generatedWindowChainageMetres": 1078727.2665299037,
+    "generatedWindows": 561,
+    "preservedCheckpoints": 43,
+    "foldedRoadTriangles": 0,
+    "interWindowRoadEdgesPassed": 560,
+    "maximumInterWindowGapMetres": 0.000001392957793092322,
+    "maximumInternalWindowGapMetres": 0.0000014048952669279405,
+    "terrainAndRoadProbes": 439173,
+    "probesMissingGround": 0,
+    "probesMissingAsphalt": 0
+  },
+  "largestPositiveTerrainDifference": {
+    "chainageMetres": 195954.78599444634,
+    "sourceId": "NRN_BC_14_0_ROADSEG:711942ff13054e859e764a18316b017f:161214:0",
+    "terrainMinusRoadMetres": 134.4690288331574,
+    "observation": "The estimated tunnel surface and intact native terrain remain separate. The comparison does not establish tunnel floor height or clearance."
+  },
+  "logs": {
+    "firstBatchSha256": "fdfae4a907e6120b64bb2c32d4ab8afdc705eae3ccbbd5b6ba3161a7c384b071",
+    "repeatBatchSha256": "ae1e377443ba3a9e4bf24c51852174c91f4a7924b4249fc6a2a051252ee1e259",
+    "nodeMeshTestsSha256": "781cedee3573d81d999aad419b10e9519ba6a0cefde1888f54555a1ede8f6e42"
+  },
+  "verification": {
+    "geodataTestsPassed": 118,
+    "geodataLogSha256": "c2c1048e810d5ca754891067e708b927ba331e9d0feff236ebb311821aca98cc",
+    "implementationTestsPassed": 681,
+    "implementationTestsSkipped": 2,
+    "verifyLogSha256": "a9442c990e7099b05149cd02832dadd7296091a1f8e904bd92a3e0751caec377",
+    "defaultAssetBuildHash": "5500ee021d731556de8287e1f306c89f5df60e9865127b9bbda9b8c69ce021e0",
+    "cypressWorldTreesByteIdentical": ["preview", "fixture", "fixture-east"],
+    "newBrowserDriveRun": false,
+    "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/calgary-miter-compat.HwSjsQbV"
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/calgary-miter-gate.xthXbjAE",
+  "productionReady": false,
+  "collisionVerifiedMetres": 0,
+  "continuouslyPlayableMetres": 0
+}

@@ -850,6 +850,9 @@ python3 tools/geodata/compile_calgary_road_window.py \
 
 Use a new output directory to repeat the check. It writes two road-only
 meshes using the game's road-strip builder, plus `manifest.json`.
+The compiler joins the offset edges at the original grade stations
+before it splits the mesh into tiles. A split beside a bend does not
+become a new corner or change the source grade.
 The manifest lists joined-edge error, reversed or degenerate triangles,
 missing samples, and the difference between native terrain and estimated
 road triangles at three lateral positions per station. A positive

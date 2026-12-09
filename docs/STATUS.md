@@ -55,10 +55,13 @@ promoting the meshes to collision packages.
 
 The [Calgary batch audit](../evidence/recovery-20261207/calgary-road-batch.json)
 exports research meshes for the full 1,078.727 km source interval. It
-preserves all 43 checkpoint stations in 561 windows and checks 560
-inter-window joins. All checked joins match within 2 mm. Eight triangles
-are folded, and the largest terrain discrepancy is over a mapped tunnel
-near km 196. The batch does not model the tunnel or add verified collision.
+preserves all 43 checkpoint stations in 561 windows. The
+[rebuild with joined edges](../evidence/recovery-20261207/calgary-joined-road-edges.json)
+removes the eight reported folds, and all 560 road-edge joins match
+within 2 micrometres in the exported meshes. This measures agreement
+between generated edges, not geographic accuracy. The largest terrain
+discrepancy is still over a mapped tunnel near km 196. The batch does
+not model the tunnel or add verified collision.
 
 The [next bridge and canyon checks](../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
 record a LiDAR return layer consistent with the exposed bridge deck east

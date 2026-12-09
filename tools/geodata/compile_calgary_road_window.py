@@ -9,16 +9,14 @@ import subprocess
 from pyproj import Transformer
 
 from audit_first_release import read_checked, release_crossings
-from compile_calgary_grade import SAMPLE_FIELDS
+from compile_calgary_grade import SAMPLE_FIELDS, SPACING_M as GRADE_SPACING_M
 from compile_terrain import CELL
 from compile_world import atomic_write, cached, pack
 from package_refined_overlays import ROOT, encode, finite, require, sha
-from route_inputs import GEO, densify
 from sample_copc_road_window import require_offline
 
 
 FLAGS = dict(schemaVersion=1, productionReady=False, collisionReady=False, roadSurfaceVerified=False)
-SPACING_M = 8
 MAX_WINDOW_M = 2000
 PATCH_MARGIN_M = 100
 
@@ -59,37 +57,24 @@ def profile_rows(folder, manifest, start, end):
     return rows, sections, used
 
 
-def road_points(rows, sections, start, seam, end):
+def road_support(rows, sections, start, end):
     axis = [row[2] for row in rows]
-    height = [row[5] for row in rows]
     sources = [p["startChainage"] for p in sections]
-
-    def locate(station):
-        i = bisect.bisect_right(axis, station) - 1
-        a = rows[i]
-        if a[2] == station:
-            return a[:3]
-        b = rows[i + 1]
-        azimuth, _, distance = GEO.inv(*a[:2], *b[:2])
-        lon, lat, _ = GEO.fwd(*a[:2], azimuth, distance * (station - a[2]) / (b[2] - a[2]))
-        return [lon, lat, station]
-
-    stations = sorted({start, seam, end, *(p[2] for p in rows if start < p[2] < end)})
-    result = []
-    for lon, lat, station in densify([locate(s) for s in stations], SPACING_M):
-        i = bisect.bisect_right(axis, station) - 1
-        h = height[i]
-        if axis[i] != station:
-            h += (height[i + 1] - h) * (station - axis[i]) / (axis[i + 1] - axis[i])
-        source_index = (bisect.bisect_left if station == end else bisect.bisect_right)(sources, station) - 1
+    # A clipped endpoint can be between two knots; retain their tangent neighbors.
+    first = max(0, bisect.bisect_right(axis, start) - 2)
+    last = min(len(rows), bisect.bisect_left(axis, end) + 2)
+    points = []
+    for lon, lat, station, _, _, height, _ in rows[first:last]:
+        source_index = bisect.bisect_right(sources, station) - 1
+        require(source_index >= 0 and station <= sections[source_index]["endChainage"], "Missing road support source")
         source = sections[source_index]
         lanes = source.get("sourceLaneCount")
         lanes = lanes if finite(lanes) and lanes == int(lanes) and 1 <= lanes <= 8 else 2
-        result.append(dict(lon=lon, lat=lat, height=h, chainage=station, sourceId=source["sourceId"],
+        points.append(dict(lon=lon, lat=lat, height=height, chainage=station, sourceId=source["sourceId"],
                            width=max(7.2, min(18, lanes * 3.6 + 2)),
                            structure={"Bridge": "bridge", "Tunnel": "tunnel", "None": "road"}.get(
                                source["structure"], "unknown")))
-    return result
+    return points
 
 
 def ground_patches(folder, manifest, plan, points):
@@ -152,8 +137,11 @@ def compile_window(build, output, cache, start, seam, end):
             and terrain["verticalTransformation"] == grade["verticalTransformation"]
             and end <= grade["sourceLengthMetres"] == release["sourceLengthMetres"], "Mismatched Calgary grade and terrain inputs")
     contacts, _ = release_crossings(folder, release, start, end)
-    rows, sections, profile_inputs = profile_rows(grade_dir, grade, start, end)
-    points = road_points(rows, sections, start, seam, end)
+    padding = 3 * GRADE_SPACING_M
+    rows, support_sections, profile_inputs = profile_rows(grade_dir, grade, max(0, start - padding),
+                                                          min(grade["sourceLengthMetres"], end + padding))
+    sections = [p for p in support_sections if p["startChainage"] < end and start < p["endChainage"]]
+    points = road_support(rows, support_sections, start, end)
     ground, terrain_inputs = ground_patches(terrain_dir, terrain, plan, points)
     origin = {k: points[0][k] for k in ("lat", "lon", "height")}
     route = {**FLAGS, "id": "calgary-road-window", "title": "Calgary estimated road window",
@@ -161,11 +149,12 @@ def compile_window(build, output, cache, start, seam, end):
              "sourceIds": sorted({p["sourceId"] for p in points})}
     tool = Path(__file__).with_name("compile_preview_mesh.mjs")
     compiler = sha(encode([sha(p.read_bytes()) for p in (
-        Path(__file__), tool, Path(__file__).with_name("route_inputs.py"), Path(__file__).with_name("requirements.txt"),
+        Path(__file__), tool, Path(__file__).with_name("compile_calgary_grade.py"),
+        Path(__file__).with_name("route_inputs.py"), Path(__file__).with_name("requirements.txt"),
         ROOT / "package-lock.json", *(ROOT / "src/world" / name for name in
                                      ("road-surface.ts", "route.ts", "geodesy.ts", "surface-sampler.ts")))]))
     cache.mkdir(parents=True, exist_ok=True)
-    inputs = {"route": route, "seam": seam, "ground": ground}
+    inputs = {"route": route, "seam": seam, "ground": ground, "interval": [start, end]}
     raw, hit = cached(cache, [compiler, sha(encode(inputs))], lambda: subprocess.check_output(
         ["node", str(tool), "--road-window"], input=encode(inputs), cwd=ROOT))
     report = json.loads(raw)
@@ -201,6 +190,7 @@ def compile_window(build, output, cache, start, seam, end):
         },
         "limitations": ["Width uses the source lane count with two lanes as the missing-data default, 3.6 m per lane "
                         "plus 2 m total margin, bounded to 7.2-18 m. Crossfall is not modelled.",
+                        "Widths at shared grade knots use the downstream source section. Offsets join at those knots before the mesh is clipped to the window.",
                         "Probe deltas compare mesh triangles before cuts or fill. They do not establish clearance, "
                         "deck or tunnel geometry, lane connections, or collision suitability."],
         "attribution": grade["attribution"],
