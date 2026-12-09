@@ -13,6 +13,12 @@ The [clean `1290600` build](../evidence/recovery-20261207/cypress-bridge-approac
 passed 688 implementation and 133 geodata tests. Both Chromium runs
 passed the missing-tile check and failed the drive. No gate was closed.
 
+On [clean `71da3a3`](../evidence/recovery-20261207/cypress-actor-pins.json),
+690 implementation tests passed, including the parked rival. The GTX 745
+passed the isolated approach drive and missing-tile case; SwiftShader
+passed three standard default-game cases. These are different test
+sets, and neither result establishes reliable Chromium driving.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

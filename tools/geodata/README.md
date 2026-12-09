@@ -1044,6 +1044,38 @@ can still report `FAIL` at the 2 mm edge limit. Even `PASS` would not check
 the verge, terrain, or driveable coverage. The bridge's bootstrap starts at
 10,248 m; this check uses the research mesh that extends west of it.
 
+#### Check the verge and terrain at the same join
+
+Build the continuous east preview and the [earlier-start bridge fixture](#drive-across-the-old-cypress-preview-endpoint).
+Keep the fixture's original `APPROACH_WINDOW` directory. With the pinned
+Python dependencies, run:
+
+```bash
+PILOT=artifacts/temp/cypress-east-v1/preview/world/stream-pilot
+python3 tools/geodata/audit_cypress_surface_overlap.py \
+  --preview-pilot "$PILOT" \
+  --preview-pilot-sha256 "$(sha256sum "$PILOT/manifest.json" | cut -d ' ' -f 1)" \
+  --approach "$APPROACH" \
+  --approach-sha256 "$(sha256sum "$APPROACH/manifest.json" | cut -d ' ' -f 1)" \
+  --road-window "$APPROACH_WINDOW" \
+  > artifacts/temp/cypress-surface-overlap.json
+```
+
+Read `surfacesAfterApproximateDatumAlignment` for the pavement and
+verge edges. `terrainTransect` gives the difference between the
+exported terrain triangles at 51 points across the road. A positive
+difference means the approach terrain is higher; `null` means at
+least one mesh has no triangle at that point. The offset is for
+comparison only. The command does not move or join meshes.
+
+To check a wider region for an approach cut, repeat the bridge
+compilation with fresh output folders. Set `--window 9960 10320 10960`
+for the road window and `--start-m 9984` for the fixture, keeping the
+same LiDAR input and `--end-m 10960`. The fixture should pass the full
+road and verge clearance check within the 1.5 m cut limit. A fixture
+starting at 9,584 m (window starting at 9,560 m) exceeds that limit.
+Neither candidate connects to the Horseshoe Bay preview.
+
 ### Audit all Calgary mesh windows
 
 Use the same offline build supplied to the single-window command. Run

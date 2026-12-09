@@ -115,6 +115,12 @@ Horseshoe Bay preview. Default playable coverage is unchanged.
 The [exact-build browser checks](../evidence/recovery-20261207/cypress-bridge-approach-browser.json)
 blocked startup when a tile was missing, but neither renderer
 completed the approach drive.
+In a later [clean run](../evidence/recovery-20261207/cypress-actor-pins.json),
+the GTX 745 crossed the seam and reloaded the save. The earlier
+failures are still open. The [overlap audit](../evidence/recovery-20261207/cypress-surface-overlap.json)
+finds that at 10,240 m the estimated verge edges differ by up to 8.02 m
+and the terrain samples differ by up to 1.66 m. The two previews still
+cannot be joined as-is.
 
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.

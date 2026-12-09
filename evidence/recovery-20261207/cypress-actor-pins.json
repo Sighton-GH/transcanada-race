@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G06", "G09", "G10", "G12", "G16", "G22"],
+  "sourceSha": "71da3a3accf249126037e18441a6f1018df9908a",
+  "worktreeCleanAtBuild": true,
+  "scope": "Explicit installed-collision pins for the development handoff. No change to campaign coverage.",
+  "headless": {
+    "maximumResidentTiles": 2,
+    "result": "The occupied west tile stayed installed while forward coverage was blocked. After the parked Rapier body was removed and its pin released, the player crossed the second seam.",
+    "rivalWheelsGroundedBeforeRelease": 4,
+    "playerMinimumWheelsGroundedAtSeams": 4,
+    "endLocalMetres": 700.0707588885671,
+    "transitions": [[0], [0, 1], [1, 2], [2]],
+    "focusedTestsPassed": 39,
+    "focusedLogSha256": "e8193dcf55d371a9f574e971e94bddfd65914366772a9ca222c4a6fb856f917a"
+  },
+  "verification": {
+    "npmVerify": "PASS",
+    "vitestPassed": 690,
+    "vitestSkipped": 1,
+    "verifyLogSha256": "a0b2e6c55063a6a1800fb6ee567082ddd0999f1270418708d4da67b9cb4ce293",
+    "defaultBuildHash": "d9705cca1c7a33af368f648564d7e04e2516cf97c4b934bd12c6809c1f3dde50",
+    "verdict": "PRE-RELEASE",
+    "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/tcr-actor-pins-exact.0vfCJcFg"
+  },
+  "browser": {
+    "swiftShader": {
+      "scope": "Default production build, tests/browser/game.spec.ts only; race-grid and isolated approach not rerun",
+      "passed": 3,
+      "failed": 0,
+      "reportSha256": "a1c07de8a095df50a5f57b6bd49a0b3677ab55ef42cb00a09090a4b926562136"
+    },
+    "gtx745": {
+      "scope": "Fixed two-tile approach, not live handoff",
+      "command": "DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4349 bash tools/geodata/verify_cypress_preview.sh \"$APPROACH\" --approach",
+      "driveAndReload": "PASS",
+      "missingTile": "PASS",
+      "buildHash": "0f978caa8d6c3199b41da5234a4d161bb20ca54d10b4cd6c1f5cf7c3b4700a0f",
+      "progressInFixtureAfterReloadMetres": 155.9423749435669,
+      "groundedWheelsAfterReload": 4,
+      "stalls": 0,
+      "reportSha256": "774805343279f56228d699af018c8b4fbc24ba2c94cc8a7a7f5ee5a669d3d945",
+      "screenshotSha256": "34b5b5361606dc29b060e0731fdfb126b5fb42e77642da77997698448d50bc2d",
+      "visualReview": "Provisional centre markings and simplified terrain remain visible. Not a visual pass.",
+      "localArtifacts": "artifacts/temp/cypress-browser.VWIavtBw"
+    }
+  },
+  "newContinuouslyPlayableMetres": 0
+}

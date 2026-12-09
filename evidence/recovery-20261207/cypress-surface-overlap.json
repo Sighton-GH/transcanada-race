@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "scope": "Offline comparison of the continuous preview and isolated native-terrain approach at canonical chainage 10,240 m.",
+  "sourceBaseSha": "71da3a3accf249126037e18441a6f1018df9908a",
+  "reproduction": "See Check the verge and terrain at the same join in tools/geodata/README.md.",
+  "previewPilotManifestSha256": "2fa6cc0a52bf2be343d51bb5e8aeb4b601e82055e5c0a0ab48c13658f0529505",
+  "approachFixtureManifestSha256": "54f376afc0c41c36e3b15b56590566d9d8517143f69733a5999ebd0cc7e57317",
+  "reportSha256": "3eb46c7baf878257744deb5794afd35987eb4d2b825a8ee019090576d9019fdc",
+  "repeatByteIdentical": true,
+  "maximumPavementEdgeGapMetres": 0.123032581755289,
+  "maximumVergeEdgeGapMetres": 8.018900917765926,
+  "terrainTransect": {
+    "offsetRangeMetres": [-12.5, 12.5],
+    "samplesCoveredByBoth": 51,
+    "maximumAbsoluteDifferenceMetres": 1.6585440348413272,
+    "approachMinusPreviewAtCentreMetres": 0.738534274842981
+  },
+  "candidateCuts": [
+    {"intervalMetres": [9584, 10960], "result": "FAIL: approach cut exceeds 1.5 m", "logSha256": "07d8420e755beb0f23f27f35e320ba30a14cfacf3dde24f00a5cf9f2282645ae"},
+    {"intervalMetres": [9984, 10960], "result": "PASS: isolated full-width terrain cut and packaging only", "maximumCutMetres": 1.3280320529946972, "fixtureManifestSha256": "a9d11aab13e37c24c61703ffb5ceec2078867140c34d0bda74dea742dd70a8ed", "logSha256": "d427f04f7a622e17b13cd1852e7fab05cc9d6ae47b7baa47bfb45737375abc01"}
+  ],
+  "geodataTestsPassed": 134,
+  "geodataLogSha256": "b025b747b760b4c3f773793d88adbae48eb02645c4c944526887836778cd6dad",
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP",
+  "limitations": "A constant offset aligns heights for diagnosis only. The terrain transect samples a single line, not an entire mesh boundary. Neither candidate was connected, driven or promoted.",
+  "newContinuouslyPlayableMetres": 0
+}

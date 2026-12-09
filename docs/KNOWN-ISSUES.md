@@ -176,6 +176,10 @@ both browser runs blocked a missing adjacent tile. SwiftShader paused
 at 3.53 m of local progress after a 255.2 ms gap. The GTX 745 installed
 both tiles and submitted its first draw, then timed out before reporting
 scene readiness. Neither reached the seam or saved and reloaded.
+The [later GTX pass](../evidence/recovery-20261207/cypress-actor-pins.json)
+does not resolve the intermittent startup failure. The capture still
+shows provisional double-yellow markings on the eastbound roadway and
+simplified roadside terrain; it is not visual acceptance.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer
