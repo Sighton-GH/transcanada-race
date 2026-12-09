@@ -24,6 +24,11 @@ rebuilt the same runtime assets and passed the isolated Rapier drive.
 The fixture is not connected to Horseshoe Bay and was not tested in
 Chromium.
 
+The [clean pilot-integrity build](../evidence/recovery-20261207/cypress-pilot-integrity-browser.json)
+passed 693 implementation tests. The km 10.200 fixture again blocked a
+missing tile on both renderers. SwiftShader paused at 2.93 m and the GTX
+745 timed out before scene readiness. Neither completed the seam drive.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

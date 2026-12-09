@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G12", "G16", "G19", "G22"],
+  "sourceSha": "d4a532418fd1866d0f6282b40144aa9fa3cb545d",
+  "worktreeCleanAtTest": true,
+  "scope": "Loader integrity and the existing isolated km 10.200 approach. Not a test of a new terrain join.",
+  "default": {
+    "buildHash": "fa25900f0a4424d783114d07338db337f9563136987ac6a7cad5e12a9775fd76",
+    "verifyLogSha256": "6ada781bd109789718886f35f440120800526aced500942b057385c33e3b7f4e",
+    "vitestPassed": 693,
+    "vitestSkipped": 1,
+    "budget": "PASS"
+  },
+  "browserFixture": {
+    "canonicalStartMetres": 10200,
+    "canonicalEndMetres": 10960,
+    "canonicalSeamMetres": 10320,
+    "buildHash": "62ad3ab1ad73726d9fcb7023c237fe1e685dadbd46854982bdf374f9ce090ab7",
+    "budget": "PASS",
+    "swiftShader": {
+      "drive": "FAIL",
+      "missingAdjacentTile": "PASS",
+      "progressMetres": 2.928373515318605,
+      "groundedWheels": 4,
+      "presentationAgeMs": 264.2000000476837,
+      "lastPhase": "driving paused after startup and GPU fence",
+      "reportSha256": "200fdfeaa4e1b2c3b397394bbafae7e565591896e6c0f64617cabea678f3b83e",
+      "localArtifacts": "artifacts/temp/cypress-browser.tlsqYDsg"
+    },
+    "gtx745": {
+      "drive": "FAIL",
+      "missingAdjacentTile": "PASS",
+      "lastPhase": "first draw returned; timed out waiting for scene readiness before the GPU fence",
+      "observedPendingEffects": ["rgbdDecode", "default on atmospheric-sky"],
+      "reportSha256": "4ed2210fe60decf7da19f5680f08878f36520bfe0c1a2d1e195b2a6387fd42ea",
+      "localArtifacts": "artifacts/temp/cypress-browser.TVbt1k8Z"
+    }
+  },
+  "newContinuouslyPlayableMetres": 0,
+  "verdict": "PRE-RELEASE"
+}

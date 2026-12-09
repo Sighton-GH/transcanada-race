@@ -190,6 +190,8 @@ The [later GTX pass](../evidence/recovery-20261207/cypress-actor-pins.json)
 does not resolve the intermittent startup failure. The capture still
 shows provisional double-yellow markings on the eastbound roadway and
 simplified roadside terrain; it is not visual acceptance.
+The [loader-integrity retest](../evidence/recovery-20261207/cypress-pilot-integrity-browser.json)
+reproduced both failures on the same 760 m approach fixture.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer

@@ -129,6 +129,9 @@ The loader rejects pavement and verge caps that are not real mesh
 boundary edges. All existing Cypress headless fixtures pass that check;
 the terrain boundary still needs a separate check. It also rejects a
 pilot built for a different route hash before it fetches any tile.
+On the [exact loader build](../evidence/recovery-20261207/cypress-pilot-integrity-browser.json),
+both browsers still blocked the missing-tile case. SwiftShader paused
+at 2.93 m of local progress and the GTX 745 timed out in scene readiness.
 
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
