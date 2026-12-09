@@ -103,6 +103,13 @@ checkpoint positions and all 561 window boundaries are unchanged.
 No ordinary mesh was written for the 178 blocked windows, and the
 remaining 383 retained their geometry checksums. No runtime change.
 
+The [three-window handoff package](../evidence/recovery-20261207/calgary-exposed-handoff.json)
+rebuilt byte for byte. It leaves the two-window package unchanged.
+The three Calgary Rapier cases passed after correcting the fixture ID
+in the test: two seam crossings, a missing third tile, and collision
+retention for a parked rival. The first failed test run is retained.
+No browser, checkpoint recovery, or complete-route test ran.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 passed 141 geodata tests and reproduced the fitted mesh and audit
 byte for byte. The bounded cut check passes, but the audit also records

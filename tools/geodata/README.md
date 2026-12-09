@@ -1359,6 +1359,42 @@ relative to canonical km 100 and retains the source checkpoint
 coordinate. It neither tests checkpoint recovery nor connects to
 Horseshoe Bay.
 
+#### Test three windows with two resident tiles
+
+Use the Calgary source build and the pinned road batch from the
+[joined-edge audit](../../evidence/recovery-20261207/calgary-joined-road-edges.json).
+The three windows below share one native terrain grid. The combined
+grid must still fit within six terrain patches. Check each input pin
+against `windows[].reportSha256` in the road batch manifest.
+
+```bash
+W1="$ROAD_BATCH/window-0251"
+W2="$ROAD_BATCH/window-0252"
+W3="$ROAD_BATCH/window-0253"
+S1=83c7025fb12935df08bcc6fd00e5f2ec87b8e36047f0c3f8fff33813c8ae6313
+S2=45b97daeb51f265e608b53c3c1ee761392b3d00cbb3c176282e7c9c557d7910c
+S3=91767926ae3ef2d35a384721604824a48f76df4bff86700f287d8a6385b9a0b7
+JOIN=artifacts/temp/calgary-three-window-join
+PILOT=artifacts/temp/calgary-three-window-pilot
+python3 tools/geodata/compile_calgary_exposed_fixture.py \
+  --build "$CALGARY_BUILD" --window "$W1" --window-sha256 "$S1" \
+  --adjacent-window "$W2" "$S2" --third-window "$W3" "$S3" --output "$JOIN"
+python3 tools/geodata/package_calgary_exposed_pilot.py \
+  --build "$CALGARY_BUILD" --candidate "$JOIN" \
+  --candidate-sha256 9ead26fe6713f0e65efe020d169bf8f2c874de2b487830d7dafead52302f115d \
+  --before "$W1" "$S1" --after "$W2" "$S2" --third "$W3" "$S3" --output "$PILOT"
+TCR_CALGARY_EXPOSED_HANDOFF="$PILOT" npm test -- \
+  --silent=false tests/cypress-tile-handoff.test.ts
+```
+
+Use fresh output directories. The compiler reports the two seam
+stations in the joined manifest; the runtime manifest lists three
+tiles. The Rapier test checks both seams, a missing third tile, and
+whether a parked rival keeps its collision tile installed. Cypress
+cases are skipped unless `TCR_CALGARY_HANDOFF_FIXTURE` is also set.
+The standard game and browser verifier do not load this three-tile
+fixture.
+
 #### Turn the batch findings into a repair queue
 
 Use the batch output directory and the checksum reported by the audit.

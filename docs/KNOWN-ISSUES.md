@@ -95,6 +95,10 @@ The [structure-aware batch](../evidence/recovery-20261207/calgary-structure-guar
 no longer emits ordinary road in any of the 178 structure-bearing
 windows. It preserves their mapped limits and crossing contacts for
 separate reconstruction. It does not model those structures.
+The [three-window handoff](../evidence/recovery-20261207/calgary-exposed-handoff.json)
+proves bounded collision switching on km 482.692 to 488.462 in a
+headless drive. It does not verify live browser streaming or support
+for a road estimated up to 1.474 m above native ground.
 
 The owner's first-release scope ends at Calgary airport with fictional
 boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)

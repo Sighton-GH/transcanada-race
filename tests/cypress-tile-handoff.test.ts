@@ -9,11 +9,20 @@ import { loadWorld } from '../src/world/load-world';
 import { parseNationalManifest } from '../src/world/national-data';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 
-const directory = process.env.TCR_CALGARY_HANDOFF_FIXTURE;
+const fixtures = [
+  {label: 'Cypress', directory: process.env.TCR_CALGARY_HANDOFF_FIXTURE, folder: 'fixture-bridge-handoff',
+    dataset: 'cypress-lidar-bridge-handoff-fixture-v1', offset: 10248, end: 10960, firstSeam: 10320, secondSeam: 10800.087028379352},
+  {label: 'Calgary exposed', directory: process.env.TCR_CALGARY_EXPOSED_HANDOFF, folder: 'fixture-calgary-exposed',
+    dataset: 'calgary-exposed-pilot-9ead26fe6713f0e6', offset: 482692.3076923077, end: 488461.53846153844,
+    firstSeam: 484615.3846153846, secondSeam: 486538.46153846156},
+];
+const scenarios = ['complete', 'missing-east', 'parked-rival'] as const;
 
-it.skipIf(!directory).each(['complete', 'missing-east', 'parked-rival'] as const)('G03/G06/G09/G22 bounds Cypress collision handoff (%s)', async scenario => {
+for (const fixture of fixtures) {
+  it.skipIf(!fixture.directory).each(scenarios.map(scenario => ({fixture, label: fixture.label, scenario})))(
+    'G03/G06/G09/G16/G22 bounds $label collision handoff ($scenario)', async ({fixture, scenario}) => {
   const missingThird = scenario === 'missing-east', parkedRival = scenario === 'parked-rival';
-  const root = join(directory!, 'fixture-bridge-handoff');
+  const root = join(fixture.directory!, fixture.folder);
   const manifest = parseNationalManifest(JSON.parse(readFileSync(join(root, 'world/stream-pilot/manifest.json'), 'utf8')));
   const { tiles } = manifest;
   expect(tiles).toHaveLength(3);
@@ -27,8 +36,10 @@ it.skipIf(!directory).each(['complete', 'missing-east', 'parked-rival'] as const
     return new Response(Uint8Array.from(readFileSync(join(root, url.pathname))));
   };
   const {route, manifest: world} = await loadWorld(fetchFromFiles);
-  expect(route.id).toBe('cypress-lidar-bridge-handoff-fixture-v1');
-  expect(route.length).toBe(712);
+  expect(route.id).toBe(fixture.dataset);
+  expect(route.length).toBe(fixture.end - fixture.offset);
+  expect(middle.startChainage).toBeCloseTo(fixture.firstSeam - fixture.offset, 7);
+  expect(east.startChainage).toBeCloseTo(fixture.secondSeam - fixture.offset, 7);
   expect(route.fullRouteComplete).toBe(false);
   const from = 12, finish = route.length - 12, start = route.sample(from);
   const model = getVehicleDefinition('atlas-v16');
@@ -79,9 +90,11 @@ it.skipIf(!directory).each(['complete', 'missing-east', 'parked-rival'] as const
     let rivalHeld = false;
     const transitions = [{ chainage: from, ids: [west.id] }];
     let station = from, steps = 0, shifted = false, blocked = false;
-    let minimumWheels = 4, seamTicks = 0;
+    let minimumWheels = 4, maximumResidentTiles = 0;
+    const seamTicks = [0, 0];
     let rebaseDriftM = 0;
-    for (; steps < 120 * 120 && station < finish; steps++) {
+    const maxSteps = 120 * (fixture.label === 'Cypress' ? 120 : 60 + Math.ceil(route.length / 9));
+    for (; steps < maxSteps && station < finish; steps++) {
       const demand = { chainage: station, velocityMps: vehicle.speedMps, latencySeconds: 1, brakingDecelerationMps2: 6 };
       const coverage = pilot.readiness(demand);
       const requiredKey = coverage.requiredTileIds.join(':');
@@ -123,6 +136,7 @@ it.skipIf(!directory).each(['complete', 'missing-east', 'parked-rival'] as const
         if (ids.join(':') !== transitions.at(-1)!.ids.join(':')) transitions.push({chainage: station, ids});
       }
       expect(visuals.size).toBeLessThanOrEqual(6);
+      maximumResidentTiles = Math.max(maximumResidentTiles, pilot.diagnostics(station).ids.length);
       const {input} = routeFollowingControl(vehicle, route, {
         progressM: station, laneOffsetM: 0, targetSpeedMps: 12, endM: route.length, grip: 1,
       });
@@ -136,16 +150,23 @@ it.skipIf(!directory).each(['complete', 'missing-east', 'parked-rival'] as const
         expect(physics.origin).toEqual({x: 32, y: 0, z: -32});
         shifted = true;
       }
-      if (Math.abs(station - middle.startChainage) < 8 || Math.abs(station - east.startChainage) < 8) {
-        seamTicks++;
+      for (const [index, seam] of [middle.startChainage, east.startChainage].entries()) {
+        if (Math.abs(station - seam) >= 8) continue;
+        seamTicks[index]!++;
         minimumWheels = Math.min(minimumWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
       }
       if (vehicle.destroyed) break;
     }
+    console.info(JSON.stringify({fixture: fixture.label, scenario, missingThird, rivalHeld, blocked, transitions, station,
+      canonicalStationM: station + fixture.offset, steps, simulatedSeconds: steps * VEHICLE_FIXED_DT, minimumWheels,
+      maximumResidentTiles, seamTicks, shifted, rebaseDriftM}));
     expect(fetched).toEqual(tiles.map(tile => tile.path));
     expect(shifted).toBe(true);
     expect(vehicle.destroyed).toBe(false);
-    expect(seamTicks).toBeGreaterThan(0);
+    expect(maximumResidentTiles).toBe(2);
+    expect(seamTicks[0]).toBeGreaterThan(0);
+    if (missingThird) expect(seamTicks[1]).toBe(0);
+    else expect(seamTicks[1]).toBeGreaterThan(0);
     expect(minimumWheels).toBe(4);
     expect(transitions.map(t => t.ids)).toEqual(parkedRival ? [[west.id], [west.id, middle.id], [middle.id, east.id], [east.id]] :
       missingThird ? [[west.id], [west.id, middle.id], [middle.id]] :
@@ -162,10 +183,10 @@ it.skipIf(!directory).each(['complete', 'missing-east', 'parked-rival'] as const
       expect(add).toHaveBeenCalledTimes(9);
       expect(remove).toHaveBeenCalledTimes(6);
     }
-    console.info(JSON.stringify({scenario, missingThird, rivalHeld, blocked, transitions, station, steps, simulatedSeconds: steps * VEHICLE_FIXED_DT, minimumWheels, seamTicks, shifted, rebaseDriftM}));
   } finally {
     try { if (parkedRival) physics.removeAgent('parked-rival'); pilot?.dispose(); } finally { physics.dispose(); vi.unstubAllGlobals(); }
   }
   expect(visuals.size).toBe(0);
   expect(remove.mock.calls.length).toBe(add.mock.calls.length);
-}, 30_000);
+  }, 30_000);
+}

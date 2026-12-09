@@ -35,12 +35,13 @@ def read_exposed_road(window_dir, window_hash):
     return window, origin, axis, pavement
 
 
-def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_window=None, adjacent=None):
+def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_window=None, adjacent=None, third=None):
     build, window_dir, output = map(require_offline, (build, window_dir, output))
     sources = [build, window_dir]
-    if adjacent is not None:
-        next_dir, next_hash = require_offline(Path(adjacent[0])), adjacent[1]
-        sources.append(next_dir)
+    require(third is None or adjacent is not None, "A third window needs a preceding adjacent window")
+    neighbors = [(require_offline(Path(directory)), digest) for directory, digest in
+                 (spec for spec in (adjacent, third) if spec is not None)]
+    sources.extend(directory for directory, _ in neighbors)
     require(output.parent.is_dir() and not output.exists()
             and not any(output.is_relative_to(p) for p in sources),
             "Choose a fresh offline output outside the inputs")
@@ -49,9 +50,9 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
         interval, route_hash, grade_hash = expected_window
         require([axis[0], axis[-1]] == interval and window["canonicalRouteSha256"] == route_hash
                 and window["gradeManifestSha256"] == grade_hash, "Road window does not match the batch interval, route and grade")
-    split = window["seamChainageMetres"]
+    seams = [window["seamChainageMetres"]] if not neighbors else []
     joined = {}
-    if adjacent is not None:
+    for i, (next_dir, next_hash) in enumerate(neighbors):
         next_window, next_origin, next_axis, next_road = read_exposed_road(next_dir, next_hash)
         require(axis[-1] == next_axis[0] and all(window[key] == next_window[key] for key in (
             "canonicalRouteSha256", "gradeManifestSha256", "terrainManifestSha256", "attribution")),
@@ -59,12 +60,16 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
         next_road = transform(next_origin, origin, next_road.reshape(-1, 3)).reshape(-1, 2, 3)
         gap = float(np.linalg.norm(pavement[-1] - next_road[0], axis=1).max())
         require(gap <= SEAM_TOLERANCE_M, "Adjacent road caps differ by more than 2 mm")
-        split = axis[-1]
+        seams.append(axis[-1])
         axis = [*axis, *next_axis[1:]]
         pavement = np.concatenate((pavement, next_road[1:]))
         window = {**window, "terrainInputs": [*window["terrainInputs"], *next_window["terrainInputs"]]}
-        joined = {"adjacentRoadWindowSha256": next_hash, "inputRoadCapGapMetres": gap}
-    grid, native_gap = read_native_ground_grid(build, window, origin, complete_rectangle=adjacent is not None)
+        if i == 0:
+            joined = {"adjacentRoadWindowSha256": next_hash, "inputRoadCapGapMetres": gap}
+        else:
+            joined.update(thirdRoadWindowSha256=next_hash, secondInputRoadCapGapMetres=gap,
+                          additionalSeamsMetres=seams[1:])
+    grid, native_gap = read_native_ground_grid(build, window, origin, complete_rectangle=bool(neighbors))
     verge = road_verge(pavement).reshape(-1, 3)
     ground, faces, _ = opening_corridor(grid, pavement.mean(axis=1))
     layer_faces = regular_triangles(len(axis), 2)
@@ -75,15 +80,28 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
                                          fixed_vertices=boundary, audit_support=True)
     centres = pavement.mean(axis=1)
     # Keep chainage and the native grid fixed. Use the existing verge recipe and cut limit.
-    row = axis.index(split)
-    along = centres[row + 1, (0, 2)] - centres[row - 1, (0, 2)]
-    after = (repaired[faces].mean(axis=1)[:, (0, 2)] - centres[row, (0, 2)]) @ along >= 0
-    left, right = faces[~after], faces[after]
-    left_boundary, right_boundary = terrain_boundary(left), terrain_boundary(right)
-    shared = left_boundary & {(b, a) for a, b in right_boundary}
-    require(len(left) and len(right) and shared and not left_boundary & right_boundary
-            and np.array_equal(np.unique(list(shared)), np.intersect1d(left, right)),
-            "Terrain split does not share complete boundary edges")
+    rows = [axis.index(seam) for seam in seams]
+    face_centres = repaired[faces].mean(axis=1)[:, (0, 2)]
+    tile_index = np.zeros(len(faces), dtype=int)
+    for i, row in enumerate(rows):
+        along = centres[row + 1, (0, 2)] - centres[row - 1, (0, 2)]
+        after = (face_centres - centres[row, (0, 2)]) @ along >= 0
+        require(not np.any(after & (tile_index != i)), "Terrain splits are out of order")
+        tile_index[after] = i + 1
+    partitions = [faces[tile_index == i] for i in range(len(seams) + 1)]
+    borders = [terrain_boundary(partition) for partition in partitions]
+    shared_edge_counts = []
+    for i in range(len(seams)):
+        left, right = partitions[i:i + 2]
+        left_boundary, right_boundary = borders[i:i + 2]
+        shared = left_boundary & {(b, a) for a, b in right_boundary}
+        require(len(left) and len(right) and shared and not left_boundary & right_boundary
+                and np.array_equal(np.unique(list(shared)), np.intersect1d(left, right)),
+                "Terrain split does not share complete boundary edges")
+        shared_edge_counts.append(len(shared))
+    if third is not None:
+        require(not np.intersect1d(partitions[0], partitions[2]).size, "Nonadjacent terrain tiles meet")
+        joined["sharedTerrainEdgesBySeam"] = shared_edge_counts
 
     def tile(lo, hi, native_faces):
         ids, back = np.unique(native_faces.ravel(), return_inverse=True)
@@ -96,8 +114,9 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
         return [layer("road", flat[first:last], strips), layer("shoulder", verge[first:last], strips),
                 layer("terrain", repaired[ids], back)]
 
-    surfaces = [tile(0, row, left), tile(row, len(axis) - 1, right)]
-    bounds = ((axis[0], split), (split, axis[-1]))
+    stations = [0, *rows, len(axis) - 1]
+    surfaces = [tile(a, b, ground) for a, b, ground in zip(stations[:-1], stations[1:], partitions, strict=True)]
+    bounds = list(zip((axis[0], *seams), (*seams, axis[-1]), strict=True))
     output.mkdir()
     refs = []
     for mesh, (lo, hi) in zip(surfaces, bounds, strict=True):
@@ -112,14 +131,15 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
     report = {**FLAGS, **joined, "kind": "offline-calgary-exposed-collision-candidate",
               "canonicalRouteSha256": window["canonicalRouteSha256"], "sourceRoadWindowSha256": window_hash,
               "gradeManifestSha256": window["gradeManifestSha256"], "terrainManifestSha256": window["terrainManifestSha256"],
-              "intervalMetres": [axis[0], axis[-1]], "seamMetres": split, "tiles": refs,
+              "intervalMetres": [axis[0], axis[-1]], "seamMetres": seams[0], "tiles": refs,
               "heightDatum": "WGS84 ellipsoidal in local east/up/north metres", "nativeSpacingMetres": CELL,
-              "nativePatchSeamGapMetres": native_gap, "sharedTerrainEdges": len(shared),
+              "nativePatchSeamGapMetres": native_gap, "sharedTerrainEdges": sum(shared_edge_counts),
               "requiredSeparationMetres": GROUND_MARGIN_M, "terrainAudit": terrain,
               "attribution": window["attribution"], "structuralSupportVerified": False,
               "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
               "limitations": ["An estimated pavement and verge over repaired terrain, not verified support.",
-                              "Only the two internal tile caps match; no join to adjacent road windows checked.",
+                              ("The two internal seams match; no join to exterior road windows checked."
+                               if third is not None else "Only the two internal tile caps match; no join to adjacent road windows checked."),
                               "Not a runtime world package. No vehicle, campaign or browser validation."]}
     data = encode(report)
     atomic_write(output / "manifest.json", data)
@@ -216,15 +236,18 @@ if __name__ == "__main__":
     parser.add_argument("--window-sha256")
     parser.add_argument("--adjacent-window", nargs=2, metavar=("FOLDER", "SHA256"),
                         help="Join an immediately following window on the same native terrain lattice")
+    parser.add_argument("--third-window", nargs=2, metavar=("FOLDER", "SHA256"),
+                        help="Join a third window for a two-resident-tile handoff test")
     parser.add_argument("--batch-sha256")
     parser.add_argument("--jobs", type=int, default=2)
     args = parser.parse_args()
     if args.window:
         if not args.window_sha256 or args.batch_sha256:
             parser.error("--window requires --window-sha256")
-        result = compile_exposed_fixture(args.build, args.window, args.window_sha256, args.output, adjacent=args.adjacent_window)
+        result = compile_exposed_fixture(args.build, args.window, args.window_sha256, args.output,
+                                         adjacent=args.adjacent_window, third=args.third_window)
     else:
-        if not args.batch_sha256 or args.window_sha256 or args.adjacent_window:
+        if not args.batch_sha256 or args.window_sha256 or args.adjacent_window or args.third_window:
             parser.error("--batch requires --batch-sha256")
         result = compile_batch(args.build, args.batch, args.batch_sha256, args.output, args.jobs)
     print(encode(result).decode(), end="")

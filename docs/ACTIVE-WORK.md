@@ -14,10 +14,12 @@
    the browser only drove from the west end. The [structure-aware batch](../evidence/recovery-20261207/calgary-structure-guard.json)
    keeps mapped and unrecognized structures out of ordinary-road
    meshes. Its `BLOCKED` windows still need a separate reconstruction.
-   For the next handoff test, use `window-0251` through `window-0253`
-   (km 482.692 to 488.462). Their terrain inputs form a complete
-   six-patch rectangle; the five-window span needs more terrain.
-   Keep all canonical stations and checkpoint boundaries fixed.
+   The [three-window package](../evidence/recovery-20261207/calgary-exposed-handoff.json)
+   crosses both seams in Rapier with at most two tiles resident.
+   The browser game does not yet request moving coverage. Before
+   enabling it, gate forward and reverse travel, protect collision for
+   nearby physical actors, and check start and restore at the stored
+   position. Keep all canonical stations and checkpoints fixed.
 
 The owner approved using documented geographic approximations to move the
 first release forward; see [decisions](DECISIONS.md). Keep original highway

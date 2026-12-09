@@ -205,6 +205,14 @@ and blocked a missing tile. Neither browser reached the seam.
 The 100 km checkpoint stayed in place, but recovery and support have
 not been verified. This stretch does not extend the opening.
 
+The [three-window handoff](../evidence/recovery-20261207/calgary-exposed-handoff.json)
+packages km 482.692 to 488.462 on one terrain grid. Rapier reached
+km 488.450 in one drive with four wheels grounded at both seams and
+at most two tiles resident. When tile 3 returned a 404, the test
+stopped 79.5 m before the seam. It also kept collision under a parked
+rival until the rival's physics body was removed. This is an isolated
+headless test; the browser campaign does not use moving coverage.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 rebuilds 336 m of exposed research road. The LiDAR-guided fit reduces
 the required cut from 1.570 m to 0.559 m, within the existing 1.5 m limit.

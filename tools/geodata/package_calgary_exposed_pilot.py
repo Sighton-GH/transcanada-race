@@ -56,28 +56,37 @@ def read_candidate_tile(folder, ref, bounds, route_hash, origin, count):
     return result
 
 
-def package_pilot(build, candidate, candidate_hash, before, after, output):
+def package_pilot(build, candidate, candidate_hash, before, after, output, *, third=None):
     build, candidate, output = map(require_offline, (build, candidate, output))
-    before_dir, after_dir = (require_offline(Path(spec[0])) for spec in (before, after))
+    specs = (before, after) if third is None else (before, after, third)
+    windows = [(require_offline(Path(directory)), digest) for directory, digest in specs]
     require(not output.exists() and output.parent.is_dir()
-            and all(not output.is_relative_to(path) for path in (build, candidate, before_dir, after_dir)),
+            and all(not output.is_relative_to(path) for path in (build, candidate, *(p for p, _ in windows))),
             "Choose a fresh offline output outside the inputs")
     report = read_checked(candidate, "manifest.json", candidate_hash)
     start, end = report["intervalMetres"]
     seam = report["seamMetres"]
+    extra = report.get("additionalSeamsMetres", [])
+    boundaries = [start, seam, *extra, end]
     route_hash = report["canonicalRouteSha256"]
     require(report["kind"] == "offline-calgary-exposed-collision-candidate"
             and all(report[k] == v for k, v in FLAGS.items())
             and (report["sourceRoadWindowSha256"], report.get("adjacentRoadWindowSha256")) == (before[1], after[1])
-            and all(map(finite, (start, end, seam))) and 0 <= start < seam < end
-            and len(report["tiles"]) == 2 and report["collisionVerifiedMetres"] == report["continuouslyPlayableMetres"] == 0
+            and report.get("thirdRoadWindowSha256") == (None if third is None else third[1])
+            and len(extra) == len(windows) - 2
+            and all(map(finite, boundaries)) and start >= 0
+            and all(a < b for a, b in zip(boundaries, boundaries[1:]))
+            and len(report["tiles"]) == len(windows)
+            and report["collisionVerifiedMetres"] == report["continuouslyPlayableMetres"] == 0
             and report["requiredSeparationMetres"] == GROUND_MARGIN_M
             and 0 <= report["terrainAudit"]["maximumCutMetres"] <= MAX_CUT_M
-            and report["sharedTerrainEdges"] > 0, "Expected a pinned two-window exposed candidate")
-    west, origin, left, _ = read_exposed_road(before_dir, before[1])
-    east, _, right, _ = read_exposed_road(after_dir, after[1])
-    require((left[0], left[-1], right[0], right[-1]) == (start, seam, seam, end)
-            and all(west[key] == east[key] == report[key] for key in (
+            and report["sharedTerrainEdges"] > 0, "Expected a pinned joined exposed candidate")
+    loaded = [read_exposed_road(*spec) for spec in windows]
+    west, origin, _, _ = loaded[0]
+    axes = [axis for _, _, axis, _ in loaded]
+    require(all((axis[0], axis[-1]) == (lo, hi)
+                for axis, lo, hi in zip(axes, boundaries[:-1], boundaries[1:], strict=True))
+            and all(window[key] == report[key] for window, *_ in loaded for key in (
                 "canonicalRouteSha256", "gradeManifestSha256", "terrainManifestSha256", "attribution")),
             "Joined candidate does not match its road windows")
     grade_dir = build / "first-release/estimated-grade"
@@ -106,15 +115,17 @@ def package_pilot(build, candidate, candidate_hash, before, after, output):
             "The exposed grade and source tile disagree on road section provenance")
     points = road_support(rows, sections, start, end)
     stations = [p["chainage"] for p in points]
-    reference = [point_at(points, stations, s) for s in (*left, *right[1:])]
+    reference = [point_at(points, stations, s) for i, axis in enumerate(axes) for s in axis[bool(i):]]
     route_points = [{**p, "height": p["height"] - SURFACE_RISE_M, "chainage": p["chainage"] - start} for p in reference]
     local_axis = [p["chainage"] for p in route_points]
     length, local_seam = end - start, seam - start
     frame = local_frame(origin)
     mesh_tiles = []
     max_gap = 0.
-    for ref, axis, points_at_tile in zip(report["tiles"], (left, right),
-                                         (reference[:len(left)], reference[len(left) - 1:]), strict=True):
+    i = 0
+    for ref, axis in zip(report["tiles"], axes, strict=True):
+        points_at_tile = reference[i:i + len(axis)]
+        i += len(axis) - 1
         tile = read_candidate_tile(candidate, ref, (axis[0], axis[-1]), route_hash, origin, len(axis))
         expected = frame(*[[p[k] for p in points_at_tile] for k in ("lon", "lat", "height")]).T
         centres = tile["road"][0].reshape(-1, 2, 3).mean(axis=1)
@@ -134,8 +145,8 @@ def package_pilot(build, candidate, candidate_hash, before, after, output):
             surfaces.append(dict(kind=kind, uvs=uvs.ravel().tolist(), indices=indices.tolist(),
                                  positions=transform(origin, tile_origin, vertices).round(6).ravel().tolist()))
         mesh_tiles.append(dict(origin=tile_origin, surfaces=surfaces))
-    grid, _ = read_native_ground_grid(build, {**west, "terrainInputs": [*west["terrainInputs"], *east["terrainInputs"]]},
-                                      origin, complete_rectangle=True)
+    terrain_inputs = [ref for window, *_ in loaded for ref in window["terrainInputs"]]
+    grid, _ = read_native_ground_grid(build, {**west, "terrainInputs": terrain_inputs}, origin, complete_rectangle=True)
     ground = source["samples"]
     datum = interpolation(start, [p[2] for p in ground], [p[4] - p[3] for p in ground], mix)
     checkpoints = [p["chainageMetres"] for p in release["checkpoints"] if start <= p["chainageMetres"] <= end]
@@ -146,7 +157,8 @@ def package_pilot(build, candidate, candidate_hash, before, after, output):
     limits = [
         f"Local 0 m is at canonical {start:,} m. This fixture has no connection to Horseshoe Bay.",
         "Road and verge are estimates. Support, turn permissions and checkpoint recovery are unverified.",
-        "Two fixed resident tiles. This is not a release or surveyed pavement.",
+        ("Three tiles with a two-resident-tile budget in the headless handoff loader. Not a release or surveyed pavement."
+         if third is not None else "Two fixed resident tiles. This is not a release or surveyed pavement."),
     ]
     route = dict(schemaVersion=1, id=name, title=title, origin=origin, fullRouteComplete=False,
                  elevationStatus="Estimated road profile, not surveyed", meshVertexJoinsFromM=0,
@@ -180,7 +192,8 @@ def package_pilot(build, candidate, candidate_hash, before, after, output):
         write_pilot_artifacts(national, source_desc, source, pilot, None, sha(Path(__file__).read_bytes()),
                               manifest, road_reference, route_path, terrain_path, candidate_hash, seam_m=local_seam,
                               chainage_offset=start, mesh_arrays=mesh_tiles, ellipsoidal_road=True,
-                              estimates=limits, height_datum="WGS84 ellipsoidal; estimated Calgary road profile")
+                              estimates=limits, height_datum="WGS84 ellipsoidal; estimated Calgary road profile",
+                              additional_seams=tuple(s - start for s in extra))
         result = {**FLAGS, "kind": "offline-calgary-exposed-development-pilot",
                   "candidateManifestSha256": candidate_hash, "canonicalRouteSha256": route_hash,
                   "canonicalIntervalMetres": [start, end], "canonicalSeamMetres": seam, "checkpointMetres": checkpoints,
@@ -188,6 +201,8 @@ def package_pilot(build, candidate, candidate_hash, before, after, output):
                   "pilotManifestSha256": sha((pilot / "manifest.json").read_bytes()),
                   "sourceTileContentSha256": source_desc["contentSha256"], "maximumProfileCentreGapMetres": max_gap,
                   "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0}
+        if extra:
+            result["additionalCanonicalSeamsMetres"] = extra
         raw = encode(result)
         atomic_write(staged / "manifest.json", raw)
         require(not output.exists(), "Output already exists")
@@ -202,5 +217,7 @@ if __name__ == "__main__":
     parser.add_argument("--candidate-sha256", required=True)
     for flag in ("before", "after"):
         parser.add_argument(f"--{flag}", nargs=2, metavar=("ROAD_WINDOW", "SHA256"), required=True)
+    parser.add_argument("--third", nargs=2, metavar=("ROAD_WINDOW", "SHA256"))
     args = parser.parse_args()
-    print(json.dumps(package_pilot(args.build, args.candidate, args.candidate_sha256, args.before, args.after, args.output)))
+    print(json.dumps(package_pilot(args.build, args.candidate, args.candidate_sha256, args.before, args.after,
+                                  args.output, third=args.third)))

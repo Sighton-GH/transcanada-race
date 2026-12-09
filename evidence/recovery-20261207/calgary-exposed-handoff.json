@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G06", "G09", "G16", "G19", "G22"],
+  "scope": "Isolated three-tile Rapier handoff on the Calgary alignment with at most two resident tiles. No browser or campaign coverage.",
+  "sourceBaseSha": "7006685c8aa4bee3eab369a854531ac530d6d2fd",
+  "worktreeCleanAtTest": false,
+  "canonicalIntervalMetres": [482692.3076923077, 488461.53846153844],
+  "canonicalSeamsMetres": [484615.3846153846, 486538.46153846156],
+  "canonicalCheckpointMetresInInterval": [],
+  "build": {
+    "joinedManifestSha256": "9ead26fe6713f0e65efe020d169bf8f2c874de2b487830d7dafead52302f115d",
+    "packageRecordSha256": "09f809ad3d879f31ce3e0618d52bb3aa77ba314f85ae365ce192b61a36b43127",
+    "pilotManifestSha256": "a54490f32c5ca03bd58427350fedcad32102bac27ef58c6638c6c2f43e96949a",
+    "compressedTileBytes": 610181,
+    "sharedTerrainEdgesBySeam": [26, 28],
+    "maximumBoundedCutMetres": 1.2023364025994037,
+    "largestRoadGapAboveNativeGroundMetres": 1.4744833748178294,
+    "repeatByteIdentical": true,
+    "previousTwoWindowJoinAndPackageByteIdentical": true,
+    "localArtifacts": "artifacts/temp/recovery/calgary-exposed-handoff.tyv6WQoD"
+  },
+  "headless": {
+    "testSha256": "cfe2ffa1f20fc6a440bca79540f59cf7e834a2c5b592fe4406c69b46b559eb88",
+    "command": "TCR_CALGARY_EXPOSED_HANDOFF=artifacts/temp/recovery/calgary-exposed-handoff.tyv6WQoD/first-pilot npm test -- --silent=false tests/cypress-tile-handoff.test.ts -t 'Calgary exposed'",
+    "status": "PASS",
+    "fromCanonicalMetres": 482704.3076923077,
+    "controllerTargetMps": 12,
+    "stepsPerSecond": 120,
+    "complete": {"toCanonicalMetres": 488449.5439083576, "steps": 58002, "seamTicks": [161, 161], "minimumWheels": 4, "maximumResidentTiles": 2, "rebaseDriftMetres": 0, "installedTileOrder": [[0], [0, 1], [1], [1, 2], [2]]},
+    "missingThird": {"responseStatus": 404, "stoppedAtCanonicalMetres": 486458.93644003716, "steps": 37921, "seamTicks": [161, 0], "minimumWheels": 4, "maximumResidentTiles": 2, "previousColliderAndPositionRetained": true},
+    "parkedRival": {"toCanonicalMetres": 488449.5439083576, "steps": 58002, "seamTicks": [161, 161], "minimumWheels": 4, "maximumResidentTiles": 2, "releasedOnlyAfterActorRemoval": true},
+    "logSha256": "ef881dc702f8bc2038ef0ae9d3b35c54d3c468fb165dada5eb45fe5be3ebd1c4"
+  },
+  "verification": {
+    "firstHandoffRun": "Five cases passed (three Cypress and two two-tile Calgary). The three new cases failed before physics because the test expected an extra character in the dataset ID. The recheck corrected the ID assertion; package bytes and physical assertions were unchanged.",
+    "firstLogSha256": "cc245c48be70035c5fbfce930d2388b2f2178beae4060edfcabc4a06e751f8d2",
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "geodataTestsPassed": 162,
+    "browser": "NOT RUN",
+    "localArtifacts": "artifacts/temp/recovery/calgary-exposed-handoff-gates.0n0bjFz8"
+  },
+  "limitations": "Only the headless test driver requests and gates collision coverage while driving. No browser rendering, checkpoint recovery, backing onto an evicted tile, or continuity to adjoining stretches was tested. Structural support is unverified.",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}
