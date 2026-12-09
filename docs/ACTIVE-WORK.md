@@ -61,6 +61,14 @@ trial is isolated; it does not prove reliable GTX startup or fix active
 frame pacing. Inspect the SwiftShader trace without changing the
 readiness fence, safety cutoff or movement assertions.
 
+The [startup-only shader probe](PERFORMANCE.md#compare-webgl-2-startup)
+lets you compare both shader paths on one build without retrying the
+drive. The two GTX launches with the extension hidden passed, but so
+did the last native launch. To distinguish extension behavior from
+cache or launch-order effects, alternate which variant runs first and
+control the cache state before making a renderer change. Keep the
+SwiftShader driving-pause investigation separate.
+
 The [batch audit](../tools/geodata/README.md#audit-all-calgary-mesh-windows)
 reports folds, grade corrections, terrain comparisons and structure
 intervals across the full Calgary alignment. The

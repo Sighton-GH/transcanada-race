@@ -655,6 +655,15 @@ browser scheduling; they are not GPU execution times.
 
 ## TCR-021: Physical NVIDIA Chromium can fail to complete production warmup
 
+The [startup-only probe](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
+reproduced the first-draw-to-readiness timeout on the unchanged second
+bridge build. Babylon's engine check stops at the first unready
+effect: `rgbdDecode` was first at 3.26 s after navigation and the sky
+was first at 9.86 s. Two launches with the parallel shader extension
+hidden reached the menu, as did the second native launch. This
+comparison does not rule out shader cache or launch order, identify a
+single faulty shader, or justify changing normal WebGL startup.
+
 The [Cypress texture-predecode trial](../evidence/recovery-20261207/cypress-brdf-trial-e078bbc.json)
 removed the BRDF shader pass from the supported WebGL 2 path. The GTX 745
 reached readiness and passed the seam, origin shift and save/reload test

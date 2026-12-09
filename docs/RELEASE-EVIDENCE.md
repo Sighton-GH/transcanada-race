@@ -78,6 +78,13 @@ Both Chromium runs passed missing-tile rejection but did not reach a
 completed drive or reload. The source-validation regressions passed
 as part of 151 geodata tests. These are development checks only.
 
+The [shader startup comparison](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
+used the same browser build and unchanged menu and fence requirements.
+On GTX 745 one of two native launches and both extension-hidden
+launches reached the menu. Both SwiftShader launches reached the
+menu without the extension. These are startup outcomes only, not
+browser seam, save/reload or performance acceptance.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

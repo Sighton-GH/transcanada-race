@@ -696,7 +696,7 @@
       "reproduction": "On the GTX 745 host, build 8451d116b494670380fac331b9bc42816340a442; run DISPLAY=:0 TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4187 npx playwright test --project=chromium.",
       "expected": "The actual menu becomes ready and driving, photo, replay and save tests run without an error.",
       "actual": "All three tests timed out waiting for diagnostics before menu readiness. A separate physical-GPU reproduction reached 159 draw calls, then polled an unsignaled warmup fence until the 10 s error. A separately instrumented run did reach the menu; success is not reliable.",
-      "nextAction": "Carry the repaired paused completion path into a frozen release candidate and repeat cold physical-device browser tests and long-session performance checks.",
+      "nextAction": "Use the frozen-build startup probe with balanced launch order and controlled shader caches before changing WebGL behavior. Preserve the real fence and run cold device startup and sustained driving on the release candidate.",
       "rootCauseHypothesis": "The command stream does not consistently make progress after asynchronous ANGLE submission during paused preparation. The failing fence was directly observed; the underlying driver cause is not established.",
       "evidence": [
         "evidence/recovery-20261207/before.json",
@@ -707,7 +707,8 @@
         "evidence/recovery-20261207/excerpt-stop-296fa19.json",
         "evidence/recovery-20261207/cypress-inventory-4d5bffc.json",
         "evidence/recovery-20261207/webgl-attribution-3f6e302.json",
-        "evidence/recovery-20261207/cypress-preview-browser-d464c06.json"
+        "evidence/recovery-20261207/cypress-preview-browser-d464c06.json",
+        "evidence/recovery-20261207/cypress-shader-startup-pair.json"
       ],
       "ownerWaiver": null,
       "closureChecks": [],

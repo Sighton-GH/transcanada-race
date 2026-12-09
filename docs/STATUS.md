@@ -189,6 +189,13 @@ paused at 3.33 m and the GTX 745 timed out at startup. The fixture does
 not verify structural support, connect to the opening, or extend the
 default game's 7.914 km.
 
+The [startup-only probe](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
+reproduced the GTX timeout once on the same bridge build. A second
+native launch and two launches with the shader extension hidden
+reached the menu and passed the GPU fence. SwiftShader did not expose
+the extension. The comparison identifies a startup path to test;
+it does not fix either browser failure.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

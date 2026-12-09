@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G15", "G16", "G19"],
+  "scope": "Menu startup only on the isolated 376 m second-bridge build. No driving or reload. No runtime change.",
+  "probeSha": "5324a1fc02e69d699c03a942c3e7b25b160d2a9c",
+  "reproduction": "Compare WebGL 2 startup in docs/PERFORMANCE.md. Use the same verified browser artifact for every run.",
+  "build": {
+    "sourceBaseSha": "4705efaf1ccc2885500d9ded57c11888ca6de7d7",
+    "worktreeClean": false,
+    "buildHash": "085a9610362f387227f4f2e36bc11465962362d62b5394b68b82e473e0a2307e",
+    "manifestSha256": "2edd72e36bcb14cb992ca7f06286566d553d6ba016bf8f89bb5a9b4d40c52daa",
+    "staticBudget": "PASS",
+    "budgetLogSha256": "834f3ff5d5d0f22feebc01bf70e49eea931a36f77e57525cf4c9a1d2922254ec"
+  },
+  "environment": {
+    "host": "Linux Mint 22.3 x86_64, Intel Core i7-6700",
+    "browser": "Chromium 143.0.7499.4",
+    "quality": "Minimum; WebGL 2; 30 fps cap; reduced motion; 1440x900 viewport",
+    "gtx745Renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+    "swiftShaderRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)"
+  },
+  "method": "Run fresh Chromium processes serially in the given order. Only the synchronous variant hides KHR_parallel_shader_compile from the page. The probe still requires menu readiness with a real fence signal. It does not clear or control the system shader caches.",
+  "timingBasis": "All named phase times are browser performance marks relative to navigation, not Playwright elapsed time or GPU execution time.",
+  "runs": [
+    {
+      "report": "gtx745-native-1.json", "result": "FAIL", "extensionAdvertised": true, "extensionEnabled": true,
+      "coverageReadyMs": 3187.8, "firstDrawMs": 3255.7, "sceneReadyMs": null, "fenceReadyMs": null, "menuReadyMs": null,
+      "reportCollectedAtMs": 32231,
+      "firstObservedBlockers": [
+        {"atMs": 3263.4, "fragment": "rgbdDecode", "variant": "95bf90c6", "owner": "engine postprocess"},
+        {"atMs": 9857.7, "fragment": "default", "variant": "809ee07f", "owner": "atmospheric-sky"}
+      ],
+      "pendingDataAtObservedChecks": 0,
+      "reportSha256": "fcf53948acd6f6e01e80aab46d050933409fd5d90375401bbf57521f727e8151"
+    },
+    {
+      "report": "gtx745-synchronous-1.json", "result": "PASS", "extensionAdvertised": true, "extensionEnabled": false,
+      "firstDrawMs": 2489.3, "sceneReadyMs": 4079.8, "fenceReadyMs": 4562.1, "menuReadyMs": 4563.9,
+      "reportSha256": "56f7225ba9aa920c399584083fe9c55b7582c801d2d5ebab8f60c2fc0985276f"
+    },
+    {
+      "report": "gtx745-synchronous-2.json", "result": "PASS", "extensionAdvertised": true, "extensionEnabled": false,
+      "firstDrawMs": 2517.6, "sceneReadyMs": 3963.7, "fenceReadyMs": 4429.6, "menuReadyMs": 4430.6,
+      "reportSha256": "660ea153c7c035476dc0155239e9bd7968a5dd484abae0e070dc9c506de812f1"
+    },
+    {
+      "report": "gtx745-native-2.json", "result": "PASS", "extensionAdvertised": true, "extensionEnabled": true,
+      "firstDrawMs": 2570.9, "sceneReadyMs": 3741.4, "fenceReadyMs": 4228.5, "menuReadyMs": 4229.6,
+      "reportSha256": "ed71ae563e30f91a294e390ea564ddb76befe8bfa74cfdc65ab7d0a825734db7"
+    },
+    {
+      "report": "swiftshader-native-1.json", "result": "PASS", "extensionAdvertised": false, "extensionEnabled": false,
+      "firstDrawMs": 2869.4, "sceneReadyMs": 3588.5, "fenceReadyMs": 5610.8, "menuReadyMs": 5611.6,
+      "reportSha256": "050c8cbb511de34facddb3d0ccea640a0f19250d0ac656b220d0afec6a8b08ba"
+    },
+    {
+      "report": "swiftshader-synchronous-1.json", "result": "PASS", "extensionAdvertised": false, "extensionEnabled": false,
+      "firstDrawMs": 2877.1, "sceneReadyMs": 3645.7, "fenceReadyMs": 5750.4, "menuReadyMs": 5752.2,
+      "reportSha256": "2fb1cba845bc85937df190594f8f040d094deef86d212e44861ef516d6bb21c4"
+    }
+  ],
+  "limitations": "Two passing GTX runs with the extension hidden do not isolate the effect of the extension from launch order or warm caches. The second native run passed faster than either hidden run. SwiftShader does not expose the extension; this experiment does not address its driving stall. The last readiness mark is the first pending effect at that check, not the only pending shader or a compilation timer.",
+  "localArtifacts": "artifacts/temp/recovery/shader-startup-pair.NZPJM7Oq",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}
