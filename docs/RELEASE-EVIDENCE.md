@@ -113,6 +113,15 @@ The full-width cut peaked at 1.373 m, within the 1.5 m limit; the pavement
 also sits up to 2.618 m above native ground. No collision, exterior join,
 support, browser or release gate passed.
 
+The [retaining-fill batch](../evidence/recovery-20261207/calgary-retaining-fill.json)
+passed its offline geometry check in all 81 already-built windows.
+It skipped the 480 windows the source batch did not build. A separate
+run on the km 17.699–19.069 trial used a 2.67 m extrusion and verified
+at least 5 cm of base embedment in the repaired terrain. All 82
+generated meshes retain the pavement and verge vertices. Repeats match
+byte for byte and all 166 geodata tests passed. Rendering, collision,
+exterior joins and browser driving were not run.
+
 The [three-window handoff package](../evidence/recovery-20261207/calgary-exposed-handoff.json)
 rebuilt byte for byte. It leaves the two-window package unchanged.
 The three Calgary Rapier cases passed after correcting the fixture ID

@@ -237,6 +237,14 @@ from a test save just before the boundary, autosaved at the original
 save. The GTX 745 timed out before startup finished. Both refused to
 start without the east tile. The default route still ends at 7.914 km.
 
+The [retaining-fill generator](../evidence/recovery-20261207/calgary-retaining-fill.json)
+fits estimated supports under the pavement and verge in 81 exposed
+windows totaling 155.769 km. It also fits the separate km 17.699–19.069
+trial. The pavement vertices and checkpoint stations did not move.
+Both outputs rebuilt byte for byte. The fills reach the repaired
+terrain across the whole road width, but exterior joins, rendering,
+and collision still need tests. The tool does not build mapped structures.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 rebuilds 336 m of exposed research road. The LiDAR-guided fit reduces
 the required cut from 1.570 m to 0.559 m, within the existing 1.5 m limit.

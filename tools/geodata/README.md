@@ -1376,6 +1376,34 @@ The tool rejects gaps, different source manifests and terrain that
 does not cover both strips. This output is still offline and needs
 support and collision tests before it can be used in a release.
 
+#### Generate retaining fill beneath exposed road
+
+Use the Python environment from `tools/geodata/requirements.txt` and
+the output of `compile_calgary_exposed_fixture.py`. Pass `--batch`
+for the directory containing all exposed candidates, or `--window`
+for a single candidate directory. Both modes require the input
+`manifest.json` checksum and a new output directory. From the repo root:
+
+```bash
+python3 tools/geodata/compile_calgary_roadbed.py \
+  --batch artifacts/temp/calgary-exposed \
+  --sha256 "$(sha256sum artifacts/temp/calgary-exposed/manifest.json | cut -d ' ' -f 1)" \
+  --output artifacts/temp/calgary-retaining-fill
+```
+
+Read `windows` in the output manifest. `PASS` means the retaining fill
+fits below the original pavement and verge and reaches at least 5 cm
+into the repaired terrain across its entire footprint. `FAIL` identifies
+an exposed candidate that could not pass those checks or needed more
+than 3 m of fill depth. `NOT RUN` means the source batch did not build
+that window; this includes every window blocked by a mapped structure.
+
+The mesh represents a simplified vertical-sided fill, not a survey
+or a measured embankment. It does not change any road, terrain or
+checkpoints. Its top touches the pavement and verge, so do not install
+it over those colliders. Exterior joins, rendering and driving still
+need separate tests.
+
 #### Load and drive the joined road in development
 
 Use the same `CALGARY_BUILD` and `ROAD_BATCH` as for the join, the

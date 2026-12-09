@@ -17,9 +17,12 @@
    Use the [subwindow screen](../tools/geodata/README.md#find-exposed-road-inside-blocked-windows)
    to submit shorter ordinary-road spans to the full-width terrain check
    in parallel. The km 17.699–19.069 trial passes the cut check but shows
-   a 2.618 m gap beneath the pavement. Test an estimated roadbed and
-   shoulder support profile before packaging; leave its endpoints and
-   the mapped structures fixed.
+   a 2.618 m gap beneath the pavement. The [offline fill tool](../tools/geodata/README.md#generate-retaining-fill-beneath-exposed-road)
+   now fits an estimated roadbed to that stretch and the 81 exposed
+   batch windows. Test the visible side walls in a development
+   package without adding a second collider over the pavement.
+   Check both exterior joins before claiming connected road and
+   reconstruct mapped structures separately.
    The [three-window package](../evidence/recovery-20261207/calgary-exposed-handoff.json)
    crosses both seams in Rapier with at most two tiles resident.
    The [browser handoff verifier](../tools/geodata/README.md#drive-a-live-tile-handoff-in-chromium)

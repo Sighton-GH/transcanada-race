@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "scope": "Offline retaining-fill geometry for exposed Calgary road only. Neither pavement nor terrain is rebuilt.",
+  "sourceBaseSha": "f4baabe5d7bdfda0b80be6fc56a783c49cd91e03",
+  "generatorSha256": "a0ed04f540bb53ca7d0759fdb8487decb64371be8bcd7563663a12b3dbf6ae14",
+  "design": {
+    "style": "Vertical-sided retaining fill. Top fits the pinned road and verge; the whole base embeds in repaired terrain.",
+    "minimumEmbedMetres": 0.05,
+    "maximumExtrusionMetres": 3,
+    "terrainChanged": false
+  },
+  "batch": {
+    "inputManifestSha256": "9c4c5f6a307917c5fa6198c46449dca4334449f9b552b9d623c4f51314fe8fbb",
+    "outputManifestSha256": "c71be7a33bb798df600b897950751cc7201ed14d07563e2e57c80e416adc296f",
+    "windowBoundariesUnchanged": 561,
+    "checkpointStationsUnchanged": 43,
+    "geometryPassed": 81,
+    "geometryFailed": 0,
+    "notRun": 480,
+    "notRunReasons": {"mappedStructure": 178, "unresolvedCrossing": 52, "unresolvedGrade": 6, "probeExceedsCutLimit": 215, "fullWidthCutLimit": 29},
+    "generatedSpanMetres": 155769.23076923098,
+    "maximumExtrusionMetres": 2.55,
+    "minimumMeasuredBaseEmbedMetres": 0.05039206918667638,
+    "repeatByteIdentical": true
+  },
+  "exposedTrial": {
+    "intervalMetres": [17698.96462195179, 19068.80653260957],
+    "inputManifestSha256": "91f7e9aa67831fa2e73f9838ebb5c96e6cf67f8a5c895d7e192d130536ae0555",
+    "outputManifestSha256": "f4cd0283eebf83ce52ae746bcc34fd4d174edd7e2920f840baec0d44c7218f9c",
+    "meshSha256": "cfbb61872c6efa61fd0ffbbb1fd9c1617493aed19138c0b34fdde326754712c0",
+    "fullWidthOverlapChecks": 2769,
+    "maximumTopAboveRepairedGroundMetres": 2.6184211697287623,
+    "extrusionDepthMetres": 2.67,
+    "minimumMeasuredBaseEmbedMetres": 0.05157883027123944,
+    "repeatByteIdentical": true
+  },
+  "verification": {
+    "outputAudit": "PASS: 82 meshes retain the exact input top vertices, have no degenerate triangles, and have matching oppositely directed edges. All 561 windows and 43 checkpoints retain their stations.",
+    "outputAuditSha256": "bf2e4117df55b6ea42736ee5a42687895bad3037f2cfae4c7cf5994d89512cd4",
+    "geodataTests": {"status": "PASS", "passed": 166, "python": "3.12.3", "logSha256": "677a3d9fa2edcc1bb119f5646d84325fc451d468851a0056f69db6fd7866697c"},
+    "renderedSupport": "NOT RUN",
+    "collision": "NOT RUN",
+    "exteriorJoins": "NOT RUN",
+    "browser": "NOT RUN"
+  },
+  "localArtifacts": "artifacts/temp/recovery/calgary-roadbed.zsbAbfIN",
+  "limitations": "These are estimated independent retaining fills under previously audited exposed road, not surveys or a model of mapped structures. The top overlaps the existing surface by design and must not be installed as a duplicate pavement collider.",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

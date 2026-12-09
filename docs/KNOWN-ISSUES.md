@@ -100,6 +100,10 @@ finds possible exposed road inside those windows. The trial at km
 17.699–19.069 passes the terrain-cut check but shows a 2.618 m gap
 beneath the pavement. Check support and both exterior joins before
 packaging it. Do not count the 294.814 km as playable.
+The [retaining-fill trial](../evidence/recovery-20261207/calgary-retaining-fill.json)
+models a vertical-sided roadbed and checks that its base reaches
+the repaired ground. It is not surveyed support, is not yet installed
+in a scene, and does not resolve either exterior join.
 The [three-window handoff](../evidence/recovery-20261207/calgary-exposed-handoff.json)
 proves bounded collision switching on km 482.692 to 488.462 in a
 headless drive. The short [browser handoff checks](../tools/geodata/README.md#drive-a-live-tile-handoff-in-chromium)
