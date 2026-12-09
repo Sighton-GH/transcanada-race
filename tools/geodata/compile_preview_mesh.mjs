@@ -145,6 +145,9 @@ function buildRoadWindow({ route: data, crossfall, seam, ground, interval }) {
 
 if (process.argv[2] === '--road-window') {
   process.stdout.write(JSON.stringify(buildRoadWindow(JSON.parse(readFileSync(0, 'utf8')))));
+} else if (process.argv[2] === '--road-geometry') {
+  const route = new WorldRoute(JSON.parse(readFileSync(0, 'utf8')));
+  process.stdout.write(JSON.stringify(buildRoadGeometry(route)));
 } else {
   process.stdout.write(JSON.stringify(buildPilot(...process.argv.slice(2))));
 }

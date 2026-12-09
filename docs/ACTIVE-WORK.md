@@ -88,12 +88,14 @@ The [surface overlap audit](../evidence/recovery-20261207/cypress-surface-overla
 also finds a verge gap of up to 8.02 m and a terrain difference of up to
 1.66 m at 10,240 m. The native fixture starting at 9,984 m passes the cut
 check and drives to 10,948 m in Rapier. The 9,584 m start fails because
-of a 1.637 m cut near 9,670 m. Start with the shorter candidate:
-rebuild both verges near the transition, use one height frame, and
-partition shared terrain triangles rather than laying one terrain mesh
-over the other. Check the full width and both directions before testing
-a continuous drive. Keep the existing previews and their save namespaces
-separate until the join passes.
+of a 1.637 m cut near 9,670 m. The
+[terrain join generator](../tools/geodata/README.md#rebuild-and-drive-the-native-terrain-join)
+rebuilds one pavement and verge across 9,584–10,960 m. It fades heights
+from the legacy preview into a single native triangulation and partitions
+that mesh at 10,240 m. This is separate from the Horseshoe Bay opening.
+Verify both directions in Rapier and the short drive and reload in
+Chromium before attempting to integrate the transition with the opening.
+Keep the existing previews and their save namespaces separate.
 
 ## Streamed surfaces and Cypress acquisition
 

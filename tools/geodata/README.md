@@ -1087,6 +1087,51 @@ past the old preview endpoint at 10,240 m and the tile split at
 needs a 1.637 m cut at the verge near 9,670 m, so the compiler
 rejects it. Neither fixture connects to the Horseshoe Bay preview.
 
+#### Rebuild and drive the native terrain join
+
+Use Node 24 and the pinned Python geodata dependencies. Set `PREVIEW`
+to the output of the east preview build and `WEST_FIXTURE` to the
+9,984 m bridge fixture output from the previous section. Set
+`CALGARY_BUILD` to the matching offline world build (its
+`first-release/terrain` directory holds the source patches). Set `GEOID`
+to the local pinned CGG2013a GeoTIFF.
+
+From the repository root, generate the long Rapier fixture and the
+shorter Chromium fixture in new directories:
+
+```bash
+JOIN_ROOT=$(mktemp -d artifacts/temp/cypress-terrain-join.XXXXXXXX)
+PILOT="$PREVIEW/preview/world/stream-pilot"
+inputs=(--preview "$PREVIEW"
+  --preview-pilot-sha256 "$(sha256sum "$PILOT/manifest.json" | cut -d ' ' -f 1)"
+  --approach "$WEST_FIXTURE"
+  --approach-sha256 "$(sha256sum "$WEST_FIXTURE/manifest.json" | cut -d ' ' -f 1)"
+  --calgary-build "$CALGARY_BUILD" --geoid "$GEOID")
+python3 tools/geodata/compile_cypress_terrain_join.py "${inputs[@]}" --output "$JOIN_ROOT/long"
+python3 tools/geodata/compile_cypress_terrain_join.py "${inputs[@]}" --start-m 10128 --output "$JOIN_ROOT/short"
+```
+
+Each command should write `manifest.json` and `fixture-join/world`.
+The manifest reports the pavement, verge and terrain edge gaps and the
+maximum approach cut. The compiler uses one shared terrain grid with
+legacy heights on the west and native MRDEM on the east. It keeps ground
+beneath the mapped deck unchanged and rejects any further clearance
+cut over 1.5 m. The pavement, verge and blend are estimates, not survey data.
+
+Run the long fixture in Rapier and the short fixture in Chromium:
+
+```bash
+TCR_CYPRESS_TERRAIN_JOIN="$JOIN_ROOT/long" \
+  npm test -- --silent=false tests/cypress-reconstruction.test.ts
+bash tools/geodata/verify_cypress_preview.sh "$JOIN_ROOT/short" --join
+```
+
+Rapier should cross the 10,240 m split in both directions and keep four
+wheels grounded at the checked transition and deck. Chromium must cross
+the split and deck, save and reload, and refuse to start when the next
+tile is missing. Run hardware Chromium separately with `TCR_CHROMIUM_GPU=1`
+and a valid `DISPLAY`. Neither command installs the join in the default game.
+
 ### Audit all Calgary mesh windows
 
 Use the same offline build supplied to the single-window command. Run

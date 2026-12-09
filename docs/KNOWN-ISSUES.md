@@ -192,6 +192,12 @@ shows provisional double-yellow markings on the eastbound roadway and
 simplified roadside terrain; it is not visual acceptance.
 The [loader-integrity retest](../evidence/recovery-20261207/cypress-pilot-integrity-browser.json)
 reproduced both failures on the same 760 m approach fixture.
+The [native terrain join](../tools/geodata/README.md#rebuild-and-drive-the-native-terrain-join)
+is an opt-in rebuild, not a join to the default opening. It uses the
+legacy reconstructed terrain at its west end; replacing the existing
+opening terrain wholesale with native MRDEM would put terrain above
+parts of the road. Keep that reconstruction until the full opening can
+be rebuilt and tested.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer

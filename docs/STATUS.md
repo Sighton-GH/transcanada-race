@@ -132,6 +132,9 @@ pilot built for a different route hash before it fetches any tile.
 On the [exact loader build](../evidence/recovery-20261207/cypress-pilot-integrity-browser.json),
 both browsers still blocked the missing-tile case. SwiftShader paused
 at 2.93 m of local progress and the GTX 745 timed out in scene readiness.
+The [native terrain join tool](../tools/geodata/README.md#rebuild-and-drive-the-native-terrain-join)
+rebuilds the 9,584–10,960 m window instead of attaching the old packages.
+It leaves the default corridor and save namespace unchanged.
 
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
