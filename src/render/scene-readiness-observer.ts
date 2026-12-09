@@ -1,12 +1,15 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { Effect } from '@babylonjs/core/Materials/effect';
+import type { PostProcess } from '@babylonjs/core/PostProcesses/postProcess';
 
 type PendingEffect = {
   name: string;
   compilationError: boolean;
   variant: string;
   owners: Array<{ mesh: string; material: string | null; enabled: boolean }>;
+  fragment: string | null;
+  postProcesses: Array<{ name: string; shader: string; registry: 'scene' | 'engine'; declaredCamera: string | null }>;
 };
 
 function effectVariant(key: string): string {
@@ -15,7 +18,7 @@ function effectVariant(key: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-function describePendingEffect(scene: Scene, effect: Effect): PendingEffect {
+function describePendingEffect(scene: Scene, engine: Engine, effect: Effect): PendingEffect {
   const name = typeof effect.name === 'string' ? effect.name : effect.name.spectorName ?? effect.name.vertex ?? 'inline';
   const owners: PendingEffect['owners'] = [];
   for (const mesh of scene.meshes) {
@@ -24,11 +27,28 @@ function describePendingEffect(scene: Scene, effect: Effect): PendingEffect {
       if (owners.length === 4) break;
     }
   }
+  const postProcesses: PendingEffect['postProcesses'] = [];
+  const seen = new Set<PostProcess>();
+  const collect = (registered: readonly PostProcess[], registry: 'scene' | 'engine') => {
+    for (const post of registered) {
+      if (postProcesses.length === 4) break;
+      if (seen.has(post) || post.getEffect() !== effect) continue;
+      seen.add(post);
+      postProcesses.push({
+        name: post.name.slice(0, 100), shader: post.getEffectName().slice(0, 100), registry,
+        declaredCamera: post.getCamera()?.name.slice(0, 100) ?? null
+      });
+    }
+  };
+  collect(scene.postProcesses, 'scene');
+  collect(engine.postProcesses, 'engine');
   return {
     name: name.slice(0, 120),
     compilationError: !!effect.getCompilationError(),
     variant: effectVariant(effect.key),
-    owners
+    owners,
+    postProcesses,
+    fragment: (typeof effect.name === 'string' ? effect.name : effect.name.fragment)?.slice(0, 120) ?? null
   };
 }
 
@@ -68,7 +88,7 @@ export function observeWebGLReadiness(scene: Scene, engine: Engine): () => void 
     }
     try {
       const ready = original.call(this);
-      report(pending.map(effect => describePendingEffect(scene, effect)), ready);
+      report(pending.map(effect => describePendingEffect(scene, this, effect)), ready);
       return ready;
     } finally {
       for (const undo of restore) undo();
