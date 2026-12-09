@@ -97,6 +97,11 @@ eastern 60 m trial cleared the 1.5 m terrain cut limit against both
 ground models. It remains an offline estimate with no support,
 collision or browser acceptance.
 
+The [western lateral check](../evidence/recovery-20261207/cypress-east-lateral-heights.json)
+reproduces the report with the earlier same-datum columns unchanged.
+The two flights support the relative grade across the sampled 60 m.
+The aerial and height observations add no mesh or runtime asset.
+
 The [shader startup comparison](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 used the same browser build and unchanged menu and fence requirements.
 On GTX 745 one of two native launches and both extension-hidden

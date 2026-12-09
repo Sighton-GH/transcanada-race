@@ -211,6 +211,13 @@ reduces the required 1 m terrain cut from 0.797 m to 0.266 m. The
 isolated mesh is not packaged for driving. The default route remains
 7.914 km.
 
+The [western lateral check](../evidence/recovery-20261207/cypress-east-lateral-heights.json)
+places the sampled centre band on the intended carriageway in the
+Metro Vancouver orthophoto. The 2022 and 2025 LiDAR flights track
+relative grade within 0.051 m across the 15 sampled stations; absolute
+heights remain in separate datums. The western fit and its outer
+support are still blocked.
+
 The [startup-only probe](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 reproduced the GTX timeout once on the same bridge build. A second
 native launch and two launches with the shader extension hidden

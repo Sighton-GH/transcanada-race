@@ -1416,6 +1416,43 @@ block. That trial should produce no mesh: the existing fit rejects a
 departure from the baseline at 11,882.3 m. Do not increase the limit
 to make the trial pass. Neither trial adds in-game road.
 
+#### Check the western height discrepancy across the road
+
+Reuse `OUT`, `CALGARY`, `GRADE_SHA`, `cut-fit-returns`, `cut-ground`
+and `cut-visible` from the centreline comparison. To reproduce the
+separate 2022 LiDAR check, allow about 300 MB of range downloads from
+the pinned Metro Vancouver archive and run:
+
+```bash
+python3 tools/geodata/sample_metro_vancouver_road_window.py \
+  --tile 489000_5464500.las --interval 11860 11960 --half-width 16 \
+  --range-cache "$OUT/metro-ranges" --output "$OUT/west-hotspot-metro-2022"
+python3 tools/geodata/compare_calgary_centreline.py \
+  --calgary-build "$CALGARY" --grade-sha256 "$GRADE_SHA" --interval 11880 11940 \
+  --lidar "$OUT/cut-fit-returns" 7160e4950b72171890f67c7399d7994d55de459f3097a0ecf9e311487739a3a9 \
+  --dtm "$OUT/cut-ground" f6e993ea3f2e8a0674b0aee01f50d2b294dbda9a167858204435264c0eb97c11 \
+  --dsm "$OUT/cut-visible" a1c882a1b88eb1a98c258b7826ae5a82a8c704a965d0c5d8ce34eae9b0639df6 \
+  --metro-lidar "$OUT/west-hotspot-metro-2022" 407d78bab73e7fe2cbf9ca99dac3bd80dbd9758def8883370e308abdad978c71 \
+  --lateral-offsets -9.5 -8.5 -7.5 -6.5 -5.5 -4.5 -3.5 -2.5 -1.5 -.5 .5 1.5 2.5 3.5 4.5 5.5 6.5 7.5 8.5 9.5 \
+  > "$OUT/west-hotspot-observations.json"
+sha256sum "$OUT/west-hotspot-observations.json"
+```
+
+Expect 20 bands, each 1 m wide, and 15 centreline comparisons.
+Negative offsets are right of the mapped line in the direction of
+increasing chainage. `lateralComparison` keeps ground-class and
+unclassified single returns separate. `relativeLidarComparison`
+subtracts each cloud's own median at 11,882 m from the rest of that
+cloud's series. It does not convert Metro Vancouver's native heights
+or use them as absolute elevation anchors.
+
+For the visual check, use the source ledger's member hashes, image
+crop and world file. The 2025 Metro Vancouver orthophoto places the
+centre band on the mapped side of the median and shows a vehicle near
+11,910 m. The orthophoto and federal surface raster have not been
+shown to share the same exposure, so the vehicle does not establish
+the cause of the DSM spike.
+
 #### Refit and audit the approach to the second Cypress east bridge
 
 Use Node 24, the pinned Python geodata dependencies, the Calgary

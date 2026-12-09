@@ -291,6 +291,16 @@ reports the visible surface, which can include vegetation, structures
 or traffic. Neither records identified pavement, and the acquisitions
 do not establish an independent survey or support geometry.
 
+The [western follow-up](../evidence/recovery-20261207/cypress-east-lateral-heights.json)
+adds a Metro Vancouver 2025 orthophoto and a different tile from the
+2022 classified LiDAR archive. Both datasets use the Open Government
+Licence - Metro Vancouver. The image establishes the position of the
+visible carriageway, not road height. The 2022 medians stay in the
+native CGVD28GVRD2018 frame: the tool compares height differences
+within each cloud from the same reference station, without a datum
+conversion or an absolute cross-datum height comparison. Imagery and
+point arrays remain offline.
+
 ## Manitoba municipal source polygons and export repair
 
 All 183 current official Manitoba municipal boundaries were acquired from https://open.canada.ca/data/en/dataset/ca91c981-d6ed-edbc-1a03-00808f3d46a7 and its published `MUNICIPALITY/FeatureServer/0` service. Its catalogue declares the reviewed OpenMB Information and Data Use License; required attribution accompanies derivatives.

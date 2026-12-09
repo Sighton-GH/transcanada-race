@@ -205,6 +205,13 @@ correction. A bounded fit in the eastern window passes the full-width
 cut check against 1 m ground; support, adjacent seams, and driving
 remain unverified. No runtime road changed.
 
+The [orthophoto and second flight](../evidence/recovery-20261207/cypress-east-lateral-heights.json)
+reduce uncertainty about the sampled carriageway and its grade near
+km 11.9. They do not explain the visible-surface spike or show why the
+bare-earth raster sits metres below the outer paved edge. Model and
+test the road's lateral support rather than filling that gap from a
+centreline median. The fit remains blocked.
+
 The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
 proves headless tile turnover on the same road, not a new stretch of
 coverage. Live campaign demand must also keep collision under physical

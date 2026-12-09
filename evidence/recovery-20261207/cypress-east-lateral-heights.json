@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "sourceBaseSha": "ff11cfadc319b877a768771fab2c74b4d36aa333",
+  "scope": "Relative grade and carriageway check for the exposed 11,880-11,940 m highway window.",
+  "baseline": "evidence/recovery-20261207/cypress-east-centreline-heights.json",
+  "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "reproduction": "Check the western height discrepancy across the road in tools/geodata/README.md.",
+  "metroLidar": {
+    "catalogue": "https://open-data-portal-metrovancouver.hub.arcgis.com/content/e7044067fc2e4e6499558b33030bcd17",
+    "archiveETag": "\"220f61fef1c310b088996a2676e2b879-692\"",
+    "archiveMember": "489000_5464500.las",
+    "archiveMemberCRC32": "8193ea66",
+    "newRangeBytes": 285212680,
+    "metadataSha256": "ed0af6a642b611cd63fd20730aca4969e911b3cba8a9cc24a7c90cfbaba1b4e1",
+    "manifestSha256": "407d78bab73e7fe2cbf9ca99dac3bd80dbd9758def8883370e308abdad978c71",
+    "returnArraySha256": "e482971592cd5316e06bf61af7afff2f4ba056183f11285c1b1841ec37c56fe9",
+    "nativeHeightDatum": "CGVD28GVRD2018",
+    "retainedReturns": 18608
+  },
+  "ortho": {
+    "catalogue": "https://open-data-portal-metrovancouver.hub.arcgis.com/content/7f01470343204ce384ff2d470504f61c",
+    "archiveUrl": "https://www.arcgis.com/sharing/rest/content/items/7f01470343204ce384ff2d470504f61c/data",
+    "archiveETag": "\"03a47cd443d05c32c1f68f94b38e0510-147\"",
+    "archiveBytes": 3833628790,
+    "rangeBytes": 61875281,
+    "imageMember": "489000_5464500.sid",
+    "imageMemberSha256": "2c02c9263fa329fea8f78e24c978bfe14b301bb9d55cf20fb3943f9886fa5c64",
+    "worldFileMember": "489000_5464500.sdw",
+    "worldFileMemberSha256": "1f2cb622a09f2f4b00e3528af7e15d2d8f551376ae8bad41c2bfc5a482dbc704",
+    "sourceCRS": "EPSG:3157",
+    "nativePixelMetres": 0.075,
+    "decodedWith": "MrSID Decode 10.0.1.5245, -of tif -wf -coord geo -ulxy 489194 5465240 -lrxy 489295 5465134, using the source world file",
+    "decodedCropSha256": "08cda5c0628594a466537c65d484471738e100974a869de9f91f1193f8998da1",
+    "decodedWorldFileSha256": "2bb3bead4cbf2b30c3b6ed1e494793ffb745bf491728da19d9b3b514deecb603",
+    "annotatedReviewSha256": "187af71e4de617fdbcd03e668c82651d26eddfb4e607f652a2af2e31b8cce831",
+    "observation": "The 2.5 m-wide centre band follows the visible lanes on the south side of the median. A vehicle overlaps the band near 11,910 m in this orthophoto. The orthophoto does not identify the DSM capture time or the cause of its elevated pixel."
+  },
+  "sourceAttribution": {
+    "licence": "https://open-data-portal-metrovancouver.hub.arcgis.com/pages/Open%20Government%20Licence",
+    "attribution": "Contains information licensed under the Open Government Licence - Metro Vancouver."
+  },
+  "measurements": {
+    "centreBinCount": 15,
+    "referenceStationMetres": 11882,
+    "lastStationMetres": 11938,
+    "lidarBCHeightChangeMetres": -2.530000000000001,
+    "metroNativeHeightChangeMetres": -2.4794999999999874,
+    "maximumRelativeDifferenceMetres": 0.050500000000013756,
+    "minimumReturnCounts": {"lidarBC": 83, "metro": 22},
+    "rightBandAt11934m": {
+      "centreOffsetMetres": -3.5,
+      "groundClassMedianCGVD2013Metres": 116.61500000000001,
+      "groundClassCount": 40,
+      "dtmPointCGVD2013Metres": 110.99640858452422
+    }
+  },
+  "verification": {
+    "reportSha256": "20af802d4e91f9f7d832506fc131e140e8ae91ae1231d595e32109b10740a4ff",
+    "repeatByteIdentical": true,
+    "defaultReportByteIdentical": true,
+    "geodataTestsPassed": 156,
+    "geodataLogSha256": "92299eafa0eac2ccf265cb61098b8a5f02cf08b24992526f86e633d746a39c60",
+    "requirementsStatus": "PASS / PRE-RELEASE (register structure only)",
+    "requirementsLogSha256": "eb25c4dbb3debe10623d573ecc56403d2ec0da0ca1c36392a1a8e18067b69c62"
+  },
+  "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j",
+  "limitations": "The relative comparison does not establish agreement in absolute elevations or survey accuracy. Medians and orthophoto observations do not identify verified pavement elevations or support. The existing western grade fit remains blocked; no grade, terrain mesh, collision data or runtime asset changed.",
+  "productionReady": false,
+  "roadSurfaceVerified": false,
+  "structuralSupportVerified": false,
+  "collisionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

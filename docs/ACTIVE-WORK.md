@@ -143,10 +143,14 @@ checks the next 1.52 km after the second-bridge fixture. The
 shifts the worst cut west to 11,890–11,898 m and raises the required cut
 to 2.439 m. The [centreline comparison](../evidence/recovery-20261207/cypress-east-centreline-heights.json)
 finds LiDAR ground-class heights up to 5.130 m above the baseline
-at the sampled stations. At 11,910 m the visible-surface raster is
-0.751 m above the LiDAR median. Identify the carriageway and check
-lateral height bands there before attempting a new estimate. The
-existing bounded fit rejects this western window.
+at the sampled stations. The [orthophoto and separate LiDAR flight](../evidence/recovery-20261207/cypress-east-lateral-heights.json)
+support the centreline selection and the relative grade, not the
+absolute height in a second datum. The 11,910 m DSM spike does not
+appear in the LiDAR medians beside it. Keep the existing fit limit.
+Use the observed relative shape to guide a separate anchored estimate
+only after checking the exposed-road joins and the outer support
+geometry. The right-side LiDAR bands descend to the surrounding ground;
+a generic flat verge is not a support model.
 
 At km 12.760–12.820 the bounded fit passes and the 1 m ground mesh
 needs a 0.266 m cut. Audit the lateral ground and the joins beyond
