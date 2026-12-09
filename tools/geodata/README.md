@@ -966,6 +966,34 @@ playable counters stay at zero. Turn permissions remain in the source
 worklists. Run with a new output directory and the same cache to reuse
 unchanged geometry. The default game does not read these artifacts.
 
+#### Turn the batch findings into a repair queue
+
+Use the batch output directory and the checksum reported by the audit.
+This command reads the existing reports; it does not rebuild any meshes.
+For the pinned Calgary rebuild recorded in `calgary-joined-road-edges.json`:
+
+```bash
+BATCH=artifacts/temp/calgary-road-audit
+python3 tools/geodata/triage_calgary_road_batch.py \
+  --batch "$BATCH" \
+  --batch-sha256 fa0006654fc79a81ef2ed4c5462d3ea77b1a1c79b435a27834419175ecb60082 \
+  --output artifacts/temp/calgary-road-repair-worklist.json
+```
+
+Use the checksum from your own batch run if the inputs or interval differ.
+In the output, filter `windows[].terrainWork` by `reason` to find runs
+of flagged stations. `full-width-cut-candidate` means the three sampled
+points per station are within the bounded repair limit. It does not
+mean a cut will pass. Check the full road and verge against native
+terrain triangles before building a package.
+
+The queue keeps mapped structures, contacts and nearby stations out
+of the shallow-cut list, including across a window boundary. It also
+separates missing samples, failed seams and grade-review flags. Counts
+are sampled stations, not kilometres, and may include duplicate stations
+at adjoining window edges. This command never declares collision-ready
+or playable coverage.
+
 ### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.

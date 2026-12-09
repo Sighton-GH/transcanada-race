@@ -62,7 +62,11 @@ intervals across the full Calgary alignment. The
 [joined edges](../evidence/recovery-20261207/calgary-joined-road-edges.json)
 resolve the eight recorded folds without changing the profile or checkpoints.
 Distinguish mapped tunnels from exposed roads when reviewing terrain
-differences. The coordinator now has a regression
+differences. Use the [terrain worklist](../tools/geodata/README.md#turn-the-batch-findings-into-a-repair-queue)
+to find the exposed section after the bridge fixture. Check full-width
+geometry from the fixture end to the next mapped bridge, which starts
+at 11,175.969 m. Keep the Cypress join and the new deck separate from
+terrain repairs. The coordinator now has a regression
 for late cancellation and post-rebase demand. The two-tile pilot still
 needs live demand, lease turnover and geographic rebasing in the game.
 

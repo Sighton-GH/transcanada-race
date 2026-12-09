@@ -63,6 +63,12 @@ between generated edges, not geographic accuracy. The largest terrain
 discrepancy is still over a mapped tunnel near km 196. The batch does
 not model the tunnel or add verified collision.
 
+The [terrain repair worklist](../evidence/recovery-20261207/calgary-road-repair-worklist.json)
+groups sampled conflicts by source road and chainage. It keeps mapped
+structures, grade flags and deep overlaps separate from possible shallow
+cuts. Each candidate still needs a full-width geometry check and a
+drive through the loader.
+
 The [next bridge and canyon checks](../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
 record a LiDAR return layer consistent with the exposed bridge deck east
 of Cypress. They do not establish clearance. The grade discrepancy near

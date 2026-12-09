@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22", "G24"],
+  "sourceBaseSha": "8306129394b17559ac08307350ea449fee17961d",
+  "scope": "Offline worklist from existing native-ground and estimated-road probes. No asset or runtime changes.",
+  "reproduction": "Use Turn the batch findings into a repair queue in tools/geodata/README.md. Repeat with the same batch and a new output file; compare the two files byte for byte.",
+  "batchManifestSha256": "fa0006654fc79a81ef2ed4c5462d3ea77b1a1c79b435a27834419175ecb60082",
+  "worklistSha256": "b1ca1d5fbfd50f018666139ef6fa159dd0078c36d6fd5143ee995309009b8a13",
+  "repeatByteIdentical": true,
+  "auditedWindowCount": 561,
+  "sourceLengthMetres": 1078727.2665299037,
+  "preservedCheckpointCount": 43,
+  "sampledStationsByReason": {
+    "exceeds-bounded-cut": 26353,
+    "flagged-grade-review": 319,
+    "full-width-cut-candidate": 105329,
+    "mapped-structure-review": 3445
+  },
+  "maximumTerrainOverlap": {
+    "window": "window-0101",
+    "reason": "mapped-structure-review",
+    "sourceId": "NRN_BC_14_0_ROADSEG:711942ff13054e859e764a18316b017f:161214:0",
+    "chainageMetres": 195954.78599444634,
+    "groundAboveEstimatedRoadMetres": 134.4690288331574,
+    "interpretation": "Intact terrain above a mapped tunnel, not a road cut and not measured tunnel height."
+  },
+  "nextExposedRepairCandidates": {
+    "window": "window-0005",
+    "reviewStartsAtFixtureEndMetres": 10416,
+    "sampledConflicts": [
+      {"sampledChainageMetres": [10385.920053614424, 10629.044659279465], "sourceId": "NRN_BC_14_0_ROADSEG:61c33abf8a1641b79d1430e9743d83d1:168001:0", "maximumSampledGroundMinusRoadMetres": 0.6833143201386367},
+      {"sampledChainageMetres": [10636.830017543423, 10778.991422226529], "sourceId": "NRN_BC_14_0_ROADSEG:e02a90c4968311d99c9f000ea65e52d8:53659:0", "maximumSampledGroundMinusRoadMetres": 0.6368544869090513},
+      {"sampledChainageMetres": [10786.473601420377, 11044.540999498118], "sourceId": "NRN_BC_14_0_ROADSEG:0c3762989d4549359e8e3ea3a6aa46b7:146505:0", "maximumSampledGroundMinusRoadMetres": 1.2169064940507948}
+    ],
+    "nextMappedBridge": {
+      "sourceId": "NRN_BC_14_0_ROADSEG:0c3762989d4549359e8e3ea3a6aa46b7:126206:0",
+      "chainageMetres": [11175.968982810944, 11239.235482126516]
+    }
+  },
+  "verification": {
+    "geodataTestsPassed": 129,
+    "geodataLogSha256": "7d1a531b8b511fae0a55a2fe9627475e5d919cf46a951a1163528f852dc7c5e5",
+    "requirementsAudit": "PASS",
+    "releaseVerdict": "PRE-RELEASE"
+  },
+  "limitations": "Candidate runs are sample observations, not repairable lengths. The downstream bridge needs a separate height and clearance check. This audit changes no source, generated mesh, collision or default coverage.",
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/triage.HFmqzIQ4",
+  "productionReady": false,
+  "collisionVerifiedMetres": 0,
+  "continuouslyPlayableMetres": 0
+}

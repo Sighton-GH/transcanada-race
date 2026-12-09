@@ -150,6 +150,11 @@ reports no folded triangles across the 561 batch windows. Road edges
 still join within 2 mm, but the rebuild does not resolve terrain or
 structure blockers.
 
+The [terrain repair worklist](../evidence/recovery-20261207/calgary-road-repair-worklist.json)
+keeps the km 196 tunnel out of the shallow-cut queue. The next exposed
+road after the Cypress bridge fixture still needs a full-width check
+before its terrain can be packaged.
+
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer
 agrees with the estimated exposed deck. The [headless bridge drive](../evidence/recovery-20261207/calgary-cypress-bridge-drive.json)
