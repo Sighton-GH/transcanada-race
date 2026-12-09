@@ -35,6 +35,19 @@
     "lint": "PASS",
     "browser": "NOT RUN"
   },
+  "cleanRetest": {
+    "sourceSha": "db88d417e6813e7d2b1271fa86f868d96f6dc8ae",
+    "defaultBuildHash": "d9705cca1c7a33af368f648564d7e04e2516cf97c4b934bd12c6809c1f3dde50",
+    "vitestPassed": 691,
+    "vitestSkipped": 1,
+    "geodataTestsPassed": 134,
+    "staticBudget": "PASS",
+    "requirementsAudit": "PASS: register integrity only",
+    "verdict": "PRE-RELEASE",
+    "verifyLogSha256": "2197651d2cb848c3a5e91f336c96c2eca8f1eb4c93566bc4c818ecd9a55ed910",
+    "geodataLogSha256": "225a2eafd96b17fed687d1132903f25a954993ea10404e003b676a15bf8d28eb",
+    "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/tcr-west-exact.Elt3Tzjl"
+  },
   "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/cut-detail.kOF6tmiD",
   "newContinuouslyPlayableMetres": 0
 }

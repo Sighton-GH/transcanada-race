@@ -122,6 +122,18 @@ describe('version 2 development pilot mesh frames', () => {
     }
     expect(() => parseNationalTile({ ...tile, pilotRoadEdges: { ...tile.pilotRoadEdges!, start: [0, 0, 0, 0, 0, 0] } }, d, f.manifest)).toThrow(/road edge does not match/);
   });
+
+  it.each(['road', 'shoulder'] as const)('requires the %s cap to be a referenced boundary edge', kind => {
+    const f = framedFixture(), tile = f.tiles[0]!;
+    const surface = tile.pilotSurfaces!.find(s => s.kind === kind)!;
+    const check = (indices: readonly number[], error: RegExp) => {
+      // Preserve the matching metadata and all declared positions; change only topology.
+      const bad = { ...tile, pilotSurfaces: tile.pilotSurfaces!.map(s => s === surface ? { ...s, indices } : s) };
+      expect(() => parseNationalTile(bad, f.descriptors[0]!, f.manifest)).toThrow(error);
+    };
+    check([0, 1, 2], /edge is not a boundary/);
+    check([...surface.indices, 0, 2, 1], /edge is not a boundary/);
+  });
 });
 
 describe('actual Ottawa-v2 source packages, separate from production collision acceptance', () => {

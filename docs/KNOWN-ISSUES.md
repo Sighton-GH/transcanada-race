@@ -175,6 +175,12 @@ The [westward extension](../evidence/recovery-20261207/cypress-west-approach.jso
 crosses both the old endpoint and the bridge split in Rapier. Another
 400 m west would encounter a 1.637 m verge cut near 9,670 m, which the
 compiler rejects. Neither fixture adds coverage to the default game.
+The loader now checks that both caps of each pilot pavement and verge
+strip are attached to mesh triangles. Matching coordinate metadata alone
+is not sufficient. This does not check the terrain boundary or establish
+that the surface spans its declared route interval. The loader also
+binds the pilot manifest to the route checksum as well as the terrain
+checksum and coverage length.
 On [clean `1290600`](../evidence/recovery-20261207/cypress-bridge-approach-browser.json),
 both browser runs blocked a missing adjacent tile. SwiftShader paused
 at 3.53 m of local progress after a 255.2 ms gap. The GTX 745 installed

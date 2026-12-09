@@ -150,6 +150,23 @@ function validatePilotMeshEdge(value: unknown, kind: string): readonly number[] 
   if (!Array.isArray(value) || !denseArray(value) || value.length !== 6 || value.some(entry => !finite(entry))) throw new Error(`Invalid national pilot ${kind} edge`);
   return value as readonly number[];
 }
+function validatePilotBoundaryEdge(positions: readonly number[], indices: readonly number[], left: number, right: number, kind: string): void {
+  let incident = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i]!, b = indices[i + 1]!, c = indices[i + 2]!;
+    if (!(a === left || b === left || c === left) || !(a === right || b === right || c === right)) continue;
+    const other = a !== left && a !== right ? a : b !== left && b !== right ? b : c;
+    const x = positions[right * 3]! - positions[left * 3]!, y = positions[right * 3 + 1]! - positions[left * 3 + 1]!;
+    const z = positions[right * 3 + 2]! - positions[left * 3 + 2]!;
+    const u = positions[other * 3]! - positions[left * 3]!, v = positions[other * 3 + 1]! - positions[left * 3 + 1]!;
+    const w = positions[other * 3 + 2]! - positions[left * 3 + 2]!;
+    if (!(Math.hypot(y * w - z * v, z * u - x * w, x * v - y * u) > 0)) {
+      throw new Error(`National pilot ${kind} boundary edge has a degenerate triangle`);
+    }
+    incident++;
+  }
+  if (incident !== 1) throw new Error(`National pilot ${kind} edge is not a boundary of the mesh`);
+}
 function validatePilotMeshEdges(value: unknown, surface: Record<string, unknown>, kind: string): void {
   const edges = record(value, `national pilot ${kind} edges`);
   const start = validatePilotMeshEdge(edges.start, kind), end = validatePilotMeshEdge(edges.end, kind);
@@ -159,6 +176,10 @@ function validatePilotMeshEdges(value: unknown, surface: Record<string, unknown>
   for (let component = 0; component < 6; component++) {
     if (!Object.is(start[component], positions[component]) || !Object.is(end[component], positions[endOffset + component])) throw new Error(`National pilot ${kind} edge does not match mesh vertices`);
   }
+  const indices = surface.indices as readonly number[];
+  validatePilotBoundaryEdge(positions, indices, 0, 1, kind);
+  const count = positions.length / 3;
+  validatePilotBoundaryEdge(positions, indices, count - 2, count - 1, kind);
 }
 function validatePilotMeshOrigin(value: unknown): void {
   const origin = record(value, 'national pilot mesh origin');

@@ -51,6 +51,14 @@ it.skipIf(!directory).each(['complete', 'missing-east', 'parked-rival'] as const
         return () => { expect(visuals.delete(key)).toBe(true); };
       },
     };
+    if (scenario === 'complete') {
+      const wrongRouteHash = '0'.repeat(64);
+      expect(wrongRouteHash).not.toBe(world.route.sha256);
+      await expect(WorldStreamingPilot.install(route, wrongRouteHash, world.terrain!.sha256,
+        physics, renderer, signal, undefined, 'handoff')).rejects.toThrow('does not match this development route and terrain');
+      expect(fetched).toEqual([]);
+      expect(add).not.toHaveBeenCalled();
+    }
     await expect(WorldStreamingPilot.install(route, world.route.sha256, world.terrain!.sha256,
       physics, renderer, signal)).rejects.toThrow('requires 2 tile descriptors in fixed mode');
     expect(add).not.toHaveBeenCalled();
