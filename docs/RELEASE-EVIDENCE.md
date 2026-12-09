@@ -71,6 +71,13 @@ tests and the default `npm run verify` passed. The second deck failed
 the full-width clearance check with and without crossfall. This
 comparison did not run the second deck through the loader or browser.
 
+The [second-bridge fixture](../evidence/recovery-20261207/cypress-second-bridge-fixture.json)
+reproduced the road and runtime packages byte for byte. The two
+headless drives passed with four wheels grounded at the seam and deck.
+Both Chromium runs passed missing-tile rejection but did not reach a
+completed drive or reload. The source-validation regressions passed
+as part of 151 geodata tests. These are development checks only.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

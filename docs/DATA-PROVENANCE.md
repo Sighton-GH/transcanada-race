@@ -251,6 +251,20 @@ The official HRDEM catalogue is snapshotted from https://datacube.services.geo.c
 
 The versioned `national-packages-ottawa-v2` build tiles preserve numeric reconstruction candidates in a distinct field, with profile provenance and blockers. Verified road-surface fields remain null and all production/collision flags remain false. This prevents a roof, water surface, missing source or rejected grade from silently becoming a verified runtime road.
 
+The [second Cypress east bridge fixture](../evidence/recovery-20261207/cypress-second-bridge-fixture.json)
+uses LidarBC cloud `159712` (surveyed August 26, 2025; Open Government
+Licence - British Columbia), the pinned CanElevation 1 m DSM samples,
+and a separately acquired HRDEM ground crop (Open Government Licence -
+Canada). The [crop ledger](../evidence/recovery-20261207/cypress-second-hrdem-ground.json)
+identifies the raster version, pixel window and checksums. The crop
+was replayed on December 9, 2026. Heights use CGVD2013 for source
+comparison and the pinned CGG2013a grid to reach the WGS84 ellipsoidal
+fixture frame. The grade fit records both survey inputs separately,
+including the exact LiDAR window and the owning NRN bridge span.
+The 0.12 m rise, shoulder taper, terrain blend and approach
+cut/fill are simulation estimates, not observations or a structural
+design. The fixture does not change the source or public route files.
+
 ## Manitoba municipal source polygons and export repair
 
 All 183 current official Manitoba municipal boundaries were acquired from https://open.canada.ca/data/en/dataset/ca91c981-d6ed-edbc-1a03-00808f3d46a7 and its published `MUNICIPALITY/FeatureServer/0` service. Its catalogue declares the reviewed OpenMB Information and Data Use License; required attribution accompanies derivatives.

@@ -117,11 +117,17 @@ the mapped deck interval. Use the [opt-in 1 m comparison](../tools/geodata/READM
 for the deck itself. It preserves the 0.5 m height agreement check and
 passes against the unsmoothed federal surface observations. The
 [1 m ground audit](../evidence/recovery-20261207/cypress-second-hrdem-ground.json)
-shows where the generic verge and estimated pavement fail the full-width
-clearance check. Estimate a bridge-specific verge and grade transition,
-then check against unmodified ground beneath the deck. Rebuild the
-opening overlap in a separate package: the road is 1.331 m higher
-and the 1 m terrain differs by up to 2.615 m at the existing cap.
+shows why the generic verge and unadjusted profile cannot be used.
+The [second-bridge fixture](../evidence/recovery-20261207/cypress-second-bridge-fixture.json)
+clears terrain without altering the protected ground and passes the
+headless drive both ways. It leaves a gap under the west approach,
+and neither browser crossed the deck. Keep the fixture offline.
+Use `verify_cypress_preview.sh --second-bridge` with the generated
+fixture directory as the first argument after addressing the existing
+startup and presentation stalls. Before adding the road to the opening,
+model the west approach and abutment support, then verify a single
+approach transition from Horseshoe Bay rather than attaching the
+two development packages at their caps.
 
 ## Streamed surfaces and Cypress acquisition
 

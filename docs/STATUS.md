@@ -179,6 +179,16 @@ Estimated crossfall leaves 0.026 m of pavement clearance, below the
 0.157 m. The new profile's centre is also 1.331 m above the accepted
 opening cap at 10,960 m. No runtime extension was built from this mesh.
 
+The [isolated second-bridge fixture](../evidence/recovery-20261207/cypress-second-bridge-fixture.json)
+rebuilds the approach from 10,924 to 11,300 m, matching the opening's
+pavement and shoulder edges at 10,960 m. The full-width clearance
+check passes with an estimated 0.12 m deck rise and a narrower shoulder.
+Rapier drove both directions with four wheels grounded at the seam and
+deck. Both Chromium runs rejected a missing tile, but SwiftShader
+paused at 3.33 m and the GTX 745 timed out at startup. The fixture does
+not verify structural support, connect to the opening, or extend the
+default game's 7.914 km.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

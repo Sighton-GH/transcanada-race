@@ -177,6 +177,14 @@ intersection at the west end. The west approach verge still sits
 up to 3.770 m above bare earth near the abutment. Do not treat the
 crossfall fit as embankment or underside evidence.
 
+The [second-bridge fixture](../evidence/recovery-20261207/cypress-second-bridge-fixture.json)
+resolves those surface intersections for the isolated geometry. The
+reconstructed west verge still sits up to 3.511 m above the ground
+near the abutment. Neither the estimated verge nor successful wheel
+contact proves structural support. SwiftShader paused before the seam
+and the GTX 745 timed out before scene readiness. Browser save/reload
+and a continuous opening extension remain unverified.
+
 The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
 proves headless tile turnover on the same road, not a new stretch of
 coverage. Live campaign demand must also keep collision under physical
