@@ -55,13 +55,13 @@ higher, the height of either surface, or whether a turn is allowed. The
 can test an estimated lower road without promoting it into the default
 game. The Cypress upper deck is still missing from that preview.
 
-## TCR-001 — Full continuous production world is unavailable
+## TCR-001: Full continuous production world is unavailable
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
 Reproduce: Inspect public/world/route-manifest.json and initialize TransCanadaGame.
 
-Expected: The production application must traverse Horseshoe Bay through the full Confederation Bridge to PEI in true spatial units.
+Expected: The first release must drive from Horseshoe Bay to Calgary at real scale and end at the fictional boarding area. The later PEI route remains a separate scope.
 
 Actual: The live manifest declares fullRouteComplete=false and a 7,913.866 m excerpt; national source candidates are not the playable national world.
 
@@ -70,15 +70,18 @@ Required next action: Finish audited source topology, heights, terrain, structur
 The owner's first-release scope ends at Calgary airport with fictional
 boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)
 has no verified new road surfaces or playable distance. The longer Ottawa-v2
-candidate is preserved.
+candidate is preserved. The current two-tile loader installs both tiles
+before driving; it does not fetch or evict tiles based on live vehicle
+progress. The game shifts its local physics/render origin, but does not
+rebase the streaming coordinator's geographic frame.
 
-## TCR-002 — Town inventory and complete drivable public networks are missing
+## TCR-002: Town inventory and complete drivable public networks are missing
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
 Reproduce: Inspect town inventory, packaged manifest and route loader.
 
-Expected: Every included nearby town needs a source-backed polygon, full public-road graph, collisions and seamless highway connection.
+Expected: Every included town needs a source-backed polygon, full public-road graph, collisions and a drivable connection to the highway.
 
 Actual: A West Vancouver source extract exists, but the runtime loads one highway line and no full town navigation network.
 
@@ -104,7 +107,7 @@ supports them.
 
 Required next action: Complete lawful town inventory/polygons/coverage and connect all included public roads to production rendering/collision/streaming.
 
-## TCR-003 — Geographic lane, elevation and structure acceptance remains unresolved
+## TCR-003: Geographic lane, elevation and structure acceptance remains unresolved
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -131,7 +134,16 @@ estimate near 817,496 m on `NRN_BC_14_0_ROADSEG:7c2f2443a9b94a1da83a5a376fb5c15c
 It also reports a reversed triangle in the 0.291 m between the artificial
 window start at 24,750 m and its first original station. Check the
 cross-section at that bend before using the mesh. Neither window provides
-collision or deck clearance evidence.
+collision or deck clearance evidence. The [follow-up canyon check](../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
+found the height disagreement before the ellipsoid transformation and
+no covering point cloud in the two checked indexes. The BC road inventory
+provides a nearby divided Highway 1 alignment, not a grade or confirmed
+carriageway match.
+
+The same evidence records source-aligned returns at the next bridge
+east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer
+agrees with the estimated exposed deck. Deck geometry, abutments and
+the separation from terrain and lower surfaces remain unverified.
 
 The [version-2 structure scan](../evidence/recovery-20261207/calgary-structure-overlaps.json)
 also flags exact coincident spans and leaves separate road records in the
@@ -193,14 +205,14 @@ blockers remain open.
 
 The [join audit](../evidence/recovery-20261207/cypress-join-audit.json)
 finds that the old profile deviates from the original ground samples
-near its endpoint, not just from the newer survey returns. Use the
+near its endpoint, not from a change in the newer survey returns. Use the
 measured overlap to test a versioned transition west of that divergence.
 Keep both shoulder edges separate from the centre fit: the right-side
 returns near 8,077 m do not follow that plane. The wider scan still
 lacks ground returns across the expected carriageway at the centre
 of the covered span. Do not fit or fill the gap with a raster.
 
-## TCR-004 — Civilian actor acceptance on verified road and town networks is incomplete
+## TCR-004: Civilian actor acceptance on verified road and town networks is incomplete
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -214,7 +226,7 @@ Current state: `WorldActorManager` now integrates nearby civilians with physics
 and rendering. The release still needs verified lane directions and junctions,
 plus browser tests of traffic, collision and save recovery on the expanded route.
 
-## TCR-005 — Fictional pursuit actor acceptance on the release route is incomplete
+## TCR-005: Fictional pursuit actor acceptance on the release route is incomplete
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -229,7 +241,7 @@ Current state: The excerpt integrates fictional ground units and an animated
 helicopter. Encounter fairness, capture, reset and finish still need browser
 evidence on the complete first-release route.
 
-## TCR-006 — Fictional controlled aircraft finale is unavailable
+## TCR-006: Fictional controlled aircraft finale is unavailable
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -251,7 +263,7 @@ Calgary bay or exercise the boarding sequence in the browser.
 
 Required next action: Bind a fictional driveable approach, boarding bay and aircraft to the verified Calgary package. Connect physics telemetry, the cinematic and results to the browser lifecycle and test it after continuous traversal.
 
-## TCR-007 — Actual Chromium frame shows terrain occluding the car and scene
+## TCR-007: Chromium frame shows terrain occluding the car and scene
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -265,7 +277,7 @@ Required next action: Repair terrain/road/car/camera geometry and inspect new ac
 
 2026-12-07 follow-up on clean `67ff4265085e81c3987c28d7c2c11e4c8f523c4b`: independent inspection of the actual Low-menu capture shows the car opaque and above the road. Finished visuals still fail: blocky body/glazing, strongly banded or grooved asphalt, parallel bands across hills and a large bright gray shoulder. The driving capture shows the safety-pause dialog. This scoped historical inspection closes no issue or criterion. Evidence: `evidence/ci-67ff426/inspection-or-audit.json`.
 
-## TCR-008 — Representative GPU performance and two-hour soak are unverified
+## TCR-008: Representative GPU performance and two-hour soak are unverified
 
 **P1 / BLOCKED** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -277,7 +289,7 @@ Actual: Available microbenchmarks are synthetic Node physics; CI uses software S
 
 Required next action: Run opt-in benchmarks and two-hour soak on declared supported physical hardware; preserve raw timings, settings, environment and exact build.
 
-## TCR-009 — Ten complete road-legality and production-reference dossiers are not verified
+## TCR-009: Ten complete road-legality and production-reference dossiers are not verified
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -289,7 +301,7 @@ Actual: Ten fictional archetypes and manufacturer links exist; several legality 
 
 Required next action: Complete primary-source legality/availability/configuration dossiers without converting claims into measured records.
 
-## TCR-010 — All-car comparable physical calibration and damage-art acceptance are incomplete
+## TCR-010: All-car comparable physical calibration and damage-art acceptance are incomplete
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -305,7 +317,7 @@ Follow-up scoped repair (2026-12-08): the complete wheel reaction now uses a phy
 
 Required next action: Calibrate declared stock configurations and inspect all ten cars, cockpit, wheels and damage on actual production scenes.
 
-## TCR-011 — Complete dynamic spatial audio and actual audio acceptance are missing
+## TCR-011: Complete dynamic spatial audio and recorded audio acceptance are missing
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -317,7 +329,7 @@ Actual: Original procedural synthesis exists, but voices mix centrally without n
 
 Required next action: Complete missing sound sources/acoustics and record/listen to exact-build audio across propulsion, weather, pursuit, pause/reload and music-off flows.
 
-## TCR-012 — Required living landscape content is absent
+## TCR-012: Required living landscape content is absent
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -329,7 +341,7 @@ Actual: Coastal water and vegetation are present; train, wildlife, river systems
 
 Required next action: Author source-supported or documented reconstructed content with habitat/rail/water alignment, animation, deterministic budgets and inspection.
 
-## TCR-013 — Animated energy-service encounter lacks complete production acceptance
+## TCR-013: Animated energy-service encounter lacks complete production acceptance
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -341,7 +353,7 @@ Actual: Resource state machines exist; support is a primitive visual follower an
 
 Required next action: Integrate finished support actor and encounter contact checks; test visible interaction, full/empty/cancel and restore for both powertrain types.
 
-## TCR-014 — Replay does not reconstruct the complete recorded scene
+## TCR-014: Replay does not reconstruct the complete recorded scene
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -353,7 +365,7 @@ Actual: Player/rivals and weather are recorded, but traffic/pursuit/service stat
 
 Required next action: Record complete bounded versioned scene state, provide playback/version handling, verify exported replay/photo and prove authoritative state invariance.
 
-## TCR-015 — Regional story and director are not integrated over the full production route
+## TCR-015: Regional story and director are not integrated over the full production route
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -365,7 +377,12 @@ Actual: Original chapter dialogue and deterministic director tests exist; runtim
 
 Required next action: Bind audited national chapters to route, complete cinematic presentation and play/skip/reload each chapter and finale on actual production geometry.
 
-## TCR-016 — Actual production Chromium driving test fails before movement
+## TCR-016: Production Chromium driving test can pause before movement
+
+On the [Cypress texture-predecode trial](../evidence/recovery-20261207/cypress-brdf-trial-e078bbc.json),
+SwiftShader reached readiness and drove 0.24 m with four grounded wheels.
+The safety pause fired after a 253 ms presentation gap, before the seam.
+The renderer trial did not fix this defect.
 
 On [clean `4d5bffc`](../evidence/recovery-20261207/cypress-inventory-4d5bffc.json),
 the SwiftShader race passed. Free drive stopped at 5.89 m after a 253.3 ms
@@ -405,7 +422,7 @@ Required next action: Repair rendering/startup pacing and production drive flow,
 
 2026-12-07 follow-up on clean `67ff4265085e81c3987c28d7c2c11e4c8f523c4b`, GitHub run `47921605396`/job `146985819595`: 24 implementation-test files and 256 tests passed, as did browser bootstrap. The driving test again fails its greater-than-1-metre assertion: distance 0 m, physical steps 0, elapsed time 0 s, one safety pause. Later pause/photo/replay/save/reload assertions were not reached. The immediate interruption precedes physics; WebGL completion, browser scheduling/compositor and unmeasured update/UI work are not yet separated. Evidence: `evidence/ci-67ff426/inspection-or-audit.json`.
 
-## TCR-017 — Evidence validator and atomic traceability repair need candidate verification
+## TCR-017: Evidence validator and atomic traceability repair need candidate verification
 
 **P2 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -417,7 +434,7 @@ Actual: Original register had 76 empty compound rows and no issues. This audit a
 
 Required next action: Commit the repaired validator/register, run its adversarial fixtures on the clean candidate and bind those outputs before closing this issue.
 
-## TCR-018 — Both free-host preview behaviors are not yet demonstrated
+## TCR-018: Both free-host preview behaviors are not yet demonstrated
 
 **P1 / BLOCKED** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -429,7 +446,7 @@ Actual: Static-only configuration exists; budget success alone does not establis
 
 Required next action: Run both local deployment-path previews and negative asset requests; verify current official limits. If cloud smoke needs authorization, report it pending rather than deployed.
 
-## TCR-019 — Cockpit mirrors and wipers are not complete
+## TCR-019: Cockpit mirrors and wipers are not complete
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -445,7 +462,7 @@ cockpit, or weather-responsive wiper behavior.
 Required next action: Inspect both mirrors and wipers across cars, presets,
 day/night and weather, including reduced-motion controls.
 
-## TCR-020 — Renderer frame lifecycle and timing measurements require corrected-build verification
+## TCR-020: Renderer frame lifecycle and timing measurements require corrected-build verification
 
 **P1 / OPEN** · Original candidate a514370daf2ce23ef1f1be1e55f1c60f03129a51; later actual-browser runs retain open timing and driving defects.
 
@@ -516,7 +533,13 @@ Separate the first physics step from agent logic and thread scheduling
 before changing runtime behavior. Fence-completion samples include
 browser scheduling; they are not GPU execution times.
 
-## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
+## TCR-021: Physical NVIDIA Chromium can fail to complete production warmup
+
+The [Cypress texture-predecode trial](../evidence/recovery-20261207/cypress-brdf-trial-e078bbc.json)
+removed the BRDF shader pass from the supported WebGL 2 path. The GTX 745
+reached readiness and passed the seam, origin shift and save/reload test
+on that build. One pass does not establish the cause of the timeout or
+reliable startup. The patch is not integrated.
 
 On [clean `4d5bffc`](../evidence/recovery-20261207/cypress-inventory-4d5bffc.json),
 the diagnostic test timed out even though all three other standard GTX

@@ -12,6 +12,7 @@ import { SurfaceSampler } from '../src/world/surface-sampler';
 import type { IndexedSurface } from '../src/world/surface-sampler';
 
 const directory = process.env.TCR_CYPRESS_OUTPUT;
+const east = process.env.TCR_CYPRESS_EAST === '1';
 
 it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const)(
   'G03/G22 installs and traverses reconstructed Cypress tiles (%s)', async (scenario, shift, from) => {
@@ -28,7 +29,9 @@ it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const
     expect(manifestData.nationalChainageOffsetMetres ?? 0).toBe(shift);
     const descriptors = parseNationalManifest(manifestData).tiles;
     expect(descriptors).toHaveLength(2);
-    expect(descriptors[0]!.endChainage + shift).toBe(8272);
+    const extended = east && scenario === 'preview';
+    expect(route.length).toBe(extended ? 10240 : scenario === 'preview' ? 8384 : 160);
+    expect(descriptors[0]!.endChainage + shift).toBe(extended ? 8384 : 8272);
     const road: IndexedSurface[] = [], terrain: IndexedSurface[] = [];
     const definition = getVehicleDefinition('atlas-v16');
     const start = route.sample(from);
@@ -68,7 +71,7 @@ it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const
       physics.rebase({x: Math.round(start.x / 256) * 256, y: 0, z: Math.round(start.z / 256) * 256});
       let station: number = from, shifted = false, minWheels = 4, steps = 0;
       const finish = route.length - 12;
-      for (; steps < 120 * 120 && station < finish; steps++) {
+      for (; steps < 120 * (extended ? 240 : 120) && station < finish; steps++) {
         const { input } = routeFollowingControl(vehicle, route, {
           progressM: station, laneOffsetM: 0, targetSpeedMps: 16, endM: route.length, grip: 1,
         });
@@ -81,7 +84,8 @@ it.skipIf(!directory).each([['preview', 0, 7700], ['fixture', 8224, 8]] as const
             vehicle.position.z - pose.z)).toBeLessThan(.001);
           shifted = true;
         }
-        if (station >= 8264 - shift && station <= 8280 - shift) {
+        if ((station >= 8264 - shift && station <= 8280 - shift) ||
+            (extended && Math.abs(station - pilot.seamM) < 12)) {
           minWheels = Math.min(minWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
         }
         if (vehicle.destroyed) break;

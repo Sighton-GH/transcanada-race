@@ -148,7 +148,7 @@ environment with all packages in `requirements.txt`, including `laspy` and
 
 After compiling with `--alberta-nrn`, run the audit on that output
 directory. This example starts at the exact end of the current excerpt
-and stops just beyond Cypress Bowl Road:
+and stops past Cypress Bowl Road:
 
 ```bash
 python3 tools/geodata/audit_first_release.py \
@@ -177,7 +177,7 @@ python3 tools/geodata/audit_route_links.py \
   --town calgary-erra-cqp9 --from-m 1066853.448304168
 ```
 
-To check just the current excerpt's end, use `--town bc-municipality-121
+To check the current excerpt's end only, use `--town bc-municipality-121
 --from-m 7913.865871815441 --to-m 7913.865871815441` instead. Each result in
 `links` shows the incoming and outgoing source vertices, the shared town
 node if both are exact endpoints, and any official junction records at
@@ -213,7 +213,7 @@ the height system used by the game's geographic frames.
    Set `ALBERTA` and `GEOID` to the files you downloaded if they are
    elsewhere. Look for `first-release/terrain-plan.json` in the output.
 
-2. Fetch just the listed blocks from the pinned 30 m CanElevation raster.
+2. Fetch the listed blocks from the pinned 30 m CanElevation raster.
    This is the only network step; the helper reuses and checks cached
    blocks. Use the same `BLOCKS` directory next time.
 
@@ -509,7 +509,7 @@ absolute heights from files with an unverified vertical datum or pass
 these arrays to the LidarBC fitter. Keep the index, range cache, source
 files and generated arrays out of Git and the game.
 
-### Check what a LiDAR window actually observes
+### Audit LiDAR returns within a road window
 
 Run this offline after sampling one or more clouds. Provide the output
 directory from the sampler and the original SHA-256 of its `manifest.json`.
@@ -753,6 +753,55 @@ On a workstation with an active hardware-accelerated display, repeat as
 `TCR_CHROMIUM_GPU=1 bash tools/geodata/verify_cypress_preview.sh "$OUT"`.
 The default public route and existing saves are not modified.
 
+#### Extend the offline preview east of Cypress
+
+If the Calgary build contains `first-release/estimated-grade/`, pass it
+to the same compiler with `--calgary-build`. This extends `preview/`
+from 8,384 m to 10,240 m without changing the original `fixture/`.
+The compiler matches the existing Cypress height and slope, then blends
+into the estimated grade over 120 m. It stops before the next mapped
+bridge and rejects an unverified crossing in the added span.
+
+```bash
+OUT=artifacts/temp/cypress-east-v1
+python3 tools/geodata/compile_cypress_preview.py \
+  --fit-window artifacts/temp/cypress-window \
+  --wide-returns artifacts/temp/recovery/cypress-lidar-159711-window.npy \
+  --calgary-build artifacts/temp/world-build-calgary-crossings \
+  --cache artifacts/temp/world-compiler-cache \
+  --output "$OUT"
+TCR_CYPRESS_OUTPUT="$OUT" TCR_CYPRESS_EAST=1 npm test -- --silent=false tests/cypress-reconstruction.test.ts
+```
+
+The east mesh preserves the source bends and joins both pavement edges at
+each bend. It rejects folded road or shoulder triangles before packaging.
+The headless test checks both sides of the road, including at 8,612 m.
+It loads the tiles through the game, drives from 7,700 m past 10,228 m
+in Rapier, and checks wheel contact at the underpass and the new seam.
+
+Run `bash tools/geodata/verify_cypress_preview.sh "$OUT" --east` to test
+driving, saving and reloading across the 8,384 m join in Chromium. The
+160 m browser slice starts at 8,336 m; it does not reach the 8,612 m bend.
+Omit `--east` to retest the original 8,272 m seam.
+
+The [next bridge observation](../../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
+records the licensed point cloud and its checksum. With the downloaded
+cloud at `artifacts/temp/cypress-inputs/159712.laz`, run the source-aligned
+sampler from the repository root:
+
+```bash
+python3 tools/geodata/sample_lidar_road_window.py \
+  --interval 10248 10416 --half-width 18 \
+  --cloud 159712 558450acb04131f5a5d6c020e81bc66f8cffec09757c7ef15010e6b063e8d84e artifacts/temp/cypress-inputs/159712.laz \
+  --output artifacts/temp/cypress-next-bridge
+```
+
+The output manifest should report 173,744 retained returns. Use the
+[return audit](#audit-lidar-returns-within-a-road-window) with `--interval
+10248 10416 --step-m 4 --centre-half-width-m 3` to inspect the three bands.
+Keep the observed return layer separate from the estimated deck; this
+command does not measure underside clearance or generate road.
+
 ### Generate estimated grades to Calgary
 
 First complete the [Calgary provincial structure scan](#include-calgary-in-the-offline-build-g02-g03-g19-g22-g24)
@@ -829,6 +878,6 @@ Run `snapshot_geodata.py --version ottawa-v2` only after source writes finish to
 
 For adaptive near-road terrain, export the actual mesh vertices with `TCR_WRITE_CORRIDOR_REQUESTS=1 npx vitest run tests/terrain-road-clearance.test.ts`. `sample_corridor_ground.py` acquires native HRDEM1m ground at those vertices. `attach_corridor_ground.py` validates source/request/frame consistency without changing the runtime by default; `--attach` updates the immutable terrain package and manifest when the preceding runtime increment is integrated. Rerun all actual collider clearance, vehicle-launch and browser visual checks on that changed package. The necessary ground cut under reconstructed road surfaces remains an explicit engineering reconstruction.
 
-The first excerpt is selected by Dijkstra traversal of actual Highway 1 source segments between source nodes closest to the documented start and current development boundary. All original source vertices are retained, with geodesic densification at no more than 12 m spacing. This does not invent curvature between source observations. Checksum manifests and the build report identify what is and is not complete.
+Dijkstra's shortest-path algorithm selects connected Highway 1 source segments between the nodes nearest the documented start and development boundary. The generator retains the original vertices and inserts points at intervals no greater than 12 m along each geodesic segment. The checksum manifests and build report list coverage and unresolved gaps.
 
 Raw packages, whole-town inventory, bridge/tunnel profiles, direction/lane graph, continuous streaming and full-route traversal remain mandatory. Do not reinterpret this tooling or selected data as a release PASS.

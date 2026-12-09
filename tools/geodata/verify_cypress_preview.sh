@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 # Build and test an isolated Cypress fixture without editing public/ or dist/.
 set -euo pipefail
-if [[ $# != 1 ]]; then
-  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT\n' "$0" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east ) ]]; then
+  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east]\n' "$0" >&2
   exit 2
 fi
-fixture=$(realpath -e -- "$1/fixture/world")
+kind=1
+folder=fixture
+if [[ $# == 2 ]]; then
+  kind=east
+  folder=fixture-east
+fi
+fixture=$(realpath -e -- "$1/$folder/world")
 if [[ ! -f "$fixture/route-manifest.json" || ! -f "$fixture/stream-pilot/manifest.json" ]]; then
   printf 'Cypress output is missing its route or pilot manifest: %s\n' "$fixture" >&2
   exit 2
@@ -14,7 +20,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 mkdir -p artifacts/temp
 run=$(mktemp -d "$PWD/artifacts/temp/cypress-browser.XXXXXXXX")
 printf 'Cypress build and evidence: %s\n' "$run"
-export VITE_TCR_ENABLE_WORLD_PILOT=1 TCR_CYPRESS_FIXTURE=1
+export VITE_TCR_ENABLE_WORLD_PILOT=1 TCR_CYPRESS_FIXTURE="$kind"
 export TCR_BROWSER_DIST="$run/dist"
 export TCR_PREVIEW_PORT=${TCR_PREVIEW_PORT:-4343}
 export PLAYWRIGHT_JSON_OUTPUT_FILE="$run/browser-report.json"

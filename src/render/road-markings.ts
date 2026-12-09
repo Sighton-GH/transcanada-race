@@ -1,5 +1,5 @@
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
-import type { RouteSample } from '../world/route';
+import type { RoadMeshSample } from '../world/road-surface';
 
 export interface Strip {
   positions: number[];
@@ -16,9 +16,9 @@ const MARKING_HALF_WIDTH_M = .075;
 const CENTRELINE_OFFSET_M = .15;
 const EDGE_LINE_INSET_M = .3;
 
-type MarkingOffset = (row: RouteSample) => number;
+type MarkingOffset = (row: RoadMeshSample) => number;
 
-function buildStripClass(samples: readonly RouteSample[], offsets: readonly MarkingOffset[]): Strip {
+function buildStripClass(samples: readonly RoadMeshSample[], offsets: readonly MarkingOffset[]): Strip {
   const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
   const verticesPerRow = offsets.length * 2;
   for (let rowIndex = 0; rowIndex < samples.length; rowIndex++) {
@@ -26,7 +26,7 @@ function buildStripClass(samples: readonly RouteSample[], offsets: readonly Mark
     for (const offset of offsets) {
       for (const side of [-1, 1] as const) {
         const lateral = offset(row) + side * MARKING_HALF_WIDTH_M;
-        positions.push(row.x + nx * lateral, row.y + ROAD_SURFACE_RISE_M + .015, row.z + nz * lateral);
+        positions.push(row.x + nx * lateral * (row.miterScale ?? 1), row.y + ROAD_SURFACE_RISE_M + .015, row.z + nz * lateral * (row.miterScale ?? 1));
         uvs.push(side === -1 ? 0 : 1, row.chainage);
       }
     }
@@ -43,7 +43,7 @@ function buildStripClass(samples: readonly RouteSample[], offsets: readonly Mark
 /** Provisional two-way development markings: source lane counts are joined, but
  * every excerpt direction remains Unknown, so no third-lane direction or passing
  * side is invented here. */
-export function buildRoadMarkings(samples: readonly RouteSample[]): RoadMarkings {
+export function buildRoadMarkings(samples: readonly RoadMeshSample[]): RoadMarkings {
   return {
     center: buildStripClass(samples, [() => -CENTRELINE_OFFSET_M, () => CENTRELINE_OFFSET_M]),
     edges: buildStripClass(samples, [row => -(row.width / 2 - EDGE_LINE_INSET_M), row => row.width / 2 - EDGE_LINE_INSET_M]),

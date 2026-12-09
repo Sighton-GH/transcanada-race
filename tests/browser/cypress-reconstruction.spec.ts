@@ -14,7 +14,9 @@ test.afterEach(async ({page}, info) => {
 });
 
 test('G03/G12/G22 drives and reloads across the reconstructed Cypress seam', async ({page, browserName, baseURL}, info) => {
-  test.skip(browserName !== 'chromium' || process.env.TCR_CYPRESS_FIXTURE !== '1', 'Isolated Cypress preview build.');
+  const fixture = process.env.TCR_CYPRESS_FIXTURE;
+  test.skip(browserName !== 'chromium' || (fixture !== '1' && fixture !== 'east'), 'Isolated Cypress preview build.');
+  const east = fixture === 'east';
   const errors: string[] = [], external: string[] = [];
   const origin = new URL(baseURL!).origin;
   page.on('pageerror', error => errors.push(error.message));
@@ -39,6 +41,7 @@ test('G03/G12/G22 drives and reloads across the reconstructed Cypress seam', asy
   await page.getByRole('button', { name: /Begin the drive/ }).click();
   await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
   const initial = await snapshot();
+  expect(initial.datasetId).toBe(east ? 'cypress-east-join-fixture-v1' : 'cypress-reconstruction-fixture-v1');
   expect(initial.campaign.rivals).toHaveLength(15);
   const trace = await driveAlongProductionRoad(page, { brakeAfterM: seam + 20 });
   const driven = await snapshot(), after = await diagnostics(), wheels = await telemetry();
@@ -47,7 +50,7 @@ test('G03/G12/G22 drives and reloads across the reconstructed Cypress seam', asy
   expect(driven.campaign.elapsedS).toBeGreaterThan(initial.campaign.elapsedS + 3);
   expect(driven.campaign.rivals.map(rival => rival.id)).toEqual(initial.campaign.rivals.map(rival => rival.id));
   await info.attach('cypress-crossing', {
-    body: JSON.stringify({canonicalOffsetM: 8224, trace, after, wheels}),
+    body: JSON.stringify({canonicalOffsetM: east ? 8336 : 8224, trace, after, wheels}),
     contentType: 'application/json',
   });
   expect(after.streamingPilot!.currentTileId).toBe(pre.streamingPilot!.ids[1]);

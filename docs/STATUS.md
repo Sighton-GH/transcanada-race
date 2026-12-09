@@ -25,8 +25,18 @@ headless traversal through the game's tile loader and Rapier, including
 the seam and a coordinate shift. The [clean browser build](../evidence/recovery-20261207/cypress-preview-browser-d464c06.json)
 refused to start with a missing adjacent tile on both renderers. The
 SwiftShader drive paused before the seam and the GTX 745 did not reach
-the menu.
-Continuous playable coverage in the default game remains 7.914 km.
+the menu. An isolated [texture-predecode trial](../evidence/recovery-20261207/cypress-brdf-trial-e078bbc.json)
+passed the GTX seam and reload checks once. SwiftShader still hit a
+safety pause before the seam. Continuous playable coverage in the
+default game remains 7.914 km.
+
+The [Cypress east preview](../evidence/recovery-20261207/cypress-east-join.json)
+generates 10.240 km from Horseshoe Bay. The repeat build matches byte for
+byte and preserves the original browser fixture. The headless drive
+reached 10.228 km, crossed the 8.384 km seam and shifted the physics
+origin. The separate east browser fixture did not cross the seam:
+SwiftShader paused and the GTX 745 timed out before scene readiness.
+Both browsers blocked driving when the adjacent tile was missing.
 
 The [Calgary grade compiler](../tools/geodata/README.md#generate-estimated-grades-to-calgary)
 now produces 44 offline profile tiles over the unchanged 1,078.727 km
@@ -42,6 +52,11 @@ totalling 2.550 km, it found terrain up to 48.263 m
 above the estimated pavement near km 817.5 and a reversed road triangle
 at the opening of the km 25 checkpoint window. These findings prevent
 promoting the meshes to collision packages.
+
+The [next bridge and canyon checks](../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
+record a LiDAR return layer consistent with the exposed bridge deck east
+of Cypress. They do not establish clearance. The grade discrepancy near
+km 817.5 exists in the orthometric heights, before the ellipsoid conversion.
 
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
@@ -205,7 +220,7 @@ remain blockers, not terrain-derived road surfaces.
 The compiler now flags 87 point contacts with separate NRN bridge lines
 across 10 highway tiles from the 21 acquired BC municipal collections.
 The [native opening window](../evidence/recovery-20261207/opening-seam-elevation.json)
-locates one of these at Cypress Bowl Road, just beyond the playable end.
+locates one of these at Cypress Bowl Road, past the playable end.
 This is a worklist for checking deck and lower-road heights, not completed
 structures or new road meshes. The first-release route length and checkpoints
 are unchanged.

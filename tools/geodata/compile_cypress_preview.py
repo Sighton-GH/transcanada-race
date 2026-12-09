@@ -9,8 +9,11 @@ import numpy as np
 from pyproj import Transformer
 
 from audit_cypress_join import checked_returns
-from compile_world import (NATIONAL, PUBLIC, atomic_write, cached, checked_tile,
-                           verified_public, write_pilot_artifacts)
+from audit_first_release import release_crossings
+from compile_calgary_grade import MAX_GRADE
+from compile_calgary_road_window import profile_rows
+from compile_world import (NATIONAL, PUBLIC, atomic_write, cached, checked_tile, horizontal_gap_metres,
+                           interpolation, verified_public, write_pilot_artifacts)
 from cypress_road_research import START_M, WINDOW_SHA256, fit_station, read_window, source_stations
 from package_refined_overlays import DATA, ROOT, encode, require, sha
 from route_inputs import GEO, densify
@@ -19,9 +22,13 @@ from structure_requests import candidate
 
 
 END_M = 8384.0
+EAST_PREVIEW_END_M = 10240.0
+GRADE_BLEND_M = 120.0
 FIXTURE_START_M = 8224.0
 FIXTURE_SEAM_M = 8272.0
 FIXTURE_START_SUPPORT_M = 24.0
+EAST_FIXTURE_START_M = 8336.0
+EAST_FIXTURE_END_M = 8496.0
 WEST_ANCHOR_M, EAST_ANCHOR_M = 8261.0, 8275.0
 ANCHOR_RADIUS_M = 2.0
 CENTRE_HALF_WIDTH_M = 1.0
@@ -111,17 +118,90 @@ def point_at(points, axis, station):
             "chainage": station}
 
 
-def clip_route(points):
+def clip_route(points, start=FIXTURE_START_M, end=END_M):
     axis = [point["chainage"] for point in points]
-    support = FIXTURE_START_M - FIXTURE_START_SUPPORT_M
-    first = point_at(points, axis, FIXTURE_START_M)
-    approach = [point_at(points, axis, support), *(p for p in points if support < p["chainage"] < FIXTURE_START_M), first]
-    clipped = [first, *(p for p in points if p["chainage"] > FIXTURE_START_M)]
-    return [[{**p, "chainage": p["chainage"] - FIXTURE_START_M} for p in group] for group in (clipped, approach)]
+    support = start - FIXTURE_START_SUPPORT_M
+    first = point_at(points, axis, start)
+    approach = [point_at(points, axis, support), *(p for p in points if support < p["chainage"] < start), first]
+    clipped = [first, *(p for p in points if start < p["chainage"] < end), point_at(points, axis, end)]
+    return [[{**p, "chainage": p["chainage"] - start} for p in group] for group in (clipped, approach)]
+
+
+def blend_offset(distance, height_offset, grade_offset):
+    t = min(1.0, distance / GRADE_BLEND_M)
+    return (2 * t**3 - 3 * t**2 + 1) * height_offset + (t**3 - 2 * t**2 + t) * GRADE_BLEND_M * grade_offset
+
+
+def eastern_extension(build, source, candidate_hash, points):
+    folder = build / "first-release"
+    raw = (folder / "manifest.json").read_bytes()
+    release = json.loads(raw)
+    grade_dir = folder / "estimated-grade"
+    grade_raw = (grade_dir / "manifest.json").read_bytes()
+    grade = json.loads(grade_raw)
+    require(release["schemaVersion"] == grade["schemaVersion"] == 1
+            and release["kind"] == "offline-first-release-source-manifest"
+            and grade["kind"] == "offline-first-release-estimated-road-profile"
+            and release["productionReady"] is grade["productionReady"] is grade["roadSurfaceVerified"] is False
+            and grade["releaseManifestSha256"] == sha(raw)
+            and grade["candidateContentSha256"] == release["candidateContentSha256"] == candidate_hash
+            and grade["structureCrossingsSha256"] == release["structureCrossings"]["sha256"]
+            and grade["sourceLengthMetres"] == release["sourceLengthMetres"], "Wrong Calgary grade inputs")
+    contacts, _ = release_crossings(folder, release, END_M, EAST_PREVIEW_END_M)
+    require(not contacts, "The east preview would include an unresolved crossing")
+    rows, sections, refs = profile_rows(grade_dir, grade, END_M, EAST_PREVIEW_END_M)
+    expected_sections = [s for s in source["sourceSections"]
+                         if s["startChainage"] < EAST_PREVIEW_END_M and END_M < s["endChainage"]]
+    require(sections == expected_sections, "East approach source sections changed")
+    bridge = next(section for section in source["sourceSections"]
+                  if section["startChainage"] >= END_M and section["structure"] == "Bridge")
+    require(EAST_PREVIEW_END_M < bridge["startChainage"]
+            and all(s["structure"] == "None" for s in sections), "The east preview would include an on-route structure")
+
+    axis = [row[2] for row in rows]
+    heights = [row[4] for row in rows]
+    source_starts = [s["startChainage"] for s in sections]
+    source_line = source["points"][sections[0]["startVertex"]:sections[-1]["endVertex"] + 1]
+    transform = Transformer.from_crs(4617, 4326, always_xy=True)
+    first = len(points) - 1
+    old_a, old_b = points[-2:]
+    require(old_b["chainage"] == END_M, "Wrong Cypress preview endpoint")
+    old_grade = (old_b["height"] - old_a["height"]) / (END_M - old_a["chainage"])
+    i = bisect.bisect_right(axis, END_M)
+    new_grade = (heights[i] - heights[i - 1]) / (axis[i] - axis[i - 1])
+
+    def profile_height(s):
+        return interpolation(s, axis, heights, lambda a, b, f: a + (b - a) * f)
+
+    height_offset = old_b["height"] - profile_height(END_M)
+    grade_offset = old_grade - new_grade
+    stations = sorted({EAST_PREVIEW_END_M, END_M + GRADE_BLEND_M,
+                       *(s for s in axis if END_M < s < EAST_PREVIEW_END_M),
+                       *(p[2] for p in source_line if END_M < p[2] < EAST_PREVIEW_END_M)})
+    last = bisect.bisect_left(axis, EAST_PREVIEW_END_M)
+    for lon, lat, s, _, _, _, method in rows[i - 1:last + 1]:
+        require(method in ("ground-and-profile-estimate", "ground-guided-estimate"),
+                f"Estimated grade includes a covered or elevated structure at {s:.3f} m")
+        x, y, _ = sample_line(source_line, s)
+        expected = transform.transform(x, y, errcheck=True)
+        require(horizontal_gap_metres(expected, (lon, lat)) <= .02, f"Grade alignment mismatch at {s:.3f} m")
+    for x, y, s in densify([sample_line(source_line, s) for s in [END_M, *stations]], 8)[1:]:
+        lon, lat = transform.transform(x, y, errcheck=True)
+        section = sections[bisect.bisect_right(source_starts, s) - 1]
+        points.append(dict(lon=lon, lat=lat, chainage=s, width=old_b["width"], sourceId=section["sourceId"],
+                           structure="road", height=profile_height(s) + blend_offset(s - END_M, height_offset, grade_offset)))
+    max_grade = max(abs((b["height"] - a["height"]) / (b["chainage"] - a["chainage"]))
+                    for a, b in zip(points[first:], points[first + 1:]))
+    require(max_grade <= MAX_GRADE + 1e-8, "The east preview exceeds the estimated grade limit")
+    return {"startChainageMetres": END_M, "endChainageMetres": EAST_PREVIEW_END_M,
+            "gradeManifestSha256": sha(grade_raw), "profileTileSha256": [r["sha256"] for r in refs],
+            "heightAdjustmentAtJoinMetres": height_offset, "gradeAdjustmentAtJoin": grade_offset,
+            "blendLengthMetres": GRADE_BLEND_M, "maximumAbsoluteGrade": max_grade,
+            "nextBridge": {"chainageMetres": bridge["startChainage"], "sourceId": bridge["sourceId"]}}
 
 
 def write_preview(folder, *, original, route, terrain, base, desc, tile, cache, compiler,
-                  evidence_hash, seam, offset=0):
+                  evidence_hash, seam, offset=0, extension=None):
     world_dir = folder / "world"
     pilot_dir = world_dir / "stream-pilot"
     pilot_dir.mkdir(parents=True)
@@ -140,6 +220,9 @@ def write_preview(folder, *, original, route, terrain, base, desc, tile, cache, 
               "The separate upper deck is not modelled in this candidate."]
     if offset:
         limits.append("Isolated test window; local race distances start at zero, not at Horseshoe Bay.")
+    if extension is not None:
+        limits.append("East of the Cypress anchor, the grade comes from the Calgary estimate in CGVD2013. "
+                      "The legacy preview uses a reconstructed terrain cut and ends before the next mapped bridge.")
     world = {**original, "id": route["id"], "title": route["title"], "totalLength": length,
              "coverage": route["title"], "knownLimitations": limits,
              "attribution": [*original["attribution"],
@@ -149,12 +232,12 @@ def write_preview(folder, *, original, route, terrain, base, desc, tile, cache, 
     atomic_write(world_dir / "route-manifest.json", encode(world))
     _, count, hit = write_pilot_artifacts(
         base, desc, tile, pilot_dir, cache, compiler, world, route, route_file, new_terrain, evidence_hash,
-        seam_m=seam, chainage_offset=offset, estimates=limits[-3:] if offset else limits[-2:],
+        seam_m=seam, chainage_offset=offset, estimates=limits[-(2 + bool(offset) + (extension is not None)):],
         height_datum="CGVD2013 reconstruction profile with estimated geoid conversion; not a survey")
     return {"routeSha256": digest, "tileCount": count, "meshCacheHit": hit}
 
 
-def compile_preview(output, cache, fit_dir, wide_file):
+def compile_preview(output, cache, fit_dir, wide_file, calgary_build=None):
     output, cache, fit_dir, wide_file = map(require_offline, (output, cache, fit_dir, wide_file))
     require(not output.exists() and output.parent.is_dir(), "Choose a new preview output directory")
     require(output != cache and output not in cache.parents and cache not in output.parents,
@@ -184,10 +267,21 @@ def compile_preview(output, cache, fit_dir, wide_file):
     fixture_points, fixture_approach = clip_route(points)
     fixture = {**route, "id": "cypress-reconstruction-fixture-v1", "title": "Cypress Bowl - isolated seam fixture",
                "points": fixture_points, "startApproach": fixture_approach}
+    extension = None
+    if calgary_build is not None:
+        extension = eastern_extension(require_offline(calgary_build), source, candidate_hash, points)
+        route = {**route, "id": "horseshoe-cypress-east-preview-v1",
+                 "title": "Horseshoe Bay through Cypress Bowl - eastern approach preview",
+                 "meshVertexJoinsFromM": END_M,
+                 "elevationStatus": "Cypress ground-return fits and Calgary engineering estimates in the legacy preview frame"}
     compiler = sha(encode([sha(p.read_bytes()) for p in (
         Path(__file__), *[Path(__file__).with_name(name) for name in (
             "compile_world.py", "compile_preview_mesh.mjs", "cypress_road_research.py", "audit_cypress_join.py",
-            "route_inputs.py", "requirements.txt")], ROOT / "package-lock.json",
+            "route_inputs.py", "requirements.txt")],
+        *([Path(__file__).with_name("compile_calgary_road_window.py"),
+           Path(__file__).with_name("compile_calgary_grade.py"),
+           Path(__file__).with_name("audit_first_release.py")] if extension is not None else []),
+        ROOT / "package-lock.json",
         *[ROOT / "src/world" / name for name in (
             "geodesy.ts", "route.ts", "terrain.ts", "road-surface.ts", "ground-surface.ts", "terrain-surface.ts",
             "surface-sampler.ts", "bounded-bytes.ts")])]))
@@ -198,10 +292,21 @@ def compile_preview(output, cache, fit_dir, wide_file):
     evidence_hash = sha(encode([WINDOW_SHA256, method["projectedWindowNpySha256"], sha(raw)]))
     options = dict(original=world, terrain=terrain, base=base, desc=desc, tile=tile, cache=cache,
                    compiler=compiler, evidence_hash=evidence_hash)
-    preview = write_preview(output / "preview", route=route, seam=FIXTURE_SEAM_M, **options)
+    extra = {**options, "evidence_hash": sha(encode([evidence_hash, extension]))} if extension else options
+    preview = write_preview(output / "preview", route=route, seam=END_M if extension else FIXTURE_SEAM_M,
+                            extension=extension, **extra)
     browser = write_preview(output / "fixture", route=fixture, seam=FIXTURE_SEAM_M - FIXTURE_START_M,
                             offset=FIXTURE_START_M, **options)
     hits = sum(report.pop("meshCacheHit") for report in (preview, browser))
+    east_fixture = None
+    if extension is not None:
+        east_points, east_approach = clip_route(points, EAST_FIXTURE_START_M, EAST_FIXTURE_END_M)
+        east_route = {**route, "id": "cypress-east-join-fixture-v1", "title": "Cypress Bowl - isolated eastern grade join",
+                      "points": east_points, "startApproach": east_approach,
+                      "meshVertexJoinsFromM": END_M - EAST_FIXTURE_START_M}
+        east_fixture = write_preview(output / "fixture-east", route=east_route, seam=END_M - EAST_FIXTURE_START_M,
+                                     offset=EAST_FIXTURE_START_M, extension=extension, **extra)
+        hits += east_fixture.pop("meshCacheHit")
     report = {
         "schemaVersion": 1, "kind": "offline-cypress-reconstruction-preview", "productionReady": False,
         "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
@@ -215,13 +320,18 @@ def compile_preview(output, cache, fit_dir, wide_file):
                          "sourceId": span["sourceId"], "upperStructureSourceId": span["structureSourceId"],
                          "anchors": anchors[:2]},
         "eastApproachAnchors": anchors[2:], "estimatedFullWidthMetres": points[-1]["width"],
-        "maximumAbsoluteExtendedGrade": max_grade, "newGeneratedRoadMetres": END_M - excerpt["points"][-1]["chainage"],
-        "generatedRouteMetres": END_M, "fixtureIntervalMetres": [FIXTURE_START_M, END_M],
+        "maximumAbsoluteExtendedGrade": max_grade if not extension else max(max_grade, extension["maximumAbsoluteGrade"]),
+        "newGeneratedRoadMetres": points[-1]["chainage"] - excerpt["points"][-1]["chainage"],
+        "generatedRouteMetres": points[-1]["chainage"], "fixtureIntervalMetres": [FIXTURE_START_M, END_M],
         "fixtureSeamMetres": FIXTURE_SEAM_M, "fixtureStartSupportMetres": FIXTURE_START_SUPPORT_M,
         "preview": preview, "fixture": browser,
         "limitations": ["No upper-deck mesh or real clearance claim.", "Existing CGVD2013 preview frame retained.",
                         "Widths, crossfall, markings and shoulders are not surveyed. No runtime gate is certified."],
     }
+    if extension is not None:
+        report["easternGradeExtension"] = extension
+        report["eastFixture"] = {**east_fixture, "intervalMetres": [EAST_FIXTURE_START_M, EAST_FIXTURE_END_M],
+                                 "seamMetres": END_M, "startSupportMetres": FIXTURE_START_SUPPORT_M}
     atomic_write(output / "manifest.json", encode(report))
     return {"manifestSha256": sha(encode(report)), "meshCacheHits": hits,
             "newGeneratedRoadMetres": report["newGeneratedRoadMetres"]}
@@ -231,5 +341,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("output", "cache", "fit-window", "wide-returns"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--calgary-build", type=Path, help="Optional matching build with the offline Calgary grade profile")
     args = parser.parse_args()
-    print(json.dumps(compile_preview(args.output, args.cache, args.fit_window, args.wide_returns)))
+    print(json.dumps(compile_preview(args.output, args.cache, args.fit_window, args.wide_returns, args.calgary_build)))

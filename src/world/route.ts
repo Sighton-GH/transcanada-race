@@ -18,6 +18,8 @@ export interface RoutePackage {
   sourceIds: string[];
   origin: Geodetic;
   points: RouteCoordinate[];
+  /** Source station where the strip begins preserving every route vertex. */
+  meshVertexJoinsFromM?: number;
   /** Actual source approach behind the start grid; never contributes race distance. */
   startApproach?: RouteCoordinate[];
 }
@@ -63,6 +65,11 @@ export function validateRoute(data: RoutePackage): void {
       if (Math.abs(d - measured) / measured > 0.005) throw new Error('Route scale mismatch exceeds 0.5%');
     }
     previous = p;
+  }
+  const joinsFrom = data.meshVertexJoinsFromM;
+  if (joinsFrom !== undefined && (!Number.isFinite(joinsFrom) ||
+      !data.points.slice(0, -1).some(point => point.chainage === joinsFrom))) {
+    throw new Error('Vertex-joined road must start on a source station before the route end');
   }
   if (data.startApproach !== undefined) {
     const approach = data.startApproach;

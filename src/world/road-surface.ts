@@ -1,8 +1,9 @@
 import type { RouteSample, WorldRoute } from './route';
 
 export const ROAD_SURFACE_RISE_M = .12;
+export interface RoadMeshSample extends RouteSample { miterScale?: number }
 export interface RoadGeometry {
-  samples: RouteSample[];
+  samples: RoadMeshSample[];
   positions: number[];
   indices: number[];
   uvs: number[];
@@ -12,7 +13,7 @@ export interface RoadGeometry {
  * Width/elevation confidence remains that of the source route package.
  */
 export function buildRoadGeometry(route: WorldRoute): RoadGeometry {
-  const samples: RouteSample[] = [];
+  const samples: RoadMeshSample[] = [];
   const approach = route.data.startApproach?.map(point => ({ ...point, ...route.frame.toLocal(point) })) ?? [];
   for (let i = 0; i < approach.length - 1; i++) {
     const point = approach[i]!, next = approach[i + 1]!;
@@ -20,13 +21,39 @@ export function buildRoadGeometry(route: WorldRoute): RoadGeometry {
     samples.push({ ...point, heading: Math.atan2(dx, dz), grade: (next.y - point.y) / Math.max(.001, Math.hypot(dx, dz)) });
   }
   // Canonical chainage still starts at zero. Source approach is only starting-grid support.
-  for (let s = 0; s < route.length; s += 8) samples.push(route.sample(s));
+  const from = route.data.meshVertexJoinsFromM;
+  for (let s = from === undefined ? 0 : route.points[0]!.chainage; s < (from ?? route.length); s += 8) {
+    samples.push(route.sample(s));
+  }
+  const firstJoined = samples.length;
+  if (from !== undefined) {
+    for (let i = route.points.findIndex(point => point.chainage === from); i < route.points.length - 1; i++) {
+      const start = route.points[i]!.chainage, end = route.points[i + 1]!.chainage;
+      const legs = Math.ceil((end - start) / 8);
+      for (let j = 0; j < legs; j++) samples.push(route.sample(start + (end - start) * j / legs));
+    }
+    // Offset the corner along the bisector so both pavement edges meet at the source bend.
+    for (let i = firstJoined; i < samples.length; i++) {
+      const row = samples[i]!, a = samples[i - 1], b = samples[i + 1];
+      row.miterScale = 1;
+      if (!a) continue;
+      const incoming = Math.atan2(row.x - a.x, row.z - a.z);
+      const outgoing = b ? Math.atan2(b.x - row.x, b.z - row.z) : row.heading;
+      const halfTurn = Math.atan2(Math.sin(outgoing - incoming), Math.cos(outgoing - incoming)) / 2;
+      const scale = 1 / Math.cos(halfTurn);
+      if (!(scale <= 2)) throw new Error(`Road corner is too sharp at ${row.chainage} m (${row.sourceId})`);
+      row.heading = incoming + halfTurn;
+      row.miterScale = scale;
+    }
+  }
   samples.push(route.sample(route.length));
-  return { samples, ...buildRoadStrip(samples) };
+  const strip = buildRoadStrip(samples);
+  if (from !== undefined) assertJoinedStripWinding(strip, samples, 'road');
+  return { samples, ...strip };
 }
 
 /** Mesh a validated centreline window. Positive crossfall raises the right edge. */
-export function buildRoadStrip(samples: readonly RouteSample[], surfaceRiseM = ROAD_SURFACE_RISE_M,
+export function buildRoadStrip(samples: readonly RoadMeshSample[], surfaceRiseM = ROAD_SURFACE_RISE_M,
   crossfall?: readonly number[]): Omit<RoadGeometry, 'samples'> {
   if (samples.length < 2 || !Number.isFinite(surfaceRiseM) || (crossfall && crossfall.length !== samples.length)) {
     throw new Error('Invalid road strip window');
@@ -39,7 +66,7 @@ export function buildRoadStrip(samples: readonly RouteSample[], surfaceRiseM = R
     if (!Number.isFinite(slope)) throw new Error('Invalid road strip crossfall');
     for (const side of [-1, 1]) {
       const offset = p.width / 2 * side;
-      positions.push(p.x + nx * offset, p.y + surfaceRiseM + slope * offset, p.z + nz * offset);
+      positions.push(p.x + nx * offset * (p.miterScale ?? 1), p.y + surfaceRiseM + slope * offset, p.z + nz * offset * (p.miterScale ?? 1));
       uvs.push(side === -1 ? 0 : p.width / 3, p.chainage / 3);
     }
     if (i > 0) {
@@ -48,6 +75,20 @@ export function buildRoadStrip(samples: readonly RouteSample[], surfaceRiseM = R
     }
   }
   return { positions, indices, uvs };
+}
+
+export function assertJoinedStripWinding({ positions: p, indices }: Pick<RoadGeometry, 'positions' | 'indices'>,
+  samples: readonly RoadMeshSample[], layer: 'road' | 'shoulder'): void {
+  const first = samples.findIndex(sample => sample.miterScale !== undefined);
+  if (first < 0) return;
+  for (let j = Math.max(0, first - 1) * 6; j < indices.length; j += 3) {
+    const a = indices[j]! * 3, b = indices[j + 1]! * 3, c = indices[j + 2]! * 3;
+    const up = (p[b + 2]! - p[a + 2]!) * (p[c]! - p[a]!) - (p[b]! - p[a]!) * (p[c + 2]! - p[a + 2]!);
+    if (!(up > 0)) {
+      const at = samples[Math.floor(j / 6)]!;
+      throw new Error(`Folded ${layer} strip at ${at.chainage} m (${at.sourceId})`);
+    }
+  }
 }
 
 export function buildRoadSurface(route: WorldRoute): { positions: Float32Array; indices: Uint32Array } {

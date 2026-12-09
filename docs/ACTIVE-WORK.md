@@ -30,20 +30,33 @@ and save/reload assertions unchanged.
 
 The [road-window tool](../tools/geodata/README.md#check-estimated-road-meshes-against-the-terrain)
 compares the estimated road and native terrain without cutting either
-surface. Use it to check the next join at 8,384 m. The Cypress preview
-keeps the legacy height frame; the Calgary profile uses WGS84 ellipsoidal
-heights. Comparing the two at 8,384 m in CGVD2013 leaves a 1.114 m height
-difference. Blend the next estimated approach into the Cypress anchor,
-then check road and shoulder continuity. Keep the upper structure and
-terrain separate from road collision.
+surface. In CGVD2013, the grade estimate was 1.114 m above the Cypress
+endpoint at 8,384 m. The [east preview](../tools/geodata/README.md#extend-the-offline-preview-east-of-cypress)
+reconciles the two grades in the legacy preview frame and ends at
+10,240 m, before the next on-route bridge. The
+[full preview drive](../evidence/recovery-20261207/cypress-east-join.json)
+passed the headless seam and wheel-contact checks. On the separate
+browser fixture, both drives failed before the seam. Both browsers
+refused to drive with a missing tile. Use the documented `--east` option
+for the next renderer retest.
+For geography, use the
+[next structure observations](../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
+to build separate estimated road deck, shoulder and terrain surfaces.
+Check the deck grade and both abutments before installing collision.
 
-The offline Babylon BRDF trial is preserved in
-`artifacts/temp/recovery/brdf-startup-trial.xW6d5eob/`. The trial build and
-27 focused tests passed, but its browser lock wait was cancelled before
-launch. The offline predecode script is preserved in the same directory,
-not in the integration tree. Do not merge or count it as a startup fix.
-Resume the serial GTX 745 and SwiftShader runs for trial build `271d00d2`
-only when working on renderer startup again.
+The [Babylon BRDF trial](../evidence/recovery-20261207/cypress-brdf-trial-e078bbc.json)
+passed the GTX 745 seam and reload test once. SwiftShader reached the
+menu and paused before the seam after a 253 ms presentation gap. The
+trial is isolated; it does not prove reliable GTX startup or fix active
+frame pacing. Inspect the SwiftShader trace without changing the
+readiness fence, safety cutoff or movement assertions.
+
+The world-data bottleneck is window-by-window auditing. Batch the existing
+road-window generator across the Calgary grade and terrain build; report
+failed meshes, inter-window seams, grade corrections and structure gaps
+without counting them as playable. The two-tile browser pilot also needs
+live demand, lease turnover and a geographic rebase before it can prove
+travel through successive packages.
 
 ## Streamed surfaces and Cypress acquisition
 

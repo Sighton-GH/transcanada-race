@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "scope": "G01/G03/G12/G16/G20: isolated BRDF predecode trial on the 160 m Cypress fixture",
+  "sourceSha": "e078bbc7b2078fdcb3f23dd6e0e4ec3801d9ec43",
+  "worktreeCleanAtBuild": false,
+  "fixtureBuildHash": "07ccbaef1dd40b14b15ab836ec0d68c5975df937f62fbb16a7d8d5bd5e6ef877",
+  "fixtureBuildManifestSha256": "e519862b2a1facae2f658b4dd4767fda90d288fe627dea6a4836b07a9b5ddabe",
+  "baseline": "evidence/recovery-20261207/cypress-preview-browser-d464c06.json",
+  "preparedTextureSha256": "005b16bd26cc5fc210c5dacdefc2be9cac8fd985d936616635483034996323f5",
+  "trial": "Upload the pinned Babylon environment BRDF lookup texture as linear RGBA16F in supported WebGL 2 contexts. Retain scene readiness, the real fence, the 250 ms cutoff and all driving assertions.",
+  "staticBudget": {"status": "PASS", "files": 205, "totalBytes": 38749914, "scope": "local artifact checks only"},
+  "serialTests": [
+    {
+      "mode": "GeForce GTX 745 via ANGLE/OpenGL",
+      "exitCode": 0,
+      "driveAndReload": "PASS",
+      "missingTile": "PASS",
+      "observedFenceReady": true,
+      "originShifts": 1,
+      "fixtureProgressMetres": 70.73119697831092,
+      "groundedWheelsAfterSeam": 4,
+      "groundedWheelsAfterReload": 4,
+      "presentationStalls": 0,
+      "logSha256": "ad31f15e7db384a0e5a05c88ac8e4d3305e3de7e2d8d2a67f3afd9b2893b9f8a",
+      "reportSha256": "002340e1e6def7ad0963969de1947233e2247f9f381c995f2193f444000f01b9"
+    },
+    {
+      "mode": "SwiftShader",
+      "exitCode": 1,
+      "driveAndReload": "FAIL",
+      "missingTile": "PASS",
+      "observedFenceReady": true,
+      "fixtureProgressMetres": 0.24018844965982494,
+      "elapsedSimulationSeconds": 0.6916666666666667,
+      "groundedWheelsAtPause": 4,
+      "stallSource": "timer-presentation-age",
+      "presentationGapMs": 253,
+      "logSha256": "c890491492b93e90f2695d34f3fd0a11ca1b9731d22ab8132f06b7971d1dc6b5",
+      "reportSha256": "92e0099bcdbab66a1dd1a4c9ee242bba4717d32d9db5b3dc20846121dd44f4b1",
+      "traceSha256": "a9294d70f0f7c13374d488f8266f3553868f23700ef55388e92cc424ffa4516a"
+    }
+  ],
+  "observation": "GTX startup, seam traversal and save/reload succeeded once. This does not establish that the texture pass caused the original timeout. SwiftShader started but did not reach the seam. The GTX capture shows provisional centre markings and a simplified terrain cut without the upper structure.",
+  "localTrialSource": "artifacts/temp/recovery/brdf-startup-trial.xW6d5eob",
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/brdf-cypress-verify/artifacts/temp/cypress-browser.RgwuhWJc",
+  "integrated": false,
+  "newContinuouslyPlayableMetres": 0
+}
