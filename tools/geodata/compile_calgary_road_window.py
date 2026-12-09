@@ -11,6 +11,7 @@ from pyproj import Transformer
 from audit_first_release import read_checked, release_crossings
 from compile_calgary_grade import SAMPLE_FIELDS, SPACING_M as GRADE_SPACING_M
 from compile_terrain import CELL
+from lidar_approach_profile import fit_exposed_approach_profile
 from lidar_bridge_profile import fit_bridge_profile, read_bridge_window
 from compile_world import atomic_write, cached, pack
 from package_refined_overlays import ROOT, encode, finite, require, sha
@@ -111,7 +112,7 @@ def ground_patches(folder, manifest, plan, points):
     return meshes, used
 
 
-def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_window=None):
+def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_window=None, lidar_approach_window=None):
     build, output, cache = map(require_offline, (build, output, cache))
     require(all(map(finite, (start, seam, end))) and 0 <= start < seam < end <= start + MAX_WINDOW_M,
             "Provide ordered start, seam and end chainages in a window of at most 2000 m")
@@ -140,20 +141,32 @@ def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_windo
     contacts, _ = release_crossings(folder, release, start, end)
     support_start, support_end = start, end
     fit_input, fit_report = None, None
-    if lidar_bridge_window is not None:
-        directory, digest = lidar_bridge_window
+    require(lidar_bridge_window is None or lidar_approach_window is None, "Choose only one LiDAR fit type")
+    source_window = lidar_approach_window if lidar_approach_window is not None else lidar_bridge_window
+    if source_window is not None:
+        directory, digest = source_window
         fit_input = read_bridge_window(require_offline(Path(directory)), digest, grade['candidateContentSha256'])
         fit_start, fit_end = fit_input[0]
-        require(start < fit_end and fit_start < end, 'LiDAR bridge window does not overlap the requested road mesh')
-        require(not release_crossings(folder, release, fit_start, fit_end)[0],
-                'LiDAR bridge fit cannot fill a separate unresolved crossing')
+        crossing_rows, scan = release_crossings(folder, release, fit_start, fit_end)
+        if lidar_approach_window is not None:
+            require(fit_start <= start < end <= fit_end and scan["status"] == "offline-structure-contacts"
+                    and not crossing_rows, "Exposed LiDAR fit needs a scanned interval without crossing contacts")
+        else:
+            require(start < fit_end and fit_start < end, 'LiDAR bridge window does not overlap the requested road mesh')
+            require(not crossing_rows, 'LiDAR bridge fit cannot fill a separate unresolved crossing')
         support_start, support_end = min(start, fit_start), max(end, fit_end)
     padding = 3 * GRADE_SPACING_M
     rows, support_sections, profile_inputs = profile_rows(grade_dir, grade, max(0, support_start - padding),
                                                           min(grade["sourceLengthMetres"], support_end + padding))
     if fit_input is not None:
         fit_interval, returns, fit_ref = fit_input
-        rows, fit = fit_bridge_profile(rows, support_sections, fit_interval, returns)
+        if lidar_approach_window is not None:
+            fit_start, fit_end = fit_interval
+            require(not any(fit_start <= w["endChainage"] and w["startChainage"] <= fit_end
+                            for w in grade["gradeChangesForReview"]), "Exposed LiDAR fit intersects a flagged grade window")
+            rows, fit = fit_exposed_approach_profile(rows, support_sections, fit_interval, returns)
+        else:
+            rows, fit = fit_bridge_profile(rows, support_sections, fit_interval, returns)
         fit_report = {**fit_ref, **fit}
     sections = [p for p in support_sections if p["startChainage"] < end and start < p["endChainage"]]
     points = road_support(rows, support_sections, start, end)
@@ -166,6 +179,7 @@ def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_windo
     compiler = sha(encode([sha(p.read_bytes()) for p in (
         Path(__file__), tool, Path(__file__).with_name("compile_calgary_grade.py"),
         *([Path(__file__).with_name("lidar_bridge_profile.py")] if fit_input is not None else []),
+        *([Path(__file__).with_name("lidar_approach_profile.py")] if lidar_approach_window is not None else []),
         Path(__file__).with_name("route_inputs.py"), Path(__file__).with_name("requirements.txt"),
         ROOT / "package-lock.json", *(ROOT / "src/world" / name for name in
                                      ("road-surface.ts", "route.ts", "geodesy.ts", "surface-sampler.ts")))]))
@@ -212,7 +226,8 @@ def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_windo
         "attribution": grade["attribution"],
     }
     if fit_report is not None:
-        manifest["lidarBridgeGrade"] = fit_report
+        key = "lidarApproachGrade" if lidar_approach_window is not None else "lidarBridgeGrade"
+        manifest[key] = fit_report
         manifest["attribution"] = [*manifest["attribution"],
                                    "Contains information licensed under the Open Government Licence - British Columbia (LidarBC)."]
     final = encode(manifest)
@@ -225,8 +240,12 @@ if __name__ == "__main__":
     for name in ("calgary-build", "output", "cache"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--window", nargs=3, type=float, metavar=("START_M", "SEAM_M", "END_M"), required=True)
-    parser.add_argument("--lidar-bridge-window", nargs=2, metavar=("DIR", "MANIFEST_SHA256"),
-                        help="Opt-in pinned LidarBC returns for one exposed bridge and approaches")
+    lidar = parser.add_mutually_exclusive_group()
+    lidar.add_argument("--lidar-bridge-window", nargs=2, metavar=("DIR", "MANIFEST_SHA256"),
+                       help="Opt-in pinned LidarBC returns for one exposed bridge and approaches")
+    lidar.add_argument("--lidar-approach-window", nargs=2, metavar=("DIR", "MANIFEST_SHA256"),
+                       help="Opt-in pinned LidarBC ground returns for an exposed road without structures")
     args = parser.parse_args()
     print(json.dumps(compile_window(args.calgary_build, args.output, args.cache, *args.window,
-                                    lidar_bridge_window=args.lidar_bridge_window)))
+                                    lidar_bridge_window=args.lidar_bridge_window,
+                                    lidar_approach_window=args.lidar_approach_window)))

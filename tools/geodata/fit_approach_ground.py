@@ -15,8 +15,10 @@ MAX_CUT_M = 1.5
 class ApproachCutLimitError(ValueError):
     def __init__(self, required_m, surface_index, face_index):
         super().__init__(f'Approach overlap exceeds the terrain cut limit: {required_m:.6f} m (limit {MAX_CUT_M:g} m)')
+        self.required_m = required_m
         self.surface_index = surface_index
         self.face_index = face_index
+        self.maximum_surface_above_native = {}
 
 
 def regular_triangles(rows, columns):
@@ -41,7 +43,7 @@ def height_weights(triangle, xy):
     return np.column_stack((1 - uv.sum(axis=1), uv))
 
 
-def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=()):
+def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_support=False):
     """Lower only bounded approach conflicts; prove separation at all overlap vertices.
 
     Each surface supplies positions, triangles and one protection flag per face.
@@ -56,6 +58,7 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=()):
     boundary = set(fixed_vertices)
     cuts = np.zeros(len(positions))
     comparisons = []
+    support = {}
     peak = (0.0, -1, -1)
     for surface_index, (vertices, faces, fixed) in enumerate(surfaces):
         for face_index, (face, preserve) in enumerate(zip(faces, fixed, strict=True)):
@@ -72,7 +75,12 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=()):
                 indices_j = indices[j]
                 gw = height_weights(triangles[j], xy)
                 road_y = height_weights(top, xy) @ top[:, 1]
-                delta = float((gw @ triangles[j, :, 1] - road_y).max())
+                difference = gw @ triangles[j, :, 1] - road_y
+                delta = float(difference.max())
+                if audit_support:
+                    gap = -float(difference.min())
+                    if surface_index not in support or gap > support[surface_index]["gapMetres"]:
+                        support[surface_index] = dict(gapMetres=gap, surfaceFaceIndex=face_index)
                 comparisons.append((indices_j, gw, road_y, delta))
                 if preserve:
                     protected.update(indices_j)
@@ -86,12 +94,14 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=()):
     require(not any(cuts[i] > 0 for i in protected), "An approach cut would alter native terrain beneath a protected structure")
     require(not any(cuts[i] > 0 for i in boundary), "An approach cut would alter the fixed terrain boundary")
     if float(cuts.max()) > MAX_CUT_M:
-        raise ApproachCutLimitError(*peak)
+        error = ApproachCutLimitError(*peak)
+        error.maximum_surface_above_native = support
+        raise error
     result = positions.copy()
     result[:, 1] -= cuts
     maximum = max(float((gw @ result[ids, 1] - road_y).max()) for ids, gw, road_y, _ in comparisons)
     require(maximum <= -GROUND_MARGIN_M + 1e-7, "Terrain still intersects the road, verge or protected structure")
-    return result, {
+    report = {
         "intersectionTests": len(comparisons),
         "nativeMaximumTerrainMinusSurfaceMetres": max(delta for *_, delta in comparisons),
         "reconstructedMaximumTerrainMinusSurfaceMetres": maximum,
@@ -100,3 +110,6 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=()):
         "unchangedProtectedVertices": len(protected),
         "unchangedBoundaryVertices": len(boundary),
     }
+    if audit_support:
+        report["maximumSurfaceAboveNative"] = support
+    return result, report

@@ -32,6 +32,19 @@ class ApproachGroundTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'still intersects'):
             reconcile_ground(self.positions, self.indices, [self.box(5.25, -.25, True)])
 
+    def test_reports_surface_above_native_ground_even_when_the_cut_check_passes(self):
+        _, report = reconcile_ground(self.positions, self.indices,
+                                     [self.box(1.25, -.25, False), self.box(5.25, 4, False)],
+                                     audit_support=True)
+        self.assertAlmostEqual(report["maximumCutMetres"], .25 + GROUND_MARGIN_M)
+        self.assertAlmostEqual(report["maximumSurfaceAboveNative"][0]["gapMetres"], -.25)
+        self.assertAlmostEqual(report["maximumSurfaceAboveNative"][1]["gapMetres"], 4.)
+        with self.assertRaises(ApproachCutLimitError) as found:
+            reconcile_ground(self.positions, self.indices, [self.box(1.25, -2, False), self.box(5.25, 4, False)],
+                             audit_support=True)
+        self.assertAlmostEqual(found.exception.required_m, 2 + GROUND_MARGIN_M)
+        self.assertAlmostEqual(found.exception.maximum_surface_above_native[1]["gapMetres"], 4.)
+
     def test_rejects_missing_ground_and_excessive_depth(self):
         with self.assertRaisesRegex(ValueError, 'does not cover'):
             reconcile_ground(self.positions, self.indices, [self.box(7.25, .25, False)])

@@ -1226,6 +1226,71 @@ are sampled stations, not kilometres, and may include duplicate stations
 at adjoining window edges. This command never declares collision-ready
 or playable coverage.
 
+#### Refit and audit the approach to the second Cypress east bridge
+
+Use Node 24, the pinned Python geodata dependencies, the Calgary
+offline build with native terrain and the provincial point-and-overlap
+scan, and the cached LidarBC cloud `159712`. The commands below reuse
+that file without downloading anything. Replace `YOUR_CALGARY_BUILD`
+with the directory containing `first-release/`, and `YOUR_CACHED_CLOUD`
+with the path to the pinned LAZ file.
+
+```bash
+CALGARY=YOUR_CALGARY_BUILD
+CLOUD=YOUR_CACHED_CLOUD
+OUT=artifacts/temp/cypress-second-approach
+mkdir "$OUT"
+python3 tools/geodata/sample_lidar_road_window.py \
+  --interval 10680 11140 --half-width 18 \
+  --cloud 159712 558450acb04131f5a5d6c020e81bc66f8cffec09757c7ef15010e6b063e8d84e "$CLOUD" \
+  --output "$OUT/returns"
+```
+
+The sampler writes a manifest and one array of returns. Its manifest
+SHA-256 is `58f4d8f410614180fc18d5a80c78c218078ada7d0f5600dd730aa4ffa76f0db8`
+for these inputs. Compile the same km 10.772–11.108 window with and
+without the `--lidar-approach-window` option to compare the profiles:
+
+```bash
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$CALGARY" --cache "$OUT/cache" --window 10772 10960 11108 \
+  --lidar-approach-window "$OUT/returns" 58f4d8f410614180fc18d5a80c78c218078ada7d0f5600dd730aa4ffa76f0db8 \
+  --output "$OUT/fit"
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$CALGARY" --cache "$OUT/cache" --window 10772 10960 11108 \
+  --output "$OUT/baseline"
+```
+
+The fit uses class 2 single returns within 1.25 m of the centreline.
+Those returns are classified as ground, not pavement. The fit changes
+heights only at existing knots and blends to the original grade at
+both ends. It rejects a mapped structure, an unresolved crossing or
+flagged grade in the fit interval.
+
+Run the full-width cut and support audit on each mesh. The SHA-256
+argument pins the manifest whose road and terrain inputs the audit
+checks.
+
+```bash
+for KIND in fit baseline; do
+  SHA=$(sha256sum "$OUT/$KIND/manifest.json" | cut -d ' ' -f 1)
+  python3 tools/geodata/audit_calgary_approach_ground.py \
+    --calgary-build "$CALGARY" --window "$OUT/$KIND" --sha256 "$SHA" \
+    > "$OUT/$KIND-ground-audit.json"
+done
+```
+
+Read `cutCheck` and `maximumSurfaceAboveNative` together. The original
+grade needs a 1.570 m cut against the 1.5 m limit; the fitted grade
+needs 0.559 m. The fitted verge still lies up to 4.016 m above native
+bare earth. A cut pass is not a check of embankment support or
+collision. This command emits no game assets.
+
+For the mapped bridge at km 11.176–11.239, sample `--interval 10940
+11300` into a separate directory. The existing `--lidar-bridge-window`
+fit rejects that observation at 11,178 m. Do not use the exposed-road
+option across the deck or relax the deck comparison to force a fit.
+
 ### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.
