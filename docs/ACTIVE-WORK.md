@@ -115,9 +115,13 @@ opening in one grade and terrain model. The cut check does not address
 the 4.016 m gap beneath part of the verge. Keep the road-only fit out of
 the mapped deck interval. Use the [opt-in 1 m comparison](../tools/geodata/README.md#compare-the-second-deck-with-the-1-m-surface-raster)
 for the deck itself. It preserves the 0.5 m height agreement check and
-passes against the unsmoothed federal surface observations. Test the
-full-width approach and under-deck geometry against the federal 1 m
-ground raster before attempting a loader or browser fixture.
+passes against the unsmoothed federal surface observations. The
+[1 m ground audit](../evidence/recovery-20261207/cypress-second-hrdem-ground.json)
+shows where the generic verge and estimated pavement fail the full-width
+clearance check. Estimate a bridge-specific verge and grade transition,
+then check against unmodified ground beneath the deck. Rebuild the
+opening overlap in a separate package: the road is 1.331 m higher
+and the 1 m terrain differs by up to 2.615 m at the existing cap.
 
 ## Streamed surfaces and Cypress acquisition
 

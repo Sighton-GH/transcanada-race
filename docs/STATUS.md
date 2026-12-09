@@ -172,6 +172,13 @@ bins; the older smoothed grade fails the original check. The opt-in
 360 m road mesh has no folded triangles. Four native terrain probes
 still intersect the road, and support and collision are unverified.
 
+The [full-width 1 m ground audit](../evidence/recovery-20261207/cypress-second-hrdem-ground.json)
+finds the largest remaining intersections near the second deck ends.
+Estimated crossfall leaves 0.026 m of pavement clearance, below the
+0.05 m margin. The verge still intersects the west abutment by
+0.157 m. The new profile's centre is also 1.331 m above the accepted
+opening cap at 10,960 m. No runtime extension was built from this mesh.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

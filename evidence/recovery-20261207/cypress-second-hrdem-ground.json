@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "toolsSha": "b292057b98061cbc7f5ca654d4ff91c8f6f5de64",
+  "scope": "Full-width native ground comparison, without changing any ground or emitting runtime surfaces.",
+  "groundCropManifestSha256": "887d4e4fec856f1c8a2a3f433cdd748bfc0d1b0cb3d5a89e80634c218f57f360",
+  "groundPixelArraySha256": "9dad50175dcc98c7884507a1858879c4bc84493187373fa7412019a142c506d8",
+  "sourceGround": {
+    "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+    "etag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+    "rasterCRS": "EPSG:3979",
+    "heightDatum": "CGVD2013 orthometric metres",
+    "nativeSpacingMetres": 1,
+    "pixelBoundsRowColEndExclusive": [16763, 22465, 17069, 22847],
+    "repeatedCropByteIdentical": true,
+    "attribution": "Natural Resources Canada, CanElevation HRDEM Mosaic 1 m. Contains information licensed under the Open Government Licence - Canada."
+  },
+  "geoidSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+  "roadWindowManifestSha256": "399d28b5cb64bcfca6449ae5218bd0a28cc8214209f5e4e1626d0cb465f54632",
+  "lidarManifestSha256": "958361769a95e644f0b1bd8b80422d1d308c0af7246f2e97dfdd42f04121a998",
+  "auditSha256": "934ee520b4e8cc682551934cb4357b1c5244c4eeaced52edbebbe6af126ee577",
+  "repeatAuditByteIdentical": true,
+  "canonicalWindowMetres": [10940, 11300],
+  "requiredDeckSeparationMetres": 0.05,
+  "flat": {
+    "minimumPavementDeckGapMetres": -0.18555290988319983,
+    "minimumVergeDeckGapMetres": -0.37310612254745523,
+    "deckClearanceCheck": "FAIL"
+  },
+  "crossfallTrial": {
+    "bins": 155,
+    "maximumInlierP95ResidualMetres": 0.037300262145784295,
+    "minimumPavementDeckGapMetres": 0.026179938183184426,
+    "minimumPavementGapIntervalMetres": [11231.445509662804, 11239.235482126516],
+    "minimumVergeDeckGapMetres": -0.15696706389547588,
+    "minimumVergeGapIntervalMetres": [11175.968982810944, 11181.320084387731],
+    "maximumWestApproachVergeAboveNativeMetres": 3.769815250661285,
+    "deckClearanceCheck": "FAIL"
+  },
+  "openingEndProbe": {
+    "openingPilotManifestSha256": "0d3700bf9b9e3be40fa06c069c2bdc72c5828d14a936583f8c0f5cf3922696c8",
+    "stationMetres": 10960,
+    "method": "Transform the old cap into the new road frame, interpolate the new road strip at the cap, and sample both terrain meshes along the new cross-section.",
+    "flatPavementCentreHeightDifferenceMetres": 1.330738,
+    "crossfallPavementEdgeGapsMetres": [1.450014, 1.211461],
+    "crossfallVergeEdgeGapsMetres": [1.450289, 1.211186],
+    "matchedTerrainTransectSamples": 45,
+    "terrainDifferenceRangeMetres": [-0.838149, 2.615418],
+    "conclusion": "Do not append these meshes directly to the opening. The overlap needs one continuous grade and terrain transition."
+  },
+  "validation": {
+    "geodataTestsPassed": 145,
+    "geodataLogSha256": "32e63a147e5de5477f2ae6bbd07f8f6aea4e1ef614878f751826aaa2ff9e1489",
+    "defaultVerify": "PASS (typecheck, lint, Vitest, build, budget, requirements register)",
+    "defaultVerifyLogSha256": "fc79d19cb67b8b6b8bf1885a32d622ca39dfac016dabdb839a92a58e04b79858",
+    "defaultBuildBaseSha": "94d0fc1a39c257557d364d393326002ca3ebfde9",
+    "defaultBuildDirty": true,
+    "defaultBuildHash": "8f9ec8a79332622df6b277c4f4f26f8684d84d3a925b3fb9029bc7d32fd035de",
+    "defaultBuildVitestPassed": 684,
+    "defaultBuildVitestSkipped": 13,
+    "diffCheck": "PASS",
+    "approachExtensionLoaderAndBrowser": "NOT RUN: geometry did not pass"
+  },
+  "limits": "This does not verify underside clearance, embankment or deck support, or any additional collision. No terrain was cut beneath the protected structure.",
+  "localArtifacts": {
+    "audit": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-opening.YhCz3Dl3/bridge-two.v7amG7a0/hrdem-ground.FETRqkiA/audit.json",
+    "repeatRasterAcquisition": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-opening.YhCz3Dl3/bridge-two.v7amG7a0/hrdem-ground.2DspKOfh",
+    "verification": "artifacts/temp/recovery/hrdem-audit-gates.a3oR2hxw"
+  },
+  "collisionVerifiedMetres": 0,
+  "newContinuouslyPlayableMetres": 0,
+  "productionReady": false
+}

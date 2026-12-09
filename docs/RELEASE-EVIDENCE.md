@@ -65,6 +65,12 @@ passed 143 geodata tests. The 16 LiDAR height bins agree with the 1 m
 surface reference, and both offline builds returned the same mesh.
 This is an elevation comparison, not a terrain or drive gate.
 
+The [1 m ground comparison](../evidence/recovery-20261207/cypress-second-hrdem-ground.json)
+reproduced the ground crop and audit byte for byte. All 145 geodata
+tests and the default `npm run verify` passed. The second deck failed
+the full-width clearance check with and without crossfall. This
+comparison did not run the second deck through the loader or browser.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

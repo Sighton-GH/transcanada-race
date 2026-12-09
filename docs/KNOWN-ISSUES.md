@@ -171,9 +171,11 @@ complete deck. Nothing was added to the game.
 An [independent surface comparison](../evidence/recovery-20261207/cypress-second-hrdem-deck.json)
 now matches the class 1 return layer within 0.045 m over all 16 deck
 bins. This resolves the disagreement with the smoothed profile, not
-the deck clearance. Four probes still find native ground above the
-estimated pavement. Check both approaches and the full deck width
-before installing collision.
+the deck clearance. The [full-width ground audit](../evidence/recovery-20261207/cypress-second-hrdem-ground.json)
+finds pavement clearance below 0.05 m at the east end and a verge
+intersection at the west end. The west approach verge still sits
+up to 3.770 m above bare earth near the abutment. Do not treat the
+crossfall fit as embankment or underside evidence.
 
 The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
 proves headless tile turnover on the same road, not a new stretch of
