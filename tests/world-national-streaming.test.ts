@@ -250,6 +250,34 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     expect(manager.required(demand(1000, 70)).map(t => t.id)).toEqual(['synthetic-0', 'synthetic-1', 'synthetic-2']);
     expect(() => manager.required({ ...demand(), brakingDecelerationMps2: 0 })).toThrow(/demand/);
   });
+  it('retains occupied collision when a delayed stage commits and refuses to admit a body over uninstalled collision', async () => {
+    const f = fixture(3), installed = new Set<string>(), events: string[] = [], gate = deferred<void>();
+    const backing = testInstaller(f, installed, events);
+    const prepare = vi.fn<NationalInstaller['prepare']>(async (tile, context) => {
+      if (tile.id === 'synthetic-1') await gate.promise;
+      return backing.prepare(tile, context);
+    });
+    const manager = coordinator(f, { maximumResidentTiles: 2, installer: { prepare } });
+    await manager.prepareCoverage(demand());
+    const pending = manager.prepareCoverage(demand(1490));
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(2));
+    try {
+      manager.setOccupiedCollisionSpans([{ startChainage: 970, endChainage: 990 }]);
+      expect(() => manager.setOccupiedCollisionSpans([{ startChainage: 998, endChainage: 1002 }]))
+        .toThrow('Occupied national collision is not installed: synthetic-1');
+      expect(manager.installedIds).toEqual(['synthetic-0']);
+    } finally { gate.resolve(); }
+    expect((await pending).requiredTileIds).toEqual(['synthetic-1']);
+    expect([...installed]).toEqual(['synthetic-0', 'synthetic-1']);
+    expect(events).not.toContain('dispose:synthetic-0');
+    await expect(manager.prepareCoverage(demand(2490))).rejects.toThrow(/pinned national coverage/i);
+    expect(manager.canAdvance(demand(2490))).toBe(false);
+    expect([...installed]).toEqual(['synthetic-0', 'synthetic-1']);
+    manager.setOccupiedCollisionSpans([]);
+    expect((await manager.prepareCoverage(demand(2490))).ready).toBe(true);
+    expect([...installed]).toEqual(['synthetic-2']);
+    expect(events).toContain('dispose:synthetic-0');
+  });
   it('rejects a vertical seam before installing any adjoining collision', async () => {
     const f = fixture(), corrupt = structuredClone(f.tiles[1]!);
     corrupt.samples = corrupt.samples.map((row, i) => i ? row : [row[0], row[1], row[2], row[3], row[4] + 1, row[5]! + 1]);

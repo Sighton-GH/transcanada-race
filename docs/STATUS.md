@@ -98,6 +98,9 @@ headless drive crosses both seams with four wheels grounded at the
 seams and never keeps more than two tiles installed. With the third
 tile missing, the test stops before the seam and keeps the current
 collision installed. Browser driving and default coverage are unchanged.
+The parked-rival regression also blocks a handoff that would require a
+third resident tile. The old tile stays under the rival until the test
+removes the body and releases its collision pin.
 
 The [Cypress-to-bridge comparison](../evidence/recovery-20261207/cypress-to-bridge-road-edges.json)
 checks the exported pavement at 10,240 m. The maximum gap is 18.860 m

@@ -162,7 +162,9 @@ unverified.
 The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
 proves headless tile turnover on the same road, not a new stretch of
 coverage. Live campaign demand must also keep collision under physical
-rivals and traffic; the browser pilot still uses fixed coverage.
+rivals and traffic. The coordinator accepts explicit occupied intervals,
+but the game does not calculate them from moving actors yet. The browser
+pilot still uses fixed coverage.
 
 The [Cypress-to-bridge pavement comparison](../evidence/recovery-20261207/cypress-to-bridge-road-edges.json)
 still fails the 2 mm edge check after a diagnostic height-datum

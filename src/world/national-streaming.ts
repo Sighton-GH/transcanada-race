@@ -11,6 +11,10 @@ export interface NationalDemand {
   /** Conservative deceleration available under the actual surface/weather rules. */
   brakingDecelerationMps2: number;
 }
+export interface NationalOccupiedSpan {
+  startChainage: number;
+  endChainage: number;
+}
 export interface NationalInstalledTile {
   tileId: string;
   sourceContentSha256: string;
@@ -117,6 +121,7 @@ export class NationalStreamingCoordinator {
   private readonly retentionMetres: number;
   private committedPins = new Set<string>();
   private requestedPins = new Set<string>();
+  private occupiedPins = new Set<string>();
   private generation = 0;
   private tick = 0;
   private closed = false;
@@ -196,8 +201,29 @@ export class NationalStreamingCoordinator {
     return { ready: !unavailable && required.length > 0 && missingCollisionIds.length === 0 && Object.keys(blockers).length === 0, generation: this.generation, requiredTileIds: required.map(tile => tile.id), missingCollisionIds, blockers, ...(this.fatalError ? { fatalError: this.fatalError } : {}) };
   }
   canAdvance(demand: NationalDemand): boolean { return this.readiness(demand).ready; }
+  /** Replace actor collision pins at a tick boundary, only over already installed tiles.
+   * The caller covers each live body's swept footprint before stepping, retains it until
+   * the body leaves or is removed, and removes all bodies before collision teardown.
+   */
+  setOccupiedCollisionSpans(spans: readonly NationalOccupiedSpan[]): void {
+    this.assertMutationAllowed('update occupied national collision');
+    this.assertOpen();
+    const next = new Set<string>();
+    for (const { startChainage, endChainage } of spans) {
+      if (!Number.isFinite(startChainage) || !Number.isFinite(endChainage) || startChainage < 0 ||
+          endChainage < startChainage || endChainage > this.manifest.canonicalLengthMetres) {
+        throw new Error('Invalid occupied national collision span');
+      }
+      for (const tile of this.manifest.tiles) {
+        if (tile.endChainage < startChainage || tile.startChainage > endChainage) continue;
+        if (!this.residents.get(tile.id)?.installed) throw new Error(`Occupied national collision is not installed: ${tile.id}`);
+        next.add(tile.id);
+      }
+    }
+    this.occupiedPins = next;
+  }
   private sourceCost(tile: Readonly<NationalTileDescriptor>): number { return tile.bytes + tile.contentBytes * 4; }
-  private pinned(id: string): boolean { return this.committedPins.has(id) || this.requestedPins.has(id); }
+  private pinned(id: string): boolean { return this.committedPins.has(id) || this.occupiedPins.has(id) || this.requestedPins.has(id); }
   private evict(id: string): void {
     const resident = this.residents.get(id);
     if (!resident) return;
@@ -372,7 +398,7 @@ export class NationalStreamingCoordinator {
     if (this.activePreparation?.key === key && this.activePreparation.generation === this.generation) return this.activePreparation.promise;
     if (!this.activePreparation && required.length === this.committedPins.size && required.every(tile => this.committedPins.has(tile.id)) && this.canAdvance(request)) return this.readiness(request);
     this.invalidatePending();
-    const union = new Set([...this.committedPins, ...required.map(tile => tile.id)]);
+    const union = new Set([...this.committedPins, ...this.occupiedPins, ...required.map(tile => tile.id)]);
     const unionCost = this.manifest.tiles.filter(tile => union.has(tile.id)).reduce((sum, tile) => sum + this.sourceCost(tile), 0);
     if (union.size > this.maximumResidentTiles || unionCost > this.sourceBudgetBytes) throw new Error('Requested and pinned national coverage exceed the configured budget');
     const generation = this.generation, controller = new AbortController();
@@ -451,7 +477,7 @@ export class NationalStreamingCoordinator {
     this.assertMutationAllowed('clear national collision resources');
     if (this.rebasing) throw new Error('Cannot clear during a national frame transaction');
     this.invalidatePending();
-    this.committedPins.clear(); this.requestedPins.clear();
+    this.committedPins.clear(); this.requestedPins.clear(); this.occupiedPins.clear();
     const errors: unknown[] = [];
     this.attemptRetainedCleanup(errors);
     for (const id of [...this.residents.keys()]) try { this.evict(id); } catch (error) { errors.push(error); }

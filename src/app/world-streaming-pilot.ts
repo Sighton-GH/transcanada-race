@@ -1,5 +1,5 @@
 import { NationalStreamingCoordinator } from '../world/national-streaming';
-import type { NationalDemand, NationalInstaller, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
+import type { NationalDemand, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
 import { parseNationalManifest } from '../world/national-data';
 import type { NationalTileData, NationalTileDescriptor, PilotSurfaceKind } from '../world/national-data';
 import { LocalFrame } from '../world/geodesy';
@@ -277,6 +277,7 @@ export class WorldStreamingPilot {
 
   prepareCoverage(demand: NationalDemand): Promise<NationalReadiness> { return this.coordinator.prepareCoverage(demand); }
   readiness(demand: NationalDemand): NationalReadiness { return this.coordinator.readiness(demand); }
+  setOccupiedCollisionSpans(spans: readonly NationalOccupiedSpan[]): void { this.coordinator.setOccupiedCollisionSpans(spans); }
 
   private releaseVisuals(): void {
     const errors: unknown[] = [];

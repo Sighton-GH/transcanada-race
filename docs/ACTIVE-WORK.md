@@ -74,10 +74,11 @@ fails at a verge near 10,986 m; review the shoulder and grade without
 increasing the cut limit. The next mapped bridge starts at 11,175.969 m.
 The [three-tile handoff test](../tools/geodata/README.md#test-loading-a-third-tile-while-driving)
 loads and releases real collision surfaces in Rapier within a two-tile
-budget. It does not change browser startup. Before enabling live eviction
-in the campaign, keep collision pinned for physical rivals and traffic
-until they demote safely, including airborne or damaged actors. Add
-reverse and save/reload coverage with the same rule.
+budget. The parked-rival case holds the old tile until the test removes
+the Rapier body. Before enabling live eviction in the campaign, calculate
+swept road intervals from live physics bodies and protect those intervals
+through the fixed step. Test promotion, airborne and damaged actors,
+reverse travel, and save/reload; the parked case does not cover these.
 
 The [10,240 m edge comparison](../tools/geodata/README.md#compare-the-preview-end-with-the-bridge-approach)
 finds a 0.123 m gap even after accounting for the legacy height datum.

@@ -1007,12 +1007,18 @@ The extra split uses an existing mesh vertex; it does not change the
 alignment, grade or cuts. To check determinism, repeat with a new
 `HANDOFF` directory and the same cache, then compare both output trees.
 
-The two tests should pass: the first crosses both seams after loading and
-releasing tiles with at most two installed at once. The second returns
-404 for tile 3 and stops before the uncovered road, with tile 2 still
-installed. This is a headless Rapier test with a render-resource stub,
-not browser acceptance. It does not stream during the campaign or add
-playable road to the default game.
+Three tests should pass:
+
+- `complete` crosses both seams with at most two tiles installed at once.
+- `missing-east` returns 404 for tile 3 and stops with tile 2 still installed.
+- `parked-rival` rejects the handoff while a Rapier body occupies tile 1.
+  After removing the body and releasing its collision pin, the test
+  crosses the second seam within the same two-tile budget.
+
+The last case supplies the occupied road interval explicitly. It does
+not yet measure moving actors' swept footprints or run during the
+campaign. These are headless tests with a render-resource stub, not
+browser acceptance.
 
 #### Compare the preview end with the bridge approach
 
