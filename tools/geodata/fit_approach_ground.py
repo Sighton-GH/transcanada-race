@@ -43,12 +43,14 @@ def height_weights(triangle, xy):
     return np.column_stack((1 - uv.sum(axis=1), uv))
 
 
-def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_support=False):
+def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_support=False, observe_native_face=None):
     """Lower only bounded approach conflicts; prove separation at all overlap vertices.
 
     Each surface supplies positions, triangles and one protection flag per face.
     The two height functions are affine on each overlap polygon, so checking
     its vertices also bounds every point between them.
+    The optional observer receives (surface index, face index, highest terrain
+    minus surface, highest surface minus terrain) for each covered face.
     """
     triangles = positions[indices]
     polys = [Polygon(t[:, (0, 2)]) for t in triangles]
@@ -66,6 +68,7 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
             area = Polygon(top[:, (0, 2)])
             require(area.is_valid and area.area > 0 and not area.exterior.is_ccw, "Folded or degenerate road or verge")
             covered_area = 0
+            above_surface = above_ground = -np.inf
             for j in tree.query(area, predicate="intersects"):
                 overlap = area.intersection(polys[j])
                 if overlap.is_empty:
@@ -77,10 +80,13 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
                 road_y = height_weights(top, xy) @ top[:, 1]
                 difference = gw @ triangles[j, :, 1] - road_y
                 delta = float(difference.max())
-                if audit_support:
+                if audit_support or observe_native_face is not None:
                     gap = -float(difference.min())
-                    if surface_index not in support or gap > support[surface_index]["gapMetres"]:
+                    if audit_support and (surface_index not in support or gap > support[surface_index]["gapMetres"]):
                         support[surface_index] = dict(gapMetres=gap, surfaceFaceIndex=face_index)
+                    if observe_native_face is not None:
+                        above_surface = max(above_surface, delta)
+                        above_ground = max(above_ground, gap)
                 comparisons.append((indices_j, gw, road_y, delta))
                 if preserve:
                     protected.update(indices_j)
@@ -90,6 +96,9 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
                     if depth > peak[0]:
                         peak = (depth, surface_index, face_index)
             require(abs(covered_area - area.area) <= max(1e-6, area.area * 1e-7), "Native terrain does not cover the full road and verge")
+            if observe_native_face is not None:
+                require(np.isfinite((above_surface, above_ground)).all(), "Missing native face heights")
+                observe_native_face(surface_index, face_index, above_surface, above_ground)
     require(comparisons, "No road and terrain overlaps to audit")
     require(not any(cuts[i] > 0 for i in protected), "An approach cut would alter native terrain beneath a protected structure")
     require(not any(cuts[i] > 0 for i in boundary), "An approach cut would alter the fixed terrain boundary")
