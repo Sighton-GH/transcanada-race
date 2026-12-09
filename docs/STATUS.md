@@ -213,6 +213,13 @@ stopped 79.5 m before the seam. It also kept collision under a parked
 rival until the rival's physics body was removed. This is an isolated
 headless test; the browser campaign does not use moving coverage.
 
+The [km 75 checkpoint fixture](../evidence/recovery-20261207/calgary-interval-checkpoint.json)
+joins road and terrain across two source packages. SwiftShader drove
+from a test save just before the boundary, autosaved at the original
+75 km marker, and restored both that checkpoint and a later manual
+save. The GTX 745 timed out before startup finished. Both refused to
+start without the east tile. The default route still ends at 7.914 km.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 rebuilds 336 m of exposed research road. The LiDAR-guided fit reduces
 the required cut from 1.570 m to 0.559 m, within the existing 1.5 m limit.

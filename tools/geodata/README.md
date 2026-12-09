@@ -1395,6 +1395,46 @@ cases are skipped unless `TCR_CALGARY_HANDOFF_FIXTURE` is also set.
 The standard game and browser verifier do not load this three-tile
 fixture.
 
+#### Test a checkpoint across a source tile boundary
+
+Use the same pinned `CALGARY_BUILD` and `ROAD_BATCH` as in the
+three-window test. Run from the repository root with the geodata
+Python environment, Node 24 and Playwright Chromium installed.
+Choose fresh output directories and an unused local port.
+
+```bash
+WEST="$ROAD_BATCH/window-0038"
+EAST="$ROAD_BATCH/window-0039"
+WEST_SHA=5d550d02cf56d2d95715c9fafc84bc255551c097e6471ec7582358fc8209d102
+EAST_SHA=d3666ccb5bfa7140d3799424db09648fcc2041ee54bcb761a1f2ffd9ff207325
+JOIN=artifacts/temp/calgary-checkpoint-join
+PILOT=artifacts/temp/calgary-checkpoint-pilot
+python3 tools/geodata/compile_calgary_exposed_fixture.py \
+  --build "$CALGARY_BUILD" --window "$WEST" --window-sha256 "$WEST_SHA" \
+  --adjacent-window "$EAST" "$EAST_SHA" --output "$JOIN"
+python3 tools/geodata/package_calgary_exposed_pilot.py \
+  --build "$CALGARY_BUILD" --candidate "$JOIN" \
+  --candidate-sha256 d17ad710e0b99f7e9db110c7bbde347e10a914e32fdd9acd6605a91d2ef5b5ba \
+  --before "$WEST" "$WEST_SHA" --after "$EAST" "$EAST_SHA" --output "$PILOT"
+TCR_PREVIEW_PORT=4401 bash tools/geodata/verify_cypress_preview.sh \
+  "$PILOT" --calgary-checkpoint
+```
+
+The package manifest lists two source tiles and `checkpointMetres:
+[75000]`. The game stores metres relative to the start of this excerpt.
+Its route package supplies the offset that puts the save marker at
+75 km from Horseshoe Bay, not 25 km from the excerpt start.
+The browser test starts from a save 22 m before the marker and uses
+keyboard input to cross it. It checks the actual autosave, writes a
+later manual save, and loads each position separately. The missing-tile
+test checks that startup refuses to offer a drive without the east tile.
+The command prints the directory containing the build and reports.
+
+For a GTX 745 run, use a working X display and repeat the last command
+with `TCR_CHROMIUM_GPU=1` and a different unused port. Run the browsers
+one at a time. This tests a fixed, two-tile excerpt, not live eviction
+or a continuous drive from Horseshoe Bay.
+
 #### Turn the batch findings into a repair queue
 
 Use the batch output directory and the checksum reported by the audit.

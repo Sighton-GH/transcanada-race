@@ -63,6 +63,29 @@ describe('campaign clock, checkpoints and completion', () => {
     drive(state, 1); expect(drainCheckpointEvents(state)).toHaveLength(0);
     expect(state.nextCheckpointM).toBe(50_000);
   });
+  it('labels an offset excerpt checkpoint by its canonical station without changing saved local progress', () => {
+    const offsetM = 73076.92307692308, seamM = 75000 - offsetM;
+    const world = { ...route, complete: false, lengthM: 3846.15384615384, availableLengthM: 3846.15384615384, canonicalChainageOffsetM: offsetM };
+    const state = createCampaign({ ...options, canonicalChainageOffsetM: offsetM });
+    expect(state.nextCheckpointM).toBe(seamM);
+    state.progressM = state.validatedProgressM = seamM - .3;
+    const near = state.rivals[0]!;
+    near.status = 'racing'; near.progressM = seamM + .05;
+    const nearWorld = { ...world, physicalRivalIds: new Set([near.id]) };
+    stepCampaign(state, 1 / 120, telemetry(seamM - .1, 30), nearWorld);
+    expect(state.checkpointEvents).toEqual([]);
+    expect(near.checkpointM).toBe(seamM);
+    expect(near.history.at(-1)).toMatchObject({ kind: 'checkpoint', detail: '75 km checkpoint.' });
+    stepCampaign(state, 1 / 120, telemetry(seamM + .1, 30), nearWorld);
+    expect(drainCheckpointEvents(state)).toEqual([{ id: 'km-75', kind: 'interval', progressM: seamM, elapsedS: 2 / 120 }]);
+    const restored = restoreCheckpoint(state, 1);
+    expect(restored.checkpointM).toBe(seamM);
+    expect(restored.nextCheckpointM).toBe(100000 - offsetM);
+    setPaused(restored, false);
+    stepCampaign(restored, 1 / 120, telemetry(seamM - .1, -30), nearWorld);
+    stepCampaign(restored, 1 / 120, telemetry(seamM + .1, 30), nearWorld);
+    expect(drainCheckpointEvents(restored)).toEqual([]);
+  });
   it('never overwrites a safe checkpoint when destroyed on the crossing tick', () => {
     const state = createCampaign(options); state.progressM = 24_999.9; state.validatedProgressM = 24_999.9;
     stepCampaign(state, 1 / 120, { ...telemetry(25_000.1, 30), damage: 1, collisionSeverity: 1 }, route);

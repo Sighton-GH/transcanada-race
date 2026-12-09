@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build and test an isolated Cypress fixture without editing public/ or dist/.
 set -euo pipefail
-if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east && "$2" != --bridge && "$2" != --approach && "$2" != --join && "$2" != --opening && "$2" != --opening-preview && "$2" != --second-bridge && "$2" != --second-bridge-east-cap && "$2" != --calgary-exposed ) ]]; then
-  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--second-bridge|--second-bridge-east-cap|--calgary-exposed]\n' "$0" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east && "$2" != --bridge && "$2" != --approach && "$2" != --join && "$2" != --opening && "$2" != --opening-preview && "$2" != --second-bridge && "$2" != --second-bridge-east-cap && "$2" != --calgary-exposed && "$2" != --calgary-checkpoint ) ]]; then
+  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--second-bridge|--second-bridge-east-cap|--calgary-exposed|--calgary-checkpoint]\n' "$0" >&2
   exit 2
 fi
 kind=1
@@ -18,6 +18,7 @@ case ${2:-} in
   --second-bridge) kind=second-bridge; folder=fixture-second-bridge ;;
   --second-bridge-east-cap) kind=second-bridge-east-cap; folder=fixture-second-bridge-east-cap ;;
   --calgary-exposed) kind=calgary-exposed; folder=fixture-calgary-exposed ;;
+  --calgary-checkpoint) kind=calgary-checkpoint; folder=fixture-calgary-exposed ;;
 esac
 fixture=$(realpath -e -- "$1/$folder/world")
 if [[ ! -f "$fixture/route-manifest.json" || ! -f "$fixture/stream-pilot/manifest.json" ]]; then
@@ -54,7 +55,7 @@ if [[ "${TCR_CYPRESS_BUILD_ONLY:-0}" == 1 ]]; then
 fi
 flock -E 75 -w "${TCR_BROWSER_LOCK_WAIT_S:-120}" /tmp/blastline-browser.lock \
   node node_modules/@playwright/test/cli.js test --reporter=list,json --project=chromium \
-  --output="$run/browser" --grep 'reconstructed Cypress seam|missing adjacent source tile|Horseshoe Bay opening|Calgary exposed pilot' \
+  --output="$run/browser" --grep 'reconstructed Cypress seam|missing adjacent source tile|Horseshoe Bay opening|Calgary exposed pilot|Calgary checkpoint' \
   tests/browser/cypress-reconstruction.spec.ts tests/browser/cypress-opening-boundaries.spec.ts \
-  tests/browser/cypress-opening-continuous.spec.ts tests/browser/cypress-opening-preview.spec.ts tests/browser/calgary-exposed.spec.ts \
+  tests/browser/cypress-opening-continuous.spec.ts tests/browser/cypress-opening-preview.spec.ts tests/browser/calgary-exposed.spec.ts tests/browser/calgary-checkpoint.spec.ts \
   tests/browser/world-streaming-pilot.spec.ts 2>&1 | tee "$run/browser.log"

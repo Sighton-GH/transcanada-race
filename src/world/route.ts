@@ -18,6 +18,8 @@ export interface RoutePackage {
   sourceIds: string[];
   origin: Geodetic;
   points: RouteCoordinate[];
+  /** For development excerpts, the canonical station at local route zero. */
+  nationalChainageOffsetMetres?: number;
   /** Source station where the strip begins preserving every route vertex. */
   meshVertexJoinsFromM?: number;
   /** Actual source approach behind the start grid; never contributes race distance. */
@@ -53,6 +55,12 @@ export function validateWorldManifest(m: WorldManifest): void {
 export function validateRoute(data: RoutePackage): void {
   if (data.schemaVersion !== 1 || !Array.isArray(data.points) || data.points.length < 2) throw new Error('Unsupported or empty route');
   assertGeodetic(data.origin);
+  const offsetM = data.nationalChainageOffsetMetres;
+  if (offsetM !== undefined && (!Number.isFinite(offsetM) || offsetM < 0 ||
+      offsetM > Number.MAX_SAFE_INTEGER - 25_000 - data.points.at(-1)!.chainage ||
+      data.points[0]!.chainage !== 0 || (data.fullRouteComplete && offsetM !== 0))) {
+    throw new Error('Invalid national chainage offset');
+  }
   let previous: RouteCoordinate | undefined;
   for (const p of data.points) {
     assertGeodetic(p);

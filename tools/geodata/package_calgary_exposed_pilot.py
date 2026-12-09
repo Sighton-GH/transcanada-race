@@ -56,6 +56,23 @@ def read_candidate_tile(folder, ref, bounds, route_hash, origin, count):
     return result
 
 
+def pilot_source_span(national, start, end):
+    refs = [ref for ref in national["tiles"] if ref["startChainage"] < end and start < ref["endChainage"]]
+    require(refs and refs[0]["startChainage"] <= start and end <= refs[-1]["endChainage"],
+            "The source tiles do not cover the pilot interval")
+    samples, sections = [], []
+    previous_end = refs[0]["startChainage"]
+    for ref in refs:
+        require(previous_end == ref["startChainage"], "The pilot source tiles are not contiguous")
+        tile = checked_tile(ref)
+        if samples:
+            require(samples[-1] == tile["samples"][0], "The pilot source tiles disagree at their boundary")
+        samples.extend(tile["samples"][1:] if samples else tile["samples"])
+        sections.extend(tile["sourceSections"])
+        previous_end = ref["endChainage"]
+    return refs, {"samples": samples, "sourceSections": sections}
+
+
 def package_pilot(build, candidate, candidate_hash, before, after, output, *, third=None):
     build, candidate, output = map(require_offline, (build, candidate, output))
     specs = (before, after) if third is None else (before, after, third)
@@ -99,10 +116,10 @@ def package_pilot(build, candidate, candidate_hash, before, after, output, *, th
             and release["productionReady"] is False and release["checkpointSpacingMetres"] == 25000
             and grade["candidateContentSha256"] == release["candidateContentSha256"] == national["candidateContentSha256"] == route_hash
             and end <= release["highwayEndChainageMetres"], "Source manifests do not bind this highway candidate")
-    sources = [ref for ref in national["tiles"] if ref["startChainage"] <= start and end <= ref["endChainage"]]
-    require(len(sources) == 1, "The pilot must fit in one source tile; it cannot cross a 25 km checkpoint")
-    source_desc, = sources
-    source = checked_tile(source_desc)
+    source_refs, source = pilot_source_span(national, start, end)
+    source_span = ([dict(id=ref["id"], startChainageMetres=ref["startChainage"],
+                         endChainageMetres=ref["endChainage"], contentSha256=ref["contentSha256"])
+                    for ref in source_refs] if len(source_refs) > 1 else None)
     rows, sections, _ = profile_rows(grade_dir, grade, max(0, start - 3 * SPACING_M),
                                      min(grade["sourceLengthMetres"], end + 3 * SPACING_M))
 
@@ -163,6 +180,8 @@ def package_pilot(build, candidate, candidate_hash, before, after, output, *, th
     route = dict(schemaVersion=1, id=name, title=title, origin=origin, fullRouteComplete=False,
                  elevationStatus="Estimated road profile, not surveyed", meshVertexJoinsFromM=0,
                  sourceIds=list(dict.fromkeys(p["sourceId"] for p in route_points)), points=route_points)
+    if source_span is not None:
+        route["nationalChainageOffsetMetres"] = start
     terrain = dict(schemaVersion=1, id=name, sourceId="nrcan-mrdem-30-dtm", origin=origin,
                    rows=grid.shape[0], columns=grid.shape[1], positions=grid.ravel().tolist(),
                    heightDatum="WGS84 ellipsoidal in local east/up/north metres", nativeResolutionMetres=CELL,
@@ -189,17 +208,19 @@ def package_pilot(build, candidate, candidate_hash, before, after, output, *, th
         atomic_write(world / "route-manifest.json", encode(manifest))
         road_reference = {**route, "points": [{**p, "height": r["height"]}
                                              for p, r in zip(route_points, reference, strict=True)]}
-        write_pilot_artifacts(national, source_desc, source, pilot, None, sha(Path(__file__).read_bytes()),
+        write_pilot_artifacts(national, source_refs[0], source, pilot, None, sha(Path(__file__).read_bytes()),
                               manifest, road_reference, route_path, terrain_path, candidate_hash, seam_m=local_seam,
                               chainage_offset=start, mesh_arrays=mesh_tiles, ellipsoidal_road=True,
                               estimates=limits, height_datum="WGS84 ellipsoidal; estimated Calgary road profile",
-                              additional_seams=tuple(s - start for s in extra))
+                              additional_seams=tuple(s - start for s in extra), source_span=source_span)
+        source_binding = (dict(sourceTileContentSha256=source_refs[0]["contentSha256"])
+                          if source_span is None else dict(sourceTiles=source_span))
         result = {**FLAGS, "kind": "offline-calgary-exposed-development-pilot",
                   "candidateManifestSha256": candidate_hash, "canonicalRouteSha256": route_hash,
                   "canonicalIntervalMetres": [start, end], "canonicalSeamMetres": seam, "checkpointMetres": checkpoints,
                   "routeManifestSha256": sha((world / "route-manifest.json").read_bytes()),
                   "pilotManifestSha256": sha((pilot / "manifest.json").read_bytes()),
-                  "sourceTileContentSha256": source_desc["contentSha256"], "maximumProfileCentreGapMetres": max_gap,
+                  **source_binding, "maximumProfileCentreGapMetres": max_gap,
                   "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0}
         if extra:
             result["additionalCanonicalSeamsMetres"] = extra

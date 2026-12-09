@@ -36,6 +36,16 @@ describe('G02/G03 geodesy and source route', () => {
     const c=fixture();c.points[1]!.lat=NaN;expect(()=>validateRoute(c)).toThrow(/coordinate/);
     const d=fixture();d.points[1]!.sourceId='';expect(()=>validateRoute(d)).toThrow(/sample/);
   });
+  it('accepts a national offset only on a locally zero-based development excerpt', () => {
+    const data = { ...fixture(), nationalChainageOffsetMetres: 73076.92307692308 };
+    const route = new WorldRoute(data);
+    expect(route.sample(0).chainage).toBe(0);
+    expect(route.length).toBe(data.points[1]!.chainage);
+    expect(() => new WorldRoute({ ...data, fullRouteComplete: true })).toThrow(/offset/);
+    for (const nationalChainageOffsetMetres of [-1, Infinity, Number.MAX_SAFE_INTEGER]) {
+      expect(() => new WorldRoute({ ...data, nationalChainageOffsetMetres })).toThrow(/offset/);
+    }
+  });
   it('projects to adjacent canonical progress and gives signed lateral offset', () => {
     const route=new WorldRoute(fixture());const s=route.sample(route.length/2);
     expect(route.project(s.x,s.z).chainage).toBeCloseTo(route.length/2,5);

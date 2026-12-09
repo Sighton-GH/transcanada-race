@@ -12,6 +12,7 @@ export { CHAPTERS } from './story';
 export { PURSUIT_PRESETS } from '../ai/pursuit';
 
 const CALGARY_BOARDING_SETTLE_S = .5;
+const INTERVAL_CHECKPOINT_M = 25_000;
 // A reload or restored checkpoint must qualify again from live physics.
 const calgarySettledS = new WeakMap<CampaignState, number>();
 
@@ -26,7 +27,7 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     schemaVersion: 1, runId: `run-${seed.toString(16)}-${startUtcMs}-${options.carId}`,
     carId: options.carId, mode, seed, season, startUtcMs, elapsedS: 0, worldUtcMs: startUtcMs,
     paused: false, status: 'racing', progressM: 0, validatedProgressM: 0,
-    checkpointM: 0, nextCheckpointM: 25_000, checkpointEvents: [],
+    checkpointM: 0, nextCheckpointM: INTERVAL_CHECKPOINT_M - ((options.canonicalChainageOffsetM ?? 0) % INTERVAL_CHECKPOINT_M), checkpointEvents: [],
     rivals: mode === 'campaign' ? createRivals(options.vehicleIds ?? [options.carId]) : [],
     traffic: createTraffic(seed), pursuit: createPursuit(options.difficulty ?? 'balanced'), weather: createWeather(seed, season, options.initialWeather),
     director: createDirector(seed), story: createStory(mode === 'campaign'),
@@ -97,8 +98,9 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
     return;
   }
   while (state.validatedProgressM >= state.nextCheckpointM) {
-    addCheckpoint(state, state.nextCheckpointM, 'interval', `km-${state.nextCheckpointM / 1000}`);
-    state.nextCheckpointM += 25_000;
+    const canonicalM = Math.round(state.nextCheckpointM + (route.canonicalChainageOffsetM ?? 0));
+    addCheckpoint(state, state.nextCheckpointM, 'interval', `km-${canonicalM / 1000}`);
+    state.nextCheckpointM += INTERVAL_CHECKPOINT_M;
   }
   for (const marker of route.chapters ?? []) {
     if (state.validatedProgressM >= marker.startM && enterChapter(state.story, marker.id)) addCheckpoint(state, marker.startM, 'chapter', `chapter-${marker.id}`);

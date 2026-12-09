@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G02", "G03", "G06", "G12", "G19", "G22", "G24"],
+  "scope": "Two fixed development tiles on the Calgary alignment. A seeded free drive starts 22 m before the canonical 75 km interval marker. No connection to Horseshoe Bay and no live handoff.",
+  "sourceBaseSha": "645988aa1a91563b808b425f4cc70f16865031fa",
+  "canonicalIntervalMetres": [73076.92307692308, 76923.07692307692],
+  "canonicalCheckpointMetres": 75000,
+  "join": {
+    "sha256": "d17ad710e0b99f7e9db110c7bbde347e10a914e32fdd9acd6605a91d2ef5b5ba",
+    "sourceRoadWindowSha256": [
+      "5d550d02cf56d2d95715c9fafc84bc255551c097e6471ec7582358fc8209d102",
+      "d3666ccb5bfa7140d3799424db09648fcc2041ee54bcb761a1f2ffd9ff207325"
+    ],
+    "sharedTerrainEdges": 41,
+    "maximumCutMetres": 1.018889740969601,
+    "largestSurfaceGapAboveNativeGroundMetres": 0.6171557056087533
+  },
+  "package": {
+    "manifestSha256": "2e5d2bb8b23a663bc3b1ed858d41d1e8141b4b778a4c050768c7033ad9c287ae",
+    "routeSha256": "6180b6c6ef850d9c08fdc96388e09fa0a80697e5c399204fc11f5d4bfad1bb3a",
+    "pilotManifestSha256": "0659b810c3292cb251bc284de18f32cae390925f8e2e717b0fb3f9b0cae0d250",
+    "sourceTiles": [
+      {"id": "canada-0002", "contentSha256": "c2e1709754c7ccdce907915529fe74184b53e16b5f96f158fa20d11a5e4def77"},
+      {"id": "canada-0003", "contentSha256": "12e33af10473d219a0b7381522ac6614d37c972900ac907dda4704ea56497697"}
+    ],
+    "repeatByteIdentical": true,
+    "km100OneSourcePackageByteIdentical": true,
+    "localArtifacts": "artifacts/temp/recovery/calgary-checkpoint.wohQeUDn"
+  },
+  "browser": {
+    "command": "TCR_PREVIEW_PORT=4401 TCR_BROWSER_LOCK_WAIT_S=480 bash tools/geodata/verify_cypress_preview.sh artifacts/temp/recovery/calgary-checkpoint.wohQeUDn/verified-first --calgary-checkpoint",
+    "dirtyBuild": true,
+    "buildHash": "bd1810d79de73991dc3b742c998ab01cbf1f11abf18a2e4084f34a4314767a1e",
+    "buildManifestSha256": "bf513ecd5631e7d62354627608f4623f9a7e57311d0b1a1fabfa58a1c782311f",
+    "chromium": "143.0.7499.4",
+    "settings": "Minimum, WebGL 2, 1440x900",
+    "swiftShader": {
+      "checkpointDriveAndRecovery": "PASS",
+      "missingTileRefusal": "PASS",
+      "nearSeamSamples": 10,
+      "minimumWheelsInThoseSamples": 4,
+      "stalls": 0,
+      "impacts": 0,
+      "autosaveLocalMetres": 1923.1021178977949,
+      "manualSaveLocalMetres": 1944.4715879372802,
+      "manualReloadDriftMetres": 0.000057365313602297136,
+      "checkpointRestoreDriftMetres": 0,
+      "retriesAfterRestore": 1,
+      "report": "artifacts/temp/cypress-browser.Lp5owIoJ/browser-report.json",
+      "reportSha256": "5a8b22c575d6bb5a823b542350f4f6b721f3109718691ff9254390769d139c15",
+      "screenshot": "artifacts/temp/cypress-browser.Lp5owIoJ/browser/calgary-checkpoint-G03-G06-cf29b-75-crossing-and-restores-it-chromium/calgary-checkpoint-road.jpg"
+    },
+    "gtx745": {
+      "checkpointDriveAndRecovery": "FAIL",
+      "missingTileRefusal": "PASS",
+      "failure": "The test timed out after 30 s while waiting for diagnostics from completed startup. The readiness trace reported pending shader effects and no pending data. No cause is established and the car did not move.",
+      "report": "artifacts/temp/recovery/calgary-checkpoint-gates.E49D84fC/gtx-report.json",
+      "reportSha256": "d9b52849cd9a771d3e80f180d55997393898f61420c5002284931e5cd5fb1307",
+      "traceSha256": "94aab15885ec00925a52d37d99d0ffacc9100c4e1db6c873760aff4999962185"
+    },
+    "visualReview": "The SwiftShader chase capture shows joined pavement and markings, repetitive conifers, and the development HUD still naming Horseshoe Bay. No location-label, regional art, or production acceptance."
+  },
+  "staticChecks": {
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "focusedVitestPassed": 44,
+    "geodataTestsPassed": 163,
+    "staticBudget": "PASS",
+    "defaultBuild": {
+      "node": "24.22.3",
+      "command": "npm run verify",
+      "status": "PASS",
+      "vitestPassed": 686,
+      "vitestSkipped": 22,
+      "buildHash": "d8c787dbb821d9787db144566d33643fb4bd931363e4153786b28087d6b6a805",
+      "worldFilesByteIdenticalToPublic": true,
+      "browserTestsPassedPerRenderer": 4,
+      "browserFixtureSkipsPerRenderer": 11,
+      "swiftReportSha256": "aeda4a57c93f71023e6ac63590333bfde657855362e04575ccbde9c53d701bbf",
+      "gtxReportSha256": "e03f5225ea7ba2c69d7fc7b43552deab4836cc8fb147307765cc55e82b4bd62b",
+      "verifyLogSha256": "70f186aeb4936cafcee6e6dcc7d2403e45f429bbd38f09641ffe5a0b4d53ef37",
+      "releaseCheck": "FAIL",
+      "openRequirements": 76,
+      "openCriteria": 448,
+      "localArtifacts": "artifacts/temp/recovery/calgary-checkpoint-default.3hKBYoni"
+    }
+  },
+  "limitations": "Checkpoint restore was requested through the UI; a destruction event was not tested. This excerpt does not verify other checkpoints, target-side loading on distant restores, 16-racer live handoff, the depicted scenery, or full-route support.",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

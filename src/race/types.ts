@@ -70,6 +70,8 @@ export interface RouteMetadata {
   calgaryBoardingBay?: CalgaryBoardingBay;
   chapters?: ReadonlyArray<{ id: string; startM: number }>;
   region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number; servicePointsM?: readonly number[];
+  /** Canonical station at local route zero. Saved progress still uses local metres. */
+  canonicalChainageOffsetM?: number;
   /** True only when ALL intervening route packages and collision surfaces are validated. */
   progressIsContinuous?: boolean;
   /** Near rivals already advanced by Rapier this tick; never integrate them twice. */
@@ -90,4 +92,6 @@ export interface CampaignOptions {
   carId: string; seed?: number; season?: Season; difficulty?: PursuitDifficulty;
   startUtcMs?: number; mode?: 'campaign' | 'free-drive'; vehicleIds?: readonly string[];
   initialWeather?: WeatherKind;
+  /** Canonical station at local route zero. Saved progress still uses local metres. */
+  canonicalChainageOffsetM?: number;
 }

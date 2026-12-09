@@ -95,6 +95,7 @@ async function fetchPilotManifest(signal: AbortSignal): Promise<unknown> {
 function validatePilotManifest(value: unknown, route: WorldRoute, routeHash: string, terrainHash: string, coverageMode: PilotCoverageMode): void {
   const manifest = record(value, 'streaming pilot manifest');
   if (manifest.kind !== 'development-national-world-manifest' || manifest.pilotMeshSchema !== 2 || manifest.canonicalLengthMetres !== route.length || manifest.pilotRouteSha256 !== routeHash || manifest.pilotTerrainSha256 !== terrainHash) throw new Error('Streaming pilot manifest does not match this development route and terrain');
+  if (route.data.nationalChainageOffsetMetres !== undefined && route.data.nationalChainageOffsetMetres !== manifest.nationalChainageOffsetMetres) throw new Error('Streaming pilot manifest does not match this national chainage offset');
   const tileCount = coverageMode === 'handoff' ? 3 : 2;
   if (!Array.isArray(manifest.tiles) || manifest.tiles.length !== tileCount) throw new Error(`Streaming pilot requires ${tileCount} tile descriptors in ${coverageMode} mode`);
   for (const input of manifest.tiles) {

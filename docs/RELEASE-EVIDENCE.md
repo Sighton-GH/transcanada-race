@@ -110,6 +110,17 @@ in the test: two seam crossings, a missing third tile, and collision
 retention for a parked rival. The first failed test run is retained.
 No browser, checkpoint recovery, or complete-route test ran.
 
+The [km 75 checkpoint fixture](../evidence/recovery-20261207/calgary-interval-checkpoint.json)
+rebuild matches byte for byte, and the older km 100 package is
+unchanged. The SwiftShader drive sampled four grounded wheels across
+the seam and loaded two distinct saves: the autosave at the checkpoint
+and the later manual save. The GTX 745 timed out before driving.
+Both renderers rejected a missing east tile. These are fixed-coverage
+tests on a development build, not continuous campaign acceptance.
+The default build passed `npm run verify` (686 tests passed) and all
+four applicable Chromium cases on each renderer. Its world files match
+`public/world` byte for byte. The release gate still fails.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 passed 141 geodata tests and reproduced the fitted mesh and audit
 byte for byte. The bounded cut check passes, but the audit also records

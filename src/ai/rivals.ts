@@ -95,9 +95,11 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
     if (rival.energy <= 0 && Math.abs(rival.speedMps) < .2 && rival.status !== 'servicing') {
       rival.status = 'failed'; addRivalHistory(rival, 'retired', 'Energy depleted; recorded as a retirement.');
     }
-    const checkpoint = Math.floor(rival.progressM / 25_000) * 25_000;
+    const offsetM = route.canonicalChainageOffsetM ?? 0;
+    const canonicalCheckpointM = Math.floor((rival.progressM + offsetM) / 25_000) * 25_000;
+    const checkpoint = canonicalCheckpointM - offsetM;
     if (checkpoint > rival.checkpointM) {
-      rival.checkpointM = checkpoint; addRivalHistory(rival, 'checkpoint', `${checkpoint / 1000} km checkpoint.`);
+      rival.checkpointM = checkpoint; addRivalHistory(rival, 'checkpoint', `${canonicalCheckpointM / 1000} km checkpoint.`);
     }
     if (end - rival.progressM < .1 && route.complete && end === route.lengthM) {
       rival.status = 'finished'; rival.finishTimeS = elapsedS;

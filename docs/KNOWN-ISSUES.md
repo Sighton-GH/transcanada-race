@@ -100,6 +100,11 @@ proves bounded collision switching on km 482.692 to 488.462 in a
 headless drive. It does not verify live browser streaming or support
 for a road estimated up to 1.474 m above native ground.
 
+The [km 75 fixture](../evidence/recovery-20261207/calgary-interval-checkpoint.json)
+tests one interval checkpoint and its restore on SwiftShader with
+both tiles resident. The GTX 745 stalled in startup, and the other
+42 scheduled checkpoints still lack browser recovery evidence.
+
 The owner's first-release scope ends at Calgary airport with fictional
 boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)
 has no verified new road surfaces or playable distance. The longer Ottawa-v2

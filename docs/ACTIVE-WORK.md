@@ -20,6 +20,10 @@
    enabling it, gate forward and reverse travel, protect collision for
    nearby physical actors, and check start and restore at the stored
    position. Keep all canonical stations and checkpoints fixed.
+   Use the [km 75 checkpoint fixture](../tools/geodata/README.md#test-a-checkpoint-across-a-source-tile-boundary)
+   as the fixed-coverage restore baseline. SwiftShader passed the
+   keyboard crossing, autosave, manual reload and checkpoint restore;
+   the GTX 745 did not finish startup.
 
 The owner approved using documented geographic approximations to move the
 first release forward; see [decisions](DECISIONS.md). Keep original highway

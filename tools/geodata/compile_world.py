@@ -410,7 +410,7 @@ def write_pilot_artifacts(manifest, source_desc, source, folder, cache, compiler
                           world, route, route_file, terrain_file, road_observation_sha256, *,
                           seam_m=PILOT_SEAM_M, chainage_offset=0, estimates=None,
                           height_datum="HRDEM road reconstruction with estimated geoid conversion; not a survey",
-                          mesh_arrays=None, ellipsoidal_road=False, additional_seams=()):
+                          mesh_arrays=None, ellipsoidal_road=False, additional_seams=(), source_span=None):
     length = route["points"][-1]["chainage"]
     require(length == world["totalLength"] and world["route"]["startChainage"] == 0, "Invalid pilot route span")
     seams = (seam_m, *additional_seams)
@@ -459,10 +459,11 @@ def write_pilot_artifacts(manifest, source_desc, source, folder, cache, compiler
                                 sourceSectionCount=len(sections), productionReady=False, collisionReady=False,
                                 path=f"world/stream-pilot/{path}", sha256=digest, bytes=len(zipped),
                                 contentSha256=sha(raw), contentBytes=len(raw), encoding="gzip"))
+    source_binding = (dict(pilotOttawaSourceTileSha256=source_desc["contentSha256"])
+                      if source_span is None else dict(pilotOttawaSourceTiles=source_span))
     pilot_manifest = dict(common, kind="development-national-world-manifest", publicRuntimeManifest=False,
                           canonicalLengthMetres=length, pilotRouteSha256=world["route"]["sha256"],
-                          pilotTerrainSha256=world["terrain"]["sha256"], tileCount=len(descriptors),
-                          pilotOttawaSourceTileSha256=source_desc["contentSha256"],
+                          pilotTerrainSha256=world["terrain"]["sha256"], tileCount=len(descriptors), **source_binding,
                           pilotRoadObservationsSha256=road_observation_sha256,
                           totalPackageBytes=sum(d["bytes"] for d in descriptors), tiles=descriptors,
                           generatedMeshMetres=length, collisionVerifiedMetres=0, continuouslyPlayableMetres=0,
