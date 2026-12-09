@@ -1319,10 +1319,33 @@ needs 0.559 m. The fitted verge still lies up to 4.016 m above native
 bare earth. A cut pass is not a check of embankment support or
 collision. This command emits no game assets.
 
-For the mapped bridge at km 11.176–11.239, sample `--interval 10940
-11300` into a separate directory. The existing `--lidar-bridge-window`
-fit rejects that observation at 11,178 m. Do not use the exposed-road
-option across the deck or relax the deck comparison to force a fit.
+#### Compare the second deck with the 1 m surface raster
+
+Use the same Calgary build, cached cloud and output root. The default
+bridge fit compares LiDAR with the smoothed Calgary grade; it rejects a
+1.142 m mismatch near 11,178 m. For the mapped bridge at km
+11.176–11.239, use the preserved CanElevation 1 m digital surface model
+(DSM) samples as the reference instead. The compiler checks the same
+0.5 m agreement limit for every deck bin.
+
+```bash
+python3 tools/geodata/sample_lidar_road_window.py \
+  --interval 10940 11300 --half-width 18 \
+  --cloud 159712 558450acb04131f5a5d6c020e81bc66f8cffec09757c7ef15010e6b063e8d84e "$CLOUD" \
+  --output "$OUT/deck-returns"
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$CALGARY" --cache "$OUT/cache" --window 10940 11168 11300 \
+  --lidar-bridge-window "$OUT/deck-returns" 298fc806e0ddab968209f4d3e5aaa29e811f5b0b6ad77a6b501a39c37c108fa3 \
+  --hrdem-bridge-deck --output "$OUT/deck"
+```
+
+Check `lidarBridgeGrade.independentDeckReference` in the resulting
+`manifest.json`. The reported maximum difference on this deck is
+0.045 m. This compares two elevation products; it is not a survey
+accuracy claim. The DSM shows the upper visible surface. It does not
+identify bridge width, the underside or abutments, and cannot fill a
+covered road. Review `terrainComparison` and test the complete
+geometry and collision before making a runtime package.
 
 ### Verify and package the source data
 

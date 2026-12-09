@@ -34,6 +34,51 @@ class LidarBridgeProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'lacks an independent baseline deck profile'):
             fit_bridge_profile(self.rows, self.sections, (0, 160), self.returns)
 
+    def hrdem_observations(self):
+        self.sections[1]["structureId"] = "mapped-deck"
+        samples = [["obs", s, offset, -123., 49., 51., 100. - .02 * s]
+                   for s in range(60, 101, 4) for offset in (-1, 0, 1)]
+        return {"structures": [dict(id="obs", sourceIds=["deck"], structureId="mapped-deck", structure="Bridge",
+                                    startChainage=60, endChainage=100, requestStart=0, requestEnd=len(samples))],
+                "observations": samples}
+
+    def test_uses_dense_independent_dsm_to_resolve_a_biased_baseline(self):
+        observations = self.hrdem_observations()
+        self.rows[8][4] -= 1.
+        self.rows[8][5] -= 1.
+        with self.assertRaisesRegex(ValueError, 'differs from the independent deck candidate'):
+            fit_bridge_profile(self.rows, self.sections, (0, 160), self.returns)
+        result, report = fit_bridge_profile(self.rows, self.sections, (0, 160), self.returns,
+                                            hrdem_observations=observations)
+        self.assertAlmostEqual(result[8][4], 100. - .02 * 64)
+        self.assertAlmostEqual(result[8][4] - result[8][5], 20.)
+        self.assertLess(report["independentDeckReference"]["maximumDifferenceMetres"], .01)
+        self.assertFalse(report["roadSurfaceVerified"])
+
+    def test_rejects_wrong_span_missing_dsm_and_disagreement(self):
+        obs = self.hrdem_observations()
+        obs["structures"][0]["structureId"] = "different-deck"
+        with self.assertRaisesRegex(ValueError, "does not match the mapped deck"):
+            fit_bridge_profile(self.rows, self.sections, (0, 160), self.returns, hrdem_observations=obs)
+        obs = self.hrdem_observations()
+        obs["observations"][4][6] = None
+        with self.assertRaisesRegex(ValueError, "missing or unordered"):
+            fit_bridge_profile(self.rows, self.sections, (0, 160), self.returns, hrdem_observations=obs)
+        obs = self.hrdem_observations()
+        obs["observations"][4], obs["observations"][7] = obs["observations"][7], obs["observations"][4]
+        with self.assertRaisesRegex(ValueError, "missing or unordered"):
+            fit_bridge_profile(self.rows, self.sections, (0, 160), self.returns, hrdem_observations=obs)
+        obs = self.hrdem_observations()
+        obs["observations"] = obs["observations"][:-3]
+        obs["structures"][0]["requestEnd"] -= 3
+        with self.assertRaisesRegex(ValueError, "missing or unordered"):
+            fit_bridge_profile(self.rows, self.sections, (0, 160), self.returns, hrdem_observations=obs)
+        obs = self.hrdem_observations()
+        for row in obs["observations"]:
+            row[6] += 1
+        with self.assertRaisesRegex(ValueError, 'differs from the independent deck candidate'):
+            fit_bridge_profile(self.rows, self.sections, (0, 160), self.returns, hrdem_observations=obs)
+
     def test_rejects_a_mixed_deck_layer_and_a_covered_road(self):
         altered = self.returns.copy()
         deck = (60 <= altered[:, 0]) & (altered[:, 0] < 100)

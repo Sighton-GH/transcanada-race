@@ -12,7 +12,7 @@ from audit_first_release import read_checked, release_crossings
 from compile_calgary_grade import SAMPLE_FIELDS, SPACING_M as GRADE_SPACING_M
 from compile_terrain import CELL
 from lidar_approach_profile import fit_exposed_approach_profile
-from lidar_bridge_profile import fit_bridge_profile, read_bridge_window
+from lidar_bridge_profile import fit_bridge_profile, read_bridge_window, read_hrdem_deck_observations
 from compile_world import atomic_write, cached, pack
 from package_refined_overlays import ROOT, encode, finite, require, sha
 from sample_copc_road_window import require_offline
@@ -112,7 +112,8 @@ def ground_patches(folder, manifest, plan, points):
     return meshes, used
 
 
-def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_window=None, lidar_approach_window=None):
+def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_window=None, lidar_approach_window=None,
+                   hrdem_bridge_deck=False):
     build, output, cache = map(require_offline, (build, output, cache))
     require(all(map(finite, (start, seam, end))) and 0 <= start < seam < end <= start + MAX_WINDOW_M,
             "Provide ordered start, seam and end chainages in a window of at most 2000 m")
@@ -142,6 +143,7 @@ def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_windo
     support_start, support_end = start, end
     fit_input, fit_report = None, None
     require(lidar_bridge_window is None or lidar_approach_window is None, "Choose only one LiDAR fit type")
+    require(not hrdem_bridge_deck or lidar_bridge_window is not None, "An HRDEM deck reference needs a LiDAR bridge window")
     source_window = lidar_approach_window if lidar_approach_window is not None else lidar_bridge_window
     if source_window is not None:
         directory, digest = source_window
@@ -154,6 +156,9 @@ def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_windo
         else:
             require(start < fit_end and fit_start < end, 'LiDAR bridge window does not overlap the requested road mesh')
             require(not crossing_rows, 'LiDAR bridge fit cannot fill a separate unresolved crossing')
+            if hrdem_bridge_deck:
+                require(fit_start <= start < end <= fit_end and scan["status"] == "offline-structure-contacts",
+                        "An HRDEM deck fit needs a scanned interval covering the mesh")
         support_start, support_end = min(start, fit_start), max(end, fit_end)
     padding = 3 * GRADE_SPACING_M
     rows, support_sections, profile_inputs = profile_rows(grade_dir, grade, max(0, support_start - padding),
@@ -166,7 +171,11 @@ def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_windo
                             for w in grade["gradeChangesForReview"]), "Exposed LiDAR fit intersects a flagged grade window")
             rows, fit = fit_exposed_approach_profile(rows, support_sections, fit_interval, returns)
         else:
-            rows, fit = fit_bridge_profile(rows, support_sections, fit_interval, returns)
+            hrdem = read_hrdem_deck_observations(grade["candidateContentSha256"]) if hrdem_bridge_deck else None
+            rows, fit = fit_bridge_profile(rows, support_sections, fit_interval, returns, hrdem_observations=hrdem)
+            if hrdem_bridge_deck:
+                deck_start, deck_end = fit["mappedBridgeMetres"]
+                require(start < deck_start < deck_end < end, "The mesh must cover the whole 1 m referenced deck")
         fit_report = {**fit_ref, **fit}
     sections = [p for p in support_sections if p["startChainage"] < end and start < p["endChainage"]]
     points = road_support(rows, support_sections, start, end)
@@ -245,7 +254,12 @@ if __name__ == "__main__":
                        help="Opt-in pinned LidarBC returns for one exposed bridge and approaches")
     lidar.add_argument("--lidar-approach-window", nargs=2, metavar=("DIR", "MANIFEST_SHA256"),
                        help="Opt-in pinned LidarBC ground returns for an exposed road without structures")
+    parser.add_argument("--hrdem-bridge-deck", action="store_true",
+                        help="Compare the LiDAR deck with pinned Ottawa-v2 CanElevation 1 m surface observations")
     args = parser.parse_args()
+    if args.hrdem_bridge_deck and args.lidar_bridge_window is None:
+        parser.error("--hrdem-bridge-deck requires --lidar-bridge-window")
     print(json.dumps(compile_window(args.calgary_build, args.output, args.cache, *args.window,
                                     lidar_bridge_window=args.lidar_bridge_window,
-                                    lidar_approach_window=args.lidar_approach_window)))
+                                    lidar_approach_window=args.lidar_approach_window,
+                                    hrdem_bridge_deck=args.hrdem_bridge_deck)))
