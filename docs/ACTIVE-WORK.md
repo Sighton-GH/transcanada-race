@@ -100,9 +100,12 @@ on a shared lattice. The full Rapier drive passed. The
 [Chromium retest](../evidence/recovery-20261207/cypress-opening-restore-boundary.json)
 separates the restored pose from subsequent movement. GTX matched the
 saved pose; SwiftShader paused before reaching reload. Retain the
-original failure and use the pre-resume and impact readings on the
-next run. Keep the default game, existing save namespaces and campaign
-eviction unchanged.
+original failure. The [seeded save replay](../evidence/recovery-20261207/cypress-saved-impact.json)
+restored the saved pose on both renderers and reproduced the same
+rival contact within three ticks. Before treating that contact as a
+restore-specific fault, compare with in-place resume at the same
+vehicle states. Diagnose SwiftShader pacing separately. Keep the
+default game, save namespaces and campaign eviction unchanged.
 
 The [exposed approach tool](../tools/geodata/README.md#refit-and-audit-the-approach-to-the-second-cypress-east-bridge)
 reuses the cached LiDAR and passes the 1.5 m cut check near 10,986 m

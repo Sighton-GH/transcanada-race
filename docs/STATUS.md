@@ -153,7 +153,10 @@ measured the restored Rapier position before any resumed physics. The
 GTX 745 matched the saved position exactly and continued driving.
 SwiftShader paused at 17.11 m and did not reach reload. Both blocked
 a missing tile. The earlier SwiftShader position difference included
-0.542 seconds of live simulation; restore on that renderer remains unverified.
+0.542 seconds of live simulation. [Replaying that exact saved state](../evidence/recovery-20261207/cypress-saved-impact.json)
+restored the position exactly on both renderers and reproduced contact
+with a rival three ticks later. SwiftShader still paused in one seeded
+run; it has not passed a complete opening drive and reload on this build.
 
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 rebuilds 336 m of exposed research road. The LiDAR-guided fit reduces

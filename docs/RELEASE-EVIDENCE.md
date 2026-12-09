@@ -48,6 +48,12 @@ race clock after reload. SwiftShader paused during departure, before
 save/reload. Both blocked a missing tile. No browser or release gate
 is closed.
 
+The [seeded restore check](../evidence/recovery-20261207/cypress-saved-impact.json)
+reproduced the same post-resume rival contact on GTX and SwiftShader
+with zero pre-resume pose drift. The source was a saved snapshot from
+the old failed test, not a new departure drive. SwiftShader still
+paused on one replay.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 passed 141 geodata tests and reproduced the fitted mesh and audit
 byte for byte. The bounded cut check passes, but the audit also records

@@ -226,6 +226,13 @@ initial pose or the identity of the other collider. With those readings
 now instrumented, the GTX restored exactly; SwiftShader paused on a
 255.9 ms presentation gap at 17.11 m and never reached reload.
 
+The [pinned save replay](../evidence/recovery-20261207/cypress-saved-impact.json)
+measured zero position change before physics on both renderers.
+Both then recorded the same impact with Mara Vale three ticks after
+resume. A separate 284.8 ms SwiftShader stall stopped one replay.
+This explains the old position comparison; it does not establish
+whether resuming without reloading produces the same collision.
+
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer
 agrees with the estimated exposed deck. The [headless bridge drive](../evidence/recovery-20261207/calgary-cypress-bridge-drive.json)

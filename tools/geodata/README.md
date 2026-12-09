@@ -1164,6 +1164,39 @@ it does not drive to the bridge. Use the short `--join` fixture to
 test a Chromium seam crossing. The opening uses two fixed resident
 tiles and a bounded terrain band, with its own save namespace.
 
+#### Replay a save from a pilot test trace
+
+Use Node 24, the Playwright Chromium bundled with the project, and
+`unzip`. Start an isolated preview that matches the recorded dataset and
+route checksum and includes the `tcr-restore:before-resume` diagnostic.
+For example, reuse the build in `artifacts/temp/cypress-browser.sNF5JsXh/dist`:
+
+```bash
+TCR_BROWSER_DIST=artifacts/temp/cypress-browser.sNF5JsXh/dist \
+  node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4363 --strictPort
+```
+
+In a second terminal at the repository root, set `TRACE` to the trusted
+local Playwright trace. Select the `call@...` result for
+`window.__tcr.snapshot()` taken after the save confirmation and before
+reload. The historical failure uses `call@539`:
+
+```bash
+TRACE=artifacts/temp/cypress-browser.27HQDlXo/browser/cypress-reconstruction-G03-4fb0f-n-the-Horseshoe-Bay-opening-chromium/trace.zip
+flock -E 75 -w 120 /tmp/blastline-browser.lock \
+  node scripts/replay-pilot-save.mjs "$TRACE" \
+    84a2d16987b928634da15109601db02ca66215a477713c7a174f9e9e9d073c42 call@539 \
+    http://127.0.0.1:4363/
+```
+
+Use the matching hash and call ID if you select a different trace. The
+script starts a disposable browser, encodes the snapshot with the game's
+save code and selects Continue. `restoreDriftM` measures the body before
+physics restarts. `current.lastImpact` and `current.lastStall` distinguish
+contact and frame stalls during the resumed drive. A successful exit
+does not imply the run was stall-free. Set `TCR_CHROMIUM_GPU=1` with a
+working desktop display to check hardware rendering.
+
 ### Audit all Calgary mesh windows
 
 Use the same offline build supplied to the single-window command. Run

@@ -470,6 +470,7 @@
         "evidence/recovery-20261207/cypress-brdf-trial-e078bbc.json",
         "evidence/recovery-20261207/cypress-handoff-clean-browser.json",
         "evidence/recovery-20261207/cypress-opening-restore-boundary.json",
+        "evidence/recovery-20261207/cypress-saved-impact.json",
         "evidence/recovery-20261207/cypress-east-join.json"
       ],
       "ownerWaiver": null,

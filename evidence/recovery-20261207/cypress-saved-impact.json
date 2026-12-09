@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G06", "G12", "G16", "G30"],
+  "runtimeSourceSha": "c34b783818245577ad87a0b76f2f45883b206a9f",
+  "replayToolSourceSha": "34cf589caad328df335290eb5cb2d9507ef9f999",
+  "buildHash": "9450f8d317382d65665e004a1e2b71f920973d24345880c3193c57172afa1f8b",
+  "buildManifestSha256": "3e7e9d11210fec5000bd0973c050d6434cd30d6097d58bc8f18df0c46a407423",
+  "scope": "Re-encode the paused state recorded after Save drive, seed an isolated browser save store and click Continue journey. No departure, seam, or long-drive gate.",
+  "input": {
+    "traceSha256": "84a2d16987b928634da15109601db02ca66215a477713c7a174f9e9e9d073c42",
+    "traceCall": "call@539",
+    "encodedSaveSha256": "b5b97811b9734411dba5bfab878c3fd0de8572ae9ecddadb73d8610f3206400e",
+    "savedCampaignElapsedSeconds": 9.250000000000115,
+    "savedOdometerMetres": 58.93507587637197
+  },
+  "reproducedOnBothRenderers": {
+    "restoreDriftMetres": 0,
+    "clockPausedAtRestoreBoundary": true,
+    "otherActorId": "mara-vale",
+    "vehicleImpactDeltaVMps": 5.341043755221387,
+    "vehicleElapsedSecondsAtImpact": 9.275000000000114,
+    "physicsTicksFromSavedStateToImpact": 3,
+    "structureDamageIncreasePerVehicle": 0.018442021411906515,
+    "pageErrors": []
+  },
+  "swiftShaderSeeded": {
+    "exit": 0,
+    "resumedPositionChangeMetres": 0.32200384448139374,
+    "resumedOdometerMetres": 0.29906014213012355,
+    "stalls": 1,
+    "stallMilliseconds": 284.8000000715256,
+    "stallSource": "raf-presentation-age",
+    "outputSha256": "68e029d82824b510a1aaef10581a9db0b9c34dd976f9fbc54e88ef84c99eb2b1"
+  },
+  "gtx745Seeded": {
+    "exit": 0,
+    "resumedPositionChangeMetres": 2.8690970039581036,
+    "resumedOdometerMetres": 2.84409179385478,
+    "stalls": 0,
+    "outputSha256": "7d4ccbfab7cf988cea6f76a604f44c65aab8100f3d1693eb4e4f46c0c5ab22bf"
+  },
+  "swiftShaderReusableTool": {
+    "exit": 0,
+    "resumedPositionChangeMetres": 2.7710486358951636,
+    "resumedOdometerMetres": 2.7463484295363116,
+    "stalls": 0,
+    "lint": "PASS",
+    "outputSha256": "1f924910e08169c627837f12adf615f25fca3ebd9de7b4db0160097691d1e2a9"
+  },
+  "interpretation": "The reproducible post-resume impact accounts for the historical live-position change; the pinned case does not shift the restored body before physics. This does not determine whether the collision would also occur after an in-place pause on the same tick, or eliminate browser frame stalls.",
+  "localArtifacts": {
+    "initialBothRenderers": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-opening.YhCz3Dl3/restore-boundary.OuWQtDLl/seeded-repro.jCPWtf75",
+    "reusableTool": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-opening.YhCz3Dl3/restore-boundary.OuWQtDLl/replay-tool.8f9SHNJH"
+  }
+}
