@@ -51,12 +51,14 @@ trial is isolated; it does not prove reliable GTX startup or fix active
 frame pacing. Inspect the SwiftShader trace without changing the
 readiness fence, safety cutoff or movement assertions.
 
-The world-data bottleneck is window-by-window auditing. Batch the existing
-road-window generator across the Calgary grade and terrain build; report
-failed meshes, inter-window seams, grade corrections and structure gaps
-without counting them as playable. The two-tile browser pilot also needs
-live demand, lease turnover and a geographic rebase before it can prove
-travel through successive packages.
+The [batch audit](../tools/geodata/README.md#audit-all-calgary-mesh-windows)
+reports folds, grade corrections, terrain comparisons and structure
+intervals across the full Calgary alignment. Start with the eight folded
+triangles and distinguish mapped tunnels from exposed roads when reviewing
+terrain differences. The next bridge east of Cypress is the first test
+for separate deck and ground surfaces. The coordinator now has a regression
+for late cancellation and post-rebase demand. The two-tile pilot still
+needs live demand, lease turnover and geographic rebasing in the game.
 
 ## Streamed surfaces and Cypress acquisition
 

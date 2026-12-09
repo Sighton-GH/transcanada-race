@@ -53,6 +53,13 @@ above the estimated pavement near km 817.5 and a reversed road triangle
 at the opening of the km 25 checkpoint window. These findings prevent
 promoting the meshes to collision packages.
 
+The [Calgary batch audit](../evidence/recovery-20261207/calgary-road-batch.json)
+exports research meshes for the full 1,078.727 km source interval. It
+preserves all 43 checkpoint stations in 561 windows and checks 560
+inter-window joins. All checked joins match within 2 mm. Eight triangles
+are folded, and the largest terrain discrepancy is over a mapped tunnel
+near km 196. The batch does not model the tunnel or add verified collision.
+
 The [next bridge and canyon checks](../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
 record a LiDAR return layer consistent with the exposed bridge deck east
 of Cypress. They do not establish clearance. The grade discrepancy near

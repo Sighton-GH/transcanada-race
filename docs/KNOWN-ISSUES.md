@@ -140,6 +140,13 @@ no covering point cloud in the two checked indexes. The BC road inventory
 provides a nearby divided Highway 1 alignment, not a grade or confirmed
 carriageway match.
 
+The [batch mesh audit](../tools/geodata/README.md#audit-all-calgary-mesh-windows)
+adds route-wide findings. The largest terrain difference is 134.469 m
+above the estimated road at 195,954.786 m, within a mapped tunnel span.
+That comparison does not establish the tunnel floor. Review the approach
+and portals with separate structure geometry. The eight folded triangles
+need repair even though all 560 inter-window road-edge checks pass.
+
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer
 agrees with the estimated exposed deck. Deck geometry, abutments and

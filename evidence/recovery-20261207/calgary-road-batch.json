@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22", "G24"],
+  "scope": "Offline estimated highway meshes and synthetic coordinator lifecycle tests; not a release candidate",
+  "sourceBaseSha": "4a210e3e52e18c608b2277490c68eaabde63ed9b",
+  "worktreeCleanAtBuild": false,
+  "environment": {"host": "Linux x86_64", "node": "24.22.3", "python": "3.12.3"},
+  "inputs": {
+    "batchScriptSha256": "e734d699fdd2e84c7518dd11cce4a2a8769ca442f980c5ac158f5173d2ac8286",
+    "windowScriptSha256": "c520ad19b02f90705fd3f089c0732824d1eed2aa8bc8139e92614400c485c9a8",
+    "releaseSourceManifestSha256": "90e5240ff0bd2d25d01cb59876361d169039dcafd77aed5f30715034221b3c34",
+    "gradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+    "terrainManifestSha256": "fe5b549b196c52059fa45be70dde982519bbf2a58482953d7a99dd8bab04f2e2"
+  },
+  "reproduction": "Build the documented offline Calgary source, terrain and grade inputs. Run audit_calgary_road_batch.py --calgary-build BUILD --output OUTPUT --cache CACHE --jobs 4. Repeat with a new OUTPUT and the same CACHE, then diff -rq the outputs. Inspect the batch manifest and its per-window manifests.",
+  "outputs": {
+    "manifestSha256": "43bcdc515d005fa11a1a1759748a728fdb43f23ab10b5262a65d633d21a06970",
+    "repeatIdentical": true,
+    "repeatMeshCacheHits": 561,
+    "generatedWindowChainageMetres": 1078727.2665299037,
+    "generatedWindows": 561,
+    "preservedCheckpoints": 43,
+    "interWindowRoadEdgesPassed": 560,
+    "maximumInterWindowGapMetres": 0.0018082759835297301,
+    "terrainAndRoadProbes": 439173,
+    "probesMissingGround": 0,
+    "probesMissingAsphalt": 0,
+    "unverifiedCrossingContacts": 138,
+    "distinctMappedOnRouteStructureIds": 237,
+    "gradeReviewWindows": 38
+  },
+  "foldedRoadTriangles": [
+    {"startChainage": 24705.842793746295, "endChainage": 24709.95804212732, "sourceId": "NRN_BC_14_0_ROADSEG:4798f2efc9f94773adeb80767ee70942:41470:0", "triangle": 1},
+    {"startChainage": 208653.84615384616, "endChainage": 208654.40141704903, "sourceId": "NRN_BC_14_0_ROADSEG:711942ff13054e859e764a18316b017f:64304:0", "triangle": 0},
+    {"startChainage": 298076.92307692306, "endChainage": 298077.8994930604, "sourceId": "NRN_BC_14_0_ROADSEG:80d1e267a45e4106b51124701011ec38:43509:0", "triangle": 1},
+    {"startChainage": 312500, "endChainage": 312500.3119088551, "sourceId": "NRN_BC_14_0_ROADSEG:80d1e267a45e4106b51124701011ec38:189178:0", "triangle": 0},
+    {"startChainage": 363585.0750058894, "endChainage": 363592.6029786614, "sourceId": "NRN_BC_14_0_ROADSEG:dbaddcd6f51711dc83ba000ea65e52d8:8794:0", "triangle": 1},
+    {"startChainage": 625961.5384615385, "endChainage": 625962.2124811693, "sourceId": "NRN_BC_14_0_ROADSEG:e6013b03a8f745a590f6ca911ebf1f9d:243768:0", "triangle": 0},
+    {"startChainage": 627884.6153846154, "endChainage": 627884.7124604338, "sourceId": "NRN_BC_14_0_ROADSEG:8bbd9e78968311d99c9f000ea65e52d8:101470:0", "triangle": 1},
+    {"startChainage": 1054385.83058877, "endChainage": 1054386.627414959, "sourceId": "NRN_AB_17_0_ROADSEG:cd1b9104b31d49ccb74b746ab2c644b3:414701:0", "triangle": 1}
+  ],
+  "largestPositiveTerrainDifference": {
+    "chainageMetres": 195954.78599444634,
+    "sourceId": "NRN_BC_14_0_ROADSEG:711942ff13054e859e764a18316b017f:161214:0",
+    "terrainMinusRoadMetres": 134.46924121278082,
+    "observation": "The probe falls within a mapped tunnel. The intact surface raster does not establish the tunnel floor or clearance."
+  },
+  "verification": {
+    "geodataTestsPassed": 118,
+    "geodataLogSha256": "d89696a00bc59219a28fef9240887b6ad0725670f655f833a0a8af6202b29761",
+    "coordinatorTestsPassed": 35,
+    "coordinatorLogSha256": "e56e11280058a1be579fd1b38e93232eab2e219cbe9e1286773711e28fc9b9e7",
+    "coordinatorObservation": "Prior collision remains installed while winning coverage stages. The obsolete stage resolving last is discarded; a reissued post-rebase request commits once in the new frame.",
+    "runtimeOrPublicAssetChanges": false,
+    "defaultBuildHash": "5500ee021d731556de8287e1f306c89f5df60e9865127b9bbda9b8c69ce021e0",
+    "defaultBuildManifestSha256": "9ad1b842e6dce300c104ae6a3598515c882f3c27a0106e3cba847b1a5a16c610",
+    "defaultWorldManifestUnchanged": true,
+    "defaultStaticBudget": {"status": "PASS", "files": 200, "bytes": 35771980},
+    "defaultGTX745Bootstrap": {"status": "PASS", "cases": 1, "logSha256": "9a7d47c878ba6424f62e8cf8311dc076662e3ae94a326b8ff4cc9814213a7caf"},
+    "newBrowserDriveRun": false,
+    "previousBrowserEvidence": "evidence/recovery-20261207/cypress-east-join.json"
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/{audit-final-a,audit-final-b,national-streaming-regressions.log,calgary-batch-python-gate.log,batch-runtime-gate.kNGiaytL}",
+  "productionReady": false,
+  "collisionVerifiedMetres": 0,
+  "continuouslyPlayableMetres": 0
+}

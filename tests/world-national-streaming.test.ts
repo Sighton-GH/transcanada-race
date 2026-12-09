@@ -314,6 +314,39 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     await expect(loading).rejects.toThrow(/second stage failed/);
     expect(events).toEqual(['prepare:synthetic-0', 'prepare:synthetic-1', 'discard:synthetic-0']); expect(installed.size).toBe(0); expect(manager.installedTileCount).toBe(0); expect(manager.accountedInstalledBytes).toBe(0); expect(manager.pendingOperationCount).toBe(0);
   });
+  it('retains A until C commits and discards B when its obsolete stage resolves last', async () => {
+    const f = fixture(), installed = new Set<string>(), events: string[] = [];
+    const backing = testInstaller(f, installed, events);
+    type Start = {tile: Readonly<NationalTileData>; context: Parameters<NationalInstaller['prepare']>[1]};
+    const b = deferred<NationalStagedTile>(), c = deferred<NationalStagedTile>();
+    const startedB = deferred<Start>(), startedC = deferred<Start>();
+    const installer: NationalInstaller = { prepare: (tile, context) => {
+      if (tile.id === 'synthetic-1') { startedB.resolve({tile, context}); return b.promise; }
+      if (tile.id === 'synthetic-2') { startedC.resolve({tile, context}); return c.promise; }
+      return backing.prepare(tile, context);
+    } };
+    const manager = coordinator(f, { installer });
+    const near = demand(500), next = demand(1500), winning = demand(2500);
+    expect((await manager.prepareCoverage(near)).ready).toBe(true);
+    const obsolete = manager.prepareCoverage(next);
+    const cancelled = expect(obsolete).rejects.toMatchObject({ name: 'AbortError' });
+    const oldStage = await startedB.promise;
+    const advancing = manager.prepareCoverage(winning);
+    const newStage = await startedC.promise;
+    expect(oldStage.context.signal.aborted).toBe(true);
+    expect([...installed]).toEqual(['synthetic-0']);
+    expect(manager.canAdvance(near)).toBe(true);
+    expect(manager.canAdvance(winning)).toBe(false);
+    c.resolve(await backing.prepare(newStage.tile, newStage.context));
+    expect((await advancing).ready).toBe(true);
+    b.resolve(await backing.prepare(oldStage.tile, oldStage.context));
+    await cancelled;
+    expect(events).toEqual(['prepare:synthetic-0', 'commit:synthetic-0', 'prepare:synthetic-2',
+      'commit:synthetic-2', 'dispose:synthetic-0', 'prepare:synthetic-1', 'discard:synthetic-1']);
+    expect([...installed]).toEqual(['synthetic-2']);
+    expect(manager.installedIds).toEqual(['synthetic-2']);
+    expect(manager.pendingOperationCount).toBe(0);
+  });
   it('rolls back a partially committed batch once per successful resource in reverse order', async () => {
     const f = fixture(), installed = new Set<string>(), events: string[] = [];
     const installer: NationalInstaller = { prepare: async tile => {
@@ -486,8 +519,15 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
   it('discards a real old-frame stage exactly once after a successful rebase while retaining prior collision', async () => {
     const f = fixture(), installed = new Set<string>(), events: string[] = [], backing = testInstaller(f, installed, events);
     const gate = deferred<NationalStagedTile>(), started = deferred<Parameters<NationalInstaller['prepare']>[1]>();
+    let reissued = false;
     const installer: NationalInstaller = { prepare: (tile, context) => {
       if (tile.id !== 'synthetic-1') return backing.prepare(tile, context);
+      if (reissued) {
+        expect(context.frame).toBe(manager.frame);
+        expect(context.frame).not.toBe(previousFrame);
+        expect(context.signal.aborted).toBe(false);
+        return backing.prepare(tile, context);
+      }
       started.resolve(context); return gate.promise;
     } };
     const manager = coordinator(f, { installer });
@@ -503,6 +543,11 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     expect(events.filter(event => event === 'discard:synthetic-1')).toHaveLength(1);
     expect(events).not.toContain('commit:synthetic-1');
     expect([...installed]).toEqual(['synthetic-0']); expect(manager.installedIds).toEqual(['synthetic-0']); expect(manager.accountedInstalledBytes).toBe(128); expect(manager.pendingOperationCount).toBe(0); expect(manager.canAdvance(demand())).toBe(true);
+    reissued = true;
+    expect((await manager.prepareCoverage(demand(1490))).ready).toBe(true);
+    expect([...installed]).toEqual(['synthetic-1']);
+    expect(events.filter(event => event === 'commit:synthetic-1')).toHaveLength(1);
+    expect(manager.pendingOperationCount).toBe(0);
   });
   it('re-reads metadata when one stage object is reused after clear', async () => {
     const f = fixture(), descriptor = f.descriptors[0]!;

@@ -862,6 +862,40 @@ seams do not make a mesh usable if the road is buried, unsupported or
 folded. The terrain comparison does not measure deck clearance or prove
 continuous coverage between probes.
 
+### Audit all Calgary mesh windows
+
+Use the same offline build supplied to the single-window command. Run
+the batch audit from the repository root with Node 24 and the pinned
+geodata dependencies:
+
+```bash
+python3 tools/geodata/audit_calgary_road_batch.py \
+  --calgary-build artifacts/temp/world-build-calgary-crossings \
+  --cache artifacts/temp/world-compiler-cache \
+  --output artifacts/temp/calgary-road-audit
+```
+
+The command covers the first-release route by default. Add `--interval
+7900 27500` to audit only the approach through the first checkpoint.
+The batch divides the interval into windows of at most 2,000 m without
+moving checkpoint stations. Use `--jobs 1` to reduce local CPU use.
+Run the audit separately from browser timing tests.
+
+Open `manifest.json` in the output directory. Each window lists source
+IDs, structure intervals and the path to its detailed mesh report. Check
+`foldedTriangles`, `crossingContacts`, `gradeReviewWindows` and
+`terrainComparison` before using any mesh as input to further work.
+The batch compares exported road edges between windows in one shared
+Earth-centred frame. It records `FAIL` for gaps over 2 mm and `NOT RUN`
+if a window failed to generate. Generation can succeed with findings;
+the command's exit status does not certify the road.
+
+`generatedWindowChainageMetres` counts source intervals for exported
+windows, including meshes with unresolved findings. The collision and
+playable counters stay at zero. Turn permissions remain in the source
+worklists. Run with a new output directory and the same cache to reuse
+unchanged geometry. The default game does not read these artifacts.
+
 ### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.
