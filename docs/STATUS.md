@@ -155,6 +155,13 @@ SwiftShader paused at 17.11 m and did not reach reload. Both blocked
 a missing tile. The earlier SwiftShader position difference included
 0.542 seconds of live simulation; restore on that renderer remains unverified.
 
+The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
+rebuilds 336 m of exposed research road. The LiDAR-guided fit reduces
+the required cut from 1.570 m to 0.559 m, within the existing 1.5 m limit.
+The verge still lies up to 4.016 m above native terrain. The deck fit
+separately fails the elevation comparison at 11,178 m. Neither result
+adds a collision package or playable coverage.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

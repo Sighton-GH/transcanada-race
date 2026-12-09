@@ -104,6 +104,15 @@ original failure and use the pre-resume and impact readings on the
 next run. Keep the default game, existing save namespaces and campaign
 eviction unchanged.
 
+The [exposed approach tool](../tools/geodata/README.md#refit-and-audit-the-approach-to-the-second-cypress-east-bridge)
+reuses the cached LiDAR and passes the 1.5 m cut check near 10,986 m
+without changing source alignment. Before packaging, check the lateral
+LiDAR bands for the embankment and join the raised approach to the full
+opening in one grade and terrain model. The cut check does not address
+the 4.016 m gap beneath part of the verge. Keep the road-only fit out of
+the mapped deck interval; the existing bridge fit rejected its first
+deck bin.
+
 ## Streamed surfaces and Cypress acquisition
 
 - Clean `1b71830` passed the full implementation suite and all 12 local

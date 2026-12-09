@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "sourceSha": "86f4ac850cccd0050fa72833a7ee447255558ffe",
+  "scope": "Offline comparison of the exposed approach to the second mapped bridge east of Cypress; no runtime assets emitted.",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "gradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+  "terrainManifestSha256": "fe5b549b196c52059fa45be70dde982519bbf2a58482953d7a99dd8bab04f2e2",
+  "crossingScanSha256": "d93054c2ede3eb4850f2573d15a3094494e6cbd06ef57459720fb652cd98c61c",
+  "source": {
+    "id": "lidarbc-point-cloud:159712",
+    "cloudSha256": "558450acb04131f5a5d6c020e81bc66f8cffec09757c7ef15010e6b063e8d84e",
+    "horizontalCRS": "EPSG:3157",
+    "heightDatum": "CGVD2013 orthometric metres",
+    "attribution": "Contains information licensed under the Open Government Licence - British Columbia (LidarBC)."
+  },
+  "mappedBridge": {
+    "id": "NRN_BC_14_0_ROADSEG:0c3762989d4549359e8e3ea3a6aa46b7:126206:0",
+    "intervalMetres": [11175.968982810944, 11239.235482126516],
+    "observationIntervalMetres": [10940, 11300],
+    "observationManifestSha256": "298fc806e0ddab968209f4d3e5aaa29e811f5b0b6ad77a6b501a39c37c108fa3",
+    "retainedReturns": 318796,
+    "fit": "FAIL",
+    "firstRejectedStationMetres": 11178,
+    "observedMedianMinusBaselineMetresRounded": 1.142,
+    "bridgeComparisonLimitMetres": 0.5,
+    "failedLogSha256": "8c1023fad2f1a3bd560b9ec6a9402ff3f9259562ba9366b210adc25ef6c39087",
+    "note": "A clustered centre-band layer disagrees with the baseline deck estimate. Neither is independent evidence of the complete deck or its clearance."
+  },
+  "exposedApproach": {
+    "observationIntervalMetres": [10680, 11140],
+    "observationManifestSha256": "58f4d8f410614180fc18d5a80c78c218078ada7d0f5600dd730aa4ffa76f0db8",
+    "retainedReturns": 402472,
+    "observationBins": 115,
+    "minimumSelectedClass2ReturnsInABin": 61,
+    "maximumSelectedHeightInterdecileRangeMetresRounded": 0.13,
+    "blendAnchorMetres": [10696.687451094205, 11137.525185774217],
+    "changedKnots": 30,
+    "meshWindowMetres": [10772, 11108],
+    "internalMeshSeamMetres": 10960,
+    "nativePatchCount": 1,
+    "cutLimitMetres": 1.5,
+    "minimumClearanceMetres": 0.05,
+    "baseline": {
+      "manifestSha256": "735b82259f9460cb117a3a37d135ae39bc4cdd9bbd7986f92ef83df1e3158155",
+      "auditSha256": "15299a520224a2126cfe77abe0b66c1f0e12a2fbb456eb0895b2c1b3e889f5f4",
+      "cutCheck": "FAIL",
+      "requiredCutMetres": 1.5703883517980146,
+      "failedVergeIntervalMetres": [10979.066590589598, 10986.46075241729]
+    },
+    "lidarFit": {
+      "manifestSha256": "9fdc1511431000869cc031664ea8640240743937ed3f265d463d3778d0fe803b",
+      "auditSha256": "89777a482f00a2bf7af0435248921ff6428c1e79f613bb564b7d67ffb85fab24",
+      "compilerSha256": "734bfdd302b282075eb98a5eff1b0928a33ec47fff4a491e05bef541612313ac",
+      "cutCheck": "PASS",
+      "maximumCutMetres": 0.5589928012739663,
+      "overlapTests": 728,
+      "roadInternalSeamGapMetres": 5.249128471433426e-7,
+      "greatestRoadHeightAboveNativeGroundMetres": 3.9718437343448727,
+      "greatestVergeHeightAboveNativeGroundMetres": 4.01587128005158,
+      "greatestVergeGapIntervalMetres": [11091.981389918776, 11099.888121655553],
+      "repeatMeshCacheHit": true,
+      "repeatByteIdentical": true
+    },
+    "note": "The seam is internal to the research window, not a join to the full opening. The cut comparison does not establish embankment support, width, crossfall, deck clearance or collision."
+  },
+  "verification": {
+    "geodataTestsPassed": 141,
+    "geodataLogSha256": "70d05bbf82cc5e6034dadbf0ad90dc906efa8deb05224390cbf5997cb3fe8362",
+    "diffCheck": "PASS",
+    "reviews": "Six source/runtime CLI reviews expired without findings. One of five short code-only SWE-2.1 reviews completed; its end-anchor concern is bounded by explicit rejection of incomplete bins and separate reporting of observation and revised intervals. No independent approval inferred."
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-opening.YhCz3Dl3/bridge-two.v7amG7a0",
+  "collisionVerifiedMetres": 0,
+  "newContinuouslyPlayableMetres": 0,
+  "productionReady": false
+}

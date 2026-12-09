@@ -48,6 +48,12 @@ race clock after reload. SwiftShader paused during departure, before
 save/reload. Both blocked a missing tile. No browser or release gate
 is closed.
 
+The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
+passed 141 geodata tests and reproduced the fitted mesh and audit
+byte for byte. The bounded cut check passes, but the audit also records
+a vertical gap beneath the verge. The separate deck fit fails. No
+browser or physics drive used these meshes.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

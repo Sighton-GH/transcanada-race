@@ -159,6 +159,15 @@ The longer fixture requires a cut deeper than 1.5 m near 10,986 m
 and is blocked. The second mapped bridge and browser drives remain
 unverified.
 
+The [exposed-road refit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
+passes the bounded cut check on a separate window, but some of the
+fitted verge has native terrain more than 4 m below it. It needs an
+embankment and opening join check. At the second bridge, the centre-band
+LiDAR median is 1.142 m above the estimated deck in the first interior
+bin; the compiler rejects the fit at its unchanged 0.5 m comparison
+limit. The difference does not identify which estimate represents the
+complete deck. Nothing was added to the game.
+
 The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
 proves headless tile turnover on the same road, not a new stretch of
 coverage. Live campaign demand must also keep collision under physical
