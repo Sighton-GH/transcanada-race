@@ -103,6 +103,13 @@ checkpoint positions and all 561 window boundaries are unchanged.
 No ordinary mesh was written for the 178 blocked windows, and the
 remaining 383 retained their geometry checksums. No runtime change.
 
+The [structure subwindow screen](../evidence/recovery-20261207/calgary-structure-gaps.json)
+finds 391 subwindows across 294.814 km within those blocked windows.
+Two runs on the pinned batch and grade inputs match byte for byte.
+The regression checks that a nearby crossing and repeated pieces of
+the same structure cannot leak into the subwindows. This is interval
+analysis only; no mesh, collision, browser or release gate passed.
+
 The [three-window handoff package](../evidence/recovery-20261207/calgary-exposed-handoff.json)
 rebuilt byte for byte. It leaves the two-window package unchanged.
 The three Calgary Rapier cases passed after correcting the fixture ID

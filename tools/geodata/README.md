@@ -1272,6 +1272,34 @@ playable counters stay at zero. Turn permissions remain in the source
 worklists. Run with a new output directory and the same cache to reuse
 unchanged geometry. The default game does not read these artifacts.
 
+#### Find exposed road inside blocked windows
+
+Use Python 3 and an audit of the full Calgary route. From the repository
+root, set `ROAD_BATCH` to the directory produced by the batch audit
+and `CALGARY_BUILD` to the source build you used for that audit:
+
+```bash
+CALGARY_BUILD=artifacts/temp/world-build-calgary-crossings
+ROAD_BATCH=artifacts/temp/calgary-road-audit
+ROAD_BATCH_SHA=$(sha256sum "$ROAD_BATCH/manifest.json" | cut -d ' ' -f 1)
+python3 tools/geodata/screen_calgary_structure_gaps.py \
+  --batch "$ROAD_BATCH" --batch-sha256 "$ROAD_BATCH_SHA" \
+  --grade "$CALGARY_BUILD/first-release/estimated-grade" \
+  --output artifacts/temp/calgary-structure-subwindows.json
+```
+
+Use a new output filename. The command checks that the profile matches
+the pinned audit, then writes `candidateSubwindows` with original
+chainage (distance along the route) and parent window IDs. It excludes
+mapped structures, crossing contacts and flagged grades with a 42 m
+planning margin. It also copies the checkpoint schedule without moving
+any checkpoints.
+
+Use the listed endpoints as inputs for the existing single-window
+road and terrain checks. A listed span still needs full-width clearance,
+support, and checks at both ends before packaging. Nothing in this
+report changes the ordinary-road guard or can be loaded as game data.
+
 #### Build exposed road and terrain candidates from the batch
 
 Use the same Calgary source build, the batch output from the preceding

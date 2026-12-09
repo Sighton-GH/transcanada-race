@@ -72,6 +72,12 @@ containing mapped structures before generating ordinary road. The other
 That is not continuous or playable coverage. Joins at blocked windows
 are not tested.
 
+The [structure subwindow screen](../evidence/recovery-20261207/calgary-structure-gaps.json)
+identifies 391 spans totalling 294.814 km inside those blocked windows,
+outside mapped structures, crossing contacts, flagged grades and their
+review margins. These spans can be checked separately from the
+structures. The screen does not generate a mesh or verify collision.
+
 The [terrain repair worklist](../evidence/recovery-20261207/calgary-road-repair-worklist.json)
 groups sampled conflicts by source road and chainage. It keeps mapped
 structures, grade flags and deep overlaps separate from possible shallow
