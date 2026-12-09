@@ -1132,6 +1132,38 @@ the split and deck, save and reload, and refuse to start when the next
 tile is missing. Run hardware Chromium separately with `TCR_CHROMIUM_GPU=1`
 and a valid `DISPLAY`. Neither command installs the join in the default game.
 
+#### Drive from Horseshoe Bay through the rebuilt join
+
+Use the same `inputs` array and `JOIN_ROOT` from the preceding section.
+Set `BLOCK_CACHE` to the directory passed to `compile_world.py
+--terrain-block-cache`, not its ETag subdirectory. It must contain the
+native MRDEM blocks used by the Calgary terrain build.
+
+```bash
+TERRAIN_MANIFEST="$CALGARY_BUILD/first-release/terrain/manifest.json"
+python3 tools/geodata/compile_cypress_terrain_join.py "${inputs[@]}" \
+  --opening-block-cache "$BLOCK_CACHE" \
+  --opening-terrain-sha256 "$(sha256sum "$TERRAIN_MANIFEST" | cut -d ' ' -f 1)" \
+  --output "$JOIN_ROOT/opening"
+
+TCR_CYPRESS_NATIVE_OPENING="$JOIN_ROOT/opening" \
+  npm test -- --silent=false tests/cypress-reconstruction.test.ts
+bash tools/geodata/verify_cypress_preview.sh "$JOIN_ROOT/opening" --opening
+```
+
+The generator writes `fixture-opening/world` and a manifest for
+0–10,960 m. The source cache stays offline. It rejects missing or
+changed source blocks, uncovered pavement and verge, and any additional
+clearance cut over 1.5 m. Near Horseshoe Bay it samples the existing
+reconstruction rather than using unmodified native heights.
+
+The Rapier test starts at 0 m and drives beyond the 10,240 m tile
+boundary and the east bridge. The Chromium test covers departure,
+save/reload and missing-tile protection on the full opening package;
+it does not drive to the bridge. Use the short `--join` fixture to
+test a Chromium seam crossing. The opening uses two fixed resident
+tiles and a bounded terrain band, with its own save namespace.
+
 ### Audit all Calgary mesh windows
 
 Use the same offline build supplied to the single-window command. Run

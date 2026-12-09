@@ -17,8 +17,10 @@ from compile_calgary_bridge_fixture import BRIDGE_ID, SURFACE_RISE_M, native_gro
 from compile_calgary_road_window import FLAGS
 from compile_cypress_preview import EAST_PREVIEW_END_M, blend_offset, point_at
 from compile_world import NATIONAL, atomic_write, checked_tile, horizontal_gap_metres, write_pilot_artifacts
+from cypress_opening_ground import (CORRIDOR_HALF_WIDTH_M, opening_bootstrap_grid, opening_corridor,
+                                    opening_native_grid)
 from fit_approach_ground import GROUND_MARGIN_M, height_weights, reconcile_ground, refine_grid, regular_triangles
-from package_refined_overlays import ROOT, encode, require, sha
+from package_refined_overlays import DATA, ROOT, encode, require, sha
 from sample_copc_road_window import require_offline
 from vertical import GEOID_SHA256, VerticalTransform
 
@@ -45,6 +47,11 @@ def legacy_heights(lon, lat, heights, vertical):
     return ellipsoidal
 
 
+def converted_profile(points, vertical):
+    xyh = np.array([[p["lon"], p["lat"], p["height"]] for p in points])
+    return [{**p, "height": float(h)} for p, h in zip(points, legacy_heights(*xyh.T, vertical), strict=True)]
+
+
 def legacy_layer(layer, origin, target, vertical):
     positions = np.array(layer["positions"]).reshape(-1, 3)
     indices = np.asarray(layer["indices"]).reshape(-1, 3)
@@ -59,9 +66,7 @@ def legacy_layer(layer, origin, target, vertical):
 
 
 def synthesize_route(legacy, native, vertical, start):
-    xyh = np.array([[p["lon"], p["lat"], p["height"]] for p in legacy["points"]])
-    heights = legacy_heights(*xyh.T, vertical)
-    old = [{**p, "height": float(h)} for p, h in zip(legacy["points"], heights, strict=True)]
+    old = converted_profile(legacy["points"], vertical)
     axis = [p["chainage"] for p in old]
     new = [{**p, "chainage": p["chainage"] + BLEND_START_M} for p in native["points"]]
     require(old[-1]["chainage"] == SEAM_M and new[0]["chainage"] == BLEND_START_M
@@ -81,7 +86,7 @@ def synthesize_route(legacy, native, vertical, start):
     points = [*old[:i], *[{**p, "height": p["height"] + blend_offset(
         p["chainage"] - BLEND_START_M, offset, slope)} for p in new]]
     axis = [p["chainage"] for p in points]
-    support = start - SUPPORT_M
+    support = start - SUPPORT_M if start else 0
     require(old[0]["chainage"] <= support and start < SEAM_M, "Invalid join support range")
     stations = sorted({support, start, BLEND_END_M, SEAM_M, *(s for s in axis if support < s <= END_M)})
     rows = [dict(point_at(points, axis, s), chainage=s - start) for s in stations]
@@ -93,6 +98,11 @@ def synthesize_route(legacy, native, vertical, start):
                  elevationStatus="Datum-converted Cypress preview and LiDAR-guided bridge approach, not surveyed",
                  sourceIds=list(dict.fromkeys([*legacy["sourceIds"], *native["sourceIds"]])),
                  points=rows[i:], startApproach=rows[:i + 1])
+    if start == 0:
+        route.update(id="horseshoe-cypress-native-opening-v1",
+                     title="Horseshoe Bay through the Cypress east bridge - development opening",
+                     meshVertexJoinsFromM=legacy["meshVertexJoinsFromM"],
+                     startApproach=converted_profile(legacy["startApproach"], vertical))
     return route, dict(horizontalGapMetres=gap_m, verticalCorrectionMetres=offset, gradeCorrection=slope)
 
 
@@ -190,15 +200,14 @@ def split_geometry(route, road, terrain, faces, verge, split):
                        sharedTerrainEdges=len(shared), terrainTriangles=len(faces))
 
 
-def bridge_meshes(route, legacy_ground, patches, bridge, start):
+def joined_strips(route):
     road = json.loads(subprocess.check_output(
         ["node", str(Path(__file__).with_name("compile_preview_mesh.mjs")), "--road-geometry"],
         input=encode(route), cwd=ROOT))
-    stations = np.array([p["chainage"] + start for p in road["samples"]])
     pavement = np.array(road["positions"]).reshape(-1, 2, 3)
     strip = np.asarray(road["indices"]).reshape(-1, 3)
-    require(len(pavement) == len(stations) and np.isfinite(pavement).all()
-            and np.array_equal(strip, regular_triangles(len(stations), 2)), "Unexpected joined road strip topology")
+    require(len(pavement) == len(road["samples"]) and np.isfinite(pavement).all()
+            and np.array_equal(strip, regular_triangles(len(pavement), 2)), "Unexpected joined road strip topology")
     side = pavement[:, 1] - pavement[:, 0]
     side[:, 1] = 0
     side /= np.linalg.norm(side, axis=1)[:, None]
@@ -206,7 +215,22 @@ def bridge_meshes(route, legacy_ground, patches, bridge, start):
     verge[:, 0] -= VERGE_M * side
     verge[:, 1] += VERGE_M * side
     verge[:, :, 1] -= VERGE_DROP_M
-    verge = verge.reshape(-1, 3)
+    return road, pavement, verge.reshape(-1, 3), strip
+
+
+def terrain_vertices_under(terrain, faces, surfaces, strip, protected_faces):
+    tree = STRtree([Polygon(t[:, (0, 2)]) for t in terrain[faces]])
+    ids = set()
+    for layer in surfaces:
+        for triangle in layer[strip[protected_faces]]:
+            hits = tree.query(Polygon(triangle[:, (0, 2)]), predicate="intersects")
+            ids.update(faces[hits].ravel())
+    return sorted(ids)
+
+
+def bridge_meshes(route, legacy_ground, patches, bridge, start):
+    road, pavement, verge, strip = joined_strips(route)
+    stations = np.array([p["chainage"] + start for p in road["samples"]])
     grid, native_gap = native_ground_grid(patches, route["origin"])
     grid = crop_grid(grid, verge)
     terrain, faces = refine_grid(grid, 2)
@@ -215,25 +239,48 @@ def bridge_meshes(route, legacy_ground, patches, bridge, start):
     boundary = np.r_[lattice[0], lattice[-1], lattice[1:-1, 0], lattice[1:-1, -1]]
     require(all(bound in stations for bound in bridge), "Mapped deck boundaries must be real road stations")
     protected_faces = np.repeat((stations[:-1] >= bridge[0]) & (stations[:-1] < bridge[1]), 2)
-    tree = STRtree([Polygon(t[:, (0, 2)]) for t in terrain[faces]])
-    ids = set()
-    for layer in (verge, pavement.reshape(-1, 3)):
-        for triangle in layer[strip[protected_faces]]:
-            hits = tree.query(Polygon(triangle[:, (0, 2)]), predicate="intersects")
-            ids.update(faces[hits].ravel())
+    ids = terrain_vertices_under(terrain, faces, (verge, pavement.reshape(-1, 3)), strip, protected_faces)
     require(ids, "Native terrain does not reach the mapped deck")
     centre = pavement.mean(axis=1)
     axis = [np.interp([BLEND_START_M, BLEND_END_M], stations, centre[:, n]) for n in (0, 2)]
-    mixed, changed, blend_delta = blend_ground(terrain, legacy_ground, *np.array(axis).T, sorted(ids))
+    mixed, changed, blend_delta = blend_ground(terrain, legacy_ground, *np.array(axis).T, ids)
     repaired, cuts = reconcile_ground(mixed, faces, [
         (pavement.reshape(-1, 3), strip, protected_faces), (verge, strip, protected_faces),
     ], fixed_vertices=boundary)
-    require(np.array_equal(repaired[sorted(ids)], terrain[sorted(ids)]), "Terrain changed beneath the mapped deck")
+    require(np.array_equal(repaired[ids], terrain[ids]), "Terrain changed beneath the mapped deck")
     tiles, audit = split_geometry(route, road, repaired, faces, verge, SEAM_M - start)
     cuts["preCutMaximumTerrainMinusSurfaceMetres"] = cuts.pop("nativeMaximumTerrainMinusSurfaceMetres")
     return tiles, grid, {**cuts, **audit, "verticesUsingLegacyTerrain": changed,
                          "maximumLegacyBlendDeltaMetres": blend_delta,
                          "maximumNativePatchSeamGapMetres": native_gap}
+
+
+def opening_meshes(route, legacy_ground, grid, bridge, covered):
+    road, pavement, verge, strip = joined_strips(route)
+    stations = np.array([p["chainage"] for p in road["samples"]])
+    centres = pavement.mean(axis=1)
+    vertices, faces, vertex_ids = opening_corridor(grid, centres)
+    require(all(bound in stations for bound in bridge), "Mapped deck boundaries must be real road stations")
+    deck = (stations[:-1] >= bridge[0]) & (stations[:-1] < bridge[1])
+    beneath = (stations[1:] > covered[0]) & (stations[:-1] < covered[1])
+    legacy_bridges = np.array([p["structure"] == "bridge" for p in road["samples"][:-1]])
+    layers = (pavement.reshape(-1, 3), verge)
+    ids = terrain_vertices_under(vertices, faces, layers, strip, np.repeat(deck, 2))
+    require(ids, "Opening terrain does not reach the mapped deck")
+    axis = np.column_stack([np.interp([BLEND_START_M, BLEND_END_M], stations, centres[:, i]) for i in (0, 2)])
+    mixed, changed, delta = blend_ground(vertices, legacy_ground, *axis, ids)
+    boundary = {i for edge in terrain_boundary(faces) for i in edge}
+    protected = np.repeat(deck | beneath | legacy_bridges, 2)
+    repaired, cuts = reconcile_ground(mixed, faces, [(layer, strip, protected) for layer in layers],
+                                      fixed_vertices=boundary)
+    require(np.array_equal(repaired[ids], vertices[ids]), "Opening terrain changed beneath the mapped deck")
+    tiles, audit = split_geometry(route, road, repaired, faces, verge, SEAM_M)
+    cuts["preCutMaximumTerrainMinusSurfaceMetres"] = cuts.pop("nativeMaximumTerrainMinusSurfaceMetres")
+    return tiles, opening_bootstrap_grid(grid, repaired, vertex_ids), {
+        **cuts, **audit, "verticesUsingLegacyTerrain": changed, "maximumLegacyBlendDeltaMetres": delta,
+        "preservedNativeVerticesUnderEastDeck": len(ids), "terrainCorridorHalfWidthMetres": CORRIDOR_HALF_WIDTH_M,
+        "coveredFloorMetres": covered,
+    }
 
 
 def route_input(world, pilot):
@@ -247,11 +294,15 @@ def route_input(world, pilot):
     return manifest, route
 
 
-def compile_join(preview, preview_sha, approach, approach_sha, build, geoid, output, *, start=START_M):
+def compile_join(preview, preview_sha, approach, approach_sha, build, geoid, output, *, start=START_M,
+                 opening_block_cache=None, opening_terrain_sha=None):
     preview, approach, build, geoid, output = map(require_offline, (preview, approach, build, geoid, output))
+    opening = start == 0
     require(not output.exists() and output.parent.is_dir()
             and all(not output.is_relative_to(path) for path in (preview, approach, build))
-            and start in (START_M, BROWSER_START_M), "Choose a fresh offline output and a supported fixture start")
+            and start in (0, START_M, BROWSER_START_M), "Choose a fresh offline output and a supported fixture start")
+    require((opening_block_cache is not None) == (opening_terrain_sha is not None) == opening,
+            "The opening needs both a local MRDEM block cache and a checked terrain manifest")
     require(geoid.is_file() and sha(geoid.read_bytes()) == GEOID_SHA256, "Supply the pinned local CGG2013a grid")
     projection = VerticalTransform(geoid)
     west_world = preview / "preview/world"
@@ -272,22 +323,43 @@ def compile_join(preview, preview_sha, approach, approach_sha, build, geoid, out
                 and manifest["pilotOttawaSourceTileSha256"] == descriptor["contentSha256"], "Invalid pilot input")
     west_manifest, west_route = route_input(west_world, west)
     east_manifest, east_route = route_input(east_world, east)
-    tile, layers = pilot_tile(west_world / "stream-pilot", west, west["tiles"][-1])
-    require(tile["startChainage"] <= start - SUPPORT_M < BLEND_END_M
-            and tile["heightDatum"].startswith("CGVD2013 reconstruction profile"), "Wrong legacy terrain input")
     route, grade = synthesize_route(west_route, east_route, projection, start)
     bridge = bound["bridgeMetres"]
     source = checked_tile(descriptor)
     mapped, = (s for s in source["sourceSections"] if s["sourceId"] == BRIDGE_ID)
     require(bridge == [mapped["startChainage"], mapped["endChainage"]], "Bridge boundaries changed")
-    prior = legacy_layer(layers["terrain"], tile["pilotMeshOrigin"], route["origin"], projection)
+    prior = []
+    for desc in (west["tiles"] if opening else west["tiles"][-1:]):
+        tile, layers = pilot_tile(west_world / "stream-pilot", west, desc)
+        require(tile["heightDatum"].startswith("CGVD2013 reconstruction profile")
+                and (opening or tile["startChainage"] <= start - SUPPORT_M < BLEND_END_M), "Wrong legacy terrain input")
+        prior.append(legacy_layer(layers["terrain"], tile["pilotMeshOrigin"], route["origin"], projection))
+    terrain_dir = build / "first-release/terrain"
     references = bound["nativeTerrainPatches"]
-    patches = [surface(build / "first-release/terrain", ref, "ground", "offline-mrdem-ground-patch")
-               for ref in references]
-    require(all(all(p[k] == r[k] for k in ("row", "column", "pixelWindowSha256"))
-                for p, r in zip(patches, references, strict=True)), "Native terrain patch metadata mismatch")
-    tiles, grid, audit = bridge_meshes(route, prior, patches, bridge, start)
-    world = output / "fixture-join/world"
+    if opening:
+        cache = require_offline(opening_block_cache)
+        require(not output.is_relative_to(cache), "Keep output separate from the native terrain cache")
+        terrain = read_checked(terrain_dir, "manifest.json", opening_terrain_sha)
+        require(all(ref in terrain["patches"] for ref in references),
+                "The opening terrain manifest does not match the bridge terrain inputs")
+        grid, blocks, window = opening_native_grid(route["origin"], [*route["startApproach"], *route["points"]],
+                                                  terrain, national["candidateContentSha256"], cache, projection)
+        crossing_bytes = (DATA / "cypress-bowl-lidar-2025.json").read_bytes()
+        observation = json.loads(crossing_bytes)
+        covered, = (row for row in observation["observations"] if row["kind"] == "covered-centreline-return-gap")
+        require(observation["candidateContentSha256"] == national["candidateContentSha256"]
+                and 0 <= covered["startChainage"] < covered["endChainage"] < BLEND_START_M, "Wrong covered crossing")
+        tiles, grid, audit = opening_meshes(route, np.concatenate(prior), grid, bridge,
+                                            [covered["startChainage"], covered["endChainage"]])
+        terrain_inputs = dict(nativeTerrainManifestSha256=opening_terrain_sha, nativeTerrainBlocks=blocks,
+                              nativeRasterWindow=window, coveredCrossingObservationsSha256=sha(crossing_bytes))
+    else:
+        patches = [surface(terrain_dir, ref, "ground", "offline-mrdem-ground-patch") for ref in references]
+        require(all(all(p[k] == r[k] for k in ("row", "column", "pixelWindowSha256"))
+                    for p, r in zip(patches, references, strict=True)), "Native terrain patch metadata mismatch")
+        tiles, grid, audit = bridge_meshes(route, prior[0], patches, bridge, start)
+        terrain_inputs = dict(nativeTerrainPatches=references)
+    world = output / ("fixture-opening/world" if opening else "fixture-join/world")
     (world / "stream-pilot").mkdir(parents=True)
 
     def package(prefix, data):
@@ -309,6 +381,13 @@ def compile_join(preview, preview_sha, approach, approach_sha, build, geoid, out
         "Resampled legacy terrain fades to a subdivided native MRDEM surface; no claim of surveyed accuracy.",
         "Pavement widths, verge, grade and bridge deck are estimates. No connection to the default route.",
     ]
+    if opening:
+        limits = [
+            "Development-only reconstruction from Horseshoe Bay through the Cypress east bridge.",
+            f"Ground collision is bounded to an approximately {CORRIDOR_HALF_WIDTH_M} m band on either side of the road.",
+            "The road and structures are estimates; the upper Cypress Bowl deck is not modelled.",
+            "Two fixed resident tiles. No full Calgary route, campaign streaming eviction or release coverage.",
+        ]
     title, name = route["title"], route["id"]
     manifest = dict(schemaVersion=1, id=name, title=title, fullRouteComplete=False, totalLength=END_M - start,
                     coverage=title, attribution=list(dict.fromkeys([*west_manifest["attribution"], *east_manifest["attribution"]])),
@@ -321,18 +400,22 @@ def compile_join(preview, preview_sha, approach, approach_sha, build, geoid, out
                        "tools/geodata/compile_preview_mesh.mjs", "tools/geodata/vertical.py",
                        "tools/geodata/compile_world.py", "tools/geodata/requirements.txt",
                        "src/world/geodesy.ts", "src/world/route.ts", "src/world/road-surface.ts", "package-lock.json")
+    if opening:
+        compiler_inputs += ("tools/geodata/cypress_opening_ground.py", "tools/geodata/acquire_terrain_blocks.py",
+                            "tools/geodata/compile_terrain.py", "tools/geodata/build_horseshoe.py")
     compiler = sha(encode({path: sha((ROOT / path).read_bytes()) for path in compiler_inputs}))
     write_pilot_artifacts(national, descriptor, source, world / "stream-pilot",
                           None, compiler, manifest, refs, route_path, terrain_path, east["pilotRoadObservationsSha256"],
                           seam_m=SEAM_M - start, chainage_offset=start, mesh_arrays=tiles,
                           ellipsoidal_road=True, estimates=limits, height_datum="WGS84 ellipsoidal; isolated reconstruction")
-    result = {**FLAGS, "kind": "offline-cypress-native-terrain-join", "canonicalIntervalMetres": [start, END_M],
+    result = {**FLAGS, "kind": "offline-cypress-native-opening" if opening else "offline-cypress-native-terrain-join",
+              "canonicalIntervalMetres": [start, END_M],
               "canonicalSeamMetres": SEAM_M, "roadProfileJoinMetres": BLEND_START_M,
               "terrainBlendCentrelineIntervalMetres": [BLEND_START_M, BLEND_END_M], "bridgeMetres": bridge,
               "previewPilotSha256": preview_sha, "approachFixtureSha256": approach_sha, "compilerSha256": compiler,
               "candidateContentSha256": national["candidateContentSha256"],
               "ottawaSourceTileContentSha256": descriptor["contentSha256"],
-              "nativeTerrainPatches": references, "verticalTransformation": projection.provenance(),
+              **terrain_inputs, "verticalTransformation": projection.provenance(),
               "gradeBinding": grade, "reconstruction": audit, "requiredSeparationMetres": GROUND_MARGIN_M,
               "pilotManifestSha256": sha((world / "stream-pilot/manifest.json").read_bytes()),
               "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0}
@@ -347,8 +430,14 @@ if __name__ == "__main__":
         parser.add_argument(f"--{arg}", type=Path, required=True)
     parser.add_argument("--preview-pilot-sha256", required=True)
     parser.add_argument("--approach-sha256", required=True)
-    parser.add_argument("--start-m", type=int, default=START_M)
+    parser.add_argument("--start-m", type=int, choices=(START_M, BROWSER_START_M))
+    parser.add_argument("--opening-block-cache", type=Path, help="Build from Horseshoe Bay using cached native blocks")
+    parser.add_argument("--opening-terrain-sha256", help="Digest of the Calgary build's first-release/terrain/manifest.json")
     args = parser.parse_args()
+    if args.opening_block_cache and args.start_m is not None:
+        parser.error("Choose either the opening or an isolated fixture start")
     print(json.dumps(compile_join(args.preview, args.preview_pilot_sha256, args.approach,
                                   args.approach_sha256, args.calgary_build, args.geoid,
-                                  args.output, start=args.start_m)))
+                                  args.output, start=0 if args.opening_block_cache else (args.start_m or START_M),
+                                  opening_block_cache=args.opening_block_cache,
+                                  opening_terrain_sha=args.opening_terrain_sha256)))
