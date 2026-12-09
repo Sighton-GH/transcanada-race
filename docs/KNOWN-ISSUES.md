@@ -198,6 +198,11 @@ legacy reconstructed terrain at its west end; replacing the existing
 opening terrain wholesale with native MRDEM would put terrain above
 parts of the road. Keep that reconstruction until the full opening can
 be rebuilt and tested.
+On the [native join candidate](../evidence/recovery-20261207/cypress-native-terrain-join.json),
+the GTX 745 passed the seam and save/reload checks, but SwiftShader
+paused at 2.90 m after a 265.8 ms presentation gap. The hardware capture
+still shows the provisional markings and the opening chapter label on
+the isolated drive. No browser, geographic or visual gate is closed.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer

@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G06", "G12", "G16", "G19", "G22"],
+  "sourceSha": "9abe4066d4d3814a50e9ad0dafd8471c5d968fa3",
+  "worktreeCleanAtTest": true,
+  "scope": "Isolated west-to-native Cypress transition. No connection to the Horseshoe Bay opening, campaign streaming, or production promotion.",
+  "reproduction": "Rebuild and drive the native terrain join in tools/geodata/README.md.",
+  "geometry": {
+    "canonicalIntervalMetres": [9584, 10960],
+    "terrainBlendCentrelineIntervalMetres": [9984, 10176],
+    "tileSeamMetres": 10240,
+    "longManifestSha256": "39241295ac10842705a823892e84e5a8871b0d90d84eca091613cb77ac6442c8",
+    "shortManifestSha256": "c348b47e708e6efa0c126d4461433fe65a064caa7a79f11e6ead3687f9476e16",
+    "repeatBuildByteIdentical": true,
+    "longPilotManifestSha256": "88fceec22c35a097aecbe180ee6234635bc4ce02803f6969bd5f84148c1ceb94",
+    "sharedTerrainEdges": 97,
+    "maximumSeamGapMetres": {"road": 6.585091897684061e-10, "shoulder": 0.0, "terrain": 1.0412654490587622e-9},
+    "maximumFloat32SeamGapMetres": {"road": 0.0, "shoulder": 0.0, "terrain": 0.0},
+    "intersectionTests": 2930,
+    "maximumAdditionalClearanceCutMetres": 1.3281286834496109,
+    "minimumTerrainClearanceMetres": 0.05,
+    "terrainVerticesUnchangedUnderDeck": 10,
+    "maximumLegacyBlendDeltaMetres": 3.8989478070607646,
+    "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-join-final.etPD0Rm0"
+  },
+  "openingFeasibility": {
+    "status": "DIAGNOSTIC ONLY: experimental common-frame pavement sampled against unmodified native terrain, before classifying overlap by structure",
+    "pavementTrianglesOverCutLimitBeforeCypressAnchor": 409,
+    "maximumRequiredCutIfTerrainReplacedMetres": 8.276738632591293,
+    "worstStationMetres": 3528.0,
+    "toolOutputSha256": "1b1a26a59750c4336930066dbfabdc140030ca21244169de15547ca8dc17d60d",
+    "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/continuous-pavement.26YdBAed"
+  },
+  "rapier": {
+    "status": "PASS: actual loader and physics, render-resource stub; two fixed resident tiles",
+    "residentTileIds": ["horseshoe-pilot-00", "horseshoe-pilot-01"],
+    "forward": {
+      "canonicalDrivenMetres": [9592, 10948.000397795686],
+      "steps": 13767,
+      "minimumGroundedWheelsAtCheckedJoins": 4,
+      "minimumDeckClearanceMetres": 0.14959520244385427,
+      "joinTicks": 483,
+      "originShift": true
+    },
+    "reverse": {
+      "canonicalDrivenMetres": [10948, 9591.937729905685],
+      "steps": 13796,
+      "minimumGroundedWheelsAtCheckedJoins": 4,
+      "minimumDeckClearanceMetres": 0.14959155475936825,
+      "joinTicks": 486,
+      "originShift": true
+    },
+    "focusedLogSha256": "45623f8de077fb13ce677efeedbd1a26e238454a72a62ed86eafaf7342080b49"
+  },
+  "staticChecks": {
+    "verify": "PASS",
+    "vitestPassed": 695,
+    "vitestSkipped": 1,
+    "geodataPassed": 136,
+    "meshTestsPassed": 3,
+    "defaultBuildHash": "e05a47a6f1e00f9724a99b82f1a406df0a89c74227d192f9d242982879508ce7",
+    "defaultBudget": "PASS",
+    "requirementsAudit": "PASS: register integrity only; 76 open requirements and 448 open criteria",
+    "verifyLogSha256": "9e68356314b5c76c2a363c36bd7b15a267f079a975ef5e2253ca4458fcf02390",
+    "geodataLogSha256": "dd923243a38b0b0f2c507e281a8f8d322446a72e19a736555e54c37ea185609d",
+    "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-join-final.etPD0Rm0/exact.3TvInzxX"
+  },
+  "chromium": {
+    "canonicalFixtureIntervalMetres": [10128, 10960],
+    "localSeamMetres": 112,
+    "fixtureBuildHash": "38e02ad00d8e7740cb071504c6dd8ae37606e2e94e1f48573270212c290194fd",
+    "fixtureBudget": "PASS",
+    "swiftShader": {
+      "drive": "FAIL",
+      "missingAdjacentTile": "PASS",
+      "saveReload": "NOT RUN",
+      "localProgressMetres": 2.897002360278496,
+      "groundedWheels": 4,
+      "presentationAgeMs": 265.8000000715256,
+      "lastPhase": "Driving safety pause after scene readiness and GPU fence.",
+      "reportSha256": "1a8132924d51b0a570c2f031a0c44f0178cec50e1ed13e49126831a3f4c327b4",
+      "localArtifacts": "artifacts/temp/cypress-browser.xfCrcHry"
+    },
+    "gtx745": {
+      "drive": "PASS",
+      "missingAdjacentTile": "PASS",
+      "saveReload": "PASS",
+      "localProgressMetres": 227.48976131628433,
+      "localProgressAfterReloadMetres": 227.60743234198802,
+      "finalTileId": "horseshoe-pilot-01",
+      "originShifts": 1,
+      "groundedWheelsAfterDriveAndReload": 4,
+      "stalls": 0,
+      "visualReview": "Minimum preset, 1440x900: the inherited opening chapter and provisional double-yellow markings remain visible on this eastbound fixture. Do not treat the capture as final art or lane-direction acceptance.",
+      "reportSha256": "1de81a68d427b4528ad9fd43a16f96f8106dd818af9218ddc71bc06b08296990",
+      "screenshotSha256": "19ecfd66478a59e3fd36d230cd562019dfeb428e210948263530da7d740d48d5",
+      "localArtifacts": "artifacts/temp/cypress-browser.Sm1mZRus"
+    }
+  },
+  "newContinuouslyPlayableMetres": 0,
+  "verdict": "PRE-RELEASE"
+}

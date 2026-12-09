@@ -134,7 +134,11 @@ both browsers still blocked the missing-tile case. SwiftShader paused
 at 2.93 m of local progress and the GTX 745 timed out in scene readiness.
 The [native terrain join tool](../tools/geodata/README.md#rebuild-and-drive-the-native-terrain-join)
 rebuilds the 9,584–10,960 m window instead of attaching the old packages.
-It leaves the default corridor and save namespace unchanged.
+The [exact build](../evidence/recovery-20261207/cypress-native-terrain-join.json)
+passed the Rapier drive in both directions with four wheels grounded
+at the checked joins. The GTX 745 crossed the seam and deck and reloaded
+the save; SwiftShader paused at 2.90 m. Both refused to start with a
+missing adjacent tile. The default corridor and saves are unchanged.
 
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.

@@ -29,6 +29,12 @@ passed 693 implementation tests. The km 10.200 fixture again blocked a
 missing tile on both renderers. SwiftShader paused at 2.93 m and the GTX
 745 timed out before scene readiness. Neither completed the seam drive.
 
+The [native terrain join](../evidence/recovery-20261207/cypress-native-terrain-join.json)
+passed 695 implementation tests, 136 geodata tests and three mesh
+tests. Rapier crossed the blend, tile split and deck in both directions.
+GTX Chromium crossed and reloaded; SwiftShader paused before the split.
+Both passed the missing-tile test. This still adds no default coverage.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.

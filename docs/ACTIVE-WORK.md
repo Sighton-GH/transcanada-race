@@ -92,10 +92,14 @@ of a 1.637 m cut near 9,670 m. The
 [terrain join generator](../tools/geodata/README.md#rebuild-and-drive-the-native-terrain-join)
 rebuilds one pavement and verge across 9,584–10,960 m. It fades heights
 from the legacy preview into a single native triangulation and partitions
-that mesh at 10,240 m. This is separate from the Horseshoe Bay opening.
-Verify both directions in Rapier and the short drive and reload in
-Chromium before attempting to integrate the transition with the opening.
-Keep the existing previews and their save namespaces separate.
+that mesh at 10,240 m. The [exact join checks](../evidence/recovery-20261207/cypress-native-terrain-join.json)
+passed in Rapier both ways and in GTX Chromium, but SwiftShader still
+pauses during driving. For the opening integration, keep the existing
+west terrain reconstruction: a raw-native replacement found 409
+pavement triangles above the cut limit before 8,384 m. Bind the west
+terrain to the join with one shared mesh interface, then test from
+Horseshoe Bay to the bridge in Rapier before running Chromium. Keep the
+default game, pilot save namespaces and campaign eviction unchanged.
 
 ## Streamed surfaces and Cypress acquisition
 
