@@ -190,8 +190,16 @@ finds 0.205 m gaps at the pavement and shoulder edges at km 11.300.
 A bounded transition closes those edge gaps, but fails clearance on
 the unchanged terrain. The worst shortfalls against the 0.05 m
 margin are 0.125 m at pavement and 0.315 m at the shoulder.
-Rebuilding separate terrain at the join does not address the west
-approach support or browser failures. No new package was built.
+The audit did not package that trial.
+
+The [separate east-cap rebuild](../evidence/recovery-20261207/cypress-second-bridge-east-rebuild.json)
+clears that overlap, but the west approach verge still sits up to
+3.511 m above the rebuilt ground. The first package failed to load
+because its route manifest named the earlier fixture (CAP-001, P1).
+The compiler now takes the ID from the exported route, and both
+headless drives passed. Browser driving remains blocked: SwiftShader
+paused 3.27 m after departure, and the GTX 745 timed out after its
+first draw. Neither browser reached the cap or tested save/reload.
 
 The [section audit east of the bridge](../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
 checks 11,300–12,820 m against the 30 m native ground mesh. It finds a

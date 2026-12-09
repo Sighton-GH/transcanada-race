@@ -139,12 +139,15 @@ two development packages at their caps.
 
 The [east-cap audit](../evidence/recovery-20261207/cypress-second-bridge-cap.json)
 matches the pavement and shoulder edges at 11,300 m in a 75.146 m
-trial. The old terrain extends about 28 m beyond that cap. It overlaps
-the trial shoulder, which falls 0.315 m short of the clearance
-requirement. Build a separate fixture on one 1 m terrain lattice and
-extend the cut into that overlap. Keep the tested fixture unchanged,
-protect ground beneath the deck, and rerun clearance, support, loader
-and browser checks on the new fixture.
+trial. The old terrain extends about 28 m beyond that cap and
+overlaps the trial shoulder. The [separate rebuild](../evidence/recovery-20261207/cypress-second-bridge-east-rebuild.json)
+clears that overlap on one 1 m terrain lattice. Both headless drives
+passed and the earlier fixture is unchanged. Do not promote it:
+support at the west abutment is unverified and neither Chromium run
+reached the cap. Use the [isolated browser commands](../tools/geodata/README.md#rebuild-and-drive-the-east-cap-fixture)
+to rerun both browsers after a fix. Beyond the rebuilt endpoint, use
+the section worklist to keep grades and cuts separate from gaps
+under the road.
 
 The [section ground audit](../tools/geodata/README.md#locate-cuts-and-gaps-by-road-section)
 checks the next 1.52 km after the second-bridge fixture. The

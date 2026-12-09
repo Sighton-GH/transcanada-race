@@ -196,6 +196,14 @@ well within the 2 mm limit. The unchanged bridge terrain still rises
 cannot be used as-is. The tested bridge fixture and default playable
 distance are unchanged.
 
+The [separate east-cap rebuild](../evidence/recovery-20261207/cypress-second-bridge-east-rebuild.json)
+uses one terrain mesh through the cap and clears the overlap with a
+maximum 0.695 m cut. The game loader and Rapier drove it in both
+directions, reaching km 11.363 eastbound with four wheels grounded
+at the seam, bridge deck and old endpoint. Neither browser reached
+the old endpoint, and the west abutment support remains unverified.
+This does not extend the default game's 7.914 km.
+
 The [next 1.52 km of highway](../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
 has an offline road mesh and a full-width ground comparison. Two of
 the three source sections exceed the 1.5 m cut limit. The third

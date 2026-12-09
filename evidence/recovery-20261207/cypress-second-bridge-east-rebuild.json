@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G06", "G12", "G19", "G22"],
+  "scope": "Separate two-tile development fixture over the second Cypress bridge and its former east cap. No changes to default coverage.",
+  "sourceBaseSha": "7e5ae76dbd728fcaf46ddae598a5ee063fe8f65f",
+  "compilerSha256": "52c34270a8734e490f4cccb4ad5f84ef989bfba5aa9662b35f0accb85fd464d3",
+  "reproduction": "Rebuild and drive the east-cap fixture in tools/geodata/README.md.",
+  "inputs": {
+    "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "earlierFixtureManifestSha256": "6893b9dc3d403b9781f89b92ebc4e190d2553b6177240f75e00231230377a963",
+    "bridgeRoadWindowManifestSha256": "e45aba95290e378952144f194d3aae4b6f4d98832c23a5e1a56d2bd1f320059d",
+    "openingManifestSha256": "8332eb520c795ebe220c99a7c3a4cb07e53dd18dd818639c64ba3d1323b823e4",
+    "lidarManifestSha256": "958361769a95e644f0b1bd8b80422d1d308c0af7246f2e97dfdd42f04121a998",
+    "independentDeckObservationArchiveSha256": "95f2048f0715050a8129d923642209d6eb4f338b7fe8ce2a0833ce770e30a360a",
+    "eastCapAuditSha256": "838e30b8fba9583f6dfa926dfe0f69885ad67e879ec22e641c1a5650d9343528",
+    "eastCapStripsSha256": "6620c31a87375a0f493167c5130e82ce17bb3587795811d28ecf90c4c1993d30",
+    "geoidSha256": "a129e9e9b023bb5c7133b3a91e41f1c528892fc28e99dcecb251cd71292968cb",
+    "groundCrop": {
+      "manifestSha256": "4250177039a105ca2608694ceeafbd61f8e348aff21bf4db704f71c893276888",
+      "pixelArraySha256": "748aff53eb36612e5c3d113662d601751521e7b437d91741e2b752915b6637a1",
+      "sourceUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+      "sourceETag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+      "sourceCRS": "EPSG:3979",
+      "sourceAffineTransform": [1, 0, -2000000, 0, -1, 500000],
+      "sourceWindow": [16763, 22465, 17160, 22918],
+      "verticalDatum": "CGVD2013 orthometric metres",
+      "attribution": "Contains information licensed under the Open Government Licence - Canada (CanElevation HRDEM)."
+    }
+  },
+  "geometry": {
+    "fixtureManifestSha256": "26266c84ae037f4d36e69ccf9d4e4bc524279f9a6ee91a42d5e67bf20c4d7571",
+    "pilotManifestSha256": "5653fed57a5b392b4930d7486df0624b9be9902d9d8d11efd82c568729fffde6",
+    "routeManifestSha256": "c1a04a727e74423a03d52d201baee21d308eeeab00a65ee682431be87afc7bc2",
+    "canonicalIntervalMetres": [10924, 11375.146027063533],
+    "canonicalTileSeamMetres": 10960,
+    "oldRoadCapMetres": 11300,
+    "terrainOverlapChecks": 28477,
+    "requiredClearanceMetres": 0.05,
+    "maximumCutMetres": 0.6945673429164769,
+    "maximumFillMetres": 0.6182545966990293,
+    "unchangedProtectedTerrainVertices": 705,
+    "sharedTerrainSeamEdges": 83,
+    "maximumFloat32SeamGapMetres": 0,
+    "maximumEastCapRoadEdgeGapMetres": 1.1269416853047697e-9,
+    "minimumRebuiltTerrainToDeckPavementGapMetres": 0.14617994030025727,
+    "maximumWestApproachVergeAboveRebuiltGroundMetres": 3.511013464019685,
+    "unchangedPixelsFromOriginalGroundCrop": 116892,
+    "repeatFixtureByteIdentical": true,
+    "earlierFixtureRegeneratedByteIdentical": true
+  },
+  "verification": {
+    "mismatchedRouteAndGradeHashesRejected": true,
+    "scopedIndependentReviews": {
+      "model": "SWE-2.1 Medium",
+      "completed": ["full-width clearance and protected ground", "browser fixture wiring"],
+      "timedOut": ["artifact identity", "headless test", "reproduction", "opening join"],
+      "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j/east-rebuild.aEFYDkul/swe-review.Ddcv2WKh"
+    },
+    "initialLoaderFailure": {
+      "id": "CAP-001",
+      "severity": "P1",
+      "requirements": ["G03", "G22"],
+      "status": "FAIL",
+      "reproduction": "Run the two TCR_CYPRESS_SECOND_BRIDGE_EAST_CAP headless cases with local output rebuilt (before the nested ID fix) instead of accepted.",
+      "expected": "The route reference ID matches the exported route ID; the game loader installs both fixture tiles.",
+      "observed": "Both cases failed before physics with World route identity mismatch.",
+      "cause": "The manifest nested route ID still named the previous fixture. The compiler now derives that ID from the exported route.",
+      "initialRouteManifestSha256": "dd6c988cf4283176804a5ad4d2214e6b600846a09897fbdf1ee1bf76bff8c8e1",
+      "logSha256": "cd82bed02fe7f20f468cc0cec95b27104ee2f21b3ca3b8754a8752683fc60185",
+      "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j/east-rebuild.aEFYDkul/verify.r3SyN1Jf"
+    },
+    "headless": {
+      "status": "PASS",
+      "forwardReachedCanonicalMetres": 11363.183661587687,
+      "reverseReachedCanonicalMetres": 10931.93693092236,
+      "wheelContactAtDeckSeamAndCap": 4,
+      "forwardCapTicks": 161,
+      "reverseCapTicks": 162,
+      "originShiftPassedBothDirections": true,
+      "logSha256": "2f36e820c214bfe81cc42264b52660683d1eb6a8247beb6d1e77668406220ee8",
+      "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j/east-rebuild.aEFYDkul/accepted-verify.NFtEIsl7"
+    },
+    "browser": {
+      "sourceSha": "7e5ae76dbd728fcaf46ddae598a5ee063fe8f65f",
+      "worktreeCleanAtBuild": false,
+      "buildHash": "69d10e451298c03947a82bb74ee513c541d77b84c3dbde644fa6da6aa688fa45",
+      "buildManifestSha256": "021c35ec28bd9db892ddd0f01dcec29d80481c24a04eb4a78781478dfb40c1af",
+      "staticBudget": "PASS",
+      "worldFilesMatchHeadlessFixtureByteForByte": 6,
+      "swiftShader": {
+        "drive": "FAIL",
+        "missingAdjacentTile": "PASS",
+        "saveReload": "NOT RUN",
+        "localProgressMetres": 3.266652856082443,
+        "presentationAgeStallMs": 256.60000002384186,
+        "reportSha256": "c9cd882f0c1f0dd6a0aa23b3e9d3c61ac724441044e1bd69054526db73851665",
+        "traceSha256": "f27b444c8ea11f3a87121e209b5e161f7ca1d33f7e75887fc297d267f0870e4c",
+        "failureScreenshotSha256": "c3607a0996263876c456a7b18e0295c413c341fedeef8bac3db680fa91b99032",
+        "localArtifacts": "artifacts/temp/cypress-browser.eKTpiggX"
+      },
+      "gtx745": {
+        "startup": "FAIL",
+        "drive": "NOT RUN",
+        "missingAdjacentTile": "PASS",
+        "saveReload": "NOT RUN",
+        "lastStartupMark": "warmup:first-draw",
+        "reportSha256": "01e138565c69d30df4f0f07f0562ff5ed59d6ca09d34e38e91e8156f8b1bb3ef",
+        "traceSha256": "fa16824f5424022d2994889648cd78590e8de930cce0e089104f37de24d2576c",
+        "failureScreenshotSha256": "391fbe15a9058bfcfd6592b300e7640701b6ce55fe3f7d3202c299ee59ef3bf9",
+        "localArtifacts": "artifacts/temp/cypress-browser.KYFFXZKC"
+      }
+    }
+  },
+  "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j/east-rebuild.aEFYDkul",
+  "collisionReady": false,
+  "structuralSupportVerified": false,
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

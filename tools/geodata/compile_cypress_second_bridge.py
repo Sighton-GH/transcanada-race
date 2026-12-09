@@ -35,6 +35,7 @@ DECK_RISE_M = .12
 CORRIDOR_HALF_WIDTH_M = 28.
 MAX_APPROACH_FILL_M = 4.
 FIXTURE_ID = "cypress-second-bridge-10924-fixture-v1"
+EAST_FIXTURE_ID = "cypress-second-bridge-10924-east-cap-fixture-v1"
 
 
 def smooth(value):
@@ -111,11 +112,46 @@ def read_opening(opening, opening_hash):
     return route, pilot, tile, layers
 
 
-def compile_fixture(build, window_dir, window_hash, opening, opening_hash, crop, crop_hash, geoid, lidar, output):
+def read_east_trial(folder, digest, route_hash, grade_hash):
+    report = read_checked(folder, "report.json", digest)
+    require(report["kind"] == "offline-cypress-second-bridge-cap-audit"
+            and all(report[k] == v for k, v in FLAGS.items())
+            and report["terrainJoinVerified"] is report["structuralSupportVerified"] is False
+            and report["canonicalCapMetres"] == END, "Expected an offline east-cap audit")
+    trial = read_checked(folder, "transition-strips.json", report["trialStripsSha256"])
+    require(trial["kind"] == "offline-cypress-cap-trial-strips" and all(trial[k] == v for k, v in FLAGS.items())
+            and trial["inputs"] == report["inputs"]
+            and trial["inputs"]["canonicalRouteSha256"] == route_hash
+            and trial["inputs"]["estimatedGradeManifestSha256"] == grade_hash
+            and trial["inputs"]["geoidSha256"] == GEOID_SHA256, "East-cap strip sources do not match the bridge")
+    stations = np.asarray(trial["stationsMetres"], dtype=float)
+    require(stations.ndim == 1 and len(stations) >= 3 and np.isfinite(stations).all()
+            and stations[0] == END and END + 72 <= stations[-1] <= END + 80
+            and report["trialIntervalMetres"] == stations[[0, -1]].tolist()
+            and np.all((0 < np.diff(stations)) & (np.diff(stations) <= 8 + 1e-7))
+            and np.array_equal(trial["indices"], regular_triangles(len(stations), 2).ravel()),
+            "Invalid east-cap strip stations or topology")
+    return report, trial, stations
+
+
+def extend_strip(west_stations, west, east_stations, east):
+    require(west_stations[-1] == east_stations[0] == END and np.isfinite(east).all(),
+            "Missing matching east-cap strip endpoint")
+    gap = float(np.linalg.norm(west[-1] - east[0], axis=1).max())
+    west_tangent = (west[-1] - west[-2]) / (west_stations[-1] - west_stations[-2])
+    east_tangent = (east[1] - east[0]) / (east_stations[1] - east_stations[0])
+    tangent_gap = float(np.linalg.norm(east_tangent - west_tangent, axis=1).max())
+    require(gap <= .002 and tangent_gap <= 1e-6, "Regenerated bridge no longer meets the east trial position or tangent")
+    return np.concatenate((west, east[1:])), dict(maximumEdgeGapMetres=gap, maximumTangentDifference=tangent_gap)
+
+
+def compile_fixture(build, window_dir, window_hash, opening, opening_hash, crop, crop_hash, geoid, lidar, output,
+                    *, east_trial=None):
     build, window_dir, opening, crop, geoid, output = map(
         require_offline, (build, window_dir, opening, crop, geoid, output))
+    extra_inputs = () if east_trial is None else (require_offline(Path(east_trial[0])),)
     require(output.parent.is_dir() and not output.exists()
-            and not any(output.is_relative_to(p) for p in (build, window_dir, opening, crop)),
+            and not any(output.is_relative_to(p) for p in (build, window_dir, opening, crop, *extra_inputs)),
             "Choose a new offline fixture output")
     old_route, old_pilot, old_tile, old_layers = read_opening(opening, opening_hash)
     window = read_checked(window_dir, "manifest.json", window_hash)
@@ -155,6 +191,25 @@ def compile_fixture(build, window_dir, window_hash, opening, opening_hash, crop,
 
     road = anchored_strip(stations, road, cap, old_axis, old_vertices("road").reshape(-1, 2, 3))
     verge = anchored_strip(stations, verge, cap, old_axis, old_vertices("shoulder").reshape(-1, 2, 3))
+    end, fixture_id, variant = END, FIXTURE_ID, {}
+    if east_trial is not None:
+        digest = east_trial[1]
+        report, trial, east_axis = read_east_trial(extra_inputs[0], digest,
+                                                  window["canonicalRouteSha256"], window["gradeManifestSha256"])
+
+        def extension(layer, west):
+            east = np.asarray(trial[layer], dtype=float)
+            require(east.shape == (6 * len(east_axis),), "Wrong east-cap strip vertex count")
+            projected = transform(trial["origin"], origin, east.reshape(-1, 3)).reshape(-1, 2, 3)
+            return extend_strip(stations, west, east_axis, projected)
+
+        road, road_edge = extension("road", road)
+        verge, verge_edge = extension("shoulder", verge)
+        stations = np.r_[stations, east_axis[1:]]
+        end, fixture_id = float(stations[-1]), EAST_FIXTURE_ID
+        variant = dict(eastCapMetres=END, eastCapAuditSha256=digest, eastCapStripsSha256=report["trialStripsSha256"],
+                       referenceFixtureManifestSha256=report["inputs"]["fixtureManifestSha256"],
+                       eastCapEdges=dict(road=road_edge, shoulder=verge_edge))
     centres = road.mean(axis=1)
     require(np.max(abs(np.diff(centres[:, 1]) / np.diff(stations))) <= .12, "Second bridge grade exceeds its bound")
     require(all(bound in stations for bound in deck), "Missing exact deck boundaries")
@@ -185,9 +240,9 @@ def compile_fixture(build, window_dir, window_hash, opening, opening_hash, crop,
     grade_dir = build / "first-release/estimated-grade"
     grade = read_checked(grade_dir, "manifest.json", window["gradeManifestSha256"])
     require(grade["candidateContentSha256"] == window["canonicalRouteSha256"], "Unexpected Calgary grade source")
-    rows, sections, refs = profile_rows(grade_dir, grade, SUPPORT - 32, END + 32)
+    rows, sections, refs = profile_rows(grade_dir, grade, SUPPORT - 32, end + 32)
     require(all(ref in window["profileInputs"] for ref in refs), "Unbound second bridge profile")
-    source_points = road_support(rows, sections, SUPPORT, END)
+    source_points = road_support(rows, sections, SUPPORT, end)
     source_axis = [p["chainage"] for p in source_points]
     centre_heights = centres.copy()
     centre_heights[:, 1] -= SURFACE_RISE_M
@@ -206,7 +261,11 @@ def compile_fixture(build, window_dir, window_hash, opening, opening_hash, crop,
         "Crossfall, deck rise, narrow deck verge and approach fill are estimates. No load-bearing or underside survey.",
         "The near-road terrain band has limited scenery and no checked underpass or lane connections.",
     ]
-    route = dict(schemaVersion=1, id=FIXTURE_ID, title="Cypress second bridge - development fixture",
+    title = "Cypress second bridge - development fixture"
+    if variant:
+        title = "Cypress second bridge east-cap rebuild - development fixture"
+        limits.append("The east cap uses a bounded strip estimate and a rebuilt terrain lattice. Support is unverified.")
+    route = dict(schemaVersion=1, id=fixture_id, title=title,
                  origin=geo(points[start_index]), points=points[start_index:], startApproach=points[:start_index + 1],
                  fullRouteComplete=False, meshVertexJoinsFromM=0, elevationStatus=limits[1],
                  sourceIds=list(dict.fromkeys([*(p["sourceId"] for p in points), fit["observationSourceId"]])))
@@ -216,7 +275,7 @@ def compile_fixture(build, window_dir, window_hash, opening, opening_hash, crop,
     r0, c0, r1, c1 = read_checked(crop, "manifest.json", crop_hash)["sourceWindow"]
     grid = base.reshape(r1 - r0, c1 - c0, 3)[::4, ::4]
     source = checked_tile(source_desc)
-    folder = output / "fixture-second-bridge/world"
+    folder = output / ("fixture-second-bridge-east-cap/world" if variant else "fixture-second-bridge/world")
     (folder / "stream-pilot").mkdir(parents=True)
 
     def write(prefix, data):
@@ -228,21 +287,23 @@ def compile_fixture(build, window_dir, window_hash, opening, opening_hash, crop,
 
     route_file, route_ref = write("route", route)
     terrain_file, terrain_ref = write("terrain", dict(
-        schemaVersion=1, id=FIXTURE_ID, sourceId="nrcan-hrdem-mosaic-1m-2_3", origin=route["origin"], rows=grid.shape[0],
+        schemaVersion=1, id=fixture_id, sourceId="nrcan-hrdem-mosaic-1m-2_3", origin=route["origin"], rows=grid.shape[0],
         columns=grid.shape[1], nativeResolutionMetres=1, renderGridSpacingMetres=[4, 4], heightDatum="WGS84 ellipsoidal",
         positions=transform(origin, route["origin"], grid.reshape(-1, 3)).ravel().tolist(),
         waterLevelLocal=-route["origin"]["height"]))
-    length = END - START
-    manifest = dict(schemaVersion=1, id=FIXTURE_ID, title=route["title"], fullRouteComplete=False, totalLength=length,
+    length = end - START
+    manifest = dict(schemaVersion=1, id=fixture_id, title=route["title"], fullRouteComplete=False, totalLength=length,
                     coverage=route["title"], attribution=window["attribution"], knownLimitations=limits, terrain=terrain_ref,
-                    route=dict(route_ref, id=FIXTURE_ID, startChainage=0, endChainage=length))
+                    route=dict(route_ref, id=route["id"], startChainage=0, endChainage=length))
     atomic_write(folder / "route-manifest.json", encode(manifest))
     ref_route = dict(route, points=[dict(p, height=p["height"] + SURFACE_RISE_M) for p in route["points"]])
+    observation_hash = variant.get("eastCapAuditSha256", lidar_hash)
     write_pilot_artifacts(national, source_desc, source, folder / "stream-pilot", output, sha(Path(__file__).read_bytes()),
-                          manifest, ref_route, route_file, terrain_file, lidar_hash, chainage_offset=START,
+                          manifest, ref_route, route_file, terrain_file, observation_hash, chainage_offset=START,
                           seam_m=SEAM - START, ellipsoidal_road=True, mesh_arrays=meshes, estimates=limits,
                           height_datum="WGS84 ellipsoidal, isolated second bridge reconstruction")
-    report = {**FLAGS, "kind": "offline-cypress-second-bridge-fixture", "canonicalIntervalMetres": [START, END],
+    kind = "offline-cypress-second-bridge-east-cap-fixture" if variant else "offline-cypress-second-bridge-fixture"
+    report = {**FLAGS, "kind": kind, "canonicalIntervalMetres": [START, end], **variant,
               "openingManifestSha256": opening_hash, "roadWindowManifestSha256": window_hash,
               "lidarManifestSha256": lidar_hash, "cropManifestSha256": crop_hash, "pixelArraySha256": pixel_hash,
               "geoidSha256": GEOID_SHA256, "independentDeckReference": fit["independentDeckReference"],
@@ -265,6 +326,8 @@ if __name__ == "__main__":
     for label in ("window", "opening", "crop"):
         parser.add_argument(f"--{label}-sha256", required=True)
     parser.add_argument("--lidar", nargs=2, metavar=("DIR", "SHA256"), required=True)
+    parser.add_argument("--east-cap-trial", nargs=2, metavar=("DIR", "REPORT_SHA256"))
     args = parser.parse_args()
     print(encode(compile_fixture(args.build, args.window, args.window_sha256, args.opening, args.opening_sha256,
-                                 args.crop, args.crop_sha256, args.geoid, args.lidar, args.output)).decode(), end="")
+                                 args.crop, args.crop_sha256, args.geoid, args.lidar, args.output,
+                                 east_trial=args.east_cap_trial)).decode(), end="")

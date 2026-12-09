@@ -1648,11 +1648,12 @@ first. Use the same `SECOND_BRIDGE`, `CALGARY` and `GEOID` paths as in
 those steps. Set `EAST` to the road-window output directory containing
 its `manifest.json`. Use the pinned Python environment and network
 access for the 1 m CanElevation crop. The audit itself reads local files
-only.
+only. Use the checksums of your generated manifests: rebuilding an
+input can update its compiler fingerprint without changing its mesh.
 
 ```bash
-FIXTURE_SHA=6893b9dc3d403b9781f89b92ebc4e190d2553b6177240f75e00231230377a963
-EAST_SHA=6c23e5fd6c3734b3e2295a413a38f9bbb694184836a3b1c7249ad894d5f014bd
+FIXTURE_SHA=$(sha256sum "$SECOND_BRIDGE/manifest.json" | cut -d ' ' -f 1)
+EAST_SHA=$(sha256sum "$EAST/manifest.json" | cut -d ' ' -f 1)
 CROP_SHA=92a182761f0f3813205c3bc488d2b0c4c421d89ca3a45a5212335739692cf48a
 CAP_RUN=$(mktemp -d artifacts/temp/cypress-cap.XXXXXXXX)
 python3 tools/geodata/acquire_hrdem_ground_crop.py \
@@ -1677,9 +1678,55 @@ The audit writes only `report.json` and `transition-strips.json`.
 Repeat the audit with `--output "$CAP_RUN/repeat"` and run
 `diff -rq "$CAP_RUN/trial" "$CAP_RUN/repeat"`; it should print nothing.
 The [evidence](../../evidence/recovery-20261207/cypress-second-bridge-cap.json)
-records the expected hashes. Neither input is changed. The strips are
-for inspection only: the audit does not build a terrain join or a
-drivable tile.
+records the hashes for the original inputs and outputs. Neither input
+is changed. These strips are not a drivable tile.
+
+#### Rebuild and drive the east-cap fixture
+
+Use the completed east-cap audit and the same `CALGARY`, `OPENING`,
+`GEOID`, `GROUND_RUN` and `LIDAR_SHA` as in the
+[second-bridge fixture build](#build-and-drive-the-isolated-second-bridge).
+Here `WINDOW` must point to the bridge road window covering 10,900 to
+11,300 m, not the road window east of it. `CAP_RUN/trial` must contain
+the two files from the east-cap audit. Network access is needed only
+to acquire the larger ground crop.
+
+```bash
+WINDOW="$GROUND_RUN/bridge-window"
+REBUILD=$(mktemp -d artifacts/temp/cypress-east-cap.XXXXXXXX)
+python3 tools/geodata/acquire_hrdem_ground_crop.py \
+  --pixels 16763 22465 17160 22918 --output "$REBUILD/ground"
+python3 tools/geodata/compile_cypress_second_bridge.py \
+  --build "$CALGARY" --window "$WINDOW" \
+  --window-sha256 "$(sha256sum "$WINDOW/manifest.json" | cut -d ' ' -f 1)" \
+  --opening "$OPENING" \
+  --opening-sha256 "$(sha256sum "$OPENING/manifest.json" | cut -d ' ' -f 1)" \
+  --crop "$REBUILD/ground" --crop-sha256 4250177039a105ca2608694ceeafbd61f8e348aff21bf4db704f71c893276888 \
+  --geoid "$GEOID" --lidar "$GROUND_RUN/returns" "$LIDAR_SHA" \
+  --east-cap-trial "$CAP_RUN/trial" "$(sha256sum "$CAP_RUN/trial/report.json" | cut -d ' ' -f 1)" \
+  --output "$REBUILD/east"
+```
+
+Check `$REBUILD/east/manifest.json` for the 11,375.146 m endpoint, a
+cut no greater than 1.5 m, and unchanged ground beneath the mapped
+deck. The compiler rebuilds the terrain across the old endpoint
+rather than attaching two terrain meshes there. It does not modify
+or replace the earlier fixture. Independent support remains unverified.
+
+Run these checks with Node 24. The headless tests drive both ways
+through the same installer used by the game. The browser uses an
+isolated build and checks driving past 11,300 m, save/reload and refusal
+to start with a missing tile.
+
+```bash
+TCR_CYPRESS_SECOND_BRIDGE_EAST_CAP="$REBUILD/east" \
+  npm test -- --silent=false tests/cypress-reconstruction.test.ts
+TCR_PREVIEW_PORT=4388 bash tools/geodata/verify_cypress_preview.sh "$REBUILD/east" --second-bridge-east-cap
+```
+
+For hardware Chromium, use an active `DISPLAY`, set
+`TCR_CHROMIUM_GPU=1`, and rerun the last command on port 4389. Run the
+browser checks one at a time. Neither test changes the default game.
 
 ### Verify and package the source data
 

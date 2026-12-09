@@ -309,6 +309,14 @@ metres. It reports differences against the published terrain meshes
 separately from the trial estimates. The crop and the trial geometry
 remain offline.
 
+The [separate east-cap rebuild](../evidence/recovery-20261207/cypress-second-bridge-east-rebuild.json)
+uses a larger crop of the same 1 m bare-earth raster. All 116,892
+pixels in the earlier bridge crop match their corresponding values in
+the expanded crop. The rebuilt fixture retains the earlier LiDAR and
+surface-raster deck reference and binds the trial strips by checksum.
+The generated terrain cut and fill are game estimates, not surveyed
+features.
+
 ## Manitoba municipal source polygons and export repair
 
 All 183 current official Manitoba municipal boundaries were acquired from https://open.canada.ca/data/en/dataset/ca91c981-d6ed-edbc-1a03-00808f3d46a7 and its published `MUNICIPALITY/FeatureServer/0` service. Its catalogue declares the reviewed OpenMB Information and Data Use License; required attribution accompanies derivatives.

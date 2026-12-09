@@ -15,12 +15,15 @@ test.afterEach(async ({page}, info) => {
 
 const fixture = process.env.TCR_CYPRESS_FIXTURE;
 const opening = fixture === 'opening';
-const second = fixture === 'second-bridge';
+const secondEast = fixture === 'second-bridge-east-cap';
+const second = fixture === 'second-bridge' || secondEast;
 
 test(opening ? 'G03/G12/G22 departs and reloads in the Horseshoe Bay opening' : 'G03/G12/G22 drives and reloads across the reconstructed Cypress seam', async ({page, browserName, baseURL}, info) => {
   test.skip(browserName !== 'chromium' || (fixture !== '1' && fixture !== 'east' && fixture !== 'bridge' && fixture !== 'approach' && fixture !== 'join' && fixture !== 'opening' && !second), 'Isolated Cypress preview build.');
   const scenario = opening
     ? {length: 10960, seam: 10240, offset: 0, dataset: 'horseshoe-cypress-native-opening-v1', brakeAfterM: 56, minimumProgressM: 48}
+    : secondEast
+    ? {length: 11375.146027063533 - 10924, seam: 36, offset: 10924, dataset: 'cypress-second-bridge-10924-east-cap-fixture-v1', brakeAfterM: 405, minimumProgressM: 392}
     : second
     ? {length: 376, seam: 36, offset: 10924, dataset: 'cypress-second-bridge-10924-fixture-v1', brakeAfterM: 324, minimumProgressM: 318}
     : fixture === 'join'
@@ -60,7 +63,7 @@ test(opening ? 'G03/G12/G22 departs and reloads in the Horseshoe Bay opening' : 
   expect(initial.datasetId).toBe(scenario.dataset);
   expect(initial.campaign.rivals).toHaveLength(15);
   const trace = await driveAlongProductionRoad(page, {
-    brakeAfterM: scenario.brakeAfterM, ...(opening ? {driveTimeoutMs: 20_000} : second ? {driveTimeoutMs: 62_000} : fixture === 'join' ? {driveTimeoutMs: 42_000} : fixture === 'approach' ? {driveTimeoutMs: 30_000} : {}),
+    brakeAfterM: scenario.brakeAfterM, ...(opening ? {driveTimeoutMs: 20_000} : secondEast ? {driveTimeoutMs: 75_000} : second ? {driveTimeoutMs: 62_000} : fixture === 'join' ? {driveTimeoutMs: 42_000} : fixture === 'approach' ? {driveTimeoutMs: 30_000} : {}),
   });
   const driven = await snapshot(), after = await diagnostics(), wheels = await telemetry();
   if (opening) expect(after.streamingPilot!.collisionOrigin).toEqual(pre.streamingPilot!.collisionOrigin); else expect(after.streamingPilot!.collisionOrigin).not.toEqual(pre.streamingPilot!.collisionOrigin);

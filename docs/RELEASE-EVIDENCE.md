@@ -113,6 +113,15 @@ tests passed, including both existing headless bridge drives, and the
 default-game Chromium menu smoke passed. No browser drive of the
 transition was attempted.
 
+The [east-cap rebuild](../evidence/recovery-20261207/cypress-second-bridge-east-rebuild.json)
+reproduced byte for byte. Both headless drives passed after fixing
+the nested route ID. Both isolated Chromium builds contained the
+same six world files used by the headless test. Both blocked driving
+when the adjacent tile was missing, but neither completed the drive
+or save/reload. The failure screenshots show the simulation pause
+in SwiftShader and the startup screen in headed Chromium, not a
+view of the rebuilt join.
+
 The [shader startup comparison](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 used the same browser build and unchanged menu and fence requirements.
 On GTX 745 one of two native launches and both extension-hidden

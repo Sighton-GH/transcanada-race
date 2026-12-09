@@ -25,6 +25,8 @@ const cases = [
   {scenario: 'fixture-opening', root: process.env.TCR_CYPRESS_NATIVE_OPENING, shift: 0, from: 0},
   {scenario: 'fixture-second-bridge', root: process.env.TCR_CYPRESS_SECOND_BRIDGE, shift: 10924, from: 8},
   {scenario: 'fixture-second-bridge-reverse', root: process.env.TCR_CYPRESS_SECOND_BRIDGE, shift: 10924, from: 364},
+  {scenario: 'fixture-second-bridge-east-cap', root: process.env.TCR_CYPRESS_SECOND_BRIDGE_EAST_CAP, shift: 10924, from: 8},
+  {scenario: 'fixture-second-bridge-east-cap-reverse', root: process.env.TCR_CYPRESS_SECOND_BRIDGE_EAST_CAP, shift: 10924, from: 439},
 ] as const;
 
 for (const {scenario, root: directory, shift, from} of cases) {
@@ -35,9 +37,11 @@ for (const {scenario, root: directory, shift, from} of cases) {
     const joined = scenario === 'fixture-join' || scenario === 'fixture-join-reverse';
     const opening = scenario === 'fixture-opening';
     const terrainJoin = opening || joined;
-    const second = scenario === 'fixture-second-bridge' || scenario === 'fixture-second-bridge-reverse';
-    const direction = scenario === 'fixture-join-reverse' || scenario === 'fixture-second-bridge-reverse' ? -1 : 1;
-    const root = join(directory!, joined ? 'fixture-join' : second ? 'fixture-second-bridge' : bridgeEast || bridgeApproach ? 'fixture-bridge' : scenario);
+    const secondEast = scenario === 'fixture-second-bridge-east-cap' || scenario === 'fixture-second-bridge-east-cap-reverse';
+    const second = secondEast || scenario === 'fixture-second-bridge' || scenario === 'fixture-second-bridge-reverse';
+    const direction = scenario.endsWith('-reverse') ? -1 : 1;
+    const root = join(directory!, joined ? 'fixture-join' : secondEast ? 'fixture-second-bridge-east-cap' :
+      second ? 'fixture-second-bridge' : bridgeEast || bridgeApproach ? 'fixture-bridge' : scenario);
     const fetchFromFiles: typeof fetch = async input => {
       const url = new URL(String(input), 'http://test.invalid');
       if (url.origin !== 'http://test.invalid' || !/^\/world\/[a-z\d/-]+\.(json|bin)$/.test(url.pathname)) {
@@ -52,9 +56,9 @@ for (const {scenario, root: directory, shift, from} of cases) {
     expect(descriptors).toHaveLength(2);
     const bridge = scenario === 'fixture-bridge' || bridgeEast || bridgeApproach || terrainJoin || second;
     const extended = east && scenario === 'preview';
-    expect(route.length).toBe(second ? 376 : opening ? 10960 : joined ? 1376 : bridgeWest ? 976 : bridgeApproach ? 760 : bridgeEast ? 712 : bridge ? 168 : extended ? 10240 : scenario === 'preview' ? 8384 : 160);
+    expect(route.length).toBe(secondEast ? 11375.146027063533 - 10924 : second ? 376 : opening ? 10960 : joined ? 1376 : bridgeWest ? 976 : bridgeApproach ? 760 : bridgeEast ? 712 : bridge ? 168 : extended ? 10240 : scenario === 'preview' ? 8384 : 160);
     expect(descriptors[0]!.endChainage + shift).toBe(second ? 10960 : terrainJoin ? 10240 : bridge ? 10320 : extended ? 8384 : 8272);
-    if (opening) expect(route.id).toBe('horseshoe-cypress-native-opening-v1'); else if (second) expect(route.id).toBe('cypress-second-bridge-10924-fixture-v1'); else if (joined) expect(route.id).toBe('cypress-terrain-join-9584-fixture-v1'); else if (bridge) expect(route.id).toBe(bridgeApproach ? `cypress-lidar-bridge-approach-${shift}-fixture-v1` : bridgeEast ? 'cypress-lidar-bridge-east-fixture-v1' : 'cypress-lidar-bridge-fixture-v1');
+    if (opening) expect(route.id).toBe('horseshoe-cypress-native-opening-v1'); else if (second) expect(route.id).toBe(secondEast ? 'cypress-second-bridge-10924-east-cap-fixture-v1' : 'cypress-second-bridge-10924-fixture-v1'); else if (joined) expect(route.id).toBe('cypress-terrain-join-9584-fixture-v1'); else if (bridge) expect(route.id).toBe(bridgeApproach ? `cypress-lidar-bridge-approach-${shift}-fixture-v1` : bridgeEast ? 'cypress-lidar-bridge-east-fixture-v1' : 'cypress-lidar-bridge-fixture-v1');
     if (opening || second) expect(route.fullRouteComplete).toBe(false);
     const road: IndexedSurface[] = [], terrain: IndexedSurface[] = [], nativeTerrain: IndexedSurface[] = [];
     const definition = getVehicleDefinition('atlas-v16');
@@ -102,6 +106,7 @@ for (const {scenario, root: directory, shift, from} of cases) {
       const joinStations = [9984, 10176, 10240];
       const [deckStart, deckEnd] = second ? [11175.968982810944, 11239.235482126516] : [10301.751482969219, 10339.370565141284];
       let seamTicks = 0, seamMinWheels = 4;
+      let capTicks = 0, capMinWheels = 4;
       const joinTicks = joinStations.map(() => 0);
       let minimumJoinWheels = 4, minimumCoveredWheels = 4, coveredTicks = 0, localityRebases = 0;
       for (; steps < 120 * (opening ? 1200 : extended || joined ? 240 : 120) && direction * (finish - station) > 0; steps++) {
@@ -159,6 +164,10 @@ for (const {scenario, root: directory, shift, from} of cases) {
           seamTicks++;
           seamMinWheels = Math.min(seamMinWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
         }
+        if (secondEast && Math.abs(station + shift - 11300) < 8) {
+          capTicks++;
+          capMinWheels = Math.min(capMinWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
+        }
         if (vehicle.destroyed) break;
       }
       console.info(JSON.stringify({scenario, direction, steps, from: from + shift, to: station + shift,
@@ -178,6 +187,11 @@ for (const {scenario, root: directory, shift, from} of cases) {
         console.info(JSON.stringify({seamTicks, seamMinWheels}));
         expect(seamTicks).toBeGreaterThan(0);
         expect(seamMinWheels).toBe(4);
+      }
+      if (secondEast) {
+        console.info(JSON.stringify({scenario, capTicks, capMinWheels}));
+        expect(capTicks).toBeGreaterThan(0);
+        expect(capMinWheels).toBe(4);
       }
       if (terrainJoin) {
         console.info(JSON.stringify({scenario, joinTicks, minimumJoinWheels, residentTileIds: pilot.diagnostics(station).ids}));
