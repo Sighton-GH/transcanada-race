@@ -12,7 +12,7 @@ from subprocess import CalledProcessError
 from pyproj import Transformer
 from pyproj.enums import TransformDirection
 
-from audit_first_release import read_checked
+from audit_first_release import read_checked, release_crossings, select_blockers
 from compile_calgary_road_window import FLAGS, MAX_WINDOW_M, compile_window, profile_rows
 from compile_world import atomic_write
 from package_refined_overlays import encode, finite, require, sha
@@ -53,7 +53,7 @@ def mesh_edge(folder, ref, station, start):
             for e, u, n in (edge[:3], edge[3:])]
 
 
-def summarize_window(index, span, sections, build, output, cache):
+def summarize_window(index, span, sections, build, output, cache, *, structure_contacts=()):
     start, seam, end = span
     label = f"window-{index:04d}"
     structures = [{"sourceId": p["sourceId"], "structure": p["structure"],
@@ -62,6 +62,9 @@ def summarize_window(index, span, sections, build, output, cache):
     base = {"id": label, "intervalMetres": [start, end], "sourceIds": list(dict.fromkeys(p["sourceId"] for p in sections)),
             "edgeSourceIds": [sections[0]["sourceId"], sections[-1]["sourceId"]],
             "structureIntervals": structures}
+    if structures:
+        return {**base, "meshStatus": "BLOCKED", "blockReason": "mapped-structure",
+                "crossingContacts": list(structure_contacts)}, None, False
     folder = output / label
     try:
         compiled = compile_window(build, folder, cache, start, seam, end)
@@ -128,12 +131,14 @@ def audit_batch(build, output, cache, interval=None, jobs=2):
     spans = partition_windows(start, end, checkpoints)
     _, source_sections, _ = profile_rows(grade_dir, grade, start, end)
     starts = [s["startChainage"] for s in source_sections]
+    contacts, _ = release_crossings(folder, release, start, end)
 
     def run(item):
         index, span = item
         lo, _, hi = span
         sections = source_sections[bisect.bisect_right(starts, lo) - 1:bisect.bisect_left(starts, hi)]
-        return summarize_window(index, span, sections, build, output, cache)
+        return summarize_window(index, span, sections, build, output, cache,
+                                structure_contacts=select_blockers(contacts, start, end, lo, hi))
 
     output.mkdir()
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -153,9 +158,10 @@ def audit_batch(build, output, cache, interval=None, jobs=2):
         "meshCounts": mesh_counts, "interWindowEdgeToleranceMetres": EDGE_TOLERANCE_M,
         "interWindowSeamCounts": seam_counts, "windows": windows, "interWindowSeams": joins,
         "attribution": grade["attribution"],
-        "limitations": ["Generated window chainage is the source interval of each exported window, including ones with blocked geometry.",
+        "limitations": ["Generated window chainage counts emitted research meshes, including meshes with unresolved findings.",
+                        "Windows containing mapped or unrecognized structures are blocked before ordinary road compilation.",
                         "The seam check compares both exported road edges in a common Earth-centred frame. It does not certify collision, terrain, turns or lane continuity.",
-                        "Every window uses estimated pavement. Ground observations remain separate and do not supply a missing deck or tunnel surface.",
+                        "Every emitted window uses estimated pavement. Ground observations remain separate and do not supply a missing deck or tunnel surface.",
                         "The audit does not resolve permitted turns; the source worklists retain turn blockers."],
     }
     raw = encode(manifest)

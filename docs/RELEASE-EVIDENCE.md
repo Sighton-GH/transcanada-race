@@ -97,6 +97,12 @@ retest measures actual body displacement and keeps the original failure.
 Typecheck, lint, 686 implementation tests and 161 geodata tests passed.
 The build passes the static budget. The release check still fails.
 
+The [structure-aware batch retest](../evidence/recovery-20261207/calgary-structure-guard.json)
+passed 162 geodata tests. Both exports matched byte for byte. All 43
+checkpoint positions and all 561 window boundaries are unchanged.
+No ordinary mesh was written for the 178 blocked windows, and the
+remaining 383 retained their geometry checksums. No runtime change.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 passed 141 geodata tests and reproduced the fitted mesh and audit
 byte for byte. The bounded cut check passes, but the audit also records

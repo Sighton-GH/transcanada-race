@@ -11,12 +11,12 @@
    times before retrying. Do not adjust the safety cutoff.
 2. For G02/G03/G06/G19/G22/G24, use the [Calgary development package](../evidence/recovery-20261207/calgary-exposed-pilot.json)
    as the two-tile baseline. Rapier crossed km 101.923 in both directions;
-   the browser only drove from the west end. Keep bridge, tunnel and
-   unrecognized structure sections out of the ordinary-road batch.
-   Then use the consecutive exposed candidates `window-0249` through
-   `window-0253` (km 478.846 to 488.462) from the
-   [Calgary batch](../evidence/recovery-20261207/calgary-exposed-batch.json)
-   to test more than two tiles. These are candidates, not joined coverage.
+   the browser only drove from the west end. The [structure-aware batch](../evidence/recovery-20261207/calgary-structure-guard.json)
+   keeps mapped and unrecognized structures out of ordinary-road
+   meshes. Its `BLOCKED` windows still need a separate reconstruction.
+   For the next handoff test, use `window-0251` through `window-0253`
+   (km 482.692 to 488.462). Their terrain inputs form a complete
+   six-patch rectangle; the five-window span needs more terrain.
    Keep all canonical stations and checkpoint boundaries fixed.
 
 The owner approved using documented geographic approximations to move the

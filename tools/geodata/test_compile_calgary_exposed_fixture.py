@@ -60,7 +60,9 @@ class CalgaryExposedFixtureTests(unittest.TestCase):
                  "candidateContentSha256": "a" * 64, "gradeManifestSha256": "b" * 64,
                  "sourceLengthMetres": end, "intervalMetres": [start, end],
                  "checkpointsInIntervalMetres": [split],
-                 "windows": [batch_window(0, start, split), batch_window(1, split, end, structures=("Bridge",))]}
+                 "windows": [batch_window(0, start, split),
+                             {**batch_window(1, split, end, structures=({"structure": "Bridge"},)),
+                              "meshStatus": "BLOCKED", "blockReason": "mapped-structure"}]}
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             folder = root / "batch"

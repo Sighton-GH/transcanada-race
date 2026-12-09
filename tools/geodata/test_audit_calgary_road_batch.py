@@ -53,12 +53,31 @@ class CalgaryRoadBatchTests(unittest.TestCase):
             folder = Path(directory)
             with patch("audit_calgary_road_batch.compile_window",
                        side_effect=FileNotFoundError(2, "missing", str(folder / "ground-missing.json.gz"))):
-                structure = {"sourceId": "bridge", "structure": "Bridge", "startChainage": 22, "endChainage": 35}
-                row, edges, hit = summarize_window(1, (20, 30, 40), [structure],
+                section = {"sourceId": "ordinary", "structure": "None", "startChainage": 20, "endChainage": 40}
+                row, edges, hit = summarize_window(1, (20, 30, 40), [section],
                                                    folder / "build", folder / "out", folder / "cache")
-            self.assertEqual(row, {"id": "window-0001", "intervalMetres": [20, 40], "sourceIds": ["bridge"],
-                                   "edgeSourceIds": ["bridge", "bridge"],
-                                   "structureIntervals": [{"sourceId": "bridge", "structure": "Bridge", "intervalMetres": [22, 35]}],
+            self.assertEqual(row, {"id": "window-0001", "intervalMetres": [20, 40], "sourceIds": ["ordinary"],
+                                   "edgeSourceIds": ["ordinary", "ordinary"],
+                                   "structureIntervals": [],
                                    "meshStatus": "FAILED", "error": "Missing input: ground-missing.json.gz"})
             self.assertIsNone(edges)
             self.assertFalse(hit)
+
+    def test_does_not_generate_ordinary_mesh_for_any_mapped_structure(self):
+        contact = {"startChainage": 25, "endChainage": 25, "structureSourceId": "overpass"}
+        for kind in ("Bridge", "Tunnel", "Snowshed", "Other"):
+            with self.subTest(kind=kind), TemporaryDirectory() as directory:
+                root = Path(directory)
+                section = {"sourceId": "structure", "structure": kind, "startChainage": 22, "endChainage": 35}
+                with patch("audit_calgary_road_batch.compile_window") as compile_mesh:
+                    row, edges, hit = summarize_window(0, (20, 30, 40), [section], root / "build",
+                                                       root / "out", root / "cache", structure_contacts=[contact])
+                compile_mesh.assert_not_called()
+                self.assertEqual(row["meshStatus"], "BLOCKED")
+                self.assertEqual(row["blockReason"], "mapped-structure")
+                self.assertEqual(row["structureIntervals"], [{"sourceId": "structure", "structure": kind,
+                                                               "intervalMetres": [22, 35]}])
+                self.assertEqual(row["crossingContacts"], [contact])
+                self.assertIsNone(edges)
+                self.assertFalse(hit)
+                self.assertFalse((root / "out").exists())

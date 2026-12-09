@@ -91,6 +91,10 @@ chapter label. The vehicle odometer reads 3.2 to 3.6 m less than
 the body's measured horizontal travel over 3.826 km in Rapier; the
 cause is unverified. Bridges, tunnels and larger cuts need separate
 reconstruction. Playable distance in the default build is unchanged.
+The [structure-aware batch](../evidence/recovery-20261207/calgary-structure-guard.json)
+no longer emits ordinary road in any of the 178 structure-bearing
+windows. It preserves their mapped limits and crossing contacts for
+separate reconstruction. It does not model those structures.
 
 The owner's first-release scope ends at Calgary airport with fictional
 boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)

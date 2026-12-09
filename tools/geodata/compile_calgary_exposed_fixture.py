@@ -127,9 +127,11 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
 
 
 def screen(window):
+    if window["structureIntervals"]:
+        return "mapped-structure"
     if window["meshStatus"] != "GENERATED":
         return "road-mesh-not-generated"
-    for field, reason in (("foldedTriangles", "invalid-road-triangles"), ("structureIntervals", "mapped-structure"),
+    for field, reason in (("foldedTriangles", "invalid-road-triangles"),
                           ("crossingContacts", "unresolved-crossing"), ("gradeReviewWindows", "unresolved-grade")):
         if window[field]:
             return reason

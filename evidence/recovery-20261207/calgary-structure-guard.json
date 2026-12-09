@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G02", "G03", "G19", "G22", "G24"],
+  "scope": "Offline Calgary mesh batch with mapped structures blocked before ordinary-road generation.",
+  "sourceBaseSha": "1c5141cc85632b42e360235daa02d2024f750f17",
+  "previousAuditManifestSha256": "fa0006654fc79a81ef2ed4c5462d3ea77b1a1c79b435a27834419175ecb60082",
+  "auditManifestSha256": "40ff209601ab7656d17ee3d8ed315f2f664a93f7dc344b03cd5e747c2ff0336b",
+  "intervalMetres": [0, 1078727.2665299037],
+  "windowCount": 561,
+  "checkpointCount": 43,
+  "meshCounts": {"BLOCKED": 178, "GENERATED": 383},
+  "generatedWindowChainageMetres": 736419.5742222114,
+  "blockedWindowsWithCrossingContacts": 30,
+  "interWindowSeamCounts": {"NOT RUN": 274, "PASS": 286},
+  "checks": {
+    "checkpointPositionsUnchanged": true,
+    "windowIntervalsSourceIdsStructuresAndCrossingsUnchanged": true,
+    "blockedWindowsEmittingOrdinaryMeshes": 0,
+    "retainedGeometryTileDigestsUnchanged": true,
+    "firstCacheHits": 0,
+    "repeatCacheHits": 383,
+    "repeatOutputsByteIdentical": true,
+    "geodataTestsPassed": 162,
+    "geodataLogSha256": "c5234c104b509c916c7a37d1f882d784c3be803e03a1df21d972b4e92eeaee60"
+  },
+  "reproduction": "Run audit_calgary_road_batch.py twice with the same pinned Calgary build and cache and new output directories, as documented in tools/geodata/README.md. Compare the output trees with diff -rq.",
+  "localArtifacts": "artifacts/temp/recovery/calgary-structure-guard.fFaOLKci",
+  "limitations": "A blocked window may contain ordinary road in addition to a mapped structure. The guard does not reconstruct a deck, tunnel or snowshed. The 736.420 km measure counts separate estimated meshes, not support, collision, or playable road. No runtime assets changed.",
+  "productionReady": false,
+  "collisionVerifiedMetres": 0,
+  "continuouslyPlayableMetres": 0
+}

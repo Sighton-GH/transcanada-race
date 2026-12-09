@@ -65,6 +65,13 @@ between generated edges, not geographic accuracy. The largest terrain
 discrepancy is still over a mapped tunnel near km 196. The batch does
 not model the tunnel or add verified collision.
 
+The [structure-aware batch](../evidence/recovery-20261207/calgary-structure-guard.json)
+keeps all 561 windows and 43 checkpoints, but blocks 178 windows
+containing mapped structures before generating ordinary road. The other
+383 retain their mesh bytes and cover 736.420 km of estimated geometry.
+That is not continuous or playable coverage. Joins at blocked windows
+are not tested.
+
 The [terrain repair worklist](../evidence/recovery-20261207/calgary-road-repair-worklist.json)
 groups sampled conflicts by source road and chainage. It keeps mapped
 structures, grade flags and deep overlaps separate from possible shallow

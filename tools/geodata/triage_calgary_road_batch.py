@@ -89,6 +89,9 @@ def window_worklist(batch_dir, batch, window, protected, unproven_joins):
     start, end = window["intervalMetres"]
     structures = window["structureIntervals"]
     row = {key: window[key] for key in ("id", "intervalMetres", "meshStatus", "sourceIds", "structureIntervals")}
+    if window["meshStatus"] == "BLOCKED":
+        require(window["blockReason"] == "mapped-structure" and structures, "Invalid blocked road window")
+        return {**row, "blockReason": window["blockReason"], "crossingContacts": window["crossingContacts"], "terrainWork": []}
     if window["meshStatus"] == "FAILED":
         return {**row, "meshFailure": window["error"], "terrainWork": []}
     require(window["meshStatus"] == "GENERATED", "Unknown batch mesh status")

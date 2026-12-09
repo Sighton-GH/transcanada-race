@@ -1253,13 +1253,18 @@ moving checkpoint stations. Use `--jobs 1` to reduce local CPU use.
 Run the audit separately from browser timing tests.
 
 Open `manifest.json` in the output directory. Each window lists source
-IDs, structure intervals and the path to its detailed mesh report. Check
-`foldedTriangles`, `crossingContacts`, `gradeReviewWindows` and
-`terrainComparison` before using any mesh as input to further work.
-The batch compares exported road edges between windows in one shared
-Earth-centred frame. It records `FAIL` for gaps over 2 mm and `NOT RUN`
-if a window failed to generate. Generation can succeed with findings;
-the command's exit status does not certify the road.
+IDs and structure intervals. `BLOCKED` with `blockReason: mapped-structure`
+means the window contains a bridge, tunnel, snowshed or unrecognized
+structure type. It retains the mapped intervals and crossing contacts
+but writes no ordinary mesh. Use the structure worklist to plan a
+separate reconstruction. This does not block the isolated LiDAR tools.
+
+For `GENERATED` windows, open the detailed report and check
+`foldedTriangles` in the batch and `crossingContacts`, `gradeReviewWindows`
+and `terrainComparison` before using the mesh. Exported road edges are
+compared in one Earth-centred frame. The batch records `FAIL` for gaps
+over 2 mm and `NOT RUN` if either window has no mesh. A successful
+command does not certify any road.
 
 `generatedWindowChainageMetres` counts source intervals for exported
 windows, including meshes with unresolved findings. The collision and
