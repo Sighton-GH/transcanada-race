@@ -44,6 +44,13 @@ frozen release candidate and still has open requirements and defects.
 The GTX startup timeout and the SwiftShader free-drive pause are separate
 failures; both first-attempt traces are retained.
 
+The [clean `3f6e302` browser run](../evidence/recovery-20261207/webgl-attribution-3f6e302.json)
+passed 678 implementation tests and the isolated build checks. Two GTX 745
+cases timed out before the fence check. Both traces identified Babylon's
+engine-owned `rgbdDecode` pass as the first pending effect. SwiftShader
+passed startup but paused in both driving cases. The traces identify what
+the readiness check observed, not how long the GPU spent compiling.
+
 The [excerpt stop regression](../evidence/recovery-20261207/excerpt-stop-296fa19.json)
 passed on clean `296fa19` without changing the coverage or boarding rules.
 The standard browser suite still failed on both renderers: two GTX startup

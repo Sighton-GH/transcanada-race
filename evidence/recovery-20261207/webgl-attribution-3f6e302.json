@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "scope": "Clean default Chromium build: identify the first pending Babylon effect before startup and retain separate driving-pause failures",
+  "sourceSha": "3f6e302f201f2a9342b5ad2041f739027ac38a36",
+  "sourceWorktreeClean": true,
+  "buildHash": "811d8dfaa095cd2b0bb57084462e4e93e9dc67403ec976003cfec33890b2394e",
+  "buildManifestSha256": "6d2b3a583048a8cc1af74dfe18976332093f536406febbf6f81cdaab44e21fe1",
+  "browser": "Chromium 143.0.7499.4",
+  "viewport": [1440, 900],
+  "verify": {
+    "command": "TCR_BROWSER_DIST=isolated-output npm run verify",
+    "exitCode": 0,
+    "implementationTests": 678,
+    "logSha256": "2ad0917aea37e1f87dcc4841d351ffc7d709873440db2511d93a611cbe0a828b",
+    "budgetFiles": 200,
+    "budgetBytes": 35762841
+  },
+  "browserCommand": "npm run test:browser -- --project=chromium --output=isolated-results tests/browser/game.spec.ts tests/browser/race-grid.spec.ts",
+  "gtx745": {
+    "environment": "TCR_CHROMIUM_GPU=1, DISPLAY=:0, sandboxed ANGLE OpenGL on NVIDIA GTX 745",
+    "exitCode": 1,
+    "passed": 2,
+    "failed": 2,
+    "reportSha256": "9ef437d809a5602d12680f31d6339ad897ed367fd5a19a03cc77f5367af224b9",
+    "pendingEffect": {
+      "variant": "95bf90c6",
+      "fragment": "rgbdDecode",
+      "compilationError": false,
+      "pendingAssetCount": 0,
+      "owners": [],
+      "postProcesses": [{"name": "rgbdDecode", "shader": "rgbdDecode", "registry": "engine", "declaredCamera": null}]
+    },
+    "failures": [
+      {
+        "case": "Paused rendering completion diagnostic",
+        "timedOutWaitingFor": "Game readiness flag",
+        "firstDrawReturnedAtMs": 5942.3,
+        "firstPendingAtMs": 6057.9,
+        "effectsReadyObservedAtMs": 45714,
+        "sceneReadyObserved": false,
+        "fenceReached": false,
+        "startupAttachmentSha256": "148e41698e54e741513515f883ff7f44623efb5631c5c2d099854ac56367c11a"
+      },
+      {
+        "case": "Production bootstrap, car selection, quality controls and attribution",
+        "timedOutWaitingFor": "Game readiness flag",
+        "firstDrawReturnedAtMs": 9938.5,
+        "firstPendingAtMs": 10055.3,
+        "effectsReadyObservedAtMs": null,
+        "sceneReadyObserved": false,
+        "fenceReached": false,
+        "startupAttachmentSha256": "a415b4c8a1f8f4cb5ac81b42e21b02135442290fcee19606bb48e3a2dd0268c4"
+      }
+    ]
+  },
+  "swiftshader": {
+    "environment": "Headless ANGLE SwiftShader, default local CPU allocation",
+    "exitCode": 1,
+    "passed": 2,
+    "failed": 2,
+    "reportSha256": "5370fdef861785fec9ddcb4def496b6426029028c85f61a6571f8de019e00201",
+    "failures": [
+      {
+        "case": "Free drive, replay, photo and reload",
+        "startupReady": true,
+        "stallSource": "timer-presentation-age",
+        "presentationGapMs": 252.8,
+        "progressMetres": 6.43,
+        "stateAttachmentSha256": "6ff18344670451b404a5713249872cdd865b6585fc0258fa466144feb2b87085"
+      },
+      {
+        "case": "Race grid, driving, save and reload",
+        "startupReady": true,
+        "stallSource": "raf-presentation-age",
+        "presentationGapMs": 251.7,
+        "progressMetres": 3.60,
+        "stateAttachmentSha256": "7f8ff7b9a79e8854c7882531bf4622fceede36c874a0a78662252039105a5af4"
+      }
+    ]
+  },
+  "localArtifacts": "artifacts/temp/recovery/webgl-attribution-gate.3AFi2dn9/",
+  "limitations": "Babylon reports the first pending cached effect, not all pending resources. Times are page elapsed time, not shader compilation duration. In the first GTX failure the attachment observed effects ready after the test's wait expired; it did not observe scene readiness or a completed fence. The diagnostic does not change startup requirements or the 250 ms safety pause. No release gate was closed."
+}

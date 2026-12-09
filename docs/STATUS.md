@@ -87,6 +87,11 @@ All 110 geodata tests passed. The repeat reused all 234 worklists and
 matched byte for byte. A synthetic correction rebuilt only that tile.
 No blockers, pilot meshes or Calgary checkpoints changed.
 
+The [startup attribution build](../evidence/recovery-20261207/webgl-attribution-3f6e302.json)
+identified Babylon's `rgbdDecode` as the first pending effect in two GTX
+745 startup failures. Both software-rendered drives started but paused
+before reaching 7 m. Neither issue is closed.
+
 The [clean inventory and build-audit checkpoint](../evidence/recovery-20261207/cypress-inventory-4d5bffc.json)
 passed 678 implementation tests and 108 geodata tests. Both Chromium
 runs passed three of four cases. On the GTX 745, one case waited for

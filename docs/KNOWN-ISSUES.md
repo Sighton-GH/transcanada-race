@@ -441,6 +441,13 @@ Actual: The old renderer omitted beginFrame/endFrame. Its CI fps=60 field is an 
 
 Required next action: Rerun production Chromium and available WebGPU after committing the repair; verify actual movement, frame lifecycle and truthful frame statistics without disabling the stall safety pause.
 
+The [clean `3f6e302` startup traces](../evidence/recovery-20261207/webgl-attribution-3f6e302.json)
+identify `rgbdDecode` as the first pending effect in two GTX 745 timeouts.
+Neither reached the GPU fence. Both SwiftShader drives started and later
+hit separate presentation gaps of 252.8 ms and 251.7 ms. Test moving the
+texture decode offline without changing readiness, and diagnose the
+active-drive stalls independently.
+
 2026-12-07 follow-up on clean `67ff4265085e81c3987c28d7c2c11e4c8f523c4b`: normal engine frame lifecycle is present, but actual driving still fails. Its 950 ms rendered-interval sample includes paused warmup because the ordinary-render timestamp is not reset on resume. The reported 5,096/3,884 draw counts are cumulative; pinned Babylon resets this counter through `SceneInstrumentation`, which the tested app did not instantiate. Draw submission timing does not measure asynchronous WebGL completion. Per-draw counter/timing repair, independent completion profiling and a new exact-build browser run are required. Evidence: `evidence/ci-67ff426/inspection-or-audit.json`. Status remains OPEN.
 
 On `7ec16fe`, SwiftShader still paused the free drive at 4.28 m and the race
