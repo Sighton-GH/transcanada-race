@@ -81,6 +81,13 @@ hot-mix asphalt in historical BC records. It rejects the nearby westbound
 record. The pavement edges, shoulder heights and the surface under the
 bridge remain unverified. No playable road was added.
 
+The [clean inventory and build-audit checkpoint](../evidence/recovery-20261207/cypress-inventory-4d5bffc.json)
+passed 678 implementation tests and 108 geodata tests. Both Chromium
+runs passed three of four cases. On the GTX 745, one case waited for
+Babylon scene readiness until the test timed out. On SwiftShader, free
+drive paused at 5.89 m after a 253.3 ms gap without a presentation frame.
+Both failures remain open. The build is not ready for `main`.
+
 The [provincial LiDAR scan](../evidence/recovery-20261207/lidarbc-gap-scan.json)
 found another 101.950 km of indexed centreline in the federal gaps it checked.
 Of those checked gaps, 461.547 km still have no footprint in either index.

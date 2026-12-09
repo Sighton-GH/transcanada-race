@@ -351,6 +351,11 @@ Required next action: Bind audited national chapters to route, complete cinemati
 
 ## TCR-016 — Actual production Chromium driving test fails before movement
 
+On [clean `4d5bffc`](../evidence/recovery-20261207/cypress-inventory-4d5bffc.json),
+the SwiftShader race passed. Free drive stopped at 5.89 m after a 253.3 ms
+presentation gap. The game had advanced 1.608 s; this was not a startup
+failure. The 250 ms safety cutoff is unchanged.
+
 On the [complete-route length build](../evidence/recovery-20261207/calgary-complete-length.json),
 SwiftShader paused in free drive at 0.36 m and in the race at 22.83 m, after
 261.3 ms and 256.6 ms without a presentation frame. Neither case reached
@@ -489,6 +494,13 @@ before changing runtime behavior. Fence-completion samples include
 browser scheduling; they are not GPU execution times.
 
 ## TCR-021 — Physical NVIDIA Chromium fails to complete production warmup
+
+On [clean `4d5bffc`](../evidence/recovery-20261207/cypress-inventory-4d5bffc.json),
+the diagnostic test timed out even though all three other standard GTX
+cases passed. The first pending effect was a postprocess without a mesh
+owner. Later checks found pending effects for water, service props and
+the player car. The wait never reached the GPU fence. The sequence does
+not establish one cause for the timeout.
 
 The [complete-route length build](../evidence/recovery-20261207/calgary-complete-length.json)
 passed both GTX driving cases but missed readiness in the two other cases.

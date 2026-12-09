@@ -444,7 +444,8 @@
       "evidence": [
         "docs/AUDIT-2026-12-07.md",
         "evidence/ci-67ff426/inspection-or-audit.json",
-        "evidence/recovery-20261207/excerpt-stop-296fa19.json"
+        "evidence/recovery-20261207/excerpt-stop-296fa19.json",
+        "evidence/recovery-20261207/cypress-inventory-4d5bffc.json"
       ],
       "ownerWaiver": null,
       "closureChecks": [],
@@ -671,7 +672,8 @@
         "evidence/recovery-20261207/before.json",
         "evidence/recovery-20261207/browser-before.json",
         "evidence/recovery-20261207/fence-timeout.log",
-        "evidence/recovery-20261207/excerpt-stop-296fa19.json"
+        "evidence/recovery-20261207/excerpt-stop-296fa19.json",
+        "evidence/recovery-20261207/cypress-inventory-4d5bffc.json"
       ],
       "ownerWaiver": null,
       "closureChecks": [],

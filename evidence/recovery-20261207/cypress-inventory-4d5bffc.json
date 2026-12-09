@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "scope": "Clean Cypress inventory and isolated build-audit checkpoint; no release gate certified",
+  "sourceSha": "4d5bffcdb178c718b65e05ebb4af936bd23350ff",
+  "worktreeClean": true,
+  "buildHash": "99b0ea7a250c2d6ae5baa445a7801bb411ce56d0fdc6a11d318a3dcdac545b46",
+  "buildBudget": {"files": 200, "bytes": 35761182},
+  "environment": {"node": "24.22.3", "python": "3.12.3", "shapely": "2.1.2", "numpy": "2.3.5", "pyproj": "3.7.2", "proj": "9.5.1", "chromium": "143.0.7499.4", "gpuDriver": "580.178.04", "viewport": [1440, 900]},
+  "localArtifacts": "artifacts/temp/recovery/cypress-inventory-gate.a3LMohZM/",
+  "checks": [
+    {"command": "TCR_BROWSER_DIST=\"$BUILD\" npm run verify", "exitCode": 0, "testsPassed": 678, "logSha256": "4f45114f4de0fffb3c51d1b097c26d02842fa703c517b7c6ec061aac24510a51"},
+    {"command": "python -m unittest discover -s tools/geodata -p 'test_*.py'", "exitCode": 0, "testsPassed": 108, "logSha256": "0943a017da37c55e4f9f05c04690704047122feb6e7acf5c59e5b8b5ab61dfec"},
+    {"command": "TCR_BROWSER_DIST=\"$BUILD\" npm run release:check", "exitCode": 1, "expected": "Reject an unfrozen build with open mandatory criteria and defects; inspect the selected artifact without a missing-directory error.", "openRequirements": 76, "openCriteria": 448, "logSha256": "177e9536133728b30a68d0caafee77c9ede59267afa37e4dcf3aaec36d837c71"}
+  ],
+  "browserCommand": "TCR_BROWSER_DIST=\"$BUILD\" TCR_CHROMIUM_GPU=\"$MODE\" TCR_PREVIEW_PORT=4223 npm run test:browser -- --project=chromium tests/browser/game.spec.ts tests/browser/race-grid.spec.ts",
+  "browserRuns": [
+    {
+      "mode": 1,
+      "display": ":0",
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)",
+      "passed": 3,
+      "failed": 1,
+      "failedCase": "Paused rendering completion diagnostic did not reach the readiness flag within the Playwright wait",
+      "startupAttachmentSha256": "828f6f3bba59140c989d31ad9e5506c8a7ba49dbc2ca8cc427f7a8222a4bc3cb",
+      "firstDrawAtMs": 5892.5,
+      "observedPendingEffects": [
+        {"atMs": 6018.3, "name": "postprocess", "variant": "95bf90c6", "meshOwners": []},
+        {"atMs": 16749.3, "name": "pbr", "variant": "688b06d3", "meshOwners": ["Howe-Sound"]},
+        {"atMs": 27801.3, "name": "pbr", "variant": "08493319", "meshOwners": ["energy-pedestal", "pedestal-rounded-cap", "station-abstract-energy-loop"]},
+        {"atMs": 30759.3, "name": "pbr", "variant": "b0db9d5f", "meshOwners": ["sculpted-body", "batched-atlas-v16-rig-paint-2535", "batched-atlas-v16-rig-lamp-cover-2535"]}
+      ],
+      "reportSha256": "22320d83d184bcadaeaa56cc30a289167ad17ffdd7d0923e9cc2415d32cae655"
+    },
+    {
+      "mode": 0,
+      "renderer": "headless Chromium with SwiftShader",
+      "passed": 3,
+      "failed": 1,
+      "failedCase": "Free drive paused before the replay, photo and reload checks",
+      "progressMetres": 5.89,
+      "simulationSeconds": 1.60833333333333,
+      "stallSource": "timer-presentation-age",
+      "stallElapsedMs": 253.29999995231628,
+      "reportSha256": "3ab2d53eeb3e857ddebb7be6784ee0c83c8e9156f1779ca2bf55b51b221f7abe"
+    }
+  ],
+  "limitations": "The GTX observer shows the first pending effect encountered by each readiness call. No scene-ready or fence mark was present in the failing case. Neither that sequence nor the separate SwiftShader presentation gap is a GPU execution time. These are standard excerpt tests, not another streamed seam test or release acceptance.",
+  "verdict": "PRE-RELEASE"
+}

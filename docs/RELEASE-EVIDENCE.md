@@ -32,6 +32,13 @@ byte-identical report on repeat. It needs no live service. Lane count and
 historical material are separate from missing road elevations and do not
 add generated or verified collision geometry.
 
+The [clean `4d5bffc` checks](../evidence/recovery-20261207/cypress-inventory-4d5bffc.json)
+use an isolated output directory containing a space, which the release
+checker now inspects. The checker rejects the build because it is not a
+frozen release candidate and still has open requirements and defects.
+The GTX startup timeout and the SwiftShader free-drive pause are separate
+failures; both first-attempt traces are retained.
+
 The [excerpt stop regression](../evidence/recovery-20261207/excerpt-stop-296fa19.json)
 passed on clean `296fa19` without changing the coverage or boarding rules.
 The standard browser suite still failed on both renderers: two GTX startup
