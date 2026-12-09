@@ -189,6 +189,13 @@ paused at 3.33 m and the GTX 745 timed out at startup. The fixture does
 not verify structural support, connect to the opening, or extend the
 default game's 7.914 km.
 
+The [east-cap trial at 11,300 m](../evidence/recovery-20261207/cypress-second-bridge-cap.json)
+reduces the pavement and shoulder edge gaps from about 0.205 m to
+well within the 2 mm limit. The unchanged bridge terrain still rises
+0.265 m above the trial shoulder near 11,327 m, so the transition
+cannot be used as-is. The tested bridge fixture and default playable
+distance are unchanged.
+
 The [next 1.52 km of highway](../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
 has an offline road mesh and a full-width ground comparison. Two of
 the three source sections exceed the 1.5 m cut limit. The third

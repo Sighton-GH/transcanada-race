@@ -116,6 +116,22 @@ def audit_strips(vertices, ground, axis, road, verge, sections):
     return report
 
 
+def read_native_ground_grid(build, window, origin, *, geoid_sha=None):
+    folder = build / "first-release/terrain"
+    terrain = read_checked(folder, "manifest.json", window["terrainManifestSha256"])
+    refs = window["terrainInputs"]
+    require(terrain["kind"] == "offline-first-release-terrain-manifest" and terrain["schemaVersion"] == 1
+            and terrain["candidateContentSha256"] == window["canonicalRouteSha256"]
+            and terrain["productionReady"] is False and terrain["nativeSpacingMetres"] == CELL
+            and terrain["patchIntervals"] == PATCH
+            and (geoid_sha is None or terrain["verticalTransformation"]["sourceSha256"] == geoid_sha)
+            and all(ref in terrain["patches"] for ref in refs), "Unbound native terrain inputs")
+    patches = [surface(folder, ref, "ground", "offline-mrdem-ground-patch") for ref in refs]
+    require(all(all(ref[k] == patch[k] for k in ("row", "column", "pixelWindowSha256"))
+                for ref, patch in zip(refs, patches, strict=True)), "Mismatched native terrain patch metadata")
+    return native_ground_grid(patches, origin)
+
+
 def audit_approach(build, window_dir, window_sha):
     build, window_dir = map(require_offline, (build, window_dir))
     window = read_checked(window_dir, "manifest.json", window_sha)
@@ -125,18 +141,7 @@ def audit_approach(build, window_dir, window_sha):
                      or window["gradeReviewWindows"]), "Expected an unblocked exposed road window")
     origin, axis, road, seam_gap = read_road_window_strips(window_dir, window)
     verge = road_verge(road)
-    folder = build / "first-release/terrain"
-    terrain = read_checked(folder, "manifest.json", window["terrainManifestSha256"])
-    refs = window["terrainInputs"]
-    require(terrain["kind"] == "offline-first-release-terrain-manifest" and terrain["schemaVersion"] == 1
-            and terrain["candidateContentSha256"] == window["canonicalRouteSha256"]
-            and terrain["productionReady"] is False and terrain["nativeSpacingMetres"] == CELL
-            and terrain["patchIntervals"] == PATCH
-            and all(ref in terrain["patches"] for ref in refs), "Unbound native terrain inputs")
-    patches = [surface(folder, ref, "ground", "offline-mrdem-ground-patch") for ref in refs]
-    require(all(all(ref[k] == patch[k] for k in ("row", "column", "pixelWindowSha256"))
-                for ref, patch in zip(refs, patches, strict=True)), "Mismatched native terrain patch metadata")
-    grid, native_gap = native_ground_grid(patches, origin)
+    grid, native_gap = read_native_ground_grid(build, window, origin)
     vertices, ground, _ = opening_corridor(grid, road.mean(axis=1))
     measurements = audit_strips(vertices, ground, axis, road, verge, window["sourceSections"])
     return {

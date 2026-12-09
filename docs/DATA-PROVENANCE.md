@@ -301,6 +301,14 @@ within each cloud from the same reference station, without a datum
 conversion or an absolute cross-datum height comparison. Imagery and
 point arrays remain offline.
 
+The [second-bridge east-cap audit](../evidence/recovery-20261207/cypress-second-bridge-cap.json)
+binds the exact fixture, exposed-road window, MRDEM patches and a
+new 200 by 179 pixel HRDEM bare-earth crop. It uses the pinned
+CGG2013a conversion and compares all meshes in ellipsoidal local
+metres. It reports differences against the published terrain meshes
+separately from the trial estimates. The crop and the trial geometry
+remain offline.
+
 ## Manitoba municipal source polygons and export repair
 
 All 183 current official Manitoba municipal boundaries were acquired from https://open.canada.ca/data/en/dataset/ca91c981-d6ed-edbc-1a03-00808f3d46a7 and its published `MUNICIPALITY/FeatureServer/0` service. Its catalogue declares the reviewed OpenMB Information and Data Use License; required attribution accompanies derivatives.

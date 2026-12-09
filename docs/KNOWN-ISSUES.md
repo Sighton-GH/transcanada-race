@@ -185,6 +185,14 @@ contact proves structural support. SwiftShader paused before the seam
 and the GTX 745 timed out before scene readiness. Browser save/reload
 and a continuous opening extension remain unverified.
 
+The [second-bridge cap audit](../evidence/recovery-20261207/cypress-second-bridge-cap.json)
+finds 0.205 m gaps at the pavement and shoulder edges at km 11.300.
+A bounded transition closes those edge gaps, but fails clearance on
+the unchanged terrain. The worst shortfalls against the 0.05 m
+margin are 0.125 m at pavement and 0.315 m at the shoulder.
+Rebuilding separate terrain at the join does not address the west
+approach support or browser failures. No new package was built.
+
 The [section audit east of the bridge](../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
 checks 11,300–12,820 m against the 30 m native ground mesh. It finds a
 1.802 m cut at the verge near km 11.91 and a 2.657 m gap beneath the

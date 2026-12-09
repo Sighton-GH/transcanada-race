@@ -137,6 +137,15 @@ model the west approach and abutment support, then verify a single
 approach transition from Horseshoe Bay rather than attaching the
 two development packages at their caps.
 
+The [east-cap audit](../evidence/recovery-20261207/cypress-second-bridge-cap.json)
+matches the pavement and shoulder edges at 11,300 m in a 75.146 m
+trial. The old terrain extends about 28 m beyond that cap. It overlaps
+the trial shoulder, which falls 0.315 m short of the clearance
+requirement. Build a separate fixture on one 1 m terrain lattice and
+extend the cut into that overlap. Keep the tested fixture unchanged,
+protect ground beneath the deck, and rerun clearance, support, loader
+and browser checks on the new fixture.
+
 The [section ground audit](../tools/geodata/README.md#locate-cuts-and-gaps-by-road-section)
 checks the next 1.52 km after the second-bridge fixture. The
 [1 m ground comparison](../tools/geodata/README.md#compare-30-m-ground-with-a-1-m-crop)

@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "scope": "Offline east-cap diagnostic and bounded strip trial. No terrain join or runtime package.",
+  "sourceBaseSha": "9eedddb11c151d984270b884c4cd473be19e73da",
+  "toolSha256": "6af39535e830aaf92819ac6516de580522894317988aa7e239f5c06857071d55",
+  "coarseTerrainReaderSha256": "ac35dbf8ee616a9cf0c55cd0a38779f0ce65b22464f229f0701c8d39a756b776",
+  "reproduction": "Measure the east cap of the second Cypress bridge in tools/geodata/README.md. Re-run with a fresh output directory.",
+  "inputs": {
+    "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "fixtureManifestSha256": "6893b9dc3d403b9781f89b92ebc4e190d2553b6177240f75e00231230377a963",
+    "fixturePilotManifestSha256": "6972e005cbbd394556fca4e883166d53b4f37b3aae59f83faed329533fe83eaf",
+    "fixtureEastTileSha256": "b63e0ac5c9168892d64d915f5c0d9ffd10b6bb9f2e7d7cd2878181294110427d",
+    "exposedWindowManifestSha256": "6c23e5fd6c3734b3e2295a413a38f9bbb694184836a3b1c7249ad894d5f014bd",
+    "exposedFirstTileSha256": "0873f5021bee0d68fc36ddfd44d1211a4297f83388a6bff7328a909d35171712",
+    "estimatedGradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+    "mrdemManifestSha256": "fe5b549b196c52059fa45be70dde982519bbf2a58482953d7a99dd8bab04f2e2",
+    "mrdemPatchSha256s": [
+      "3fa7e4717a06f231882d467dd1b9ddcdfb040aa1706d073be95c2a0d7bb08e1a",
+      "1985f7de0d8d7244134d6d6af74f86bd8e19c74c717f42728d9f2e0c982dad81"
+    ],
+    "geoidSha256": "a129e9e9b023bb5c7133b3a91e1d528892fc28e99dcecb251cd71292968cb",
+    "fineGround": {
+      "sourceUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+      "sourceETag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+      "sourceCRS": "EPSG:3979",
+      "sourceAffineTransform": [1, 0, -2000000, 0, -1, 500000],
+      "sourceWindow": [16975, 22751, 17175, 22930],
+      "verticalDatum": "CGVD2013 orthometric metres",
+      "manifestSha256": "92a182761f0f3813205c3bc488d2b0c4c421d89ca3a45a5212335739692cf48a",
+      "pixelArraySha256": "933c39bcb132614012d7ffa9cf0feef48716052b868bb7b9c995ce2b43a22a28",
+      "attribution": "Contains information licensed under the Open Government Licence - Canada (CanElevation HRDEM)."
+    }
+  },
+  "result": {
+    "canonicalCapMetres": 11300,
+    "trialIntervalMetres": [11300, 11375.146027063533],
+    "edgeToleranceMetres": 0.002,
+    "asSuppliedRoadEdgeMaximumGapMetres": 0.20500974157495355,
+    "asSuppliedShoulderEdgeMaximumGapMetres": 0.20501817725384466,
+    "terrainCapTransectSamples": 33,
+    "mrdem30mMinusFixtureMaximumAbsoluteDifferenceMetres": 1.4487156241076646,
+    "hrdem1mMinusFixtureMaximumAbsoluteDifferenceMetres": 0.2723602747408602,
+    "trialRoadEdgeMaximumFloat32GapMetres": 0.0000050730336623262634,
+    "trialShoulderEdgeMaximumFloat32GapMetres": 0.0000020387295713561772,
+    "trialFarEdgeMaximumGapMetres": 0,
+    "trialMaximumRoadGradeChangeAtFarEdge": 0.0009851157611575484,
+    "trialMaximumAdjustmentMetres": 0.20544077743577385,
+    "nativeGroundCutLimitMetres": 1.5,
+    "clearanceMarginMetres": 0.05,
+    "unmodifiedStripsSimulatedNativeCutMetres": 0.5170208793345088,
+    "trialStripsSimulatedNativeCutMetres": 0.4736163852230694,
+    "trialMaximumRoadAboveNativeGroundMetres": 0.4604394847715909,
+    "trialMaximumShoulderAboveNativeGroundMetres": 0.6519207877276076,
+    "existingTerrainProjectionPastCapMetres": 28.20276940380553,
+    "potentialSharedNativeTerrainEdges": 74,
+    "clearanceAgainstUnchangedFixtureTerrain": {
+      "status": "FAIL",
+      "road": {
+        "maximumGroundAboveSurfaceMetres": 0.07522427230148887,
+        "clearanceDeficitMetres": 0.12522427230148886,
+        "chainageMetres": 11327.435244825916
+      },
+      "shoulder": {
+        "maximumGroundAboveSurfaceMetres": 0.26538154144171444,
+        "clearanceDeficitMetres": 0.31538154144171443,
+        "chainageMetres": 11326.6502992319
+      }
+    },
+    "reportSha256": "838e30b8fba9583f6dfa926dfe0f69885ad67e879ec22e641c1a5650d9343528",
+    "trialStripsSha256": "6620c31a87375a0f493167c5130e82ce17bb3587795811d28ecf90c4c1993d30"
+  },
+  "verification": {
+    "repeatReportAndStripsByteIdentical": true,
+    "allInputFixtureWindowAndCropFilesUnchanged": true,
+    "wrongFixtureHashRejected": true,
+    "correctlyHashedNoncoveringCropRejected": true,
+    "geodataTestsPassed": 159,
+    "geodataLogSha256": "a336f693775445f0822a5cf6fbc3515267cff46e9f7961129b82c3b46db047ee",
+    "defaultRuntime": {
+      "sourceSha": "9eedddb11c151d984270b884c4cd473be19e73da",
+      "worktreeCleanAtBuild": false,
+      "buildHash": "3afe9e73f15a223b60362dc334df10984d6db4485303320c6df73844a4c0205c",
+      "buildManifestSha256": "faf4fbdfa08fce3097a339955d1c65f2b623798db5a494920b3f5c7f2d51f3ed",
+      "implementationTestsPassed": 686,
+      "implementationTestsSkipped": 13,
+      "existingSecondBridgeHeadlessCasesPassed": 2,
+      "requirementsVerdict": "PRE-RELEASE",
+      "verifyLogSha256": "886419001d8c3f2f5e8215b138dfb594f2c2dc41e200ca43cb33c9b665c503cb",
+      "chromiumMenuSmoke": "PASS",
+      "browserReportSha256": "dd3e160e97b89cba67b9288cf4afb4a21be0c49e8faccafc0aa1253c4b8fe9e5",
+      "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j/cap-verify.glir1ogL"
+    },
+    "trialLoaderCollisionBrowser": "NOT RUN: fixed terrain clearance failed before packaging."
+  },
+  "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j/cap-final.SQHGi6kR",
+  "terrainJoinVerified": false,
+  "structuralSupportVerified": false,
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

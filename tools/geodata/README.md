@@ -1640,6 +1640,47 @@ browser runs failed before reaching the deck; see the
 [fixture evidence](../../evidence/recovery-20261207/cypress-second-bridge-fixture.json).
 Neither command installs the fixture in the default game.
 
+#### Measure the east cap of the second Cypress bridge
+
+Build the second-bridge fixture and the
+[11,300–12,820 m road window](#locate-cuts-and-gaps-by-road-section)
+first. Use the same `SECOND_BRIDGE`, `CALGARY` and `GEOID` paths as in
+those steps. Set `EAST` to the road-window output directory containing
+its `manifest.json`. Use the pinned Python environment and network
+access for the 1 m CanElevation crop. The audit itself reads local files
+only.
+
+```bash
+FIXTURE_SHA=6893b9dc3d403b9781f89b92ebc4e190d2553b6177240f75e00231230377a963
+EAST_SHA=6c23e5fd6c3734b3e2295a413a38f9bbb694184836a3b1c7249ad894d5f014bd
+CROP_SHA=92a182761f0f3813205c3bc488d2b0c4c421d89ca3a45a5212335739692cf48a
+CAP_RUN=$(mktemp -d artifacts/temp/cypress-cap.XXXXXXXX)
+python3 tools/geodata/acquire_hrdem_ground_crop.py \
+  --pixels 16975 22751 17175 22930 --output "$CAP_RUN/ground"
+python3 tools/geodata/audit_cypress_second_bridge_cap.py \
+  --build "$CALGARY" --fixture "$SECOND_BRIDGE" --fixture-sha256 "$FIXTURE_SHA" \
+  --window "$EAST" --window-sha256 "$EAST_SHA" \
+  --crop "$CAP_RUN/ground" --crop-sha256 "$CROP_SHA" --geoid "$GEOID" \
+  --output "$CAP_RUN/trial"
+```
+
+Read `trial/report.json`. For the pinned inputs, the unmodified
+pavement and shoulder gaps at 11,300 m are both about 0.205 m. The
+75.146 m trial meets the two pavement edges and the two shoulder
+edges within 2 mm, but `trialAgainstFixedFixtureTerrain.status` is
+`FAIL`. The old terrain rises above the trial shoulder east of the
+cap, leaving a 0.315 m shortfall against the 0.05 m clearance margin.
+The cut measured against unmodified bare earth does not resolve that
+overlap.
+
+The audit writes only `report.json` and `transition-strips.json`.
+Repeat the audit with `--output "$CAP_RUN/repeat"` and run
+`diff -rq "$CAP_RUN/trial" "$CAP_RUN/repeat"`; it should print nothing.
+The [evidence](../../evidence/recovery-20261207/cypress-second-bridge-cap.json)
+records the expected hashes. Neither input is changed. The strips are
+for inspection only: the audit does not build a terrain join or a
+drivable tile.
+
 ### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.

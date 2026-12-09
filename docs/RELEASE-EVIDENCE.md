@@ -102,6 +102,17 @@ reproduces the report with the earlier same-datum columns unchanged.
 The two flights support the relative grade across the sampled 60 m.
 The aerial and height observations add no mesh or runtime asset.
 
+The [east-cap audit](../evidence/recovery-20261207/cypress-second-bridge-cap.json)
+reproduces the report and trial strips byte for byte and leaves both
+input meshes unchanged. It rejects a wrong fixture hash and a
+correctly hashed crop that does not cover the trial. The pavement
+and shoulder edge checks pass, but the overlap with the bridge
+fixture's terrain fails. The trial did not reach loader, collision
+or browser testing. On the unchanged runtime, 686 implementation
+tests passed, including both existing headless bridge drives, and the
+default-game Chromium menu smoke passed. No browser drive of the
+transition was attempted.
+
 The [shader startup comparison](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 used the same browser build and unchanged menu and fence requirements.
 On GTX 745 one of two native launches and both extension-hidden
