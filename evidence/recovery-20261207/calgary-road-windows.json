@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "scope": "G02/G03/G19/G22: bounded offline road and unmodified ground comparison only",
+  "baseSourceSha": "d464c069414dd0c6c22a2dffb0788499b1789c72",
+  "roadWindowCompilerSha256": "3ea8f67d0af671ff2ed99c389294d3d70e24e390189f2477036fa87e40b1ebb1",
+  "calgaryBuild": {
+    "sourceManifestSha256": "90e5240ff0bd2d25d01cb59876361d169039dcafd77aed5f30715034221b3c34",
+    "gradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+    "terrainManifestSha256": "fe5b549b196c52059fa45be70dde982519bbf2a58482953d7a99dd8bab04f2e2",
+    "logSha256": "e492262a6c9bbe984b5de16293f82db9bd9a679b10e817985883050fb1f88ac6",
+    "sourceLengthMetres": 1078727.2665299037,
+    "checkpoints": 43,
+    "profileTiles": 44,
+    "gradeReviewWindows": 38
+  },
+  "nodeVersion": "v24.22.3",
+  "nodeHelperTestsPassed": 6,
+  "nodeHelperLogSha256": "59f90c8ecee1721369783e1886888d64fcd96be152d8fb7398fdda3510c743ae",
+  "legacyPilotAndCypressRuntimePackagesByteIdenticalToBaseline": true,
+  "integrationCheck": {
+    "sourceSha": "d464c069414dd0c6c22a2dffb0788499b1789c72",
+    "worktreeClean": false,
+    "npmVerifyExitCode": 0,
+    "implementationTestsPassed": 680,
+    "pythonGeodataTestsPassed": 114,
+    "defaultBuildHash": "b05d57bb3d0f018f3d94cfff6c52605d12f303b01de4233834acbb445e33c271",
+    "verifyLogSha256": "c38fc6cdc68c2ba04ee8ab2c9c7b553231a0ec0425c88a1e4d01b3709b6fd2ae",
+    "geodataLogSha256": "3563e9134c0acc0a420b7dc613b48770305f38f8ebeef733346cd1521ac6e814",
+    "releaseVerdict": "PRE-RELEASE"
+  },
+  "command": "python3 tools/geodata/compile_calgary_road_window.py --calgary-build \"$BUILD\" --window \"$START\" \"$SEAM\" \"$END\" --cache \"$CACHE\" --output \"$OUT\"",
+  "repeat": "Each window was generated twice. Every second run was a cache hit and the two output directories compared byte for byte.",
+  "roadWindows": [
+    {
+      "windowMetres": [15850, 16100, 16350],
+      "manifestSha256": "908345903345478edea63981f8310acf6cbeaa6ba4e0bbb46eea4b1004942aab",
+      "seamGapMetres": 8.58921477488437e-7,
+      "probes": 219,
+      "missingProbes": 0,
+      "terrainAboveRoadProbes": 114,
+      "structureContacts": 2,
+      "reversedOrDegenerateTriangles": 0,
+      "terrainMinusRoadMetres": [-23.0360226271282, 4.178640138956004]
+    },
+    {
+      "windowMetres": [24750, 25000, 25250],
+      "manifestSha256": "f812f2017e1e6396972609994b3236e46444a15a425b0d463d66c4d358459324",
+      "seamGapMetres": 8.525207321164019e-7,
+      "probes": 225,
+      "missingProbes": 0,
+      "terrainAboveRoadProbes": 149,
+      "structureContacts": 1,
+      "reversedOrDegenerateTriangles": 1,
+      "triangleSourceId": "NRN_BC_14_0_ROADSEG:12de6c53e3ee4b26a35b62cab08a648e:13404:0",
+      "triangleChainageMetres": [24750, 24750.291083357657],
+      "terrainMinusRoadMetres": [-2.789284191139624, 7.5190290288850505]
+    },
+    {
+      "windowMetres": [817000, 817488, 818550],
+      "manifestSha256": "bb1a44dfee2612924383085e49693ae5c2c7a072828fae65496267b03cd6a619",
+      "seamGapMetres": 1.0384078734090993e-6,
+      "probes": 633,
+      "missingProbes": 0,
+      "terrainAboveRoadProbes": 518,
+      "structureContacts": 0,
+      "reversedOrDegenerateTriangles": 0,
+      "terrainMinusRoadMetres": [-46.88786962319827, 48.262842427814505],
+      "highestGroundSourceId": "NRN_BC_14_0_ROADSEG:7c2f2443a9b94a1da83a5a376fb5c15c:168166:0",
+      "highestGroundProbeChainageMetres": 817496.2066051459
+    }
+  ],
+  "cypressJoin": {
+    "chainageMetres": 8384,
+    "cypressCGVD2013Metres": 166.99,
+    "calgaryEstimatedCGVD2013Metres": 168.10427677808931,
+    "heightDifferenceMetres": 1.1142767780893053,
+    "method": "Compare the last Cypress preview height with linear interpolation of the neighbouring Calgary profile stations in CGVD2013. Frame conversion uses the pinned geoid and the original NRN alignment."
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/road-verified-*",
+  "researchMeshMetres": 2550,
+  "collisionVerifiedMetres": 0,
+  "newContinuouslyPlayableMetres": 0
+}

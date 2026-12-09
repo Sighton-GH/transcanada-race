@@ -86,7 +86,8 @@
         "evidence/recovery-20261207/calgary-structure-survey-plan.json",
         "evidence/recovery-20261207/calgary-route-link-audit.json",
         "evidence/recovery-20261207/calgary-second-structure-window.json",
-        "evidence/recovery-20261207/cypress-lane-surface-inventory.json"
+        "evidence/recovery-20261207/cypress-lane-surface-inventory.json",
+        "evidence/recovery-20261207/calgary-road-windows.json"
       ],
       "ownerWaiver": null,
       "closureChecks": []
@@ -446,7 +447,8 @@
         "evidence/ci-67ff426/inspection-or-audit.json",
         "evidence/recovery-20261207/excerpt-stop-296fa19.json",
         "evidence/recovery-20261207/cypress-inventory-4d5bffc.json",
-        "evidence/recovery-20261207/webgl-attribution-3f6e302.json"
+        "evidence/recovery-20261207/webgl-attribution-3f6e302.json",
+        "evidence/recovery-20261207/cypress-preview-browser-d464c06.json"
       ],
       "ownerWaiver": null,
       "closureChecks": [],
@@ -675,7 +677,8 @@
         "evidence/recovery-20261207/fence-timeout.log",
         "evidence/recovery-20261207/excerpt-stop-296fa19.json",
         "evidence/recovery-20261207/cypress-inventory-4d5bffc.json",
-        "evidence/recovery-20261207/webgl-attribution-3f6e302.json"
+        "evidence/recovery-20261207/webgl-attribution-3f6e302.json",
+        "evidence/recovery-20261207/cypress-preview-browser-d464c06.json"
       ],
       "ownerWaiver": null,
       "closureChecks": [],

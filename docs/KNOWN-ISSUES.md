@@ -126,6 +126,13 @@ not a valid pavement height. No continuous collision coverage to Calgary
 is verified. Check the Cypress preview in the browser and validate cuts,
 clearances and continuity before expanding runtime coverage.
 
+The road-window mesh comparison finds native terrain 48.263 m above the
+estimate near 817,496 m on `NRN_BC_14_0_ROADSEG:7c2f2443a9b94a1da83a5a376fb5c15c:168166:0`.
+It also reports a reversed triangle in the 0.291 m between the artificial
+window start at 24,750 m and its first original station. Check the
+cross-section at that bend before using the mesh. Neither window provides
+collision or deck clearance evidence.
+
 The [version-2 structure scan](../evidence/recovery-20261207/calgary-structure-overlaps.json)
 also flags exact coincident spans and leaves separate road records in the
 worklist even if they share an NRN identifier. It found no spans in this

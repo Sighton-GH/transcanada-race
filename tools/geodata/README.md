@@ -783,6 +783,36 @@ Use those entries to prioritize cut, fill and structure review. These
 44 profile tiles are not meshes and add no verified collision or playable
 distance. Do not publish them to the game.
 
+### Check estimated road meshes against the terrain
+
+Build the Calgary inputs using `compile_world.py` with
+`--calgary-estimated-grade`. This creates the matching road profiles and
+native terrain patches. Then choose a window of at most 2,000 m and
+give its start, tile boundary and end in metres from Horseshoe Bay. For
+example, the first grade-review window east of Cypress is near km 16.1:
+
+```bash
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build artifacts/temp/world-build-calgary-crossings \
+  --window 15850 16100 16350 \
+  --cache artifacts/temp/world-compiler-cache \
+  --output artifacts/temp/road-window-16100
+```
+
+Use a new output directory to repeat the check. It writes two road-only
+meshes using the game's road-strip builder, plus `manifest.json`.
+The manifest lists joined-edge error, reversed or degenerate triangles,
+missing samples, and the difference between native terrain and estimated
+road triangles at three lateral positions per station. A positive
+`terrainMinusRoadMetres` means the intact terrain is above the road.
+The report also includes relevant grade corrections and structure contacts
+by source road ID. Keep the terrain patches and road surfaces separate.
+
+The output is for inspection, not direct loading in the game. Matching
+seams do not make a mesh usable if the road is buried, unsupported or
+folded. The terrain comparison does not measure deck clearance or prove
+continuous coverage between probes.
+
 ### Verify and package the source data
 
 Run `python -m unittest discover -s tools/geodata -p 'test_*.py'` for the independently derived geoid checks and adversarial source, profile, story-anchor and municipal-hole regressions. These checks do not replace visual, collision or full-world acceptance.

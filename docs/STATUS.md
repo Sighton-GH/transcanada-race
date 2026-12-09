@@ -22,9 +22,11 @@ The [Cypress reconstruction](../tools/geodata/README.md#build-and-test-the-cypre
 extends the offline preview to 8.384 km. The new 470.134 m include an
 estimated lower road beneath the crossing. Both preview packages pass a
 headless traversal through the game's tile loader and Rapier, including
-the seam and a coordinate shift. This is not a browser drive or a survey
-of the underpass. Continuous playable coverage in the default game
-remains 7.914 km.
+the seam and a coordinate shift. The [clean browser build](../evidence/recovery-20261207/cypress-preview-browser-d464c06.json)
+refused to start with a missing adjacent tile on both renderers. The
+SwiftShader drive paused before the seam and the GTX 745 did not reach
+the menu.
+Continuous playable coverage in the default game remains 7.914 km.
 
 The [Calgary grade compiler](../tools/geodata/README.md#generate-estimated-grades-to-calgary)
 now produces 44 offline profile tiles over the unchanged 1,078.727 km
@@ -32,6 +34,14 @@ source route and 43 checkpoints. It flags 38 windows where limiting grade
 changed the estimated height by more than 2 m. The profile is not a road
 mesh; terrain cuts, clearance, lane connections and collision still need
 validation. It does not connect the fictional boarding area.
+
+The [road-window compiler](../tools/geodata/README.md#check-estimated-road-meshes-against-the-terrain)
+compares two joined road meshes with unmodified native terrain. In
+three [offline windows](../evidence/recovery-20261207/calgary-road-windows.json)
+totalling 2.550 km, it found terrain up to 48.263 m
+above the estimated pavement near km 817.5 and a reversed road triangle
+at the opening of the km 25 checkpoint window. These findings prevent
+promoting the meshes to collision packages.
 
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.

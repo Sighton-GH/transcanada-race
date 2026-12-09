@@ -18,15 +18,24 @@ using the actual installer passed after reducing its per-tile staging
 reservation to half the existing two-tile budget. Preserve the earlier
 allocation failure.
 
-Next browser action: run `bash tools/geodata/verify_cypress_preview.sh`
-with the generated Cypress output path, then repeat with
-`TCR_CHROMIUM_GPU=1` on the GTX 745. Keep `/tmp/blastline-browser.lock`;
-another workspace held it during the headless tests. Check campaign
-movement, the collision origin shift, save/reload and the missing-tile
-case. Do not substitute the detached headless result for this browser
-check. For Calgary, convert profile tiles to road meshes against the
-native terrain, starting with the first grade-review window past Cypress.
-Keep terrain separate from the road collider.
+The clean `d464c06` fixture failed both browser drive tests. SwiftShader
+paused at 0.27 m and the GTX 745 did not complete scene readiness. Both
+renderers refused to start with the adjoining tile missing. The first
+attempt had exited 75 before launching Chromium because another
+workspace held the lock; keep that result separate from the drive failures.
+After addressing startup and frame pacing, rerun
+`bash tools/geodata/verify_cypress_preview.sh` with the generated output
+on both renderers. Keep the serial lock, readiness fence, safety cutoff
+and save/reload assertions unchanged.
+
+The [road-window tool](../tools/geodata/README.md#check-estimated-road-meshes-against-the-terrain)
+compares the estimated road and native terrain without cutting either
+surface. Use it to check the next join at 8,384 m. The Cypress preview
+keeps the legacy height frame; the Calgary profile uses WGS84 ellipsoidal
+heights. Comparing the two at 8,384 m in CGVD2013 leaves a 1.114 m height
+difference. Blend the next estimated approach into the Cypress anchor,
+then check road and shoulder continuity. Keep the upper structure and
+terrain separate from road collision.
 
 The offline Babylon BRDF trial is preserved in
 `artifacts/temp/recovery/brdf-startup-trial.xW6d5eob/`. The trial build and

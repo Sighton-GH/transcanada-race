@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "scope": "G01/G03/G12/G16/G20/G22: opt-in Cypress reconstruction only; no default coverage changes",
+  "sourceSha": "d464c069414dd0c6c22a2dffb0788499b1789c72",
+  "worktreeCleanAtBuild": true,
+  "fixtureBuildHash": "13a9fea43faeb67d5d704a8e36ad023d31f29daa6613310c5ffefd213a9cf8e6",
+  "fixtureBuildManifestSha256": "0903da3b55506fd6bc70a70564fd37b3e53e133dedaea930b89ce4e773949270",
+  "fixtureRouteSha256": "450b6eb484c5fa46c7e40fc9f038f2dc38e7faa4b388bd72d5ac37b6cece735d",
+  "cypressCompilerRepeat": {
+    "manifestSha256": "d2521fdc36d8d9f73844cea783b22e6d9d9a0932b7c21bbfc7dd502edab7b57a",
+    "recursiveComparisonExitCode": 0,
+    "secondBuildCacheHits": 2,
+    "newOfflineRoadMetres": 470.1337592770069
+  },
+  "candidateRouteBoundsMetres": [8224, 8384],
+  "candidateSeamMetres": 8272,
+  "fixtureLocalSeamMetres": 48,
+  "staticBudget": {"status": "PASS", "files": 204, "totalBytes": 38126416, "scope": "local artifact checks only"},
+  "firstAttempt": {
+    "status": "NOT RUN",
+    "exitCode": 75,
+    "observation": "The 90 s serial lock wait expired before starting Playwright.",
+    "logSha256": "5e1a3f2f18099f70bf785212216ad73c21e1e64b7628ddd6559f018928bd7a67"
+  },
+  "command": "VITE_TCR_ENABLE_WORLD_PILOT=1 TCR_CYPRESS_FIXTURE=1 TCR_BROWSER_DIST=artifacts/temp/cypress-browser.UpgPOgaS/dist TCR_PREVIEW_PORT=4343 flock -E 75 -w 180 /tmp/blastline-browser.lock node node_modules/@playwright/test/cli.js test --reporter=list,json --project=chromium --grep 'reconstructed Cypress seam|missing adjacent source tile' tests/browser/cypress-reconstruction.spec.ts tests/browser/world-streaming-pilot.spec.ts",
+  "serialTests": [
+    {
+      "mode": "SwiftShader",
+      "exitCode": 1,
+      "drive": "FAIL",
+      "missingTile": "PASS",
+      "progressMetres": 0.26939698729380757,
+      "elapsedSimulationSeconds": 0.7583333333333331,
+      "groundedWheels": 4,
+      "originShifts": 0,
+      "presentationGapMs": 260.89999997615814,
+      "stallSource": "timer-presentation-age",
+      "observation": "Startup and the GPU fence completed. The safety pause fired on the first tile. Seam traversal and save/reload did not run.",
+      "logSha256": "285443f0b3ea8ab6f4e5e8703d995341101c9d517106055cc0667d9e1000ff0e",
+      "reportSha256": "ad491754b62d00c8188bb2126e4fe969a76c85a36ab8735cf86386205c7533ae",
+      "traceSha256": "5063c1d20ca453860f480bd96f0c9ff16f62911de750f3a1830d8bf258ef4342"
+    },
+    {
+      "mode": "GeForce GTX 745 via ANGLE/OpenGL",
+      "environment": "DISPLAY=:0 TCR_CHROMIUM_GPU=1",
+      "exitCode": 1,
+      "drive": "FAIL",
+      "missingTile": "PASS",
+      "observation": "Both tiles installed and the first warmup draw returned. The 30 s readiness poll timed out before the menu or GPU-fence wait. Diagnostics showed rgbdDecode pending first, then the sky-gradient default effect pending. No shader compilation error was reported.",
+      "logSha256": "4dc5d7bdb632e40a6a1bf6efce3aba119084e1b1c796130e6457b08357f92d78",
+      "reportSha256": "b9ebb808fcb4e8b578dee068f76b954def96ca21bc9d72b08c84c699574bdb0a",
+      "traceSha256": "5c06b8ad12746571d1723260e97d9ad301dd2debfc6d49086f2500737e557446"
+    }
+  ],
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-browser-{swift,gtx}-locked*",
+  "newCollisionVerifiedMetres": 0,
+  "newContinuouslyPlayableMetres": 0
+}
