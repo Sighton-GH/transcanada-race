@@ -165,6 +165,13 @@ The verge still lies up to 4.016 m above native terrain. The deck fit
 separately fails the elevation comparison at 11,178 m. Neither result
 adds a collision package or playable coverage.
 
+The [1 m deck comparison](../evidence/recovery-20261207/cypress-second-hrdem-deck.json)
+resolves that height disagreement for the second bridge. BC LiDAR and
+federal surface heights agree to within 0.045 m across the 16 centre
+bins; the older smoothed grade fails the original check. The opt-in
+360 m road mesh has no folded triangles. Four native terrain probes
+still intersect the road, and support and collision are unverified.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two

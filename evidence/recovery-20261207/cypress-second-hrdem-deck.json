@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "sourceSha": "f7e33cee712f49a5706999e0dfa1ed160bac1296",
+  "scope": "Opt-in height and road mesh comparison for the second Cypress east bridge. No terrain repair or runtime package.",
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "lidarBC": {
+    "sourceId": "lidarbc-point-cloud:159712",
+    "cloudSha256": "558450acb04131f5a5d6c020e81bc66f8cffec09757c7ef15010e6b063e8d84e",
+    "returnManifestSha256": "298fc806e0ddab968209f4d3e5aaa29e811f5b0b6ad77a6b501a39c37c108fa3",
+    "centreDeckBins": 16
+  },
+  "reference": {
+    "observationGroupId": "structure-6c627d4208632c97e663",
+    "mappedStructureId": "ff57289a968311d99c9f000ea65e52d8",
+    "sourceSectionId": "NRN_BC_14_0_ROADSEG:0c3762989d4549359e8e3ea3a6aa46b7:126206:0",
+    "mappedIntervalMetres": [11175.968982810944, 11239.235482126516],
+    "archiveSha256": "95f2048f0715050a8129d923642209d6eb4f3387fe8ce2a0833ce770e30a360a",
+    "archiveContentSha256": "028b2013578fc65913393fafe16b7c7573c98bac95c9b0ddcbbd032ce4b1ddc2",
+    "dsmURL": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dsm.tif",
+    "dsmETag": "\"c54439cc879d959f68a2899b610a9308-497\"",
+    "sourceRasterCRS": "EPSG:3979",
+    "heightDatum": "CGVD2013 orthometric metres",
+    "centrelineObservations": 18,
+    "maximumCentrelineComparisonDifferenceMetres": 0.044859993180239144,
+    "comparisonLimitMetres": 0.5,
+    "attribution": "Natural Resources Canada, CanElevation HRDEM Mosaic 1 m. Contains information licensed under the Open Government Licence - Canada."
+  },
+  "mesh": {
+    "intervalMetres": [10940, 11300],
+    "internalSeamMetres": 11168,
+    "originalSmoothedGradeComparison": "FAIL at 11,178 m",
+    "originalFitLogSha256": "2df48d7c02381fde10870224beaf24bf7c66eadf7499a21763f97d6102c93ba0",
+    "referenceComparison": "PASS",
+    "maximumProfileChangeMetres": 2.889696214836391,
+    "compilerSha256": "6ea31fd51f4fdc25e7dbfc1d9c7e16a139eef2662acf042a0d1710d4332671b1",
+    "manifestSha256": "58a12609582df63880742131554c8f02ac30ab255e827efc05f5c6d94db5889b",
+    "repeatCacheHit": true,
+    "repeatByteIdentical": true,
+    "internalRoadSeamGapMetres": 9.86672910537791e-7,
+    "foldedRoadTriangles": 0,
+    "crossingContacts": 0,
+    "initialTerrainProbesAboveRoad": 4
+  },
+  "validation": {
+    "geodataTestsPassed": 143,
+    "geodataLogSha256": "0539e950dd0d6507618ddeb2cde89ec63ef884cd3e76dc97beb603696a9a4d14",
+    "diffCheck": "PASS"
+  },
+  "additionalObservation": {
+    "sourceId": "nrcan-copc:64050",
+    "assetETag": "\"6902c32c187a1cde996f92dd836c85d3-26\"",
+    "rangeBytes": 15293850,
+    "manifestSha256": "a096f2a4304f665356e27fe98a878c7cae0d3ccff0f152fac5e70bd6c07f0689",
+    "status": "Excluded from comparison: the cloud header does not identify the vertical datum."
+  },
+  "limitations": "The agreement is between visible upper-surface heights, not the measured width, underside geometry, clearance or abutment ends. Original grades and production assets are unchanged. No opening join, terrain support, physics or browser drive verified.",
+  "localArtifacts": {
+    "compilerOutputs": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-opening.YhCz3Dl3/bridge-two.v7amG7a0/hrdem-deck.Dm3OPzYr",
+    "geodataTests": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-opening.YhCz3Dl3/bridge-two.v7amG7a0/verify-hrdem.XJzv9fKt",
+    "olderCloudWindow": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/cypress-native-transition.5Zx7LARP/native-opening.YhCz3Dl3/bridge-two.v7amG7a0/deck-2018.yf9ncojO"
+  },
+  "collisionVerifiedMetres": 0,
+  "newContinuouslyPlayableMetres": 0,
+  "productionReady": false
+}

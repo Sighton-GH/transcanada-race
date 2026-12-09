@@ -168,6 +168,13 @@ bin; the compiler rejects the fit at its unchanged 0.5 m comparison
 limit. The difference does not identify which estimate represents the
 complete deck. Nothing was added to the game.
 
+An [independent surface comparison](../evidence/recovery-20261207/cypress-second-hrdem-deck.json)
+now matches the class 1 return layer within 0.045 m over all 16 deck
+bins. This resolves the disagreement with the smoothed profile, not
+the deck clearance. Four probes still find native ground above the
+estimated pavement. Check both approaches and the full deck width
+before installing collision.
+
 The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
 proves headless tile turnover on the same road, not a new stretch of
 coverage. Live campaign demand must also keep collision under physical

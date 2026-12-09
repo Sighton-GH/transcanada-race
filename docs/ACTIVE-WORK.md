@@ -113,8 +113,11 @@ without changing source alignment. Before packaging, check the lateral
 LiDAR bands for the embankment and join the raised approach to the full
 opening in one grade and terrain model. The cut check does not address
 the 4.016 m gap beneath part of the verge. Keep the road-only fit out of
-the mapped deck interval; the existing bridge fit rejected its first
-deck bin.
+the mapped deck interval. Use the [opt-in 1 m comparison](../tools/geodata/README.md#compare-the-second-deck-with-the-1-m-surface-raster)
+for the deck itself. It preserves the 0.5 m height agreement check and
+passes against the unsmoothed federal surface observations. Test the
+full-width approach and under-deck geometry against the federal 1 m
+ground raster before attempting a loader or browser fixture.
 
 ## Streamed surfaces and Cypress acquisition
 

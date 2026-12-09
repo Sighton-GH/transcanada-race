@@ -60,6 +60,11 @@ byte for byte. The bounded cut check passes, but the audit also records
 a vertical gap beneath the verge. The separate deck fit fails. No
 browser or physics drive used these meshes.
 
+The [second deck comparison](../evidence/recovery-20261207/cypress-second-hrdem-deck.json)
+passed 143 geodata tests. The 16 LiDAR height bins agree with the 1 m
+surface reference, and both offline builds returned the same mesh.
+This is an elevation comparison, not a terrain or drive gate.
+
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
 browser smoke on the same build still exposed startup and pacing failures.
