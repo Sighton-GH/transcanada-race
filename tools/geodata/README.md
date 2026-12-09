@@ -1259,6 +1259,45 @@ are sampled stations, not kilometres, and may include duplicate stations
 at adjoining window edges. This command never declares collision-ready
 or playable coverage.
 
+#### Locate cuts and gaps by road section
+
+Use Node 24, the pinned Python dependencies and the
+[offline Calgary build](#generate-estimated-grades-to-calgary) with
+both `first-release/estimated-grade/` and `first-release/terrain/`.
+From the repository root, replace `YOUR_CALGARY_BUILD` with that
+directory's path. This example checks km 11.300–12.820, between two
+mapped bridges. It reuses the offline source files without a download.
+
+```bash
+CALGARY=YOUR_CALGARY_BUILD
+mkdir -p artifacts/temp
+OUT=$(mktemp -d artifacts/temp/calgary-section-audit.XXXXXXXX)
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$CALGARY" --cache "$OUT/cache" --window 11300 12060 12820 \
+  --output "$OUT/mesh"
+SHA=$(sha256sum "$OUT/mesh/manifest.json" | cut -d ' ' -f 1)
+python3 tools/geodata/audit_calgary_approach_ground.py \
+  --calgary-build "$CALGARY" --window "$OUT/mesh" --sha256 "$SHA" \
+  > "$OUT/ground-audit.json"
+```
+
+Read `cutCheck` for the whole window and `sectionExtents` for the peaks
+and their exact station intervals. A positive `maximumGroundAboveSurface`
+means ground intersects the road or the estimated verge. A positive
+`maximumSurfaceAboveGround` means the surface sits above bare earth;
+it does not prove that an embankment or other support is present.
+`requiredCutMetres` adds the 5 cm margin to the worst intrusion, with
+a minimum of zero. The 1.5 m cut limit is unchanged. A result can
+report `FAIL` and still list the measurements for every source
+section. Missing coverage, unaligned section bounds or invalid inputs
+instead stop the command. No terrain changes or game assets are written.
+
+For the pinned inputs, the first two sections exceed the cut limit.
+The last needs only about 0.70 m of cut, but its pavement sits up to
+2.66 m above native ground. See the
+[recorded run](../../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
+for the input hashes and exact intervals.
+
 #### Refit and audit the approach to the second Cypress east bridge
 
 Use Node 24, the pinned Python geodata dependencies, the Calgary

@@ -265,6 +265,14 @@ The 0.12 m rise, shoulder taper, terrain blend and approach
 cut/fill are simulation estimates, not observations or a structural
 design. The fixture does not change the source or public route files.
 
+The [road section ground audit east of the fixture](../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
+uses the existing Calgary grade estimate on NRN geometry and two
+pinned 30 m CanElevation MRDEM DTM patches (Open Government Licence -
+Canada). The audit compares triangles in one local ellipsoidal
+frame. The road and 0.75 m verge are estimates; the DTM records
+native bare earth, not pavement or constructed support. No new
+survey or runtime asset is included.
+
 ## Manitoba municipal source polygons and export repair
 
 All 183 current official Manitoba municipal boundaries were acquired from https://open.canada.ca/data/en/dataset/ca91c981-d6ed-edbc-1a03-00808f3d46a7 and its published `MUNICIPALITY/FeatureServer/0` service. Its catalogue declares the reviewed OpenMB Information and Data Use License; required attribution accompanies derivatives.

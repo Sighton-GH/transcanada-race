@@ -189,6 +189,13 @@ paused at 3.33 m and the GTX 745 timed out at startup. The fixture does
 not verify structural support, connect to the opening, or extend the
 default game's 7.914 km.
 
+The [next 1.52 km of highway](../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
+has an offline road mesh and a full-width ground comparison. Two of
+the three source sections exceed the 1.5 m cut limit. The third
+needs a 0.701 m cut but has pavement up to 2.657 m above native
+terrain. Neither the pavement nor its support has been verified;
+the compiler emitted no new runtime road.
+
 The [startup-only probe](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 reproduced the GTX timeout once on the same bridge build. A second
 native launch and two launches with the shader extension hidden

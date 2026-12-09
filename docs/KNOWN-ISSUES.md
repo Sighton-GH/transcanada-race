@@ -185,6 +185,14 @@ contact proves structural support. SwiftShader paused before the seam
 and the GTX 745 timed out before scene readiness. Browser save/reload
 and a continuous opening extension remain unverified.
 
+The [section audit east of the bridge](../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
+checks 11,300–12,820 m against the 30 m native ground mesh. It finds a
+1.802 m cut at the verge near km 11.91 and a 2.657 m gap beneath the
+pavement near km 12.82. The pavement alone exceeds the cut limit
+near km 11.91 after adding the required margin, so a verge-only
+change will not clear this window. The next step is to check finer
+source data for both locations before shaping the grade and support.
+
 The [three-tile handoff](../evidence/recovery-20261207/calgary-cypress-tile-handoff.json)
 proves headless tile turnover on the same road, not a new stretch of
 coverage. Live campaign demand must also keep collision under physical

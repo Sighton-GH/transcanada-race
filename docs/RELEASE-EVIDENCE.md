@@ -78,6 +78,12 @@ Both Chromium runs passed missing-tile rejection but did not reach a
 completed drive or reload. The source-validation regressions passed
 as part of 151 geodata tests. These are development checks only.
 
+The [section ground audit](../evidence/recovery-20261207/cypress-east-section-ground-audit.json)
+passed 153 geodata tests; two runs produced identical meshes and
+reports for the km 11.300–12.820 window. The terrain cut check failed
+and support remains unverified. No collision package or browser
+test used this window.
+
 The [shader startup comparison](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 used the same browser build and unchanged menu and fence requirements.
 On GTX 745 one of two native launches and both extension-hidden

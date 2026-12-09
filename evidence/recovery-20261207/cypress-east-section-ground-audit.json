@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G19", "G22"],
+  "scope": "Offline estimated road and native bare-earth comparison east of the second Cypress bridge.",
+  "sourceBaseSha": "cfe799c5b5655b69e4aadd959108414b60d544d1",
+  "auditToolSha": "d96b9e774a5a61eced7327054a43c385c01ee409",
+  "reproduction": "Locate cuts and gaps by road section in tools/geodata/README.md. Repeat into a new mesh directory with the same cache, then compare the directories and audit JSON.",
+  "inputs": {
+    "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "releaseManifestSha256": "90e5240ff0bd2d25d01cb59876361d169039dcafd77aed5f30715034221b3c34",
+    "gradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+    "terrainManifestSha256": "fe5b549b196c52059fa45be70dde982519bbf2a58482953d7a99dd8bab04f2e2",
+    "terrainNativeSpacingMetres": 30,
+    "terrainPatchSha256": [
+      "3fa7e4717a06f231882d467dd1b9ddcdfb040aa1706d073be95c2a0d7bb08e1a",
+      "1985f7de0d8d7244134d6d6af74f86bd8e19c74c717f42728d9f2e0c982dad81"
+    ],
+    "windowCompilerSha256": "19970974c68b8346bf8ae64e9537e490eeeca3e7a3a2c2bdcb019ad4d7d6bac7"
+  },
+  "result": {
+    "intervalMetres": [11300, 12820],
+    "seamMetres": 12060,
+    "windowManifestSha256": "6c23e5fd6c3734b3e2295a413a38f9bbb694184836a3b1c7249ad894d5f014bd",
+    "auditSha256": "cbaced6a420e3dd96edb03d719069975414f633f32062e300be6d594a2515989",
+    "repeatCacheHit": true,
+    "repeatMeshAndAuditByteIdentical": true,
+    "preexistingAuditValuesUnchanged": true,
+    "roadSeamGapMetres": 9.046241525468931e-7,
+    "nativePatchSeamGapMetres": 1.0412978482569748e-9,
+    "mappedStructuresInWindow": 0,
+    "mappedCrossingContactsInWindow": 0,
+    "foldedRoadTriangles": 0,
+    "cutLimitMetres": 1.5,
+    "clearanceMarginMetres": 0.05,
+    "cutCheck": "FAIL",
+    "sections": [
+      {
+        "sourceId": "NRN_BC_14_0_ROADSEG:0c3762989d4549359e8e3ea3a6aa46b7:146506:0",
+        "intervalMetres": [11300, 11522.570090624726],
+        "maximumRequiredCutMetres": 1.5954007368944236,
+        "maximumPavementAboveNativeMetres": 1.5082042197266166
+      },
+      {
+        "sourceId": "NRN_BC_14_0_ROADSEG:a066e93daba440799b1abc0746b151f2:35136:0",
+        "intervalMetres": [11522.570090624726, 12509.386514331281],
+        "maximumRequiredCutMetres": 1.8015937363503653,
+        "maximumGroundAbovePavementMetres": 1.4807544155525036,
+        "peakCutIntervalMetres": [11906.087494994732, 11914.00392433037],
+        "maximumPavementAboveNativeMetres": 1.07642116425912
+      },
+      {
+        "sourceId": "NRN_BC_14_0_ROADSEG:56c40ae6ccac4ffa9fbd18a77331652c:80150:0",
+        "intervalMetres": [12509.386514331281, 12820],
+        "maximumRequiredCutMetres": 0.7011355568277964,
+        "maximumPavementAboveNativeMetres": 2.657047047181365,
+        "peakGapIntervalMetres": [12813.43833693715, 12820]
+      }
+    ]
+  },
+  "verification": {
+    "geodataTestsPassed": 153,
+    "meshGenerationLogSha256": "f1c347350f53c9941ec90bb62eed702b9b981afa551eedeb804bfe4c3f4e8693",
+    "cachedGenerationLogSha256": "47662a20997acd014d50bbb813b87859795db3827d80e585d6a25c7f4811cbae",
+    "defaultVerify": {
+      "status": "PASS",
+      "sourceSha": "d96b9e774a5a61eced7327054a43c385c01ee409",
+      "worktreeCleanAtBuild": false,
+      "buildHash": "2ba1f633a11fe9f0745ae09ec21c0d5aaf8a92f1c43ac60ec3cd3500767c3ec1",
+      "buildManifestSha256": "f9297eb2e637f3398fe39acf7bdd52da5793a11be853f6c461026321c00fcea9",
+      "logSha256": "c22d917ab5f5912ba7ab447db52617e8c0f63cfa26539d2e28eb1ecb8cc2c9cd",
+      "localArtifacts": "artifacts/temp/recovery/section-audit-verify.AALjReYU",
+      "implementationTestsPassed": 684,
+      "implementationTestsSkipped": 15,
+      "requirementsVerdict": "PRE-RELEASE"
+    },
+    "physics": "NOT RUN",
+    "browser": "NOT RUN"
+  },
+  "localArtifacts": "artifacts/temp/recovery/post-second-bridge.mU5nRL5j",
+  "structuralSupportVerified": false,
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}
