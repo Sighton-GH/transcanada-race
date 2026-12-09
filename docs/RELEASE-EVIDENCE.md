@@ -54,6 +54,14 @@ with zero pre-resume pose drift. The source was a saved snapshot from
 the old failed test, not a new departure drive. SwiftShader still
 paused on one replay.
 
+The [opening boundary checks](../evidence/recovery-20261207/cypress-opening-boundaries.json)
+tested the old cutoff, Cypress Bowl underpass, tile seam and east
+bridge on one 10.960 km build. The drives start from local test saves
+and use keyboard input through the crossings. Both renderers saved,
+reloaded and blocked a missing tile. The GTX startup timeout remains
+open despite the passing recheck on identical bytes. A continuous
+browser drive from Horseshoe Bay was not run.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 passed 141 geodata tests and reproduced the fitted mesh and audit
 byte for byte. The bounded cut check passes, but the audit also records

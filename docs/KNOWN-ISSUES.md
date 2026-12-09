@@ -67,6 +67,12 @@ Actual: The live manifest declares fullRouteComplete=false and a 7,913.866 m exc
 
 Required next action: Finish audited source topology, heights, terrain, structures, collision packages and runtime streamed traversal. No geographic compression.
 
+The [opening boundary checks](../evidence/recovery-20261207/cypress-opening-boundaries.json)
+passed the old cutoff, underpass and east bridge drives on both Chromium
+renderers. The first GTX underpass attempt still timed out at startup
+before passing on the unchanged build. These checks do not cover an
+uninterrupted browser drive or close TCR-016, TCR-020 or TCR-021.
+
 The owner's first-release scope ends at Calgary airport with fictional
 boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)
 has no verified new road surfaces or playable distance. The longer Ottawa-v2

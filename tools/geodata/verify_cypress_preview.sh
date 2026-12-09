@@ -44,4 +44,5 @@ npm run audit:budget 2>&1 | tee "$run/budget.log"
 flock -E 75 -w "${TCR_BROWSER_LOCK_WAIT_S:-120}" /tmp/blastline-browser.lock \
   node node_modules/@playwright/test/cli.js test --reporter=list,json --project=chromium \
   --output="$run/browser" --grep 'reconstructed Cypress seam|missing adjacent source tile|Horseshoe Bay opening' \
-  tests/browser/cypress-reconstruction.spec.ts tests/browser/world-streaming-pilot.spec.ts 2>&1 | tee "$run/browser.log"
+  tests/browser/cypress-reconstruction.spec.ts tests/browser/cypress-opening-boundaries.spec.ts \
+  tests/browser/world-streaming-pilot.spec.ts 2>&1 | tee "$run/browser.log"

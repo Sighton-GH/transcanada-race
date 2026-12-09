@@ -1158,11 +1158,22 @@ clearance cut over 1.5 m. Near Horseshoe Bay it samples the existing
 reconstruction rather than using unmodified native heights.
 
 The Rapier test starts at 0 m and drives beyond the 10,240 m tile
-boundary and the east bridge. The Chromium test covers departure,
-save/reload and missing-tile protection on the full opening package;
-it does not drive to the bridge. Use the short `--join` fixture to
-test a Chromium seam crossing. The opening uses two fixed resident
-tiles and a bounded terrain band, with its own save namespace.
+boundary and the east bridge. The browser verifier normally checks
+departure, save/reload and missing-tile protection. Set
+`TCR_CYPRESS_OPENING_BOUNDARIES=1` to also drive across the old cutoff,
+Cypress Bowl underpass, tile seam and east bridge on the same package:
+
+```bash
+TCR_CYPRESS_OPENING_BOUNDARIES=1 TCR_PREVIEW_PORT=4392 \
+  bash tools/geodata/verify_cypress_preview.sh "$JOIN_ROOT/opening" --opening
+```
+
+For headed hardware Chromium on Linux, use a running desktop display
+and set `TCR_CHROMIUM_GPU=1`. Use a dedicated port and run the browsers
+one at a time. The two extra tests seed a new save near a crossing,
+then drive across it and save and reload past it. They are not a single
+uninterrupted browser drive. The opening uses two fixed resident tiles
+and a bounded terrain band, with its own save namespace.
 
 #### Replay a save from a pilot test trace
 

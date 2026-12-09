@@ -28,7 +28,7 @@ export async function driveAlongProductionRoad(page:Page,options:{brakeAfterM:nu
  const outDir=process.env.TCR_BROWSER_DIST??'dist';
  const manifest=JSON.parse(readFileSync(join(outDir,'world/route-manifest.json'),'utf8')) as WorldManifest;
  const route=new WorldRoute(JSON.parse(readFileSync(join(outDir,manifest.route.url),'utf8')) as RoutePackage);
- const held=new Set<string>(),trace:{timeMs:number;chainageM:number;distanceFromCentreM:number;headingErrorRad:number;speedMps:number;lateralSpeedMps:number;steer:string|null}[]=[];
+ const held=new Set<string>(),trace:{timeMs:number;chainageM:number;distanceFromCentreM:number;headingErrorRad:number;speedMps:number;lateralSpeedMps:number;groundedWheels:number;steer:string|null}[]=[];
  const setKey=async(key:string,down:boolean)=>{if(down===held.has(key))return;if(down){held.add(key);await page.keyboard.down(key);}else{held.delete(key);await page.keyboard.up(key);}};
  const initial=await page.evaluate(()=>window.__tcr.driveTelemetry());
  const limiterKph=options?30:40;
@@ -46,7 +46,7 @@ export async function driveAlongProductionRoad(page:Page,options:{brakeAfterM:nu
   const steer=correction>.025?'KeyD':correction<-.025?'KeyA':null;
   braking=braking||(options?p.chainage>=options.brakeAfterM:elapsed>=2200);
   await setKey('KeyA',steer==='KeyA');await setKey('KeyD',steer==='KeyD');await setKey('KeyW',!braking);await setKey('KeyS',braking);
-  trace.push({timeMs:elapsed,chainageM:p.chainage,distanceFromCentreM:p.distance,headingErrorRad:error,speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,steer});
+  trace.push({timeMs:elapsed,chainageM:p.chainage,distanceFromCentreM:p.distance,headingErrorRad:error,speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,groundedWheels:v.groundedWheels,steer});
   if((options?braking:elapsed>=3800)&&Math.abs(v.speedMps)<.25&&Math.abs(v.lateralSpeedMps)<.25&&v.groundedWheels>=3)break;
   await page.waitForTimeout(70);
  }}finally{for(const key of [...held])await setKey(key,false);}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G03", "G12", "G16", "G22"],
+  "scope": "Independent Chromium drives across the old cutoff, Cypress Bowl and the east bridge on the complete 10,960 m development opening. Not an end-to-end browser drive.",
+  "reproduction": "Set TCR_CYPRESS_OPENING_BOUNDARIES=1 when running the isolated --opening browser verifier. Run SwiftShader and headed hardware Chromium serially.",
+  "sourceBaseSha": "0c54751ba55c9501ef7609c448738a5a4e1721a6",
+  "worktreeCleanAtBuild": false,
+  "browserHarnessSha256": "ae6df0d19d04d76df4ba17c45579e4d2b77f518f46816b3ce39865b38c7a6de0",
+  "driveHelperSha256": "6909aaa6a6bb6c79fbbc3638082bedf5c683b64ece854c1e7b414eb622a775a6",
+  "buildHash": "9450f8d317382d65665e004a1e2b71f920973d24345880c3193c57172afa1f8b",
+  "buildManifestSha256": "65f2878838706041ee0b093ec7f7b92cd7680e557335d90b84f0513a4ce9feb5",
+  "routeManifestSha256": "ca156c6d86753aa6e5ca66b0c6f416632173d70ee4effac7a9cbbc335c31264d",
+  "pilotManifestSha256": "0d3700bf9b9e3be40fa06c069c2bdc72c5828d14a936583f8c0f5cf3922696c8",
+  "staticBudget": {"status": "PASS", "files": 205, "totalBytes": 40852506},
+  "chromium": "143.0.7499.4",
+  "settings": "Minimum preset; WebGL 2; 30 fps cap; reduced motion; 1440x900",
+  "gtx745": {
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+    "display": ":0",
+    "port": 4391,
+    "initialReportSha256": "f9c9920b4a022172a56cfcc7ee16f76fc238a449e9cf3f6839cd721534acb952",
+    "oldCutoffAndUnderpass": {
+      "initial": "FAIL",
+      "failure": "Timed out after 30 s waiting for window.__tcr. Observed pending rgbdDecode and then default/atmospheric-sky. No driving or reload in the first attempt.",
+      "failureTraceSha256": "4850abc4be59aed643f64345babf038c5b6ab6d8fa81586d5a51c73cf2a47e14",
+      "failureScreenshotSha256": "5f410d0043a4ddfe4713f69c54f0d232f3c3a95d60fa349a81a93c463cc913f1",
+      "unchangedBuildRecheck": "PASS",
+      "recheckReportSha256": "1012d5608258c38683593a27e3ca643e4cb3a1fe19cfbc36ad88b3e638e7df93",
+      "reachedMetres": 8305.449720680748,
+      "saveReloadOnRecheck": "PASS"
+    },
+    "tileSeamAndEastBridge": {"status": "PASS", "reachedMetres": 10369.1420115762, "saveReload": "PASS", "originShifts": 1},
+    "departureAndReload": "PASS",
+    "missingAdjacentTile": "PASS",
+    "localArtifacts": "artifacts/temp/cypress-browser.GfXXdncn"
+  },
+  "swiftShader": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "port": 4392,
+    "initialReportSha256": "c39133efb9eb48b2c822addeccfaaa569a5dcf5857fc733458a4c0662763b576",
+    "oldCutoffAndUnderpass": {"status": "PASS", "reachedMetres": 8304.800185711349, "saveReload": "PASS"},
+    "tileSeamAndEastBridge": {"status": "PASS", "reachedMetres": 10369.026656154918, "saveReload": "PASS", "originShifts": 1},
+    "departureAndReload": "PASS",
+    "missingAdjacentTile": "PASS",
+    "missingAdjacentTileReportSha256": "40160ca9cad8775febe1e2dad5966b581d83dc35b68b909773566740e346b575",
+    "missingAdjacentTileNote": "The direct first run omitted the opt-in environment variable, so it skipped this case. The separate pass used the same build.",
+    "localArtifacts": "artifacts/temp/recovery/opening-boundaries.us6TKM8R"
+  },
+  "limitations": [
+    "The seeded saves replace only the approach to the examined boundaries. Keyboard drives, wheel contact, save/reload and the missing-tile checks use the game.",
+    "The unchanged GTX pass does not close the earlier startup failure or explain pending effects.",
+    "The passes do not establish end-to-end browser driving, representative soak/visual acceptance or live multi-tile campaign handoff."
+  ],
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

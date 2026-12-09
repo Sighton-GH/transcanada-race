@@ -158,6 +158,15 @@ restored the position exactly on both renderers and reproduced contact
 with a rival three ticks later. SwiftShader still paused in one seeded
 run; it has not passed a complete opening drive and reload on this build.
 
+The [opening boundary checks](../evidence/recovery-20261207/cypress-opening-boundaries.json)
+use the full 10.960 km package. Both Chromium renderers drove across
+the old cutoff and underpass and, in a separate drive, the tile seam
+and east bridge. Both saved and reloaded after the crossings and
+refused to start when the adjacent tile was missing. The first GTX
+underpass attempt timed out at startup; it passed on the unchanged build.
+These drives start near the crossings from test saves, not from Horseshoe
+Bay. No default coverage changed.
+
 The [second Cypress east bridge approach audit](../evidence/recovery-20261207/cypress-second-bridge-approach.json)
 rebuilds 336 m of exposed research road. The LiDAR-guided fit reduces
 the required cut from 1.570 m to 0.559 m, within the existing 1.5 m limit.
