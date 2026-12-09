@@ -12,7 +12,7 @@ from audit_first_release import read_checked, release_crossings
 from compile_calgary_grade import SAMPLE_FIELDS, SPACING_M as GRADE_SPACING_M
 from compile_terrain import CELL
 from lidar_approach_profile import fit_exposed_approach_profile
-from lidar_bridge_profile import fit_bridge_profile, read_bridge_window, read_hrdem_deck_observations
+from lidar_bridge_profile import STRUCTURE_CONTACT_SCAN, fit_bridge_profile, read_bridge_window, read_hrdem_deck_observations
 from compile_world import atomic_write, cached, pack
 from package_refined_overlays import ROOT, encode, finite, require, sha
 from sample_copc_road_window import require_offline
@@ -150,15 +150,15 @@ def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_windo
         fit_input = read_bridge_window(require_offline(Path(directory)), digest, grade['candidateContentSha256'])
         fit_start, fit_end = fit_input[0]
         crossing_rows, scan = release_crossings(folder, release, fit_start, fit_end)
+        require(scan["status"] == STRUCTURE_CONTACT_SCAN, "LiDAR fit needs a complete provincial structure contact scan")
         if lidar_approach_window is not None:
-            require(fit_start <= start < end <= fit_end and scan["status"] == "offline-structure-contacts"
-                    and not crossing_rows, "Exposed LiDAR fit needs a scanned interval without crossing contacts")
+            require(fit_start <= start < end <= fit_end and not crossing_rows,
+                    "Exposed LiDAR fit needs a scanned interval without crossing contacts")
         else:
             require(start < fit_end and fit_start < end, 'LiDAR bridge window does not overlap the requested road mesh')
             require(not crossing_rows, 'LiDAR bridge fit cannot fill a separate unresolved crossing')
             if hrdem_bridge_deck:
-                require(fit_start <= start < end <= fit_end and scan["status"] == "offline-structure-contacts",
-                        "An HRDEM deck fit needs a scanned interval covering the mesh")
+                require(fit_start <= start < end <= fit_end, "An HRDEM deck fit needs a scanned interval covering the mesh")
         support_start, support_end = min(start, fit_start), max(end, fit_end)
     padding = 3 * GRADE_SPACING_M
     rows, support_sections, profile_inputs = profile_rows(grade_dir, grade, max(0, support_start - padding),
@@ -172,11 +172,12 @@ def compile_window(build, output, cache, start, seam, end, *, lidar_bridge_windo
             rows, fit = fit_exposed_approach_profile(rows, support_sections, fit_interval, returns)
         else:
             hrdem = read_hrdem_deck_observations(grade["candidateContentSha256"]) if hrdem_bridge_deck else None
-            rows, fit = fit_bridge_profile(rows, support_sections, fit_interval, returns, hrdem_observations=hrdem)
+            rows, fit = fit_bridge_profile(rows, support_sections, fit_interval, returns, hrdem_observations=hrdem,
+                                           lidar_window_sha256=fit_ref["windowManifestSha256"])
             if hrdem_bridge_deck:
                 deck_start, deck_end = fit["mappedBridgeMetres"]
                 require(start < deck_start < deck_end < end, "The mesh must cover the whole 1 m referenced deck")
-        fit_report = {**fit_ref, **fit}
+        fit_report = {**fit_ref, **fit, "structureContactScan": scan}
     sections = [p for p in support_sections if p["startChainage"] < end and start < p["endChainage"]]
     points = road_support(rows, support_sections, start, end)
     ground, terrain_inputs = ground_patches(terrain_dir, terrain, plan, points)

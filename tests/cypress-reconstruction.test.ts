@@ -23,6 +23,8 @@ const cases = [
   {scenario: 'fixture-join', root: process.env.TCR_CYPRESS_TERRAIN_JOIN, shift: 9584, from: 8},
   {scenario: 'fixture-join-reverse', root: process.env.TCR_CYPRESS_TERRAIN_JOIN, shift: 9584, from: 1364},
   {scenario: 'fixture-opening', root: process.env.TCR_CYPRESS_NATIVE_OPENING, shift: 0, from: 0},
+  {scenario: 'fixture-second-bridge', root: process.env.TCR_CYPRESS_SECOND_BRIDGE, shift: 10924, from: 8},
+  {scenario: 'fixture-second-bridge-reverse', root: process.env.TCR_CYPRESS_SECOND_BRIDGE, shift: 10924, from: 364},
 ] as const;
 
 for (const {scenario, root: directory, shift, from} of cases) {
@@ -33,8 +35,9 @@ for (const {scenario, root: directory, shift, from} of cases) {
     const joined = scenario === 'fixture-join' || scenario === 'fixture-join-reverse';
     const opening = scenario === 'fixture-opening';
     const terrainJoin = opening || joined;
-    const direction = scenario === 'fixture-join-reverse' ? -1 : 1;
-    const root = join(directory!, joined ? 'fixture-join' : bridgeEast || bridgeApproach ? 'fixture-bridge' : scenario);
+    const second = scenario === 'fixture-second-bridge' || scenario === 'fixture-second-bridge-reverse';
+    const direction = scenario === 'fixture-join-reverse' || scenario === 'fixture-second-bridge-reverse' ? -1 : 1;
+    const root = join(directory!, joined ? 'fixture-join' : second ? 'fixture-second-bridge' : bridgeEast || bridgeApproach ? 'fixture-bridge' : scenario);
     const fetchFromFiles: typeof fetch = async input => {
       const url = new URL(String(input), 'http://test.invalid');
       if (url.origin !== 'http://test.invalid' || !/^\/world\/[a-z\d/-]+\.(json|bin)$/.test(url.pathname)) {
@@ -47,13 +50,13 @@ for (const {scenario, root: directory, shift, from} of cases) {
     expect(manifestData.nationalChainageOffsetMetres ?? 0).toBe(shift);
     const descriptors = parseNationalManifest(manifestData).tiles;
     expect(descriptors).toHaveLength(2);
-    const bridge = scenario === 'fixture-bridge' || bridgeEast || bridgeApproach || terrainJoin;
+    const bridge = scenario === 'fixture-bridge' || bridgeEast || bridgeApproach || terrainJoin || second;
     const extended = east && scenario === 'preview';
-    expect(route.length).toBe(opening ? 10960 : joined ? 1376 : bridgeWest ? 976 : bridgeApproach ? 760 : bridgeEast ? 712 : bridge ? 168 : extended ? 10240 : scenario === 'preview' ? 8384 : 160);
-    expect(descriptors[0]!.endChainage + shift).toBe(terrainJoin ? 10240 : bridge ? 10320 : extended ? 8384 : 8272);
-    if (opening) expect(route.id).toBe('horseshoe-cypress-native-opening-v1'); else if (joined) expect(route.id).toBe('cypress-terrain-join-9584-fixture-v1'); else if (bridge) expect(route.id).toBe(bridgeApproach ? `cypress-lidar-bridge-approach-${shift}-fixture-v1` : bridgeEast ? 'cypress-lidar-bridge-east-fixture-v1' : 'cypress-lidar-bridge-fixture-v1');
-    if (opening) expect(route.fullRouteComplete).toBe(false);
-    const road: IndexedSurface[] = [], terrain: IndexedSurface[] = [];
+    expect(route.length).toBe(second ? 376 : opening ? 10960 : joined ? 1376 : bridgeWest ? 976 : bridgeApproach ? 760 : bridgeEast ? 712 : bridge ? 168 : extended ? 10240 : scenario === 'preview' ? 8384 : 160);
+    expect(descriptors[0]!.endChainage + shift).toBe(second ? 10960 : terrainJoin ? 10240 : bridge ? 10320 : extended ? 8384 : 8272);
+    if (opening) expect(route.id).toBe('horseshoe-cypress-native-opening-v1'); else if (second) expect(route.id).toBe('cypress-second-bridge-10924-fixture-v1'); else if (joined) expect(route.id).toBe('cypress-terrain-join-9584-fixture-v1'); else if (bridge) expect(route.id).toBe(bridgeApproach ? `cypress-lidar-bridge-approach-${shift}-fixture-v1` : bridgeEast ? 'cypress-lidar-bridge-east-fixture-v1' : 'cypress-lidar-bridge-fixture-v1');
+    if (opening || second) expect(route.fullRouteComplete).toBe(false);
+    const road: IndexedSurface[] = [], terrain: IndexedSurface[] = [], nativeTerrain: IndexedSurface[] = [];
     const definition = getVehicleDefinition('atlas-v16');
     const start = route.sample(from);
     const vehicle = createVehicleState(definition, {
@@ -71,6 +74,7 @@ for (const {scenario, root: directory, shift, from} of cases) {
           installStreamedSurface: (_id, kind, mesh) => {
             expect(addSurface.mock.calls.at(-1)![0]).toBe(mesh);
             (kind === 'road' ? road : terrain).push(mesh);
+            if (kind === 'terrain') nativeTerrain.push(mesh);
             return () => {};
           },
         }, new AbortController().signal);
@@ -78,6 +82,7 @@ for (const {scenario, root: directory, shift, from} of cases) {
       expect(road).toHaveLength(2);
       expect(terrain).toHaveLength(4);
       const roadSampler = new SurfaceSampler(road), terrainSampler = new SurfaceSampler(terrain);
+      const bridgeGround = second ? new SurfaceSampler(nativeTerrain) : terrainSampler;
       for (let station = joined ? 8 : Math.max(from, 7776 - shift); station < route.length - 8; station += 2) {
         const { x, z, heading, width } = route.sample(station);
         for (const offset of [-width / 2 + .3, 0, width / 2 - .3]) {
@@ -95,6 +100,8 @@ for (const {scenario, root: directory, shift, from} of cases) {
       let minimumPreviewEndWheels = 4, previewEndTicks = 0;
       const finish = direction > 0 ? route.length - 12 : 8;
       const joinStations = [9984, 10176, 10240];
+      const [deckStart, deckEnd] = second ? [11175.968982810944, 11239.235482126516] : [10301.751482969219, 10339.370565141284];
+      let seamTicks = 0, seamMinWheels = 4;
       const joinTicks = joinStations.map(() => 0);
       let minimumJoinWheels = 4, minimumCoveredWheels = 4, coveredTicks = 0, localityRebases = 0;
       for (; steps < 120 * (opening ? 1200 : extended || joined ? 240 : 120) && direction * (finish - station) > 0; steps++) {
@@ -124,13 +131,14 @@ for (const {scenario, root: directory, shift, from} of cases) {
             minimumCoveredWheels = Math.min(minimumCoveredWheels, grounded);
           } else minWheels = Math.min(minWheels, grounded);
         }
-        if (bridge && 10301.751482969219 <= station + shift && station + shift <= 10339.370565141284) {
+        if (bridge && deckStart <= station + shift && station + shift <= deckEnd) {
           bridgeTicks++;
           minWheels = Math.min(minWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
           const {x, z} = vehicle.position;
-          const asphalt = roadSampler.sampleHeight(x, z), ground = terrainSampler.sampleHeight(x, z);
+          const asphalt = roadSampler.sampleHeight(x, z), ground = bridgeGround.sampleHeight(x, z);
           expect(asphalt).toBeDefined();
           expect(ground).toBeDefined();
+          if (second) expect(terrainSampler.sampleHeight(x, z)!).toBeLessThan(asphalt!);
           minimumBridgeGapM = Math.min(minimumBridgeGapM, asphalt! - ground!);
         }
         if (bridgeEast && station + shift >= 10416) {
@@ -147,6 +155,10 @@ for (const {scenario, root: directory, shift, from} of cases) {
             minimumJoinWheels = Math.min(minimumJoinWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
           }
         }
+        if (second && Math.abs(station - pilot.seamM) < 8) {
+          seamTicks++;
+          seamMinWheels = Math.min(seamMinWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
+        }
         if (vehicle.destroyed) break;
       }
       console.info(JSON.stringify({scenario, direction, steps, from: from + shift, to: station + shift,
@@ -161,6 +173,11 @@ for (const {scenario, root: directory, shift, from} of cases) {
         expect(bridgeTicks).toBeGreaterThan(0);
         expect(minWheels).toBe(4);
         expect(minimumBridgeGapM).toBeGreaterThan(.1);
+      }
+      if (second) {
+        console.info(JSON.stringify({seamTicks, seamMinWheels}));
+        expect(seamTicks).toBeGreaterThan(0);
+        expect(seamMinWheels).toBe(4);
       }
       if (terrainJoin) {
         console.info(JSON.stringify({scenario, joinTicks, minimumJoinWheels, residentTileIds: pilot.diagnostics(station).ids}));

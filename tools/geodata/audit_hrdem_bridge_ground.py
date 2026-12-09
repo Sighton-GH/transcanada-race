@@ -16,7 +16,7 @@ from audit_first_release import read_checked
 from build_horseshoe import local_frame
 from compile_calgary_road_window import FLAGS
 from fit_approach_ground import GROUND_MARGIN_M, height_weights, regular_triangles
-from lidar_bridge_profile import BIN_M, read_bridge_window
+from lidar_bridge_profile import BIN_M, read_bridge_window, require_bound_hrdem_deck
 from package_refined_overlays import encode, require, sha
 from sample_copc_road_window import require_offline
 from vertical import GEOID_SHA256, VerticalTransform
@@ -94,8 +94,10 @@ def estimate_crossfall(road, axis, fit, rows):
                     "maximumInlierP95ResidualMetres": max(spread)}
 
 
-def extent_probe(ground, faces, axis, deck, road):
-    verge = road_verge(road)
+def extent_probe(ground, faces, axis, deck, road, *, verge=None):
+    """Bound the vertical difference across each strip and report it by region."""
+    if verge is None:
+        verge = road_verge(road)
     layers = (road, verge)
     borders = np.concatenate(layers, axis=0).reshape(-1, 3)[:, (0, 2)]
     all_triangles = ground[faces]
@@ -145,7 +147,7 @@ def audit(window_dir, window_hash, crop_dir, crop_hash, geoid, lidar=None):
             and not (window["reversedOrDegenerateRoadTriangles"] or window["crossingContacts"] or window["gradeReviewWindows"]),
             "Expected a bounded bridge research mesh without other blockers")
     fit = window["lidarBridgeGrade"]
-    require(fit["roadSurfaceVerified"] is False and "independentDeckReference" in fit, "Expected the 1 m referenced bridge fit")
+    require_bound_hrdem_deck(fit, [s for s in window["sourceSections"] if s["structure"] == "Bridge"])
     origin, axis, road, seam_gap = read_road_window_strips(window_dir, window)
     deck = fit["mappedBridgeMetres"]
     require(axis[0] < deck[0] < deck[1] < axis[-1] and all(s in axis for s in deck), "Missing mapped deck boundaries")

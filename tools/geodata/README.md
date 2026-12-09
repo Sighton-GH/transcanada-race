@@ -1340,12 +1340,14 @@ python3 tools/geodata/compile_calgary_road_window.py \
 ```
 
 Check `lidarBridgeGrade.independentDeckReference` in the resulting
-`manifest.json`. The reported maximum difference on this deck is
-0.045 m. This compares two elevation products; it is not a survey
-accuracy claim. The DSM shows the upper visible surface. It does not
-identify bridge width, the underside or abutments, and cannot fill a
-covered road. Review `terrainComparison` and test the complete
-geometry and collision before making a runtime package.
+`manifest.json`. The LiDAR bin comparison and the fitted grade
+comparison are separate. The latter checks the union of the grade
+knots and DSM stations, including the deck ends. Both use the 0.5 m
+limit. The reference records the source bridge, its interval and the
+exact LiDAR window. Regenerate road-window manifests made before this
+binding was added; do not edit their checksums. The DSM shows the upper
+visible surface. It cannot establish the deck underside, abutment
+geometry or the grade of a covered road.
 
 #### Check the complete deck width against 1 m ground
 
@@ -1389,6 +1391,60 @@ crossfall and a -0.157 m verge gap. Check `extents` for the approach
 and deck intervals where the largest differences occur. The audit
 does not move the native ground, measure the deck underside, or
 write game assets.
+
+#### Build and drive the isolated second bridge
+
+Complete the 1 m ground check first so `GROUND_RUN` contains `returns`
+and `ground`. Set `OPENING` to the output directory of the
+[10,960 m development opening](#drive-from-horseshoe-bay-through-the-rebuilt-join),
+not its `world` directory. Keep `CALGARY` and `GEOID` set as in the
+ground check. Run these commands from the repository root with the
+same Python environment and Node 24:
+
+```bash
+LIDAR_SHA=958361769a95e644f0b1bd8b80422d1d308c0af7246f2e97dfdd42f04121a998
+CROP_SHA=887d4e4fec856f1c8a2a3f433cdd748bfc0d1b0cb3d5a89e80634c218f57f360
+WINDOW="$GROUND_RUN/bridge-window"
+SECOND_BRIDGE="$GROUND_RUN/second-bridge"
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$CALGARY" --cache "$OUT/cache" --window 10900 10960 11300 \
+  --lidar-bridge-window "$GROUND_RUN/returns" "$LIDAR_SHA" \
+  --hrdem-bridge-deck --output "$WINDOW"
+python3 tools/geodata/compile_cypress_second_bridge.py \
+  --build "$CALGARY" --window "$WINDOW" \
+  --window-sha256 "$(sha256sum "$WINDOW/manifest.json" | cut -d ' ' -f 1)" \
+  --opening "$OPENING" \
+  --opening-sha256 "$(sha256sum "$OPENING/manifest.json" | cut -d ' ' -f 1)" \
+  --crop "$GROUND_RUN/ground" --crop-sha256 "$CROP_SHA" --geoid "$GEOID" \
+  --lidar "$GROUND_RUN/returns" "$LIDAR_SHA" --output "$SECOND_BRIDGE"
+```
+
+The compiler writes `manifest.json` and `fixture-second-bridge/world`.
+Check `clearance` for the largest cut and the count of unchanged
+vertices beneath the deck. The fixture spans canonical 10,924 to
+11,300 m and uses the earlier opening's pavement and shoulder edges
+at 10,960 m. It rebuilds the overlap rather than appending a tile to
+the opening. The deck rise, tapered shoulder and approach fill are
+game estimates. The report flags structural support as unverified.
+
+Drive both directions through the loader and Rapier, then run Chromium
+separately on each renderer:
+
+```bash
+TCR_CYPRESS_SECOND_BRIDGE="$SECOND_BRIDGE" \
+  npm test -- --silent=false tests/cypress-reconstruction.test.ts
+TCR_PREVIEW_PORT=4368 bash tools/geodata/verify_cypress_preview.sh "$SECOND_BRIDGE" --second-bridge
+```
+
+For hardware Chromium, rerun the last command with `TCR_CHROMIUM_GPU=1`,
+an active `DISPLAY`, and `TCR_PREVIEW_PORT=4369`. Run the browser
+commands one at a time. The headless drive checks both directions,
+wheel contact, origin shift and deck separation from terrain. The
+Chromium verifier checks forward driving past the deck, save and
+reload, and refusal to drive with a missing tile. The recorded
+browser runs failed before reaching the deck; see the
+[fixture evidence](../../evidence/recovery-20261207/cypress-second-bridge-fixture.json).
+Neither command installs the fixture in the default game.
 
 ### Verify and package the source data
 

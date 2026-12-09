@@ -1,5 +1,6 @@
 """Fit a local, explicitly estimated deck grade from one pinned LiDAR window."""
 
+import json
 import re
 
 import numpy as np
@@ -7,7 +8,7 @@ import numpy as np
 from audit_first_release import read_checked
 from audit_lidar_returns import CGVD2013, read_returns
 from compile_calgary_grade import MAX_GRADE
-from package_refined_overlays import DATA, finite, require
+from package_refined_overlays import BASE, DATA, finite, require
 from sample_lidar_road_window import FIELDS
 
 
@@ -21,6 +22,10 @@ MAX_DECK_DIFFERENCE_M = .5
 MAX_CORRECTION_M = 3.0
 HRDEM_OBSERVATIONS = "national-structure-observations-ottawa-v2.json.gz"
 HRDEM_OBSERVATIONS_SHA256 = "95f2048f0715050a8129d923642209d6eb4f3387fe8ce2a0833ce770e30a360a"
+HRDEM_REFERENCE_KIND = "nrcan-hrdem-1m-dsm-centreline"
+HRDEM_LATERAL_OFFSETS_M = (-2, -1, 0, 1, 2)
+HRDEM_APPROACH_OFFSETS_M = (-40, -20, -8, 8, 20, 40)
+STRUCTURE_CONTACT_SCAN = "offline-structure-contacts"
 
 
 def read_bridge_window(directory, digest, route_hash):
@@ -43,53 +48,124 @@ def read_bridge_window(directory, digest, route_hash):
 def read_hrdem_deck_observations(route_hash):
     observations = read_checked(DATA, HRDEM_OBSERVATIONS, HRDEM_OBSERVATIONS_SHA256, 4530072,
                                 compressed=True, max_expanded_bytes=18 * 1024**2)
+    canonical = json.loads(BASE.read_bytes())
     require(observations["schemaVersion"] == 1 and observations["kind"] == "national-structure-source-observations"
             and observations["productionReady"] is observations["roadSurfacesVerified"] is False
             and observations["acquisitionComplete"] is True and not observations["errors"]
-            and observations["candidateContentSha256"] == route_hash
+            and observations["candidateContentSha256"] == canonical["candidateContentSha256"] == route_hash
             and observations["horizontalCRS"] == "EPSG:4617 NAD83(CSRS)"
             and observations["verticalDatum"] == CGVD2013
             and observations["sampleSpacingMaximumMetres"] == BIN_M
+            and tuple(observations["lateralOffsetsMetres"]) == HRDEM_LATERAL_OFFSETS_M
+            and tuple(observations["approachAnchorOffsetsMetres"]) == HRDEM_APPROACH_OFFSETS_M
             and observations["sampleFields"] == ["structureId", "canonicalChainageMetres", "lateralOffsetMetres",
                                                   "longitude", "latitude", "dtmCGVD2013Metres", "dsmCGVD2013Metres"],
             "Mismatched 1 m structure observations")
-    return observations
+    return dict(observations, canonicalLengthMetres=canonical["canonicalLengthMetres"])
 
 
-def hrdem_deck_reference(observations, bridge):
-    deck_start, deck_end = bridge[0]["startChainage"], bridge[-1]["endChainage"]
-    matches = [row for row in observations["structures"] if row["sourceIds"] == [bridge[0]["sourceId"]]]
-    require(len(matches) == 1, "Missing or ambiguous 1 m observations for the mapped bridge")
-    record, = matches
+def bridge_identity(bridge):
+    require(bridge, "LiDAR fit requires exactly one exposed mapped bridge")
+    source_id, structure_id = (bridge[0].get(k) for k in ("sourceId", "structureId"))
+    require(all(isinstance(key, str) and key and key not in ("None", "Unknown") for key in (source_id, structure_id))
+            and all(s["structure"] == "Bridge" and s["sourceId"] == source_id and s.get("structureId") == structure_id
+                    and all(map(finite, (s["startChainage"], s["endChainage"])))
+                    and s["startChainage"] < s["endChainage"] for s in bridge)
+            and all(a["endChainage"] == b["startChainage"] for a, b in zip(bridge, bridge[1:])),
+            "LiDAR fit requires one ordered, contiguous mapped bridge with the same structure and source IDs")
+    return source_id, structure_id, [bridge[0]["startChainage"], bridge[-1]["endChainage"]]
+
+
+def hrdem_request_owners(observations):
+    # The archived row key is the generated group ID, not the NRN ID. NRN
+    # can reuse an ID in disjoint intervals; the group and source IDs cannot repeat.
     rows = observations["observations"]
-    first, last = record["requestStart"], record["requestEnd"]
-    require(record["structure"] == "Bridge" and record["structureId"] == bridge[0]["structureId"]
-            and all(section["structureId"] == record["structureId"] for section in bridge)
-            and (record["startChainage"], record["endChainage"]) == (deck_start, deck_end)
-            and type(first) is int and type(last) is int and 0 <= first < last <= len(rows),
+    length = observations["canonicalLengthMetres"]
+    require(finite(length) and length > 0, "Invalid canonical length for 1 m observations")
+    groups, owners = set(), {}
+    cursor, previous_end = 0, 0
+    for record in observations["structures"]:
+        group_id, source_ids = record["id"], record["sourceIds"]
+        lo, hi = record["startChainage"], record["endChainage"]
+        first, stop = record["requestStart"], record["requestEnd"]
+        require(isinstance(group_id, str) and group_id and group_id not in groups
+                and isinstance(record["structureId"], str) and record["structureId"] not in ("", "None", "Unknown")
+                and isinstance(source_ids, list) and source_ids
+                and all(isinstance(s, str) and s and s not in owners for s in source_ids)
+                and len(source_ids) == len(set(source_ids)), "Duplicate or missing 1 m structure ownership")
+        require(type(first) is int and type(stop) is int and first == cursor and first < stop <= len(rows)
+                and finite(lo) and finite(hi) and previous_end <= lo < hi <= length,
+                "Overlapping, gapped or invalid 1 m observation slices")
+        approaches = {max(0, min(length, (lo if offset < 0 else hi) + offset))
+                      for offset in HRDEM_APPROACH_OFFSETS_M}
+        previous_key = (-1, 0)
+        for row in rows[first:stop]:
+            require(len(row) == 7 and row[0] == group_id and finite(row[1]) and finite(row[2])
+                    and (lo <= row[1] <= hi or row[1] in approaches)
+                    and row[2] in HRDEM_LATERAL_OFFSETS_M and previous_key < (row[1], row[2]),
+                    "Invalid or unordered 1 m structure observation addresses")
+            previous_key = (row[1], row[2])
+        groups.add(group_id)
+        owners.update((source_id, record) for source_id in source_ids)
+        cursor, previous_end = stop, hi
+    require(cursor == len(rows), "Unowned 1 m observation rows")
+    return owners
+
+
+def hrdem_deck_reference(observations, bridge, interval, lidar_window_sha256):
+    source_id, structure_id, deck = bridge_identity(bridge)
+    deck_start, deck_end = deck
+    require(isinstance(lidar_window_sha256, str) and re.fullmatch(r"[0-9a-f]{64}", lidar_window_sha256)
+            and interval[0] <= deck_start < deck_end <= interval[1],
+            "1 m deck comparison needs an identified LiDAR window covering the deck")
+    record = hrdem_request_owners(observations).get(source_id)
+    require(record and record["sourceIds"] == [source_id] and record["structure"] == "Bridge"
+            and record["structureId"] == structure_id
+            and [record["startChainage"], record["endChainage"]] == deck,
             "1 m reference does not match the mapped deck interval")
-    selected = rows[first:last]
-    # Requests reference the generated group ID, not the NRN structure ID.
-    require(all(len(row) == 7 and row[0] == record["id"] and finite(row[1]) and finite(row[2]) for row in selected),
-            "Invalid 1 m deck observation addresses")
+    selected = observations["observations"][record["requestStart"]:record["requestEnd"]]
     centre = [(row[1], row[6]) for row in selected if row[2] == 0 and deck_start <= row[1] <= deck_end]
     require(len(centre) >= 2 and centre[0][0] == deck_start and centre[-1][0] == deck_end
             and all(finite(height) for _, height in centre)
             and all(0 < b[0] - a[0] <= BIN_M + 1e-8 for a, b in zip(centre, centre[1:])),
             "1 m deck reference has missing or unordered centre observations")
-    return np.array(centre), dict(kind="nrcan-hrdem-1m-dsm-centreline", archiveSha256=HRDEM_OBSERVATIONS_SHA256,
-                                  observationGroupId=record["id"], centreObservations=len(centre))
+    return np.array(centre), dict(kind=HRDEM_REFERENCE_KIND, archiveSha256=HRDEM_OBSERVATIONS_SHA256,
+                                  observationGroupId=record["id"], structureId=structure_id, bridgeSourceId=source_id,
+                                  mappedBridgeMetres=deck, lidarWindowManifestSha256=lidar_window_sha256,
+                                  lidarObservationIntervalMetres=list(interval), centreObservations=len(centre))
 
 
-def fit_bridge_profile(rows, sections, interval, returns, *, hrdem_observations=None):
+def require_bound_hrdem_deck(fit, bridge):
+    source_id, structure_id, deck = bridge_identity(bridge)
+    ref = fit.get("independentDeckReference", {})
+    scan = fit.get("structureContactScan", {})
+    interval = fit.get("observationIntervalMetres")
+    require(fit.get("roadSurfaceVerified") is False and fit.get("bridgeSourceId") == source_id
+            and fit.get("bridgeStructureId") == structure_id and fit.get("mappedBridgeMetres") == deck
+            and isinstance(interval, list) and len(interval) == 2 and all(map(finite, interval))
+            and interval[0] <= deck[0] < deck[1] <= interval[1]
+            and scan.get("status") == STRUCTURE_CONTACT_SCAN
+            and scan.get("pointContactsInWindow") == scan.get("overlapSpansInWindow") == 0
+            and isinstance(scan.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", scan["sha256"])
+            and ref.get("kind") == HRDEM_REFERENCE_KIND and ref.get("archiveSha256") == HRDEM_OBSERVATIONS_SHA256
+            and ref.get("structureId") == structure_id and ref.get("bridgeSourceId") == source_id
+            and ref.get("mappedBridgeMetres") == deck
+            and ref.get("lidarWindowManifestSha256") == fit.get("windowManifestSha256")
+            and ref.get("lidarObservationIntervalMetres") == interval
+            and isinstance(ref.get("lidarWindowManifestSha256"), str)
+            and re.fullmatch(r"[0-9a-f]{64}", ref["lidarWindowManifestSha256"])
+            and all(finite(ref.get(k)) and 0 <= ref[k] <= MAX_DECK_DIFFERENCE_M
+                    for k in ("maximumDifferenceMetres", "maximumFittedProfileDifferenceMetres")),
+            "Expected an independent 1 m deck reference bound to this mapped bridge and LiDAR window")
+
+
+def fit_bridge_profile(rows, sections, interval, returns, *, hrdem_observations=None, lidar_window_sha256=None):
     start, end = interval
     members = [s for s in sections if s['startChainage'] < end and start < s['endChainage']]
     bridge = [s for s in members if s['structure'] == 'Bridge']
-    require(bridge and all(s['structure'] in ('None', 'Bridge') for s in members)
-            and len({s['sourceId'] for s in bridge}) == 1
-            and all(a['endChainage'] == b['startChainage'] for a, b in zip(bridge, bridge[1:])),
+    require(all(s['structure'] in ('None', 'Bridge') for s in members),
             'LiDAR fit requires exactly one exposed mapped bridge')
-    deck_start, deck_end = bridge[0]['startChainage'], bridge[-1]['endChainage']
+    source_id, structure_id, (deck_start, deck_end) = bridge_identity(bridge)
     require(start + APPROACH_M <= deck_start < deck_end <= end - APPROACH_M,
             'LiDAR fit needs observations on both bridge approaches')
     axis = np.array([r[2] for r in rows])
@@ -103,7 +179,7 @@ def fit_bridge_profile(rows, sections, interval, returns, *, hrdem_observations=
     if hrdem_observations is not None:
         require(not any(row[6] == "approach-interpolation-estimate" for row in rows if start <= row[2] <= end),
                 "1 m deck reference cannot fill a masked approach")
-        samples, reference = hrdem_deck_reference(hrdem_observations, bridge)
+        samples, reference = hrdem_deck_reference(hrdem_observations, bridge, interval, lidar_window_sha256)
         reference_axis, reference_height = samples.T
     centre = returns[(abs(returns[:, 1]) <= HALF_WIDTH_M) & (returns[:, 4] == 1) & (returns[:, 5] == 1)]
     along = centre[:, 0]
@@ -153,15 +229,24 @@ def fit_bridge_profile(rows, sections, interval, returns, *, hrdem_observations=
             result[i] = [*row[:4], row[4] + correction, row[5] + correction, 'lidar-return-guided-estimate']
             corrections.append(dict(chainageMetres=float(station), baselineCGVD2013Metres=row[4],
                                     reconstructedCGVD2013Metres=result[i][4]))
-    require(np.max(np.abs(np.diff([r[4] for r in result]) / np.diff(axis))) <= MAX_GRADE + 1e-8,
+    reconstructed = [r[4] for r in result]
+    require(np.max(np.abs(np.diff(reconstructed) / np.diff(axis))) <= MAX_GRADE + 1e-8,
             'LiDAR correction exceeds the grade sanity bound')
-    report = dict(bridgeSourceId=bridge[0]['sourceId'], mappedBridgeMetres=[deck_start, deck_end],
+    report = dict(bridgeSourceId=source_id, bridgeStructureId=structure_id, mappedBridgeMetres=[deck_start, deck_end],
                   observationIntervalMetres=[start, end], revisedSpanMetres=[float(first), float(last)],
                   fittedKnots=corrections, returnAnchors=anchors, roadSurfaceVerified=False,
                   method='Single-return centre-band medians; class 1 on the mapped deck and classes 1 or 2 on the exposed approaches. Blend to unchanged end knots and retain each original geoid offset. Not a surveyed pavement surface.')
     if reference:
+        # The difference of two linear profiles can only attain a new
+        # extremum at a knot of either profile.
+        knots = np.union1d(reference_axis, axis[(deck_start <= axis) & (axis <= deck_end)])
+        differences = np.abs(np.interp(knots, axis, reconstructed) - np.interp(knots, reference_axis, reference_height))
+        worst = int(np.argmax(differences))
+        require(differences[worst] <= MAX_DECK_DIFFERENCE_M,
+                f"LiDAR fitted deck profile differs from the independent 1 m reference at {knots[worst]:g} m")
         report["independentDeckReference"] = dict(
             **reference, comparisonLimitMetres=MAX_DECK_DIFFERENCE_M,
+            fittedProfileComparisonStations=len(knots), maximumFittedProfileDifferenceMetres=float(differences[worst]),
             maximumDifferenceMetres=max(abs(a["medianCGVD2013Metres"] - a["referenceDSMHeightCGVD2013Metres"])
                                         for a in anchors if a["classesSelected"] == [1]))
     return result, report
