@@ -16,9 +16,10 @@
    meshes. Its `BLOCKED` windows still need a separate reconstruction.
    Use the [subwindow screen](../tools/geodata/README.md#find-exposed-road-inside-blocked-windows)
    to submit shorter ordinary-road spans to the full-width terrain check
-   in parallel. Start with km 17.699–19.069, away from the existing
-   Cypress joins; keep its endpoints and the mapped structures fixed.
-   This is an offline check, not a new default-game segment.
+   in parallel. The km 17.699–19.069 trial passes the cut check but shows
+   a 2.618 m gap beneath the pavement. Test an estimated roadbed and
+   shoulder support profile before packaging; leave its endpoints and
+   the mapped structures fixed.
    The [three-window package](../evidence/recovery-20261207/calgary-exposed-handoff.json)
    crosses both seams in Rapier with at most two tiles resident.
    The browser game does not yet request moving coverage. Before

@@ -96,9 +96,10 @@ no longer emits ordinary road in any of the 178 structure-bearing
 windows. It preserves their mapped limits and crossing contacts for
 separate reconstruction. It does not model those structures.
 The [subwindow screen](../evidence/recovery-20261207/calgary-structure-gaps.json)
-finds possible exposed road inside those windows. It does not rule out
-unmapped structures, or establish pavement clearance, support or safe
-joins. Do not count the 294.814 km as playable.
+finds possible exposed road inside those windows. The trial at km
+17.699–19.069 passes the terrain-cut check but shows a 2.618 m gap
+beneath the pavement. Check support and both exterior joins before
+packaging it. Do not count the 294.814 km as playable.
 The [three-window handoff](../evidence/recovery-20261207/calgary-exposed-handoff.json)
 proves bounded collision switching on km 482.692 to 488.462 in a
 headless drive. It does not verify live browser streaming or support

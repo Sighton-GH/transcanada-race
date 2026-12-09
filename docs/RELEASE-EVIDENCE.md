@@ -107,8 +107,11 @@ The [structure subwindow screen](../evidence/recovery-20261207/calgary-structure
 finds 391 subwindows across 294.814 km within those blocked windows.
 Two runs on the pinned batch and grade inputs match byte for byte.
 The regression checks that a nearby crossing and repeated pieces of
-the same structure cannot leak into the subwindows. This is interval
-analysis only; no mesh, collision, browser or release gate passed.
+the same structure cannot leak into the subwindows. A separate two-tile
+trial at km 17.699–19.069 rebuilt both road and terrain byte for byte.
+The full-width cut peaked at 1.373 m, within the 1.5 m limit; the pavement
+also sits up to 2.618 m above native ground. No collision, exterior join,
+support, browser or release gate passed.
 
 The [three-window handoff package](../evidence/recovery-20261207/calgary-exposed-handoff.json)
 rebuilt byte for byte. It leaves the two-window package unchanged.

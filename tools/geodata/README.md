@@ -1300,6 +1300,29 @@ road and terrain checks. A listed span still needs full-width clearance,
 support, and checks at both ends before packaging. Nothing in this
 report changes the ordinary-road guard or can be loaded as game data.
 
+To reproduce the km 17.699–19.069 trial, use the same build, Node 24,
+and the pinned geodata environment. `CACHE` is the offline road-mesh
+cache directory you supplied to the batch. The output directories
+must not exist yet.
+
+```bash
+CACHE=artifacts/temp/world-compiler-cache
+ROAD=artifacts/temp/calgary-exposed-17km-road
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$CALGARY_BUILD" --cache "$CACHE" --output "$ROAD" \
+  --window 17698.96462195179 18383.88557728068 19068.80653260957
+python3 tools/geodata/compile_calgary_exposed_fixture.py \
+  --build "$CALGARY_BUILD" --window "$ROAD" \
+  --window-sha256 "$(sha256sum "$ROAD/manifest.json" | cut -d ' ' -f 1)" \
+  --output artifacts/temp/calgary-exposed-17km-terrain
+```
+
+The [trial record](../../evidence/recovery-20261207/calgary-structure-gaps.json)
+shows 42 shared terrain edges. In the terrain output's `manifest.json`,
+`terrainAudit.maximumCutMetres` is 1.373 m and
+`terrainAudit.maximumSurfaceAboveNative["0"].gapMetres` is 2.618 m for
+the pavement. A cut-check pass does not verify support.
+
 #### Build exposed road and terrain candidates from the batch
 
 Use the same Calgary source build, the batch output from the preceding

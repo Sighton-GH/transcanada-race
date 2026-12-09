@@ -76,7 +76,9 @@ The [structure subwindow screen](../evidence/recovery-20261207/calgary-structure
 identifies 391 spans totalling 294.814 km inside those blocked windows,
 outside mapped structures, crossing contacts, flagged grades and their
 review margins. These spans can be checked separately from the
-structures. The screen does not generate a mesh or verify collision.
+structures. The first trial at km 17.699–19.069 passes the full-width
+cut check, but its estimated pavement sits up to 2.618 m above native
+ground. It has no verified support, joins to adjoining road or drive.
 
 The [terrain repair worklist](../evidence/recovery-20261207/calgary-road-repair-worklist.json)
 groups sampled conflicts by source road and chainage. It keeps mapped
