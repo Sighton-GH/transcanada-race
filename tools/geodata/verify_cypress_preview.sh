@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build and test an isolated Cypress fixture without editing public/ or dist/.
 set -euo pipefail
-if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east && "$2" != --bridge && "$2" != --approach && "$2" != --join && "$2" != --opening && "$2" != --opening-preview && "$2" != --second-bridge && "$2" != --second-bridge-east-cap && "$2" != --calgary-exposed && "$2" != --calgary-checkpoint ) ]]; then
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "$2" != --east && "$2" != --bridge && "$2" != --approach && "$2" != --join && "$2" != --opening && "$2" != --opening-preview && "$2" != --second-bridge && "$2" != --second-bridge-east-cap && "$2" != --calgary-exposed && "$2" != --calgary-checkpoint && "$2" != --calgary-handoff ) ]]; then
   printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--second-bridge|--second-bridge-east-cap|--calgary-exposed|--calgary-checkpoint]\n' "$0" >&2
   exit 2
 fi
@@ -19,6 +19,7 @@ case ${2:-} in
   --second-bridge-east-cap) kind=second-bridge-east-cap; folder=fixture-second-bridge-east-cap ;;
   --calgary-exposed) kind=calgary-exposed; folder=fixture-calgary-exposed ;;
   --calgary-checkpoint) kind=calgary-checkpoint; folder=fixture-calgary-exposed ;;
+  --calgary-handoff) kind=calgary-handoff; folder=fixture-calgary-exposed; mode=handoff ;;
 esac
 fixture=$(realpath -e -- "$1/$folder/world")
 if [[ ! -f "$fixture/route-manifest.json" || ! -f "$fixture/stream-pilot/manifest.json" ]]; then
@@ -51,6 +52,12 @@ node scripts/build-manifest.mjs 2>&1 | tee -a "$run/build.log"
 npm run audit:budget 2>&1 | tee "$run/budget.log"
 if [[ "${TCR_CYPRESS_BUILD_ONLY:-0}" == 1 ]]; then
   printf 'Preview command: TCR_BROWSER_DIST=%q npm run preview\n' "$TCR_BROWSER_DIST"
+  exit 0
+fi
+if [[ "$mode" == handoff ]]; then
+  flock -E 75 -w "${TCR_BROWSER_LOCK_WAIT_S:-120}" /tmp/blastline-browser.lock \
+    node node_modules/@playwright/test/cli.js test --reporter=list,json --project=chromium \
+    --output="$run/browser" tests/browser/calgary-live-handoff.spec.ts 2>&1 | tee "$run/browser.log"
   exit 0
 fi
 flock -E 75 -w "${TCR_BROWSER_LOCK_WAIT_S:-120}" /tmp/blastline-browser.lock \

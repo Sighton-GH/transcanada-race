@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { PhysicalAgentCoordinator, routeFollowingControl } from '../src/ai/physical-agents';
+import { streamingDemand, stoppingCollisionSpan, sweptCollisionSpan } from '../src/app/swept-collision-span';
 import type { PhysicalAgentContext, PhysicalRouteActor } from '../src/ai/physical-agents';
 import { createRivals, stepRivals } from '../src/ai/rivals';
 import type { RivalState, RouteMetadata } from '../src/race/types';
@@ -97,6 +98,40 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     f.physics.step({ throttle: 0, brake: 1, steer: 0 }); f.coordinator.finish(f.rivals, f.context);
     expect(f.coordinator.counts.promotions).toBe(2); expect(f.coordinator.counts.demotions).toBe(1);
     expect(rival.vehicle.damage.body).toBe(before.damage.body);
+  });
+  it('keeps the full state of a nearby actor until its whole swept span has collision', async () => {
+    const f = await setup();
+    const rival = f.rivals[0]!;
+    rival.vehicle.speedMps = -30;
+    rival.vehicle.lateralSpeedMps = 9;
+    rival.vehicle.damage.body = .2;
+    rival.vehicle.nitro = 37;
+    const before = structuredClone(rival.vehicle);
+    let installedEnd = rival.progressM + .1;
+    f.context.hasPromotionCoverage = (state, progressM) => {
+      const p = f.route.project(state.position.x, state.position.z, progressM, 40);
+      const span = sweptCollisionSpan(f.route, state, p);
+      expect(span.startChainage).toBeLessThan(progressM - 2);
+      expect(span.endChainage).toBeGreaterThan(progressM + 2);
+      return span.endChainage <= installedEnd;
+    };
+    const reversedProjection = f.route.project(rival.vehicle.position.x, rival.vehicle.position.z, rival.progressM, 40);
+    expect(streamingDemand({ ...rival.vehicle, heading: reversedProjection.sample.heading + Math.PI, speedMps: 25, lateralSpeedMps: 0 }, reversedProjection, 1, 2).velocityMps).toBeCloseTo(-25);
+    const airborne={...rival.vehicle,heading:reversedProjection.sample.heading+Math.PI,speedMps:25,lateralSpeedMps:0,damage:{...rival.vehicle.damage,brakes:.6},wheels:structuredClone(rival.vehicle.wheels)};
+    for(const wheel of Object.values(airborne.wheels))wheel.grounded=false;
+    const footprint=sweptCollisionSpan(f.route,airborne,reversedProjection), stop=stoppingCollisionSpan(f.route,airborne,reversedProjection,1,1);
+    expect(stop.endChainage).toBe(footprint.endChainage);
+    expect(stop.startChainage).toBe(0);
+    expect(streamingDemand(rival.vehicle, reversedProjection, .5, 2).brakingDecelerationMps2).toBeLessThan(streamingDemand(rival.vehicle, reversedProjection, 1, 2).brakingDecelerationMps2);
+    tick(f, false);
+    expect(f.physics.agentCount).toBe(0);
+    expect(rival.vehicle).toEqual(before);
+    expect(f.coordinator.events.map(event => event.kind)).toEqual(['coverage-blocked']);
+    installedEnd = rival.progressM + 20;
+    f.coordinator.prepare(f.rivals, f.context);
+    expect(f.coordinator.getPhysicalActor(rival.id)?.state).toEqual(before);
+    f.physics.step({ throttle: 0, brake: 1, steer: 0 }); f.coordinator.finish(f.rivals, f.context);
+    expect(f.physics.agentCount).toBe(1);
   });
   it('bounds promotions and bodies, defers overlapping spawns, and never resets rejected state', async () => {
     const f = await setup(false, { maxActors: 2, maxPromotionsPerTick: 1 });

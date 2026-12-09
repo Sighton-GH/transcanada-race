@@ -8,7 +8,7 @@ export class FixedClock {
   totalSteps = 0;
   stalls = 0;
   lastStall: { elapsedMs: number; previousMs: number; nowMs: number; source: StallSource } | null = null;
-  constructor(private readonly step: (dt: number) => void, private readonly onStall: () => void = () => {}) {}
+  constructor(private readonly step: (dt: number) => void | false, private readonly onStall: () => void = () => {}) {}
   resume() { this.paused = false; this.lastMs = null; this.accumulator = 0; }
   pause() { this.paused = true; this.lastMs = null; this.accumulator = 0; }
   reportStall(previousMs: number, nowMs: number, source: StallSource = 'simulation-clock'): void {
@@ -32,8 +32,8 @@ export class FixedClock {
     this.accumulator += elapsed;
     let steps = 0;
     while (this.accumulator + 1e-10 >= this.stepSeconds && steps < 30 && !this.paused) {
-      this.step(this.stepSeconds);
-      this.accumulator -= this.stepSeconds;
+      if (this.step(this.stepSeconds) === false) { this.pause(); break; }
+      if (!this.paused) this.accumulator -= this.stepSeconds;
       this.totalSteps++; steps++;
     }
     return Math.max(0, this.accumulator / this.stepSeconds);

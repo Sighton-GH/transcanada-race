@@ -4,11 +4,19 @@ import {defaultSettings,validateSettings} from '../src/app/settings';
 import {AdaptiveQuality,QUALITY} from '../src/render/quality';
 describe('real-time fixed simulation',()=>{
   it('advances identical simulation at 30, 60, 120 and 144 rendered frames',()=>{
-    for(const fps of [30,60,120,144]){let elapsed=0;const c=new FixedClock(dt=>elapsed+=dt);c.resume();for(let i=0;i<=fps*10;i++)c.advance(i*1000/fps);expect(c.totalSteps).toBe(1200);expect(elapsed).toBeCloseTo(10,8);}
+    for(const fps of [30,60,120,144]){let elapsed=0;const c=new FixedClock(dt=>{elapsed+=dt;});c.resume();for(let i=0;i<=fps*10;i++)c.advance(i*1000/fps);expect(c.totalSteps).toBe(1200);expect(elapsed).toBeCloseTo(10,8);}
   });
-  it('pauses on suspension and cannot produce a catch-up teleport',()=>{let steps=0,stalls=0;const c=new FixedClock(()=>steps++,()=>stalls++);c.resume();c.advance(0);c.advance(16);c.advance(60000);expect(c.paused).toBe(true);expect(stalls).toBe(1);const before=steps;c.resume();c.advance(60001);expect(steps).toBe(before);c.advance(60017);expect(steps-before).toBe(1);});
+  it('pauses on suspension and cannot produce a catch-up teleport',()=>{let steps=0,stalls=0;const c=new FixedClock(()=>{steps++;},()=>stalls++);c.resume();c.advance(0);c.advance(16);c.advance(60000);expect(c.paused).toBe(true);expect(stalls).toBe(1);const before=steps;c.resume();c.advance(60001);expect(steps).toBe(before);c.advance(60017);expect(steps-before).toBe(1);});
   it('does not advance while paused',()=>{const c=new FixedClock(()=>{throw new Error('advanced');});c.advance(0);c.advance(10000);expect(c.totalSteps).toBe(0);});
   it('records the exact offending clock interval independently of rendered-frame metrics',()=>{const c=new FixedClock(()=>undefined);c.resume();c.advance(100);c.advance(116);c.advance(467);expect(c.lastStall).toEqual({elapsedMs:351,previousMs:116,nowMs:467,source:'simulation-clock'});expect(c.paused).toBe(true);expect(c.totalSteps).toBe(1);});
+  it('does not count a fixed tick refused by the collision gate', () => {
+    let blocked = true;
+    const clock = new FixedClock(() => { if (blocked) return false; });
+    clock.resume(); clock.advance(0); clock.advance(25);
+    expect(clock.paused).toBe(true); expect(clock.totalSteps).toBe(0); expect(clock.stalls).toBe(0);
+    blocked = false; clock.resume(); clock.advance(25); clock.advance(34);
+    expect(clock.totalSteps).toBe(1);
+  });
 });
 describe('independent settings',()=>{
   it('rejects NaN, unknown version and duplicate controls',()=>{expect(validateSettings({version:7,master:0}).master).toBe(defaultSettings().master);expect(validateSettings({version:1,fov:NaN}).fov).toBe(65);const s=defaultSettings();s.bindings.brake=s.bindings.throttle;expect(validateSettings(s).bindings.brake).toBe('KeyS');});

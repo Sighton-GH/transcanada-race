@@ -137,7 +137,7 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   });
 }
 
-/** Development-only collision/render installer. Moving coverage is only used by the headless handoff fixture. */
+/** Development-only collision/render installer. */
 export class WorldStreamingPilot {
   private disposed = false;
   private constructor(
@@ -148,6 +148,7 @@ export class WorldStreamingPilot {
     private readonly removeAbortListener: () => void,
     private readonly rendererRef: { current: PilotRenderer | null },
     readonly seamM: number,
+    private readonly counts: { peakInstalledTiles: number },
   ) {}
 
   static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed'): Promise<WorldStreamingPilot> {
@@ -166,6 +167,8 @@ export class WorldStreamingPilot {
       startupMark?.('pilot-manifest-ready');
       const descriptors = new Map(manifest.tiles.map(tile => [tile.id, tile]));
       const committedSurfaces: PilotSurfaceLease[] = [];
+      const committedTileIds = new Set<string>();
+      const counts = { peakInstalledTiles: 0 };
       const meshOrigins = new Map<string, Geodetic>();
       const rendererRef: { current: PilotRenderer | null } = { current: renderer };
       const installer: NationalInstaller = {
@@ -197,6 +200,7 @@ export class WorldStreamingPilot {
                 if (index !== -1) committedSurfaces.splice(index, 1);
               }
               meshOrigins.delete(tile.id);
+              committedTileIds.delete(tile.id);
               published = false;
             }
           };
@@ -232,6 +236,8 @@ export class WorldStreamingPilot {
               }
               committedSurfaces.push(...leases);
               meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
+              committedTileIds.add(tile.id);
+              counts.peakInstalledTiles = Math.max(counts.peakInstalledTiles, committedTileIds.size);
               published = true;
               return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes, dispose: release };
             },
@@ -264,7 +270,7 @@ export class WorldStreamingPilot {
       if (!readiness.ready) throw new Error(`Streaming pilot collision coverage is not ready; missing=${readiness.missingCollisionIds.join(',') || 'none'} blockers=${Object.entries(readiness.blockers).map(([id, reasons]) => `${id}:${reasons.join('|')}`).join(',') || 'none'}`);
       if (committedSurfaces.length !== SURFACE_KINDS.length * readiness.requiredTileIds.length) throw new Error('Streaming pilot did not install every payload surface');
       startupMark?.('coverage:end');
-      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage);
+      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage, counts);
     } catch (error) {
       signal.removeEventListener('abort', abortStartup);
       let cleanupError: unknown;
@@ -276,8 +282,10 @@ export class WorldStreamingPilot {
     }
   }
 
-  prepareCoverage(demand: NationalDemand): Promise<NationalReadiness> { return this.coordinator.prepareCoverage(demand); }
+  prepareCoverage(demand: NationalDemand, retainIfInstalled?: NationalDemand): Promise<NationalReadiness> { return this.coordinator.prepareCoverage(demand, retainIfInstalled); }
+  resetCoverage(): void { this.coordinator.clear(); }
   readiness(demand: NationalDemand): NationalReadiness { return this.coordinator.readiness(demand); }
+  hasInstalledCollision(span: NationalOccupiedSpan): boolean { return this.coordinator.hasInstalledCollision(span); }
   setOccupiedCollisionSpans(spans: readonly NationalOccupiedSpan[]): void { this.coordinator.setOccupiedCollisionSpans(spans); }
 
   private releaseVisuals(): void {
@@ -311,9 +319,9 @@ export class WorldStreamingPilot {
     if (!Number.isFinite(chainage)) return '';
     return (this.descriptors.find(tile => chainage >= tile.startChainage && chainage < tile.endChainage) ?? this.descriptors.at(-1))?.id ?? '';
   }
-  diagnostics(chainage: number): { ids: string[]; seamM: number; currentTileId: string; meshOrigins: Geodetic[] } {
+  diagnostics(chainage: number): { ids: string[]; seamM: number; currentTileId: string; meshOrigins: Geodetic[]; peakInstalledTiles: number } {
     const ids = this.coordinator.installedIds;
-    return { ids, seamM: this.seamM, currentTileId: this.tileIdAt(chainage), meshOrigins: ids.map(id => ({...this.meshOrigins.get(id)!})) };
+    return { ids, seamM: this.seamM, currentTileId: this.tileIdAt(chainage), meshOrigins: ids.map(id => ({...this.meshOrigins.get(id)!})), peakInstalledTiles: this.counts.peakInstalledTiles };
   }
   dispose(): void {
     if (this.disposed) return;

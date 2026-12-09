@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G06", "G09", "G12", "G16", "G22"],
+  "scope": "First browser run of opt-in moving collision coverage on the three-window Calgary development fixture.",
+  "sourceBaseSha": "f33634f0763911c19a19465453b61a94dceac7c6",
+  "worktreeCleanAtBuild": false,
+  "buildHash": "181626ef98d745069550e3d7f288560d87b7812ea1fdcdac6160541c5293cd81",
+  "buildManifestSha256": "1b56d4d489b9cfd52526673a4565301c476f188f20e258ba129bbae3b31f61a1",
+  "sourceStatusSha256": "12d3f0745c43b4574cb180cb0cb510385cfb4fc440cec2d4af106abdde26822a",
+  "pilotManifestSha256": "a54490f32c5ca03bd58427350fedcad32102bac27ef58c6638c6c2f43e96949a",
+  "node": "24.22.3",
+  "chromium": "143.0.7499.4",
+  "settings": "Minimum, WebGL 2, 30 fps cap, reduced motion, 1440x900 viewport",
+  "testStart": "Each drive starts 58 m from its seam on the middle tile, from an isolated free-drive save with ambient traffic disabled.",
+  "swiftShader": {
+    "reportSha256": "eb50180743f4aee0a664801452a39891a619f758416403161b43b11bd17e6d5a",
+    "passed": 4,
+    "failed": 0,
+    "eastbound": {"seamLocalMetres": 3846.153846153873, "lastDriveSampleLocalMetres": 3903.396641987662, "groundedWheelsAtEverySeamSample": 4, "peakInstalledTiles": 2, "stalls": 0},
+    "westbound": {"seamLocalMetres": 1923.0769230769365, "lastDriveSampleLocalMetres": 1865.565811913097, "groundedWheelsAtEverySeamSample": 4, "peakInstalledTiles": 2, "stalls": 0},
+    "restore": {"savedLocalMetres": 3903.4555151015265, "bodyDriftBeforeResumeMetres": 0.00011545368919694179, "attachmentSha256": "1033ddcbbbce7bf7465f240d17a36e690cd2d3af93801d2c4cc578a560e251e9"},
+    "missingEast": "404 blocked advancement, kept the middle tile and left the clock, vehicle telemetry and stored save unchanged on retry.",
+    "optOut": "PASS",
+    "eastboundScreenshotSha256": "9a8f1e861be1bb83faa3e5ed283895319402071723a2ecf8797bf2283426285f"
+  },
+  "gtx745": {
+    "reportSha256": "96d5bc9cb2284803151f6a44c1016a34d7584a07f13f42761d835ad3fc29ffb7",
+    "passed": 3,
+    "failed": 1,
+    "eastbound": "FAIL before the menu. Static collision was installed and the first draw returned; neither the scene-ready mark nor the fence-ready mark was reached.",
+    "startupMarks": {
+      "coverageReadyAtMs": 4779.2,
+      "firstDrawAtMs": 4837.9,
+      "firstPendingEffect": {"atMs": 4848.6, "fragment": "rgbdDecode", "owner": "engine postprocess"},
+      "lastPendingEffect": {"atMs": 14685.7, "fragment": "default", "owner": "atmospheric-sky"},
+      "attachmentSha256": "3ff8a5c6e9cfd8adadc70172705adc1d792c6ce188dc8a470e517093fe7c2180"
+    },
+    "failureTraceSha256": "59e5982029124b6c1377d4075204b954d3bfb52575cad996489df241e02b1f29",
+    "westbound": {"seamLocalMetres": 1923.0769230769365, "lastDriveSampleLocalMetres": 1865.9589330167744, "groundedWheelsAtEverySeamSample": 4, "peakInstalledTiles": 2, "stalls": 0},
+    "missingEast": "PASS",
+    "optOut": "PASS"
+  },
+  "limitations": "Readiness marks record the first unready effect, not a shader's duration or the cause of the timeout. This was a pre-review build, two separate short keyboard drives (not reverse gear or a continuous drive), no checkpoint or live-traffic browser test, no change to production coverage.",
+  "localArtifacts": "artifacts/temp/cypress-browser.2barS7hn",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

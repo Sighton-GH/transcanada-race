@@ -102,8 +102,10 @@ beneath the pavement. Check support and both exterior joins before
 packaging it. Do not count the 294.814 km as playable.
 The [three-window handoff](../evidence/recovery-20261207/calgary-exposed-handoff.json)
 proves bounded collision switching on km 482.692 to 488.462 in a
-headless drive. It does not verify live browser streaming or support
-for a road estimated up to 1.474 m above native ground.
+headless drive. The short [browser handoff checks](../tools/geodata/README.md#drive-a-live-tile-handoff-in-chromium)
+use isolated free-drive saves without traffic. They do not verify
+support for a road estimated up to 1.474 m above native ground or a
+continuous browser drive with campaign actors.
 
 The [km 75 fixture](../evidence/recovery-20261207/calgary-interval-checkpoint.json)
 tests one interval checkpoint and its restore on SwiftShader with
@@ -113,10 +115,10 @@ both tiles resident. The GTX 745 stalled in startup, and the other
 The owner's first-release scope ends at Calgary airport with fictional
 boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)
 has no verified new road surfaces or playable distance. The longer Ottawa-v2
-candidate is preserved. The current two-tile loader installs both tiles
-before driving; it does not fetch or evict tiles based on live vehicle
-progress. The game shifts its local physics/render origin, but does not
-rebase the streaming coordinator's geographic frame.
+candidate is preserved. The fixed-coverage loader still installs both
+tiles before driving. Only the opt-in three-window build requests
+collision based on live vehicle progress. It shifts the local physics
+and render origin without rebasing the geographic frame.
 
 ## TCR-002: Town inventory and complete drivable public networks are missing
 
@@ -740,6 +742,13 @@ before changing runtime behavior. Fence-completion samples include
 browser scheduling; they are not GPU execution times.
 
 ## TCR-021: Physical NVIDIA Chromium can fail to complete production warmup
+
+The [first Calgary live handoff run](../evidence/recovery-20261207/calgary-live-handoff-first.json)
+timed out before the eastbound drive on the GTX 745. It installed the
+first tile and returned from the first draw but did not reach scene or
+fence readiness. The failing check saw `rgbdDecode` first, then the
+sky effect. These observations do not establish which part of startup
+caused the timeout.
 
 The [startup-only probe](../evidence/recovery-20261207/cypress-shader-startup-pair.json)
 reproduced the first-draw-to-readiness timeout on the unchanged second

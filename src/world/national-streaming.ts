@@ -10,6 +10,8 @@ export interface NationalDemand {
   latencySeconds: number;
   /** Conservative deceleration available under the actual surface/weather rules. */
   brakingDecelerationMps2: number;
+  /** Additional live-body intervals in the same route chainage frame. */
+  actorSpans?: readonly NationalOccupiedSpan[];
 }
 export interface NationalOccupiedSpan {
   startChainage: number;
@@ -185,7 +187,8 @@ export class NationalStreamingCoordinator {
     if (![stoppingDistance, lookahead, ahead].every(Number.isFinite)) throw new Error('Invalid national streaming demand');
     const from = Math.max(0, chainage - (velocityMps < 0 ? ahead : this.retentionMetres));
     const to = Math.min(this.manifest.canonicalLengthMetres, chainage + (velocityMps < 0 ? this.retentionMetres : ahead));
-    return this.manifest.tiles.filter(tile => tile.endChainage >= from && tile.startChainage <= to);
+    const actorTiles = new Set(demand.actorSpans?.flatMap(span => this.collisionTiles(span).map(tile => tile.id)));
+    return this.manifest.tiles.filter(tile => actorTiles.has(tile.id) || (tile.endChainage >= from && tile.startChainage <= to));
   }
   readiness(demand: NationalDemand): NationalReadiness {
     const required = this.required(demand), blockers: Record<string, string[]> = {};
@@ -201,6 +204,19 @@ export class NationalStreamingCoordinator {
     return { ready: !unavailable && required.length > 0 && missingCollisionIds.length === 0 && Object.keys(blockers).length === 0, generation: this.generation, requiredTileIds: required.map(tile => tile.id), missingCollisionIds, blockers, ...(this.fatalError ? { fatalError: this.fatalError } : {}) };
   }
   canAdvance(demand: NationalDemand): boolean { return this.readiness(demand).ready; }
+  private collisionTiles({ startChainage, endChainage }: NationalOccupiedSpan): readonly Readonly<NationalTileDescriptor>[] {
+    if (!Number.isFinite(startChainage) || !Number.isFinite(endChainage) || startChainage < 0 ||
+        endChainage < startChainage || endChainage > this.manifest.canonicalLengthMetres) {
+      throw new Error('Invalid occupied national collision span');
+    }
+    return this.manifest.tiles.filter(tile => tile.endChainage >= startChainage && tile.startChainage <= endChainage);
+  }
+  /** A staged or fetched tile cannot support a body until its colliders are installed. */
+  hasInstalledCollision(span: NationalOccupiedSpan): boolean {
+    const tiles = this.collisionTiles(span);
+    return !this.closed && !this.fatalError && !this.rebasing && !this.syncBoundaryDepth &&
+      tiles.length > 0 && tiles.every(tile => !!this.residents.get(tile.id)?.installed);
+  }
   /** Replace actor collision pins at a tick boundary, only over already installed tiles.
    * The caller covers each live body's swept footprint before stepping, retains it until
    * the body leaves or is removed, and removes all bodies before collision teardown.
@@ -209,13 +225,10 @@ export class NationalStreamingCoordinator {
     this.assertMutationAllowed('update occupied national collision');
     this.assertOpen();
     const next = new Set<string>();
-    for (const { startChainage, endChainage } of spans) {
-      if (!Number.isFinite(startChainage) || !Number.isFinite(endChainage) || startChainage < 0 ||
-          endChainage < startChainage || endChainage > this.manifest.canonicalLengthMetres) {
-        throw new Error('Invalid occupied national collision span');
-      }
-      for (const tile of this.manifest.tiles) {
-        if (tile.endChainage < startChainage || tile.startChainage > endChainage) continue;
+    for (const span of spans) {
+      const tiles = this.collisionTiles(span);
+      if (!tiles.length) throw new Error('Occupied national collision span does not meet a tile');
+      for (const tile of tiles) {
         if (!this.residents.get(tile.id)?.installed) throw new Error(`Occupied national collision is not installed: ${tile.id}`);
         next.add(tile.id);
       }
@@ -389,15 +402,23 @@ export class NationalStreamingCoordinator {
     } catch (error) { this.failAfterRollback(records, error); }
   }
   /** A new demand supersedes asynchronous work, while the last installed near coverage stays pinned. */
-  async prepareCoverage(input: NationalDemand): Promise<NationalReadiness> {
+  async prepareCoverage(input: NationalDemand, retainIfInstalled?: NationalDemand): Promise<NationalReadiness> {
     this.assertMutationAllowed('prepare national coverage');
     this.assertOpen();
-    const request = { ...input };
+    const request = { ...input, actorSpans: input.actorSpans?.map(span => ({ ...span })) };
     const required = this.required(request);
     const key = required.map(tile => tile.id).join(':');
     if (this.activePreparation?.key === key && this.activePreparation.generation === this.generation) return this.activePreparation.promise;
     if (!this.activePreparation && required.length === this.committedPins.size && required.every(tile => this.committedPins.has(tile.id)) && this.canAdvance(request)) return this.readiness(request);
     this.invalidatePending();
+    // A tick can certify a smaller safe envelope than the last prefetch.
+    // Only replace those pins if every tile is installed and also requested.
+    if (retainIfInstalled) {
+      const retained = this.readiness(retainIfInstalled);
+      if (retained.ready && retained.requiredTileIds.every(id => required.some(tile => tile.id === id))) {
+        this.committedPins = new Set(retained.requiredTileIds);
+      }
+    }
     const union = new Set([...this.committedPins, ...this.occupiedPins, ...required.map(tile => tile.id)]);
     const unionCost = this.manifest.tiles.filter(tile => union.has(tile.id)).reduce((sum, tile) => sum + this.sourceCost(tile), 0);
     if (union.size > this.maximumResidentTiles || unionCost > this.sourceBudgetBytes) throw new Error('Requested and pinned national coverage exceed the configured budget');

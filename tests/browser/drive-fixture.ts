@@ -11,7 +11,7 @@ import type {TransCanadaGame} from '../../src/app/game';
 declare global {interface Window {__tcr:{snapshot:()=>GameSnapshot<VehicleState>;driveTelemetry:()=>ReturnType<TransCanadaGame['driveTelemetry']>;diagnostics:()=>{mode:string;rivals:number;canProfileRendering:boolean;render:{api:string;trees:number;particles:number};clockSteps:number};profileRendering:()=>Promise<RenderingProfile>}}}
 export async function attachStartupOnFailure(page: Page, info: TestInfo): Promise<void> {
  if(info.status===info.expectedStatus||page.isClosed())return;
- const startup=await page.evaluate(()=>performance.getEntriesByType('mark').filter(mark=>mark.name.startsWith('tcr-startup:')||mark.name.startsWith('tcr-scene-readiness:')).map(mark=>({name:mark.name,startTime:mark.startTime,detail:(mark as PerformanceMark).detail}))).catch(()=>null);
+ const startup=await page.evaluate(()=>performance.getEntriesByType('mark').filter(mark=>mark.name.startsWith('tcr-startup:')||mark.name.startsWith('tcr-scene-readiness:')||mark.name.startsWith('tcr-pilot-startup:')).map(mark=>({name:mark.name,startTime:mark.startTime,detail:(mark as PerformanceMark).detail}))).catch(()=>null);
  if(startup?.length)await info.attach('startup-readiness-at-failure',{body:JSON.stringify(startup),contentType:'application/json'});
 }
 export async function ready(page:Page,quality='Low',url='/?diagnostics'){
@@ -29,7 +29,7 @@ interface DriveSample {
  speedMps:number;lateralSpeedMps:number;groundedWheels:number;steer:string|null;
 }
 interface DriveOptions {
- brakeAfterM:number;driveTimeoutMs?:number;limiterKph?:number;followRightLane?:boolean;trace?:DriveSample[];
+ brakeAfterM:number;driveTimeoutMs?:number;limiterKph?:number;followRightLane?:boolean;trace?:DriveSample[];direction?:1|-1;stopOnPause?:boolean;
 }
 export async function driveAlongProductionRoad(page:Page,options?:DriveOptions){
  const outDir=process.env.TCR_BROWSER_DIST??'dist';
@@ -43,16 +43,17 @@ export async function driveAlongProductionRoad(page:Page,options?:DriveOptions){
  for(let target=initial.limiterTargetMps;target<limiterKph/3.6-.001;target+=10/3.6)await page.keyboard.press(DEFAULT_BINDINGS.targetUp);
  if(!initial.limiterEnabled)await page.keyboard.press(DEFAULT_BINDINGS.limiter);
  expect((await page.evaluate(()=>window.__tcr.driveTelemetry())).limiterEnabled).toBe(true);
- const start=performance.now();let braking=false;
+ const start=performance.now();let braking=false;const direction=options?.direction??1;
  try{while(performance.now()-start<(options?.driveTimeoutMs??(options?20000:8500))){
   const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.driveTelemetry());
+  if(state.paused&&options?.stopOnPause)break;
   if(state.paused)throw new Error(`Unexpected pause while driving at wall-clock ${elapsed.toFixed(0)}ms, simulation ${state.elapsedS.toFixed(3)}s, position x=${state.x.toFixed(2)},z=${state.z.toFixed(2)}, progressM=${state.progressM.toFixed(2)}, mode=${state.mode}`);
-  const v=state,p=route.project(v.x,v.z,v.progressM,150),lookahead=Math.max(8,Math.abs(v.speedMps)*.9),target=route.sample(Math.min(route.length,p.chainage+lookahead));
-  const laneOffset=Math.min(2.2,target.width*.23)*(options&&!options.followRightLane?Math.max(0,1-p.chainage/24):1),x=target.x+Math.cos(target.heading)*laneOffset,z=target.z-Math.sin(target.heading)*laneOffset;
+  const v=state,p=route.project(v.x,v.z,v.progressM,150),lookahead=Math.max(8,Math.abs(v.speedMps)*.9),target=route.sample(Math.max(0,Math.min(route.length,p.chainage+direction*lookahead)));
+  const laneOffset=direction*Math.min(2.2,target.width*.23)*(options&&!options.followRightLane?Math.max(0,1-p.chainage/24):1),x=target.x+Math.cos(target.heading)*laneOffset,z=target.z-Math.sin(target.heading)*laneOffset;
   const error=Math.atan2(Math.sin(Math.atan2(x-v.x,z-v.z)-v.heading),Math.cos(Math.atan2(x-v.x,z-v.z)-v.heading));
   const desired=Math.atan2(2*getVehicleDefinition(v.definitionId).wheelbaseM*Math.sin(error),lookahead),correction=desired-v.steeringAngleRad;
   const steer=correction>.025?'KeyD':correction<-.025?'KeyA':null;
-  braking=braking||(options?p.chainage>=options.brakeAfterM:elapsed>=2200);
+  braking=braking||(options?direction*(p.chainage-options.brakeAfterM)>=0:elapsed>=2200);
   await setKey('KeyA',steer==='KeyA');await setKey('KeyD',steer==='KeyD');await setKey('KeyW',!braking);await setKey('KeyS',braking);
   trace.push({timeMs:elapsed,chainageM:p.chainage,distanceFromCentreM:p.distance,headingErrorRad:error,speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,groundedWheels:v.groundedWheels,steer});
   if((options?braking:elapsed>=3800)&&Math.abs(v.speedMps)<.25&&Math.abs(v.lateralSpeedMps)<.25&&v.groundedWheels>=3)break;

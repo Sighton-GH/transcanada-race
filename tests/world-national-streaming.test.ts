@@ -274,12 +274,15 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     const pending = manager.prepareCoverage(demand(1490));
     await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(2));
     try {
+      expect(manager.hasInstalledCollision({ startChainage: 970, endChainage: 990 })).toBe(true);
+      expect(manager.hasInstalledCollision({ startChainage: 998, endChainage: 1002 })).toBe(false);
       manager.setOccupiedCollisionSpans([{ startChainage: 970, endChainage: 990 }]);
       expect(() => manager.setOccupiedCollisionSpans([{ startChainage: 998, endChainage: 1002 }]))
         .toThrow('Occupied national collision is not installed: synthetic-1');
       expect(manager.installedIds).toEqual(['synthetic-0']);
     } finally { gate.resolve(); }
     expect((await pending).requiredTileIds).toEqual(['synthetic-1']);
+    expect(manager.hasInstalledCollision({ startChainage: 998, endChainage: 1002 })).toBe(true);
     expect([...installed]).toEqual(['synthetic-0', 'synthetic-1']);
     expect(events).not.toContain('dispose:synthetic-0');
     await expect(manager.prepareCoverage(demand(2490))).rejects.toThrow(/pinned national coverage/i);
@@ -289,6 +292,22 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     expect((await manager.prepareCoverage(demand(2490))).ready).toBe(true);
     expect([...installed]).toEqual(['synthetic-2']);
     expect(events).toContain('dispose:synthetic-0');
+  });
+  it('keeps every live actor stopping interval resident while coverage advances', async () => {
+    const f = fixture(3), installed = new Set<string>(), manager = coordinator(f, { maximumResidentTiles: 2, installer: testInstaller(f, installed) });
+    await manager.prepareCoverage(demand(1490));
+    const next = {...demand(1490), actorSpans:[{startChainage:940,endChainage:985},{startChainage:1492,endChainage:1505}]};
+    expect(manager.readiness(next).missingCollisionIds).toEqual(['synthetic-0']);
+    expect((await manager.prepareCoverage(next)).requiredTileIds).toEqual(['synthetic-0','synthetic-1']);
+    manager.setOccupiedCollisionSpans(next.actorSpans);
+    const ahead = {...demand(2490), actorSpans: [next.actorSpans[1]!]};
+    await expect(manager.prepareCoverage(ahead, next)).rejects.toThrow(/pinned national coverage/i);
+    expect(manager.installedIds.sort()).toEqual(['synthetic-0','synthetic-1']);
+    manager.setOccupiedCollisionSpans([next.actorSpans[1]!]);
+    await expect(manager.prepareCoverage(ahead)).rejects.toThrow(/pinned national coverage/i);
+    const onlyMiddle = {...demand(1490), actorSpans: [next.actorSpans[1]!]};
+    expect((await manager.prepareCoverage(ahead, onlyMiddle)).ready).toBe(true);
+    expect(manager.installedIds.sort()).toEqual(['synthetic-1','synthetic-2']);
   });
   it('rejects a vertical seam before installing any adjoining collision', async () => {
     const f = fixture(), corrupt = structuredClone(f.tiles[1]!);

@@ -22,10 +22,13 @@
    the mapped structures fixed.
    The [three-window package](../evidence/recovery-20261207/calgary-exposed-handoff.json)
    crosses both seams in Rapier with at most two tiles resident.
-   The browser game does not yet request moving coverage. Before
-   enabling it, gate forward and reverse travel, protect collision for
-   nearby physical actors, and check start and restore at the stored
-   position. Keep all canonical stations and checkpoints fixed.
+   The [browser handoff verifier](../tools/geodata/README.md#drive-a-live-tile-handoff-in-chromium)
+   runs short drives from the middle tile in both directions. Before
+   enabling moving coverage in the campaign, test physical traffic and
+   a parked rival in Chromium, including a handoff after the rival
+   leaves the old tile. Then exercise both seams in a single drive
+   without reloading. Keep the 250 ms safety pause and all canonical
+   stations fixed.
    Use the [km 75 checkpoint fixture](../tools/geodata/README.md#test-a-checkpoint-across-a-source-tile-boundary)
    as the fixed-coverage restore baseline. SwiftShader passed the
    keyboard crossing, autosave, manual reload and checkpoint restore;

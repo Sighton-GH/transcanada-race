@@ -1443,8 +1443,33 @@ stations in the joined manifest; the runtime manifest lists three
 tiles. The Rapier test checks both seams, a missing third tile, and
 whether a parked rival keeps its collision tile installed. Cypress
 cases are skipped unless `TCR_CALGARY_HANDOFF_FIXTURE` is also set.
-The standard game and browser verifier do not load this three-tile
-fixture.
+
+#### Drive a live tile handoff in Chromium
+
+Use the three-window `PILOT` from the preceding section, Node 24, and
+Playwright Chromium. The verifier stages a separate build and prints
+the directory containing the build, budget report and browser results.
+Run the software and hardware tests one at a time on unused ports:
+
+```bash
+TCR_PREVIEW_PORT=4409 bash tools/geodata/verify_cypress_preview.sh \
+  "$PILOT" --calgary-handoff
+TCR_CHROMIUM_GPU=1 TCR_PREVIEW_PORT=4410 \
+  bash tools/geodata/verify_cypress_preview.sh "$PILOT" --calgary-handoff
+```
+
+The hardware command requires a working desktop display. Each drive
+starts from a test save on the middle tile and uses keyboard input.
+One drives east across the eastern seam and tests manual save and
+reload. The other drives west across the western seam. The missing-tile
+case returns a 404 for the east tile and checks that retry leaves the
+body position, clock and save unchanged.
+
+This 5.769 km excerpt has no scheduled checkpoint. The test drives do
+not cover its full length or use campaign traffic. Only this build
+loads moving coverage, and it requires `?stream-pilot`. It stores saves
+in a separate database from the standard game and the fixed-coverage
+pilots.
 
 #### Test a checkpoint across a source tile boundary
 

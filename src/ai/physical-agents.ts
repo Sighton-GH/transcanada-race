@@ -124,9 +124,11 @@ export interface PhysicalAgentOptions {
 }
 export interface PhysicalAgentContext {
   playerProgressM: number; elapsedS: number; routeMetadata: RouteMetadata; environment?: VehicleEnvironment;
+  /** If provided, only promote into collision that is installed for the body's footprint. */
+  hasPromotionCoverage?: (state: Readonly<VehicleState>, progressM: number) => boolean;
 }
 export interface PhysicalAgentEvent {
-  id: string; kind: 'promoted' | 'demoted' | 'spawn-blocked' | 'budget-blocked' | 'projection-rejected'; elapsedS: number; progressM: number;
+  id: string; kind: 'promoted' | 'demoted' | 'spawn-blocked' | 'budget-blocked' | 'projection-rejected' | 'coverage-blocked'; elapsedS: number; progressM: number;
 }
 interface ActorBinding {
   id: string; rival?: RivalState; other?: PhysicalRouteActor; vehicle: VehicleState;
@@ -152,6 +154,11 @@ export class PhysicalAgentCoordinator {
   private lastEvent = new Map<string, number>();
   private pendingStepAt: number | null = null;
   get states(): ReadonlyMap<string, VehicleState> { return this.physical; }
+  getPhysicalProgress(id: string): number {
+    const progressM = this.knownRivals.get(id)?.progressM ?? this.generic.get(id)?.progressM;
+    if (!this.physical.has(id) || progressM === undefined) throw new Error(`Missing physical actor progress: ${id}`);
+    return progressM;
+  }
   get physicalRivalIds(): ReadonlySet<string> { return this.rivalIds; }
 
   constructor(readonly physics: PhysicsWorld, readonly route: WorldRoute, options: PhysicalAgentOptions = {}) {
@@ -239,6 +246,9 @@ export class PhysicalAgentCoordinator {
     for (const binding of candidates) {
       if (promotions >= this.options.maxPromotionsPerTick || this.physical.size >= this.options.maxActors || this.physics.agentCount >= this.physics.maxAgents) {
         this.counts.deferredByBudget++; this.event(binding, 'budget-blocked', context.elapsedS); continue;
+      }
+      if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM)) {
+        this.event(binding, 'coverage-blocked', context.elapsedS); continue;
       }
       try {
         const handle = this.physics.addAgent(binding.id, binding.vehicle);

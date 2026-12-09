@@ -40,7 +40,11 @@ export interface PhysicsImpact extends CollisionEvent {
 /** Near-field authoritative 3D rigid-body vehicle. No normal-driving transform writes. */
 export class PhysicsWorld {
   readonly world: World;
-  body!: RigidBody;
+  private playerBody: RigidBody | null = null;
+  get body(): RigidBody {
+    if (!this.playerBody) throw new Error('No player body is installed');
+    return this.playerBody;
+  }
   state: VehicleState;
   readonly origin: Vec3 = { x: 0, y: 0, z: 0 };
   lastImpact: PhysicsImpact | null = null;
@@ -101,13 +105,23 @@ export class PhysicsWorld {
     if (this.obstacles.delete(collider)) this.world.removeCollider(collider, true);
   }
 
+  /** Explicit paused relocation only; release the player before removing its road. */
+  releaseVehicle(): void {
+    this.assertLive();
+    if (!this.playerBody) return;
+    this.world.removeRigidBody(this.playerBody);
+    this.playerBody = null;
+    this.chassisColliders = [];
+    this.queryNeedsRefresh = true;
+  }
+
   /** Only call for explicit spawn/checkpoint/garage change, never as a driving integrator. */
   setVehicle(state: VehicleState): void {
     this.assertLive();
     if (!validateVehicleState(state)) throw new Error('Invalid vehicle state');
-    if (this.body) this.world.removeRigidBody(this.body);
+    this.releaseVehicle();
     const actor = this.createActor(state);
-    this.state = state; this.body = actor.body; this.chassisColliders = actor.colliders;
+    this.state = state; this.playerBody = actor.body; this.chassisColliders = actor.colliders;
     this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
     this.events.clear(); this.world.propagateModifiedBodyPositionsToColliders();
   }
@@ -315,7 +329,7 @@ export class PhysicsWorld {
 
   dispose(): void {
     if (this.disposed) return;
-    this.events.free(); this.world.free(); this.disposed = true;
+    this.events.free(); this.world.free(); this.disposed = true; this.playerBody = null;
     this.surfaces.clear(); this.obstacles.clear(); this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }

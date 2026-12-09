@@ -221,6 +221,15 @@ stopped 79.5 m before the seam. It also kept collision under a parked
 rival until the rival's physics body was removed. This is an isolated
 headless test; the browser campaign does not use moving coverage.
 
+The [opt-in browser handoff](../evidence/recovery-20261207/calgary-live-handoff.json)
+now installs the next tile while driving. SwiftShader and the GTX 745
+passed separate eastbound and westbound runs with four grounded wheels
+at every seam sample, no stalls, and at most two installed tiles.
+Both restored the eastbound save with less than 1 mm of body drift
+before physics restarted. A missing tile paused the car on installed
+road, and retry did not move the car or write the save. The earlier
+GTX startup timeout still stands. This adds no campaign coverage.
+
 The [km 75 checkpoint fixture](../evidence/recovery-20261207/calgary-interval-checkpoint.json)
 joins road and terrain across two source packages. SwiftShader drove
 from a test save just before the boundary, autosaved at the original
