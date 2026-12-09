@@ -169,6 +169,11 @@ still fails the 2 mm edge check after a diagnostic height-datum
 conversion. Rebuild the join instead of attaching the two packages.
 The longer bridge fixture crosses 10,240 m on one rebuilt surface,
 but there is still no connection to the earlier preview.
+On [clean `1290600`](../evidence/recovery-20261207/cypress-bridge-approach-browser.json),
+both browser runs blocked a missing adjacent tile. SwiftShader paused
+at 3.53 m of local progress after a 255.2 ms gap. The GTX 745 installed
+both tiles and submitted its first draw, then timed out before reporting
+scene readiness. Neither reached the seam or saved and reloaded.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer

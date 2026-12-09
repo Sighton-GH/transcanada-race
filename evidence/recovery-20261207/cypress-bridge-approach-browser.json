@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G03", "G06", "G12", "G16", "G18", "G19", "G22"],
+  "scope": "Exact-commit default verification and opt-in isolated Cypress approach smoke",
+  "sourceSha": "1290600bde490e171a5ebfae9973e56f344d085e",
+  "worktreeCleanAtBuild": true,
+  "verification": {
+    "npmVerify": "PASS",
+    "vitestPassed": 688,
+    "vitestSkipped": 1,
+    "geodataPassed": 133,
+    "defaultBudgetFiles": 200,
+    "defaultBudgetBytes": 35775580,
+    "defaultBuildHash": "f48e40aa7e2353897afccb150806bfa6e410ce50d7046e5ed624c461f6db9b16",
+    "defaultBuildManifestSha256": "bb0be5b4f57b805152021e4021440769c8ce6900da85a7abcea9d4eb3c127cd8",
+    "verifyLogSha256": "223171bc413ab497cf095bf74a1cf5bb8c88071966b4670d77aeb1a1b5a5ea1b",
+    "geodataLogSha256": "a097adc3745566da9d45002def466003a67c33160a067773f488b80724dc8d14",
+    "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/tcr-joined-approach.Ie7XEftH/exact-build.2lFfkbwd",
+    "verdict": "PRE-RELEASE"
+  },
+  "browser": {
+    "command": "bash tools/geodata/verify_cypress_preview.sh \"$APPROACH\" --approach; local serial Chromium runs, one per renderer",
+    "environment": "Linux x86_64, Playwright 1.57.0, Chromium 143, 1440x900; headed GPU run used DISPLAY=:0 and TCR_CHROMIUM_GPU=1",
+    "fixtureManifestSha256": "54f376afc0c41c36e3b15b56590566d9d8517143f69733a5999ebd0cc7e57317",
+    "buildHash": "ad1087b3e041f3efec9cd298e939cac254f368b654ca7fb63188e7fecb288bc3",
+    "buildManifestSha256": "83a62b90ce79c059f25ec09776f768332591e5df3a55cd852ecfd128825220a3",
+    "budgetFiles": 205,
+    "budgetBytes": 36045487,
+    "safetyPauseThresholdMilliseconds": 250,
+    "swiftShader": {
+      "port": 4348,
+      "drive": "FAIL",
+      "missingTile": "PASS",
+      "progressInFixtureMetres": 3.53,
+      "groundedWheels": 4,
+      "gapMilliseconds": 255.20000004768372,
+      "stallSource": "timer-presentation-age",
+      "reportSha256": "f0f60b93e38d59d8d714ebebf0d727d6870cd92dd903a412966e3c63e16682da",
+      "traceSha256": "c50db442b44d927ef66fa23165e8f78d0c5411f94bf0ee1b9287293ed1509af6",
+      "screenshotSha256": "d1a1444b43548998b24951b3f6323bf1d4ad071188b277e25dc95fccda2f8e4e",
+      "localArtifacts": "artifacts/temp/cypress-browser.fSIoPLuu"
+    },
+    "gtx745": {
+      "port": 4349,
+      "drive": "FAIL",
+      "missingTile": "PASS",
+      "observation": "World coverage committed and first draw returned. Scene readiness never reported completion. The samples show rgbdDecode, then sky-gradient default, pending without a compilation error. The GPU fence was not reached.",
+      "reportSha256": "cd2407138417231f034e7a78f849678c57eabea8c12b04fbb3b9ce880722622a",
+      "traceSha256": "9195454ccd42112e261405c7ef84fca1ac6940284a8e98887cb7b8f9382d0e10",
+      "screenshotSha256": "266b9b28cbe398023978eb18428b9aae6f404d05f9f867e5237d78453ed059f2",
+      "localArtifacts": "artifacts/temp/cypress-browser.5gxbIDPj"
+    }
+  },
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0
+}

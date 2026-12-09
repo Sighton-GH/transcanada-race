@@ -109,6 +109,9 @@ starts at 10,200 m and rebuilds both sides of that endpoint as one
 760 m fixture. Rapier crossed 10,240 m with four wheels grounded and
 reached 10,948 m. This is an isolated drive, not a join to the
 Horseshoe Bay preview. Default playable coverage is unchanged.
+The [exact-build browser checks](../evidence/recovery-20261207/cypress-bridge-approach-browser.json)
+blocked startup when a tile was missing, but neither renderer
+completed the approach drive.
 
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.

@@ -9,6 +9,9 @@ passes the headless loader drive on a rebuilt 760 m fixture. It leaves
 ground beneath the mapped bridge deck intact and preserves the earlier
 two-tile runtime files. This is not a continuous drive from Horseshoe
 Bay or release evidence for G03 and G22.
+The [clean `1290600` build](../evidence/recovery-20261207/cypress-bridge-approach-browser.json)
+passed 688 implementation and 133 geodata tests. Both Chromium runs
+passed the missing-tile check and failed the drive. No gate was closed.
 
 The [complete-route length check](../evidence/recovery-20261207/calgary-complete-length.json)
 passed 678 implementation tests and the isolated static budget check. The
