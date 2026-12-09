@@ -39,10 +39,12 @@ passed the headless seam and wheel-contact checks. On the separate
 browser fixture, both drives failed before the seam. Both browsers
 refused to drive with a missing tile. Use the documented `--east` option
 for the next renderer retest.
-For geography, use the
-[next structure observations](../evidence/recovery-20261207/next-bridge-and-canyon-sources.json)
-to build separate estimated road deck, shoulder and terrain surfaces.
-Check the deck grade and both abutments before installing collision.
+The [first bridge drive](../evidence/recovery-20261207/calgary-cypress-bridge-drive.json)
+checks the LiDAR-guided grade and separate native terrain in Rapier.
+The corrected centre drive passes, but native terrain remains above
+the estimated road near the edge of both approaches. Resolve those
+overlaps before packaging the window for Chromium. Leave the native
+ground below the mapped deck unchanged.
 
 The [Babylon BRDF trial](../evidence/recovery-20261207/cypress-brdf-trial-e078bbc.json)
 passed the GTX 745 seam and reload test once. SwiftShader reached the
@@ -57,8 +59,7 @@ intervals across the full Calgary alignment. The
 [joined edges](../evidence/recovery-20261207/calgary-joined-road-edges.json)
 resolve the eight recorded folds without changing the profile or checkpoints.
 Distinguish mapped tunnels from exposed roads when reviewing terrain
-differences. The next bridge east of Cypress is the first test
-for separate deck and ground surfaces. The coordinator now has a regression
+differences. The coordinator now has a regression
 for late cancellation and post-rebase demand. The two-tile pilot still
 needs live demand, lease turnover and geographic rebasing in the game.
 

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G03", "G06", "G19", "G22"],
+  "scope": "Headless centre drive on an isolated estimated bridge and approaches, with intact native terrain",
+  "sourceBaseSha": "e67a2b2f38efa455d490c21880195ee9960c1f4f",
+  "worktreeCleanAtBuild": false,
+  "relatedSourceEvidence": "evidence/recovery-20261207/next-bridge-and-canyon-sources.json",
+  "roadWindowMetres": [10248, 10320, 10416],
+  "mappedBridgeMetres": [10301.751482969219, 10339.370565141284],
+  "bridgeSourceId": "NRN_BC_14_0_ROADSEG:61c33abf8a1641b79d1430e9743d83d1:106707:0",
+  "inputs": {
+    "gradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+    "terrainManifestSha256": "fe5b549b196c52059fa45be70dde982519bbf2a58482953d7a99dd8bab04f2e2",
+    "nativeTerrainPatchSha256": "2ea262d8e25537ac739a104e5754aff39b6c7770dc2d82bdf0cb289f5a779d31",
+    "lidarWindowManifestSha256": "d1e27e9a589a58472cfbf6937f80ee044b9f4edd2f1e8ce900af71947b1bab8a",
+    "lidarReturnArraySha256": "76cd8efdcb2ecf5edcce75501d79ee7be0c13119513129edc97e7111e7425bcd"
+  },
+  "reproduction": "Use the pinned Calgary inputs and the test command in tools/geodata/README.md. Run once without the LiDAR flag to reproduce the failure, then with the pinned LiDAR window. The test installs both hashed road meshes and the original native ground mesh in PhysicsWorld and uses the existing route follower at 12 m/s and 120 Hz.",
+  "expected": "Cross the seam, shift the physics origin by translation with less than 1 mm global pose drift, and reach 10,404 m with four wheels grounded throughout the mapped span and more than two metres between deck and native terrain along the driven line.",
+  "baselineFailure": {
+    "status": "FAIL",
+    "manifestSha256": "75b914ea705639f7968a263cdb228103b4712687d46876486b20220fa3ab8834",
+    "firstRunExactPositionAssertionLogSha256": "699dfbd1b19446755594808a9a2d5cb0901f77543768300570c9c698c7dc59f2",
+    "initialRebaseRoundoffMetres": 0.0000019073486328125,
+    "contactLossLogSha256": "22794a05c00b5cf39fd335974bd95a951c41e0474b7ef86cdba5eb12f2d63d0f",
+    "failedContactIntervalMetres": [10301.80529500737, 10303.070718088033],
+    "ungroundedWheels": ["frontLeft", "frontRight"],
+    "affectedTicks": 14,
+    "minimumGroundedWheels": 2,
+    "nativeGroundAboveRoadProbes": 11
+  },
+  "fit": {
+    "observationSourceId": "lidarbc-point-cloud:159712",
+    "returnBins": 42,
+    "reconstructedGradeKnots": 10,
+    "maximumRaisedRoadMetres": 2.10513855207488,
+    "classification": "Estimated from centre-band return medians and compared with the separate deck profile; not surveyed pavement."
+  },
+  "correctedDrive": {
+    "status": "PASS",
+    "manifestSha256": "3bee0b5f92cd35fd721c743571bae0a6b99f030b708ae312650512247343f11e",
+    "byteIdenticalRepeat": true,
+    "repeatMeshCacheHit": true,
+    "meshSeamGapMetres": 0.0000007054746849541987,
+    "foldedTriangles": 0,
+    "fromMetres": 10260,
+    "reachedMetres": 10404.065257775337,
+    "bridgeTicks": 378,
+    "minimumGroundedWheels": 4,
+    "minimumDeckMinusTerrainMetres": 2.748544838066731,
+    "physicsOriginShiftDriftMetres": 0,
+    "telemetryLogSha256": "d4f3a59cdba4b85b583c211691dfe32fb1a619315aa720b726b80e7b44b52cf7",
+    "telemetryPath": "lidar-fit.9IdFHouG/rapier.log",
+    "integrationPath": "verified.VtXNcCh3",
+    "telemetryBinding": "The telemetry run and final integration installed byte-identical road and terrain payloads."
+  },
+  "verification": {
+    "geodataTestsPassed": 121,
+    "nodeMeshTestsPassed": 3,
+    "implementationTestsPassed": 682,
+    "implementationTestsSkipped": 2,
+    "verifyLogSha256": "4c745aca57cadcc28f2b9b8679a1d389c2546cb8d98f6169280063a03e929c72",
+    "staticBuildHash": "40c8fc82e3acba31b4367ff7cf03096583b4485ff8dc1a9f9aca23dac1fdccc9",
+    "defaultNonSourceMapAssetsChanged": 0,
+    "buildHashDifference": "87 source maps differ due to the deeper isolated output directory.",
+    "releaseVerdict": "PRE-RELEASE"
+  },
+  "remaining": {
+    "nativeGroundAboveRoadProbes": 7,
+    "maximumTerrainMinusRoadMetres": 0.5039344381656627,
+    "browserLoaderAndDriveTested": false,
+    "undersideClearanceMeasured": false,
+    "shouldersAndAbutmentsVerified": false
+  },
+  "localArtifacts": "artifacts/temp/recovery/first-release-fast.EYW7E7qu/bridge-drive.rfdz7ct4",
+  "newCollisionVerifiedMetres": 0,
+  "newContinuouslyPlayableMetres": 0,
+  "productionReady": false
+}

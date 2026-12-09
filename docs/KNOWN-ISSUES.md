@@ -152,8 +152,11 @@ structure blockers.
 
 The same evidence records source-aligned returns at the next bridge
 east of Cypress, from 10,301.751 m to 10,339.371 m. The observed layer
-agrees with the estimated exposed deck. Deck geometry, abutments and
-the separation from terrain and lower surfaces remain unverified.
+agrees with the estimated exposed deck. The [headless bridge drive](../evidence/recovery-20261207/calgary-cypress-bridge-drive.json)
+reproduces wheel contact loss near the west abutment and repairs it with
+a LiDAR-guided grade. Native terrain still intersects the road near
+the edge of both approaches. Full-width approach coverage, clearance
+and browser loading remain unverified.
 
 The [version-2 structure scan](../evidence/recovery-20261207/calgary-structure-overlaps.json)
 also flags exact coincident spans and leaves separate road records in the

@@ -865,6 +865,38 @@ seams do not make a mesh usable if the road is buried, unsupported or
 folded. The terrain comparison does not measure deck clearance or prove
 continuous coverage between probes.
 
+#### Test the first bridge east of Cypress in Rapier
+
+Use the same Calgary build, Node 24 and pinned geodata dependencies.
+First [sample the next bridge's LiDAR window](#extend-the-offline-preview-east-of-cypress).
+Pass that observation directory and the checksum of its manifest.
+Generate a fresh road window, then run the opt-in test:
+
+```bash
+BUILD=artifacts/temp/world-build-calgary-crossings
+LIDAR=artifacts/temp/cypress-next-bridge
+OUT=artifacts/temp/calgary-cypress-bridge-window
+python3 tools/geodata/compile_calgary_road_window.py \
+  --calgary-build "$BUILD" --window 10248 10320 10416 \
+  --cache artifacts/temp/world-compiler-cache --output "$OUT" \
+  --lidar-bridge-window "$LIDAR" d1e27e9a589a58472cfbf6937f80ee044b9f4edd2f1e8ce900af71947b1bab8a
+TCR_CALGARY_ROAD_WINDOW="$OUT" TCR_CALGARY_WORLD_BUILD="$BUILD" \
+  npm test -- --silent=false tests/calgary-bridge-window.test.ts
+```
+
+The compiler checks that the single-return LiDAR layer agrees with a
+separate deck estimate. The report keeps the raw-return summaries,
+original grades and fitted heights distinct in `lidarBridgeGrade`.
+The fit does not move the route or change the native terrain.
+
+The test verifies the mesh hashes, installs the road and native terrain
+as separate colliders, and drives down the centre through the bridge
+and a local physics origin shift. It reports the distance, wheel contact
+and minimum difference between deck and terrain height.
+Omit `--lidar-bridge-window` and use a fresh `OUT` to reproduce the
+original approach failure. Neither run establishes browser loading,
+full-width approach coverage or real clearance under the bridge.
+
 ### Audit all Calgary mesh windows
 
 Use the same offline build supplied to the single-window command. Run

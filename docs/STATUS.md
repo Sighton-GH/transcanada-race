@@ -68,6 +68,12 @@ record a LiDAR return layer consistent with the exposed bridge deck east
 of Cypress. They do not establish clearance. The grade discrepancy near
 km 817.5 exists in the orthometric heights, before the ellipsoid conversion.
 
+The [headless bridge drive](../evidence/recovery-20261207/calgary-cypress-bridge-drive.json)
+reaches 10,404 m after crossing the seam and shifting the physics origin.
+All four wheels stay grounded on the LiDAR-guided deck. The headless
+drive does not add playable distance: native terrain still crosses an
+approach road edge, and the browser loader has not loaded these meshes.
+
 The [complete-route length regression](../evidence/recovery-20261207/calgary-complete-length.json)
 rejects unequal canonical and available lengths before campaign state changes.
 The boarding check is unchanged. Both GTX driving tests passed, but two
