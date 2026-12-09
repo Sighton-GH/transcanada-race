@@ -130,6 +130,13 @@ after the last actor leaves. Earlier [GTX startup failure evidence](../evidence/
 is preserved. There is no checkpoint or campaign traffic in the
 browser excerpt.
 
+The [clean default build after the handoff change](../evidence/recovery-20261207/calgary-live-default.json)
+passed `npm run verify` with 689 tests, and all four default Chromium
+cases passed on each renderer. The 164 geodata tests passed after
+restoring two pinned dependencies; the missing-dependency failure
+is recorded separately. The world files match `public/world` byte
+for byte. `npm run release:check` still returns `FAIL`.
+
 The [km 75 checkpoint fixture](../evidence/recovery-20261207/calgary-interval-checkpoint.json)
 rebuild matches byte for byte, and the older km 100 package is
 unchanged. The SwiftShader drive sampled four grounded wheels across

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "requirements": ["G01", "G03", "G06", "G09", "G12", "G16", "G19", "G20", "G22"],
+  "scope": "Default-build regression after the opt-in handoff change. No development fixture flags or packages were enabled.",
+  "sourceSha": "aa7bfa3c43188fe781fd7a8f5ab11cb39f5e0372",
+  "worktreeCleanAtBuild": true,
+  "node": "24.22.3",
+  "buildHash": "05b1ebccc5f146f0dd039103a1fc38316c24054da663c1eb75669daab7710b00",
+  "buildManifestSha256": "f6252592b98692f0312d6b560a23fbd93b32309b5358ace87536f3dcf1975680",
+  "verify": {
+    "status": "PASS",
+    "exit": 0,
+    "checks": ["typecheck", "lint", "unit", "build", "static budget", "requirements register integrity"],
+    "unitTestsPassed": 689,
+    "unitTestsSkipped": 22,
+    "testFilesPassed": 68,
+    "testFilesSkipped": 4,
+    "logSha256": "48dc28e5013004947afedd0eaf731709a43f5e4c4975856d8a1c4d937065d7b8",
+    "artifactNote": "The first invocation wrote to the ignored dist/ because its output environment variable was unset. The artifact was copied, not rebuilt, into the evidence directory for both browser runs. The captured log retains the output redirection errors."
+  },
+  "geodata": {
+    "command": "python -m unittest discover -s tools/geodata",
+    "python": "3.12.3",
+    "firstRun": {
+      "status": "FAIL",
+      "reason": "ModuleNotFoundError: No module named 'laspy'",
+      "logSha256": "8df5446d2cf7b1521823c684f235386ab98a18c298e3b20f20ac1c1089dbc4ae"
+    },
+    "pinnedRun": {
+      "status": "PASS",
+      "passed": 164,
+      "logSha256": "8c201b7722caa0b23f8ed5fcf9d725190a7f260192dc4b1ca233468797d9f3bc",
+      "environmentSha256": "661bac76bf390146b18fe39a5547f89130d3e9a7efcf6912c5de52adae9e2d73",
+      "note": "Restored the already cached laspy==2.6.1 and lazrs==0.7.0 to the local geodata environment. All tools/geodata/requirements.txt pins matched; no tracked files or source inputs changed."
+    }
+  },
+  "world": {
+    "publicWorldDiff": "PASS",
+    "routeId": "nrn-bc-horseshoe-development-v1",
+    "routeSha256": "a68dad2507fa9655fe95d8adb2f6e0d63a998a9bc6faea99bc047980e86ec461",
+    "routeLengthMetres": 7913.866240722993,
+    "fullRouteComplete": false
+  },
+  "browser": {
+    "chromium": "143.0.7499.4",
+    "swiftShader": {"status": "PASS", "passed": 4, "skipped": 15, "reportSha256": "6a1d0d3589139b15c7b3e4565b5d7596c2259339f951eb9a14d7545f253dff6d"},
+    "gtx745": {"status": "PASS", "passed": 4, "skipped": 15, "reportSha256": "f38e5285874566eddec63bc7a620c0282fda2ba74941bcd0ac5bdcc1b7a5c5cf"},
+    "skippedScope": "The 15 opt-in fixture checks do not run on the default world. The four default cases include startup, render diagnostics, driving and reload, and the persistent race grid."
+  },
+  "releaseCheck": {
+    "status": "FAIL",
+    "exit": 1,
+    "verdict": "PRE-RELEASE",
+    "openRequirements": 76,
+    "openAtomicCriteria": 448,
+    "reason": "No frozen release candidate; mandatory criteria and known issues remain open.",
+    "logSha256": "b192d75321b9ce519308bd15307aeca0a1b7070ee4dc7102d89555985642b8a9"
+  },
+  "localArtifacts": "artifacts/temp/recovery/calgary-live-default.TKai5U20",
+  "newContinuouslyPlayableMetres": 0,
+  "productionReady": false
+}
