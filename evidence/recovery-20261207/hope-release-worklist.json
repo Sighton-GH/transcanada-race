@@ -79,5 +79,16 @@
   },
   "productionReady": false,
   "newContinuouslyPlayableMetres": 0,
-  "localArtifacts": "artifacts/temp/recovery/main-integration.3LScXQ69"
+  "localArtifacts": "artifacts/temp/recovery/main-integration.3LScXQ69",
+  "fullHopeSubwindowBatch": {
+    "intervalMetres": [
+      0.0,
+      171274.7337128037
+    ],
+    "manifestSha256": "925fa8912814e55e61c31762a5c247a283853fa2c280db98ce7e422cd8b7f2bf",
+    "built": 79,
+    "builtMetres": 41887.84666603511,
+    "rejected": 27,
+    "failed": 0
+  }
 }

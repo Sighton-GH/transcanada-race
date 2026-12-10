@@ -14,6 +14,13 @@ still require full-width checks. The source route includes 53 mapped
 bridge groups and two tunnel groups before the Hope finish.
 [Hope worklist instructions](../tools/geodata/README.md#plan-and-batch-the-hope-corridor).
 
+The first full Hope batch generated 41.888 km of terrain-checked
+subwindows and rejected 27 others at the clearance limit. It did
+not verify support, exterior joins or collision for those subwindows.
+A separate km 111.538–115.385 package passed Rapier in both directions
+with all four wheels grounded at its seam. The default build still
+opens the same 7.914 km. [Hope worklist evidence](../evidence/recovery-20261207/hope-release-worklist.json).
+
 The later Calgary trip ends with a fictional aircraft boarding
 sequence. Its source candidate is 1,078.727 km, including an 11.874 km Calgary
 approach. The compiler locates 43 scheduled checkpoints and collects 62,243
