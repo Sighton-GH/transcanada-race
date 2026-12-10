@@ -9,7 +9,7 @@ import numpy as np
 
 from acquire_terrain_blocks import BLOCK_SIZE
 from audit_calgary_approach_ground import read_native_ground_grid
-from audit_first_release import read_checked
+from audit_first_release import read_checked, release_crossings
 from build_horseshoe import local_frame
 from compile_calgary_bridge_fixture import SURFACE_RISE_M, transform
 from compile_calgary_exposed_fixture import BOOTSTRAP_KIND, MAX_JOINED_WINDOWS, read_exposed_road
@@ -19,6 +19,8 @@ from compile_cypress_preview import point_at
 from compile_terrain import CELL
 from compile_world import NATIONAL, atomic_write, checked_tile, interpolation, mix, pilot_sections, write_pilot_artifacts
 from fit_approach_ground import GROUND_MARGIN_M, MAX_CUT_M, regular_triangles
+from lidar_approach_profile import fit_exposed_approach_profile
+from lidar_bridge_profile import STRUCTURE_CONTACT_SCAN, read_bridge_window
 from package_refined_overlays import encode, finite, require, sha
 from sample_copc_road_window import require_offline
 
@@ -101,14 +103,33 @@ def read_span_bootstrap(build, candidate, report, origin):
     return np.asarray(positions, dtype=float).reshape(rows, columns, 3)
 
 
-def package_pilot(build, candidate, candidate_hash, before, after, output, *, third=None, following=()):
+def lidar_approach_rows(grade_dir, grade, release, bounds, reports, lidar):
+    """Reproduce the bounded fit from the same pinned observations as every road window."""
+    folder, digest = lidar
+    interval, returns, binding = read_bridge_window(folder, digest, grade["candidateContentSha256"])
+    lo, hi = interval
+    contacts, scan = release_crossings(grade_dir.parent, release, lo, hi)
+    require(lo <= bounds[0] < bounds[1] <= hi and scan["status"] == STRUCTURE_CONTACT_SCAN and not contacts
+            and not any(lo <= w["endChainage"] and w["startChainage"] <= hi for w in grade["gradeChangesForReview"]),
+            "The pilot LiDAR fit needs an exposed observation interval without a crossing or flagged grade")
+    rows, sections, _ = profile_rows(grade_dir, grade, max(0., lo - 3 * SPACING_M),
+                                     min(grade["sourceLengthMetres"], hi + 3 * SPACING_M))
+    revised, fit = fit_exposed_approach_profile(rows, sections, interval, returns)
+    expected = {**binding, **fit, "structureContactScan": scan}
+    require(all(report == expected for report in reports), "Road windows do not use the supplied exposed LiDAR fit")
+    return revised, sections
+
+
+def package_pilot(build, candidate, candidate_hash, before, after, output, *, third=None, following=(), lidar_approach=None):
     build, candidate, output = map(require_offline, (build, candidate, output))
     require(not following or (third is not None and len(following) <= MAX_JOINED_WINDOWS - 3),
             "Extended pilots require four to six ordered windows")
     specs = (before, after) if third is None else (before, after, third, *following)
     windows = [(require_offline(Path(directory)), digest) for directory, digest in specs]
+    lidar = None if lidar_approach is None else (require_offline(Path(lidar_approach[0])), lidar_approach[1])
+    inputs = (build, candidate, *(p for p, _ in windows)) + (() if lidar is None else (lidar[0],))
     require(not output.exists() and output.parent.is_dir()
-            and all(not output.is_relative_to(path) for path in (build, candidate, *(p for p, _ in windows))),
+            and all(not output.is_relative_to(path) for path in inputs),
             "Choose a fresh offline output outside the inputs")
     report = read_checked(candidate, "manifest.json", candidate_hash)
     start, end = report["intervalMetres"]
@@ -153,8 +174,14 @@ def package_pilot(build, candidate, candidate_hash, before, after, output, *, th
     source_span = ([dict(id=ref["id"], startChainageMetres=ref["startChainage"],
                          endChainageMetres=ref["endChainage"], contentSha256=ref["contentSha256"])
                     for ref in source_refs] if len(source_refs) > 1 else None)
-    rows, sections, _ = profile_rows(grade_dir, grade, max(0, start - 3 * SPACING_M),
-                                     min(grade["sourceLengthMetres"], end + 3 * SPACING_M))
+    fits = [window.get("lidarApproachGrade") for window, *_ in loaded]
+    if lidar is None:
+        require(all(fit is None for fit in fits), "Supply pinned LiDAR returns for the fitted road windows")
+        rows, sections, _ = profile_rows(grade_dir, grade, max(0, start - 3 * SPACING_M),
+                                         min(grade["sourceLengthMetres"], end + 3 * SPACING_M))
+    else:
+        require(all(isinstance(fit, dict) for fit in fits), "Each pilot road window must use the same exposed LiDAR fit")
+        rows, sections = lidar_approach_rows(grade_dir, grade, release, (start, end), fits, lidar)
 
     def provenance(sections):
         spans = pilot_sections({"sourceSections": sections}, start, end)
@@ -264,6 +291,8 @@ def package_pilot(build, candidate, candidate_hash, before, after, output, *, th
                   "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0}
         if extra:
             result["additionalCanonicalSeamsMetres"] = extra
+        if lidar is not None:
+            result["lidarApproachManifestSha256"] = lidar[1]
         raw = encode(result)
         atomic_write(staged / "manifest.json", raw)
         require(not output.exists(), "Output already exists")
@@ -280,6 +309,9 @@ if __name__ == "__main__":
         parser.add_argument(f"--{flag}", nargs=2, metavar=("ROAD_WINDOW", "SHA256"), required=True)
     parser.add_argument("--third", nargs=2, metavar=("ROAD_WINDOW", "SHA256"))
     parser.add_argument("--next-window", action="append", default=[], nargs=2, metavar=("ROAD_WINDOW", "SHA256"))
+    parser.add_argument("--lidar-approach-window", nargs=2, metavar=("DIR", "SHA256"),
+                        help="Pinned exposed-road returns used by all of the fitted road windows")
     args = parser.parse_args()
     print(json.dumps(package_pilot(args.build, args.candidate, args.candidate_sha256, args.before, args.after,
-                                  args.output, third=args.third, following=args.next_window)))
+                                  args.output, third=args.third, following=args.next_window,
+                                  lidar_approach=args.lidar_approach_window)))

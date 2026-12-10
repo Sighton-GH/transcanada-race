@@ -12,17 +12,24 @@ six 25 km checkpoints, and add a finish at the Water Avenue anchor
 after verifying its approach. Use the Calgary fixtures below to test
 the shared loader and checkpoint behavior across seams.
 
-The [three-tile Cypress handoff](../tools/geodata/README.md#drive-the-joined-cypress-opening)
-crosses km 10.960 and reaches the second bridge east cap. At km 11.375,
-the adjacent exposed road cap matches within 0.002 mm on pavement and
-verge in the common frame. The attempted terrain transition at that cap
-fails the fixed-vertex guard after the frame conversion introduces a
-0.12-micrometre clearance difference. Recheck those vertices in the
-original terrain frame before emitting a joined tile. Use the recovered
-road before the over-limit faces at km 11.515. Between the current cap
-and the km 25 checkpoint, the first 11 mapped bridge groups start at km
-12.867. Use `--recover-cuts` for the exposed road between them and verify
-the whole drive through the checkpoint in one development build.
+The [fitted opening extension](../tools/geodata/README.md#extend-the-opening-with-the-next-checked-road-package)
+crosses the km 11.375 cap and reaches km 11.644. Replace the legacy grade
+before joining road farther east. The pinned LiDAR and 1 m visible surface
+agree around km 11.918, where the old grade is nearly 5 m too low. Check
+the measured embankment edge and both end joins when packaging that fit.
+The five-tile km 11.880 legacy-grade trial passed the same headless drive.
+Use that trial to reproduce streaming behavior while the grade is corrected.
+The first isolated bridge at km 12.867–12.935 passed Rapier both ways.
+Its west approach still needs support and the exterior terrain joins.
+
+The 1 m terrain check for km 24.929–25.078 passed with zero cut. The
+30 m terrain needed a 2.180 m cut at the same checkpoint. The legacy
+road grade at km 25 sits 5.004 m above the paired visible-surface raster.
+Verify the source grade before determining a support design. Check
+autosave, manual reload and checkpoint restore in Chromium, then verify
+the whole drive to km 25 in a single development build. Between the
+current cap and that checkpoint are 11 mapped bridge groups. Use
+`--recover-cuts` for the exposed road between them.
 
 ### Next two checks
 

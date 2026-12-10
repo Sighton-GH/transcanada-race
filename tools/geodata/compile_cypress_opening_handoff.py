@@ -89,7 +89,8 @@ def connect_terrain(west, east):
     return xyz, faces, len(tris)
 
 
-def build_transition(west, w, east, e, uv_origin):
+def build_transition(west, w, east, e, uv_origin, *, fixed_vertex_roundoff_m=0., half_width_m=TRANSITION_HALF_M):
+    require(4 <= half_width_m <= 12, "Terrain transition half-width must be between 4 and 12 m")
     origin = east["pilotMeshOrigin"]
     wxyz, _ = in_frame(west, w["road"], origin)
     exyz, _ = in_frame(east, e["road"], origin)
@@ -98,11 +99,11 @@ def build_transition(west, w, east, e, uv_origin):
     center = future[0, [0, 2]]
     along = future[1, [0, 2]] - past[-2, [0, 2]]
     along /= np.linalg.norm(along)
-    left = clip_terrain(*in_frame(west, w["terrain"], origin), center, along, -TRANSITION_HALF_M, -1)
-    right = clip_terrain(*in_frame(east, e["terrain"], origin), center, along, TRANSITION_HALF_M, 1)
+    left = clip_terrain(*in_frame(west, w["terrain"], origin), center, along, -half_width_m, -1)
+    right = clip_terrain(*in_frame(east, e["terrain"], origin), center, along, half_width_m, 1)
     xyz, faces, triangles = connect_terrain(left, right)
     signed = (xyz[:, [0, 2]] - center) @ along
-    band_vertices = abs(signed) <= TRANSITION_HALF_M + 1e-7
+    band_vertices = abs(signed) <= half_width_m + 1e-7
     mutable = np.unique(faces[band_vertices[faces].any(axis=1)])
     fixed = np.setdiff1d(np.arange(len(xyz)), mutable)
     # Neither the existing deck ground nor the opening's first seam lies in this band.
@@ -114,9 +115,13 @@ def build_transition(west, w, east, e, uv_origin):
         require(gap <= SEAM_TOLERANCE_M, f"The preserved {kind} caps do not meet")
         edge_gaps[kind] = gap
         local_strip = np.vstack((a[-8:], b[2:8]))
+        strip_bounds = (local_strip[[0, 1, -2, -1]][:, (0, 2)] - center) @ along
+        require(strip_bounds[:2].max() <= -half_width_m and strip_bounds[2:].min() >= half_width_m,
+                f"The audited {kind} strip does not cover the terrain transition")
         indices = regular_triangles(len(local_strip) // 2, 2)
         surfaces.append((local_strip, indices, np.zeros(len(indices), dtype=bool)))
-    repaired, audit = reconcile_ground(xyz, faces, surfaces, fixed_vertices=fixed, audit_support=True)
+    repaired, audit = reconcile_ground(xyz, faces, surfaces, fixed_vertices=fixed, audit_support=True,
+                                       fixed_vertex_roundoff_m=fixed_vertex_roundoff_m)
     follows_seam = signed[faces].mean(axis=1) >= 0
     partitions = [faces[~follows_seam], faces[follows_seam]]
     l, r = (terrain_boundary(part) for part in partitions)
@@ -135,11 +140,14 @@ def build_transition(west, w, east, e, uv_origin):
         meshes.append(dict(origin=tile_origin, surfaces=[layers["road"], terrain, layers["shoulder"]]))
     terrain_gap = float(np.linalg.norm(exported_seams[0] - exported_seams[1], axis=1).max())
     require(terrain_gap <= SEAM_TOLERANCE_M, "Exported terrain vertices drifted at the seam")
-    return meshes, dict(transitionTriangles=triangles, sharedTerrainEdges=len(shared), terrainFloat32GapMetres=terrain_gap,
-                        stripEdgeGapMetres=edge_gaps, clearance=audit)
+    report = dict(transitionTriangles=triangles, sharedTerrainEdges=len(shared), terrainFloat32GapMetres=terrain_gap,
+                  stripEdgeGapMetres=edge_gaps, clearance=audit)
+    if half_width_m != TRANSITION_HALF_M:
+        report["halfWidthMetres"] = half_width_m
+    return meshes, report
 
 
-def checked_input(folder, digest, kind, world_rel, start, end, source):
+def checked_input(folder, digest, kind, world_rel, start, end, source, *, tile_counts=(2,)):
     report = read_checked(folder, "manifest.json", digest)
     world = folder / world_rel
     pilot_dir = world / "stream-pilot"
@@ -152,10 +160,28 @@ def checked_input(folder, digest, kind, world_rel, start, end, source):
             and pilot.get("nationalChainageOffsetMetres", 0) == start
             and pilot["canonicalLengthMetres"] == report["canonicalIntervalMetres"][1] - start
             and pilot["pilotOttawaSourceTileSha256"] == source["contentSha256"]
-            and len(pilot["tiles"]) == 2, "Wrong Cypress development input")
+            and len(pilot["tiles"]) in tile_counts, "Wrong development pilot input")
     manifest, route = route_input(world, pilot)
     tiles = [pilot_tile(pilot_dir, pilot, desc) for desc in pilot["tiles"]]
     return world, manifest, route, pilot, tiles, report
+
+
+def publish_world(world, route, terrain, source_world, total, attribution, limits):
+    def publish(name, data):
+        raw = encode(data)
+        digest = sha(raw)
+        file = world / f"{name}-{digest[:16]}.json"
+        atomic_write(file, raw)
+        return file, dict(url=f"/world/{file.name}", sha256=digest, bytes=len(raw))
+
+    name, title = route["id"], route["title"]
+    route_file, route_ref = publish("route", route)
+    terrain_file, terrain_ref = publish("terrain", dict(terrain, id=name))
+    manifest = dict(source_world, id=name, title=title, totalLength=total, coverage=title, knownLimitations=limits,
+                    attribution=attribution, terrain=terrain_ref,
+                    route=dict(route_ref, id=name, startChainage=0, endChainage=total))
+    atomic_write(world / "route-manifest.json", encode(manifest))
+    return manifest, route_file, terrain_file
 
 
 def compile_handoff(opening, opening_sha, bridge, bridge_sha, output):
@@ -184,22 +210,10 @@ def compile_handoff(opening, opening_sha, bridge, bridge_sha, output):
     terrain = read_checked(old_dir, Path(bootstrap["url"]).name, old_pilot["pilotTerrainSha256"], bootstrap["bytes"])
     world = output / "fixture-opening-handoff/world"
     (world / "stream-pilot").mkdir(parents=True)
-
-    def publish(name, data):
-        raw = encode(data)
-        digest = sha(raw)
-        file = world / f"{name}-{digest[:16]}.json"
-        atomic_write(file, raw)
-        return file, dict(url=f"/world/{file.name}", sha256=digest, bytes=len(raw))
-
-    route_file, route_ref = publish("route", route)
-    terrain_file, terrain_ref = publish("terrain", dict(terrain, id=FIXTURE_ID))
     limits = ["Isolated streamed development fixture. Source-derived alignment and estimated driving surfaces.",
               "The estimated deck and roadside support require separate acceptance. The route ends at the east cap."]
-    manifest = dict(old_world, id=FIXTURE_ID, title=title, totalLength=end, coverage=title, knownLimitations=limits,
-                    attribution=list(dict.fromkeys([*old_world["attribution"], *east_world["attribution"]])), terrain=terrain_ref,
-                    route=dict(route_ref, id=FIXTURE_ID, startChainage=0, endChainage=end))
-    atomic_write(world / "route-manifest.json", encode(manifest))
+    attribution = list(dict.fromkeys([*old_world["attribution"], *east_world["attribution"]]))
+    manifest, route_file, terrain_file = publish_world(world, route, terrain, old_world, end, attribution, limits)
     elevated = dict(route, points=[dict(p, height=p["height"] + SURFACE_RISE_M) for p in route["points"]])
     write_pilot_artifacts(national, source, checked_tile(source), world / "stream-pilot", None, sha(Path(__file__).read_bytes()),
                           manifest, elevated, route_file, terrain_file, east_pilot["pilotRoadObservationsSha256"],

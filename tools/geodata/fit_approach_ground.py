@@ -10,6 +10,7 @@ from package_refined_overlays import require
 
 GROUND_MARGIN_M = .05
 MAX_CUT_M = 1.5
+MAX_FRAME_ROUNDOFF_M = 1e-6
 
 
 class ApproachCutLimitError(ValueError):
@@ -45,7 +46,8 @@ def height_weights(triangle, xy):
     return np.column_stack((1 - uv.sum(axis=1), uv))
 
 
-def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_support=False, observe_native_face=None):
+def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_support=False, observe_native_face=None,
+                     fixed_vertex_roundoff_m=0.):
     """Lower only bounded approach conflicts; prove separation at all overlap vertices.
 
     Each surface supplies positions, triangles and one protection flag per face.
@@ -53,7 +55,9 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
     its vertices also bounds every point between them.
     The optional observer receives (surface index, face index, highest terrain
     minus surface, highest surface minus terrain) for each covered face.
+    A reframed join may account for sub-micrometre differences at fixed vertices.
     """
+    require(0 <= fixed_vertex_roundoff_m <= MAX_FRAME_ROUNDOFF_M, "Excessive fixed terrain frame roundoff")
     triangles = positions[indices]
     polys = [Polygon(t[:, (0, 2)]) for t in triangles]
     require(all(p.is_valid and p.area > 0 for p in polys), "Invalid native ground triangle")
@@ -90,7 +94,7 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
                     if observe_native_face is not None:
                         above_surface = max(above_surface, delta)
                         above_ground = max(above_ground, gap)
-                comparisons.append((indices_j, gw, road_y, delta))
+                comparisons.append((indices_j, gw, road_y, delta, preserve))
                 if preserve:
                     protected.update(indices_j)
                 else:
@@ -106,7 +110,10 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
                 observe_native_face(surface_index, face_index, above_surface, above_ground)
     require(comparisons, "No road and terrain overlaps to audit")
     require(not any(cuts[i] > 0 for i in protected), "An approach cut would alter native terrain beneath a protected structure")
-    require(not any(cuts[i] > 0 for i in boundary), "An approach cut would alter the fixed terrain boundary")
+    boundary_cut = max((cuts[i] for i in boundary), default=0.)
+    require(boundary_cut <= fixed_vertex_roundoff_m, "An approach cut would alter the fixed terrain boundary")
+    if boundary_cut:
+        cuts[sorted(boundary)] = 0.
     if float(cuts.max()) > MAX_CUT_M:
         error = ApproachCutLimitError(*peak)
         error.maximum_surface_above_native = support
@@ -114,11 +121,16 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
         raise error
     result = positions.copy()
     result[:, 1] -= cuts
-    maximum = max(float((gw @ result[ids, 1] - road_y).max()) for ids, gw, road_y, _ in comparisons)
-    require(maximum <= -GROUND_MARGIN_M + 1e-7, "Terrain still intersects the road, verge or protected structure")
+    gaps = [(float((gw @ result[ids, 1] - road_y).max()), preserve)
+            for ids, gw, road_y, _, preserve in comparisons]
+    maximum = max(gap for gap, _ in gaps)
+    protected_maximum = max((gap for gap, preserve in gaps if preserve), default=-np.inf)
+    require(maximum <= -GROUND_MARGIN_M + max(1e-7, boundary_cut)
+            and protected_maximum <= -GROUND_MARGIN_M + 1e-7,
+            "Terrain still intersects the road, verge or protected structure")
     report = {
         "intersectionTests": len(comparisons),
-        "nativeMaximumTerrainMinusSurfaceMetres": max(delta for *_, delta in comparisons),
+        "nativeMaximumTerrainMinusSurfaceMetres": max(delta for *_, delta, _ in comparisons),
         "reconstructedMaximumTerrainMinusSurfaceMetres": maximum,
         "loweredVertices": int(np.count_nonzero(cuts)),
         "maximumCutMetres": float(cuts.max()),
@@ -127,4 +139,6 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
     }
     if audit_support:
         report["maximumSurfaceAboveNative"] = support
+    if fixed_vertex_roundoff_m:
+        report["fixedVertexFrameRoundoffMetres"] = float(boundary_cut)
     return result, report

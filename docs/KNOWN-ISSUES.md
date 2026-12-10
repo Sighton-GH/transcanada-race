@@ -50,6 +50,7 @@ The national recovery branch `dev/national-recovery-2026-12-07` restored exclude
 | TCR-022 | P1 | OPEN | Live replay recording stops the Cypress opening drive | G01, G06, G10, G12, G31 |
 | TCR-023 | P1 | OPEN | Traffic queue blocks the Cypress opening stop | G01, G10, G12, G22 |
 | TCR-024 | P1 | OPEN | Eastbound Cypress tile handoff hits the browser safety pause | G03, G06, G09, G12, G16, G22 |
+| TCR-025 | P1 | OPEN | The estimated grade at km 25 lies above the source surface | G02, G03, G06, G19, G22, G24 |
 
 The [BC and Alberta structure scan](../evidence/recovery-20261207/calgary-provincial-crossings.json)
 adds 51 survey leads for TCR-003. It does not establish which surface is
@@ -906,3 +907,17 @@ presentation gap. A prior run paused at the same station after a 393.7 ms
 gap. Both westbound and missing-tile tests passed. The eastbound
 save/reload assertion still needs a successful crossing.
 [Both browser runs](../evidence/recovery-20261207/cypress-opening-handoff-hope-recovery.json).
+
+Two local scheduling trials also paused before the adjacent tile request.
+Their renderer changes remain in the local comparison archive. Profile
+the first simulation callbacks after resume alongside frame presentation
+and keep the 250 ms guard intact.
+
+## TCR-025: The estimated grade at km 25 lies above the source surface
+
+The paired 1 m ground and visible-surface rasters give 26.764 m and
+26.851 m respectively at the km 25 centreline in CGVD2013. The legacy
+grade is 31.855 m there. Verify the roadway with pinned LiDAR, replace
+the unsupported grade and check the full-width terrain and both joins
+before counting the checkpoint as covered. An isolated test can exercise
+checkpoint behavior while the grade is being repaired.

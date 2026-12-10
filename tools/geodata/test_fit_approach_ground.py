@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from fit_approach_ground import ApproachCutLimitError, GROUND_MARGIN_M, reconcile_ground, refine_grid
+from fit_approach_ground import ApproachCutLimitError, GROUND_MARGIN_M, MAX_FRAME_ROUNDOFF_M, reconcile_ground, refine_grid
 
 
 class ApproachGroundTests(unittest.TestCase):
@@ -59,6 +59,23 @@ class ApproachGroundTests(unittest.TestCase):
             reconcile_ground(self.positions, self.indices, [self.box(1.25, -2, False),
                              self.box(3.25, .5, False), self.box(5.25, -3, False)])
         self.assertEqual(found.exception.over_limit_faces, ((0, 0), (0, 1), (2, 0), (2, 1)))
+
+    def test_reframing_preserves_fixed_vertices_without_allowing_a_real_cut(self):
+        fixed = np.arange(len(self.positions))
+        roundoff = MAX_FRAME_ROUNDOFF_M / 2
+        surface = self.box(2.25, GROUND_MARGIN_M - roundoff, False)
+        with self.assertRaisesRegex(ValueError, 'alter the fixed terrain'):
+            reconcile_ground(self.positions, self.indices, [surface], fixed_vertices=fixed)
+        positions, report = reconcile_ground(self.positions, self.indices, [surface], fixed_vertices=fixed,
+                                             fixed_vertex_roundoff_m=MAX_FRAME_ROUNDOFF_M)
+        np.testing.assert_array_equal(positions, self.positions)
+        self.assertAlmostEqual(report['fixedVertexFrameRoundoffMetres'], roundoff)
+        with self.assertRaisesRegex(ValueError, 'alter the fixed terrain'):
+            reconcile_ground(self.positions, self.indices, [self.box(2.25, GROUND_MARGIN_M - .001, False)],
+                             fixed_vertices=fixed, fixed_vertex_roundoff_m=MAX_FRAME_ROUNDOFF_M)
+        with self.assertRaisesRegex(ValueError, 'protected structure'):
+            reconcile_ground(self.positions, self.indices, [surface, self.box(2.25, 1, True)],
+                             fixed_vertices=fixed, fixed_vertex_roundoff_m=MAX_FRAME_ROUNDOFF_M)
 
     def test_refinement_keeps_the_native_triangle_diagonal(self):
         grid = np.array([[[0, 0, 0], [1, 0, 0]], [[0, 0, 1], [1, 1, 1]]], dtype=float)

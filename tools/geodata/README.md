@@ -59,6 +59,44 @@ residency limit using Rapier. Chromium uses isolated saves near the new
 seam to check both directions, save/reload and an unavailable east tile.
 These tests use the development loader and a separate save namespace.
 
+## Extend the opening with the next checked road package
+
+For the span from the km 11.375 cap to km 11.644, use the two road
+windows below and the pinned LidarBC window for km 11.372–11.644. Use
+tile `159712` with the cloud hash in the second Cypress approach recipe.
+Build both road windows with the same `--lidar-approach-window` input.
+The pilot packager recomputes the fit and verifies both reports before
+it uses the fitted grade for the route and tile frames.
+
+| Road window and local split in canonical metres | Manifest SHA-256 |
+| --- | --- |
+| 11375.146027063533, 11456.803782762536, 11538.461538461539 | `56e5085d65f3f8ca23e58c8055e47811de5f2d8f38913bfcf7e7a10458c31004` |
+| 11538.461538461539, 11591.23076923077, 11644 | `73691a1f4179ef1df0119b01baf31a918022e24023b73d1924bfb612c7131979` |
+
+Join the road windows with `compile_calgary_exposed_fixture.py --adjacent`
+and pass the same LiDAR input to `package_calgary_exposed_pilot.py`.
+The exact LiDAR window manifest is
+`2f1e1a4a078ca68714e4680e5822bf632109b3f0f64cc2652fa3a7f0c32cf43b`.
+Then join the opening to the resulting pilot.
+
+```bash
+python3 tools/geodata/compile_hope_extension.py \
+  --opening "$CYPRESS_HANDOFF" --opening-sha256 45405f3fb2fbb7297c5fd6ddb06e142bb2d20c5c1337e9642c6e32e58e51e34a \
+  --adjoining "$FITTED_PILOT" --adjoining-sha256 30f4bd37a548e284d415ef4f434f6da86f518ef8af943e269027f46d241d91fe \
+  --coalesce-adjoining --output artifacts/temp/hope-opening-extension
+TCR_HOPE_OPENING_EXTENSION=artifacts/temp/hope-opening-extension \
+  npx vitest run tests/cypress-tile-handoff.test.ts --silent=false
+```
+
+Use `--coalesce-adjoining` when two short tiles would require three
+resident tiles on approach. The compiler welds the matching terrain
+boundary and keeps the road and shoulder caps aligned. The seam check
+allows at most one micrometre of frame-conversion roundoff at fixed
+vertices and leaves those vertices in place. The simulation still
+holds at most two resident tiles. The compiler also accepts a pinned
+`compile_hope_bridge.py` package at the same canonical station as the
+opening cap. Each exterior join gets a fresh terrain and strip check.
+
 ## Compile world inputs offline
 
 From the repository root, use Node 24 with `npm ci` completed. Use the

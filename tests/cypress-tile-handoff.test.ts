@@ -21,6 +21,12 @@ const fixtures = [
   {label: 'Horseshoe Bay through the second Cypress bridge', directory: process.env.TCR_CYPRESS_OPENING_HANDOFF, folder: 'fixture-opening-handoff',
     dataset: 'horseshoe-cypress-second-bridge-handoff-v1', offset: 0, end: 11375.146027063533, firstSeam: 10240, secondSeam: 10960,
     fullOpening: true},
+  {label: 'Hope opening extension', directory: process.env.TCR_HOPE_OPENING_EXTENSION, folder: 'fixture-hope-opening',
+    dataset: 'horseshoe-hope-development-c4d907c111b4d469', offset: 0, end: 11644,
+    firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533], fullOpening: true},
+  {label: 'Hope continuation with the legacy grade', directory: process.env.TCR_HOPE_BASELINE_CONTINUATION, folder: 'fixture-hope-opening',
+    dataset: 'horseshoe-hope-development-6dbcfd390b8a4cc2', offset: 0, end: 11880,
+    firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11644], fullOpening: true},
 ] as const;
 const scenarios = ['complete', 'missing-east', 'parked-rival'] as const;
 
@@ -48,7 +54,7 @@ for (const fixture of fixtures) {
   expect(route.id).toBe(fixture.dataset);
   expect(route.length).toBe(fixture.end - fixture.offset);
   seamStations.forEach((station, i) => expect(seams[i]).toBeCloseTo(station - fixture.offset, 7));
-  if ('extraSeams' in fixture) expect(route.data.nationalChainageOffsetMetres).toBe(fixture.offset);
+  if ('extraSeams' in fixture && fixture.offset > 0) expect(route.data.nationalChainageOffsetMetres).toBe(fixture.offset);
   expect(route.fullRouteComplete).toBe(false);
   const from = 12, finish = route.length - 12, start = route.sample(from);
   const model = getVehicleDefinition('atlas-v16');

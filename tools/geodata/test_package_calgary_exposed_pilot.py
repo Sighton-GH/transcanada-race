@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 from acquire_terrain_blocks import BLOCK_SIZE
 from compile_calgary_road_window import FLAGS
-from package_calgary_exposed_pilot import BOOTSTRAP_KIND, pilot_source_span, read_span_bootstrap
+from lidar_bridge_profile import STRUCTURE_CONTACT_SCAN
+from package_calgary_exposed_pilot import BOOTSTRAP_KIND, lidar_approach_rows, pilot_source_span, read_span_bootstrap
 from package_refined_overlays import encode, sha
 
 
@@ -63,3 +64,29 @@ class CalgaryPilotSourceTests(unittest.TestCase):
             (root / name).write_bytes(data.replace(b'"rows":2', b'"rows":3'))
             with self.assertRaisesRegex(ValueError, "Bad source artifact"):
                 read_span_bootstrap(root, root, report, origin)
+
+    def test_lidar_fit_is_recomputed_and_must_match_every_window(self):
+        grade_dir = Path("/tmp/checked-build/estimated-grade")
+        grade = dict(candidateContentSha256="a" * 64, sourceLengthMetres=1000, gradeChangesForReview=[])
+        release, fit = {}, {"fittedKnots": [dict(chainageMetres=130, reconstructedCGVD2013Metres=82.)]}
+        interval, returns, binding = [100, 300], object(), dict(windowManifestSha256="b" * 64)
+        scan = {"status": STRUCTURE_CONTACT_SCAN}
+        baseline, revised, sections = object(), object(), object()
+        report = {**binding, **fit, "structureContactScan": scan}
+        lidar = (Path("/tmp/checked-lidar"), binding["windowManifestSha256"])
+        with (patch("package_calgary_exposed_pilot.read_bridge_window", return_value=(interval, returns, binding)) as read,
+              patch("package_calgary_exposed_pilot.release_crossings", return_value=([], scan)) as crossings,
+              patch("package_calgary_exposed_pilot.profile_rows", return_value=(baseline, sections, [])),
+              patch("package_calgary_exposed_pilot.fit_exposed_approach_profile", return_value=(revised, fit)) as reconstruct):
+            self.assertEqual(lidar_approach_rows(grade_dir, grade, release, [104, 296], [report, report], lidar),
+                             (revised, sections))
+            read.assert_called_once_with(*lidar, grade["candidateContentSha256"])
+            reconstruct.assert_called_once_with(baseline, sections, interval, returns)
+            for wrong in ({**report, "windowManifestSha256": "c" * 64}, {**report, "fittedKnots": []}):
+                with self.assertRaisesRegex(ValueError, "do not use the supplied exposed LiDAR fit"):
+                    lidar_approach_rows(grade_dir, grade, release, [104, 296], [report, wrong], lidar)
+            with self.assertRaisesRegex(ValueError, "observation interval"):
+                lidar_approach_rows(grade_dir, grade, release, [96, 296], [report], lidar)
+            crossings.return_value = (["covered structure"], scan)
+            with self.assertRaisesRegex(ValueError, "without a crossing"):
+                lidar_approach_rows(grade_dir, grade, release, [104, 296], [report], lidar)

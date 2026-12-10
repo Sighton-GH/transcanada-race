@@ -30,6 +30,15 @@ safely with the east tile missing. The clean eastbound run paused at km
 10.903 after a 412 ms presentation stall, before the save/reload check.
 [Cypress handoff and Hope recovery evidence](../evidence/recovery-20261207/cypress-opening-handoff-hope-recovery.json).
 
+The source-backed opening extension drives from Horseshoe Bay to the
+km 11.644 cap in the development handoff test. The next mapped bridge at
+km 12.867–12.935 passed an isolated drive in both directions. It still
+needs approach support and connections to the rest of the road. A 1 m
+terrain check passed the span across the first km 25 checkpoint with
+zero cut, and the paired surface raster shows the old grade 5.004 m
+above the visible surface at the checkpoint. The default build covers
+7.914 km.
+
 The optional Hope cut recovery rebuilt 44 separate fragments totaling
 11.028 km at the original 1.5 m cut limit. Estimated roadbeds generated
 for 38 of those fragments totaling 9.872 km. Joining these fragments and
