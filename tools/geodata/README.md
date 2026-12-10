@@ -97,6 +97,29 @@ holds at most two resident tiles. The compiler also accepts a pinned
 `compile_hope_bridge.py` package at the same canonical station as the
 opening cap. Each exterior join gets a fresh terrain and strip check.
 
+### Measure the next exposed road profile
+
+Use `hope_cut_profile.py` on the pinned two-cloud LiDAR corridor and
+the matching 1 m ground and visible-surface crops. It writes observations
+every 4 m, keeps the original source stations, and reports missing or
+ambiguous support in individual 1 m cells and their consecutive runs.
+For km 11.640–12.508, use the observations pinned in the Hope extension
+evidence. Give it the existing fitted pilot’s `world/stream-pilot`
+directory to compare the measured height and grade at km 11.644.
+
+```bash
+python3 tools/geodata/hope_cut_profile.py \
+  --build "$CALGARY_BUILD" --grade-sha256 e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221 \
+  --interval 11640 12508 \
+  --lidar "$RETURNS" "$RETURNS_SHA" --dtm "$GROUND" "$GROUND_SHA" --dsm "$VISIBLE" "$VISIBLE_SHA" \
+  --geoid "$GEOID" --west-pilot "$WEST_PILOT" "$WEST_PILOT_SHA" --west-station 11644 \
+  --output artifacts/temp/hope-measured-profile
+```
+
+The road estimate and lateral coverage map are source inputs for a
+reconstruction. They leave unsupported cells and incompatible cap
+heights visible so the next terrain pass can address them.
+
 ## Compile world inputs offline
 
 From the repository root, use Node 24 with `npm ci` completed. Use the

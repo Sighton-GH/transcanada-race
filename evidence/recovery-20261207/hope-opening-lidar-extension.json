@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G02",
+    "G03",
+    "G06",
+    "G09",
+    "G12",
+    "G16",
+    "G19",
+    "G22",
+    "G24"
+  ],
+  "sourceSha": "065deb4b9179907aae8ec8e79732244671b8c7a8",
+  "productionReady": false,
+  "newPublicRuntimeMetres": 0,
+  "cypressCompatibility": {
+    "previousFixtureByteIdentical": true,
+    "previousManifestSha256": "45405f3fb2fbb7297c5fd6ddb06e142bb2d20c5c1337e9642c6e32e58e51e34a"
+  },
+  "fittedRoad": {
+    "manifestSha256": "30f4bd37a548e284d415ef4f434f6da86f518ef8af943e269027f46d241d91fe",
+    "pilotManifestSha256": "7072313e7098d122bf4fc43d0da2544940bc48a943a67871fb8ac11261a23344",
+    "intervalMetres": [
+      11375.146027063533,
+      11644
+    ],
+    "observationWindowManifestSha256": "2f1e1a4a078ca68714e4680e5822bf632109b3f0f64cc2652fa3a7f0c32cf43b",
+    "comparisonManifestSha256s": [
+      "5a5184bbae0929df9cfa0a01aeba3700427a4451a46d845335f98e8f6f0059cb",
+      "44ce2fd8a0a938ff739996c598bb56ae331963f38563cdd2ed2744d0f3d6ad16"
+    ],
+    "sameHotspotGroundCutMetres": {
+      "legacy": 2.3761836761500046,
+      "fitted": 0.42428858437721323
+    },
+    "maxJoinedRoadCutMetres": 1.3052837716779149
+  },
+  "openingExtension": {
+    "manifestSha256": "a6b3f2068197eb1e08d8cd7a67eeba80ff06428c445c29a856e84e565428fe36",
+    "pilotManifestSha256": "55486707e2b6631a1ab5a36a4f2521edc682d71aaaf55c6b85997d32325bd034",
+    "intervalMetres": [
+      0,
+      11644
+    ],
+    "repeatByteIdentical": true,
+    "headless": {
+      "canonicalStationM": 11632.046251918322,
+      "steps": 117845,
+      "simulatedSeconds": 982.0416666666666,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        163,
+        163,
+        163
+      ],
+      "rebaseDriftM": 0,
+      "impacts": 0
+    }
+  },
+  "legacyGradeContinuationTrial": {
+    "manifestSha256": "fa98dcc936157691c76f4836a6bac512acc42853897a1e93d8878202a401e005",
+    "pilotManifestSha256": "707923c56d589416e6d773fd32d48d3e2e56fdc3ac229a47730b8ed5b9c10432",
+    "intervalMetres": [
+      0,
+      11880
+    ],
+    "headless": {
+      "canonicalStationM": 11868.024901294306,
+      "steps": 120218,
+      "simulatedSeconds": 1001.8166666666666,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        163,
+        163,
+        163,
+        161
+      ],
+      "rebaseDriftM": 0,
+      "impacts": 0
+    },
+    "sourceGradeAcceptance": false
+  },
+  "isolatedBridge": {
+    "manifestSha256": "5091d89ea8de6110dff0b776e020da32051505d91dd05c8ee90141e2bbadb73e",
+    "pilotManifestSha256": "d437654c9cc98c125562c3a53f59f5659478210ce625280eafc3ceaf0b3074da",
+    "intervalMetres": [
+      12824.261580032246,
+      12977.118273909557
+    ],
+    "deckMetres": [
+      12866.687986903438,
+      12934.691867038364
+    ],
+    "headlessLogSha256": "ba698e33fbd48b295bb8c06e5cbc0665d4615bf4d808d3ae7cc0038b6ea17297",
+    "repeatByteIdentical": true,
+    "minimumRoadClearanceMetres": 0.17303484490107623,
+    "minimumVergeClearanceMetres": 0.14781957296869747,
+    "untouchedDeckTerrainVertices": 782,
+    "maximumCutMetres": 0.9613970649730669,
+    "approachSupportVerified": false
+  },
+  "nextEmbankment": {
+    "sourceObservationsSha256": "fdb7dc4785e14365bc05e5082bc15f581b47a5a5706be60f4cf133b61edb9334",
+    "handoffEvidenceSha256": "2bf78e602091d888e08cddc935994d0bf5172e3a4f704f1c12b44312540c557e",
+    "geometryPackaged": false,
+    "anchorScoutSha256": "494a74bc2790681c042f7ca08560d2b513b8a6267a0b6ffbabc003a610b79312",
+    "transitionAnchorMetres": 11506,
+    "groundCropManifestSha256": "ce50cf52a213251d994f8405cbe081dc68e2a47e927db61eaed53b0f3334ef22",
+    "visibleSurfaceCropManifestSha256": "816e276a6b9082205cb33fec479617f8bc104092da4c1990d0ae00eb4d9715a5",
+    "measuredProfile": {
+      "manifestSha256": "b70e342421f2efa11d2de8a54cbc65f7bbe292efe44c477818d34abd5bcdd360",
+      "profileSha256": "4de85c64a402252935b3183e6f0ae6eb6b07411f7d8f5061ef391ae73e9c3db8",
+      "coverageMapSha256": "2dfd160d62aeebddf5572863802289105cf313a13b1b829dd1adb7b2a298d34e",
+      "intervalMetres": [
+        11640.0,
+        12508.0
+      ],
+      "measuredPlaneBins": 216,
+      "missingOrAmbiguousPavementCells": 765,
+      "missingOrAmbiguousPavementRuns": 483,
+      "repeatByteIdentical": true,
+      "focusedTestsPassed": 5,
+      "compilerSha256": "0c8fd75ca07c9a1cd4467a2f2c1b524f3569512eb8a536fb521173ff8c3935f1"
+    }
+  },
+  "checkpoint25": {
+    "groundComparisonSha256": "45b996fe4fe5b241755c4bfbf1b81d70e100286f4d31d7aac9c967a9e094aacc",
+    "gradeComparisonSha256": "60e4a60bf4b88bad1e6df4361b776ce469c8c660dad12f16737fa42f4c51264f",
+    "centrelineNativeHeightsCGVD2013": {
+      "stationMetres": 25000.0,
+      "groundMetres": 26.763600616427063,
+      "visibleSurfaceMetres": 26.850542276066275,
+      "legacyEstimatedRoadMetres": 31.855039689757138
+    },
+    "requiresGradeRepair": true,
+    "provincialLidar": {
+      "tile": "158369",
+      "cloudSha256": "e13b501deb6bf32c7555b20076c51304d7dbc24656d506829fd2b53155df5f6c",
+      "roadWindowManifestSha256": "62e8db1bf5a15e612623350c9df4e350319690200d06f3d88308dae4799754b8",
+      "centrelineMediansSha256": "9320ff29c2b78ba73c22ab18061bcfc7fa5421ed5b12a775f27b88966bfca4e9",
+      "elevationAt25000CGVD2013Metres": 26.74,
+      "centreGroundReturns": 58,
+      "central80PercentRangeMetres": 0.063,
+      "lateralLayersNeedReviewEastOfMetres": 25036
+    },
+    "isolatedBrowserTrial": {
+      "status": "FAIL",
+      "reportSha256": "be4356c6d64b361562c6aa1fecb5bdea920d607dd7ed3ee095246583817b6e84",
+      "browserPausedBeforeInput": true,
+      "presentationStallMs": 383.6,
+      "checkpointRecoveryProved": false
+    }
+  },
+  "eastboundFrameStall": {
+    "status": "OPEN",
+    "comparisonSha256": "fd36d41f68b2503e402837f854f3a2889abbe60e01d2ee55b6ce999d7d6970cd",
+    "runtimeExperimentIntegrated": false
+  },
+  "exactDefaultBuild": {
+    "buildHash": "fe60070e531cfe381f829eb2e46b958d33eb499a55ee28fcab30bc90cf8924ab",
+    "manifestSha256": "39c2b50cdb70a6bb61c357aa8502fc71e8e578b1de7245992b331c4767a23d8c",
+    "verifyLogSha256": "eb98ddb279c047653ce31ffa01158a91193ab269efb7e839f94af5932c18b07a",
+    "unitPasses": 697,
+    "unitSkips": 28,
+    "geodataPasses": 182,
+    "geodataLogSha256": "8b358611f89aaca54b2eda0b0fed9f3eb36994bee5f5c8bc3861b22d199fd536",
+    "chromium": {
+      "reportSha256": "993ca071490a3ab3102d45f431e954073a94da66b36ac14146a3f98033f672c5",
+      "counts": {
+        "startTime": "2026-12-10T10:30:47.978Z",
+        "duration": 207249.06,
+        "expected": 2,
+        "skipped": 15,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "safetyStalls": [
+        {
+          "case": "drive, replay, photo and reload",
+          "presentationGapMs": 343.6,
+          "clockSteps": 10
+        },
+        {
+          "case": "sixteen-car race grid",
+          "presentationGapMs": 276.2,
+          "clockSteps": 9
+        }
+      ]
+    },
+    "releaseCheck": "FAIL",
+    "releaseLogSha256": "c700efe6326db32a7e47b0fbf0432c4f14bebab1d809fc739578206939df8915",
+    "runtimeSourcesDifferFromPriorMain": false
+  },
+  "localArtifacts": {
+    "openingAndCheckpoint": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms",
+    "road": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-cut.qWIW",
+    "bridge": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-bridge-compiler.Ale0ICtN"
+  },
+  "fullRouteFrameAudit": {
+    "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "maximumHorizontalAxisMetres": 132904.55947094917,
+    "firstSourceStationBeyondCurrentInstalledCoordinateBoundMetres": 123914.50735251686,
+    "note": "Horizontal source estimate in the Horseshoe Bay frame with ellipsoidal height set to zero. The resident physics budget is independent of this coarse geometry check.",
+    "reportSha256": "3a1a0ac60a2f3eca839364f7186439f2e3f6802161039faba741477e61f0ac8e"
+  }
+}

@@ -17,6 +17,10 @@ crosses the km 11.375 cap and reaches km 11.644. Replace the legacy grade
 before joining road farther east. The pinned LiDAR and 1 m visible surface
 agree around km 11.918, where the old grade is nearly 5 m too low. Check
 the measured embankment edge and both end joins when packaging that fit.
+Begin the west transition by km 11.506, where the LiDAR centreline and
+the installed road differ by 2.8 mm. The observed crossfall still needs
+to blend into the flat installed pavement. The sources disagree by
+2.162 m at the current km 11.644 cap.
 The five-tile km 11.880 legacy-grade trial passed the same headless drive.
 Use that trial to reproduce streaming behavior while the grade is corrected.
 The first isolated bridge at km 12.867–12.935 passed Rapier both ways.
@@ -25,11 +29,19 @@ Its west approach still needs support and the exterior terrain joins.
 The 1 m terrain check for km 24.929–25.078 passed with zero cut. The
 30 m terrain needed a 2.180 m cut at the same checkpoint. The legacy
 road grade at km 25 sits 5.004 m above the paired visible-surface raster.
-Verify the source grade before determining a support design. Check
+LidarBC tile 158369 gives a centreline median of 26.740 m CGVD2013 there,
+5.115 m below the old grade. Refit the approach and resolve the separate
+lateral height bands from km 25.036 into the tunnel approach. Check
 autosave, manual reload and checkpoint restore in Chromium, then verify
 the whole drive to km 25 in a single development build. Between the
 current cap and that checkpoint are 11 mapped bridge groups. Use
 `--recover-cuts` for the exposed road between them.
+
+Before testing the full Hope drive, verify installation in bounded
+coordinates beyond km 123.915. The current pilot installer validates the
+mesh in the Horseshoe Bay frame against a 100 km coordinate limit. The
+source alignment reaches about 132.905 km east of that origin.
+[Exact opening and checkpoint source pins](../evidence/recovery-20261207/hope-opening-lidar-extension.json).
 
 ### Next two checks
 

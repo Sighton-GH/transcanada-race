@@ -38,6 +38,7 @@ terrain check passed the span across the first km 25 checkpoint with
 zero cut, and the paired surface raster shows the old grade 5.004 m
 above the visible surface at the checkpoint. The default build covers
 7.914 km.
+[Fitted opening, isolated bridge and checkpoint source evidence](../evidence/recovery-20261207/hope-opening-lidar-extension.json).
 
 The optional Hope cut recovery rebuilt 44 separate fragments totaling
 11.028 km at the original 1.5 m cut limit. Estimated roadbeds generated
