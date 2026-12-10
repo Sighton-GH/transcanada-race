@@ -14,7 +14,7 @@ from compile_calgary_bridge_fixture import SURFACE_RISE_M, transform
 from compile_calgary_road_window import FLAGS
 from compile_cypress_second_bridge import SEAM, START
 from compile_cypress_terrain_join import SEAM_M as FIRST_SEAM, SEAM_TOLERANCE_M, route_input, terrain_boundary
-from compile_world import NATIONAL, atomic_write, checked_tile, write_pilot_artifacts
+from compile_world import NATIONAL, atomic_write, checked_tile, matches_pilot_source, write_pilot_artifacts
 from fit_approach_ground import reconcile_ground, regular_triangles
 from package_refined_overlays import encode, require, sha
 from sample_copc_road_window import require_offline
@@ -147,7 +147,7 @@ def build_transition(west, w, east, e, uv_origin, *, fixed_vertex_roundoff_m=0.,
     return meshes, report
 
 
-def checked_input(folder, digest, kind, world_rel, start, end, source, *, tile_counts=(2,)):
+def checked_input(folder, digest, kind, world_rel, start, end, national, *, tile_counts=(2,)):
     report = read_checked(folder, "manifest.json", digest)
     world = folder / world_rel
     pilot_dir = world / "stream-pilot"
@@ -159,7 +159,7 @@ def checked_input(folder, digest, kind, world_rel, start, end, source, *, tile_c
             and pilot["publicRuntimeManifest"] is pilot["productionReady"] is pilot["fullRouteComplete"] is False
             and pilot.get("nationalChainageOffsetMetres", 0) == start
             and pilot["canonicalLengthMetres"] == report["canonicalIntervalMetres"][1] - start
-            and pilot["pilotOttawaSourceTileSha256"] == source["contentSha256"]
+            and matches_pilot_source(pilot, national, start, report["canonicalIntervalMetres"][1])
             and len(pilot["tiles"]) in tile_counts, "Wrong development pilot input")
     manifest, route = route_input(world, pilot)
     tiles = [pilot_tile(pilot_dir, pilot, desc) for desc in pilot["tiles"]]
@@ -191,9 +191,9 @@ def compile_handoff(opening, opening_sha, bridge, bridge_sha, output):
     national = json.loads(NATIONAL.read_bytes())
     source = national["tiles"][0]
     old_dir, old_world, old_route, old_pilot, (first, (west, w)), _ = checked_input(
-        opening, opening_sha, "offline-cypress-native-opening", "fixture-opening/world", 0, SEAM, source)
+        opening, opening_sha, "offline-cypress-native-opening", "fixture-opening/world", 0, SEAM, national)
     _, east_world, east_route, east_pilot, (_, (east, e)), east_report = checked_input(
-        bridge, bridge_sha, "offline-cypress-second-bridge-east-cap-fixture", "fixture-second-bridge-east-cap/world", START, None, source)
+        bridge, bridge_sha, "offline-cypress-second-bridge-east-cap-fixture", "fixture-second-bridge-east-cap/world", START, None, national)
     end = START + east_world["totalLength"]
     require(old_pilot["candidateContentSha256"] == east_pilot["candidateContentSha256"] == national["candidateContentSha256"]
             and (west["startChainage"], west["endChainage"], east["startChainage"] + START) == (FIRST_SEAM, SEAM, SEAM)

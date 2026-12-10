@@ -140,5 +140,37 @@
     "recompiledMeasuredOpeningByteIdentical": true,
     "releaseGateExitCode": 1,
     "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-next-main.067EAo83"
+  },
+  "hopeNationalSourceJoin": {
+    "intervalMetres": [
+      24964,
+      25044
+    ],
+    "canonicalBoundaryMetres": 25000,
+    "sourceManifests": [
+      {
+        "id": "canada-0000",
+        "startChainage": 0.0,
+        "endChainage": 25000.0,
+        "sha256": "6b5a11c49f02a2a95d5ed4bbe631ede18c0767a574e921e29a6eb6ec29b7ceb8",
+        "contentSha256": "8af976e0f665225e6c45adb990e5e055316539dfcfa465fac50989b4da1602ac"
+      },
+      {
+        "id": "canada-0001",
+        "startChainage": 25000.0,
+        "endChainage": 50000.0,
+        "sha256": "7c340ae9514934d0cbe7eb0395bc94a2d22ef05977d3e760154e56c6e307c042",
+        "contentSha256": "24c8eb758df3bfa24153e4363dd04d3d00ac67af13bce4ea594701b8997653b3"
+      }
+    ],
+    "sourceSamplesAtSharedStation": 1,
+    "matchedLegacyBridgeAndCurrentSourceSpanFormats": true,
+    "rejectsWrongSourceCountOrderHashOrAmbiguousBinding": true,
+    "sampleBuilderRejectsUnboundHorizontalShift": true,
+    "retainedAndMeasuredOpeningByteIdentical": true,
+    "retainedManifestSha256": "bb2da4ba4e80cbe40cf99981ea5ef8b99f19ee0ad1b80b1e09a9cd3a661c846e",
+    "measuredManifestSha256": "61b77ebcc01faa0c83539900cc2c160502706ac1b121f00bd972204f548aa8ef",
+    "correspondingMeasuredLaneBindingOpen": true,
+    "geodataLogSha256": "43a5c57c1c2d532a82b1bb2317e1cdd7a07b1335fe2c56636c263e6078cee3b0"
   }
 }

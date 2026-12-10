@@ -17,7 +17,7 @@ from compile_calgary_grade import SPACING_M
 from compile_calgary_road_window import FLAGS, profile_rows, road_support
 from compile_cypress_preview import point_at
 from compile_terrain import CELL
-from compile_world import NATIONAL, atomic_write, checked_tile, interpolation, mix, pilot_sections, write_pilot_artifacts
+from compile_world import NATIONAL, atomic_write, interpolation, mix, pilot_sections, pilot_source_span, pilot_source_span_entries, write_pilot_artifacts
 from fit_approach_ground import GROUND_MARGIN_M, MAX_CUT_M, regular_triangles
 from lidar_approach_profile import fit_exposed_approach_profile
 from lidar_bridge_profile import STRUCTURE_CONTACT_SCAN, read_bridge_window
@@ -57,23 +57,6 @@ def read_candidate_tile(folder, ref, bounds, route_hash, origin, count):
         result[kind] = (vertices, indices)
     require(len(result) == 3, "Missing joined candidate surface")
     return result
-
-
-def pilot_source_span(national, start, end):
-    refs = [ref for ref in national["tiles"] if ref["startChainage"] < end and start < ref["endChainage"]]
-    require(refs and refs[0]["startChainage"] <= start and end <= refs[-1]["endChainage"],
-            "The source tiles do not cover the pilot interval")
-    samples, sections = [], []
-    previous_end = refs[0]["startChainage"]
-    for ref in refs:
-        require(previous_end == ref["startChainage"], "The pilot source tiles are not contiguous")
-        tile = checked_tile(ref)
-        if samples:
-            require(samples[-1] == tile["samples"][0], "The pilot source tiles disagree at their boundary")
-        samples.extend(tile["samples"][1:] if samples else tile["samples"])
-        sections.extend(tile["sourceSections"])
-        previous_end = ref["endChainage"]
-    return refs, {"samples": samples, "sourceSections": sections}
 
 
 def read_span_bootstrap(build, candidate, report, origin):
@@ -171,9 +154,7 @@ def package_pilot(build, candidate, candidate_hash, before, after, output, *, th
             and grade["candidateContentSha256"] == release["candidateContentSha256"] == national["candidateContentSha256"] == route_hash
             and end <= release["highwayEndChainageMetres"], "Source manifests do not bind this highway candidate")
     source_refs, source = pilot_source_span(national, start, end)
-    source_span = ([dict(id=ref["id"], startChainageMetres=ref["startChainage"],
-                         endChainageMetres=ref["endChainage"], contentSha256=ref["contentSha256"])
-                    for ref in source_refs] if len(source_refs) > 1 else None)
+    source_span = pilot_source_span_entries(source_refs)
     fits = [window.get("lidarApproachGrade") for window, *_ in loaded]
     if lidar is None:
         require(all(fit is None for fit in fits), "Supply pinned LiDAR returns for the fitted road windows")

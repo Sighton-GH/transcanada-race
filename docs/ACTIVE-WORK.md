@@ -77,7 +77,11 @@ The handoff loader now accepts more than six descriptors under the
 64 KiB manifest limit. The seven-tile test advances through each seam
 with at most two installed and checks that a missing last tile preserves
 installed collision. The first package after km 25 also needs to bind
-the existing national source tiles on both sides of that source boundary.
+the national source tiles on both sides of that source boundary. The
+Hope join now verifies both source hashes and deduplicates the shared
+station. The measured lane correction still needs a source binding and
+a checked transition at the merge and tunnel before it can join the
+continuous route. Preserve the canonical km 25 crossing.
 
 ### Next two checks
 

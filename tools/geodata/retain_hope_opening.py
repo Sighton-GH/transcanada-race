@@ -15,7 +15,7 @@ from compile_cypress_opening_handoff import checked_input, clip_terrain, publish
 from compile_cypress_preview import point_at
 from compile_cypress_terrain_join import SEAM_TOLERANCE_M, geo
 from compile_hope_extension import FIXTURE_WORLD, KIND, MAX_TILES, PREFIX_KIND, route_seams
-from compile_world import NATIONAL, atomic_write, checked_tile, write_pilot_artifacts
+from compile_world import NATIONAL, atomic_write, pilot_source_span, pilot_source_span_entries, write_pilot_artifacts
 from fit_approach_ground import height_weights, regular_triangles
 from package_refined_overlays import encode, finite, require, sha
 from sample_copc_road_window import require_offline
@@ -106,13 +106,13 @@ def retain_prefix(opening, opening_sha, cap, output):
     require(output.parent.is_dir() and not output.exists() and not output.is_relative_to(opening),
             "Choose a fresh offline output")
     national = json.loads(NATIONAL.read_bytes())
-    source = national["tiles"][0]
     folder, manifest, route, pilot, tiles, report = checked_input(opening, opening_sha, KIND, FIXTURE_WORLD,
-                                                                  0, None, source, tile_counts=range(3, MAX_TILES + 1))
+                                                                  0, None, national, tile_counts=range(3, MAX_TILES + 1))
     require(report["canonicalRouteSha256"] == pilot["candidateContentSha256"] == national["candidateContentSha256"],
             "The opening does not match the checked canonical route")
     seams = route_seams(tiles, 0, manifest["totalLength"])
     tail, edges = trim_terminal(*tiles[-1], route, cap)
+    source_refs, source = pilot_source_span(national, 0, cap)
     meshes = [dict(origin=tile["pilotMeshOrigin"], surfaces=tile["pilotSurfaces"]) for tile, _ in tiles[:-1]]
     meshes.append(tail)
     identity = sha(encode([opening_sha, cap]))
@@ -131,10 +131,10 @@ def retain_prefix(opening, opening_sha, cap, output):
         world_manifest, route_file, terrain_file = publish_world(world, retained, terrain, manifest, cap,
                                                                 manifest["attribution"], limits)
         raised = dict(retained, points=[dict(p, height=p["height"] + SURFACE_RISE_M) for p in retained["points"]])
-        write_pilot_artifacts(national, source, checked_tile(source), world / "stream-pilot", None, sha(Path(__file__).read_bytes()),
+        write_pilot_artifacts(national, source_refs[0], source, world / "stream-pilot", None, sha(Path(__file__).read_bytes()),
                               world_manifest, raised, route_file, terrain_file, identity, seam_m=seams[0],
                               additional_seams=seams[1:], ellipsoidal_road=True, mesh_arrays=meshes, estimates=limits,
-                              height_datum="WGS84 ellipsoidal; isolated retained Hope opening")
+                              height_datum="WGS84 ellipsoidal; isolated retained Hope opening", source_span=pilot_source_span_entries(source_refs))
         result = {**FLAGS, "kind": PREFIX_KIND, "openingManifestSha256": opening_sha,
                   "canonicalRouteSha256": national["candidateContentSha256"], "canonicalIntervalMetres": [0, cap],
                   "seamsMetres": seams, "canonicalCapPoint": cap_point, "joinEdges": edges,

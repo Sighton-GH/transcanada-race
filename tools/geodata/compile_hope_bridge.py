@@ -21,10 +21,9 @@ from compile_cypress_preview import point_at
 from compile_cypress_second_bridge import (ABUTMENT_BLEND_M, CORRIDOR_HALF_WIDTH_M, DECK_RISE_M, SEAM,
                                          add_approach_fill, bridge_strips, smooth)
 from compile_cypress_terrain_join import geo, split_geometry, terrain_boundary, terrain_vertices_under
-from compile_world import NATIONAL, atomic_write, write_pilot_artifacts
+from compile_world import NATIONAL, atomic_write, pilot_source_span, write_pilot_artifacts
 from fit_approach_ground import reconcile_ground, regular_triangles
 from lidar_bridge_profile import MAX_DECK_DIFFERENCE_M, read_bridge_window, require_bound_hrdem_deck
-from package_calgary_exposed_pilot import pilot_source_span
 from package_refined_overlays import encode, require, sha
 from sample_copc_road_window import require_offline
 from vertical import GEOID_SHA256

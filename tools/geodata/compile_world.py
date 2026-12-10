@@ -50,6 +50,47 @@ def checked_tile(desc):
     return data
 
 
+def pilot_source_refs(national, start, end):
+    refs = [ref for ref in national["tiles"] if ref["startChainage"] < end and start < ref["endChainage"]]
+    require(refs and refs[0]["startChainage"] <= start < end <= refs[-1]["endChainage"],
+            "The source tiles do not cover the pilot interval")
+    require(all(west["endChainage"] == east["startChainage"] for west, east in zip(refs, refs[1:])),
+            "The pilot source tiles are not contiguous")
+    return refs
+
+
+def pilot_source_span(national, start, end):
+    refs = pilot_source_refs(national, start, end)
+    samples, sections = [], []
+    for ref in refs:
+        tile = checked_tile(ref)
+        if samples:
+            require(samples[-1] == tile["samples"][0], "The pilot source tiles disagree at their boundary")
+        samples.extend(tile["samples"][1:] if samples else tile["samples"])
+        sections.extend(tile["sourceSections"])
+    return refs, {"samples": samples, "sourceSections": sections}
+
+
+def pilot_source_span_entries(refs):
+    if len(refs) == 1:
+        return None
+    return [dict(id=ref["id"], startChainageMetres=ref["startChainage"], endChainageMetres=ref["endChainage"],
+                 contentSha256=ref["contentSha256"]) for ref in refs]
+
+
+def matches_pilot_source(pilot, national, start, end):
+    refs = pilot_source_refs(national, start, end)
+    if pilot.get("candidateContentSha256") != national["candidateContentSha256"]:
+        return False
+    expected = pilot_source_span_entries(refs)
+    if expected is None:
+        return "pilotOttawaSourceTiles" not in pilot and pilot.get("pilotOttawaSourceTileSha256") == refs[0]["contentSha256"]
+    # Older Hope bridge manifests use the descriptor's field names.
+    bridge_entries = [{key: ref[key] for key in ("id", "startChainage", "endChainage", "contentSha256")} for ref in refs]
+    return ("pilotOttawaSourceTileSha256" not in pilot
+            and pilot.get("pilotOttawaSourceTiles") in (expected, bridge_entries))
+
+
 def atomic_write(path, raw):
     if path.is_file() and path.read_bytes() == raw:
         return

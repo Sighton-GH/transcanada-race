@@ -1,8 +1,11 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from compile_world import MAXIMUM_PILOT_MANIFEST_BYTES, build_worklist, cached, junction_evidence, pilot_samples, seam_status, source_window, tile_crossings, write_pilot_artifacts
+from compile_world import (MAXIMUM_PILOT_MANIFEST_BYTES, NATIONAL, build_worklist, cached, junction_evidence,
+                           matches_pilot_source, pilot_samples, pilot_source_span, pilot_source_span_entries, seam_status,
+                           source_window, tile_crossings, write_pilot_artifacts)
 from road_inventory_evidence import inventory_for_tile
 from structure_crossings import collect_structures, crossing_blockers
 
@@ -155,6 +158,44 @@ class WorldCompilerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "manifest exceeds its byte bound"):
                 write(root / "oversize", dict(world, knownLimitations=["x" * MAXIMUM_PILOT_MANIFEST_BYTES]))
             self.assertFalse((root / "oversize/manifest.json").exists())
+
+    def test_hope_crosses_the_exact_national_source_boundary(self):
+        national = json.loads(NATIONAL.read_bytes())
+        start, seam, end = 24964, 25000, 25044
+        refs, merged = pilot_source_span(national, start, end)
+        self.assertEqual([ref["id"] for ref in refs], ["canada-0000", "canada-0001"])
+        self.assertEqual(refs[0]["endChainage"], seam)
+        self.assertEqual(refs[1]["startChainage"], seam)
+        self.assertEqual(sum(sample[2] == seam for sample in merged["samples"]), 1)
+        first, last = [section for section in merged["sourceSections"]
+                       if section["startChainage"] <= seam <= section["endChainage"]]
+        self.assertEqual(first["endChainage"], last["startChainage"])
+        near = [sample for sample in merged["samples"] if start <= sample[2] <= end]
+        points = [dict(lon=lon, lat=lat, chainage=s - near[0][2], height=height)
+                  for lon, lat, s, _, height, _ in near]
+        seam_local = seam - near[0][2]
+        packed_samples = pilot_samples({"points": points}, merged, seam_local, near[0][2], ellipsoidal_road=True)
+        self.assertEqual([sample[2] for sample in packed_samples], [point["chainage"] for point in points])
+        self.assertIn(seam_local, [sample[2] for sample in packed_samples])
+        shifted = [dict(point, lon=point["lon"] + 0.0001) for point in points]
+        with self.assertRaisesRegex(ValueError, "differs from Ottawa-v2"):
+            pilot_samples({"points": shifted}, merged, seam_local, near[0][2], ellipsoidal_road=True)
+
+        binding = {"candidateContentSha256": national["candidateContentSha256"]}
+        span = pilot_source_span_entries(refs)
+        modern = dict(binding, pilotOttawaSourceTiles=span)
+        legacy = dict(binding, pilotOttawaSourceTiles=[
+            {key: ref[key] for key in ("id", "startChainage", "endChainage", "contentSha256")} for ref in refs])
+        single = dict(binding, pilotOttawaSourceTileSha256=refs[0]["contentSha256"])
+        self.assertTrue(matches_pilot_source(modern, national, start, end))
+        self.assertTrue(matches_pilot_source(legacy, national, start, end))
+        self.assertTrue(matches_pilot_source(single, national, start, seam))
+        self.assertFalse(matches_pilot_source(single, national, start, end))
+        self.assertFalse(matches_pilot_source(dict(modern, pilotOttawaSourceTiles=span[::-1]), national, start, end))
+        self.assertFalse(matches_pilot_source(dict(modern, pilotOttawaSourceTiles=[span[0], dict(span[1], contentSha256="0" * 64)]),
+                                               national, start, end))
+        self.assertFalse(matches_pilot_source(dict(modern, pilotOttawaSourceTileSha256=refs[0]["contentSha256"]),
+                                               national, start, end))
 
     def test_positional_junctions_cannot_bind_to_a_reordered_town(self):
         source = {"id": "test-town", "sourceBoundaryId": 4, "sourceSha256": "source-a"}

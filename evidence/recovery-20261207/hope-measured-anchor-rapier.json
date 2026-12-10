@@ -755,6 +755,33 @@
       "presentationGapMs": 252.80000007152557,
       "groundedWheels": 4,
       "firstIncompleteAction": "Checkpoint crossing"
+    },
+    "committedVerifier": {
+      "sourceSha": "35e53ab5c23f12edc7bc55aca45e8d165ee0e749",
+      "buildHash": "707909b574208c485764d58e0a5731e2dff28167f2af026a941002434d258324",
+      "sourceClean": true,
+      "buildManifestSha256": "28c1883fd02ba470628e1f0037ead0a20a1808a9acd019a117bfae074a4fee1e",
+      "runs": [
+        {
+          "reportSha256": "60182ec0e4b10460ddff54d6e782c1a90b5c8b47894b9290c87b7e5cfef8335f",
+          "presentationGapMs": 250.89999997615814,
+          "simulationSeconds": 1.6249999999999967,
+          "lastCanonicalStationMetres": 24980.837128092517
+        },
+        {
+          "reportSha256": "9cf5b85e944e0125df303c64d126d774477a4f2d1fe1e7a64d8febe0482a0ee9",
+          "presentationGapMs": 302.3000000715256,
+          "simulationSeconds": 0.6083333333333336,
+          "lastCanonicalStationMetres": 24978.022882651745
+        }
+      ],
+      "bothRunsPausedBeforeCrossing": true,
+      "groundedWheels": 4,
+      "viewport": [
+        800,
+        500
+      ],
+      "command": "bash tools/geodata/verify_cypress_preview.sh \"$MEASURED_HOPE_CHECKPOINT\" --hope-checkpoint"
     }
   },
   "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment.qQToQjek"

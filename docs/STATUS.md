@@ -57,6 +57,9 @@ Tile-local coordinates let the renderer and physics installer preserve
 sub-centimetre geometry beyond the former 100 km limit. The synthetic
 far seam and five existing source-backed handoff cases passed. The
 handoff loader also tested seven descriptors with at most two installed.
+The Hope join compiler now supports source packages spanning national
+tile boundaries. It verified the shared canonical km 25 station and
+preserved the existing measured opening byte for byte.
 [Tile anchor and rebase checks](../evidence/recovery-20261207/hope-tile-local-coordinates.json).
 
 The optional Hope cut recovery rebuilt 44 separate fragments totaling

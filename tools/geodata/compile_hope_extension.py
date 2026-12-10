@@ -14,7 +14,7 @@ from compile_calgary_road_window import FLAGS
 from compile_cypress_opening_handoff import TRANSITION_HALF_M, build_transition, checked_input, in_frame, publish_world
 from compile_cypress_preview import point_at
 from compile_cypress_terrain_join import SEAM_TOLERANCE_M, geo, terrain_boundary
-from compile_world import NATIONAL, atomic_write, checked_tile, write_pilot_artifacts
+from compile_world import NATIONAL, atomic_write, pilot_source_span, pilot_source_span_entries, write_pilot_artifacts
 from fit_approach_ground import MAX_FRAME_ROUNDOFF_M
 from package_refined_overlays import encode, require, sha
 from sample_copc_road_window import require_offline
@@ -93,13 +93,12 @@ def compile_extension(opening, opening_sha, adjoining, adjoining_sha, output, *,
     require(output.parent.is_dir() and not output.exists()
             and not any(output.is_relative_to(path) for path in (opening, adjoining)), "Choose a fresh offline output")
     national = json.loads(NATIONAL.read_bytes())
-    source = national["tiles"][0]
     opening_kind = read_checked(opening, "manifest.json", opening_sha)["kind"]
     opening_folders = {"offline-cypress-opening-handoff": "fixture-opening-handoff/world",
                        KIND: FIXTURE_WORLD, PREFIX_KIND: FIXTURE_WORLD}
     require(opening_kind in opening_folders, "Expected the Cypress handoff or a checked Hope extension")
     old_dir, old_world, old_route, old_pilot, old_tiles, _ = checked_input(
-        opening, opening_sha, opening_kind, opening_folders[opening_kind], 0, None, source,
+        opening, opening_sha, opening_kind, opening_folders[opening_kind], 0, None, national,
         tile_counts=range(3, MAX_TILES))
     seam = old_world["totalLength"]
     adjoining_kind = read_checked(adjoining, "manifest.json", adjoining_sha)["kind"]
@@ -108,12 +107,13 @@ def compile_extension(opening, opening_sha, adjoining, adjoining_sha, output, *,
     require(adjoining_kind in adjoining_folders, "Expected a checked exposed-road or Hope bridge pilot")
     available = MAX_TILES - len(old_tiles)
     _, east_world, east_route, east_pilot, east_tiles, east_report = checked_input(
-        adjoining, adjoining_sha, adjoining_kind, adjoining_folders[adjoining_kind], seam, None, source,
+        adjoining, adjoining_sha, adjoining_kind, adjoining_folders[adjoining_kind], seam, None, national,
         tile_counts=(2,) if coalesce_adjoining else range(2, available + 1))
     require(old_pilot["candidateContentSha256"] == east_pilot["candidateContentSha256"]
             == east_report["canonicalRouteSha256"] == national["candidateContentSha256"],
             "The Hope packages disagree on the canonical alignment")
     end = east_report["canonicalIntervalMetres"][1]
+    source_refs, source = pilot_source_span(national, 0, end)
     native_seams = route_seams(east_tiles, seam, end)
     joined_window = {}
     if coalesce_adjoining:
@@ -145,9 +145,9 @@ def compile_extension(opening, opening_sha, adjoining, adjoining_sha, output, *,
         (world / "stream-pilot").mkdir(parents=True)
         manifest, route_file, terrain_file = publish_world(world, route, terrain, old_world, end, attribution, limits)
         raised = dict(route, points=[dict(p, height=p["height"] + SURFACE_RISE_M) for p in route["points"]])
-        write_pilot_artifacts(national, source, checked_tile(source), world / "stream-pilot", None, sha(Path(__file__).read_bytes()),
+        write_pilot_artifacts(national, source_refs[0], source, world / "stream-pilot", None, sha(Path(__file__).read_bytes()),
                               manifest, raised, route_file, terrain_file, identity, seam_m=seams[0], additional_seams=seams[1:],
-                              ellipsoidal_road=True, mesh_arrays=meshes, estimates=limits,
+                              ellipsoidal_road=True, mesh_arrays=meshes, estimates=limits, source_span=pilot_source_span_entries(source_refs),
                               height_datum="WGS84 ellipsoidal; isolated Hope route reconstruction")
         report = {**FLAGS, **joined_window, "kind": KIND, "openingManifestSha256": opening_sha, "adjoiningManifestSha256": adjoining_sha,
                   "canonicalRouteSha256": national["candidateContentSha256"], "canonicalIntervalMetres": [0, end],

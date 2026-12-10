@@ -17,7 +17,7 @@ from compile_cypress_opening_handoff import build_transition, checked_input, pub
 from compile_cypress_preview import point_at
 from compile_cypress_terrain_join import SEAM_TOLERANCE_M, geo, terrain_boundary
 from compile_hope_extension import FIXTURE_WORLD, KIND, MAX_TILES, PREFIX_KIND, route_seams
-from compile_world import NATIONAL, atomic_write, checked_tile, write_pilot_artifacts
+from compile_world import NATIONAL, atomic_write, pilot_source_span, pilot_source_span_entries, write_pilot_artifacts
 from fit_approach_ground import MAX_CUT_M, MAX_FRAME_ROUNDOFF_M, reconcile_ground, regular_triangles
 from package_refined_overlays import encode, finite, require, sha
 from sample_copc_road_window import require_offline
@@ -115,9 +115,8 @@ def package_measured(prefix, prefix_sha, measured, measured_sha, output):
     require(output.parent.is_dir() and not output.exists()
             and not any(output.is_relative_to(p) for p in (prefix, measured)), "Choose a fresh offline output")
     national = json.loads(NATIONAL.read_bytes())
-    source = national["tiles"][0]
     directory, world, route, pilot, tiles, west = checked_input(prefix, prefix_sha, PREFIX_KIND, FIXTURE_WORLD,
-                                                               0, None, source, tile_counts=range(3, MAX_TILES))
+                                                               0, None, national, tile_counts=range(3, MAX_TILES))
     route_sha, seam = west["canonicalRouteSha256"], world["totalLength"]
     require(route_sha == pilot["candidateContentSha256"] == national["candidateContentSha256"],
             "The retained opening must use the checked canonical alignment")
@@ -130,6 +129,7 @@ def package_measured(prefix, prefix_sha, measured, measured_sha, output):
     bound = east["geometryClearance"]["maximumCutMetres"] + taper["maximumCutMetres"] + audit["clearance"]["maximumCutMetres"]
     require(bound <= MAX_CUT_M, "Measured taper and seam would exceed the cumulative cut bound")
     end = east["canonicalIntervalMetres"][1]
+    source_refs, source = pilot_source_span(national, 0, end)
     seams = [*route_seams(tiles, 0, seam), seam]
     identity = sha(encode([prefix_sha, measured_sha]))
     retained = dict(route, id=f"horseshoe-hope-measured-{identity[:16]}", title="Horseshoe Bay to the measured Hope embankment (development)",
@@ -147,10 +147,11 @@ def package_measured(prefix, prefix_sha, measured, measured_sha, output):
         (folder / "stream-pilot").mkdir(parents=True)
         manifest, route_file, terrain_file = publish_world(folder, retained, terrain, world, end, attribution, limits)
         raised = dict(retained, points=[dict(p, height=p["height"] + SURFACE_RISE_M) for p in retained["points"]])
-        write_pilot_artifacts(national, source, checked_tile(source), folder / "stream-pilot", None, sha(Path(__file__).read_bytes()),
+        write_pilot_artifacts(national, source_refs[0], source, folder / "stream-pilot", None, sha(Path(__file__).read_bytes()),
                               manifest, raised, route_file, terrain_file, east["observedProfileManifestSha256"],
                               seam_m=seams[0], additional_seams=seams[1:], ellipsoidal_road=True, mesh_arrays=meshes,
-                              estimates=limits, height_datum="WGS84 ellipsoidal; isolated measured Hope extension")
+                              estimates=limits, height_datum="WGS84 ellipsoidal; isolated measured Hope extension",
+                              source_span=pilot_source_span_entries(source_refs))
         report = {**FLAGS, "kind": KIND, "openingManifestSha256": prefix_sha, "measuredManifestSha256": measured_sha,
                   "canonicalRouteSha256": route_sha, "canonicalIntervalMetres": [0, end], "seamsMetres": seams,
                   "taperMetres": TAPER_METRES, "taperClearance": taper, "terrainTransition": audit,
