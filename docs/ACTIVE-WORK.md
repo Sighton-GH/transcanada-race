@@ -33,9 +33,10 @@ from the measured returns, hold the existing pavement width and rerun
 the full-width gap and clearance checks. The join compiler withholds
 the full candidate while the gaps remain. Start at the earliest open
 verge and pavement near km 11.570 and 11.574. A 32 m local trial
-reduced the worst pavement gap from 3.63 m to 1.12 m. Use the overlapping
-older survey to check the pavement edge and bank before extending the
-continuous measured join. A separate 56 m local terrain trial
+reduced the worst pavement gap from 3.63 m to 1.12 m. The overlapping
+federal point cloud corroborates the upper edge from km 11.586 onward
+using relative heights. Verify the earlier crest and lower bank before
+extending the measured join. A separate 56 m local terrain trial
 reduced the pavement gap area over 0.5 m from 14.48 m² to 6.78 m². Fit the
 upper breakline at km 11.910–11.914 and measure the upper edge and lower
 bank at km 11.920–11.922 before extending the verge correction.
@@ -54,8 +55,10 @@ lateral height bands from km 25.036 into the tunnel approach. The
 orthophoto places the two painted through lanes to the right of the old
 axis through the checkpoint. The isolated measured through lanes now
 drive in both directions in Rapier and preserve the km 25 station.
-Check autosave, manual reload and checkpoint restore in Chromium.
-Then verify the whole drive to km 25 in a single development build,
+A compact Chromium run crossed, autosaved, reloaded the manual save and
+restored the checkpoint. The clean exact-build repeat paused before the
+crossing. Use the pinned browser fixture for the next repeat. Verify the
+whole drive to km 25 in a single development build,
 including the missing merge lane and tunnel approach. Between the
 current cap and that checkpoint are 11 mapped bridge groups. Use
 `--recover-cuts` for the exposed road between them.

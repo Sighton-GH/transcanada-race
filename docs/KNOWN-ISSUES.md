@@ -932,6 +932,8 @@ grade is 31.855 m there. Verify the roadway with pinned LiDAR, replace
 the unsupported grade and check the full-width terrain and both joins
 before counting the checkpoint as covered. The pinned orthophoto and
 LiDAR support a corrected two-lane alignment through km 25. Its isolated
-fixture drives both directions in Rapier. Verify browser save behavior
-and connect the missing approaches before counting continuous coverage.
+fixture drives both directions in Rapier. A compact Chromium run passed
+the crossing, autosave, manual reload and checkpoint restore. The clean
+repeat paused before the crossing after a 252.8 ms presentation gap.
+Connect the missing approaches and verify the continuous browser drive.
 [Measured checkpoint fixture](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).

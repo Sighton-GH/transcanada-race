@@ -569,7 +569,31 @@
         4.4699,
         4.1749
       ],
-      "stillOpen": true
+      "stillOpen": true,
+      "federalRelativeTransects": {
+        "officialCopcId": "nrcan-copc:64050",
+        "survey": "Lower_Mainland_2016",
+        "windowMetres": [
+          11562,
+          11604
+        ],
+        "retainedPoints": 9432,
+        "rangeRequestBytes": 3889037,
+        "windowManifestSha256": "7efee9afd9a8415815f9f84cf74fe37156e72de42b3799f66fe4049255c60f71",
+        "relativeCrossSectionsSha256": "9255429ae8f1b5dfcbbb1138f3671993fffb62dbd8bb3791ba62d815dc209a4a",
+        "horizontalCrs": "EPSG:3157",
+        "verticalDatumCertified": false,
+        "corroboratedUpperPavementMetres": [
+          11586,
+          11598
+        ],
+        "corroboratedModeledVergeMetres": [
+          11588,
+          11598
+        ],
+        "earlierUpperCrestAndLowerBankOpen": true,
+        "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/earliest-gap-independent.ZAYKN4nR"
+      }
     }
   },
   "rapierStartup": {
@@ -693,6 +717,44 @@
         "Start a journey",
         "Click Continue after reload and verify restored run identity"
       ]
+    },
+    "compactChromiumPass": {
+      "sourceSha": "07bf528d8c8f1a648df6e4248e64e32ba1dafab5",
+      "buildHash": "0c1bf1eb4c197f467ab7a48bf5bebbb95304fcb2e6815df0e937e420a9dfd102",
+      "buildManifestSha256": "df0ff97596c6d01592265e106319b2f8a4d631da2f06eb64b029f652c5d7bff5",
+      "reportSha256": "b2dc89f9347c9289df43cdb7d1ac22d976738a06c883edab042ee481495b99af",
+      "archivedSourceIncludesPinnedLayoutPatch": true,
+      "viewport": [
+        800,
+        500
+      ],
+      "physicsSteps": 1063,
+      "simulationSeconds": 8.858,
+      "seamSamples": 14,
+      "groundedWheelsAtSeam": 4,
+      "maxInstalledTiles": 2,
+      "originShifts": 1,
+      "stalls": 0,
+      "crossingAutosaveMetres": 25000.040898,
+      "manualSaveMetres": 25019.417166,
+      "reloadDriftMetres": 4.77e-07,
+      "recoveryDriftMetres": 2.83e-07,
+      "restoreRetryCount": 1,
+      "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/checkpoint-25-lane-evidence/compact-checkpoint.MealYVQV"
+    },
+    "compactExactSourceRepeat": {
+      "sourceSha": "4ccb6ff1fa120c895aea58c3041f4e877dd6f6ad",
+      "buildHash": "a58d6c290ec9fab68871981bd5150e2cec3cc148367b248852c6e7a4bf3cb39c",
+      "buildManifestSha256": "9f91a57d4835c7ec4e7a0211aa9267334ffeabae0e3998e67dff37ba9087d36d",
+      "reportSha256": "eb773e4d7a66754dc1af8d1a4c83805e4a61d8d8f5e4b42b49594e3116db5acb",
+      "viewport": [
+        800,
+        500
+      ],
+      "simulationSeconds": 0.783333333333333,
+      "presentationGapMs": 252.80000007152557,
+      "groundedWheels": 4,
+      "firstIncompleteAction": "Checkpoint crossing"
     }
   },
   "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment.qQToQjek"

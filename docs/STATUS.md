@@ -48,7 +48,9 @@ tiles. The wider measured pavement candidate clears the terrain to km
 return layer in twelve LiDAR transects confirms pavement beneath the
 modeled right edge near km 11.917 and places the outside verge on the
 observed grade break. An isolated measured two-lane fixture also drove
-across km 25 in both directions in Rapier.
+across km 25 in both directions in Rapier. A compact Chromium trial
+passed the isolated km 25 autosave, manual reload and checkpoint
+restore. The clean repeat paused before the crossing.
 [Measured opening overlap, solver startup and checkpoint evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 
 Tile-local coordinates let the renderer and physics installer preserve

@@ -2,7 +2,7 @@
 # Build and test an isolated Cypress fixture without editing public/ or dist/.
 set -euo pipefail
 if [[ $# -lt 1 || $# -gt 2 ]]; then
-  printf 'Usage: %s GENERATED_CYPRESS_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--opening-handoff|--second-bridge|--second-bridge-east-cap|--calgary-exposed|--calgary-checkpoint|--calgary-handoff|--calgary-span]\n' "$0" >&2
+  printf 'Usage: %s GENERATED_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--opening-handoff|--second-bridge|--second-bridge-east-cap|--calgary-exposed|--calgary-checkpoint|--calgary-handoff|--calgary-span|--hope-checkpoint]\n' "$0" >&2
   exit 2
 fi
 kind=1
@@ -22,6 +22,7 @@ case ${2:-} in
   --calgary-checkpoint) kind=calgary-checkpoint; folder=fixture-calgary-exposed ;;
   --calgary-handoff) kind=calgary-handoff; folder=fixture-calgary-exposed; mode=handoff ;;
   --calgary-span) kind=calgary-span; folder=fixture-calgary-exposed; mode=handoff ;;
+  --hope-checkpoint) kind=hope-checkpoint; folder=fixture-hope-checkpoint ;;
   '') ;;
   *) printf 'Unknown Cypress fixture: %s\n' "$2" >&2; exit 2 ;;
 esac
@@ -29,6 +30,12 @@ fixture=$(realpath -e -- "$1/$folder/world")
 if [[ ! -f "$fixture/route-manifest.json" || ! -f "$fixture/stream-pilot/manifest.json" ]]; then
   printf 'Cypress output is missing its route or pilot manifest: %s\n' "$fixture" >&2
   exit 2
+fi
+if [[ "$kind" == hope-checkpoint ]]; then
+  sha256sum --check --status <<< "40484611272ea4569b7351ccd7623a17bcd92de8b9d1875838a4154f6b1236cf  $fixture/stream-pilot/manifest.json" || {
+    printf 'Hope checkpoint fixture does not match its measured streaming manifest.\n' >&2
+    exit 2
+  }
 fi
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 mkdir -p artifacts/temp
@@ -58,9 +65,9 @@ if [[ "${TCR_CYPRESS_BUILD_ONLY:-0}" == 1 ]]; then
   printf 'Preview command: TCR_BROWSER_DIST=%q npm run preview\n' "$TCR_BROWSER_DIST"
   exit 0
 fi
-if [[ "$mode" == handoff ]]; then
+if [[ "$mode" == handoff || "$kind" == hope-checkpoint ]]; then
   spec=tests/browser/calgary-live-handoff.spec.ts
-  if [[ "$kind" == calgary-span ]]; then
+  if [[ "$kind" == calgary-span || "$kind" == hope-checkpoint ]]; then
     spec=tests/browser/calgary-checkpoint.spec.ts
   fi
   flock -E 75 -w "${TCR_BROWSER_LOCK_WAIT_S:-120}" /tmp/blastline-browser.lock \

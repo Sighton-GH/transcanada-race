@@ -118,5 +118,27 @@
     "chromiumObservedPasses": 3,
     "chromiumInterruptedBeforeRaceResult": true,
     "chromiumPartialLogSha256": "90b6bf77dba103a80165e5c8f8b747ad64e343b493a03d515fb22d930fa7e7b8"
+  },
+  "integratedVerification": {
+    "cleanSourceSha": "4ccb6ff1fa120c895aea58c3041f4e877dd6f6ad",
+    "buildHash": "80ad4ea34aac4eefce3a208f20b3b5afb34eedc161dd43999f28019db507dded",
+    "buildManifestSha256": "850e6e1cf590ae48168d167b3e85650711757d48444d341fc02602ad87721756",
+    "geodataPassed": 199,
+    "vitestPassed": 697,
+    "vitestSkipped": 34,
+    "verifyLogSha256": "c500af115786f03f3707954620db93b7eb6bf7eb3b33af26c1fb1191767d4bc4",
+    "chromiumReportSha256": "8fd8e3ffa34bf6a8a29e381c32a6203d937ea34df81520a36dde0c1933310613",
+    "chromium": {
+      "startTime": "2026-12-10T16:11:43.702Z",
+      "duration": 108487.31899999999,
+      "expected": 5,
+      "skipped": 15,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "measuredOpeningManifestSha256": "61b77ebcc01faa0c83539900cc2c160502706ac1b121f00bd972204f548aa8ef",
+    "recompiledMeasuredOpeningByteIdentical": true,
+    "releaseGateExitCode": 1,
+    "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-next-main.067EAo83"
   }
 }

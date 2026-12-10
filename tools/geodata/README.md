@@ -1751,6 +1751,16 @@ with `TCR_CHROMIUM_GPU=1` and a different unused port. Run the browsers
 one at a time. This tests a fixed, two-tile excerpt, not live eviction
 or a continuous drive from Horseshoe Bay.
 
+For the isolated measured Hope crossing at km 25, use the two-tile
+package pinned in the [checkpoint evidence](../../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
+The browser runner checks the package identity and exercises the same
+autosave, manual reload and restore assertions at 800×500.
+
+```bash
+TCR_PREVIEW_PORT=4402 bash tools/geodata/verify_cypress_preview.sh \
+  "$MEASURED_HOPE_CHECKPOINT" --hope-checkpoint
+```
+
 #### Turn the batch findings into a repair queue
 
 Use the batch output directory and the checksum reported by the audit.

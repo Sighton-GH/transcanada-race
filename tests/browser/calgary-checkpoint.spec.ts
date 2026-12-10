@@ -11,7 +11,8 @@ import { WorldRoute, type WorldManifest, type RoutePackage } from '../../src/wor
 import { attachStartupOnFailure, driveAlongProductionRoad, ready } from './drive-fixture';
 
 const extended = process.env.TCR_CYPRESS_FIXTURE === 'calgary-span';
-const checkpointM = extended ? 350000 : 75000;
+const hope = process.env.TCR_CYPRESS_FIXTURE === 'hope-checkpoint';
+const checkpointM = extended ? 350000 : hope ? 25000 : 75000;
 const saveDb = extended ? 'transcanada-race-handoff-pilot-saves' : 'transcanada-race-stream-pilot-saves';
 
 async function readCheckpointSave(page: Page, datasetId: string, routeHash: string) {
@@ -30,9 +31,10 @@ async function readCheckpointSave(page: Page, datasetId: string, routeHash: stri
 
 test.afterEach(async ({page}, info) => { await attachStartupOnFailure(page, info); });
 
-test(`G03/G06/G12/G24 Calgary checkpoint autosaves the km ${checkpointM / 1000} crossing and restores it`, async ({page, browser, browserName, baseURL}, info) => {
-  test.skip(browserName !== 'chromium' || (!extended && process.env.TCR_CYPRESS_FIXTURE !== 'calgary-checkpoint'), 'Isolated Calgary checkpoint build.');
+test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : 'Calgary'} checkpoint autosaves the km ${checkpointM / 1000} crossing and restores it`, async ({page, browser, browserName, baseURL}, info) => {
+  test.skip(browserName !== 'chromium' || (!extended && !hope && process.env.TCR_CYPRESS_FIXTURE !== 'calgary-checkpoint'), 'Isolated checkpoint build.');
   test.setTimeout(200_000);
+  if (hope) await page.setViewportSize({width: 800, height: 500});
   const cdp = await browser.newBrowserCDPSession();
   try {
     const {gpu} = await cdp.send('SystemInfo.getInfo');
@@ -55,8 +57,8 @@ test(`G03/G06/G12/G24 Calgary checkpoint autosaves the km ${checkpointM / 1000} 
   const manifest = JSON.parse(readFileSync(join(root, 'world/route-manifest.json'), 'utf8')) as WorldManifest;
   const route = new WorldRoute(JSON.parse(readFileSync(join(root, manifest.route.url), 'utf8')) as RoutePackage);
   const offset = route.data.nationalChainageOffsetMetres!;
-  expect(offset).toBe(extended ? 342307.6923076923 : 73076.92307692308);
-  expect(route.id).toBe(extended ? 'calgary-exposed-pilot-2bf1b64b142a73bf' : 'calgary-exposed-pilot-d17ad710e0b99f7e');
+  expect(offset).toBe(extended ? 342307.6923076923 : hope ? 24964 : 73076.92307692308);
+  expect(route.id).toBe(extended ? 'calgary-exposed-pilot-2bf1b64b142a73bf' : hope ? 'hope-checkpoint-25000-c2fbbe5e0b848037' : 'calgary-exposed-pilot-d17ad710e0b99f7e');
   expect(route.fullRouteComplete).toBe(false);
   const seam = checkpointM - offset, from = seam - (extended ? 58 : 22);
   const tiles = extended ? (JSON.parse(readFileSync(join(root, 'world/stream-pilot/manifest.json'), 'utf8')) as NationalManifest).tiles : [];
@@ -68,7 +70,7 @@ test(`G03/G06/G12/G24 Calgary checkpoint autosaves the km ${checkpointM / 1000} 
   const vehicle = createVehicleState(def, {x: p.x, y: p.y + ROAD_SURFACE_RISE_M + def.cogHeightM, z: p.z});
   vehicle.heading = p.heading;
   const campaign = createCampaign({carId: def.id, mode: 'free-drive', seed: 0xaca2026, canonicalChainageOffsetM: offset});
-  if (extended) campaign.traffic.density = 0;
+  if (extended || hope) campaign.traffic.density = 0;
   Object.assign(campaign, {paused: true, progressM: from, validatedProgressM: from, datasetId: route.id, routeHash});
   expect(campaign.nextCheckpointM).toBe(seam);
   const encoded = await encodeSave({schemaVersion: 1, releaseId: 'development-v0.1', datasetId: route.id, routeHash, campaign, vehicle, globalPosition: route.frame.toGlobal(vehicle.position), settingsRef: 'settings:v1'});
@@ -100,7 +102,7 @@ test(`G03/G06/G12/G24 Calgary checkpoint autosaves the km ${checkpointM / 1000} 
   await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
   if (extended) expect((await diagnostics()).streamingPilot?.ids).toEqual([tiles[3]!.id]);
   const trace: Awaited<ReturnType<typeof driveAlongProductionRoad>> = [];
-  try { await driveAlongProductionRoad(page, {brakeAfterM: seam + 18, driveTimeoutMs: 40_000, trace}); }
+  try { await driveAlongProductionRoad(page, {brakeAfterM: seam + 18, driveTimeoutMs: 40_000, trace, ...(hope ? {limiterKph: 20} : {})}); }
   finally {
     const final = await page.evaluate(() => ({diagnostics: window.__tcr.diagnostics(), vehicle: window.__tcr.driveTelemetry()}));
     await info.attach('checkpoint-drive', {body: JSON.stringify({from, seam, final, trace}), contentType: 'application/json'});
@@ -116,6 +118,7 @@ test(`G03/G06/G12/G24 Calgary checkpoint autosaves the km ${checkpointM / 1000} 
   } else {
     // The counter tracks proactive shifts at the first seam, not resume or periodic rebases.
     expect(drive.streamingPilot?.originShifts).toBe(1);
+    if (hope) expect(drive.streamingPilot?.peakInstalledTiles).toBe(2);
   }
   const nearSeam = trace.filter(t => Math.abs(t.chainageM - seam) <= 4);
   expect(nearSeam.length).toBeGreaterThan(2);
@@ -131,7 +134,7 @@ test(`G03/G06/G12/G24 Calgary checkpoint autosaves the km ${checkpointM / 1000} 
   expect(auto.recovery?.vehicle).toEqual(auto.vehicle);
   expect(auto.vehicle.distanceM).toBeGreaterThan(20);
   expect(Object.values(auto.vehicle.wheels).every(wheel => wheel.grounded)).toBe(true);
-  await page.screenshot({path: info.outputPath('calgary-checkpoint-road.jpg'), type: 'jpeg', quality: 85});
+  await page.screenshot({path: info.outputPath(`${hope ? 'hope' : 'calgary'}-checkpoint-road.jpg`), type: 'jpeg', quality: 85});
   await page.getByRole('button', {name: /Pause/}).click();
   await page.getByRole('button', {name: 'Save drive', exact: true}).click();
   await expect(page.getByRole('status')).toContainText(/saved/i);
