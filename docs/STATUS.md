@@ -31,6 +31,16 @@ crossed the underpass and bridge in one browser drive and recorded two
 lost-traffic retirements without the replay exception. A separate
 traffic queue stopped the drive at km 10.928 before the reload check.
 
+Clean commit `6bf17a2` passed 694 tests, the production build, the
+static budget and the requirements register integrity check. Four
+Chromium smoke cases passed. Firefox passed bootstrap with a virtual
+display after headless WebGL startup failed. WebKit passed bootstrap
+and the paused rendering diagnostic, then paused before driving in
+the departure test. Both isolated hosting emulators served the exact
+static artifact and returned 404 for a missing tile. The release check
+still reports 76 open requirements and 448 open criteria.
+[Build and browser evidence](../evidence/recovery-20261207/codex-handoff-verification.json).
+
 The [Cypress reconstruction](../tools/geodata/README.md#build-and-test-the-cypress-reconstruction-preview)
 extends the offline preview to 8.384 km. The new 470.134 m include an
 estimated lower road beneath the crossing. Both preview packages pass a

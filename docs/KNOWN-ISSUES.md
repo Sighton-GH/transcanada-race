@@ -661,7 +661,12 @@ Expected: Static Pages/Workers configurations must honor bytes/count/integrity, 
 
 Actual: Static-only configuration exists; budget success alone does not establish Pages/Workers request behavior. No external deployment is authorized by this audit.
 
-Required next action: Run both local deployment-path previews and negative asset requests; verify current official limits. If cloud smoke needs authorization, report it pending rather than deployed.
+On clean `6bf17a2`, both isolated local previews served the exact build
+manifest and returned a 404 for a missing tile. The Pages preview initially
+served the older Workers artifact until Wrangler itself ran outside the
+repository. Both emulators used a fallback compatibility date. Live
+verification still depends on an authorized frozen candidate.
+[Verification evidence](../evidence/recovery-20261207/codex-handoff-verification.json).
 
 ## TCR-019: Cockpit mirrors and wipers are not complete
 

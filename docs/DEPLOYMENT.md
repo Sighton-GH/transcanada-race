@@ -32,8 +32,30 @@ npx wrangler deploy
 
 Keep requests served by static assets. Do not add a Worker request path merely for routing; dynamic Worker executions have different quotas. Do not enable Workers Paid, R2 billing, a credit card, or a paid dependency to make a test pass. Unknown requests return the real 404 document.
 
+## Local preview verification
+
+Run Workers with the repository configuration and the exact artifact in its
+configured `dist/` directory. For Pages, use a separate local Wrangler
+installation outside the repository with a Pages config containing
+`pages_build_output_dir: "./dist"` and a copy of the same artifact in
+`dist/`. Run `wrangler dev --local` for Workers and `wrangler pages dev`
+from the isolated Pages directory. Bind both to loopback on distinct ports.
+Compare the served `/build-manifest.json` byte for byte with the artifact
+before judging requests. The pinned Pages emulator served the repository's
+older Workers artifact when Wrangler itself was installed under the
+repository, even with a separate Pages working directory.
+
+Both isolated previews passed the manifest, home page, route manifest and
+missing tile checks. Wrangler 4.54.0 fell back to compatibility date
+2025-12-10 for both local runtimes. These results cover local HTTP behavior.
+[Local verification evidence](../evidence/recovery-20261207/codex-handoff-verification.json).
+
 ## Required live verification
 
 After an authorized deployment, verify HTTPS, MIME types, the content security policy, production boot, actual driving, save/reload, cache validation, all package checksums, unknown-path 404 behavior, request counts and deployment file sizes. Record the deployed URL, exact SHA/build hash and actual browser evidence. Repeat on both hosting paths to the extent the owner authorizes. G18 stays open until the required evidence exists.
 
-Official sources: <https://developers.cloudflare.com/pages/platform/limits/> and <https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/>. Recheck these before deployment because platform limits can change.
+Both free targets document 20,000 files and 25 MiB per individual asset.
+Recheck these limits before deployment.
+[Pages limits](https://developers.cloudflare.com/pages/platform/limits/),
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/#static-assets),
+[Static Assets billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).

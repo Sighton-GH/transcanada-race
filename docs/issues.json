@@ -583,10 +583,11 @@
       "reproduction": "Review wrangler.jsonc, public headers, budget checker and local/authorized host logs.",
       "expected": "Static Pages/Workers configurations must honor bytes/count/integrity, MIME, cache, security headers and missing-asset errors without billed services.",
       "actual": "Static-only configuration exists; budget success alone does not establish Pages/Workers request behavior. No external deployment is authorized by this audit.",
-      "nextAction": "Run both local deployment-path previews and negative asset requests; verify current official limits. If cloud smoke needs authorization, report it pending rather than deployed.",
+      "nextAction": "Preserve the exact-manifest local preview checks. Verify on the supported compatibility date and perform live smoke checks if authorized for a frozen candidate.",
       "rootCauseHypothesis": "Static-only configuration exists; budget success alone does not establish Pages/Workers request behavior. No external deployment is authorized by this audit.",
       "evidence": [
-        "docs/AUDIT-2026-12-07.md"
+        "docs/AUDIT-2026-12-07.md",
+        "evidence/recovery-20261207/codex-handoff-verification.json"
       ],
       "ownerWaiver": null,
       "closureChecks": []

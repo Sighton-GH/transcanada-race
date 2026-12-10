@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G01",
+    "G03",
+    "G06",
+    "G09",
+    "G10",
+    "G12",
+    "G15",
+    "G16",
+    "G18",
+    "G19",
+    "G20",
+    "G22",
+    "G23",
+    "G24",
+    "G31"
+  ],
+  "sourceSha": "6bf17a292be370ac5b0f8d82136b5951b783679c",
+  "worktreeCleanAtBuild": true,
+  "buildHash": "d5711b204c5d6a7560aaef3a59016db53c77b9bd5f466b30b75331fe3de90264",
+  "buildManifestSha256": "9d0320256332f1c926b184af021a1508fc41682b8f3a01eb3338f7a59851dc34",
+  "localArtifacts": "artifacts/temp/recovery/codex-resume.vXazdq4N",
+  "environment": {
+    "node": "24.22.3",
+    "os": "Linux Mint 22.3",
+    "processor": "Intel Core i7-6700",
+    "chromium": "143.0.7499.4 / SwiftShader",
+    "webkit": "26.0",
+    "firefox": "144.0.2"
+  },
+  "verification": {
+    "command": "npm run verify with TCR_CALGARY_SIX_WINDOW and TCR_CALGARY_NATIVE_PILOT set to the rebuilt fixtures",
+    "status": "PASS",
+    "skipped": 22,
+    "logSha256": "0bd82951179a411ca2b43fcde9e66c51d451a4af6fd3b820437d277967d424d7",
+    "passed": 694
+  },
+  "staticBudget": {
+    "status": "PASS",
+    "files": 200,
+    "totalBytes": 35814371
+  },
+  "browserBuildBinding": "Browser smoke tests used the same asset hashes as the clean build, with a manifest identifying the earlier dirty checkout.",
+  "browser": {
+    "chromium": {
+      "status": "PASS",
+      "passed": 4,
+      "skipped": 15,
+      "reportSha256": "17af2ec65e56a4ffb644b1db2c0bcff968f6c9ebfc87a79ebcaf9c3b29187ef3",
+      "visualInspection": "The Minimum chase capture shows a readable HUD, sparse scenery with repeating tree silhouettes and visibly aliased road paint.",
+      "captureSha256": "d2ae7aa05d2b07138d754006daffa9078ddf39702abdf162895c0cf88ca718b2"
+    },
+    "firefoxHeadless": {
+      "status": "FAIL",
+      "reason": "The game displayed WebGL not supported before test readiness.",
+      "reportSha256": "21590c28fc91f87476ed3a189b1b2e0a3151eafa89b7f23dd090918b7f64a186"
+    },
+    "firefoxVirtualDisplay": {
+      "status": "PASS",
+      "scope": "Production bootstrap, car selection, quality controls and source attribution in Xvfb with software GL.",
+      "reportSha256": "8a5e57b19a4728cfe96eb6f6d8b4483735830b46bfe06002e5719cbb362d16f9"
+    },
+    "webkit": {
+      "status": "FAIL",
+      "passed": 2,
+      "failed": 1,
+      "skipped": 1,
+      "reason": "The game paused during departure before the drive, replay, photo and reload assertions. Moving the pinned browser to a path without spaces fixed the earlier launcher failure.",
+      "reportSha256": "f8f07209decdaa8a7df9e42b76687e5e40b2c573fca5254b97c65e941c377959"
+    }
+  },
+  "localHosting": {
+    "wrangler": "4.54.0",
+    "runtimeCompatibilityDateObserved": "2025-12-10 fallback from requested 2026-12-07",
+    "workers": {
+      "status": "PASS",
+      "scope": "Exact build manifest, home and route manifest 200, missing tile 404, expected content types and security headers.",
+      "headersLogSha256": "116443428587dcc31fe02311698952e47648759f54a10fc39fa2f1547b36413c"
+    },
+    "pages": {
+      "status": "PASS",
+      "scope": "Isolated pinned Wrangler installation with Pages-only configuration. Exact build manifest, home and route manifest 200, missing tile 404, expected content types and security headers.",
+      "headersLogSha256": "891d05b765e8f7f727105219d6d023270b735635fb296be83b2c3e7ac93fff28",
+      "initialAttempt": {
+        "status": "FAIL",
+        "reason": "Home and route manifest returned 200 and missing tile returned 404, but the Pages preview returned an earlier build manifest.",
+        "returnedBuildHash": "05b1ebccc5f146f0dd039103a1fc38316c24054da663c1eb75669daab7710b00",
+        "headersLogSha256": "eb1dbe7f29e3c6661acfd9d78ce5a5251648953423c03bc4abcc2bde9992a26b",
+        "interpretation": "The Pages shim served the repository Workers dist when Wrangler itself was installed under the repository. Moving the pinned Wrangler package outside that tree corrected the observed output."
+      }
+    }
+  },
+  "releaseCheck": {
+    "status": "FAIL",
+    "openRequirements": 76,
+    "openCriteria": 448,
+    "logSha256": "7073f9f32ca5541de77483f8dc874be292ce01c6af9fd998434b1a94e7c2e9f1"
+  },
+  "productionReady": false
+}
