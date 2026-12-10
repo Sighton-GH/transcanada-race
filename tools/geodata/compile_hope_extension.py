@@ -23,7 +23,8 @@ from sample_copc_road_window import require_offline
 KIND = "offline-hope-opening-extension"
 PREFIX_KIND = "offline-hope-opening-prefix"
 FIXTURE_WORLD = "fixture-hope-opening/world"
-MAX_TILES = 6  # Matches the bounded development handoff installer.
+# Matches the national descriptor validator. Serialized pilot manifests also have a 64 KiB limit.
+MAX_TILES = 4096
 
 
 def route_seams(tiles, offset, stop):

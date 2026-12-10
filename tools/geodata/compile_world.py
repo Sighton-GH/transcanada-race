@@ -30,6 +30,7 @@ OPENING_REPORT = DATA / "horseshoe-build-report.json"
 OPENING_HEIGHTS = DATA / "horseshoe-hrdem-samples.json"
 OPENING_HEIGHT_EVIDENCE = DATA / "cypress-bowl-lidar-2025.json"
 PILOT_SEAM_M = 32
+MAXIMUM_PILOT_MANIFEST_BYTES = 64 * 1024
 FIELDS = ["longitude", "latitude", "canonicalChainageMetres", "groundCGVD2013Metres",
           "groundWGS84EllipsoidalMetres", "roadSurfaceWGS84EllipsoidalMetres"]
 EARTH_RADIUS_M = 6_371_008.8
@@ -470,7 +471,9 @@ def write_pilot_artifacts(manifest, source_desc, source, folder, cache, compiler
                           attribution=world["attribution"], knownLimitations=world["knownLimitations"])
     if chainage_offset:
         pilot_manifest["nationalChainageOffsetMetres"] = chainage_offset
-    atomic_write(folder / "manifest.json", encode(pilot_manifest))
+    manifest_bytes = encode(pilot_manifest)
+    require(len(manifest_bytes) <= MAXIMUM_PILOT_MANIFEST_BYTES, "Streaming pilot manifest exceeds its byte bound")
+    atomic_write(folder / "manifest.json", manifest_bytes)
     return length, len(descriptors), hit
 
 

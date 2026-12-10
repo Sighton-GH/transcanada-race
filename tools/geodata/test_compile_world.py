@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compile_world import build_worklist, cached, junction_evidence, pilot_samples, seam_status, source_window, tile_crossings
+from compile_world import MAXIMUM_PILOT_MANIFEST_BYTES, build_worklist, cached, junction_evidence, pilot_samples, seam_status, source_window, tile_crossings, write_pilot_artifacts
 from road_inventory_evidence import inventory_for_tile
 from structure_crossings import collect_structures, crossing_blockers
 
@@ -129,6 +129,32 @@ class WorldCompilerTests(unittest.TestCase):
         route_source["samples"][-1][0] = -119.99
         with self.assertRaisesRegex(ValueError, "Preview route differs from Ottawa-v2"):
             pilot_samples(example, route_source)
+
+    def test_pilot_writer_bounds_the_manifest_for_seven_tiles(self):
+        end = 70
+        world = {"totalLength": end, "route": {"startChainage": 0, "sha256": "1" * 64},
+                 "terrain": {"sha256": "2" * 64}, "attribution": [], "knownLimitations": []}
+        route = {"points": [{"lon": -120, "lat": 53, "height": 52, "chainage": station}
+                            for station in range(0, end + 1, 10)], "sourceIds": ["demo"]}
+        source = tile(0, end, "demo")
+        surface = {"positions": [0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1],
+                   "indices": [0, 2, 1, 1, 2, 3], "uvs": [0, 0, 1, 0, 0, 1, 1, 1]}
+        meshes = [{"origin": {"lat": 53, "lon": -120, "height": 52},
+                   "surfaces": [dict(surface, kind=kind) for kind in ("road", "terrain", "shoulder")]}] * 7
+
+        def write(path, settings):
+            path.mkdir()
+            return write_pilot_artifacts({"candidateContentSha256": "3" * 64}, {"contentSha256": "4" * 64},
+                                         source, path, None, None, settings, route, None, None, "5" * 64,
+                                         seam_m=10, additional_seams=(20, 30, 40, 50, 60), mesh_arrays=meshes)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(write(root / "normal", world), (end, 7, False))
+            self.assertLess((root / "normal/manifest.json").stat().st_size, MAXIMUM_PILOT_MANIFEST_BYTES)
+            with self.assertRaisesRegex(ValueError, "manifest exceeds its byte bound"):
+                write(root / "oversize", dict(world, knownLimitations=["x" * MAXIMUM_PILOT_MANIFEST_BYTES]))
+            self.assertFalse((root / "oversize/manifest.json").exists())
 
     def test_positional_junctions_cannot_bind_to_a_reordered_town(self):
         source = {"id": "test-town", "sourceBoundaryId": 4, "sourceSha256": "source-a"}

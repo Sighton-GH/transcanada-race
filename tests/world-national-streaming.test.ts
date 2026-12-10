@@ -71,8 +71,8 @@ function distance(a: Vec3, b: Vec3): number { return Math.hypot(a.x - b.x, a.y -
 function forward(q: Quaternion): Vec3 { return { x: 2 * (q.x * q.z + q.w * q.y), y: 2 * (q.y * q.z - q.w * q.x), z: 1 - 2 * (q.x * q.x + q.y * q.y) }; }
 
 describe('version 2 development pilot mesh frames', () => {
-  function framedFixture() {
-    const f = fixture(2);
+  function framedFixture(count = 2) {
+    const f = fixture(count);
     const base = new LocalFrame(origin);
     f.manifest = { ...f.manifest, kind: 'development-national-world-manifest', pilotMeshSchema: 2, publicRuntimeManifest: false };
     const tiles = f.tiles.map((tile, index): NationalTileData => {
@@ -95,6 +95,16 @@ describe('version 2 development pilot mesh frames', () => {
     });
     for (const [index, tile] of tiles.entries()) replaceTile(f, index, tile);
     return f;
+  }
+
+  function pilotWorld(f: ReturnType<typeof framedFixture>, frameOrigin = origin) {
+    const points = f.tiles.flatMap((tile, index) => index === 0 ? tile.samples : tile.samples.slice(1))
+      .map(([lon, lat, chainage, , height]) => ({ lon, lat, height, chainage, width: 8, sourceId: 'synthetic' }));
+    const route = new WorldRoute({ schemaVersion: 1, id: 'synthetic-pilot', title: 'Synthetic test',
+      origin: frameOrigin, points, sourceIds: ['synthetic'], fullRouteComplete: false, elevationStatus: 'Synthetic' });
+    const pilotRouteSha256 = hash(JSON.stringify(route.data)), pilotTerrainSha256 = hash('synthetic terrain');
+    const tiles = f.descriptors.map(d => ({ ...d, path: `world/stream-pilot/tile-${d.sha256}.bin` }));
+    return { route, manifest: { ...f.manifest, pilotRouteSha256, pilotTerrainSha256, tiles } };
   }
 
   it('accepts distinct local edge numbers at the same ECEF points and blocks a shifted shoulder before prepare', async () => {
@@ -134,13 +144,8 @@ describe('version 2 development pilot mesh frames', () => {
     const f = framedFixture();
     const base = new LocalFrame(origin);
     const west = base.toGlobal({ x: -132_905, y: 0, z: 0 });
-    const points = [...f.tiles[0]!.samples, ...f.tiles[1]!.samples.slice(1)]
-      .map(([lon, lat, chainage, , height]) => ({ lon, lat, height, chainage, width: 8, sourceId: 'synthetic' }));
-    const route = new WorldRoute({ schemaVersion: 1, id: 'far-frame-fixture', title: 'Synthetic test',
-      origin: west, points, sourceIds: ['synthetic'], fullRouteComplete: false, elevationStatus: 'Synthetic' });
-    const pilotRouteSha256 = hash(JSON.stringify(route.data)), pilotTerrainSha256 = hash('synthetic terrain');
-    const tiles = f.descriptors.map(d => ({ ...d, path: `world/stream-pilot/tile-${d.sha256}.bin` }));
-    const manifest = { ...f.manifest, pilotRouteSha256, pilotTerrainSha256, tiles };
+    const { route, manifest } = pilotWorld(f, west);
+    const { pilotRouteSha256, pilotTerrainSha256, tiles } = manifest;
     const def = getVehicleDefinition('atlas-v16'), spawn = route.sample(993);
     const vehicle = createVehicleState(def, { x: spawn.x, y: spawn.y + def.cogHeightM + 0.03, z: spawn.z });
     vehicle.heading = spawn.heading;
@@ -219,6 +224,70 @@ describe('version 2 development pilot mesh frames', () => {
       try { pilot?.dispose(); } finally { physics.dispose(); vi.unstubAllGlobals(); }
     }
     expect(visuals.size).toBe(0);
+  });
+
+  it('hands off across seven descriptors with two installed tiles and keeps collision when the last tile is missing', async () => {
+    const f = framedFixture(7);
+    const { route, manifest } = pilotWorld(f);
+    const { pilotRouteSha256, pilotTerrainSha256, tiles } = manifest;
+    const requests: string[] = [], installed = new Set<string>();
+    let seventhAvailable = false;
+    let manifestBody = JSON.stringify({ ...manifest, knownLimitations: ['x'.repeat(64 * 1024)] });
+    const physics = await PhysicsWorld.create(null, null, createVehicleState('atlas-v16'));
+    let pilot: WorldStreamingPilot | undefined;
+    const renderer: Parameters<typeof WorldStreamingPilot.install>[4] = {
+      useStreamedSurfaces() {},
+      installStreamedSurface(id, kind) {
+        const key = `${id}:${kind}`;
+        expect(installed.has(key)).toBe(false);
+        installed.add(key);
+        expect(installed.size).toBeLessThanOrEqual(6);
+        return () => { installed.delete(key); };
+      },
+    };
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url.endsWith('/manifest.json')) return Promise.resolve(new Response(manifestBody));
+      requests.push(url);
+      const index = tiles.findIndex(d => '/' + d.path === url);
+      return f.fetcher(index < 0 || (index === 6 && !seventhAvailable) ? '' : '/' + f.descriptors[index]!.path);
+    });
+    try {
+      const signal = new AbortController().signal;
+      await expect(WorldStreamingPilot.install(route, pilotRouteSha256, pilotTerrainSha256, physics, renderer, signal, undefined, 'handoff'))
+        .rejects.toThrow(/manifest exceeds its byte bound/);
+      manifestBody = JSON.stringify(manifest);
+      await expect(WorldStreamingPilot.install(route, pilotRouteSha256, pilotTerrainSha256, physics, renderer, signal))
+        .rejects.toThrow(/requires 2 tile descriptors in fixed mode/);
+      expect(requests).toEqual([]);
+
+      pilot = await WorldStreamingPilot.install(route, pilotRouteSha256, pilotTerrainSha256, physics, renderer, signal, undefined, 'handoff');
+      expect(pilot.diagnostics(0).ids).toEqual([tiles[0]!.id]);
+      expect(requests).toEqual(['/' + tiles[0]!.path]);
+      for (let index = 1; index < 6; index++) {
+        const seam = tiles[index]!.startChainage;
+        const crossing = await pilot.prepareCoverage(demand(seam - 8, 6));
+        expect(crossing.ready).toBe(true);
+        expect(pilot.diagnostics(seam).ids).toEqual([tiles[index - 1]!.id, tiles[index]!.id]);
+        const reached = await pilot.prepareCoverage(demand(seam + 50));
+        expect(reached.ready).toBe(true);
+        expect(pilot.diagnostics(seam + 50).ids).toEqual([tiles[index]!.id]);
+      }
+
+      const seam = tiles[6]!.startChainage, ahead = demand(seam - 8, 6);
+      await expect(pilot.prepareCoverage(ahead)).rejects.toThrow(/National package unavailable \(404\)/);
+      expect(pilot.readiness(ahead).missingCollisionIds).toEqual([tiles[6]!.id]);
+      expect(pilot.hasInstalledCollision({ startChainage: seam - 60, endChainage: seam - 40 })).toBe(true);
+      expect(pilot.diagnostics(seam - 50).ids).toEqual([tiles[5]!.id]);
+      seventhAvailable = true;
+      expect((await pilot.prepareCoverage(ahead)).ready).toBe(true);
+      expect(pilot.diagnostics(seam).ids).toEqual([tiles[5]!.id, tiles[6]!.id]);
+      expect((await pilot.prepareCoverage(demand(seam + 50))).ready).toBe(true);
+      expect(pilot.diagnostics(seam + 50)).toMatchObject({ ids: [tiles[6]!.id], peakInstalledTiles: 2 });
+      expect(requests).toEqual([...tiles, tiles[6]!].map(tile => '/' + tile.path));
+    } finally {
+      try { pilot?.dispose(); } finally { physics.dispose(); vi.unstubAllGlobals(); }
+    }
+    expect(installed.size).toBe(0);
   });
 
   it.each(['road', 'shoulder'] as const)('requires the %s cap to be a referenced boundary edge', kind => {
