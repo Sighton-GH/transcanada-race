@@ -20,8 +20,9 @@ the measured embankment edge and both end joins when packaging that fit.
 Begin the west transition by km 11.506, where the LiDAR centreline and
 the installed road differ by 2.8 mm. The observed crossfall still needs
 to blend into the flat installed pavement. The retained-prefix and
-measured join compilers now drive that overlap through km 11.566 in
-Rapier. The sources disagree by 2.162 m at the older km 11.644 cap. Use
+measured join compilers package the overlap through km 11.566.
+The Rapier run stopped at km 11.554, 12 m before the cap.
+The sources disagree by 2.162 m at the older km 11.644 cap. Use
 the measured overlap for the next build.
 The full km 11.506–12.508 measured strip clears the reconstructed terrain.
 Guarded upper-layer returns improved coverage, and unresolved support
@@ -30,7 +31,14 @@ transects confirm the right pavement edge lies on the upper layer and
 the verge crosses the grade break near km 11.917. Reconstruct that break
 from the measured returns, hold the existing pavement width and rerun
 the full-width gap and clearance checks. The join compiler withholds
-the full candidate while the gaps remain.
+the full candidate while the gaps remain. Start at the earliest open
+verge and pavement near km 11.570 and 11.574. A 32 m local trial
+reduced the worst pavement gap from 3.63 m to 1.12 m. Use the overlapping
+older survey to check the pavement edge and bank before extending the
+continuous measured join. A separate 56 m local terrain trial
+reduced the pavement gap area over 0.5 m from 14.48 m² to 6.78 m². Fit the
+upper breakline at km 11.910–11.914 and measure the upper edge and lower
+bank at km 11.920–11.922 before extending the verge correction.
 [Measured anchor, pavement edge and Rapier evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 The five-tile km 11.880 legacy-grade trial passed the same headless drive.
 Use that trial to reproduce streaming behavior while the grade is corrected.
@@ -52,11 +60,21 @@ including the missing merge lane and tunnel approach. Between the
 current cap and that checkpoint are 11 mapped bridge groups. Use
 `--recover-cuts` for the exposed road between them.
 
-Before testing the full Hope drive, verify installation in bounded
-coordinates beyond km 123.915. The current pilot installer validates the
-mesh in the Horseshoe Bay frame against a 100 km coordinate limit. The
-source alignment reaches about 132.905 km east of that origin.
+Before testing the full Hope drive, exercise installation on the
+source-backed route beyond km 123.584, where the existing Horseshoe Bay
+frame passes 100 km east. The Water Avenue ground sample is about
+132.565 km east. Streamed meshes now use bounded tile-local coordinates.
+Synthetic tests exercise the real render and physics installers across
+the far seam. Repeat against source-backed east-end geometry once it is
+available.
+[Tile coordinate and rebase evidence](../evidence/recovery-20261207/hope-tile-local-coordinates.json).
 [Exact opening and checkpoint source pins](../evidence/recovery-20261207/hope-opening-lidar-extension.json).
+
+The handoff loader now accepts more than six descriptors under the
+64 KiB manifest limit. The seven-tile test advances through each seam
+with at most two installed and checks that a missing last tile preserves
+installed collision. The first package after km 25 also needs to bind
+the existing national source tiles on both sides of that source boundary.
 
 ### Next two checks
 

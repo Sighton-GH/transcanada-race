@@ -52,6 +52,27 @@
         },
         "attachedStateSha256": "60919b5fd0fa8bf21b621328d9afce7cd8dbcea84774b3449d8ae34ce600d4f1"
       }
+    },
+    "githubCI": {
+      "sourceSha": "2bef7a7bb9ef8b7625ccb235d37d5fe91d994e2d",
+      "runId": 48586726700,
+      "jobId": 149295162595,
+      "buildHash": "f388dcdeda5f1f914badbee12fe5e20b0fff795ec59cc11aaefd535468bae745",
+      "status": "PASS",
+      "vitestPassed": 692,
+      "vitestSkipped": 36,
+      "chromiumPassed": 4,
+      "chromiumSkipped": 15,
+      "jobLogSha256": "68fbd5f14d76311dc773a45b49a1c563c3add0d9ee5b4a0b3ca292499a4adf0f"
+    },
+    "gridOnlyLocalRepeat": {
+      "buildHash": "1af8fa986f6ac9ff1cdd0f8a98a8740149a964609a956dd059610ec6fa82088a",
+      "reportSha256": "c8bd1ff8771d6cb786afda3443920d0aec7882854cedf7bf5c68b303b6ee08ed",
+      "attachedStateSha256": "16b6832829524c19327f3981036cd11d94653966410aa2116d3b62f088571233",
+      "simulationSeconds": 0.6416666666666668,
+      "presentationGapMs": 257.89999997615814,
+      "passed": false,
+      "firstIncompleteAssertion": "Race HUD place visibility after the safety pause"
     }
   },
   "inputs": {
@@ -507,7 +528,49 @@
     "widthTransectsSha256": "2333586c5cce1ef6fc20e475fdd3fa34aad698ee9f795a863b1d4c670a97e4ff",
     "joinCompilerRejectsOpenStripGaps": true,
     "rejectionLogSha256": "679fe4269ce465ea7a1c87754a081cc41629fcee04004f47bfb625a9bab36334",
-    "nextAction": "Reconstruct the surveyed grade break and recheck both edges without reducing the paved through lane footprint."
+    "nextAction": "Reconstruct the surveyed grade break and recheck both edges without reducing the paved through lane footprint.",
+    "slopeBreakTrial": {
+      "intervalMetres": [
+        11890,
+        11946
+      ],
+      "manifestSha256": "e224501463a5a9372f40b91b7da3d60ae0457e7e91e9d859750b0c03472222d3",
+      "areaReviewSha256": "afa6a5daa1e0ca8d4bf697ada0a7f1cad1a451a35679286b0ef45bb35c572b86",
+      "supportsExistingPavementContinuously": false,
+      "trimAuditSha256": "b66a9af42d91f2a29458903f75f6943e9cb82e8ff8f1679092c5ee1ce6249946",
+      "thresholdMetres": 0.5,
+      "pavementAboveThresholdSquareMetres": {
+        "before": 14.484309,
+        "after": 6.78447
+      },
+      "vergeAboveThresholdSquareMetres": {
+        "before": 45.66468,
+        "after": 26.920379
+      },
+      "remainingPeaks": {
+        "pavementMetres": 11912.077643732,
+        "vergeMetres": 11921.01756056
+      },
+      "reproductionScriptSha256": "19d594356ccdd4891d6793e02055af420276f1568a3522162e57cc02d64722bc"
+    },
+    "earliestGapTrial": {
+      "intervalMetres": [
+        11566,
+        11598
+      ],
+      "manifestSha256": "8ca85681c0c15cc0c611604b53f06bdd7ef649286414211545399013b45bf019",
+      "overlapChecks": 24832,
+      "verifiedClearanceMetres": 0.05,
+      "pavementMaximumGapMetres": [
+        3.6279,
+        1.1243
+      ],
+      "vergeMaximumGapMetres": [
+        4.4699,
+        4.1749
+      ],
+      "stillOpen": true
+    }
   },
   "rapierStartup": {
     "comparisonSha256": "75d164462d17727983fe31911e063c40cf969d35f9310ee3528d0a9371531c9c",
@@ -587,6 +650,49 @@
       },
       "sharedTerrainEdges": 13,
       "terrainTriangles": 2743
+    },
+    "defaultChromium": {
+      "sourceSha": "3861172827bcb0a21a5c1d0f65b901539cce7301",
+      "buildHash": "493cff9cfeb80646a7481864279d12104f526cf07550ea90e49e939e346fc470",
+      "reportSha256": "687e71532e693865eaf908150f2fd5a07438a0427be4a3d9ad304e402430c628",
+      "viewport": [
+        1440,
+        900
+      ],
+      "crossingObserved": false,
+      "lowestGroundedWheels": 4,
+      "lastStationMetres": 24978.741,
+      "simulationSeconds": 0.642,
+      "presentationGapMs": 260.1,
+      "scope": "Isolated test with both measured tiles installed. The safety guard paused during the initial drive before the checkpoint."
+    },
+    "compactChromiumBeforeLayoutFix": {
+      "sourceSha": "3861172827bcb0a21a5c1d0f65b901539cce7301",
+      "buildHash": "493cff9cfeb80646a7481864279d12104f526cf07550ea90e49e939e346fc470",
+      "reportSha256": "e3aa5e726e57e7000146a037ba80870d353fc1e4c62ca890f95a6a3c27e88ab1",
+      "viewport": [
+        800,
+        500
+      ],
+      "timeoutSeconds": 200,
+      "firstIncompleteAction": "Continue journey. The footer intercepted pointer events before driving."
+    },
+    "compactMenuPointerRegression": {
+      "archiveBaseSourceSha": "07bf528d8c8f1a648df6e4248e64e32ba1dafab5",
+      "patchBuildHash": "b4cb43f810ae3c0d6bdb68d125dab1e68a7a720c84ca7eb53855d2ce3be855d4",
+      "reportSha256": "0b5d1da5ac9ec326c8ca287d91c8d41de394156b52a2e2cd04975fafc9a80a29",
+      "styleSha256": "f83c29f198046c92b26a8ff24dc680bc3710e63ab88142cd9d83169d20bb530e",
+      "testSha256": "8dc67ac7dda0d1967151664488faf11622048cd441f433163f565ce9023c52d2",
+      "chromiumPassed": 1,
+      "viewport": [
+        800,
+        500
+      ],
+      "passedActions": [
+        "Open source credits",
+        "Start a journey",
+        "Click Continue after reload and verify restored run identity"
+      ]
     }
   },
   "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment.qQToQjek"

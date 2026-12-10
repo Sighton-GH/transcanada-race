@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G03",
+    "G06",
+    "G15",
+    "G22"
+  ],
+  "sourceSha": "07bf528d8c8f1a648df6e4248e64e32ba1dafab5",
+  "productionReady": false,
+  "serializedTileSchema": 2,
+  "runtimeAnchorGridMetres": 600,
+  "runtimeAnchorBoundMetres": 16777216,
+  "maximumTileRelativeVertexMetres": 100000,
+  "syntheticFarSeam": {
+    "frameOffsetMetres": 132905,
+    "groundedWheels": 4,
+    "rebasePoseDriftBoundMetres": 0.001,
+    "unroundedToInstalledVertexBoundMetres": 0.001,
+    "seamGapBoundMetres": 0.002,
+    "nullEngineRebaseRetainsSubCentimetreVertexOffset": true,
+    "rendererReattachmentPreservesAnchors": true,
+    "forgedAnchorRejected": true,
+    "payloadVertexRangeChecked": true
+  },
+  "sourceFrameComparison": {
+    "sha256": "b2de93e16b8ff590749b1000954b6985b8fa1f99dee5ca9b2075dbafcaf42b0b",
+    "routeCandidateSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "manifestSha256": "349c28283bad1941085eb89002324e484f9a23dab6284c59ec9935a44de094c6",
+    "publicOriginRouteSha256": "5d507ee375e6d7bf2a89ffacd9417f6ea62707a5558b4f44e44c240f7cf5bb51",
+    "developmentFrameOrigin": {
+      "lat": 49.37332865898518,
+      "lon": -123.27204873213584,
+      "height": -5.721105338074267
+    },
+    "sourcePackagePins": [
+      {
+        "id": "canada-0000",
+        "path": "assets/geodata/national-packages-ottawa-v2/route-6b5a11c49f02a2a95d5e.json.gz",
+        "sha256": "6b5a11c49f02a2a95d5ed4bbe631ede18c0767a574e921e29a6eb6ec29b7ceb8",
+        "contentSha256": "8af976e0f665225e6c45adb990e5e055316539dfcfa465fac50989b4da1602ac"
+      },
+      {
+        "id": "canada-0001",
+        "path": "assets/geodata/national-packages-ottawa-v2/route-7c340ae9514934d0cbe7.json.gz",
+        "sha256": "7c340ae9514934d0cbe7eb0395bc94a2d22ef05977d3e760154e56c6e307c042",
+        "contentSha256": "24c8eb758df3bfa24153e4363dd04d3d00ac67af13bce4ea594701b8997653b3"
+      },
+      {
+        "id": "canada-0002",
+        "path": "assets/geodata/national-packages-ottawa-v2/route-6362cbdba770d879b953.json.gz",
+        "sha256": "6362cbdba770d879b9532557290fc1a1be4df5c0cdff8d9975cb4ba8f49b530b",
+        "contentSha256": "c2e1709754c7ccdce907915529fe74184b53e16b5f96f158fa20d11a5e4def77"
+      },
+      {
+        "id": "canada-0003",
+        "path": "assets/geodata/national-packages-ottawa-v2/route-d39db510445f0c427ef8.json.gz",
+        "sha256": "d39db510445f0c427ef82d667d2fa80badfda5bd167807f1f94943ff0298e980",
+        "contentSha256": "12e33af10473d219a0b7381522ac6614d37c972900ac907dda4704ea56497697"
+      },
+      {
+        "id": "canada-0004",
+        "path": "assets/geodata/national-packages-ottawa-v2/route-71881ca377229af7220b.json.gz",
+        "sha256": "71881ca377229af7220bfbd9dc6b324602ef7436cb7a6eb0916fd3d708937ecb",
+        "contentSha256": "c93382c72729f00125bf35c2fdae4a59481d6ba6909e57e0f1f3e312d96cdddf"
+      },
+      {
+        "id": "canada-0005",
+        "path": "assets/geodata/national-packages-ottawa-v2/route-2ada0078e829d91b40ab.json.gz",
+        "sha256": "2ada0078e829d91b40ab7aa0f78712ee195471c13bede2f96257e8ca0152804a",
+        "contentSha256": "bfb6df21c3b26f63052a9d5bba01c3699b30e38b3cdacc315682a96fa33a003a"
+      },
+      {
+        "id": "canada-0006",
+        "path": "assets/geodata/national-packages-ottawa-v2/route-5779faac714eadd03005.json.gz",
+        "sha256": "5779faac714eadd03005cf737373c9cc3381aef4c47e23cda91dad42911f9f08",
+        "contentSha256": "ba4eae362456800f6cc242ae13acea0c87ae052e454147c1f9c8a77a814e1aa1"
+      }
+    ],
+    "east100kmCrossingApproximateChainageMetres": 123584.06845102478,
+    "nearestSourceStationsMetres": [
+      123581.04106372253,
+      123592.95057403661
+    ],
+    "hopeSourceChainageMetres": 171274.7337128037,
+    "endpointPositionMetres": {
+      "east": 132564.46066005065,
+      "up": -1345.9173789849199,
+      "north": 2439.745432860492
+    },
+    "hasSourceBackedFarTileDrive": false
+  },
+  "focusedTests": {
+    "passed": 70,
+    "logSha256": "9f720ae75323a6a6761a3dd0f4748d22270f992a08a8b167b34e32956688578e"
+  },
+  "pinnedSourceHandoffs": {
+    "passed": 5,
+    "skipped": 7,
+    "maxInstalledTiles": 2,
+    "groundedWheelsAtSeams": 4,
+    "logSha256": "0b468e425b1f86f993076996ced4882913ee19d4b23bc58eb7073b656a4f0c5e",
+    "pinsSha256": "115745e796410f7db6109a8dbd8ea2f1b39b0d3db7677fdc63a9d73630864bd0"
+  },
+  "dispatchPatchSha256": "02a42fcfba1a095365a7e3cb858c66ba5bcbcc2f3efb8b9682e6696d9c21b289",
+  "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-anchored-source.u09yFYU3",
+  "exactCleanVerification": {
+    "buildHash": "bcd62e8a28ddf451dce21fc70ee617dd1ea22eab6bc1039a731706e83cf46a27",
+    "buildManifestSha256": "30d903f4b3a95e2b866dc861dc8fb31b2574ea8d01450fc2aa6f36cf1e3babd9",
+    "geodataPassed": 198,
+    "vitestPassed": 698,
+    "vitestSkipped": 32,
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "staticBudget": "PASS",
+    "requirementsIntegrity": "PASS",
+    "logSha256": "98f2e3a7355300f72807d98560a69b1102ea4d3af7e2ed6a2bf191e9c9adf85e",
+    "chromiumObservedPasses": 3,
+    "chromiumInterruptedBeforeRaceResult": true,
+    "chromiumPartialLogSha256": "90b6bf77dba103a80165e5c8f8b747ad64e343b493a03d515fb22d930fa7e7b8"
+  }
+}

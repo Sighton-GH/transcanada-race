@@ -918,8 +918,10 @@ from 173–181 ms to 52–54 ms and passed four ordinary Chromium cases.
 A separate profiled campaign run still paused during a later GPU raster
 stall. The clean `3861172` default run passed three cases, including
 free-drive reload. A 252.4 ms presentation gap paused the 16-car grid
-at 1.058 simulated seconds. Grid persistence and the Cypress eastbound
-handoff and save/reload remain open.
+at 1.058 simulated seconds. A local grid-only retry paused at 0.642 s
+after a 257.9 ms gap. The default suite passed all four browser cases
+on hosted `2bef7a7`. Local grid reliability and the Cypress eastbound
+handoff with save/reload remain open.
 [Solver startup evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 
 ## TCR-025: The estimated grade at km 25 lies above the source surface

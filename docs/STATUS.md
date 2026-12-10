@@ -51,6 +51,12 @@ observed grade break. An isolated measured two-lane fixture also drove
 across km 25 in both directions in Rapier.
 [Measured opening overlap, solver startup and checkpoint evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 
+Tile-local coordinates let the renderer and physics installer preserve
+sub-centimetre geometry beyond the former 100 km limit. The synthetic
+far seam and five existing source-backed handoff cases passed. The
+handoff loader also tested seven descriptors with at most two installed.
+[Tile anchor and rebase checks](../evidence/recovery-20261207/hope-tile-local-coordinates.json).
+
 The optional Hope cut recovery rebuilt 44 separate fragments totaling
 11.028 km at the original 1.5 m cut limit. Estimated roadbeds generated
 for 38 of those fragments totaling 9.872 km. Joining these fragments and
