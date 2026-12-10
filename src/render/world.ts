@@ -9,6 +9,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type {Scene} from '@babylonjs/core/scene';
 import type {WorldRoute} from '../world/route';
+import type {Vec3} from '../world/geodesy';
 import type {TerrainGrid} from '../world/terrain';
 import type {QualityProfile} from './quality';
 import {buildRoadGeometry} from '../world/road-surface';
@@ -23,7 +24,7 @@ import {VegetationSelection,selectVegetationMatrices} from './vegetation-selecti
 import type {VegetationPosition} from './vegetation-selection';
 import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
 export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;}
-export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];useStreamedSurfaces():void;installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[]):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];useStreamedSurfaces():void;installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -132,7 +133,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  type StreamedSurfaceKind='road'|'terrain'|'shoulder';
  const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface};
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
- const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[])=>{
+ const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>)=>{
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
   if(streamedInstallations.has(key))throw new Error(`Streamed surface is already installed: ${key}`);
@@ -141,7 +142,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   let installed:Mesh[];
   try{
    installed=spatialSurface(`streamed-${kind}-${id}`,Array.from(surface.positions),Array.from(surface.indices),Array.from(uvs),streamedScanned[kind].material,[],streamedScanned[kind],reclaim);
-   for(const mesh of installed)mesh.useVertexColors=false;
+   for(const mesh of installed){
+    mesh.useVertexColors=false;
+    if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
+   }
   }catch(error){
    for(const release of reclaim.splice(0))release();
    throw error;

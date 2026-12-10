@@ -135,6 +135,26 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   world.dispose();
  });
 
+ it('keeps sub-centimetre vertex offsets through a far tile anchor and a root rebase',()=>{
+  const {scene,world}=worldFixture(QUALITY.Minimum,'streamed');
+  world.useStreamedSurfaces();
+  const anchor={x:133200,y:-600,z:4800},tile=tileSurface(.00390625);
+  const dispose=world.installStreamedSurface('far-tile','road',tile.surface,tile.uvs,anchor);
+  const meshes=installed(scene,'far-tile','road'),mesh=meshes[0]!;
+  expect(meshTriangleKeys(meshes)).toEqual(triangleKeys(tile.surface.positions,tile.surface.indices));
+  for(const origin of [new Vector3(133120,0,4864),new Vector3(133152,0,4848)]){
+   world.root.position.copyFrom(origin.negate());
+   const vertices=mesh.getVerticesData(VertexBuffer.PositionKind)!;
+   const local=new Vector3(vertices[0]!,vertices[1]!,vertices[2]!);
+   const point=Vector3.TransformCoordinates(local,mesh.computeWorldMatrix(true));
+   expect(point.x).toBe(local.x+anchor.x-origin.x);
+   expect(point.y).toBe(local.y+anchor.y-origin.y);
+   expect(point.z).toBe(local.z+anchor.z-origin.z);
+  }
+  dispose();
+  world.dispose();
+ });
+
  it('starts pilot streaming without constructing legacy surface meshes',()=>{
   const {scene,world}=worldFixture(QUALITY.Minimum,'streamed');
   expect(scene.meshes.some(mesh=>/^(source-backed-road|road-shoulders|source-terrain)-/.test(mesh.name))).toBe(false);
@@ -222,8 +242,9 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   Reflect.set(renderer,'world',world);
   renderer.useStreamedSurfaces();
   expect(world.useStreamedSurfaces).toHaveBeenCalledOnce();
-  const dispose=renderer.installStreamedSurface('renderer-tile','road',tile.surface,tile.uvs);
-  expect(world.installStreamedSurface).toHaveBeenCalledWith('renderer-tile','road',tile.surface,tile.uvs);
+  const anchor={x:133200,y:0,z:0};
+  const dispose=renderer.installStreamedSurface('renderer-tile','road',tile.surface,tile.uvs,anchor);
+  expect(world.installStreamedSurface).toHaveBeenCalledWith('renderer-tile','road',tile.surface,tile.uvs,anchor);
   dispose();
   expect(disposeWorld).toHaveBeenCalledOnce();
  });

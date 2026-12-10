@@ -9,6 +9,7 @@ export function visualIndices(source: ArrayLike<number>): number[] {
  return result;
 }
 export interface RenderPartition {key:string;positions:number[];indices:number[];normals:number[];uvs:number[];colors:number[];}
+export const SURFACE_PARTITION_METRES=600;
 /** Native raster rows and route rows can run in opposite directions. Heightfield
  * faces must be oriented from their coordinates, not from an assumed row order. */
 export function upwardVisualIndices(positions:readonly number[],source:readonly number[]):number[] {
@@ -36,7 +37,7 @@ export function smoothSurfaceNormals(positions:readonly number[],indices:readonl
 }
 /** Preserve every source triangle and its globally computed smooth normals while
  * giving the renderer small spatial bounds that it can actually cull. */
-export function partitionSurface(positions:readonly number[],sourceIndices:readonly number[],uvs:readonly number[],colors:readonly number[],sizeM=600):RenderPartition[] {
+export function partitionSurface(positions:readonly number[],sourceIndices:readonly number[],uvs:readonly number[],colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):RenderPartition[] {
  if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
  const indices=upwardVisualIndices(positions,sourceIndices),normals=smoothSurfaceNormals(positions,indices);
  const groups=new Map<string,{mesh:RenderPartition;vertices:Map<number,number>}>();

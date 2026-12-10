@@ -3,10 +3,11 @@ import type { NationalDemand, NationalInstaller, NationalOccupiedSpan, NationalR
 import { parseNationalManifest } from '../world/national-data';
 import type { NationalTileData, NationalTileDescriptor, PilotSurfaceKind } from '../world/national-data';
 import { LocalFrame } from '../world/geodesy';
-import type { Geodetic } from '../world/geodesy';
+import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
 import type { SurfaceMesh } from '../render/world';
+import { SURFACE_PARTITION_METRES } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
 import type { PhysicsWorld } from './physics-world';
 
@@ -17,6 +18,7 @@ interface PilotSurfaceLease {
   tileId: string;
   kind: PilotSurfaceKind;
   mesh: SurfaceMesh;
+  anchor: Vec3;
   uvs: readonly number[];
   collision: PhysicsSurface | null;
   visualDispose: (() => void) | null;
@@ -37,6 +39,9 @@ const MAXIMUM_PILOT_MANIFEST_BYTES = 64 * 1024;
 const PILOT_TILE_PATH = /^world\/stream-pilot\/tile-[a-f0-9]{64}\.bin$/;
 const SURFACE_KINDS: readonly PilotSurfaceKind[] = ['road', 'terrain', 'shoulder'];
 const HANDOFF_RETENTION_METRES = 32;
+const MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES = 100_000;
+// Every integer in this range is representable in the runtime's Float32 transforms.
+const MAXIMUM_SURFACE_ANCHOR_METRES = 2 ** 24;
 /** Conservative bookkeeping inputs, not a heap measurement or performance claim. */
 const ACCOUNTING_COLLISION_BVH_BYTES_PER_TRIANGLE = 128;
 const ACCOUNTING_OBJECT_BYTES_PER_SURFACE = 4096;
@@ -124,18 +129,25 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
     throw new Error('Streaming pilot mesh origin does not match the source route midpoint');
   }
   const { matrix: m, translation: t } = new LocalFrame(origin).transformTo(frame);
+  const snap = (value: number) => Math.round(value / SURFACE_PARTITION_METRES) * SURFACE_PARTITION_METRES;
+  const anchor = { x: snap(t.x), y: snap(t.y), z: snap(t.z) };
+  if (![anchor.x, anchor.y, anchor.z].every(n => Number.isInteger(n) && Math.abs(n) <= MAXIMUM_SURFACE_ANCHOR_METRES)) {
+    throw new Error('Streaming pilot mesh anchor exceeds the installed coordinate bounds');
+  }
+  // Subtract the anchor in double precision before storing vertex offsets.
+  const tx = t.x - anchor.x, ty = t.y - anchor.y, tz = t.z - anchor.z;
   return payloads.map(payload => {
     const positions = new Float32Array(payload.positions.length);
     for (let i = 0; i < positions.length; i += 3) {
       const x = payload.positions[i]!, y = payload.positions[i + 1]!, z = payload.positions[i + 2]!;
-      positions[i] = m[0] * x + m[1] * y + m[2] * z + t.x;
-      positions[i + 1] = m[3] * x + m[4] * y + m[5] * z + t.y;
-      positions[i + 2] = m[6] * x + m[7] * y + m[8] * z + t.z;
+      positions[i] = m[0] * x + m[1] * y + m[2] * z + tx;
+      positions[i + 1] = m[3] * x + m[4] * y + m[5] * z + ty;
+      positions[i + 2] = m[6] * x + m[7] * y + m[8] * z + tz;
     }
-    if (!positions.every(n => Number.isFinite(n) && Math.abs(n) <= 100000)) throw new Error('Streaming pilot mesh exceeds the installed coordinate bounds');
+    if (!positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error('Streaming pilot mesh exceeds the installed coordinate bounds');
     const mesh: SurfaceMesh = { positions, indices: Uint32Array.from(payload.indices) };
     const accounting = surfaceAccounting(mesh.positions.length, mesh.indices.length, payload.uvs.length);
-    return { tileId: tile.id, kind: payload.kind, mesh, uvs: payload.uvs, collision: null, visualDispose: null, accountedBytes: accounting.totalBytes };
+    return { tileId: tile.id, kind: payload.kind, mesh, anchor, uvs: payload.uvs, collision: null, visualDispose: null, accountedBytes: accounting.totalBytes };
   });
 }
 
@@ -217,7 +229,7 @@ export class WorldStreamingPilot {
               const visualTarget = rendererRef.current;
               for (const lease of leases) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
-                const collider = physics.addSurface(lease.mesh);
+                const collider = physics.addSurface(lease.mesh, lease.anchor);
                 lease.collision = collider;
                 cleanups.push(() => {
                   if (!lease.collision) return;
@@ -227,7 +239,7 @@ export class WorldStreamingPilot {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
                 if (visualTarget) {
                   startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
-                  lease.visualDispose = visualTarget.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs);
+                  lease.visualDispose = visualTarget.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor);
                   startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
                 }
                 cleanups.push(() => {
@@ -310,7 +322,7 @@ export class WorldStreamingPilot {
     this.detachRenderer();
     renderer.useStreamedSurfaces();
     try {
-      for (const lease of this.surfaces) lease.visualDispose = renderer.installStreamedSurface(lease.tileId, lease.kind, lease.mesh, lease.uvs);
+      for (const lease of this.surfaces) lease.visualDispose = renderer.installStreamedSurface(lease.tileId, lease.kind, lease.mesh, lease.uvs, lease.anchor);
     } catch (error) {
       try { this.releaseVisuals(); } catch (cleanupError) { throw new AggregateError([error, cleanupError], 'Streaming pilot renderer attachment and cleanup failed'); }
       throw error;

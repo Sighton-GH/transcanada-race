@@ -116,14 +116,15 @@ export class PhysicsWorld {
     return lowest === Infinity ? null : lowest;
   }
 
-  addSurface(surface: SurfaceMesh): Collider {
+  addSurface(surface: SurfaceMesh, anchor: Readonly<Vec3> = { x: 0, y: 0, z: 0 }): Collider {
     this.assertLive();
+    if (![anchor.x, anchor.y, anchor.z].every(Number.isFinite)) throw new Error('Invalid physical surface anchor');
     if (surface.positions.length < 9 || surface.positions.length % 3 || surface.indices.length < 3 || surface.indices.length % 3 || !surface.positions.every(Number.isFinite) || !surface.indices.every(i => i < surface.positions.length / 3)) throw new Error('Invalid physical surface mesh');
     const collider = this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices)
-      .setTranslation(-this.origin.x, -this.origin.y, -this.origin.z).setFriction(0.6).setRestitution(0));
+      .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0));
     let lowest = Infinity;
     for (let i = 1; i < surface.positions.length; i += 3) lowest = Math.min(lowest, surface.positions[i]!);
-    this.surfaces.set(collider, lowest); this.queryNeedsRefresh = true; return collider;
+    this.surfaces.set(collider, lowest + anchor.y); this.queryNeedsRefresh = true; return collider;
   }
   removeSurface(collider: Collider): void {
     if (this.surfaces.delete(collider)) this.world.removeCollider(collider, true);

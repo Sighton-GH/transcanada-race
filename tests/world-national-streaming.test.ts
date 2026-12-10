@@ -3,12 +3,16 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { PhysicsWorld } from '../src/app/physics-world';
+import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
+import { createVehicleState, getVehicleDefinition, IDLE_INPUT } from '../src/vehicles';
 import { LocalFrame, rebaseKinematics } from '../src/world/geodesy';
 import type { Quaternion, Vec3 } from '../src/world/geodesy';
 import { assertNationalSeam, NATIONAL_SAMPLE_FIELDS, nationalCollisionBlockers, parseNationalManifest, parseNationalTile, readBoundedBytes, readNationalPackage } from '../src/world/national-data';
 import type { NationalManifest, NationalSample, NationalTileData, NationalTileDescriptor } from '../src/world/national-data';
 import { NationalStreamingCoordinator } from '../src/world/national-streaming';
 import type { NationalDemand, NationalInstaller, NationalStagedTile, NationalStreamingOptions } from '../src/world/national-streaming';
+import { WorldRoute } from '../src/world/route';
 
 const origin = { lat: 49.373328658994055, lon: -123.27204873215837, height: 50 };
 const hash = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
@@ -121,6 +125,100 @@ describe('version 2 development pilot mesh frames', () => {
       expect(() => parseNationalTile({ ...tile, pilotMeshOrigin: meshOrigin }, d, f.manifest)).toThrow(/pilot mesh origin|geographic coordinate/);
     }
     expect(() => parseNationalTile({ ...tile, pilotRoadEdges: { ...tile.pilotRoadEdges!, start: [0, 0, 0, 0, 0, 0] } }, d, f.manifest)).toThrow(/road edge does not match/);
+    const [road, ...surfaces] = tile.pilotSurfaces!;
+    const oversized = { ...road!, positions: [100_001, ...road!.positions.slice(1)] };
+    expect(() => parseNationalTile({ ...tile, pilotSurfaces: [oversized, ...surfaces] }, d, f.manifest)).toThrow(/coordinate exceeds/);
+  });
+
+  it('installs a far pilot seam in bounded coordinates and preserves actual wheel contact during rebasing', async () => {
+    const f = framedFixture();
+    const base = new LocalFrame(origin);
+    const west = base.toGlobal({ x: -132_905, y: 0, z: 0 });
+    const points = [...f.tiles[0]!.samples, ...f.tiles[1]!.samples.slice(1)]
+      .map(([lon, lat, chainage, , height]) => ({ lon, lat, height, chainage, width: 8, sourceId: 'synthetic' }));
+    const route = new WorldRoute({ schemaVersion: 1, id: 'far-frame-fixture', title: 'Synthetic test',
+      origin: west, points, sourceIds: ['synthetic'], fullRouteComplete: false, elevationStatus: 'Synthetic' });
+    const pilotRouteSha256 = hash(JSON.stringify(route.data)), pilotTerrainSha256 = hash('synthetic terrain');
+    const tiles = f.descriptors.map(d => ({ ...d, path: `world/stream-pilot/tile-${d.sha256}.bin` }));
+    const manifest = { ...f.manifest, pilotRouteSha256, pilotTerrainSha256, tiles };
+    const def = getVehicleDefinition('atlas-v16'), spawn = route.sample(993);
+    const vehicle = createVehicleState(def, { x: spawn.x, y: spawn.y + def.cogHeightM + 0.03, z: spawn.z });
+    vehicle.heading = spawn.heading;
+    vehicle.speedMps = 8;
+    const physics = await PhysicsWorld.create(null, null, vehicle);
+    let pilot: WorldStreamingPilot | undefined;
+    const add = vi.spyOn(physics, 'addSurface');
+    const seamEdges: Vec3[][] = [[], []];
+    const visuals = new Set<string>();
+    const renderer: Parameters<typeof WorldStreamingPilot.install>[4] = {
+      useStreamedSurfaces() {},
+      installStreamedSurface(id, kind, mesh, uvs, anchor) {
+        expect(add.mock.calls.find(([surface]) => surface === mesh)?.[1]).toBe(anchor);
+        const key = `${id}:${kind}`;
+        expect(visuals.has(key)).toBe(false);
+        visuals.add(key);
+        expect(anchor!.x).toBeGreaterThan(100_000);
+        expect(Math.max(...Array.from(mesh.positions, Math.abs))).toBeLessThan(1_000);
+        const source = f.tiles.find(tile => tile.id === id)!;
+        const surface = source.pilotSurfaces!.find(value => value.kind === kind)!;
+        expect(uvs).toEqual(surface.uvs);
+        const frame = new LocalFrame(source.pilotMeshOrigin!);
+        for (let index = 0; index < mesh.positions.length; index += 3) {
+          const [x, y, z] = surface.positions.slice(index, index + 3);
+          const expected = route.frame.ecefToLocal(frame.localToEcef({ x: x!, y: y!, z: z! }));
+          const installed = { x: mesh.positions[index]! + anchor!.x, y: mesh.positions[index + 1]! + anchor!.y, z: mesh.positions[index + 2]! + anchor!.z };
+          expect(distance(installed, expected)).toBeLessThan(.001);
+          if (kind === 'road' && id === tiles[0]!.id && index >= 6) seamEdges[0]!.push(installed);
+          if (kind === 'road' && id === tiles[1]!.id && index < 6) seamEdges[1]!.push(installed);
+        }
+        return () => { visuals.delete(key); };
+      },
+    };
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url.endsWith('/manifest.json')) return Promise.resolve(Response.json(manifest));
+      const index = tiles.findIndex(d => '/' + d.path === url);
+      return f.fetcher(index < 0 ? '' : '/' + f.descriptors[index]!.path);
+    });
+    try {
+      physics.rebase({ x: Math.round(spawn.x / 256) * 256, y: 0, z: Math.round(spawn.z / 256) * 256 });
+      const invalidRoute = new WorldRoute({ ...route.data, origin: { ...west, height: 1e9 } });
+      const invalidRouteHash = hash(JSON.stringify(invalidRoute.data));
+      manifest.pilotRouteSha256 = invalidRouteHash;
+      await expect(WorldStreamingPilot.install(invalidRoute, invalidRouteHash, pilotTerrainSha256, physics, renderer, new AbortController().signal))
+        .rejects.toThrow(/anchor exceeds the installed coordinate bounds/);
+      expect(add).not.toHaveBeenCalled();
+      manifest.pilotRouteSha256 = pilotRouteSha256;
+      pilot = await WorldStreamingPilot.install(route, pilotRouteSha256, pilotTerrainSha256, physics, renderer, new AbortController().signal);
+      expect(pilot.diagnostics(993).ids).toEqual(tiles.map(tile => tile.id));
+      expect(seamEdges.map(edge => edge.length)).toEqual([2, 2]);
+      for (let point = 0; point < 2; point++) expect(distance(seamEdges[0]![point]!, seamEdges[1]![point]!)).toBeLessThan(.002);
+      expect(physics.lowestStaticCollisionY).toBeLessThan(spawn.y);
+      expect(visuals.size).toBe(6);
+      pilot.detachRenderer();
+      expect(visuals.size).toBe(0);
+      pilot.attachRenderer(renderer);
+      expect(visuals.size).toBe(6);
+      expect(add).toHaveBeenCalledTimes(6);
+
+      let station = 993, shifted = false;
+      for (let i = 0; i < 300 && station < 1007; i++) {
+        physics.step({ ...IDLE_INPUT, throttle: .18 });
+        station = route.project(vehicle.position.x, vehicle.position.z, station, 40).chainage;
+        if (Math.abs(station - 1000) < 3) expect(Object.values(vehicle.wheels).every(wheel => wheel.grounded)).toBe(true);
+        if (!shifted && station >= 1000) {
+          const before = { ...vehicle.position };
+          physics.rebase({ x: 32, y: 0, z: -16 });
+          expect(distance(vehicle.position, before)).toBeLessThan(.001);
+          shifted = true;
+        }
+      }
+      expect(station).toBeGreaterThanOrEqual(1007);
+      expect(shifted).toBe(true);
+      expect(physics.impactCount).toBe(0);
+    } finally {
+      try { pilot?.dispose(); } finally { physics.dispose(); vi.unstubAllGlobals(); }
+    }
+    expect(visuals.size).toBe(0);
   });
 
   it.each(['road', 'shoulder'] as const)('requires the %s cap to be a referenced boundary edge', kind => {
