@@ -2,6 +2,16 @@
 
 ## First-release reconstruction priority
 
+The owner selected Hope, BC as the first public endpoint. For
+G02/G03/G06/G12/G19/G22/G24, use the
+[Hope worklist and batch compiler](../tools/geodata/README.md#plan-and-batch-the-hope-corridor).
+Build outward from Cypress while the compiler checks exposed subwindows
+in parallel. Close the gaps at structures separately. Combine verified
+runs through collision streaming with two resident tiles, preserve the
+six 25 km checkpoints, and add a finish at the Water Avenue anchor
+after verifying its approach. Use the Calgary fixtures below to test
+the shared loader and checkpoint behavior across seams.
+
 ### Next two checks
 
 1. For G01/G03/G10/G12/G16/G22/G31, reproduce the
@@ -55,7 +65,8 @@ a terrain raster for the Cypress Bowl underpass. Reuse the existing
 compiler and two-tile loader. Keep source-data blockers distinct from
 rejection of a simulated surface at a seam.
 
-Prioritize the continuous highway and the Calgary Airport connector.
+Prioritize continuous highway coverage to Hope. Preserve the Calgary
+Airport connector work for the later campaign.
 Keep nearby towns visible from the route and preserve the source files.
 Do not prioritize full local street networks over highway continuity,
 checkpoint recovery or the fictional finish.

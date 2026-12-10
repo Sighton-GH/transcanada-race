@@ -14,7 +14,7 @@ test('G01/G03/G12/G22 opens the Horseshoe Bay opening preview at / without touch
   await page.goto('/');
   await expect(page.getByRole('button', {name: /Start driving/})).toBeEnabled();
   await expect(page.locator('#coverage-label')).toContainText('10.96 km');
-  await expect(page.locator('.development-note')).toContainText('Calgary is not yet driveable.');
+  await expect(page.locator('.development-note')).toContainText('The route to Hope is under construction.');
   expect(requests.filter(path => /\/stream-pilot\/tile-.*\.bin$/.test(path))).toHaveLength(2);
   const databases = await page.evaluate(async () => (await indexedDB.databases()).map(database => database.name));
   expect(databases).toEqual(['transcanada-race-stream-pilot-saves']);

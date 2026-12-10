@@ -14,6 +14,8 @@ const fixtures = [
     offset: 100_000, cap: 103846.15384615384, seam: 101923.07692307692},
   {label: 'native block pair', directory: process.env.TCR_CALGARY_NATIVE_PILOT,
     offset: 342307.6923076923, cap: 346153.8461538461, seam: 344230.76923076925},
+  {label: 'Hope corridor pair', directory: process.env.TCR_HOPE_JOIN_PILOT,
+    offset: 111538.46153846153, cap: 115384.61538461539, seam: 113461.53846153847},
 ] as const;
 
 for (const {label, directory, offset, cap, seam} of fixtures) {
@@ -28,7 +30,7 @@ it.skipIf(!directory).each([1, -1] as const)(`G02/G03/G06/G22 traverses the Calg
   const pilotManifest = JSON.parse(readFileSync(join(directoryWorld, 'stream-pilot', 'manifest.json'), 'utf8'));
   const descriptors = parseNationalManifest(pilotManifest).tiles;
   expect(pilotManifest.nationalChainageOffsetMetres).toBe(offset);
-  if (label === 'native block pair') expect(route.data.nationalChainageOffsetMetres).toBe(offset);
+  if (label !== 'exported patch pair') expect(route.data.nationalChainageOffsetMetres).toBe(offset);
   expect(route.length).toBe(cap - offset);
   expect(route.fullRouteComplete).toBe(false);
   expect(descriptors).toHaveLength(2);

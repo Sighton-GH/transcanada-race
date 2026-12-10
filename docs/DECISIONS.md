@@ -2,11 +2,13 @@
 
 Use the latest owner instructions where they supersede `docs/prompt-pack/18-DECISIONS.md` and `24-OWNER-FINAL-DECISIONS.md`.
 
-The owner confirmed the game is TransCanada Race (D20). Calgary Airport
-remains the first-release endpoint (D02, D11, D41). The trip follows the
-highway and required connections to a fictional airfield and aircraft;
-it does not simulate actual airport operations. Save identifiers and the
-canonical Ottawa-v2 route to PEI are unchanged.
+The owner confirmed on December 9, 2026 that the first public build
+targets a continuous trip from Horseshoe Bay to Hope, British Columbia.
+Use the source-backed Highway 1 alignment at real scale. The planning
+finish is on Water Avenue in Hope. Verify the in-game approach and safe
+finish on the packaged route. The Calgary route and fictional aircraft
+finale remain later milestones, along with the canonical Ottawa-v2 route
+to PEI. Existing development save identifiers are preserved.
 
 For the first release, prioritize the highway and roads needed to reach
 the finish. Use roadside scenery for nearby towns and retain the offline
@@ -17,7 +19,7 @@ still apply to the first release.
 
 For the first release, the owner approved a geographically faithful
 reconstruction rather than a centimetre-accurate copy. Preserve the
-Horseshoe Bay-to-Calgary corridor, metre-scale travel and 25 km checkpoints.
+Horseshoe Bay-to-Hope corridor, metre-scale travel and 25 km checkpoints.
 Use documented estimates for grades, lane widths, ramps and structures
 where higher-resolution evidence is unavailable. For a covered road, use
 approach or portal anchors to estimate its grade rather than treating the

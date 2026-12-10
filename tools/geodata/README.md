@@ -2,6 +2,33 @@
 
 These tools build and validate actual licensed geographic input. The packaged first section is a development excerpt; it is not the full TransCanada campaign. No runtime third-party data requests are necessary.
 
+## Plan and batch the Hope corridor
+
+Use the pinned exposed-road batch and the
+[structure subwindow screen](#find-exposed-road-inside-blocked-windows).
+The planner selects the existing Highway 1 alignment through Water Avenue
+in Hope, keeps the six canonical checkpoints, and queues adjacent-window
+joins and shorter terrain checks. The compiler uses both the road and
+terrain checks for every selected subwindow. Bridges and tunnels still
+require separate geometry, and collision traversal requires its own pass.
+
+```bash
+python3 tools/geodata/plan_hope_release.py \
+  --batch-manifest "$EXPOSED_BATCH/manifest.json" --batch-sha256 "$EXPOSED_SHA" \
+  --structure-screen "$SCREEN" --structure-screen-sha256 "$SCREEN_SHA" \
+  > artifacts/temp/hope-plan.json
+python3 tools/geodata/build_hope_subwindows.py \
+  --plan artifacts/temp/hope-plan.json \
+  --plan-sha256 "$(sha256sum artifacts/temp/hope-plan.json | cut -d ' ' -f1)" \
+  --build "$CALGARY_BUILD" --cache artifacts/temp/hope-mesh-cache \
+  --output artifacts/temp/hope-west-subwindows --interval 10960 25000 --jobs 3
+```
+
+Both jobs use local inputs. Keep the reported `BUILT`, `REJECTED` and
+`FAILED` intervals distinct. Only complete screened subwindows within
+the requested interval are compiled, so changing the interval does not
+move any source station or split an existing mesh.
+
 ## Compile world inputs offline
 
 From the repository root, use Node 24 with `npm ci` completed. Use the

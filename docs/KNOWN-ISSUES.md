@@ -63,7 +63,7 @@ game. The Cypress upper deck is still missing from that preview.
 
 Reproduce: Inspect public/world/route-manifest.json and initialize TransCanadaGame.
 
-Expected: The first release must drive from Horseshoe Bay to Calgary at real scale and end at the fictional boarding area. The later PEI route remains a separate scope.
+Expected: The first public build must drive from Horseshoe Bay to Hope at real scale and complete at a verified finish. Calgary boarding and PEI remain later milestones.
 
 Actual: The live manifest declares fullRouteComplete=false and a 7,913.866 m excerpt; national source candidates are not the playable national world.
 
@@ -121,8 +121,8 @@ tests one interval checkpoint and its restore on SwiftShader with
 both tiles resident. The GTX 745 stalled in startup, and the other
 42 scheduled checkpoints still lack browser recovery evidence.
 
-The owner's first-release scope ends at Calgary airport with fictional
-boarding. Its [offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)
+The later Calgary route ends at a fictional boarding area. Its
+[offline source candidate](../evidence/recovery-20261207/calgary-source-0ac638d.json)
 has no verified new road surfaces or playable distance. The longer Ottawa-v2
 candidate is preserved. The fixed-coverage loader still installs both
 tiles before driving. Only the opt-in three-window build requests
@@ -159,7 +159,7 @@ and four of the 29 approach joins have no junction record. Keep all
 turns unverified until independent direction, grade and access evidence
 supports them.
 
-First-release work focuses on the required highway and Calgary links.
+First-release work focuses on the required highway to Hope.
 Keep the full town-network issue open for the later campaign, with its
 source data and existing evidence intact.
 
@@ -458,7 +458,7 @@ evidence on the complete first-release route.
 
 Reproduce: Inspect runtime RouteMetadata and finale trigger/render callers.
 
-Expected: After driving to Calgary in the first release, enter the fictional boarding bay, then see the aircraft sequence and results. Failure, skip, and reload must work in the game.
+Expected: In the later Calgary campaign, enter the fictional boarding bay, then see the aircraft sequence and results. Failure, skip, and reload must work in the game.
 
 Actual: The stricter campaign gate and a fictional aircraft model pass isolated tests. No runtime world supplies a verified Calgary bay, and the browser stops at the development coverage limit.
 

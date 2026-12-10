@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G02",
+    "G03",
+    "G06",
+    "G12",
+    "G19",
+    "G22",
+    "G24"
+  ],
+  "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "gradeManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+  "hopeRoadsSha256": "5c1c94f1befa4e69373f94627b18c2da1a8d0e4a1b2547cee6ea46c6bad28651",
+  "structureScreenSha256": "d8233c9000f2b8b7cd10bdae120e1d922f65d56290f36172558203d2e6d25d69",
+  "exposedBatchSha256": "9c4c5f6a307917c5fa6198c46449dca4334449f9b552b9d623c4f51314fe8fbb",
+  "generatedPlanSha256": "74e7d6e3ce8c253c1f0ccf9e1a9d030eea42431d9ccd98b58d0a90591cbd5d4f",
+  "finishPlanningAnchor": {
+    "sourceId": "NRN_BC_14_0_ROADSEG:4de9c5fe968311d99c9f000ea65e52d8:11089:0",
+    "road": "Water Avenue",
+    "place": "Hope, BC",
+    "chainageMetres": 171274.7337128037,
+    "sourceCoordinates": [
+      -121.44608319999998,
+      49.38084330000004
+    ],
+    "sourceCRS": "EPSG:4617"
+  },
+  "checkpointMetres": [
+    25000,
+    50000,
+    75000,
+    100000,
+    125000,
+    150000
+  ],
+  "mappedStructureGroups": {
+    "Bridge": 53,
+    "Tunnel": 2
+  },
+  "defaultPackagedMetres": 7913.866240722993,
+  "isolatedOpeningPackagedMetres": 10960,
+  "windowCounts": {
+    "SCREENED OUT": 72,
+    "BUILT": 15,
+    "REJECTED": 3
+  },
+  "windowMetres": {
+    "SCREENED OUT": 136659.34909741906,
+    "BUILT": 28846.153846153844,
+    "REJECTED": 5769.230769230766
+  },
+  "screenedSubwindowCount": 106,
+  "screenedSubwindowMetres": 56727.274414361265,
+  "firstSubwindowBatch": {
+    "intervalMetres": [
+      10960.0,
+      25000.0
+    ],
+    "manifestSha256": "e5ecf77a3b890a59382f2be3596610f82b1fec0d757eed93ac9594a146e53f60",
+    "built": 14,
+    "builtMetres": 6002.651518601373,
+    "rejected": 6,
+    "failed": 0,
+    "logSha256": "1e2dbef572ed14c90812a200977f926359b02cea272471f95bb849115a594cfc"
+  },
+  "isolatedPair": {
+    "intervalMetres": [
+      111538.46153846153,
+      115384.61538461539
+    ],
+    "candidateManifestSha256": "cc28f3b4d14b463703359c0a2791fe20c763aa80da4178d2d0d645709e8a97c6",
+    "pilotManifestSha256": "5cf3a177a9405d2d8f94f6be2c1142db0444ce61bc7f7221dc29677222f90432",
+    "rapierStatus": "PASS",
+    "directions": 2,
+    "minimumWheelsAtSeam": 4,
+    "impacts": 0,
+    "logSha256": "15b892f2c1389e73c36b19f94677c7942c69ee66a45ccdd355ba499138d22846"
+  },
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0,
+  "localArtifacts": "artifacts/temp/recovery/main-integration.3LScXQ69"
+}

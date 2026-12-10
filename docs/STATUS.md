@@ -4,9 +4,18 @@
 
 ## First-release world priority
 
-The owner set the first-release trip from Horseshoe Bay along the
-Trans-Canada Highway to Calgary, ending with a fictional aircraft boarding
-sequence. The source candidate is 1,078.727 km, including an 11.874 km Calgary
+The first public build targets Horseshoe Bay to Hope, BC. Water Avenue
+at canonical km 171.275 is the planning finish. This scope keeps six
+25 km checkpoints. The default build opens 7.914 km and the separate
+Cypress development preview reaches 10.960 km. The route planner queues
+28.846 km of separate exposed-road candidates and 56.727 km of
+screened subwindows inside structure-bearing windows. The latter
+still require full-width checks. The source route includes 53 mapped
+bridge groups and two tunnel groups before the Hope finish.
+[Hope worklist instructions](../tools/geodata/README.md#plan-and-batch-the-hope-corridor).
+
+The later Calgary trip ends with a fictional aircraft boarding
+sequence. Its source candidate is 1,078.727 km, including an 11.874 km Calgary
 approach. The compiler locates 43 scheduled checkpoints and collects 62,243
 NRN road records for the whole official Calgary polygon. Neither the approach
 nor the city routes have verified turns, road heights or collision, and the
@@ -15,7 +24,7 @@ a complete matching route and a stopped car in an authored boarding bay;
 tests use synthetic geometry. The Switchback Cargo aircraft has a separate
 Babylon NullEngine test, not browser visual acceptance. The later PEI trip
 and Ottawa-v2 source are preserved.
-The first release focuses on the highway and the connections needed to
+The Hope build focuses on the highway and the connections needed to
 reach the finish. The offline town data is retained for later work.
 Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
 for the two-tile Horseshoe Bay pilot and the national source worklists.
