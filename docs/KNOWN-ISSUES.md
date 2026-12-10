@@ -916,7 +916,11 @@ and keep the 250 ms guard intact.
 A detached Rapier warmup trial reduced the first live solver callback
 from 173–181 ms to 52–54 ms and passed four ordinary Chromium cases.
 A separate profiled campaign run still paused during a later GPU raster
-stall. The Cypress eastbound handoff and its save/reload remain open.
+stall. The clean `3861172` default run passed three cases, including
+free-drive reload. A 252.4 ms presentation gap paused the 16-car grid
+at 1.058 simulated seconds. Grid persistence and the Cypress eastbound
+handoff and save/reload remain open.
+[Solver startup evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 
 ## TCR-025: The estimated grade at km 25 lies above the source surface
 
@@ -924,5 +928,8 @@ The paired 1 m ground and visible-surface rasters give 26.764 m and
 26.851 m respectively at the km 25 centreline in CGVD2013. The legacy
 grade is 31.855 m there. Verify the roadway with pinned LiDAR, replace
 the unsupported grade and check the full-width terrain and both joins
-before counting the checkpoint as covered. An isolated test can exercise
-checkpoint behavior while the grade is being repaired.
+before counting the checkpoint as covered. The pinned orthophoto and
+LiDAR support a corrected two-lane alignment through km 25. Its isolated
+fixture drives both directions in Rapier. Verify browser save behavior
+and connect the missing approaches before counting continuous coverage.
+[Measured checkpoint fixture](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).

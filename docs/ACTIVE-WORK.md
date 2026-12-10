@@ -25,10 +25,13 @@ Rapier. The sources disagree by 2.162 m at the older km 11.644 cap. Use
 the measured overlap for the next build.
 The full km 11.506–12.508 measured strip clears the reconstructed terrain.
 Guarded upper-layer returns improved coverage, and unresolved support
-gaps remain on the pavement and verge through km 12.158. Check the actual
-painted lane and shoulder width against the assumed footprint before
-modeling the outside edge. The full candidate is withheld by the join
-compiler while those gaps remain.
+gaps remain on the pavement and verge through km 12.158. Raw LiDAR
+transects confirm the right pavement edge lies on the upper layer and
+the verge crosses the grade break near km 11.917. Reconstruct that break
+from the measured returns, hold the existing pavement width and rerun
+the full-width gap and clearance checks. The join compiler withholds
+the full candidate while the gaps remain.
+[Measured anchor, pavement edge and Rapier evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 The five-tile km 11.880 legacy-grade trial passed the same headless drive.
 Use that trial to reproduce streaming behavior while the grade is corrected.
 The first isolated bridge at km 12.867–12.935 passed Rapier both ways.
@@ -41,10 +44,11 @@ LidarBC tile 158369 gives a centreline median of 26.740 m CGVD2013 there,
 5.115 m below the old grade. Refit the approach and resolve the separate
 lateral height bands from km 25.036 into the tunnel approach. The
 orthophoto places the two painted through lanes to the right of the old
-axis through the checkpoint. Verify any route correction against the
-canonical chainage and the geographic source binding. Check
-autosave, manual reload and checkpoint restore in Chromium, then verify
-the whole drive to km 25 in a single development build. Between the
+axis through the checkpoint. The isolated measured through lanes now
+drive in both directions in Rapier and preserve the km 25 station.
+Check autosave, manual reload and checkpoint restore in Chromium.
+Then verify the whole drive to km 25 in a single development build,
+including the missing merge lane and tunnel approach. Between the
 current cap and that checkpoint are 11 mapped bridge groups. Use
 `--recover-cuts` for the exposed road between them.
 

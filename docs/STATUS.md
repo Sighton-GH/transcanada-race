@@ -44,7 +44,12 @@ The development fixture using the measured grade joins the existing
 road at km 11.506 and ends at km 11.566. Rapier drove from Horseshoe Bay
 across all four seams with four grounded wheels and at most two resident
 tiles. The wider measured pavement candidate clears the terrain to km
-12.508, with open roadside support reviews through km 12.158.
+12.508, with open roadside support reviews through km 12.158. The upper
+return layer in twelve LiDAR transects confirms pavement beneath the
+modeled right edge near km 11.917 and places the outside verge on the
+observed grade break. An isolated measured two-lane fixture also drove
+across km 25 in both directions in Rapier.
+[Measured opening overlap, solver startup and checkpoint evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 
 The optional Hope cut recovery rebuilt 44 separate fragments totaling
 11.028 km at the original 1.5 m cut limit. Estimated roadbeds generated
