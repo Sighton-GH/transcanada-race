@@ -49,6 +49,7 @@ The national recovery branch `dev/national-recovery-2026-12-07` restored exclude
 | TCR-021 | P1 | OPEN | Physical NVIDIA Chromium fails to complete production warmup | D01, G01, G16 |
 | TCR-022 | P1 | OPEN | Live replay recording stops the Cypress opening drive | G01, G06, G10, G12, G31 |
 | TCR-023 | P1 | OPEN | Traffic queue blocks the Cypress opening stop | G01, G10, G12, G22 |
+| TCR-024 | P1 | OPEN | Eastbound Cypress tile handoff hits the browser safety pause | G03, G06, G09, G12, G16, G22 |
 
 The [BC and Alberta structure scan](../evidence/recovery-20261207/calgary-provincial-crossings.json)
 adds 51 survey leads for TCR-003. It does not establish which surface is
@@ -895,3 +896,13 @@ Use the attached snapshot to reproduce the stopped queue and compare
 agent behavior approaching the endpoint. Verify the original drive
 and near-end reload after addressing the cause. Keep the road's
 cutoff, collision checks and save-point assertion.
+
+## TCR-024: Eastbound Cypress tile handoff hits the browser safety pause
+
+Run the [joined Cypress Chromium verifier](../tools/geodata/README.md#drive-the-joined-cypress-opening).
+The clean `ca3f05d` SwiftShader build installed the east tile, then the
+250 ms safety guard paused the drive at km 10.903 after a 412.3 ms
+presentation gap. A prior run paused at the same station after a 393.7 ms
+gap. Both westbound and missing-tile tests passed. The eastbound
+save/reload assertion still needs a successful crossing.
+[Both browser runs](../evidence/recovery-20261207/cypress-opening-handoff-hope-recovery.json).

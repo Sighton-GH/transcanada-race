@@ -15,10 +15,14 @@ the shared loader and checkpoint behavior across seams.
 The [three-tile Cypress handoff](../tools/geodata/README.md#drive-the-joined-cypress-opening)
 crosses km 10.960 and reaches the second bridge east cap. At km 11.375,
 the adjacent exposed road cap matches within 0.002 mm on pavement and
-verge in the common frame. Join and audit the distinct terrain lattices
-there, then use the recovered road before the over-limit faces at km
-11.515. Work toward the km 25 checkpoint in one contiguous development
-build. Use `--recover-cuts` for the remaining exposed-road terrain failures.
+verge in the common frame. The attempted terrain transition at that cap
+fails the fixed-vertex guard after the frame conversion introduces a
+0.12-micrometre clearance difference. Recheck those vertices in the
+original terrain frame before emitting a joined tile. Use the recovered
+road before the over-limit faces at km 11.515. Between the current cap
+and the km 25 checkpoint, the first 11 mapped bridge groups start at km
+12.867. Use `--recover-cuts` for the exposed road between them and verify
+the whole drive through the checkpoint in one development build.
 
 ### Next two checks
 

@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G02",
+    "G03",
+    "G06",
+    "G09",
+    "G12",
+    "G16",
+    "G19",
+    "G22",
+    "G24"
+  ],
+  "sourceSha": "ca3f05d0c20d0f92380a6d1d699176d182eb3097",
+  "scope": "Development coverage and offline candidates toward Hope",
+  "productionReady": false,
+  "newPublicRuntimeMetres": 0,
+  "developmentOpening": {
+    "generatedIntervalMetres": [
+      0,
+      11375.146027063533
+    ],
+    "seamsMetres": [
+      10240,
+      10960
+    ],
+    "sourceOpeningManifestSha256": "8332eb520c795ebe220c99a7c3a4cb07e53dd18dd818639c64ba3d1323b823e4",
+    "sourceBridgeManifestSha256": "26266c84ae037f4d36e69ccf9d4e4bc524279f9a6ee91a42d5e67bf20c4d7571",
+    "manifestSha256": "45405f3fb2fbb7297c5fd6ddb06e142bb2d20c5c1337e9642c6e32e58e51e34a",
+    "pilotManifestSha256": "725d5d7816a967b43ddeced4aa68c6a3bdc2685abeb2fa5e8b00265d12221e61",
+    "repeatOutputByteIdentical": true,
+    "terrainTransition": {
+      "transitionTriangles": 230,
+      "sharedTerrainEdges": 24,
+      "terrainFloat32GapMetres": 0.0,
+      "stripEdgeGapMetres": {
+        "road": 4.6566087747913773e-10,
+        "shoulder": 4.65651093961028e-10
+      },
+      "clearance": {
+        "intersectionTests": 1265,
+        "nativeMaximumTerrainMinusSurfaceMetres": -0.013949237255456826,
+        "reconstructedMaximumTerrainMinusSurfaceMetres": -0.050000000000000044,
+        "loweredVertices": 5,
+        "maximumCutMetres": 0.03605076274454318,
+        "unchangedProtectedVertices": 0,
+        "unchangedBoundaryVertices": 25674,
+        "maximumSurfaceAboveNative": {
+          "0": {
+            "gapMetres": 1.4115731931019826,
+            "surfaceFaceIndex": 3
+          },
+          "1": {
+            "gapMetres": 1.2943270351890028,
+            "surfaceFaceIndex": 3
+          }
+        }
+      }
+    },
+    "headless": {
+      "status": "PASS",
+      "minimumGroundedWheelsAtBothSeams": 4,
+      "peakResidentTiles": 2,
+      "impacts": 0,
+      "endTargetMetres": 11363.146027063533
+    }
+  },
+  "offlineCutRecovery": {
+    "manifestSha256": "05a80412793a7a156377fcbc8828bf6178b7f3ecd9878c0152bd93848316f477",
+    "worklistSha256": "74e7d6e3ce8c253c1f0ccf9e1a9d030eea42431d9ccd98b58d0a90591cbd5d4f",
+    "parentStatus": {
+      "BUILT": 79,
+      "REJECTED": 27
+    },
+    "fragmentStatus": {
+      "BUILT": 44,
+      "NOT RUN": 88
+    },
+    "recoveredMetres": 11028.098509923693,
+    "roadbedEvidenceSha256": "6391d32504c7a296aa11675b73c5abf656316f8626b87a91f746f5e60cf47d8f",
+    "roadbedSourceTrialSha256": "0a30b6f163b77ad95e4bc4b142c9b1f16b788252d74d97e13cb88ba603703406",
+    "roadbedGeometryStatus": {
+      "FAIL": 6,
+      "PASS": 38
+    },
+    "estimatedRoadbedMetres": 9872.272436757608
+  },
+  "nextTerrainSeam": {
+    "stationMetres": 11375.146027063533,
+    "status": "FAIL",
+    "diagnosticSha256": "0ece79f6f5c037c1e5845fb5c9d15ecd799eb72414b7aa573a2453520f2bf3b0",
+    "fixedVertexCutMaximumMetres": 1.1957825207797868e-07,
+    "geometryEmitted": false
+  },
+  "cleanDefaultBuild": {
+    "buildHash": "a12d9e05949f716ac0e821b7678edaf878e01b965e6f14ac04a10ea4acf0d49e",
+    "manifestSha256": "bde4e1ff116bf61f0379cc5e542ccae550e38acf26f2ef74dd023ae69e31d3fe",
+    "verifyLogSha256": "03b262dc2f6913bac181c6217d8e5a044238762a0c70ed555df929fe4ea4d1e0",
+    "testPasses": 692,
+    "testSkips": 27,
+    "geodataPasses": 175,
+    "geodataLogSha256": "d5ae05c9f102691d41e986569459be695622483f40f095756db4cc2246d42420",
+    "releaseCheck": "FAIL",
+    "openCriteria": 448,
+    "releaseLogSha256": "7ca8bea83a8a62dc90a9760e38e0c0ea591c8f73fbc43fe84c28a8906947b62a"
+  },
+  "browser": [
+    {
+      "sourceSha": "862157ba0143ebb2a61d79d5fa1b0666fb15975e",
+      "clean": false,
+      "buildHash": "3e7659286539e9780a9f5ab551b8095a06c3d3a62a6f0da08350fcfffa7402c2",
+      "buildManifestSha256": "52002a60b24c0df1549530b8893cfb59b11577109980dcbbf4b6c4ce6b0822e2",
+      "reportSha256": "8e9761ca3a8f07af934d9fda8a7362b395c365119e0d94838905ee6fd7e95bb1",
+      "localArtifacts": "artifacts/temp/cypress-browser.Cp7cJXv8",
+      "cases": [
+        {
+          "case": "G03/G06/G09/G12/G16/G22 Cypress opening live handoff eastbound",
+          "status": "failed",
+          "environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            },
+            "quality": "Minimum"
+          },
+          "lastSampledStationMetres": 10902.898617293857,
+          "stall": {
+            "elapsedMs": 393.6999999284744,
+            "previousMs": 8509.700000047684,
+            "nowMs": 8903.399999976158,
+            "source": "raf-presentation-age"
+          },
+          "coverageError": null,
+          "peakResidentTiles": 2,
+          "failure": "Error: Unexpected pause while driving at wall-clock 768ms, simulation 1.025s, position x=8153.52,z=-3320.87, progressM=10902.90, mode=paused"
+        },
+        {
+          "case": "G03/G06/G09/G12/G16/G22 Cypress opening live handoff westbound",
+          "status": "passed",
+          "environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            },
+            "quality": "Minimum"
+          },
+          "lastSampledStationMetres": 10902.787109936738,
+          "stall": null,
+          "coverageError": null,
+          "peakResidentTiles": 2
+        },
+        {
+          "case": "G03/G06/G09/G12/G16/G22 Cypress opening live handoff missing-east",
+          "status": "passed",
+          "environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            },
+            "quality": "Minimum"
+          },
+          "lastSampledStationMetres": 10903.55273362611,
+          "stall": null,
+          "coverageError": "National package unavailable (404): horseshoe-pilot-02",
+          "peakResidentTiles": 1
+        },
+        {
+          "case": "G03 Cypress opening live handoff refuses to load without the opt-in query",
+          "status": "passed",
+          "environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            },
+            "quality": "Minimum"
+          }
+        }
+      ]
+    },
+    {
+      "sourceSha": "ca3f05d0c20d0f92380a6d1d699176d182eb3097",
+      "clean": true,
+      "buildHash": "3e7659286539e9780a9f5ab551b8095a06c3d3a62a6f0da08350fcfffa7402c2",
+      "buildManifestSha256": "00c930ee722d96969e118fd585c42226e5967d0bdf0d8ff869197d2f434f6f38",
+      "reportSha256": "781782fc2c948768e63a5e6ec06f8715dcd06fba5236c3831e5c1d45cbe3d460",
+      "localArtifacts": "artifacts/temp/cypress-browser.vDBdoAwq",
+      "cases": [
+        {
+          "case": "G03/G06/G09/G12/G16/G22 Cypress opening live handoff eastbound",
+          "status": "failed",
+          "environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            },
+            "quality": "Minimum"
+          },
+          "lastSampledStationMetres": 10902.453825009732,
+          "stall": {
+            "elapsedMs": 412.2999999523163,
+            "previousMs": 8560.400000095367,
+            "nowMs": 8972.700000047684,
+            "source": "raf-presentation-age"
+          },
+          "coverageError": null,
+          "peakResidentTiles": 2,
+          "failure": "Error: Unexpected pause while driving at wall-clock 311ms, simulation 1.117s, position x=8153.52,z=-3320.87, progressM=10902.90, mode=paused"
+        },
+        {
+          "case": "G03/G06/G09/G12/G16/G22 Cypress opening live handoff westbound",
+          "status": "passed",
+          "environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            },
+            "quality": "Minimum"
+          },
+          "lastSampledStationMetres": 10903.198254027424,
+          "stall": null,
+          "coverageError": null,
+          "peakResidentTiles": 2
+        },
+        {
+          "case": "G03/G06/G09/G12/G16/G22 Cypress opening live handoff missing-east",
+          "status": "passed",
+          "environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            },
+            "quality": "Minimum"
+          },
+          "lastSampledStationMetres": 10903.398067447126,
+          "stall": null,
+          "coverageError": "National package unavailable (404): horseshoe-pilot-02",
+          "peakResidentTiles": 1
+        },
+        {
+          "case": "G03 Cypress opening live handoff refuses to load without the opt-in query",
+          "status": "passed",
+          "environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            },
+            "quality": "Minimum"
+          }
+        }
+      ]
+    }
+  ],
+  "localArtifacts": "artifacts/temp/recovery/main-integration.3LScXQ69",
+  "firstOpenBridgeBaseline": {
+    "canonicalWindowMetres": [
+      12750,
+      13025
+    ],
+    "mappedDeckMetres": [
+      12866.687986903438,
+      12934.691867038364
+    ],
+    "sourceId": "NRN_BC_14_0_ROADSEG:56c40ae6ccac4ffa9fbd18a77331652c:78125:0",
+    "manifestSha256": "0576df516331e0d9fe8ce6ba4d09587adbabf4336b58c4c7ce0528d34737676e",
+    "coarseTerrainProbes": 123,
+    "missingGroundProbes": 0,
+    "groundProbesAboveEstimatedRoad": 0,
+    "roadEdgeGapMetres": 8.190464385942645e-07,
+    "independentDeckHeightVerified": false,
+    "collisionVerifiedMetres": 0
+  }
+}

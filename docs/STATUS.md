@@ -25,7 +25,10 @@ The three-tile Cypress handoff fixture extends continuous Rapier test
 coverage from Horseshoe Bay to the second bridge east cap at km 11.375.
 A single drive crossed seams at km 10.240 and 10.960 with four grounded
 wheels and at most two resident tiles. The full-width ground check at
-the new seam passed. The default build and save namespace are unchanged.
+the new seam passed. Seeded Chromium drives passed westbound and stopped
+safely with the east tile missing. The clean eastbound run paused at km
+10.903 after a 412 ms presentation stall, before the save/reload check.
+[Cypress handoff and Hope recovery evidence](../evidence/recovery-20261207/cypress-opening-handoff-hope-recovery.json).
 
 The optional Hope cut recovery rebuilt 44 separate fragments totaling
 11.028 km at the original 1.5 m cut limit. Estimated roadbeds generated
