@@ -913,6 +913,11 @@ Their renderer changes remain in the local comparison archive. Profile
 the first simulation callbacks after resume alongside frame presentation
 and keep the 250 ms guard intact.
 
+A detached Rapier warmup trial reduced the first live solver callback
+from 173–181 ms to 52–54 ms and passed four ordinary Chromium cases.
+A separate profiled campaign run still paused during a later GPU raster
+stall. The Cypress eastbound handoff and its save/reload remain open.
+
 ## TCR-025: The estimated grade at km 25 lies above the source surface
 
 The paired 1 m ground and visible-surface rasters give 26.764 m and

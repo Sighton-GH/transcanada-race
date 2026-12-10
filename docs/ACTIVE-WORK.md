@@ -19,8 +19,16 @@ agree around km 11.918, where the old grade is nearly 5 m too low. Check
 the measured embankment edge and both end joins when packaging that fit.
 Begin the west transition by km 11.506, where the LiDAR centreline and
 the installed road differ by 2.8 mm. The observed crossfall still needs
-to blend into the flat installed pavement. The sources disagree by
-2.162 m at the current km 11.644 cap.
+to blend into the flat installed pavement. The retained-prefix and
+measured join compilers now drive that overlap through km 11.566 in
+Rapier. The sources disagree by 2.162 m at the older km 11.644 cap. Use
+the measured overlap for the next build.
+The full km 11.506–12.508 measured strip clears the reconstructed terrain.
+Guarded upper-layer returns improved coverage, and unresolved support
+gaps remain on the pavement and verge through km 12.158. Check the actual
+painted lane and shoulder width against the assumed footprint before
+modeling the outside edge. The full candidate is withheld by the join
+compiler while those gaps remain.
 The five-tile km 11.880 legacy-grade trial passed the same headless drive.
 Use that trial to reproduce streaming behavior while the grade is corrected.
 The first isolated bridge at km 12.867–12.935 passed Rapier both ways.
@@ -31,7 +39,10 @@ The 1 m terrain check for km 24.929–25.078 passed with zero cut. The
 road grade at km 25 sits 5.004 m above the paired visible-surface raster.
 LidarBC tile 158369 gives a centreline median of 26.740 m CGVD2013 there,
 5.115 m below the old grade. Refit the approach and resolve the separate
-lateral height bands from km 25.036 into the tunnel approach. Check
+lateral height bands from km 25.036 into the tunnel approach. The
+orthophoto places the two painted through lanes to the right of the old
+axis through the checkpoint. Verify any route correction against the
+canonical chainage and the geographic source binding. Check
 autosave, manual reload and checkpoint restore in Chromium, then verify
 the whole drive to km 25 in a single development build. Between the
 current cap and that checkpoint are 11 mapped bridge groups. Use

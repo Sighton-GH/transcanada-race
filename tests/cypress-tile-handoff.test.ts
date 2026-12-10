@@ -27,6 +27,12 @@ const fixtures = [
   {label: 'Hope continuation with the legacy grade', directory: process.env.TCR_HOPE_BASELINE_CONTINUATION, folder: 'fixture-hope-opening',
     dataset: 'horseshoe-hope-development-6dbcfd390b8a4cc2', offset: 0, end: 11880,
     firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11644], fullOpening: true},
+  {label: 'Hope opening retained at the measured approach anchor', directory: process.env.TCR_HOPE_OPENING_PREFIX, folder: 'fixture-hope-opening',
+    dataset: 'horseshoe-hope-prefix-ab8a55fbfb35cde3', offset: 0, end: 11506,
+    firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533], fullOpening: true},
+  {label: 'Hope measured approach', directory: process.env.TCR_HOPE_MEASURED_EXTENSION, folder: 'fixture-hope-opening',
+    dataset: 'horseshoe-hope-measured-2d91471194d3acc8', offset: 0, end: 11566,
+    firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11506], fullOpening: true},
 ] as const;
 const scenarios = ['complete', 'missing-east', 'parked-rival'] as const;
 

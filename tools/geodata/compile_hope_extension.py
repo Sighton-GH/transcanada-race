@@ -21,6 +21,7 @@ from sample_copc_road_window import require_offline
 
 
 KIND = "offline-hope-opening-extension"
+PREFIX_KIND = "offline-hope-opening-prefix"
 FIXTURE_WORLD = "fixture-hope-opening/world"
 MAX_TILES = 6  # Matches the bounded development handoff installer.
 
@@ -93,7 +94,8 @@ def compile_extension(opening, opening_sha, adjoining, adjoining_sha, output, *,
     national = json.loads(NATIONAL.read_bytes())
     source = national["tiles"][0]
     opening_kind = read_checked(opening, "manifest.json", opening_sha)["kind"]
-    opening_folders = {"offline-cypress-opening-handoff": "fixture-opening-handoff/world", KIND: FIXTURE_WORLD}
+    opening_folders = {"offline-cypress-opening-handoff": "fixture-opening-handoff/world",
+                       KIND: FIXTURE_WORLD, PREFIX_KIND: FIXTURE_WORLD}
     require(opening_kind in opening_folders, "Expected the Cypress handoff or a checked Hope extension")
     old_dir, old_world, old_route, old_pilot, old_tiles, _ = checked_input(
         opening, opening_sha, opening_kind, opening_folders[opening_kind], 0, None, source,

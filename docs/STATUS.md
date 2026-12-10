@@ -40,6 +40,12 @@ above the visible surface at the checkpoint. The default build covers
 7.914 km.
 [Fitted opening, isolated bridge and checkpoint source evidence](../evidence/recovery-20261207/hope-opening-lidar-extension.json).
 
+The development fixture using the measured grade joins the existing
+road at km 11.506 and ends at km 11.566. Rapier drove from Horseshoe Bay
+across all four seams with four grounded wheels and at most two resident
+tiles. The wider measured pavement candidate clears the terrain to km
+12.508, with open roadside support reviews through km 12.158.
+
 The optional Hope cut recovery rebuilt 44 separate fragments totaling
 11.028 km at the original 1.5 m cut limit. Estimated roadbeds generated
 for 38 of those fragments totaling 9.872 km. Joining these fragments and

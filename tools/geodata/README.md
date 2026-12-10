@@ -120,6 +120,36 @@ The road estimate and lateral coverage map are source inputs for a
 reconstruction. They leave unsupported cells and incompatible cap
 heights visible so the next terrain pass can address them.
 
+### Join the measured approach at km 11.506
+
+Build `hope_measured_road.py` from the pinned expanded observations for
+km 11.500–12.508 and matching native DTM and visible-surface crops. The
+verified km 11.506–11.566 trial uses the class-2 ground observations.
+Use the same compilers for longer candidates with the source evidence
+reported for each unresolved cell. The extension compiler requires a
+full-width clearance pass and no open support review intervals in the
+adjoining candidate.
+
+```bash
+python3 tools/geodata/hope_measured_road.py --build "$CALGARY_BUILD" \
+  --observations "$EXPANDED_PROFILE" --observations-sha256 62d53d6b154171ca9cd3bb015a6985ac8af46d8d8b68688298d9c7cb32d33e16 \
+  --dtm "$GROUND" --dsm "$VISIBLE" --geoid "$GEOID" \
+  --start 11506 --end 11566 --output artifacts/temp/hope-measured-anchor
+python3 tools/geodata/retain_hope_opening.py \
+  --opening "$FITTED_OPENING" --opening-sha256 a6b3f2068197eb1e08d8cd7a67eeba80ff06428c445c29a856e84e565428fe36 \
+  --cap 11506 --output artifacts/temp/hope-prefix
+python3 tools/geodata/compile_hope_measured_extension.py \
+  --prefix artifacts/temp/hope-prefix --prefix-sha256 bb2da4ba4e80cbe40cf99981ea5ef8b99f19ee0ad1b80b1e09a9cd3a661c846e \
+  --measured artifacts/temp/hope-measured-anchor --measured-sha256 14ea34ef74399e8d0201b90404913fb58ab369ad934ff11e586fde6ced64ff34 \
+  --output artifacts/temp/hope-measured-opening
+TCR_HOPE_MEASURED_EXTENSION=artifacts/temp/hope-measured-opening \
+  npx vitest run tests/cypress-tile-handoff.test.ts --silent=false
+```
+
+The taper matches the existing flat pavement and reaches the measured
+crossfall after 24 m. The new road and verge stay clear of the terrain
+across the taper and the shared seam.
+
 ## Compile world inputs offline
 
 From the repository root, use Node 24 with `npm ci` completed. Use the
