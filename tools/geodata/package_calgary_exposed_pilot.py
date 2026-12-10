@@ -7,11 +7,12 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from acquire_terrain_blocks import BLOCK_SIZE
 from audit_calgary_approach_ground import read_native_ground_grid
 from audit_first_release import read_checked
 from build_horseshoe import local_frame
 from compile_calgary_bridge_fixture import SURFACE_RISE_M, transform
-from compile_calgary_exposed_fixture import read_exposed_road
+from compile_calgary_exposed_fixture import BOOTSTRAP_KIND, MAX_JOINED_WINDOWS, read_exposed_road
 from compile_calgary_grade import SPACING_M
 from compile_calgary_road_window import FLAGS, profile_rows, road_support
 from compile_cypress_preview import point_at
@@ -73,9 +74,38 @@ def pilot_source_span(national, start, end):
     return refs, {"samples": samples, "sourceSections": sections}
 
 
-def package_pilot(build, candidate, candidate_hash, before, after, output, *, third=None):
+def read_span_bootstrap(build, candidate, report, origin):
+    ref = report["nativeTerrainBootstrap"]
+    path = f"bootstrap-{ref['sha256']}.json"
+    require(ref["path"] == path, "Invalid native terrain bootstrap address")
+    terrain = read_checked(candidate, path, ref["sha256"], ref["bytes"])
+    rows, columns = terrain["rows"], terrain["columns"]
+    r0, c0, r1, c1 = ref["pixelWindow"]
+    positions = terrain["positions"]
+    require(terrain["kind"] == BOOTSTRAP_KIND and all(terrain[k] == v for k, v in FLAGS.items())
+            and terrain["origin"] == origin
+            and all(terrain[k] == report[k] for k in ("canonicalRouteSha256", "terrainManifestSha256", "intervalMetres"))
+            and type(rows) is type(columns) is int and 2 <= rows <= 512 and 2 <= columns <= 512
+            and all(type(i) is int and i >= 0 for i in (r0, c0, r1, c1))
+            and (rows, columns) == (r1 - r0, c1 - c0)
+            and isinstance(positions, list) and len(positions) == 3 * rows * columns
+            and all(map(finite, positions)), "Wrong native terrain bootstrap")
+    native = read_checked(build / "first-release/terrain", "manifest.json", report["terrainManifestSha256"])
+    require(native["kind"] == "offline-first-release-terrain-manifest" and native["productionReady"] is False
+            and native["candidateContentSha256"] == report["canonicalRouteSha256"], "Wrong native terrain source")
+    known = {(block["row"], block["column"]): block for block in native["sourceBlocks"]}
+    covered = [(r, c) for r in range(r0 // BLOCK_SIZE, (r1 - 1) // BLOCK_SIZE + 1)
+               for c in range(c0 // BLOCK_SIZE, (c1 - 1) // BLOCK_SIZE + 1)]
+    require(len(known) == len(native["sourceBlocks"]) and all(key in known for key in covered)
+            and ref["sourceBlocks"] == [known[key] for key in covered], "Bootstrap raster blocks do not match the pinned terrain")
+    return np.asarray(positions, dtype=float).reshape(rows, columns, 3)
+
+
+def package_pilot(build, candidate, candidate_hash, before, after, output, *, third=None, following=()):
     build, candidate, output = map(require_offline, (build, candidate, output))
-    specs = (before, after) if third is None else (before, after, third)
+    require(not following or (third is not None and len(following) <= MAX_JOINED_WINDOWS - 3),
+            "Extended pilots require four to six ordered windows")
+    specs = (before, after) if third is None else (before, after, third, *following)
     windows = [(require_offline(Path(directory)), digest) for directory, digest in specs]
     require(not output.exists() and output.parent.is_dir()
             and all(not output.is_relative_to(path) for path in (build, candidate, *(p for p, _ in windows))),
@@ -84,12 +114,15 @@ def package_pilot(build, candidate, candidate_hash, before, after, output, *, th
     start, end = report["intervalMetres"]
     seam = report["seamMetres"]
     extra = report.get("additionalSeamsMetres", [])
+    has_bootstrap = "nativeTerrainBootstrap" in report
     boundaries = [start, seam, *extra, end]
     route_hash = report["canonicalRouteSha256"]
     require(report["kind"] == "offline-calgary-exposed-collision-candidate"
             and all(report[k] == v for k, v in FLAGS.items())
             and (report["sourceRoadWindowSha256"], report.get("adjacentRoadWindowSha256")) == (before[1], after[1])
             and report.get("thirdRoadWindowSha256") == (None if third is None else third[1])
+            and report.get("followingRoadWindowSha256s", []) == [digest for _, digest in following]
+            and (not following or has_bootstrap)
             and len(extra) == len(windows) - 2
             and all(map(finite, boundaries)) and start >= 0
             and all(a < b for a, b in zip(boundaries, boundaries[1:]))
@@ -162,13 +195,18 @@ def package_pilot(build, candidate, candidate_hash, before, after, output, *, th
             surfaces.append(dict(kind=kind, uvs=uvs.ravel().tolist(), indices=indices.tolist(),
                                  positions=transform(origin, tile_origin, vertices).round(6).ravel().tolist()))
         mesh_tiles.append(dict(origin=tile_origin, surfaces=surfaces))
-    terrain_inputs = [ref for window, *_ in loaded for ref in window["terrainInputs"]]
-    grid, _ = read_native_ground_grid(build, {**west, "terrainInputs": terrain_inputs}, origin, complete_rectangle=True)
+    if has_bootstrap:
+        grid = read_span_bootstrap(build, candidate, report, origin)
+    else:
+        terrain_inputs = [ref for window, *_ in loaded for ref in window["terrainInputs"]]
+        grid, _ = read_native_ground_grid(build, {**west, "terrainInputs": terrain_inputs}, origin, complete_rectangle=True)
     ground = source["samples"]
     datum = interpolation(start, [p[2] for p in ground], [p[4] - p[3] for p in ground], mix)
     checkpoints = [p["chainageMetres"] for p in release["checkpoints"] if start <= p["chainageMetres"] <= end]
     require(checkpoints == [s for s in range(25000, int(end) + 1, 25000) if start <= s],
             "Source checkpoint positions do not match the canonical interval")
+    if has_bootstrap:
+        require(all(s - start in local_axis for s in checkpoints), "Native block pilot must keep each exact checkpoint station")
     name = f"calgary-exposed-pilot-{candidate_hash[:16]}"
     title = "Calgary highway - isolated development fixture"
     limits = [
@@ -177,10 +215,12 @@ def package_pilot(build, candidate, candidate_hash, before, after, output, *, th
         ("Three tiles with a two-resident-tile budget in the headless handoff loader. Not a release or surveyed pavement."
          if third is not None else "Two fixed resident tiles. This is not a release or surveyed pavement."),
     ]
+    if following:
+        limits[-1] = f"{len(windows)} tiles with a two-resident-tile budget. Not a release or surveyed pavement."
     route = dict(schemaVersion=1, id=name, title=title, origin=origin, fullRouteComplete=False,
                  elevationStatus="Estimated road profile, not surveyed", meshVertexJoinsFromM=0,
                  sourceIds=list(dict.fromkeys(p["sourceId"] for p in route_points)), points=route_points)
-    if source_span is not None:
+    if source_span is not None or has_bootstrap:
         route["nationalChainageOffsetMetres"] = start
     terrain = dict(schemaVersion=1, id=name, sourceId="nrcan-mrdem-30-dtm", origin=origin,
                    rows=grid.shape[0], columns=grid.shape[1], positions=grid.ravel().tolist(),
@@ -239,6 +279,7 @@ if __name__ == "__main__":
     for flag in ("before", "after"):
         parser.add_argument(f"--{flag}", nargs=2, metavar=("ROAD_WINDOW", "SHA256"), required=True)
     parser.add_argument("--third", nargs=2, metavar=("ROAD_WINDOW", "SHA256"))
+    parser.add_argument("--next-window", action="append", default=[], nargs=2, metavar=("ROAD_WINDOW", "SHA256"))
     args = parser.parse_args()
     print(json.dumps(package_pilot(args.build, args.candidate, args.candidate_sha256, args.before, args.after,
-                                  args.output, third=args.third)))
+                                  args.output, third=args.third, following=args.next_window)))

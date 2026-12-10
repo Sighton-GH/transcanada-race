@@ -1504,6 +1504,65 @@ loads moving coverage, and it requires `?stream-pilot`. It stores saves
 in a separate database from the standard game and the fixed-coverage
 pilots.
 
+#### Join six windows across the km 350 checkpoint
+
+This example uses six adjacent windows from the same pinned
+`ROAD_BATCH` and `CALGARY_BUILD` as the three-window test. It covers
+canonical km 342.308–353.846. Use Node 24, the geodata Python environment,
+the local MRDEM block cache used to compile the terrain, and the pinned
+CGG2013a GeoTIFF. Set `BLOCKS` and `GEOID` as in the Calgary source build.
+The block cache is the parent of the directory named for the source ETag.
+
+The extended compiler uses one native raster grid even where the batch
+did not export all the mesh patches in the surrounding rectangle. It
+checks full pavement and verge clearance against that grid before
+splitting the terrain at the five existing road boundaries. It does not
+move the km 350 checkpoint.
+
+```bash
+W1="$ROAD_BATCH/window-0178"
+W2="$ROAD_BATCH/window-0179"
+W3="$ROAD_BATCH/window-0180"
+S1=7324cb3a456cc4ebafacf1d7cc77db9752034b0e5807fb0900fa49d89f52dff4
+S2=2b8c12937f5325e9e83658e2e5dfa4d87a1584460a2340fc9a91390f0b4913ca
+S3=e2dcc1455243a6ec23c9e0b8d80ee05a17ea59a1e024690eb348cfaff3b12014
+following=(
+  --next-window "$ROAD_BATCH/window-0181" a4d78b5e0ca35633e405c7e7e735c2c1593d37410daa675e51561a8a8d2cd441
+  --next-window "$ROAD_BATCH/window-0182" e79ea2f738afa18cf3cf96c073bf0aadad9087232873a44e72c062af41468705
+  --next-window "$ROAD_BATCH/window-0183" 7575865cce4f303a831c72aca649e265db5c9ab2778d64db61a507e6ce3435e1
+)
+JOIN=artifacts/temp/calgary-six-window-join
+PILOT=artifacts/temp/calgary-six-window-pilot
+python3 tools/geodata/compile_calgary_exposed_fixture.py \
+  --build "$CALGARY_BUILD" --window "$W1" --window-sha256 "$S1" \
+  --adjacent-window "$W2" "$S2" --third-window "$W3" "$S3" "${following[@]}" \
+  --terrain-block-cache "$BLOCKS" --geoid "$GEOID" --output "$JOIN"
+python3 tools/geodata/package_calgary_exposed_pilot.py \
+  --build "$CALGARY_BUILD" --candidate "$JOIN" \
+  --candidate-sha256 2bf1b64b142a73bf793facf0c9f8019d5df736d06d33cc059b843feb6e3c5848 \
+  --before "$W1" "$S1" --after "$W2" "$S2" --third "$W3" "$S3" \
+  "${following[@]}" --output "$PILOT"
+TCR_CALGARY_SIX_WINDOW="$PILOT" npm test -- \
+  --silent=false tests/cypress-tile-handoff.test.ts
+TCR_PREVIEW_PORT=4415 bash tools/geodata/verify_cypress_preview.sh \
+  "$PILOT" --calgary-span
+```
+
+Use fresh output paths and an unused port. The final manifest lists
+six tiles and `checkpointMetres: [350000.0]`. The Rapier test drives all
+five seams and checks that no more than two tiles are resident. The
+Chromium test starts from a test save just west of km 350. It checks
+the crossing, autosave and both restores; it does not drive the whole
+excerpt. Neither command installs this road in the default game.
+
+For a two- or three-window join whose exported terrain patches cannot
+cover the complete rectangle, pass the same `--terrain-block-cache`
+and `--geoid` flags to the compiler. The packager uses the resulting
+checksummed bootstrap grid. This still runs the 1.5 m cut check. A
+cut failure reports the affected surface and its canonical station
+range. The [six-window report](../../evidence/recovery-20261207/calgary-six-window.json)
+records the rejected west and east joins.
+
 #### Test a checkpoint across a source tile boundary
 
 Use the same pinned `CALGARY_BUILD` and `ROAD_BATCH` as in the

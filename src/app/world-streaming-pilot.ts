@@ -96,8 +96,10 @@ function validatePilotManifest(value: unknown, route: WorldRoute, routeHash: str
   const manifest = record(value, 'streaming pilot manifest');
   if (manifest.kind !== 'development-national-world-manifest' || manifest.pilotMeshSchema !== 2 || manifest.canonicalLengthMetres !== route.length || manifest.pilotRouteSha256 !== routeHash || manifest.pilotTerrainSha256 !== terrainHash) throw new Error('Streaming pilot manifest does not match this development route and terrain');
   if (route.data.nationalChainageOffsetMetres !== undefined && route.data.nationalChainageOffsetMetres !== manifest.nationalChainageOffsetMetres) throw new Error('Streaming pilot manifest does not match this national chainage offset');
-  const tileCount = coverageMode === 'handoff' ? 3 : 2;
-  if (!Array.isArray(manifest.tiles) || manifest.tiles.length !== tileCount) throw new Error(`Streaming pilot requires ${tileCount} tile descriptors in ${coverageMode} mode`);
+  if (!Array.isArray(manifest.tiles) || (coverageMode === 'fixed' ? manifest.tiles.length !== 2 : manifest.tiles.length < 3 || manifest.tiles.length > 6)) {
+    const required = coverageMode === 'handoff' ? 'three to six' : '2';
+    throw new Error(`Streaming pilot requires ${required} tile descriptors in ${coverageMode} mode`);
+  }
   for (const input of manifest.tiles) {
     const tile = record(input, 'streaming pilot tile descriptor');
     if (typeof tile.path !== 'string' || !PILOT_TILE_PATH.test(tile.path) || tile.path !== `world/stream-pilot/tile-${tile.sha256}.bin`) throw new Error('Streaming pilot tile path must match its checksum in the fixed development namespace');

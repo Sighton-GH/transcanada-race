@@ -69,6 +69,20 @@ used the same build. It reached km 1.814 before the replay recorder
 threw `Invalid replay velocity`; the clock recorded no stall. Neither
 attempt reached the near-end save and reload.
 
+The [retirement fix retest](../evidence/recovery-20261207/cypress-opening-traffic-fix.json)
+used the same traffic seed on the corrected build. All four recorded
+crossings had four wheels grounded, and the run showed two lost-traffic
+retirements and zero clock stalls. Traffic held the player at km 10.928
+when the 25-minute drive limit expired. The required progress assertion
+failed before save and reload.
+
+The [six-window evidence](../evidence/recovery-20261207/calgary-six-window.json)
+ties the five Rapier crossings and km 350 SwiftShader checkpoint
+checks to their build and report hashes. The first Chromium attempt
+paused before the checkpoint after a 253.2 ms presentation gap. The
+unchanged build passed serially with zero stalls and zero checkpoint
+restore drift. Both exterior verge cuts remain over the 1.5 m limit.
+
 The [root-mounted local preview](../evidence/recovery-20261207/cypress-opening-root-preview.json)
 passed the static budget, and both renderers booted at the root URL,
 drove about 59 m, saved and reloaded. Both refused to start when the

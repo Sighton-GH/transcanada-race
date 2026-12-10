@@ -4,17 +4,16 @@
 
 ### Next two checks
 
-1. For G01/G03/G12/G16/G22, use the 10.960 km opening on an isolated
-   preview. The seeded browser drives crossed the old cutoff and bridge;
-   the fresh [GTX drive](../evidence/recovery-20261207/cypress-opening-continuous.json)
-   paused at 0 m after warmup. The [SwiftShader drive](../evidence/recovery-20261207/cypress-opening-continuous-swift.json)
-   reached km 1.814, then stopped on a replay error without a clock stall
-   (TCR-022). The repeat with the same traffic seed identified a
-   destroyed car falling below the terrain. The lifecycle fix retires
-   the lost body and its traffic record before replay or autosave.
-   Rerun the full drive with the captured traffic seed and check the
-   near-end reload.
-   Keep the safety cutoff and replay file validation unchanged.
+1. For G01/G03/G10/G12/G16/G22/G31, reproduce the
+   [opening traffic queue](KNOWN-ISSUES.md#tcr-023-traffic-queue-blocks-the-cypress-opening-stop)
+   from the snapshot attached to the failed continuous run. Inspect the
+   last queued bodies and the endpoint target before changing agent behavior.
+   Then rerun the full 10.960 km keyboard drive using
+   `TCR_CYPRESS_CONTINUOUS_SEED=22135026` and check the near-end reload.
+   The [saved report](../evidence/recovery-20261207/cypress-opening-traffic-fix.json)
+   shows two lost-traffic retirements and no replay exception through
+   km 10.928. The traffic queue blocked the remaining assertion and reload.
+   Keep the 250 ms safety cutoff and replay file validation.
 2. For G02/G03/G06/G19/G22/G24, use the [Calgary development package](../evidence/recovery-20261207/calgary-exposed-pilot.json)
    as the two-tile baseline. Rapier crossed km 101.923 in both directions;
    the browser only drove from the west end. The [structure-aware batch](../evidence/recovery-20261207/calgary-structure-guard.json)
@@ -38,6 +37,12 @@
    leaves the old tile. Then exercise both seams in a single drive
    without reloading. Keep the 250 ms safety pause and all canonical
    stations fixed.
+   The [six-window fixture](../evidence/recovery-20261207/calgary-six-window.json)
+   passed all five seams in one Rapier drive and the km 350 crossing and
+   restores in a serial Chromium retry. Both exterior joins still exceed
+   the 1.5 m cut limit. The next terrain pass should inspect the verge at
+   km 341.600–341.607 and 355.747–355.754 against the pinned native raster
+   and source grade before attempting either exterior join again.
    Use the [km 75 checkpoint fixture](../tools/geodata/README.md#test-a-checkpoint-across-a-source-tile-boundary)
    as the fixed-coverage restore baseline. SwiftShader passed the
    keyboard crossing, autosave, manual reload and checkpoint restore;

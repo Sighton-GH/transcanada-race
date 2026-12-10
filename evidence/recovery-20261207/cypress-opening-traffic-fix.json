@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G01",
+    "G03",
+    "G06",
+    "G10",
+    "G12",
+    "G16",
+    "G22",
+    "G31"
+  ],
+  "sourceSha": "b78224f203ccf11323aace337bf6885aee12fb17",
+  "sourceWorktreeClean": true,
+  "node": "24.22.3",
+  "priorFailures": [
+    "cypress-opening-continuous.json",
+    "cypress-opening-continuous-swift.json"
+  ],
+  "defaultBuild": {
+    "buildHash": "3adae90a6e458661379c652b51eea77c03c7f277e62e67fe3b9dc68cd5ce34f0",
+    "buildManifestSha256": "d734910ad1cc472cf0940021a5a455b3a61f6a0faab4d1e6086645b02f315189",
+    "verification": {
+      "command": "npm run verify",
+      "status": "PASS",
+      "passed": 691,
+      "skipped": 22,
+      "logSha256": "75c27d7d86d3070f47c20f5d328d3ad32c97fe3e4b9be0192132e8c076b3893e"
+    },
+    "staticBudget": {
+      "status": "PASS",
+      "files": 200,
+      "bytes": 35814176
+    },
+    "releaseCheck": {
+      "command": "npm run release:check",
+      "status": "FAIL",
+      "openRequirements": 76,
+      "openCriteria": 448,
+      "logSha256": "b0e87e0d0b62d31509b86ac4f6926d860a353020580b02eff14a31162a5725e4"
+    }
+  },
+  "openingBuild": {
+    "buildHash": "70587270eac622ccc8d5fc01b2fd37813913ba603f4a67dbb4f7dad726a3a353",
+    "buildManifestSha256": "8324a012a33bfffb230872cda919f7c9e5906623ce8f91611886077211a03d97",
+    "routeSha256": "3c9386183d2a898e6d11abcdd1c032c98c30389c9cf9018bab1b678657ef8707",
+    "routeLengthMetres": 10960,
+    "logSha256": "08a95a057b02598e942f90b44cdd773e36f972d7ce7db433c1340887647a3af0",
+    "localDist": "artifacts/temp/cypress-browser.fWJBTvYv/dist"
+  },
+  "localArtifacts": "artifacts/temp/recovery/tcr-022-verified.w4FI9WXa",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0,
+  "verifiedSeededDrive": {
+    "status": "FAIL",
+    "seed": 22135026,
+    "renderer": "Chromium 143.0.7499.4, SwiftShader",
+    "progressMetres": 10927.589660516698,
+    "vehicleDistanceMetres": 10947.866000900964,
+    "expectedProgressMetres": 10933,
+    "driveTimeoutSeconds": 1500,
+    "clockStalls": 0,
+    "playerImpacts": 2,
+    "minimumGroundedWheelsAtRecordedCrossings": 4,
+    "originShifts": 1,
+    "lostActorRetirementsObserved": [
+      "traffic-27",
+      "traffic-44"
+    ],
+    "replayVelocityErrorReproduced": false,
+    "blockedByObservedTraffic": {
+      "nearestStoppedLead": "traffic-61",
+      "leadStationMetres": 10931.983383441342
+    },
+    "nearEndSaveReload": "NOT RUN",
+    "reportSha256": "7f1cfd806478d7b548a5bdb2e0647eb67ad32f46e26191573c2dca8000601b44",
+    "logSha256": "a99454d30a8b278432ca8db15e476c914fbbc58a0deba596c57dfdda805c8fa1"
+  }
+}

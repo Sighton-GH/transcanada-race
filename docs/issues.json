@@ -800,8 +800,33 @@
       "expected": "Live recording stores a valid scene without interrupting normal driving or altering race state.",
       "actual": "At 1813.667 m, ReplayRecorder.record threw Invalid replay velocity and the game displayed a road-unavailable error. No clock stall or player impact was recorded.",
       "rootCauseHypothesis": "Reproduced: a destroyed civilian remained in Rapier while falling into the void. Its world speed of 350.732 m/s exceeded the unchanged replay limit. The snapshot does not establish the cause of the initial crash.",
-      "nextAction": "Retire lost world actors below installed collision and verify the uninterrupted drive and near-end reload without relaxing replay validation.",
-      "evidence": ["evidence/recovery-20261207/cypress-opening-continuous-swift.json"],
+      "nextAction": "The seeded retest retired two lost traffic bodies and passed the prior failure. Resolve TCR-023 and verify the uninterrupted drive and near-end reload before closing.",
+      "evidence": ["evidence/recovery-20261207/cypress-opening-continuous-swift.json", "evidence/recovery-20261207/cypress-opening-traffic-fix.json"],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-023",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Traffic queue blocks the Cypress opening stop",
+      "requirements": [
+        "G01",
+        "G10",
+        "G12",
+        "G22"
+      ],
+      "candidateSha": "b78224f203ccf11323aace337bf6885aee12fb17",
+      "worktreeClean": true,
+      "discoveredAt": "2026-12-09T20:26:13.932Z",
+      "reproduction": "Use the 10.960 km opening build with TCR_CYPRESS_CONTINUOUS_SEED=22135026 and the continuous keyboard test.",
+      "expected": "The uninterrupted opening drive reaches 10,933 m, stops safely, saves and resumes.",
+      "actual": "The car remained grounded at 10,927.590 m after the 1,500 s drive deadline with no clock stalls. A stopped lead car and a queue were present. Save and reload did not run.",
+      "rootCauseHypothesis": "The visible queue includes a disabled truck and stopped agents near the end of installed road. The snapshot does not establish which vehicle initiated the queue.",
+      "nextAction": "Replay the attached snapshot and inspect endpoint traffic behavior, then retest the original keyboard drive and near-end reload.",
+      "evidence": [
+        "evidence/recovery-20261207/cypress-opening-traffic-fix.json"
+      ],
       "ownerWaiver": null,
       "closureChecks": []
     }

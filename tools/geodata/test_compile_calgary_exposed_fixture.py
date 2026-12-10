@@ -7,6 +7,7 @@ from unittest.mock import patch
 import numpy as np
 
 from compile_calgary_exposed_fixture import FLAGS, compile_batch, compile_exposed_fixture
+from fit_approach_ground import ApproachCutLimitError
 from package_refined_overlays import encode, sha
 
 
@@ -20,6 +21,51 @@ def batch_window(index, lo, hi, *, structures=()):
 
 
 class CalgaryExposedFixtureTests(unittest.TestCase):
+    def test_two_adjacent_windows_can_rebuild_one_pinned_native_grid(self):
+        origin = dict(lat=49, lon=-123, height=0)
+        x, z = np.meshgrid(np.arange(-240., 241., 30.), np.arange(-270., 271., 30.))
+        grid = np.stack((x, np.zeros_like(x), z), axis=-1)
+        axis = [0., 36., 72.]
+        road = np.asarray([[[-4., -.3, s], [4., -.3, s]] for s in (-36., 0., 36.)])
+        window = {"canonicalRouteSha256": "a" * 64, "gradeManifestSha256": "b" * 64,
+                  "terrainManifestSha256": "c" * 64, "seamChainageMetres": 36.,
+                  "terrainInputs": [], "attribution": []}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = root / "cache"
+            cache.mkdir()
+            geoid = root / "geoid.tif"
+            geoid.touch()
+            adjacent = (root / "east", "e" * 64)
+            with (patch("compile_calgary_exposed_fixture.read_exposed_road",
+                        side_effect=[(window, origin, axis[:2], road[:2]), (window, origin, axis[1:], road[1:])]),
+                  patch("compile_calgary_exposed_fixture.span_ground",
+                        return_value=(grid, [], [0, 0, *grid.shape[:2]])) as native,
+                  patch("compile_calgary_exposed_fixture.read_native_ground_grid") as exported):
+                compile_exposed_fixture(root / "world", root / "west", "d" * 64, root / "join",
+                                         adjacent=adjacent, block_cache=cache, geoid=geoid)
+            native.assert_called_once()
+            exported.assert_not_called()
+            report = json.loads((root / "join/manifest.json").read_bytes())
+            ref = report["nativeTerrainBootstrap"]
+            bootstrap = (root / "join" / ref["path"]).read_bytes()
+            self.assertEqual((ref["sha256"], ref["bytes"]), (sha(bootstrap), len(bootstrap)))
+            self.assertEqual(report["intervalMetres"], [axis[0], axis[-1]])
+            self.assertEqual(report["seamMetres"], axis[1])
+            self.assertEqual(len(report["tiles"]), 2)
+            with (patch("compile_calgary_exposed_fixture.read_exposed_road",
+                        side_effect=[(window, origin, axis[:2], road[:2]), (window, origin, axis[1:], road[1:])]),
+                  patch("compile_calgary_exposed_fixture.span_ground",
+                        return_value=(grid + [0, 2, 0], [], [0, 0, *grid.shape[:2]])),
+                  self.assertRaises(ApproachCutLimitError) as cut):
+                compile_exposed_fixture(root / "world", root / "west", "d" * 64, root / "too-deep",
+                                         adjacent=adjacent, block_cache=cache, geoid=geoid)
+            self.assertRegex(cut.exception.__notes__[0], r"Peak cut on (pavement|verge) between canonical stations")
+            self.assertFalse((root / "too-deep").exists())
+            with self.assertRaisesRegex(ValueError, "both the pinned native block cache and local geoid"):
+                compile_exposed_fixture(root / "world", root / "west", "d" * 64, root / "missing-geoid",
+                                         adjacent=adjacent, block_cache=cache)
+
     def test_cuts_native_terrain_without_moving_pavement_or_opening_a_seam(self):
         origin = dict(lat=49, lon=-123, height=0)
         axis = [35000., 35036., 35072.]

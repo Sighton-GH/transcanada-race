@@ -20,6 +20,17 @@ reach the finish. The offline town data is retained for later work.
 Use the [offline compiler instructions](../tools/geodata/README.md#compile-world-inputs-offline)
 for the two-tile Horseshoe Bay pilot and the national source worklists.
 
+The [six-window fixture](../evidence/recovery-20261207/calgary-six-window.json)
+covers km 342.308–353.846 in isolation. Rapier crossed all five seams
+with four wheels grounded and at most two tiles resident. Chromium
+passed the km 350 autosave, manual reload and checkpoint restore on a
+serial retry after a presentation stall. Both exterior verge cuts
+exceed 1.5 m, so the fixture adds no continuous distance to the opening.
+The [Cypress replay retest](../evidence/recovery-20261207/cypress-opening-traffic-fix.json)
+crossed the underpass and bridge in one browser drive and recorded two
+lost-traffic retirements without the replay exception. A separate
+traffic queue stopped the drive at km 10.928 before the reload check.
+
 The [Cypress reconstruction](../tools/geodata/README.md#build-and-test-the-cypress-reconstruction-preview)
 extends the offline preview to 8.384 km. The new 470.134 m include an
 estimated lower road beneath the crossing. Both preview packages pass a

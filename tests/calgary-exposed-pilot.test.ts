@@ -9,11 +9,15 @@ import { loadWorld } from '../src/world/load-world';
 import { parseNationalManifest } from '../src/world/national-data';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 
-const directory = process.env.TCR_CALGARY_EXPOSED_PILOT;
-const offset = 100_000, cap = 103846.15384615384, seam = 101923.07692307692;
-const drive = it.skipIf(!directory);
+const fixtures = [
+  {label: 'exported patch pair', directory: process.env.TCR_CALGARY_EXPOSED_PILOT,
+    offset: 100_000, cap: 103846.15384615384, seam: 101923.07692307692},
+  {label: 'native block pair', directory: process.env.TCR_CALGARY_NATIVE_PILOT,
+    offset: 342307.6923076923, cap: 346153.8461538461, seam: 344230.76923076925},
+] as const;
 
-drive.each([1, -1] as const)('G02/G03/G06/G22 traverses the Calgary exposed pilot (direction %s)', async direction => {
+for (const {label, directory, offset, cap, seam} of fixtures) {
+it.skipIf(!directory).each([1, -1] as const)(`G02/G03/G06/G22 traverses the Calgary ${label} (direction %s)`, async direction => {
   const directoryWorld = join(directory!, 'fixture-calgary-exposed', 'world');
   const fetchFromFiles: typeof fetch = async input => {
     const url = new URL(String(input), 'http://calgary-fixture.invalid');
@@ -24,6 +28,7 @@ drive.each([1, -1] as const)('G02/G03/G06/G22 traverses the Calgary exposed pilo
   const pilotManifest = JSON.parse(readFileSync(join(directoryWorld, 'stream-pilot', 'manifest.json'), 'utf8'));
   const descriptors = parseNationalManifest(pilotManifest).tiles;
   expect(pilotManifest.nationalChainageOffsetMetres).toBe(offset);
+  if (label === 'native block pair') expect(route.data.nationalChainageOffsetMetres).toBe(offset);
   expect(route.length).toBe(cap - offset);
   expect(route.fullRouteComplete).toBe(false);
   expect(descriptors).toHaveLength(2);
@@ -102,3 +107,4 @@ drive.each([1, -1] as const)('G02/G03/G06/G22 traverses the Calgary exposed pilo
   }
   expect(leases.size).toBe(0);
 }, 90_000);
+}

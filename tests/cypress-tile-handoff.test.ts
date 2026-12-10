@@ -15,17 +15,23 @@ const fixtures = [
   {label: 'Calgary exposed', directory: process.env.TCR_CALGARY_EXPOSED_HANDOFF, folder: 'fixture-calgary-exposed',
     dataset: 'calgary-exposed-pilot-9ead26fe6713f0e6', offset: 482692.3076923077, end: 488461.53846153844,
     firstSeam: 484615.3846153846, secondSeam: 486538.46153846156},
-];
+  {label: 'Calgary six-window', directory: process.env.TCR_CALGARY_SIX_WINDOW, folder: 'fixture-calgary-exposed',
+    dataset: 'calgary-exposed-pilot-2bf1b64b142a73bf', offset: 342307.6923076923, end: 353846.1538461539,
+    firstSeam: 344230.76923076925, secondSeam: 346153.8461538461, extraSeams: [348076.92307692306, 350000, 351923.07692307694]},
+] as const;
 const scenarios = ['complete', 'missing-east', 'parked-rival'] as const;
 
 for (const fixture of fixtures) {
-  it.skipIf(!fixture.directory).each(scenarios.map(scenario => ({fixture, label: fixture.label, scenario})))(
+  const selected = 'extraSeams' in fixture ? ['complete'] as const : scenarios;
+  it.skipIf(!fixture.directory).each(selected.map(scenario => ({fixture, label: fixture.label, scenario})))(
     'G03/G06/G09/G16/G22 bounds $label collision handoff ($scenario)', async ({fixture, scenario}) => {
+  const seamStations = [fixture.firstSeam, fixture.secondSeam, ...('extraSeams' in fixture ? fixture.extraSeams : [])];
   const missingThird = scenario === 'missing-east', parkedRival = scenario === 'parked-rival';
   const root = join(fixture.directory!, fixture.folder);
   const manifest = parseNationalManifest(JSON.parse(readFileSync(join(root, 'world/stream-pilot/manifest.json'), 'utf8')));
   const { tiles } = manifest;
-  expect(tiles).toHaveLength(3);
+  expect(tiles).toHaveLength(seamStations.length + 1);
+  const seams = tiles.slice(1).map(tile => tile.startChainage);
   const [west, middle, east] = [tiles[0]!, tiles[1]!, tiles[2]!];
   const fetched: string[] = [];
   const fetchFromFiles: typeof fetch = async input => {
@@ -38,8 +44,8 @@ for (const fixture of fixtures) {
   const {route, manifest: world} = await loadWorld(fetchFromFiles);
   expect(route.id).toBe(fixture.dataset);
   expect(route.length).toBe(fixture.end - fixture.offset);
-  expect(middle.startChainage).toBeCloseTo(fixture.firstSeam - fixture.offset, 7);
-  expect(east.startChainage).toBeCloseTo(fixture.secondSeam - fixture.offset, 7);
+  seamStations.forEach((station, i) => expect(seams[i]).toBeCloseTo(station - fixture.offset, 7));
+  if ('extraSeams' in fixture) expect(route.data.nationalChainageOffsetMetres).toBe(fixture.offset);
   expect(route.fullRouteComplete).toBe(false);
   const from = 12, finish = route.length - 12, start = route.sample(from);
   const model = getVehicleDefinition('atlas-v16');
@@ -91,7 +97,7 @@ for (const fixture of fixtures) {
     const transitions = [{ chainage: from, ids: [west.id] }];
     let station = from, steps = 0, shifted = false, blocked = false;
     let minimumWheels = 4, maximumResidentTiles = 0;
-    const seamTicks = [0, 0];
+    const seamTicks = seamStations.map(() => 0);
     let rebaseDriftM = 0;
     const maxSteps = 120 * (fixture.label === 'Cypress' ? 120 : 60 + Math.ceil(route.length / 9));
     for (; steps < maxSteps && station < finish; steps++) {
@@ -150,7 +156,7 @@ for (const fixture of fixtures) {
         expect(physics.origin).toEqual({x: 32, y: 0, z: -32});
         shifted = true;
       }
-      for (const [index, seam] of [middle.startChainage, east.startChainage].entries()) {
+      for (const [index, seam] of seams.entries()) {
         if (Math.abs(station - seam) >= 8) continue;
         seamTicks[index]!++;
         minimumWheels = Math.min(minimumWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
@@ -159,18 +165,19 @@ for (const fixture of fixtures) {
     }
     console.info(JSON.stringify({fixture: fixture.label, scenario, missingThird, rivalHeld, blocked, transitions, station,
       canonicalStationM: station + fixture.offset, steps, simulatedSeconds: steps * VEHICLE_FIXED_DT, minimumWheels,
-      maximumResidentTiles, seamTicks, shifted, rebaseDriftM}));
+      maximumResidentTiles, seamTicks, shifted, rebaseDriftM, ...('extraSeams' in fixture ? { impacts: physics.impactCount } : {})}));
     expect(fetched).toEqual(tiles.map(tile => tile.path));
     expect(shifted).toBe(true);
     expect(vehicle.destroyed).toBe(false);
     expect(maximumResidentTiles).toBe(2);
     expect(seamTicks[0]).toBeGreaterThan(0);
     if (missingThird) expect(seamTicks[1]).toBe(0);
-    else expect(seamTicks[1]).toBeGreaterThan(0);
+    else expect(seamTicks.slice(1).every(n => n > 0)).toBe(true);
     expect(minimumWheels).toBe(4);
+    if ('extraSeams' in fixture) expect(physics.impactCount).toBe(0);
     expect(transitions.map(t => t.ids)).toEqual(parkedRival ? [[west.id], [west.id, middle.id], [middle.id, east.id], [east.id]] :
       missingThird ? [[west.id], [west.id, middle.id], [middle.id]] :
-      [[west.id], [west.id, middle.id], [middle.id], [middle.id, east.id], [east.id]]);
+      tiles.flatMap((tile, i) => i ? [[tiles[i - 1]!.id, tile.id], [tile.id]] : [[tile.id]]));
     expect(rivalHeld).toBe(parkedRival);
     if (missingThird) {
       expect(blocked).toBe(true);
@@ -179,9 +186,9 @@ for (const fixture of fixtures) {
       expect(remove).toHaveBeenCalledTimes(3);
     } else {
       expect(station).toBeGreaterThanOrEqual(finish);
-      expect(pilot.tileIdAt(station)).toBe(east.id);
-      expect(add).toHaveBeenCalledTimes(9);
-      expect(remove).toHaveBeenCalledTimes(6);
+      expect(pilot.tileIdAt(station)).toBe(tiles.at(-1)!.id);
+      expect(add).toHaveBeenCalledTimes(tiles.length * 3);
+      expect(remove).toHaveBeenCalledTimes((tiles.length - 1) * 3);
     }
   } finally {
     try { if (parkedRival) physics.removeAgent('parked-rival'); pilot?.dispose(); } finally { physics.dispose(); vi.unstubAllGlobals(); }

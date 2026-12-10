@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G01",
+    "G02",
+    "G03",
+    "G06",
+    "G09",
+    "G12",
+    "G16",
+    "G19",
+    "G22",
+    "G24"
+  ],
+  "scope": "Six consecutive exposed highway windows on the Calgary alignment. An isolated development fixture, not connected to the opening.",
+  "sourceRoadBatchSha256": "fa0006654fc79a81ef2ed4c5462d3ea77b1a1c79b435a27834419175ecb60082",
+  "terrainManifestSha256": "fe5b549b196c52059fa45be70dde982519bbf2a58482953d7a99dd8bab04f2e2",
+  "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "sourceRoadWindows": [
+    "window-0178",
+    "window-0179",
+    "window-0180",
+    "window-0181",
+    "window-0182",
+    "window-0183"
+  ],
+  "canonicalIntervalMetres": [
+    342307.6923076923,
+    353846.1538461539
+  ],
+  "canonicalSeamsMetres": [
+    344230.76923076925,
+    346153.8461538461,
+    348076.92307692306,
+    350000,
+    351923.07692307694
+  ],
+  "canonicalCheckpointMetres": [
+    350000
+  ],
+  "candidateManifestSha256": "2bf1b64b142a73bf793facf0c9f8019d5df736d06d33cc059b843feb6e3c5848",
+  "pilotManifestSha256": "36a976a6099acba4a46db4d60d74c7f7a7488edecd52a651faf4c96d049053e8",
+  "packageManifestSha256": "89ea24784fe4184a9cff91685b3289d8a3ba14504c59d592b2e0cdfba7da21f3",
+  "terrain": {
+    "nativeSpacingMetres": 30,
+    "nativeWindowRowsColumns": [
+      334,
+      207
+    ],
+    "sourceBlockCount": 2,
+    "intersectingTrianglesChecked": 20563,
+    "maximumCutMetres": 1.4282325289792452,
+    "maximumPavementAboveNativeGroundMetres": 1.3072040367896207,
+    "matchingTerrainEdgesAtSeams": [
+      40,
+      26,
+      26,
+      26,
+      26
+    ]
+  },
+  "verification": {
+    "rebuild": {
+      "status": "PASS",
+      "command": "diff -rq candidate candidate-repeat; diff -rq pilot pilot-repeat",
+      "codexRetestLogSha256": "69d1398a07d09a16000646fbbf77cee3dd9ce52f912d4013377e9d5a4a470499"
+    },
+    "capAndCheckpointAudit": {
+      "status": "PASS",
+      "logSha256": "8263a9fdff2d8f1ec0cc7e6c0c62b8218a3f7dbb3018e1ca2918441734bd5976"
+    },
+    "pythonTests": {
+      "status": "PASS",
+      "python": "3.12.3",
+      "passed": 27,
+      "logSha256": "07fe91e4ac278859654cf981adbc3986a5dfbbc847be81d0e6c728e592abaa22"
+    },
+    "rapier": {
+      "status": "PASS",
+      "command": "TCR_CALGARY_SIX_WINDOW=\u2026 npm test -- --silent=false tests/cypress-tile-handoff.test.ts",
+      "canonicalEndMetres": 353834.1698135579,
+      "fixedSteps": 116169,
+      "minimumWheelsAtSeams": 4,
+      "peakResidentTiles": 2,
+      "impacts": 0,
+      "rebaseDriftMetres": 0,
+      "logSha256": "2e590e32c1d73e447c016cd5edec504d862305cbd76b085032080864c285b7a9"
+    },
+    "chromiumCheckpoint": {
+      "renderer": "Chromium 143.0.7499.4, SwiftShader",
+      "buildHash": "7ed84603fef80a06447ddfa5a41d1fb420b4da0cab481d6c65e0ed0cd5b93f68",
+      "buildManifestSha256": "1dfccc7cbcc191489a1c480608a09a561fd0185b64fdaea25fe3df85931619fe",
+      "first": {
+        "status": "FAIL",
+        "stalls": 1,
+        "presentationGapMs": 253.20000004768372,
+        "beforeCheckpointByMetres": 52.23,
+        "logSha256": "cc7a9485d2e5b85ec60ee57d62e52998efb9da4a4fd937535aea47c7f03e08b6",
+        "reportSha256": "1610e1fde4d942ccb1387e0b9e68fa6a7e74ef42e78f2f1dc1130ccbf9dded56"
+      },
+      "serialRetry": {
+        "status": "PASS",
+        "checkpointCanonicalMetres": 350000,
+        "groundedWheelsAtAutosave": 4,
+        "peakResidentTiles": 2,
+        "stalls": 0,
+        "manualReloadDriftMetres": 0.0002136996676773791,
+        "checkpointRecoveryDriftMetres": 0,
+        "retryCount": 1,
+        "logSha256": "d95d94a11d52634afd41d2d30d09da662e67db2add126029f37d910c6bd9dc0d",
+        "reportSha256": "3e7130ca67b3a237cddb66cc08b4c1b815a961bf321fdb7f89802beb5673d6be"
+      }
+    },
+    "exteriorJoins": {
+      "status": "FAIL",
+      "maximumAllowedCutMetres": 1.5,
+      "west": {
+        "windows": [
+          "0177",
+          "0178"
+        ],
+        "maximumCutMetres": 1.780415,
+        "vergeConflictIntervalMetres": [
+          341599.852,
+          341606.896
+        ]
+      },
+      "east": {
+        "windows": [
+          "0183",
+          "0184"
+        ],
+        "maximumCutMetres": 1.72838,
+        "vergeConflictIntervalMetres": [
+          355746.628,
+          355754.437
+        ],
+        "initialFailure": "Exported native terrain rectangle exceeds six patches"
+      },
+      "logSha256": "95956b31f80452cb6aeff705a2c04c6eafc65dfcddd2ae8c2b340606ea9e2505",
+      "initialLogSha256": "0c2968b94ad4bbf5594fb2e07aed733f8ed37cdb30e9385ff5c5223b32594f77"
+    },
+    "nativeTwoWindowRebuild": {
+      "status": "PASS",
+      "sourceRoadWindows": [
+        "0178",
+        "0179"
+      ],
+      "candidateManifestSha256": "d8d5e09fd5cb15ec9527bad34c5b573e94d99e79a40dac40c06461aed6309af7",
+      "packageManifestSha256": "1adf71fbbc3774c87a6f8ef93e2a756f47b57fd07e02182401a7ba8b58f0a006",
+      "logSha256": "8314ed4e6dc32bb7940aaf17f1af73aa87d2eaa2f933d9cdb604f84d3465e7a6",
+      "canonicalChainageOffsetMetres": 342307.6923076923,
+      "packageRetestLogSha256": "871b5fdfbe3668769965d043bc818a71b5ae2874d7f4e6b27095857986c6f440",
+      "rapier": {
+        "status": "PASS",
+        "directions": 2,
+        "minimumGroundedWheels": 4,
+        "impacts": 0,
+        "logSha256": "b061fa16f9fdec029a02d89518fe2f00bf1e8c9de786a608aab842660e1ff05c"
+      }
+    },
+    "fullPythonRegression": {
+      "status": "PASS",
+      "passed": 168,
+      "logSha256": "31681f7d87263d8280fc905863fd80be35ddb7634893df3f8412abc6c0d27a8c"
+    }
+  },
+  "localArtifacts": "artifacts/temp/recovery/calgary-six-window.y6NjGhdY",
+  "reproduction": "Use the pinned six-window example in tools/geodata/README.md. Keep the same Calgary source build, terrain block cache and geoid.",
+  "limitations": "The pavement, verge and terrain cut are development estimates. Retaining structures and exterior joins are not established. The fixture cannot extend the default drive.",
+  "productionReady": false,
+  "newContinuouslyPlayableMetres": 0,
+  "sourceSha": "b78224f203ccf11323aace337bf6885aee12fb17",
+  "sourceWorktreeClean": false,
+  "verificationArtifacts": {
+    "codex": "artifacts/temp/recovery/codex-resume.vXazdq4N",
+    "firstBrowserAttempt": "artifacts/temp/cypress-browser.eiXwPNJi"
+  }
+}

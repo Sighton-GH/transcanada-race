@@ -1,4 +1,4 @@
-"""Build a two-tile offline collision candidate from an exposed Calgary road window."""
+"""Build an offline collision candidate from exposed Calgary road windows."""
 
 import argparse
 from collections import Counter
@@ -8,19 +8,26 @@ from pathlib import Path
 import re
 
 import numpy as np
+from pyproj import Transformer
+from pyproj.enums import TransformDirection
 
 from audit_calgary_approach_ground import read_native_ground_grid, read_road_window_strips, road_verge, section_extents
 from audit_calgary_road_batch import MAX_WINDOWS
-from audit_first_release import read_checked
+from audit_first_release import MAX_INPUT_BYTES, read_checked
 from compile_calgary_bridge_fixture import transform
 from compile_calgary_road_window import FLAGS
 from compile_cypress_terrain_join import SEAM_TOLERANCE_M, terrain_boundary
 from compile_terrain import CELL
 from compile_world import atomic_write
-from cypress_opening_ground import opening_corridor
+from cypress_opening_ground import opening_corridor, opening_native_grid
 from fit_approach_ground import ApproachCutLimitError, GROUND_MARGIN_M, MAX_CUT_M, reconcile_ground, regular_triangles
 from package_refined_overlays import encode, finite, require, sha
 from sample_copc_road_window import require_offline
+from vertical import VerticalTransform
+
+
+MAX_JOINED_WINDOWS = 6
+BOOTSTRAP_KIND = "offline-calgary-exposed-terrain-bootstrap"
 
 
 def read_exposed_road(window_dir, window_hash):
@@ -35,12 +42,35 @@ def read_exposed_road(window_dir, window_hash):
     return window, origin, axis, pavement
 
 
-def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_window=None, adjacent=None, third=None):
+def span_ground(build, window, origin, centres, block_cache, geoid):
+    terrain_hash = window["terrainManifestSha256"]
+    terrain = read_checked(build / "first-release/terrain", "manifest.json", terrain_hash)
+    require(all(ref in terrain["patches"] for ref in window["terrainInputs"]), "Unbound native terrain inputs")
+    frame = Transformer.from_pipeline(
+        f"+proj=topocentric +ellps=WGS84 +lat_0={origin['lat']} +lon_0={origin['lon']} +h_0={origin['height']}")
+    lon, lat, _ = Transformer.from_crs(4978, 4979, always_xy=True).transform(
+        *frame.transform(*centres[:, (0, 2, 1)].T, direction=TransformDirection.INVERSE, errcheck=True), errcheck=True)
+    return opening_native_grid(origin, [dict(lon=x, lat=y) for x, y in zip(lon, lat, strict=True)],
+                               terrain, window["canonicalRouteSha256"], block_cache, VerticalTransform(geoid))
+
+
+def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_window=None, adjacent=None,
+                            third=None, following=(), block_cache=None, geoid=None):
     build, window_dir, output = map(require_offline, (build, window_dir, output))
     sources = [build, window_dir]
     require(third is None or adjacent is not None, "A third window needs a preceding adjacent window")
+    require(not following or (third is not None and len(following) <= MAX_JOINED_WINDOWS - 3),
+            "Extended joins require four to six ordered windows")
+    use_native_blocks = block_cache is not None
+    require(use_native_blocks == (geoid is not None) and (not following or use_native_blocks),
+            "Native block joins require both the pinned native block cache and local geoid")
+    require(not use_native_blocks or adjacent is not None, "Native block joins require adjacent road windows")
+    if use_native_blocks:
+        block_cache, geoid = map(require_offline, (block_cache, geoid))
+        require(block_cache.is_dir() and geoid.is_file(), "Missing native block cache or local geoid")
+        sources.append(block_cache)
     neighbors = [(require_offline(Path(directory)), digest) for directory, digest in
-                 (spec for spec in (adjacent, third) if spec is not None)]
+                 (spec for spec in (adjacent, third, *following) if spec is not None)]
     sources.extend(directory for directory, _ in neighbors)
     require(output.parent.is_dir() and not output.exists()
             and not any(output.is_relative_to(p) for p in sources),
@@ -51,7 +81,7 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
         require([axis[0], axis[-1]] == interval and window["canonicalRouteSha256"] == route_hash
                 and window["gradeManifestSha256"] == grade_hash, "Road window does not match the batch interval, route and grade")
     seams = [window["seamChainageMetres"]] if not neighbors else []
-    joined = {}
+    joined, following_gaps = {}, []
     for i, (next_dir, next_hash) in enumerate(neighbors):
         next_window, next_origin, next_axis, next_road = read_exposed_road(next_dir, next_hash)
         require(axis[-1] == next_axis[0] and all(window[key] == next_window[key] for key in (
@@ -66,19 +96,46 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
         window = {**window, "terrainInputs": [*window["terrainInputs"], *next_window["terrainInputs"]]}
         if i == 0:
             joined = {"adjacentRoadWindowSha256": next_hash, "inputRoadCapGapMetres": gap}
-        else:
+        elif i == 1:
             joined.update(thirdRoadWindowSha256=next_hash, secondInputRoadCapGapMetres=gap,
                           additionalSeamsMetres=seams[1:])
-    grid, native_gap = read_native_ground_grid(build, window, origin, complete_rectangle=bool(neighbors))
+        else:
+            following_gaps.append(gap)
+    centres = pavement.mean(axis=1)
+    bootstrap_raw = None
+    if use_native_blocks:
+        # Use the same pinned raster lattice without requiring unrelated mesh patches off the corridor.
+        grid, blocks, pixel_window = span_ground(build, window, origin, centres, block_cache, geoid)
+        bootstrap_raw = encode({**FLAGS, "kind": BOOTSTRAP_KIND,
+                                "canonicalRouteSha256": window["canonicalRouteSha256"],
+                                "terrainManifestSha256": window["terrainManifestSha256"],
+                                "origin": origin, "intervalMetres": [axis[0], axis[-1]],
+                                "rows": grid.shape[0], "columns": grid.shape[1], "positions": grid.ravel().tolist()})
+        require(len(bootstrap_raw) <= MAX_INPUT_BYTES, "Native terrain bootstrap exceeds the audit byte bound")
+        digest = sha(bootstrap_raw)
+        if following:
+            joined.update(followingRoadWindowSha256s=[digest for _, digest in following],
+                          followingInputRoadCapGapsMetres=following_gaps, additionalSeamsMetres=seams[1:])
+        joined["nativeTerrainBootstrap"] = {"path": f"bootstrap-{digest}.json", "sha256": digest,
+                                            "bytes": len(bootstrap_raw), "sourceBlocks": blocks,
+                                            "pixelWindow": pixel_window}
+        native_gap = None  # This path reconstructs one grid, not independently transformed patches.
+    else:
+        grid, native_gap = read_native_ground_grid(build, window, origin, complete_rectangle=bool(neighbors))
     verge = road_verge(pavement).reshape(-1, 3)
-    ground, faces, _ = opening_corridor(grid, pavement.mean(axis=1))
+    ground, faces, _ = opening_corridor(grid, centres)
     layer_faces = regular_triangles(len(axis), 2)
     unprotected = np.zeros(len(layer_faces), dtype=bool)
     boundary = {i for edge in terrain_boundary(faces) for i in edge}
     flat = pavement.reshape(-1, 3)
-    repaired, terrain = reconcile_ground(ground, faces, [(flat, layer_faces, unprotected), (verge, layer_faces, unprotected)],
-                                         fixed_vertices=boundary, audit_support=True)
-    centres = pavement.mean(axis=1)
+    try:
+        repaired, terrain = reconcile_ground(ground, faces, [(flat, layer_faces, unprotected), (verge, layer_faces, unprotected)],
+                                             fixed_vertices=boundary, audit_support=True)
+    except ApproachCutLimitError as error:
+        row = error.face_index // 2
+        surface = ("pavement", "verge")[error.surface_index]
+        error.add_note(f"Peak cut on {surface} between canonical stations {axis[row]:.3f} and {axis[row + 1]:.3f} m.")
+        raise
     # Keep chainage and the native grid fixed. Use the existing verge recipe and cut limit.
     rows = [axis.index(seam) for seam in seams]
     face_centres = repaired[faces].mean(axis=1)[:, (0, 2)]
@@ -100,7 +157,10 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
                 "Terrain split does not share complete boundary edges")
         shared_edge_counts.append(len(shared))
     if third is not None:
-        require(not np.intersect1d(partitions[0], partitions[2]).size, "Nonadjacent terrain tiles meet")
+        vertices_by_tile = [np.unique(partition) for partition in partitions]
+        require(all(not np.intersect1d(left, right, assume_unique=True).size
+                    for i, left in enumerate(vertices_by_tile) for right in vertices_by_tile[i + 2:]),
+                "Nonadjacent terrain tiles meet")
         joined["sharedTerrainEdgesBySeam"] = shared_edge_counts
 
     def tile(lo, hi, native_faces):
@@ -118,6 +178,8 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
     surfaces = [tile(a, b, ground) for a, b, ground in zip(stations[:-1], stations[1:], partitions, strict=True)]
     bounds = list(zip((axis[0], *seams), (*seams, axis[-1]), strict=True))
     output.mkdir()
+    if bootstrap_raw is not None:
+        atomic_write(output / joined["nativeTerrainBootstrap"]["path"], bootstrap_raw)
     refs = []
     for mesh, (lo, hi) in zip(surfaces, bounds, strict=True):
         data = encode({**FLAGS, "kind": "offline-calgary-exposed-collision-candidate-tile",
@@ -138,7 +200,8 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
               "attribution": window["attribution"], "structuralSupportVerified": False,
               "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
               "limitations": ["An estimated pavement and verge over repaired terrain, not verified support.",
-                              ("The two internal seams match; no join to exterior road windows checked."
+                              (("The internal seams match; no join to exterior road windows checked." if following else
+                                "The two internal seams match; no join to exterior road windows checked.")
                                if third is not None else "Only the two internal tile caps match; no join to adjacent road windows checked."),
                               "Not a runtime world package. No vehicle, campaign or browser validation."]}
     data = encode(report)
@@ -238,6 +301,10 @@ if __name__ == "__main__":
                         help="Join an immediately following window on the same native terrain lattice")
     parser.add_argument("--third-window", nargs=2, metavar=("FOLDER", "SHA256"),
                         help="Join a third window for a two-resident-tile handoff test")
+    parser.add_argument("--next-window", action="append", default=[], nargs=2, metavar=("FOLDER", "SHA256"),
+                        help="Join one more immediately following window (at most six total)")
+    parser.add_argument("--terrain-block-cache", type=Path, help="Pinned MRDEM blocks for an adjacent join")
+    parser.add_argument("--geoid", type=Path, help="Pinned local CGG2013a GeoTIFF for an adjacent join")
     parser.add_argument("--batch-sha256")
     parser.add_argument("--jobs", type=int, default=2)
     args = parser.parse_args()
@@ -245,9 +312,11 @@ if __name__ == "__main__":
         if not args.window_sha256 or args.batch_sha256:
             parser.error("--window requires --window-sha256")
         result = compile_exposed_fixture(args.build, args.window, args.window_sha256, args.output,
-                                         adjacent=args.adjacent_window, third=args.third_window)
+                                         adjacent=args.adjacent_window, third=args.third_window,
+                                         following=args.next_window, block_cache=args.terrain_block_cache, geoid=args.geoid)
     else:
-        if not args.batch_sha256 or args.window_sha256 or args.adjacent_window or args.third_window:
+        if (not args.batch_sha256 or args.window_sha256 or args.adjacent_window or args.third_window
+                or args.next_window or args.terrain_block_cache or args.geoid):
             parser.error("--batch requires --batch-sha256")
         result = compile_batch(args.build, args.batch, args.batch_sha256, args.output, args.jobs)
     print(encode(result).decode(), end="")

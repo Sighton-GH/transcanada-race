@@ -47,7 +47,8 @@ The national recovery branch `dev/national-recovery-2026-12-07` restored exclude
 | TCR-019 | P1 | OPEN | Cockpit mirrors and wipers are not complete | G15, G17, G23 |
 | TCR-020 | P1 | OPEN | Renderer frame lifecycle and timing measurements require corrected-build verification | D18, G01, G15, G16 |
 | TCR-021 | P1 | OPEN | Physical NVIDIA Chromium fails to complete production warmup | D01, G01, G16 |
-| TCR-022 | P1 | OPEN | Live replay recording stops the Cypress opening drive | G01, G06, G31 |
+| TCR-022 | P1 | OPEN | Live replay recording stops the Cypress opening drive | G01, G06, G10, G12, G31 |
+| TCR-023 | P1 | OPEN | Traffic queue blocks the Cypress opening stop | G01, G10, G12, G22 |
 
 The [BC and Alberta structure scan](../evidence/recovery-20261207/calgary-provincial-crossings.json)
 adds 51 survey leads for TCR-003. It does not establish which surface is
@@ -863,3 +864,26 @@ Required next action: Retire actors that fall below all installed
 collision, without removing disabled vehicles still in the world.
 Keep replay-file validation unchanged and verify the continuous drive
 and near-end restore.
+
+The [seeded retest](../evidence/recovery-20261207/cypress-opening-traffic-fix.json)
+observed two lost-traffic retirements during the 10.960 km opening.
+Live recording continued through all four checked crossings and up
+to km 10.928 without the replay exception. TCR-023 stopped the run
+before the required save and reload.
+
+## TCR-023: Traffic queue blocks the Cypress opening stop
+
+The [seeded Cypress retest](../evidence/recovery-20261207/cypress-opening-traffic-fix.json)
+uses normal keyboard input on the isolated opening and campaign seed
+`22135026`. At the 25-minute driving deadline the car was grounded
+with the clock running, but had reached only 10,927.590 m against the
+10,933 m requirement. A stopped sedan was 4.394 m ahead by chainage.
+The snapshot also contains a queue near the end of the installed
+road and a disabled truck. The evidence shows where the queue blocked
+the keyboard drive. It does not establish which vehicle formed it or
+whether the other lane was clear throughout the run.
+
+Use the attached snapshot to reproduce the stopped queue and compare
+agent behavior approaching the endpoint. Verify the original drive
+and near-end reload after addressing the cause. Keep the road's
+cutoff, collision checks and save-point assertion.
