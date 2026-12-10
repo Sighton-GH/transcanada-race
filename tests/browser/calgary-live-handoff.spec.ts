@@ -11,6 +11,8 @@ import { WorldRoute, type RoutePackage, type WorldManifest } from '../../src/wor
 import { attachStartupOnFailure, driveAlongProductionRoad, ready } from './drive-fixture';
 const DB = 'transcanada-race-handoff-pilot-saves';
 const URL_PATH = '/?diagnostics&stream-pilot';
+const opening = process.env.TCR_CYPRESS_FIXTURE === 'opening-handoff';
+const location = opening ? 'Cypress opening' : 'Calgary';
 const diagnostics = (page: Page) => page.evaluate(() => window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>);
 function fixture(){
   const root = process.env.TCR_BROWSER_DIST!;
@@ -18,7 +20,7 @@ function fixture(){
   const manifest = read('world/route-manifest.json') as WorldManifest;
   const route = new WorldRoute(read(manifest.route.url) as RoutePackage);
   const tiles = (read('world/stream-pilot/manifest.json') as NationalManifest).tiles;
-  expect(route.id).toBe('calgary-exposed-pilot-9ead26fe6713f0e6');
+  expect(route.id).toBe(opening ? 'horseshoe-cypress-second-bridge-handoff-v1' : 'calgary-exposed-pilot-9ead26fe6713f0e6');
   expect(route.fullRouteComplete).toBe(false);
   expect(tiles).toHaveLength(3);
   return {route, tiles, hash:manifest.route.sha256};
@@ -53,7 +55,7 @@ async function readCurrent(page:Page){
 const waitForDrive = async (page:Page) => {await expect.poll(async ()=>(await diagnostics(page)).readyToDrive).toBe(true);};
 
 test.beforeEach(async ({browser, browserName}, info) => {
-  if(browserName !== 'chromium' || process.env.TCR_CYPRESS_FIXTURE !== 'calgary-handoff')test.skip(true, 'Isolated Calgary live-handoff build.');
+  if(browserName !== 'chromium' || (!opening && process.env.TCR_CYPRESS_FIXTURE !== 'calgary-handoff'))test.skip(true, 'Isolated live handoff build.');
   const cdp = await browser.newBrowserCDPSession();
   try {
     const {gpu} = await cdp.send('SystemInfo.getInfo');
@@ -71,11 +73,13 @@ test.afterEach(async ({page}, info) => {
 });
 
 for(const scenario of ['eastbound','westbound','missing-east'] as const){
-  test(`G03/G06/G09/G12/G16/G22 Calgary live handoff ${scenario}`, async ({page},info)=>{
+  test(`G03/G06/G09/G12/G16/G22 ${location} live handoff ${scenario}`, async ({page},info)=>{
     test.setTimeout(180_000);
     const world=fixture(),direction=scenario==='westbound'?-1:1, missing=scenario==='missing-east';
     const [west,middle,east]=world.tiles as readonly [typeof world.tiles[number],typeof world.tiles[number],typeof world.tiles[number]];
-    const target=direction>0?east:west, seam=direction>0?east.startChainage:middle.startChainage, from=seam-58*direction;
+    const startTile=opening && direction<0 ? east : middle;
+    const target=direction>0 ? east : opening ? middle : west;
+    const seam=direction>0 ? target.startChainage : startTile.startChainage, from=seam-58*direction;
     const requested:string[]=[],errors:string[]=[];
     page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.startsWith('/world/stream-pilot/')&&path.endsWith('.bin'))requested.push(path);});
     page.on('pageerror',error=>errors.push(error.message));
@@ -86,7 +90,7 @@ for(const scenario of ['eastbound','westbound','missing-east'] as const){
     expect(await page.evaluate(()=>performance.getEntriesByName('tcr-pilot-startup:warmup:fence-ready').length)).toBe(1);
     await page.getByRole('button',{name:/Continue journey/}).click();
     await waitForDrive(page);
-    expect((await diagnostics(page)).streamingPilot?.ids).toEqual([middle.id]);
+    expect((await diagnostics(page)).streamingPilot?.ids).toEqual([startTile.id]);
     const originalSave=missing?await readCurrent(page):undefined;
     const firstLiveRequest=requested.length;
     const trace:Awaited<ReturnType<typeof driveAlongProductionRoad>>=[];
@@ -136,7 +140,7 @@ for(const scenario of ['eastbound','westbound','missing-east'] as const){
     await info.attach('handoff-restore',{body:JSON.stringify({drift,mark,savedProgressM:saved.campaign.progressM,requested}),contentType:'application/json'});
   });
 }
-test('G03 Calgary live handoff refuses to load without the opt-in query',async({page})=>{
+test(`G03 ${location} live handoff refuses to load without the opt-in query`,async({page})=>{
   await page.goto('/?diagnostics'); await expect(page.getByRole('dialog')).toContainText('This development fixture requires ?stream-pilot.');
   expect(await page.evaluate(()=>typeof window.__tcr)).toBe('undefined');
 });

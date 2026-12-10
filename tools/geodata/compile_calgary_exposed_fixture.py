@@ -134,6 +134,8 @@ def compile_exposed_fixture(build, window_dir, window_hash, output, *, expected_
     except ApproachCutLimitError as error:
         row = error.face_index // 2
         surface = ("pavement", "verge")[error.surface_index]
+        rows = sorted({face // 2 for _, face in error.over_limit_faces})
+        error.conflict_intervals = tuple((axis[i], axis[i + 1]) for i in rows)
         error.add_note(f"Peak cut on {surface} between canonical stations {axis[row]:.3f} and {axis[row + 1]:.3f} m.")
         raise
     # Keep chainage and the native grid fixed. Use the existing verge recipe and cut limit.

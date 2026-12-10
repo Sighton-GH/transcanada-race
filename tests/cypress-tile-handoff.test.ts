@@ -18,11 +18,14 @@ const fixtures = [
   {label: 'Calgary six-window', directory: process.env.TCR_CALGARY_SIX_WINDOW, folder: 'fixture-calgary-exposed',
     dataset: 'calgary-exposed-pilot-2bf1b64b142a73bf', offset: 342307.6923076923, end: 353846.1538461539,
     firstSeam: 344230.76923076925, secondSeam: 346153.8461538461, extraSeams: [348076.92307692306, 350000, 351923.07692307694]},
+  {label: 'Horseshoe Bay through the second Cypress bridge', directory: process.env.TCR_CYPRESS_OPENING_HANDOFF, folder: 'fixture-opening-handoff',
+    dataset: 'horseshoe-cypress-second-bridge-handoff-v1', offset: 0, end: 11375.146027063533, firstSeam: 10240, secondSeam: 10960,
+    fullOpening: true},
 ] as const;
 const scenarios = ['complete', 'missing-east', 'parked-rival'] as const;
 
 for (const fixture of fixtures) {
-  const selected = 'extraSeams' in fixture ? ['complete'] as const : scenarios;
+  const selected = 'extraSeams' in fixture || 'fullOpening' in fixture ? ['complete'] as const : scenarios;
   it.skipIf(!fixture.directory).each(selected.map(scenario => ({fixture, label: fixture.label, scenario})))(
     'G03/G06/G09/G16/G22 bounds $label collision handoff ($scenario)', async ({fixture, scenario}) => {
   const seamStations = [fixture.firstSeam, fixture.secondSeam, ...('extraSeams' in fixture ? fixture.extraSeams : [])];
@@ -165,7 +168,7 @@ for (const fixture of fixtures) {
     }
     console.info(JSON.stringify({fixture: fixture.label, scenario, missingThird, rivalHeld, blocked, transitions, station,
       canonicalStationM: station + fixture.offset, steps, simulatedSeconds: steps * VEHICLE_FIXED_DT, minimumWheels,
-      maximumResidentTiles, seamTicks, shifted, rebaseDriftM, ...('extraSeams' in fixture ? { impacts: physics.impactCount } : {})}));
+      maximumResidentTiles, seamTicks, shifted, rebaseDriftM, impacts: physics.impactCount}));
     expect(fetched).toEqual(tiles.map(tile => tile.path));
     expect(shifted).toBe(true);
     expect(vehicle.destroyed).toBe(false);
@@ -174,7 +177,7 @@ for (const fixture of fixtures) {
     if (missingThird) expect(seamTicks[1]).toBe(0);
     else expect(seamTicks.slice(1).every(n => n > 0)).toBe(true);
     expect(minimumWheels).toBe(4);
-    if ('extraSeams' in fixture) expect(physics.impactCount).toBe(0);
+    if ('extraSeams' in fixture || 'fullOpening' in fixture) expect(physics.impactCount).toBe(0);
     expect(transitions.map(t => t.ids)).toEqual(parkedRival ? [[west.id], [west.id, middle.id], [middle.id, east.id], [east.id]] :
       missingThird ? [[west.id], [west.id, middle.id], [middle.id]] :
       tiles.flatMap((tile, i) => i ? [[tiles[i - 1]!.id, tile.id], [tile.id]] : [[tile.id]]));
@@ -195,5 +198,5 @@ for (const fixture of fixtures) {
   }
   expect(visuals.size).toBe(0);
   expect(remove.mock.calls.length).toBe(add.mock.calls.length);
-  }, 30_000);
+  }, 'fullOpening' in fixture ? 120_000 : 30_000);
 }

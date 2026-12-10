@@ -21,6 +21,17 @@ A separate km 111.538–115.385 package passed Rapier in both directions
 with all four wheels grounded at its seam. The default build still
 opens the same 7.914 km. [Hope worklist evidence](../evidence/recovery-20261207/hope-release-worklist.json).
 
+The three-tile Cypress handoff fixture extends continuous Rapier test
+coverage from Horseshoe Bay to the second bridge east cap at km 11.375.
+A single drive crossed seams at km 10.240 and 10.960 with four grounded
+wheels and at most two resident tiles. The full-width ground check at
+the new seam passed. The default build and save namespace are unchanged.
+
+The optional Hope cut recovery rebuilt 44 separate fragments totaling
+11.028 km at the original 1.5 m cut limit. Estimated roadbeds generated
+for 38 of those fragments totaling 9.872 km. Joining these fragments and
+validating their collision remain open.
+
 The later Calgary trip ends with a fictional aircraft boarding
 sequence. Its source candidate is 1,078.727 km, including an 11.874 km Calgary
 approach. The compiler locates 43 scheduled checkpoints and collects 62,243

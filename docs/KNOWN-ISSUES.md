@@ -888,6 +888,9 @@ road and a disabled truck. The evidence shows where the queue blocked
 the keyboard drive. It does not establish which vehicle formed it or
 whether the other lane was clear throughout the run.
 
+The separate three-tile Cypress handoff drives through this area in
+Rapier with no traffic. The original keyboard scenario remains open.
+
 Use the attached snapshot to reproduce the stopped queue and compare
 agent behavior approaching the endpoint. Verify the original drive
 and near-end reload after addressing the cause. Keep the road's

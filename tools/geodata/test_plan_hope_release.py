@@ -1,6 +1,6 @@
 import unittest
 
-from build_hope_subwindows import selected_subwindows
+from build_hope_subwindows import recovery_intervals, selected_subwindows
 from plan_hope_release import FINISH_SOURCE_ID, hope_finish, select_road_work, select_subwindows
 
 
@@ -49,3 +49,12 @@ class HopeReleaseTests(unittest.TestCase):
         plan["exposedSubwindows"][1]["intervalMetres"] = [190, 350]
         with self.assertRaisesRegex(ValueError, "Invalid or overlapping Hope subwindow"):
             selected_subwindows(plan, [150, 375])
+
+    def test_cut_recovery_accounts_for_each_metre_and_keeps_original_stations(self):
+        self.assertEqual(list(recovery_intervals([100, 320], [(108, 116), (116, 120), (210, 220), (315, 320)])), [
+            ([100, 108], "short-clear-fragment"), ([108, 120], "over-limit-parent-faces"),
+            ([120, 210], None), ([210, 220], "over-limit-parent-faces"),
+            ([220, 315], None), ([315, 320], "over-limit-parent-faces"),
+        ])
+        with self.assertRaisesRegex(ValueError, "Unexpected cut conflict interval"):
+            list(recovery_intervals([100, 320], [(90, 108)]))

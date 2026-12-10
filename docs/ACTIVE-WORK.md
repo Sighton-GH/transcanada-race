@@ -12,6 +12,14 @@ six 25 km checkpoints, and add a finish at the Water Avenue anchor
 after verifying its approach. Use the Calgary fixtures below to test
 the shared loader and checkpoint behavior across seams.
 
+The [three-tile Cypress handoff](../tools/geodata/README.md#drive-the-joined-cypress-opening)
+crosses km 10.960 and reaches the second bridge east cap. At km 11.375,
+the adjacent exposed road cap matches within 0.002 mm on pavement and
+verge in the common frame. Join and audit the distinct terrain lattices
+there, then use the recovered road before the over-limit faces at km
+11.515. Work toward the km 25 checkpoint in one contiguous development
+build. Use `--recover-cuts` for the remaining exposed-road terrain failures.
+
 ### Next two checks
 
 1. For G01/G03/G10/G12/G16/G22/G31, reproduce the

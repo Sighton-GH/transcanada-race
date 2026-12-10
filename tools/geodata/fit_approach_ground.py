@@ -19,6 +19,8 @@ class ApproachCutLimitError(ValueError):
         self.surface_index = surface_index
         self.face_index = face_index
         self.maximum_surface_above_native = {}
+        self.over_limit_faces = ()
+        self.conflict_intervals = ()
 
 
 def regular_triangles(rows, columns):
@@ -62,6 +64,7 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
     comparisons = []
     support = {}
     peak = (0.0, -1, -1)
+    over_limit_faces = set()
     for surface_index, (vertices, faces, fixed) in enumerate(surfaces):
         for face_index, (face, preserve) in enumerate(zip(faces, fixed, strict=True)):
             top = vertices[face]
@@ -93,6 +96,8 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
                 else:
                     depth = delta + GROUND_MARGIN_M
                     cuts[indices_j] = np.maximum(cuts[indices_j], depth)
+                    if depth > MAX_CUT_M:
+                        over_limit_faces.add((surface_index, face_index))
                     if depth > peak[0]:
                         peak = (depth, surface_index, face_index)
             require(abs(covered_area - area.area) <= max(1e-6, area.area * 1e-7), "Native terrain does not cover the full road and verge")
@@ -105,6 +110,7 @@ def reconcile_ground(positions, indices, surfaces, *, fixed_vertices=(), audit_s
     if float(cuts.max()) > MAX_CUT_M:
         error = ApproachCutLimitError(*peak)
         error.maximum_surface_above_native = support
+        error.over_limit_faces = tuple(sorted(over_limit_faces))
         raise error
     result = positions.copy()
     result[:, 1] -= cuts

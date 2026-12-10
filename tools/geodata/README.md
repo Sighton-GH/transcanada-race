@@ -27,7 +27,37 @@ python3 tools/geodata/build_hope_subwindows.py \
 Both jobs use local inputs. Keep the reported `BUILT`, `REJECTED` and
 `FAILED` intervals distinct. Only complete screened subwindows within
 the requested interval are compiled, so changing the interval does not
-move any source station or split an existing mesh.
+move any source station. Add `--recover-cuts` to identify every road or
+verge face that exceeds the 1.5 m limit and rebuild the clear runs of at
+least 32 m between them. Each fragment uses its original chainage and
+reruns the same full-width ground test. The original result retains its
+status. Its `cutRecovery` lists the rebuilt, rejected, failed and skipped
+fragments so the intervening gaps stay visible. The `rebuiltMetres`
+total measures extra terrain-checked fragments. Their support, joins and
+collision each have a separate gate.
+
+## Drive the joined Cypress opening
+
+Reuse the pinned 10.960 km opening and second bridge east-cap fixture.
+The compiler preserves the pavement and both source frames, replaces the
+overlapping ground at km 10.960 with a 16 m transition, and exports three
+tiles from Horseshoe Bay to km 11.375. It checks the whole road and verge
+around the seam. The bridge keeps its source-ground reconstruction.
+
+```bash
+python3 tools/geodata/compile_cypress_opening_handoff.py \
+  --opening "$OPENING" --opening-sha256 8332eb520c795ebe220c99a7c3a4cb07e53dd18dd818639c64ba3d1323b823e4 \
+  --bridge "$SECOND_BRIDGE_EAST_CAP" --bridge-sha256 26266c84ae037f4d36e69ccf9d4e4bc524279f9a6ee91a42d5e67bf20c4d7571 \
+  --output artifacts/temp/cypress-opening-handoff
+TCR_CYPRESS_OPENING_HANDOFF=artifacts/temp/cypress-opening-handoff \
+  npx vitest run tests/cypress-tile-handoff.test.ts
+bash tools/geodata/verify_cypress_preview.sh artifacts/temp/cypress-opening-handoff --opening-handoff
+```
+
+The Vitest drive starts at Horseshoe Bay and checks the live two-tile
+residency limit using Rapier. Chromium uses isolated saves near the new
+seam to check both directions, save/reload and an unavailable east tile.
+These tests use the development loader and a separate save namespace.
 
 ## Compile world inputs offline
 

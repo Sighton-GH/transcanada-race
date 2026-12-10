@@ -52,6 +52,13 @@ class ApproachGroundTests(unittest.TestCase):
             reconcile_ground(self.positions, self.indices, [self.box(5.25, .3, False), self.box(1.25, -2, False)])
         self.assertEqual(found.exception.surface_index, 1)
         self.assertIn(found.exception.face_index, (0, 1))
+        self.assertEqual(found.exception.over_limit_faces, ((1, 0), (1, 1)))
+
+    def test_reports_excessive_faces_on_both_sides_of_a_clear_run(self):
+        with self.assertRaises(ApproachCutLimitError) as found:
+            reconcile_ground(self.positions, self.indices, [self.box(1.25, -2, False),
+                             self.box(3.25, .5, False), self.box(5.25, -3, False)])
+        self.assertEqual(found.exception.over_limit_faces, ((0, 0), (0, 1), (2, 0), (2, 1)))
 
     def test_refinement_keeps_the_native_triangle_diagonal(self):
         grid = np.array([[[0, 0, 0], [1, 0, 0]], [[0, 0, 1], [1, 1, 1]]], dtype=float)
