@@ -18,6 +18,18 @@ function run(world: PhysicsWorld, seconds: number, input: VehicleInput = IDLE_IN
 afterEach(() => { for (const w of owned) w.dispose(); owned.length = 0; });
 
 describe('actual Rapier chassis and CCD (G06/G08; synthetic fixtures)', () => {
+  it('prepares the solver without advancing or populating either live spawn', async () => {
+    const first = createVehicleState('atlas-v16', { x: 12, y: 1.25, z: 20 });
+    const second = createVehicleState('aurora-e', { x: -4, y: 0.75, z: 60 });
+    const expected = structuredClone([first, second]);
+    const worlds = await Promise.all([PhysicsWorld.create(flat, null, first), PhysicsWorld.create(null, null, second)]);
+    owned.push(...worlds);
+    expect(worlds.map(world => world.state)).toEqual(expected);
+    expect(worlds.map(world => world.body.translation())).toEqual(expected.map(state => ({ ...state.position })));
+    expect(worlds.map(world => world.lowestStaticCollisionY)).toEqual([0, null]);
+    expect(worlds.map(world => world.impactCount)).toEqual([0, 0]);
+  });
+
   it('settles on four suspension contacts at physical ride height and exact configured mass', async () => {
     const w = await setup(1.2); run(w, 5);
     const def = getVehicleDefinition(w.state.definitionId);

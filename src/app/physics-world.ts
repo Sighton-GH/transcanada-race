@@ -20,6 +20,36 @@ const inverse = (q: Rotation): Rotation => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w 
 const tangent = (direction: Vec3, normal: Vec3) => normalized(sub(direction, scale(normal, dot(direction, normal))));
 let initialization: Promise<void> | undefined;
 
+function createRapierWorld(): World {
+  const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
+  world.timestep = VEHICLE_FIXED_DT;
+  world.numSolverIterations = 8;
+  world.numInternalPgsIterations = 2;
+  world.maxCcdSubsteps = 4;
+  return world;
+}
+
+function warmRapierSolver(): void {
+  const world = createRapierWorld();
+  let events: RAPIER.EventQueue | undefined;
+  try {
+    events = new RAPIER.EventQueue(true);
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(0, 0.6, 0).setCcdEnabled(true).setCanSleep(false));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(0.8, 0.3, 2)
+      .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS), body);
+    world.createCollider(RAPIER.ColliderDesc.trimesh(
+      new Float32Array([-3, 0, -3, -3, 0, 3, 3, 0, -3, 3, 0, 3]),
+      new Uint32Array([0, 1, 2, 2, 1, 3]),
+    ));
+    // Exercise the first Wasm step before any live clock can enter the solver.
+    world.step(events);
+  } finally {
+    events?.free();
+    world.free();
+  }
+}
+
 export interface VehicleAgentHandle {
   readonly state: VehicleState;
   readonly body: RigidBody;
@@ -63,7 +93,7 @@ export class PhysicsWorld {
   private disposed = false;
 
   static async create(roadSurface: SurfaceMesh | null, terrainSurface: SurfaceMesh | null, vehicleState: VehicleState): Promise<PhysicsWorld> {
-    initialization ??= RAPIER.init(); await initialization;
+    initialization ??= RAPIER.init().then(warmRapierSolver); await initialization;
     const instance = new PhysicsWorld(vehicleState);
     try {
       if (roadSurface) instance.addSurface(roadSurface);
@@ -75,11 +105,7 @@ export class PhysicsWorld {
 
   private constructor(state: VehicleState) {
     this.state = state;
-    this.world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
-    this.world.timestep = VEHICLE_FIXED_DT;
-    this.world.numSolverIterations = 8;
-    this.world.numInternalPgsIterations = 2;
-    this.world.maxCcdSubsteps = 4;
+    this.world = createRapierWorld();
     this.events = new RAPIER.EventQueue(true);
   }
 
