@@ -35,8 +35,14 @@ the full candidate while the gaps remain. Start at the earliest open
 verge and pavement near km 11.570 and 11.574. A 32 m local trial
 reduced the worst pavement gap from 3.63 m to 1.12 m. The overlapping
 federal point cloud corroborates the upper edge from km 11.586 onward
-using relative heights. Verify the earlier crest and lower bank before
-extending the measured join. A separate 56 m local terrain trial
+using relative heights. The Metro Vancouver 2022 strip spans both tiles
+and leaves the earlier crest and lower bank unresolved. The existing
+retaining-fill tool fits an estimated bed through km 11.582, reaches
+its method limit beyond that point, and still needs exterior joins and
+collision checks. For the next development build, model the exposed
+embankment against the observed crest and pinned lower terrain. Audit
+the unchanged pavement and the verge separately, with no coincident
+driving collider above the fill. A separate 56 m local terrain trial
 reduced the pavement gap area over 0.5 m from 14.48 m² to 6.78 m². Fit the
 upper breakline at km 11.910–11.914 and measure the upper edge and lower
 bank at km 11.920–11.922 before extending the verge correction.

@@ -593,6 +593,107 @@
         ],
         "earlierUpperCrestAndLowerBankOpen": true,
         "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/earliest-gap-independent.ZAYKN4nR"
+      },
+      "metroVancouverComparison": {
+        "sourceManifestSha256": "2dceb05050c2c4d2031a2898d2f095e6b517bf6923852dbeaa294d24e2cda0d1",
+        "strictRelativeComparisonSha256": "623affc75d7639fd659dcfbb02c310cd886745678f889cd38f3af341a8cc265b",
+        "unclassifiedRelativeComparisonSha256": "792010558a8a4729066fc4872b183f2f84735415a4d339055c89a8f0ead0d3a0",
+        "sourceLabel": "Metro Vancouver West Vancouver Classified LiDAR 2022",
+        "catalogue": "https://open-data-portal-metrovancouver.hub.arcgis.com/content/e7044067fc2e4e6499558b33030bcd17",
+        "licence": "https://open-data-portal-metrovancouver.hub.arcgis.com/pages/Open%20Government%20Licence",
+        "heightDatum": "CGVD28GVRD2018 native heights; not transformed to CGVD2013",
+        "usedOnlyRelativeHeights": true,
+        "members": [
+          {
+            "name": "487500_5464500.las",
+            "crc32": "0b12211f",
+            "pointCount": 16246400,
+            "pointsRetained": 1154,
+            "compressedBytes": 254606874,
+            "bounds": [
+              487500.0,
+              5464500.0,
+              488999.999,
+              5465999.999
+            ],
+            "memberBytes": 487393528
+          },
+          {
+            "name": "489000_5464500.las",
+            "crc32": "8193ea66",
+            "pointCount": 17619374,
+            "pointsRetained": 5666,
+            "compressedBytes": 276649790,
+            "bounds": [
+              489000.0,
+              5464500.0,
+              490499.999,
+              5465999.999
+            ],
+            "memberBytes": 528582748
+          }
+        ],
+        "retainedReturns": 6820,
+        "newRangeBytes": 268435464,
+        "coverageMetres": [
+          11562.0,
+          11604.0
+        ],
+        "halfWidthMetres": 11.0,
+        "newRepeatedLowerBankSections": [],
+        "supplementalClassZeroReconfirmsOnePreviouslyObservedPavementBandMetres": [
+          11592,
+          11594
+        ],
+        "unresolvedCrestAndToe": true,
+        "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/metro-2022-earliest-gap.mrk6yxeA"
+      },
+      "existingRetainingFillProbe": {
+        "reportSha256": "94519ebbd74fc86dca08018aaef839a679d9c614f713982a107d30fdcce465d1",
+        "latestPassingSpanMetres": [
+          11566,
+          11582
+        ],
+        "latestPassingGeometry": {
+          "interval": [
+            11566,
+            11582
+          ],
+          "status": "PASS",
+          "meshSha256": "3d93f0168a0180d6e928aa1f8ed804ca683aed6be31e276dc3852dbd98c434d5",
+          "audit": {
+            "repairedGroundOverlapChecks": 7048,
+            "maximumTopAboveRepairedGroundMetres": 2.9063925377161004,
+            "minimumTopAboveRepairedGroundMetres": 0.050000000000000266,
+            "extrusionDepthMetres": 2.96,
+            "minimumBaseBelowRepairedGroundMetres": 0.053607462283899565
+          }
+        },
+        "firstRejectedSpanMetres": [
+          11566,
+          11586
+        ],
+        "longestSampledSpanMetres": [
+          11566,
+          11598
+        ],
+        "rejectedRequiredExtrusionMetres": [
+          3.72,
+          4.23
+        ],
+        "methodMaximumExtrusionMetres": 3,
+        "estimatedGeometryOnly": true,
+        "collisionVerified": false,
+        "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-roadbed-first-gap.R66tOiKN"
+      },
+      "districtBareEarthCatalogueScout": {
+        "catalogue": "https://mapping.westvancouver.ca/OD/dbo_OPENDATA_FILES_view.php?editid1=9",
+        "licence": "https://mapping.westvancouver.ca/OD/Open_Government_License_West_Vancouver-final.pdf",
+        "reportedHorizontalCrs": "EPSG:26910",
+        "reportedVerticalDatum": "CGVD28",
+        "downloaded": false,
+        "catalogueListHttpStatus": 403,
+        "scope": "Published independent source lead; no local coverage or returns verified."
       }
     }
   },

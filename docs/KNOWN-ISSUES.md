@@ -924,6 +924,14 @@ on hosted `2bef7a7`. Local grid reliability and the Cypress eastbound
 handoff with save/reload remain open.
 [Solver startup evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 
+Exact `4ccb6ff` passed five default Chromium cases locally. The hosted
+run paused free drive after a 254.8 ms presentation gap and the race grid
+after a 253.8 ms gap. The clean local `8b8e357` run also failed those
+two cases, with gaps of 414.5 ms and 263.6 ms. Hosted `8b8e357` passed
+free drive and paused the grid after a 253.1 ms gap. The compact menu
+test passed in both environments.
+[Exact build and browser evidence](../evidence/recovery-20261207/hope-tile-local-coordinates.json).
+
 ## TCR-025: The estimated grade at km 25 lies above the source surface
 
 The paired 1 m ground and visible-surface rasters give 26.764 m and
