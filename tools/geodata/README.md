@@ -36,6 +36,16 @@ fragments so the intervening gaps stay visible. The `rebuiltMetres`
 total measures extra terrain-checked fragments. Their support, joins and
 collision each have a separate gate.
 
+The crossing-only batch checks road on both sides of a source-identified
+crossing. Generate the structure screen with `--include-unresolved-crossings`
+and its original road batch SHA. Plan with the corresponding exposed batch,
+then run `build_hope_subwindows.py --crossings-only`. The screen preserves the
+existing exclusion around every mapped crossing and records each obstructed
+window's original report and contact. Each emitted fragment runs the same
+full-width clearance checks. Keep the excluded spans in the crossing queue.
+Split the requested interval across workers to build independent spans in
+parallel without changing station or exclusion boundaries.
+
 ## Drive the joined Cypress opening
 
 Reuse the pinned 10.960 km opening and second bridge east-cap fixture.
@@ -96,6 +106,30 @@ vertices and leaves those vertices in place. The simulation still
 holds at most two resident tiles. The compiler also accepts a pinned
 `compile_hope_bridge.py` package at the same canonical station as the
 opening cap. Each exterior join gets a fresh terrain and strip check.
+
+### Join independently built Hope segments
+
+Either side of a join can be an already joined package. Use two checksum-bound
+pilots that meet at the same canonical station. A join starting east of Horseshoe
+Bay keeps its canonical offset while the collision tiles use local chainage.
+Use `--coalesce-opening` when the two short west tiles need to share one resident
+slot. For the isolated bridge and road at km 12.824–14.161, run the following.
+
+```bash
+python3 tools/geodata/compile_hope_extension.py \
+  --opening "$HOPE_BRIDGE" --opening-sha256 5091d89ea8de6110dff0b776e020da32051505d91dd05c8ee90141e2bbadb73e \
+  --adjoining "$HOPE_BRIDGE_EAST_ROAD" --adjoining-sha256 a677165fd2da6b33162a673331064d03722b7ca04e28e5bcec1c55b70a71074c \
+  --coalesce-opening --output artifacts/temp/hope-bridge-road
+TCR_HOPE_BRIDGE_ROAD_JOIN=artifacts/temp/hope-bridge-road \
+  npx vitest run tests/cypress-tile-handoff.test.ts -t 'Hope bridge and exposed road' --silent=false
+TCR_PREVIEW_PORT=4387 bash tools/geodata/verify_cypress_preview.sh \
+  artifacts/temp/hope-bridge-road --hope-bridge-road
+```
+
+For paired exposed-road fixtures, the pinned km 75 and km 100 checkers use
+`--hope-checkpoint-75` and `--hope-checkpoint-100` with the same browser runner.
+They seed just before the checkpoint to test autosave, manual reload and
+checkpoint recovery while the connecting road is under development.
 
 ### Measure the next exposed road profile
 

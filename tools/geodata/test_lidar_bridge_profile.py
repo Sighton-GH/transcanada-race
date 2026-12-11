@@ -112,7 +112,8 @@ class LidarBridgeProfileTests(unittest.TestCase):
         west, deck, east = self.sections
         for invalid in (
             (dict(deck, endChainage=80), dict(deck, startChainage=80, structureId='other')),
-            (dict(deck, endChainage=80), dict(deck, startChainage=80, sourceId='other')),
+            (dict(deck, endChainage=72), dict(deck, startChainage=72, endChainage=88, sourceId='other'),
+             dict(deck, startChainage=88)),
             (dict(deck, endChainage=79), dict(deck, startChainage=80)),
             (dict(deck, endChainage=81), dict(deck, startChainage=80)),
             (dict(deck, startChainage=80), dict(deck, endChainage=80)),
@@ -122,6 +123,42 @@ class LidarBridgeProfileTests(unittest.TestCase):
         _, report = fit_bridge_profile(self.rows, [west, dict(deck, endChainage=80),
                                                    dict(deck, startChainage=80), east], (0, 160), self.returns)
         self.assertEqual(report['mappedBridgeMetres'], [60, 100])
+
+    def test_multi_source_deck_requires_exact_archived_group_for_fit_and_packaging(self):
+        west, deck, east = self.sections
+        # A grade tile can split one NRN source span without creating another source ID.
+        bridge = [dict(deck, endChainage=72), dict(deck, startChainage=72, endChainage=80),
+                  dict(deck, startChainage=80, sourceId='deck-east')]
+        self.sections = [west, *bridge, east]
+        with self.assertRaisesRegex(ValueError, 'pinned 1 m deck reference'):
+            fit_bridge_profile(self.rows, self.sections, (0, 160), self.returns)
+
+        for wrong_ids in (['deck'], ['deck-east', 'deck'], ['deck', 'unrelated']):
+            obs = self.hrdem_observations()
+            obs['structures'][0]['sourceIds'] = wrong_ids
+            with self.subTest(source_ids=wrong_ids), self.assertRaisesRegex(ValueError, 'ordered source IDs'):
+                self.fit_with_hrdem(obs)
+
+        obs = self.hrdem_observations()
+        source_ids = ['deck', 'deck-east']
+        obs['structures'][0]['sourceIds'] = source_ids
+        _, fit = self.fit_with_hrdem(obs)
+        ref = fit['independentDeckReference']
+        self.assertEqual(fit['bridgeSourceIds'], source_ids)
+        self.assertEqual(ref['bridgeSourceIds'], source_ids)
+        self.assertNotIn('bridgeSourceId', fit)
+        self.assertNotIn('bridgeSourceId', ref)
+        fit.update(windowManifestSha256=LIDAR_HASH, structureContactScan=dict(status=STRUCTURE_CONTACT_SCAN,
+                   sha256='2' * 64, pointContactsInWindow=0, overlapSpansInWindow=0))
+        route_hash = '9' * 64
+        with patch('lidar_bridge_profile.read_hrdem_deck_observations', return_value=obs) as read_observations:
+            require_bound_hrdem_deck(fit, bridge, route_hash=route_hash)
+            read_observations.assert_called_once_with(route_hash)
+            with self.assertRaisesRegex(ValueError, 'archived bridge group'):
+                require_bound_hrdem_deck(dict(fit, independentDeckReference=dict(ref, observationGroupId='other')),
+                                         bridge, route_hash=route_hash)
+        with self.assertRaisesRegex(ValueError, 'bound to this mapped bridge'):
+            require_bound_hrdem_deck(dict(fit, bridgeSourceIds=list(reversed(source_ids))), bridge, route_hash=route_hash)
 
     def test_rejects_unowned_duplicated_overlapping_and_out_of_span_requests(self):
         obs = self.hrdem_observations()

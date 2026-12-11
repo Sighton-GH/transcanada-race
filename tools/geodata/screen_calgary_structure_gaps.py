@@ -44,7 +44,28 @@ def between_spans(lo, hi, protected):
         yield [lo, hi]
 
 
-def screen_batch(batch_dir, batch_hash, grade_dir):
+def checked_crossing_window(batch_dir, batch, row):
+    path = f"{row['id']}/manifest.json"
+    require(row["reportPath"] == path, "Unexpected crossing source report address")
+    report = read_checked(batch_dir, path, row["reportSha256"])
+    require(report["kind"] == "offline-estimated-road-mesh-window"
+            and report["productionReady"] is report["collisionReady"] is report["roadSurfaceVerified"] is False
+            and report["canonicalRouteSha256"] == batch["candidateContentSha256"]
+            and report["gradeManifestSha256"] == batch["gradeManifestSha256"]
+            and [report["startChainageMetres"], report["endChainageMetres"]] == row["intervalMetres"]
+            and not report["reversedOrDegenerateRoadTriangles"]
+            and report["crossingContacts"] == row["crossingContacts"], "Crossing exclusions do not match the road report")
+    for contact in row["crossingContacts"]:
+        lo, hi = read_span((contact["startChainage"], contact["endChainage"]), *row["intervalMetres"])
+        code = "structure-crossing-height-unverified" if lo == hi else "structure-overlap-height-unverified"
+        require(contact["code"] == code and all(isinstance(contact.get(k), str) and contact[k]
+                                                for k in ("sourceId", "structureSourceId")),
+                "Malformed crossing exclusion provenance")
+    return {"windowId": row["id"], "intervalMetres": row["intervalMetres"],
+            "roadReportSha256": row["reportSha256"], "contacts": row["crossingContacts"]}
+
+
+def screen_batch(batch_dir, batch_hash, grade_dir, *, include_unresolved_crossings=False):
     batch = read_checked(batch_dir, "manifest.json", batch_hash)
     grade = read_checked(grade_dir, "manifest.json", batch["gradeManifestSha256"])
     start, end = batch["intervalMetres"]
@@ -65,6 +86,7 @@ def screen_batch(batch_dir, batch_hash, grade_dir):
                   for g in grade["gradeChangesForReview"]]
     windows = batch["windows"]
     blocked = []
+    crossing_windows = []
     source_sections = set()
     previous = start
     boundaries = set()
@@ -74,10 +96,13 @@ def screen_batch(batch_dir, batch_hash, grade_dir):
                 "Invalid Calgary audit window")
         sections = row["structureIntervals"]
         status = row["meshStatus"]
-        require((status == "GENERATED" and not sections)
+        require((status == "GENERATED" and (include_unresolved_crossings or not sections))
                 or (status == "BLOCKED" and row["blockReason"] == "mapped-structure" and sections),
                 "A failed or unclassified window cannot screen nearby crossings")
-        if status == "BLOCKED":
+        if sections:
+            blocked.append((row["id"], lo, hi))
+        elif include_unresolved_crossings and row["crossingContacts"] and not row["foldedTriangles"]:
+            crossing_windows.append(checked_crossing_window(batch_dir, batch, row))
             blocked.append((row["id"], lo, hi))
         for section in sections:
             a, b = read_span(section["intervalMetres"], lo, hi)
@@ -106,6 +131,7 @@ def screen_batch(batch_dir, batch_hash, grade_dir):
         "distinctMappedSectionsByType": {kind: sum(t == kind for t, _ in source_sections)
                                         for kind in sorted({t for t, _ in source_sections})},
         "protectedSpans": protected, "candidateSubwindows": candidates,
+        **({"crossingWindows": crossing_windows} if include_unresolved_crossings else {}),
         "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
         "limitations": ["The screen rules out mapped structure, crossing and flagged grade intervals with padding.",
                         "Candidates need full-width ground and support checks and verified entry and exit joins.",
@@ -118,13 +144,15 @@ if __name__ == "__main__":
     parser.add_argument("--batch", type=Path, required=True)
     parser.add_argument("--batch-sha256", required=True)
     parser.add_argument("--grade", type=Path, required=True, help="The build's first-release/estimated-grade directory")
+    parser.add_argument("--include-unresolved-crossings", action="store_true",
+                        help="Also screen generated windows blocked by known structure crossings")
     parser.add_argument("--output", type=Path, required=True, help="New worklist JSON outside the runtime and inputs")
     args = parser.parse_args()
     batch, grade, output = (p.resolve() for p in (args.batch, args.grade, args.output))
     require(output.parent.is_dir() and all(not output.is_relative_to(p) for p in (batch, grade))
             and (not output.is_relative_to(ROOT) or output.is_relative_to(ROOT / "artifacts/temp")),
             "Choose a new offline worklist file outside the inputs")
-    result = screen_batch(batch, args.batch_sha256, grade)
+    result = screen_batch(batch, args.batch_sha256, grade, include_unresolved_crossings=args.include_unresolved_crossings)
     raw = encode(result)
     with output.open("xb") as stream:
         stream.write(raw)

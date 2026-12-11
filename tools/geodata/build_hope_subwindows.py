@@ -40,11 +40,13 @@ def recovery_intervals(interval, conflicts):
         yield [cursor, end], None if end - cursor >= MIN_REBUILD_METRES else "short-clear-fragment"
 
 
-def selected_subwindows(plan, interval):
+def selected_subwindows(plan, interval, *, crossings_only=False):
     require(plan["kind"] == "offline-hope-release-worklist" and plan["productionReady"] is False
             and finite(interval[0]) and finite(interval[1])
             and plan["intervalMetres"][0] <= interval[0] < interval[1] <= plan["intervalMetres"][1],
             "Invalid Hope worklist or build interval")
+    crossing_ids = {window["windowId"] for window in plan.get("crossingWindows", ())}
+    require(not crossings_only or crossing_ids, "Crossing-only builds need a Hope plan with crossing windows")
     selected = []
     previous = 0
     for index, row in enumerate(plan["exposedSubwindows"]):
@@ -53,18 +55,19 @@ def selected_subwindows(plan, interval):
         require(finite(lo) and finite(seam) and finite(hi) and previous <= lo < seam < hi <= plan["intervalMetres"][1],
                 "Invalid or overlapping Hope subwindow")
         previous = hi
-        if interval[0] <= lo and hi <= interval[1]:
+        if interval[0] <= lo and hi <= interval[1] and (not crossings_only or row["windowId"] in crossing_ids):
             selected.append((index, row))
     return selected
 
 
-def build_subwindows(plan_path, plan_sha, build, cache, output, interval, jobs, *, recover_cuts=False):
+def build_subwindows(plan_path, plan_sha, build, cache, output, interval, jobs, *, recover_cuts=False,
+                     crossings_only=False):
     plan_path, build, cache, output = map(require_offline, (plan_path, build, cache, output))
     require(type(jobs) is int and 1 <= jobs <= 4 and output.parent.is_dir() and not output.exists()
             and all(not output.is_relative_to(p) and not p.is_relative_to(output) for p in (plan_path, build, cache)),
             "Use one to four workers and a fresh offline output separate from all inputs")
     plan = read_checked(plan_path.parent, plan_path.name, plan_sha)
-    selected = selected_subwindows(plan, interval)
+    selected = selected_subwindows(plan, interval, crossings_only=crossings_only)
     require(selected, "No complete subwindows within the requested interval")
     grade = read_checked(build / "first-release/estimated-grade", "manifest.json", plan["gradeManifestSha256"])
     require(grade["candidateContentSha256"] == plan["candidateContentSha256"], "Worklist and road profile disagree")
@@ -111,6 +114,8 @@ def build_subwindows(plan_path, plan_sha, build, cache, output, interval, jobs, 
     report = {**FLAGS, "kind": "offline-hope-subwindow-batch", "worklistSha256": plan_sha,
               "intervalMetres": list(interval), "windows": outcomes,
               "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0}
+    if crossings_only:
+        report["crossingsOnly"] = True
     if recover_cuts:
         rebuilt = [part["intervalMetres"] for w in outcomes for part in w.get("cutRecovery", ()) if part["status"] == "BUILT"]
         report["cutRecovery"] = {
@@ -131,6 +136,8 @@ if __name__ == "__main__":
     parser.add_argument("--interval", nargs=2, type=float, required=True)
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--recover-cuts", action="store_true", help="Rebuild open spans between over-limit faces")
+    parser.add_argument("--crossings-only", action="store_true", help="Build subwindows from newly screened crossing windows")
     args = parser.parse_args()
     print(encode(build_subwindows(args.plan, args.plan_sha256, args.build, args.cache, args.output,
-                                  args.interval, args.jobs, recover_cuts=args.recover_cuts)).decode(), end="")
+                                  args.interval, args.jobs, recover_cuts=args.recover_cuts,
+                                  crossings_only=args.crossings_only)).decode(), end="")

@@ -9,6 +9,7 @@ import { loadWorld } from '../src/world/load-world';
 import { parseNationalManifest } from '../src/world/national-data';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 
+const hopePilots = process.env.TCR_HOPE_PARALLEL_PILOTS;
 const fixtures = [
   {label: 'Cypress', directory: process.env.TCR_CALGARY_HANDOFF_FIXTURE, folder: 'fixture-bridge-handoff',
     dataset: 'cypress-lidar-bridge-handoff-fixture-v1', offset: 10248, end: 10960, firstSeam: 10320, secondSeam: 10800.087028379352},
@@ -39,14 +40,24 @@ const fixtures = [
   {label: 'Hope constrained embankment', directory: process.env.TCR_HOPE_BREAKLINES, folder: 'fixture-hope-opening',
     dataset: 'horseshoe-hope-measured-b9430a745a52efb1', offset: 0, end: 11898,
     firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11506], fullOpening: true, embankmentStart: 11570},
+  {label: 'Hope bridge and exposed road', directory: process.env.TCR_HOPE_BRIDGE_ROAD_JOIN, folder: 'fixture-hope-opening',
+    dataset: 'hope-corridor-development-a463a80a8de5f47a', offset: 12824.261580032246, end: 14161.05656983812,
+    firstSeam: 12977.118273909557, secondSeam: 13461.538461538461, bidirectional: true},
+  {label: 'Hope km 75 corridor', directory: hopePilots && join(hopePilots, 'window-0038-span-0070-pilot'), folder: 'fixture-calgary-exposed',
+    dataset: 'calgary-exposed-pilot-2c43f55c68fee243', offset: 73076.92307692308, end: 78560.4580368254,
+    firstSeam: 75000, secondSeam: 76923.07692307692, bidirectional: true},
+  {label: 'Hope km 100 corridor', directory: hopePilots && join(hopePilots, 'span-0078-window-0053-pilot'), folder: 'fixture-calgary-exposed',
+    dataset: 'calgary-exposed-pilot-1bb52dd1d7a4001e', offset: 98675.9800780379, end: 103846.15384615384,
+    firstSeam: 100000, secondSeam: 101923.07692307692, bidirectional: true},
 ] as const;
-const scenarios = ['complete', 'missing-east', 'parked-rival'] as const;
 
 for (const fixture of fixtures) {
-  const selected = 'extraSeams' in fixture || 'fullOpening' in fixture ? ['complete'] as const : scenarios;
+  const selected = 'bidirectional' in fixture ? ['complete', 'westbound'] as const :
+    'extraSeams' in fixture || 'fullOpening' in fixture ? ['complete'] as const : ['complete', 'missing-east', 'parked-rival'] as const;
   it.skipIf(!fixture.directory).each(selected.map(scenario => ({fixture, label: fixture.label, scenario})))(
     'G03/G06/G09/G16/G22 bounds $label collision handoff ($scenario)', async ({fixture, scenario}) => {
   const seamStations = [fixture.firstSeam, fixture.secondSeam, ...('extraSeams' in fixture ? fixture.extraSeams : [])];
+  const direction = scenario === 'westbound' ? -1 : 1;
   const missingThird = scenario === 'missing-east', parkedRival = scenario === 'parked-rival';
   const root = join(fixture.directory!, fixture.folder);
   const manifest = parseNationalManifest(JSON.parse(readFileSync(join(root, 'world/stream-pilot/manifest.json'), 'utf8')));
@@ -66,13 +77,17 @@ for (const fixture of fixtures) {
   expect(route.id).toBe(fixture.dataset);
   expect(route.length).toBe(fixture.end - fixture.offset);
   seamStations.forEach((station, i) => expect(seams[i]).toBeCloseTo(station - fixture.offset, 7));
-  if ('extraSeams' in fixture && fixture.offset > 0) expect(route.data.nationalChainageOffsetMetres).toBe(fixture.offset);
+  if (('extraSeams' in fixture || 'bidirectional' in fixture) && fixture.offset > 0) {
+    expect(route.data.nationalChainageOffsetMetres).toBe(fixture.offset);
+  }
   expect(route.fullRouteComplete).toBe(false);
   const embankmentStart = 'embankmentStart' in fixture ? fixture.embankmentStart : null;
-  const from = 12, finish = route.length - (embankmentStart === null ? 12 : 2), start = route.sample(from);
+  const from = direction > 0 ? 12 : route.length - 12;
+  const finish = direction > 0 ? route.length - (embankmentStart === null ? 12 : 2) : 12;
+  const start = route.sample(from);
   const model = getVehicleDefinition('atlas-v16');
   const vehicle = createVehicleState(model, { x: start.x, y: start.y + ROAD_SURFACE_RISE_M + model.cogHeightM, z: start.z });
-  vehicle.heading = start.heading;
+  vehicle.heading = start.heading + (direction < 0 ? Math.PI : 0);
   const physics = await PhysicsWorld.create(null, null, vehicle);
   const add = vi.spyOn(physics, 'addSurface'), remove = vi.spyOn(physics, 'removeSurface');
   const visuals = new Set<string>();
@@ -105,6 +120,12 @@ for (const fixture of fixtures) {
       physics, renderer, signal, undefined, 'handoff');
     expect(pilot.diagnostics(from).ids).toEqual([west.id]);
     expect(fetched).toEqual([west.path]);
+    const startTile = direction > 0 ? west : tiles.at(-1)!;
+    if (direction < 0) {
+      const coverage = await pilot.prepareCoverage({chainage: from, velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 6});
+      expect(coverage.ready).toBe(true);
+      expect(pilot.diagnostics(from).ids).toEqual([startTile.id]);
+    }
     const rivalId = 'parked-rival';
     if (parkedRival) {
       const spawn = route.sample(6);
@@ -114,17 +135,17 @@ for (const fixture of fixtures) {
       physics.addAgent(rivalId, rival);
       physics.setAgentInput(rivalId, {throttle: 0, brake: 1, steer: 0});
     }
-    let lastRequiredKey = west.id;
+    let lastRequiredKey = startTile.id;
     let rivalHeld = false;
-    const transitions = [{ chainage: from, ids: [west.id] }];
+    const transitions = [{ chainage: from, ids: [startTile.id] }];
     let station = from, steps = 0, shifted = false, blocked = false;
     let minimumWheels = 4, maximumResidentTiles = 0;
     let embankmentTicks = 0;
     const seamTicks = seamStations.map(() => 0);
     let rebaseDriftM = 0;
     const maxSteps = 120 * (fixture.label === 'Cypress' ? 120 : 60 + Math.ceil(route.length / 9));
-    for (; steps < maxSteps && station < finish; steps++) {
-      const demand = { chainage: station, velocityMps: vehicle.speedMps, latencySeconds: 1, brakingDecelerationMps2: 6 };
+    for (; steps < maxSteps && direction * (finish - station) > 0; steps++) {
+      const demand = { chainage: station, velocityMps: direction * vehicle.speedMps, latencySeconds: 1, brakingDecelerationMps2: 6 };
       const coverage = pilot.readiness(demand);
       const requiredKey = coverage.requiredTileIds.join(':');
       if (!coverage.ready || requiredKey !== lastRequiredKey) {
@@ -169,12 +190,12 @@ for (const fixture of fixtures) {
       const onEmbankmentApproach = embankmentStart !== null && station >= embankmentStart - 30;
       const nearCap = embankmentStart !== null && station >= route.length - 46;
       const {input} = routeFollowingControl(vehicle, route, {
-        progressM: station, laneOffsetM: onEmbankmentApproach ? 1.8 : 0, targetSpeedMps: nearCap ? 5 : 12,
+        progressM: station, direction, laneOffsetM: onEmbankmentApproach ? 1.8 : 0, targetSpeedMps: nearCap ? 5 : 12,
         endM: route.length, grip: 1,
       });
       physics.step(input);
       station = route.project(vehicle.position.x, vehicle.position.z, station, 100).chainage;
-      if (!shifted && station > pilot.seamM) {
+      if (!shifted && direction * (station - pilot.seamM) > 0) {
         const pose = {...vehicle.position};
         physics.rebase({x: 32, y: 0, z: -32});
         rebaseDriftM = Math.hypot(vehicle.position.x - pose.x, vehicle.position.y - pose.y, vehicle.position.z - pose.z);
@@ -196,7 +217,8 @@ for (const fixture of fixtures) {
     console.info(JSON.stringify({fixture: fixture.label, scenario, missingThird, rivalHeld, blocked, transitions, station,
       canonicalStationM: station + fixture.offset, steps, simulatedSeconds: steps * VEHICLE_FIXED_DT, minimumWheels,
       maximumResidentTiles, seamTicks, embankmentTicks, shifted, rebaseDriftM, impacts: physics.impactCount}));
-    expect(fetched).toEqual(tiles.map(tile => tile.path));
+    const orderedTiles = direction > 0 ? tiles : [...tiles].reverse();
+    expect(fetched).toEqual(direction > 0 ? orderedTiles.map(tile => tile.path) : [west.path, ...orderedTiles.map(tile => tile.path)]);
     expect(shifted).toBe(true);
     expect(vehicle.destroyed).toBe(false);
     expect(maximumResidentTiles).toBe(2);
@@ -205,10 +227,10 @@ for (const fixture of fixtures) {
     else expect(seamTicks.slice(1).every(n => n > 0)).toBe(true);
     expect(minimumWheels).toBe(4);
     if (embankmentStart !== null) expect(embankmentTicks).toBeGreaterThan(200);
-    if ('extraSeams' in fixture || 'fullOpening' in fixture) expect(physics.impactCount).toBe(0);
+    if ('extraSeams' in fixture || 'fullOpening' in fixture || 'bidirectional' in fixture) expect(physics.impactCount).toBe(0);
     expect(transitions.map(t => t.ids)).toEqual(parkedRival ? [[west.id], [west.id, middle.id], [middle.id, east.id], [east.id]] :
       missingThird ? [[west.id], [west.id, middle.id], [middle.id]] :
-      tiles.flatMap((tile, i) => i ? [[tiles[i - 1]!.id, tile.id], [tile.id]] : [[tile.id]]));
+      orderedTiles.flatMap((tile, i) => i ? [[orderedTiles[i - 1]!.id, tile.id], [tile.id]] : [[tile.id]]));
     expect(rivalHeld).toBe(parkedRival);
     if (missingThird) {
       expect(blocked).toBe(true);
@@ -216,15 +238,16 @@ for (const fixture of fixtures) {
       expect(add).toHaveBeenCalledTimes(6);
       expect(remove).toHaveBeenCalledTimes(3);
     } else {
-      expect(station).toBeGreaterThanOrEqual(finish);
-      expect(pilot.tileIdAt(station)).toBe(tiles.at(-1)!.id);
-      expect(add).toHaveBeenCalledTimes(tiles.length * 3);
-      expect(remove).toHaveBeenCalledTimes((tiles.length - 1) * 3);
+      expect(direction * (station - finish)).toBeGreaterThanOrEqual(0);
+      expect(pilot.tileIdAt(station)).toBe(orderedTiles.at(-1)!.id);
+      const installations = tiles.length + (direction < 0 ? 1 : 0);
+      expect(add).toHaveBeenCalledTimes(installations * 3);
+      expect(remove).toHaveBeenCalledTimes((installations - 1) * 3);
     }
   } finally {
     try { if (parkedRival) physics.removeAgent('parked-rival'); pilot?.dispose(); } finally { physics.dispose(); vi.unstubAllGlobals(); }
   }
   expect(visuals.size).toBe(0);
   expect(remove.mock.calls.length).toBe(add.mock.calls.length);
-  }, 'fullOpening' in fixture ? 120_000 : 30_000);
+  }, 'fullOpening' in fixture || 'bidirectional' in fixture ? 120_000 : 30_000);
 }

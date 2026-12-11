@@ -12,7 +12,8 @@ import { attachStartupOnFailure, driveAlongProductionRoad, ready } from './drive
 const DB = 'transcanada-race-handoff-pilot-saves';
 const URL_PATH = '/?diagnostics&stream-pilot';
 const opening = process.env.TCR_CYPRESS_FIXTURE === 'opening-handoff';
-const location = opening ? 'Cypress opening' : 'Calgary';
+const hopeBridge = process.env.TCR_CYPRESS_FIXTURE === 'hope-bridge-road';
+const location = hopeBridge ? 'Hope bridge and exposed road' : opening ? 'Cypress opening' : 'Calgary';
 const diagnostics = (page: Page) => page.evaluate(() => window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>);
 function fixture(){
   const root = process.env.TCR_BROWSER_DIST!;
@@ -20,7 +21,13 @@ function fixture(){
   const manifest = read('world/route-manifest.json') as WorldManifest;
   const route = new WorldRoute(read(manifest.route.url) as RoutePackage);
   const tiles = (read('world/stream-pilot/manifest.json') as NationalManifest).tiles;
-  expect(route.id).toBe(opening ? 'horseshoe-cypress-second-bridge-handoff-v1' : 'calgary-exposed-pilot-9ead26fe6713f0e6');
+  if (hopeBridge) {
+    expect(route.id).toBe('hope-corridor-development-a463a80a8de5f47a');
+    expect(route.data.nationalChainageOffsetMetres).toBe(12824.261580032246);
+    expect(tiles[1]!.startChainage + route.data.nationalChainageOffsetMetres!).toBe(12977.118273909557);
+  } else {
+    expect(route.id).toBe(opening ? 'horseshoe-cypress-second-bridge-handoff-v1' : 'calgary-exposed-pilot-9ead26fe6713f0e6');
+  }
   expect(route.fullRouteComplete).toBe(false);
   expect(tiles).toHaveLength(3);
   return {route, tiles, hash:manifest.route.sha256};
@@ -54,13 +61,14 @@ async function readCurrent(page:Page){
 }
 const waitForDrive = async (page:Page) => {await expect.poll(async ()=>(await diagnostics(page)).readyToDrive).toBe(true);};
 
-test.beforeEach(async ({browser, browserName}, info) => {
-  if(browserName !== 'chromium' || (!opening && process.env.TCR_CYPRESS_FIXTURE !== 'calgary-handoff'))test.skip(true, 'Isolated live handoff build.');
+test.beforeEach(async ({browser, browserName, page}, info) => {
+  if(browserName !== 'chromium' || (!hopeBridge && !opening && process.env.TCR_CYPRESS_FIXTURE !== 'calgary-handoff'))test.skip(true, 'Isolated live handoff build.');
+  if(hopeBridge)await page.setViewportSize({width:800,height:500});
   const cdp = await browser.newBrowserCDPSession();
   try {
     const {gpu} = await cdp.send('SystemInfo.getInfo');
     const renderer = String(gpu.auxAttributes?.glRenderer ?? '');
-    await info.attach('handoff-environment', {body: JSON.stringify({chromium: browser.version(), renderer, viewport: info.project.use.viewport, quality: 'Minimum'}), contentType: 'application/json'});
+    await info.attach('handoff-environment', {body: JSON.stringify({chromium: browser.version(), renderer, viewport: page.viewportSize(), quality: 'Minimum'}), contentType: 'application/json'});
     expect(renderer).toMatch(process.env.TCR_CHROMIUM_GPU === '1' ? /^(?!.*(swiftshader|llvmpipe|softpipe|software)).+$/i : /SwiftShader/i);
   } finally { await cdp.detach(); }
 });
@@ -77,8 +85,8 @@ for(const scenario of ['eastbound','westbound','missing-east'] as const){
     test.setTimeout(180_000);
     const world=fixture(),direction=scenario==='westbound'?-1:1, missing=scenario==='missing-east';
     const [west,middle,east]=world.tiles as readonly [typeof world.tiles[number],typeof world.tiles[number],typeof world.tiles[number]];
-    const startTile=opening && direction<0 ? east : middle;
-    const target=direction>0 ? east : opening ? middle : west;
+    const startTile=hopeBridge && direction>0 ? west : opening && direction<0 ? east : middle;
+    const target=direction>0 ? hopeBridge ? middle : east : opening ? middle : west;
     const seam=direction>0 ? target.startChainage : startTile.startChainage, from=seam-58*direction;
     const requested:string[]=[],errors:string[]=[];
     page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.startsWith('/world/stream-pilot/')&&path.endsWith('.bin'))requested.push(path);});
@@ -94,7 +102,8 @@ for(const scenario of ['eastbound','westbound','missing-east'] as const){
     const originalSave=missing?await readCurrent(page):undefined;
     const firstLiveRequest=requested.length;
     const trace:Awaited<ReturnType<typeof driveAlongProductionRoad>>=[];
-    try{await driveAlongProductionRoad(page,{brakeAfterM:seam+direction*54,direction,driveTimeoutMs:45_000,followRightLane:true,stopOnPause:missing,trace});}
+    try{await driveAlongProductionRoad(page,{brakeAfterM:seam+direction*54,direction,driveTimeoutMs:45_000,followRightLane:true,stopOnPause:missing||hopeBridge,
+      ...(hopeBridge?{limiterKph:20}:{}),trace});}
     finally{await info.attach('handoff-trace',{body:JSON.stringify({scenario,seam,from,requested,trace,final:await diagnostics(page)}),contentType:'application/json'});}
     const observed=await diagnostics(page), driven=await page.evaluate(()=>window.__tcr.driveTelemetry());
     expect(observed.stalls).toBe(0); expect(observed.errors).toBe(0); expect(errors).toEqual([]);
@@ -102,7 +111,7 @@ for(const scenario of ['eastbound','westbound','missing-east'] as const){
     if(missing){
       await expect(page.getByRole('dialog')).toContainText('Road ahead is unavailable.');
       await expect.poll(async()=> (await diagnostics(page)).streamingPilot?.coverageError).toContain('National package unavailable (404)');
-      expect((await diagnostics(page)).streamingPilot?.ids).toEqual([middle.id]);
+      expect((await diagnostics(page)).streamingPilot?.ids).toEqual([startTile.id]);
       expect(driven.progressM).toBeGreaterThan(from); expect(driven.progressM).toBeLessThan(seam-7);
       expect(driven.groundedWheels).toBe(4); expect(driven.paused).toBe(true);
       const before=await readCurrent(page);

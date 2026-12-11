@@ -1,4 +1,4 @@
-"""Join the Horseshoe Bay development route to the next checked pilot package."""
+"""Join two adjacent, source-bound Hope development pilot packages."""
 
 import argparse
 import json
@@ -16,7 +16,7 @@ from compile_cypress_preview import point_at
 from compile_cypress_terrain_join import SEAM_TOLERANCE_M, geo, terrain_boundary
 from compile_world import NATIONAL, atomic_write, pilot_source_span, pilot_source_span_entries, write_pilot_artifacts
 from fit_approach_ground import MAX_FRAME_ROUNDOFF_M
-from package_refined_overlays import encode, require, sha
+from package_refined_overlays import encode, finite, require, sha
 from sample_copc_road_window import require_offline
 
 
@@ -25,6 +25,9 @@ PREFIX_KIND = "offline-hope-opening-prefix"
 FIXTURE_WORLD = "fixture-hope-opening/world"
 # Matches the national descriptor validator. Serialized pilot manifests also have a 64 KiB limit.
 MAX_TILES = 4096
+SOURCE_PILOT_FOLDERS = {"offline-calgary-exposed-development-pilot": "fixture-calgary-exposed/world",
+                        "offline-hope-bridge-development-pilot": "fixture-hope-bridge/world"}
+JOINABLE_FOLDERS = {KIND: FIXTURE_WORLD, **SOURCE_PILOT_FOLDERS}
 
 
 def route_seams(tiles, offset, stop):
@@ -88,38 +91,50 @@ def coalesce_tiles(tiles, route):
 
 
 def compile_extension(opening, opening_sha, adjoining, adjoining_sha, output, *, coalesce_adjoining=False,
-                      transition_half_width_m=TRANSITION_HALF_M):
+                      coalesce_opening=False, transition_half_width_m=TRANSITION_HALF_M):
     opening, adjoining, output = map(require_offline, (opening, adjoining, output))
     require(output.parent.is_dir() and not output.exists()
             and not any(output.is_relative_to(path) for path in (opening, adjoining)), "Choose a fresh offline output")
     national = json.loads(NATIONAL.read_bytes())
-    opening_kind = read_checked(opening, "manifest.json", opening_sha)["kind"]
+    opening_report = read_checked(opening, "manifest.json", opening_sha)
+    opening_kind = opening_report["kind"]
     opening_folders = {"offline-cypress-opening-handoff": "fixture-opening-handoff/world",
-                       KIND: FIXTURE_WORLD, PREFIX_KIND: FIXTURE_WORLD}
-    require(opening_kind in opening_folders, "Expected the Cypress handoff or a checked Hope extension")
+                       PREFIX_KIND: FIXTURE_WORLD, **JOINABLE_FOLDERS}
+    require(opening_kind in opening_folders, "Expected a checked Hope opening, bridge or exposed-road pilot")
+    require(not coalesce_opening or opening_kind in SOURCE_PILOT_FOLDERS, "Opening coalescing requires a two-tile source pilot")
+    start, seam = opening_report["canonicalIntervalMetres"]
+    require(finite(start) and finite(seam) and 0 <= start < seam
+            and (start == 0 or opening_kind in JOINABLE_FOLDERS), "Invalid canonical start of Hope join")
     old_dir, old_world, old_route, old_pilot, old_tiles, _ = checked_input(
-        opening, opening_sha, opening_kind, opening_folders[opening_kind], 0, None, national,
-        tile_counts=range(3, MAX_TILES))
-    seam = old_world["totalLength"]
+        opening, opening_sha, opening_kind, opening_folders[opening_kind], start, seam, national,
+        tile_counts=(2,) if coalesce_opening else range(2 if opening_kind in SOURCE_PILOT_FOLDERS else 3, MAX_TILES))
+    require(old_world["totalLength"] == seam - start
+            and old_route.get("nationalChainageOffsetMetres", start) == start, "The west pilot uses a different route interval")
     adjoining_kind = read_checked(adjoining, "manifest.json", adjoining_sha)["kind"]
-    adjoining_folders = {"offline-calgary-exposed-development-pilot": "fixture-calgary-exposed/world",
-                         "offline-hope-bridge-development-pilot": "fixture-hope-bridge/world"}
-    require(adjoining_kind in adjoining_folders, "Expected a checked exposed-road or Hope bridge pilot")
-    available = MAX_TILES - len(old_tiles)
+    require(adjoining_kind in JOINABLE_FOLDERS, "Expected a checked exposed-road, bridge or joined Hope pilot")
+    available = MAX_TILES - len(old_tiles) + int(coalesce_opening)
     _, east_world, east_route, east_pilot, east_tiles, east_report = checked_input(
-        adjoining, adjoining_sha, adjoining_kind, adjoining_folders[adjoining_kind], seam, None, national,
+        adjoining, adjoining_sha, adjoining_kind, JOINABLE_FOLDERS[adjoining_kind], seam, None, national,
         tile_counts=(2,) if coalesce_adjoining else range(2, available + 1))
     require(old_pilot["candidateContentSha256"] == east_pilot["candidateContentSha256"]
             == east_report["canonicalRouteSha256"] == national["candidateContentSha256"],
             "The Hope packages disagree on the canonical alignment")
     end = east_report["canonicalIntervalMetres"][1]
-    source_refs, source = pilot_source_span(national, 0, end)
+    require(east_world["totalLength"] == end - seam and east_route.get("nationalChainageOffsetMetres", seam) == seam,
+            "The east pilot uses a different route interval")
+    source_refs, source = pilot_source_span(national, start, end)
     native_seams = route_seams(east_tiles, seam, end)
     joined_window = {}
+    if coalesce_opening:
+        native_west_seam, = route_seams(old_tiles, start, seam)
+        old_tiles, shared = coalesce_tiles(old_tiles, old_route)
+        joined_window.update(coalescedOpeningSeamMetres=native_west_seam, coalescedOpeningTerrainEdges=shared)
     if coalesce_adjoining:
         east_tiles, shared = coalesce_tiles(east_tiles, east_route)
-        joined_window = dict(coalescedSeamMetres=native_seams[0], coalescedTerrainEdges=shared)
-    seams = [*route_seams(old_tiles, 0, seam), seam, *route_seams(east_tiles, seam, end)]
+        joined_window.update(coalescedSeamMetres=native_seams[0], coalescedTerrainEdges=shared)
+    require(len(old_tiles) + len(east_tiles) >= 3, "The joined handoff needs at least three tiles")
+    seams = [*route_seams(old_tiles, start, seam), seam, *route_seams(east_tiles, seam, end)]
+    local_seams = [station - start for station in seams]
     west, w = old_tiles[-1]
     east, e = east_tiles[0]
     joined, audit = build_transition(west, w, east, e, old_route["origin"], fixed_vertex_roundoff_m=MAX_FRAME_ROUNDOFF_M,
@@ -130,10 +145,16 @@ def compile_extension(opening, opening_sha, adjoining, adjoining_sha, output, *,
     inputs = [opening_sha, adjoining_sha, coalesce_adjoining]
     if transition_half_width_m != TRANSITION_HALF_M:
         inputs.append(transition_half_width_m)
+    if coalesce_opening:
+        inputs.append("coalesce-opening")
     identity = sha(encode(inputs))
-    route = dict(old_route, id=f"horseshoe-hope-development-{identity[:16]}", title="Horseshoe Bay to Hope route extension (development)",
-                 points=[*old_route["points"], *(dict(p, chainage=p["chainage"] + seam) for p in east_route["points"][1:])],
+    label = "hope-corridor" if start else "horseshoe-hope"
+    title = "Joined Hope corridor (development)" if start else "Horseshoe Bay to Hope route extension (development)"
+    route = dict(old_route, id=f"{label}-development-{identity[:16]}", title=title,
+                 points=[*old_route["points"], *(dict(p, chainage=p["chainage"] + (seam - start)) for p in east_route["points"][1:])],
                  sourceIds=list(dict.fromkeys([*old_route["sourceIds"], *east_route["sourceIds"]])))
+    if start:
+        route["nationalChainageOffsetMetres"] = start
     bootstrap = old_world["terrain"]
     terrain = read_checked(old_dir, Path(bootstrap["url"]).name, old_pilot["pilotTerrainSha256"], bootstrap["bytes"])
     limits = ["Isolated streamed development fixture. Source-derived alignment and estimated driving surfaces.",
@@ -143,14 +164,15 @@ def compile_extension(opening, opening_sha, adjoining, adjoining_sha, output, *,
         staged = Path(temporary) / "output"
         world = staged / FIXTURE_WORLD
         (world / "stream-pilot").mkdir(parents=True)
-        manifest, route_file, terrain_file = publish_world(world, route, terrain, old_world, end, attribution, limits)
+        manifest, route_file, terrain_file = publish_world(world, route, terrain, old_world, end - start, attribution, limits)
         raised = dict(route, points=[dict(p, height=p["height"] + SURFACE_RISE_M) for p in route["points"]])
         write_pilot_artifacts(national, source_refs[0], source, world / "stream-pilot", None, sha(Path(__file__).read_bytes()),
-                              manifest, raised, route_file, terrain_file, identity, seam_m=seams[0], additional_seams=seams[1:],
+                              manifest, raised, route_file, terrain_file, identity, seam_m=local_seams[0], additional_seams=local_seams[1:],
+                              chainage_offset=start,
                               ellipsoidal_road=True, mesh_arrays=meshes, estimates=limits, source_span=pilot_source_span_entries(source_refs),
                               height_datum="WGS84 ellipsoidal; isolated Hope route reconstruction")
         report = {**FLAGS, **joined_window, "kind": KIND, "openingManifestSha256": opening_sha, "adjoiningManifestSha256": adjoining_sha,
-                  "canonicalRouteSha256": national["candidateContentSha256"], "canonicalIntervalMetres": [0, end],
+                  "canonicalRouteSha256": national["candidateContentSha256"], "canonicalIntervalMetres": [start, end],
                   "seamsMetres": seams, "terrainTransition": audit, "structuralSupportVerified": False,
                   "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
                   "pilotManifestSha256": sha((world / "stream-pilot/manifest.json").read_bytes())}
@@ -167,8 +189,10 @@ if __name__ == "__main__":
     for name in ("opening", "adjoining"):
         parser.add_argument(f"--{name}-sha256", required=True)
     parser.add_argument("--coalesce-adjoining", action="store_true", help="Weld the two adjoining source tiles into one resident tile")
+    parser.add_argument("--coalesce-opening", action="store_true", help="Weld the two west source tiles into one resident tile")
     parser.add_argument("--transition-half-width-m", type=float, default=TRANSITION_HALF_M)
     args = parser.parse_args()
     print(encode(compile_extension(args.opening, args.opening_sha256, args.adjoining, args.adjoining_sha256,
                                    args.output, coalesce_adjoining=args.coalesce_adjoining,
+                                   coalesce_opening=args.coalesce_opening,
                                    transition_half_width_m=args.transition_half_width_m)).decode(), end="")

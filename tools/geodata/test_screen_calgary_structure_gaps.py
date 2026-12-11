@@ -56,3 +56,45 @@ class CalgaryStructureGapsTests(unittest.TestCase):
             (grade_dir / "manifest.json").write_bytes(encode({**grade, "gradeChangesForReview": []}))
             with self.assertRaisesRegex(ValueError, "Bad source artifact"):
                 screen_batch(root, sha(failed), grade_dir)
+
+    def test_opt_in_binds_crossing_contacts_to_the_generated_report(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            grade_dir = root / "estimated-grade"
+            grade_dir.mkdir()
+            flags = dict(schemaVersion=1, productionReady=False, roadSurfaceVerified=False, collisionReady=False)
+            grade = encode(dict(**flags, kind="offline-first-release-estimated-road-profile", candidateContentSha256="route",
+                                sourceLengthMetres=600, checkpoints=[], gradeChangesForReview=[]))
+            (grade_dir / "manifest.json").write_bytes(grade)
+            contacts = [dict(code="structure-overlap-height-unverified", sourceId="road", structureSourceId="bridge",
+                             startChainage=188, endChainage=212)]
+            report = encode(dict(**flags, kind="offline-estimated-road-mesh-window", canonicalRouteSha256="route",
+                                 gradeManifestSha256=sha(grade), startChainageMetres=0, endChainageMetres=300,
+                                 reversedOrDegenerateRoadTriangles=0, crossingContacts=contacts))
+            first = root / "window-0000"
+            first.mkdir()
+            (first / "manifest.json").write_bytes(report)
+            rows = [dict(id=first.name, intervalMetres=[0, 300], meshStatus="GENERATED", structureIntervals=[],
+                         reportPath="window-0000/manifest.json", reportSha256=sha(report), foldedTriangles=0,
+                         crossingContacts=contacts),
+                    dict(id="window-0001", intervalMetres=[300, 600], meshStatus="GENERATED", crossingContacts=[],
+                         structureIntervals=[dict(structure="Bridge", sourceId="other", intervalMetres=[400, 420])])]
+            batch = dict(**flags, kind="offline-calgary-road-mesh-batch-audit", candidateContentSha256="route",
+                         sourceLengthMetres=600, intervalMetres=[0, 600], gradeManifestSha256=sha(grade),
+                         checkpointsInIntervalMetres=[], windows=rows)
+            raw = encode(batch)
+            (root / "manifest.json").write_bytes(raw)
+            result = screen_batch(root, sha(raw), grade_dir, include_unresolved_crossings=True)
+            margin = SCREEN_MARGIN_M
+            self.assertEqual(result["candidateSubwindows"], [
+                {"windowId": "window-0000", "intervalMetres": [0, 188 - margin]},
+                {"windowId": "window-0000", "intervalMetres": [212 + margin, 300]},
+                {"windowId": "window-0001", "intervalMetres": [300, 400 - margin]},
+                {"windowId": "window-0001", "intervalMetres": [420 + margin, 600]},
+            ])
+            self.assertEqual(result["crossingWindows"][0]["contacts"], contacts)
+            rows[0]["crossingContacts"] = [{**contacts[0], "startChainage": 152}]
+            altered = encode(batch)
+            (root / "manifest.json").write_bytes(altered)
+            with self.assertRaisesRegex(ValueError, "do not match the road report"):
+                screen_batch(root, sha(altered), grade_dir, include_unresolved_crossings=True)

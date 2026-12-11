@@ -128,7 +128,8 @@ def audit(window_dir, window_hash, crop_dir, crop_hash, geoid, lidar=None):
             and not (window["reversedOrDegenerateRoadTriangles"] or window["crossingContacts"] or window["gradeReviewWindows"]),
             "Expected a bounded bridge research mesh without other blockers")
     fit = window["lidarBridgeGrade"]
-    require_bound_hrdem_deck(fit, [s for s in window["sourceSections"] if s["structure"] == "Bridge"])
+    require_bound_hrdem_deck(fit, [s for s in window["sourceSections"] if s["structure"] == "Bridge"],
+                             route_hash=window["canonicalRouteSha256"])
     origin, axis, road, seam_gap = read_road_window_strips(window_dir, window)
     deck = fit["mappedBridgeMetres"]
     require(axis[0] < deck[0] < deck[1] < axis[-1] and all(s in axis for s in deck), "Missing mapped deck boundaries")

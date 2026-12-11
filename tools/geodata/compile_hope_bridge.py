@@ -66,11 +66,12 @@ def package_bridge(build, fitted, fitted_sha, baseline, baseline_sha, crop, crop
     fit = window["lidarBridgeGrade"]
     require(all(section["structure"] in ("None", "Bridge") for section in window["sourceSections"]),
             "Expected exposed approaches to one bridge")
-    require_bound_hrdem_deck(fit, [section for section in window["sourceSections"] if section["structure"] == "Bridge"])
+    route_hash = window["canonicalRouteSha256"]
+    require_bound_hrdem_deck(fit, [section for section in window["sourceSections"] if section["structure"] == "Bridge"],
+                             route_hash=route_hash)
     reference = fit["independentDeckReference"]
     raised_difference = reference["maximumFittedProfileDifferenceMetres"] + DECK_RISE_M
     require(raised_difference <= MAX_DECK_DIFFERENCE_M, "Estimated deck rise exceeds the independent height bound")
-    route_hash = window["canonicalRouteSha256"]
     interval, returns, lidar_reference = read_bridge_window(lidar, lidar_sha, route_hash)
     require(list(interval) == fit["observationIntervalMetres"] and all(fit[key] == value for key, value in lidar_reference.items()),
             "The fitted bridge and LiDAR window differ")

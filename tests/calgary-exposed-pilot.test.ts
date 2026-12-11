@@ -9,6 +9,7 @@ import { loadWorld } from '../src/world/load-world';
 import { parseNationalManifest } from '../src/world/national-data';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 
+const hopePilots = process.env.TCR_HOPE_PARALLEL_PILOTS;
 const fixtures = [
   {label: 'exported patch pair', directory: process.env.TCR_CALGARY_EXPOSED_PILOT,
     offset: 100_000, cap: 103846.15384615384, seam: 101923.07692307692, routeOffset: false},
@@ -18,9 +19,16 @@ const fixtures = [
     offset: 111538.46153846153, cap: 115384.61538461539, seam: 113461.53846153847, routeOffset: true},
   {label: 'Hope LiDAR fit', directory: process.env.TCR_HOPE_LIDAR_PILOT,
     offset: 11375.146027063533, cap: 11644, seam: 11538.461538461539, routeOffset: false},
+  {label: 'Hope road pair east of the next bridge', directory: hopePilots && join(hopePilots, 'span-0017-span-0018-pilot'),
+    offset: 14438.638677991576, cap: 15403.290455453722, seam: 15384.615384615385, routeOffset: false,
+    dataset: 'calgary-exposed-pilot-515f5fa9db27d6b5'},
+  {label: 'Hope Water Avenue approach', directory: hopePilots && join(hopePilots, 'span-0104-span-0105-pilot'),
+    offset: 170553.06318210647, cap: 171274.7337128037, seam: 171153.84615384616, routeOffset: false,
+    dataset: 'calgary-exposed-pilot-8813a5967eddb127'},
 ] as const;
 
-for (const {label, directory, offset, cap, seam, routeOffset} of fixtures) {
+for (const fixture of fixtures) {
+const {label, directory, offset, cap, seam, routeOffset} = fixture;
 it.skipIf(!directory).each([1, -1] as const)(`G02/G03/G06/G22 traverses the Calgary ${label} (direction %s)`, async direction => {
   const directoryWorld = join(directory!, 'fixture-calgary-exposed', 'world');
   const fetchFromFiles: typeof fetch = async input => {
@@ -29,6 +37,7 @@ it.skipIf(!directory).each([1, -1] as const)(`G02/G03/G06/G22 traverses the Calg
     return new Response(Uint8Array.from(readFileSync(join(directoryWorld, url.pathname.slice('/world/'.length)))));
   };
   const {route, manifest} = await loadWorld(fetchFromFiles);
+  if ('dataset' in fixture) expect(route.id).toBe(fixture.dataset);
   const pilotManifest = JSON.parse(readFileSync(join(directoryWorld, 'stream-pilot', 'manifest.json'), 'utf8'));
   const descriptors = parseNationalManifest(pilotManifest).tiles;
   expect(pilotManifest.nationalChainageOffsetMetres).toBe(offset);

@@ -12,8 +12,14 @@ import { attachStartupOnFailure, driveAlongProductionRoad, ready } from './drive
 
 const extended = process.env.TCR_CYPRESS_FIXTURE === 'calgary-span';
 const hope = process.env.TCR_CYPRESS_FIXTURE === 'hope-checkpoint';
-const checkpointM = extended ? 350000 : hope ? 25000 : 75000;
-const saveDb = extended ? 'transcanada-race-handoff-pilot-saves' : 'transcanada-race-stream-pilot-saves';
+const hopeHandoffs = new Map([
+  ['hope-checkpoint-75', {checkpointM: 75_000, offset: 73076.92307692308, id: 'calgary-exposed-pilot-2c43f55c68fee243'}],
+  ['hope-checkpoint-100', {checkpointM: 100_000, offset: 98675.9800780379, id: 'calgary-exposed-pilot-1bb52dd1d7a4001e'}],
+]);
+const hopeHandoff = hopeHandoffs.get(process.env.TCR_CYPRESS_FIXTURE ?? '');
+const handoff = extended || Boolean(hopeHandoff);
+const checkpointM = hopeHandoff?.checkpointM ?? (extended ? 350000 : hope ? 25000 : 75000);
+const saveDb = handoff ? 'transcanada-race-handoff-pilot-saves' : 'transcanada-race-stream-pilot-saves';
 
 async function readCheckpointSave(page: Page, datasetId: string, routeHash: string) {
   const text = await page.evaluate(name => new Promise<string>((resolve, reject) => {
@@ -31,10 +37,10 @@ async function readCheckpointSave(page: Page, datasetId: string, routeHash: stri
 
 test.afterEach(async ({page}, info) => { await attachStartupOnFailure(page, info); });
 
-test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : 'Calgary'} checkpoint autosaves the km ${checkpointM / 1000} crossing and restores it`, async ({page, browser, browserName, baseURL}, info) => {
-  test.skip(browserName !== 'chromium' || (!extended && !hope && process.env.TCR_CYPRESS_FIXTURE !== 'calgary-checkpoint'), 'Isolated checkpoint build.');
+test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary'} checkpoint autosaves the km ${checkpointM / 1000} crossing and restores it`, async ({page, browser, browserName, baseURL}, info) => {
+  test.skip(browserName !== 'chromium' || (!handoff && !hope && process.env.TCR_CYPRESS_FIXTURE !== 'calgary-checkpoint'), 'Isolated checkpoint build.');
   test.setTimeout(200_000);
-  if (hope) await page.setViewportSize({width: 800, height: 500});
+  if (hope || hopeHandoff) await page.setViewportSize({width: 800, height: 500});
   const cdp = await browser.newBrowserCDPSession();
   try {
     const {gpu} = await cdp.send('SystemInfo.getInfo');
@@ -45,7 +51,7 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : 'Calgary'} checkpoint autosaves
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const requested = new Set<string>(), external = new Set<string>();
-  if (extended) {
+  if (handoff) {
     const origin = new URL(baseURL!).origin;
     page.on('request', request => {
       const url = new URL(request.url());
@@ -57,20 +63,21 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : 'Calgary'} checkpoint autosaves
   const manifest = JSON.parse(readFileSync(join(root, 'world/route-manifest.json'), 'utf8')) as WorldManifest;
   const route = new WorldRoute(JSON.parse(readFileSync(join(root, manifest.route.url), 'utf8')) as RoutePackage);
   const offset = route.data.nationalChainageOffsetMetres!;
-  expect(offset).toBe(extended ? 342307.6923076923 : hope ? 24964 : 73076.92307692308);
-  expect(route.id).toBe(extended ? 'calgary-exposed-pilot-2bf1b64b142a73bf' : hope ? 'hope-checkpoint-25000-c2fbbe5e0b848037' : 'calgary-exposed-pilot-d17ad710e0b99f7e');
+  expect(offset).toBe(hopeHandoff?.offset ?? (extended ? 342307.6923076923 : hope ? 24964 : 73076.92307692308));
+  expect(route.id).toBe(hopeHandoff?.id ?? (extended ? 'calgary-exposed-pilot-2bf1b64b142a73bf' : hope ? 'hope-checkpoint-25000-c2fbbe5e0b848037' : 'calgary-exposed-pilot-d17ad710e0b99f7e'));
   expect(route.fullRouteComplete).toBe(false);
-  const seam = checkpointM - offset, from = seam - (extended ? 58 : 22);
-  const tiles = extended ? (JSON.parse(readFileSync(join(root, 'world/stream-pilot/manifest.json'), 'utf8')) as NationalManifest).tiles : [];
-  if (extended) {
-    expect(tiles).toHaveLength(6);
-    expect(tiles[4]!.startChainage).toBe(seam);
+  const seam = checkpointM - offset, from = seam - (handoff ? 58 : 22);
+  const tiles = handoff ? (JSON.parse(readFileSync(join(root, 'world/stream-pilot/manifest.json'), 'utf8')) as NationalManifest).tiles : [];
+  const crossingTile = extended ? 4 : 1;
+  if (handoff) {
+    expect(tiles).toHaveLength(extended ? 6 : 3);
+    expect(tiles[crossingTile]!.startChainage).toBe(seam);
   }
   const def = getVehicleDefinition('atlas-v16'), p = route.sample(from), routeHash = manifest.route.sha256;
   const vehicle = createVehicleState(def, {x: p.x, y: p.y + ROAD_SURFACE_RISE_M + def.cogHeightM, z: p.z});
   vehicle.heading = p.heading;
   const campaign = createCampaign({carId: def.id, mode: 'free-drive', seed: 0xaca2026, canonicalChainageOffsetM: offset});
-  if (extended || hope) campaign.traffic.density = 0;
+  if (handoff || hope) campaign.traffic.density = 0;
   Object.assign(campaign, {paused: true, progressM: from, validatedProgressM: from, datasetId: route.id, routeHash});
   expect(campaign.nextCheckpointM).toBe(seam);
   const encoded = await encodeSave({schemaVersion: 1, releaseId: 'development-v0.1', datasetId: route.id, routeHash, campaign, vehicle, globalPosition: route.frame.toGlobal(vehicle.position), settingsRef: 'settings:v1'});
@@ -93,27 +100,28 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : 'Calgary'} checkpoint autosaves
   } | undefined);
   await ready(page, 'Minimum', '/?diagnostics&stream-pilot');
   const initial = await diagnostics();
-  if (extended) expect(initial.streamingPilot?.ids).toEqual([tiles[0]!.id]);
+  if (handoff) expect(initial.streamingPilot?.ids).toEqual([tiles[0]!.id]);
   else expect(initial.streamingPilot?.ids).toHaveLength(2);
   // The span resumes near a later seam, but diagnostics reports only the first.
-  expect(initial.streamingPilot?.seamM).toBe(extended ? tiles[0]!.endChainage : seam);
+  expect(initial.streamingPilot?.seamM).toBe(handoff ? tiles[0]!.endChainage : seam);
   expect(await page.evaluate(() => performance.getEntriesByName('tcr-pilot-startup:warmup:fence-ready').length)).toBe(1);
   await page.getByRole('button', {name: /Continue journey/}).click();
   await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
-  if (extended) expect((await diagnostics()).streamingPilot?.ids).toEqual([tiles[3]!.id]);
+  if (handoff) expect((await diagnostics()).streamingPilot?.ids).toEqual([tiles[crossingTile - 1]!.id]);
   const trace: Awaited<ReturnType<typeof driveAlongProductionRoad>> = [];
-  try { await driveAlongProductionRoad(page, {brakeAfterM: seam + 18, driveTimeoutMs: 40_000, trace, ...(hope ? {limiterKph: 20} : {})}); }
+  try { await driveAlongProductionRoad(page, {brakeAfterM: seam + 18, driveTimeoutMs: 40_000, trace,
+    stopOnPause: Boolean(hopeHandoff), ...(hope || hopeHandoff ? {limiterKph: 20} : {})}); }
   finally {
     const final = await page.evaluate(() => ({diagnostics: window.__tcr.diagnostics(), vehicle: window.__tcr.driveTelemetry()}));
     await info.attach('checkpoint-drive', {body: JSON.stringify({from, seam, final, trace}), contentType: 'application/json'});
   }
   const drive = await diagnostics();
   expect(drive.stalls).toBe(0);
-  expect(drive.streamingPilot?.currentTileId).toBe(extended ? tiles[4]!.id : initial.streamingPilot!.ids[1]);
-  if (extended) {
+  expect(drive.streamingPilot?.currentTileId).toBe(handoff ? tiles[crossingTile]!.id : initial.streamingPilot!.ids[1]);
+  if (handoff) {
     expect(drive.streamingPilot?.peakInstalledTiles).toBe(2);
-    expect([...requested]).toContain(`/${tiles[4]!.path}`);
-    const allowed = new Set([0, 3, 4].map(index => `/${tiles[index]!.path}`));
+    expect([...requested]).toContain(`/${tiles[crossingTile]!.path}`);
+    const allowed = new Set([0, crossingTile - 1, crossingTile].map(index => `/${tiles[index]!.path}`));
     expect([...requested].filter(path => !allowed.has(path))).toEqual([]);
   } else {
     // The counter tracks proactive shifts at the first seam, not resume or periodic rebases.
@@ -159,7 +167,7 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : 'Calgary'} checkpoint autosaves
   expect(restored.campaign.checkpointM).toBe(seam);
   expect(restored.campaign.nextCheckpointM).toBe(auto.campaign.nextCheckpointM);
   expect((await diagnostics()).stalls).toBe(0);
-  if (extended) expect([...external]).toEqual([]);
+  if (handoff) expect([...external]).toEqual([]);
   expect(errors).toEqual([]);
   await info.attach('checkpoint-restore', {body: JSON.stringify({checkpointCanonicalM: offset + auto.campaign.checkpointM, auto: auto.campaign.progressM, manual: manual.campaign.progressM, autosaveWheels: Object.values(auto.vehicle.wheels).filter(w => w.grounded).length, reloadDriftM: drift(reloaded!.position, manual.vehicle.position), recoveryDriftM: drift(recovered!.position, auto.vehicle.position), retryCount: restored.campaign.stats.retries}), contentType: 'application/json'});
 });

@@ -9,6 +9,7 @@ from pathlib import Path
 from audit_first_release import read_checked
 from compile_calgary_exposed_fixture import MAX_JOINED_WINDOWS
 from package_refined_overlays import ROOT, encode, finite, require
+from screen_calgary_structure_gaps import SCREEN_MARGIN_M
 from structure_requests import candidate, groups
 
 
@@ -91,6 +92,16 @@ def select_subwindows(screen, batch, work, end):
             and all(screen[k] is False for k in ("productionReady", "collisionReady", "roadSurfaceVerified")),
             "Expected a structure screen for the same route and grade")
     blocked = {w["id"]: w["intervalMetres"] for w in work["windows"] if w.get("reason") == "mapped-structure"}
+    if "crossingWindows" in screen:
+        require(screen["batchManifestSha256"] == batch["sourceRoadBatchSha256"]
+                and screen["screenMarginMetres"] == SCREEN_MARGIN_M,
+                "Crossing screen must use the exposed batch's original road reports and margin")
+        rejected = {w["id"]: w["intervalMetres"] for w in batch["windows"] if w.get("reason") == "unresolved-crossing"}
+        for parent in screen["crossingWindows"]:
+            label = parent["windowId"]
+            require(label not in blocked and rejected.get(label) == parent["intervalMetres"] and parent["contacts"],
+                    "Crossing window does not match its rejected source window")
+            blocked[label] = parent["intervalMetres"]
     last = 0
     result = []
     for row in screen["candidateSubwindows"]:
@@ -103,6 +114,9 @@ def select_subwindows(screen, batch, work, end):
         window = blocked.get(row["windowId"])
         require(window is not None and window[0] <= lo < cap <= window[1],
                 "Structure subwindow does not match its blocked source window")
+        if "crossingWindows" in screen:
+            require(not any(lo < right and left < cap for left, right in screen["protectedSpans"]),
+                    "Structure subwindow touches the interior of a protected span")
         result.append({"windowId": row["windowId"], "intervalMetres": [lo, cap], "seamMetres": (lo + cap) / 2})
     return result
 
@@ -126,7 +140,10 @@ def plan_hope_release(batch_path, batch_sha, screen_path, screen_sha):
             "productionReady": False, "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
             "candidateContentSha256": route_sha, "gradeManifestSha256": batch["gradeManifestSha256"],
             "hopeRoadsSha256": HOPE_ROADS_SHA, "batchManifestSha256": batch_sha,
-            "structureScreenSha256": screen_sha, "exposedSubwindows": subwindows,
+            "structureScreenSha256": screen_sha,
+            **({"crossingWindows": [w for w in screen["crossingWindows"] if w["intervalMetres"][0] < end],
+                "screenMarginMetres": SCREEN_MARGIN_M} if "crossingWindows" in screen else {}),
+            "exposedSubwindows": subwindows,
             "exposedSubwindowMetres": math.fsum(r["intervalMetres"][1] - r["intervalMetres"][0] for r in subwindows),
             "intervalMetres": [0, end], "finishPlanningAnchor": finish,
             "checkpointMetres": list(range(CHECKPOINT_SPACING_M, int(end) + 1, CHECKPOINT_SPACING_M)),
