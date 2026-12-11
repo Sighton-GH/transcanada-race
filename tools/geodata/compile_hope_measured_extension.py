@@ -139,6 +139,9 @@ def package_measured(prefix, prefix_sha, measured, measured_sha, output):
     terrain = read_checked(directory, Path(bootstrap["url"]).name, pilot["pilotTerrainSha256"], bootstrap["bytes"])
     limits = ["Isolated streaming fixture based on the measured alignment and estimated shoulder geometry.",
               "Structural support, browser driving and continuous coverage beyond the last cap require separate acceptance."]
+    estimate = east.get("estimatedEmbankment")
+    if estimate is not None:
+        limits.append("The final embankment is modeled terrain with a bounded toe and retained pavement and verge.")
     attribution = list(dict.fromkeys([*world["attribution"], "LidarBC, under the Open Government Licence – British Columbia.",
                                       "CanElevation HRDEM, under the Open Government Licence – Canada."]))
     with TemporaryDirectory(dir=output.parent, prefix=".hope-measured-") as temporary:
@@ -158,6 +161,8 @@ def package_measured(prefix, prefix_sha, measured, measured_sha, output):
                   "measuredTerrainCutUpperBoundMetres": bound, "structuralSupportVerified": False,
                   "collisionVerifiedMetres": 0, "continuouslyPlayableMetres": 0,
                   "pilotManifestSha256": sha((folder / "stream-pilot/manifest.json").read_bytes())}
+        if estimate is not None:
+            report["estimatedEmbankment"] = estimate
         raw = encode(report)
         atomic_write(staged / "manifest.json", raw)
         staged.rename(output)

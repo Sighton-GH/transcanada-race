@@ -20,8 +20,10 @@ the measured embankment edge and both end joins when packaging that fit.
 Begin the west transition by km 11.506, where the LiDAR centreline and
 the installed road differ by 2.8 mm. The observed crossfall still needs
 to blend into the flat installed pavement. The retained-prefix and
-measured join compilers package the overlap through km 11.566.
-The Rapier run stopped at km 11.554, 12 m before the cap.
+measured join compilers package the original overlap through km 11.566.
+The bounded embankment fit now extends the corrected package to km
+11.582. Rapier drove through four seams and the modeled embankment to km
+11.580, with four wheels grounded and at most two tiles installed.
 The sources disagree by 2.162 m at the older km 11.644 cap. Use
 the measured overlap for the next build.
 The full km 11.506–12.508 measured strip clears the reconstructed terrain.
@@ -36,13 +38,18 @@ verge and pavement near km 11.570 and 11.574. A 32 m local trial
 reduced the worst pavement gap from 3.63 m to 1.12 m. The overlapping
 federal point cloud corroborates the upper edge from km 11.586 onward
 using relative heights. The Metro Vancouver 2022 strip spans both tiles
-and leaves the earlier crest and lower bank unresolved. The existing
-retaining-fill tool fits an estimated bed through km 11.582, reaches
-its method limit beyond that point, and still needs exterior joins and
-collision checks. For the next development build, model the exposed
-embankment against the observed crest and pinned lower terrain. Audit
-the unchanged pavement and the verge separately, with no coincident
-driving collider above the fill. A separate 56 m local terrain trial
+and leaves the earlier crest and lower bank unresolved. The embankment
+compiler raises only interior terrain beneath the measured pavement and
+modeled verge. The fit selects vertices within 1 m of the strip and
+raises terrain by up to 2.820 m. Changed triangles extend 2.173 m from
+the strip, including a short transition past the development cap.
+It passes both strip audits to km 11.582. The bounded trial to km 11.598
+still leaves up to 0.628 m beneath pavement and 1.582 m beneath verge.
+Use the native lower bank and the observed upper returns to fit that
+next crest and toe with explicit breaklines through the km 11.598 cap.
+Recheck both strips and the east exterior before extending the fixture.
+[Embankment fit and Rapier evidence](../evidence/recovery-20261207/hope-first-embankment-fit.json).
+A separate 56 m local terrain trial
 reduced the pavement gap area over 0.5 m from 14.48 m² to 6.78 m². Fit the
 upper breakline at km 11.910–11.914 and measure the upper edge and lower
 bank at km 11.920–11.922 before extending the verge correction.

@@ -146,6 +146,28 @@ TCR_HOPE_MEASURED_EXTENSION=artifacts/temp/hope-measured-opening \
   npx vitest run tests/cypress-tile-handoff.test.ts --silent=false
 ```
 
+To trial the first estimated embankment, rebuild the measured road with
+`--end 11582 --lidar "$EXPANDED_LIDAR"`. The fitted terrain uses the
+source mesh and retains the road and verge geometry. The tool selects
+vertices within 1 m of the verge strip, blends their heights toward
+the source terrain, and audits both strips. Incident triangles can
+extend beyond that vertex-selection radius. Use the retained prefix
+above for the west seam.
+
+```bash
+python3 tools/geodata/fit_hope_embankment.py \
+  --base "$MEASURED_11582" --base-sha256 7b430937449dc64534a39a3a286c1dc24c6f4de683e7b5147564e537f1e95997 \
+  --start 11566 --output artifacts/temp/hope-estimated-embankment
+python3 tools/geodata/compile_hope_measured_extension.py \
+  --prefix artifacts/temp/hope-prefix --prefix-sha256 bb2da4ba4e80cbe40cf99981ea5ef8b99f19ee0ad1b80b1e09a9cd3a661c846e \
+  --measured artifacts/temp/hope-estimated-embankment --measured-sha256 008ff90b8b10b08dd2bcaedb3849fdf04279762920fd3ae27c7052ce395c8e87 \
+  --output artifacts/temp/hope-embankment-join
+TCR_HOPE_EMBANKMENT=artifacts/temp/hope-embankment-join \
+  npx vitest run tests/cypress-tile-handoff.test.ts --silent=false
+TCR_PREVIEW_PORT=4382 bash tools/geodata/verify_cypress_preview.sh \
+  artifacts/temp/hope-embankment-join --hope-embankment
+```
+
 The taper matches the existing flat pavement and reaches the measured
 crossfall after 24 m. The new road and verge stay clear of the terrain
 across the taper and the shared seam.

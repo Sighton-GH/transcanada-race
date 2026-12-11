@@ -33,6 +33,9 @@ const fixtures = [
   {label: 'Hope measured approach', directory: process.env.TCR_HOPE_MEASURED_EXTENSION, folder: 'fixture-hope-opening',
     dataset: 'horseshoe-hope-measured-2d91471194d3acc8', offset: 0, end: 11566,
     firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11506], fullOpening: true},
+  {label: 'Hope estimated embankment', directory: process.env.TCR_HOPE_EMBANKMENT, folder: 'fixture-hope-opening',
+    dataset: 'horseshoe-hope-measured-49682796ff26bd81', offset: 0, end: 11582,
+    firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11506], fullOpening: true, embankmentStart: 11566},
 ] as const;
 const scenarios = ['complete', 'missing-east', 'parked-rival'] as const;
 
@@ -62,7 +65,8 @@ for (const fixture of fixtures) {
   seamStations.forEach((station, i) => expect(seams[i]).toBeCloseTo(station - fixture.offset, 7));
   if ('extraSeams' in fixture && fixture.offset > 0) expect(route.data.nationalChainageOffsetMetres).toBe(fixture.offset);
   expect(route.fullRouteComplete).toBe(false);
-  const from = 12, finish = route.length - 12, start = route.sample(from);
+  const embankmentStart = 'embankmentStart' in fixture ? fixture.embankmentStart : null;
+  const from = 12, finish = route.length - (embankmentStart === null ? 12 : 2), start = route.sample(from);
   const model = getVehicleDefinition('atlas-v16');
   const vehicle = createVehicleState(model, { x: start.x, y: start.y + ROAD_SURFACE_RISE_M + model.cogHeightM, z: start.z });
   vehicle.heading = start.heading;
@@ -112,6 +116,7 @@ for (const fixture of fixtures) {
     const transitions = [{ chainage: from, ids: [west.id] }];
     let station = from, steps = 0, shifted = false, blocked = false;
     let minimumWheels = 4, maximumResidentTiles = 0;
+    let embankmentTicks = 0;
     const seamTicks = seamStations.map(() => 0);
     let rebaseDriftM = 0;
     const maxSteps = 120 * (fixture.label === 'Cypress' ? 120 : 60 + Math.ceil(route.length / 9));
@@ -158,8 +163,10 @@ for (const fixture of fixtures) {
       }
       expect(visuals.size).toBeLessThanOrEqual(6);
       maximumResidentTiles = Math.max(maximumResidentTiles, pilot.diagnostics(station).ids.length);
+      const onFinalApproach = embankmentStart !== null && station >= embankmentStart - 30;
       const {input} = routeFollowingControl(vehicle, route, {
-        progressM: station, laneOffsetM: 0, targetSpeedMps: 12, endM: route.length, grip: 1,
+        progressM: station, laneOffsetM: onFinalApproach ? 1.8 : 0, targetSpeedMps: onFinalApproach ? 5 : 12,
+        endM: route.length, grip: 1,
       });
       physics.step(input);
       station = route.project(vehicle.position.x, vehicle.position.z, station, 100).chainage;
@@ -176,11 +183,15 @@ for (const fixture of fixtures) {
         seamTicks[index]!++;
         minimumWheels = Math.min(minimumWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
       }
+      if (embankmentStart !== null && station >= embankmentStart) {
+        embankmentTicks++;
+        minimumWheels = Math.min(minimumWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
+      }
       if (vehicle.destroyed) break;
     }
     console.info(JSON.stringify({fixture: fixture.label, scenario, missingThird, rivalHeld, blocked, transitions, station,
       canonicalStationM: station + fixture.offset, steps, simulatedSeconds: steps * VEHICLE_FIXED_DT, minimumWheels,
-      maximumResidentTiles, seamTicks, shifted, rebaseDriftM, impacts: physics.impactCount}));
+      maximumResidentTiles, seamTicks, embankmentTicks, shifted, rebaseDriftM, impacts: physics.impactCount}));
     expect(fetched).toEqual(tiles.map(tile => tile.path));
     expect(shifted).toBe(true);
     expect(vehicle.destroyed).toBe(false);
@@ -189,6 +200,7 @@ for (const fixture of fixtures) {
     if (missingThird) expect(seamTicks[1]).toBe(0);
     else expect(seamTicks.slice(1).every(n => n > 0)).toBe(true);
     expect(minimumWheels).toBe(4);
+    if (embankmentStart !== null) expect(embankmentTicks).toBeGreaterThan(200);
     if ('extraSeams' in fixture || 'fullOpening' in fixture) expect(physics.impactCount).toBe(0);
     expect(transitions.map(t => t.ids)).toEqual(parkedRival ? [[west.id], [west.id, middle.id], [middle.id, east.id], [east.id]] :
       missingThird ? [[west.id], [west.id, middle.id], [middle.id]] :

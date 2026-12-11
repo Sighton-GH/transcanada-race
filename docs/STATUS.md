@@ -41,9 +41,11 @@ above the visible surface at the checkpoint. The default build covers
 [Fitted opening, isolated bridge and checkpoint source evidence](../evidence/recovery-20261207/hope-opening-lidar-extension.json).
 
 The development fixture using the measured grade joins the existing
-road at km 11.506 and ends at km 11.566. Rapier drove from Horseshoe Bay
-across all four seams with four grounded wheels and at most two resident
-tiles. The wider measured pavement candidate clears the terrain to km
+road at km 11.506. An estimated embankment extends the fixture to km
+11.582. Rapier drove from Horseshoe Bay to km 11.580, crossing all four
+seams with four grounded wheels and at most two resident tiles.
+[Estimated embankment and collision evidence](../evidence/recovery-20261207/hope-first-embankment-fit.json).
+The wider measured pavement candidate clears the terrain to km
 12.508, with open roadside support reviews through km 12.158. The upper
 return layer in twelve LiDAR transects confirms pavement beneath the
 modeled right edge near km 11.917 and places the outside verge on the

@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G02",
+    "G03",
+    "G06",
+    "G09",
+    "G16",
+    "G22"
+  ],
+  "firstPublicEndpoint": "Hope",
+  "productionReady": false,
+  "newPublicRuntimeMetres": 0,
+  "initialSourceBaselineSha": "2d97b01db33a1cc3a20e5c06f99ea2ef3142e51b",
+  "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy",
+  "sourceEvidence": {
+    "measuredCandidateManifestSha256": "7b430937449dc64534a39a3a286c1dc24c6f4de683e7b5147564e537f1e95997",
+    "observedProfileManifestSha256": "62d53d6b154171ca9cd3bb015a6985ac8af46d8d8b68688298d9c7cb32d33e16",
+    "sourcePins": {
+      "dtmManifestSha256": "79c7c693032d727fa51c0b8fddaeb252b78864604ba36f56c9d0ff81bdaddb90",
+      "dsmManifestSha256": "24a40ce745c0c699fce79714e68a9dc7506ad0b572ffb130e7a9b05b1e89ce98",
+      "localGeoidSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb"
+    },
+    "originalStripsSha256": "f0a04d863cd64e90ed1d5668ea6b6e6d9ae42121c8af748689de0a3a55a478f4",
+    "sourceUpperLayerSha256": "1168c5b04065531b202680fdca7086a41dbb7e650c6db0867dd829134ff53cc4",
+    "initialSupportIntervals": {
+      "pavement": [
+        {
+          "intervalMetres": [
+            11574.0,
+            11582.0
+          ],
+          "maximumGapMetres": 2.7684174898034093
+        }
+      ],
+      "verge": [
+        {
+          "intervalMetres": [
+            11570.0,
+            11582.0
+          ],
+          "maximumGapMetres": 2.8830766633743856
+        }
+      ]
+    }
+  },
+  "estimate": {
+    "outputManifestSha256": "008ff90b8b10b08dd2bcaedb3849fdf04279762920fd3ae27c7052ce395c8e87",
+    "outputTerrainSha256": "d26eb62bdd3569b537d2925dcf139d44c815b0da5c664173778a0129474b5866",
+    "estimateParametersAndOverlap": {
+      "baseManifestSha256": "7b430937449dc64534a39a3a286c1dc24c6f4de683e7b5147564e537f1e95997",
+      "baseTerrainSha256": "39b1625c93fe7441029a0630a0d958d68713320a1189e91af5dc74f93b199456",
+      "intervalMetres": [
+        11566.0,
+        11582.0
+      ],
+      "apronMetres": 0.3,
+      "toeOffsetMetres": 1.0,
+      "estimatedCrestClearanceMetres": 0.08,
+      "maximumAllowedRiseMetres": 3.0,
+      "maximumRiseMetres": 2.819530858829597,
+      "raisedVertices": 125,
+      "preservedTerrainBoundaryVertices": 317,
+      "intersectionTests": 5905,
+      "nativeMaximumTerrainMinusSurfaceMetres": -0.04999999999999938,
+      "reconstructedMaximumTerrainMinusSurfaceMetres": -0.04999999999999938,
+      "loweredVertices": 0,
+      "maximumCutMetres": 0.0,
+      "unchangedProtectedVertices": 0,
+      "unchangedBoundaryVertices": 5007,
+      "maximumSurfaceAboveNative": {
+        "0": {
+          "gapMetres": 0.3761545645268405,
+          "surfaceFaceIndex": 49
+        },
+        "1": {
+          "gapMetres": 0.46024141910860905,
+          "surfaceFaceIndex": 49
+        }
+      },
+      "fixedVertexFrameRoundoffMetres": 6.245004513516506e-16
+    },
+    "supportReviewIntervals": {
+      "pavement": [],
+      "verge": []
+    },
+    "onlyOneTerrainMesh": true,
+    "sourceRoadAndVergeFilesByteIdentical": true,
+    "sourceTerrainTopologyIdentical": true,
+    "sourceOuterBoundaryIdentical": true,
+    "supportVerified": false
+  },
+  "joined": {
+    "manifestSha256": "f1912b77daad97d722456e0d3a5a75d27304f91d3c499112b35c7684ddd02f50",
+    "pilotManifestSha256": "2745de6b9fe6419b46b520583a652497c1450ce623af02dd53b79ff5ee82967d",
+    "datasetId": "horseshoe-hope-measured-49682796ff26bd81",
+    "intervalMetres": [
+      0,
+      11582.0
+    ],
+    "seamsMetres": [
+      10240,
+      10960,
+      11375.146027063533,
+      11506.0
+    ],
+    "taperClearance": {
+      "intersectionTests": 5905,
+      "nativeMaximumTerrainMinusSurfaceMetres": 0.11167070073372012,
+      "reconstructedMaximumTerrainMinusSurfaceMetres": -0.04999999999999982,
+      "loweredVertices": 489,
+      "maximumCutMetres": 0.16167070073372014,
+      "unchangedProtectedVertices": 0,
+      "unchangedBoundaryVertices": 317,
+      "maximumSurfaceAboveNative": {
+        "0": {
+          "gapMetres": 0.39314417954466535,
+          "surfaceFaceIndex": 5
+        },
+        "1": {
+          "gapMetres": 0.46024141910860905,
+          "surfaceFaceIndex": 49
+        }
+      },
+      "fixedVertexFrameRoundoffMetres": 0.0,
+      "maximumSurfaceAboveRepairedTerrainMetres": 0.46024141910860905
+    },
+    "terrainTransition": {
+      "transitionTriangles": 201,
+      "sharedTerrainEdges": 20,
+      "terrainFloat32GapMetres": 0.0,
+      "stripEdgeGapMetres": {
+        "road": 1.396982796876007e-09,
+        "shoulder": 6.585437623920198e-10
+      },
+      "clearance": {
+        "intersectionTests": 729,
+        "nativeMaximumTerrainMinusSurfaceMetres": -0.04745475749647232,
+        "reconstructedMaximumTerrainMinusSurfaceMetres": -0.050000000000000044,
+        "loweredVertices": 4,
+        "maximumCutMetres": 0.002545242503527681,
+        "unchangedProtectedVertices": 0,
+        "unchangedBoundaryVertices": 4060,
+        "maximumSurfaceAboveNative": {
+          "0": {
+            "gapMetres": 1.5019249736152418,
+            "surfaceFaceIndex": 3
+          },
+          "1": {
+            "gapMetres": 1.456737639571387,
+            "surfaceFaceIndex": 3
+          }
+        },
+        "fixedVertexFrameRoundoffMetres": 0.0
+      }
+    },
+    "measuredTerrainCutUpperBoundMetres": 0.46894390637057864,
+    "deterministicRebuild": true,
+    "existingMeasuredPackageByteIdentical": true,
+    "rapier": {
+      "fixture": "Hope estimated embankment",
+      "scenario": "complete",
+      "missingThird": false,
+      "rivalHeld": false,
+      "blocked": false,
+      "transitions": [
+        {
+          "chainage": 12,
+          "ids": [
+            "horseshoe-pilot-00"
+          ]
+        },
+        {
+          "chainage": 10160.445230858488,
+          "ids": [
+            "horseshoe-pilot-00",
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10272.0783564546,
+          "ids": [
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10880.413733782758,
+          "ids": [
+            "horseshoe-pilot-01",
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 10992.079330728293,
+          "ids": [
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 11295.617625618246,
+          "ids": [
+            "horseshoe-pilot-02",
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11407.21996433096,
+          "ids": [
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11426.42147358547,
+          "ids": [
+            "horseshoe-pilot-03",
+            "horseshoe-pilot-04"
+          ]
+        },
+        {
+          "chainage": 11538.031998925779,
+          "ids": [
+            "horseshoe-pilot-04"
+          ]
+        }
+      ],
+      "station": 11580.004894476546,
+      "canonicalStationM": 11580.004894476546,
+      "steps": 117874,
+      "simulatedSeconds": 982.2833333333333,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        163,
+        163,
+        163,
+        160
+      ],
+      "embankmentTicks": 347,
+      "shifted": true,
+      "rebaseDriftM": 0,
+      "impacts": 0
+    },
+    "rapierLogSha256": "131ae042e01748dc8c25ce3d8edb628e320b7143909c3f0ba01eef5123b292ce"
+  },
+  "longerCandidate": {
+    "intervalMetres": [
+      11506,
+      11598
+    ],
+    "manifestSha256": "5fc8a12253c99b139aef22f03641fd2b9b035fa8430b5fb7a9844120d619cbec",
+    "accepted": false,
+    "compilerEmittedPackage": false,
+    "rejection": "Proposed terrain violates the fixed-vertex clearance check.",
+    "diagnosticPavementGapMetres": 0.6278551307339653,
+    "diagnosticVergeGapMetres": 1.5817322932613687,
+    "diagnosticLogSha256": "eab967889d844c58a70aa4c6aefa03bccb3f9f3734edbfc7a421b8b0512fcd57",
+    "failClosedLogSha256": "79c178e9a2876b642beb26b201af05ec95bc259bfbf801a9a5a8ef84da5c3aa2"
+  }
+}
