@@ -949,6 +949,13 @@ three passes and two failures in free drive and the race grid. Keep
 the full-route browser and safety-pause issues open.
 [Exact builds and browser runs](../evidence/recovery-20261207/hope-parallel-corridor.json).
 
+The km 12.826 build initially stopped before startup because the renderer
+generated an unused wide shoulder at km 12.097. Commit `844a0e9` uses
+the installed shoulder directly in streamed mode. The clean Chromium
+run then reached the km 12.818 development stop with no stalls or
+impacts. The default Chromium suite had 3 passes and 2 failures.
+[Folded strip reproduction and exact retest](../evidence/recovery-20261207/hope-bridge-west-approach.json).
+
 ## TCR-025: The estimated grade at km 25 lies above the source surface
 
 The paired 1 m ground and visible-surface rasters give 26.764 m and

@@ -1,0 +1,400 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G02",
+    "G03",
+    "G06",
+    "G09",
+    "G16",
+    "G19",
+    "G22"
+  ],
+  "sourceSha": "844a0e9a1753a3ca5ee6abd493cb22f8c26860eb",
+  "productionReady": false,
+  "newPublicRuntimeMetres": 0,
+  "canonicalIntervalMetres": [
+    0,
+    12826.0
+  ],
+  "canonicalSeamsMetres": [
+    10240,
+    10960,
+    11375.146027063533,
+    11506.0,
+    12502.0
+  ],
+  "package": {
+    "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/join-9.21875/manifest.json",
+    "sha256": "7070acb81fcc2969db4789f58e1b9e01141f12937791493e751dd29ffbb54437"
+  },
+  "pilotManifestSha256": "9b4c7b7a79766f0e00dd0d33876441c73860987a4190558722c37dbc9df13459",
+  "estimatedApproachGradeReport": {
+    "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/measured-road-at12502/manifest.json",
+    "sha256": "7827e952729569d2586a95a6d6c2cfcd38d50ac5e6af848b984029982979f629"
+  },
+  "terrainCutUpperBoundMetres": 0.30035159115472077,
+  "postTaperStripGapMetres": 0.3342263499406477,
+  "terrainTransition": {
+    "transitionTriangles": 265,
+    "sharedTerrainEdges": 201,
+    "terrainFloat32GapMetres": 0.0,
+    "stripEdgeGapMetres": {
+      "road": 6.58547610287982e-10,
+      "shoulder": 1.04128301454778e-09
+    },
+    "clearance": {
+      "intersectionTests": 2944,
+      "nativeMaximumTerrainMinusSurfaceMetres": -0.04646642978394944,
+      "reconstructedMaximumTerrainMinusSurfaceMetres": -0.04999956592606569,
+      "loweredVertices": 50,
+      "maximumCutMetres": 0.003533570216050566,
+      "unchangedProtectedVertices": 0,
+      "unchangedBoundaryVertices": 95347,
+      "maximumSurfaceAboveNative": {
+        "0": {
+          "gapMetres": 0.29966810263901555,
+          "surfaceFaceIndex": 15
+        },
+        "1": {
+          "gapMetres": 0.16048709592825894,
+          "surfaceFaceIndex": 15
+        }
+      },
+      "fixedVertexFrameRoundoffMetres": 4.3407393431060814e-07
+    },
+    "halfWidthMetres": 9.21875,
+    "installedMinimumTriangleAreasM2": [
+      {
+        "road": 0.33145142649300396,
+        "terrain": 8.731149137020111e-11,
+        "shoulder": 0.38555464637465775
+      },
+      {
+        "road": 0.7843367136083543,
+        "terrain": 6.929443043190986e-05,
+        "shoulder": 0.9122276674024761
+      }
+    ]
+  },
+  "rejectedTransitionTrials": {
+    "defaultEightMetres": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/join-default-rejected.log",
+      "sha256": "7af8213f1f3058b87b440f1619d9a79a23912a6f4b15d187fdcae7251373e099"
+    },
+    "defaultInstalledTopology": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/installed-dense-failure.json",
+      "sha256": "a396f239c22c492e964b49f9c02631af76bc9b0feac92b2737c9498bb00e22a1"
+    },
+    "sixPointSevenEightOneTwoFiveMetres": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/join-6.78125.log",
+      "sha256": "ffe4d40f0fed4f4c6dab1bdeeb4edef1205de5e0543d597935fd9a4fbcb3d63c"
+    }
+  },
+  "compatibility": {
+    "olderSourceRoad": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/approach-checks/legacy-replay.log",
+      "sha256": "8630e335f160489c5bf76e4824ed152aba25f51a0ffb1b278db59feeaf050a08"
+    },
+    "legacy11582Package": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/approach-checks/legacy-11582-replay.log",
+      "sha256": "bd0c6b83f37c30401bd2c498cfe873c5a262c694f686afca977eb07d03d143c9"
+    },
+    "legacy11898Package": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/approach-checks/legacy-join-replay.log",
+      "sha256": "0b91a43d3af192f0a6904c5ce863aa8a69ad4462d6d45f022896a3231c35b676"
+    }
+  },
+  "rapier": {
+    "sourceSha": "06b35b46f5f9dca02f862110771afbafcbd971a6",
+    "log": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/verified/rapier.log",
+      "sha256": "f8a187f9e3f12a246c2709fda5f0f314c072374aa85f62df12ddfbd1a4995280"
+    },
+    "observed": {
+      "fixture": "Hope measured bridge west approach",
+      "scenario": "complete",
+      "missingThird": false,
+      "rivalHeld": false,
+      "blocked": false,
+      "transitions": [
+        {
+          "chainage": 12,
+          "ids": [
+            "horseshoe-pilot-00"
+          ]
+        },
+        {
+          "chainage": 10160.445230858488,
+          "ids": [
+            "horseshoe-pilot-00",
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10272.0783564546,
+          "ids": [
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10880.413733782758,
+          "ids": [
+            "horseshoe-pilot-01",
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 10992.079330728293,
+          "ids": [
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 11295.617625618246,
+          "ids": [
+            "horseshoe-pilot-02",
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11407.21996433096,
+          "ids": [
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11426.42147358547,
+          "ids": [
+            "horseshoe-pilot-03",
+            "horseshoe-pilot-04"
+          ]
+        },
+        {
+          "chainage": 11538.078872082982,
+          "ids": [
+            "horseshoe-pilot-04"
+          ]
+        },
+        {
+          "chainage": 12422.46778557046,
+          "ids": [
+            "horseshoe-pilot-04",
+            "horseshoe-pilot-05"
+          ]
+        },
+        {
+          "chainage": 12534.017487205785,
+          "ids": [
+            "horseshoe-pilot-05"
+          ]
+        }
+      ],
+      "station": 12824.014166398858,
+      "canonicalStationM": 12824.014166398858,
+      "steps": 130256,
+      "simulatedSeconds": 1085.4666666666667,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        163,
+        163,
+        163,
+        160,
+        157
+      ],
+      "embankmentTicks": 13036,
+      "shifted": true,
+      "rebaseDriftM": 0,
+      "impacts": 0
+    }
+  },
+  "focusedChromium": {
+    "buildHash": "3521c15df5e9e8792f41d0b3850ac3a0ecbbeba5e4f3a12f4fadf3e28096c48c",
+    "buildManifest": {
+      "path": "artifacts/temp/cypress-browser.LZzbabX0/dist/build-manifest.json",
+      "sha256": "ecff6abe2386944136b2904d08e284f6fcd2e9ccd8733ff761c7fcd0a7b855d0"
+    },
+    "stats": {
+      "startTime": "2026-12-11T16:31:49.943Z",
+      "duration": 17866.903,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "browserReport": {
+      "path": "artifacts/temp/cypress-browser.LZzbabX0/browser-report.json",
+      "sha256": "8f39af1a8b51ae1c42e0eff8b552beae2c9d84d39bfde7e860bdccd4c8285c8a"
+    },
+    "cases": [
+      {
+        "test": "G03/G06/G16/G22 Hope embankment reaches the development coverage stop",
+        "observedStatus": "passed",
+        "startMetres": 12799,
+        "finalProgressMetres": 12818.002941352353,
+        "expectedStopMetres": 12818,
+        "campaignStatus": "coverage-end",
+        "groundedWheels": 4,
+        "driveSamples": 76,
+        "allSampledWheelsGrounded": true,
+        "stalls": 0,
+        "lastStall": null,
+        "impacts": 0,
+        "peakInstalledTiles": 1,
+        "pageErrors": [],
+        "environment": {
+          "chromium": "143.0.7499.4",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+          "viewport": {
+            "width": 800,
+            "height": 500
+          }
+        }
+      }
+    ]
+  },
+  "foldedShoulderReproduction": {
+    "buildHash": "a8394d0ccbfac6f33324db8e9121a997b050622b913c6efe9cdf2770933f6253",
+    "buildManifest": {
+      "path": "artifacts/temp/cypress-browser.3Dqd3f9t/dist/build-manifest.json",
+      "sha256": "0d631cfa1a5345395114f02b0ad538d78f642832f1388df84aa6164427fe37a9"
+    },
+    "stats": {
+      "startTime": "2026-12-11T16:28:31.588Z",
+      "duration": 34351.100000000006,
+      "expected": 0,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "browserReport": {
+      "path": "artifacts/temp/cypress-browser.3Dqd3f9t/browser-report.json",
+      "sha256": "25748a5c3f2d182bc71219bcf404380ff997c25294e1c0e147c4bdc3bf369c4e"
+    },
+    "cases": [
+      {
+        "test": "G03/G06/G16/G22 Hope embankment reaches the development coverage stop",
+        "observedStatus": "failed",
+        "firstError": "Error: expect(received).toBe(expected) // Object.is equality"
+      }
+    ],
+    "sourceSha": "06b35b46f5f9dca02f862110771afbafcbd971a6",
+    "startupError": "Folded shoulder strip at 12097.343619585841 m",
+    "errorContext": {
+      "path": "artifacts/temp/cypress-browser.3Dqd3f9t/browser/hope-embankment-G03-G06-G1-ed98f-e-development-coverage-stop-chromium/error-context.md",
+      "sha256": "185c75db37d0d58e66bda21c08dc778bafbf9b7e1ca82f8289bd6db873eb23b4"
+    },
+    "defaultFollowup": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/verified/browser.log",
+      "sha256": "9d75421591ea45f58cdc2f8ecd1f7590c14ffaa4634b995d7dd638002ee61cc1"
+    }
+  },
+  "defaultChromium": {
+    "buildHash": "47d766abb9b446e255ff1d54e6811103b6fcd38d1586f74c19351edefb4a58b0",
+    "buildManifest": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/verified-renderer/dist/build-manifest.json",
+      "sha256": "ea0572cd0194e875b5640a015d24092f56bf805a6c16c7ad9b9b8b1eb2ee6335"
+    },
+    "stats": {
+      "startTime": "2026-12-11T16:33:23.341Z",
+      "duration": 93876.87,
+      "expected": 3,
+      "skipped": 16,
+      "unexpected": 2,
+      "flaky": 0
+    },
+    "browserReport": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/verified-renderer/browser-report.json",
+      "sha256": "a175ca515f23f03cb3b37bdac82eaac32cc5ac4e9db9169db739d10b1043896e"
+    },
+    "cases": [
+      {
+        "test": "paused rendering completion diagnostic restores the actual scene and authoritative state",
+        "observedStatus": "passed"
+      },
+      {
+        "test": "production bootstrap, ten cars, quality controls and source attribution",
+        "observedStatus": "passed"
+      },
+      {
+        "test": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+        "observedStatus": "failed",
+        "firstError": "Error: Unexpected pause while driving at wall-clock 644ms, simulation 1.183s, position x=-2.32,z=-2.35, progressM=2.53, mode=paused"
+      },
+      {
+        "test": "G24 compact menu keeps source credits and saved journeys clickable",
+        "observedStatus": "passed"
+      },
+      {
+        "test": "D03/G09 production race grid persists through driving, pause, save and reload",
+        "observedStatus": "failed",
+        "firstError": "Error: Unexpected pause while driving at wall-clock 2367ms, simulation 3.158s, position x=-3.91,z=-21.28, progressM=21.53, mode=paused"
+      }
+    ]
+  },
+  "verification": {
+    "geodataTests": 208,
+    "vitestTests": 696,
+    "geodataLog": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/approach-checks/final-geodata.log",
+      "sha256": "b77d21dcd3aa3f8a8c8425d73c6e4c066c6bfbbb2798940beb8abf228870db4d"
+    },
+    "verifyLog": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/verified-renderer/verify.log",
+      "sha256": "5a4b3fdd65d6b20952de64f579dcce8361fd613ccc62bb375f12c1ab0b466869"
+    },
+    "releaseGate": {
+      "status": "FAIL",
+      "scope": "mandatory exact-candidate release decision",
+      "candidateSha": null,
+      "evidenceCommitSha": "844a0e9a1753a3ca5ee6abd493cb22f8c26860eb",
+      "evidenceWorktreeClean": true,
+      "openRequirements": 76,
+      "openCriteria": 448,
+      "verdict": "PRE-RELEASE",
+      "errors": [
+        "No frozen clean release candidate",
+        "76 mandatory requirements and 448 atomic criteria remain open",
+        "Unresolved defects",
+        "Build is not the clean frozen candidate"
+      ]
+    },
+    "releaseGateLog": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/verified-renderer/release.log",
+      "sha256": "ffc075055a3c5008c56b80035318700df6210f38511aa25f9a8872e5b5d017d0"
+    }
+  },
+  "downstreamBridge": {
+    "capMetres": 12824.261580032246,
+    "capMeasurement": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/cap-comparison.json",
+      "sha256": "162ab85dc10b939858f7968938ba627680b826db465eac7b8903eadb72785198"
+    },
+    "balanceTrial": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/bridge-balanced-candidate/manifest.json",
+      "sha256": "c799a221d0f92a3bfbc0b93ee3e7ed76e6a1a3afe3bce43a6f3a0b1b117d8b96"
+    },
+    "seamSupportTrial": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/seam-supported-basic/manifest.json",
+      "sha256": "5e4806fa4e3c440fc5e78a2c927b695de5d98a75da0158404df181310070418e"
+    },
+    "abutmentRoadbedTrial": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/standalone-abutment-roadbed.json",
+      "sha256": "5e6752653f288f4e12b65af131fb4e1369ade7814946385d4bba72e3f88db95b"
+    }
+  },
+  "verifiedStreamingProposal": {
+    "plan": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-route-inventory.2FJ8AZvx/finish/hope-verified-streaming-proposal.md",
+      "sha256": "568d917b97ee9997caf40a3fa4af07d10645b9a678085fd6cda4b79ae8702899"
+    },
+    "exactTileBudgets": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-route-inventory.2FJ8AZvx/finish/hope-streamed-budget-review.json",
+      "sha256": "f5fe11e783903887f9819ac224b38098deef2c20e6714a72b9312b758044b5ee"
+    }
+  },
+  "repeatedGeometryPackage": {
+    "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/bridge-west-source/validated-join-repeat.log",
+    "sha256": "64faed279427d06c824f97fd316a1dd4997457ece0e4672bebdb8548f3fde25a"
+  }
+}

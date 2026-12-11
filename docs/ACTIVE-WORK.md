@@ -35,11 +35,14 @@ reached km 12.506 with four grounded wheels across four seams and
 estimate and this longer drive still needs Chromium verification.
 The independent measured approach joins the opening at km 12.502 and
 extends it to km 12.826. Rapier reached km 12.824 with four grounded
-wheels across the five seams. At the existing bridge west cap just east
-of that station, reconstructed pavement is 0.271 m above the installed
-bridge approach. The slopes are −0.31% and −7.18%. Fit a two-sided
-transition with shared strip edges and re-audit the full approach before
-joining the bridge.
+wheels across the five seams. Seeded Chromium reached the km 12.818
+safety stop with four grounded wheels and no stalls. At the existing
+bridge west cap, measured pavement sits 0.271 m above the installed
+approach. The two-sided prototype matches the roadway and shoulder caps
+and brings the exposed seam gaps below 0.5 m. Join the checked meshes
+through the bridge and keep the estimated abutment body separate from
+the driving surfaces. Run uninterrupted Rapier and Chromium drives.
+[Exact opening builds and next bridge geometry](../evidence/recovery-20261207/hope-bridge-west-approach.json).
 
 The isolated km 12.824–14.161 bridge and road passed Rapier in both
 directions with four wheels through both seams. The next bridge at km
@@ -80,9 +83,12 @@ directions. The native route continues past the scoring anchor at Douglas
 Street. A development package keeps 90 m of paved run-out before Queen
 Street. Three Rapier runs settled 61.9 m past the line with 28.1 m of
 paved reserve. Connect the first-release finish trigger and repeat the
-controlled stop through the real renderer. Verify that this
-east-end package also installs in the original Horseshoe Bay coordinate
-frame, where the ground sample lies about 132.565 km east.
+controlled stop through the real renderer. In parallel, add checksum-bound verified chapter
+streaming and test its index, file and resident budgets. Keep the
+development pilots isolated. Supply the actor height sampler and road
+markings from installed source tiles. Verify that the east-end package
+also installs in the original Horseshoe Bay coordinate frame, where the
+ground sample lies about 132.565 km east.
 [Tile coordinate and rebase evidence](../evidence/recovery-20261207/hope-tile-local-coordinates.json).
 [Exact opening and checkpoint source pins](../evidence/recovery-20261207/hope-opening-lidar-extension.json).
 
