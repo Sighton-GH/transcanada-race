@@ -1,5 +1,6 @@
 import type { Geodetic } from './geodesy';
-import { loadWorldManifest, loadWorldRoute } from './route';
+import { parseNationalManifest, type NationalManifest } from './national-data';
+import { fetchVerifiedJson, loadWorldManifest, loadWorldRoute } from './route';
 import type { WorldManifest, WorldRoute } from './route';
 import { loadWorldTerrain } from './terrain';
 import type { TerrainGrid } from './terrain';
@@ -8,6 +9,7 @@ export interface LoadedWorld {
   manifest: WorldManifest;
   route: WorldRoute;
   terrain: TerrainGrid;
+  chapterIndex?: Readonly<NationalManifest>;
 }
 
 function sameOrigin(a: Geodetic, b: Geodetic): boolean {
@@ -43,5 +45,18 @@ export async function loadWorld(fetcher: typeof fetch = fetch): Promise<LoadedWo
   const manifest = await loadWorldManifest(fetcher);
   const [route, terrain] = await Promise.all([loadWorldRoute(fetcher, manifest), loadWorldTerrain(fetcher, manifest)]);
   validateWorldBootstrap(manifest, route, terrain);
-  return { manifest, route, terrain };
+  if (!manifest.chapterIndex) return { manifest, route, terrain };
+
+  // The index references the two bootstrap digests. Only the outer manifest
+  // references the index digest, so no package must contain its own hash.
+  const index = parseNationalManifest(await fetchVerifiedJson(manifest.chapterIndex, async input => {
+    const response = await fetcher(input, { mode: 'same-origin', redirect: 'error' });
+    if (response.redirected) throw new Error('Redirected Hope streaming index');
+    return response;
+  }));
+  if (!index.chapter || index.chapter.routeSha256 !== manifest.route.sha256 ||
+      index.chapter.terrainSha256 !== manifest.terrain!.sha256) {
+    throw new Error('Hope index does not match the loaded route and terrain');
+  }
+  return { manifest, route, terrain, chapterIndex: index };
 }

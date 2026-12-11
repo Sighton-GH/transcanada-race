@@ -1,0 +1,437 @@
+{
+  "schemaVersion": 1,
+  "kind": "offline-hope-second-bridge-continuity",
+  "requirements": [
+    "G02",
+    "G03",
+    "G06",
+    "G16",
+    "G19",
+    "G22"
+  ],
+  "sourceBase": "b90024aed7bebdc0efed62b398244c4121249e5a",
+  "worktree": "Concurrent development edits. Hashes were recorded at test launch.",
+  "productionReady": false,
+  "structuralSupportVerified": false,
+  "browserDriveVerified": false,
+  "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "environment": "Linux x64, Node 24.22.3, Vitest 5.1.2, Rapier 0.21.0. Local ignored geodata via artifacts/temp/recovery/geo-env/bin/python and PYTHONPATH=tools/geodata.",
+  "inputs": {
+    "west": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/packaging-trial.RRTlRN2P/west-prefix-14120/manifest.json",
+      "sha256": "4a6bc646394a2be8c45f6ab5ef912edf0e457523be1f4d2bd407a237573cefe1"
+    },
+    "bridge": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/packaging-trial.RRTlRN2P/lateral-bridge-pilot/manifest.json",
+      "sha256": "5240d23c18e54f8998ff3fb85bc8b90f9713fe85408e4479330904ec4687fa1d"
+    },
+    "east": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-route-inventory.2FJ8AZvx/span-0017-span-0018-pilot/manifest.json",
+      "sha256": "3f3d3b7bb87a361e0779794898831d2dbcaa6522f9b37ca7b41abf4941cf4bc5"
+    },
+    "previousStudy": "evidence/recovery-20261207/hope-parallel-corridor.json#nextBridge",
+    "prototype": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/packaging-trial.RRTlRN2P/package_lateral_bridge_trial.py",
+      "sha256": "65c9e21c9a4204f5b77ed4eaff62aeaddefb7b6385a6dff38308f067067470d8"
+    },
+    "repeat": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/lateral-repeat.log",
+      "sha256": "08960ab142e4fa394346b6f4e9de2a71e1e9d9cb006a734c6db3dfb4b9654696"
+    },
+    "repeatCommand": "python artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/packaging-trial.RRTlRN2P/package_lateral_bridge_trial.py artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7 artifacts/temp/recovery/next-bridge-20261211/lateral-repeat",
+    "scope": "The local prototype substitutes source-pinned lateral DSM checks and crossfall data for the blocked centre fit, then audits protected cuts. The repeat reproduced the same bridge package and pilot hashes. Integration into the stock compiler remains open.",
+    "deckReference": {
+      "kind": "research-lateral-pair-reference",
+      "archiveSha256": "95f2048f0715050a8129d923642209d6eb4f3387fe8ce2a0833ce770e30a360a",
+      "observationGroupId": "structure-4f0a972885f4bcbffca8",
+      "structureId": "00f1299e968411d99c9f000ea65e52d8",
+      "bridgeSourceIds": [
+        "NRN_BC_14_0_ROADSEG:39c2ce610a114369b84066654d5cab02:207613:0",
+        "NRN_BC_14_0_ROADSEG:39c2ce610a114369b84066654d5cab02:223226:0"
+      ],
+      "mappedBridgeMetres": [
+        14203.482976709312,
+        14396.212271120383
+      ],
+      "lidarWindowManifestSha256": "71d2eefb4b435efdec098f09cc0c4a92f75ced474f6620e3dafa3243e36e8aca",
+      "lidarObservationIntervalMetres": [
+        14100.0,
+        14440.0
+      ],
+      "centreObservations": 55,
+      "originalCentreReferenceStillOpen": true,
+      "actualLocalDsmManifestSha256": "32891d7de1cef604f1ed19a6071c599e64ffdbb0a3678c78a4e92754699424a0",
+      "comparisonLimitMetres": 0.5,
+      "fittedProfileComparisonStations": 64,
+      "maximumFittedProfileDifferenceMetres": 0.18719870491268864,
+      "maximumDifferenceMetres": 0.17785345089310312
+    },
+    "lidarManifestSha256": "71d2eefb4b435efdec098f09cc0c4a92f75ced474f6620e3dafa3243e36e8aca",
+    "dtmManifestSha256": "b99e65d071c3b434aeb1b3540aa5f34332debce1d50e71cbc53377f4aa02714e",
+    "maxApproachCutM": 0.6590918802190671,
+    "fixedVertices": 2972
+  },
+  "rejected": {
+    "reason": "Retaining the last 18.675 m tile prevented single-tile residency before the cap. Isolated westbound recovery also exceeded the two-tile budget.",
+    "logs": [
+      {
+        "path": "artifacts/temp/recovery/next-bridge-20261211/east-rapier.log",
+        "sha256": "b387e127bd24e9aea2c3ed2d675e4b761276c28e458fdb7accbe01d1703dac56"
+      },
+      {
+        "path": "artifacts/temp/recovery/next-bridge-20261211/full-rapier.log",
+        "sha256": "f2671a242101a26e62646571cb40fc20a8687e1f0755251f0815586fb27cbedf"
+      }
+    ],
+    "repair": "Weld the km 15.385 boundary with --coalesce-adjoining. Both original source windows remain intact."
+  },
+  "commands": [
+    "python tools/geodata/compile_hope_extension.py --opening artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/packaging-trial.RRTlRN2P/west-prefix-14120 --opening-sha256 4a6bc646394a2be8c45f6ab5ef912edf0e457523be1f4d2bd407a237573cefe1 --adjoining artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/packaging-trial.RRTlRN2P/lateral-bridge-pilot --adjoining-sha256 5240d23c18e54f8998ff3fb85bc8b90f9713fe85408e4479330904ec4687fa1d --coalesce-adjoining --output artifacts/temp/recovery/next-bridge-20261211/west",
+    "python tools/geodata/compile_hope_extension.py --opening artifacts/temp/recovery/next-bridge-20261211/west --opening-sha256 5bd9086fb5509c54838b6de093c83cb300cabe5c50c08ceb8de81140deb1ed17 --adjoining artifacts/temp/recovery/main-integration.3LScXQ69/hope-route-inventory.2FJ8AZvx/span-0017-span-0018-pilot --adjoining-sha256 3f3d3b7bb87a361e0779794898831d2dbcaa6522f9b37ca7b41abf4941cf4bc5 --coalesce-adjoining --output artifacts/temp/recovery/next-bridge-20261211/full2",
+    "python tools/geodata/compile_hope_extension.py --opening artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/packaging-trial.RRTlRN2P/lateral-bridge-pilot --opening-sha256 5240d23c18e54f8998ff3fb85bc8b90f9713fe85408e4479330904ec4687fa1d --adjoining artifacts/temp/recovery/main-integration.3LScXQ69/hope-route-inventory.2FJ8AZvx/span-0017-span-0018-pilot --adjoining-sha256 3f3d3b7bb87a361e0779794898831d2dbcaa6522f9b37ca7b41abf4941cf4bc5 --coalesce-adjoining --output artifacts/temp/recovery/next-bridge-20261211/east2",
+    "TCR_HOPE_SECOND_BRIDGE_EXTENSION=artifacts/temp/recovery/next-bridge-20261211/full2 TCR_HOPE_SECOND_BRIDGE_JOIN=artifacts/temp/recovery/next-bridge-20261211/east2 node_modules/.bin/vitest run tests/cypress-tile-handoff.test.ts --silent=false"
+  ],
+  "westJoin": {
+    "package": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/west/manifest.json",
+      "sha256": "5bd9086fb5509c54838b6de093c83cb300cabe5c50c08ceb8de81140deb1ed17"
+    },
+    "pilot": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/west/fixture-hope-opening/world/stream-pilot/manifest.json",
+      "sha256": "a638fe8524026726b7e5f5a99564734220299e23be18fa36943d1800160effe1"
+    },
+    "route": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/west/fixture-hope-opening/world/route-manifest.json",
+      "sha256": "3b6d9763c29a92a693ce45789758e46f7869d2ed9b7cedffbaef57467d12bc22"
+    },
+    "dataset": "horseshoe-hope-development-dc25219b50250d33",
+    "intervalMetres": [
+      0,
+      14438.638677991576
+    ],
+    "seamsMetres": [
+      10240,
+      10960,
+      11375.146027063533,
+      11506.0,
+      12502.0,
+      12824.261580032246,
+      12977.118273909557,
+      13461.538461538461,
+      14120.0
+    ]
+  },
+  "opening": {
+    "package": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/full2/manifest.json",
+      "sha256": "30e8ccefcfd48ff5aaa0783def12a76e84c34903f91cee6caad01937bebae833"
+    },
+    "pilot": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/full2/fixture-hope-opening/world/stream-pilot/manifest.json",
+      "sha256": "12fe586516047d51000a3de751354875a6ed459c4b82dd61b116fd59e57b474f"
+    },
+    "route": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/full2/fixture-hope-opening/world/route-manifest.json",
+      "sha256": "ce4bafde4ae8575d2b9850ebcb1df17d7bab37b3017ba7b840244e79dfdba095"
+    },
+    "dataset": "horseshoe-hope-development-a1821f7e85a52d43",
+    "intervalMetres": [
+      0,
+      15403.290455453722
+    ],
+    "seamsMetres": [
+      10240,
+      10960,
+      11375.146027063533,
+      11506.0,
+      12502.0,
+      12824.261580032246,
+      12977.118273909557,
+      13461.538461538461,
+      14120.0,
+      14438.638677991576
+    ]
+  },
+  "isolated": {
+    "package": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/east2/manifest.json",
+      "sha256": "568bfc8139c3e1f11cc9b26bec3e1406ae5ff36a29c41482112aad6f6310580d"
+    },
+    "pilot": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/east2/fixture-hope-opening/world/stream-pilot/manifest.json",
+      "sha256": "e25501db5912dda12d6befd2d7968664b1c5a32cdfbd95ce68ed75b42c8bbbf3"
+    },
+    "route": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/east2/fixture-hope-opening/world/route-manifest.json",
+      "sha256": "060d89e2a7077c0f7fc7292e8020d10ca97ab8fb14e8122f290f32c4680490b8"
+    },
+    "dataset": "hope-corridor-development-f43dbf8d41e39e59",
+    "intervalMetres": [
+      14120,
+      15403.290455453722
+    ],
+    "seamsMetres": [
+      14267.719047196253,
+      14438.638677991576
+    ]
+  },
+  "terrainTransitions": [
+    {
+      "transitionTriangles": 251,
+      "sharedTerrainEdges": 34,
+      "terrainFloat32GapMetres": 0.0,
+      "stripEdgeGapMetres": {
+        "road": 6.221834360405919e-07,
+        "shoulder": 0.00010560654311663442
+      },
+      "clearance": {
+        "intersectionTests": 1417,
+        "nativeMaximumTerrainMinusSurfaceMetres": -0.05007947222437026,
+        "reconstructedMaximumTerrainMinusSurfaceMetres": -0.05007947222437026,
+        "loweredVertices": 0,
+        "maximumCutMetres": 0.0,
+        "unchangedProtectedVertices": 0,
+        "unchangedBoundaryVertices": 20066,
+        "maximumSurfaceAboveNative": {
+          "0": {
+            "gapMetres": 1.9915197788219505,
+            "surfaceFaceIndex": 3
+          },
+          "1": {
+            "gapMetres": 1.8817944521864949,
+            "surfaceFaceIndex": 3
+          }
+        },
+        "fixedVertexFrameRoundoffMetres": 0.0
+      }
+    },
+    {
+      "transitionTriangles": 225,
+      "sharedTerrainEdges": 20,
+      "terrainFloat32GapMetres": 0.0,
+      "stripEdgeGapMetres": {
+        "road": 1.0424208880950512e-06,
+        "shoulder": 9.172400009717052e-06
+      },
+      "clearance": {
+        "intersectionTests": 1202,
+        "nativeMaximumTerrainMinusSurfaceMetres": -0.037779127797632484,
+        "reconstructedMaximumTerrainMinusSurfaceMetres": -0.049999999999998934,
+        "loweredVertices": 7,
+        "maximumCutMetres": 0.01222087220236752,
+        "unchangedProtectedVertices": 0,
+        "unchangedBoundaryVertices": 19415,
+        "maximumSurfaceAboveNative": {
+          "0": {
+            "gapMetres": 0.38158704755096373,
+            "surfaceFaceIndex": 8
+          },
+          "1": {
+            "gapMetres": 0.24106500348123205,
+            "surfaceFaceIndex": 8
+          }
+        },
+        "fixedVertexFrameRoundoffMetres": 0.0
+      }
+    }
+  ],
+  "supportStudy": {
+    "scope": "Geometry checks on three estimated fills using the emitted mesh. No support body was installed.",
+    "tool": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/support.py",
+      "sha256": "aa9ead7ac6393d442f24172fcf638ebe383f0eef680d0482dfb7dd7d7cc9da69"
+    },
+    "log": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/support.log",
+      "sha256": "afd3d83a745b129390699c0ccaf3f619771d87d77172f021cc36735fe95790fe"
+    },
+    "bodies": [
+      {
+        "scope": "abutment",
+        "chainage": [
+          14396.212271120383,
+          14402.302153775589
+        ],
+        "projectedAreaOverDeckM2": 0.0,
+        "deckDistanceM": 0.0,
+        "sha256": "b60fcaaf1066c63aaee30a6aeaa4b3f173c726957941426c878d74fdb299176e",
+        "repairedGroundOverlapChecks": 235,
+        "maximumTopAboveRepairedGroundMetres": 1.1636766272022658,
+        "minimumTopAboveRepairedGroundMetres": 0.04999996482038427,
+        "extrusionDepthMetres": 1.22,
+        "minimumBaseBelowRepairedGroundMetres": 0.05632337279773414
+      },
+      {
+        "scope": "west-seam",
+        "chainage": [
+          14103.45715137471,
+          14111.414172531217,
+          14119.371193687723,
+          14120.0,
+          14127.16002751303,
+          14134.32005502606,
+          14141.79448569523
+        ],
+        "projectedAreaOverDeckM2": 0.0,
+        "deckDistanceM": 60.14020804191967,
+        "sha256": "840408f15ea10e26ae96b79ed03c6a07384c6399da62fbb84006e913fd5dc19c",
+        "repairedGroundOverlapChecks": 930,
+        "maximumTopAboveRepairedGroundMetres": 1.9915197784119938,
+        "minimumTopAboveRepairedGroundMetres": 0.05992779485911337,
+        "extrusionDepthMetres": 2.05,
+        "minimumBaseBelowRepairedGroundMetres": 0.058480221588006476
+      },
+      {
+        "scope": "east-seam",
+        "chainage": [
+          14420.571801741204,
+          14426.66168439641,
+          14432.751567051615,
+          14438.638677991576,
+          14444.931332362024,
+          14452.841537730037,
+          14460.751743098048
+        ],
+        "projectedAreaOverDeckM2": 0.0,
+        "deckDistanceM": 24.3585953283991,
+        "sha256": "021398d2fc4662176b112399b953dd2e446a73ce41926d76a61e775826ed3243",
+        "repairedGroundOverlapChecks": 771,
+        "maximumTopAboveRepairedGroundMetres": 0.39160360562706464,
+        "minimumTopAboveRepairedGroundMetres": 0.050000004500683426,
+        "extrusionDepthMetres": 0.45,
+        "minimumBaseBelowRepairedGroundMetres": 0.05839639437293531
+      }
+    ]
+  },
+  "expected": "Opening starts at m 12. All ten seam windows and the second Hope deck retain four grounded wheels, no impacts, at most two resident tiles. Also cross the isolated bridge and east road both ways.",
+  "testRuns": [
+    {
+      "sourceLog": {
+        "path": "artifacts/temp/recovery/next-bridge-20261211/retest-source.txt",
+        "sha256": "86ed4f2187bcd3683f54e9464bdb57c9b043344ab2591223c6f9ae299b31c392"
+      },
+      "runtimeFiles": {
+        "src/world/load-world.ts": "cb60bb52cde2b3d0458c505fbc355540903cb04abae544b11f2d4b852a9f89fb",
+        "src/world/national-data.ts": "fdc1c959c9fbbfd4e6afacad4770ef12601d5dd8d3d0506b47e941016ddc8b55",
+        "src/world/route.ts": "2dd7376ba5695a19d0c624286ba372357606b8c551c875b18f08a85b1d1e3e9b",
+        "tests/cypress-tile-handoff.test.ts": "e0e949311e38fe27f2802e95d976ec6115bbc08d4edf0387c41d5e7383fbd3b4",
+        "package-lock.json": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211"
+      },
+      "log": {
+        "path": "artifacts/temp/recovery/next-bridge-20261211/retest.log",
+        "sha256": "ec02da7aa8e12969b814534243d9f19af5af54782290cbc8e1eb2b7a0d541d20"
+      }
+    },
+    {
+      "sourceLog": {
+        "path": "artifacts/temp/recovery/next-bridge-20261211/second-source.txt",
+        "sha256": "91cfe2503adfb01901d7abca72648177c2d868ded13c7aa7cec882f19da453b4"
+      },
+      "runtimeFiles": {
+        "src/world/load-world.ts": "cb60bb52cde2b3d0458c505fbc355540903cb04abae544b11f2d4b852a9f89fb",
+        "src/world/national-data.ts": "fdc1c959c9fbbfd4e6afacad4770ef12601d5dd8d3d0506b47e941016ddc8b55",
+        "src/world/route.ts": "05b6ed19bd631b2ec0ecaa103dbc781c6cb963468c809968893b39a431c9cd66",
+        "src/app/world-streaming-pilot.ts": "02deef37862b6e4392a838f1d908a2344e1ac176cd89bad99d4a005c262489cc",
+        "tests/cypress-tile-handoff.test.ts": "e0e949311e38fe27f2802e95d976ec6115bbc08d4edf0387c41d5e7383fbd3b4",
+        "package-lock.json": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211"
+      },
+      "log": {
+        "path": "artifacts/temp/recovery/next-bridge-20261211/second.log",
+        "sha256": "4349f1c8dd799433ff299a8bbafda0ec743336f7ebfcc48021b07fd1308c3ce1"
+      }
+    }
+  ],
+  "observed": [
+    {
+      "fixture": "Hope opening through the second bridge",
+      "scenario": "complete",
+      "canonicalStationM": 15401.326108535188,
+      "steps": 155883,
+      "simulatedSeconds": 1299.025,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        163,
+        163,
+        163,
+        160,
+        157,
+        156,
+        158,
+        160,
+        164,
+        157
+      ],
+      "embankmentTicks": 38663,
+      "deckTicks": 1898,
+      "shifted": true,
+      "rebaseDriftM": 0,
+      "impacts": 0
+    },
+    {
+      "fixture": "Hope second bridge and east road",
+      "scenario": "complete",
+      "canonicalStationM": 15391.35137759639,
+      "steps": 12827,
+      "simulatedSeconds": 106.89166666666667,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        161,
+        161
+      ],
+      "embankmentTicks": 0,
+      "deckTicks": 1939,
+      "shifted": true,
+      "rebaseDriftM": 0,
+      "impacts": 0
+    },
+    {
+      "fixture": "Hope second bridge and east road",
+      "scenario": "westbound",
+      "canonicalStationM": 14131.987793700622,
+      "steps": 12794,
+      "simulatedSeconds": 106.61666666666666,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        161,
+        161
+      ],
+      "embankmentTicks": 0,
+      "deckTicks": 1939,
+      "shifted": true,
+      "rebaseDriftM": 0,
+      "impacts": 0
+    }
+  ],
+  "nextBridge": {
+    "baseline": {
+      "path": "artifacts/temp/recovery/next-bridge-20261211/next-baseline/manifest.json",
+      "sha256": "35e82e2617c1df2b52ccf73d5604bbdd8efcc5bc2dca5464f90d12c02aebea62"
+    },
+    "deck": {
+      "sourceId": "NRN_BC_14_0_ROADSEG:9f9eedb0d6c843b8acbebdb2015f63bd:258859:0",
+      "dataset": "nrn-bc",
+      "province": "bc",
+      "startVertex": 192,
+      "endVertex": 194,
+      "startChainage": 15445.716862324914,
+      "endChainage": 15550.995057930873,
+      "direction": "Unknown",
+      "reversed": true,
+      "structure": "Bridge",
+      "structureId": "fc3bea42968311d99c9f000ea65e52d8",
+      "roadClass": "Freeway",
+      "sourceLaneCount": 2.0,
+      "sourceAccuracyMetres": 10.0
+    },
+    "scope": "Estimated road geometry only. No verified collision or joins.",
+    "baselineCommand": "python tools/geodata/compile_calgary_road_window.py --calgary-build artifacts/temp/recovery/first-release-fast.EYW7E7qu/world-review --cache artifacts/temp/recovery/next-bridge-20261211/next-cache --window 15403.290455453722 15498.355960127894 15636.528192056609 --output artifacts/temp/recovery/next-bridge-20261211/next-baseline",
+    "nextAction": "The two LiDAR extraction attempts were interrupted before emitting any returns. Sample km 15.400–15.616 from existing LidarBC cloud 158336 and fit the km 15.403–15.612 window against the 1 m deck archive. The source plan places the transition to cloud 159903 at km 15.621.",
+    "sourcePlan": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-west-lidarbc-plan.json",
+      "sha256": "7b1d9053c73620e0749951d31f772b1ba58234811c6c5142aa0b516b53d02a95"
+    }
+  }
+}

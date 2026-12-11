@@ -109,6 +109,12 @@ export class PhysicsWorld {
     this.events = new RAPIER.EventQueue(true);
   }
 
+  /** The opening water plane is not at sea level in distant parts of the route frame. */
+  belowRecoveryFloor(vehicleY: number, openingWaterY: number, streamedChapter: boolean): boolean {
+    const floor = streamedChapter ? this.lowestStaticCollisionY : openingWaterY;
+    return floor === null || vehicleY < floor - 3;
+  }
+
   get lowestStaticCollisionY(): number | null {
     let lowest = Infinity;
     for (const y of this.surfaces.values()) lowest = Math.min(lowest, y);

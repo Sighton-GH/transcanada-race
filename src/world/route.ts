@@ -24,8 +24,14 @@ export interface RoutePackage {
   meshVertexJoinsFromM?: number;
   /** Actual source approach behind the start grid; never contributes race distance. */
   startApproach?: RouteCoordinate[];
+  productionReady?: boolean;
+  collisionReady?: boolean;
+  roadSurfaceVerified?: boolean;
+  /** Authored chapter scoring line. Collision authority comes from the verified stream. */
+  chapterFinish?: { kind: 'hope-water-avenue'; scoringChainageM: number };
 }
-export interface PackageDescriptor { id: string; url: string; sha256: string; bytes: number; startChainage: number; endChainage: number }
+export interface WorldAssetDescriptor { url: string; sha256: string; bytes: number }
+export interface PackageDescriptor extends WorldAssetDescriptor { id: string; startChainage: number; endChainage: number }
 export interface WorldManifest {
   schemaVersion: 1;
   id: string;
@@ -34,15 +40,23 @@ export interface WorldManifest {
   totalLength: number;
   coverage: string;
   route: PackageDescriptor;
-  terrain?: { url: string; sha256: string; bytes: number };
+  terrain?: WorldAssetDescriptor;
+  chapterIndex?: WorldAssetDescriptor;
   attribution: string[];
   knownLimitations: string[];
 }
 export interface RouteProjection { chainage: number; lateral: number; distance: number; sample: RouteSample }
 export const MAX_WORLD_PACKAGE_BYTES = 25 * 1024 * 1024;
+export const MAX_CHAPTER_INDEX_BYTES = 512 * 1024;
+export const HOPE_SCORING_CHAINAGE_M = 171274.7337128037;
+export const HOPE_COLLISION_CAP_M = HOPE_SCORING_CHAINAGE_M + 90;
+const HOPE_WATER_AVENUE_APPROACH = 'NRN_BC_14_0_ROADSEG:4de9c5fe968311d99c9f000ea65e52d8:11089:0';
+const HOPE_WATER_AVENUE_RUNOUT = 'NRN_BC_14_0_ROADSEG:ba12fc14968311d99c9f000ea65e52d8:2186:0';
+const HOPE_DOUGLAS_KNOT = { lat: 49.38084916925842, lon: -121.44609833030665 };
+const HORSESHOE_BAY_KNOT = { lat: 49.37332865898518, lon: -123.27204873213584 };
 function validSha256(value: string): boolean { return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value); }
 function validPackageBytes(bytes: number): boolean { return Number.isSafeInteger(bytes) && bytes > 0 && bytes <= MAX_WORLD_PACKAGE_BYTES; }
-function validPackageDescriptor(descriptor: {url: string; sha256: string; bytes: number}): boolean {
+function validPackageDescriptor(descriptor: WorldAssetDescriptor): boolean {
   return !!descriptor && typeof descriptor.url === 'string' && /^\/world\/[a-zA-Z0-9_./-]+$/.test(descriptor.url) && !descriptor.url.includes('..') && validSha256(descriptor.sha256) && validPackageBytes(descriptor.bytes);
 }
 export function validateWorldManifest(m: WorldManifest): void {
@@ -51,6 +65,15 @@ export function validateWorldManifest(m: WorldManifest): void {
   const route = m.route;
   if (!route || typeof route.id !== 'string' || !route.id || !validPackageDescriptor(route) || !Number.isFinite(route.startChainage) || !Number.isFinite(route.endChainage) || route.endChainage <= route.startChainage) throw new Error('Invalid world manifest route descriptor');
   if (m.terrain !== undefined && !validPackageDescriptor(m.terrain)) throw new Error('Invalid world manifest terrain descriptor');
+  const index = m.chapterIndex;
+  if (index === undefined && !m.fullRouteComplete && route.startChainage === 0 && m.totalLength === HOPE_COLLISION_CAP_M) {
+    throw new Error('Hope coverage requires a streaming index');
+  }
+  if (index !== undefined && (!validPackageDescriptor(index) || index.bytes > MAX_CHAPTER_INDEX_BYTES ||
+      index.url !== `/world/packages/hope-index-${index.sha256}.json` || !m.terrain || m.fullRouteComplete ||
+      route.startChainage !== 0 || route.endChainage !== HOPE_COLLISION_CAP_M || m.totalLength !== HOPE_COLLISION_CAP_M)) {
+    throw new Error('Invalid Hope chapter index descriptor');
+  }
 }
 export function validateRoute(data: RoutePackage): void {
   if (data.schemaVersion !== 1 || !Array.isArray(data.points) || data.points.length < 2) throw new Error('Unsupported or empty route');
@@ -73,6 +96,19 @@ export function validateRoute(data: RoutePackage): void {
       if (Math.abs(d - measured) / measured > 0.005) throw new Error('Route scale mismatch exceeds 0.5%');
     }
     previous = p;
+  }
+  if (data.chapterFinish !== undefined) {
+    const finish = data.chapterFinish;
+    const knotIndex = data.points.findIndex(point => point.chainage === HOPE_SCORING_CHAINAGE_M);
+    if (!finish || finish.kind !== 'hope-water-avenue' || finish.scoringChainageM !== HOPE_SCORING_CHAINAGE_M ||
+        data.fullRouteComplete || (offsetM ?? 0) !== 0 || data.points[0]!.chainage !== 0 ||
+        geodesicDistance(data.points[0]!, HORSESHOE_BAY_KNOT) > .02 ||
+        data.points.at(-1)!.chainage !== HOPE_COLLISION_CAP_M || knotIndex < 1 ||
+        geodesicDistance(data.points[knotIndex]!, HOPE_DOUGLAS_KNOT) > .02 ||
+        data.points[knotIndex - 1]!.sourceId !== HOPE_WATER_AVENUE_APPROACH ||
+        data.points.slice(knotIndex).some(point => point.sourceId !== HOPE_WATER_AVENUE_RUNOUT || point.structure !== 'road')) {
+      throw new Error('Invalid Hope chapter start, scoring line or paved runout');
+    }
   }
   const joinsFrom = data.meshVertexJoinsFromM;
   if (joinsFrom !== undefined && (!Number.isFinite(joinsFrom) ||
@@ -167,7 +203,7 @@ export class WorldRoute {
 export async function sha256(data: ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join('');
 }
-export async function fetchVerifiedJson<T>(descriptor: {url: string; sha256: string; bytes: number}, fetcher: typeof fetch = fetch): Promise<T> {
+export async function fetchVerifiedJson<T>(descriptor: WorldAssetDescriptor, fetcher: typeof fetch = fetch): Promise<T> {
   if (!validPackageDescriptor(descriptor)) throw new Error('Invalid world package descriptor');
   const { url, sha256: expectedHash, bytes } = descriptor;
   const response = await fetcher(url);
@@ -175,7 +211,7 @@ export async function fetchVerifiedJson<T>(descriptor: {url: string; sha256: str
   if (!response.body) throw new Error(`World package response body unavailable: ${url}`);
   const data = await readBoundedBytes(response.body, bytes);
   if (await sha256(data.buffer) !== expectedHash) throw new Error(`World package checksum mismatch: ${url}`);
-  try { return JSON.parse(new TextDecoder().decode(data)) as T; } catch { throw new Error('World package is not JSON'); }
+  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)) as T; } catch { throw new Error('World package is not JSON'); }
 }
 export async function loadWorldManifest(fetcher: typeof fetch = fetch): Promise<WorldManifest> {
   const r = await fetcher('/world/route-manifest.json', { cache: 'no-cache' });
@@ -189,6 +225,10 @@ export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: W
   validateWorldManifest(m);
   const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
   const route = new WorldRoute(data);
+  if (!!data.chapterFinish !== !!m.chapterIndex) throw new Error('Hope chapter requires both a finish and a streaming index');
+  if (data.chapterFinish && (data.productionReady !== true || data.collisionReady !== true || data.roadSurfaceVerified !== true)) {
+    throw new Error('Offline Hope alignment cannot supply playable coverage');
+  }
   if (route.id !== m.route.id) throw new Error('World route identity mismatch');
   if (Math.abs(route.length - m.totalLength) > 0.01 || route.fullRouteComplete !== m.fullRouteComplete) throw new Error('World manifest coverage mismatch');
   return route;

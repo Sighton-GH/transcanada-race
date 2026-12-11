@@ -1,6 +1,6 @@
 import { assertGeodetic, geodesicDistance, geodeticToEcef, LocalFrame } from './geodesy';
 import type { Geodetic } from './geodesy';
-import { sha256 } from './route';
+import { HOPE_COLLISION_CAP_M, HOPE_SCORING_CHAINAGE_M, sha256 } from './route';
 import { readBoundedBytes } from './bounded-bytes';
 
 export const NATIONAL_SAMPLE_FIELDS = ['longitude', 'latitude', 'canonicalChainageMetres', 'groundCGVD2013Metres', 'groundWGS84EllipsoidalMetres', 'roadSurfaceWGS84EllipsoidalMetres'] as const;
@@ -34,6 +34,12 @@ export interface NationalManifest {
   fullRouteComplete: boolean;
   productionReady: boolean;
   publicRuntimeManifest: boolean;
+  chapter?: {
+    kind: 'hope-water-avenue';
+    scoringChainageM: number;
+    routeSha256: string;
+    terrainSha256: string;
+  };
   canonicalLengthMetres: number;
   candidateContentSha256: string;
   maximumGeometrySpacingMetres: number;
@@ -186,6 +192,37 @@ function validatePilotMeshOrigin(value: unknown): void {
   if (!finite(origin.lat) || !finite(origin.lon) || !plausibleWorldHeight(origin.height)) throw new Error('Invalid national pilot mesh origin');
   assertGeodetic({ lat: origin.lat, lon: origin.lon, height: origin.height });
 }
+// Digest of the decompressed Ottawa-v2 alignment, before road height reconstruction.
+export const HOPE_SOURCE_SHA256 = '5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a';
+export const HANDOFF_RETENTION_METRES = 32;
+export const CHAPTER_SOURCE_BUDGET = 128 * 1024 ** 2;
+const MAX_COMPRESSED_BYTES = 8 * 1024 ** 2;
+const MAX_CONTENT_BYTES = 32 * 1024 ** 2;
+
+function validateHopeCoverage(m: NationalManifest): void {
+  const chapter = m.chapter;
+  if (m.kind !== 'verified-national-world-manifest' || m.pilotMeshSchema !== 2 ||
+      m.fullRouteComplete || !m.productionReady || !m.publicRuntimeManifest ||
+      chapter?.kind !== 'hope-water-avenue' || chapter.scoringChainageM !== HOPE_SCORING_CHAINAGE_M ||
+      !digest(chapter.routeSha256) || !digest(chapter.terrainSha256) ||
+      m.canonicalLengthMetres !== HOPE_COLLISION_CAP_M || m.candidateContentSha256 !== HOPE_SOURCE_SHA256 ||
+      m.tileCount < 3) throw new Error('Invalid Hope streaming index');
+  let end = 0, previousBytes = 0;
+  for (const tile of m.tiles) {
+    // At rest the retention window must never touch three tiles at once.
+    if (end > 0 && tile.endChainage < HOPE_COLLISION_CAP_M &&
+        tile.endChainage - end <= 2 * HANDOFF_RETENTION_METRES) throw new Error('Hope tile is too short for two-tile handoff');
+    const sourceBytes = tile.bytes + 4 * tile.contentBytes;
+    if (tile.startChainage !== end || !tile.collisionReady || !tile.productionReady ||
+        tile.path !== `world/packages/hope-tile-${tile.sha256}.bin` ||
+        tile.bytes > MAX_COMPRESSED_BYTES || tile.contentBytes > MAX_CONTENT_BYTES ||
+        previousBytes + sourceBytes > CHAPTER_SOURCE_BUDGET) throw new Error('Invalid Hope tile coverage, path or budget');
+    end = tile.endChainage;
+    previousBytes = sourceBytes;
+  }
+  if (end !== HOPE_COLLISION_CAP_M) throw new Error('Incomplete Hope runout coverage');
+}
+
 export function parseNationalManifest(value: unknown): Readonly<NationalManifest> {
   const m = record(value, 'national manifest');
   if (m.schemaVersion !== 1 || !textIn(m.kind, MANIFEST_KINDS) || !flag(m.fullRouteComplete) || !flag(m.productionReady) || !flag(m.publicRuntimeManifest) || !finite(m.canonicalLengthMetres) || m.canonicalLengthMetres <= 0 || !digest(m.candidateContentSha256) || !finite(m.maximumGeometrySpacingMetres) || m.maximumGeometrySpacingMetres <= 0 || m.maximumGeometrySpacingMetres > 500 || !Array.isArray(m.tiles) || !denseArray(m.tiles) || !positiveInteger(m.tileCount) || m.tileCount > 4096 || m.tileCount !== m.tiles.length || !positiveInteger(m.totalPackageBytes)) throw new Error('Invalid national manifest fields');
@@ -199,7 +236,9 @@ export function parseNationalManifest(value: unknown): Readonly<NationalManifest
     ids.add(id); paths.add(t.path); end = t.endChainage; bytes += t.bytes;
   }
   if (Math.abs(end - m.canonicalLengthMetres) > 1e-4 || bytes !== m.totalPackageBytes) throw new Error('National manifest coverage or byte total mismatch');
-  if (m.kind === DEVELOPMENT_MANIFEST_KIND) {
+  if (m.chapter !== undefined) {
+    validateHopeCoverage(value as NationalManifest);
+  } else if (m.kind === DEVELOPMENT_MANIFEST_KIND) {
     if (m.pilotMeshSchema !== 2) throw new Error('Invalid development national pilot mesh schema');
     if (m.fullRouteComplete || m.productionReady || m.publicRuntimeManifest || m.tiles.some(t => t.productionReady || t.collisionReady)) throw new Error('Development national pilot cannot assert production readiness');
   } else if (m.pilotMeshSchema !== undefined) throw new Error('National pilot mesh schema requires the development manifest kind');
@@ -210,15 +249,21 @@ export function parseNationalTile(value: unknown, descriptor: Readonly<NationalT
   const t = record(value, 'national tile');
   if (t.schemaVersion !== 1 || !textIn(t.kind, TILE_KINDS) || typeof t.id !== 'string' || t.id !== descriptor.id || !digest(t.candidateContentSha256) || t.candidateContentSha256 !== manifest.candidateContentSha256 || !finite(t.startChainage) || !finite(t.endChainage) || Math.abs(t.startChainage - descriptor.startChainage) > 1e-4 || Math.abs(t.endChainage - descriptor.endChainage) > 1e-4 || !flag(t.fullRouteComplete) || !flag(t.productionReady) || !flag(t.collisionReady) || !flag(t.roadSurfaceReady) || typeof t.coordinateReferenceSystem !== 'string' || !t.coordinateReferenceSystem.includes('EPSG:4979') || typeof t.heightDatum !== 'string' || !t.heightDatum || !finite(t.maximumGeometrySpacingMetres) || t.maximumGeometrySpacingMetres <= 0 || t.maximumGeometrySpacingMetres > manifest.maximumGeometrySpacingMetres + 1e-6) throw new Error('National tile identity, datum or coverage mismatch');
   if (!Array.isArray(t.sampleFields) || !denseArray(t.sampleFields) || t.sampleFields.length !== NATIONAL_SAMPLE_FIELDS.length || t.sampleFields.some((f, i) => f !== NATIONAL_SAMPLE_FIELDS[i]) || !Array.isArray(t.samples) || !denseArray(t.samples) || t.samples.length !== descriptor.sampleCount || !Array.isArray(t.sourceSections) || !denseArray(t.sourceSections) || t.sourceSections.length !== descriptor.sourceSectionCount || !Array.isArray(t.blockers) || !denseArray(t.blockers) || t.blockers.some(v => typeof v !== 'string')) throw new Error('Invalid national tile schema');
+  const hope = manifest.chapter !== undefined;
+  if (hope && (t.kind !== 'verified-national-world-tile' || !t.productionReady || !t.collisionReady ||
+      !t.roadSurfaceReady || t.blockers.length || t.startChainage !== descriptor.startChainage ||
+      t.endChainage !== descriptor.endChainage)) throw new Error('Hope tile is missing verified collision coverage');
+  const tolerance = hope ? 0 : 1e-4;
   let previous = -Infinity;
   for (let index = 0; index < t.samples.length; index++) {
     const sample: unknown = t.samples[index];
     if (!Array.isArray(sample) || sample.length !== 6 || !denseArray(sample)) throw new Error('Invalid national geographic sample');
     const [lon, lat, chainage, groundCGVD2013, ground, road] = sample;
     if (!finite(lon) || !finite(lat) || !finite(chainage) || !finite(groundCGVD2013) || !finite(ground) || !(road === null || finite(road))) throw new Error('Invalid national geographic sample');
+    if (hope && road === null) throw new Error('Hope road surface height is missing');
     if (!plausibleWorldHeight(groundCGVD2013) || !plausibleWorldHeight(ground) || !(road === null || plausibleWorldHeight(road))) throw new Error('Implausible national world height');
     assertGeodetic({ lat, lon, height: ground });
-    if (chainage <= previous || (index > 0 && chainage - previous > t.maximumGeometrySpacingMetres + .01) || (index === 0 && Math.abs(chainage - descriptor.startChainage) > 1e-4) || (index === t.samples.length - 1 && Math.abs(chainage - descriptor.endChainage) > 1e-4)) throw new Error('National sample spacing or chainage mismatch');
+    if (chainage <= previous || (index > 0 && chainage - previous > t.maximumGeometrySpacingMetres + .01) || (index === 0 && Math.abs(chainage - descriptor.startChainage) > tolerance) || (index === t.samples.length - 1 && Math.abs(chainage - descriptor.endChainage) > tolerance)) throw new Error('National sample spacing or chainage mismatch');
     if (index > 0) {
       const before = t.samples[index - 1] as number[];
       const horizontalDistance = geodesicDistance({ lat: before[1], lon: before[0] }, { lat, lon });
@@ -230,15 +275,15 @@ export function parseNationalTile(value: unknown, descriptor: Readonly<NationalT
   for (const input of t.sourceSections) {
     const section = record(input, 'national source section');
     const startChainage = section.startChainage, endChainage = section.endChainage;
-    if (typeof section.sourceId !== 'string' || !section.sourceId || !finite(startChainage) || !finite(endChainage) || endChainage <= startChainage || startChainage < descriptor.startChainage - 1e-4 || endChainage > descriptor.endChainage + 1e-4) throw new Error('Invalid national source provenance');
-    if (Math.abs(startChainage - coveredChainage) > 1e-4) throw new Error('National source provenance coverage gap, overlap or ordering mismatch');
+    if (typeof section.sourceId !== 'string' || !section.sourceId || !finite(startChainage) || !finite(endChainage) || endChainage <= startChainage || startChainage < descriptor.startChainage - tolerance || endChainage > descriptor.endChainage + tolerance) throw new Error('Invalid national source provenance');
+    if (Math.abs(startChainage - coveredChainage) > tolerance) throw new Error('National source provenance coverage gap, overlap or ordering mismatch');
     coveredChainage = endChainage;
   }
-  if (Math.abs(coveredChainage - descriptor.endChainage) > 1e-4) throw new Error('National source provenance coverage gap, overlap or ordering mismatch');
+  if (Math.abs(coveredChainage - descriptor.endChainage) > tolerance) throw new Error('National source provenance coverage gap, overlap or ordering mismatch');
   if ((manifest.kind === DEVELOPMENT_MANIFEST_KIND) !== (t.kind === DEVELOPMENT_TILE_KIND)) throw new Error('Development national pilot manifest/tile kind mismatch');
-  if (t.kind === DEVELOPMENT_TILE_KIND) {
+  if (t.kind === DEVELOPMENT_TILE_KIND || hope) {
     if (t.pilotMeshSchema !== 2 || manifest.pilotMeshSchema !== 2) throw new Error('Invalid development national pilot mesh schema');
-    if (t.fullRouteComplete || t.productionReady || t.collisionReady || t.roadSurfaceReady || descriptor.productionReady || descriptor.collisionReady) throw new Error('Development national pilot cannot assert production readiness');
+    if (!hope && (t.fullRouteComplete || t.productionReady || t.collisionReady || t.roadSurfaceReady || descriptor.productionReady || descriptor.collisionReady)) throw new Error('Development national pilot cannot assert production readiness');
     validatePilotMeshOrigin(t.pilotMeshOrigin);
     const surfaces = validatePilotSurfaces(t.pilotSurfaces);
     validatePilotMeshEdges(t.pilotRoadEdges, surfaces.get('road')!, 'road');
@@ -277,7 +322,7 @@ export function assertNationalSeam(left: Readonly<NationalTileData>, right: Read
     const p = geodeticToEcef(nationalSampleGeodetic(a, surface)), q = geodeticToEcef(nationalSampleGeodetic(b, surface));
     if (Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > .02) throw new Error(`National ${surface} seam mismatch`);
   }
-  if (left.kind === DEVELOPMENT_TILE_KIND || right.kind === DEVELOPMENT_TILE_KIND) {
+  if (left.pilotMeshSchema === 2 || right.pilotMeshSchema === 2 || left.kind === DEVELOPMENT_TILE_KIND || right.kind === DEVELOPMENT_TILE_KIND) {
     if (left.kind !== right.kind) throw new Error('National development pilot seam kind mismatch');
     if (!left.pilotMeshOrigin || !right.pilotMeshOrigin) throw new Error('National development pilot seam has no mesh frame');
     const lFrame = new LocalFrame(left.pilotMeshOrigin), rFrame = new LocalFrame(right.pilotMeshOrigin);
@@ -304,8 +349,8 @@ export interface NationalReadOptions {
   maximumContentBytes?: number;
 }
 export async function readNationalPackage(descriptor: Readonly<NationalTileDescriptor>, manifest: Readonly<NationalManifest>, url: string, options: NationalReadOptions = {}): Promise<Readonly<NationalTileData>> {
-  const maximumCompressedBytes = byteCeiling(options.maximumCompressedBytes, 8 * 1024 * 1024, 'maximumCompressedBytes');
-  const maximumContentBytes = byteCeiling(options.maximumContentBytes, 32 * 1024 * 1024, 'maximumContentBytes');
+  const maximumCompressedBytes = byteCeiling(options.maximumCompressedBytes, MAX_COMPRESSED_BYTES, 'maximumCompressedBytes');
+  const maximumContentBytes = byteCeiling(options.maximumContentBytes, MAX_CONTENT_BYTES, 'maximumContentBytes');
   if (descriptor.bytes > maximumCompressedBytes || descriptor.contentBytes > maximumContentBytes) throw new Error('National package exceeds loader safety ceiling');
   const parsedUrl = new URL(url, 'https://national.invalid');
   if (!['http:', 'https:'].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password) throw new Error('Invalid national package URL');

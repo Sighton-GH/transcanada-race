@@ -1,8 +1,8 @@
 import { NationalStreamingCoordinator } from '../world/national-streaming';
 import type { NationalDemand, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
-import { parseNationalManifest } from '../world/national-data';
+import { CHAPTER_SOURCE_BUDGET, HANDOFF_RETENTION_METRES, parseNationalManifest, type NationalManifest } from '../world/national-data';
 import type { NationalTileData, NationalTileDescriptor, PilotSurfaceKind } from '../world/national-data';
-import { LocalFrame } from '../world/geodesy';
+import { LocalFrame, geodesicDistance } from '../world/geodesy';
 import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
@@ -38,7 +38,6 @@ const PILOT_MANIFEST_URL = '/world/stream-pilot/manifest.json';
 const MAXIMUM_PILOT_MANIFEST_BYTES = 64 * 1024;
 const PILOT_TILE_PATH = /^world\/stream-pilot\/tile-[a-f0-9]{64}\.bin$/;
 const SURFACE_KINDS: readonly PilotSurfaceKind[] = ['road', 'terrain', 'shoulder'];
-const HANDOFF_RETENTION_METRES = 32;
 const MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES = 100_000;
 // Every integer in this range is representable in the runtime's Float32 transforms.
 const MAXIMUM_SURFACE_ANCHOR_METRES = 2 ** 24;
@@ -121,6 +120,29 @@ function surfaceAccounting(positionsLength: number, indicesLength: number, uvLen
   if (!Number.isSafeInteger(totalBytes)) throw new Error('Streaming pilot surface accounting overflow');
   return { sharedMeshBytes, collisionBytes, renderConversionBytes, renderResidentBytes, renderIntermediateBytes, objectOverheadBytes: ACCOUNTING_OBJECT_BYTES_PER_SURFACE, totalBytes };
 }
+function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): void {
+  for (const [lon, lat, station, , , height] of tile.samples) {
+    const expected = route.sample(station);
+    if (height === null || Math.abs(expected.height - height) > .02 ||
+        geodesicDistance(expected, {lon, lat}) > .02) throw new Error('Hope tile departs from the loaded route');
+  }
+  // Lower bound for the first route knot, then one pass over this tile only.
+  let first = 0, last = route.points.length;
+  while (first < last) {
+    const mid = (first + last) >>> 1;
+    if (route.points[mid]!.chainage < tile.startChainage) first = mid + 1;
+    else last = mid;
+  }
+  for (const section of tile.sourceSections) {
+    while (first < route.points.length && route.points[first]!.chainage < section.endChainage) {
+      if (route.points[first++]!.sourceId !== section.sourceId) throw new Error('Hope tile skips a route source transition');
+    }
+    if (route.sample(section.startChainage).sourceId !== section.sourceId) {
+      throw new Error('Hope tile source does not match the loaded route');
+    }
+  }
+}
+
 function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute): PilotSurfaceLease[] {
   const { pilotSurfaces: payloads, pilotMeshOrigin: origin } = tile;
   if (!payloads || !origin) throw new Error('Streaming pilot tile does not contain framed surfaces');
@@ -151,7 +173,7 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   });
 }
 
-/** Development-only collision/render installer. */
+/** Shared tiled collision/render installer. Development data requires explicit opt-in. */
 export class WorldStreamingPilot {
   private disposed = false;
   private constructor(
@@ -165,7 +187,7 @@ export class WorldStreamingPilot {
     private readonly counts: { peakInstalledTiles: number },
   ) {}
 
-  static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed'): Promise<WorldStreamingPilot> {
+  static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>): Promise<WorldStreamingPilot> {
     assertActive(signal);
     let coordinator: NationalStreamingCoordinator | null = null;
     const abortStartup = () => {
@@ -174,10 +196,19 @@ export class WorldStreamingPilot {
     };
     signal.addEventListener('abort', abortStartup, { once: true });
     try {
-      const manifestValue = await fetchPilotManifest(signal);
-      validatePilotManifest(manifestValue, route, routeHash, terrainHash, coverageMode);
-      const manifest = parseNationalManifest(manifestValue);
-      if (manifest.kind !== 'development-national-world-manifest') throw new Error('Streaming pilot manifest kind changed during validation');
+      let manifest: Readonly<NationalManifest>;
+      if (chapterIndex) {
+        manifest = parseNationalManifest(chapterIndex);
+        if (coverageMode !== 'handoff' || !route.data.chapterFinish || !manifest.chapter ||
+            manifest.chapter.routeSha256 !== routeHash || manifest.chapter.terrainSha256 !== terrainHash ||
+            manifest.canonicalLengthMetres !== route.length) throw new Error('Hope installation requires matching streamed coverage');
+      } else {
+        if (route.data.chapterFinish) throw new Error('Hope cannot use development collision');
+        const manifestValue = await fetchPilotManifest(signal);
+        validatePilotManifest(manifestValue, route, routeHash, terrainHash, coverageMode);
+        manifest = parseNationalManifest(manifestValue);
+        if (manifest.kind !== 'development-national-world-manifest') throw new Error('Streaming pilot manifest kind changed during validation');
+      }
       startupMark?.('pilot-manifest-ready');
       const descriptors = new Map(manifest.tiles.map(tile => [tile.id, tile]));
       const committedSurfaces: PilotSurfaceLease[] = [];
@@ -192,6 +223,7 @@ export class WorldStreamingPilot {
           const descriptor = descriptors.get(tile.id);
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
           startupMark?.(`tile:${tile.id}:mesh:begin`);
+          if (chapterIndex) checkChapterTile(tile, route);
           const leases = prepareSurfaces(tile, context.frame, route);
           startupMark?.(`tile:${tile.id}:mesh:end`);
           assertActive(signal);
@@ -263,15 +295,15 @@ export class WorldStreamingPilot {
       assertActive(signal);
       renderer.useStreamedSurfaces();
       assertActive(signal);
-      const options: NationalStreamingOptions & { allowDevelopmentPilot: true } = {
+      const options: NationalStreamingOptions = {
         origin: route.frame.origin,
         resolveUrl: tile => '/' + tile.path,
         fetcher: (url, init) => fetch(url, { ...init, redirect: 'error', mode: 'same-origin' }),
         installer,
-        allowDevelopmentPilot: true,
+        allowDevelopmentPilot: !chapterIndex,
         maximumResidentTiles: 2,
         retentionMetres: coverageMode === 'handoff' ? HANDOFF_RETENTION_METRES : route.length,
-        sourceBudgetBytes: 128 * 1024 ** 2,
+        sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
         installedBudgetBytes: 96 * 1024 ** 2,
         // Preserve room for a second installed tile while staging its resources.
         maximumInstalledBytesPerTile: 48 * 1024 ** 2,

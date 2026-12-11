@@ -10,6 +10,7 @@ import { parseNationalManifest } from '../src/world/national-data';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 
 const hopePilots = process.env.TCR_HOPE_PARALLEL_PILOTS;
+const secondHopeDeck = [14203.482976709312, 14396.212271120383] as const;
 const fixtures = [
   {label: 'Cypress', directory: process.env.TCR_CALGARY_HANDOFF_FIXTURE, folder: 'fixture-bridge-handoff',
     dataset: 'cypress-lidar-bridge-handoff-fixture-v1', offset: 10248, end: 10960, firstSeam: 10320, secondSeam: 10800.087028379352},
@@ -47,6 +48,13 @@ const fixtures = [
     dataset: 'horseshoe-hope-development-fc7836e7945cc771', offset: 0, end: 14161.05656983812,
     firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11506, 12502, 12824.261580032246,
       12977.118273909557, 13461.538461538461], fullOpening: true, embankmentStart: 11570},
+  {label: 'Hope opening through the second bridge', directory: process.env.TCR_HOPE_SECOND_BRIDGE_EXTENSION, folder: 'fixture-hope-opening',
+    dataset: 'horseshoe-hope-development-a1821f7e85a52d43', offset: 0, end: 15403.290455453722, deck: secondHopeDeck,
+    firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11506, 12502, 12824.261580032246,
+      12977.118273909557, 13461.538461538461, 14120, 14438.638677991576], fullOpening: true, embankmentStart: 11570},
+  {label: 'Hope second bridge and east road', directory: process.env.TCR_HOPE_SECOND_BRIDGE_JOIN, folder: 'fixture-hope-opening',
+    dataset: 'hope-corridor-development-f43dbf8d41e39e59', offset: 14120, end: 15403.290455453722, deck: secondHopeDeck,
+    firstSeam: 14267.719047196253, secondSeam: 14438.638677991576, bidirectional: true},
   {label: 'Hope bridge and exposed road', directory: process.env.TCR_HOPE_BRIDGE_ROAD_JOIN, folder: 'fixture-hope-opening',
     dataset: 'hope-corridor-development-a463a80a8de5f47a', offset: 12824.261580032246, end: 14161.05656983812,
     firstSeam: 12977.118273909557, secondSeam: 13461.538461538461, bidirectional: true},
@@ -148,6 +156,7 @@ for (const fixture of fixtures) {
     let station = from, steps = 0, shifted = false, blocked = false;
     let minimumWheels = 4, maximumResidentTiles = 0;
     let embankmentTicks = 0;
+    let deckTicks = 0;
     const seamTicks = seamStations.map(() => 0);
     let rebaseDriftM = 0;
     const maxSteps = 120 * (fixture.label === 'Cypress' ? 120 : 60 + Math.ceil(route.length / 9));
@@ -215,6 +224,10 @@ for (const fixture of fixtures) {
         seamTicks[index]!++;
         minimumWheels = Math.min(minimumWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
       }
+      if ('deck' in fixture && station + fixture.offset >= fixture.deck[0] && station + fixture.offset <= fixture.deck[1]) {
+        deckTicks++;
+        minimumWheels = Math.min(minimumWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
+      }
       if (embankmentStart !== null && station >= embankmentStart) {
         embankmentTicks++;
         minimumWheels = Math.min(minimumWheels, Object.values(vehicle.wheels).filter(wheel => wheel.grounded).length);
@@ -223,7 +236,7 @@ for (const fixture of fixtures) {
     }
     console.info(JSON.stringify({fixture: fixture.label, scenario, missingThird, rivalHeld, blocked, transitions, station,
       canonicalStationM: station + fixture.offset, steps, simulatedSeconds: steps * VEHICLE_FIXED_DT, minimumWheels,
-      maximumResidentTiles, seamTicks, embankmentTicks, shifted, rebaseDriftM, impacts: physics.impactCount}));
+      maximumResidentTiles, seamTicks, embankmentTicks, deckTicks, shifted, rebaseDriftM, impacts: physics.impactCount}));
     const orderedTiles = direction > 0 ? tiles : [...tiles].reverse();
     expect(fetched).toEqual(direction > 0 ? orderedTiles.map(tile => tile.path) : [west.path, ...orderedTiles.map(tile => tile.path)]);
     expect(shifted).toBe(true);
@@ -233,6 +246,7 @@ for (const fixture of fixtures) {
     if (missingThird) expect(seamTicks[1]).toBe(0);
     else expect(seamTicks.slice(1).every(n => n > 0)).toBe(true);
     expect(minimumWheels).toBe(4);
+    if ('deck' in fixture) expect(deckTicks).toBeGreaterThan(1000);
     if (embankmentStart !== null) expect(embankmentTicks).toBeGreaterThan(200);
     if ('extraSeams' in fixture || 'fullOpening' in fixture || 'bidirectional' in fixture) expect(physics.impactCount).toBe(0);
     expect(transitions.map(t => t.ids)).toEqual(parkedRival ? [[west.id], [west.id, middle.id], [middle.id, east.id], [east.id]] :
