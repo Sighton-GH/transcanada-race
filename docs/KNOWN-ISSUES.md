@@ -18,6 +18,32 @@ The corrected lane paint is visible in the driving capture. The cut end of the
 road in the menu, coarse terrain and repetitive tree silhouettes still limit the
 visual result. This development retest is not a release-candidate closure.
 
+## Hope preview at 9856240
+
+- TCR-001 and TCR-003 remain open. The development road ends at km
+  15.403. Nine interpolated deck knots block the next independent fit.
+  No verified production collision stream, continuous checkpoint drive
+  or Hope scoring result exists. The route index tests use synthetic
+  descriptors. They cannot certify geographic coverage or physical contact.
+- TCR-016 and TCR-024 remain open. On GTX 745 Chromium, the first seeded
+  end-of-opening run paused on a 287 ms presentation gap. The unchanged
+  retry passed. Earlier software runs at the isolated finish paused and
+  an earlier hardware run timed out. The 250 ms guard remains enabled.
+  At 1440 × 900 on the default build, Chromium SwiftShader paused in
+  free drive at 252.9 ms and on the race grid at 250.8 ms. The GTX 745
+  passed the grid. Its free drive paused at a 300 ms frame interval
+  while the software run was still active. A solo hardware drive then
+  passed on the same build. Hosted Chromium paused at 12.68 m in free
+  drive and timed out waiting for the race position display on the grid.
+  Profile the first frames
+  after warmup before revisiting the launch timing.
+- The [pause warning](../evidence/recovery-20261207/hope-9856240-pause.png)
+  now leaves the reason visible at 800 × 500. The
+  [finish capture](../evidence/recovery-20261207/hope-9856240-hope-stop.jpg)
+  shows the corrected Hope label alongside sparse trees, flat ground,
+  missing town detail and instruments overlapping the vehicle. These
+  remain visual blockers. See [build and test records](../evidence/recovery-20261207/hope-preview-9856240.json).
+
 ## Before the hardware repair
 
 TCR-021 is newly open in [the issue register](issues.json) with [before evidence](../evidence/recovery-20261207/before.json). Exact `origin/main` `60276d9e94c20171887eed03acaee4bd05c6d84e` passed 506 implementation tests and three Chromium SwiftShader cases in [GitHub CI run 47970559291](https://github.com/Sighton-GH/transcanada-race/actions/runs/47970559291), but that software-rendered main result does not close the separate physical-device failure. On clean `8451d116b494670380fac331b9bc42816340a442`, build `56c904d446f119caa49c874b7aaaca36bc188cef65886f60336408679d1419f5`, all three standard cases timed out before readiness on headed, sandboxed GTX 745 Chromium 143. A separate instrumented reproduction measured 159 draw calls and then observed a 10 s unsignaled warmup fence. One separate instrumented run reached the menu, where visual review found a visibly false interior white divider at the two-lane 9.2 m spawn. No final cause is certified.

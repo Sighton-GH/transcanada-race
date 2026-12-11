@@ -1,5 +1,29 @@
 # Development ownership
 
+## Resume east of km 15.403
+
+Start at [the second bridge evidence](../evidence/recovery-20261207/hope-next-bridge.json)
+and [9856240 driving and LiDAR results](../evidence/recovery-20261207/hope-preview-9856240.json).
+Run the continuous opening check with
+`TCR_HOPE_SECOND_BRIDGE_EXTENSION=assets/geodata/hope-opening npx vitest run tests/cypress-tile-handoff.test.ts --silent=false`.
+The older km 14.161 handoff below is superseded.
+
+For G02/G03/G06/G19/G22, the next mapped deck spans km 15.446–15.551.
+Use the 227,503 returns already extracted to
+`artifacts/temp/recovery/hope-local-9856240/returns`. All nine baseline
+deck knots are interpolated from the approaches. The existing compiler
+correctly rejects them as independent evidence. Three 4 m centre bins
+disagree with the 1 m surface raster by more than 0.5 m. At all 29
+archived stations at least one adjacent lateral pair is within 0.368 m
+of the LiDAR median. The closest pair varies, so that observation is
+diagnostic only. Establish independent deck support across the entire
+width and re-anchor the east approach before fitting the next join.
+The correction exceeds 3 m from the km 15.566 bin. Check the transition
+from cloud 158336 to 159903 at km 15.621 and retain the original bounds.
+Then retest both directions, seam contact and the full opening.
+The preceding lateral-pair prototype still needs a reproducible compiler
+and structural acceptance. Do not promote the archived development tiles.
+
 ## First-release reconstruction priority
 
 The owner selected Hope, BC as the first public endpoint. For

@@ -1,0 +1,595 @@
+{
+  "schemaVersion": 1,
+  "kind": "hope-preview-development-retest",
+  "productionReady": false,
+  "requirements": [
+    "G01",
+    "G02",
+    "G03",
+    "G06",
+    "G12",
+    "G16",
+    "G17",
+    "G18",
+    "G19",
+    "G22",
+    "G24"
+  ],
+  "environment": "Linux Mint 22.3, Node 24.22.3, Vitest 5.1.2, Rapier 0.21.0. GPU fixtures use WebGL2 Minimum at 800 x 500, 30 fps target. Shared development workstation.",
+  "lockfile": {
+    "path": "package-lock.json",
+    "sha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211"
+  },
+  "defaultBuild": {
+    "sourceSha": "9856240bddd02b53c8d5e01f624c3c7fd239ced4",
+    "dirty": false,
+    "buildHash": "7f4d2beb3a5a2a01aa707542d0493e2c3bdf5107e386d65eac2b5b8d13b8fd16"
+  },
+  "openingBuild": {
+    "sourceSha": "9856240bddd02b53c8d5e01f624c3c7fd239ced4",
+    "dirty": false,
+    "buildHash": "ea6f04c89108f93e81d3cea248f101c7f7ae948e44c930f94c2df95b22fe2120"
+  },
+  "finishBuild": {
+    "sourceSha": "9856240bddd02b53c8d5e01f624c3c7fd239ced4",
+    "dirty": false,
+    "buildHash": "629227ef187f87f497280eb6a5e41d321b0828507c35a552cdf8c645965ab94f"
+  },
+  "checks": [
+    {
+      "command": "npm run verify",
+      "result": "PASS. TypeScript, ESLint, 704 tests passed and 53 skipped, production build, budget and register integrity. Vite reports chunks over 700 kB.",
+      "proof": {
+        "path": "artifacts/temp/recovery/hope-local-9856240/verify.log",
+        "sha256": "3aad39c841a386d938eb5cc95e6822cac613db4e4d65fbe8fb1acefbab7b09f2"
+      }
+    },
+    {
+      "command": "artifacts/temp/recovery/geo-env/bin/python -m unittest discover -s tools/geodata -p 'test_*.py'",
+      "result": "211 passed, before code commit. Geographic code and inputs unchanged since the test.",
+      "proof": {
+        "path": "/tmp/tcr-hope-geo.log",
+        "sha256": "baa81fa5439c0349ea30506149a487a9b9f80e696994a56b0d3b24559da34c8f"
+      }
+    },
+    {
+      "command": "npm run release:check",
+      "result": "FAIL. No release candidate. 76 open requirements and 448 open criteria.",
+      "proof": {
+        "path": "artifacts/temp/recovery/hope-local-9856240/release.log",
+        "sha256": "bea1c7378e22754a09f32aa795d9238fbf274ebefde5c7ed4d033f53d0065eeb"
+      }
+    },
+    {
+      "command": "npm run preview:hope -- --build-only",
+      "result": "Local preview build. npm run preview:hope repeated the same build hash and served the pinned manifests on port 4178.",
+      "proof": {
+        "path": "artifacts/temp/recovery/hope-local-9856240/preview-native.log",
+        "sha256": "5d9dde147d3b711b4988affff9a8358b1f7106ed19f50fcf77c47daf21767fb8"
+      }
+    },
+    {
+      "command": "TCR_HOPE_SECOND_BRIDGE_EXTENSION=assets/geodata/hope-opening TCR_HOPE_SECOND_BRIDGE_JOIN=artifacts/temp/recovery/next-bridge-20261211/east2 node_modules/.bin/vitest run tests/cypress-tile-handoff.test.ts --silent=false",
+      "result": "3 passed, 22 unrelated cases skipped. Starts at 12 m. Ground contact sampled in seam, embankment and deck windows.",
+      "proof": {
+        "path": "artifacts/temp/recovery/hope-local-9856240/rapier.log",
+        "sha256": "fb7cdebbb84279fe7655bdac58f7ee8c614f12598d76e366b3b722bd0aebac98"
+      },
+      "drives": [
+        {
+          "fixture": "Hope opening through the second bridge",
+          "scenario": "complete",
+          "missingThird": false,
+          "rivalHeld": false,
+          "blocked": false,
+          "station": 15401.326108535188,
+          "canonicalStationM": 15401.326108535188,
+          "steps": 155883,
+          "simulatedSeconds": 1299.025,
+          "minimumWheels": 4,
+          "maximumResidentTiles": 2,
+          "seamTicks": [
+            163,
+            163,
+            163,
+            160,
+            157,
+            156,
+            158,
+            160,
+            164,
+            157
+          ],
+          "embankmentTicks": 38663,
+          "deckTicks": 1898,
+          "shifted": true,
+          "rebaseDriftM": 0,
+          "impacts": 0
+        },
+        {
+          "fixture": "Hope second bridge and east road",
+          "scenario": "complete",
+          "missingThird": false,
+          "rivalHeld": false,
+          "blocked": false,
+          "station": 1271.3513775963895,
+          "canonicalStationM": 15391.35137759639,
+          "steps": 12827,
+          "simulatedSeconds": 106.89166666666667,
+          "minimumWheels": 4,
+          "maximumResidentTiles": 2,
+          "seamTicks": [
+            161,
+            161
+          ],
+          "embankmentTicks": 0,
+          "deckTicks": 1939,
+          "shifted": true,
+          "rebaseDriftM": 0,
+          "impacts": 0
+        },
+        {
+          "fixture": "Hope second bridge and east road",
+          "scenario": "westbound",
+          "missingThird": false,
+          "rivalHeld": false,
+          "blocked": false,
+          "station": 11.987793700622039,
+          "canonicalStationM": 14131.987793700622,
+          "steps": 12794,
+          "simulatedSeconds": 106.61666666666666,
+          "minimumWheels": 4,
+          "maximumResidentTiles": 2,
+          "seamTicks": [
+            161,
+            161
+          ],
+          "embankmentTicks": 0,
+          "deckTicks": 1939,
+          "shifted": true,
+          "rebaseDriftM": 0,
+          "impacts": 0
+        }
+      ]
+    }
+  ],
+  "firstOpeningAttempt": {
+    "result": "FAIL. 287 ms timer-presentation-age safety pause before limiter input. The unchanged repeat passed.",
+    "proof": {
+      "path": "artifacts/temp/recovery/hope-local-9856240/opening-browser.log",
+      "sha256": "dded7136a71d31a455200992113d769c012b44e0f7729c7a9511c50b4ed58614"
+    }
+  },
+  "opening": {
+    "command": "TCR_CHROMIUM_GPU=1 DISPLAY=:0 TCR_PREVIEW_PORT=4477 TCR_BROWSER_DIST=artifacts/temp/hope-preview-gZmHdE TCR_CYPRESS_FIXTURE=hope-second-bridge npx playwright test tests/browser/hope-embankment.spec.ts --project=chromium",
+    "localReport": {
+      "path": "artifacts/temp/recovery/hope-local-9856240/opening-repeat.json",
+      "sha256": "c1e2add440cd836388764b0e1884a25c4366813b56975f9c3d9d4a0fb79f684a"
+    },
+    "stats": {
+      "startTime": "2026-12-11T23:45:41.511Z",
+      "duration": 26630.983,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "test": "G03/G06/G16/G22 Hope embankment reaches the development coverage stop",
+        "status": "passed",
+        "environment": {
+          "chromium": "143.0.7499.4",
+          "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+          "viewport": {
+            "width": 800,
+            "height": 500
+          }
+        },
+        "startM": 15376,
+        "canonicalOffsetM": 0,
+        "finalProgressM": 15395.30587316152,
+        "samples": 65,
+        "stalls": 0,
+        "impacts": 0,
+        "groundedWheels": 4,
+        "peakInstalledTiles": 1
+      }
+    ]
+  },
+  "finish": {
+    "command": "Use a copy of the opening preview, overlay finish-runout-pilot/fixture-calgary-exposed/world as in hope-finish-browser.json, regenerate the build manifest. Run the same browser command against that directory with TCR_CYPRESS_FIXTURE=hope-finish and tests/browser/hope-finish.spec.ts.",
+    "localReport": {
+      "path": "artifacts/temp/recovery/hope-local-9856240/finish-repeat.json",
+      "sha256": "550bc2547be30bcbc3f0a046a01124367c99358f5ca829c195e5303200d197eb"
+    },
+    "stats": {
+      "startTime": "2026-12-11T23:46:13.926Z",
+      "duration": 35183.216,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "test": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+        "status": "passed",
+        "environment": {
+          "chromium": "143.0.7499.4",
+          "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+          "viewport": {
+            "width": 800,
+            "height": 500
+          }
+        },
+        "startM": 677.6705306972144,
+        "canonicalOffsetM": 170553.06318210647,
+        "finalProgressM": 781.4419944314639,
+        "samples": 186,
+        "stalls": 0,
+        "impacts": 0,
+        "groundedWheels": 4,
+        "peakInstalledTiles": 2,
+        "localScoringLineM": 721.6705306972144
+      }
+    ]
+  },
+  "review": {
+    "pause": {
+      "path": "evidence/recovery-20261207/hope-9856240-pause.png",
+      "sha256": "63813058c04bbcb77820af76e24a1b716f43ea26aa575aa5b55589ff46f75363"
+    },
+    "coverage": {
+      "path": "evidence/recovery-20261207/hope-9856240-opening-stop.jpg",
+      "sha256": "e5aec909ebe32c1f8c1f1cc4ce1f489572b58d6694092a6fcd34720e43b3dfd9"
+    },
+    "finish": {
+      "path": "evidence/recovery-20261207/hope-9856240-hope-stop.jpg",
+      "sha256": "13383b0a45177bf4ff602d9a8c7fa060dacaca9bb9295f42c6fbc4eb16893f84"
+    },
+    "observations": "Separate warning and pause reason visible. Opening safety stop disables resume. Isolated finish displays Hope and Water Avenue, with flat scenery, sparse trees and HUD overlap on the car. No continuous browser drive, scoring, final art or performance certification.",
+    "menu": "Default WebGL 2 menu at 1440 x 900 shows a readable title and controls. Bare hillside and repeated tree silhouettes remain unfinished.",
+    "defaultMenu": {
+      "path": "artifacts/temp/recovery/hope-local-9856240/default-browser/game-production-bootstrap--371c5-rols-and-source-attribution-chromium/01-menu.jpg",
+      "sha256": "ec1790a8763a5c6f7000b00d49b17f00544016117a5a3353013dad3639be3f1d"
+    }
+  },
+  "nextDeck": {
+    "startM": 15445.716862324914,
+    "endM": 15550.995057930873,
+    "source": {
+      "schemaVersion": 1,
+      "kind": "offline-lidar-road-window",
+      "candidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+      "horizontalCRS": "EPSG:3157",
+      "heightDatum": "CGVD2013 orthometric metres",
+      "intervalMetres": [
+        15400.0,
+        15616.0
+      ],
+      "endExclusive": true,
+      "halfWidthMetres": 18.0,
+      "fields": [
+        "chainageM",
+        "signedOffsetM",
+        "orthometricM",
+        "class",
+        "return",
+        "returnCount",
+        "pointSourceId"
+      ],
+      "sources": [
+        {
+          "sourceId": "lidarbc-point-cloud:158336",
+          "cloudSha256": "1bebe55d704134f1bbf48e1d03c1442cc6ec64c6d5fa575267ed86ec3ba36b69",
+          "nativePointsRead": 108278765,
+          "retainedReturns": 227503,
+          "path": "158336.npy",
+          "sha256": "70f97709317e6f0ca5c6b5bab780f37d8c33c4e5b18a47eee5f9247cbce3166e"
+        }
+      ],
+      "roadSurfaceVerified": false,
+      "productionReady": false
+    },
+    "manifest": {
+      "path": "artifacts/temp/recovery/hope-local-9856240/returns/manifest.json",
+      "sha256": "8de7109b9cd3304a5fccb1617a535daf26c09e6f1df583e491ca046e520e5f0c"
+    },
+    "structure": "structure-15f48f890f4b70fdbe86",
+    "archiveSha256": "95f2048f0715050a8129d923642209d6eb4f3387fe8ce2a0833ce770e30a360a",
+    "commands": "set -e; export OPENBLAS_NUM_THREADS=1 RAYON_NUM_THREADS=2; out=artifacts/temp/recovery/hope-local-9856240; py=artifacts/temp/recovery/geo-env/bin/python; cloud=artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/158336.laz; nice -n 15 \"$py\" tools/geodata/sample_lidar_road_window.py --interval 15400 15616 --half-width 18 --cloud 158336 1bebe55d704134f1bbf48e1d03c1442cc6ec64c6d5fa575267ed86ec3ba36b69 \"$cloud\" --output \"$out/returns\" > \"$out/lidar.log\" 2>&1; nice -n 15 \"$py\" tools/geodata/compile_calgary_road_window.py --calgary-build artifacts/temp/recovery/first-release-fast.EYW7E7qu/world-review --cache artifacts/temp/recovery/next-bridge-20261211/next-cache --window 15403.290455453722 15498.355960127894 15612 --lidar-bridge-window \"$out/returns\" \"$(sha256sum \"$out/returns/manifest.json\"|cut -d' ' -f1)\" --hrdem-bridge-deck --output \"$out/deck\" > \"$out/deck.log\" 2>&1; tail -6 \"$out/deck.log\"",
+    "result": "FAIL. All nine deck baseline knots are marked approach-interpolation-estimate. No independent baseline deck. No mesh emitted.",
+    "compiler": {
+      "path": "artifacts/temp/recovery/hope-local-9856240/deck.log",
+      "sha256": "35700a388081af78962a7e86d0b27d9543b28e97411145c644ddd2ba98742032"
+    },
+    "comparison": "Additional diagnostic only. Single returns in a 1.25 m centre band, 4 m bins from 15400, class 1 on the deck. Compare the median to linear interpolation of the archived centre DSM. Three bins exceed 0.5 m. Inspect all five offsets at 29 archived stations. Class 1 and 2 medians on the east approach exceed the baseline by more than 3 m in bins from 15566. No limits changed.",
+    "exceptions": [
+      {
+        "stationM": 15470,
+        "count": 85,
+        "medianM": 53.74,
+        "referenceM": 54.396197141531076
+      },
+      {
+        "stationM": 15482,
+        "count": 74,
+        "medianM": 53.65,
+        "referenceM": 54.774752568870234
+      },
+      {
+        "stationM": 15486,
+        "count": 96,
+        "medianM": 53.63,
+        "referenceM": 54.7352909414443
+      }
+    ],
+    "lateralDiagnostic": {
+      "method": "At each archived transect, interpolate the 4 m LiDAR centreline median. For each adjacent pair of offsets in [-2,-1,0,1,2] m, take the larger absolute difference to this median. Record the smallest of those four errors. The pair may change between stations. Screening only, not a fitted deck or an independent pair selected before measurement.",
+      "count": 29,
+      "largestBestPairErrorM": 0.36744065688242245,
+      "rows": [
+        {
+          "stationM": 15445.716862324914,
+          "centerDifferenceM": 0.11308583866001243,
+          "nearestAdjacentPairWorstDifferenceM": 0.13367368799323032
+        },
+        {
+          "stationM": 15449.616054754764,
+          "centerDifferenceM": 0.14156432156415377,
+          "nearestAdjacentPairWorstDifferenceM": 0.14764673114154903
+        },
+        {
+          "stationM": 15453.515247184616,
+          "centerDifferenceM": 0.12295894914517902,
+          "nearestAdjacentPairWorstDifferenceM": 0.1262466272740923
+        },
+        {
+          "stationM": 15457.414439614466,
+          "centerDifferenceM": 0.11118101739879904,
+          "nearestAdjacentPairWorstDifferenceM": 0.1314260383157233
+        },
+        {
+          "stationM": 15461.313632044315,
+          "centerDifferenceM": 0.11193825386354916,
+          "nearestAdjacentPairWorstDifferenceM": 0.14330377016666063
+        },
+        {
+          "stationM": 15465.212824474165,
+          "centerDifferenceM": 0.11776735076602307,
+          "nearestAdjacentPairWorstDifferenceM": 0.1349256750687644
+        },
+        {
+          "stationM": 15469.112016904017,
+          "centerDifferenceM": 0.817966311739653,
+          "nearestAdjacentPairWorstDifferenceM": 0.20839741531727896
+        },
+        {
+          "stationM": 15473.011209333867,
+          "centerDifferenceM": 0.11515522308704362,
+          "nearestAdjacentPairWorstDifferenceM": 0.1402550937153748
+        },
+        {
+          "stationM": 15476.910401763716,
+          "centerDifferenceM": 0.1356379152817908,
+          "nearestAdjacentPairWorstDifferenceM": 0.15155237720372838
+        },
+        {
+          "stationM": 15480.809594193568,
+          "centerDifferenceM": 0.9480292402774069,
+          "nearestAdjacentPairWorstDifferenceM": 0.17792397140085825
+        },
+        {
+          "stationM": 15484.708786623418,
+          "centerDifferenceM": 1.5201172400461473,
+          "nearestAdjacentPairWorstDifferenceM": 0.17356002117883662
+        },
+        {
+          "stationM": 15488.607979053268,
+          "centerDifferenceM": 0.2674291928603054,
+          "nearestAdjacentPairWorstDifferenceM": 0.19754931946363286
+        },
+        {
+          "stationM": 15492.50717148312,
+          "centerDifferenceM": 0.14245386291030826,
+          "nearestAdjacentPairWorstDifferenceM": 0.16217244018537968
+        },
+        {
+          "stationM": 15496.406363912969,
+          "centerDifferenceM": 0.13542610110315678,
+          "nearestAdjacentPairWorstDifferenceM": 0.13542610110315678
+        },
+        {
+          "stationM": 15500.305556342819,
+          "centerDifferenceM": 0.14389747864626656,
+          "nearestAdjacentPairWorstDifferenceM": 0.14389747864626656
+        },
+        {
+          "stationM": 15504.204748772669,
+          "centerDifferenceM": 0.3931606162485579,
+          "nearestAdjacentPairWorstDifferenceM": 0.36744065688242245
+        },
+        {
+          "stationM": 15508.10394120252,
+          "centerDifferenceM": 0.11955217115724537,
+          "nearestAdjacentPairWorstDifferenceM": 0.13215599857107918
+        },
+        {
+          "stationM": 15509.865958454546,
+          "centerDifferenceM": 0.12044835077069393,
+          "nearestAdjacentPairWorstDifferenceM": 0.12044835077069393
+        },
+        {
+          "stationM": 15512.00313363237,
+          "centerDifferenceM": 0.12579063414844427,
+          "nearestAdjacentPairWorstDifferenceM": 0.12583451799383027
+        },
+        {
+          "stationM": 15515.90232606222,
+          "centerDifferenceM": 0.12992130618756903,
+          "nearestAdjacentPairWorstDifferenceM": 0.14670467495330541
+        },
+        {
+          "stationM": 15519.801518492071,
+          "centerDifferenceM": 0.1428313503030978,
+          "nearestAdjacentPairWorstDifferenceM": 0.14749564974579243
+        },
+        {
+          "stationM": 15523.700710921921,
+          "centerDifferenceM": 0.13597894132075794,
+          "nearestAdjacentPairWorstDifferenceM": 0.13597894132075794
+        },
+        {
+          "stationM": 15527.599903351771,
+          "centerDifferenceM": 0.13696386905049707,
+          "nearestAdjacentPairWorstDifferenceM": 0.13696386905049707
+        },
+        {
+          "stationM": 15531.499095781623,
+          "centerDifferenceM": 0.14519706217009798,
+          "nearestAdjacentPairWorstDifferenceM": 0.15339269567361669
+        },
+        {
+          "stationM": 15535.398288211472,
+          "centerDifferenceM": 0.14759636626030925,
+          "nearestAdjacentPairWorstDifferenceM": 0.1544692867831614
+        },
+        {
+          "stationM": 15539.297480641322,
+          "centerDifferenceM": 0.13492038614140967,
+          "nearestAdjacentPairWorstDifferenceM": 0.13492038614140967
+        },
+        {
+          "stationM": 15543.196673071172,
+          "centerDifferenceM": 0.13541386122339105,
+          "nearestAdjacentPairWorstDifferenceM": 0.13796261020165446
+        },
+        {
+          "stationM": 15547.095865501024,
+          "centerDifferenceM": 0.14880357847358994,
+          "nearestAdjacentPairWorstDifferenceM": 0.17427109392089335
+        },
+        {
+          "stationM": 15550.995057930873,
+          "centerDifferenceM": 0.2631949705984553,
+          "nearestAdjacentPairWorstDifferenceM": 0.1971962281924462
+        }
+      ]
+    }
+  },
+  "defaultBrowser": {
+    "command": "TCR_PREVIEW_PORT=4477 npx playwright test --project=chromium",
+    "localReport": {
+      "path": "artifacts/temp/recovery/hope-local-9856240/default-browser.json",
+      "sha256": "f542556645922f2ea4486962604794b39700e429f3c905e7bfb19f8f869eea73"
+    },
+    "stats": {
+      "startTime": "2026-12-11T23:46:52.551Z",
+      "duration": 236082.165,
+      "expected": 3,
+      "skipped": 17,
+      "unexpected": 2,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "test": "paused rendering completion diagnostic restores the actual scene and authoritative state",
+        "status": "passed"
+      },
+      {
+        "test": "production bootstrap, ten cars, quality controls and source attribution",
+        "status": "passed"
+      },
+      {
+        "test": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+        "status": "failed",
+        "error": "Error: expect(locator).toBeHidden() failed\n\nLocator:  getByRole('dialog')\nExpected: hidden\nReceived: visible\nTimeout:  30000ms\n\nCall log:\n  - Expect \"toBeHidden\" with tim",
+        "lastStall": {
+          "elapsedMs": 252.89999997615814,
+          "previousMs": 19004,
+          "nowMs": 19256.899999976158,
+          "source": "raf-presentation-age"
+        }
+      },
+      {
+        "test": "G24 compact menu keeps source credits and saved journeys clickable",
+        "status": "passed"
+      },
+      {
+        "test": "D03/G09 production race grid persists through driving, pause, save and reload",
+        "status": "failed",
+        "error": "Error: expect(locator).toBeHidden() failed\n\nLocator:  getByRole('dialog')\nExpected: hidden\nReceived: visible\nTimeout:  30000ms\n\nCall log:\n  - Expect \"toBeHidden\" with tim",
+        "lastStall": {
+          "elapsedMs": 250.80000007152557,
+          "previousMs": 17865.600000023842,
+          "nowMs": 18116.400000095367,
+          "source": "timer-presentation-age"
+        }
+      }
+    ]
+  },
+  "defaultHardwareRetest": {
+    "command": "TCR_BROWSER_DIST=dist TCR_CHROMIUM_GPU=1 DISPLAY=:0 TCR_PREVIEW_PORT=4487 npx playwright test tests/browser/game.spec.ts tests/browser/race-grid.spec.ts --project=chromium --grep 'drive, pause|race grid persists'",
+    "localReport": {
+      "path": "artifacts/temp/recovery/hope-local-9856240/gtx-repeat.json",
+      "sha256": "575e3cdd134b8c14458facf4e1f398177ea4769e7d30106d0a5941ada5a8388c"
+    },
+    "stats": {
+      "startTime": "2026-12-11T23:50:02.588Z",
+      "duration": 94141.478,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "test": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: false\nReceived: true\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate",
+        "lastStall": {
+          "elapsedMs": 300,
+          "previousMs": 15662.8,
+          "nowMs": 15962.8,
+          "source": "raf-interval"
+        }
+      },
+      {
+        "test": "D03/G09 production race grid persists through driving, pause, save and reload",
+        "status": "passed"
+      }
+    ]
+  },
+  "priorRuns": [
+    "db9fa1c GitHub run 48899642382 passed build checks, then the browser race grid paused at 0.33 m.",
+    "e0d4679 sandbox verification showed the synthetic Git subprocess failure and the DOM stub missing the new recovery method. Isolated the new method to streamed chapters and reran the complete verification outside the restricted process sandbox.",
+    "Vite declined a concurrent hardware preview on the same default output. The hardware retest uses the separate port and explicit dist option."
+  ],
+  "soloDrive": {
+    "command": "TCR_BROWSER_DIST=dist TCR_CHROMIUM_GPU=1 DISPLAY=:0 TCR_PREVIEW_PORT=4487 npx playwright test tests/browser/game.spec.ts --project=chromium --grep 'drive, pause'",
+    "localReport": {
+      "path": "artifacts/temp/recovery/hope-local-9856240/gtx-alone.json",
+      "sha256": "d83cd41d482f2502efbe2ec2ceebee061048f442d6bb11bc3211969eec223154"
+    },
+    "stats": {
+      "startTime": "2026-12-11T23:51:52.770Z",
+      "duration": 24784.729,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "test": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+        "status": "passed"
+      }
+    ]
+  },
+  "githubActions": {
+    "run": "https://github.com/Sighton-GH/transcanada-race/actions/runs/48900622480",
+    "commit": "9856240bddd02b53c8d5e01f624c3c7fd239ced4",
+    "result": "Build passed. Production browser job failed on free drive at 12.68 m and waiting for visible #hud-place in race grid."
+  }
+}

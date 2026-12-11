@@ -2,6 +2,46 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## 11 December 2026 · Hope development preview
+
+[Clean code 9856240](https://github.com/Sighton-GH/transcanada-race/commit/9856240bddd02b53c8d5e01f624c3c7fd239ced4)
+adds a separate 15.403 km opening. Run `npm run preview:hope` and
+open [the local preview](http://127.0.0.1:4178/?stream-pilot). The
+default remains 7.914 km. The preview uses the development handoff
+save store. It shares that store with other handoff fixtures.
+
+- **G02/G03/G06/G22** · Rapier drove from 12 m to 15,401.326 m
+  across ten seams with at most two tiles resident and zero impacts.
+  All four wheels stayed grounded in the checked deck and seam windows.
+  A seeded GTX 745 Chromium run paused after 287 ms without a fresh
+  frame. An unchanged repeat drove the last 19 m to the automatic
+  stop at km 15.395. A continuous browser drive remains unverified.
+- **G03/G12/G19/G24** · The [offline route](DATA-PROVENANCE.md#offline-horseshoe-bay-to-hope-route)
+  preserves 1,536 source vertices, 11,494 stations, the six checkpoint
+  positions and a 90 m paved runout. The new loader checks matching
+  route, terrain and index digests, source identity, framed meshes and
+  complete coverage. The checked-in alignment has no collision authority.
+  Its estimated heights still need reconciliation with the fitted road.
+  Chapter recovery now uses the lowest installed collision surface
+  because the launch water plane is above the roadway at distant stations.
+- **G04/G16/G17/G23** · A separate GTX 745 Chromium test started
+  44 m before Douglas Street in Hope. It crossed the seam and braked
+  inside the runout with all four wheels grounded and zero impacts.
+  The HUD now shows Hope, and the save warning no longer obscures the
+  pause reason. Finish scoring, continuous driving, visual quality
+  and reliable startup remain open.
+
+`npm run verify` passed 704 tests with 53 skipped, typecheck, lint, build,
+static budget and register checks. The geodata suite passed 211 tests.
+The separate default Chromium SwiftShader run passed three tests and
+paused during two driving cases. Seventeen fixture cases were skipped.
+The hardware retest passed the 16-car grid and paused in free drive.
+The separate GPU-only free drive passed replay, photo mode and reload.
+[GitHub Actions on 9856240](https://github.com/Sighton-GH/transcanada-race/actions/runs/48900622480)
+passed the build but failed both driving cases.
+`npm run release:check` correctly failed with 448 open criteria.
+[Exact builds, browser evidence and next bridge diagnosis](../evidence/recovery-20261207/hope-preview-9856240.json).
+
 ## First-release world priority
 
 The first public build targets Horseshoe Bay to Hope, BC. Water Avenue
