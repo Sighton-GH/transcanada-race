@@ -172,6 +172,29 @@ The taper matches the existing flat pavement and reaches the measured
 crossfall after 24 m. The new road and verge stay clear of the terrain
 across the taper and the shared seam.
 
+For the longer km 11.898 fixture, rebuild the measured road with
+`--end 11898 --lidar "$EXPANDED_LIDAR"` using the same expanded profile.
+`--breaklines` subdivides the native terrain along the measured pavement,
+modeled verge and estimated toe. It keeps the source exterior fixed and
+fades the estimated rise toward the native grade within 1.5 m of the verge.
+The fit checks both strips. The join checks the triangle winding in the
+same Float32 coordinates the browser installs. The estimated bank still
+requires source review wherever the fit reports a gap.
+
+```bash
+python3 tools/geodata/fit_hope_embankment.py \
+  --base "$MEASURED_11898" --base-sha256 7e418f0cd02f6d804350484c88a5d3ccd4f32d49206a165b2ebaa2388d97d7f7 \
+  --start 11570 --breaklines --output artifacts/temp/hope-breaklines
+python3 tools/geodata/compile_hope_measured_extension.py \
+  --prefix artifacts/temp/hope-prefix --prefix-sha256 bb2da4ba4e80cbe40cf99981ea5ef8b99f19ee0ad1b80b1e09a9cd3a661c846e \
+  --measured artifacts/temp/hope-breaklines --measured-sha256 6a93fef98d88363eb8ee5964287a338b1c0b9bab98c89c1fa0ff72b3d39b0d47 \
+  --output artifacts/temp/hope-breakline-join
+TCR_HOPE_BREAKLINES=artifacts/temp/hope-breakline-join \
+  npx vitest run tests/cypress-tile-handoff.test.ts --silent=false
+TCR_PREVIEW_PORT=4385 bash tools/geodata/verify_cypress_preview.sh \
+  artifacts/temp/hope-breakline-join --hope-breaklines
+```
+
 ## Compile world inputs offline
 
 From the repository root, use Node 24 with `npm ci` completed. Use the

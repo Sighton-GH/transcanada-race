@@ -2,7 +2,7 @@
 # Build and test an isolated Cypress fixture without editing public/ or dist/.
 set -euo pipefail
 if [[ $# -lt 1 || $# -gt 2 ]]; then
-  printf 'Usage: %s GENERATED_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--opening-handoff|--second-bridge|--second-bridge-east-cap|--calgary-exposed|--calgary-checkpoint|--calgary-handoff|--calgary-span|--hope-checkpoint|--hope-embankment]\n' "$0" >&2
+  printf 'Usage: %s GENERATED_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--opening-handoff|--second-bridge|--second-bridge-east-cap|--calgary-exposed|--calgary-checkpoint|--calgary-handoff|--calgary-span|--hope-checkpoint|--hope-embankment|--hope-breaklines]\n' "$0" >&2
   exit 2
 fi
 kind=1
@@ -24,6 +24,7 @@ case ${2:-} in
   --calgary-span) kind=calgary-span; folder=fixture-calgary-exposed; mode=handoff ;;
   --hope-checkpoint) kind=hope-checkpoint; folder=fixture-hope-checkpoint ;;
   --hope-embankment) kind=hope-embankment; folder=fixture-hope-opening; mode=handoff ;;
+  --hope-breaklines) kind=hope-breaklines; folder=fixture-hope-opening; mode=handoff ;;
   '') ;;
   *) printf 'Unknown Cypress fixture: %s\n' "$2" >&2; exit 2 ;;
 esac
@@ -36,6 +37,7 @@ pinned_pilot_manifest=''
 case "$kind" in
   hope-checkpoint) pinned_pilot_manifest=40484611272ea4569b7351ccd7623a17bcd92de8b9d1875838a4154f6b1236cf ;;
   hope-embankment) pinned_pilot_manifest=2745de6b9fe6419b46b520583a652497c1450ce623af02dd53b79ff5ee82967d ;;
+  hope-breaklines) pinned_pilot_manifest=129f2ce80fdd92b5fb6fa857d21574882f52c9c4bc2048cc223fcd1e44245e1f ;;
 esac
 if [[ -n "$pinned_pilot_manifest" ]]; then
   sha256sum --check --status <<< "$pinned_pilot_manifest  $fixture/stream-pilot/manifest.json" || {
@@ -75,7 +77,7 @@ if [[ "$mode" == handoff || "$kind" == hope-checkpoint ]]; then
   spec=tests/browser/calgary-live-handoff.spec.ts
   if [[ "$kind" == calgary-span || "$kind" == hope-checkpoint ]]; then
     spec=tests/browser/calgary-checkpoint.spec.ts
-  elif [[ "$kind" == hope-embankment ]]; then
+  elif [[ "$kind" == hope-embankment || "$kind" == hope-breaklines ]]; then
     spec=tests/browser/hope-embankment.spec.ts
   fi
   flock -E 75 -w "${TCR_BROWSER_LOCK_WAIT_S:-120}" /tmp/blastline-browser.lock \

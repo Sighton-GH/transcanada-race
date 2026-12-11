@@ -10,14 +10,14 @@ import { ROAD_SURFACE_RISE_M } from '../../src/world/road-surface';
 import { WorldRoute, type RoutePackage, type WorldManifest } from '../../src/world/route';
 import { attachStartupOnFailure, driveAlongProductionRoad, ready } from './drive-fixture';
 
-const datasetId = 'horseshoe-hope-measured-49682796ff26bd81';
-const fromM = 11555;
-const fillStartM = 11566;
-const capM = 11582;
-const coverageStopM = capM - 8;
+const fixtures = new Map([
+  ['hope-embankment', {datasetId: 'horseshoe-hope-measured-49682796ff26bd81', fromM: 11555, fillStartM: 11566, capM: 11582}],
+  ['hope-breaklines', {datasetId: 'horseshoe-hope-measured-b9430a745a52efb1', fromM: 11871, fillStartM: 11570, capM: 11898}],
+]);
 const limiterKph = 10;
 
-async function seedApproach(page: Page, route: WorldRoute, hash: string) {
+async function seedApproach(page: Page, route: WorldRoute, hash: string, fromM: number) {
+  const datasetId = route.id;
   const {x, y, z, heading, width} = route.sample(fromM);
   const def = getVehicleDefinition('atlas-v16'), lane = Math.min(2.2, width * .23);
   const vehicle = createVehicleState(def, {x: x + Math.cos(heading) * lane, y: y + ROAD_SURFACE_RISE_M + def.cogHeightM, z: z - Math.sin(heading) * lane});
@@ -47,7 +47,13 @@ async function seedApproach(page: Page, route: WorldRoute, hash: string) {
 test.afterEach(async ({page}, info) => { await attachStartupOnFailure(page, info); });
 
 test('G03/G06/G16/G22 Hope embankment reaches the development coverage stop', async ({page, browser, browserName}, info) => {
-  test.skip(browserName !== 'chromium' || process.env.TCR_CYPRESS_FIXTURE !== 'hope-embankment', 'Isolated Hope embankment build.');
+  const fixture = fixtures.get(process.env.TCR_CYPRESS_FIXTURE ?? '');
+  if (browserName !== 'chromium' || !fixture) {
+    test.skip(true, 'Isolated Hope embankment build.');
+    return;
+  }
+  const {datasetId, fromM, fillStartM, capM} = fixture;
+  const coverageStopM = capM - 8;
   const viewport = {width: 800, height: 500};
   await page.setViewportSize(viewport);
   const cdp = await browser.newBrowserCDPSession();
@@ -71,7 +77,7 @@ test('G03/G06/G16/G22 Hope embankment reaches the development coverage stop', as
   expect(east.startChainage).toBe(11506);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  const runId = await seedApproach(page, route, manifest.route.sha256);
+  const runId = await seedApproach(page, route, manifest.route.sha256, fromM);
   const state = () => page.evaluate(() => {
     const {campaign, vehicle} = window.__tcr.snapshot();
     return {diagnostics: window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>,

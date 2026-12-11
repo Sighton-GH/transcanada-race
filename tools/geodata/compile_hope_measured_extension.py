@@ -19,11 +19,34 @@ from compile_cypress_terrain_join import SEAM_TOLERANCE_M, geo, terrain_boundary
 from compile_hope_extension import FIXTURE_WORLD, KIND, MAX_TILES, PREFIX_KIND, route_seams
 from compile_world import NATIONAL, atomic_write, pilot_source_span, pilot_source_span_entries, write_pilot_artifacts
 from fit_approach_ground import MAX_CUT_M, MAX_FRAME_ROUNDOFF_M, reconcile_ground, regular_triangles
+from fit_hope_breakline import signed_areas
 from package_refined_overlays import encode, finite, require, sha
 from sample_copc_road_window import require_offline
 
 
 TAPER_METRES = 24.
+# Match the streamed renderer and collision anchor in world-streaming-pilot.ts.
+STREAM_PARTITION_METRES = 600.
+
+
+def check_installed_triangles(joined, origin):
+    report = []
+    for tile in joined:
+        frame = tile["origin"]
+        translation = transform(frame, origin, np.zeros((1, 3)))
+        anchor = np.floor(translation / STREAM_PARTITION_METRES + .5) * STREAM_PARTITION_METRES
+        minimums = {}
+        for layer in tile["surfaces"]:
+            vertices = np.asarray(layer["positions"]).reshape(-1, 3)
+            faces = np.asarray(layer["indices"]).reshape(-1, 3)
+            offsets = transform(frame, origin, vertices) - anchor
+            areas = signed_areas(offsets, faces)
+            installed = signed_areas(offsets.astype(np.float32).astype(float), faces)
+            require(np.isfinite(installed).all() and np.all(installed * areas > 0),
+                    "A joined breakline triangle collapses or reverses in the installed Float32 coordinates")
+            minimums[layer["kind"]] = float(np.abs(installed).min())
+        report.append(minimums)
+    return report
 
 
 def taper_edges(stations, strip, cap, tangent):
@@ -142,6 +165,8 @@ def package_measured(prefix, prefix_sha, measured, measured_sha, output):
     estimate = east.get("estimatedEmbankment")
     if estimate is not None:
         limits.append("The final embankment is modeled terrain with a bounded toe and retained pavement and verge.")
+        if estimate.get("method") == "constrained-breaklines":
+            audit["installedMinimumTriangleAreasM2"] = check_installed_triangles(joined, route["origin"])
     attribution = list(dict.fromkeys([*world["attribution"], "LidarBC, under the Open Government Licence – British Columbia.",
                                       "CanElevation HRDEM, under the Open Government Licence – Canada."]))
     with TemporaryDirectory(dir=output.parent, prefix=".hope-measured-") as temporary:

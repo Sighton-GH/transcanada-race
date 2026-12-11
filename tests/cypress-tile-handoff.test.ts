@@ -36,6 +36,9 @@ const fixtures = [
   {label: 'Hope estimated embankment', directory: process.env.TCR_HOPE_EMBANKMENT, folder: 'fixture-hope-opening',
     dataset: 'horseshoe-hope-measured-49682796ff26bd81', offset: 0, end: 11582,
     firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11506], fullOpening: true, embankmentStart: 11566},
+  {label: 'Hope constrained embankment', directory: process.env.TCR_HOPE_BREAKLINES, folder: 'fixture-hope-opening',
+    dataset: 'horseshoe-hope-measured-b9430a745a52efb1', offset: 0, end: 11898,
+    firstSeam: 10240, secondSeam: 10960, extraSeams: [11375.146027063533, 11506], fullOpening: true, embankmentStart: 11570},
 ] as const;
 const scenarios = ['complete', 'missing-east', 'parked-rival'] as const;
 
@@ -163,9 +166,10 @@ for (const fixture of fixtures) {
       }
       expect(visuals.size).toBeLessThanOrEqual(6);
       maximumResidentTiles = Math.max(maximumResidentTiles, pilot.diagnostics(station).ids.length);
-      const onFinalApproach = embankmentStart !== null && station >= embankmentStart - 30;
+      const onEmbankmentApproach = embankmentStart !== null && station >= embankmentStart - 30;
+      const nearCap = embankmentStart !== null && station >= route.length - 46;
       const {input} = routeFollowingControl(vehicle, route, {
-        progressM: station, laneOffsetM: onFinalApproach ? 1.8 : 0, targetSpeedMps: onFinalApproach ? 5 : 12,
+        progressM: station, laneOffsetM: onEmbankmentApproach ? 1.8 : 0, targetSpeedMps: nearCap ? 5 : 12,
         endM: route.length, grip: 1,
       });
       physics.step(input);

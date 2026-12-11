@@ -13,6 +13,7 @@ from compile_calgary_road_window import FLAGS
 from compile_cypress_terrain_join import terrain_boundary
 from compile_world import atomic_write
 from fit_approach_ground import MAX_FRAME_ROUNDOFF_M, height_weights, reconcile_ground, regular_triangles
+from fit_hope_breakline import fit_breakline
 from hope_measured_road import SUPPORT_REVIEW_GAP_M, support_runs
 from package_refined_overlays import encode, finite, require, sha
 from sample_copc_road_window import require_offline
@@ -50,17 +51,7 @@ def fit_terrain(vertices, indices, pavement, verge, stations, start):
         blend = min(1., (TOE_OFFSET_M - distance) / (TOE_OFFSET_M - CREST_APRON_M))
         fitted[i, 1] += min(MAX_RISE_M, max(0., height - FILL_MARGIN_M - vertices[i, 1])) * blend
 
-    gaps = {}
-
-    def collect_gap(surface, face, _upper, lower):
-        gaps[surface, face] = lower
-
-    layers = [(layer, faces, np.zeros(len(faces), dtype=bool)) for layer in (pavement, verge)]
-    repaired, adjustment = reconcile_ground(fitted, indices, layers, fixed_vertices=range(len(vertices)),
-                                            fixed_vertex_roundoff_m=MAX_FRAME_ROUNDOFF_M,
-                                            observe_native_face=collect_gap, audit_support=True)
-    review = support_runs(stations, gaps)
-    require(not any(review.values()), f"The bounded embankment leaves open pavement or verge gaps: {review}")
+    repaired, review, adjustment = audit_terrain(fitted, indices, pavement, verge, stations)
     require(np.array_equal(repaired, fitted), "Estimated fill changes terrain beyond the nominated raises")
     rise = repaired[:, 1] - vertices[:, 1]
     require(0 <= rise.min() and 0 < rise.max() <= MAX_RISE_M + 1e-9, "Invalid terrain fill height")
@@ -71,7 +62,23 @@ def fit_terrain(vertices, indices, pavement, verge, stations, start):
                                  **adjustment)
 
 
-def build_embankment(base, digest, start, output):
+def audit_terrain(fitted, indices, pavement, verge, stations):
+    gaps = {}
+
+    def collect_gap(surface, face, _upper, lower):
+        gaps[surface, face] = lower
+
+    faces = regular_triangles(len(stations), 2)
+    layers = [(layer, faces, np.zeros(len(faces), dtype=bool)) for layer in (pavement, verge)]
+    repaired, adjustment = reconcile_ground(fitted, indices, layers, fixed_vertices=range(len(fitted)),
+                                            fixed_vertex_roundoff_m=MAX_FRAME_ROUNDOFF_M,
+                                            observe_native_face=collect_gap, audit_support=True)
+    review = support_runs(stations, gaps)
+    require(not any(review.values()), f"The bounded embankment leaves open pavement or verge gaps: {review}")
+    return repaired, review, adjustment
+
+
+def build_embankment(base, digest, start, output, *, breaklines=False):
     base, output = map(require_offline, (base, output))
     require(output.parent.is_dir() and not output.exists() and not output.is_relative_to(base), "Choose a new offline output")
     report = read_checked(base, "manifest.json", digest)
@@ -80,7 +87,8 @@ def build_embankment(base, digest, start, output):
             and report["clearance"] == "PASS" and report["candidateTerrainEmitted"] is True
             and report["supportVerified"] is False and "estimatedEmbankment" not in report
             and report["gapReviewThresholdMetres"] == SUPPORT_REVIEW_GAP_M
-            and finite(start) and lo < start < hi and hi - start <= 60, "Expected an audited source terrain with a bounded terminal fill interval")
+            and finite(start) and lo < start < hi and (breaklines or hi - start <= 60),
+            "Expected an audited source terrain with a bounded terminal fill interval")
     road = read_checked(base, "road.json", report["roadSha256"])
     terrain = read_checked(base, "terrain.json", report["terrainSha256"])
     stations = road["canonicalStationsMetres"]
@@ -90,8 +98,13 @@ def build_embankment(base, digest, start, output):
     indices = np.asarray(terrain["indices"]).reshape(-1, 3)
     vertices, pavement, verge = (np.asarray(mesh[key], dtype=float).reshape(-1, 3) for mesh, key in
                                    ((terrain, "positions"), (road, "pavement"), (road, "verge")))
-    fitted, review, audit = fit_terrain(vertices, indices, pavement, verge, stations, start)
-    fitted_bytes = encode(dict(terrain, positions=fitted.ravel().tolist()))
+    if breaklines:
+        fitted, indices, estimate = fit_breakline(vertices, indices, pavement, verge, stations, start)
+        fitted, review, clearance = audit_terrain(fitted, indices, pavement, verge, stations)
+        audit = {**estimate, **clearance}
+    else:
+        fitted, review, audit = fit_terrain(vertices, indices, pavement, verge, stations, start)
+    fitted_bytes = encode(dict(terrain, positions=fitted.ravel().tolist(), indices=indices.ravel().tolist()))
     derived = dict(report, terrainSha256=sha(fitted_bytes), supportReviewIntervals=review,
                    minimumPostRepairSeparationMetres=-audit["reconstructedMaximumTerrainMinusSurfaceMetres"],
                    estimatedEmbankment=dict(baseManifestSha256=digest, baseTerrainSha256=report["terrainSha256"], **audit),
@@ -117,5 +130,6 @@ if __name__ == "__main__":
     parser.add_argument("--base-sha256", required=True)
     parser.add_argument("--start", type=float, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--breaklines", action="store_true", help="Fit a conforming, bounded crest-to-toe terrain transition")
     args = parser.parse_args()
-    print(encode(build_embankment(args.base, args.base_sha256, args.start, args.output)).decode(), end="")
+    print(encode(build_embankment(args.base, args.base_sha256, args.start, args.output, breaklines=args.breaklines)).decode(), end="")
