@@ -68,3 +68,6 @@
 .replay-overlay .dialog-footer .secondary{white-space:nowrap;min-height:42px}
 @media(max-width:900px){.replay-controls{grid-template-columns:120px minmax(0,1fr);gap:12px}.replay-actions{gap:8px}.replay-overlay .dialog-footer .fine-print{max-width:280px}}
 @media(max-height:650px){.replay-overlay{padding:16px}.replay-overlay .dialog{max-height:65vh}.replay-overlay .dialog-header{padding:10px 20px}.replay-overlay .dialog-body{padding:8px 20px 12px}.replay-overlay .dialog-footer{padding:10px 20px}}
+
+/* Keep save warnings in the scrollable pause panel, above the pause reason. */
+.dialog-body > .toast{position:static;transform:none;width:100%;max-width:none;margin-bottom:12px;box-shadow:none;overflow-wrap:anywhere}

@@ -222,7 +222,9 @@ export class TransCanadaGame {
    }
   }
   if(Math.hypot(ox,oz)>2048){this.physics.rebase({x:Math.round(ox/256)*256,y:0,z:Math.round(oz/256)*256});this.renderer.setOrigin(this.physics.origin);}
-  const energy=consumedEnergyMj(this.vehicle),unsafeWorld=this.physics.belowRecoveryFloor(this.vehicle.position.y,this.terrain.waterLevelLocal,!!this.manifest.chapterIndex)||projected.distance>250;
+  const belowFloor=this.manifest.chapterIndex ? this.physics.belowStreamedFloor(this.vehicle.position.y)
+   : this.vehicle.position.y<this.terrain.waterLevelLocal-3;
+  const energy=consumedEnergyMj(this.vehicle),unsafeWorld=belowFloor||projected.distance>250;
   stepCampaign(this.campaign,dt,{progressM:this.renderer.world.roadChainageAt(this.vehicle.position)??projected.chainage,speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed||unsafeWorld?1:this.vehicle.damage.structure,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:projected.distance<=projected.sample.width/2+1,serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
   this.physicalAgents.synchronizeFar(this.campaign.rivals);
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=energy;

@@ -110,8 +110,8 @@ export class PhysicsWorld {
   }
 
   /** The opening water plane is not at sea level in distant parts of the route frame. */
-  belowRecoveryFloor(vehicleY: number, openingWaterY: number, streamedChapter: boolean): boolean {
-    const floor = streamedChapter ? this.lowestStaticCollisionY : openingWaterY;
+  belowStreamedFloor(vehicleY: number): boolean {
+    const floor = this.lowestStaticCollisionY;
     return floor === null || vehicleY < floor - 3;
   }
 

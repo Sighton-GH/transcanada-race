@@ -375,3 +375,15 @@ Strict audit **GIS-004** found that the service's GeoJSON export emits some inne
 Confederation Bridge finding GIS-005 preserves `confederation-bridge-cross-sections-source.json.gz`, its official HRDEM raster versions/checksums, the alignment diagnostic JSON/PNG, the failed median-only profile, the height-audit history and the corrected separate candidate. The reconstructed axis comes from the actual unique elevated surface in 1,605 interior cross-sections, supported by 43 measured approach stations. All 1,662 cross-sections and both original shore endpoints remain represented. The raw NRN path and the canonical Ottawa-v2 candidate are not overwritten. The maximum 18.098 m displacement is explicitly a LiDAR-backed road-surface reconstruction, never an expansion of graph reconciliation tolerance. The independent source audit recomputes 12,954.077594 m geodesic length, height/grade support, deck-centre deviation and both approach joins; it rejects the rounded 12.9 km length, incomplete source coverage, water substitutions and uniformly lowered unsupported decks.
 
 Factual design dimensions come from project participant VINCI Construction Grands Projets, [Confederation Bridge](https://www.vinci-construction-projets.com/en/realisations/confederation-bridge/), retrieved 2026-12-07. `confederation-bridge-design-references.json` records the roadway/lane/shoulder/parapet dimensions separately from raster measurements. No third-party photograph, diagram or copied descriptive prose is bundled. The published pier counts use inconsistent wording, so no exact pier inventory is claimed. Published navigation clearance has an unspecified vertical reference and is not used as CGVD2013 deck height. All structure, collision and production-readiness flags remain false.
+
+### Hope opening development preview
+
+The [11-tile development fixture](../assets/geodata/hope-opening/fixture-hope-opening/world/route-manifest.json)
+preserves the local second-bridge prototype through 15,403.290455 m.
+The manifest includes credits for Statistics Canada NRN BC 14.0, CanElevation
+and LidarBC. The [bridge checks](../evidence/recovery-20261207/hope-next-bridge.json)
+pin the source archives, lateral height observations, approach joins and
+estimated support. The prototype uses a local research script that still
+needs integration into the reproducible bridge compiler. The packaged
+fixture is retained for repeatable driving tests and local preview only.
+No raw point clouds are included. The release directory stays separate.

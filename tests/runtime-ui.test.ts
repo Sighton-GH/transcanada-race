@@ -55,6 +55,16 @@ function controlPerformanceNow(start=1000){
 function snapshotFor(route=routeFixture()):GameSnapshot<VehicleState>{const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position={x:0,y:0,z:0};return {schemaVersion:1,releaseId:'controller-fixture',datasetId:route.id,routeHash:'fixturehash',campaign:createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44}),vehicle,globalPosition:route.frame.toGlobal(vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:true,camera:'cockpit'}};}
 beforeEach(()=>{document.body.innerHTML='<div id="app"></div>';localStorage.clear();vi.clearAllMocks();mocks.audioUnlock.mockResolvedValue(undefined);mocks.audioPause.mockResolvedValue(undefined);});
 afterEach(async()=>{for(const game of fixtures.splice(0))await game.dispose();vi.restoreAllMocks();vi.unstubAllGlobals();});
+it('keeps a save notice in the pause layout and restores the live region on close',()=>{
+ const {game}=runtime();
+ game.ui.toast('Recovery unavailable');
+ game.ui.pause('Simulation interrupted');
+ const toast=document.querySelector('#toast')!;
+ expect(document.querySelector('.dialog-body')?.firstElementChild).toBe(toast);
+ expect(toast.nextElementSibling?.textContent).toBe('Simulation interrupted');
+ game.ui.closeModal();
+ expect(document.querySelector('#app > #toast')).toBe(toast);
+});
 it('labels the playable excerpt separately from the planned Hope trip',()=>{
  const h=runtime();
  h.game.ui.setMode('menu');

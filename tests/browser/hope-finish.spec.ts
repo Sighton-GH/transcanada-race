@@ -121,5 +121,7 @@ test('G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved r
   expect(telemetry.groundedWheels).toBe(4);
   expect(Math.hypot(telemetry.speedMps, telemetry.lateralSpeedMps)).toBeLessThan(.15);
   expect(errors).toEqual([]);
+  await expect(page.locator('#hud .region h2')).toHaveText('Hope');
+  await expect(page.locator('#objective-copy')).toContainText('Water Avenue');
   await page.screenshot({path: info.outputPath('hope-finish-stop.jpg'), type: 'jpeg', quality: 85});
 });

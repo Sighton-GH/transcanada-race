@@ -11,6 +11,8 @@ import { WorldRoute, type RoutePackage, type WorldManifest } from '../../src/wor
 import { attachStartupOnFailure, driveAlongProductionRoad, ready } from './drive-fixture';
 
 const fixtures = new Map([
+  ['hope-second-bridge', {datasetId: 'horseshoe-hope-development-a1821f7e85a52d43', fromM: 15376, fillStartM: 15385, capM: 15403.290455453722,
+    tiles: 11, eastStartM: 14438.638677991576}],
   ['hope-embankment', {datasetId: 'horseshoe-hope-measured-49682796ff26bd81', fromM: 11555, fillStartM: 11566, capM: 11582,
     tiles: 5, eastStartM: 11506}],
   ['hope-breaklines', {datasetId: 'horseshoe-hope-measured-b9430a745a52efb1', fromM: 11871, fillStartM: 11570, capM: 11898,

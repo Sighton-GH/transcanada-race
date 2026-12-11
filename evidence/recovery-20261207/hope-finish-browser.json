@@ -1,0 +1,315 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G03",
+    "G06",
+    "G16",
+    "G22"
+  ],
+  "kind": "isolated-hope-browser-braking",
+  "productionReady": false,
+  "continuousFromHorseshoeBay": false,
+  "finishScoringVerified": false,
+  "environment": {
+    "OS": "Linux Mint 22.3",
+    "node": "24.22.3",
+    "preset": "Minimum",
+    "targetFPS": 30,
+    "api": "WebGL2",
+    "lockfile": {
+      "path": "package-lock.json",
+      "sha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211"
+    }
+  },
+  "fixtureReference": "hope-parallel-corridor.json#hopeFinishApproach",
+  "test": {
+    "path": "tests/browser/hope-finish.spec.ts",
+    "sha256": "1b71b3ec62a085a08bd9cb4f48ce09002f2bfd916d74881aa8590abeaabbde14"
+  },
+  "expected": "A seeded free drive with traffic off crosses the Water Avenue tile seam at Douglas Street on four wheels. Brake using keyboard input and stop 58\u201372 m beyond the seam without a stall, impact, or result.",
+  "geography": "The isolated local fixture lacks national offset metadata. The pinned fixture's 170553.06318210647 m offset is applied only in the test and report.",
+  "commands": [
+    "Set OUT to artifacts/temp/recovery/hope-finish-XLYeu1lX and TCR_BROWSER_DIST to $OUT/handoff for the first build or $OUT/integrated for the later world loader.",
+    "export VITE_TCR_ENABLE_WORLD_PILOT=handoff TCR_CYPRESS_FIXTURE=hope-finish TCR_PREVIEW_PORT=4477 TCR_BROWSER_DIST",
+    "node node_modules/vite/bin/vite.js build",
+    "cp -r artifacts/temp/recovery/main-integration.3LScXQ69/hope-route-inventory.2FJ8AZvx/finish/finish-runout-pilot/fixture-calgary-exposed/world $TCR_BROWSER_DIST/",
+    "node scripts/build-manifest.mjs",
+    "For GTX 745 set TCR_CHROMIUM_GPU=1 and DISPLAY=:0. Leave both unset for SwiftShader. Use each attempt's local report path with .json removed for LOG.",
+    "PLAYWRIGHT_JSON_OUTPUT_FILE=$LOG.json node node_modules/@playwright/test/cli.js test tests/browser/hope-finish.spec.ts --project=chromium --reporter=json --output=${LOG%report}results"
+  ],
+  "caveats": "Local artifacts are not shipped. Development browser runs share a workstation with concurrent build jobs. They do not establish hardware performance or finish scoring.",
+  "attempts": [
+    {
+      "report": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/report.json",
+        "sha256": "50846bc1f0253a070ca1711375ec15425e016e0defba80e7219bdf10cdd9f7e4"
+      },
+      "timestamp": "2026-12-11T23:35:58.807Z",
+      "status": "failed",
+      "sourceSha": "b90024aed7bebdc0efed62b398244c4121249e5a",
+      "dirty": true,
+      "buildHash": "742f0b8d65297e3ed5c9118f929f6e4d3319f6760d8358d488a8c00477b24023",
+      "sourceChanges": [
+        "dd055d989140940e70c71f2cd17701ba65be808a1e42616746bbb49e49cadebb  src/world/route.ts"
+      ],
+      "manifest": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/handoff/build-manifest.json",
+        "sha256": "e5b962d5fd50f8df439ff850d5b5758823c2e900e27a156b5d71d619038d5cb7"
+      },
+      "stream": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/handoff/world/stream-pilot/manifest.json",
+        "sha256": "7f23afa2337194cb1ff3f6989ba0e652f014553b8b5763aefb5a88cf3878ce0b"
+      },
+      "world": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/handoff/world/route-manifest.json",
+        "sha256": "5f346b547181c1feb3e381ed1b9c693e93d9d7547870a8cd5340d9410df492a3"
+      },
+      "error": "Error: Unexpected pause while driving at wall-clock 0ms, simulation 0.525s, position x=-287.60,z=638.32, progressM=677.66, mode=paused",
+      "browser": {
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+        "viewport": {
+          "width": 800,
+          "height": 500
+        }
+      },
+      "beforePause": {
+        "simulationCallbackMs": 80.20000004768372,
+        "frameQueue": {
+          "inFlight": 1,
+          "submitted": 2,
+          "deferred": 9,
+          "completedMs": [],
+          "timingScope": "submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time"
+        }
+      },
+      "observed": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 383.3000000000029,
+          "previousMs": 16537.6,
+          "nowMs": 16920.9,
+          "source": "raf-interval"
+        },
+        "peakTiles": 1,
+        "impacts": 0,
+        "browserErrors": [],
+        "coverageError": null,
+        "groundedWheels": 4,
+        "paused": true,
+        "elapsedS": 0.5250000000000006,
+        "speedMps": -0.0329272932501748,
+        "lateralSpeedMps": 3.695710741906413e-05,
+        "samples": 0,
+        "seamSamples": 0,
+        "minimumSeamWheels": null,
+        "finalProgressMetres": 171230.7248524973,
+        "progressPastLineMetres": -44.00886030637582,
+        "pavedReserveMetres": 134.00886030637582,
+        "finishRank": null,
+        "finishTimeS": null
+      },
+      "lastStartupMark": {
+        "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:visual:end",
+        "startTime": 13760.299999952316
+      },
+      "screenshot": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/results/hope-finish-G03-G06-G16-G2-05b4e-kes-inside-the-paved-runout-chromium/test-failed-1.png",
+        "sha256": "3f5e89e21345e2d20d3338845d39cdc7cf82f6bd7f3aafce9cad36cbd914b404"
+      },
+      "inspection": "The interruption menu is visible. At 800 by 500 the older-save message overlaps the interruption explanation."
+    },
+    {
+      "report": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/gpu-report.json",
+        "sha256": "862eb969409c19f9fafe0b2025dfd40315a09de3df73fe024c91b3dedae85634"
+      },
+      "timestamp": "2026-12-11T23:37:07.987Z",
+      "status": "failed",
+      "sourceSha": "b90024aed7bebdc0efed62b398244c4121249e5a",
+      "dirty": true,
+      "buildHash": "742f0b8d65297e3ed5c9118f929f6e4d3319f6760d8358d488a8c00477b24023",
+      "sourceChanges": [
+        "dd055d989140940e70c71f2cd17701ba65be808a1e42616746bbb49e49cadebb  src/world/route.ts"
+      ],
+      "manifest": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/handoff/build-manifest.json",
+        "sha256": "e5b962d5fd50f8df439ff850d5b5758823c2e900e27a156b5d71d619038d5cb7"
+      },
+      "stream": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/handoff/world/stream-pilot/manifest.json",
+        "sha256": "7f23afa2337194cb1ff3f6989ba0e652f014553b8b5763aefb5a88cf3878ce0b"
+      },
+      "world": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/handoff/world/route-manifest.json",
+        "sha256": "5f346b547181c1feb3e381ed1b9c693e93d9d7547870a8cd5340d9410df492a3"
+      },
+      "error": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: true\nReceived: false\n\nCall Log:\n- Timeout 30000ms exceeded while waiting on the predicate",
+      "browser": {
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 800,
+          "height": 500
+        }
+      },
+      "lastStartupMark": {
+        "name": "tcr-scene-readiness:effects",
+        "startTime": 44407.199999928474
+      },
+      "screenshot": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/gpu-results/hope-finish-G03-G06-G16-G2-05b4e-kes-inside-the-paved-runout-chromium/test-failed-1.png",
+        "sha256": "d409d9ffe5e3c52fa08f014f52341a9f81d069123432ab0949e29bd5ca55577e"
+      },
+      "inspection": "The screenshot shows the Pacific coast loading screen. The last recorded shader readiness sample still had the forest trunk effect pending."
+    },
+    {
+      "report": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated-report.json",
+        "sha256": "fa47ac0dac40d62622d1cd0a2f44a8df955ebb91cb54c7403b88b6b87bb98a30"
+      },
+      "timestamp": "2026-12-11T23:38:32.540Z",
+      "status": "failed",
+      "sourceSha": "b90024aed7bebdc0efed62b398244c4121249e5a",
+      "dirty": true,
+      "buildHash": "69cfbccbbd057736785c0abcc51bee2d329f18246a0e7dfe4717a804d6494e0c",
+      "sourceChanges": [
+        "3834f6997e671935b17ee7f9f34b8d2e6d8d8a7e9c58d703063f2ef4601bf2b3  src/app/game.ts",
+        "3f4e605889bd36fc5d48bbc16fafb06d890a5813edb2df85c5e534130ce8f72d  src/app/world-streaming-pilot.ts",
+        "cb60bb52cde2b3d0458c505fbc355540903cb04abae544b11f2d4b852a9f89fb  src/world/load-world.ts",
+        "fdc1c959c9fbbfd4e6afacad4770ef12601d5dd8d3d0506b47e941016ddc8b55  src/world/national-data.ts",
+        "b4d2597e810eb7a97179a89b724a977b67ea4b7b62eaf6c821e3c35c7cd3a76e  src/world/route.ts"
+      ],
+      "manifest": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated/build-manifest.json",
+        "sha256": "399feb85820bde8480ec33999575be98d2b443da2cfe2355612d43d51df3a2df"
+      },
+      "stream": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated/world/stream-pilot/manifest.json",
+        "sha256": "7f23afa2337194cb1ff3f6989ba0e652f014553b8b5763aefb5a88cf3878ce0b"
+      },
+      "world": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated/world/route-manifest.json",
+        "sha256": "5f346b547181c1feb3e381ed1b9c693e93d9d7547870a8cd5340d9410df492a3"
+      },
+      "error": "Error: Unexpected pause while driving at wall-clock 0ms, simulation 0.558s, position x=-287.60,z=638.32, progressM=677.66, mode=paused",
+      "browser": {
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+        "viewport": {
+          "width": 800,
+          "height": 500
+        }
+      },
+      "beforePause": {
+        "simulationCallbackMs": 121,
+        "frameQueue": {
+          "inFlight": 1,
+          "submitted": 2,
+          "deferred": 16,
+          "completedMs": [],
+          "timingScope": "submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time"
+        }
+      },
+      "observed": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 416.59999999999854,
+          "previousMs": 16810.4,
+          "nowMs": 17227,
+          "source": "raf-interval"
+        },
+        "peakTiles": 1,
+        "impacts": 0,
+        "browserErrors": [],
+        "coverageError": null,
+        "groundedWheels": 4,
+        "paused": true,
+        "elapsedS": 0.5583333333333338,
+        "speedMps": -0.03485168263423354,
+        "lateralSpeedMps": 3.901432357996399e-05,
+        "samples": 0,
+        "seamSamples": 0,
+        "minimumSeamWheels": null,
+        "finalProgressMetres": 171230.7237213005,
+        "progressPastLineMetres": -44.00999150317136,
+        "pavedReserveMetres": 134.00999150317136,
+        "finishRank": null,
+        "finishTimeS": null
+      },
+      "lastStartupMark": {
+        "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:visual:end",
+        "startTime": 14051.600000023842
+      },
+      "screenshot": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated-results/hope-finish-G03-G06-G16-G2-05b4e-kes-inside-the-paved-runout-chromium/test-failed-1.png",
+        "sha256": "572188c6aedf5b07cbe5087680e069e89b0d6bf31fbd6ca32cbde6e4b6b8d428"
+      },
+      "inspection": "The interruption menu is visible. At 800 by 500 the older-save message overlaps the interruption explanation."
+    },
+    {
+      "report": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated-gpu-report.json",
+        "sha256": "2fe14093355fdffed049ba851f4edf0098ff8eab18a109709b2758701b6faa80"
+      },
+      "timestamp": "2026-12-11T23:39:29.272Z",
+      "status": "passed",
+      "sourceSha": "b90024aed7bebdc0efed62b398244c4121249e5a",
+      "dirty": true,
+      "buildHash": "69cfbccbbd057736785c0abcc51bee2d329f18246a0e7dfe4717a804d6494e0c",
+      "sourceChanges": [
+        "3834f6997e671935b17ee7f9f34b8d2e6d8d8a7e9c58d703063f2ef4601bf2b3  src/app/game.ts",
+        "3f4e605889bd36fc5d48bbc16fafb06d890a5813edb2df85c5e534130ce8f72d  src/app/world-streaming-pilot.ts",
+        "cb60bb52cde2b3d0458c505fbc355540903cb04abae544b11f2d4b852a9f89fb  src/world/load-world.ts",
+        "fdc1c959c9fbbfd4e6afacad4770ef12601d5dd8d3d0506b47e941016ddc8b55  src/world/national-data.ts",
+        "b4d2597e810eb7a97179a89b724a977b67ea4b7b62eaf6c821e3c35c7cd3a76e  src/world/route.ts"
+      ],
+      "manifest": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated/build-manifest.json",
+        "sha256": "399feb85820bde8480ec33999575be98d2b443da2cfe2355612d43d51df3a2df"
+      },
+      "stream": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated/world/stream-pilot/manifest.json",
+        "sha256": "7f23afa2337194cb1ff3f6989ba0e652f014553b8b5763aefb5a88cf3878ce0b"
+      },
+      "world": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated/world/route-manifest.json",
+        "sha256": "5f346b547181c1feb3e381ed1b9c693e93d9d7547870a8cd5340d9410df492a3"
+      },
+      "browser": {
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 800,
+          "height": 500
+        }
+      },
+      "observed": {
+        "stalls": 0,
+        "lastStall": null,
+        "peakTiles": 2,
+        "impacts": 0,
+        "browserErrors": [],
+        "coverageError": null,
+        "groundedWheels": 4,
+        "paused": false,
+        "elapsedS": 21.049999999999446,
+        "speedMps": 0.005296337672765094,
+        "lateralSpeedMps": 0.0001184564568360347,
+        "samples": 165,
+        "seamSamples": 16,
+        "minimumSeamWheels": 4,
+        "finalProgressMetres": 171334.40120038015,
+        "progressPastLineMetres": 59.66748757645951,
+        "pavedReserveMetres": 30.332512423540493,
+        "finishRank": null,
+        "finishTimeS": null
+      },
+      "screenshot": {
+        "path": "artifacts/temp/recovery/hope-finish-XLYeu1lX/integrated-gpu-results/hope-finish-G03-G06-G16-G2-05b4e-kes-inside-the-paved-runout-chromium/hope-finish-stop.jpg",
+        "sha256": "d075404c5ff3dcb56fe1f792d345e05582bafd129d7f36e08adfdabdde3f2633"
+      },
+      "inspection": "The car stopped in the right lane and the HUD read 0 km/h. The isolated fixture still shows Horseshoe Bay and the departure objective. Flat open ground, sparse trees and missing town scenery leave the visual gate open."
+    }
+  ]
+}

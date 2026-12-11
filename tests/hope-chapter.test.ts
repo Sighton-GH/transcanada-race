@@ -107,9 +107,9 @@ describe('G02/G03/G22/G24 Horseshoe Bay to Hope', () => {
         const {x, y, z} = route.sample(station);
         const surface = physics.addSurface({positions: new Float32Array([0,0,0, 0,0,1, 1,0,0]),
           indices: new Uint32Array([0,1,2])}, {x, y, z});
-        expect(physics.belowRecoveryFloor(y, -13, false)).toBe(true);
-        expect(physics.belowRecoveryFloor(y, -13, true)).toBe(false);
-        expect(physics.belowRecoveryFloor(y - 4, -13, true)).toBe(true);
+        expect(y).toBeLessThan(-16);
+        expect(physics.belowStreamedFloor(y)).toBe(false);
+        expect(physics.belowStreamedFloor(y - 4)).toBe(true);
         physics.removeSurface(surface);
       }
     } finally { physics.dispose(); }

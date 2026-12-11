@@ -141,6 +141,7 @@ export class WorldRoute {
   readonly title: string;
   readonly fullRouteComplete: boolean;
   readonly elevationStatus: string;
+  readonly endsAtHope: boolean;
   readonly data: RoutePackage;
   constructor(data: RoutePackage) {
     validateRoute(data);
@@ -148,6 +149,8 @@ export class WorldRoute {
     this.frame = new LocalFrame(data.origin);
     this.points = this.localPoints();
     this.length = this.points[this.points.length - 1]!.chainage;
+    const end = this.points.at(-1)!;
+    this.endsAtHope = end.sourceId === HOPE_WATER_AVENUE_RUNOUT && geodesicDistance(end, HOPE_DOUGLAS_KNOT) < 100;
     this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.elevationStatus = data.elevationStatus;
   }
   private localPoints(): RoutePoint[] { return this.data.points.map(p => ({ ...p, ...this.frame.toLocal(p) })); }

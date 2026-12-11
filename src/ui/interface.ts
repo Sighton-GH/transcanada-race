@@ -13,6 +13,7 @@ export class GameUI {
  readonly canvas:HTMLCanvasElement;private app:HTMLElement;private menu:HTMLElement;private hud:HTMLElement;private overlay:HTMLElement;private toastElement:HTMLElement;private toastTimer=0;
  private abort=new AbortController();private previousFocus:HTMLElement|null=null;private path='';private mapRange={minX:0,minZ:0,spanX:1,spanZ:1};
  private readonly clockFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Vancouver',hour:'2-digit',minute:'2-digit',hour12:false});
+ private hopeApproach=false;
  private lastHud=0;private route:WorldRoute|null=null;private started=false;modal='';
  constructor(private readonly action:UIAction){
   this.app=document.querySelector('#app')!;
@@ -37,6 +38,12 @@ export class GameUI {
  }
  loading(text:string){this.app.querySelector('#loading')!.removeAttribute('hidden');this.app.querySelector('#loading-text')!.textContent=text;}
  ready(route:WorldRoute,manifest:WorldManifest,api:string){
+  this.hopeApproach=route.endsAtHope && route.length<=1000;
+  if(this.hopeApproach){
+   this.app.querySelector('.location-card h2')!.textContent='Hope';
+   this.app.querySelector('.menu-description')!.textContent='Water Avenue · isolated finish approach';
+   this.app.querySelector('.development-note')!.textContent='Development section in Hope. Finish scoring is disabled.';
+  }
   this.route=route;this.app.querySelector('#loading')!.setAttribute('hidden','');this.app.querySelector('#coverage-label')!.textContent=`${(route.length/1000).toFixed(2)} km playable · 1:1 scale`;this.app.querySelector('#renderer-label')!.textContent=api;
   let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
   for(const point of route.points){minX=Math.min(minX,point.x);minZ=Math.min(minZ,point.z);maxX=Math.max(maxX,point.x);maxZ=Math.max(maxZ,point.z);}
@@ -52,11 +59,13 @@ export class GameUI {
  private modalInert(enabled:boolean){for(const child of this.app.children)if(child instanceof HTMLElement&&child!==this.overlay&&child!==this.toastElement)child.inert=enabled;}
  showModal(id:string,title:string,body:string,footer=''){
   if(!this.modal)this.previousFocus=document.activeElement as HTMLElement;
+  if(this.overlay.contains(this.toastElement))this.app.append(this.toastElement);
   this.modal=id;this.overlay.hidden=false;this.overlay.classList.toggle('replay-overlay',id==='replay');this.modalInert(true);
   this.overlay.innerHTML=`<section class="dialog ${id==='garage'?'wide':''}" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-header"><div><p class="eyebrow">TransCanada Race</p><h2 id="dialog-title">${esc(title)}</h2></div>${id==='error'?'':'<button class="close" data-action="close" aria-label="Close dialog">×</button>'}</div><div class="dialog-body">${body}</div>${footer?`<div class="dialog-footer">${footer}</div>`:''}</section>`;
+  if(id==='pause')this.overlay.querySelector('.dialog-body')!.prepend(this.toastElement);
   requestAnimationFrame(()=>{if(this.modal===id)this.overlay.querySelector<HTMLElement>('button:not([disabled]),input:not([disabled]),select:not([disabled])')?.focus();});
  }
- closeModal(){this.overlay.hidden=true;this.overlay.innerHTML='';this.overlay.classList.remove('replay-overlay');this.modal='';this.modalInert(false);if(this.previousFocus?.isConnected)this.previousFocus.focus();this.previousFocus=null;}
+ closeModal(){if(this.overlay.contains(this.toastElement))this.app.append(this.toastElement);this.overlay.hidden=true;this.overlay.innerHTML='';this.overlay.classList.remove('replay-overlay');this.modal='';this.modalInert(false);if(this.previousFocus?.isConnected)this.previousFocus.focus();this.previousFocus=null;}
  updateBindings(settings:Settings){for(const action of ['pause','camera','service','photo'] as const){const key=this.app.querySelector(`[data-action="${action}"] kbd`);if(key)key.textContent=keyLabel(settings.bindings[action]);}}
  pause(reason='Your journey is paused.',options:{canResume:boolean;canRestore:boolean;canSave:boolean}={canResume:true,canRestore:true,canSave:true}){
   this.showModal('pause','Take a breath.',`<p class="muted">${esc(reason)}</p><div class="pause-actions"><button class="primary" data-action="resume" ${options.canResume?'':'disabled'}>Continue driving ${iconArrow}</button><button class="secondary" data-action="save" ${options.canSave?'':'disabled'}>Save drive</button><button class="secondary" data-action="restart" ${options.canRestore?'':'disabled'}>Restore checkpoint</button><button data-action="station-service" ${options.canResume?'':'disabled'}>Stationary energy service</button><button data-action="photo">Photo mode</button><button data-action="replay">Replay your drive</button><label class="file-control">Import replay<input type="file" id="import-replay" accept=".tcrreplay,.json,application/json,application/octet-stream"/></label><button data-action="settings">Settings</button><button data-action="controls">Controls</button><button data-action="export">Export save</button><label class="file-control">Import save<input type="file" id="import-save" accept="application/json,.json"/></label><button data-action="home">Main menu</button></div><p class="fine-print">Saves are local to this browser. Manual progress and your last safe checkpoint are stored separately in the same save. Export a copy before clearing browser data.${options.canSave?'':' Return the car safely to the road with its wheels on the ground to enable Save drive.'}${options.canRestore?'':' No recovery checkpoint is available for this drive.'}</p>`);
@@ -77,7 +86,9 @@ export class GameUI {
  set('hud-speed',String(Math.round(Math.abs(vehicle.speedMps)*3.6)));set('hud-gear',String(vehicle.gear));set('hud-car',def.name);set('hud-time',duration(campaign.elapsedS));set('hud-distance',`${(campaign.validatedProgressM/1000).toFixed(2)} km`);set('hud-clock',this.clockFormatter.format(campaign.worldUtcMs)+' PT');set('hud-weather',campaign.weather.kind.toUpperCase());set('energy-label',def.propulsion==='electric'?'CHARGE':'FUEL');set('energy-value',`${Math.round(fraction*100)}%`);set('nitro-value',`${Math.round(vehicle.nitro)}%`);set('condition-value',`${condition}%`);set('heat-status',`${Math.round(vehicle.temperatureC)}°C · POWERTRAIN`);
  for(const [id,value] of [['energy-fill',fraction],['nitro-fill',vehicle.nitro/100],['condition-fill',condition/100],['rpm-fill',vehicle.engineRpm/def.redlineRpm]] as const)(this.app.querySelector('#'+id) as HTMLElement).style.width=`${Math.max(0,Math.min(1,value))*100}%`;
  set('hud-limiter',vehicle.limiterEnabled?`LIMIT ${Math.round(vehicle.limiterTargetMps*3.6)}`:'LIMITER OFF');set('hud-cruise',vehicle.cruiseActive?`CRUISE ${Math.round(vehicle.cruiseTargetMps*3.6)}`:'CRUISE OFF');set('hud-mode',performanceMode?'PERFORMANCE':'ROAD');set('pursuit-status',`PURSUIT · ${campaign.pursuit.stage.toUpperCase()}`);set('service-status',['idle','cancelled','complete'].includes(vehicle.service.phase)?vehicle.service.reason||'SUPPORT READY':`SUPPORT · ${vehicle.service.phase.toUpperCase()}`);
- const position=getStandings(campaign).findIndex(r=>r.id==='player')+1;this.app.querySelector('#hud-place')!.innerHTML=`${position}<span>/${campaign.rivals.length+1}</span>`;set('objective-copy',campaign.director.active?.description??campaign.story.objective);
+ const position=getStandings(campaign).findIndex(r=>r.id==='player')+1;this.app.querySelector('#hud-place')!.innerHTML=`${position}<span>/${campaign.rivals.length+1}</span>`;const nearFinish=this.hopeApproach || (this.route?.endsAtHope && campaign.progressM>=this.route.length-1000);
+ this.hud.querySelector('.region h2')!.textContent=nearFinish?'Hope':this.route?.endsAtHope?'Highway 1 · BC':'Horseshoe Bay';
+ set('objective-copy',this.hopeApproach?'Cross Douglas Street and stop on Water Avenue.':campaign.director.active?.description??campaign.story.objective);
  const story=this.app.querySelector<HTMLElement>('#story')!;story.hidden=!campaign.story.visible;set('story-speaker',campaign.story.speaker);set('story-text',campaign.story.currentText);
  set('hud-checkpoint',this.route&&!this.route.fullRouteComplete?`${(this.route.length/1000).toFixed(2)} KM MAPPED SECTION`:`NEXT SAVE · ${(campaign.nextCheckpointM/1000).toFixed(0)} KM`);const map=this.mapPoint(vehicle.position.x,vehicle.position.z),circle=this.app.querySelector('#map-car')!;circle.setAttribute('cx',map.x.toFixed(1));circle.setAttribute('cy',map.y.toFixed(1));}
  get hasStarted(){return this.started;}
