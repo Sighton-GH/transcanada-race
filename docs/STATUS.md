@@ -40,15 +40,16 @@ above the visible surface at the checkpoint. The default build covers
 7.914 km.
 [Fitted opening, isolated bridge and checkpoint source evidence](../evidence/recovery-20261207/hope-opening-lidar-extension.json).
 
-The development fixture using the measured grade joins the existing
-road at km 11.506. An estimated embankment extends the fixture to km
-11.582. Rapier drove from Horseshoe Bay to km 11.580, crossing all four
-seams with four grounded wheels and at most two resident tiles.
-Seeded Chromium passed the development stop at km 11.574 with four
-grounded wheels and zero stalls. The constrained breakline prototype
-reached km 11.596 in Rapier. Its compiler integration and east join
-remain open.
-[Estimated embankment and collision evidence](../evidence/recovery-20261207/hope-first-embankment-fit.json).
+The fixture with the measured grade joins the existing road at km
+11.506. A bounded breakline fit extends the development cap by 316 m
+to km 11.898. Rapier drove from Horseshoe Bay to km 11.896, crossing all
+four seams with at most two resident tiles, four wheels grounded across
+the modeled section and zero impacts. Seeded Chromium reached the km
+11.890 development stop with four grounded wheels and zero stalls.
+The km 11.902 trial remains blocked by a 1.006 m gap under the verge.
+The bank shape is estimated and the continuous browser drive remains
+open.
+[Exact compiler and driving evidence](../evidence/recovery-20261207/hope-breakline-continuation.json).
 The wider measured pavement candidate clears the terrain to km
 12.508, with open roadside support reviews through km 12.158. The upper
 return layer in twelve LiDAR transects confirms pavement beneath the

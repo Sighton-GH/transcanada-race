@@ -1,0 +1,523 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G02",
+    "G03",
+    "G06",
+    "G09",
+    "G16",
+    "G22"
+  ],
+  "sourceSha": "7dae189794761315de96314678acfa56fd7a8c02",
+  "firstPublicEndpoint": "Hope, BC",
+  "productionReady": false,
+  "newPublicRuntimeMetres": 0,
+  "input": {
+    "base": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/east-join-scout.EbvZiviJ/11898/base/manifest.json",
+      "sha256": "7e418f0cd02f6d804350484c88a5d3ccd4f32d49206a165b2ebaa2388d97d7f7"
+    },
+    "observedProfileManifestSha256": "62d53d6b154171ca9cd3bb015a6985ac8af46d8d8b68688298d9c7cb32d33e16",
+    "rasterAndGeoidPins": {
+      "dtmManifestSha256": "79c7c693032d727fa51c0b8fddaeb252b78864604ba36f56c9d0ff81bdaddb90",
+      "dsmManifestSha256": "24a40ce745c0c699fce79714e68a9dc7506ad0b572ffb130e7a9b05b1e89ce98",
+      "localGeoidSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb"
+    },
+    "sourceLicences": [
+      "Open Government Licence – British Columbia (LidarBC)",
+      "Open Government Licence – Canada (CanElevation HRDEM)"
+    ],
+    "prefixManifestSha256": "bb2da4ba4e80cbe40cf99981ea5ef8b99f19ee0ad1b80b1e09a9cd3a661c846e",
+    "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "roadSha256": "07537b6118d507c6b99d3e426b3302055e13fea8ce3aa05358730a8dc81e2a4a",
+    "upperLayerEvidenceSha256": "96102524de5942c0853bfc142e262afb19bf83ad7f9d4694c669f4f56ac220b9"
+  },
+  "fitted": {
+    "manifest": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/tracked-breakline.gwMvX6tj/11898/fitted/manifest.json",
+      "sha256": "6a93fef98d88363eb8ee5964287a338b1c0b9bab98c89c1fa0ff72b3d39b0d47"
+    },
+    "terrainSha256": "1fe836f99815abf0ba69d8ab68a22d0ea71dcb4a1ac31fab6bfcd6f2836a8bce",
+    "supportReviewThresholdMetres": 0.5,
+    "openStripReviews": {
+      "pavement": [],
+      "verge": []
+    },
+    "estimatedEmbankment": {
+      "baseManifestSha256": "7e418f0cd02f6d804350484c88a5d3ccd4f32d49206a165b2ebaa2388d97d7f7",
+      "baseTerrainSha256": "532a97fcb9e54035e0bfbe229a3e283e11ecb4135aaffb5cb2272480157e233b",
+      "method": "constrained-breaklines",
+      "intervalMetres": [
+        11570.0,
+        11898.0
+      ],
+      "toeOffsetMetres": 1.5,
+      "estimatedCrestClearanceMetres": 0.1,
+      "maximumAllowedRiseMetres": 4.75,
+      "maximumRiseMetres": 4.518158067817328,
+      "modelledAreaM2": 3509.6484367376042,
+      "affectedSourceTriangles": 9702,
+      "projectedDomainDifferenceM2": 0.0,
+      "terrainTriangles": 61735,
+      "preservedTerrainBoundaryVertices": 959,
+      "intersectionTests": 81508,
+      "nativeMaximumTerrainMinusSurfaceMetres": -0.04999998957419827,
+      "reconstructedMaximumTerrainMinusSurfaceMetres": -0.04999998957419827,
+      "loweredVertices": 0,
+      "maximumCutMetres": 0.0,
+      "unchangedProtectedVertices": 0,
+      "unchangedBoundaryVertices": 31348,
+      "maximumSurfaceAboveNative": {
+        "0": {
+          "gapMetres": 0.37013093306961764,
+          "surfaceFaceIndex": 35
+        },
+        "1": {
+          "gapMetres": 0.3657746937525057,
+          "surfaceFaceIndex": 35
+        }
+      },
+      "fixedVertexFrameRoundoffMetres": 1.0425801735824969e-08
+    },
+    "originalPavementAndVergeRetained": true,
+    "identicalRebuild": true,
+    "structuralSupportVerified": false
+  },
+  "joined": {
+    "manifest": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/tracked-breakline.gwMvX6tj/11898/joined/manifest.json",
+      "sha256": "a658f294ca527bd232eb2aa772bb917cb8cf78e83b081db3df47b6edf93ac865"
+    },
+    "canonicalIntervalMetres": [
+      0,
+      11898.0
+    ],
+    "seamsMetres": [
+      10240,
+      10960,
+      11375.146027063533,
+      11506.0
+    ],
+    "datasetId": "horseshoe-hope-measured-b9430a745a52efb1",
+    "pilotManifestSha256": "129f2ce80fdd92b5fb6fa857d21574882f52c9c4bc2048cc223fcd1e44245e1f",
+    "terrainTransition": {
+      "transitionTriangles": 201,
+      "sharedTerrainEdges": 20,
+      "terrainFloat32GapMetres": 0.0,
+      "stripEdgeGapMetres": {
+        "road": 9.31328071504271e-10,
+        "shoulder": 4.656776142388693e-10
+      },
+      "clearance": {
+        "intersectionTests": 729,
+        "nativeMaximumTerrainMinusSurfaceMetres": -0.04745442022143287,
+        "reconstructedMaximumTerrainMinusSurfaceMetres": -0.05000000000000071,
+        "loweredVertices": 4,
+        "maximumCutMetres": 0.0025455797785671336,
+        "unchangedProtectedVertices": 0,
+        "unchangedBoundaryVertices": 30401,
+        "maximumSurfaceAboveNative": {
+          "0": {
+            "gapMetres": 1.5019224340618074,
+            "surfaceFaceIndex": 3
+          },
+          "1": {
+            "gapMetres": 1.4567351232224262,
+            "surfaceFaceIndex": 3
+          }
+        },
+        "fixedVertexFrameRoundoffMetres": 0.0
+      },
+      "installedMinimumTriangleAreasM2": [
+        {
+          "road": 17.851096392143518,
+          "terrain": 0.04074423713609576,
+          "shoulder": 20.76175426435657
+        },
+        {
+          "road": 0.33145142649300396,
+          "terrain": 8.731149137020111e-11,
+          "shoulder": 0.38555464637465775
+        }
+      ]
+    },
+    "postTaperMaximumGapMetres": 0.39314464364156493,
+    "identicalRebuild": true,
+    "identicalLegacyFitAndPackageRebuild": true
+  },
+  "rapier": {
+    "constrained": {
+      "fixture": "Hope constrained embankment",
+      "scenario": "complete",
+      "missingThird": false,
+      "rivalHeld": false,
+      "blocked": false,
+      "transitions": [
+        {
+          "chainage": 12,
+          "ids": [
+            "horseshoe-pilot-00"
+          ]
+        },
+        {
+          "chainage": 10160.445230858488,
+          "ids": [
+            "horseshoe-pilot-00",
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10272.0783564546,
+          "ids": [
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10880.413733782758,
+          "ids": [
+            "horseshoe-pilot-01",
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 10992.079330728293,
+          "ids": [
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 11295.617625618246,
+          "ids": [
+            "horseshoe-pilot-02",
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11407.21996433096,
+          "ids": [
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11426.42147358547,
+          "ids": [
+            "horseshoe-pilot-03",
+            "horseshoe-pilot-04"
+          ]
+        },
+        {
+          "chainage": 11538.07887208345,
+          "ids": [
+            "horseshoe-pilot-04"
+          ]
+        }
+      ],
+      "station": 11896.019573392994,
+      "canonicalStationM": 11896.019573392994,
+      "steps": 121033,
+      "simulatedSeconds": 1008.6083333333333,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        163,
+        163,
+        163,
+        160
+      ],
+      "embankmentTicks": 3813,
+      "shifted": true,
+      "rebaseDriftM": 0,
+      "impacts": 0
+    },
+    "legacyRegression": {
+      "fixture": "Hope estimated embankment",
+      "scenario": "complete",
+      "missingThird": false,
+      "rivalHeld": false,
+      "blocked": false,
+      "transitions": [
+        {
+          "chainage": 12,
+          "ids": [
+            "horseshoe-pilot-00"
+          ]
+        },
+        {
+          "chainage": 10160.445230858488,
+          "ids": [
+            "horseshoe-pilot-00",
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10272.0783564546,
+          "ids": [
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10880.413733782758,
+          "ids": [
+            "horseshoe-pilot-01",
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 10992.079330728293,
+          "ids": [
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 11295.617625618246,
+          "ids": [
+            "horseshoe-pilot-02",
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11407.21996433096,
+          "ids": [
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11426.42147358547,
+          "ids": [
+            "horseshoe-pilot-03",
+            "horseshoe-pilot-04"
+          ]
+        },
+        {
+          "chainage": 11538.031998925779,
+          "ids": [
+            "horseshoe-pilot-04"
+          ]
+        }
+      ],
+      "station": 11580.004894476546,
+      "canonicalStationM": 11580.004894476546,
+      "steps": 117874,
+      "simulatedSeconds": 982.2833333333333,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        163,
+        163,
+        163,
+        160
+      ],
+      "embankmentTicks": 347,
+      "shifted": true,
+      "rebaseDriftM": 0,
+      "impacts": 0
+    },
+    "log": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/tracked-breakline.gwMvX6tj/verified/rapier.log",
+      "sha256": "d407ff3d175768b7e1e71487df91eb85c0296084d0a3a17690062f1d8d98a378"
+    }
+  },
+  "focusedChromium": {
+    "startTime": "2026-12-11T06:26:05.360Z",
+    "duration": 17210.054,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "cases": [
+      {
+        "title": "G03/G06/G16/G22 Hope embankment reaches the development coverage stop",
+        "status": "passed"
+      }
+    ],
+    "report": {
+      "path": "artifacts/temp/cypress-browser.Unbu5IIV/browser-report.json",
+      "sha256": "82b8ddbba0e10f0bd52c2b6b35eee6f7a499d826c6e6e707bdcfaf7ccde5d992"
+    },
+    "buildManifest": {
+      "path": "artifacts/temp/cypress-browser.Unbu5IIV/dist/build-manifest.json",
+      "sha256": "3f42941b18674c36a9ce6824b2dcc0d59704c5c4c8065e3713ea97990f16c35a"
+    },
+    "buildHash": "8480a2455e74989457163ebd6ba201cab29ae3acda7348711f295ba07e831870",
+    "environment": {
+      "chromium": "143.0.7499.4",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+      "viewport": {
+        "width": 800,
+        "height": 500
+      }
+    },
+    "seededAtM": 11871,
+    "coverageStopM": 11890,
+    "finalProgressM": 11890.008857778517,
+    "finalStatus": "coverage-end",
+    "finalGroundedWheels": 4,
+    "allSampledWheelsGrounded": true,
+    "driveSamples": 75,
+    "clockHeldAfterStop": true,
+    "continueDrivingDisabled": true,
+    "stalls": 0,
+    "impacts": 0,
+    "peakInstalledTiles": 1,
+    "nextCheckpointM": 25000,
+    "pageErrors": [],
+    "screenshot": {
+      "path": "artifacts/temp/cypress-browser.Unbu5IIV/browser/hope-embankment-G03-G06-G1-ed98f-e-development-coverage-stop-chromium/hope-embankment-stop.jpg",
+      "sha256": "f64b3fd16862227f54b55d3ba587c28fd11aa40d9bc404cead104222be39378d"
+    },
+    "scope": "Seeded drive of the last 19 m on the installed final tile."
+  },
+  "nextSourceBlocker": {
+    "failedBase": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/east-join-scout.EbvZiviJ/11902/base/manifest.json",
+      "sha256": "d1ff6aa16cad77ce7b67b63e1353e552a381618192fa9fe1914917036a940318"
+    },
+    "failedFit": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/tracked-breakline.gwMvX6tj/11902/fit.log",
+      "sha256": "4d92b6a70e119a7a62b3ede9a1ae3e83c6ebe2e9acae34de4e4d70906b8228ba"
+    },
+    "firstOpenVergeIntervalMetres": [
+      11898.171065659095,
+      11902
+    ],
+    "maximumModeledVergeGapMetres": 1.0056910320374541,
+    "packageEmitted": false,
+    "lastExactSourceStationWithAnOfflineStripTrialMetres": 11898.171065659095,
+    "scoutEvidence": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/east-join-scout.EbvZiviJ/scout-evidence.json",
+      "sha256": "0450577f4e50b7ca0a455c8d239c4a8d20cc3f3ea2e561ead797058c8700b433"
+    },
+    "nativeSourceSupplement": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/east-join-scout.EbvZiviJ/native-source-11902-11922.json",
+      "sha256": "c031352a14762abbeab5ad159503b8e815af41b6a48913b7a3e50d489997c7b7"
+    },
+    "supplementReproducer": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/east-join-scout.EbvZiviJ/supplement-native-source.py",
+      "sha256": "42f7bf41d90f10a80401bda4b63d56b159c1237dbce6dcd3dd524dfff69d0fd5"
+    },
+    "lowerBank": "The native classified returns agree with the 1 m DTM within 0.13 m in the well-observed lower-bank bands. The sparsely observed mid-slope remains an estimate.",
+    "sourceClouds": [
+      {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/expanded-transition-lidar/159712.npy",
+        "sha256": "99a51587daf9468891a68e3212897e0472f3a9de4fc300dcda6392b572a79b65",
+        "sourceId": "lidarbc-point-cloud:159712",
+        "fullCloudSha256": "558450acb04131f5a5d6c020e81bc66f8cffec09757c7ef15010e6b063e8d84e",
+        "intervalReturns": 0,
+        "negativeOffsetBandReturns": 0,
+        "returnClassificationCounts": {}
+      },
+      {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/expanded-transition-lidar/160295.npy",
+        "sha256": "e752d87a355061bb276463abe8842c67ffda21f71b65809f157ef737d33e8105",
+        "sourceId": "lidarbc-point-cloud:160295",
+        "fullCloudSha256": "e363ee912d912d819713bb7f9cf30a607b611bd61ea66dbddd303471673e8d67",
+        "intervalReturns": 18678,
+        "negativeOffsetBandReturns": 7995,
+        "returnClassificationCounts": {
+          "1": 6813,
+          "2": 1168,
+          "7": 14
+        }
+      }
+    ],
+    "suggestedTrialIntervalMetres": [
+      11890,
+      11946
+    ],
+    "nextGeometryTrial": "Fit the varying upper edge and a bounded tie to the native lower bank. Preserve the measured pavement and recheck both strips, the exterior joins and the installed Float32 triangles."
+  },
+  "parallelBridgeProbe": {
+    "stationMetres": 12977.118273909557,
+    "geometryReport": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-bridge-east-seam.tiDKBAmq/probe.json",
+      "sha256": "a5ddf83525f4bdeec4af2b52967ac2126f410bfb90aa712295cdfb69d46c5051"
+    },
+    "geometryReproducer": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-bridge-east-seam.tiDKBAmq/probe.py",
+      "sha256": "f6636a3b57a778c1d63fddc98762ab2f1856fb1ea4f33f368d8b51a4e1b86f6b"
+    },
+    "estimatedRoadbedDepthMetres": 2.89,
+    "combinedDriveTested": false,
+    "structuralSupportVerified": false,
+    "nextBridgeSourcePlan": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-bridge-east-seam.tiDKBAmq/next-bridge-source.json",
+      "sha256": "e4739cc8c6529b13f053a163ae23fb05ca6742f3a617c743329913d7736d90a9"
+    }
+  },
+  "developmentVerification": {
+    "buildHash": "b22f925cbb6be69a8545bde78e25ba9611aaf7c416aa481147da301805b7a53a",
+    "buildManifest": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/tracked-breakline.gwMvX6tj/verified/dist/build-manifest.json",
+      "sha256": "51e3466196e4c0f1509f9e5d4d0b881ca9e5098db222370a8211a59b883262aa"
+    },
+    "geodataPassed": 203,
+    "vitestPassed": 697,
+    "vitestSkipped": 36,
+    "geodataLog": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/tracked-breakline.gwMvX6tj/geodata.log",
+      "sha256": "7911f5591d9da0978b2f2bb150bd3a4fdc8d6f329d34aff042cfc3969b2a71bc"
+    },
+    "verifyLog": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/tracked-breakline.gwMvX6tj/verified/verify.log",
+      "sha256": "94b8d57ede45e6d215e312e39da58b85b856138cb3bb270696d48daa142d4089"
+    },
+    "releaseGate": {
+      "exitCode": 1,
+      "log": {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/tracked-breakline.gwMvX6tj/verified/release.log",
+        "sha256": "c52be078983443770964e45fed012e22449e82332c30c90ce798ec96ab2ac63e"
+      },
+      "observed": {
+        "status": "FAIL",
+        "scope": "mandatory exact-candidate release decision",
+        "candidateSha": null,
+        "evidenceCommitSha": "7dae189794761315de96314678acfa56fd7a8c02",
+        "evidenceWorktreeClean": true,
+        "openRequirements": 76,
+        "openCriteria": 448,
+        "verdict": "PRE-RELEASE",
+        "errors": [
+          "No frozen clean release candidate",
+          "76 mandatory requirements and 448 atomic criteria remain open",
+          "Unresolved defects",
+          "Build is not the clean frozen candidate"
+        ]
+      }
+    },
+    "defaultChromium": {
+      "startTime": "2026-12-11T06:27:59.230Z",
+      "duration": 105678.905,
+      "expected": 5,
+      "skipped": 16,
+      "unexpected": 0,
+      "flaky": 0,
+      "cases": [
+        {
+          "title": "paused rendering completion diagnostic restores the actual scene and authoritative state",
+          "status": "passed"
+        },
+        {
+          "title": "production bootstrap, ten cars, quality controls and source attribution",
+          "status": "passed"
+        },
+        {
+          "title": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+          "status": "passed"
+        },
+        {
+          "title": "G24 compact menu keeps source credits and saved journeys clickable",
+          "status": "passed"
+        },
+        {
+          "title": "D03/G09 production race grid persists through driving, pause, save and reload",
+          "status": "passed"
+        }
+      ],
+      "report": {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/tracked-breakline.gwMvX6tj/verified/browser-report.json",
+        "sha256": "e6dbdcc3dcc5a79928af84992e7d5968321e6fa9cf728563c4f3c0d314e731c4"
+      },
+      "exitCode": 0
+    }
+  }
+}

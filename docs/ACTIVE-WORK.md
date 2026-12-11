@@ -12,54 +12,40 @@ six 25 km checkpoints, and add a finish at the Water Avenue anchor
 after verifying its approach. Use the Calgary fixtures below to test
 the shared loader and checkpoint behavior across seams.
 
-The [fitted opening extension](../tools/geodata/README.md#extend-the-opening-with-the-next-checked-road-package)
-crosses the km 11.375 cap and reaches km 11.644. Replace the legacy grade
-before joining road farther east. The pinned LiDAR and 1 m visible surface
-agree around km 11.918, where the old grade is nearly 5 m too low. Check
-the measured embankment edge and both end joins when packaging that fit.
-Begin the west transition by km 11.506, where the LiDAR centreline and
-the installed road differ by 2.8 mm. The observed crossfall still needs
-to blend into the flat installed pavement. The retained-prefix and
-measured join compilers package the original overlap through km 11.566.
-The bounded embankment fit now extends the corrected package to km
-11.582. Rapier drove through four seams and the modeled embankment to km
-11.580, with four wheels grounded and at most two tiles installed.
-The sources disagree by 2.162 m at the older km 11.644 cap. Use
-the measured overlap for the next build.
-The full km 11.506–12.508 measured strip clears the reconstructed terrain.
-Guarded upper-layer returns improved coverage, and unresolved support
-gaps remain on the pavement and verge through km 12.158. Raw LiDAR
-transects confirm the right pavement edge lies on the upper layer and
-the verge crosses the grade break near km 11.917. Reconstruct that break
-from the measured returns, hold the existing pavement width and rerun
-the full-width gap and clearance checks. The join compiler withholds
-the full candidate while the gaps remain. Start at the earliest open
-verge and pavement near km 11.570 and 11.574. A 32 m local trial
-reduced the worst pavement gap from 3.63 m to 1.12 m. The overlapping
-federal point cloud corroborates the upper edge from km 11.586 onward
-using relative heights. The Metro Vancouver 2022 strip spans both tiles
-and leaves the earlier crest and lower bank unresolved. The embankment
-compiler raises only interior terrain beneath the measured pavement and
-modeled verge. The fit selects vertices within 1 m of the strip and
-raises terrain by up to 2.820 m. Changed triangles extend 2.173 m from
-the strip, including a short transition past the development cap.
-It passes both strip audits to km 11.582. The bounded trial to km 11.598
-still leaves up to 0.628 m beneath pavement and 1.582 m beneath verge.
-A separate constrained breakline trial packages through km 11.598 and
-drove to km 11.596 in Rapier. Integrate that trial as a checksum-bound
-compiler mode with containing-face height sampling, topology and
-finiteness checks, and recorded source and estimate limits. Recheck
-both strips and the east exterior before joining farther terrain.
-[Embankment fit and Rapier evidence](../evidence/recovery-20261207/hope-first-embankment-fit.json).
-A separate 56 m local terrain trial
-reduced the pavement gap area over 0.5 m from 14.48 m² to 6.78 m². Fit the
-upper breakline at km 11.910–11.914 and measure the upper edge and lower
-bank at km 11.920–11.922 before extending the verge correction.
-[Measured anchor, pavement edge and Rapier evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
+The checksum-bound constrained breakline compiler extends the measured
+development package from km 11.582 to km 11.898. It retains the original
+opening through the km 11.506 anchor, tapers the crossfall over 24 m and
+fits an estimated crest and toe from km 11.570. Rapier crossed four seams
+and reached km 11.896 with at most two tiles installed and no impacts.
+Seeded Chromium drove the final 19 m to the km 11.890 safety stop with
+four grounded wheels and zero stalls. Continuous browser driving from
+Horseshoe Bay and structural support review remain open.
+[Exact compiler and driving evidence](../evidence/recovery-20261207/hope-breakline-continuation.json).
+
+The full measured pavement candidate clears reconstructed terrain to
+km 12.508, with open pavement and verge support reviews through km
+12.158. The constrained model rejects the next larger cap, km 11.902,
+because the outer verge gap reaches 1.006 m against the 0.5 m limit.
+Use the pinned m11890–11946 source window next. Preserve the measured
+pavement width and use the changing upper edge at km 11.902–11.922 to
+fit a variable-width tie to the LiDAR-corroborated lower bank. The
+mid-slope remains an estimate. Rerun both strip audits, validate the
+exterior ties and the installed Float32 mesh, and test the resulting
+collision. Recheck the km 11.918 source grade before extending farther.
+[Measured anchor and pavement edge evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 The five-tile km 11.880 legacy-grade trial passed the same headless drive.
 Use that trial to reproduce streaming behavior while the grade is corrected.
-The first isolated bridge at km 12.867–12.935 passed Rapier both ways.
-Its west approach still needs support and the exterior terrain joins.
+The first isolated bridge deck at km 12.867–12.935 passed Rapier both
+ways. Its west approach still needs support. A separate probe of the
+east exterior join at m12977.118273909557 found zero Float32 seam gap and
+passed an estimated 2.89 m roadbed geometry check. In parallel with the
+opening extension, adapt the checked join to accept a nonzero canonical
+start, bind both packages and drive the combined span both ways.
+The next mapped bridge at km 14.203–14.396 needs exact multi-segment NRN
+matching. Its two records share a structure ID and meet at a common
+canonical station. Preserve the existing single-segment inputs when
+extending the source binder.
+[Bridge probe and exact next source plan](../evidence/recovery-20261207/hope-breakline-continuation.json).
 
 The 1 m terrain check for km 24.929–25.078 passed with zero cut. The
 30 m terrain needed a 2.180 m cut at the same checkpoint. The legacy
