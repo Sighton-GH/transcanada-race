@@ -131,6 +131,15 @@ For paired exposed-road fixtures, the pinned km 75 and km 100 checkers use
 They seed just before the checkpoint to test autosave, manual reload and
 checkpoint recovery while the connecting road is under development.
 
+Use the pinned opening package in the
+[first bridge evidence](../../evidence/recovery-20261207/hope-first-bridge-continuity.json)
+to repeat the continuous Rapier drive from Horseshoe Bay to km 14.159.
+
+```bash
+TCR_HOPE_FIRST_BRIDGE_EXTENSION="$HOPE_OPENING_THROUGH_FIRST_BRIDGE" \
+  npx vitest run tests/cypress-tile-handoff.test.ts --silent=false
+```
+
 ### Measure the next exposed road profile
 
 Use `hope_cut_profile.py` on the pinned two-cloud LiDAR corridor and

@@ -65,9 +65,13 @@ the independently measured bridge approach extends the opening to km
 12.826. Rapier reached km 12.824 with four grounded wheels at all five
 checked seams, at most two resident tiles and zero impacts. Seeded
 Chromium reached the km 12.818 safety stop with four grounded wheels
-and zero stalls. The bridge approach still needs an uninterrupted drive
-onto the deck. Bank shape and civil support remain estimates.
+and zero stalls. The nine-tile development fixture continues through
+the first bridge to km 14.161. Rapier reached km 14.159 in a single drive
+from Horseshoe Bay with at most two tiles installed, four grounded
+wheels across the eight seam windows and zero impacts. The uninterrupted
+browser drive and the estimated retaining body visuals still need tests.
 [Exact compiler and browser evidence](../evidence/recovery-20261207/hope-bridge-west-approach.json).
+[First bridge and east road evidence](../evidence/recovery-20261207/hope-first-bridge-continuity.json).
 [Exact compiler and driving evidence](../evidence/recovery-20261207/hope-breakline-continuation.json).
 The wider measured pavement candidate clears the terrain to km
 12.508, with open roadside support reviews through km 12.158. The upper

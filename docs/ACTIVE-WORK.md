@@ -39,10 +39,15 @@ wheels across the five seams. Seeded Chromium reached the km 12.818
 safety stop with four grounded wheels and no stalls. At the existing
 bridge west cap, measured pavement sits 0.271 m above the installed
 approach. The two-sided prototype matches the roadway and shoulder caps
-and brings the exposed seam gaps below 0.5 m. Join the checked meshes
-through the bridge and keep the estimated abutment body separate from
-the driving surfaces. Run uninterrupted Rapier and Chromium drives.
+and brings the exposed seam gaps below 0.5 m. The development fixture
+joins through the bridge and the road east to km 14.161. A single
+Rapier drive reached km 14.159 across eight seams with four grounded
+wheels in the checked windows and no impacts. The bridge approach and
+east seam have separate estimated retaining body evidence. Repeat the
+bridge drive in Chromium and integrate the prototype's source-bound
+approach fit into the offline compiler.
 [Exact opening builds and next bridge geometry](../evidence/recovery-20261207/hope-bridge-west-approach.json).
+[First bridge and east road driving evidence](../evidence/recovery-20261207/hope-first-bridge-continuity.json).
 
 The isolated km 12.824–14.161 bridge and road passed Rapier in both
 directions with four wheels through both seams. The next bridge at km
@@ -53,10 +58,11 @@ near 45.16 m in CGVD2013. Two later unsmoothed DSM centre samples disagree
 with the LiDAR upper band. A fixed band of lateral DSM cells corroborates
 the native upper surface at all 55 stations under the same height bound.
 The longer west approach passed full-width clearance with 0.659 m of
-cut and every fixed deck-terrain vertex preserved. Fit and verify the
-east abutment support, where the road still sits up to 1.164 m above
-terrain. Bring the two checked approach methods into the pinned package
-and rerun both exterior joins and collision.
+cut and every fixed deck-terrain vertex preserved. The remaining east
+gap has an estimated 1.22 m retaining body with checked terrain
+overlap. Bring the pinned lateral reference, measured approaches and
+estimated support into the checked bridge package. Join the west cap at
+km 14.120, then verify the exterior east seam and drive both ways.
 [Exact pins and opening and bridge results](../evidence/recovery-20261207/hope-parallel-corridor.json).
 
 The 1 m terrain check for km 24.929–25.078 passed with zero cut. The

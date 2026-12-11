@@ -1,0 +1,573 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    "G02",
+    "G03",
+    "G06",
+    "G09",
+    "G16",
+    "G19",
+    "G22"
+  ],
+  "productionReady": false,
+  "headlessOnly": true,
+  "prototypeEvidence": {
+    "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/first-bridge-opening-evidence.json",
+    "sha256": "b75f75fb93084f33a3f3d905f0c56a9369c631eb8e8cadc54717a92586638ee6"
+  },
+  "firstBridge": {
+    "schemaVersion": 1,
+    "kind": "offline-hope-opening-first-bridge-evidence",
+    "productionReady": false,
+    "canonicalIntervalMetres": [
+      0,
+      12977.118273909557
+    ],
+    "structuralSupportVerified": false,
+    "openingSource": "7070acb81fcc2969db4789f58e1b9e01141f12937791493e751dd29ffbb54437",
+    "bridgeSource": "5091d89ea8de6110dff0b776e020da32051505d91dd05c8ee90141e2bbadb73e",
+    "package": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/opening-to-bridge-coalesced/manifest.json",
+      "sha256": "d1baa99b0180b1aa28aac6d1bbe6e1b8ac3054550ea1acf230aa17cfefc41208"
+    },
+    "pilot": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/opening-to-bridge-coalesced/fixture-hope-opening/world/stream-pilot/manifest.json",
+      "sha256": "1bd82f1eb91192c33504895e66a7dc866b1c83184b2e4598f5d367fc21e2abe4"
+    },
+    "residentTiles": 7,
+    "installedSurfaceKinds": [
+      "road",
+      "terrain",
+      "shoulder"
+    ],
+    "coalescedBridgeSeamMetres": 12901.0,
+    "coalescedBridgeTerrainEdges": 83,
+    "westGradeTaper": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/bridge-balanced-candidate/manifest.json",
+      "sha256": "c799a221d0f92a3bfbc0b93ee3e7ed76e6a1a3afe3bce43a6f3a0b1b117d8b96"
+    },
+    "interiorTerrainGraft": {
+      "canonicalStationMetres": 12662.0,
+      "edgeCount": 65,
+      "stripDeltaMetres": {
+        "road": 1.317092628859761e-09,
+        "shoulder": 1.0412659937535953e-09
+      },
+      "clearance": {
+        "intersectionTests": 2566,
+        "nativeMaximumTerrainMinusSurfaceMetres": -0.04999996198253276,
+        "reconstructedMaximumTerrainMinusSurfaceMetres": -0.04999996198253276,
+        "loweredVertices": 0,
+        "maximumCutMetres": 0.0,
+        "unchangedProtectedVertices": 0,
+        "unchangedBoundaryVertices": 14112,
+        "maximumSurfaceAboveNative": {
+          "0": {
+            "gapMetres": 0.29374713761422,
+            "surfaceFaceIndex": 8
+          },
+          "1": {
+            "gapMetres": 0.13105966053140794,
+            "surfaceFaceIndex": 8
+          }
+        },
+        "fixedVertexFrameRoundoffMetres": 3.8017467243744996e-08
+      },
+      "installedMinimumTriangleAreasM2": [
+        {
+          "road": 0.7841972669120878,
+          "terrain": 6.929443043190986e-05,
+          "shoulder": 0.9120654847938567
+        },
+        {
+          "road": 7.198535084025934,
+          "terrain": 0.00037258025258779526,
+          "shoulder": 8.372213996713981
+        }
+      ]
+    },
+    "localWestBridgeTaper": {
+      "edgeControls": {
+        "road": {
+          "mismatchBeforeXYZMetres": [
+            [
+              1.8474019469749692e-06,
+              0.20913604004363684,
+              -1.320392950532323e-07
+            ],
+            [
+              -5.181517536811953e-06,
+              0.33277013821817125,
+              7.955719788094173e-07
+            ]
+          ],
+          "insertedCapSurfaceErrorMetres": 0.000333139259642401,
+          "actualSeamTangentChangeXYZ": [
+            [
+              2.968688815885301e-07,
+              -0.012923765647274352,
+              9.24493496201606e-08
+            ],
+            [
+              2.3214608790844693e-07,
+              -0.01378014355947283,
+              1.0409152285950629e-07
+            ]
+          ],
+          "sourceTangentXYZ": [
+            [
+              0.9931375548331979,
+              -0.0032547787653262788,
+              -0.11702982320318198
+            ],
+            [
+              0.9931375360289815,
+              -0.0029158415906401025,
+              -0.11702982072718869
+            ]
+          ],
+          "peakGrade": 0.07893990389332964,
+          "addedEastStations": 9,
+          "connectedCapGapMetres": 0.0,
+          "maximumWestVertexAdjustmentMetres": 5.24223795317959e-06,
+          "maximumEastVertexAdjustmentMetres": 0.47054059012218113,
+          "preservedDeckRows": 8
+        },
+        "shoulder": {
+          "mismatchBeforeXYZMetres": [
+            [
+              8.96309614972779e-06,
+              0.2091360146639767,
+              -9.757871914928273e-07
+            ],
+            [
+              1.916689001291161e-06,
+              0.33277016406180004,
+              -4.634844041895292e-08
+            ]
+          ],
+          "insertedCapSurfaceErrorMetres": 0.00033313925953759593,
+          "actualSeamTangentChangeXYZ": [
+            [
+              3.7327661217556596e-07,
+              -0.012923765278962636,
+              8.333084682010661e-08
+            ],
+            [
+              3.127903714927882e-07,
+              -0.013780143830756738,
+              9.507480083770226e-08
+            ]
+          ],
+          "sourceTangentXYZ": [
+            [
+              0.9931375548930711,
+              -0.0032547792633896063,
+              -0.11702982325534761
+            ],
+            [
+              0.9931375359691145,
+              -0.002915841717333409,
+              -0.11702982121168373
+            ]
+          ],
+          "peakGrade": 0.07893990392427574,
+          "addedEastStations": 9,
+          "connectedCapGapMetres": 0.0,
+          "maximumWestVertexAdjustmentMetres": 9.016055303310122e-06,
+          "maximumEastVertexAdjustmentMetres": 0.4705406120621652,
+          "preservedDeckRows": 8
+        }
+      },
+      "cutUpperBoundMetres": 1.252320782978328,
+      "modeledStripSupport": {
+        "intersectionTests": 3281,
+        "nativeMaximumTerrainMinusSurfaceMetres": -0.05910275452790381,
+        "reconstructedMaximumTerrainMinusSurfaceMetres": -0.05910275452790381,
+        "loweredVertices": 0,
+        "maximumCutMetres": 0.0,
+        "unchangedProtectedVertices": 0,
+        "unchangedBoundaryVertices": 19102,
+        "maximumSurfaceAboveNative": {
+          "0": {
+            "gapMetres": 0.4122933084536901,
+            "surfaceFaceIndex": 7
+          },
+          "1": {
+            "gapMetres": 0.26140671850959774,
+            "surfaceFaceIndex": 8
+          }
+        },
+        "fixedVertexFrameRoundoffMetres": 0.0
+      }
+    },
+    "uninstalledEstimatedAbutment": {
+      "asset": {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/opening-to-bridge-coalesced/estimated-abutment-roadbed.json",
+        "sha256": "5e6752653f288f4e12b65af131fb4e1369ade7814946385d4bba72e3f88db95b"
+      },
+      "approximatelyBuriedSupport": {
+        "repairedGroundOverlapChecks": 545,
+        "maximumTopAboveRepairedGroundMetres": 1.7694122922326987,
+        "minimumTopAboveRepairedGroundMetres": 0.0628157983433085,
+        "extrusionDepthMetres": 1.82,
+        "minimumBaseBelowRepairedGroundMetres": 0.05058770776730137
+      },
+      "canonicalIntervalMetres": [
+        12851.735158646154,
+        12866.687986903438
+      ],
+      "installed": false,
+      "nativeGroundChanged": false,
+      "structuralSupportVerified": false
+    },
+    "otherCandidate": {
+      "splitDeckPackage": {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/opening-to-bridge/manifest.json",
+        "sha256": "e5091cf1dbc776f9a8cefcaeb0de3a381d1675658a5b63b25c8a07eae9cb52f8"
+      },
+      "rapierLog": {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/opening-through-bridge-rapier.log",
+        "sha256": "14248cf6037a1b278adce4daafc7ad41a964211c94946bb56540db1f8f0961e7"
+      },
+      "observedBlocker": "Requested and pinned national coverage exceed the configured budget"
+    },
+    "rapier": {
+      "sourceSha": "844a0e9a1753a3ca5ee6abd493cb22f8c26860eb",
+      "sourceStatus": {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/rapier-coalesced-status.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "test": {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/opening-to-bridge-coalesced.test.ts",
+        "sha256": "2fb3f6bd83e10076461ba4ce40c063d9582e0d7a51fd309b3201a3e5712aa454"
+      },
+      "log": {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/opening-coalesced-bridge-rapier.log",
+        "sha256": "71c6a946980a7728dc1bdafa8738bbb3223fe552bf3a3cbf95741fb3d2abdaf3"
+      },
+      "observed": {
+        "fixture": "Hope opening through first bridge",
+        "scenario": "complete",
+        "missingThird": false,
+        "rivalHeld": false,
+        "blocked": false,
+        "transitions": [
+          {
+            "chainage": 12,
+            "ids": [
+              "horseshoe-pilot-00"
+            ]
+          },
+          {
+            "chainage": 10160.445230858488,
+            "ids": [
+              "horseshoe-pilot-00",
+              "horseshoe-pilot-01"
+            ]
+          },
+          {
+            "chainage": 10272.0783564546,
+            "ids": [
+              "horseshoe-pilot-01"
+            ]
+          },
+          {
+            "chainage": 10880.413733782758,
+            "ids": [
+              "horseshoe-pilot-01",
+              "horseshoe-pilot-02"
+            ]
+          },
+          {
+            "chainage": 10992.079330728293,
+            "ids": [
+              "horseshoe-pilot-02"
+            ]
+          },
+          {
+            "chainage": 11295.617625618246,
+            "ids": [
+              "horseshoe-pilot-02",
+              "horseshoe-pilot-03"
+            ]
+          },
+          {
+            "chainage": 11407.21996433096,
+            "ids": [
+              "horseshoe-pilot-03"
+            ]
+          },
+          {
+            "chainage": 11426.42147358547,
+            "ids": [
+              "horseshoe-pilot-03",
+              "horseshoe-pilot-04"
+            ]
+          },
+          {
+            "chainage": 11538.078872082982,
+            "ids": [
+              "horseshoe-pilot-04"
+            ]
+          },
+          {
+            "chainage": 12422.46778557046,
+            "ids": [
+              "horseshoe-pilot-04",
+              "horseshoe-pilot-05"
+            ]
+          },
+          {
+            "chainage": 12534.017487205785,
+            "ids": [
+              "horseshoe-pilot-05"
+            ]
+          },
+          {
+            "chainage": 12744.743282636031,
+            "ids": [
+              "horseshoe-pilot-05",
+              "horseshoe-pilot-06"
+            ]
+          },
+          {
+            "chainage": 12856.288272859962,
+            "ids": [
+              "horseshoe-pilot-06"
+            ]
+          }
+        ],
+        "station": 12975.134720975073,
+        "canonicalStationM": 12975.134720975073,
+        "steps": 131744,
+        "simulatedSeconds": 1097.8666666666666,
+        "minimumWheels": 4,
+        "maximumResidentTiles": 2,
+        "seamTicks": [
+          163,
+          163,
+          163,
+          160,
+          157,
+          156
+        ],
+        "embankmentTicks": 14524,
+        "shifted": true,
+        "rebaseDriftM": 0,
+        "impacts": 0
+      }
+    },
+    "reproduction": [
+      {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/probe_taper.py",
+        "sha256": "d72db321700f6ef8fac09e872c34aa7820a7aeb9973189bbf4dbdfc749147dc0"
+      },
+      {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/support_seam.py",
+        "sha256": "eaf817c003392a4e75398cd97c6a3b5a66ad073a08a495f8d5bab64f53f5910b"
+      },
+      {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/package_bridge_opening.py",
+        "sha256": "9b72e07e8f813c727aa1e32279152cdc8f9a1c75ab729e7da07983a9c4fae01a"
+      },
+      {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/run_bridge_rapier.py",
+        "sha256": "8807c91b4c036aaea9b8d91451d1e01bab3127bb958c2b0a056789b2d8f0d7a5"
+      }
+    ],
+    "nextStandardJoinTrial": {
+      "manifest": {
+        "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/standard-east-join-trial/manifest.json",
+        "sha256": "9eab112cb270c3a596f4ddeeb528c52c1c6b233aba593cac7bf875398098796b"
+      },
+      "intervalMetres": [
+        0,
+        14161.05656983812
+      ],
+      "measuredStripGapsMetres": {
+        "0": {
+          "gapMetres": 2.8396504565634944,
+          "surfaceFaceIndex": 11
+        },
+        "1": {
+          "gapMetres": 2.7697656767657763,
+          "surfaceFaceIndex": 11
+        }
+      },
+      "belowStripSupportGatePassed": false,
+      "rapierRan": false
+    }
+  },
+  "laterBridgeResearch": {
+    "pairedApproachFit": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/next-bridge-approach-research-summary.json",
+      "sha256": "e5dd5ffc9ecc33a3f6dd06b88d4310a8b9afa8c631c81ff24232a2d75b7ea3ac"
+    },
+    "eastAbutmentBody": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/east-abutment-roadbed-proof.json",
+      "sha256": "692cbef0e28ef1ec8d22b3987fa989628eb8fafab27d371d1449988f70aef6f9"
+    },
+    "checkedApproachIntervals": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-multi-source.KRU3TCl7/east-abutment-support-intervals.json",
+      "sha256": "c247f939dadd70bf520793b343eed66054fa2efd25288923f0c63193c4276e31"
+    }
+  },
+  "openingToEastRoad": {
+    "exactDevelopmentEvidence": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/east-opening-evidence.json",
+      "sha256": "f33376bc807fd4d4a410a41f4db5aeb17c0e3fec1fe3650e9d6b226e23825f03"
+    },
+    "package": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/standard-east-join-trial/manifest.json",
+      "sha256": "9eab112cb270c3a596f4ddeeb528c52c1c6b233aba593cac7bf875398098796b"
+    },
+    "estimatedEastRetainingBody": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/east-seam-emitted-estimated-roadbed.json",
+      "sha256": "cd6186e98206580a8208ff2cdad4a3b2be0ef545cc1a84c6d63086025d975a46"
+    },
+    "repositoryHarnessRepeat": {
+      "path": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-joined-windows.Flm8Ktrn/west-bridge-taper.45h3d9vH/repo-opening-through-east-road.log",
+      "sha256": "ae6cdad6fac2f912e9db4ad3eac9022dc8b1b02f8b5015f44700db3835dfd374"
+    },
+    "repositoryHarnessDrive": {
+      "fixture": "Hope opening through the first bridge and east road",
+      "scenario": "complete",
+      "missingThird": false,
+      "rivalHeld": false,
+      "blocked": false,
+      "transitions": [
+        {
+          "chainage": 12,
+          "ids": [
+            "horseshoe-pilot-00"
+          ]
+        },
+        {
+          "chainage": 10160.445230858488,
+          "ids": [
+            "horseshoe-pilot-00",
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10272.0783564546,
+          "ids": [
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10880.413733782758,
+          "ids": [
+            "horseshoe-pilot-01",
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 10992.079330728293,
+          "ids": [
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 11295.617625618246,
+          "ids": [
+            "horseshoe-pilot-02",
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11407.21996433096,
+          "ids": [
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11426.42147358547,
+          "ids": [
+            "horseshoe-pilot-03",
+            "horseshoe-pilot-04"
+          ]
+        },
+        {
+          "chainage": 11538.078872082982,
+          "ids": [
+            "horseshoe-pilot-04"
+          ]
+        },
+        {
+          "chainage": 12422.46778557046,
+          "ids": [
+            "horseshoe-pilot-04",
+            "horseshoe-pilot-05"
+          ]
+        },
+        {
+          "chainage": 12534.017487205785,
+          "ids": [
+            "horseshoe-pilot-05"
+          ]
+        },
+        {
+          "chainage": 12744.743282636031,
+          "ids": [
+            "horseshoe-pilot-05",
+            "horseshoe-pilot-06"
+          ]
+        },
+        {
+          "chainage": 12856.288272859962,
+          "ids": [
+            "horseshoe-pilot-06"
+          ]
+        },
+        {
+          "chainage": 12897.584466151868,
+          "ids": [
+            "horseshoe-pilot-06",
+            "horseshoe-pilot-07"
+          ]
+        },
+        {
+          "chainage": 13009.159652083254,
+          "ids": [
+            "horseshoe-pilot-07"
+          ]
+        },
+        {
+          "chainage": 13381.966745628995,
+          "ids": [
+            "horseshoe-pilot-07",
+            "horseshoe-pilot-08"
+          ]
+        },
+        {
+          "chainage": 13493.55456245879,
+          "ids": [
+            "horseshoe-pilot-08"
+          ]
+        }
+      ],
+      "station": 14159.066146770565,
+      "canonicalStationM": 14159.066146770565,
+      "steps": 143530,
+      "simulatedSeconds": 1196.0833333333333,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        163,
+        163,
+        163,
+        160,
+        157,
+        156,
+        158,
+        160
+      ],
+      "embankmentTicks": 26310,
+      "shifted": true,
+      "rebaseDriftM": 0,
+      "impacts": 0
+    }
+  }
+}
