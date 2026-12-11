@@ -11,8 +11,12 @@ import { WorldRoute, type RoutePackage, type WorldManifest } from '../../src/wor
 import { attachStartupOnFailure, driveAlongProductionRoad, ready } from './drive-fixture';
 
 const fixtures = new Map([
-  ['hope-embankment', {datasetId: 'horseshoe-hope-measured-49682796ff26bd81', fromM: 11555, fillStartM: 11566, capM: 11582}],
-  ['hope-breaklines', {datasetId: 'horseshoe-hope-measured-b9430a745a52efb1', fromM: 11871, fillStartM: 11570, capM: 11898}],
+  ['hope-embankment', {datasetId: 'horseshoe-hope-measured-49682796ff26bd81', fromM: 11555, fillStartM: 11566, capM: 11582,
+    tiles: 5, eastStartM: 11506}],
+  ['hope-breaklines', {datasetId: 'horseshoe-hope-measured-b9430a745a52efb1', fromM: 11871, fillStartM: 11570, capM: 11898,
+    tiles: 5, eastStartM: 11506}],
+  ['hope-bridge-west', {datasetId: 'horseshoe-hope-measured-1453e9a9a5d31122', fromM: 12799, fillStartM: 12502, capM: 12826,
+    tiles: 6, eastStartM: 12502}],
 ]);
 const limiterKph = 10;
 
@@ -72,9 +76,9 @@ test('G03/G06/G16/G22 Hope embankment reaches the development coverage stop', as
   expect(route.id).toBe(datasetId);
   expect(route.length).toBe(capM);
   expect(route.fullRouteComplete).toBe(false);
-  expect(tiles).toHaveLength(5);
+  expect(tiles).toHaveLength(fixture.tiles);
   const east = tiles.at(-1)!;
-  expect(east.startChainage).toBe(11506);
+  expect(east.startChainage).toBe(fixture.eastStartM);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const runId = await seedApproach(page, route, manifest.route.sha256, fromM);

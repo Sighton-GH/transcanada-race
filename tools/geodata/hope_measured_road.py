@@ -215,16 +215,20 @@ def guarded_upper_cells(clouds, start, first, plane, medians, qualified, visible
 
 def checked_upper_returns(folder, evidence):
     manifest = read_checked(folder, "manifest.json", evidence["lidarManifestSha256"])
+    start, end = evidence["canonicalIntervalMetres"]
+    lo, hi = manifest["intervalMetres"]
     require(manifest["kind"] == "offline-lidar-road-window" and manifest["schemaVersion"] == 1
             and manifest["candidateContentSha256"] == evidence["canonicalRouteSha256"]
             and manifest["productionReady"] is manifest["roadSurfaceVerified"] is False
-            and manifest["intervalMetres"] == evidence["canonicalIntervalMetres"]
+            and all(map(finite, (lo, start, end, hi))) and 0 <= lo <= start < end <= hi <= lo + 2000
             and [{key: item[key] for key in ("sourceId", "cloudSha256", "sha256", "retainedReturns")}
                  for item in manifest["sources"]] == evidence["lidarSources"], "Raw returns do not bind to the fitted profile")
     clouds = []
     for source in manifest["sources"]:
-        returns = read_returns(folder, source, *manifest["intervalMetres"], manifest["halfWidthMetres"])
-        clouds.append(returns[(returns[:, 3] == 1) & (returns[:, 4] == 1) & (returns[:, 5] == 1), :3])
+        returns = read_returns(folder, source, lo, hi, manifest["halfWidthMetres"])
+        station = returns[:, 0]
+        upper = (returns[:, 3] == 1) & (returns[:, 4] == 1) & (returns[:, 5] == 1)
+        clouds.append(returns[(start <= station) & (station < end) & upper, :3])
     return clouds
 
 

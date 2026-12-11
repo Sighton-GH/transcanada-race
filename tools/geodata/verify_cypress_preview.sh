@@ -2,7 +2,7 @@
 # Build and test an isolated Cypress fixture without editing public/ or dist/.
 set -euo pipefail
 if [[ $# -lt 1 || $# -gt 2 ]]; then
-  printf 'Usage: %s GENERATED_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--opening-handoff|--second-bridge|--second-bridge-east-cap|--calgary-exposed|--calgary-checkpoint|--calgary-handoff|--calgary-span|--hope-checkpoint|--hope-checkpoint-75|--hope-checkpoint-100|--hope-embankment|--hope-breaklines|--hope-bridge-road]\n' "$0" >&2
+  printf 'Usage: %s GENERATED_OUTPUT [--east|--bridge|--approach|--join|--opening|--opening-preview|--opening-handoff|--second-bridge|--second-bridge-east-cap|--calgary-exposed|--calgary-checkpoint|--calgary-handoff|--calgary-span|--hope-checkpoint|--hope-checkpoint-75|--hope-checkpoint-100|--hope-embankment|--hope-breaklines|--hope-bridge-road|--hope-bridge-west]\n' "$0" >&2
   exit 2
 fi
 kind=1
@@ -27,6 +27,7 @@ case ${2:-} in
   --hope-embankment) kind=hope-embankment; folder=fixture-hope-opening; mode=handoff ;;
   --hope-breaklines) kind=hope-breaklines; folder=fixture-hope-opening; mode=handoff ;;
   --hope-bridge-road) kind=hope-bridge-road; folder=fixture-hope-opening; mode=handoff ;;
+  --hope-bridge-west) kind=hope-bridge-west; folder=fixture-hope-opening; mode=handoff ;;
   '') ;;
   *) printf 'Unknown Cypress fixture: %s\n' "$2" >&2; exit 2 ;;
 esac
@@ -43,6 +44,7 @@ case "$kind" in
   hope-embankment) pinned_pilot_manifest=2745de6b9fe6419b46b520583a652497c1450ce623af02dd53b79ff5ee82967d ;;
   hope-breaklines) pinned_pilot_manifest=129f2ce80fdd92b5fb6fa857d21574882f52c9c4bc2048cc223fcd1e44245e1f ;;
   hope-bridge-road) pinned_pilot_manifest=bc42dc6926196356701dc709925ddec8026a0ebd79d342cff96514a106a775e2 ;;
+  hope-bridge-west) pinned_pilot_manifest=9b4c7b7a79766f0e00dd0d33876441c73860987a4190558722c37dbc9df13459 ;;
 esac
 if [[ -n "$pinned_pilot_manifest" ]]; then
   sha256sum --check --status <<< "$pinned_pilot_manifest  $fixture/stream-pilot/manifest.json" || {
@@ -82,7 +84,7 @@ if [[ "$mode" == handoff || "$kind" == hope-checkpoint ]]; then
   spec=tests/browser/calgary-live-handoff.spec.ts
   if [[ "$kind" == calgary-span || "$kind" == hope-checkpoint* ]]; then
     spec=tests/browser/calgary-checkpoint.spec.ts
-  elif [[ "$kind" == hope-embankment || "$kind" == hope-breaklines ]]; then
+  elif [[ "$kind" == hope-embankment || "$kind" == hope-breaklines || "$kind" == hope-bridge-west ]]; then
     spec=tests/browser/hope-embankment.spec.ts
   fi
   flock -E 75 -w "${TCR_BROWSER_LOCK_WAIT_S:-120}" /tmp/blastline-browser.lock \

@@ -939,6 +939,16 @@ presentation stalls. It exercised the final installed tile. The
 eastbound Cypress crossing and the continuous browser drive remain open.
 [Exact seeded build and drive](../evidence/recovery-20261207/hope-breakline-continuation.json).
 
+The isolated km 12.977 bridge handoff passed both directions in Rapier.
+On clean `b630a88`, Chromium passed the missing-tile stop and opt-in
+guard. The directional attempts paused near the start after 316.6 ms
+and 253.1 ms presentation gaps. Both directions passed on a clean
+retry of the same build. The same source passed the isolated km 75
+and 100 checkpoint saves and restores. Its default suite had
+three passes and two failures in free drive and the race grid. Keep
+the full-route browser and safety-pause issues open.
+[Exact builds and browser runs](../evidence/recovery-20261207/hope-parallel-corridor.json).
+
 ## TCR-025: The estimated grade at km 25 lies above the source surface
 
 The paired 1 m ground and visible-surface rasters give 26.764 m and

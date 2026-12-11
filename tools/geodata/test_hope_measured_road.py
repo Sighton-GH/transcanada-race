@@ -1,11 +1,30 @@
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from hope_measured_road import ground_cells, guarded_upper_cells, nominate_levels, separated_measurements, support_runs
+from hope_measured_road import checked_upper_returns, ground_cells, guarded_upper_cells, nominate_levels, separated_measurements, support_runs
 
 
 class HopeMeasuredRoadTests(unittest.TestCase):
+    def test_reuses_a_checksum_bound_lidar_window_and_clips_to_the_profile_interval(self):
+        source = dict(sourceId='lidarbc-point-cloud:160295', cloudSha256='a' * 64, sha256='b' * 64, retainedReturns=5)
+        manifest = dict(kind='offline-lidar-road-window', schemaVersion=1, candidateContentSha256='c' * 64,
+                        roadSurfaceVerified=False, productionReady=False, intervalMetres=[10., 30.],
+                        halfWidthMetres=18., sources=[source])
+        evidence = dict(canonicalIntervalMetres=[15., 25.], canonicalRouteSha256='c' * 64,
+                        lidarManifestSha256='d' * 64, lidarSources=[source])
+        returns = np.array([[14., 0., 50., 1., 1., 1.], [15., 0., 51., 1., 1., 1.], [16., 0., 52., 2., 1., 1.],
+                            [17., 0., 53., 1., 1., 2.], [25., 0., 54., 1., 1., 1.]])
+        with patch('hope_measured_road.read_checked', return_value=manifest) as checked, \
+                patch('hope_measured_road.read_returns', return_value=returns) as decoded:
+            np.testing.assert_array_equal(checked_upper_returns('cloud', evidence)[0], [[15., 0., 51.]])
+            checked.assert_called_once_with('cloud', 'manifest.json', 'd' * 64)
+            decoded.assert_called_once_with('cloud', source, 10., 30., 18.)
+            manifest['intervalMetres'] = [16., 30.]
+            with self.assertRaisesRegex(ValueError, 'Raw returns do not bind'):
+                checked_upper_returns('cloud', evidence)
+
     def test_road_keeps_canonical_cap_and_original_corner_without_near_duplicate(self):
         stations = [11898., 11914., 11914.00392433037, 11918.]
         profile = [dict(chainageMetres=s) for s in stations]

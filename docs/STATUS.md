@@ -21,6 +21,20 @@ A separate km 111.538–115.385 package passed Rapier in both directions
 with all four wheels grounded at its seam. The default build still
 opens the same 7.914 km. [Hope worklist evidence](../evidence/recovery-20261207/hope-release-worklist.json).
 
+Parallel crossing and cut recovery added 60.356 km of terrain-checked
+road in separate pieces. The current inventory has 137.546 km of
+terrain-checked candidates and 21.830 km of open terrain intervals
+beyond the km 11.898 inventory baseline. The 58 new crossing-adjacent
+pieces also passed the estimated roadbed geometry check. The joined
+km 12.824–14.161 bridge and road, the km 75 and km 100 corridors, and
+the Water Avenue approach passed independent Rapier drives. Seeded
+Chromium verified autosave, manual reload and recovery at kms 75 and
+100. Three isolated Rapier drives crossed the finish line at Douglas
+Street and stopped with 28.1 m of paved reserve before the package cap.
+Finish scoring, the browser stop, and continuous driving to Hope remain
+open.
+[Parallel corridor evidence](../evidence/recovery-20261207/hope-parallel-corridor.json).
+
 The three-tile Cypress handoff fixture extends continuous Rapier test
 coverage from Horseshoe Bay to the second bridge east cap at km 11.375.
 A single drive crossed seams at km 10.240 and 10.960 with four grounded
@@ -46,9 +60,12 @@ to km 11.898. Rapier drove from Horseshoe Bay to km 11.896, crossing all
 four seams with at most two resident tiles, four wheels grounded across
 the modeled section and zero impacts. Seeded Chromium reached the km
 11.890 development stop with four grounded wheels and zero stalls.
-The km 11.902 trial remains blocked by a 1.006 m gap under the verge.
-The bank shape is estimated and the continuous browser drive remains
-open.
+An offline variable-width bank fit resolves the later verge gap. Joining
+the independently measured bridge approach extends the opening to km
+12.826. Rapier reached km 12.824 with four grounded wheels at all five
+checked seams, at most two resident tiles and zero impacts. The bridge
+approach still needs a continuous join onto the bridge. Bank shape and
+civil support remain estimates.
 [Exact compiler and driving evidence](../evidence/recovery-20261207/hope-breakline-continuation.json).
 The wider measured pavement candidate clears the terrain to km
 12.508, with open roadside support reviews through km 12.158. The upper

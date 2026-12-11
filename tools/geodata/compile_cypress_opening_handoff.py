@@ -89,6 +89,19 @@ def connect_terrain(west, east):
     return xyz, faces, len(tris)
 
 
+def transition_strip(west, east, center, along, half_width_m, kind):
+    # Keep the existing four-row audit on each side and extend it for denser source stations.
+    west_offsets = ((west[:, (0, 2)] - center) @ along).reshape(-1, 2).max(axis=1)
+    east_offsets = ((east[:, (0, 2)] - center) @ along).reshape(-1, 2).min(axis=1)
+    west_bound = max(0, len(west_offsets) - 4)
+    east_bound = min(3, len(east_offsets) - 1)
+    before = np.flatnonzero(west_offsets[:west_bound + 1] <= -half_width_m)
+    after = np.flatnonzero(east_offsets[east_bound:] >= half_width_m)
+    require(len(before) and len(after), f"The audited {kind} strip does not cover the terrain transition")
+    west_row, east_row = before[-1], east_bound + after[0]
+    return np.vstack((west[2 * west_row:], east[2:2 * (east_row + 1)]))
+
+
 def build_transition(west, w, east, e, uv_origin, *, fixed_vertex_roundoff_m=0., half_width_m=TRANSITION_HALF_M):
     require(4 <= half_width_m <= 12, "Terrain transition half-width must be between 4 and 12 m")
     origin = east["pilotMeshOrigin"]
@@ -114,10 +127,7 @@ def build_transition(west, w, east, e, uv_origin, *, fixed_vertex_roundoff_m=0.,
         gap = float(np.linalg.norm(a[-2:] - b[:2], axis=1).max())
         require(gap <= SEAM_TOLERANCE_M, f"The preserved {kind} caps do not meet")
         edge_gaps[kind] = gap
-        local_strip = np.vstack((a[-8:], b[2:8]))
-        strip_bounds = (local_strip[[0, 1, -2, -1]][:, (0, 2)] - center) @ along
-        require(strip_bounds[:2].max() <= -half_width_m and strip_bounds[2:].min() >= half_width_m,
-                f"The audited {kind} strip does not cover the terrain transition")
+        local_strip = transition_strip(a, b, center, along, half_width_m, kind)
         indices = regular_triangles(len(local_strip) // 2, 2)
         surfaces.append((local_strip, indices, np.zeros(len(indices), dtype=bool)))
     repaired, audit = reconcile_ground(xyz, faces, surfaces, fixed_vertices=fixed, audit_support=True,

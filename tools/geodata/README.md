@@ -153,6 +153,10 @@ python3 tools/geodata/hope_cut_profile.py \
 The road estimate and lateral coverage map are source inputs for a
 reconstruction. They leave unsupported cells and incompatible cap
 heights visible so the next terrain pass can address them.
+The measured-road compiler can reuse the original pinned LiDAR window
+when it encloses a shorter profile. It verifies the source checksums
+and clips the raw returns to the profile interval before selecting the
+upper layer.
 
 ### Join the measured approach at km 11.506
 
@@ -227,6 +231,24 @@ TCR_HOPE_BREAKLINES=artifacts/temp/hope-breakline-join \
   npx vitest run tests/cypress-tile-handoff.test.ts --silent=false
 TCR_PREVIEW_PORT=4385 bash tools/geodata/verify_cypress_preview.sh \
   artifacts/temp/hope-breakline-join --hope-breaklines
+```
+
+For the km 12.826 west approach, use the bound m12502 prefix and measured
+approach in the [parallel corridor evidence](../../evidence/recovery-20261207/hope-parallel-corridor.json).
+The two-metre survey stations need more strip rows in the same full-width
+audit. The default transition plane clips tiny terrain triangles that
+collapse in the installed frame. The selected 9.21875 m half-width
+passes the clearance, cap and Float32 checks with the same source strips.
+
+```bash
+python3 tools/geodata/compile_hope_measured_extension.py \
+  --prefix "$HOPE_PREFIX_12502" --prefix-sha256 df840003534a6cbe0acf4d9b296fe989ee428b7afc9fbebf14353a59c859c081 \
+  --measured "$HOPE_APPROACH_12502" --measured-sha256 7827e952729569d2586a95a6d6c2cfcd38d50ac5e6af848b984029982979f629 \
+  --transition-half-width-m 9.21875 --output artifacts/temp/hope-bridge-west
+TCR_HOPE_BRIDGE_WEST_APPROACH=artifacts/temp/hope-bridge-west \
+  npx vitest run tests/cypress-tile-handoff.test.ts -t 'Hope measured bridge west approach' --silent=false
+TCR_PREVIEW_PORT=4387 bash tools/geodata/verify_cypress_preview.sh \
+  artifacts/temp/hope-bridge-west --hope-bridge-west
 ```
 
 ## Compile world inputs offline

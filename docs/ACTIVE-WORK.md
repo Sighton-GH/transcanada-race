@@ -3,14 +3,19 @@
 ## First-release reconstruction priority
 
 The owner selected Hope, BC as the first public endpoint. For
-G02/G03/G06/G12/G19/G22/G24, use the
-[Hope worklist and batch compiler](../tools/geodata/README.md#plan-and-batch-the-hope-corridor).
-Build outward from Cypress while the compiler checks exposed subwindows
-in parallel. Close the gaps at structures separately. Combine verified
-runs through collision streaming with two resident tiles, preserve the
-six 25 km checkpoints, and add a finish at the Water Avenue anchor
-after verifying its approach. Use the Calgary fixtures below to test
-the shared loader and checkpoint behavior across seams.
+G02/G03/G06/G12/G19/G22/G24, build the opening, mapped bridges and
+tunnels, off-route crossings, and Hope finish in parallel. Combine
+independently verified packages at matching canonical seams, with at
+most two resident tiles and all six 25 km checkpoints. The terrain
+inventory gained 60.356 km from 58 crossing-adjacent candidates and 22
+cut-recovery fragments. It still has 21.830 km without terrain-checked
+candidates beyond the km 11.898 inventory baseline. Both the new
+geometry and the older stock of isolated candidates need exterior joins
+and driving checks. Use the residual intervals in the evidence register
+to assign independent checks. At km 21.098 the paired 1 m ground and
+visible-surface heights differ by 6.976 m. Fit the lower highway using
+the adjacent ground evidence and verify the crossed deck's underside.
+[Parallel corridor evidence](../evidence/recovery-20261207/hope-parallel-corridor.json).
 
 The checksum-bound constrained breakline compiler extends the measured
 development package from km 11.582 to km 11.898. It retains the original
@@ -22,30 +27,34 @@ four grounded wheels and zero stalls. Continuous browser driving from
 Horseshoe Bay and structural support review remain open.
 [Exact compiler and driving evidence](../evidence/recovery-20261207/hope-breakline-continuation.json).
 
-The full measured pavement candidate clears reconstructed terrain to
-km 12.508, with open pavement and verge support reviews through km
-12.158. The constrained model rejects the next larger cap, km 11.902,
-because the outer verge gap reaches 1.006 m against the 0.5 m limit.
-Use the pinned m11890–11946 source window next. Preserve the measured
-pavement width and use the changing upper edge at km 11.902–11.922 to
-fit a variable-width tie to the LiDAR-corroborated lower bank. The
-mid-slope remains an estimate. Rerun both strip audits, validate the
-exterior ties and the installed Float32 mesh, and test the resulting
-collision. Recheck the km 11.918 source grade before extending farther.
-[Measured anchor and pavement edge evidence](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
-The five-tile km 11.880 legacy-grade trial passed the same headless drive.
-Use that trial to reproduce streaming behavior while the grade is corrected.
-The first isolated bridge deck at km 12.867–12.935 passed Rapier both
-ways. Its west approach still needs support. A separate probe of the
-east exterior join at m12977.118273909557 found zero Float32 seam gap and
-passed an estimated 2.89 m roadbed geometry check. In parallel with the
-opening extension, adapt the checked join to accept a nonzero canonical
-start, bind both packages and drive the combined span both ways.
-The next mapped bridge at km 14.203–14.396 needs exact multi-segment NRN
-matching. Its two records share a structure ID and meet at a common
-canonical station. Preserve the existing single-segment inputs when
-extending the source binder.
-[Bridge probe and exact next source plan](../evidence/recovery-20261207/hope-breakline-continuation.json).
+The offline variable-width bank prototype keeps the measured pavement
+and fits the outside verge to repeated LiDAR returns. It passed both
+strips and the installed Float32 mesh check through km 12.508. Rapier
+reached km 12.506 with four grounded wheels across four seams and
+9,922 checked ticks on the modeled bank. The bank shape remains an
+estimate and this longer drive still needs Chromium verification.
+The independent measured approach joins the opening at km 12.502 and
+extends it to km 12.826. Rapier reached km 12.824 with four grounded
+wheels across the five seams. At the existing bridge west cap just east
+of that station, reconstructed pavement is 0.271 m above the installed
+bridge approach. The slopes are −0.31% and −7.18%. Fit a two-sided
+transition with shared strip edges and re-audit the full approach before
+joining the bridge.
+
+The isolated km 12.824–14.161 bridge and road passed Rapier in both
+directions with four wheels through both seams. The next bridge at km
+14.203–14.396 now binds both exact, contiguous NRN records to the 1 m
+deck archive. Its pinned LiDAR fit stopped on mixed returns at km
+14.270. The lower return band is near 18.3 m while upper returns are
+near 45.16 m in CGVD2013. Two later unsmoothed DSM centre samples disagree
+with the LiDAR upper band. A fixed band of lateral DSM cells corroborates
+the native upper surface at all 55 stations under the same height bound.
+The longer west approach passed full-width clearance with 0.659 m of
+cut and every fixed deck-terrain vertex preserved. Fit and verify the
+east abutment support, where the road still sits up to 1.164 m above
+terrain. Bring the two checked approach methods into the pinned package
+and rerun both exterior joins and collision.
+[Exact pins and opening and bridge results](../evidence/recovery-20261207/hope-parallel-corridor.json).
 
 The 1 m terrain check for km 24.929–25.078 passed with zero cut. The
 30 m terrain needed a 2.180 m cut at the same checkpoint. The legacy
@@ -64,13 +73,16 @@ including the missing merge lane and tunnel approach. Between the
 current cap and that checkpoint are 11 mapped bridge groups. Use
 `--recover-cuts` for the exposed road between them.
 
-Before testing the full Hope drive, exercise installation on the
-source-backed route beyond km 123.584, where the existing Horseshoe Bay
-frame passes 100 km east. The Water Avenue ground sample is about
-132.565 km east. Streamed meshes now use bounded tile-local coordinates.
-Synthetic tests exercise the real render and physics installers across
-the far seam. Repeat against source-backed east-end geometry once it is
-available.
+Verified isolated Chromium builds autosave at kms 75 and 100, manually
+reload, and restore the checkpoint pose. Keep those seams when connecting
+the route. Rapier also drove the isolated Water Avenue approach in both
+directions. The native route continues past the scoring anchor at Douglas
+Street. A development package keeps 90 m of paved run-out before Queen
+Street. Three Rapier runs settled 61.9 m past the line with 28.1 m of
+paved reserve. Connect the first-release finish trigger and repeat the
+controlled stop through the real renderer. Verify that this
+east-end package also installs in the original Horseshoe Bay coordinate
+frame, where the ground sample lies about 132.565 km east.
 [Tile coordinate and rebase evidence](../evidence/recovery-20261207/hope-tile-local-coordinates.json).
 [Exact opening and checkpoint source pins](../evidence/recovery-20261207/hope-opening-lidar-extension.json).
 

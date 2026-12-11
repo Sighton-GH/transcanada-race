@@ -13,7 +13,7 @@ from audit_cypress_surface_overlap import local_frame
 from audit_first_release import read_checked
 from compile_calgary_bridge_fixture import SURFACE_RISE_M, transform
 from compile_calgary_road_window import FLAGS
-from compile_cypress_opening_handoff import build_transition, checked_input, publish_world
+from compile_cypress_opening_handoff import TRANSITION_HALF_M, build_transition, checked_input, publish_world
 from compile_cypress_preview import point_at
 from compile_cypress_terrain_join import SEAM_TOLERANCE_M, geo, terrain_boundary
 from compile_hope_extension import FIXTURE_WORLD, KIND, MAX_TILES, PREFIX_KIND, route_seams
@@ -133,7 +133,7 @@ def prepare_measured(road, terrain, stations, edges, gap_review_m):
     return dict(pilotMeshOrigin=tile_origin), layers, canonical_points, clearance
 
 
-def package_measured(prefix, prefix_sha, measured, measured_sha, output):
+def package_measured(prefix, prefix_sha, measured, measured_sha, output, *, transition_half_width_m=TRANSITION_HALF_M):
     prefix, measured, output = map(require_offline, (prefix, measured, output))
     require(output.parent.is_dir() and not output.exists()
             and not any(output.is_relative_to(p) for p in (prefix, measured)), "Choose a fresh offline output")
@@ -148,13 +148,16 @@ def package_measured(prefix, prefix_sha, measured, measured_sha, output):
                                                            east["gapReviewThresholdMetres"])
     west_tile, west_layers = tiles[-1]
     joined, audit = build_transition(west_tile, west_layers, east_tile, east_layers, route["origin"],
-                                     fixed_vertex_roundoff_m=MAX_FRAME_ROUNDOFF_M)
+                                     fixed_vertex_roundoff_m=MAX_FRAME_ROUNDOFF_M, half_width_m=transition_half_width_m)
     bound = east["geometryClearance"]["maximumCutMetres"] + taper["maximumCutMetres"] + audit["clearance"]["maximumCutMetres"]
     require(bound <= MAX_CUT_M, "Measured taper and seam would exceed the cumulative cut bound")
     end = east["canonicalIntervalMetres"][1]
     source_refs, source = pilot_source_span(national, 0, end)
     seams = [*route_seams(tiles, 0, seam), seam]
-    identity = sha(encode([prefix_sha, measured_sha]))
+    inputs = [prefix_sha, measured_sha]
+    if transition_half_width_m != TRANSITION_HALF_M:
+        inputs.append(transition_half_width_m)
+    identity = sha(encode(inputs))
     retained = dict(route, id=f"horseshoe-hope-measured-{identity[:16]}", title="Horseshoe Bay to the measured Hope embankment (development)",
                     points=[*route["points"], *points[1:]], sourceIds=list(dict.fromkeys([*route["sourceIds"], *(p["sourceId"] for p in points)])))
     meshes = [dict(origin=t["pilotMeshOrigin"], surfaces=t["pilotSurfaces"]) for t, _ in tiles[:-1]] + joined
@@ -165,8 +168,9 @@ def package_measured(prefix, prefix_sha, measured, measured_sha, output):
     estimate = east.get("estimatedEmbankment")
     if estimate is not None:
         limits.append("The final embankment is modeled terrain with a bounded toe and retained pavement and verge.")
-        if estimate.get("method") == "constrained-breaklines":
-            audit["installedMinimumTriangleAreasM2"] = check_installed_triangles(joined, route["origin"])
+    minimum_areas = check_installed_triangles(joined, route["origin"])
+    if transition_half_width_m != TRANSITION_HALF_M or (estimate and estimate.get("method") == "constrained-breaklines"):
+        audit["installedMinimumTriangleAreasM2"] = minimum_areas
     attribution = list(dict.fromkeys([*world["attribution"], "LidarBC, under the Open Government Licence – British Columbia.",
                                       "CanElevation HRDEM, under the Open Government Licence – Canada."]))
     with TemporaryDirectory(dir=output.parent, prefix=".hope-measured-") as temporary:
@@ -200,5 +204,7 @@ if __name__ == "__main__":
         parser.add_argument(f"--{name}", required=True, type=Path)
     for name in ("prefix", "measured"):
         parser.add_argument(f"--{name}-sha256", required=True)
+    parser.add_argument("--transition-half-width-m", type=float, default=TRANSITION_HALF_M)
     args = parser.parse_args()
-    print(encode(package_measured(args.prefix, args.prefix_sha256, args.measured, args.measured_sha256, args.output)).decode(), end="")
+    print(encode(package_measured(args.prefix, args.prefix_sha256, args.measured, args.measured_sha256, args.output,
+                                  transition_half_width_m=args.transition_half_width_m)).decode(), end="")

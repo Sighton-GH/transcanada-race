@@ -2,11 +2,20 @@ import unittest
 
 import numpy as np
 
+from compile_cypress_opening_handoff import transition_strip
 from compile_hope_extension import join_terrain_meshes, route_seams
 from fit_approach_ground import regular_triangles
 
 
 class HopeExtensionTests(unittest.TestCase):
+    def test_transition_audits_enough_rows_for_dense_measured_road(self):
+        west = np.array([(x, 0., z) for z in range(-12, 1, 2) for x in (-2., 2.)])
+        east = west + [0., 0., 12.]
+        strip = transition_strip(west, east, np.array([0., 0.]), np.array([0., 1.]), 8., 'road')
+        np.testing.assert_array_equal(strip[::2, 2], np.arange(-8., 9., 2.))
+        with self.assertRaisesRegex(ValueError, 'strip does not cover'):
+            transition_strip(west[-8:], east, np.array([0., 0.]), np.array([0., 1.]), 8., 'road')
+
     def test_converts_the_existing_tile_caps_to_canonical_stations(self):
         tiles = [(dict(startChainage=0, endChainage=100), {}), (dict(startChainage=100, endChainage=250), {})]
         self.assertEqual(route_seams(tiles, 1000, 1250), [1100])
