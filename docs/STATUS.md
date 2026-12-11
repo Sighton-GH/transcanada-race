@@ -44,6 +44,10 @@ The development fixture using the measured grade joins the existing
 road at km 11.506. An estimated embankment extends the fixture to km
 11.582. Rapier drove from Horseshoe Bay to km 11.580, crossing all four
 seams with four grounded wheels and at most two resident tiles.
+Seeded Chromium passed the development stop at km 11.574 with four
+grounded wheels and zero stalls. The constrained breakline prototype
+reached km 11.596 in Rapier. Its compiler integration and east join
+remain open.
 [Estimated embankment and collision evidence](../evidence/recovery-20261207/hope-first-embankment-fit.json).
 The wider measured pavement candidate clears the terrain to km
 12.508, with open roadside support reviews through km 12.158. The upper

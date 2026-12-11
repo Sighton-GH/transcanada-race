@@ -240,7 +240,262 @@
       "rebaseDriftM": 0,
       "impacts": 0
     },
-    "rapierLogSha256": "131ae042e01748dc8c25ce3d8edb628e320b7143909c3f0ba01eef5123b292ce"
+    "rapierLogSha256": "131ae042e01748dc8c25ce3d8edb628e320b7143909c3f0ba01eef5123b292ce",
+    "independentRuntimeGeometryReview": {
+      "scriptSha256": "dbfc596c3de89f47c57f09b1b59636991effd059504f07b7ac20bb2c0c6164a4",
+      "reportSha256": "c2b260c7bf7660ca2914613b5d7e7d8854696320af96a5fec4a27b6446be377e",
+      "baseManifestSha256": "7b430937449dc64534a39a3a286c1dc24c6f4de683e7b5147564e537f1e95997",
+      "fittedManifestSha256": "008ff90b8b10b08dd2bcaedb3849fdf04279762920fd3ae27c7052ce395c8e87",
+      "unchangedRoadPayloadSha256": "f0a04d863cd64e90ed1d5668ea6b6e6d9ae42121c8af748689de0a3a55a478f4",
+      "terrainFootprint": {
+        "terrainIndicesIdentical": true,
+        "terrainHorizontalPositionsIdentical": true,
+        "terrainBoundaryIdentical": true,
+        "boundaryVertexCount": 317,
+        "affectedTriangleCount": 429,
+        "movedVertices": {
+          "count": 125,
+          "maximumOutlineDistanceMetres": 0.9961129988063537,
+          "beyondOneMetre": 0,
+          "maximumWestOfStartMetres": 0.6388320968878172,
+          "maximumEastOfEndMetres": 0.8339660646938354
+        },
+        "verticesOfInterpolatedAffectedTriangles": {
+          "count": 261,
+          "maximumOutlineDistanceMetres": 2.173009237306825,
+          "beyondOneMetre": 42,
+          "maximumWestOfStartMetres": 1.9773564318362418,
+          "maximumEastOfEndMetres": 2.172489387999142
+        }
+      },
+      "previousPackage": {
+        "packageManifestSha256": "61b77ebcc01faa0c83539900cc2c160502706ac1b121f00bd972204f548aa8ef",
+        "pilotManifestSha256": "b6704d86d77e1a62651efc86e48e991d775f919a508ce476b6278017bb4fe797",
+        "intervalMetres": [
+          0,
+          11566.0
+        ],
+        "topology": [
+          {
+            "intervalMetres": [
+              11375.146027063533,
+              11506.0
+            ],
+            "layerKinds": [
+              "road",
+              "shoulder",
+              "terrain"
+            ],
+            "interiorWindingFailures": 0,
+            "nonmanifoldEdges": 0
+          },
+          {
+            "intervalMetres": [
+              11506.0,
+              11566.0
+            ],
+            "layerKinds": [
+              "road",
+              "shoulder",
+              "terrain"
+            ],
+            "interiorWindingFailures": 0,
+            "nonmanifoldEdges": 0
+          }
+        ],
+        "float32Clearance": {
+          "road": {
+            "preEstimationInterval": {
+              "minimumTerrainSeparationMetres": 0.1671073256006963,
+              "maximumTerrainSeparationMetres": 0.8686963488322021,
+              "minimumGapFace": 31,
+              "maximumGapFace": 0,
+              "maximumRelativeCoverageAreaError": 3.631539513548887e-13,
+              "intersections": 2109
+            }
+          },
+          "shoulder": {
+            "preEstimationInterval": {
+              "minimumTerrainSeparationMetres": 0.04999815466914015,
+              "maximumTerrainSeparationMetres": 0.7186993167262443,
+              "minimumGapFace": 24,
+              "maximumGapFace": 0,
+              "maximumRelativeCoverageAreaError": 1.4208634269152753e-12,
+              "intersections": 2421
+            }
+          }
+        }
+      },
+      "replacementPackage": {
+        "packageManifestSha256": "f1912b77daad97d722456e0d3a5a75d27304f91d3c499112b35c7684ddd02f50",
+        "pilotManifestSha256": "2745de6b9fe6419b46b520583a652497c1450ce623af02dd53b79ff5ee82967d",
+        "intervalMetres": [
+          0,
+          11582.0
+        ],
+        "topology": [
+          {
+            "intervalMetres": [
+              11375.146027063533,
+              11506.0
+            ],
+            "layerKinds": [
+              "road",
+              "shoulder",
+              "terrain"
+            ],
+            "interiorWindingFailures": 0,
+            "nonmanifoldEdges": 0
+          },
+          {
+            "intervalMetres": [
+              11506.0,
+              11582.0
+            ],
+            "layerKinds": [
+              "road",
+              "shoulder",
+              "terrain"
+            ],
+            "interiorWindingFailures": 0,
+            "nonmanifoldEdges": 0
+          }
+        ],
+        "float32Clearance": {
+          "road": {
+            "preEstimationInterval": {
+              "minimumTerrainSeparationMetres": 0.16710626127360229,
+              "maximumTerrainSeparationMetres": 0.868696347955364,
+              "minimumGapFace": 31,
+              "maximumGapFace": 0,
+              "maximumRelativeCoverageAreaError": 3.631539513548887e-13,
+              "intersections": 2109
+            },
+            "estimatedInterval": {
+              "minimumTerrainSeparationMetres": 0.1703027989155288,
+              "maximumTerrainSeparationMetres": 0.37627256084049066,
+              "minimumGapFace": 3,
+              "maximumGapFace": 9,
+              "maximumRelativeCoverageAreaError": 2.327027459614328e-13,
+              "intersections": 566
+            }
+          },
+          "shoulder": {
+            "preEstimationInterval": {
+              "minimumTerrainSeparationMetres": 0.04999580606428822,
+              "maximumTerrainSeparationMetres": 0.7186993158511399,
+              "minimumGapFace": 4,
+              "maximumGapFace": 0,
+              "maximumRelativeCoverageAreaError": 1.4206413823103503e-12,
+              "intersections": 2421
+            },
+            "estimatedInterval": {
+              "minimumTerrainSeparationMetres": 0.04999829545454304,
+              "maximumTerrainSeparationMetres": 0.4600677432473077,
+              "minimumGapFace": 6,
+              "maximumGapFace": 9,
+              "maximumRelativeCoverageAreaError": 8.248957072964913e-14,
+              "intersections": 656
+            }
+          }
+        }
+      },
+      "historicalMaximumGapComparison": {
+        "road": {
+          "previousMetres": 0.8686963488322021,
+          "replacementMetres": 0.868696347955364,
+          "absoluteDifferenceMetres": 8.76838157637394e-10
+        },
+        "shoulder": {
+          "previousMetres": 0.7186993167262443,
+          "replacementMetres": 0.7186993158511399,
+          "absoluteDifferenceMetres": 8.751044333621394e-10
+        }
+      }
+    },
+    "initialChromium": {
+      "reportFile": "artifacts/temp/cypress-browser.V4m5S6LX/browser-report.json",
+      "reportSha256": "814ae9f15e4b1f0a3ad4a4503eca2f4628e0acfbd11c9c415acd6adfb54574f9",
+      "buildManifestSha256": "81fa916d86451e446b44dc175320122f9f8b954ebf824c287abb4a889b2634f8",
+      "sourceSha": "2d97b01db33a1cc3a20e5c06f99ea2ef3142e51b",
+      "dirty": true,
+      "buildHash": "146f72461ad35b7328dc54ae5086e057709f72ab0921183ef1da10eb6c96a309",
+      "result": {
+        "startTime": "2026-12-11T01:23:33.589Z",
+        "duration": 17165.877999999997,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "environment": {
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+        "viewport": {
+          "width": 800,
+          "height": 500
+        }
+      },
+      "seedStationM": 11555,
+      "fillStartM": 11566,
+      "capM": 11582,
+      "coverageStopM": 11574,
+      "status": "coverage-end",
+      "finalCampaignProgressM": 11574.0192675253,
+      "lastKeyboardSampleChainageM": 11573.973375317582,
+      "elapsedS": 7.675000000000171,
+      "speedMps": 2.7413645656795653,
+      "wheelContacts": 4,
+      "stalls": 0,
+      "lastStall": null,
+      "impactCount": 0,
+      "peakInstalledTiles": 1,
+      "installedTiles": [
+        "horseshoe-pilot-04"
+      ],
+      "postFillSampleCount": 32,
+      "minGroundedWheelsAfterFill": 4,
+      "pageErrors": []
+    },
+    "exactCleanChromium": {
+      "sourceSha": "6fb864f53fa6c32131658479755573ad844a0ea3",
+      "dirty": false,
+      "buildHash": "146f72461ad35b7328dc54ae5086e057709f72ab0921183ef1da10eb6c96a309",
+      "buildManifestSha256": "4df0779eab2288ab13257a6242d30d781fc540436ddb850858d969fedd360d7b",
+      "reportSha256": "805f9a007bad93feb659d071a41e148cc976f40e94a4b0a6494a6ccbdeea544c",
+      "browserStats": {
+        "startTime": "2026-12-11T01:27:09.273Z",
+        "duration": 18350.019,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "environment": {
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+        "viewport": {
+          "width": 800,
+          "height": 500
+        }
+      },
+      "seededFromMetres": 11555,
+      "cappedAtMetres": 11582,
+      "plannedCoverageStopMetres": 11574,
+      "campaignStatus": "coverage-end",
+      "finalChainageMetres": 11574.012657037505,
+      "speedAtPauseMps": 2.7370689324000117,
+      "simulationSeconds": 7.708333333333506,
+      "stalls": 0,
+      "lastStall": null,
+      "impacts": 0,
+      "peakInstalledTiles": 1,
+      "sampledTicksOnEmbankment": 31,
+      "minimumSampledWheelContacts": 4,
+      "screenshotSha256": "cab96b6d60e4808a22ac8957ade9540f10d8999ab349eee7b48fd723df731eed",
+      "artifactRoot": "artifacts/temp/cypress-browser.S1EPsUxU",
+      "scope": "Near-cap keyboard smoke with a seeded development save. Does not certify continuous browser driving."
+    }
   },
   "longerCandidate": {
     "intervalMetres": [
@@ -255,5 +510,352 @@
     "diagnosticVergeGapMetres": 1.5817322932613687,
     "diagnosticLogSha256": "eab967889d844c58a70aa4c6aefa03bccb3f9f3734edbfc7a421b8b0512fcd57",
     "failClosedLogSha256": "79c178e9a2876b642beb26b201af05ec95bc259bfbf801a9a5a8ef84da5c3aa2"
+  },
+  "longerConstrainedBreaklineTrial": {
+    "method": "Insert crest, toe and driving strip breaklines into the source terrain triangulation. The limited steep transition models the drop to the surveyed lower terrain.",
+    "scriptSha256": "79bc5748dec3db3b24a1dc414f5de1e38fce5ce3b5c534523a04bac21966117e",
+    "geometryReportSha256": "190dc3601c332271300344b222aac1a3ec5d0e745e6e6b7e4b13fe8b73cb2797",
+    "geometry": {
+      "trial": true,
+      "baseManifestSha256": "5fc8a12253c99b139aef22f03641fd2b9b035fa8430b5fb7a9844120d619cbec",
+      "modelledAreaM2": 299.6051741190073,
+      "estimatedToeOffsetM": 1.5,
+      "maximumCandidateRiseM": 4.75,
+      "terrainClearance": {
+        "intersectionTests": 11486,
+        "nativeMaximumTerrainMinusSurfaceMetres": -0.049999999999998934,
+        "reconstructedMaximumTerrainMinusSurfaceMetres": -0.049999999999998934,
+        "loweredVertices": 0,
+        "maximumCutMetres": 0.0,
+        "unchangedProtectedVertices": 0,
+        "unchangedBoundaryVertices": 6828,
+        "maximumSurfaceAboveNative": {
+          "0": {
+            "gapMetres": 0.37013096936751433,
+            "surfaceFaceIndex": 35
+          },
+          "1": {
+            "gapMetres": 0.36577489648009553,
+            "surfaceFaceIndex": 35
+          }
+        },
+        "fixedVertexFrameRoundoffMetres": 1.0685896612017132e-15
+      },
+      "supportReviewIntervals": {
+        "pavement": [],
+        "verge": []
+      },
+      "boundaryExactlyEqual": true,
+      "limitations": "Derived estimated geometry. Upper pavement and lower native terrain bound the model. Exterior ties and collision are pending."
+    },
+    "runtimeGeometryAuditSha256": "efb83d2fada27b35cdd8155930170fb62310df350f8c74ef576238f57ea6e966",
+    "runtimeGeometry": {
+      "topology": [
+        {
+          "intervalMetres": [
+            11375.146027063533,
+            11506.0
+          ],
+          "layerKinds": [
+            "road",
+            "shoulder",
+            "terrain"
+          ],
+          "interiorWindingFailures": 0,
+          "nonmanifoldEdges": 0
+        },
+        {
+          "intervalMetres": [
+            11506.0,
+            11598.0
+          ],
+          "layerKinds": [
+            "road",
+            "shoulder",
+            "terrain"
+          ],
+          "interiorWindingFailures": 0,
+          "nonmanifoldEdges": 0
+        }
+      ],
+      "terrain": [
+        {
+          "zeroRuntimeTerrainTriangles": 0,
+          "smallestProjectedTriangleArea": 0.040668215369805694
+        },
+        {
+          "zeroRuntimeTerrainTriangles": 0,
+          "smallestProjectedTriangleArea": 6.164191290736198e-08
+        }
+      ],
+      "audit": {
+        "packageManifestSha256": "b80052521d24be30d2d1bc3008414b751181ca9c244044e464f2178a6a859456",
+        "pilotManifestSha256": "9a9f31f859482dda6b473e2b98eda79a99453d6a7dbe225d35fa55a4c08c80f5",
+        "intervalMetres": [
+          0,
+          11598.0
+        ],
+        "topology": [
+          {
+            "intervalMetres": [
+              11375.146027063533,
+              11506.0
+            ],
+            "layerKinds": [
+              "road",
+              "shoulder",
+              "terrain"
+            ],
+            "interiorWindingFailures": 0,
+            "nonmanifoldEdges": 0
+          },
+          {
+            "intervalMetres": [
+              11506.0,
+              11598.0
+            ],
+            "layerKinds": [
+              "road",
+              "shoulder",
+              "terrain"
+            ],
+            "interiorWindingFailures": 0,
+            "nonmanifoldEdges": 0
+          }
+        ],
+        "float32Clearance": {
+          "road": {
+            "preEstimationInterval": {
+              "minimumTerrainSeparationMetres": 0.16710618571816838,
+              "maximumTerrainSeparationMetres": 0.868696347955364,
+              "minimumGapFace": 31,
+              "maximumGapFace": 0,
+              "maximumRelativeCoverageAreaError": 3.632649736573512e-13,
+              "intersections": 2416
+            },
+            "estimatedInterval": {
+              "minimumTerrainSeparationMetres": 0.17042976546768784,
+              "maximumTerrainSeparationMetres": 0.2822928409383536,
+              "minimumGapFace": 3,
+              "maximumGapFace": 0,
+              "maximumRelativeCoverageAreaError": 1.2456702336294256e-13,
+              "intersections": 2584
+            }
+          },
+          "shoulder": {
+            "preEstimationInterval": {
+              "minimumTerrainSeparationMetres": 0.04999580606428822,
+              "maximumTerrainSeparationMetres": 0.7186993158511399,
+              "minimumGapFace": 4,
+              "maximumGapFace": 0,
+              "maximumRelativeCoverageAreaError": 1.4207524046128128e-12,
+              "intersections": 2788
+            },
+            "estimatedInterval": {
+              "minimumTerrainSeparationMetres": 0.04999829545452883,
+              "maximumTerrainSeparationMetres": 0.10001164451948341,
+              "minimumGapFace": 2,
+              "maximumGapFace": 15,
+              "maximumRelativeCoverageAreaError": 2.6145752229922437e-13,
+              "intersections": 3147
+            }
+          }
+        }
+      }
+    },
+    "rapierLogSha256": "a78e106ebc94844dcab14f1a7eb915cc9bea10552a65b94b16b2c72167cbc2ca",
+    "rapier": {
+      "fixture": "Hope estimated embankment",
+      "scenario": "complete",
+      "missingThird": false,
+      "rivalHeld": false,
+      "blocked": false,
+      "transitions": [
+        {
+          "chainage": 12,
+          "ids": [
+            "horseshoe-pilot-00"
+          ]
+        },
+        {
+          "chainage": 10160.445230858488,
+          "ids": [
+            "horseshoe-pilot-00",
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10272.0783564546,
+          "ids": [
+            "horseshoe-pilot-01"
+          ]
+        },
+        {
+          "chainage": 10880.413733782758,
+          "ids": [
+            "horseshoe-pilot-01",
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 10992.079330728293,
+          "ids": [
+            "horseshoe-pilot-02"
+          ]
+        },
+        {
+          "chainage": 11295.617625618246,
+          "ids": [
+            "horseshoe-pilot-02",
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11407.21996433096,
+          "ids": [
+            "horseshoe-pilot-03"
+          ]
+        },
+        {
+          "chainage": 11426.42147358547,
+          "ids": [
+            "horseshoe-pilot-03",
+            "horseshoe-pilot-04"
+          ]
+        },
+        {
+          "chainage": 11538.078872082828,
+          "ids": [
+            "horseshoe-pilot-04"
+          ]
+        }
+      ],
+      "station": 11596.014063744633,
+      "canonicalStationM": 11596.014063744633,
+      "steps": 118214,
+      "simulatedSeconds": 985.1166666666667,
+      "minimumWheels": 4,
+      "maximumResidentTiles": 2,
+      "seamTicks": [
+        163,
+        163,
+        163,
+        160
+      ],
+      "embankmentTicks": 646,
+      "shifted": true,
+      "rebaseDriftM": 0,
+      "impacts": 0
+    },
+    "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/long",
+    "browserTested": false,
+    "downstreamJoinTested": false,
+    "productionReady": false,
+    "nextAction": "Turn the bench prototype into a bounded, source-pinned compiler mode and test adjacent eastern terrain, browser driving and visual placement.",
+    "independentTopologyReview": {
+      "scriptSha256": "0bf3ff835e709fb2d9f4c55e0106940d4d25e80081eb86ee1f5bf581254eb11b",
+      "reportSha256": "4c2fcbb7e981dacfde84b22954d2fad0ab0344783ff2fd4c9ee969488c28d991",
+      "baseManifestSha256": "5fc8a12253c99b139aef22f03641fd2b9b035fa8430b5fb7a9844120d619cbec",
+      "baseTerrainSha256": "36bc31185858c01a54f073d7709f49149e4a26c501c268f82d5ca7a210c8f12d",
+      "overlayTerrainSha256": "12f2f7c55a06adb65f2e27b1c97ff9314321a866cf4b67e3acb1c4b5b5f72c79",
+      "unchangedRoadPayloadSha256": "ae50c5cfe6370bab73ac4af1cd90e162fe6ada30b639c101947f16730d4535eb",
+      "comparison": {
+        "inputTopology": {
+          "vertices": 5724,
+          "triangles": 11106,
+          "edgeCount": 16829,
+          "unusedVertices": 0,
+          "boundaryEdges": 340,
+          "boundaryVertices": 340,
+          "oneClosedBoundary": true,
+          "disconnectedVertexFans": 0,
+          "nonmanifoldEdges": 0,
+          "interiorWindingFailures": 0,
+          "eulerCharacteristic": 1,
+          "clockwiseTriangles": 11106,
+          "counterclockwiseTriangles": 0,
+          "degenerateTriangles": 0,
+          "smallestAbsoluteProjectedTriangleAreaMetresSquared": 0.5013247138444857,
+          "edgeMatchedCoverage": true
+        },
+        "outputTopology": {
+          "vertices": 6828,
+          "triangles": 13314,
+          "edgeCount": 20141,
+          "unusedVertices": 0,
+          "boundaryEdges": 340,
+          "boundaryVertices": 340,
+          "oneClosedBoundary": true,
+          "disconnectedVertexFans": 0,
+          "nonmanifoldEdges": 0,
+          "interiorWindingFailures": 0,
+          "eulerCharacteristic": 1,
+          "clockwiseTriangles": 13314,
+          "counterclockwiseTriangles": 0,
+          "degenerateTriangles": 0,
+          "smallestAbsoluteProjectedTriangleAreaMetresSquared": 6.246620862797293e-08,
+          "edgeMatchedCoverage": true
+        },
+        "unchangedOuterBoundary": true,
+        "unchangedOriginalHorizontalPositions": true,
+        "changedOriginalHeights": 124,
+        "changedOrRetriangulatedTriangles": 3096,
+        "affineOverlapCount": 19860,
+        "minimumHeightChangeMetres": -2.357806749841984e-08,
+        "maximumRealizedRaiseMetres": 4.3699275518332925,
+        "peakRaise": {
+          "localXZ": [
+            64.16642033048817,
+            -59.017537730391
+          ],
+          "baseFace": 1764,
+          "overlayFace": 10480
+        },
+        "maximumAbsoluteHeightChangeBeyondToeMetres": 2.0538260869784608e-08,
+        "affectedProjectedAreaMetresSquared": 445.17909998661565,
+        "missingProjectedAreaMetresSquared": 7.075356419541636e-13,
+        "duplicateProjectedAreaMetresSquared": 7.048863789902698e-13,
+        "maximumPerFaceRelativeCoverageError": 1.237743241233602e-11
+      },
+      "runtimeFloat32": [
+        {
+          "intervalMetres": [
+            11375.146027063533,
+            11506.0
+          ],
+          "triangles": 752,
+          "zeroAreaTriangles": 0,
+          "signChanges": 0,
+          "smallestAbsoluteProjectedTriangleAreaMetresSquared": 0.040668215369805694
+        },
+        {
+          "intervalMetres": [
+            11506.0,
+            11598.0
+          ],
+          "triangles": 11327,
+          "zeroAreaTriangles": 0,
+          "signChanges": 0,
+          "smallestAbsoluteProjectedTriangleAreaMetresSquared": 6.164191290736198e-08
+        }
+      ]
+    }
+  },
+  "fullCleanVerification": {
+    "sourceSha": "6fb864f53fa6c32131658479755573ad844a0ea3",
+    "buildHash": "2c98a7dd15cb2f1ae2b8d1d73bf4a7e06614a31d6b95d71ff322a1e3733c111e",
+    "buildManifestSha256": "a641ff9da531c3a0c10fb0e60fcb509e49cdbc7387c3511a6212b7d210920bb0",
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "budget": "PASS",
+    "requirementsIntegrity": "PASS",
+    "geodataPassed": 201,
+    "vitestPassed": 697,
+    "vitestSkipped": 35,
+    "verifyLogSha256": "aa366b2f8d1f1dbe255237a43a160923375145ce2b85cb7d6c1dea4cdcdd9a16",
+    "geodataLogSha256": "8115fd683865e2d63cd245a9ddb5872f2a7e51c3ecc4c0c3adf3e5ba7922ce52",
+    "releaseGateExitCode": 1,
+    "releaseGateLogSha256": "8fef3f8537edfb6ac96cf21a43ea946be30fb46194427782d35d1dcb9eed9524",
+    "localArtifactRoot": "artifacts/temp/recovery/main-integration.3LScXQ69/hope-next.gEdvJ1Ms/hope-embankment-fill.Paao9TZy/exact-source.B1lu9MUN"
   }
 }

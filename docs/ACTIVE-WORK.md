@@ -45,9 +45,11 @@ raises terrain by up to 2.820 m. Changed triangles extend 2.173 m from
 the strip, including a short transition past the development cap.
 It passes both strip audits to km 11.582. The bounded trial to km 11.598
 still leaves up to 0.628 m beneath pavement and 1.582 m beneath verge.
-Use the native lower bank and the observed upper returns to fit that
-next crest and toe with explicit breaklines through the km 11.598 cap.
-Recheck both strips and the east exterior before extending the fixture.
+A separate constrained breakline trial packages through km 11.598 and
+drove to km 11.596 in Rapier. Integrate that trial as a checksum-bound
+compiler mode with containing-face height sampling, topology and
+finiteness checks, and recorded source and estimate limits. Recheck
+both strips and the east exterior before joining farther terrain.
 [Embankment fit and Rapier evidence](../evidence/recovery-20261207/hope-first-embankment-fit.json).
 A separate 56 m local terrain trial
 reduced the pavement gap area over 0.5 m from 14.48 m² to 6.78 m². Fit the

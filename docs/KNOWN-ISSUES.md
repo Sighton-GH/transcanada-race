@@ -932,6 +932,12 @@ free drive and paused the grid after a 253.1 ms gap. The compact menu
 test passed in both environments.
 [Exact build and browser evidence](../evidence/recovery-20261207/hope-tile-local-coordinates.json).
 
+The seeded Hope embankment smoke on exact `6fb864f` drove from km 11.555
+to the km 11.574 development stop with no presentation stall. It
+exercised the modeled terrain on the final installed tile. The earlier
+eastbound Cypress crossing and the continuous browser drive remain open.
+[Exact seeded build and drive](../evidence/recovery-20261207/hope-first-embankment-fit.json).
+
 ## TCR-025: The estimated grade at km 25 lies above the source surface
 
 The paired 1 m ground and visible-surface rasters give 26.764 m and
