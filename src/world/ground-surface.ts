@@ -22,8 +22,9 @@ export function buildShoulderGeometry(terrain: TerrainGrid, roadSamples: readonl
   return { positions, indices, uvs };
 }
 
-export function buildGroundGeometry(terrainGrid: TerrainGrid, roadSamples: readonly RoadMeshSample[]) {
-  const terrain = buildTerrainGeometry(terrainGrid, roadSamples), shoulder = buildShoulderGeometry(terrainGrid, roadSamples);
+export function buildGroundGeometry(terrainGrid: TerrainGrid, roadSamples: readonly RoadMeshSample[], includeShoulder = true) {
+  const terrain = buildTerrainGeometry(terrainGrid, roadSamples);
+  const shoulder = includeShoulder ? buildShoulderGeometry(terrainGrid, roadSamples) : { positions: [], indices: [], uvs: [] };
   const surface = mergeSurfaces([terrain, shoulder]);
   return { terrain, shoulder, surface };
 }

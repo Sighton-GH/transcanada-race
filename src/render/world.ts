@@ -42,7 +42,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const white=new StandardMaterial('provisional-two-way-development-edge-line',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
  const yellow=new StandardMaterial('provisional-two-way-development-centreline',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
- const groundGeometry=buildGroundGeometry(terrainGrid,samples),{positions:spos,indices:sidx}=groundGeometry.shoulder;
+ // Streamed surfaces supply their own checked shoulders. The bootstrap terrain still places scenery.
+ const groundGeometry=buildGroundGeometry(terrainGrid,samples,surfaceMode==='legacy'),{positions:spos,indices:sidx}=groundGeometry.shoulder;
  const roadSurface={positions:new Float32Array(rpos),indices:new Uint32Array(ridx)};
  const roadChainageAt=buildRoadChainageSampler(roadSurface,samples.map(sample=>sample.chainage));
  const groundSampler=new SurfaceSampler([groundGeometry.surface,roadSurface]);

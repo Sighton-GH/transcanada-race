@@ -11,6 +11,7 @@ import type {SurfaceMesh,WorldVisual} from '../src/render/world';
 import {GameRenderer} from '../src/render/renderer';
 import {QUALITY} from '../src/render/quality';
 import {LocalFrame,geodesicDistance} from '../src/world/geodesy';
+import {assertJoinedStripWinding,buildRoadGeometry,buildRoadStrip} from '../src/world/road-surface';
 import {WorldRoute} from '../src/world/route';
 import type {RouteCoordinate} from '../src/world/route';
 import {TerrainGrid} from '../src/world/terrain';
@@ -62,24 +63,24 @@ function installCanvasStubs(engine:NullEngine):()=>void{
  globalScope.document={createElement:(tag:string)=>tag.toLowerCase()==='canvas'?canvasStub():elementStub(tag),createElementNS:(_namespace:string,tag:string)=>tag.toLowerCase()==='canvas'?canvasStub():elementStub(tag)} as unknown as Document;
  return()=>{if(original===undefined)delete globalScope.document;else globalScope.document=original;};
 }
-function syntheticRoute():WorldRoute{
+function syntheticRoute(vertices:readonly (readonly [number,number])[]=[[0,0],[50,0],[100,0],[150,0],[200,0]],meshVertexJoinsFromM?:number):WorldRoute{
  const origin={lat:49.373323,lon:-123.2720333,height:20},frame=new LocalFrame(origin);
- const coordinates=[0,50,100,150,200].map(x=>frame.toGlobal({x,y:0,z:0}));let chainage=0;
+ const coordinates=vertices.map(([x,z])=>frame.toGlobal({x,y:0,z}));let chainage=0;
  const points:RouteCoordinate[]=coordinates.map((point,index)=>{
   if(index>0)chainage+=geodesicDistance(coordinates[index-1]!,point);
   return {...point,chainage,width:8,sourceId:'streamed-render-test-fixture'};
  });
- return new WorldRoute({schemaVersion:1,id:'streamed-render-test-route',title:'Synthetic streamed render fixture',fullRouteComplete:false,elevationStatus:'synthetic',sourceIds:['streamed-render-test-fixture'],origin,points});
+ return new WorldRoute({schemaVersion:1,id:'streamed-render-test-route',title:'Synthetic streamed render fixture',fullRouteComplete:false,elevationStatus:'synthetic',sourceIds:['streamed-render-test-fixture'],origin,points,meshVertexJoinsFromM});
 }
 function syntheticTerrain():TerrainGrid{
  const positions:number[]=[],columns=21,rows=61;
  for(let row=0;row<rows;row++)for(let column=0;column<columns;column++)positions.push(-100+column*20,0,-600+row*20);
  return new TerrainGrid({schemaVersion:1,id:'streamed-render-test-terrain',sourceId:'streamed-render-test-fixture',origin:{lat:49.373323,lon:-123.2720333,height:20},columns,rows,positions,waterLevelLocal:-4,heightDatum:'synthetic',nativeResolutionMetres:20,renderGridSpacingMetres:[20,20]});
 }
-function worldFixture(profile=QUALITY.High,surfaceMode:'legacy'|'streamed'='legacy'):{scene:Scene;world:WorldVisual}{
+function worldFixture(profile=QUALITY.High,surfaceMode:'legacy'|'streamed'='legacy',route=syntheticRoute()):{scene:Scene;world:WorldVisual}{
  const engine=new NullEngine();engines.push(engine);const scene=new Scene(engine),restoreDocument=installCanvasStubs(engine);
  let world!:WorldVisual;
- try{world=buildWorld(scene,syntheticRoute(),syntheticTerrain(),profile,surfaceMode);}finally{restoreDocument();}
+ try{world=buildWorld(scene,route,syntheticTerrain(),profile,surfaceMode);}finally{restoreDocument();}
  return {scene,world};
 }
 function tileSurface(offsetX:number):{surface:SurfaceMesh;uvs:number[]}{
@@ -172,6 +173,27 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   for(const mesh of meshes)expect(mesh.isEnabled()).toBe(true);
   dispose();
   for(const mesh of meshes)expect(scene.meshes).not.toContain(mesh);
+  world.dispose();
+ });
+
+ it('installs a checked tile at a source-aligned turn where the legacy shoulder folds',()=>{
+  const route=syntheticRoute([[0,0],[0,11.25],[16,11.25]],0);
+  const road=buildRoadGeometry(route);
+  const shoulder=buildRoadStrip(road.samples.map(sample=>({...sample,width:sample.width+2})),-.12);
+  assertJoinedStripWinding(shoulder,road.samples,'shoulder');
+  expect(()=>worldFixture(QUALITY.Minimum,'legacy',route)).toThrow(/Folded shoulder strip.*streamed-render-test-fixture/);
+
+  const {scene,world}=worldFixture(QUALITY.Minimum,'streamed',route);
+  const disposers=([['road',road],['shoulder',shoulder]] as const).map(([kind,strip])=>{
+   const surface={positions:new Float32Array(strip.positions),indices:new Uint32Array(strip.indices)};
+   const dispose=world.installStreamedSurface('source-turn',kind,surface,strip.uvs);
+   const meshes=installed(scene,'source-turn',kind);
+   expect(meshes.length).toBeGreaterThan(0);
+   expect(meshTriangleKeys(meshes)).toEqual(triangleKeys(surface.positions,surface.indices));
+   return dispose;
+  });
+  expect(scene.meshes.some(mesh=>mesh.name.startsWith('road-shoulders-'))).toBe(false);
+  for(const dispose of disposers)dispose();
   world.dispose();
  });
 
