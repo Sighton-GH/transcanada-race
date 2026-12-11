@@ -4,6 +4,45 @@
 
 No Google Maps, Google Earth, Street View, commercial game assets, paid APIs or runtime government-service proxy is used. Geographic downloads are offline preprocessing inputs. The browser uses checked, same-origin immutable packages.
 
+### Offline Horseshoe Bay to Hope route
+
+The [route archive](../assets/geodata/hope-chapter/route.json.gz) and
+[source report](../assets/geodata/hope-chapter/report.json) cover G02, G03,
+G19, G22 and the checkpoint positions in G24. The compiler preserves all
+1,536 Ottawa-v2 source vertices before the cap and six 25 km checkpoint
+stations. The Hope municipal road extract confirms the Water Avenue and
+Douglas Street junction at 171,274.7337128037 m. The next Water Avenue
+segment supplies 90 m of runout beyond the scoring line.
+
+Adapted from Statistics Canada, National Road Network, British Columbia
+edition 14.0. This does not constitute an endorsement by Statistics Canada
+of this product. Contains information licensed under the
+[Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
+The report includes the original grade dataset credits, CGG2013a grid hash,
+datum transformation, input checksums and compressed and decoded sizes.
+
+Seven [estimated grade tiles](../tools/geodata/README.md#generate-estimated-grades-to-calgary)
+supply the WGS84 coordinates and estimated ellipsoidal heights. Width
+uses 3.6 m per lane plus 2 m, bounded to 7.2–18 m, with two lanes where
+the source count is unavailable. Only the coordinate frame comes from
+the existing opening package. The estimated grade differs from local
+fitted sections. This offline route provides no driving or collision
+coverage. Keep it outside `public/`.
+
+After generating the linked grade tiles, run these commands from the
+repository root with the pinned geodata dependencies and GNU gzip. Use
+a fresh output directory. A changed compiler manifest is allowed only
+when the selected, decoded profile and source lineage still match.
+
+```bash
+grade=artifacts/temp/calgary-grade-v1
+out=artifacts/temp/hope-chapter-check
+python3 tools/geodata/hope_chapter_route.py --grade "$grade" \
+  --grade-sha256 "$(sha256sum "$grade/manifest.json" | cut -d' ' -f1)" --output "$out"
+cmp "$out/route.json.gz" assets/geodata/hope-chapter/route.json.gz
+python3 -m unittest discover -s tools/geodata -p test_hope_chapter_route.py
+```
+
 ### Cypress Bowl road inventory
 
 The [Surface Type snapshot](../assets/geodata/bc-mot-cypress-surface-source.json)
