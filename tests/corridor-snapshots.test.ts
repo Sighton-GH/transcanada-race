@@ -31,6 +31,7 @@ import { chaseCamera, encodePng, rasterScene, tagCounts, type RasterCamera } fro
 
 const folder = process.env.TCR_CORRIDOR_SNAPSHOTS;
 const out = process.env.TCR_CORRIDOR_OUT ?? 'artifacts/temp/corridor-snapshots';
+const overheadM = Number(process.env.TCR_CORRIDOR_OVERHEAD_M ?? 120);
 const chainages = (process.env.TCR_CORRIDOR_CHAINAGES ?? '1200,24600,31000,45500,60000,90000,130000,165000').split(',').map(Number).filter(Number.isFinite);
 const SKIP = /sky|dome|helper|probe/i, UNDERSIDE = /^(source-backed-road|streamed-road|road-marking)/;
 const TAGS: Array<[string, RegExp]> = [['road', /^(source-backed-road|streamed-road)/], ['shoulder', /^(road-shoulders|streamed-shoulder)/], ['marking', /^road-marking/], ['terrain', /^(source-terrain|streamed-terrain)/], ['tree', /tree|trunk|forest|conifer/i], ['car', /./]];
@@ -147,7 +148,7 @@ it.skipIf(!folder)('saves corridor snapshots of the streamed Hope drive', async 
         car.root.setEnabled(false);
         shoot(`km${km.padStart(5, '0')}-driver.png`, eye, `Driver's eye at km ${km} (car hidden)`, facts);
         // Straight down from 120 m: shows the line of the road, kinks and width steps.
-        shoot(`km${km.padStart(5, '0')}-overhead.png`, { eye: { x: s.x, y: s.y + 120, z: s.z }, heading: s.heading, pitch: -1.5, fovDeg: 60 }, `From 120 m above km ${km}`, facts);
+        shoot(`km${km.padStart(5, '0')}-overhead.png`, { eye: { x: s.x, y: s.y + overheadM, z: s.z }, heading: s.heading, pitch: -1.5, fovDeg: 60 }, `From ${overheadM} m above km ${km}`, facts);
         car.root.setEnabled(true);
         const side = { x: s.x + nx * (c.vergeRightM + 14) - Math.sin(s.heading) * 30, y: s.y + 4, z: s.z + nz * (c.vergeRightM + 14) - Math.cos(s.heading) * 30 };
         shoot(`km${km.padStart(5, '0')}-roadside.png`, { eye: side, heading: s.heading - .45, pitch: -.12, fovDeg: 60 }, `From the roadside at km ${km}`, facts);
