@@ -361,10 +361,12 @@ export class PhysicsWorld {
         if (deltaV < 1.5 || actor.state.elapsedS - (this.lastContactAt.get(key) ?? -Infinity) < 0.2) continue;
         const localForce = rotate(inverse(actor.body.rotation()), scale(event.totalForce(), sign));
         const side: CollisionEvent['side'] = Math.abs(localForce.y) > Math.max(Math.abs(localForce.x), Math.abs(localForce.z)) ? 'bottom' : Math.abs(localForce.x) > Math.abs(localForce.z) ? (localForce.x > 0 ? 'left' : 'right') : (localForce.z < 0 ? 'front' : 'rear');
-        // Ground contact: the chassis grounding on the road, a verge or an embankment is
-        // suspension work, not a crash. Only a hard landing or a real hit on a slope counts.
+        // Ground contact: the chassis touching the road, shoulder, verge or an embankment while
+        // it is held up by the ground (force mostly upward in the world) is driving, not a crash.
+        // Only a very hard landing counts. Barriers push sideways, so hitting one still counts.
         const ground = surfaceHandles.has(other);
-        if (ground && side === 'bottom' && deltaV < 9) continue;
+        const worldForce = scale(event.totalForce(), sign), magnitude = Math.max(1e-6, length(worldForce));
+        if (ground && worldForce.y / magnitude > .55 && deltaV < 12) continue;
         applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {

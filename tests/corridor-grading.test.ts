@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
-import { createVehicleState, getVehicleDefinition } from '../src/vehicles';
+import { createVehicleState, getVehicleDefinition, steeringAssistFactor, VEHICLE_FIXED_DT } from '../src/vehicles';
+import { crossSection } from '../src/world/carriageway';
 import { loadWorld } from '../src/world/load-world';
 import { BARRIER_HEIGHT_M, ROAD_CLEARANCE_M } from '../src/world/corridor-grading';
 
@@ -93,3 +94,41 @@ it('adds a median barrier along the divided carriageway', async () => {
     }
   } finally { pilot.dispose(); }
 }, 60_000);
+
+it('paves a full outside shoulder that can be driven, then the gravel, without a crash', async () => {
+  const { route, pilot, physics, captured } = await installHope(true);
+  try {
+    const roads = captured.filter(s => s.kind === 'road');
+    const def = getVehicleDefinition('atlas-v16');
+    // The paved road surface reaches out to the shoulder edge, 3 m past the edge line.
+    for (let chainage = 60; chainage < 2000; chainage += 97) {
+      const s = route.sample(chainage), c = crossSection(s.width), nx = Math.cos(s.heading), nz = -Math.sin(s.heading);
+      const paved = roads.map(r => heightAt(r, s.x + nx * (c.pavedRightM - .3), s.z + nz * (c.pavedRightM - .3))).filter(y => y !== null);
+      expect(paved.length, `paved shoulder at ${chainage}`).toBeGreaterThan(0);
+      expect(c.pavedRightM - c.rightEdgeM).toBeCloseTo(3, 6);
+    }
+    const drive = (targetLateral: (c: ReturnType<typeof crossSection>) => number, seconds: number) => {
+      for (let n = 0; n < Math.round(seconds / VEHICLE_FIXED_DT); n++) {
+        const st = physics.state, p = route.project(st.position.x, st.position.z, undefined, 0);
+        const next = route.sample(p.chainage + 18), lane = targetLateral(crossSection(next.width));
+        const dx = next.x + Math.cos(next.heading) * lane - st.position.x, dz = next.z - Math.sin(next.heading) * lane - st.position.z;
+        const right = dx * Math.cos(st.heading) - dz * Math.sin(st.heading);
+        const curvature = 2 * right / Math.max(4, dx * dx + dz * dz);
+        const assist = st.assists.steering ? steeringAssistFactor(st.speedMps) : 1;
+        const steer = Math.max(-1, Math.min(1, Math.atan(def.wheelbaseM * curvature) / (def.maxSteerRad * assist)));
+        physics.step({ throttle: st.speedMps < 22 ? .55 : 0, brake: 0, steer });
+        expect(st.position.y, 'stays on the surface').toBeGreaterThan(route.sample(p.chainage).y - 2.5);
+      }
+      return route.project(physics.state.position.x, physics.state.position.z, undefined, 0);
+    };
+    drive(c => c.laneCentresM[0]!, 6);
+    const onShoulder = drive(c => c.pavedRightM - 1.4, 8);
+    expect(onShoulder.lateral).toBeGreaterThan(crossSection(onShoulder.sample.width).rightEdgeM + .3);
+    // Right wheels on the gravel rounding, body clear of any guardrail at its edge.
+    const onGravel = drive(c => c.vergeRightM - def.widthM / 2 - .3, 5);
+    expect(onGravel.lateral + def.widthM / 2 - .2).toBeGreaterThan(crossSection(onGravel.sample.width).pavedRightM);
+    expect(physics.impactCount, 'no impacts on the shoulder or gravel').toBe(0);
+    expect(physics.state.damage.structure).toBe(0);
+    expect(physics.state.destroyed).toBe(false);
+  } finally { pilot.dispose(); }
+}, 120_000);

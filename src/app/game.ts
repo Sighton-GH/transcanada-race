@@ -16,7 +16,7 @@ import {PhysicsWorld} from './physics-world';
 import {HopePreviewFinish} from './hope-preview-finish';
 import {WorldStreamingPilot} from './world-streaming-pilot';
 import {hopePreviewPrefetch,streamingDemand,stoppingCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
-import {carriagewayLayout} from '../world/carriageway';
+import {carriagewayLayout,ROADSIDE_M} from '../world/carriageway';
 import type {NationalDemand,NationalOccupiedSpan,NationalReadiness} from '../world/national-streaming';
 import {consumedEnergyMj} from '../vehicles/energy';
 import {PhysicalAgentCoordinator} from '../ai/physical-agents';
@@ -214,7 +214,7 @@ export class TransCanadaGame {
   this.physicalAgents.prepare(this.campaign.rivals,agentContext);
   if(this.movingHandoff&&!this.pinHandoffBodies(this.streamingPilot!,this.handoffBodies(p),grip))throw new Error('Physics actor promotion lost its collision coverage.');
   if(this.hopeFinish)input=this.hopeFinish.beforeStep(this.campaign,this.vehicle,p,grip,input,this.physicalAgents.states);
-  this.physics.step(input,{...agentContext.environment,grip:agentContext.environment.grip*(p.distance>p.sample.width/2+1?.74:1),gradeRad:Math.atan(p.sample.grade),service:activeService?{partnerPresent:this.vehicle.service.mode==='mobile'||atStation,resource:this.vehicle.service.resource,relativeSpeedMps:behind>0?5:0,distanceM:this.vehicle.service.mode==='stationary'?0:Math.hypot(5.8,behind),atStation}:undefined},dt);
+  this.physics.step(input,{...agentContext.environment,grip:agentContext.environment.grip*(p.distance>p.sample.width/2+ROADSIDE_M?.8:1),gradeRad:Math.atan(p.sample.grade),service:activeService?{partnerPresent:this.vehicle.service.mode==='mobile'||atStation,resource:this.vehicle.service.resource,relativeSpeedMps:behind>0?5:0,distanceM:this.vehicle.service.mode==='stationary'?0:Math.hypot(5.8,behind),atStation}:undefined},dt);
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
   this.worldActors.afterPhysics(this.campaign,agentContext,dt);
   const projected=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),impact=this.physics.impactCount!==this.lastImpact;this.lastImpact=this.physics.impactCount;
@@ -233,7 +233,7 @@ export class TransCanadaGame {
    : this.vehicle.position.y<this.terrain.waterLevelLocal-3;
   const energy=consumedEnergyMj(this.vehicle),unsafeWorld=belowFloor||projected.distance>250;
   // Being off the pavement, upside down or under the world is a recovery, not a write-off.
-  this.stuckS=projected.distance>projected.sample.width/2+2&&Math.abs(this.vehicle.speedMps)<1.5&&input.throttle>.3?this.stuckS+dt:0;
+  this.stuckS=projected.distance>projected.sample.width/2+ROADSIDE_M&&Math.abs(this.vehicle.speedMps)<1.5&&input.throttle>.3?this.stuckS+dt:0;
   const recovery=this.vehicle.destroyed?null:this.resetRequested?'Back on the road.':unsafeWorld?'You left the modelled corridor, so you are back on the road.':this.physics.playerRolledOver?'The car was righted and put back on the road.':this.stuckS>3?'The car was stuck, so it is back on the road.':null;
   this.resetRequested=false;
   if(recovery&&this.recoverToRoad(projected)){this.stuckS=0;this.lastImpact=this.physics.impactCount;this.ui.toast(recovery+' Press '+keyLabel(this.settings.bindings.reset)+' any time to do this.');return;}
@@ -241,7 +241,7 @@ export class TransCanadaGame {
   // in double precision. Elsewhere the road strip disambiguates turns and overpasses.
   const progressM=this.hopeFinish&&projected.chainage>HOPE_SCORING_CHAINAGE_M-100
    ?projected.chainage:this.renderer.world.roadChainageAt(this.vehicle.position)??projected.chainage;
-  stepCampaign(this.campaign,dt,{progressM,speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:projected.distance<=projected.sample.width/2+1,serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
+  stepCampaign(this.campaign,dt,{progressM,speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:projected.distance<=projected.sample.width/2+ROADSIDE_M,serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
   this.physicalAgents.synchronizeFar(this.campaign.rivals);
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=energy;
   const events=drainCheckpointEvents(this.campaign);if(events.length&&!this.vehicle.destroyed){this.checkpoint=this.snapshot();void this.persist(this.checkpoint).catch(e=>this.ui.toast(String(e)));}
@@ -349,7 +349,7 @@ export class TransCanadaGame {
    try{this.hopeFinish.validateRestore(this.campaign,this.vehicle);}catch{return false;}
   }
   const position=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350);
-  return position.distance<=position.sample.width/2+1&&Object.values(this.vehicle.wheels).filter(wheel=>wheel.grounded).length>=2;
+  return position.distance<=position.sample.width/2+ROADSIDE_M&&Object.values(this.vehicle.wheels).filter(wheel=>wheel.grounded).length>=2;
  }
  pause(reason?:string){
   if(!this.ready)return;this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);

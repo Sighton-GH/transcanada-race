@@ -108,7 +108,7 @@ it.skipIf(!folder)('G02/G03/G06/G12/G22/G24 streams Horseshoe Bay to the Hope ru
         surfaces.add(key);
         return () => { expect(surfaces.delete(key)).toBe(true); };
       },
-    }, new AbortController().signal, undefined, 'handoff', chapterIndex);
+    }, new AbortController().signal, undefined, 'handoff', chapterIndex, {});
     let projected = route.project(vehicle.position.x, vehicle.position.z, 0, 350);
     let required = '';
     while (!arrived && ticks < 120 * 6 * 3600) {

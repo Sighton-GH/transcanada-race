@@ -1,4 +1,5 @@
 import type { WorldRoute } from './route';
+import { crossSection } from './carriageway';
 
 /** A surface in tile-anchored coordinates: local position = vertex + anchor. */
 export interface GradedSurface { positions: Float32Array; indices: Uint32Array; uvs: number[] }
@@ -94,6 +95,41 @@ function fitUv(positions: Float32Array, uvs: readonly number[]): (x: number, z: 
   return (x, z) => [cu[0]! * x + cu[1]! * z + cu[2]!, cv[0]! * x + cv[1]! * z + cv[2]!];
 }
 
+/** The source strips are a bare carriageway (road) and a narrow gravel band (shoulder)
+ * centred on the NRN line. A BC freeway has a full-width paved outside shoulder, a
+ * narrower paved median shoulder and a little gravel rounding beyond. This moves each
+ * left/right vertex pair of both strips to that cross-section at the route's (checked)
+ * width, keeping the pair's height and crossfall, so the road is paved out to the
+ * shoulder edge and the gravel band only shows past it. Vertex order and indices are
+ * unchanged, so collision, winding and tile seams stay as they were. */
+export function reshapeCarriageway(input: { route: WorldRoute; anchor: Readonly<{ x: number; y: number; z: number }>; interval: readonly [number, number]; road: Float32Array; shoulder: Float32Array }): { road: Float32Array; shoulder: Float32Array } {
+  const { route, anchor } = input, [start, end] = input.interval, middle = (start + end) / 2, radius = (end - start) / 2 + 400;
+  const reshape = (source: Float32Array, edges: (width: number) => [number, number]) => {
+    const out = new Float32Array(source);
+    if (source.length % 6 !== 0) return out;
+    for (let i = 0; i < source.length; i += 6) {
+      const ax = source[i]!, ay = source[i + 1]!, az = source[i + 2]!, bx = source[i + 3]!, by = source[i + 4]!, bz = source[i + 5]!;
+      const mx = (ax + bx) / 2, my = (ay + by) / 2, mz = (az + bz) / 2;
+      const projection = route.project(mx + anchor.x, mz + anchor.z, middle, radius);
+      const h = projection.sample.heading, nx = Math.cos(h), nz = -Math.sin(h);
+      const span = Math.hypot(bx - ax, bz - az);
+      if (span < 1e-3) continue;
+      const aIsLeft = (bx - ax) * nx + (bz - az) * nz >= 0;
+      const slope = ((aIsLeft ? by - ay : ay - by)) / span;
+      const cx = mx - nx * projection.lateral, cz = mz - nz * projection.lateral, cy = my - slope * projection.lateral;
+      const [left, right] = edges(projection.sample.width);
+      const l = [cx + nx * left, cy + slope * left, cz + nz * left], r = [cx + nx * right, cy + slope * right, cz + nz * right];
+      const [first, second] = aIsLeft ? [l, r] : [r, l];
+      out.set(first, i); out.set(second, i + 3);
+    }
+    return out;
+  };
+  return {
+    road: reshape(input.road, width => { const c = crossSection(width); return [c.pavedLeftM, c.pavedRightM]; }),
+    shoulder: reshape(input.shoulder, width => { const c = crossSection(width); return [c.vergeLeftM, c.vergeRightM]; }),
+  };
+}
+
 /** The source packages estimate earthworks: the road strip floats on a 30 m terrain grid,
  * so a car could leave the shoulder and drop under the deck, and terrain could cover the
  * road in cuts. This grades a corridor the way a highway is built: terrain near the road
@@ -142,7 +178,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   const waterFloor = input.waterLevelLocal === undefined ? -Infinity : input.waterLevelLocal + .3 - anchor.y;
   for (let v = 0; v < tp.length; v += 3) {
     const projection = route.project(tp[v]! + anchor.x, tp[v + 2]! + anchor.z, middle, radius);
-    const half = projection.sample.width / 2 + 1.8;
+    const section = crossSection(projection.sample.width), half = Math.max(section.vergeRightM, -section.vergeLeftM);
     if (projection.distance > half + GRADED_BENCH_M + 80) continue;
     const cap = roadHeightAt(projection.chainage) - ROAD_CLEARANCE_M + Math.max(0, projection.distance - half - GRADED_BENCH_M) * CUT_SLOPE;
     const y = tp[v + 1]!;

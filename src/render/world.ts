@@ -18,6 +18,7 @@ import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSurface,visualIndices} from './mesh-geometry';
 import {buildRoadMarkings,tileMarkingSamples} from './road-markings';
+import {ROADSIDE_M} from '../world/carriageway';
 import {scannedSurface,groundUvMetres} from './surface-materials';
 import type {ScannedSurface} from './surface-materials';
 import {VegetationSelection} from './vegetation-selection';
@@ -153,7 +154,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   for(const surface of scanned)surface.setDetail(next.shadows>0,next.shadows>=1024?8:2);return selection.count;
  };setQuality(profile);
  // Road signs are authored placement estimates, clearly separate from surveyed geometry.
- function sign(s:number,text:string){const p=route.sample(s),side=p.width/2+3,x=p.x+Math.cos(p.heading)*side,z=p.z-Math.sin(p.heading)*side,y=groundSampler.sampleHeight(x,z);if(y===undefined)return;const post=MeshBuilder.CreateCylinder('sign-post',{height:3.5,diameter:0.09,tessellation:8},scene);post.position.set(x,y+1.75,z);post.parent=root;post.material=bark;
+ function sign(s:number,text:string){const p=route.sample(s),side=p.width/2+ROADSIDE_M+1.2,x=p.x+Math.cos(p.heading)*side,z=p.z-Math.sin(p.heading)*side,y=groundSampler.sampleHeight(x,z);if(y===undefined)return;const post=MeshBuilder.CreateCylinder('sign-post',{height:3.5,diameter:0.09,tessellation:8},scene);post.position.set(x,y+1.75,z);post.parent=root;post.material=bark;
   const st=new DynamicTexture('highway-sign',{width:1024,height:512},scene,true);textures.push(st);const c=st.getContext();c.fillStyle='#155c46';c.fillRect(0,0,1024,512);c.strokeStyle='#e6ede5';c.lineWidth=12;c.strokeRect(15,15,994,482);c.fillStyle='#ffffff';c.font='bold 70px sans-serif';const parts=text.split('|');parts.forEach((line,i)=>c.fillText(line,65,135+i*110));st.update();const sm=new StandardMaterial('sign-text',scene);sm.diffuseTexture=st;sm.specularColor=Color3.Black();materials.push(sm);const board=MeshBuilder.CreatePlane('road-sign',{width:3.5,height:1.75},scene);board.position.copyFrom(post.position);board.position.y+=1;board.rotation.y=p.heading+Math.PI;board.material=sm;board.parent=root;}
  sign(Math.min(130,route.length*.05),'TRANS-CANADA|EAST  →|West Vancouver');
  // Fictional gameplay energy points; these are not surveyed Canadian facilities.
@@ -161,7 +162,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const stationTrim=new PBRMaterial('energy-station-trim',scene);stationTrim.albedoColor=new Color3(.04,.12,.13);stationTrim.metallic=.5;stationTrim.roughness=.25;materials.push(stationTrim);
  const stationLight=new StandardMaterial('energy-station-light',scene);stationLight.diffuseColor=new Color3(.28,.8,.68);stationLight.emissiveColor=new Color3(.21,.65,.51);materials.push(stationLight);
  for(const chainage of [0,2000,4000,6000].filter(s=>s<route.length)){
-  const p=route.sample(chainage),x=p.x+Math.cos(p.heading)*(p.width/2+3),z=p.z-Math.sin(p.heading)*(p.width/2+3);
+  const p=route.sample(chainage),x=p.x+Math.cos(p.heading)*(p.width/2+ROADSIDE_M+1.2),z=p.z-Math.sin(p.heading)*(p.width/2+ROADSIDE_M+1.2);
   const corners=[[-1.2,-1.55],[1.2,-1.55],[-1.2,1.55],[1.2,1.55]] as const;
   const heights=corners.map(([cx,cz])=>groundSampler.sampleHeight(x+Math.cos(p.heading)*cx+Math.sin(p.heading)*cz,z-Math.sin(p.heading)*cx+Math.cos(p.heading)*cz));
   if(heights.some(y=>y===undefined))continue;const padTop=Math.max(...heights as number[])+.16;

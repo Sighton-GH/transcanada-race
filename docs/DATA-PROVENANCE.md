@@ -422,3 +422,30 @@ cuts intersecting ground below pavement. The maximum cut includes
 covered roads. This development treatment leaves open cuts and
 requires separate structural and clearance review. The source-based
 opening with detailed LiDAR fits remains a separate package.
+
+## Highway 1 cross-section and lane counts (Hope drive)
+
+The NRN gives one carriageway width per segment (9.2 m reads as two lanes, 12.8 m as three).
+In December 2026 the Hope drive was compared section by section with OpenStreetMap tags
+(lanes, oneway, shoulder, maxspeed) and with satellite imagery viewed in Google Maps. Google
+imagery was used only to look; nothing from it is stored or derived in this repository.
+
+- Upper Levels (Horseshoe Bay to Taylor Way): OSM way 45505430 `lanes=2`, `oneway=yes`,
+  `shoulder=yes`, 90 km/h; the NRN width already gives two lanes. Kept.
+- Horseshoe Bay junction (Exit 3): OSM way 56984999 `lanes=3` with an exit lane; NRN 12.8 m
+  near the terminal already gives three. Kept.
+- Burnaby (Grandview to Cape Horn): OSM way 1276122679 at Sprott St `lanes=5` (four through
+  lanes, the leftmost HOV, plus an exit lane), 90 km/h, lit. NRN gave three. Now four.
+- Port Mann Bridge: five lanes each way. NRN gave two (7.2 to 9.2 m). Now five.
+- Surrey and Langley to 216 Street: OSM way 475249195 `lanes=4`, leftmost HOV, 100 km/h;
+  imagery at 208 Street shows four lanes and full shoulders. NRN gave two. Now four.
+- Langley east of 216 Street (OSM way 60521737 at 240 Street, `lanes=2`, 100 km/h) through
+  the Fraser Valley to Hope: two lanes each way, with three through Abbotsford where the NRN
+  width already gives three. Imagery at Young Road, Chilliwack, shows two lanes, a concrete
+  median barrier and full outside shoulders. Kept.
+
+Lane counts are applied at load time by `src/world/highway-lanes.ts` (with 180 m tapers);
+no source file or hash changes. The cross-section in `src/world/carriageway.ts` adds a 3.0 m
+paved outside shoulder, a 1.2 m paved median shoulder and 1.0 m of gravel rounding, which
+matches the Highway 1 freeway sections seen in imagery. Lane counts from OSM are used under
+the ODbL with attribution in the in-game credits (© OpenStreetMap contributors).

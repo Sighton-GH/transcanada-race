@@ -1,6 +1,7 @@
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
 import { readBoundedBytes } from './bounded-bytes';
+import { HOPE_ROUTE_ID, applyHopeLaneSections } from './highway-lanes';
 export interface RouteCoordinate extends Geodetic {
   chainage: number;
   width: number;
@@ -240,6 +241,8 @@ export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: W
   const m = manifest ?? (await loadWorldManifest(fetcher, development));
   validateWorldManifest(m, development);
   const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
+  // The NRN width under-counts lanes in Metro Vancouver; widen those sections to the checked counts.
+  if (data.id === HOPE_ROUTE_ID) { applyHopeLaneSections(data.points); }
   const route = new WorldRoute(data);
   if (!!data.chapterFinish !== !!m.chapterIndex) throw new Error('Hope chapter requires both a finish and a streaming index');
   if (data.chapterFinish && (data.productionReady !== true || data.collisionReady !== true || data.roadSurfaceVerified !== true)) {

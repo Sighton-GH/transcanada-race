@@ -1,3 +1,4 @@
+import { ROADSIDE_M } from '../world/carriageway';
 import { getVehicleDefinition, VEHICLE_FIXED_DT } from '../vehicles';
 import type { VehicleState } from '../vehicles';
 import type { NationalDemand, NationalOccupiedSpan } from '../world/national-streaming';
@@ -16,7 +17,7 @@ export function streamingDemand(vehicle: Readonly<VehicleState>, projection: Rou
   const heading = vehicle.heading - projection.sample.heading;
   const along = vehicle.speedMps * Math.cos(heading) - vehicle.lateralSpeedMps * Math.sin(heading);
   return { chainage: projection.chainage, velocityMps: along, latencySeconds,
-    brakingDecelerationMps2: Math.max(.25, 2 * grip * (projection.distance > projection.sample.width/2 ? .58 : 1) * (1 - vehicle.damage.brakes)) };
+    brakingDecelerationMps2: Math.max(.25, 2 * grip * (projection.distance > projection.sample.width/2 + ROADSIDE_M ? .58 : 1) * (1 - vehicle.damage.brakes)) };
 }
 
 export function stoppingCollisionSpan(route: WorldRoute, vehicle: Readonly<VehicleState>, projection: RouteProjection, grip: number, reactionSeconds: number): NationalOccupiedSpan {

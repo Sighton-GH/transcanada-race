@@ -6,7 +6,7 @@ import { LocalFrame, geodesicDistance } from '../world/geodesy';
 import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
-import { gradeCorridor } from '../world/corridor-grading';
+import { gradeCorridor, reshapeCarriageway } from '../world/corridor-grading';
 import type { SurfaceMesh } from '../render/world';
 import { SURFACE_PARTITION_METRES } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
@@ -177,7 +177,12 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   });
   if (!grading) return leases;
   const terrain = leases.find(lease => lease.kind === 'terrain'), shoulder = leases.find(lease => lease.kind === 'shoulder');
-  if (!terrain || !shoulder) return leases;
+  const road = leases.find(lease => lease.kind === 'road');
+  if (!terrain || !shoulder || !road) return leases;
+  const shaped = reshapeCarriageway({ route, anchor, interval: [tile.startChainage, tile.endChainage], road: road.mesh.positions, shoulder: shoulder.mesh.positions });
+  if (![shaped.road, shaped.shoulder].every(p => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES))) throw new Error('Shaped carriageway exceeds the installed coordinate bounds');
+  road.mesh = { ...road.mesh, positions: shaped.road };
+  shoulder.mesh = { ...shoulder.mesh, positions: shaped.shoulder };
   const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal,
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
     shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });

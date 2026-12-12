@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { DEFAULT_BINDINGS, validateSettings } from '../src/app/settings';
 import { applyCollision, createVehicleState, IDLE_INPUT, steeringAssistFactor, VEHICLE_FIXED_DT } from '../src/vehicles';
-import { carriagewayLayout } from '../src/world/carriageway';
+import { carriagewayLayout, crossSection } from '../src/world/carriageway';
+import { hopeCarriagewayWidth, HOPE_LANE_SECTIONS } from '../src/world/highway-lanes';
 
 const flat = {
   positions: new Float32Array([-1000, 0, -1000, 1000, 0, -1000, -1000, 0, 5000, 1000, 0, 5000]),
@@ -56,5 +57,25 @@ describe('driving fixes', () => {
     expect(two.lanes).toBe(2);
     expect(two.laneCentresM[0]).toBeGreaterThan(two.laneCentresM[1]!);
     expect(two.laneCentresM[0]! - two.laneCentresM[1]!).toBeCloseTo(two.laneWidthM, 6);
+  });
+
+  it('uses the checked lane counts each way on the Hope route', () => {
+    const lanesAt = (chainage: number, source: number) => carriagewayLayout(hopeCarriagewayWidth(chainage, source)).lanes;
+    expect(lanesAt(36000, 12.8)).toBe(4); // Burnaby
+    expect(lanesAt(45600, 7.2)).toBe(5); // Port Mann Bridge
+    expect(lanesAt(55000, 9.2)).toBe(4); // Langley
+    expect(lanesAt(120000, 9.2)).toBe(2); // Fraser Valley
+    expect(lanesAt(5000, 7.2)).toBe(2); // never narrower than two full lanes
+    expect(carriagewayLayout(hopeCarriagewayWidth(5000, 7.2)).laneWidthM).toBeGreaterThan(3.5);
+    for (const s of HOPE_LANE_SECTIONS) expect(s.toM).toBeGreaterThan(s.fromM);
+  });
+
+  it('gives every carriageway a full paved outside shoulder and a median shoulder', () => {
+    for (const width of [9.2, 12.8, 16.2, 19.8]) {
+      const c = crossSection(width);
+      expect(c.pavedRightM - c.rightEdgeM).toBeCloseTo(3, 6);
+      expect(c.leftEdgeM - c.pavedLeftM).toBeCloseTo(1.2, 6);
+      expect(c.vergeRightM).toBeGreaterThan(c.pavedRightM);
+    }
   });
 });
