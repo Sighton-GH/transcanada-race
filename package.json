@@ -6,7 +6,8 @@
   "description": "Full-scale Canadian browser racing simulation — pre-release development",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build && node scripts/build-manifest.mjs",
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "build:horseshoe": "tsc --noEmit && TCR_ROAD=horseshoe node scripts/build.mjs",
     "preview:hope": "node scripts/preview-hope.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",

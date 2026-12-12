@@ -159,8 +159,8 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
  it('starts pilot streaming without constructing legacy surface meshes',()=>{
   const {scene,world}=worldFixture(QUALITY.Minimum,'streamed');
   expect(scene.meshes.some(mesh=>/^(source-backed-road|road-shoulders|source-terrain)-/.test(mesh.name))).toBe(false);
-  expect(scene.meshes.some(mesh=>mesh.name.startsWith('road-marking-provisional-two-way-development-center-'))).toBe(true);
-  expect(scene.meshes.some(mesh=>mesh.name.startsWith('road-marking-provisional-two-way-development-edges-'))).toBe(true);
+  expect(scene.meshes.some(mesh=>mesh.name.startsWith('road-marking-median-line-'))).toBe(true);
+  expect(scene.meshes.some(mesh=>mesh.name.startsWith('road-marking-white-lines-'))).toBe(true);
   expect(world.road.positions.length).toBeGreaterThan(0);expect(world.terrain.positions.length).toBeGreaterThan(0);
   expect(world.roadMeshes).toHaveLength(0);
   const tile=tileSurface(300),dispose=world.installStreamedSurface('pilot-tile','road',tile.surface,tile.uvs),meshes=installed(scene,'pilot-tile','road');

@@ -149,7 +149,6 @@ for(const scenario of ['eastbound','westbound','missing-east'] as const){
     await info.attach('handoff-restore',{body:JSON.stringify({drift,mark,savedProgressM:saved.campaign.progressM,requested}),contentType:'application/json'});
   });
 }
-test(`G03 ${location} live handoff refuses to load without the opt-in query`,async({page})=>{
-  await page.goto('/?diagnostics'); await expect(page.getByRole('dialog')).toContainText('This development fixture requires ?stream-pilot.');
-  expect(await page.evaluate(()=>typeof window.__tcr)).toBe('undefined');
+test(`G03 ${location} live handoff loads without an opt-in query`,async({page})=>{
+  await page.goto('/?diagnostics'); await expect(page.getByRole('dialog')).not.toContainText('requires ?stream-pilot');
 });

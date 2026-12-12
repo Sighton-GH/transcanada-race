@@ -60,7 +60,9 @@ export class InputController {
       if(Math.abs(analog)>Math.abs(axis))axis=analog*(this.settings.invertSteering?-1:1);
       throttle=Math.max(throttle,analogValue(pad.buttons?.[7]?.value,0,1));brake=Math.max(brake,analogValue(pad.buttons?.[6]?.value,0,1));nitro ||= !!pad.buttons?.[0]?.pressed;
     }
-    this.steering += (axis-this.steering)*Math.min(1,dt*8);
+    // Steering builds up gradually and returns to centre quickly.
+    const rate=Math.abs(axis)>Math.abs(this.steering)&&Math.sign(axis)===Math.sign(this.steering||axis)?3.2:9;
+    this.steering += (axis-this.steering)*Math.min(1,dt*rate);
     return {throttle,brake,steer:this.steering,nitro,handbrake:false};
   }
   dispose(){this.abort.abort();this.clear();}

@@ -1,10 +1,11 @@
 import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
 import type { RivalState, RouteMetadata } from '../race/types';
 import { addRivalHistory } from './rivals';
-import { getVehicleDefinition, GRAVITY, requestService, VEHICLE_FIXED_DT } from '../vehicles';
+import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VEHICLE_FIXED_DT } from '../vehicles';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
+import { carriagewayLayout } from '../world/carriageway';
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 const angle = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
@@ -47,7 +48,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   const steerAngle = Math.atan(def.wheelbaseM * pursuitCurvature)
     - clamp((state.yawRate - desiredYaw) * .055, -.08, .08)
     - clamp(Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) * .2, -.06, .06);
-  const steerAssist = state.assists.steering ? 1 / (1 + (Math.abs(state.speedMps) / 25) ** 1.4) : 1;
+  const steerAssist = state.assists.steering ? steeringAssistFactor(state.speedMps) : 1;
   const steer = clamp(steerAngle / (def.maxSteerRad * steerAssist), -1, 1);
   const lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
   const lateralBudget = GRAVITY * grip * Math.min(def.tyreGrip * .43, .55);
@@ -153,6 +154,9 @@ export class PhysicalAgentCoordinator {
   private knownRivals = new Map<string, RivalState>();
   private lastEvent = new Map<string, number>();
   private pendingStepAt: number | null = null;
+  /** One-way divided carriageway: every source lane runs with the player. */
+  private divided = false;
+  private rivalLanes = new Map<string, { index: number; offsetM: number; heldUntilS: number }>();
   get states(): ReadonlyMap<string, VehicleState> { return this.physical; }
   getPhysicalProgress(id: string): number {
     const progressM = this.knownRivals.get(id)?.progressM ?? this.generic.get(id)?.progressM;
@@ -192,7 +196,9 @@ export class PhysicalAgentCoordinator {
       if (ids.has(rival.id) || this.generic.has(rival.id)) throw new Error('Duplicate persistent actor ID');
       ids.add(rival.id); this.knownRivals.set(rival.id, rival);
       const sample = this.route.sample(rival.progressM), def = getVehicleDefinition(rival.carId);
-      const offset = Math.max(0, Math.min(1.8, sample.width / 2 - def.widthM / 2 - .3)) * (rival.lane % 2 === 0 ? 1 : -1);
+      const layout = this.divided ? carriagewayLayout(sample.width) : null;
+      const offset = layout ? layout.laneCentresM[rival.lane % layout.lanes]!
+        : Math.max(0, Math.min(1.8, sample.width / 2 - def.widthM / 2 - .3)) * (rival.lane % 2 === 0 ? 1 : -1);
       if (!this.baselines.has(rival.id)) {
         // Initial spawn placement only. A saved/migrated physical pose is never reset to the route centerline.
         const vehicle = rival.vehicle;
@@ -223,9 +229,39 @@ export class PhysicalAgentCoordinator {
     return this.route.project(state.position.x, state.position.z, previousM, Math.max(60, Math.abs(state.speedMps) * .5));
   }
 
+  /** Keep right; move left to pass a slower car when the passing lane is clear, and back once past. */
+  private chooseRivalLane(binding: ActorBinding, state: VehicleState, targetSpeedMps: number, obstacles: readonly RouteFollowerObstacle[], elapsedS: number): number {
+    const layout = carriagewayLayout(this.route.sample(binding.progressM).width), def = getVehicleDefinition(state.definitionId);
+    const speed = Math.max(0, state.speedMps);
+    let lane = this.rivalLanes.get(binding.id);
+    if (!lane) { lane = { index: binding.rival!.lane % layout.lanes, offsetM: binding.laneOffsetM, heldUntilS: 0 }; this.rivalLanes.set(binding.id, lane); }
+    lane.index = Math.min(lane.index, layout.lanes - 1);
+    const inLane = (other: RouteFollowerObstacle, index: number) => Math.abs(other.laneOffsetM - layout.laneCentresM[index]!) <= (def.widthM + other.widthM) / 2 + .4;
+    const others = obstacles.filter(other => other.id !== binding.id && other.direction === 1);
+    const clear = (index: number, aheadM: number) => others.every(other => {
+      if (!inLane(other, index)) return true;
+      const gap = other.progressM - binding.progressM;
+      const behindM = 10 + Math.max(0, other.speedMps - speed) * 3;
+      return gap > aheadM || gap < -behindM - (def.lengthM + other.lengthM) / 2;
+    });
+    const slowAhead = others.some(other => {
+      const gap = other.progressM - binding.progressM;
+      return inLane(other, lane!.index) && gap > 0 && gap < 40 + speed * 1.5 && other.speedMps < Math.min(targetSpeedMps, speed + 1) - 1.5;
+    });
+    if (elapsedS >= lane.heldUntilS) {
+      if (slowAhead && lane.index + 1 < layout.lanes && clear(lane.index + 1, 30)) { lane.index++; lane.heldUntilS = elapsedS + 3; }
+      else if (!slowAhead && lane.index > 0 && clear(lane.index - 1, 45 + speed)) { lane.index--; lane.heldUntilS = elapsedS + 4; }
+    }
+    // Drift across over a couple of seconds rather than jumping the pursuit point.
+    const goal = layout.laneCentresM[lane.index]!, step = 1.6 * VEHICLE_FIXED_DT;
+    lane.offsetM += Math.max(-step, Math.min(step, goal - lane.offsetM));
+    return lane.offsetM;
+  }
+
   prepare(rivals: readonly RivalState[], context: PhysicalAgentContext): void {
     if (this.pendingStepAt !== null) throw new Error('Physical actors already prepared; finish the fixed tick first');
     if (![context.elapsedS, context.playerProgressM, context.routeMetadata.availableLengthM].every(Number.isFinite)) throw new Error('Invalid physical agent context');
+    this.divided = !!context.routeMetadata.trafficLanes?.length && context.routeMetadata.trafficLanes.every(lane => lane.direction === 1);
     const bindings = this.bindings(rivals), current = new Map(bindings.map(b => [b.id, b]));
     for (const [id] of this.physical) {
       const binding = current.get(id);
@@ -279,7 +315,8 @@ export class PhysicalAgentCoordinator {
         rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
       }
       if (rival && (rival.status === 'servicing' || rival.status === 'finished' || rival.status === 'failed')) target = 0;
-      const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM: binding.laneOffsetM,
+      const laneOffsetM = rival && this.divided ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS) : binding.laneOffsetM;
+      const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,
         maxThrottle: rival ? .65 + rival.traits.pace * .35 : .75, headwayS: binding.other?.headwayS ?? (rival ? .9 + rival.traits.caution * .7 : 1.6),
         stopM: rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2, obstacles: obstacles.filter(other => other.id !== binding.id) });

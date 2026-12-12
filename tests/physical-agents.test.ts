@@ -203,6 +203,28 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     const state = structuredClone(actor.vehicle), removed = f.coordinator.unregisterActor(actor.id);
     expect(removed).toEqual(state); expect(f.physics.agentCount).toBe(0);
   });
+  it('on a divided freeway passes a slow car in the left lane and moves back right', async () => {
+    const f = await setup(); const rival = f.rivals[0]!;
+    f.context.routeMetadata = { ...f.context.routeMetadata, trafficLanes: [
+      { id: 0, direction: 1, speedLimitMps: 25, widthM: 3.6 }, { id: 1, direction: 1, speedLimitMps: 30, widthM: 3.6 }] };
+    place(rival, f.route, 20, 1.76);
+    const s = f.route.sample(150), def = getVehicleDefinition('longbow-gt');
+    const vehicle = createVehicleState('longbow-gt', { x: s.x + 1.76, y: def.cogHeightM, z: s.z }); vehicle.heading = s.heading;
+    const slow: PhysicalRouteActor = { id: 'slow-van', kind: 'civilian', vehicle, progressM: 150, laneOffsetM: 1.76, direction: 1, targetSpeedMps: 8, active: true };
+    f.coordinator.registerActor(slow);
+    let leftmost = Infinity;
+    for (let i = 0; i < 120 * 30; i++) {
+      tick(f);
+      const p = f.route.project(rival.vehicle.position.x, rival.vehicle.position.z, rival.progressM, 50);
+      leftmost = Math.min(leftmost, p.lateral);
+    }
+    expect(rival.progressM).toBeGreaterThan(slow.progressM + 60);
+    expect(leftmost).toBeLessThan(-1);
+    const end = f.route.project(rival.vehicle.position.x, rival.vehicle.position.z, rival.progressM, 50);
+    expect(end.lateral).toBeGreaterThan(1);
+    expect(f.physics.impactCount).toBe(0);
+    expect(rival.vehicle.damage.structure).toBe(0);
+  });
   it('uses visible lead vehicles to brake with a finite headway rather than clipping route distance', async () => {
     const f = await setup(); const rival = f.rivals[0]!;
     const p = f.route.sample(110), player = createVehicleState('atlas-v16', { x: p.x + 1.8, y: .39, z: p.z });

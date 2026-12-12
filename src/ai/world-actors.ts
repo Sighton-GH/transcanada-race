@@ -9,6 +9,7 @@ import { clamp, nextRandom } from '../race/random';
 import { PhysicalAgentCoordinator, routeFollowingControl } from './physical-agents';
 import type { PhysicalAgentContext, PhysicalRouteActor, RouteFollowerObstacle } from './physical-agents';
 import { DEFAULT_TRAFFIC_LANES, retireTrafficAgent } from './traffic';
+import { carriagewayLayout } from '../world/carriageway';
 import type { TrafficAgent, TrafficLane } from './traffic';
 import { createHelicopter, stepHelicopter } from './helicopter';
 import type { HelicopterState } from './helicopter';
@@ -102,6 +103,10 @@ export class WorldActorManager {
   private lanes(metadata: RouteMetadata): readonly TrafficLane[] { return metadata.trafficLanes ?? DEFAULT_TRAFFIC_LANES; }
   private laneOffset(lane: TrafficLane, metadata: RouteMetadata, progressM: number): number {
     const peers = this.lanes(metadata).filter(item => item.direction === lane.direction).sort((a,b) => a.id-b.id);
+    if (this.lanes(metadata).every(item => item.direction === 1)) {
+      const layout = carriagewayLayout(this.route.sample(progressM).width);
+      return layout.laneCentresM[Math.min(layout.lanes - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
+    }
     const halfWidth = this.route.sample(progressM).width * .5;
     return lane.direction * Math.min(halfWidth - .3, (Math.max(0, peers.findIndex(item=>item.id===lane.id)) + .5) * Math.min(lane.widthM, halfWidth / Math.max(1,peers.length)));
   }

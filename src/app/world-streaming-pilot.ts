@@ -6,6 +6,7 @@ import { LocalFrame, geodesicDistance } from '../world/geodesy';
 import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
+import { gradeCorridor } from '../world/corridor-grading';
 import type { SurfaceMesh } from '../render/world';
 import { SURFACE_PARTITION_METRES } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
@@ -14,6 +15,8 @@ import type { PhysicsWorld } from './physics-world';
 type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
+/** Runtime earthworks for the estimated source corridor (see corridor-grading.ts). */
+export interface PilotGrading { waterLevelLocal?: number }
 interface PilotSurfaceLease {
   tileId: string;
   kind: PilotSurfaceKind;
@@ -143,7 +146,7 @@ function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): 
   }
 }
 
-function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute): PilotSurfaceLease[] {
+function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute, grading?: PilotGrading): PilotSurfaceLease[] {
   const { pilotSurfaces: payloads, pilotMeshOrigin: origin } = tile;
   if (!payloads || !origin) throw new Error('Streaming pilot tile does not contain framed surfaces');
   const midpoint = route.sample((tile.startChainage + tile.endChainage) / 2);
@@ -158,7 +161,7 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   }
   // Subtract the anchor in double precision before storing vertex offsets.
   const tx = t.x - anchor.x, ty = t.y - anchor.y, tz = t.z - anchor.z;
-  return payloads.map(payload => {
+  const leases = payloads.map(payload => {
     const positions = new Float32Array(payload.positions.length);
     for (let i = 0; i < positions.length; i += 3) {
       const x = payload.positions[i]!, y = payload.positions[i + 1]!, z = payload.positions[i + 2]!;
@@ -172,6 +175,19 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
     const accounting = surfaceAccounting(mesh.positions.length, mesh.indices.length, payload.uvs.length);
     return { tileId: tile.id, kind: payload.kind, mesh, anchor, uvs: payload.uvs, collision: null, visualDispose: null, accountedBytes: accounting.totalBytes };
   });
+  if (!grading) return leases;
+  const terrain = leases.find(lease => lease.kind === 'terrain'), shoulder = leases.find(lease => lease.kind === 'shoulder');
+  if (!terrain || !shoulder) return leases;
+  const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal,
+    terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
+    shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });
+  for (const [lease, surface] of [[terrain, graded.terrain], [shoulder, graded.shoulder]] as const) {
+    if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error('Graded corridor exceeds the installed coordinate bounds');
+    lease.mesh = { ...lease.mesh, positions: surface.positions, indices: surface.indices };
+    lease.uvs = surface.uvs;
+    lease.accountedBytes = surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes;
+  }
+  return leases;
 }
 
 /** Shared tiled collision/render installer. Development data requires explicit opt-in. */
@@ -188,7 +204,7 @@ export class WorldStreamingPilot {
     private readonly counts: { peakInstalledTiles: number },
   ) {}
 
-  static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>): Promise<WorldStreamingPilot> {
+  static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading): Promise<WorldStreamingPilot> {
     assertActive(signal);
     let coordinator: NationalStreamingCoordinator | null = null;
     const abortStartup = () => {
@@ -225,7 +241,7 @@ export class WorldStreamingPilot {
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
           startupMark?.(`tile:${tile.id}:mesh:begin`);
           if (chapterIndex) checkChapterTile(tile, route);
-          const leases = prepareSurfaces(tile, context.frame, route);
+          const leases = prepareSurfaces(tile, context.frame, route, grading);
           startupMark?.(`tile:${tile.id}:mesh:end`);
           assertActive(signal);
           assertActive(context.signal);

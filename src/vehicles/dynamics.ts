@@ -67,9 +67,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const availableElectricity = def.propulsion !== 'electric' || state.batteryKwh > 0;
   if (!availableFuel || !availableElectricity) { throttle = 0; state.cruiseActive = false; }
 
-  const steerFactor = state.assists.steering ? 1 / (1 + (absSpeed / 25) ** 1.4) : 1;
+  const steerFactor = state.assists.steering ? steeringAssistFactor(absSpeed) : 1;
   const desiredSteer = clamp(finite(input.steer, 0), -1, 1) * def.maxSteerRad * steerFactor;
-  state.steeringAngleRad = moveTowards(state.steeringAngleRad, desiredSteer, dt * (state.assists.steering ? 1.15 : 2.4));
+  state.steeringAngleRad = moveTowards(state.steeringAngleRad, desiredSteer, dt * (state.assists.steering ? 0.9 : 2.4));
   const gearRatio = () => (def.gearRatios[state.gear - 1] ?? def.gearRatios[0] ?? 1) * def.finalDrive * tuning.finalDrive;
   const coupledRpm = () => absSpeed / def.wheelRadiusM * gearRatio() * 60 / (2 * Math.PI);
   const directDriveHybrid = def.propulsion === 'hybrid' && def.gearRatios.length === 1;
@@ -312,4 +312,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   return { longitudinalForceN: longitudinalForce, lateralForceN: lateralForce, yawTorqueNm: yawTorque,
     driveForceN: deliveredDrive, brakeForceN: Math.abs(deliveredBrakeSigned), dragForceN: drag, downforceN: downforce,
     rollingForceN: deliveredRolling, powerW: shaftPower, regenPowerW: regenPower, throttle, brake, tyreGrip, wheelForces };
+}
+
+/** Speed-sensitive steering with the assist on: full lock when parking, a small fraction at highway speed. */
+export function steeringAssistFactor(speedMps: number): number {
+  return 1 / (1 + (Math.abs(speedMps) / 19) ** 1.5);
 }

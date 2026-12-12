@@ -16,11 +16,12 @@ export function applyCollision(state: VehicleState, event: CollisionEvent): void
   if (!Number.isFinite(event.deltaVMps) || event.deltaVMps < 0) throw new Error('Invalid collision delta-v');
   state.cruiseActive = false; state.cruiseIntegral = 0;
   cancelService(state, 'Service interrupted by collision');
-  const severity = Math.min(1, Math.max(0, event.deltaVMps - 1.5) ** 2 / 680);
+  // Bumps below about 10 km/h of velocity change leave no structural mark.
+  const severity = Math.min(1, Math.max(0, event.deltaVMps - 2.8) ** 2 / 760);
   if (severity <= 0 && !event.rollOver) return;
   const d = state.damage;
   const add = (key: Exclude<keyof DamageState, 'wheels'>, amount: number) => { d[key] = Math.min(1, d[key] + amount); };
-  add('structure', severity * 0.85 + (event.rollOver ? 0.18 : 0));
+  add('structure', severity * 0.85 + (event.rollOver ? 0.06 : 0));
   add('body', severity * 1.2 + (event.rollOver ? 0.15 : 0));
   add('aero', severity * 0.8);
   add('suspension', severity * (event.side === 'bottom' ? 1.3 : 0.45));

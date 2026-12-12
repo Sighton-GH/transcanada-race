@@ -1,0 +1,231 @@
+import type { WorldRoute } from './route';
+
+/** A surface in tile-anchored coordinates: local position = vertex + anchor. */
+export interface GradedSurface { positions: Float32Array; indices: Uint32Array; uvs: number[] }
+export interface CorridorGradingInput {
+  route: WorldRoute;
+  anchor: Readonly<{ x: number; y: number; z: number }>;
+  interval: readonly [number, number];
+  shoulder: Readonly<GradedSurface>;
+  terrain: Readonly<GradedSurface>;
+  /** Terrain near the coast is never cut below the sea surface (local metres). */
+  waterLevelLocal?: number;
+}
+export interface CorridorGradingResult {
+  shoulder: GradedSurface;
+  terrain: GradedSurface;
+  stats: { rows: number; loweredTerrainVertices: number; skirtRows: number; medianBarrierRows: number; outsideBarrierRows: number };
+}
+
+/** Lateral stations (m beyond the shoulder edge) of the earthwork skirt. */
+export const SKIRT_STATIONS_M = [0, 2.5, 6, 11, 17, 24] as const;
+export const FILL_SLOPE = 1 / 3;
+export const CUT_SLOPE = 1 / 2;
+/** Terrain within this distance of the shoulder edge is brought below the road. */
+export const GRADED_BENCH_M = 32;
+export const ROAD_CLEARANCE_M = .35;
+export const BARRIER_HEIGHT_M = .9;
+export const BARRIER_WIDTH_M = .5;
+/** An outside guardrail is placed where the ground drops more than this beside the shoulder. */
+export const GUARDRAIL_DROP_M = 3;
+
+interface Row { chainage: number; left: [number, number, number]; right: [number, number, number]; outLeft: [number, number]; outRight: [number, number]; bridge: boolean }
+
+class TriangleGrid {
+  private cells = new Map<string, number[]>();
+  constructor(private positions: Float32Array, private indices: Uint32Array, private size = 32) {
+    for (let t = 0; t < indices.length; t += 3) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (let k = 0; k < 3; k++) {
+        const v = indices[t + k]! * 3;
+        minX = Math.min(minX, positions[v]!); maxX = Math.max(maxX, positions[v]!);
+        minZ = Math.min(minZ, positions[v + 2]!); maxZ = Math.max(maxZ, positions[v + 2]!);
+      }
+      for (let cx = Math.floor(minX / size); cx <= Math.floor(maxX / size); cx++)
+        for (let cz = Math.floor(minZ / size); cz <= Math.floor(maxZ / size); cz++) {
+          const key = cx + ':' + cz, list = this.cells.get(key);
+          if (list) list.push(t); else this.cells.set(key, [t]);
+        }
+    }
+  }
+  height(x: number, z: number): number | null {
+    const p = this.positions, list = this.cells.get(Math.floor(x / this.size) + ':' + Math.floor(z / this.size));
+    if (!list) return null;
+    for (const t of list) {
+      const a = this.indices[t]! * 3, b = this.indices[t + 1]! * 3, c = this.indices[t + 2]! * 3;
+      const x1 = p[a]!, z1 = p[a + 2]!, x2 = p[b]!, z2 = p[b + 2]!, x3 = p[c]!, z3 = p[c + 2]!;
+      const det = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3);
+      if (Math.abs(det) < 1e-9) continue;
+      const l1 = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / det;
+      const l2 = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / det;
+      const l3 = 1 - l1 - l2;
+      if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
+      return l1 * p[a + 1]! + l2 * p[b + 1]! + l3 * p[c + 1]!;
+    }
+    return null;
+  }
+}
+
+/** Least-squares affine UV map u,v = f(x, z) of a terrain tile, so skirt texels match the ground. */
+function fitUv(positions: Float32Array, uvs: readonly number[]): (x: number, z: number) => [number, number] {
+  const n = positions.length / 3;
+  let sxx = 0, sxz = 0, szz = 0, sx = 0, sz = 0, su = [0, 0, 0], sv = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const x = positions[i * 3]!, z = positions[i * 3 + 2]!, u = uvs[i * 2]!, v = uvs[i * 2 + 1]!;
+    sxx += x * x; sxz += x * z; szz += z * z; sx += x; sz += z;
+    su = [su[0]! + u * x, su[1]! + u * z, su[2]! + u]; sv = [sv[0]! + v * x, sv[1]! + v * z, sv[2]! + v];
+  }
+  const m = [[sxx, sxz, sx], [sxz, szz, sz], [sx, sz, n]];
+  const solve = (r: number[]) => {
+    const a = m.map((row, i) => [...row, r[i]!]);
+    for (let col = 0; col < 3; col++) {
+      let pivot = col;
+      for (let row = col + 1; row < 3; row++) if (Math.abs(a[row]![col]!) > Math.abs(a[pivot]![col]!)) pivot = row;
+      [a[col], a[pivot]] = [a[pivot]!, a[col]!];
+      if (Math.abs(a[col]![col]!) < 1e-12) return [0, 0, r[2]! / Math.max(1, n)];
+      for (let row = 0; row < 3; row++) if (row !== col) {
+        const f = a[row]![col]! / a[col]![col]!;
+        for (let k = col; k < 4; k++) a[row]![k]! -= f * a[col]![k]!;
+      }
+    }
+    return [a[0]![3]! / a[0]![0]!, a[1]![3]! / a[1]![1]!, a[2]![3]! / a[2]![2]!];
+  };
+  const cu = solve(su), cv = solve(sv);
+  return (x, z) => [cu[0]! * x + cu[1]! * z + cu[2]!, cv[0]! * x + cv[1]! * z + cv[2]!];
+}
+
+/** The source packages estimate earthworks: the road strip floats on a 30 m terrain grid,
+ * so a car could leave the shoulder and drop under the deck, and terrain could cover the
+ * road in cuts. This grades a corridor the way a highway is built: terrain near the road
+ * is cut below the pavement, a skirt slopes from each shoulder edge down (fill) or up
+ * (cut) to the ground, a concrete barrier runs along the median side, and a guardrail
+ * lines the outside on bridges and high fills. Everything is derived from the loaded
+ * route and the tile's own meshes, so adjacent tiles grade the same way. */
+export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResult {
+  const { route, anchor, shoulder, terrain } = input;
+  const stats = { rows: 0, loweredTerrainVertices: 0, skirtRows: 0, medianBarrierRows: 0, outsideBarrierRows: 0 };
+  const copy = (s: Readonly<GradedSurface>): GradedSurface => ({ positions: new Float32Array(s.positions), indices: new Uint32Array(s.indices), uvs: [...s.uvs] });
+  const sp = shoulder.positions;
+  if (sp.length % 6 !== 0 || sp.length < 12 || terrain.positions.length < 9) return { shoulder: copy(shoulder), terrain: copy(terrain), stats };
+  const [start, end] = input.interval, middle = (start + end) / 2, radius = (end - start) / 2 + 400;
+
+  // Shoulder rows are left/right vertex pairs. Orient each pair against the travel direction.
+  const rows: Row[] = [];
+  const count = sp.length / 6;
+  for (let i = 0; i < count; i++) {
+    let a: [number, number, number] = [sp[i * 6]!, sp[i * 6 + 1]!, sp[i * 6 + 2]!];
+    let b: [number, number, number] = [sp[i * 6 + 3]!, sp[i * 6 + 4]!, sp[i * 6 + 5]!];
+    const mx = (a[0] + b[0]) / 2 + anchor.x, mz = (a[2] + b[2]) / 2 + anchor.z;
+    const projection = route.project(mx, mz, middle, radius);
+    const heading = projection.sample.heading, rx = Math.cos(heading), rz = -Math.sin(heading);
+    if ((b[0] - a[0]) * rx + (b[2] - a[2]) * rz < 0) [a, b] = [b, a];
+    const span = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+    const ox = (b[0] - a[0]) / span, oz = (b[2] - a[2]) / span;
+    rows.push({ chainage: projection.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: projection.sample.structure === 'bridge' });
+  }
+  rows.sort((x, y) => x.chainage - y.chainage);
+  stats.rows = rows.length;
+  const roadHeightAt = (chainage: number) => {
+    // Pavement height from the tile's own shoulder rows; beyond them, follow the route.
+    const sample = route.sample(Math.max(0, Math.min(route.length, chainage))).y;
+    const delta = (row: Row) => (row.left[1] + row.right[1]) / 2 + anchor.y - route.sample(Math.max(0, Math.min(route.length, row.chainage))).y;
+    if (chainage <= rows[0]!.chainage) return sample + delta(rows[0]!) - anchor.y;
+    if (chainage >= rows.at(-1)!.chainage) return sample + delta(rows.at(-1)!) - anchor.y;
+    let low = 0, high = rows.length - 1;
+    while (high - low > 1) { const mid = (low + high) >> 1; if (rows[mid]!.chainage <= chainage) low = mid; else high = mid; }
+    const r0 = rows[low]!, r1 = rows[high]!, t = (chainage - r0.chainage) / Math.max(1e-6, r1.chainage - r0.chainage);
+    return sample + delta(r0) + (delta(r1) - delta(r0)) * t - anchor.y;
+  };
+
+  // 1. Cut terrain below the pavement across a bench, then at a cut slope beyond it.
+  const graded = copy(terrain), tp = graded.positions;
+  const waterFloor = input.waterLevelLocal === undefined ? -Infinity : input.waterLevelLocal + .3 - anchor.y;
+  for (let v = 0; v < tp.length; v += 3) {
+    const projection = route.project(tp[v]! + anchor.x, tp[v + 2]! + anchor.z, middle, radius);
+    const half = projection.sample.width / 2 + 1.8;
+    if (projection.distance > half + GRADED_BENCH_M + 80) continue;
+    const cap = roadHeightAt(projection.chainage) - ROAD_CLEARANCE_M + Math.max(0, projection.distance - half - GRADED_BENCH_M) * CUT_SLOPE;
+    const y = tp[v + 1]!;
+    if (y <= cap) continue;
+    const lowered = Math.max(cap, Math.min(y, waterFloor));
+    if (lowered < y) { tp[v + 1] = lowered; stats.loweredTerrainVertices++; }
+  }
+  const ground = new TriangleGrid(tp, graded.indices);
+  const uvAt = fitUv(terrain.positions, terrain.uvs);
+
+  // 2. Earthwork skirts appended to the terrain surface (same material and collision).
+  const skirtPositions: number[] = [], skirtUvs: number[] = [], skirtIndices: number[] = [];
+  const base = tp.length / 3, ring = SKIRT_STATIONS_M.length;
+  const dropBeside: number[][] = [[], []];
+  const skirtRowIndex: number[] = [];
+  for (const row of rows) {
+    if (row.bridge) { skirtRowIndex.push(-1); dropBeside[0]!.push(Infinity); dropBeside[1]!.push(Infinity); continue; }
+    skirtRowIndex.push((skirtPositions.length / 3) / (ring * 2));
+    for (const [side, edge, out] of [[0, row.left, row.outLeft], [1, row.right, row.outRight]] as const) {
+      let previous = edge[1];
+      for (let k = 0; k < ring; k++) {
+        const d = SKIRT_STATIONS_M[k]!, x = edge[0] + out[0] * d, z = edge[2] + out[1] * d;
+        const groundY = ground.height(x, z) ?? previous;
+        let y = edge[1];
+        if (k > 0) {
+          y = groundY < edge[1] ? Math.max(groundY - .15, edge[1] - FILL_SLOPE * d) : Math.min(groundY - .15, edge[1] + CUT_SLOPE * d);
+          if (k === ring - 1) y = groundY - .4;
+        }
+        if (k === 2) dropBeside[side]!.push(edge[1] - groundY);
+        previous = groundY;
+        skirtPositions.push(x, y, z);
+        const [u, w] = uvAt(x, z); skirtUvs.push(u, w);
+      }
+    }
+  }
+  for (let i = 1; i < rows.length; i++) {
+    const a = skirtRowIndex[i - 1]!, b = skirtRowIndex[i]!;
+    if (a < 0 || b < 0) continue;
+    for (let side = 0; side < 2; side++) for (let k = 1; k < ring; k++) {
+      const p0 = base + a * ring * 2 + side * ring + k - 1, p1 = p0 + 1;
+      const q0 = base + b * ring * 2 + side * ring + k - 1, q1 = q0 + 1;
+      // Upward-facing triangles on both sides of travel.
+      if (side === 1) skirtIndices.push(p0, q0, p1, p1, q0, q1); else skirtIndices.push(p0, p1, q0, p1, q1, q0);
+    }
+  }
+  stats.skirtRows = skirtRowIndex.filter(i => i >= 0).length;
+  const terrainOut: GradedSurface = {
+    positions: Float32Array.from([...tp, ...skirtPositions]),
+    indices: Uint32Array.from([...graded.indices, ...skirtIndices]),
+    uvs: [...graded.uvs, ...skirtUvs],
+  };
+
+  // 3. Barriers appended to the shoulder surface: median side always, outside on bridges and high fills.
+  const out = copy(shoulder);
+  const bp: number[] = [], bu: number[] = [], bi: number[] = [];
+  const shoulderBase = out.positions.length / 3;
+  for (let side = 0; side < 2; side++) {
+    let previous = -1;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!, edge = side === 0 ? row.left : row.right, o = side === 0 ? row.outLeft : row.outRight;
+      const wanted = side === 0 || row.bridge || dropBeside[side]![i]! > GUARDRAIL_DROP_M;
+      if (!wanted) { previous = -1; continue; }
+      if (side === 0) stats.medianBarrierRows++; else stats.outsideBarrierRows++;
+      const at = shoulderBase + bp.length / 3;
+      const footY = edge[1] - .3;
+      bp.push(edge[0], footY, edge[2], edge[0], edge[1] + BARRIER_HEIGHT_M, edge[2],
+        edge[0] + o[0] * BARRIER_WIDTH_M, edge[1] + BARRIER_HEIGHT_M, edge[2] + o[1] * BARRIER_WIDTH_M,
+        edge[0] + o[0] * BARRIER_WIDTH_M, footY, edge[2] + o[1] * BARRIER_WIDTH_M);
+      bu.push(0, row.chainage, 0, row.chainage + BARRIER_HEIGHT_M, BARRIER_WIDTH_M, row.chainage + BARRIER_HEIGHT_M, BARRIER_WIDTH_M, row.chainage);
+      if (previous >= 0) {
+        for (let face = 0; face < 3; face++) {
+          const a = previous + face, b = previous + face + 1, c = at + face, d = at + face + 1;
+          // Both windings, so every face is visible and collides from either side.
+          bi.push(a, c, b, b, c, d, a, b, c, b, d, c);
+        }
+      }
+      previous = at;
+    }
+  }
+  const shoulderOut: GradedSurface = {
+    positions: Float32Array.from([...out.positions, ...bp]),
+    indices: Uint32Array.from([...out.indices, ...bi]),
+    uvs: [...out.uvs, ...bu],
+  };
+  return { shoulder: shoulderOut, terrain: terrainOut, stats };
+}

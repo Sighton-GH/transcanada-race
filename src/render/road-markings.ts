@@ -1,3 +1,5 @@
+import { carriagewayLayout } from '../world/carriageway';
+export { carriagewayLayout, type CarriagewayLayout } from '../world/carriageway';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import type { RoadMeshSample } from '../world/road-surface';
 
@@ -8,13 +10,13 @@ export interface Strip {
 }
 
 export interface RoadMarkings {
+  /** Solid yellow line on the median side. */
   center: Strip;
+  /** Solid white outside line followed by the dashed white lane lines. */
   edges: Strip;
 }
 
 const MARKING_HALF_WIDTH_M = .075;
-const CENTRELINE_OFFSET_M = .15;
-const EDGE_LINE_INSET_M = .3;
 
 type MarkingOffset = (row: RoadMeshSample) => number;
 
@@ -40,13 +42,63 @@ function buildStripClass(samples: readonly RoadMeshSample[], offsets: readonly M
   return { positions, indices, uvs };
 }
 
-/** Provisional two-way development markings: source lane counts are joined, but
- * every excerpt direction remains Unknown, so no third-lane direction or passing
- * side is invented here. */
+/** Highway 1 from Horseshoe Bay to Hope is a divided freeway. The National Road
+ * Network digitizes each carriageway separately, and the route follows the one
+ * carrying traffic toward Hope, so every source lane runs in the driving
+ * direction. Paint it as one carriageway: a solid yellow line on the median
+ * (left) side, a solid white line on the outside, and dashed white lines
+ * between lanes. Widths of 9.2 m and 12.8 m become two and three lanes. */
+export const LANE_DASH_M = 3;
+export const LANE_DASH_PERIOD_M = 12;
+
+function lerpRow(a: RoadMeshSample, b: RoadMeshSample, t: number): RoadMeshSample {
+  const mix = (x: number, y: number) => x + (y - x) * t;
+  const turn = Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading));
+  return { ...a, chainage: mix(a.chainage, b.chainage), x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z),
+    width: mix(a.width, b.width), heading: a.heading + turn * t, miterScale: mix(a.miterScale ?? 1, b.miterScale ?? 1) };
+}
+
+/** Separate quads for each dash, cut at fixed chainages so tiles join seamlessly. */
+function buildDashes(samples: readonly RoadMeshSample[], offsets: readonly MarkingOffset[]): Strip {
+  const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
+  const vertex = (row: RoadMeshSample, lateral: number) => {
+    const nx = Math.cos(row.heading), nz = -Math.sin(row.heading), scale = row.miterScale ?? 1;
+    positions.push(row.x + nx * lateral * scale, row.y + ROAD_SURFACE_RISE_M + .015, row.z + nz * lateral * scale);
+  };
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1]!, b = samples[i]!, span = b.chainage - a.chainage;
+    if (!(span > 0)) continue;
+    for (let k = Math.floor(a.chainage / LANE_DASH_PERIOD_M); k * LANE_DASH_PERIOD_M < b.chainage; k++) {
+      const from = Math.max(a.chainage, k * LANE_DASH_PERIOD_M), to = Math.min(b.chainage, k * LANE_DASH_PERIOD_M + LANE_DASH_M);
+      if (to - from < .05) continue;
+      const start = lerpRow(a, b, (from - a.chainage) / span), end = lerpRow(a, b, (to - a.chainage) / span);
+      for (const offset of offsets) {
+        const base = positions.length / 3;
+        for (const row of [start, end]) for (const side of [-1, 1] as const) {
+          vertex(row, offset(row) + side * MARKING_HALF_WIDTH_M);
+          uvs.push(side === -1 ? 0 : 1, row.chainage);
+        }
+        indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+      }
+    }
+  }
+  return { positions, indices, uvs };
+}
+
 export function buildRoadMarkings(samples: readonly RoadMeshSample[]): RoadMarkings {
+  const widest = samples.reduce((n, row) => Math.max(n, carriagewayLayout(row.width).dividersM.length), 0);
+  const dividers: MarkingOffset[] = Array.from({ length: widest }, (_, i) => row => {
+    const layout = carriagewayLayout(row.width);
+    // A lane that ends merges its divider into the outside edge line.
+    return layout.dividersM[i] ?? layout.rightEdgeM - MARKING_HALF_WIDTH_M * 2;
+  });
+  const solid = buildStripClass(samples, [row => carriagewayLayout(row.width).rightEdgeM]);
+  const dashes = buildDashes(samples, dividers);
+  const base = solid.positions.length / 3;
   return {
-    center: buildStripClass(samples, [() => -CENTRELINE_OFFSET_M, () => CENTRELINE_OFFSET_M]),
-    edges: buildStripClass(samples, [row => -(row.width / 2 - EDGE_LINE_INSET_M), row => row.width / 2 - EDGE_LINE_INSET_M]),
+    center: buildStripClass(samples, [row => carriagewayLayout(row.width).leftEdgeM]),
+    edges: { positions: [...solid.positions, ...dashes.positions], uvs: [...solid.uvs, ...dashes.uvs],
+      indices: [...solid.indices, ...dashes.indices.map(index => index + base)] },
   };
 }
 

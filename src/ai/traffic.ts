@@ -35,6 +35,11 @@ export const DEFAULT_TRAFFIC_LANES: readonly TrafficLane[] = [
   { id: 0, direction: 1, speedLimitMps: 27.777778, widthM: 3.6 },
   { id: 1, direction: -1, speedLimitMps: 27.777778, widthM: 3.6 },
 ];
+/** Divided freeway: both lanes of this carriageway run with the player; the other direction is a separate roadway. */
+export const DIVIDED_FREEWAY_LANES: readonly TrafficLane[] = [
+  { id: 0, direction: 1, speedLimitMps: 25, widthM: 3.6 },
+  { id: 1, direction: 1, speedLimitMps: 30.555556, widthM: 3.6 },
+];
 export function createTraffic(seed: number, options: { density?: number; maxAgents?: number } = {}): TrafficState {
   const density = options.density ?? .45; const maxAgents = options.maxAgents ?? 48;
   if (!Number.isFinite(density) || density < 0 || density > 1 || !Number.isInteger(maxAgents) || maxAgents < 1 || maxAgents > 96) throw new Error('Invalid traffic budget');

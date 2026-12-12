@@ -90,6 +90,8 @@ export class PhysicsWorld {
   readonly maxAgents = 31;
   get agentCount(): number { return this.agents.size; }
   private rolledOverS = 0;
+  /** Set after the player's car has rested upside down or on its side for 2 s; cleared by setVehicle. */
+  playerRolledOver = false;
   private disposed = false;
 
   static async create(roadSurface: SurfaceMesh | null, terrainSurface: SurfaceMesh | null, vehicleState: VehicleState): Promise<PhysicsWorld> {
@@ -164,7 +166,7 @@ export class PhysicsWorld {
     this.releaseVehicle();
     const actor = this.createActor(state);
     this.state = state; this.playerBody = actor.body; this.chassisColliders = actor.colliders;
-    this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
+    this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
     this.events.clear(); this.world.propagateModifiedBodyPositionsToColliders();
   }
 
@@ -245,7 +247,8 @@ export class PhysicsWorld {
     this.readImpacts(dt);
     const up = rotate(this.body.rotation(), { x: 0, y: 1, z: 0 });
     this.rolledOverS = up.y < 0.15 && length(this.body.linvel()) < 4 ? this.rolledOverS + dt : 0;
-    if (this.rolledOverS > 2) { applyCollision(this.state, { deltaVMps: 0, side: 'bottom', rollOver: true }); this.rolledOverS = 0; }
+    // A car resting on its roof or side is put back on the road by the game, not written off.
+    if (this.rolledOverS > 2) { this.playerRolledOver = true; this.rolledOverS = 0; }
     this.syncState();
     for (const actor of this.agents.values()) {
       const actorUp = rotate(actor.body.rotation(), { x: 0, y: 1, z: 0 });
@@ -348,6 +351,7 @@ export class PhysicsWorld {
     const owners = new Map<number, { id: string; state: VehicleState; body: RigidBody }>();
     for (const collider of this.chassisColliders) owners.set(collider.handle, { id: 'player', state: this.state, body: this.body });
     for (const [id, actor] of this.agents) for (const collider of actor.colliders) owners.set(collider.handle, { id, state: actor.state, body: actor.body });
+    const surfaceHandles = new Set<number>([...this.surfaces.keys()].map(collider => collider.handle));
     this.events.drainContactForceEvents(event => {
       const one = event.collider1(), two = event.collider2();
       for (const [handle, other, sign] of [[one, two, 1], [two, one, -1]]) {
@@ -357,7 +361,11 @@ export class PhysicsWorld {
         if (deltaV < 1.5 || actor.state.elapsedS - (this.lastContactAt.get(key) ?? -Infinity) < 0.2) continue;
         const localForce = rotate(inverse(actor.body.rotation()), scale(event.totalForce(), sign));
         const side: CollisionEvent['side'] = Math.abs(localForce.y) > Math.max(Math.abs(localForce.x), Math.abs(localForce.z)) ? 'bottom' : Math.abs(localForce.x) > Math.abs(localForce.z) ? (localForce.x > 0 ? 'left' : 'right') : (localForce.z < 0 ? 'front' : 'rear');
-        applyCollision(actor.state, { deltaVMps: deltaV, side });
+        // Ground contact: the chassis grounding on the road, a verge or an embankment is
+        // suspension work, not a crash. Only a hard landing or a real hit on a slope counts.
+        const ground = surfaceHandles.has(other);
+        if (ground && side === 'bottom' && deltaV < 9) continue;
+        applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {
           this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaV);

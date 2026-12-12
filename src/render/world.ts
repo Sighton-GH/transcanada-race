@@ -39,8 +39,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   scannedMeshBindings.push({mesh,sourceMaterial:surface.material,surface});
   mesh.material=minimumSurfaceActive?surface.minimumMaterial:surface.material;
  };
- const white=new StandardMaterial('provisional-two-way-development-edge-line',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
- const yellow=new StandardMaterial('provisional-two-way-development-centreline',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
+ const white=new StandardMaterial('carriageway-white-lines',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
+ const yellow=new StandardMaterial('carriageway-yellow-median-line',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
  // Streamed surfaces supply their own checked shoulders. The Hope drive also streams tree placement.
  const groundGeometry=buildGroundGeometry(terrainGrid,samples,surfaceMode==='legacy'),{positions:spos,indices:sidx}=groundGeometry.shoulder;
@@ -73,8 +73,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  function paint(rows:typeof samples,reclaim?:Array<()=>void>){
   const {center,edges}=buildRoadMarkings(rows);
   return [
-   ...spatialSurface('road-marking-provisional-two-way-development-center',center.positions,center.indices,center.uvs,yellow,[],undefined,reclaim),
-   ...spatialSurface('road-marking-provisional-two-way-development-edges',edges.positions,edges.indices,edges.uvs,white,[],undefined,reclaim)
+   ...spatialSurface('road-marking-median-line',center.positions,center.indices,center.uvs,yellow,[],undefined,reclaim),
+   ...spatialSurface('road-marking-white-lines',edges.positions,edges.indices,edges.uvs,white,[],undefined,reclaim)
   ];
  }
  if(!tileMarkings)paint(samples);
