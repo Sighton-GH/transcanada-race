@@ -12,7 +12,9 @@ test.afterEach(async({page},info)=>{
 test('D03/G09 production race grid persists through driving, pause, save and reload',async({page,browserName},info)=>{
  test.skip(browserName!=='chromium','This production integration scenario is Chromium-only.');
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await ready(page,'Minimum');
+ const hope=process.env.TCR_CYPRESS_FIXTURE==='hope-drive';
+ await ready(page,'Minimum',hope?'/?diagnostics&stream-pilot':'/?diagnostics');
+ if(hope)await expect(page.locator('#coverage-label')).toContainText('171.275 km to Hope');
  await page.getByRole('button',{name:/Start driving/}).click();
  await expect(page.locator('#start-mode')).toBeVisible();
  await page.locator('#start-mode').selectOption('campaign');

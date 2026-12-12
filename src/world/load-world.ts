@@ -1,7 +1,7 @@
 import type { Geodetic } from './geodesy';
 import { parseNationalManifest, type NationalManifest } from './national-data';
 import { fetchVerifiedJson, loadWorldManifest, loadWorldRoute } from './route';
-import type { WorldManifest, WorldRoute } from './route';
+import type { DevelopmentWorld, WorldManifest, WorldRoute } from './route';
 import { loadWorldTerrain } from './terrain';
 import type { TerrainGrid } from './terrain';
 
@@ -41,9 +41,9 @@ function validateWorldBootstrap(manifest: WorldManifest, route: WorldRoute, terr
   if (Math.abs(route.length - manifest.totalLength) > 0.01 || route.fullRouteComplete !== manifest.fullRouteComplete) throw new Error('World manifest coverage mismatch');
 }
 
-export async function loadWorld(fetcher: typeof fetch = fetch): Promise<LoadedWorld> {
-  const manifest = await loadWorldManifest(fetcher);
-  const [route, terrain] = await Promise.all([loadWorldRoute(fetcher, manifest), loadWorldTerrain(fetcher, manifest)]);
+export async function loadWorld(fetcher: typeof fetch = fetch, development?: DevelopmentWorld): Promise<LoadedWorld> {
+  const manifest = await loadWorldManifest(fetcher, development);
+  const [route, terrain] = await Promise.all([loadWorldRoute(fetcher, manifest, development), loadWorldTerrain(fetcher, manifest, development)]);
   validateWorldBootstrap(manifest, route, terrain);
   if (!manifest.chapterIndex) return { manifest, route, terrain };
 

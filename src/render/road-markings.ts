@@ -49,3 +49,15 @@ export function buildRoadMarkings(samples: readonly RoadMeshSample[]): RoadMarki
     edges: buildStripClass(samples, [row => -(row.width / 2 - EDGE_LINE_INSET_M), row => row.width / 2 - EDGE_LINE_INSET_M]),
   };
 }
+
+/** Retain the shared seam row (including the original mitre) on both sides.
+ * Subtract the same tile anchor as the streamed road before Float32 upload. */
+export function tileMarkingSamples(samples: readonly RoadMeshSample[], [start, end]: readonly [number, number],
+  anchor: Readonly<{ x: number; y: number; z: number }>): RoadMeshSample[] {
+  const first = samples.findIndex(s => s.chainage === start);
+  const last = samples.findIndex(s => s.chainage === end);
+  if (first < 0 || last <= first) throw new Error('Streamed markings require exact pavement stations');
+  return samples.slice(start === 0 ? 0 : first, last + 1).map(p => ({
+    ...p, x: p.x - anchor.x, y: p.y - anchor.y, z: p.z - anchor.z,
+  }));
+}

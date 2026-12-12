@@ -2387,3 +2387,21 @@ For adaptive near-road terrain, export the actual mesh vertices with `TCR_WRITE_
 Dijkstra's shortest-path algorithm selects connected Highway 1 source segments between the nodes nearest the documented start and development boundary. The generator retains the original vertices and inserts points at intervals no greater than 12 m along each geodesic segment. The checksum manifests and build report list coverage and unresolved gaps.
 
 Raw packages, whole-town inventory, bridge/tunnel profiles, direction/lane graph, continuous streaming and full-route traversal remain mandatory. Do not reinterpret this tooling or selected data as a release PASS.
+
+### Continuous Hope development drive
+
+With the pinned Python environment and the offline directory containing
+`first-release/terrain` and `first-release/terrain-plan.json`, run
+`python tools/geodata/compile_hope_preview.py --build BUILD --output artifacts/temp/new-hope-drive`.
+Use a fresh output directory. Compare its report and world digests with
+`assets/geodata/hope-drive`. The development loader and local preview
+script pin the reviewed digests. The build requires no downloads or raw
+LiDAR returns. The compiler preserves the earlier fitted opening and
+the offline alignment. It never assigns release readiness.
+
+To exercise the packaged version, run
+`TCR_HOPE_THROUGH_DRIVE=assets/geodata/hope-drive/world npx vitest run tests/hope-through-drive.test.ts --silent=false`.
+The controller turns, accelerates and brakes a real Rapier vehicle.
+It checks streaming residency, contact at seams, six serialized
+checkpoints and the unscored Free Drive finish. This run has no browser
+rendering or live traffic. See [source notes](../../docs/DATA-PROVENANCE.md#hope-development-drive).

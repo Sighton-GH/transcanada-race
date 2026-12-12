@@ -1,5 +1,5 @@
 import { fetchVerifiedJson, loadWorldManifest, validateWorldManifest } from './route';
-import type { WorldManifest } from './route';
+import type { DevelopmentWorld, WorldManifest } from './route';
 import { assertGeodetic } from './geodesy';
 import type { Geodetic } from './geodesy';
 export interface TerrainPackage {
@@ -85,9 +85,9 @@ export class TerrainGrid {
     return u >= -1e-8 && v >= -1e-8 && w >= -1e-8 ? u * p[a + 1]! + v * p[b + 1]! + w * p[c + 1]! : undefined;
   }
 }
-export async function loadWorldTerrain(fetcher: typeof fetch = fetch, manifest?: WorldManifest): Promise<TerrainGrid> {
-  const m = manifest ?? (await loadWorldManifest(fetcher));
-  validateWorldManifest(m);
+export async function loadWorldTerrain(fetcher: typeof fetch = fetch, manifest?: WorldManifest, development?: DevelopmentWorld): Promise<TerrainGrid> {
+  const m = manifest ?? (await loadWorldManifest(fetcher, development));
+  validateWorldManifest(m, development);
   if (!m.terrain) throw new Error('Terrain coverage unavailable');
   return new TerrainGrid(await fetchVerifiedJson<TerrainPackage>(m.terrain, fetcher));
 }

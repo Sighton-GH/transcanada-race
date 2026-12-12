@@ -29,7 +29,7 @@ export function buildRoadGeometry(route: WorldRoute): RoadGeometry {
   if (from !== undefined) {
     for (let i = route.points.findIndex(point => point.chainage === from); i < route.points.length - 1; i++) {
       const start = route.points[i]!.chainage, end = route.points[i + 1]!.chainage;
-      const legs = Math.ceil((end - start) / 8);
+      const legs = Math.ceil((end - start) / (route.data.meshStationSpacingM ?? 8));
       for (let j = 0; j < legs; j++) samples.push(route.sample(start + (end - start) * j / legs));
     }
     // Offset the corner along the bisector so both pavement edges meet at the source bend.

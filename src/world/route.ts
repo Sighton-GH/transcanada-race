@@ -22,6 +22,8 @@ export interface RoutePackage {
   nationalChainageOffsetMetres?: number;
   /** Source station where the strip begins preserving every route vertex. */
   meshVertexJoinsFromM?: number;
+  /** Preserve longer individual legs at tight turns when their mitres need the space. */
+  meshStationSpacingM?: 12;
   /** Actual source approach behind the start grid; never contributes race distance. */
   startApproach?: RouteCoordinate[];
   productionReady?: boolean;
@@ -59,15 +61,22 @@ function validPackageBytes(bytes: number): boolean { return Number.isSafeInteger
 function validPackageDescriptor(descriptor: WorldAssetDescriptor): boolean {
   return !!descriptor && typeof descriptor.url === 'string' && /^\/world\/[a-zA-Z0-9_./-]+$/.test(descriptor.url) && !descriptor.url.includes('..') && validSha256(descriptor.sha256) && validPackageBytes(descriptor.bytes);
 }
-export function validateWorldManifest(m: WorldManifest): void {
+export type DevelopmentWorld = 'hope-preview';
+export function validateWorldManifest(m: WorldManifest, development?: DevelopmentWorld): void {
   if (!m || typeof m !== 'object' || m.schemaVersion !== 1 || typeof m.id !== 'string' || !m.id || typeof m.title !== 'string' || !m.title || typeof m.fullRouteComplete !== 'boolean' || typeof m.coverage !== 'string' || !m.coverage || !Array.isArray(m.attribution) || !m.attribution.every(a => typeof a === 'string') || !Array.isArray(m.knownLimitations) || !m.knownLimitations.every(a => typeof a === 'string')) throw new Error('Invalid world manifest');
   if (!Number.isFinite(m.totalLength) || m.totalLength <= 0) throw new Error('Invalid world manifest totalLength');
   const route = m.route;
   if (!route || typeof route.id !== 'string' || !route.id || !validPackageDescriptor(route) || !Number.isFinite(route.startChainage) || !Number.isFinite(route.endChainage) || route.endChainage <= route.startChainage) throw new Error('Invalid world manifest route descriptor');
   if (m.terrain !== undefined && !validPackageDescriptor(m.terrain)) throw new Error('Invalid world manifest terrain descriptor');
   const index = m.chapterIndex;
-  if (index === undefined && !m.fullRouteComplete && route.startChainage === 0 && m.totalLength === HOPE_COLLISION_CAP_M) {
-    throw new Error('Hope coverage requires a streaming index');
+  if (index === undefined && (route.id === 'nrn-bc-hope-offline-v1' || (!m.fullRouteComplete && route.startChainage === 0 && m.totalLength === HOPE_COLLISION_CAP_M))) {
+    // The isolated handoff build can explicitly opt into this one pinned reconstruction.
+    if (development !== 'hope-preview' || route.id !== 'nrn-bc-hope-offline-v1' || m.fullRouteComplete ||
+        m.terrain?.sha256 !== '10f7919fe1cf1636ae37ef86b2999ee13b378ce93d1b1d3fa873f141310a4b0a' ||
+        route.startChainage !== 0 || m.totalLength !== HOPE_COLLISION_CAP_M ||
+        route.endChainage !== HOPE_COLLISION_CAP_M || route.sha256 !== 'b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f') {
+      throw new Error('Hope coverage requires a streaming index');
+    }
   }
   if (index !== undefined && (!validPackageDescriptor(index) || index.bytes > MAX_CHAPTER_INDEX_BYTES ||
       index.url !== `/world/packages/hope-index-${index.sha256}.json` || !m.terrain || m.fullRouteComplete ||
@@ -111,6 +120,10 @@ export function validateRoute(data: RoutePackage): void {
     }
   }
   const joinsFrom = data.meshVertexJoinsFromM;
+  if (data.meshStationSpacingM !== undefined && (data.meshStationSpacingM !== 12 || joinsFrom !== 0 ||
+      data.points.slice(1).some((p, i) => p.chainage - data.points[i]!.chainage > 12))) {
+    throw new Error('Invalid source mesh station spacing');
+  }
   if (joinsFrom !== undefined && (!Number.isFinite(joinsFrom) ||
       !data.points.slice(0, -1).some(point => point.chainage === joinsFrom))) {
     throw new Error('Vertex-joined road must start on a source station before the route end');
@@ -216,16 +229,16 @@ export async function fetchVerifiedJson<T>(descriptor: WorldAssetDescriptor, fet
   if (await sha256(data.buffer) !== expectedHash) throw new Error(`World package checksum mismatch: ${url}`);
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)) as T; } catch { throw new Error('World package is not JSON'); }
 }
-export async function loadWorldManifest(fetcher: typeof fetch = fetch): Promise<WorldManifest> {
+export async function loadWorldManifest(fetcher: typeof fetch = fetch, development?: DevelopmentWorld): Promise<WorldManifest> {
   const r = await fetcher('/world/route-manifest.json', { cache: 'no-cache' });
   if (!r.ok) throw new Error(`World manifest unavailable (${r.status})`);
   const m = await r.json() as WorldManifest;
-  validateWorldManifest(m);
+  validateWorldManifest(m, development);
   return m;
 }
-export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: WorldManifest): Promise<WorldRoute> {
-  const m = manifest ?? (await loadWorldManifest(fetcher));
-  validateWorldManifest(m);
+export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: WorldManifest, development?: DevelopmentWorld): Promise<WorldRoute> {
+  const m = manifest ?? (await loadWorldManifest(fetcher, development));
+  validateWorldManifest(m, development);
   const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
   const route = new WorldRoute(data);
   if (!!data.chapterFinish !== !!m.chapterIndex) throw new Error('Hope chapter requires both a finish and a streaming index');

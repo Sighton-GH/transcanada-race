@@ -1,6 +1,20 @@
 # Development ownership
 
-## Resume east of km 15.403
+## Continuous Hope drive · development only
+
+Use `npm run preview:hope` on [port 4179](http://127.0.0.1:4179/?stream-pilot).
+For G02/G03/G06/G12/G16/G22/G24 the 78-tile reconstruction reaches Water
+Avenue in one continuous Free Drive. Reproduce via
+`TCR_HOPE_THROUGH_DRIVE=assets/geodata/hope-drive/world npx vitest run tests/hope-through-drive.test.ts --silent=false`.
+For the browser run `npm run preview:hope -- --build-only`, set
+`TCR_BROWSER_DIST` to the printed directory and use a separate preview
+port with `TCR_CYPRESS_FIXTURE=hope-drive` for the Hope finish and
+race-grid specs. Verify the live field, autosaves, recovery and frame
+timing on the entire trip. The continuous reconstruction uses an
+estimated profile. Keep the measured work below independent until its
+approaches, bridges and tunnel portals can be joined at the original scale.
+
+## Detailed opening · resume east of km 15.403
 
 Start at [the second bridge evidence](../evidence/recovery-20261207/hope-next-bridge.json)
 and [9856240 driving and LiDAR results](../evidence/recovery-20261207/hope-preview-9856240.json).

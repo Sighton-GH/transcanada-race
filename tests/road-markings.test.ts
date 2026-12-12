@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildRoadMarkings } from '../src/render/road-markings';
+import { buildRoadMarkings, tileMarkingSamples } from '../src/render/road-markings';
 import type { Strip } from '../src/render/road-markings';
 import { buildRoadGeometry, ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import { WorldRoute } from '../src/world/route';
@@ -122,4 +122,19 @@ describe('provisional two-way development road markings', () => {
     validateCrossSections(markings.center, samples, 'center');
     validateCrossSections(markings.edges, samples, 'edges');
   });
+});
+
+it('G03/G06 keeps the signed start and shared marking edges in tile-local frames', () => {
+  const route = loadActualRoute();
+  const rows = [-4, 0, 7, 15, 24].map(chainage => ({...route.sample(Math.max(0, chainage)), chainage, miterScale: 1.01}));
+  const west = tileMarkingSamples(rows, [0, 15], {x: 0, y: 0, z: 0});
+  const east = tileMarkingSamples(rows, [15, 24], {x: 600, y: -600, z: 1200});
+  expect(west.map(p => p.chainage)).toEqual([-4, 0, 7, 15]);
+  expect(east.map(p => p.chainage)).toEqual([15, 24]);
+  for (const kind of ['center', 'edges'] as const) {
+    const left = buildRoadMarkings(west)[kind].positions.slice(-12);
+    const right = buildRoadMarkings(east)[kind].positions.slice(0, 12);
+    right.forEach((v, i) => expect(v + [600, -600, 1200][i % 3]!).toBeCloseTo(left[i]!, 9));
+  }
+  expect(() => tileMarkingSamples(rows, [5, 15], {x: 0, y: 0, z: 0})).toThrow(/stations/);
 });

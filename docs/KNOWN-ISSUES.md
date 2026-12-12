@@ -18,7 +18,20 @@ The corrected lane paint is visible in the driving capture. The cut end of the
 road in the menu, coarse terrain and repetitive tree silhouettes still limit the
 visual result. This development retest is not a release-candidate closure.
 
-## Hope preview at 9856240
+## Continuous Hope reconstruction
+
+- TCR-001 and TCR-003 remain open. The optional 171.275 km drive has
+  estimated decks and open cuts at covered roads. Ground cuts reach
+  39.72 m. No bridge underside, portal, clearance, scenery or
+  highway direction acceptance follows from a successful physical
+  drive. Keep the measured 15.403 km opening available separately.
+- TCR-016 and TCR-024 remain open. In early Chromium tests renderer
+  creation took about 40 s on the GTX 745. The 30 s readiness check
+  timed out. The continuous Rapier run excludes browser presentation,
+  traffic and live rivals. Full race, weather and save recovery over
+  the whole trip still require testing.
+
+## Earlier Hope preview at 9856240
 
 - TCR-001 and TCR-003 remain open. The development road ends at km
   15.403. Nine interpolated deck knots block the next independent fit.

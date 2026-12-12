@@ -28,3 +28,12 @@ export function stoppingCollisionSpan(route: WorldRoute, vehicle: Readonly<Vehic
   return { startChainage: Math.max(0, footprint.startChainage - (velocityMps < 0 ? distance : 0)),
     endChainage: Math.min(route.length, footprint.endChainage + (velocityMps > 0 ? distance : 0)) };
 }
+
+// The Hope preview has ~2.2 km tiles. A stable neighbourhood prevents braking
+// before a corner from repeatedly evicting and fetching the approaching tile.
+// Keep every actual actor and stopping-distance requirement, even outside it.
+export function hopePreviewPrefetch(route: WorldRoute, demand: NationalDemand): NationalDemand {
+  const nearby = { startChainage: Math.max(0, demand.chainage - 400),
+    endChainage: Math.min(route.length, demand.chainage + 400) };
+  return { ...demand, actorSpans: [...(demand.actorSpans ?? []), nearby] };
+}

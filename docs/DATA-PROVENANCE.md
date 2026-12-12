@@ -387,3 +387,31 @@ estimated support. The prototype uses a local research script that still
 needs integration into the reproducible bridge compiler. The packaged
 fixture is retained for repeatable driving tests and local preview only.
 No raw point clouds are included. The release directory stays separate.
+
+## Hope development drive
+
+[Drive manifest and terrain lineage](../assets/geodata/hope-drive/report.json)
+bind the [offline chapter alignment](#offline-horseshoe-bay-to-hope-route)
+to seven grade tiles, the signed opening approach and the native
+CanElevation MRDEM terrain manifest. The packaged drive retains the
+Statistics Canada NRN polyline and real metre chainage. Earthworks,
+shoulder widths and estimated grades are reconstructions. No added
+station is a new observation. The opening terrain is reused for startup
+and scenery. The streaming tiles supply the actual colliders.
+
+The compiler inserts midpoints on legs over 12 m and samples a symmetric
+Gaussian along the estimated profile with 18 m standard deviation and
+54 m radius. Reflecting both endpoints preserves their elevations. No
+roof or raw riverbed elevation enters this adjustment. Source approach
+and portal grades remain estimates. The starting support extends 16 m
+behind zero and shifts uniformly to join the estimated grade. It adds
+no race distance.
+
+Terrain heights come from the pinned 30 m DTM patches, with their
+CGG2013a conversion. The compiler intersects each opening-frame vertical
+with the interpolated ellipsoid surface to account for curvature. It
+triangulates the surrounding grid and shoulder samples together and
+cuts intersecting ground below pavement. The maximum cut includes
+covered roads. This development treatment leaves open cuts and
+requires separate structural and clearance review. The source-based
+opening with detailed LiDAR fits remains a separate package.

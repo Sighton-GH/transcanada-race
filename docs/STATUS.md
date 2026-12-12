@@ -2,10 +2,32 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
-## 11 December 2026 · Hope development preview
+## 11 December 2026 · Continuous drive to Hope
+
+Run `npm run preview:hope` and open [the 1:1 driving preview](http://127.0.0.1:4179/?stream-pilot).
+This separate build uses 78 tiles from Horseshoe Bay to Douglas Street
+on Water Avenue at km 171.275, followed by 90 m of pavement. Choose
+Free Drive or Race. The default build remains unchanged at 7.914 km.
+
+- G02/G03/G06/G22 · The first continuous test found duplicate fetches
+  and two-wheel contact near km 24.205. The revised profile smooths
+  grade changes, preserves the centreline and adjusts estimated heights
+  by at most 1.269 m. The preview prefetches the nearby 400 m on either
+  side in addition to actual braking needs. The corrected Free Drive
+  crossed 77 seams with four wheels grounded in the monitored windows,
+  at most two tiles resident, no repeated tile requests and zero impacts.
+- G12/G16/G24 · The headless simulation ran 955,652 ticks and checked
+  six serialized 25 km checkpoints. It stopped 61.90 m beyond Douglas
+  Street, leaving 28.10 m. Race scoring requires the campaign checkpoints
+  and a forward crossing on the pavement. Free Drive has no rank.
+- G19/G22 · [Terrain and route sources](DATA-PROVENANCE.md#hope-development-drive)
+  describe the estimated earthworks. Unfinished structures, scenery,
+  traffic and browser endurance remain open. All release flags stay false.
+
+## 11 December 2026 · Earlier Hope development preview
 
 [Clean code 9856240](https://github.com/Sighton-GH/transcanada-race/commit/9856240bddd02b53c8d5e01f624c3c7fd239ced4)
-adds a separate 15.403 km opening. Run `npm run preview:hope` and
+adds a separate 15.403 km opening. Run `npm run preview:hope -- --opening` and
 open [the local preview](http://127.0.0.1:4178/?stream-pilot). The
 default remains 7.914 km. The preview uses the development handoff
 save store. It shares that store with other handoff fixtures.

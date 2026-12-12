@@ -17,13 +17,13 @@ import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSurface,visualIndices} from './mesh-geometry';
-import {buildRoadMarkings} from './road-markings';
+import {buildRoadMarkings,tileMarkingSamples} from './road-markings';
 import {scannedSurface,groundUvMetres} from './surface-materials';
 import type {ScannedSurface} from './surface-materials';
 import {VegetationSelection,selectVegetationMatrices} from './vegetation-selection';
 import type {VegetationPosition} from './vegetation-selection';
 import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
-export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;}
+export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];}
 export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];useStreamedSurfaces():void;installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
@@ -69,9 +69,15 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const {positions:terrainPos,indices:tidx,uvs:tuv,colors}=groundGeometry.terrain;
  const initialTerrainMeshes=surfaceMode==='legacy'?spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface):[];
  // Essential road markings have the same size and geometry on every quality preset.
- const roadMarkings=buildRoadMarkings(samples);
- spatialSurface('road-marking-provisional-two-way-development-center',roadMarkings.center.positions,roadMarkings.center.indices,roadMarkings.center.uvs,yellow);
- spatialSurface('road-marking-provisional-two-way-development-edges',roadMarkings.edges.positions,roadMarkings.edges.indices,roadMarkings.edges.uvs,white);
+ const tileMarkings=surfaceMode==='streamed'&&route.data.meshStationSpacingM===12;
+ function paint(rows:typeof samples,reclaim?:Array<()=>void>){
+  const {center,edges}=buildRoadMarkings(rows);
+  return [
+   ...spatialSurface('road-marking-provisional-two-way-development-center',center.positions,center.indices,center.uvs,yellow,[],undefined,reclaim),
+   ...spatialSurface('road-marking-provisional-two-way-development-edges',edges.positions,edges.indices,edges.uvs,white,[],undefined,reclaim)
+  ];
+ }
+ if(!tileMarkings)paint(samples);
  const wm=new PBRMaterial('moving-coastal-water',scene);wm.albedoColor=new Color3(0.025,0.12,0.145);wm.metallic=0;wm.indexOfRefraction=1.333;wm.roughness=0.19;wm.alpha=1;materials.push(wm);
  const water=MeshBuilder.CreateGround('Howe-Sound',{width:24000,height:24000,subdivisions:64,updatable:true},scene);water.position.set(0,terrainGrid.waterLevelLocal,0);water.parent=root;water.material=wm;water.receiveShadows=true;
  const waterPositions=water.getVerticesData('position')!,waterNormals=water.getVerticesData('normal')!;
@@ -143,6 +149,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   let installed:Mesh[];
   try{
    installed=spatialSurface(`streamed-${kind}-${id}`,Array.from(surface.positions),Array.from(surface.indices),Array.from(uvs),streamedScanned[kind].material,[],streamedScanned[kind],reclaim);
+   if(kind==='road'&&tileMarkings){
+    if(!surface.interval||!anchor)throw new Error('Missing marking interval or anchor');
+    const lines=paint(tileMarkingSamples(samples,surface.interval,anchor),reclaim);
+    for(const line of lines)line.position.set(anchor.x,anchor.y,anchor.z);
+   }
    for(const mesh of installed){
     mesh.useVertexColors=false;
     if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
