@@ -1,0 +1,233 @@
+{
+  "acceptance": [
+    "G02",
+    "G03",
+    "G06",
+    "G12",
+    "G22",
+    "G24"
+  ],
+  "productionReady": false,
+  "commit": "69f77530d6b53a8c50c961d627335dafe0aff70a",
+  "command": "TCR_HOPE_THROUGH_DRIVE=assets/geodata/hope-drive/world node node_modules/vitest/vitest.mjs run tests/hope-through-drive.test.ts --silent=false",
+  "scope": "Headless Free Drive using a test driver. No browser, rivals or civilian traffic. Distances in metres and times in seconds.",
+  "checkpoints": [
+    {
+      "checkpoint": {
+        "id": "km-25",
+        "progressM": 25000,
+        "kind": "interval",
+        "elapsedS": 1227.7500000018274
+      },
+      "station": 25000.07385841952,
+      "ticks": 147330,
+      "wheels": 4,
+      "encodedBytes": 5185
+    },
+    {
+      "checkpoint": {
+        "id": "km-50",
+        "progressM": 50000,
+        "kind": "interval",
+        "elapsedS": 2371.0166666742375
+      },
+      "station": 50000.16498917381,
+      "ticks": 284522,
+      "wheels": 4,
+      "encodedBytes": 5178
+    },
+    {
+      "checkpoint": {
+        "id": "km-75",
+        "progressM": 75000,
+        "kind": "interval",
+        "elapsedS": 3510.6999999909863
+      },
+      "station": 75000.1104400828,
+      "ticks": 421284,
+      "wheels": 4,
+      "encodedBytes": 5180
+    },
+    {
+      "checkpoint": {
+        "id": "km-100",
+        "progressM": 100000,
+        "kind": "interval",
+        "elapsedS": 4650.73333330773
+      },
+      "station": 100000.13896173939,
+      "ticks": 558088,
+      "wheels": 4,
+      "encodedBytes": 5181
+    },
+    {
+      "checkpoint": {
+        "id": "km-125",
+        "progressM": 125000,
+        "kind": "interval",
+        "elapsedS": 5792.574999957781
+      },
+      "station": 125000.03196798768,
+      "ticks": 695109,
+      "wheels": 4,
+      "encodedBytes": 5164
+    },
+    {
+      "checkpoint": {
+        "id": "km-150",
+        "progressM": 150000,
+        "kind": "interval",
+        "elapsedS": 6955.324999940861
+      },
+      "station": 150000.10998065953,
+      "ticks": 834639,
+      "wheels": 4,
+      "encodedBytes": 5164
+    }
+  ],
+  "result": {
+    "dataset": "nrn-bc-hope-offline-v1",
+    "hash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+    "station": 171336.6343733268,
+    "saved": [
+      25000,
+      50000,
+      75000,
+      100000,
+      125000,
+      150000
+    ],
+    "crossingS": 7950.799999926375,
+    "reserveM": 28.09933947690297,
+    "elapsedS": 7963.933333259517,
+    "ticks": 955672,
+    "rebases": 80,
+    "peakDistance": 2.115999740437925,
+    "peakTiles": 2,
+    "minSeamWheels": 4,
+    "seamTicks": [
+      87,
+      88,
+      87,
+      87,
+      87,
+      88,
+      87,
+      88,
+      94,
+      104,
+      161,
+      87,
+      88,
+      87,
+      88,
+      87,
+      88,
+      87,
+      88,
+      87,
+      87,
+      87,
+      87,
+      88,
+      87,
+      87,
+      87,
+      88,
+      88,
+      88,
+      87,
+      88,
+      87,
+      87,
+      87,
+      87,
+      88,
+      87,
+      88,
+      87,
+      87,
+      88,
+      88,
+      88,
+      87,
+      87,
+      87,
+      88,
+      88,
+      88,
+      88,
+      88,
+      88,
+      88,
+      87,
+      87,
+      88,
+      88,
+      88,
+      87,
+      87,
+      88,
+      87,
+      88,
+      88,
+      88,
+      89,
+      87,
+      95,
+      87,
+      87,
+      88,
+      88,
+      88,
+      88,
+      87,
+      87
+    ],
+    "impacts": 0,
+    "fuelL": 83.97171772730529,
+    "speedMps": 8.060139370224631e-06,
+    "arrived": true
+  },
+  "integration": {
+    "defaultBuild": {
+      "commit": "5d4fe8128ea23da4024d6c5697d5e509360c8b7c",
+      "sha256": "9f789e7cc64f97e40c18b2e23df62ac44b65fa1f648b8da21f8fce4cab90500f",
+      "files": 280,
+      "bytes": 55253836
+    },
+    "isolatedPreview": {
+      "commit": "5c7a700c11a80bafa54ea5d17eaa23f9d945f2cd",
+      "sha256": "d9d40c1635e8fa8e2b9ddc4b9544892f0f87f5c0dc852c7e5001ca2d76b4ce87",
+      "files": 280,
+      "bytes": 55257334
+    },
+    "legacyBuild": {
+      "commit": "ba4b108196536f2fb180ac9775f59d198018d922",
+      "sha256": "bdaa647813480c9a8a82de279f3da949992aef25eeed0b6c9ba59c39e81ce9cb",
+      "files": 199,
+      "bytes": 35911971
+    },
+    "verification": "npm run verify passed on 5c7a700. All 193 runtime files matched between its normal build and isolated preview. Only 87 source maps differed.",
+    "chromium": {
+      "environment": "Headless Chromium on Linux with hardware WebGL 2",
+      "isolatedPreviewPassed": [
+        "paused rendering layers",
+        "bootstrap and attribution",
+        "driving, replay, photo and reload",
+        "Hope finish and braking",
+        "compact menu",
+        "16-car grid and save reload",
+        "root launch and R recovery"
+      ],
+      "beforeRestoreFix": "km 150 reload paused. Recorded presentation gaps on two isolated retries were 296.5 and 270.1 ms.",
+      "defaultBuildPassed": [
+        "km 150 crossing, autosave and restore",
+        "Hope finish and braking",
+        "16-car grid and save reload",
+        "root launch and R recovery"
+      ]
+    },
+    "release": "PRE-RELEASE. 76 requirements and 448 criteria remain open."
+  }
+}

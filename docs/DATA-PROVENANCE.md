@@ -2,7 +2,7 @@
 
 ## Acquired inputs
 
-No Google Maps, Google Earth, Street View, commercial game assets, paid APIs or runtime government-service proxy is used. Geographic downloads are offline preprocessing inputs. The browser uses checked, same-origin immutable packages.
+The game contains no Google Maps, Google Earth, Street View or commercial game assets. It uses no paid APIs or runtime government-service proxy. Geographic downloads are offline preprocessing inputs. The browser uses checked, same-origin immutable packages.
 
 ### Offline Horseshoe Bay to Hope route
 
@@ -426,9 +426,12 @@ opening with detailed LiDAR fits remains a separate package.
 ## Highway 1 cross-section and lane counts (Hope drive)
 
 The NRN gives one carriageway width per segment (9.2 m reads as two lanes, 12.8 m as three).
-In December 2026 the Hope drive was compared section by section with OpenStreetMap tags
-(lanes, oneway, shoulder, maxspeed) and with satellite imagery viewed in Google Maps. Google
-imagery was used only to look; nothing from it is stored or derived in this repository.
+The supplied December 2026 patch reports a comparison with
+[OpenStreetMap](https://www.openstreetmap.org/copyright) tags and a visual
+check in Google Maps. The patch includes no imagery. The following notes
+summarize that report. The integration tests check the implemented dimensions
+and driving behaviour. The precise road boundaries, tapers, shoulders and
+barrier positions remain estimates pending independent geographic review.
 
 - Upper Levels (Horseshoe Bay to Taylor Way): OSM way 45505430 `lanes=2`, `oneway=yes`,
   `shoulder=yes`, 90 km/h; the NRN width already gives two lanes. Kept.
@@ -446,6 +449,6 @@ imagery was used only to look; nothing from it is stored or derived in this repo
 
 Lane counts are applied at load time by `src/world/highway-lanes.ts` (with 180 m tapers);
 no source file or hash changes. The cross-section in `src/world/carriageway.ts` adds a 3.0 m
-paved outside shoulder, a 1.2 m paved median shoulder and 1.0 m of gravel rounding, which
-matches the Highway 1 freeway sections seen in imagery. Lane counts from OSM are used under
+paved outside shoulder, a 1.2 m paved median shoulder and 1.0 m of gravel rounding, as a
+development estimate. Lane counts from OSM are used under
 the ODbL with attribution in the in-game credits (© OpenStreetMap contributors).

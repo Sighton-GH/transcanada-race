@@ -20,6 +20,17 @@ visual result. This development retest is not a release-candidate closure.
 
 ## Continuous Hope reconstruction
 
+G02/G03/G09/G10/G16/G19 · The new divided road uses approximate widths,
+barrier placement and lane transitions. Its two civilian traffic lanes
+do not model every lane on wider sections. The headless drive and short
+browser scenarios leave a full 16-car endurance run, section-by-section
+visual review and sustained frame pacing unverified.
+
+G01/G16 · On `5c7a700`, the km 150 browser scenario paused after Continue
+journey. Two isolated retries recorded 296.5 and 270.1 ms presentation
+gaps. Preparing adjacent tiles before resuming passed this scenario
+on `5d4fe81`. Sustained timing through every crossing remains open.
+
 G01/G16 · On the clean rebuild of `ae88a34`, two Chromium runs of
 `hope-finish.spec.ts` showed the simulation interruption pause before the
 limiter assertion. A third run of the same build crossed Douglas Street

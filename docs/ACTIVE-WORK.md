@@ -2,7 +2,9 @@
 
 ## Continuous Hope drive · development only
 
-Use `npm run preview:hope` on [port 4179](http://127.0.0.1:4179/?stream-pilot).
+Use `npm run build` and `npm run preview` on [port 4173](http://127.0.0.1:4173/).
+The isolated preview remains available with `npm run preview:hope` on
+[port 4179](http://127.0.0.1:4179/). Use `npm run build:horseshoe` for the older opening.
 For G02/G03/G06/G12/G16/G22/G24 the 78-tile reconstruction reaches Water
 Avenue in one continuous Free Drive. Reproduce via
 `TCR_HOPE_THROUGH_DRIVE=assets/geodata/hope-drive/world npx vitest run tests/hope-through-drive.test.ts --silent=false`.

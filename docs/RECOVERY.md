@@ -11,7 +11,7 @@ npm ci
 npm run preview:hope
 ```
 
-Open [the Hope preview](http://127.0.0.1:4179/?stream-pilot). In an existing
+Open [the Hope preview](http://127.0.0.1:4179/). In an existing
 checkout, start with `npm ci`. Git includes the game, lockfile, tests, licensed
 assets and 78 preview tiles. Browser saves and preferences stay in the
 browser profile. Keep that profile if you need your progress.

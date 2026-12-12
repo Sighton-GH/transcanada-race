@@ -2,6 +2,36 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## 12 December 2026 · Divided Highway 1 to Hope
+
+The default `npm run build` now packages the full 171.275 km development
+drive. Run `npm run preview` and open [the game](http://127.0.0.1:4173/).
+The separate `npm run preview:hope` command uses port 4179. Neither needs
+a query parameter. Keep using the same port and browser profile for a
+saved drive. Use `npm run build:horseshoe` for the older 7.914 km opening.
+
+- G02/G03/G06/G10/G19/G22 · The supplied patches add directional markings,
+  paved shoulders, gravel verges, barriers and terrain grading. The
+  [lane model](DATA-PROVENANCE.md#highway-1-cross-section-and-lane-counts-hope-drive)
+  uses approximate transitions. Civilian traffic uses two forward lanes.
+- G08/G09/G12 · Press R to return to a clear lane. If an older control
+  layout uses R, check Keyboard bindings for the free key assigned to
+  recovery. Recovery keeps the clock running and cannot advance progress.
+  Rivals can move left to pass and return right.
+- G01/G03/G06/G12/G24 · The [headless Free Drive](../evidence/recovery-20261207/hope-divided-drive.json)
+  on `69f7753` reached Hope after 955,672 fixed steps. It crossed all 77
+  seams and serialized six interval checkpoints, with zero recorded impacts
+  and 28.10 m of stopping reserve. This test uses no traffic or rivals.
+- G15/G16 · The first Chromium check on `ba4b108` found that the rendering
+  diagnostic selected only the old terrain layer. The fix in `5c7a700`
+  measures the streamed road, shoulders and terrain. Verification passed
+  with 735 tests passing and 55 skipped. Seven of eight Chromium scenarios
+  passed. Restoring near km 150 triggered an interruption pause.
+- G03/G12/G16 · On `5d4fe81`, nearby tiles are prepared before the clock
+  resumes. The default build passed Chromium checks for km 150 autosave
+  and restore, the Hope finish, 16-car save and reload, and R recovery at
+  the root URL. See the linked drive record for exact hashes and scope.
+
 ## 11 December 2026 · Continuous drive to Hope
 
 G01/G16/G19 · [Recovery instructions](RECOVERY.md) and
@@ -12,7 +42,7 @@ browser check after two interruption pauses. Frame pacing remains open.
 Run `npm run preview:hope` and open [the 1:1 driving preview](http://127.0.0.1:4179/?stream-pilot).
 This separate build uses 78 tiles from Horseshoe Bay to Douglas Street
 on Water Avenue at km 171.275, followed by 90 m of pavement. Choose
-Free Drive or Race. The default build remains unchanged at 7.914 km.
+Free Drive or Race. At that commit the default build covered 7.914 km.
 
 - G02/G03/G06/G22 · The first continuous test found duplicate fetches
   and two-wheel contact near km 24.205. The revised profile smooths
