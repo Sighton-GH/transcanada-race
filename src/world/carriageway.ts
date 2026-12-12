@@ -28,6 +28,23 @@ export function crossSection(widthM: number): CrossSection {
   const pavedLeftM = layout.leftEdgeM - INSIDE_SHOULDER_M, pavedRightM = layout.rightEdgeM + OUTSIDE_SHOULDER_M;
   return { ...layout, pavedLeftM, pavedRightM, vergeLeftM: pavedLeftM - MEDIAN_VERGE_M, vergeRightM: pavedRightM + OUTSIDE_VERGE_M };
 }
+/** Concrete median barrier, standing on the median-side verge edge. */
+export const MEDIAN_BARRIER_WIDTH_M = .5;
+/**
+ * The other direction's carriageway, mirrored across the median barrier: same width and
+ * lanes, its own median shoulder against the barrier and a full outside shoulder. The
+ * source line covers one direction only, so this is modelled, not source-backed.
+ */
+export interface OppositeCarriageway {
+  /** Lateral offset (negative: left of travel) of the mirrored route centreline. */
+  centreM: number;
+  /** Paved edges and outer verge edge, as lateral offsets from the main route centreline. */
+  pavedInnerM: number; pavedOuterM: number; vergeOuterM: number;
+}
+export function oppositeCarriageway(widthM: number): OppositeCarriageway {
+  const c = crossSection(widthM), mirror = c.vergeLeftM - MEDIAN_BARRIER_WIDTH_M / 2;
+  return { centreM: 2 * mirror, pavedInnerM: 2 * mirror - c.pavedLeftM, pavedOuterM: 2 * mirror - c.pavedRightM, vergeOuterM: 2 * mirror - c.vergeRightM };
+}
 /** Distance beyond half the carriageway width that is still paved shoulder or verge (driving there is not leaving the road). */
 export const ROADSIDE_M = OUTSIDE_SHOULDER_M + OUTSIDE_VERGE_M;
 

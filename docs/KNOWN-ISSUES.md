@@ -28,6 +28,23 @@ The [opening race samples](../evidence/recovery-20261207/hope-recovery-ae88a34.j
 cover only 148 m on a GTX 745. Repeat the finish and measure sustained
 frame times across the full trip on target hardware before acceptance.
 
+- G03/G22/G23 · Corridor shape on the Hope drive is partly modelled.
+  The other direction's carriageway is a mirror across a concrete
+  barrier, so places where the real carriageways separate, run at
+  different heights or have a grassed median are wrong. The barrier
+  uses the gravel shoulder material instead of concrete grey. Lane
+  counts outside Burnaby, the Port Mann Bridge and Surrey to Langley
+  keep the NRN width; the Abbotsford widening has not been checked.
+  Interchanges, ramps, overpasses and sound walls are not drawn, and
+  the Burnaby section is shown as forest. No oncoming traffic yet.
+  Rivers under bridges, such as the Fraser at the Port Mann Bridge, are
+  drawn as grass, and long bridges as solid walls with no piers or cables.
+- G15/G21 · The December 2026 checks of shoulders, curves, the
+  opposite carriageway and trees used software renders of the game's
+  scene (`tests/corridor-snapshots.test.ts`) because no WebGL browser
+  could run in that environment. They check geometry only, not GPU
+  image quality, textures, shadows or frame rate. Repeat them in
+  Chromium on hardware.
 - TCR-001 and TCR-003 remain open. The optional 171.275 km drive has
   estimated decks and open cuts at covered roads. Ground cuts reach
   39.72 m. No bridge underside, portal, clearance, scenery or

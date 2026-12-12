@@ -1,0 +1,41 @@
+{
+  "schema": "tcr-corridor/1",
+  "routeId": "nrn-bc-hope-offline-v1",
+  "routeFile": "assets/geodata/hope-drive/world/route-b49a78331277f987.json",
+  "checked": "2026-12",
+  "licences": [
+    "Lane counts: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+    "Centreline: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada"
+  ],
+  "minLanesEachWay": 2,
+  "laneTaperM": 180,
+  "laneSections": [
+    {
+      "fromM": 28600, "toM": 44560, "lanes": 4,
+      "place": "Burnaby, Grandview to Cape Horn",
+      "evidence": "OSM way 1276122679 at Sprott St: 4 through lanes plus an exit lane, HOV lane on the left",
+      "osmWays": [1276122679]
+    },
+    {
+      "fromM": 44560, "toM": 46600, "lanes": 5,
+      "place": "Port Mann Bridge",
+      "evidence": "Five lanes each way on the bridge"
+    },
+    {
+      "fromM": 46600, "toM": 63450, "lanes": 4,
+      "place": "Surrey and Langley to 216 Street",
+      "evidence": "OSM way 475249195 in Langley: lanes=4, HOV lane on the left, 100 km/h",
+      "osmWays": [475249195]
+    }
+  ],
+  "median": {
+    "kind": "concrete-barrier",
+    "status": "modelled",
+    "note": "A concrete barrier is drawn along the whole route. Grassed or wide medians, such as parts of the Fraser Valley, have not been checked and are not drawn yet."
+  },
+  "opposite": {
+    "status": "modelled",
+    "note": "Highway 1 is divided from Horseshoe Bay to Hope. The NRN package has one centreline, so the other direction is mirrored across the median barrier with the same lanes. Its true alignment, where the carriageways split apart, is not modelled.",
+    "exclusions": []
+  }
+}

@@ -1,5 +1,5 @@
 import type { WorldRoute } from './route';
-import { crossSection } from './carriageway';
+import { crossSection, MEDIAN_BARRIER_WIDTH_M, oppositeCarriageway } from './carriageway';
 
 /** A surface in tile-anchored coordinates: local position = vertex + anchor. */
 export interface GradedSurface { positions: Float32Array; indices: Uint32Array; uvs: number[] }
@@ -11,11 +11,15 @@ export interface CorridorGradingInput {
   terrain: Readonly<GradedSurface>;
   /** Terrain near the coast is never cut below the sea surface (local metres). */
   waterLevelLocal?: number;
+  /** Where to model the other direction's carriageway beyond the median barrier. */
+  opposite?: (chainage: number) => boolean;
 }
 export interface CorridorGradingResult {
   shoulder: GradedSurface;
   terrain: GradedSurface;
-  stats: { rows: number; loweredTerrainVertices: number; skirtRows: number; medianBarrierRows: number; outsideBarrierRows: number };
+  /** Pavement of the opposite carriageway, to be appended to the road surface (empty if none). */
+  opposite: GradedSurface;
+  stats: { rows: number; loweredTerrainVertices: number; skirtRows: number; medianBarrierRows: number; outsideBarrierRows: number; oppositeRows: number };
 }
 
 /** Lateral stations (m beyond the shoulder edge) of the earthwork skirt. */
@@ -26,11 +30,17 @@ export const CUT_SLOPE = 1 / 2;
 export const GRADED_BENCH_M = 32;
 export const ROAD_CLEARANCE_M = .35;
 export const BARRIER_HEIGHT_M = .9;
-export const BARRIER_WIDTH_M = .5;
+export const BARRIER_WIDTH_M = MEDIAN_BARRIER_WIDTH_M;
+/** Outward crossfall of the opposite carriageway's pavement. */
+export const OPPOSITE_CROSSFALL = .02;
 /** An outside guardrail is placed where the ground drops more than this beside the shoulder. */
 export const GUARDRAIL_DROP_M = 3;
 
-interface Row { chainage: number; left: [number, number, number]; right: [number, number, number]; outLeft: [number, number]; outRight: [number, number]; bridge: boolean }
+interface Row {
+  chainage: number; left: [number, number, number]; right: [number, number, number]; outLeft: [number, number]; outRight: [number, number]; bridge: boolean;
+  /** Opposite carriageway beyond the median barrier: distances out from `left` and heights. */
+  opposite?: { verge: number; inner: number; outer: number; edge: number; innerY: number; outerY: number; edgeY: number };
+}
 
 class TriangleGrid {
   private cells = new Map<string, number[]>();
@@ -139,10 +149,11 @@ export function reshapeCarriageway(input: { route: WorldRoute; anchor: Readonly<
  * route and the tile's own meshes, so adjacent tiles grade the same way. */
 export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResult {
   const { route, anchor, shoulder, terrain } = input;
-  const stats = { rows: 0, loweredTerrainVertices: 0, skirtRows: 0, medianBarrierRows: 0, outsideBarrierRows: 0 };
+  const stats = { rows: 0, loweredTerrainVertices: 0, skirtRows: 0, medianBarrierRows: 0, outsideBarrierRows: 0, oppositeRows: 0 };
+  const none: GradedSurface = { positions: new Float32Array(), indices: new Uint32Array(), uvs: [] };
   const copy = (s: Readonly<GradedSurface>): GradedSurface => ({ positions: new Float32Array(s.positions), indices: new Uint32Array(s.indices), uvs: [...s.uvs] });
   const sp = shoulder.positions;
-  if (sp.length % 6 !== 0 || sp.length < 12 || terrain.positions.length < 9) return { shoulder: copy(shoulder), terrain: copy(terrain), stats };
+  if (sp.length % 6 !== 0 || sp.length < 12 || terrain.positions.length < 9) return { shoulder: copy(shoulder), terrain: copy(terrain), opposite: none, stats };
   const [start, end] = input.interval, middle = (start + end) / 2, radius = (end - start) / 2 + 400;
 
   // Shoulder rows are left/right vertex pairs. Orient each pair against the travel direction.
@@ -157,7 +168,14 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
     if ((b[0] - a[0]) * rx + (b[2] - a[2]) * rz < 0) [a, b] = [b, a];
     const span = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
     const ox = (b[0] - a[0]) / span, oz = (b[2] - a[2]) / span;
-    rows.push({ chainage: projection.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: projection.sample.structure === 'bridge' });
+    const row: Row = { chainage: projection.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: projection.sample.structure === 'bridge' };
+    if (input.opposite?.(projection.chainage)) {
+      const c = crossSection(projection.sample.width), o = oppositeCarriageway(projection.sample.width);
+      const inner = c.vergeLeftM - o.pavedInnerM, outer = c.vergeLeftM - o.pavedOuterM, edge = c.vergeLeftM - o.vergeOuterM;
+      const innerY = a[1], outerY = a[1] - OPPOSITE_CROSSFALL * (outer - inner);
+      row.opposite = { verge: MEDIAN_BARRIER_WIDTH_M, inner, outer, edge, innerY, outerY, edgeY: outerY - .05 };
+    }
+    rows.push(row);
   }
   rows.sort((x, y) => x.chainage - y.chainage);
   stats.rows = rows.length;
@@ -178,7 +196,9 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   const waterFloor = input.waterLevelLocal === undefined ? -Infinity : input.waterLevelLocal + .3 - anchor.y;
   for (let v = 0; v < tp.length; v += 3) {
     const projection = route.project(tp[v]! + anchor.x, tp[v + 2]! + anchor.z, middle, radius);
-    const section = crossSection(projection.sample.width), half = Math.max(section.vergeRightM, -section.vergeLeftM);
+    const section = crossSection(projection.sample.width);
+    const leftReach = input.opposite?.(projection.chainage) ? -oppositeCarriageway(projection.sample.width).vergeOuterM : -section.vergeLeftM;
+    const half = projection.lateral >= 0 ? section.vergeRightM : leftReach;
     if (projection.distance > half + GRADED_BENCH_M + 80) continue;
     const cap = roadHeightAt(projection.chainage) - ROAD_CLEARANCE_M + Math.max(0, projection.distance - half - GRADED_BENCH_M) * CUT_SLOPE;
     const y = tp[v + 1]!;
@@ -197,7 +217,8 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   for (const row of rows) {
     if (row.bridge) { skirtRowIndex.push(-1); dropBeside[0]!.push(Infinity); dropBeside[1]!.push(Infinity); continue; }
     skirtRowIndex.push((skirtPositions.length / 3) / (ring * 2));
-    for (const [side, edge, out] of [[0, row.left, row.outLeft], [1, row.right, row.outRight]] as const) {
+    const leftEdge: [number, number, number] = row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
+    for (const [side, edge, out] of [[0, leftEdge, row.outLeft], [1, row.right, row.outRight]] as const) {
       let previous = edge[1];
       for (let k = 0; k < ring; k++) {
         const d = SKIRT_STATIONS_M[k]!, x = edge[0] + out[0] * d, z = edge[2] + out[1] * d;
@@ -258,10 +279,33 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
       previous = at;
     }
   }
+  // 4. Opposite carriageway: pavement (for the road surface) and its two gravel verges
+  // (appended to the shoulder surface), plus a guardrail on its outside where ours has one.
+  const op: number[] = [], ou: number[] = [], oi: number[] = [];
+  const at = (row: Row, d: number, y: number) => [row.left[0] + row.outLeft[0] * d, y, row.left[2] + row.outLeft[1] * d];
+  let previousRow: Row | undefined;
+  for (const row of rows) {
+    const o = row.opposite;
+    if (!o) { previousRow = undefined; continue; }
+    stats.oppositeRows++;
+    const width = o.outer - o.inner, n = op.length / 3;
+    op.push(...at(row, o.inner, o.innerY), ...at(row, o.outer, o.outerY));
+    ou.push(0, row.chainage / 3, width / 3, row.chainage / 3);
+    const v = shoulderBase + bp.length / 3;
+    bp.push(...at(row, o.verge, o.innerY - .02), ...at(row, o.inner, o.innerY - .005), ...at(row, o.outer, o.outerY - .005), ...at(row, o.edge, o.edgeY));
+    bu.push(0, row.chainage, .3, row.chainage, 0, row.chainage, 1, row.chainage);
+    if (previousRow) {
+      // Upward-facing on the left of travel (same winding as the left skirt).
+      oi.push(n - 2, n - 1, n, n - 1, n + 1, n);
+      bi.push(v - 4, v - 3, v, v - 3, v + 1, v, v - 2, v - 1, v + 2, v - 1, v + 3, v + 2);
+    }
+    previousRow = row;
+  }
   const shoulderOut: GradedSurface = {
     positions: Float32Array.from([...out.positions, ...bp]),
     indices: Uint32Array.from([...out.indices, ...bi]),
     uvs: [...out.uvs, ...bu],
   };
-  return { shoulder: shoulderOut, terrain: terrainOut, stats };
+  const opposite: GradedSurface = { positions: Float32Array.from(op), indices: Uint32Array.from(oi), uvs: ou };
+  return { shoulder: shoulderOut, terrain: terrainOut, opposite, stats };
 }

@@ -1,0 +1,111 @@
+# Corridor tools
+
+These tools shape the drivable Highway 1 corridor on top of the published
+National Road Network (NRN) route package. They let the lane counts, median and
+other-direction carriageway be extended from data instead of hand-edited
+numbers, and they give a way to look at the result without a GPU browser.
+Everything runs offline; nothing here fetches data at runtime.
+
+| Tool | What it does | Run with |
+|---|---|---|
+| `tools/corridor/<name>.json` | Lane sections, median and opposite carriageway for one route, with evidence | edit by hand |
+| `scripts/corridor-sections.mjs build` | Validates the JSON against its route and writes `src/world/generated/<name>.ts` | `npm run corridor:build` |
+| `scripts/corridor-sections.mjs check` | Fails if the JSON is invalid or the generated module is stale (also a unit test) | `npm run corridor:check` |
+| `scripts/corridor-sections.mjs from-overpass` | Suggests lane sections from a saved OpenStreetMap Overpass result | `npm run corridor:from-overpass -- --overpass ways.json` |
+| `src/world/centreline-smoothing.ts` | Rounds the NRN polyline into arcs and repairs digitising jogs, keeping chainage | runs when the route loads |
+| `tests/corridor-snapshots.test.ts` | Drives the real streamed tiles and renders PNG views in software | see below |
+
+## Corridor file
+
+`tools/corridor/hope-highway-1.json` is the source of truth for the Hope drive
+(`nrn-bc-hope-offline-v1`). Fields:
+
+- `minLanesEachWay`: lanes used where the NRN width is narrower (2 for Highway 1).
+- `laneTaperM`: length over which a lane is added or dropped.
+- `laneSections`: stretches where the NRN width under-counts the through lanes.
+  Each needs `fromM`/`toM` chainage, `lanes` (through lanes in one direction,
+  not counting exit or auxiliary lanes), `place`, `evidence` in words, and
+  `osmWays` when the count came from OpenStreetMap.
+- `median.kind`: only `concrete-barrier` is supported by the renderer today.
+  Grassed or wide medians need renderer work before they can be listed.
+- `opposite.exclusions`: stretches where the other direction's carriageway is
+  not drawn. Tunnels and the run-out past the finish are already excluded.
+- `status`: `modelled` until a stretch has been checked against a source.
+
+After editing, run `npm run corridor:build` and commit the JSON and the
+generated module together. `src/world/highway-lanes.ts` reads only the
+generated module. The build refuses overlapping sections, sections shorter than
+the taper, lane counts outside 2..5, missing evidence, unknown median kinds and
+chainages outside the route.
+
+## Suggesting lanes from OpenStreetMap
+
+1. On a machine that may use the public Overpass API, save the Highway 1
+   carriageways with their geometry, for example at
+   <https://overpass-turbo.eu/> (Export, raw data):
+
+   ```
+   [out:json][timeout:180];
+   way["highway"~"^(motorway|trunk)$"]["ref"~"(^|;)1($|;)"](49.0,-123.3,49.45,-121.4);
+   out geom;
+   ```
+
+2. Run `npm run corridor:from-overpass -- --overpass ways.json`. It projects
+   every motorway or trunk way within 40 m of the route, keeps the ones that run
+   alongside it, samples the through lanes each 20 m in each direction, folds
+   changes shorter than 400 m (ramps and merges) into their neighbours, and
+   prints suggested sections, unmapped stretches and the differences from the
+   current JSON. `--min-run` and `--max-offset` change those limits.
+3. Check each suggestion against imagery, name the place, and copy the ones you
+   accept into the JSON. Keep the OSM attribution in `licences` (ODbL 1.0).
+
+The importer only suggests. It never writes the JSON, because OSM lane tags can
+count exit lanes and collector roads as through lanes.
+
+## Rounded centreline
+
+The NRN package is a polyline of short straight chords with a sharp kink at
+every vertex. `prepareHopeCorridor` in `src/world/route.ts` applies the lane
+sections, tapers width changes, then calls `smoothCentreline`:
+
+- Each kink becomes a circular arc tangent to both chords, with the apex moved
+  at most 1.5 m from the published line.
+- A pair of opposite kinks of 45 degrees or more within 40 m is a digitising
+  jog (one at km 24.7 moved the road 8 m sideways and back). It is replaced by a
+  smooth blend from the line before to the line after.
+- The chainage of every station is kept, so checkpoints, scoring and saves do
+  not move. Stations slide along the curve to absorb the shorter arc length, and
+  every segment stays within the route validator's 0.5 % scale limit.
+- The published package stays available as `route.source`; baked tiles are
+  checked against it before being fitted to the smoothed route.
+
+`smoothCentreline` returns a report with the corners, jogs, the largest shift
+and the turn rate before and after. Use it when adding another route.
+
+## Opposite carriageway
+
+Highway 1 is divided from Horseshoe Bay to Hope, but the NRN package has one
+centreline. `route.hasOppositeCarriageway(chainage)` decides where the other
+direction is drawn. `gradeCorridor` paves it, with its verge, beyond the median
+barrier and keeps the terrain below it, and the renderer mirrors the lane paint
+onto it. Its true alignment, where the carriageways split apart, is modelled,
+not measured; see [known issues](KNOWN-ISSUES.md#continuous-hope-reconstruction).
+
+## Snapshots without a GPU browser
+
+When no WebGL browser is available, render the real Babylon scene in software:
+
+```sh
+TCR_CORRIDOR_SNAPSHOTS=assets/geodata/hope-drive/world \
+TCR_CORRIDOR_OUT=artifacts/temp/corridor-snapshots \
+TCR_CORRIDOR_CHAINAGES=3700,24700,31000,60000 \
+npx vitest run tests/corridor-snapshots.test.ts --silent=false
+```
+
+It drives the car in the right lane, on the paved shoulder, with two wheels on
+the gravel, off the road and back, then renders a chase view, a driver's view,
+a view from 120 m above and a roadside view at each chainage. `snapshots.json`
+records impacts, damage, grounded wheels, how far past the white line the car
+was, and how far the road surface sits above the route. `index.html` shows the
+pictures together. These are flat-shaded software renders for checking geometry;
+they are not evidence of GPU image quality or frame rate.

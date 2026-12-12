@@ -2,6 +2,38 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## 12 December 2026 · Hope driving fixes and corridor tools
+
+Development branch `fix-driving-and-hope-road`, on top of `8c6f1ec`. Only
+the optional Hope drive (`npm run preview:hope`) changes; the default build
+is unchanged. No release flag changes.
+
+- G06/G08 · Steering is less sensitive at speed, the car is declared
+  wrecked only after real structural damage, and a recovery puts the car
+  back in the nearest lane facing along the road. Touching the ground
+  while the car is held up by it is not an impact.
+- G03/G22 · Highway 1 has at least two lanes each way, four through
+  Burnaby and Surrey to Langley and five on the Port Mann Bridge, with
+  evidence in `tools/corridor/hope-highway-1.json`. Each carriageway has
+  a 3.0 m paved outside shoulder, a 1.2 m median shoulder and gravel,
+  and driving there does not count as leaving the road.
+- G03/G23 · The NRN polyline is rounded into arcs (apex moved at most
+  1.5 m, chainage kept); the 8 m sideways jog at km 24.7 is repaired. The
+  other direction's carriageway is drawn beyond the median barrier,
+  mirrored from this one (modelled), and trees are kept off it. Lane
+  paint is laid on the pavement, so bridges no longer hide it.
+- G09 · Rivals keep to lanes, follow the curve ahead and pass instead of
+  driving into the car in front.
+- G19/G21 · [Corridor tools](CORRIDOR-TOOLS.md): `npm run corridor:build`
+  and `corridor:check` generate lane data from the JSON file;
+  `corridor:from-overpass` suggests lane sections from saved OSM data.
+- G12/G22 · `TCR_HOPE_THROUGH_DRIVE` passed: 945,046 ticks, 77 seams with
+  four wheels down, zero impacts, arrival with 28.10 m to spare. The unit
+  suite passed 743 tests (56 skipped).
+- G15 · No WebGL browser could run in the development environment, so
+  views were checked with software renders of the game's scene. These
+  check geometry only; GPU rendering and frame pacing were not tested.
+
 ## 11 December 2026 · Continuous drive to Hope
 
 G01/G16/G19 · [Recovery instructions](RECOVERY.md) and

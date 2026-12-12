@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
 import { createVehicleState, getVehicleDefinition, steeringAssistFactor, VEHICLE_FIXED_DT } from '../src/vehicles';
-import { crossSection } from '../src/world/carriageway';
+import { crossSection, oppositeCarriageway } from '../src/world/carriageway';
 import { loadWorld } from '../src/world/load-world';
 import { BARRIER_HEIGHT_M, ROAD_CLEARANCE_M } from '../src/world/corridor-grading';
 
@@ -92,6 +92,29 @@ it('adds a median barrier along the divided carriageway', async () => {
       expect(shoulder.positions.length).toBeGreaterThan(before.positions.length);
       expect(top(shoulder)).toBeGreaterThan(top(before) + BARRIER_HEIGHT_M * .5);
     }
+  } finally { pilot.dispose(); }
+}, 60_000);
+
+it('builds the other direction\'s carriageway beyond the median barrier, with ground beyond it', async () => {
+  const { route, pilot, captured } = await installHope(true);
+  try {
+    const roads = captured.filter(s => s.kind === 'road'), terrain = captured.filter(s => s.kind === 'terrain');
+    let paved = 0, checked = 0;
+    for (let chainage = 40; chainage < 2400; chainage += 53) {
+      if (!route.hasOppositeCarriageway(chainage)) continue;
+      const s = route.sample(chainage), o = oppositeCarriageway(s.width), nx = Math.cos(s.heading), nz = -Math.sin(s.heading);
+      checked++;
+      // Mid-lane of the oncoming carriageway: paved, at about our road's height.
+      const lane = o.centreM, x = s.x + nx * lane, z = s.z + nz * lane;
+      const ys = roads.map(r => heightAt(r, x, z)).filter((y): y is number => y !== null);
+      if (ys.length) { paved++; expect(Math.abs(Math.max(...ys) - s.y)).toBeLessThan(1.5); }
+      for (const t of terrain) { const y = heightAt(t, x, z); if (y !== null) expect(y).toBeLessThan(s.y - ROAD_CLEARANCE_M + .05); }
+      expect(o.centreM).toBeLessThan(crossSection(s.width).vergeLeftM);
+      expect(o.vergeOuterM).toBeLessThan(o.pavedOuterM);
+    }
+    expect(checked).toBeGreaterThan(30);
+    expect(paved / checked).toBeGreaterThan(.9);
+    expect(route.hasOppositeCarriageway(route.length)).toBe(false);
   } finally { pilot.dispose(); }
 }, 60_000);
 

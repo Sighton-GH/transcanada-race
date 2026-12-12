@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+/**
+ * Corridor generator: lane counts, medians and the other-direction carriageway.
+ *
+ *   node scripts/corridor-sections.mjs build [tools/corridor/hope-highway-1.json]
+ *   node scripts/corridor-sections.mjs check [tools/corridor/hope-highway-1.json]
+ *   node scripts/corridor-sections.mjs from-overpass --overpass ways.json [--spec tools/corridor/hope-highway-1.json]
+ *
+ * `build` validates a corridor JSON file against its packaged route and writes
+ * src/world/generated/<name>.ts. `check` fails when the JSON is invalid or the generated
+ * module is out of date (the test suite runs it). `from-overpass` reads an Overpass API
+ * result saved with `out geom;` and suggests lane sections along the route; it never
+ * edits the JSON, so a person reviews each suggestion before copying it in.
+ * See docs/CORRIDOR-TOOLS.md.
+ */
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const DEFAULT_SPEC = 'tools/corridor/hope-highway-1.json';
+export const SCHEMA = 'tcr-corridor/1';
+export const MAX_LANES = 5;
+export const MEDIAN_KINDS = ['concrete-barrier'];
+const EARTH_RADIUS_M = 6371008.8;
+
+const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
+const constant = name => name.replace(/[^a-zA-Z0-9]+/g, '_').toUpperCase();
+
+/** Module path written for a corridor JSON file. */
+export function generatedPath(specPath) {
+  return join('src/world/generated', `${basename(specPath, '.json')}.ts`);
+}
+
+/** Returns every problem with a corridor file, checked against its route package. */
+export function validateCorridor(spec, route) {
+  const errors = [];
+  const fail = message => errors.push(message);
+  if (!isObject(spec)) return ['Corridor file is not an object'];
+  if (spec.schema !== SCHEMA) fail(`schema must be ${SCHEMA}`);
+  if (!route || route.id !== spec.routeId) fail(`routeId ${spec.routeId} does not match the route file (${route?.id})`);
+  const length = route?.points?.at(-1)?.chainage ?? 0;
+  if (!/^\d{4}-\d{2}$/.test(spec.checked ?? '')) fail('checked must be YYYY-MM');
+  if (!Array.isArray(spec.licences) || !spec.licences.length || spec.licences.some(l => typeof l !== 'string' || !l.trim())) fail('licences must list the data licences');
+  if (!Number.isInteger(spec.minLanesEachWay) || spec.minLanesEachWay < 1 || spec.minLanesEachWay > MAX_LANES) fail(`minLanesEachWay must be 1 to ${MAX_LANES}`);
+  if (!(spec.laneTaperM > 0 && spec.laneTaperM <= 1000)) fail('laneTaperM must be between 0 and 1000 m');
+  const span = (item, label) => {
+    if (!Number.isFinite(item.fromM) || !Number.isFinite(item.toM) || item.fromM < 0 || item.toM > length + 1e-6 || item.toM <= item.fromM) {
+      fail(`${label}: fromM/toM must lie in 0..${length.toFixed(1)} with fromM < toM`);
+    }
+  };
+  let previous = -Infinity;
+  for (const [i, section] of (Array.isArray(spec.laneSections) ? spec.laneSections : (fail('laneSections must be a list'), [])).entries()) {
+    const label = `laneSections[${i}]`;
+    if (!isObject(section)) { fail(`${label} is not an object`); continue; }
+    span(section, label);
+    if (section.fromM < previous) fail(`${label} overlaps or is out of order`);
+    previous = section.toM;
+    if (section.toM - section.fromM < spec.laneTaperM) fail(`${label} is shorter than the lane taper`);
+    if (!Number.isInteger(section.lanes) || section.lanes <= spec.minLanesEachWay || section.lanes > MAX_LANES) fail(`${label}.lanes must be above minLanesEachWay and at most ${MAX_LANES}`);
+    if (typeof section.place !== 'string' || !section.place.trim()) fail(`${label}.place is required`);
+    if (typeof section.evidence !== 'string' || !section.evidence.trim()) fail(`${label}.evidence is required`);
+    if (section.osmWays !== undefined && (!Array.isArray(section.osmWays) || section.osmWays.some(id => !Number.isInteger(id) || id <= 0))) fail(`${label}.osmWays must be positive way ids`);
+  }
+  if (!isObject(spec.median) || !MEDIAN_KINDS.includes(spec.median.kind)) fail(`median.kind must be one of ${MEDIAN_KINDS.join(', ')} (others need renderer support first)`);
+  for (const part of ['median', 'opposite']) {
+    if (!isObject(spec[part]) || !['modelled', 'checked'].includes(spec[part].status)) fail(`${part}.status must be modelled or checked`);
+    else if (typeof spec[part].note !== 'string' || !spec[part].note.trim()) fail(`${part}.note is required`);
+  }
+  previous = -Infinity;
+  for (const [i, exclusion] of (Array.isArray(spec.opposite?.exclusions) ? spec.opposite.exclusions : (fail('opposite.exclusions must be a list'), [])).entries()) {
+    const label = `opposite.exclusions[${i}]`;
+    span(exclusion, label);
+    if (exclusion.fromM < previous) fail(`${label} overlaps or is out of order`);
+    previous = exclusion.toM;
+    if (typeof exclusion.reason !== 'string' || !exclusion.reason.trim()) fail(`${label}.reason is required`);
+  }
+  return errors;
+}
+
+/** The TypeScript module for a validated corridor file. */
+export function renderModule(spec, specPath) {
+  const name = `${constant(basename(specPath, '.json'))}_CORRIDOR`;
+  const section = s => ({ fromM: s.fromM, toM: s.toM, lanes: s.lanes, place: s.place, evidence: s.evidence, ...(s.osmWays ? { osmWays: s.osmWays } : {}) });
+  const body = {
+    routeId: spec.routeId,
+    minLanesEachWay: spec.minLanesEachWay,
+    laneTaperM: spec.laneTaperM,
+    laneSections: spec.laneSections.map(section),
+    median: { kind: spec.median.kind, status: spec.median.status, note: spec.median.note },
+    opposite: { status: spec.opposite.status, note: spec.opposite.note, exclusions: spec.opposite.exclusions.map(e => ({ fromM: e.fromM, toM: e.toM, reason: e.reason })) },
+    checked: spec.checked,
+    licences: spec.licences,
+  };
+  return [
+    `// Generated by scripts/corridor-sections.mjs from ${specPath.replaceAll('\\', '/')}. Do not edit;`,
+    '// change the JSON file and run `npm run corridor:build`.',
+    "import type { CorridorSpec } from '../corridor-spec';",
+    '',
+    `export const ${name}: CorridorSpec = ${JSON.stringify(body, null, 2)};`,
+    '',
+  ].join('\n');
+}
+
+export function loadJson(path) {
+  return JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'));
+}
+
+/** Local east/north metres around the route origin, good to a few cm over a corridor. */
+function projector(origin) {
+  const k = Math.PI / 180 * EARTH_RADIUS_M, c = Math.cos(origin.lat * Math.PI / 180);
+  return ({ lat, lon }) => ({ x: (lon - origin.lon) * k * c, z: (lat - origin.lat) * k });
+}
+
+/** Projects points onto a route centreline (nearest segment within a search radius). */
+export function routeProjector(route, cellM = 100) {
+  const toLocal = projector(route.origin);
+  const pts = route.points.map(p => ({ ...toLocal(p), chainage: p.chainage }));
+  const grid = new Map();
+  const key = (i, j) => `${i},${j}`;
+  for (let s = 1; s < pts.length; s++) {
+    const a = pts[s - 1], b = pts[s];
+    for (let i = Math.floor(Math.min(a.x, b.x) / cellM); i <= Math.floor(Math.max(a.x, b.x) / cellM); i++) {
+      for (let j = Math.floor(Math.min(a.z, b.z) / cellM); j <= Math.floor(Math.max(a.z, b.z) / cellM); j++) {
+        const list = grid.get(key(i, j)) ?? [];
+        list.push(s); grid.set(key(i, j), list);
+      }
+    }
+  }
+  return point => {
+    const p = toLocal(point);
+    const ci = Math.floor(p.x / cellM), cj = Math.floor(p.z / cellM);
+    let best = null;
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const s of grid.get(key(i, j)) ?? []) {
+      const a = pts[s - 1], b = pts[s], dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz || 1e-12;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / len2));
+      const qx = a.x + dx * t, qz = a.z + dz * t, distance = Math.hypot(p.x - qx, p.z - qz);
+      if (!best || distance < best.distance) {
+        const heading = Math.atan2(dx, dz);
+        // Positive lateral is to the right of the direction of travel.
+        const lateral = (p.x - qx) * Math.cos(heading) - (p.z - qz) * Math.sin(heading);
+        best = { chainage: a.chainage + (b.chainage - a.chainage) * t, distance, lateral, heading, x: p.x, z: p.z };
+      }
+    }
+    return best;
+  };
+}
+
+/** Through lanes a way carries in one direction, or null when the tags do not say. */
+export function directionalLanes(tags) {
+  const number = value => { const n = Number.parseInt(value, 10); return Number.isInteger(n) && n > 0 ? n : null; };
+  const oneway = tags.oneway === 'yes' || tags.oneway === '1' || (tags.highway === 'motorway' && tags.oneway !== 'no');
+  if (oneway) return number(tags.lanes);
+  return number(tags['lanes:forward']);
+}
+
+/**
+ * Suggests lane sections from an Overpass `out geom` result. Ways are matched when they are
+ * motorway or trunk carriageways running close to and alongside the route; each direction's
+ * through-lane count is sampled every `binM` metres, short changes (ramps, merges) are
+ * folded into their neighbours, and the runs above `minLanes` come back as sections.
+ */
+export function lanesFromOverpass(route, overpass, options = {}) {
+  const { binM = 20, minRunM = 400, maxOffsetM = 40, minLanes = 2, highways = ['motorway', 'trunk'] } = options;
+  const project = routeProjector(route);
+  const length = route.points.at(-1).chainage, bins = Math.ceil(length / binM);
+  const lanes = { with: new Array(bins).fill(0), against: new Array(bins).fill(0) };
+  const ways = { with: Array.from({ length: bins }, () => new Set()), against: Array.from({ length: bins }, () => new Set()) };
+  let matched = 0;
+  for (const way of overpass.elements ?? []) {
+    if (way.type !== 'way' || !Array.isArray(way.geometry) || !way.tags || !highways.includes(way.tags.highway)) continue;
+    const count = directionalLanes(way.tags);
+    if (!count) continue;
+    let used = false;
+    for (let v = 1; v < way.geometry.length; v++) {
+      const a = project(way.geometry[v - 1]), b = project(way.geometry[v]);
+      if (!a || !b || a.distance > maxOffsetM || b.distance > maxOffsetM) continue;
+      const along = Math.cos(Math.atan2(b.x - a.x, b.z - a.z) - a.heading);
+      if (Math.abs(along) < .7) continue; // a crossing or ramp, not a parallel carriageway
+      const side = along > 0 ? 'with' : 'against';
+      const lo = Math.max(0, Math.floor(Math.min(a.chainage, b.chainage) / binM)), hi = Math.min(bins - 1, Math.floor(Math.max(a.chainage, b.chainage) / binM));
+      for (let i = lo; i <= hi; i++) { lanes[side][i] = Math.max(lanes[side][i], count); ways[side][i].add(way.id); }
+      used = true;
+    }
+    if (used) matched++;
+  }
+  const runs = side => {
+    let list = [];
+    for (let i = 0; i < bins; i++) {
+      const last = list.at(-1);
+      if (last && last.lanes === lanes[side][i]) { last.to = i + 1; for (const id of ways[side][i]) last.ways.add(id); }
+      else list.push({ from: i, to: i + 1, lanes: lanes[side][i], ways: new Set(ways[side][i]) });
+    }
+    // Fold short runs into the longer neighbour until every run is long enough.
+    for (let changed = true; changed;) {
+      changed = false;
+      const shortest = list.reduce((best, run, i) => (run.to - run.from) * binM < minRunM && (best < 0 || run.to - run.from < list[best].to - list[best].from) ? i : best, -1);
+      if (shortest < 0 || list.length < 2) break;
+      const run = list[shortest], before = list[shortest - 1], after = list[shortest + 1];
+      const into = !after || (before && before.to - before.from >= after.to - after.from) ? before : after;
+      into.from = Math.min(into.from, run.from); into.to = Math.max(into.to, run.to);
+      list.splice(shortest, 1);
+      const merged = [];
+      for (const r of list) {
+        const last = merged.at(-1);
+        if (last && last.lanes === r.lanes) { last.to = r.to; for (const id of r.ways) last.ways.add(id); }
+        else merged.push(r);
+      }
+      list = merged; changed = true;
+    }
+    return list.map(r => ({ fromM: Math.round(r.from * binM), toM: Math.round(Math.min(length, r.to * binM)), lanes: r.lanes, osmWays: [...r.ways].sort((x, y) => x - y) }));
+  };
+  const suggest = side => runs(side).filter(r => r.lanes > minLanes).map(r => ({
+    fromM: r.fromM, toM: r.toM, lanes: r.lanes, place: '',
+    evidence: `OSM ways ${r.osmWays.join(', ')}: lanes=${r.lanes} (suggested by corridor-sections from-overpass; check and name the place)`,
+    osmWays: r.osmWays,
+  }));
+  const unmapped = side => runs(side).filter(r => r.lanes === 0).map(r => ({ fromM: r.fromM, toM: r.toM }));
+  return { routeId: route.id, matchedWays: matched, laneSections: suggest('with'), against: suggest('against'), unmapped: { with: unmapped('with'), against: unmapped('against') } };
+}
+
+/** Differences between a corridor file's sections and suggested ones, in words. */
+export function compareSections(current, suggested) {
+  const notes = [];
+  for (const s of suggested) {
+    const overlap = current.filter(c => c.toM > s.fromM && c.fromM < s.toM);
+    if (!overlap.length) notes.push(`new: ${s.fromM}-${s.toM} m has ${s.lanes} lanes`);
+    for (const c of overlap) if (c.lanes !== s.lanes) notes.push(`differs: ${c.place} (${c.fromM}-${c.toM} m) has ${c.lanes} lanes, OSM suggests ${s.lanes} over ${s.fromM}-${s.toM} m`);
+  }
+  for (const c of current) if (!suggested.some(s => s.toM > c.fromM && s.fromM < c.toM)) notes.push(`not in OSM data: ${c.place} (${c.fromM}-${c.toM} m)`);
+  return notes;
+}
+
+function build(specPath, write) {
+  const spec = loadJson(specPath), route = loadJson(spec.routeFile);
+  const errors = validateCorridor(spec, route);
+  if (errors.length) throw new Error(`${specPath} is not valid:\n- ${errors.join('\n- ')}`);
+  const out = generatedPath(specPath), text = renderModule(spec, specPath);
+  let current = null;
+  try { current = readFileSync(resolve(ROOT, out), 'utf8'); } catch { /* not generated yet */ }
+  if (write) {
+    mkdirSync(dirname(resolve(ROOT, out)), { recursive: true });
+    if (current !== text) writeFileSync(resolve(ROOT, out), text);
+    console.log(`${current === text ? 'unchanged' : 'wrote'} ${out}`);
+  } else if (current !== text) {
+    throw new Error(`${out} is out of date with ${specPath}; run npm run corridor:build`);
+  } else console.log(`${out} matches ${specPath}`);
+}
+
+/** True when the generated module matches its corridor file. Used by the tests. */
+export function corridorIsCurrent(specPath = DEFAULT_SPEC) {
+  const spec = loadJson(specPath);
+  const errors = validateCorridor(spec, loadJson(spec.routeFile));
+  if (errors.length) return { ok: false, errors };
+  let current = '';
+  try { current = readFileSync(resolve(ROOT, generatedPath(specPath)), 'utf8'); } catch { /* missing */ }
+  return current === renderModule(spec, specPath) ? { ok: true, errors: [] } : { ok: false, errors: [`${generatedPath(specPath)} is out of date`] };
+}
+
+function argument(args, name, fallback) {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : fallback;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [command, ...args] = process.argv.slice(2);
+  try {
+    if (command === 'build' || command === 'check') build(args.find(a => !a.startsWith('--')) ?? DEFAULT_SPEC, command === 'build');
+    else if (command === 'from-overpass') {
+      const specPath = argument(args, '--spec', DEFAULT_SPEC), file = argument(args, '--overpass');
+      if (!file) throw new Error('from-overpass needs --overpass <saved Overpass JSON>');
+      const spec = loadJson(specPath), route = loadJson(argument(args, '--route', spec.routeFile));
+      const result = lanesFromOverpass(route, JSON.parse(readFileSync(resolve(file), 'utf8')), {
+        minRunM: Number(argument(args, '--min-run', 400)), maxOffsetM: Number(argument(args, '--max-offset', 40)), minLanes: spec.minLanesEachWay,
+      });
+      console.log(JSON.stringify({ ...result, differences: compareSections(spec.laneSections, result.laneSections) }, null, 2));
+    } else {
+      console.error('usage: corridor-sections.mjs build|check [corridor.json] | from-overpass --overpass file.json [--spec corridor.json]');
+      process.exitCode = 2;
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
+}
+

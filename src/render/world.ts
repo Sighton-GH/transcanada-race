@@ -17,8 +17,11 @@ import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSurface,visualIndices} from './mesh-geometry';
-import {buildRoadMarkings,tileMarkingSamples} from './road-markings';
-import {ROADSIDE_M} from '../world/carriageway';
+import {buildRoadMarkings,MARKING_LIFT_M,tileMarkingSamples} from './road-markings';
+const append=(to:{positions:number[];indices:number[];uvs:number[]},from:{positions:readonly number[];indices:readonly number[];uvs:readonly number[]})=>{
+ const base=to.positions.length/3;for(const n of from.positions)to.positions.push(n);for(const i of from.indices)to.indices.push(i+base);for(const n of from.uvs)to.uvs.push(n);
+};
+import {ROADSIDE_M,oppositeCarriageway} from '../world/carriageway';
 import {scannedSurface,groundUvMetres} from './surface-materials';
 import type {ScannedSurface} from './surface-materials';
 import {VegetationSelection} from './vegetation-selection';
@@ -71,8 +74,23 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const initialTerrainMeshes=surfaceMode==='legacy'?spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface):[];
  // Essential road markings have the same size and geometry on every quality preset.
  const tileMarkings=surfaceMode==='streamed'&&route.data.meshStationSpacingM===12;
- function paint(rows:typeof samples,reclaim?:Array<()=>void>){
+ function paint(rows:typeof samples,reclaim?:Array<()=>void>,road?:SurfaceSampler){
   const {center,edges}=buildRoadMarkings(rows);
+  // The other direction's carriageway (modelled, mirrored across the median barrier).
+  let run:typeof samples=[];
+  const runs:Array<typeof samples>=[];
+  for(const row of rows){if(route.hasOppositeCarriageway(row.chainage))run.push(row);else{if(run.length>1)runs.push(run);run=[];}}
+  if(run.length>1)runs.push(run);
+  for(const r of runs){
+   const m=buildRoadMarkings(r,row=>oppositeCarriageway(row.width).centreM/2);
+   append(center,m.center);append(edges,m.edges);
+  }
+  // Lay the paint on the pavement it belongs to: the route height can sit below the baked
+  // deck on bridges and crests, which buried the lines.
+  if(road)for(const strip of [center,edges])for(let i=0;i<strip.positions.length;i+=3){
+   const y=road.sampleHeight(strip.positions[i]!,strip.positions[i+2]!);
+   if(y!==undefined)strip.positions[i+1]=y+MARKING_LIFT_M;
+  }
   return [
    ...spatialSurface('road-marking-median-line',center.positions,center.indices,center.uvs,yellow,[],undefined,reclaim),
    ...spatialSurface('road-marking-white-lines',edges.positions,edges.indices,edges.uvs,white,[],undefined,reclaim)
@@ -97,7 +115,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const population=[];
   for(let i=0;i<count;i++){
    const station=start+random()*(end-start),p=route.sample(station),side=random()<.5?-1:1;
-   const offset=p.width/2+12+random()**1.6*(tile?105:470);
+   // Keep clear of the other direction's carriageway and its verge on the median side.
+   const clear=side<0&&route.hasOppositeCarriageway(station)?-oppositeCarriageway(p.width).vergeOuterM+8:p.width/2+12;
+   const offset=clear+random()**1.6*(tile?105:470);
    const x=p.x+Math.cos(p.heading)*offset*side,z=p.z-Math.sin(p.heading)*offset*side;
    const hit=sampler.sample(x-anchor.x,z-anchor.z);
    if(!hit)continue;
@@ -106,7 +126,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     // The flat Howe Sound water plane is confined to the coastal launch.
     if(Math.abs(hit.normal.y)<.72||(Math.abs(x)<12000&&Math.abs(z)<12000&&height<terrainGrid.waterLevelLocal+2))continue;
     const nearest=route.project(x,z,station,350);
-    if(nearest.distance<nearest.sample.width/2+10)continue;
+    const reach=nearest.lateral<0&&route.hasOppositeCarriageway(nearest.chainage)?-oppositeCarriageway(nearest.sample.width).vergeOuterM+6:nearest.sample.width/2+10;
+    if(nearest.distance<reach)continue;
+    // Bridges mostly cross water or valleys whose floor is not in the terrain: no trees beside the deck.
+    if(nearest.sample.structure==='bridge'&&nearest.distance<160)continue;
    }else if(hit.surfaceIndex===1||hit.triangleIndex>=tidx.length/3||height<terrainGrid.waterLevelLocal+2)continue;
    const y=height-(tile ? .3 : 0),size=.65+random()*.8,variation=coastalTreeVariation(x,z),width=size*variation.widthScale;
    const leaves=new Float32Array(16*coastal.cardsPerTree);
@@ -203,7 +226,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    }
    if(kind==='road'&&tileMarkings){
     if(!surface.interval||!anchor)throw new Error('Missing marking interval or anchor');
-    const lines=paint(tileMarkingSamples(samples,surface.interval,anchor),reclaim);
+    const lines=paint(tileMarkingSamples(samples,surface.interval,anchor),reclaim,new SurfaceSampler([surface]));
     for(const line of lines)line.position.set(anchor.x,anchor.y,anchor.z);
    }
    for(const mesh of installed){

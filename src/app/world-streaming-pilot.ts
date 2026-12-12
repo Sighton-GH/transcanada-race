@@ -16,7 +16,11 @@ type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamed
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
 /** Runtime earthworks for the estimated source corridor (see corridor-grading.ts). */
-export interface PilotGrading { waterLevelLocal?: number }
+export interface PilotGrading {
+  waterLevelLocal?: number;
+  /** Where to build the opposite carriageway; defaults to the route's own rule. */
+  opposite?: (chainage: number) => boolean;
+}
 interface PilotSurfaceLease {
   tileId: string;
   kind: PilotSurfaceKind;
@@ -124,8 +128,9 @@ function surfaceAccounting(positionsLength: number, indicesLength: number, uvLen
   return { sharedMeshBytes, collisionBytes, renderConversionBytes, renderResidentBytes, renderIntermediateBytes, objectOverheadBytes: ACCOUNTING_OBJECT_BYTES_PER_SURFACE, totalBytes };
 }
 function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): void {
+  // Baked tiles follow the published package; corridor corrections are applied afterwards.
   for (const [lon, lat, station, , , height] of tile.samples) {
-    const expected = route.sample(station);
+    const expected = route.source.sample(station);
     if (height === null || Math.abs(expected.height - height) > .02 ||
         geodesicDistance(expected, {lon, lat}) > .02) throw new Error('Hope tile departs from the loaded route');
   }
@@ -149,7 +154,7 @@ function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): 
 function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute, grading?: PilotGrading): PilotSurfaceLease[] {
   const { pilotSurfaces: payloads, pilotMeshOrigin: origin } = tile;
   if (!payloads || !origin) throw new Error('Streaming pilot tile does not contain framed surfaces');
-  const midpoint = route.sample((tile.startChainage + tile.endChainage) / 2);
+  const midpoint = route.source.sample((tile.startChainage + tile.endChainage) / 2);
   if (Math.abs(origin.lat - midpoint.lat) > 1e-9 || Math.abs(origin.lon - midpoint.lon) > 1e-9 || Math.abs(origin.height - midpoint.height) > .001) {
     throw new Error('Streaming pilot mesh origin does not match the source route midpoint');
   }
@@ -184,6 +189,7 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   road.mesh = { ...road.mesh, positions: shaped.road };
   shoulder.mesh = { ...shoulder.mesh, positions: shaped.shoulder };
   const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal,
+    opposite: grading.opposite ?? (chainage => route.hasOppositeCarriageway(chainage)),
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
     shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });
   for (const [lease, surface] of [[terrain, graded.terrain], [shoulder, graded.shoulder]] as const) {
@@ -191,6 +197,18 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
     lease.mesh = { ...lease.mesh, positions: surface.positions, indices: surface.indices };
     lease.uvs = surface.uvs;
     lease.accountedBytes = surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes;
+  }
+  if (graded.opposite.indices.length) {
+    const other = graded.opposite;
+    if (!other.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error('Opposite carriageway exceeds the installed coordinate bounds');
+    const base = road.mesh.positions.length / 3;
+    const positions = new Float32Array(road.mesh.positions.length + other.positions.length);
+    positions.set(road.mesh.positions); positions.set(other.positions, road.mesh.positions.length);
+    const indices = new Uint32Array(road.mesh.indices.length + other.indices.length);
+    indices.set(road.mesh.indices); indices.set(Array.from(other.indices, i => i + base), road.mesh.indices.length);
+    road.mesh = { ...road.mesh, positions, indices };
+    road.uvs = [...road.uvs, ...other.uvs];
+    road.accountedBytes = surfaceAccounting(positions.length, indices.length, road.uvs.length).totalBytes;
   }
   return leases;
 }

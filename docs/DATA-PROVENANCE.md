@@ -444,8 +444,29 @@ imagery was used only to look; nothing from it is stored or derived in this repo
   width already gives three. Imagery at Young Road, Chilliwack, shows two lanes, a concrete
   median barrier and full outside shoulders. Kept.
 
-Lane counts are applied at load time by `src/world/highway-lanes.ts` (with 180 m tapers);
+Lane counts are kept in `tools/corridor/hope-highway-1.json` with their evidence and
+applied at load time by `src/world/highway-lanes.ts` (with 180 m tapers) from the generated
+module; see [corridor tools](CORRIDOR-TOOLS.md).
 no source file or hash changes. The cross-section in `src/world/carriageway.ts` adds a 3.0 m
 paved outside shoulder, a 1.2 m paved median shoulder and 1.0 m of gravel rounding, which
 matches the Highway 1 freeway sections seen in imagery. Lane counts from OSM are used under
 the ODbL with attribution in the in-game credits (© OpenStreetMap contributors).
+
+### Modelled corridor shape (Hope drive)
+
+These corrections are computed at load time from the published package. No source file or
+hash changes, and the published package stays available as `route.source`.
+
+- **Rounded centreline (modelled).** NRN vertices are joined by straight chords, which made
+  a kink every few metres. Each kink becomes a circular arc moving the apex at most 1.5 m,
+  and chainage is kept at every station. One digitising jog at km 24.693 to 24.710, where
+  two vertices between bridge decks step 8 m sideways and back, is replaced by a smooth
+  blend. The scoring point and the route ends are not moved.
+- **Other-direction carriageway (modelled).** Highway 1 is divided from Horseshoe Bay to
+  Hope, but the package has one centreline. The other direction is drawn as a mirror of
+  this one across the concrete median barrier, with the same lane count, paint and paved
+  shoulders. Where the real carriageways split apart, or the median is grassed or wide,
+  this is not yet modelled. It is not drawn in tunnels or past the finish.
+- **Median barrier (modelled).** A concrete barrier runs the whole route. Imagery shows one
+  through Burnaby, Surrey, Langley and at Young Road in Chilliwack; other sections have not
+  been checked.

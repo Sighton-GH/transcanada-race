@@ -17,6 +17,8 @@ export interface RoadMarkings {
 }
 
 const MARKING_HALF_WIDTH_M = .075;
+/** Paint sits this far above the pavement surface. */
+export const MARKING_LIFT_M = .015;
 
 type MarkingOffset = (row: RoadMeshSample) => number;
 
@@ -28,7 +30,7 @@ function buildStripClass(samples: readonly RoadMeshSample[], offsets: readonly M
     for (const offset of offsets) {
       for (const side of [-1, 1] as const) {
         const lateral = offset(row) + side * MARKING_HALF_WIDTH_M;
-        positions.push(row.x + nx * lateral * (row.miterScale ?? 1), row.y + ROAD_SURFACE_RISE_M + .015, row.z + nz * lateral * (row.miterScale ?? 1));
+        positions.push(row.x + nx * lateral * (row.miterScale ?? 1), row.y + ROAD_SURFACE_RISE_M + MARKING_LIFT_M, row.z + nz * lateral * (row.miterScale ?? 1));
         uvs.push(side === -1 ? 0 : 1, row.chainage);
       }
     }
@@ -63,7 +65,7 @@ function buildDashes(samples: readonly RoadMeshSample[], offsets: readonly Marki
   const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
   const vertex = (row: RoadMeshSample, lateral: number) => {
     const nx = Math.cos(row.heading), nz = -Math.sin(row.heading), scale = row.miterScale ?? 1;
-    positions.push(row.x + nx * lateral * scale, row.y + ROAD_SURFACE_RISE_M + .015, row.z + nz * lateral * scale);
+    positions.push(row.x + nx * lateral * scale, row.y + ROAD_SURFACE_RISE_M + MARKING_LIFT_M, row.z + nz * lateral * scale);
   };
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1]!, b = samples[i]!, span = b.chainage - a.chainage;
@@ -85,18 +87,24 @@ function buildDashes(samples: readonly RoadMeshSample[], offsets: readonly Marki
   return { positions, indices, uvs };
 }
 
-export function buildRoadMarkings(samples: readonly RoadMeshSample[]): RoadMarkings {
+/**
+ * `mirror`, when given, paints the other direction's carriageway: every line is reflected
+ * across the lateral offset it returns (the median barrier), so the yellow line lands on
+ * that carriageway's median side and its lanes keep the same widths.
+ */
+export function buildRoadMarkings(samples: readonly RoadMeshSample[], mirror?: (row: RoadMeshSample) => number): RoadMarkings {
+  const at = (offset: MarkingOffset): MarkingOffset => mirror ? row => 2 * mirror(row) - offset(row) : offset;
   const widest = samples.reduce((n, row) => Math.max(n, carriagewayLayout(row.width).dividersM.length), 0);
-  const dividers: MarkingOffset[] = Array.from({ length: widest }, (_, i) => row => {
+  const dividers: MarkingOffset[] = Array.from({ length: widest }, (_, i) => at(row => {
     const layout = carriagewayLayout(row.width);
     // A lane that ends merges its divider into the outside edge line.
     return layout.dividersM[i] ?? layout.rightEdgeM - MARKING_HALF_WIDTH_M * 2;
-  });
-  const solid = buildStripClass(samples, [row => carriagewayLayout(row.width).rightEdgeM]);
+  }));
+  const solid = buildStripClass(samples, [at(row => carriagewayLayout(row.width).rightEdgeM)]);
   const dashes = buildDashes(samples, dividers);
   const base = solid.positions.length / 3;
   return {
-    center: buildStripClass(samples, [row => carriagewayLayout(row.width).leftEdgeM]),
+    center: buildStripClass(samples, [at(row => carriagewayLayout(row.width).leftEdgeM)]),
     edges: { positions: [...solid.positions, ...dashes.positions], uvs: [...solid.uvs, ...dashes.uvs],
       indices: [...solid.indices, ...dashes.indices.map(index => index + base)] },
   };

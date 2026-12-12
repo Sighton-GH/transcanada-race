@@ -16,6 +16,9 @@
     "test:browser": "playwright test",
     "audit:budget": "node scripts/check-deploy-budget.mjs",
     "audit:requirements": "node scripts/check-requirements.mjs",
+    "corridor:build": "node scripts/corridor-sections.mjs build",
+    "corridor:check": "node scripts/corridor-sections.mjs check",
+    "corridor:from-overpass": "node scripts/corridor-sections.mjs from-overpass",
     "release:check": "node scripts/check-requirements.mjs --release",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run audit:budget && npm run audit:requirements"
   },
