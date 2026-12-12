@@ -38,7 +38,8 @@ test('production bootstrap, ten cars, quality controls and source attribution',a
    return {renderer:gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) as string,vendor:gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) as string,version:gl.getParameter(gl.VERSION) as string};
   });
   const browserVersion=page.context().browser()?.browserType().name()==='chromium'?page.context().browser()!.version():'unknown';
-  await info.attach('gpu-renderer-evidence',{body:JSON.stringify({...gpuEvidence,browserVersion,viewport:page.viewportSize(),sandboxNote:'chromiumSandbox enabled; headed run via TCR_CHROMIUM_GPU=1'},null,2),contentType:'application/json'});
+  const gpuMode=process.env.TCR_CHROMIUM_HEADLESS==='1'?'headless':'headed';
+  await info.attach('gpu-renderer-evidence',{body:JSON.stringify({...gpuEvidence,browserVersion,viewport:page.viewportSize(),sandboxNote:`chromiumSandbox enabled, ${gpuMode} run via TCR_CHROMIUM_GPU=1`},null,2),contentType:'application/json'});
   expect(gpuEvidence).not.toHaveProperty('error');
   expect((gpuEvidence as {renderer:string}).renderer).not.toMatch(/swiftshader|llvmpipe|softpipe|software/i);
  }

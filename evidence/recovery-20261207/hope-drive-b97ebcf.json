@@ -1,0 +1,278 @@
+{
+  "kind": "development verification only",
+  "releaseAccepted": false,
+  "code": "b97ebcf2df9d71e00ef79ca2faa6dfbd133ef125",
+  "tree": "0b32957fade598fb6c90f2cb3bb3ff5135654685",
+  "lockSha256": "981e11600f798f38de2b6bd411d402f608da2ff3a56d95445b42c12822464211",
+  "buildHash": "dcff0e099c04a8d32cd074c0063625ff01fd89b5a09c74f7b025400ffeedc645",
+  "buildManifestSha256": "06dc865e5138bcdd9f38e3fb81a2619740f5670c70474f63a838b1308fd0ae5e",
+  "worldSha256": "57dc719195cbc8b8299c6012da892837255ebc985dcee2e04add221028fcc4b0",
+  "streamSha256": "6eb68ae80c6c8f77d385cca5375797c9e95d8d319b152b7818df0ff35081afb2",
+  "launch": "npm run preview:hope",
+  "headlessCommand": "TCR_HOPE_THROUGH_DRIVE=assets/geodata/hope-drive/world npx vitest run tests/hope-through-drive.test.ts --silent=false",
+  "driveStartedUtc": "Sat Dec 12 04:26:58 UTC 2026",
+  "drive": {
+    "dataset": "nrn-bc-hope-offline-v1",
+    "hash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+    "station": 171336.63476648787,
+    "saved": [
+      25000,
+      50000,
+      75000,
+      100000,
+      125000,
+      150000
+    ],
+    "crossingS": 7950.6333332597105,
+    "reserveM": 28.098946315818466,
+    "elapsedS": 7963.766666592853,
+    "ticks": 955652,
+    "rebases": 80,
+    "peakDistance": 2.1159997391893217,
+    "peakTiles": 2,
+    "minSeamWheels": 4,
+    "seamTicks": [
+      88,
+      88,
+      88,
+      87,
+      87,
+      88,
+      87,
+      88,
+      94,
+      103,
+      161,
+      87,
+      88,
+      87,
+      87,
+      87,
+      88,
+      87,
+      87,
+      88,
+      87,
+      87,
+      87,
+      88,
+      87,
+      87,
+      87,
+      88,
+      87,
+      88,
+      87,
+      88,
+      87,
+      87,
+      87,
+      87,
+      88,
+      87,
+      87,
+      87,
+      88,
+      88,
+      88,
+      88,
+      87,
+      87,
+      87,
+      88,
+      88,
+      88,
+      88,
+      88,
+      88,
+      87,
+      87,
+      88,
+      88,
+      88,
+      88,
+      87,
+      88,
+      88,
+      88,
+      88,
+      88,
+      88,
+      89,
+      87,
+      95,
+      87,
+      87,
+      88,
+      88,
+      88,
+      87,
+      88,
+      87
+    ],
+    "impacts": 0,
+    "fuelL": 83.97300401527971,
+    "speedMps": 8.526990575823996e-06,
+    "arrived": true
+  },
+  "driveLogSha256": "ee5fa60ac42f39f85dfef3c82ba84176915a52ca0212d3c27748f19e9da50955",
+  "checkpoints": [
+    {
+      "checkpoint": {
+        "id": "km-25",
+        "progressM": 25000,
+        "kind": "interval",
+        "elapsedS": 1227.591666668492
+      },
+      "station": 25000.126420034616,
+      "ticks": 147311,
+      "wheels": 4,
+      "encodedBytes": 5166
+    },
+    {
+      "checkpoint": {
+        "id": "km-50",
+        "progressM": 50000,
+        "kind": "interval",
+        "elapsedS": 2370.8583333409065
+      },
+      "station": 50000.16586122863,
+      "ticks": 284503,
+      "wheels": 4,
+      "encodedBytes": 5178
+    },
+    {
+      "checkpoint": {
+        "id": "km-75",
+        "progressM": 75000,
+        "kind": "interval",
+        "elapsedS": 3510.5416666576552
+      },
+      "station": 75000.1230700017,
+      "ticks": 421265,
+      "wheels": 4,
+      "encodedBytes": 5182
+    },
+    {
+      "checkpoint": {
+        "id": "km-100",
+        "progressM": 100000,
+        "kind": "interval",
+        "elapsedS": 4650.574999974399
+      },
+      "station": 100000.16280885132,
+      "ticks": 558069,
+      "wheels": 4,
+      "encodedBytes": 5169
+    },
+    {
+      "checkpoint": {
+        "id": "km-125",
+        "progressM": 125000,
+        "kind": "interval",
+        "elapsedS": 5792.41666662445
+      },
+      "station": 125000.05633772443,
+      "ticks": 695090,
+      "wheels": 4,
+      "encodedBytes": 5173
+    },
+    {
+      "checkpoint": {
+        "id": "km-150",
+        "progressM": 150000,
+        "kind": "interval",
+        "elapsedS": 6955.16666660753
+      },
+      "station": 150000.0958660272,
+      "ticks": 834620,
+      "wheels": 4,
+      "encodedBytes": 5155
+    }
+  ],
+  "browserCommand": "TCR_BROWSER_DIST=<preview-build> TCR_PREVIEW_PORT=4477 TCR_CYPRESS_FIXTURE=hope-drive npx playwright test tests/browser/calgary-checkpoint.spec.ts tests/browser/hope-finish.spec.ts tests/browser/race-grid.spec.ts --project=chromium",
+  "headlessChromiumGpu": {
+    "D03/G09 production race grid persists through driving, pause, save and reload": {
+      "status": "passed",
+      "wallMs": 20847,
+      "progressDeltaM": 24.76337789989706,
+      "stalls": 0,
+      "impactCount": 0,
+      "lastStall": null,
+      "errors": 0
+    }
+  },
+  "hardwareReportSha256": "0b93b0c2b226d536ad58e8613eb92121e4aa5350050f35c66938ca624cae040f",
+  "hardware": "GTX 745 Chromium channel with headless true and ANGLE GL, 1440 x 900",
+  "chromium": {
+    "G03/G06/G12/G24 Hope checkpoint autosaves the km 150 crossing and restores it": {
+      "status": "passed",
+      "wallMs": 37466,
+      "chromium": "143.0.7499.4",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+      "stalls": 0,
+      "impactCount": 0,
+      "lastStall": null,
+      "errors": 0,
+      "progressM": 150019.7535030183,
+      "elapsedS": 15.858333333333073,
+      "groundedWheels": 4,
+      "speedMps": -0.0009663902215119348,
+      "restore": {
+        "checkpointCanonicalM": 150000,
+        "auto": 150000.025615934,
+        "manual": 150019.76171182806,
+        "autosaveWheels": 4,
+        "reloadDriftM": 0.001018702744963296,
+        "recoveryDriftM": 0,
+        "retryCount": 1
+      }
+    },
+    "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout": {
+      "status": "passed",
+      "wallMs": 41539,
+      "chromium": "143.0.7499.4",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+      "viewport": {
+        "width": 800,
+        "height": 500
+      },
+      "stalls": 0,
+      "impactCount": 0,
+      "lastStall": null,
+      "errors": 0,
+      "campaignStatus": "finished",
+      "finishRank": 1,
+      "finishTimeS": 8.65000000000015,
+      "progressM": 171336.634424319,
+      "elapsedS": 24.783333333332568,
+      "groundedWheels": 4,
+      "speedMps": 6.388818724428782e-06
+    },
+    "D03/G09 production race grid persists through driving, pause, save and reload": {
+      "status": "failed",
+      "wallMs": 15527,
+      "stalls": 1,
+      "impactCount": 0,
+      "lastStall": {
+        "elapsedMs": 283.39999999999964,
+        "previousMs": 11067.7,
+        "nowMs": 11351.1,
+        "source": "raf-interval"
+      },
+      "errors": 0
+    }
+  },
+  "browserReportSha256": "3aa163ad57cbea1de3d78d121860245494f5e52fd89dd118151729df957d20be",
+  "captures": {
+    "hope-checkpoint-road.jpg": "2bd895c46617f600358298b9e347ac28b10667ea5826c889e2d16903445ed4d6",
+    "hope-finish-stop.jpg": "45d84c75d18a518d27687ed0b25c48b3f5a715f957352367bf47ed5f7a51d49f"
+  },
+  "caveats": [
+    "Rapier Free Drive uses a test driver without live AI, a rendering window or wall-clock pacing.",
+    "Chromium seeds approaches to km 150 and Douglas Street independently. The seeded time and rank do not represent a full race.",
+    "The clean Chromium grid hit the 250 ms presentation guard. The initial GPU runs timed out during startup.",
+    "The km 150 screenshot shows sparse terrain, an outdated launch objective and gauges over the car. The small finish window shows the result within a pause modal.",
+    "The driving preview estimates grades and decks. Covered roads use open cuts. Structure, visual and browser endurance acceptance remain open."
+  ]
+}

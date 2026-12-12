@@ -115,6 +115,7 @@ test('G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved r
   expect(final.destroyed).toBe(false);
   if (through) {
     expect(final.campaignStatus).toBe('finished');
+    await expect(page.getByRole('heading', {name: 'Welcome to Hope.'})).toBeVisible();
     expect(final.finishTimeS).toBeGreaterThan(0);
     expect(final.finishTimeS).toBeLessThan(telemetry.elapsedS - .99);
     expect(final.finishRank).toBe(1);

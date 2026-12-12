@@ -71,3 +71,30 @@
 
 /* Keep save warnings in the scrollable pause panel, above the pause reason. */
 .dialog-body > .toast{position:static;transform:none;width:100%;max-width:none;margin-bottom:12px;box-shadow:none;overflow-wrap:anywhere}
+
+/* Keep the road and the player's car clear in compact Hope preview windows. */
+@media (max-height: 650px) and (min-width: 700px) {
+  .hope-drive.in-drive .desktop-notice { display: none }
+  .hope-drive .objective { top: 18px; max-width: 340px; padding: 6px 13px }
+  .hope-drive .hud-bottom { bottom: 48px; left: 18px; right: 18px; grid-template-columns: 170px 232px }
+  .hope-drive .telemetry { padding: 10px 12px; background: #09232cd9; border-radius: 4px }
+  .hope-drive .speed { font-size: 2.5rem }
+  .hope-drive .speed-row { margin: 3px 0 }
+  .hope-drive .speed-controls { margin-top: 9px; gap: 10px }
+  .hope-drive .resources { gap: 8px }
+  .hope-drive .resources label { gap: 4px; letter-spacing: 0 }
+  .hope-drive .rpm-track { margin: 5px 0 9px; width: 100% }
+  .hope-drive .systems { display: flex; position: absolute; bottom: 145px; right: 0; gap: 4px }
+  .hope-drive .systems > div { padding: 3px 7px; background: #09232cbd }
+  .hope-drive .map-card svg { height: 62px }
+  .hope-drive .driving-shortcuts { bottom: 16px }
+  .hope-drive .hud .story { top: 90px; bottom: auto; width: 45%; padding: 10px 14px }
+}
+
+@media (min-height: 651px) and (min-width: 950px) {
+  .hope-drive .hud-bottom { grid-template-columns: 220px min(29vw,320px) }
+  .hope-drive .telemetry { padding: 14px 20px; background: #09232cbd; border: 1px solid #ffffff1c; border-radius: 4px }
+  .hope-drive .speed { font-size: 3.25rem }
+  .hope-drive .systems { position: absolute; right: 0; bottom: 198px; gap: 6px }
+  .hope-drive .story { left: 35px; bottom: 234px; transform: none; width: min(32vw,395px); gap: 12px }
+}

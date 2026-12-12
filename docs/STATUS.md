@@ -24,6 +24,40 @@ Free Drive or Race. The default build remains unchanged at 7.914 km.
   describe the estimated earthworks. Unfinished structures, scenery,
   traffic and browser endurance remain open. All release flags stay false.
 
+### Reproduction on clean code b97ebcf
+
+[Exact drive evidence](../evidence/recovery-20261207/hope-drive-b97ebcf.json)
+binds the build, sources, streamed tiles and results to
+[the code commit](https://github.com/Sighton-GH/transcanada-race/commit/b97ebcf2df9d71e00ef79ca2faa6dfbd133ef125).
+The clean Free Drive repeated all 955,652 physics ticks. The 2 h 12 min
+simulated journey used automated inputs with no live field. Browser
+testing covered separate sections, each with a seeded starting save.
+
+- G12/G24 · Chromium SwiftShader saved at km 150.000, manually saved
+  19.76 m farther on, reloaded within 1.02 mm and recovered the original
+  checkpoint with no measured drift. The retry count increased by one.
+- G09/G16 · A separate campaign launch 44 m before Douglas scored
+  at the crossing, stopped after 61.90 m and retained the result on
+  reload. The seeded clock and position are test data. The 16-car
+  start, pause, save and reload passed in headless Chromium on GTX 745.
+  The SwiftShader grid paused after 283.4 ms between frames.
+- G04/G16 · Inspection found the starting objective at km 150 and
+  gauges over the car. The follow-up UI uses remaining distance,
+  moves the gauges and labels a completed stop in Hope.
+
+### Hope dashboard follow-up
+
+The local preview asset hash was
+`5245ff7747d8d14ee20e4283899ddc19c062e569a78728e9765e60695a98f69b`
+on the worktree based on b97ebcf. Verification passed with 722 tests
+and 54 skipped. The geography suite passed 218 tests. Headless Chromium
+143 on GTX 745 passed the 16-car start and km 150 recovery. The road
+view showed 21.3 km remaining with the gauges to the right of the car.
+One finish attempt paused at 266 ms during concurrent verification.
+The isolated rerun crossed Douglas, displayed “Welcome to Hope.” and
+restored the score after reload. Its 8.70 s time covers a seeded
+start 44 m before the line. Browser endurance remains unverified.
+
 ## 11 December 2026 · Earlier Hope development preview
 
 [Clean code 9856240](https://github.com/Sighton-GH/transcanada-race/commit/9856240bddd02b53c8d5e01f624c3c7fd239ced4)

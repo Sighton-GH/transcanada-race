@@ -8,8 +8,10 @@ Avenue in one continuous Free Drive. Reproduce via
 `TCR_HOPE_THROUGH_DRIVE=assets/geodata/hope-drive/world npx vitest run tests/hope-through-drive.test.ts --silent=false`.
 For the browser run `npm run preview:hope -- --build-only`, set
 `TCR_BROWSER_DIST` to the printed directory and use a separate preview
-port with `TCR_CYPRESS_FIXTURE=hope-drive` for the Hope finish and
-race-grid specs. Verify the live field, autosaves, recovery and frame
+port with `TCR_CYPRESS_FIXTURE=hope-drive` for the calgary-checkpoint,
+hope-finish and race-grid specs. Use `TCR_CHROMIUM_GPU=1` and
+`TCR_CHROMIUM_HEADLESS=1` for the local Chromium hardware path.
+Verify the live field, autosaves, recovery and frame
 timing on the entire trip. The continuous reconstruction uses an
 estimated profile. Keep the measured work below independent until its
 approaches, bridges and tunnel portals can be joined at the original scale.

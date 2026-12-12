@@ -30,6 +30,19 @@ visual result. This development retest is not a release-candidate closure.
   timed out. The continuous Rapier run excludes browser presentation,
   traffic and live rivals. Full race, weather and save recovery over
   the whole trip still require testing.
+- [b97ebcf results](../evidence/recovery-20261207/hope-drive-b97ebcf.json)
+  show successful headless GTX 745 grid persistence and a 283.4 ms
+  SwiftShader grid pause. A separate GPU profile reached renderer
+  creation in 2.29 s but hit the 100 s diagnostic timeout waiting for
+  readiness. The precise stall cause remains open. The launch capture
+  also shows sparse scenery, apparent floating foliage on the hillside
+  and very few landmarks. The km 150 landscape is bare.
+- [GitHub Actions on b97ebcf](https://github.com/Sighton-GH/transcanada-race/actions/runs/48930742386)
+  passed verification but failed two default-build browser scenarios.
+  Free Drive paused at 0.783 s and the race start hid the position
+  indicator. The local Hope dashboard retest also had a 266 ms
+  presentation delay on the GTX 745 before an isolated finish passed.
+  Preserve the 250 ms pause guard while investigating frame timing.
 
 ## Earlier Hope preview at 9856240
 

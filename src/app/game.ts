@@ -348,8 +348,9 @@ export class TransCanadaGame {
   if(!this.ready)return;this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);
   void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));
   this.hopeFinish?.resetDwell();
-  this.mode='paused';this.ui.setMode('paused');this.pauseReason=this.hopeFinish?.result(this.campaign)??reason??'Your journey is paused.';
-  this.ui.pause(this.pauseReason,{canResume:!['restart-required','coverage-end','finished'].includes(this.campaign.status)&&!this.rendererNeedsRecovery,canRestore:this.recoveryAvailable(),canSave:this.canSave()});
+  const arrival=this.hopeFinish?.result(this.campaign);
+  this.mode='paused';this.ui.setMode('paused');this.pauseReason=arrival??reason??'Your journey is paused.';
+  this.ui.pause(this.pauseReason,{...(arrival?{arrived:true}:{}),canResume:!['restart-required','coverage-end','finished'].includes(this.campaign.status)&&!this.rendererNeedsRecovery,canRestore:this.recoveryAvailable(),canSave:this.canSave()});
  }
  private async resume(audioReady?:Promise<boolean>,prepareRestored=false){
   if(['restart-required','coverage-end','finished'].includes(this.campaign.status)||this.rendererNeedsRecovery){this.ui.toast(this.rendererNeedsRecovery?'Return to the main menu to rebuild the graphics device.':'Restore an available recovery checkpoint before continuing.');return;}

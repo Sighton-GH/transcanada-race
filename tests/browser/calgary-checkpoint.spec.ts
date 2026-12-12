@@ -151,6 +151,11 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   expect(auto.recovery?.vehicle).toEqual(auto.vehicle);
   expect(auto.vehicle.distanceM).toBeGreaterThan(20);
   expect(Object.values(auto.vehicle.wheels).every(wheel => wheel.grounded)).toBe(true);
+  if (through) {
+    await expect(page.locator('#objective-copy')).toContainText('21.3 km to Hope');
+    const instruments = await page.locator('.telemetry').boundingBox();
+    expect(instruments!.x).toBeGreaterThan(500);
+  }
   await page.screenshot({path: info.outputPath(`${hope || hopeHandoff ? 'hope' : 'calgary'}-checkpoint-road.jpg`), type: 'jpeg', quality: 85});
   await page.getByRole('button', {name: /Pause/}).click();
   await page.getByRole('button', {name: 'Save drive', exact: true}).click();

@@ -73,6 +73,18 @@ it('labels the playable excerpt separately from the planned Hope trip',()=>{
  expect(document.querySelector('.development-note')?.textContent).toContain('The route to Hope is under construction');
  expect(document.querySelector('#coverage-label')?.textContent).toBe(`${(h.route.length/1000).toFixed(2)} km playable · 1:1 scale`);
 });
+it('G04/G16 changes the Hope objective after launch and at the finish',()=>{
+ const {game,route}=runtime();
+ const preview=Object.assign(route,{id:'nrn-bc-hope-offline-v1',endsAtHope:true,length:171364.7337128037});
+ game.ui.ready(preview,manifestFor(preview),'DOM unit fixture');
+ for(const [station,expected] of [[0,'Leave Horseshoe Bay'],[150020,'21.3 km to Hope'],[171250,'Cross Douglas Street']] as const){
+  game.campaign.progressM=station;
+  game.ui.hudUpdate(game.vehicle,game.campaign,false,1000+station);
+  expect(document.querySelector('#objective-copy')!.textContent).toContain(expected);
+ }
+ game.ui.pause('Result',{arrived:true,canResume:false,canRestore:true,canSave:false});
+ expect(document.querySelector('#dialog-title')!.textContent).toBe('Welcome to Hope.');
+});
 it.each([{complete:false,status:'coverage-end',mode:'paused'},{complete:true,status:'racing',mode:'driving'}])(
  'pauses at the excerpt safety buffer only with incomplete coverage ($complete)',({complete,status,mode})=>{
   const h=runtime();
