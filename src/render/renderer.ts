@@ -156,7 +156,7 @@ export class GameRenderer {
   assertPaused();if(this.profiling||this.warming)throw new Error('Renderer is already preparing another operation.');this.profiling=true;
   try{this.applyVisualUpdates();return await profileRendering({scene:this.scene,engine:this.engine,canvas:this.canvas,api:this.api,
    quality:{preset:this.settings.quality,scale:this.lastScale,targetFps:this.settings.targetFps,camera:this.mode},
-   layers:{water:[this.world.water],terrain:this.scene.meshes.filter(m=>m.name.startsWith('source-terrain-')),vegetation:this.world.trees,car:[this.player.root],road:this.scene.meshes.filter(m=>/^(source-backed-road|road-shoulders|road-marking)-/.test(m.name)),sky:[this.sky]},
+   layers:{water:[this.world.water],terrain:this.scene.meshes.filter(m=>/^(source|streamed)-terrain-/.test(m.name)),vegetation:this.world.trees,car:[this.player.root],road:this.scene.meshes.filter(m=>/^(source-backed-road|road-shoulders|road-marking|streamed-road|streamed-shoulder)-/.test(m.name)),sky:[this.sky]},
    assertPaused:()=>{assertPaused();if(!this.profiling)throw new Error('Rendering profile lost its exclusive lock.');},warmup:()=>this.warmup(),draw:()=>this.drawFrame()});
   }finally{this.profiling=false;if(this.resizePending){this.resizePending=false;this.engine.resize();}}
  }

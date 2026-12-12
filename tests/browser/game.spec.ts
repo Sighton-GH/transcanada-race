@@ -17,6 +17,11 @@ test('paused rendering completion diagnostic restores the actual scene and autho
  await ready(page,'Minimum');const before=await page.evaluate(()=>window.__tcr.snapshot());
  const profile=await page.evaluate(()=>window.__tcr.profileRendering());
  await info.attach('render-completion-profile',{body:JSON.stringify(profile,null,2),contentType:'application/json'});
+ if(process.env.TCR_CYPRESS_FIXTURE==='hope-drive'){
+  const layerNames=(layer:string)=>profile.variants.find(v=>v.disabledLayer===layer)?.nodes.map(n=>n.name);
+  expect(layerNames('terrain')).toContainEqual(expect.stringMatching(/^streamed-terrain-/));
+  expect(layerNames('road')).toEqual(expect.arrayContaining([expect.stringMatching(/^streamed-road-/),expect.stringMatching(/^streamed-shoulder-/)]));
+ }
  expect(profile.restored).toBe(true);expect(profile.variants).toHaveLength(7);
  expect(profile.schemaVersion).toBe(2);expect(profile.variants.every(v=>v.frames.length===3&&v.frames.every(f=>Number.isFinite(f.completedMs)&&f.completedMs>=f.submitMs+f.finishCallMs&&f.fencePolls>=1&&['already-signaled','condition-satisfied'].includes(f.fenceSignal)))).toBe(true);
  expect(await page.evaluate(()=>window.__tcr.snapshot())).toEqual(before);
