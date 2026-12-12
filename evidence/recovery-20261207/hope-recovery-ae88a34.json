@@ -1,0 +1,300 @@
+{
+  "acceptance": [
+    "G01",
+    "G16",
+    "G19"
+  ],
+  "productionReady": false,
+  "hopePreview": {
+    "sourceSha": "ae88a344e0ba4befc7f7efda152df0f8af27a17f",
+    "dirty": false,
+    "buildHash": "6317136fca072e25851d411079144d6cdca4c51cea32a90754e729058ffc55fe",
+    "files": 280,
+    "bytes": 55184206
+  },
+  "verification": {
+    "install": "Node 24, npm ci --offline --no-audit --no-fund in a clean checkout",
+    "verify": "npm run verify passed, 723 tests passed and 55 skipped",
+    "ci": "https://github.com/Sighton-GH/transcanada-race/actions/runs/48932449504"
+  },
+  "openingRace": {
+    "method": "Headless Chromium on Linux, 1440 by 900 viewport. Start a campaign, follow the right lane with a 30 km/h limiter and brake after 145 m. Frame times in milliseconds, simulation time in seconds and progress in metres.",
+    "limitations": "Short opening samples only. Two clean-checkout finish attempts paused before the limiter check. See docs/KNOWN-ISSUES.md.",
+    "results": {
+      "Auto": {
+        "start": {
+          "mode": "driving",
+          "stalls": 0,
+          "lastStall": null,
+          "frames": {
+            "samples": 0,
+            "median": null,
+            "p95": null,
+            "p99": null
+          },
+          "seconds": 0,
+          "rivals": 15,
+          "api": "WebGL 2",
+          "gpu": {
+            "vendor": "Google Inc. (NVIDIA Corporation)",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)",
+            "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+          },
+          "w": 1296,
+          "h": 810,
+          "scale": 0.9,
+          "progress": 0,
+          "impactCount": 0
+        },
+        "end": {
+          "mode": "driving",
+          "stalls": 0,
+          "lastStall": null,
+          "frames": {
+            "samples": 534,
+            "median": 33.30000000000109,
+            "p95": 50,
+            "p99": 66.79999999999927
+          },
+          "seconds": 19.149999999999554,
+          "rivals": 15,
+          "api": "WebGL 2",
+          "gpu": {
+            "vendor": "Google Inc. (NVIDIA Corporation)",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)",
+            "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+          },
+          "w": 1008,
+          "h": 630,
+          "scale": 0.7000000000000001,
+          "progress": 148.41827334067236,
+          "impactCount": 0
+        }
+      },
+      "Minimum": {
+        "start": {
+          "mode": "driving",
+          "stalls": 0,
+          "lastStall": null,
+          "frames": {
+            "samples": 2,
+            "median": 99.89999999999964,
+            "p95": 99.89999999999964,
+            "p99": 99.89999999999964
+          },
+          "seconds": 0.18333333333333332,
+          "rivals": 15,
+          "api": "WebGL 2",
+          "gpu": {
+            "vendor": "Google Inc. (NVIDIA Corporation)",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)",
+            "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+          },
+          "w": 864,
+          "h": 540,
+          "scale": 0.6,
+          "progress": 0.018720686554384525,
+          "impactCount": 0
+        },
+        "end": {
+          "mode": "driving",
+          "stalls": 0,
+          "lastStall": null,
+          "frames": {
+            "samples": 555,
+            "median": 33.30000000000109,
+            "p95": 33.400000000001455,
+            "p99": 66.59999999999854
+          },
+          "seconds": 18.99166666666623,
+          "rivals": 15,
+          "api": "WebGL 2",
+          "gpu": {
+            "vendor": "Google Inc. (NVIDIA Corporation)",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)",
+            "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+          },
+          "w": 864,
+          "h": 540,
+          "scale": 0.6,
+          "progress": 148.17905690848113,
+          "impactCount": 0
+        }
+      }
+    }
+  },
+  "nationalRoadNetwork": [
+    {
+      "provider": "Statistics Canada",
+      "url": "https://geo.statcan.gc.ca/nrn_rrn/ab/nrn_rrn_ab_GPKG.zip",
+      "localArchive": "nrn-ab-17-source.zip",
+      "archive": {
+        "bytes": 254938403,
+        "sha256": "0dfd3afc922f12b870a231bddd359d3430a5b66e04e283131c614f0b38aacf9a"
+      },
+      "member": "NRN_AB_17_0_GPKG_en.gpkg",
+      "extracted": {
+        "bytes": 468410368,
+        "sha256": "6d5bac4735e21403d85ac62ceca5de939cd38ac8e81b0fa6aa07f84908fe2a81"
+      }
+    },
+    {
+      "provider": "Statistics Canada",
+      "url": "https://geo.statcan.gc.ca/nrn_rrn/bc/nrn_rrn_bc_GPKG.zip",
+      "localArchive": "nrn-bc-14-source.zip",
+      "archive": {
+        "bytes": 129429057,
+        "sha256": "9ae6fb8069a46c4a745571871bf068bdd9d978da745001fd0f8462bfb3b82842"
+      },
+      "member": "NRN_BC_14_0_GPKG_en.gpkg",
+      "extracted": {
+        "bytes": 229420032,
+        "sha256": "4ffe4d6b719bdc32abda697fab8ccb2773b2958b80436a46cee929a0e2aef730"
+      }
+    }
+  ],
+  "lidarBC": {
+    "catalogue": "https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal",
+    "licence": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+    "attribution": "Source: GeoBC, LidarBC Program. Contains information licensed under the Open Government Licence - British Columbia.",
+    "sources": [
+      {
+        "sourceId": "lidarbc-point-cloud:160295",
+        "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/pointcloud/bc_092g035_1_4_3_xyes_8_utm10_20250826_20250826.laz",
+        "tile": "092g035_1_4_3",
+        "year": 2025,
+        "bytes": 426877762,
+        "sha256": "e363ee912d912d819713bb7f9cf30a607b611bd61ea66dbddd303471673e8d67"
+      },
+      {
+        "sourceId": "lidarbc-point-cloud:158336",
+        "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/pointcloud/bc_092g035_1_4_2_xyes_8_utm10_20250826_20250826.laz",
+        "tile": "092g035_1_4_2",
+        "year": 2025,
+        "bytes": 659055502,
+        "sha256": "1bebe55d704134f1bbf48e1d03c1442cc6ec64c6d5fa575267ed86ec3ba36b69"
+      },
+      {
+        "sourceId": "lidarbc-point-cloud:159903",
+        "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/pointcloud/bc_092g035_2_3_1_xyes_8_utm10_20250826_20250826.laz",
+        "tile": "092g035_2_3_1",
+        "year": 2025,
+        "status": "Index entry only. File not verified."
+      },
+      {
+        "sourceId": "lidarbc-point-cloud:158369",
+        "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/pointcloud/bc_092g025_4_4_1_xyes_8_utm10_20250826_20250826.laz",
+        "tile": "092g025_4_4_1",
+        "year": 2025,
+        "bytes": 261033160,
+        "sha256": "e13b501deb6bf32c7555b20076c51304d7dbc24656d506829fd2b53155df5f6c"
+      }
+    ]
+  },
+  "bridgeDiagnostic": {
+    "reference": "hope-preview-9856240.json",
+    "sourceId": "lidarbc-point-cloud:158336",
+    "structure": "structure-15f48f890f4b70fdbe86",
+    "limitations": "Independent baseline absent. No surface approval. Coordinates and differences rounded to six decimal places.",
+    "columns": [
+      "stationM",
+      "retainedCount",
+      "medianM",
+      "interpolatedReferenceM",
+      "baselineM",
+      "spreadP90P10M"
+    ],
+    "rows": [
+      [15402.0, 232, 54.27, 53.953794, 54.293004, 0.07],
+      [15406.0, 229, 54.23, 53.953794, 54.185135, 0.062],
+      [15410.0, 225, 54.19, 53.953794, 54.077265, 0.07],
+      [15414.0, 240, 54.15, 53.953794, 53.969395, 0.07],
+      [15418.0, 206, 54.1, 53.953794, 53.843662, 0.065],
+      [15422.0, 217, 54.04, 53.953794, 53.715715, 0.08],
+      [15426.0, 229, 53.98, 53.953794, 53.587769, 0.07],
+      [15430.0, 226, 53.94, 53.953794, 53.459823, 0.08],
+      [15434.0, 241, 53.91, 53.953794, 53.388214, 0.08],
+      [15438.0, 228, 53.87, 53.953794, 53.317739, 0.08],
+      [15442.0, 229, 53.85, 53.953794, 53.247263, 0.07],
+      [15446.0, 96, 53.84, 53.954497, 53.176787, 0.07],
+      [15450.0, 165, 53.82, 53.959732, 53.106312, 0.07],
+      [15454.0, 154, 53.8, 53.922556, 53.035836, 0.06],
+      [15458.0, 153, 53.79, 53.900051, 52.96536, 0.06],
+      [15462.0, 154, 53.77, 53.884378, 52.894884, 0.06],
+      [15466.0, 113, 53.76, 54.017554, 52.824409, 0.078],
+      [15470.0, 85, 53.74, 54.396197, 52.753933, 0.076],
+      [15474.0, 111, 53.71, 53.830349, 52.683457, 0.07],
+      [15478.0, 142, 53.68, 54.042654, 52.612982, 0.07],
+      [15482.0, 74, 53.65, 54.774753, 52.542506, 0.08],
+      [15486.0, 96, 53.63, 54.735291, 52.47203, 0.07],
+      [15490.0, 82, 53.61, 53.832813, 52.401554, 0.059],
+      [15494.0, 131, 53.59, 53.732066, 52.331079, 0.08],
+      [15498.0, 155, 53.58, 53.7236, 52.260603, 0.06],
+      [15502.0, 145, 53.59, 53.842218, 52.190127, 0.056],
+      [15506.0, 137, 53.6, 53.864765, 52.119651, 0.05],
+      [15510.0, 141, 53.6, 53.721412, 52.049176, 0.05],
+      [15514.0, 124, 53.62, 53.74547, 51.9787, 0.06],
+      [15518.0, 130, 53.63, 53.766867, 51.908224, 0.051],
+      [15522.0, 144, 53.64, 53.783762, 51.837749, 0.05],
+      [15526.0, 134, 53.67, 53.804201, 51.767273, 0.067],
+      [15530.0, 138, 53.69, 53.834339, 51.696797, 0.06],
+      [15534.0, 144, 53.72, 53.868978, 51.626321, 0.05],
+      [15538.0, 149, 53.76, 53.899138, 51.555846, 0.06],
+      [15542.0, 141, 53.8, 53.933189, 51.48537, 0.06],
+      [15546.0, 155, 53.83, 53.97701, 51.414894, 0.06],
+      [15550.0, 94, 53.87, 54.107708, 51.344418, 0.06],
+      [15554.0, 212, 53.93, 54.148121, 51.273943, 0.09],
+      [15558.0, 202, 53.99, 54.148121, 51.203467, 0.08],
+      [15562.0, 211, 54.06, 54.148121, 51.132991, 0.09],
+      [15566.0, 214, 54.13, 54.148121, 51.062516, 0.09],
+      [15570.0, 207, 54.19, 54.148121, 51.079454, 0.1],
+      [15574.0, 215, 54.27, 54.148121, 51.110226, 0.1],
+      [15578.0, 210, 54.36, 54.148121, 51.140998, 0.11],
+      [15582.0, 213, 54.45, 54.148121, 51.17177, 0.09],
+      [15586.0, 209, 54.53, 54.148121, 51.224462, 0.11],
+      [15590.0, 206, 54.63, 54.148121, 51.277705, 0.11],
+      [15594.0, 211, 54.73, 54.148121, 51.330947, 0.1],
+      [15598.0, 208, 54.825, 54.148121, 51.387228, 0.09],
+      [15602.0, 211, 54.92, 54.148121, 51.475148, 0.1],
+      [15606.0, 204, 55.02, 54.148121, 51.563068, 0.097],
+      [15610.0, 209, 55.12, 54.148121, 51.650988, 0.11],
+      [15614.0, 200, 55.24, 54.148121, 51.746972, 0.11]
+    ],
+    "lateralColumns": [
+      "stationM",
+      "centerDifferenceM",
+      "nearestAdjacentPairWorstDifferenceM"
+    ],
+    "lateral": [
+      [15445.716862, 0.113086, 0.133674],
+      [15449.616055, 0.141564, 0.147647],
+      [15453.515247, 0.122959, 0.126247],
+      [15457.41444, 0.111181, 0.131426],
+      [15461.313632, 0.111938, 0.143304],
+      [15465.212824, 0.117767, 0.134926],
+      [15469.112017, 0.817966, 0.208397],
+      [15473.011209, 0.115155, 0.140255],
+      [15476.910402, 0.135638, 0.151552],
+      [15480.809594, 0.948029, 0.177924],
+      [15484.708787, 1.520117, 0.17356],
+      [15488.607979, 0.267429, 0.197549],
+      [15492.507171, 0.142454, 0.162172],
+      [15496.406364, 0.135426, 0.135426],
+      [15500.305556, 0.143897, 0.143897],
+      [15504.204749, 0.393161, 0.367441],
+      [15508.103941, 0.119552, 0.132156],
+      [15509.865958, 0.120448, 0.120448],
+      [15512.003134, 0.125791, 0.125835],
+      [15515.902326, 0.129921, 0.146705],
+      [15519.801518, 0.142831, 0.147496],
+      [15523.700711, 0.135979, 0.135979],
+      [15527.599903, 0.136964, 0.136964],
+      [15531.499096, 0.145197, 0.153393],
+      [15535.398288, 0.147596, 0.154469],
+      [15539.297481, 0.13492, 0.13492],
+      [15543.196673, 0.135414, 0.137963],
+      [15547.095866, 0.148804, 0.174271],
+      [15550.995058, 0.263195, 0.197196]
+    ]
+  }
+}

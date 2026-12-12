@@ -4,6 +4,11 @@
 
 ## 11 December 2026 · Continuous drive to Hope
 
+G01/G16/G19 · [Recovery instructions](RECOVERY.md) and
+[build, benchmark and source records](../evidence/recovery-20261207/hope-recovery-ae88a34.json)
+cover the clean rebuild of `ae88a34`. The Hope finish passed on the third
+browser check after two interruption pauses. Frame pacing remains open.
+
 Run `npm run preview:hope` and open [the 1:1 driving preview](http://127.0.0.1:4179/?stream-pilot).
 This separate build uses 78 tiles from Horseshoe Bay to Douglas Street
 on Water Avenue at km 171.275, followed by 90 m of pavement. Choose

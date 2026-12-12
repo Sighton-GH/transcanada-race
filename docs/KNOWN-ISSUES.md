@@ -20,6 +20,14 @@ visual result. This development retest is not a release-candidate closure.
 
 ## Continuous Hope reconstruction
 
+G01/G16 · On the clean rebuild of `ae88a34`, two Chromium runs of
+`hope-finish.spec.ts` showed the simulation interruption pause before the
+limiter assertion. A third run of the same build crossed Douglas Street
+with zero stalls, errors or impacts. The cause remains unconfirmed.
+The [opening race samples](../evidence/recovery-20261207/hope-recovery-ae88a34.json)
+cover only 148 m on a GTX 745. Repeat the finish and measure sustained
+frame times across the full trip on target hardware before acceptance.
+
 - TCR-001 and TCR-003 remain open. The optional 171.275 km drive has
   estimated decks and open cuts at covered roads. Ground cuts reach
   39.72 m. No bridge underside, portal, clearance, scenery or
