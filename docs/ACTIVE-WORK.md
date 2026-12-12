@@ -16,6 +16,12 @@ timing on the entire trip. The continuous reconstruction uses an
 estimated profile. Keep the measured work below independent until its
 approaches, bridges and tunnel portals can be joined at the original scale.
 
+For G29 run
+`TCR_HOPE_TREE_CHECK=assets/geodata/hope-drive/world npx vitest run tests/world-streamed-render.test.ts --silent=false`.
+This checks Minimum quality tree transforms at all 78 tile midpoints
+using the Babylon null engine and a collision stub. Inspect the actual
+driving view during streaming transitions separately.
+
 ## Detailed opening · resume east of km 15.403
 
 Start at [the second bridge evidence](../evidence/recovery-20261207/hope-next-bridge.json)

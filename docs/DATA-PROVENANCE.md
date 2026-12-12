@@ -396,8 +396,15 @@ to seven grade tiles, the signed opening approach and the native
 CanElevation MRDEM terrain manifest. The packaged drive retains the
 Statistics Canada NRN polyline and real metre chainage. Earthworks,
 shoulder widths and estimated grades are reconstructions. No added
-station is a new observation. The opening terrain is reused for startup
-and scenery. The streaming tiles supply the actual colliders.
+station is a new observation. The opening terrain is reused for startup,
+the opening sign and service props. The streaming tiles supply the
+actual colliders and ground heights for the preview trees.
+
+The conifers use the project's original procedural coastal foliage.
+Tree sites and species are illustrative. A fixed seed per tile places
+them beside the road, excludes steep faces and checks local road
+clearance. Each trunk extends 30 cm into its terrain triangle. No
+tree inventory, forest boundary or land use is inferred from the DTM.
 
 The compiler inserts midpoints on legs over 12 m and samples a symmetric
 Gaussian along the estimated profile with 18 m standard deviation and

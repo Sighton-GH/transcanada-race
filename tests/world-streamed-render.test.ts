@@ -77,10 +77,10 @@ function syntheticTerrain():TerrainGrid{
  for(let row=0;row<rows;row++)for(let column=0;column<columns;column++)positions.push(-100+column*20,0,-600+row*20);
  return new TerrainGrid({schemaVersion:1,id:'streamed-render-test-terrain',sourceId:'streamed-render-test-fixture',origin:{lat:49.373323,lon:-123.2720333,height:20},columns,rows,positions,waterLevelLocal:-4,heightDatum:'synthetic',nativeResolutionMetres:20,renderGridSpacingMetres:[20,20]});
 }
-function worldFixture(profile=QUALITY.High,surfaceMode:'legacy'|'streamed'='legacy',route=syntheticRoute()):{scene:Scene;world:WorldVisual}{
+function worldFixture(profile=QUALITY.High,surfaceMode:'legacy'|'streamed'='legacy',route=syntheticRoute(),terrain=syntheticTerrain()):{scene:Scene;world:WorldVisual}{
  const engine=new NullEngine();engines.push(engine);const scene=new Scene(engine),restoreDocument=installCanvasStubs(engine);
  let world!:WorldVisual;
- try{world=buildWorld(scene,route,syntheticTerrain(),profile,surfaceMode);}finally{restoreDocument();}
+ try{world=buildWorld(scene,route,terrain,profile,surfaceMode);}finally{restoreDocument();}
  return {scene,world};
 }
 function tileSurface(offsetX:number):{surface:SurfaceMesh;uvs:number[]}{
@@ -271,3 +271,91 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   expect(disposeWorld).toHaveBeenCalledOnce();
  });
 });
+
+it('G29 anchors Hope trees to resident terrain and retires them with their tile',()=>{
+ const route=Object.assign(syntheticRoute(),{id:'nrn-bc-hope-offline-v1',endsAtHope:true});
+ const {world}=worldFixture(QUALITY.Minimum,'streamed',route);
+ const trunk=world.trees.find(tree=>tree.name==='forest-trunks')!;
+ const install=(from:number,to:number,y:number)=>{
+  const positions=new Float32Array([0,3,-150,to-from,3,-150,0,3,150,to-from,3,150]);
+  return world.installStreamedSurface('test-'+from,'terrain',{positions,indices:new Uint32Array([0,2,1,1,2,3]),interval:[from,to]},[0,0,1,0,0,1,1,1],{x:from,y,z:0});
+ };
+ const roots=()=>trunk.thinInstanceGetWorldMatrices().map(matrix=>{
+  const m=matrix.asArray();
+  return {x:m[12]!,y:m[13]!-10*m[5]!,z:m[14]!};
+ });
+ expect(trunk.isEnabled()).toBe(false);
+ const releaseWest=install(0,100,20),west=roots();
+ expect(west.length).toBeGreaterThan(20);
+ expect(world.treeCount).toBe(west.length);
+ expect(west.every(p=>p.x>=0&&p.x<100&&Math.abs(p.z)>14&&Math.abs(p.y-22.7)<.001)).toBe(true);
+ const releaseEast=install(100,200,45);
+ expect(roots().length).toBeGreaterThan(west.length);
+ releaseWest();
+ const east=roots();
+ expect(east.length).toBeGreaterThan(20);
+ expect(east.every(p=>p.x>=100&&Math.abs(p.y-47.7)<.001)).toBe(true);
+ releaseEast();
+ expect(world.treeCount).toBe(0);
+ expect(trunk.isEnabled()).toBe(false);
+ const release=install(0,100,20);
+ expect(roots()).toEqual(west);
+ release();world.dispose();
+});
+
+// Render-only inspection. No GPU frame timing or collision claims here.
+const hopeWorld=process.env.TCR_HOPE_TREE_CHECK;
+it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',async()=>{
+ const {readFileSync}=await import('node:fs'),{join}=await import('node:path');
+ const {loadWorld}=await import('../src/world/load-world');
+ const {WorldStreamingPilot}=await import('../src/app/world-streaming-pilot');
+ const {SurfaceSampler}=await import('../src/world/surface-sampler');
+ const fetcher:typeof fetch=async input=>{
+  const path=String(input);
+  if(!/^\/world\/[a-zA-Z0-9_./-]+$/.test(path)||path.includes('..'))throw new Error('Unexpected Hope URL');
+  return new Response(Uint8Array.from(readFileSync(join(hopeWorld!,path.slice(7)))));
+ };
+ const {manifest,route,terrain:bootstrap}=await loadWorld(fetcher,'hope-preview');
+ const tiles=JSON.parse(readFileSync(join(hopeWorld!,'stream-pilot/manifest.json'),'utf8')).tiles;
+ expect(tiles).toHaveLength(78);
+ const {world}=worldFixture(QUALITY.Minimum,'streamed',route,bootstrap);
+ const trunk=world.trees.find(tree=>tree.name==='forest-trunks')!;
+ const terrain=new Map<string,{sampler:InstanceType<typeof SurfaceSampler>;x:number;y:number;z:number}>();
+ const noCollision={addSurface:()=>({}),removeSurface:()=>{}} as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
+ vi.stubGlobal('fetch',fetcher);
+ let pilot:Awaited<ReturnType<typeof WorldStreamingPilot.install>>|undefined;
+ let checked=0,worst=0;
+ try{
+  pilot=await WorldStreamingPilot.install(route,manifest.route.sha256,manifest.terrain!.sha256,noCollision,{
+   useStreamedSurfaces:world.useStreamedSurfaces,
+   installStreamedSurface(id,kind,mesh,uvs,anchor){
+    const release=world.installStreamedSurface(id,kind,mesh,uvs,anchor);
+    if(kind==='terrain')terrain.set(id,{sampler:new SurfaceSampler([mesh]),...anchor!});
+    return ()=>{release();if(kind==='terrain')terrain.delete(id);};
+   },
+  },new AbortController().signal,undefined,'handoff');
+  for(const tile of tiles){
+   const chainage=(tile.startChainage+tile.endChainage)/2;
+   const ready=await pilot.prepareCoverage({chainage,velocityMps:0,latencySeconds:0,brakingDecelerationMps2:6});
+   expect(ready.ready).toBe(true);
+   expect(terrain.has(tile.id)).toBe(true);
+   expect(terrain.size).toBeLessThanOrEqual(2);
+   world.update(0,0,'summer',route.sample(chainage));
+   const roots=trunk.thinInstanceGetWorldMatrices();
+   expect(roots.length).toBe(world.treeCount);
+   expect(roots.length).toBeGreaterThan(0);
+   expect(roots.length).toBeLessThanOrEqual(QUALITY.Minimum.trees);
+   for(const matrix of roots){
+    const m=matrix.asArray(),height=m[13]!-10*m[5]!+.3;
+    let error=Infinity;
+    for(const t of terrain.values()){
+     const ground=t.sampler.sampleHeight(m[12]!-t.x,m[14]!-t.z);
+     if(ground!==undefined)error=Math.min(error,Math.abs(height-ground-t.y));
+    }
+    worst=Math.max(worst,error);checked++;
+   }
+  }
+  console.log(JSON.stringify({checked,worst}));
+  expect(worst).toBeLessThan(.03);
+ }finally{pilot?.dispose();vi.unstubAllGlobals();world.dispose();}
+},120000);

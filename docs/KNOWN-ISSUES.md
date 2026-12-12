@@ -43,6 +43,12 @@ visual result. This development retest is not a release-candidate closure.
   indicator. The local Hope dashboard retest also had a 266 ms
   presentation delay on the GTX 745 before an isolated finish passed.
   Preserve the 250 ms pause guard while investigating frame timing.
+- G29 · Sampling the opening terrain for the entire drive left bare
+  stretches and misplaced trees. The follow-up uses resident terrain
+  and passes the midpoint height check. Regional land cover, visual
+  transitions and structures still need review. During concurrent
+  verification a development run with trees paused after 299.9 ms
+  at the seeded checkpoint approach and 288 ms near the race start.
 
 ## Earlier Hope preview at 9856240
 

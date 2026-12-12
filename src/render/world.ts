@@ -20,11 +20,11 @@ import {partitionSurface,visualIndices} from './mesh-geometry';
 import {buildRoadMarkings,tileMarkingSamples} from './road-markings';
 import {scannedSurface,groundUvMetres} from './surface-materials';
 import type {ScannedSurface} from './surface-materials';
-import {VegetationSelection,selectVegetationMatrices} from './vegetation-selection';
+import {VegetationSelection} from './vegetation-selection';
 import type {VegetationPosition} from './vegetation-selection';
 import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
 export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];}
-export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];useStreamedSurfaces():void;installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;useStreamedSurfaces():void;installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -42,7 +42,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const white=new StandardMaterial('provisional-two-way-development-edge-line',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
  const yellow=new StandardMaterial('provisional-two-way-development-centreline',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
- // Streamed surfaces supply their own checked shoulders. The bootstrap terrain still places scenery.
+ // Streamed surfaces supply their own checked shoulders. The Hope drive also streams tree placement.
  const groundGeometry=buildGroundGeometry(terrainGrid,samples,surfaceMode==='legacy'),{positions:spos,indices:sidx}=groundGeometry.shoulder;
  const roadSurface={positions:new Float32Array(rpos),indices:new Uint32Array(ridx)};
  const roadChainageAt=buildRoadChainageSampler(roadSurface,samples.map(sample=>sample.chainage));
@@ -84,22 +84,67 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const ripple=new DynamicTexture('wind-driven-water-normal',{width:256,height:256},scene,true);textures.push(ripple);const rc=ripple.getContext() as CanvasRenderingContext2D,ri=rc.createImageData(256,256);
  for(let y=0;y<256;y++)for(let x=0;x<256;x++){const a=2*Math.PI*x/256,b=2*Math.PI*y/256,i=(y*256+x)*4;ri.data[i]=128+45*Math.cos(a*8+b*3)+18*Math.cos(a*21-b*5);ri.data[i+1]=128+38*Math.sin(b*11+a*2);ri.data[i+2]=240;ri.data[i+3]=255;}rc.putImageData(ri,0,0);ripple.update();ripple.uScale=500;ripple.vScale=500;wm.bumpTexture=ripple;
  const coastal=createCoastalFoliage(scene,root);materials.push(...coastal.materials);textures.push(...coastal.textures);const bark=coastal.barkMaterial;
- const leafMatrixGroups:number[][]=Array.from({length:coastal.variantCount},()=>[]),trunkMatrices:number[]=[],treePositions:VegetationPosition[]=[],treeVariants:number[]=[],treeVariantSlots:number[]=[],random=seedRandom(68211);
- // One deterministic population. Quality selects its closest members without
- // changing source positions, random generation or collision geometry.
- for(let i=0;i<1800;i++){const s=random()*route.length,p=route.sample(s),side=random()<.5?-1:1,offset=p.width/2+12+random()**1.6*470;const x=p.x+Math.cos(p.heading)*offset*side,z=p.z-Math.sin(p.heading)*offset*side,groundPoint=groundSampler.sample(x,z);if(!groundPoint||groundPoint.surfaceIndex===1||groundPoint.triangleIndex>=tidx.length/3||groundPoint.height<terrainGrid.waterLevelLocal+2)continue;const y=groundPoint.height,size=.65+random()*.8,variation=coastalTreeVariation(x,z),variantMatrices=leafMatrixGroups[variation.variant]!,slot=variantMatrices.length/(16*coastal.cardsPerTree),width=size*variation.widthScale;
-  for(let k=0;k<3;k++){const mat=Matrix.Compose(new Vector3(width,size,width),Quaternion.FromEulerAngles(0,k*Math.PI/3+random()*.15,0),new Vector3(x,y+10.4*size,z));variantMatrices.push(...mat.asArray());}
-  trunkMatrices.push(...Matrix.Compose(new Vector3(size,size,size),Quaternion.Identity(),new Vector3(x,y+10*size,z)).asArray());treePositions.push({x,z});treeVariants.push(variation.variant);treeVariantSlots.push(slot);
+ // In the Hope drive the bootstrap grid covers only the launch area. Anchor
+ // estimated conifers to the actual resident triangles, with no effect on physics.
+ const streamTrees=surfaceMode==='streamed'&&route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope;
+ function makeTrees(tile?:{mesh:SurfaceMesh;anchor:Readonly<Vec3>;interval:readonly [number,number]}){
+  const [start,end]=tile?.interval??[0,route.length];
+  const random=seedRandom(68211+Math.round(start*1000));
+  const sampler=tile?new SurfaceSampler([tile.mesh],48):groundSampler;
+  const anchor=tile?.anchor??{x:0,y:0,z:0};
+  const count=tile?Math.min(1800,Math.ceil((end-start)*.7)):1800;
+  const population=[];
+  for(let i=0;i<count;i++){
+   const station=start+random()*(end-start),p=route.sample(station),side=random()<.5?-1:1;
+   const offset=p.width/2+12+random()**1.6*(tile?105:470);
+   const x=p.x+Math.cos(p.heading)*offset*side,z=p.z-Math.sin(p.heading)*offset*side;
+   const hit=sampler.sample(x-anchor.x,z-anchor.z);
+   if(!hit)continue;
+   const height=hit.height+anchor.y;
+   if(tile){
+    // The flat Howe Sound water plane is confined to the coastal launch.
+    if(Math.abs(hit.normal.y)<.72||(Math.abs(x)<12000&&Math.abs(z)<12000&&height<terrainGrid.waterLevelLocal+2))continue;
+    const nearest=route.project(x,z,station,350);
+    if(nearest.distance<nearest.sample.width/2+10)continue;
+   }else if(hit.surfaceIndex===1||hit.triangleIndex>=tidx.length/3||height<terrainGrid.waterLevelLocal+2)continue;
+   const y=height-(tile ? .3 : 0),size=.65+random()*.8,variation=coastalTreeVariation(x,z),width=size*variation.widthScale;
+   const leaves=new Float32Array(16*coastal.cardsPerTree);
+   for(let k=0;k<coastal.cardsPerTree;k++){
+    Matrix.Compose(new Vector3(width,size,width),Quaternion.FromEulerAngles(0,k*Math.PI/3+random()*.15,0),new Vector3(x,y+10.4*size,z)).copyToArray(leaves,k*16);
+   }
+   const trunk=Matrix.Compose(new Vector3(size,size,size),Quaternion.Identity(),new Vector3(x,y+10*size,z)).asArray();
+   population.push({x,z,variant:variation.variant,leaves,trunk});
+  }
+  return population;
  }
- const originalLeafMatrixGroups=leafMatrixGroups.map(group=>new Float32Array(group)),originalTrunkMatrices=new Float32Array(trunkMatrices),selection=new VegetationSelection(treePositions);
+ const tileTrees=new Map<string,ReturnType<typeof makeTrees>>();
+ let population=streamTrees?[]:makeTrees(),selection=new VegetationSelection(population);
  let treeBudget=profile.trees,treeFocus:VegetationPosition=route.sample(0);
- const selectTrees=(focus:VegetationPosition)=>{
-  treeFocus={x:focus.x,z:focus.z};const selected=selection.update(treeFocus,treeBudget);if(selected===null)return;
+ const selectTrees=(focus:VegetationPosition,reset=false)=>{
+  treeFocus={x:focus.x,z:focus.z};
+  // A newly empty selection reports no change, but the previous tile's
+  // instance buffers must still be cleared when the last tile leaves.
+  const selected=selection.update(treeFocus,treeBudget)??(reset?[]:null);
+  if(selected===null)return;
   const grouped:number[][]=Array.from({length:coastal.variantCount},()=>[]);
-  for(const id of selected)grouped[treeVariants[id]!]!.push(treeVariantSlots[id]!);
-  for(let variant=0;variant<coastal.variantCount;variant++){const mesh=coastal.foliage[variant]!,slots=grouped[variant]!;mesh.setEnabled(slots.length>0);mesh.thinInstanceSetBuffer('matrix',selectVegetationMatrices(originalLeafMatrixGroups[variant]!,slots,coastal.cardsPerTree),16);}
+  const trunks=new Float32Array(selected.length*16);
+  selected.forEach((id,slot)=>{
+   const tree=population[id]!;
+   grouped[tree.variant]!.push(id);
+   trunks.set(tree.trunk,slot*16);
+  });
+  grouped.forEach((ids,variant)=>{
+   const mesh=coastal.foliage[variant]!,stride=16*coastal.cardsPerTree,leaves=new Float32Array(ids.length*stride);
+   ids.forEach((id,slot)=>leaves.set(population[id]!.leaves,slot*stride));
+   mesh.setEnabled(ids.length>0);mesh.thinInstanceSetBuffer('matrix',leaves,16);
+  });
   coastal.trunk.setEnabled(selected.length>0);
-  coastal.trunk.thinInstanceSetBuffer('matrix',selectVegetationMatrices(originalTrunkMatrices,selected,1),16);
+  coastal.trunk.thinInstanceSetBuffer('matrix',trunks,16);
+ };
+ const refreshTileTrees=()=>{
+  population=Array.from(tileTrees.values()).flat();
+  selection=new VegetationSelection(population);
+  selectTrees(treeFocus,true);
  };
  trees.push(...coastal.meshes);for(const mesh of coastal.meshes)mesh.setEnabled(false);
  const setQuality=(next:QualityProfile)=>{
@@ -149,6 +194,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   let installed:Mesh[];
   try{
    installed=spatialSurface(`streamed-${kind}-${id}`,Array.from(surface.positions),Array.from(surface.indices),Array.from(uvs),streamedScanned[kind].material,[],streamedScanned[kind],reclaim);
+   if(kind==='terrain'&&streamTrees){
+    if(!surface.interval||!anchor)throw new Error('Missing Hope terrain interval or anchor');
+    tileTrees.set(id,makeTrees({mesh:surface,anchor,interval:surface.interval}));
+    reclaim.push(()=>{tileTrees.delete(id);refreshTileTrees();});
+    refreshTileTrees();
+   }
    if(kind==='road'&&tileMarkings){
     if(!surface.interval||!anchor)throw new Error('Missing marking interval or anchor');
     const lines=paint(tileMarkingSamples(samples,surface.interval,anchor),reclaim);
@@ -173,7 +224,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   return dispose;
  };
  let lastWaterFrame=-1;
- return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,useStreamedSurfaces,installStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
+ return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,get treeCount(){return selection.count;},useStreamedSurfaces,installStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
   if(focus)selectTrees(focus);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);

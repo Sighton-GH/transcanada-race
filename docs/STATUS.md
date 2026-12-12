@@ -57,6 +57,36 @@ One finish attempt paused at 266 ms during concurrent verification.
 The isolated rerun crossed Douglas, displayed “Welcome to Hope.” and
 restored the score after reload. Its 8.70 s time covers a seeded
 start 44 m before the line. Browser endurance remains unverified.
+The [default-build workflow on aa22edf](https://github.com/Sighton-GH/transcanada-race/actions/runs/48931512023)
+passed, including Chromium.
+
+### Roadside vegetation in the Hope preview
+
+G29 · Trees now use the same terrain triangles as the drive. Each
+tile owns its tree positions and removes them on unload. Graphics
+quality selects nearby trees from that population. Placement is
+procedural. The [reproduction](ACTIVE-WORK.md#continuous-hope-drive--development-only)
+checked 11,700 selected trunks across the 78 tile midpoints using
+the Babylon null engine and a collision stub. The maximum difference
+from the intended 30 cm root depth was 2.58 mm. This check covers
+Minimum quality and excludes browser performance.
+
+On the aa22edf worktree with these changes, the preview asset hash is
+`6317136fca072e25851d411079144d6cdca4c51cea32a90754e729058ffc55fe`.
+Local verification passed with 723 tests and 55 skipped. In the first
+GTX 745 run during verification all three driving scenarios paused.
+With the build finished and Playwright tracing off, the checkpoint
+test passed including save, reload and recovery. The
+[km 150 view](../evidence/recovery-20261207/hope-km150-6317136.jpg)
+shows trees on both sides and 21.3 km to Hope. The sparse horizon
+and repetitive tree shapes still need work.
+
+The process stopped during the next test. A separate rerun with
+`--trace off` passed the [seeded finish](../evidence/recovery-20261207/hope-finish-6317136.jpg)
+and the [16-car start](../evidence/recovery-20261207/hope-start-6317136.jpg).
+Chromium 143 on GTX 745 recorded zero stalls and impacts in both.
+Reload preserved the seeded result after a stop 61.90 m past Douglas.
+The grid test advanced 24.66 m and retained the rivals on reload.
 
 ## 11 December 2026 · Earlier Hope development preview
 

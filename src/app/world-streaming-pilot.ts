@@ -168,7 +168,7 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
     }
     if (!positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error('Streaming pilot mesh exceeds the installed coordinate bounds');
     const mesh: SurfaceMesh = { positions, indices: Uint32Array.from(payload.indices) };
-    if (payload.kind === 'road') mesh.interval = [tile.startChainage, tile.endChainage];
+    if (payload.kind !== 'shoulder') mesh.interval = [tile.startChainage, tile.endChainage];
     const accounting = surfaceAccounting(mesh.positions.length, mesh.indices.length, payload.uvs.length);
     return { tileId: tile.id, kind: payload.kind, mesh, anchor, uvs: payload.uvs, collision: null, visualDispose: null, accountedBytes: accounting.totalBytes };
   });
