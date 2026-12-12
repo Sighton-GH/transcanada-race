@@ -389,6 +389,15 @@ export class TransCanadaGame {
       if(!pilot.readiness(safe).ready){this.pause(request.error??'Road ahead is still unavailable.');return;}
      }
     }
+    // Grade adjacent Hope tiles before the clock resumes, while the saved
+    // footprint is pinned. Keep optional prefetch failures separate from safe coverage.
+    if(prepareRestored&&this.hopeFinish){
+     const nearby=hopePreviewPrefetch(this.route,this.handoffDemand(bodies,grip,4));
+     const key=pilot.readiness(nearby).requiredTileIds.join(':');
+     await this.requestedHandoff(pilot,nearby,key,safe).promise;
+     if(generation!==this.lifecycle)return;
+     if(!pilot.readiness(safe).ready){this.pause('Saved road coverage is unavailable.');return;}
+    }
    }
    this.mode='driving';this.restoreReplayVisual();this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingCamera);this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup(prepareRestored?this.physicalAgents.options:undefined);
    if(generation!==this.lifecycle)return;
@@ -399,6 +408,7 @@ export class TransCanadaGame {
     performance.mark('tcr-restore:before-resume',{detail:{
      position:{x:p.x+o.x,y:p.y+o.y,z:p.z+o.z},runId:this.campaign.runId,
      elapsedS:this.campaign.elapsedS,distanceM:this.vehicle.distanceM,clockPaused:this.clock.paused,
+     installedTileIds:this.streamingPilot?.diagnostics(this.campaign.progressM).ids,
     }});
    }
    this.ui.closeModal();this.mode='driving';this.ui.setMode('driving');this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true);setPaused(this.campaign,false);

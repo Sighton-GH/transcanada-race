@@ -103,7 +103,7 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   }), {text: encoded, db: saveDb});
   const diagnostics = () => page.evaluate(() => window.__tcr.diagnostics() as ReturnType<TransCanadaGame['diagnostics']>);
   const restoration = () => page.evaluate(() => (performance.getEntriesByName('tcr-restore:before-resume').at(-1) as PerformanceMark | undefined)?.detail as {
-    position: {x: number; y: number; z: number}; runId: string; elapsedS: number; distanceM: number; clockPaused: boolean;
+    position: {x: number; y: number; z: number}; runId: string; elapsedS: number; distanceM: number; clockPaused: boolean; installedTileIds?: string[];
   } | undefined);
   await ready(page, 'Minimum', '/?diagnostics&stream-pilot');
   const initial = await diagnostics();
@@ -114,7 +114,12 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   expect(await page.evaluate(() => performance.getEntriesByName('tcr-pilot-startup:warmup:fence-ready').length)).toBe(1);
   await page.getByRole('button', {name: /Continue journey/}).click();
   await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
-  if (through) expect((await diagnostics()).streamingPilot?.currentTileId).toBe(tiles[crossingTile]!.id);
+  if (through) {
+    const mark = await restoration();
+    expect(mark?.clockPaused).toBe(true);
+    expect(mark?.installedTileIds).toEqual(expect.arrayContaining([tiles[crossingTile - 1]!.id, tiles[crossingTile]!.id]));
+    expect((await diagnostics()).streamingPilot?.currentTileId).toBe(tiles[crossingTile]!.id);
+  }
   else if (handoff) expect((await diagnostics()).streamingPilot?.ids).toEqual([tiles[crossingTile - 1]!.id]);
   const trace: Awaited<ReturnType<typeof driveAlongProductionRoad>> = [];
   try { await driveAlongProductionRoad(page, {brakeAfterM: seam + 18, driveTimeoutMs: 40_000, trace,
