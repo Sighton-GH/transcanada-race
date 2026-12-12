@@ -21,6 +21,15 @@ describe('driving fixes', () => {
     expect(settings.bindings.reset).toBe('KeyR');
   });
 
+  it('preserves an existing R binding and assigns reset a free key across reloads', () => {
+    const old: Record<string, string> = { ...DEFAULT_BINDINGS, camera: 'KeyR', photo: 'KeyB' };
+    delete old.reset;
+    const settings = validateSettings({ version: 1, bindings: old });
+    expect(settings.bindings).toMatchObject(old);
+    expect(Object.values(old)).not.toContain(settings.bindings.reset);
+    expect(validateSettings(settings).bindings).toEqual(settings.bindings);
+  });
+
   it('lets small knocks and rough landings pass without structural damage', () => {
     const s = createVehicleState('atlas-v16');
     for (let n = 0; n < 40; n++) applyCollision(s, { deltaVMps: 2.8, side: 'left' });

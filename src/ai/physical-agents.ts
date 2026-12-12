@@ -397,6 +397,6 @@ export class PhysicalAgentCoordinator {
       if (rival) rival.vehicle = state;
       if (actor) actor.vehicle = state;
     }
-    this.physical.clear(); this.rivalIds.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear();
+    this.physical.clear(); this.rivalIds.clear(); this.rivalLanes.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear();
   }
 }

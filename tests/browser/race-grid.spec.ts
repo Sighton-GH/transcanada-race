@@ -13,7 +13,7 @@ test('D03/G09 production race grid persists through driving, pause, save and rel
  test.skip(browserName!=='chromium','This production integration scenario is Chromium-only.');
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const hope=process.env.TCR_CYPRESS_FIXTURE==='hope-drive';
- await ready(page,'Minimum',hope?'/?diagnostics&stream-pilot':'/?diagnostics');
+ await ready(page,'Minimum');
  if(hope)await expect(page.locator('#coverage-label')).toContainText('171.275 km to Hope');
  await page.getByRole('button',{name:/Start driving/}).click();
  await expect(page.locator('#start-mode')).toBeVisible();
@@ -105,4 +105,18 @@ test('D03/G09 production race grid persists through driving, pause, save and rel
   reload:{runId:loaded.campaign.runId,savedRivalIds,loadedRivalIds,vehicleDistanceDeltaM:loaded.vehicle.distanceM-saved.vehicle.distanceM},
  },null,2),contentType:'application/json'});
  expect(errors).toEqual([]);
+});
+
+test('G01/G08/G12 Hope launches at the root and R returns the car to a lane',async({page})=>{
+ test.skip(process.env.TCR_CYPRESS_FIXTURE!=='hope-drive','Hope build only');
+ await page.addInitScript(()=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:'Minimum',api:'webgl2',targetFps:30})));
+ await page.goto('/');
+ await page.getByRole('button',{name:/Start driving/}).click();
+ await expect(page.locator('#coverage-label')).toContainText('171.275 km to Hope');
+ await page.locator('#start-mode').selectOption('free-drive');
+ await page.getByRole('button',{name:/Begin the drive/}).click();
+ await expect(page.getByRole('dialog')).toBeHidden();
+ await page.keyboard.press('KeyR');
+ await expect(page.getByRole('status')).toContainText('Back on the road.');
+ await expect(page.getByRole('dialog')).toBeHidden();
 });

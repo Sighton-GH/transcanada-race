@@ -217,7 +217,8 @@ export class TransCanadaGame {
   this.physics.step(input,{...agentContext.environment,grip:agentContext.environment.grip*(p.distance>p.sample.width/2+ROADSIDE_M?.8:1),gradeRad:Math.atan(p.sample.grade),service:activeService?{partnerPresent:this.vehicle.service.mode==='mobile'||atStation,resource:this.vehicle.service.resource,relativeSpeedMps:behind>0?5:0,distanceM:this.vehicle.service.mode==='stationary'?0:Math.hypot(5.8,behind),atStation}:undefined},dt);
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
   this.worldActors.afterPhysics(this.campaign,agentContext,dt);
-  const projected=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),impact=this.physics.impactCount!==this.lastImpact;this.lastImpact=this.physics.impactCount;
+  let projected=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350);
+  const impact=this.physics.impactCount!==this.lastImpact;this.lastImpact=this.physics.impactCount;
   // Keep GPU/physics floats local without changing global saved metre coordinates.
   let ox=this.vehicle.position.x-this.physics.origin.x,oz=this.vehicle.position.z-this.physics.origin.z;
   if(this.useStreamingPilot&&this.streamingPilot){
@@ -236,17 +237,22 @@ export class TransCanadaGame {
   this.stuckS=projected.distance>projected.sample.width/2+ROADSIDE_M&&Math.abs(this.vehicle.speedMps)<1.5&&input.throttle>.3?this.stuckS+dt:0;
   const recovery=this.vehicle.destroyed?null:this.resetRequested?'Back on the road.':unsafeWorld?'You left the modelled corridor, so you are back on the road.':this.physics.playerRolledOver?'The car was righted and put back on the road.':this.stuckS>3?'The car was stuck, so it is back on the road.':null;
   this.resetRequested=false;
-  if(recovery&&this.recoverToRoad(projected)){this.stuckS=0;this.lastImpact=this.physics.impactCount;this.ui.toast(recovery+' Press '+keyLabel(this.settings.bindings.reset)+' any time to do this.');return;}
+  // Recovery still consumes a fixed tick. A reset cannot cross a checkpoint or finish line.
+  const recovered=!!recovery&&this.campaign.status==='racing'&&this.recoverToRoad(projected);
+  if(recovered){
+   projected=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,50);
+   this.ui.toast(recovery+' Press '+keyLabel(this.settings.bindings.reset)+' any time to do this.');
+  }
   // Keep the canonical Douglas timing plane and the final 100 m of the approach
   // in double precision. Elsewhere the road strip disambiguates turns and overpasses.
-  const progressM=this.hopeFinish&&projected.chainage>HOPE_SCORING_CHAINAGE_M-100
+  const progressM=recovered?this.campaign.progressM:this.hopeFinish&&projected.chainage>HOPE_SCORING_CHAINAGE_M-100
    ?projected.chainage:this.renderer.world.roadChainageAt(this.vehicle.position)??projected.chainage;
   stepCampaign(this.campaign,dt,{progressM,speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:projected.distance<=projected.sample.width/2+ROADSIDE_M,serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
   this.physicalAgents.synchronizeFar(this.campaign.rivals);
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=energy;
   const events=drainCheckpointEvents(this.campaign);if(events.length&&!this.vehicle.destroyed){this.checkpoint=this.snapshot();void this.persist(this.checkpoint).catch(e=>this.ui.toast(String(e)));}
   const needsRecovery=this.campaign.status==='restart-required';
-  if(this.hopeFinish?.afterStep(this.campaign,this.vehicle,p,projected,this.physicalAgents.physicalRivalIds)){
+  if(this.hopeFinish?.afterStep(this.campaign,this.vehicle,recovered?projected:p,projected,this.physicalAgents.physicalRivalIds)){
    if(this.recorder.shouldRecord(this.campaign.elapsedS))this.recordReplayFrame(input);
    this.pause();
    if(this.campaign.status==='finished')void this.persist().catch(error=>this.ui.toast(`Result could not be saved. The previous save is preserved. ${String(error)}`));
@@ -339,7 +345,7 @@ export class TransCanadaGame {
   this.lastPresentationRafMs=rafMs;this.lastPresentationSeenMs=seenMs;return true;
  }
  private lostFocus(){if(this.mode==='driving')this.pause('Paused when the game lost focus.');else if(this.mode==='replay'&&this.replayPlaying){this.lifecycle++;this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));this.ui.toast('Replay paused when the game lost focus.');}}
- private clearTransientInput(){this.command={};this.input.clear();}
+ private clearTransientInput(){this.resetRequested=false;this.stuckS=0;this.command={};this.input.clear();}
  private graphicsLost(){this.rendererNeedsRecovery=true;this.pause('The graphics device was interrupted. Return to the main menu to rebuild the renderer.');}
  private recoveryAvailable(){return this.checkpoint!==null&&this.checkpoint.campaign.runId===this.campaign.runId;}
  private isAtStation(position:ReturnType<WorldRoute['project']>){return position.distance<=position.sample.width/2+8&&Math.abs(this.vehicle.speedMps)<.5&&(this.routeMetadata.servicePointsM??[]).some(point=>Math.abs(position.chainage-point)<25);}
@@ -486,7 +492,7 @@ export class TransCanadaGame {
   const def=getVehicleDefinition(this.vehicle.definitionId),end=Math.max(0,this.routeMetadata.availableLengthM-30);
   const others=[...this.physicalAgents.states.values()].map(v=>v.position);
   // Never further along than the last stretch actually driven on the road.
-  const base=Math.min(projected.chainage,this.campaign.validatedProgressM+40);
+  const base=Math.min(projected.chainage,this.campaign.progressM,this.campaign.validatedProgressM);
   for(const back of [0,-15,-30,-45]){
    const chainage=Math.max(0,Math.min(end,base+back)),s=this.route.sample(chainage),layout=carriagewayLayout(s.width);
    const lanes=[...layout.laneCentresM].sort((a,b)=>Math.abs(a-projected.lateral)-Math.abs(b-projected.lateral));

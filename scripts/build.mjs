@@ -6,7 +6,7 @@ if (process.env.TCR_ROAD === 'horseshoe') {
   await build({logLevel: 'warn'});
   await import('./build-manifest.mjs');
 } else {
-  process.env.TCR_HOPE_OUT ||= 'dist';
+  process.argv.push('--dist');
   if (!process.argv.includes('--build-only')) process.argv.push('--build-only');
   await import('./preview-hope.mjs');
 }

@@ -1,5 +1,6 @@
 // Builds (and by default previews) the Horseshoe Bay to Hope road. scripts/build.mjs uses it for the normal build.
 import { createHash } from 'node:crypto';
+import { lstatSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
@@ -18,10 +19,12 @@ for (const asset of [world.route, world.terrain]) await checked(asset.url.slice(
 for (const tile of stream.tiles) await checked(tile.path.slice('world/'.length), tile.sha256);
 
 await mkdir('artifacts/temp', {recursive: true});
-const outDir = process.env.TCR_HOPE_OUT || await mkdtemp('artifacts/temp/hope-preview-');
+// Only the standard distribution may be emptied. Keep preview builds isolated.
+const outDir = process.argv.includes('--dist') ? 'dist' : await mkdtemp('artifacts/temp/hope-preview-');
+if (lstatSync(outDir, {throwIfNoEntry: false})?.isSymbolicLink()) throw new Error('Refusing to empty a linked build directory');
 process.env.VITE_TCR_ENABLE_WORLD_PILOT = 'handoff';
 process.env.TCR_BROWSER_DIST = outDir;
-await build({build: {outDir, emptyOutDir: true}, logLevel: 'warn'});
+await build({build: {outDir, emptyOutDir: outDir === 'dist'}, logLevel: 'warn'});
 await cp(source, join(outDir, 'world'), {recursive: true});
 await import('./build-manifest.mjs');
 console.log('Horseshoe Bay to Hope build in ' + outDir);

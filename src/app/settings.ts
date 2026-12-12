@@ -28,6 +28,11 @@ export function validateSettings(input: unknown): Settings {
     // Saves from before an action existed keep their bindings and gain its default key when free.
     const merged={...bindings} as Record<string,unknown>;
     for(const key of Object.keys(DEFAULT_BINDINGS) as Action[]) if(merged[key]===undefined&&!Object.values(bindings).includes(DEFAULT_BINDINGS[key])) merged[key]=DEFAULT_BINDINGS[key];
+    // R may already control another action in a version 1 save.
+    if(merged.reset===undefined){
+      const used=new Set(Object.values(merged));
+      merged.reset=Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter).find(code=>!used.has(code));
+    }
     const entries=Object.keys(DEFAULT_BINDINGS).map(key=>merged[key]);
     if(entries.every(k=>typeof k==='string'&&/^(Key[A-Z]|Digit\d|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Space|Escape|Equal|Minus|Bracket(Left|Right))$/.test(k)) && new Set(entries).size===entries.length) out.bindings=Object.fromEntries(Object.keys(DEFAULT_BINDINGS).map(key=>[key,merged[key]])) as Record<Action,string>;
   }

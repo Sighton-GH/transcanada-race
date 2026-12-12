@@ -150,5 +150,6 @@ for(const scenario of ['eastbound','westbound','missing-east'] as const){
   });
 }
 test(`G03 ${location} live handoff loads without an opt-in query`,async({page})=>{
-  await page.goto('/?diagnostics'); await expect(page.getByRole('dialog')).not.toContainText('requires ?stream-pilot');
+  await ready(page, 'Minimum', '/?diagnostics');
+  await expect(page.getByRole('button', {name: /Start driving/})).toBeEnabled();
 });
