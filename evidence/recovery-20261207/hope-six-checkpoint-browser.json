@@ -1,0 +1,786 @@
+{
+  "acceptance": [
+    "G01",
+    "G03",
+    "G06",
+    "G09",
+    "G12",
+    "G16",
+    "G22",
+    "G24"
+  ],
+  "productionReady": false,
+  "scope": "Default Hope development build. Each browser checkpoint and the finish start from separate seeded saves. The grid opens from a fresh journey with all 16 racers. The continuous headless Free Drive remains recorded separately in hope-divided-drive.json.",
+  "setup": [
+    "Node 24.22.3",
+    "Headless Chromium on Linux using WebGL 2 and the GTX 745",
+    "DISPLAY=:0",
+    "TCR_CYPRESS_FIXTURE=hope-drive",
+    "TCR_CHROMIUM_GPU=1",
+    "TCR_CHROMIUM_HEADLESS=1",
+    "TCR_BROWSER_DIST points to the normal dist build. TCR_PREVIEW_PORT selects an isolated local port."
+  ],
+  "noDisplayAttempt": {
+    "report": {
+      "path": "artifacts/temp/hope-six-browser/browser-report.json",
+      "sha256": "b30a115aa8cdab7b611ff13e1afe564efd303c611bd80f133c8981b05f67396a"
+    },
+    "log": {
+      "path": "artifacts/temp/hope-six-browser/playwright.log",
+      "sha256": "187e9801de7d0e38a28c7fb7efe26e08625a14237d658e7e0092ed543493c968"
+    },
+    "outcome": "The selected hardware mode fell back to SwiftShader. The six checkpoint and finish renderer checks failed before driving. The grid failed on the fallback and the final case was interrupted to restart with the active display."
+  },
+  "baseline": {
+    "acceptance": [
+      "G03",
+      "G06",
+      "G09",
+      "G12",
+      "G16",
+      "G24"
+    ],
+    "productionReady": false,
+    "scope": "Default Hope development build. Separate seeded browser checkpoint and finish starts and an independent fresh race grid. No continuous browser drive.",
+    "build": {
+      "sourceSha": "37d73354dda8efe94bd0917d03083e5a4e29fc65",
+      "dirty": true,
+      "buildHash": "9f789e7cc64f97e40c18b2e23df62ac44b65fa1f648b8da21f8fce4cab90500f"
+    },
+    "buildManifestSha256": "cf1ad38b3627ca70f864243bdb0d1f95b8fe34a07200e27990f7a3909295a8f1",
+    "routeManifestSha256": "57dc719195cbc8b8299c6012da892837255ebc985dcee2e04add221028fcc4b0",
+    "streamIndexSha256": "6eb68ae80c6c8f77d385cca5375797c9e95d8d319b152b7818df0ff35081afb2",
+    "checkpointHarnessSha256": "601273983c70f6b7f0cdabdd7e718a9d36becc5f0f66a9b4fd596b2917d4891e",
+    "runs": [
+      {
+        "report": "artifacts/temp/hope-six-browser/browser-display-report.json",
+        "reportSha256": "ea6dc03b171824a0f3390024c5a1898a2b81c802df1c78abd1a83718a9d55c2a",
+        "startedAt": "2026-12-12T12:22:46.463Z",
+        "results": [
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 25 crossing and restores it",
+            "status": "passed",
+            "durationMs": 28495,
+            "checkpoint": {
+              "checkpointCanonicalM": 25000,
+              "auto": 25000.029362490663,
+              "manual": 25019.25104653745,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0003374444201079203,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 24942,
+            "checkpointM": 25000,
+            "progressM": 25019.254181574917,
+            "simulationSeconds": 15.116666666666449,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 1,
+            "nearCheckpointSamples": 18,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 50 crossing and restores it",
+            "status": "passed",
+            "durationMs": 26082,
+            "checkpoint": {
+              "checkpointCanonicalM": 50000,
+              "auto": 50000.03060255307,
+              "manual": 50019.36191456605,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0018719438951439972,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 49942,
+            "checkpointM": 50000,
+            "progressM": 50019.36108486816,
+            "simulationSeconds": 14.891666666666461,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 1,
+            "nearCheckpointSamples": 20,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 75 crossing and restores it",
+            "status": "passed",
+            "durationMs": 25355,
+            "checkpoint": {
+              "checkpointCanonicalM": 75000,
+              "auto": 75000.03114996706,
+              "manual": 75019.29330004843,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0014001147246645764,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 74942,
+            "checkpointM": 75000,
+            "progressM": 75019.29338284335,
+            "simulationSeconds": 14.991666666666456,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 2,
+            "nearCheckpointSamples": 20,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 100 crossing and restores it",
+            "status": "passed",
+            "durationMs": 24492,
+            "checkpoint": {
+              "checkpointCanonicalM": 100000,
+              "auto": 100000.0138634927,
+              "manual": 100019.67500644858,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.00238693993756274,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 99942,
+            "checkpointM": 100000,
+            "progressM": 100019.66331990177,
+            "simulationSeconds": 15.016666666666454,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 1,
+            "nearCheckpointSamples": 20,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+            "status": "failed",
+            "durationMs": 17186,
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 124942,
+            "checkpointM": 125000,
+            "progressM": 125006.62896967363,
+            "simulationSeconds": 12.366666666666605,
+            "impactCount": 0,
+            "stalls": 1,
+            "lastStall": {
+              "elapsedMs": 254.09999990463257,
+              "previousMs": 16503.700000047684,
+              "nowMs": 16757.799999952316,
+              "source": "simulation-clock"
+            },
+            "peakInstalledTiles": 2,
+            "nearCheckpointSamples": 20,
+            "minimumGroundedWheels": 4,
+            "tileMarksNearStall": [
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:mesh:begin",
+                "atMs": 16530.600000023842
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:mesh:end",
+                "atMs": 16641
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:collision:begin",
+                "atMs": 16641.100000023842
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:collision:end",
+                "atMs": 16641.600000023842
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:visual:begin",
+                "atMs": 16641.600000023842
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:visual:end",
+                "atMs": 16659.799999952316
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:collision:begin",
+                "atMs": 16659.899999976158
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:collision:end",
+                "atMs": 16673.299999952316
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:visual:begin",
+                "atMs": 16673.399999976158
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:visual:end",
+                "atMs": 16742.100000023842
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:collision:begin",
+                "atMs": 16742.100000023842
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:collision:end",
+                "atMs": 16744.600000023842
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:visual:begin",
+                "atMs": 16744.600000023842
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:visual:end",
+                "atMs": 16749.100000023842
+              }
+            ],
+            "errors": [
+              [
+                "Error: expect(received).toBe(expected) // Object.is equality",
+                "",
+                "Expected: 0",
+                "Received: 1",
+                "",
+                "  136 |   }",
+                "  137 |   const drive = await diagnostics();",
+                "> 138 |   expect(drive.stalls).toBe(0);",
+                "      |                        ^",
+                "  139 |   expect(drive.streamingPilot?.currentTileId).toBe(handoff ? tiles[crossingTile]!.id : initial.streamingPilot!.ids[1]);"
+              ]
+            ]
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 150 crossing and restores it",
+            "status": "passed",
+            "durationMs": 27244,
+            "checkpoint": {
+              "checkpointCanonicalM": 150000,
+              "auto": 150000.0285131431,
+              "manual": 150019.38485632115,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0027504919620274615,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 149942,
+            "checkpointM": 150000,
+            "progressM": 150019.38484552805,
+            "simulationSeconds": 14.924999999999793,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 2,
+            "nearCheckpointSamples": 20,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+            "status": "passed",
+            "durationMs": 34390,
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+              "viewport": {
+                "width": 800,
+                "height": 500
+              }
+            },
+            "finish": {
+              "lineM": 171274.7337128037,
+              "fromM": 171230.7337128037,
+              "finalProgressM": 171336.6342757385,
+              "wheels": 4,
+              "speedMps": 7.063628737634706e-06,
+              "impactCount": 0,
+              "stalls": 0,
+              "lastStall": null,
+              "rank": 1,
+              "timeS": 8.750000000000144
+            }
+          },
+          {
+            "scenario": "D03/G09 production race grid persists through driving, pause, save and reload",
+            "status": "passed",
+            "durationMs": 16691,
+            "raceGrid": {
+              "fieldSize": 16,
+              "initialPlace": "1/16",
+              "distanceM": 24.74738131246605,
+              "progressM": 24.697358283937312,
+              "movingRivals": 2,
+              "sameRunAfterReload": true
+            }
+          },
+          {
+            "scenario": "G01/G08/G12 Hope launches at the root and R returns the car to a lane",
+            "status": "passed",
+            "durationMs": 5220
+          }
+        ]
+      },
+      {
+        "report": "artifacts/temp/hope-six-browser/browser-125-repeat.json",
+        "reportSha256": "101d7f0cc168547487dbc416d21bb0b0cefe8b4ed494a4a726953a4e015d7990",
+        "startedAt": "2026-12-12T12:26:18.392Z",
+        "results": [
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+            "status": "passed",
+            "durationMs": 26613,
+            "checkpoint": {
+              "checkpointCanonicalM": 125000,
+              "auto": 125000.0156914797,
+              "manual": 125019.35451453636,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0010503810831852727,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 124942,
+            "checkpointM": 125000,
+            "progressM": 125019.35221078774,
+            "simulationSeconds": 14.941666666666459,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 2,
+            "nearCheckpointSamples": 20,
+            "minimumGroundedWheels": 4
+          }
+        ]
+      }
+    ],
+    "harnessPatch": {
+      "path": "artifacts/temp/hope-six-browser/harness.patch",
+      "sha256": "9172d0d5c15045c99df763fd83a397226c954637fae6eaa638605d4d9a3467a0"
+    },
+    "commands": [
+      "node node_modules/@playwright/test/cli.js test tests/browser/calgary-checkpoint.spec.ts tests/browser/hope-finish.spec.ts tests/browser/race-grid.spec.ts --project=chromium --trace off",
+      "node node_modules/@playwright/test/cli.js test tests/browser/calgary-checkpoint.spec.ts --project=chromium --trace off -g 'km 125 crossing'"
+    ],
+    "observation": "The first km 125 run paused at km 125.006629 after a 254.1 ms simulation clock gap. The tile 57 mesh preparation took 110.4 ms and the following synchronous install took about 108.0 ms in the same gap. The identical isolated retry passed."
+  },
+  "scheduling": {
+    "acceptance": [
+      "G03",
+      "G06",
+      "G09",
+      "G12",
+      "G16",
+      "G24"
+    ],
+    "productionReady": false,
+    "scope": "Default Hope development build. Separate seeded browser checkpoint and finish starts and an independent fresh race grid. No continuous browser drive.",
+    "build": {
+      "sourceSha": "37d73354dda8efe94bd0917d03083e5a4e29fc65",
+      "dirty": true,
+      "buildHash": "b43712ee8fac7a5670d34f78cc5e7068e8350b41dc8b3205ddfdfc7a4c91fdee"
+    },
+    "buildManifestSha256": "e342ee924dc36bb71bc40c056bafee063381983ee47ebd7a10e1d23dcc004abc",
+    "routeManifestSha256": "57dc719195cbc8b8299c6012da892837255ebc985dcee2e04add221028fcc4b0",
+    "streamIndexSha256": "6eb68ae80c6c8f77d385cca5375797c9e95d8d319b152b7818df0ff35081afb2",
+    "checkpointHarnessSha256": "ddf8eb034de3b5528a779336c57b12b4d55b67e7ef69106db26563249a41b2d7",
+    "runs": [
+      {
+        "report": "artifacts/temp/hope-six-browser/browser-scheduling-report.json",
+        "reportSha256": "4304a290558c6f4980757acb13850e4a5e73a9fd9d9bbf5f7a8804cde223b5c3",
+        "startedAt": "2026-12-12T12:28:10.569Z",
+        "results": [
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 25 crossing and restores it",
+            "status": "passed",
+            "durationMs": 26188,
+            "checkpoint": {
+              "checkpointCanonicalM": 25000,
+              "auto": 25000.03459549013,
+              "manual": 25019.25620471802,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0005708877988771699,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 24942,
+            "checkpointM": 25000,
+            "progressM": 25019.258410625112,
+            "simulationSeconds": 15.133333333333114,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 1,
+            "nearCheckpointSamples": 19,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 50 crossing and restores it",
+            "status": "passed",
+            "durationMs": 24331,
+            "checkpoint": {
+              "checkpointCanonicalM": 50000,
+              "auto": 50000.00424427276,
+              "manual": 50019.57100767507,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0019554370368236908,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 49942,
+            "checkpointM": 50000,
+            "progressM": 50019.561392069634,
+            "simulationSeconds": 15.016666666666454,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 1,
+            "nearCheckpointSamples": 19,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 75 crossing and restores it",
+            "status": "passed",
+            "durationMs": 25343,
+            "checkpoint": {
+              "checkpointCanonicalM": 75000,
+              "auto": 75000.03255322656,
+              "manual": 75019.52378287925,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0017571640143011348,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 74942,
+            "checkpointM": 75000,
+            "progressM": 75019.52386374869,
+            "simulationSeconds": 15.049999999999786,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 2,
+            "nearCheckpointSamples": 19,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 100 crossing and restores it",
+            "status": "passed",
+            "durationMs": 24559,
+            "checkpoint": {
+              "checkpointCanonicalM": 100000,
+              "auto": 100000.02171269097,
+              "manual": 100019.3022059892,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0018625921051101874,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 99942,
+            "checkpointM": 100000,
+            "progressM": 100019.30199575986,
+            "simulationSeconds": 15.166666666666446,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 1,
+            "nearCheckpointSamples": 20,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+            "status": "passed",
+            "durationMs": 23838,
+            "checkpoint": {
+              "checkpointCanonicalM": 125000,
+              "auto": 125000.03782913869,
+              "manual": 125019.23588762956,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.002124108466619601,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "km125AdjacentTile": {
+              "id": "horseshoe-pilot-57",
+              "meshEndMs": 16500.100000023842,
+              "collisionBeginMs": 16502.100000023842,
+              "gapMs": 2.0,
+              "marks": {
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:mesh:begin": 16410.800000071526,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:mesh:end": 16500.100000023842,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:road:collision:begin": 16502.100000023842,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:road:collision:end": 16502.600000023842,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:road:visual:begin": 16502.600000023842,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:road:visual:end": 16515.300000071526,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:collision:begin": 16515.400000095367,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:collision:end": 16528.700000047684,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:visual:begin": 16528.800000071526,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:visual:end": 16605.300000071526,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:collision:begin": 16605.400000095367,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:collision:end": 16608.900000095367,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:visual:begin": 16608.900000095367,
+                "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:visual:end": 16619
+              }
+            },
+            "startM": 124942,
+            "checkpointM": 125000,
+            "progressM": 125019.23386611351,
+            "simulationSeconds": 14.716666666666471,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 2,
+            "nearCheckpointSamples": 20,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 150 crossing and restores it",
+            "status": "passed",
+            "durationMs": 24795,
+            "checkpoint": {
+              "checkpointCanonicalM": 150000,
+              "auto": 150000.01957332215,
+              "manual": 150019.2321414358,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0023902815140768533,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            },
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+            },
+            "startM": 149942,
+            "checkpointM": 150000,
+            "progressM": 150019.23216034783,
+            "simulationSeconds": 15.049999999999786,
+            "impactCount": 0,
+            "stalls": 0,
+            "lastStall": null,
+            "peakInstalledTiles": 2,
+            "nearCheckpointSamples": 20,
+            "minimumGroundedWheels": 4
+          },
+          {
+            "scenario": "G01/G03/G06/G22 Calgary exposed pilot starts and drives on two loaded tiles",
+            "status": "skipped",
+            "durationMs": 168
+          },
+          {
+            "scenario": "G03/G06/G09/G12/G16/G22 Calgary live handoff eastbound",
+            "status": "skipped",
+            "durationMs": 130
+          },
+          {
+            "scenario": "G03/G06/G09/G12/G16/G22 Calgary live handoff westbound",
+            "status": "skipped",
+            "durationMs": 144
+          },
+          {
+            "scenario": "G03/G06/G09/G12/G16/G22 Calgary live handoff missing-east",
+            "status": "skipped",
+            "durationMs": 121
+          },
+          {
+            "scenario": "G03 Calgary live handoff loads without an opt-in query",
+            "status": "skipped",
+            "durationMs": 137
+          },
+          {
+            "scenario": "G03/G12/G22 crosses the old cutoff and underpass in the Horseshoe Bay opening from a local seed",
+            "status": "skipped",
+            "durationMs": 127
+          },
+          {
+            "scenario": "G03/G12/G22 crosses the tile seam and east bridge in the Horseshoe Bay opening from a local seed",
+            "status": "skipped",
+            "durationMs": 126
+          },
+          {
+            "scenario": "G01/G03/G12/G16/G22 drives the Horseshoe Bay opening without seeding or reloading on the way",
+            "status": "skipped",
+            "durationMs": 136
+          },
+          {
+            "scenario": "G01/G03/G12/G22 opens the Horseshoe Bay opening preview at / without touching the default save store",
+            "status": "skipped",
+            "durationMs": 121
+          },
+          {
+            "scenario": "G01/G03/G12/G22 refuses a wrongly mounted legacy world in the Horseshoe Bay opening preview",
+            "status": "skipped",
+            "durationMs": 130
+          },
+          {
+            "scenario": "G03/G12/G22 drives and reloads across the reconstructed Cypress seam",
+            "status": "skipped",
+            "durationMs": 147
+          },
+          {
+            "scenario": "paused rendering completion diagnostic restores the actual scene and authoritative state",
+            "status": "passed",
+            "durationMs": 5307
+          },
+          {
+            "scenario": "production bootstrap, ten cars, quality controls and source attribution",
+            "status": "passed",
+            "durationMs": 5659
+          },
+          {
+            "scenario": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+            "status": "passed",
+            "durationMs": 14319
+          },
+          {
+            "scenario": "G03/G06/G16/G22 Hope embankment reaches the development coverage stop",
+            "status": "skipped",
+            "durationMs": 188
+          },
+          {
+            "scenario": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+            "status": "passed",
+            "durationMs": 33768,
+            "environment": {
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+              "viewport": {
+                "width": 800,
+                "height": 500
+              }
+            },
+            "finish": {
+              "lineM": 171274.7337128037,
+              "fromM": 171230.7337128037,
+              "finalProgressM": 171336.6341326474,
+              "wheels": 4,
+              "speedMps": 6.720086066914653e-06,
+              "impactCount": 0,
+              "stalls": 0,
+              "lastStall": null,
+              "rank": 1,
+              "timeS": 8.500000000000158
+            }
+          },
+          {
+            "scenario": "G24 compact menu keeps source credits and saved journeys clickable",
+            "status": "passed",
+            "durationMs": 7714
+          },
+          {
+            "scenario": "D03/G09 production race grid persists through driving, pause, save and reload",
+            "status": "passed",
+            "durationMs": 14525,
+            "raceGrid": {
+              "fieldSize": 16,
+              "initialPlace": "1/16",
+              "distanceM": 24.37347388957016,
+              "progressM": 24.300235752150186,
+              "movingRivals": 2,
+              "sameRunAfterReload": true
+            }
+          },
+          {
+            "scenario": "G01/G08/G12 Hope launches at the root and R returns the car to a lane",
+            "status": "passed",
+            "durationMs": 4701
+          },
+          {
+            "scenario": "G01/G15/G16 measures Chromium WebGL 2 startup without starting a drive",
+            "status": "skipped",
+            "durationMs": 221
+          },
+          {
+            "scenario": "G03/G22 loads two source tiles and drives through their seam and origin shift",
+            "status": "skipped",
+            "durationMs": 140
+          },
+          {
+            "scenario": "G01/G03/G22 missing adjacent source tile prevents the browser from offering a drive",
+            "status": "skipped",
+            "durationMs": 150
+          }
+        ]
+      }
+    ],
+    "patch": {
+      "path": "artifacts/temp/hope-six-browser/scheduling.patch",
+      "sha256": "ee25d219e9a8f2eabcf08eb1166d47aefa7b45b99c6704e35a8888aefb2d2d3b"
+    },
+    "runtimeFileSha256": "f9a4fa5f662df1e701c4ce7665804d09eaa1381c9548441867a10eeee80b96a1",
+    "command": "node node_modules/@playwright/test/cli.js test --project=chromium --trace off",
+    "resultCounts": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 15,
+      "interrupted": 0
+    },
+    "passedCheckpointsM": [
+      25000,
+      50000,
+      75000,
+      100000,
+      125000,
+      150000
+    ],
+    "verification": {
+      "command": "npm run verify",
+      "result": "PASS",
+      "unitTestsPassed": 735,
+      "unitTestsSkipped": 55,
+      "log": {
+        "path": "artifacts/temp/hope-six-browser/verify-host.log",
+        "sha256": "987751296c17246e4b0513fc3657224d2ceeee0f78a64cb96d6a9bcae69b9904"
+      }
+    }
+  },
+  "releaseAudit": {
+    "command": "npm run release:check",
+    "exitCode": 1,
+    "openRequirements": 76,
+    "openCriteria": 448,
+    "verdict": "PRE-RELEASE",
+    "log": {
+      "path": "artifacts/temp/hope-six-browser/release-audit.log",
+      "sha256": "ede277a3174062479795ec94287dce5aaceafd5ab27e558e273db567bcd0b5fe"
+    }
+  }
+}

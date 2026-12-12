@@ -31,6 +31,16 @@ saved drive. Use `npm run build:horseshoe` for the older 7.914 km opening.
   resumes. The default build passed Chromium checks for km 150 autosave
   and restore, the Hope finish, 16-car save and reload, and R recovery at
   the root URL. See the linked drive record for exact hashes and scope.
+- G03/G06/G12/G16/G24 · The GTX 745 Chromium run now crosses, autosaves
+  and restores at every scheduled checkpoint from km 25 through km 150.
+  Each starts from its own saved position on the default route. The
+  earlier km 125 run paused after a 254.1 ms gap during the adjacent tile
+  installation. The new build yields between mesh preparation and
+  installation. It passed 13 Chromium tests, including the 16-car grid
+  save and reload and a seeded stop 61.90 m past Douglas Street. The
+  continuous real-time browser drive with the live field through all six
+  checkpoints still needs verification.
+  [Exact browser builds and checkpoint evidence](../evidence/recovery-20261207/hope-six-checkpoint-browser.json).
 
 ## 11 December 2026 · Continuous drive to Hope
 

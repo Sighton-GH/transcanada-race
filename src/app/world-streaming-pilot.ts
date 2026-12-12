@@ -248,6 +248,11 @@ export class WorldStreamingPilot {
           if (chapterIndex) checkChapterTile(tile, route);
           const leases = prepareSurfaces(tile, context.frame, route, grading);
           startupMark?.(`tile:${tile.id}:mesh:end`);
+          if (grading && typeof window !== 'undefined') {
+            // Grade and install in separate browser tasks so the driving clock
+            // and presentation can run between these two CPU-heavy phases.
+            await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+          }
           assertActive(signal);
           assertActive(context.signal);
           const residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);

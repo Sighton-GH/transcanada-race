@@ -1,0 +1,208 @@
+{
+  "productionReady": false,
+  "roadSurfaceVerified": false,
+  "bridge": {
+    "structure": "Bridge",
+    "structureId": "fc3bea42968311d99c9f000ea65e52d8",
+    "province": "bc",
+    "startChainage": 15445.716862324914,
+    "endChainage": 15550.995057930873,
+    "startVertex": 192,
+    "endVertex": 194,
+    "sourceIds": [
+      "NRN_BC_14_0_ROADSEG:9f9eedb0d6c843b8acbebdb2015f63bd:258859:0"
+    ],
+    "id": "structure-15f48f890f4b70fdbe86",
+    "requestStart": 1670,
+    "requestEnd": 1845
+  },
+  "returnManifestSha256": "8de7109b9cd3304a5fccb1617a535daf26c09e6f1df583e491ca046e520e5f0c",
+  "returnArraySha256": "70f97709317e6f0ca5c6b5bab780f37d8c33c4e5b18a47eee5f9247cbce3166e",
+  "independentDsmArchiveSha256": "95f2048f0715050a8129d923642209d6eb4f3387fe8ce2a0833ce770e30a360a",
+  "scope": "Offline screening of class-1 single returns at the archived transects. Each 4 m station window is clipped to the mapped deck. DSM offsets are right-positive (azimuth + 90 degrees) and LiDAR offsets are left-positive (projected cross-product). Match sides by reversing the DSM sign before selecting LiDAR within 0.5 m. Compare the LiDAR median with the archived DSM height. The minimum count is 16 and both height spread and reference difference have a 0.5 m bound. Four equal lateral bands separately screen a 9.2 m hypothetical pavement width.",
+  "transectCount": 29,
+  "fullWidthReturns": 13226,
+  "fixedDsmPairResults": [
+    {
+      "dsmOffsetsM": [
+        -2,
+        -1
+      ],
+      "lidarOffsetsM": [
+        2,
+        1
+      ],
+      "stationsWithBothSingleLayers": 29,
+      "stationsMeetingAllLimits": 27,
+      "maximumDeltaAmongSingleLayersM": 0.9625851649781652,
+      "minimumReturns": 22,
+      "failedTransects": [
+        {
+          "stationM": 15461.313632044315,
+          "measurements": [
+            {
+              "count": 68,
+              "medianM": 53.82,
+              "p90MinusP10M": 0.04299999999999926,
+              "dsmM": 54.340722469095894,
+              "absoluteDeltaM": 0.5207224690958938
+            },
+            {
+              "count": 65,
+              "medianM": 53.800000000000004,
+              "p90MinusP10M": 0.03999999999999915,
+              "dsmM": 54.15557186643697,
+              "absoluteDeltaM": 0.3555718664369678
+            }
+          ]
+        },
+        {
+          "stationM": 15504.204748772669,
+          "measurements": [
+            {
+              "count": 56,
+              "medianM": 53.64,
+              "p90MinusP10M": 0.03999999999999915,
+              "dsmM": 54.602585164978166,
+              "absoluteDeltaM": 0.9625851649781652
+            },
+            {
+              "count": 57,
+              "medianM": 53.620000000000005,
+              "p90MinusP10M": 0.03399999999999892,
+              "dsmM": 54.53585771130505,
+              "absoluteDeltaM": 0.9158577113050441
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "dsmOffsetsM": [
+        -1,
+        0
+      ],
+      "lidarOffsetsM": [
+        1,
+        0
+      ],
+      "stationsWithBothSingleLayers": 29,
+      "stationsMeetingAllLimits": 25,
+      "maximumDeltaAmongSingleLayersM": 1.526573306929059,
+      "minimumReturns": 22
+    },
+    {
+      "dsmOffsetsM": [
+        0,
+        1
+      ],
+      "lidarOffsetsM": [
+        0,
+        -1
+      ],
+      "stationsWithBothSingleLayers": 28,
+      "stationsMeetingAllLimits": 24,
+      "maximumDeltaAmongSingleLayersM": 4.8815273749549135,
+      "minimumReturns": 21
+    },
+    {
+      "dsmOffsetsM": [
+        1,
+        2
+      ],
+      "lidarOffsetsM": [
+        -1,
+        -2
+      ],
+      "stationsWithBothSingleLayers": 28,
+      "stationsMeetingAllLimits": 22,
+      "maximumDeltaAmongSingleLayersM": 11.467720959320935,
+      "minimumReturns": 21
+    }
+  ],
+  "fullWidthLidarBands": [
+    {
+      "offsetsM": [
+        -4.6,
+        -2.3
+      ],
+      "minimumCount": 50,
+      "failingStationsM": [
+        15445.716862324914,
+        15449.616054754764,
+        15453.515247184616,
+        15457.414439614466,
+        15461.313632044315,
+        15465.212824474165,
+        15469.112016904017,
+        15473.011209333867,
+        15476.910401763716,
+        15480.809594193568,
+        15484.708786623418,
+        15488.607979053268,
+        15492.50717148312,
+        15500.305556342819,
+        15504.204748772669,
+        15508.10394120252,
+        15509.865958454546,
+        15512.00313363237,
+        15515.90232606222,
+        15531.499095781623,
+        15535.398288211472,
+        15539.297480641322,
+        15543.196673071172,
+        15547.095865501024,
+        15550.995057930873
+      ],
+      "maximumSpreadM": 29.327999999999996
+    },
+    {
+      "offsetsM": [
+        -2.3,
+        0
+      ],
+      "minimumCount": 58,
+      "failingStationsM": [
+        15484.708786623418
+      ],
+      "maximumSpreadM": 22.412
+    },
+    {
+      "offsetsM": [
+        0,
+        2.3
+      ],
+      "minimumCount": 64,
+      "failingStationsM": [],
+      "maximumSpreadM": 0.07000000000000028
+    },
+    {
+      "offsetsM": [
+        2.3,
+        4.6
+      ],
+      "minimumCount": 70,
+      "failingStationsM": [],
+      "maximumSpreadM": 0.060000000000002274
+    }
+  ],
+  "acceptance": [
+    "G02",
+    "G03",
+    "G06",
+    "G19",
+    "G22",
+    "G24"
+  ],
+  "analysisSourceCommit": "37d73354dda8efe94bd0917d03083e5a4e29fc65",
+  "reproduction": {
+    "command": "python3 artifacts/temp/hope-six-browser/screen_third_bridge.py",
+    "scriptSha256": "e1588894391ee67d7626aca9d38d8c071ea7e7c134bf6c1a41206767b917c417",
+    "rawReportSha256": "9eb8e9a60e594e33ce002bdaa7e249c94ef5efa89b0b7581dccd8e3aac2d399c",
+    "offsetDefinitions": {
+      "dsm": "tools/geodata/structure_requests.py",
+      "lidar": "tools/geodata/sample_lidar_road_window.py"
+    }
+  },
+  "conclusion": "The positive LiDAR offsets on the left corroborate a coherent single surface. Neither that surface nor the screened 9.2 m width establishes the full pavement boundary or enough independent heights to pass the deck compiler. Inspect both failing left transects, the right pavement edge, and the east approach and determine the registered full-width deck footprint."
+}

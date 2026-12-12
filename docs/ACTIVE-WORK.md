@@ -8,15 +8,20 @@ The isolated preview remains available with `npm run preview:hope` on
 For G02/G03/G06/G12/G16/G22/G24 the 78-tile reconstruction reaches Water
 Avenue in one continuous Free Drive. Reproduce via
 `TCR_HOPE_THROUGH_DRIVE=assets/geodata/hope-drive/world npx vitest run tests/hope-through-drive.test.ts --silent=false`.
-For the browser run `npm run preview:hope -- --build-only`, set
-`TCR_BROWSER_DIST` to the printed directory and use a separate preview
-port with `TCR_CYPRESS_FIXTURE=hope-drive` for the calgary-checkpoint,
-hope-finish and race-grid specs. Use `TCR_CHROMIUM_GPU=1` and
-`TCR_CHROMIUM_HEADLESS=1` for the local Chromium hardware path.
-Verify the live field, autosaves, recovery and frame
-timing on the entire trip. The continuous reconstruction uses an
-estimated profile. Keep the measured work below independent until its
-approaches, bridges and tunnel portals can be joined at the original scale.
+For the browser run `npm run build`, point `TCR_BROWSER_DIST` to `dist`
+and use a separate preview port with `TCR_CYPRESS_FIXTURE=hope-drive`
+for the calgary-checkpoint,
+hope-finish and race-grid specs. Use `TCR_CHROMIUM_GPU=1`,
+`TCR_CHROMIUM_HEADLESS=1` and the active `DISPLAY` for the local Chromium
+hardware path.
+`calgary-checkpoint.spec.ts` uses six separate seeded starts on the same
+full route. Each test drives across one scheduled checkpoint and checks
+the autosave, manual reload and checkpoint recovery. Use Playwright
+`-g 'km 25 crossing'` to repeat an individual station. Verify the live
+field, autosaves, recovery and frame timing on the entire trip. The
+continuous reconstruction uses an estimated profile. Keep the measured
+work below independent until its approaches, bridges and tunnel portals
+can be joined at the original scale.
 
 For G29 run
 `TCR_HOPE_TREE_CHECK=assets/geodata/hope-drive/world npx vitest run tests/world-streamed-render.test.ts --silent=false`.
@@ -42,6 +47,12 @@ archived stations at least one adjacent lateral pair is within 0.368 m
 of the LiDAR median. The closest pair varies, so that observation is
 diagnostic only. Establish independent deck support across the entire
 width and re-anchor the east approach before fitting the next join.
+The [fixed-lane screen](../evidence/recovery-20261207/hope-third-bridge-lateral.json)
+found a stable LiDAR layer across the left side in all 29 transects.
+The outer right band mixed layers in 25 transects. The best fixed DSM
+pair agreed within 0.5 m at 27 of 29 transects after aligning the two
+sources' offset directions. Check the DSM at km 15.461 and km 15.504
+and establish the right pavement edge before fitting the full deck.
 The correction exceeds 3 m from the km 15.566 bin. Check the transition
 from cloud 158336 to 159903 at km 15.621 and retain the original bounds.
 Then retest both directions, seam contact and the full opening.

@@ -148,6 +148,12 @@ Actual: The live manifest declares fullRouteComplete=false and a 7,913.866 m exc
 
 Required next action: Finish audited source topology, heights, terrain, structures, collision packages and runtime streamed traversal. No geographic compression.
 
+The current default development build drives the full 171.275 km to
+Water Avenue in headless Free Drive. The 78-tile reconstruction uses an
+estimated profile. The continuous browser drive with the live field,
+source-checked structures and release acceptance remain open.
+[Exact development drive and scope](../evidence/recovery-20261207/hope-divided-drive.json).
+
 The [opening boundary checks](../evidence/recovery-20261207/cypress-opening-boundaries.json)
 passed the old cutoff, underpass and east bridge drives on both Chromium
 renderers. The first GTX underpass attempt still timed out at startup
@@ -1032,6 +1038,14 @@ the installed shoulder directly in streamed mode. The clean Chromium
 run then reached the km 12.818 development stop with no stalls or
 impacts. The default Chromium suite had 3 passes and 2 failures.
 [Folded strip reproduction and exact retest](../evidence/recovery-20261207/hope-bridge-west-approach.json).
+
+The default Hope build showed a 254.1 ms simulation callback gap
+just beyond km 125. Tile 57 mesh preparation took 110.4 ms, with about
+108 ms of installation work immediately after it. The isolated retry
+passed. The follow-up build yields between those phases and passes all
+six seeded checkpoint crossings, saves and restores on GTX 745 Chromium.
+Check repeated handoffs during a real-time drive with the live race field.
+[Exact timing and checkpoint results](../evidence/recovery-20261207/hope-six-checkpoint-browser.json).
 
 ## TCR-025: The estimated grade at km 25 lies above the source surface
 

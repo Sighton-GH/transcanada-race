@@ -17,10 +17,12 @@ const hopeHandoffs = new Map([
   ['hope-checkpoint-100', {checkpointM: 100_000, offset: 98675.9800780379, id: 'calgary-exposed-pilot-1bb52dd1d7a4001e'}],
 ]);
 const through = process.env.TCR_CYPRESS_FIXTURE === 'hope-drive';
-if (through) hopeHandoffs.set('hope-drive', {checkpointM: 150_000, offset: 0, id: 'nrn-bc-hope-offline-v1'});
-const hopeHandoff = hopeHandoffs.get(process.env.TCR_CYPRESS_FIXTURE ?? '');
-const handoff = extended || Boolean(hopeHandoff);
-const checkpointM = hopeHandoff?.checkpointM ?? (extended ? 350000 : hope ? 25000 : 75000);
+const hopeCheckpointsM = [25_000, 50_000, 75_000, 100_000, 125_000, 150_000];
+const isolatedHandoff = hopeHandoffs.get(process.env.TCR_CYPRESS_FIXTURE ?? '');
+const checkpointCases = through
+  ? hopeCheckpointsM.map(checkpointM => ({checkpointM, offset: 0, id: 'nrn-bc-hope-offline-v1'}))
+  : [isolatedHandoff ?? {checkpointM: extended ? 350_000 : hope ? 25_000 : 75_000}];
+const handoff = extended || through || Boolean(isolatedHandoff);
 const saveDb = handoff ? 'transcanada-race-handoff-pilot-saves' : 'transcanada-race-stream-pilot-saves';
 
 async function readCheckpointSave(page: Page, datasetId: string, routeHash: string) {
@@ -39,7 +41,9 @@ async function readCheckpointSave(page: Page, datasetId: string, routeHash: stri
 
 test.afterEach(async ({page}, info) => { await attachStartupOnFailure(page, info); });
 
-test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary'} checkpoint autosaves the km ${checkpointM / 1000} crossing and restores it`, async ({page, browser, browserName, baseURL}, info) => {
+const registerCheckpointTest = (fixture: typeof checkpointCases[number]) => test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : 'id' in fixture ? 'Hope' : 'Calgary'} checkpoint autosaves the km ${fixture.checkpointM / 1000} crossing and restores it`, async ({page, browser, browserName, baseURL}, info) => {
+  const {checkpointM} = fixture;
+  const hopeHandoff = 'id' in fixture ? fixture : undefined;
   test.skip(browserName !== 'chromium' || (!handoff && !hope && process.env.TCR_CYPRESS_FIXTURE !== 'calgary-checkpoint'), 'Isolated checkpoint build.');
   test.setTimeout(200_000);
   if (hope || hopeHandoff) await page.setViewportSize({width: 800, height: 500});
@@ -70,9 +74,10 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   expect(route.fullRouteComplete).toBe(false);
   const seam = checkpointM - offset, from = seam - (handoff ? 58 : 22);
   const tiles = handoff ? (JSON.parse(readFileSync(join(root, 'world/stream-pilot/manifest.json'), 'utf8')) as NationalManifest).tiles : [];
-  const crossingTile = through ? 68 : extended ? 4 : 1;
+  const crossingTile = through ? tiles.findIndex(tile => tile.startChainage <= seam && tile.endChainage > seam) : extended ? 4 : 1;
   if (through) {
     expect(tiles).toHaveLength(78);
+    expect(crossingTile).toBeGreaterThan(0);
     expect(tiles[crossingTile]!.startChainage).toBeLessThan(from);
     expect(tiles[crossingTile]!.endChainage).toBeGreaterThan(seam + 18);
   } else if (handoff) {
@@ -85,7 +90,7 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   const campaign = createCampaign({carId: def.id, mode: 'free-drive', seed: 0xaca2026, canonicalChainageOffsetM: offset});
   if (handoff || hope) campaign.traffic.density = 0;
   Object.assign(campaign, {paused: true, progressM: from, validatedProgressM: from, datasetId: route.id, routeHash});
-  if (through) Object.assign(campaign, {checkpointM: 125_000, nextCheckpointM: 150_000});
+  if (through) Object.assign(campaign, {checkpointM: checkpointM - 25_000, nextCheckpointM: checkpointM});
   expect(campaign.nextCheckpointM).toBe(seam);
   const encoded = await encodeSave({schemaVersion: 1, releaseId: 'development-v0.1', datasetId: route.id, routeHash, campaign, vehicle, globalPosition: route.frame.toGlobal(vehicle.position), settingsRef: 'settings:v1'});
   await page.route('**/calgary-checkpoint-seed', mock => mock.fulfill({contentType: 'text/html', body: ''}), {times: 1});
@@ -105,7 +110,7 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   const restoration = () => page.evaluate(() => (performance.getEntriesByName('tcr-restore:before-resume').at(-1) as PerformanceMark | undefined)?.detail as {
     position: {x: number; y: number; z: number}; runId: string; elapsedS: number; distanceM: number; clockPaused: boolean; installedTileIds?: string[];
   } | undefined);
-  await ready(page, 'Minimum', '/?diagnostics&stream-pilot');
+  await ready(page, 'Minimum', through ? '/?diagnostics' : '/?diagnostics&stream-pilot');
   const initial = await diagnostics();
   if (handoff) expect(initial.streamingPilot?.ids).toEqual([tiles[0]!.id]);
   else expect(initial.streamingPilot?.ids).toHaveLength(2);
@@ -117,7 +122,8 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   if (through) {
     const mark = await restoration();
     expect(mark?.clockPaused).toBe(true);
-    expect(mark?.installedTileIds).toEqual(expect.arrayContaining([tiles[crossingTile - 1]!.id, tiles[crossingTile]!.id]));
+    expect(mark?.installedTileIds).toContain(tiles[crossingTile]!.id);
+    if (checkpointM === 150_000) expect(mark?.installedTileIds).toContain(tiles[crossingTile - 1]!.id);
     expect((await diagnostics()).streamingPilot?.currentTileId).toBe(tiles[crossingTile]!.id);
   }
   else if (handoff) expect((await diagnostics()).streamingPilot?.ids).toEqual([tiles[crossingTile - 1]!.id]);
@@ -125,17 +131,24 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   try { await driveAlongProductionRoad(page, {brakeAfterM: seam + 18, driveTimeoutMs: 40_000, trace,
     stopOnPause: Boolean(hopeHandoff), ...(hope || hopeHandoff ? {limiterKph: 20} : {})}); }
   finally {
-    const final = await page.evaluate(() => ({diagnostics: window.__tcr.diagnostics(), vehicle: window.__tcr.driveTelemetry()}));
+    const final = await page.evaluate(() => ({
+      diagnostics: window.__tcr.diagnostics(), vehicle: window.__tcr.driveTelemetry(),
+      tileTiming: performance.getEntriesByType('mark')
+        .filter(entry => entry.name.startsWith('tcr-pilot-startup:tile:'))
+        .map(entry => ({name: entry.name, startTime: entry.startTime})),
+    }));
     await info.attach('checkpoint-drive', {body: JSON.stringify({from, seam, final, trace}), contentType: 'application/json'});
   }
   const drive = await diagnostics();
-  expect(drive.stalls).toBe(0);
+  expect(drive.stalls, JSON.stringify(drive.lastStall)).toBe(0);
   expect(drive.streamingPilot?.currentTileId).toBe(handoff ? tiles[crossingTile]!.id : initial.streamingPilot!.ids[1]);
   if (handoff) {
-    expect(drive.streamingPilot?.peakInstalledTiles).toBe(2);
-    expect([...requested]).toContain(`/${tiles[crossingTile]!.path}`);
-    if (through) expect([...requested]).toContain('/' + tiles[crossingTile - 1]!.path);
-    const allowed = new Set([0, crossingTile - 1, crossingTile].map(index => `/${tiles[index]!.path}`));
+    if (!through || checkpointM === 150_000) expect(drive.streamingPilot?.peakInstalledTiles).toBe(2);
+    else expect(drive.streamingPilot?.peakInstalledTiles).toBeLessThanOrEqual(2);
+    const requestPath = (index: number) => `/${tiles[index]!.path}`;
+    expect([...requested]).toContain(requestPath(crossingTile));
+    if (through && checkpointM === 150_000) expect([...requested]).toContain(requestPath(crossingTile - 1));
+    const allowed = new Set([0, crossingTile - 1, crossingTile, ...(through ? [crossingTile + 1] : [])].map(requestPath));
     expect([...requested].filter(path => !allowed.has(path))).toEqual([]);
   } else {
     // The counter tracks proactive shifts at the first seam, not resume or periodic rebases.
@@ -156,7 +169,7 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   expect(auto.recovery?.vehicle).toEqual(auto.vehicle);
   expect(auto.vehicle.distanceM).toBeGreaterThan(20);
   expect(Object.values(auto.vehicle.wheels).every(wheel => wheel.grounded)).toBe(true);
-  if (through) {
+  if (through && checkpointM === 150_000) {
     const trees = await page.evaluate(() => window.__tcr.diagnostics().render.trees);
     expect(trees).toBeGreaterThan(0);
     expect(trees).toBeLessThanOrEqual(150);
@@ -193,3 +206,4 @@ test(`G03/G06/G12/G24 ${hope ? 'Hope measured' : hopeHandoff ? 'Hope' : 'Calgary
   expect(errors).toEqual([]);
   await info.attach('checkpoint-restore', {body: JSON.stringify({checkpointCanonicalM: offset + auto.campaign.checkpointM, auto: auto.campaign.progressM, manual: manual.campaign.progressM, autosaveWheels: Object.values(auto.vehicle.wheels).filter(w => w.grounded).length, reloadDriftM: drift(reloaded!.position, manual.vehicle.position), recoveryDriftM: drift(recovered!.position, auto.vehicle.position), retryCount: restored.campaign.stats.retries}), contentType: 'application/json'});
 });
+checkpointCases.forEach(registerCheckpointTest);
