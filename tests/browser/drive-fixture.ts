@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {WorldRoute,type WorldManifest,type RoutePackage} from '../../src/world/route';
 import {getVehicleDefinition} from '../../src/vehicles/definitions';
 import {DEFAULT_BINDINGS} from '../../src/app/settings';
+import {decodeSave} from '../../src/storage';
 import type {GameSnapshot} from '../../src/storage';
 import type {VehicleState} from '../../src/vehicles';
 import type {RenderingProfile} from '../../src/render/profile-rendering';
@@ -18,6 +19,26 @@ export async function ready(page:Page,quality='Low',url='/?diagnostics'){
  await page.addInitScript(preset=>localStorage.setItem('transcanada-race:settings:v1',JSON.stringify({version:1,quality:preset,api:'webgl2',targetFps:30,reducedMotion:true})),quality);
  await page.goto(url);await expect(page.getByRole('button',{name:/Start driving/})).toBeEnabled();
  await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);
+}
+export async function readBrowserSave(page: Page, databaseName: string, datasetId: string, routeHash: string) {
+ const text = await page.evaluate(name => new Promise<string>((resolve, reject) => {
+  const open = indexedDB.open(name, 1);
+  open.onupgradeneeded = () => open.transaction!.abort();
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+   const db = open.result;
+   if (!db.objectStoreNames.contains('snapshots')) {
+    db.close();
+    reject(new Error('Browser save storage has no snapshots store'));
+    return;
+   }
+   const tx = db.transaction('snapshots', 'readonly');
+   const request = tx.objectStore('snapshots').get('current');
+   tx.oncomplete = () => { db.close(); resolve(typeof request.result === 'string' ? request.result : ''); };
+   tx.onabort = () => { db.close(); reject(tx.error); };
+  };
+ }), databaseName);
+ return decodeSave<VehicleState>(text, {datasetId, routeHash});
 }
 /** Read-only production geometry guides real keyboard input. Use the actual
  * speed-limiter controls for a40km/h departure, then brake to a stable stop.

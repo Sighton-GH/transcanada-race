@@ -1,0 +1,1875 @@
+{
+  "schemaVersion": 1,
+  "acceptance": [
+    "G01",
+    "G03",
+    "G06",
+    "G09",
+    "G10",
+    "G12",
+    "G16",
+    "G22",
+    "G24",
+    "G30"
+  ],
+  "productionReady": false,
+  "scope": "Fresh Hope development races with ordinary keyboard input, a fixed New Journey seed, all 15 rivals and civilian traffic. Target is the first seam at 2.202 km plus runout. The test can also attempt the whole race to Water Avenue.",
+  "command": "TCR_HOPE_LIVE=1 TCR_HOPE_LIVE_TARGET_M=2300 TCR_CYPRESS_FIXTURE=hope-drive npx playwright test hope-live-race.spec.ts --project=chromium --trace off",
+  "headlessRivalBend": {
+    "command": "TCR_HOPE_RIVAL_OPENING=assets/geodata/hope-drive/world npx vitest run tests/hope-rival-opening.test.ts tests/physical-agents.test.ts --maxWorkers=1 --silent=false",
+    "baselineLog": {
+      "path": "artifacts/temp/hope-live-race-20261212/rival-opening-baseline.log",
+      "sha256": "c961faea45b2e244efa54460bc468ab924d68c500f4e9e9d3ad362c7644a1d9a"
+    },
+    "fixedLog": {
+      "path": "artifacts/temp/hope-live-race-20261212/rival-opening-fixed.log",
+      "sha256": "fec4970b904e1d4741a638369e4a24500c7e20aa08fef12273fa0440f92f9928"
+    },
+    "test": {
+      "path": "tests/hope-rival-opening.test.ts",
+      "sha256": "126813d6515b2ecc8a4158add1ba1a3ee74351c5cbcb4f06d5dd7afaf391ecee"
+    },
+    "baseline": {
+      "useSurface": false,
+      "progressM": 41.02290445528699,
+      "distanceM": 178.50626770104716,
+      "rejectedProjections": 1752,
+      "firstRejected": {
+        "tick": 408,
+        "elapsedS": 3.3999999999999906,
+        "before": 41.02290445528699,
+        "progressM": 41.02290445528699,
+        "nearestM": 42.60198108253698,
+        "onSurfaceM": 41.847593665548736,
+        "wheels": 4,
+        "x": -6.373953819274902,
+        "y": 1.822458028793335,
+        "z": -40.71478271484375,
+        "speedMps": 10.252301446370948,
+        "distanceM": 29.171781530696713,
+        "nearestDistanceM": 2.8997566825712844
+      },
+      "diagnostic": [
+        {
+          "tick": 359,
+          "elapsedS": 2.9916666666666587,
+          "before": 36.917548342956906,
+          "progressM": 37.00216857697797,
+          "nearestM": 37.00216857697797,
+          "onSurfaceM": 36.68521363779648,
+          "wheels": 4,
+          "x": -5.209564208984375,
+          "y": 1.7029587030410767,
+          "z": -36.69466781616211,
+          "speedMps": 10.268362477382045,
+          "distanceM": 24.98289444419648,
+          "nearestDistanceM": 2.1165063335686587
+        },
+        {
+          "tick": 719,
+          "elapsedS": 5.991666666666754,
+          "before": 41.02290445528699,
+          "progressM": 41.02290445528699,
+          "nearestM": 68.91873144467763,
+          "onSurfaceM": 68.91872873213671,
+          "wheels": 4,
+          "x": -20.693126678466797,
+          "y": 2.732283115386963,
+          "z": -62.79655838012695,
+          "speedMps": 10.219114217000394,
+          "distanceM": 55.66725343342464,
+          "nearestDistanceM": 2.629930646278881
+        },
+        {
+          "tick": 1079,
+          "elapsedS": 8.991666666666797,
+          "before": 41.02290445528699,
+          "progressM": 41.02290445528699,
+          "nearestM": 100.5064107702189,
+          "wheels": 4,
+          "x": -42.86104202270508,
+          "y": 4.128323078155518,
+          "z": -83.71271514892578,
+          "speedMps": 10.153253876667655,
+          "distanceM": 86.22750807389733,
+          "nearestDistanceM": 6.4433158021576
+        },
+        {
+          "tick": 1439,
+          "elapsedS": 11.991666666666626,
+          "before": 41.02290445528699,
+          "progressM": 41.02290445528699,
+          "nearestM": 107.54749730328115,
+          "wheels": 4,
+          "x": -68.51768493652344,
+          "y": 5.169656753540039,
+          "z": -100.16455078125,
+          "speedMps": 10.286311714353545,
+          "distanceM": 116.76674236211421,
+          "nearestDistanceM": 25.828429661036253
+        },
+        {
+          "tick": 1799,
+          "elapsedS": 14.991666666666456,
+          "before": 41.02290445528699,
+          "progressM": 41.02290445528699,
+          "nearestM": 107.54749730328115,
+          "wheels": 4,
+          "x": -95.9914321899414,
+          "y": 4.735202789306641,
+          "z": -114.23025512695312,
+          "speedMps": 10.285789873122173,
+          "distanceM": 147.63944972983307,
+          "nearestDistanceM": 56.409199158361574
+        },
+        {
+          "tick": 2159,
+          "elapsedS": 17.991666666666287,
+          "before": 41.02290445528699,
+          "progressM": 41.02290445528699,
+          "nearestM": 107.54749730328115,
+          "wheels": 4,
+          "x": -124.04700469970703,
+          "y": 4.2864990234375,
+          "z": -127.08253479003906,
+          "speedMps": 10.29046670153621,
+          "distanceM": 178.50626770104716,
+          "nearestDistanceM": 87.2455090810874
+        }
+      ]
+    },
+    "fixed": {
+      "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+      "corner": [
+        {
+          "tick": 372,
+          "progressM": 38.05797290606575,
+          "nearestM": 38.0993839840615,
+          "surfaceM": 38.05797290606575,
+          "speedMps": 10.261264366159585,
+          "groundedWheels": 4
+        },
+        {
+          "tick": 384,
+          "progressM": 39.329658971331384,
+          "nearestM": 39.10704608297177,
+          "surfaceM": 39.329658971331384,
+          "speedMps": 10.256786226965707,
+          "groundedWheels": 4
+        },
+        {
+          "tick": 396,
+          "progressM": 40.602496857282745,
+          "nearestM": 40.109353038536746,
+          "surfaceM": 40.602496857282745,
+          "speedMps": 10.253586877045938,
+          "groundedWheels": 4
+        },
+        {
+          "tick": 408,
+          "progressM": 41.84752693518719,
+          "nearestM": 42.60159862974402,
+          "surfaceM": 41.84752693518719,
+          "speedMps": 10.252244446612233,
+          "groundedWheels": 4
+        },
+        {
+          "tick": 420,
+          "progressM": 42.76107820764372,
+          "nearestM": 43.596470106216856,
+          "surfaceM": 42.76107820764372,
+          "speedMps": 10.251394828063464,
+          "groundedWheels": 4
+        },
+        {
+          "tick": 432,
+          "progressM": 43.72629807826783,
+          "nearestM": 44.596688729301086,
+          "surfaceM": 43.72629807826783,
+          "speedMps": 10.249024472204312,
+          "groundedWheels": 4
+        },
+        {
+          "tick": 444,
+          "progressM": 44.91902052410824,
+          "nearestM": 45.600962301843595,
+          "surfaceM": 44.91902052410824,
+          "speedMps": 10.24135112248592,
+          "groundedWheels": 4
+        },
+        {
+          "tick": 456,
+          "progressM": 46.11507871684809,
+          "nearestM": 46.60804456470413,
+          "surfaceM": 46.11507871684809,
+          "speedMps": 10.232043074657376,
+          "groundedWheels": 4
+        },
+        {
+          "tick": 468,
+          "progressM": 47.32159659930822,
+          "nearestM": 47.623933885567624,
+          "surfaceM": 47.32159659930822,
+          "speedMps": 10.524006646995137,
+          "groundedWheels": 4
+        }
+      ],
+      "progressM": 317.9098654598529,
+      "distanceM": 306.23126403547445,
+      "rejectedProjections": 0
+    },
+    "scope": "One rival under real Rapier and the graded first Hope tile. The fixed run passed with the production callback, then checked closest projection fallback and rejection of a 50 m jump. The focused suite passed 16 tests.",
+    "runtimePatch": {
+      "path": "artifacts/temp/hope-live-race-20261212/rival-fix-runtime.patch",
+      "sha256": "29d52ffcabcd5e240c20e95563929b8340b39f78f9767891f665e51315d4e417"
+    },
+    "browserBuildManifest": {
+      "path": "artifacts/temp/hope-live-race-20261212/rival-fix-build.json",
+      "sha256": "572d5fb7d00bf2e83a79f68419b0bba4ed4eab7ef198341172b5614f2e51dcfc"
+    }
+  },
+  "attempts": [
+    {
+      "name": "first-seam",
+      "status": "failed",
+      "durationMs": 11602,
+      "configuration": {
+        "sourceSha": "f8c4826b02d4b550b6137f7c3ced7bcd737c7dd0",
+        "dirty": false,
+        "buildHash": "b43712ee8fac7a5670d34f78cc5e7068e8350b41dc8b3205ddfdfc7a4c91fdee",
+        "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+        "targetM": 2300,
+        "seed": 181018662,
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 800,
+          "height": 500
+        }
+      },
+      "departure": {
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "checkpointM": 0,
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "trace": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/hope-live-race.jsonl",
+        "sha256": "a5243b1e48937f0981987a9116fed39aac54bc0f6e71a0fd2462bd9a60b2f1bf"
+      },
+      "report": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-report.json",
+        "sha256": "afe953e291660fa7e670eb98977a95320691b8d20a914aab77fca7eb92855e8a"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam.log",
+        "sha256": "44ddce9c4d902753c9a8c27b71932a6559dec278c6f8933b58a1e981b8151cc5"
+      },
+      "outcome": "paused",
+      "maximumValidatedProgressM": 0.014401760809431792,
+      "lastSample": {
+        "progressM": 0.013706825204403562,
+        "chainageM": 0,
+        "lateralM": 2.116000021449638,
+        "elapsedS": 0.33333333333333354,
+        "wallMs": 124.6794489999993,
+        "speedMps": -0.04252278192369991,
+        "groundedWheels": 4,
+        "paused": true,
+        "keys": []
+      },
+      "autosaves": [],
+      "tileRequests": {
+        "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2
+      },
+      "errors": [
+        [
+          "Error: {\"elapsedMs\":300,\"previousMs\":9504.8,\"nowMs\":9804.8,\"source\":\"raf-interval\"}",
+          "",
+          "expect(received).toBe(expected) // Object.is equality",
+          "",
+          "Expected: 0",
+          "Received: 1"
+        ]
+      ],
+      "lastDiagnostics": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 300,
+          "previousMs": 9504.8,
+          "nowMs": 9804.8,
+          "source": "raf-interval"
+        },
+        "errors": 0,
+        "traffic": 0,
+        "rivals": 15,
+        "lastImpact": null,
+        "impactCount": 0,
+        "streamingPilot": {
+          "ids": [
+            "horseshoe-pilot-00"
+          ],
+          "currentTileId": "horseshoe-pilot-00",
+          "seamM": 2202.244206054094,
+          "peakInstalledTiles": 1,
+          "originShifts": 0,
+          "coverageError": null
+        },
+        "frameMs": {
+          "samples": 0,
+          "median": null,
+          "p95": null,
+          "p99": null
+        },
+        "timing": {
+          "simulationCallbackMs": 67.79999995231628,
+          "lastFenceSignalsMs": [
+            32.700000047683716,
+            23,
+            29.399999976158142,
+            29.5,
+            37.10000002384186,
+            22.600000023841858,
+            294.89999997615814,
+            549.1000000238419
+          ]
+        }
+      }
+    },
+    {
+      "name": "first-seam-repeat",
+      "status": "failed",
+      "durationMs": 11590,
+      "configuration": {
+        "sourceSha": "f8c4826b02d4b550b6137f7c3ced7bcd737c7dd0",
+        "dirty": false,
+        "buildHash": "b43712ee8fac7a5670d34f78cc5e7068e8350b41dc8b3205ddfdfc7a4c91fdee",
+        "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+        "targetM": 2300,
+        "seed": 181018662,
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 800,
+          "height": 500
+        }
+      },
+      "departure": {
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "checkpointM": 0,
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "trace": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-repeat/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/hope-live-race.jsonl",
+        "sha256": "3f72e6ac94aae80d9f6246dd4eb3173d13cba3464268729a062e3e606a783b58"
+      },
+      "report": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-repeat-report.json",
+        "sha256": "b03a693160b41355601c2b3e8bd61c7e941b88c03988b8c0fdaa63e5f76eb76a"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-repeat.log",
+        "sha256": "eaecae9e1b61eb19d848dc9526b82251c819c67a5fa120b26446ed0af17120a0"
+      },
+      "outcome": "paused",
+      "maximumValidatedProgressM": 0.013346428312581966,
+      "lastSample": {
+        "progressM": 0.0074125157093978215,
+        "chainageM": 0,
+        "lateralM": 2.1159997274190436,
+        "elapsedS": 0.4583333333333339,
+        "wallMs": 532.4351010000009,
+        "speedMps": -0.05741532156110209,
+        "groundedWheels": 4,
+        "paused": true,
+        "keys": []
+      },
+      "autosaves": [],
+      "tileRequests": {
+        "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2
+      },
+      "errors": [
+        [
+          "Error: {\"elapsedMs\":267.7999999523163,\"previousMs\":9309.600000023842,\"nowMs\":9577.399999976158,\"source\":\"simulation-clock\"}",
+          "",
+          "expect(received).toBe(expected) // Object.is equality",
+          "",
+          "Expected: 0",
+          "Received: 1"
+        ]
+      ],
+      "lastDiagnostics": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 267.7999999523163,
+          "previousMs": 9309.600000023842,
+          "nowMs": 9577.399999976158,
+          "source": "simulation-clock"
+        },
+        "errors": 0,
+        "traffic": 0,
+        "rivals": 15,
+        "lastImpact": null,
+        "impactCount": 0,
+        "streamingPilot": {
+          "ids": [
+            "horseshoe-pilot-00"
+          ],
+          "currentTileId": "horseshoe-pilot-00",
+          "seamM": 2202.244206054094,
+          "peakInstalledTiles": 1,
+          "originShifts": 0,
+          "coverageError": null
+        },
+        "frameMs": {
+          "samples": 4,
+          "median": 116.69999999999891,
+          "p95": 166.60000000000036,
+          "p99": 166.60000000000036
+        },
+        "timing": {
+          "simulationCallbackMs": 0,
+          "lastFenceSignalsMs": [
+            24.399999976158142,
+            259.89999997615814,
+            543.4000000953674,
+            23.300000071525574,
+            15.200000047683716,
+            233.10000002384186,
+            50.39999997615814,
+            29
+          ]
+        }
+      },
+      "harnessPins": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-repeat-pins.txt",
+        "sha256": "8f931fe884dc4f0508b79f4c4de109b270686a76193deb442e6ebc59837ecc20"
+      },
+      "rivalsNearFirstKnot": []
+    },
+    {
+      "name": "first-seam-desktop",
+      "status": "failed",
+      "durationMs": 90453,
+      "configuration": {
+        "sourceSha": "f8c4826b02d4b550b6137f7c3ced7bcd737c7dd0",
+        "dirty": false,
+        "buildHash": "b43712ee8fac7a5670d34f78cc5e7068e8350b41dc8b3205ddfdfc7a4c91fdee",
+        "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+        "targetM": 2300,
+        "seed": 181018662,
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      },
+      "departure": {
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "checkpointM": 0,
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "trace": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-desktop/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/hope-live-race.jsonl",
+        "sha256": "42f6a7f2d217b3dfb49b78a8cd83c3beafc09fdeadcb063e6e8fe860864738fa"
+      },
+      "report": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-desktop-report.json",
+        "sha256": "9d201c9b1536eadbbd812688423155834144375c3f11f2ee165e8cb0141dda0d"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-desktop.log",
+        "sha256": "cb07f5311561046b88bb77d10b86d8a50cf8157e7dfb96a657870ae8565d6483"
+      },
+      "outcome": "stalled",
+      "maximumValidatedProgressM": 295.20442070379744,
+      "lastSample": {
+        "progressM": 292.805221471781,
+        "chainageM": 292.8052214709445,
+        "lateralM": 9.2856484705134,
+        "elapsedS": 79.3250000000092,
+        "wallMs": 78911.488956,
+        "speedMps": 3.2133647092120785e-05,
+        "groundedWheels": 4,
+        "paused": false,
+        "keys": []
+      },
+      "autosaves": [],
+      "tileRequests": {
+        "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2
+      },
+      "errors": [
+        [
+          "Error: expect(received).toBeGreaterThanOrEqual(expected)",
+          "",
+          "Expected: >= 2299.5",
+          "Received:    295.20442070379744",
+          "",
+          "  121 |     expect(end.campaign.rivals.some(rival => rival.history.length > 0 && rival.vehicle.distanceM > 0)).toBe(true);"
+        ]
+      ],
+      "lastDiagnostics": {
+        "stalls": 0,
+        "lastStall": null,
+        "errors": 0,
+        "traffic": 3,
+        "rivals": 15,
+        "lastImpact": {
+          "deltaVMps": 6.302590329991645,
+          "side": "rear",
+          "elapsedS": 57.608333333330705,
+          "position": {
+            "x": -182.351318359375,
+            "y": 18.078975677490234,
+            "z": -217.9250030517578
+          },
+          "otherActorId": null
+        },
+        "impactCount": 5,
+        "streamingPilot": {
+          "ids": [
+            "horseshoe-pilot-00"
+          ],
+          "currentTileId": "horseshoe-pilot-00",
+          "seamM": 2202.244206054094,
+          "peakInstalledTiles": 1,
+          "originShifts": 0,
+          "coverageError": null
+        },
+        "frameMs": {
+          "samples": 1741,
+          "median": 33.399999999999636,
+          "p95": 83.40000000000146,
+          "p99": 199.89999999999964
+        }
+      },
+      "harnessPins": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-desktop-pins.txt",
+        "sha256": "7eaa768d95faac99572e011d2cbd43274116010559d9486f979d0e16490ff068"
+      },
+      "rivalsNearFirstKnot": [
+        {
+          "id": "mara-vale",
+          "progressM": 40.98220643419957,
+          "position": {
+            "x": -379.2221374511719,
+            "y": 13.582148551940918,
+            "z": -187.22276306152344
+          },
+          "speedMps": 2.644376832391773,
+          "wheels": 4
+        },
+        {
+          "id": "ines-morin",
+          "progressM": 41.02577626539711,
+          "position": {
+            "x": -331.849365234375,
+            "y": 41.813751220703125,
+            "z": -622.1546020507812
+          },
+          "speedMps": 10.289521785261192,
+          "wheels": 4
+        },
+        {
+          "id": "sana-malik",
+          "progressM": 41.02164014559574,
+          "position": {
+            "x": -531.4398193359375,
+            "y": 48.294918060302734,
+            "z": -378.90966796875
+          },
+          "speedMps": 10.286521604879296,
+          "wheels": 4
+        },
+        {
+          "id": "jules-hart",
+          "progressM": 41.01436035695705,
+          "position": {
+            "x": -46.81195068359375,
+            "y": -1.8979339599609375,
+            "z": 22.858348846435547
+          },
+          "speedMps": 2.8464287939201176,
+          "wheels": 4
+        },
+        {
+          "id": "mei-park",
+          "progressM": 41.05669579004263,
+          "position": {
+            "x": -234.8002166748047,
+            "y": 0.409246563911438,
+            "z": -99.22643280029297
+          },
+          "speedMps": 2.9493805638543056,
+          "wheels": 4
+        },
+        {
+          "id": "ava-desrosiers",
+          "progressM": 41.041049162326146,
+          "position": {
+            "x": -134.96681213378906,
+            "y": 4.1045122146606445,
+            "z": -131.93504333496094
+          },
+          "speedMps": 4.482060657945819,
+          "wheels": 4
+        },
+        {
+          "id": "leila-stone",
+          "progressM": 41.0467424261831,
+          "position": {
+            "x": -135.14047241210938,
+            "y": 4.481984615325928,
+            "z": -134.35023498535156
+          },
+          "speedMps": 4.535831576515381,
+          "wheels": 4
+        }
+      ]
+    },
+    {
+      "name": "first-seam-controlled",
+      "status": "failed",
+      "durationMs": 45789,
+      "configuration": {
+        "sourceSha": "f8c4826b02d4b550b6137f7c3ced7bcd737c7dd0",
+        "dirty": false,
+        "buildHash": "b43712ee8fac7a5670d34f78cc5e7068e8350b41dc8b3205ddfdfc7a4c91fdee",
+        "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+        "targetM": 2300,
+        "seed": 181018662,
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      },
+      "departure": {
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "checkpointM": 0,
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "trace": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-controlled/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/hope-live-race.jsonl",
+        "sha256": "65cf8b3cf9c408eae7f19db5e796229b6de3918835228c3f0b9cd32643a2bc28"
+      },
+      "report": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-controlled-report.json",
+        "sha256": "06284cf2c18a8c70725f462b9b9689c7bdd7efb98b0156bb464a69fde0a94d7f"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-controlled.log",
+        "sha256": "bbb5605c24db6ea94bfccb1e2ecf5fe808480cfea378dcf985690eaa3c592ebb"
+      },
+      "outcome": "paused",
+      "maximumValidatedProgressM": 359.65597129265575,
+      "lastSample": {
+        "progressM": 359.65597129265575,
+        "chainageM": 359.655980216465,
+        "lateralM": 1.4740974376225704,
+        "elapsedS": 34.116666666665374,
+        "wallMs": 33578.817964,
+        "speedMps": 10.637859865550704,
+        "groundedWheels": 4,
+        "paused": true,
+        "keys": []
+      },
+      "autosaves": [],
+      "tileRequests": {
+        "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2
+      },
+      "errors": [
+        [
+          "Error: {\"elapsedMs\":266.70000000000437,\"previousMs\":43187.7,\"nowMs\":43454.4,\"source\":\"raf-interval\"}",
+          "",
+          "expect(received).toBe(expected) // Object.is equality",
+          "",
+          "Expected: 0",
+          "Received: 1"
+        ]
+      ],
+      "lastDiagnostics": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 266.70000000000437,
+          "previousMs": 43187.7,
+          "nowMs": 43454.4,
+          "source": "raf-interval"
+        },
+        "errors": 0,
+        "traffic": 1,
+        "rivals": 15,
+        "lastImpact": null,
+        "impactCount": 0,
+        "streamingPilot": {
+          "ids": [
+            "horseshoe-pilot-00"
+          ],
+          "currentTileId": "horseshoe-pilot-00",
+          "seamM": 2202.244206054094,
+          "peakInstalledTiles": 1,
+          "originShifts": 0,
+          "coverageError": null
+        },
+        "frameMs": {
+          "samples": 788,
+          "median": 33.39999999999782,
+          "p95": 83.30000000000109,
+          "p99": 183.3000000000029
+        },
+        "timing": {
+          "simulationCallbackMs": 154.200000166893,
+          "lastFenceSignalsMs": [
+            156.10000002384186,
+            239.5,
+            168.89999997615814,
+            31.899999976158142,
+            25,
+            33.89999997615814,
+            42.89999997615814,
+            44.200000047683716
+          ]
+        }
+      },
+      "harnessPins": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-controlled-pins.txt",
+        "sha256": "b92c9a03b17923959c9907f402365ce37313ce4115f9ea980383d5a068785ed3"
+      },
+      "rivalsNearFirstKnot": [
+        {
+          "id": "mara-vale",
+          "progressM": 41.007819928382084,
+          "position": {
+            "x": -239.73426818847656,
+            "y": 4.826759338378906,
+            "z": -169.49391174316406
+          },
+          "speedMps": 10.195024075569952,
+          "wheels": 4
+        },
+        {
+          "id": "ines-morin",
+          "progressM": 41.03722459354128,
+          "position": {
+            "x": -163.48483276367188,
+            "y": 16.406688690185547,
+            "z": -202.7386932373047
+          },
+          "speedMps": 10.198195053409034,
+          "wheels": 4
+        },
+        {
+          "id": "sana-malik",
+          "progressM": 41.0407531955308,
+          "position": {
+            "x": -132.1509552001953,
+            "y": 1.7448666095733643,
+            "z": -108.47297668457031
+          },
+          "speedMps": 3.076691776253548,
+          "wheels": 4
+        },
+        {
+          "id": "jules-hart",
+          "progressM": 41.04525914315258,
+          "position": {
+            "x": -110.16854858398438,
+            "y": 6.662724494934082,
+            "z": -129.65093994140625
+          },
+          "speedMps": 10.287199791416253,
+          "wheels": 4
+        },
+        {
+          "id": "mei-park",
+          "progressM": 41.04490994688367,
+          "position": {
+            "x": -62.843589782714844,
+            "y": 2.4989898204803467,
+            "z": -83.25694274902344
+          },
+          "speedMps": 3.1447146341394423,
+          "wheels": 4
+        },
+        {
+          "id": "ava-desrosiers",
+          "progressM": 41.014805739870106,
+          "position": {
+            "x": -22.80718994140625,
+            "y": 2.8164196014404297,
+            "z": -64.26679992675781
+          },
+          "speedMps": 4.350544115556788,
+          "wheels": 4
+        }
+      ]
+    },
+    {
+      "name": "first-seam-rival-fix",
+      "status": "failed",
+      "durationMs": 12476,
+      "configuration": {
+        "sourceSha": "f8c4826b02d4b550b6137f7c3ced7bcd737c7dd0",
+        "dirty": true,
+        "buildHash": "fa2a253cf6d94dc84ad9f0150630e5ab0a8f2627e09eb019c2f2fa06b193fa3d",
+        "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+        "targetM": 2300,
+        "seed": 181018662,
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      },
+      "departure": {
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "checkpointM": 0,
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "trace": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-rival-fix/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/hope-live-race.jsonl",
+        "sha256": "1aae0c5a32386d7d2c473463673d27901d791be406751c067ac66031fda5d947"
+      },
+      "report": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-rival-fix-report.json",
+        "sha256": "fc2a661da95ef7397fefb5ca813bd3e576c3c67814b2672fc12d1c89a05d0fdd"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-rival-fix.log",
+        "sha256": "973c0f8771e83839582e60d09bf042f38f1b4c3dc3685c195fad1121d8a9dc50"
+      },
+      "outcome": "paused",
+      "maximumValidatedProgressM": 5.528843148427217,
+      "lastSample": {
+        "progressM": 5.528843148427217,
+        "chainageM": 5.519532774003217,
+        "lateralM": 1.9927643842695635,
+        "elapsedS": 1.549999999999997,
+        "wallMs": 1674.2282250000026,
+        "speedMps": 11.876051431655497,
+        "groundedWheels": 4,
+        "paused": true,
+        "keys": []
+      },
+      "autosaves": [],
+      "tileRequests": {
+        "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2
+      },
+      "errors": [
+        [
+          "Error: {\"elapsedMs\":257.7999999523163,\"previousMs\":10036.899999976158,\"nowMs\":10294.699999928474,\"source\":\"simulation-clock\"}",
+          "",
+          "expect(received).toBe(expected) // Object.is equality",
+          "",
+          "Expected: 0",
+          "Received: 1"
+        ]
+      ],
+      "lastDiagnostics": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 257.7999999523163,
+          "previousMs": 10036.899999976158,
+          "nowMs": 10294.699999928474,
+          "source": "simulation-clock"
+        },
+        "errors": 0,
+        "traffic": 0,
+        "rivals": 15,
+        "lastImpact": null,
+        "impactCount": 0,
+        "streamingPilot": {
+          "ids": [
+            "horseshoe-pilot-00"
+          ],
+          "currentTileId": "horseshoe-pilot-00",
+          "seamM": 2202.244206054094,
+          "peakInstalledTiles": 1,
+          "originShifts": 0,
+          "coverageError": null
+        },
+        "frameMs": {
+          "samples": 27,
+          "median": 50,
+          "p95": 100.10000000000036,
+          "p99": 200.10000000000036
+        },
+        "timing": {
+          "simulationCallbackMs": 0,
+          "lastFenceSignalsMs": [
+            30,
+            42,
+            30.899999976158142,
+            18.800000071525574,
+            23.100000023841858,
+            27.5,
+            20,
+            38.200000047683716
+          ]
+        }
+      },
+      "harnessPins": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-rival-fix-pins.txt",
+        "sha256": "b35e6577b2ad19fd492ccb5bd384f2b97139b011d5846a71c967b1a94eddeef8"
+      },
+      "rivalsNearFirstKnot": []
+    },
+    {
+      "name": "first-seam-rival-fix-repeat",
+      "status": "failed",
+      "durationMs": 12723,
+      "configuration": {
+        "sourceSha": "f8c4826b02d4b550b6137f7c3ced7bcd737c7dd0",
+        "dirty": true,
+        "buildHash": "fa2a253cf6d94dc84ad9f0150630e5ab0a8f2627e09eb019c2f2fa06b193fa3d",
+        "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+        "targetM": 2300,
+        "seed": 181018662,
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      },
+      "departure": {
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "checkpointM": 0,
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "trace": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-rival-fix-repeat/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/hope-live-race.jsonl",
+        "sha256": "7184fc123887a3ce110fe60030457fb209dab764a6a4bcfe0526c87212d39c6f"
+      },
+      "report": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-rival-fix-repeat-report.json",
+        "sha256": "0218222cd52023f7a1afec218efa0fce5abf92326b743f5424a96018fbb625e5"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-rival-fix-repeat.log",
+        "sha256": "079c4d95c7546ec7d764d4ea36391e1c5768ed7589414be5319a20fde3946226"
+      },
+      "outcome": "paused",
+      "maximumValidatedProgressM": 0.019749388541710957,
+      "lastSample": {
+        "progressM": 0.019749388541710957,
+        "chainageM": 0,
+        "lateralM": 2.116000052490324,
+        "elapsedS": 0.13333333333333333,
+        "wallMs": 102.70136899999852,
+        "speedMps": -0.017389530201131546,
+        "groundedWheels": 4,
+        "paused": true,
+        "keys": []
+      },
+      "autosaves": [],
+      "tileRequests": {
+        "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2
+      },
+      "errors": [
+        [
+          "Error: {\"elapsedMs\":317.1999999284744,\"previousMs\":10279.900000095367,\"nowMs\":10597.100000023842,\"source\":\"simulation-clock\"}",
+          "",
+          "expect(received).toBe(expected) // Object.is equality",
+          "",
+          "Expected: 0",
+          "Received: 1"
+        ]
+      ],
+      "lastDiagnostics": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 317.1999999284744,
+          "previousMs": 10279.900000095367,
+          "nowMs": 10597.100000023842,
+          "source": "simulation-clock"
+        },
+        "errors": 0,
+        "traffic": 0,
+        "rivals": 15,
+        "lastImpact": null,
+        "impactCount": 0,
+        "streamingPilot": {
+          "ids": [
+            "horseshoe-pilot-00"
+          ],
+          "currentTileId": "horseshoe-pilot-00",
+          "seamM": 2202.244206054094,
+          "peakInstalledTiles": 1,
+          "originShifts": 0,
+          "coverageError": null
+        },
+        "frameMs": {
+          "samples": 1,
+          "median": 116.59999999999854,
+          "p95": 116.59999999999854,
+          "p99": 116.59999999999854
+        },
+        "timing": {
+          "simulationCallbackMs": 0,
+          "lastFenceSignalsMs": [
+            26.5,
+            22.600000023841858,
+            27.5,
+            29.100000023841858,
+            57.39999997615814,
+            290.2000000476837,
+            587,
+            97.10000002384186
+          ]
+        }
+      },
+      "harnessPins": {
+        "path": "artifacts/temp/hope-live-race-20261212/first-seam-rival-fix-repeat-pins.txt",
+        "sha256": "b35e6577b2ad19fd492ccb5bd384f2b97139b011d5846a71c967b1a94eddeef8"
+      },
+      "rivalsNearFirstKnot": []
+    }
+  ],
+  "verification": {
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "unitTests": {
+      "passed": 735,
+      "skipped": 56,
+      "log": {
+        "path": "artifacts/temp/hope-live-race-20261212/verify.log",
+        "sha256": "4a79e1e769132dc4cb772d4565a95e6e7ced16ba6c83806e6b930aa799a2bf6c"
+      }
+    },
+    "build": {
+      "path": "artifacts/temp/hope-live-race-20261212/rival-fix-build.json",
+      "sha256": "572d5fb7d00bf2e83a79f68419b0bba4ed4eab7ef198341172b5614f2e51dcfc"
+    },
+    "budgetAudit": {
+      "path": "artifacts/temp/hope-live-race-20261212/budget.log",
+      "sha256": "81ec73f2b268db4c6407a8ef7fc60709560c28527552fe49b704f0f2e6c38c2e"
+    },
+    "requirementsIntegrity": {
+      "path": "artifacts/temp/hope-live-race-20261212/requirements.log",
+      "sha256": "f11fb77b703ee9616d80c02ddff622e63f97e7d53b69705eaa713241e1b41dc3"
+    },
+    "browser": [
+      {
+        "report": {
+          "path": "artifacts/temp/hope-live-race-20261212/rival-regression-browser-report.json",
+          "sha256": "e28c7a95b1a6d5359bb0166a95178bfdc53044aa781376baf1f97539d36a4bff"
+        },
+        "log": {
+          "path": "artifacts/temp/hope-live-race-20261212/rival-regression-browser.log",
+          "sha256": "0c1fe7ea910142d07e0584b1ad6cb33298d9daccae91d6a8edee3072168b231b"
+        },
+        "counts": {
+          "startTime": "2026-12-12T17:34:20.411Z",
+          "duration": 351465.768,
+          "expected": 10,
+          "skipped": 16,
+          "unexpected": 3,
+          "flaky": 0
+        },
+        "observations": [
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 25 crossing and restores it",
+            "status": "passed",
+            "durationMs": 36447,
+            "drive": {
+              "progressM": 25019.283081834732,
+              "elapsedS": 15.79166666666641,
+              "wheels": 4,
+              "lastStall": null,
+              "impactCount": 0,
+              "tile": "horseshoe-pilot-11"
+            },
+            "adjacentTileTiming": [],
+            "checkpoint": {
+              "checkpointCanonicalM": 25000,
+              "auto": 25000.015005818314,
+              "manual": 25019.228678146974,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0006464427732659038,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            }
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 50 crossing and restores it",
+            "status": "passed",
+            "durationMs": 33420,
+            "drive": {
+              "progressM": 50019.71209281514,
+              "elapsedS": 15.416666666666432,
+              "wheels": 4,
+              "lastStall": null,
+              "impactCount": 0,
+              "tile": "horseshoe-pilot-22"
+            },
+            "adjacentTileTiming": [],
+            "checkpoint": {
+              "checkpointCanonicalM": 50000,
+              "auto": 50000.017797557084,
+              "manual": 50019.71524503318,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0003114064274896019,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            }
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 75 crossing and restores it",
+            "status": "passed",
+            "durationMs": 33399,
+            "drive": {
+              "progressM": 75019.3294666968,
+              "elapsedS": 15.399999999999766,
+              "wheels": 4,
+              "lastStall": null,
+              "impactCount": 0,
+              "tile": "horseshoe-pilot-34"
+            },
+            "adjacentTileTiming": [],
+            "checkpoint": {
+              "checkpointCanonicalM": 75000,
+              "auto": 75000.02331174491,
+              "manual": 75019.40158205267,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0016176216895533013,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            }
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 100 crossing and restores it",
+            "status": "passed",
+            "durationMs": 33412,
+            "drive": {
+              "progressM": 100019.68218147072,
+              "elapsedS": 15.466666666666429,
+              "wheels": 4,
+              "lastStall": null,
+              "impactCount": 0,
+              "tile": "horseshoe-pilot-45"
+            },
+            "adjacentTileTiming": [],
+            "checkpoint": {
+              "checkpointCanonicalM": 100000,
+              "auto": 100000.02985140966,
+              "manual": 100019.68360256088,
+              "autosaveWheels": 4,
+              "reloadDriftM": 0.0004341554536718799,
+              "recoveryDriftM": 0,
+              "retryCount": 1
+            }
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+            "status": "failed",
+            "durationMs": 22759,
+            "drive": {
+              "progressM": 125006.87575022576,
+              "elapsedS": 12.808333333333247,
+              "wheels": 4,
+              "lastStall": {
+                "elapsedMs": 325.5,
+                "previousMs": 21426.5,
+                "nowMs": 21752,
+                "source": "simulation-clock"
+              },
+              "impactCount": 0,
+              "tile": "horseshoe-pilot-56",
+              "simulationCallbackMs": 0
+            },
+            "adjacentTileTiming": [
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:mesh:begin",
+                "startTime": 21452.199999928474
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:mesh:end",
+                "startTime": 21611.299999952316
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:collision:begin",
+                "startTime": 21614.399999976158
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:collision:end",
+                "startTime": 21615.099999904633
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:visual:begin",
+                "startTime": 21615.199999928474
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:visual:end",
+                "startTime": 21639.799999952316
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:collision:begin",
+                "startTime": 21639.899999976158
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:collision:end",
+                "startTime": 21653
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:visual:begin",
+                "startTime": 21653.099999904633
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:visual:end",
+                "startTime": 21725
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:collision:begin",
+                "startTime": 21725
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:collision:end",
+                "startTime": 21728.099999904633
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:visual:begin",
+                "startTime": 21728.199999928474
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:visual:end",
+                "startTime": 21735.5
+              }
+            ],
+            "errors": [
+              [
+                "Error: {\"elapsedMs\":325.5,\"previousMs\":21426.5,\"nowMs\":21752,\"source\":\"simulation-clock\"}",
+                "",
+                "expect(received).toBe(expected) // Object.is equality",
+                "",
+                "Expected: 0",
+                "Received: 1",
+                "",
+                "  127 |   }",
+                "  128 |   const drive = await diagnostics();",
+                "> 129 |   expect(drive.stalls, JSON.stringify(drive.lastStall)).toBe(0);",
+                "      |                                                         ^",
+                "  130 |   expect(drive.streamingPilot?.currentTileId).toBe(handoff ? tiles[crossingTile]!.id : initial.streamingPilot!.ids[1]);"
+              ]
+            ]
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 150 crossing and restores it",
+            "status": "failed",
+            "durationMs": 40416,
+            "errors": [
+              [
+                "Error: expect(received).toBe(expected) // Object.is equality",
+                "",
+                "Expected: true",
+                "Received: false",
+                "",
+                "Call Log:",
+                "- Timeout 30000ms exceeded while waiting on the predicate",
+                "",
+                "  105 |   expect(await page.evaluate(() => performance.getEntriesByName('tcr-pilot-startup:warmup:fence-ready').length)).toBe(1);",
+                "  106 |   await page.getByRole('button', {name: /Continue journey/}).click();",
+                "> 107 |   await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);",
+                "      |   ^"
+              ]
+            ]
+          },
+          {
+            "scenario": "paused rendering completion diagnostic restores the actual scene and authoritative state",
+            "status": "passed",
+            "durationMs": 10950
+          },
+          {
+            "scenario": "production bootstrap, ten cars, quality controls and source attribution",
+            "status": "passed",
+            "durationMs": 11671
+          },
+          {
+            "scenario": "drive, pause, recorded replay, photo and browser reload preserve authoritative state",
+            "status": "passed",
+            "durationMs": 23780
+          },
+          {
+            "scenario": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+            "status": "failed",
+            "durationMs": 9528,
+            "drive": {
+              "progressM": 171230.72298977833,
+              "elapsedS": 0.3166666666666668,
+              "wheels": 4,
+              "lastStall": {
+                "elapsedMs": 251.79999995231628,
+                "previousMs": 7933.700000047684,
+                "nowMs": 8185.5,
+                "source": "timer-presentation-age"
+              },
+              "impactCount": 0,
+              "tile": "horseshoe-pilot-77",
+              "simulationCallbackMs": 84
+            },
+            "finish": {
+              "lineM": 171274.7337128037,
+              "fromM": 171230.7337128037,
+              "speedMps": -0.05421737119065431,
+              "rank": null,
+              "lineTimeS": null,
+              "status": "racing"
+            },
+            "errors": [
+              [
+                "Error: expect(received).toBe(expected) // Object.is equality",
+                "",
+                "Expected: true",
+                "Received: false",
+                "",
+                "   at drive-fixture.ts:66",
+                "",
+                "  64 |  for(let target=initial.limiterTargetMps;target<limiterKph/3.6-.001;target+=10/3.6)await page.keyboard.press(DEFAULT_BINDINGS.targetUp);",
+                "  65 |  if(!initial.limiterEnabled)await page.keyboard.press(DEFAULT_BINDINGS.limiter);",
+                "> 66 |  expect((await page.evaluate(()=>window.__tcr.driveTelemetry())).limiterEnabled).toBe(true);",
+                "     |                                                                                  ^",
+                "  67 |  const start=performance.now();let braking=false;const direction=options?.direction??1;"
+              ]
+            ]
+          },
+          {
+            "scenario": "G24 compact menu keeps source credits and saved journeys clickable",
+            "status": "passed",
+            "durationMs": 18139
+          },
+          {
+            "scenario": "D03/G09 production race grid persists through driving, pause, save and reload",
+            "status": "passed",
+            "durationMs": 24591
+          },
+          {
+            "scenario": "G01/G08/G12 Hope launches at the root and R returns the car to a lane",
+            "status": "passed",
+            "durationMs": 10321
+          }
+        ]
+      },
+      {
+        "report": {
+          "path": "artifacts/temp/hope-live-race-20261212/rival-regression-repeat-report.json",
+          "sha256": "22110f0531896181f0c71c5091666508c1282ed74084734502598deb38b25240"
+        },
+        "log": {
+          "path": "artifacts/temp/hope-live-race-20261212/rival-regression-repeat.log",
+          "sha256": "bcc5c43711e8707ec68038382203cc6662b2284261fbd74aeae9701f4a942b0e"
+        },
+        "counts": {
+          "startTime": "2026-12-12T17:42:15.405Z",
+          "duration": 109774.507,
+          "expected": 1,
+          "skipped": 0,
+          "unexpected": 2,
+          "flaky": 0
+        },
+        "observations": [
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+            "status": "failed",
+            "durationMs": 38556,
+            "errors": [
+              [
+                "Error: expect(received).toBe(expected) // Object.is equality",
+                "",
+                "Expected: true",
+                "Received: false",
+                "",
+                "Call Log:",
+                "- Timeout 30000ms exceeded while waiting on the predicate",
+                "",
+                "  105 |   expect(await page.evaluate(() => performance.getEntriesByName('tcr-pilot-startup:warmup:fence-ready').length)).toBe(1);",
+                "  106 |   await page.getByRole('button', {name: /Continue journey/}).click();",
+                "> 107 |   await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);",
+                "      |   ^"
+              ]
+            ]
+          },
+          {
+            "scenario": "G03/G06/G12/G24 Hope checkpoint autosaves the km 150 crossing and restores it",
+            "status": "failed",
+            "durationMs": 12675,
+            "drive": {
+              "progressM": 149941.8712496261,
+              "elapsedS": 0.4000000000000004,
+              "wheels": 4,
+              "lastStall": {
+                "elapsedMs": 299.89999999999964,
+                "previousMs": 9765,
+                "nowMs": 10064.9,
+                "source": "raf-interval"
+              },
+              "impactCount": 0,
+              "tile": "horseshoe-pilot-68",
+              "simulationCallbackMs": 79.299999833107
+            },
+            "adjacentTileTiming": [],
+            "errors": [
+              [
+                "Error: expect(received).toBe(expected) // Object.is equality",
+                "",
+                "Expected: true",
+                "Received: false",
+                "",
+                "   at drive-fixture.ts:66",
+                "",
+                "  64 |  for(let target=initial.limiterTargetMps;target<limiterKph/3.6-.001;target+=10/3.6)await page.keyboard.press(DEFAULT_BINDINGS.targetUp);",
+                "  65 |  if(!initial.limiterEnabled)await page.keyboard.press(DEFAULT_BINDINGS.limiter);",
+                "> 66 |  expect((await page.evaluate(()=>window.__tcr.driveTelemetry())).limiterEnabled).toBe(true);",
+                "     |                                                                                  ^",
+                "  67 |  const start=performance.now();let braking=false;const direction=options?.direction??1;"
+              ]
+            ]
+          },
+          {
+            "scenario": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+            "status": "passed",
+            "durationMs": 42742,
+            "drive": {
+              "progressM": 171336.63414034565,
+              "elapsedS": 25.649999999999185,
+              "wheels": 4,
+              "lastStall": null,
+              "impactCount": 0,
+              "tile": "horseshoe-pilot-77"
+            },
+            "finish": {
+              "lineM": 171274.7337128037,
+              "fromM": 171230.7337128037,
+              "speedMps": 6.6712237087171775e-06,
+              "rank": 1,
+              "lineTimeS": 9.5250000000001,
+              "status": "finished",
+              "remainingPavedRunoutM": 28.09957245804253
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "launchProfiling": {
+    "scope": "Two separate instrumented launches on opposite sides of the 800 px menu CSS breakpoint. With tracing enabled, frame timing is diagnostic only.",
+    "captureScript": {
+      "path": "artifacts/temp/hope-live-race-20261212/profile-launch.mjs",
+      "sha256": "ceb8b39beb3c23a307384b00811cd0aa585f8730977d58bd03b1b32c0d67f174"
+    },
+    "runs": [
+      {
+        "sourceSha": "f8c4826b02d4b550b6137f7c3ced7bcd737c7dd0",
+        "dirty": true,
+        "buildHash": "fa2a253cf6d94dc84ad9f0150630e5ab0a8f2627e09eb019c2f2fa06b193fa3d",
+        "viewport": {
+          "width": 800,
+          "height": 500
+        },
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "traceBytes": 11055731,
+        "observation": {
+          "diagnostics": {
+            "lastStall": null,
+            "stalls": 0,
+            "traffic": 0,
+            "rivals": 15,
+            "simulationSeconds": 1.7916666666666627,
+            "frameMs": {
+              "samples": 39,
+              "median": 33.30000000000109,
+              "p95": 150,
+              "p99": 266.60000000000036
+            }
+          },
+          "telemetry": {
+            "definitionId": "atlas-v16",
+            "x": -2.093282699584961,
+            "z": 0.3589828312397003,
+            "heading": -3.0577023613811036,
+            "speedMps": -0.18809276709358227,
+            "lateralSpeedMps": -6.39683590256899e-07,
+            "steeringAngleRad": 0,
+            "groundedWheels": 4,
+            "limiterTargetMps": 33.333333333333336,
+            "limiterEnabled": false,
+            "progressM": 0,
+            "elapsedS": 1.7916666666666627,
+            "mode": "driving",
+            "paused": false
+          }
+        },
+        "mainThread": {
+          "longest": [
+            {
+              "name": "RunTask",
+              "startsAfterClickMarkMs": 306.684,
+              "durationMs": 179.557
+            },
+            {
+              "name": "BlinkScheduler_PerformMicrotaskCheckpoint",
+              "startsAfterClickMarkMs": 306.808,
+              "durationMs": 179.397
+            },
+            {
+              "name": "RunTask",
+              "startsAfterClickMarkMs": 486.994,
+              "durationMs": 176.458
+            },
+            {
+              "name": "ThreadControllerImpl::RunTask",
+              "startsAfterClickMarkMs": 486.996,
+              "durationMs": 176.417
+            },
+            {
+              "name": "TimerFire",
+              "startsAfterClickMarkMs": 487.0,
+              "durationMs": 176.407
+            },
+            {
+              "name": "RunTask",
+              "startsAfterClickMarkMs": 870.843,
+              "durationMs": 132.272
+            },
+            {
+              "name": "ThreadControllerImpl::RunTask",
+              "startsAfterClickMarkMs": 870.845,
+              "durationMs": 132.233
+            },
+            {
+              "name": "Layout",
+              "startsAfterClickMarkMs": 872.316,
+              "durationMs": 130.307
+            },
+            {
+              "name": "RunTask",
+              "startsAfterClickMarkMs": 147.47,
+              "durationMs": 128.902
+            },
+            {
+              "name": "ThreadControllerImpl::RunTask",
+              "startsAfterClickMarkMs": 147.472,
+              "durationMs": 128.797
+            }
+          ],
+          "timeline": [
+            {
+              "name": "TimerFire",
+              "startsAfterClickMarkMs": 487.0,
+              "durationMs": 176.407
+            },
+            {
+              "name": "Layout",
+              "startsAfterClickMarkMs": 872.316,
+              "durationMs": 130.307
+            },
+            {
+              "name": "EventDispatch",
+              "startsAfterClickMarkMs": 148.76,
+              "durationMs": 126.918
+            },
+            {
+              "name": "FunctionCall",
+              "startsAfterClickMarkMs": 148.798,
+              "durationMs": 126.173
+            },
+            {
+              "name": "TimerFire",
+              "startsAfterClickMarkMs": 1022.194,
+              "durationMs": 86.61
+            },
+            {
+              "name": "FunctionCall",
+              "startsAfterClickMarkMs": 1022.21,
+              "durationMs": 83.163
+            },
+            {
+              "name": "TimerFire",
+              "startsAfterClickMarkMs": 1139.877,
+              "durationMs": 50.281
+            },
+            {
+              "name": "FunctionCall",
+              "startsAfterClickMarkMs": 1139.901,
+              "durationMs": 50.207
+            },
+            {
+              "name": "FireAnimationFrame",
+              "startsAfterClickMarkMs": 2454.594,
+              "durationMs": 45.948
+            },
+            {
+              "name": "FunctionCall",
+              "startsAfterClickMarkMs": 2454.611,
+              "durationMs": 45.893
+            }
+          ]
+        },
+        "trace": {
+          "path": "artifacts/temp/hope-live-race-20261212/launch-profile-800x500.json",
+          "sha256": "7956ced7d532775c1f8e56ffb22f1f7d416e7a15cc53b0d5f017e597acd95cfa"
+        },
+        "fullDiagnostics": {
+          "path": "artifacts/temp/hope-live-race-20261212/launch-profile-800x500-summary.json",
+          "sha256": "f91109a49935f0a8e1622cbe583d35aef3407e17007c4665a5cccb884d236d85"
+        }
+      },
+      {
+        "sourceSha": "f8c4826b02d4b550b6137f7c3ced7bcd737c7dd0",
+        "dirty": true,
+        "buildHash": "fa2a253cf6d94dc84ad9f0150630e5ab0a8f2627e09eb019c2f2fa06b193fa3d",
+        "viewport": {
+          "width": 801,
+          "height": 500
+        },
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "traceBytes": 10613921,
+        "observation": {
+          "diagnostics": {
+            "lastStall": null,
+            "stalls": 0,
+            "traffic": 0,
+            "rivals": 15,
+            "simulationSeconds": 1.5833333333333302,
+            "frameMs": {
+              "samples": 34,
+              "median": 33.30000000000109,
+              "p95": 133.29999999999927,
+              "p99": 266.7000000000007
+            }
+          },
+          "telemetry": {
+            "definitionId": "atlas-v16",
+            "x": -2.0964155197143555,
+            "z": 0.3217354118824005,
+            "heading": -3.0577023472635236,
+            "speedMps": -0.17054220399406644,
+            "lateralSpeedMps": -6.557799760432274e-07,
+            "steeringAngleRad": 0,
+            "groundedWheels": 4,
+            "limiterTargetMps": 33.333333333333336,
+            "limiterEnabled": false,
+            "progressM": 0,
+            "elapsedS": 1.5833333333333302,
+            "mode": "driving",
+            "paused": false
+          }
+        },
+        "mainThread": {
+          "longest": [
+            {
+              "name": "RunTask",
+              "startsAfterClickMarkMs": 474.048,
+              "durationMs": 238.828
+            },
+            {
+              "name": "ThreadControllerImpl::RunTask",
+              "startsAfterClickMarkMs": 474.063,
+              "durationMs": 238.773
+            },
+            {
+              "name": "TimerFire",
+              "startsAfterClickMarkMs": 474.068,
+              "durationMs": 238.763
+            },
+            {
+              "name": "RunTask",
+              "startsAfterClickMarkMs": 812.095,
+              "durationMs": 189.922
+            },
+            {
+              "name": "ThreadControllerImpl::RunTask",
+              "startsAfterClickMarkMs": 812.097,
+              "durationMs": 189.889
+            },
+            {
+              "name": "ProxyMain::BeginMainFrame",
+              "startsAfterClickMarkMs": 812.101,
+              "durationMs": 189.882
+            },
+            {
+              "name": "FireAnimationFrame",
+              "startsAfterClickMarkMs": 812.148,
+              "durationMs": 189.199
+            },
+            {
+              "name": "FunctionCall",
+              "startsAfterClickMarkMs": 812.159,
+              "durationMs": 189.156
+            },
+            {
+              "name": "CommandBufferHelper::Flush",
+              "startsAfterClickMarkMs": 814.211,
+              "durationMs": 181.503
+            },
+            {
+              "name": "CommandBufferProxyImpl::Flush",
+              "startsAfterClickMarkMs": 814.223,
+              "durationMs": 181.443
+            }
+          ],
+          "timeline": [
+            {
+              "name": "TimerFire",
+              "startsAfterClickMarkMs": 474.068,
+              "durationMs": 238.763
+            },
+            {
+              "name": "FireAnimationFrame",
+              "startsAfterClickMarkMs": 812.148,
+              "durationMs": 189.199
+            },
+            {
+              "name": "FunctionCall",
+              "startsAfterClickMarkMs": 812.159,
+              "durationMs": 189.156
+            },
+            {
+              "name": "EventDispatch",
+              "startsAfterClickMarkMs": 71.007,
+              "durationMs": 144.365
+            },
+            {
+              "name": "FunctionCall",
+              "startsAfterClickMarkMs": 71.05,
+              "durationMs": 143.83
+            },
+            {
+              "name": "FireAnimationFrame",
+              "startsAfterClickMarkMs": 2303.163,
+              "durationMs": 120.083
+            },
+            {
+              "name": "FunctionCall",
+              "startsAfterClickMarkMs": 2303.177,
+              "durationMs": 120.028
+            },
+            {
+              "name": "TimerFire",
+              "startsAfterClickMarkMs": 1161.049,
+              "durationMs": 70.654
+            },
+            {
+              "name": "FunctionCall",
+              "startsAfterClickMarkMs": 1161.067,
+              "durationMs": 68.495
+            },
+            {
+              "name": "Layout",
+              "startsAfterClickMarkMs": 1086.96,
+              "durationMs": 64.201
+            }
+          ]
+        },
+        "trace": {
+          "path": "artifacts/temp/hope-live-race-20261212/launch-profile-801x500.json",
+          "sha256": "f4c91c6c35472922b632437472bc3ac12c933c4d0d8aa2e8a8dacab974929a7e"
+        },
+        "fullDiagnostics": {
+          "path": "artifacts/temp/hope-live-race-20261212/launch-profile-801x500-summary.json",
+          "sha256": "717c0f9812d904fda83d7e88d666012b012e6646e41e24cfd7c3757e79e85fb2"
+        }
+      }
+    ],
+    "conclusion": "Both launches ran the clock with zero stalls at the starting station. At 800 px, a 130.307 ms main-thread layout began 1.696 ms after the driving timer was installed. At 801 px, a 181.503 ms command-buffer flush ran before the timer started. The instrumented observations do not isolate a viewport breakpoint or verify a moving race."
+  }
+}

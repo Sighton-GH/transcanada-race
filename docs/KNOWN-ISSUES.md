@@ -154,6 +154,13 @@ estimated profile. The continuous browser drive with the live field,
 source-checked structures and release acceptance remain open.
 [Exact development drive and scope](../evidence/recovery-20261207/hope-divided-drive.json).
 
+The fresh wide-viewport race exposed a progress freeze in the first
+right-lane bend. The renderer's continuous strip removed the measured
+discontinuity for a physical rival under the existing per-tick check.
+The browser endurance test keeps the active field and normal inputs.
+Repeat it through the first tile seam and the six scheduled checkpoints.
+[Fresh race and exact rival reproduction](../evidence/recovery-20261207/hope-live-race-opening.json).
+
 The [opening boundary checks](../evidence/recovery-20261207/cypress-opening-boundaries.json)
 passed the old cutoff, underpass and east bridge drives on both Chromium
 renderers. The first GTX underpass attempt still timed out at startup
@@ -1046,6 +1053,26 @@ passed. The follow-up build yields between those phases and passes all
 six seeded checkpoint crossings, saves and restores on GTX 745 Chromium.
 Check repeated handoffs during a real-time drive with the live race field.
 [Exact timing and checkpoint results](../evidence/recovery-20261207/hope-six-checkpoint-browser.json).
+
+Fresh race checks on the Hope build observed two compact-viewport
+launch pauses after 300.0 ms and 267.8 ms gaps, before traffic or tile
+handoff. A desktop attempt with revised test steering then paused after
+266.7 ms at m 359.656 with zero impacts. Profile the launch transition
+and the active-field frame gap as distinct reproductions.
+The rival fix build still paused in two fresh desktop runs. Its broader
+Chromium suite passed 10 cases and paused in three. At km 125 the tile
+mesh took 159.1 ms and installation took 121.1 ms, with a 3.1 ms task
+gap between phases. The driving clock observed a 325.5 ms gap. Test a
+presentation boundary between mesh preparation and installation while
+the current footprint remains pinned. The km 150 restore paused before
+keyboard input and the seeded finish paused after a 251.8 ms gap.
+The finish passed on the same-build repeat with 28.10 m of paved
+reserve. Km 125 and km 150 still paused on that repeat. The km 150
+repeat measured a 299.9 ms gap before the test limiter engaged.
+The instrumented launches at 800 and 801 px ran at the starting
+station without pausing. They recorded long work around activation but
+did not isolate the viewport breakpoint.
+[Exact fresh-race observations](../evidence/recovery-20261207/hope-live-race-opening.json).
 
 ## TCR-025: The estimated grade at km 25 lies above the source surface
 

@@ -144,6 +144,10 @@ export class TransCanadaGame {
  private actorHandoffProjection(state:Readonly<VehicleState>,progressM:number){
   return this.route.project(state.position.x,state.position.z,progressM,100);
  }
+ // The continuous strip disambiguates bends. Use the canonical Douglas plane for finish timing.
+ private readonly observedRoadStation=(position:VehicleState['position'],projection:ReturnType<WorldRoute['project']>)=>
+  this.hopeFinish&&projection.chainage>HOPE_SCORING_CHAINAGE_M-100
+   ?projection.chainage:this.renderer.world.roadChainageAt(position)??projection.chainage;
  private handoffBodies(player:ReturnType<WorldRoute['project']>){
   return [{state:this.vehicle,projection:player},...[...this.physicalAgents.states].map(([id,state])=>({state,projection:this.actorHandoffProjection(state,this.physicalAgents.getPhysicalProgress(id))}))];
  }
@@ -208,6 +212,7 @@ export class TransCanadaGame {
   const p=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),activeService=['requested','approaching','connecting','transferring'].includes(this.vehicle.service.phase),behind=this.vehicle.service.phase==='approaching'?Math.max(0,24-this.vehicle.service.phaseTimeS*5):0;const atStation=this.isAtStation(p);
   const grip=weatherGrip(this.campaign.weather);
   const agentContext={playerProgressM:this.campaign.progressM,elapsedS:this.campaign.elapsedS,routeMetadata:this.routeMetadata,environment:{grip,ambientTemperatureC:this.campaign.weather.temperatureC,windForwardMps:this.campaign.weather.windMps*.3},
+   ...(this.route.endsAtHope?{roadChainageAt:this.observedRoadStation}:{}),
    ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1))}:{})} satisfies PhysicalAgentContext;
   if(this.movingHandoff&&!this.handoffCanStep(p,grip))return false;
   this.worldActors.beforePhysics(this.campaign,agentContext);
@@ -243,10 +248,7 @@ export class TransCanadaGame {
    projected=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,50);
    this.ui.toast(recovery+' Press '+keyLabel(this.settings.bindings.reset)+' any time to do this.');
   }
-  // Keep the canonical Douglas timing plane and the final 100 m of the approach
-  // in double precision. Elsewhere the road strip disambiguates turns and overpasses.
-  const progressM=recovered?this.campaign.progressM:this.hopeFinish&&projected.chainage>HOPE_SCORING_CHAINAGE_M-100
-   ?projected.chainage:this.renderer.world.roadChainageAt(this.vehicle.position)??projected.chainage;
+  const progressM=recovered?this.campaign.progressM:this.observedRoadStation(this.vehicle.position,projected);
   stepCampaign(this.campaign,dt,{progressM,speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:projected.distance<=projected.sample.width/2+ROADSIDE_M,serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
   this.physicalAgents.synchronizeFar(this.campaign.rivals);
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=energy;

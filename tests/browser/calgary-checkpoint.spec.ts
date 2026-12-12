@@ -1,14 +1,14 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TransCanadaGame } from '../../src/app/game';
 import { createCampaign } from '../../src/race';
-import { decodeSave, encodeSave } from '../../src/storage';
-import { createVehicleState, getVehicleDefinition, type VehicleState } from '../../src/vehicles';
+import { encodeSave } from '../../src/storage';
+import { createVehicleState, getVehicleDefinition } from '../../src/vehicles';
 import type { NationalManifest } from '../../src/world/national-data';
 import { ROAD_SURFACE_RISE_M } from '../../src/world/road-surface';
 import { WorldRoute, type WorldManifest, type RoutePackage } from '../../src/world/route';
-import { attachStartupOnFailure, driveAlongProductionRoad, ready } from './drive-fixture';
+import { attachStartupOnFailure, driveAlongProductionRoad, readBrowserSave, ready } from './drive-fixture';
 
 const extended = process.env.TCR_CYPRESS_FIXTURE === 'calgary-span';
 const hope = process.env.TCR_CYPRESS_FIXTURE === 'hope-checkpoint';
@@ -24,20 +24,6 @@ const checkpointCases = through
   : [isolatedHandoff ?? {checkpointM: extended ? 350_000 : hope ? 25_000 : 75_000}];
 const handoff = extended || through || Boolean(isolatedHandoff);
 const saveDb = handoff ? 'transcanada-race-handoff-pilot-saves' : 'transcanada-race-stream-pilot-saves';
-
-async function readCheckpointSave(page: Page, datasetId: string, routeHash: string) {
-  const text = await page.evaluate(name => new Promise<string>((resolve, reject) => {
-    const open = indexedDB.open(name, 1);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const db = open.result, tx = db.transaction('snapshots', 'readonly');
-      const request = tx.objectStore('snapshots').get('current');
-      tx.oncomplete = () => { db.close(); resolve(request.result); };
-      tx.onabort = () => { db.close(); reject(tx.error); };
-    };
-  }), saveDb);
-  return decodeSave<VehicleState>(text, {datasetId, routeHash});
-}
 
 test.afterEach(async ({page}, info) => { await attachStartupOnFailure(page, info); });
 
@@ -161,8 +147,9 @@ const registerCheckpointTest = (fixture: typeof checkpointCases[number]) => test
   const stopped = await page.evaluate(() => window.__tcr.driveTelemetry());
   expect(stopped.progressM).toBeGreaterThan(seam + 18);
   expect(Math.abs(stopped.speedMps)).toBeLessThan(.5);
-  await expect.poll(async () => (await readCheckpointSave(page, route.id, routeHash)).campaign.checkpointM).toBe(seam);
-  const auto = await readCheckpointSave(page, route.id, routeHash);
+  const readCheckpointSave = () => readBrowserSave(page, saveDb, route.id, routeHash);
+  await expect.poll(async () => (await readCheckpointSave()).campaign.checkpointM).toBe(seam);
+  const auto = await readCheckpointSave();
   expect(auto.campaign.nextCheckpointM).toBeCloseTo(checkpointM + 25000 - offset, 8);
   expect(auto.campaign.validatedProgressM + offset).toBeGreaterThanOrEqual(checkpointM);
   expect(auto.campaign.validatedProgressM + offset).toBeLessThan(checkpointM + 1);
@@ -181,7 +168,7 @@ const registerCheckpointTest = (fixture: typeof checkpointCases[number]) => test
   await page.getByRole('button', {name: /Pause/}).click();
   await page.getByRole('button', {name: 'Save drive', exact: true}).click();
   await expect(page.getByRole('status')).toContainText(/saved/i);
-  const manual = await readCheckpointSave(page, route.id, routeHash);
+  const manual = await readCheckpointSave();
   expect(manual.campaign.progressM - auto.campaign.progressM).toBeGreaterThan(16);
   expect(manual.recovery).toEqual(auto.recovery);
   await page.reload();

@@ -23,6 +23,31 @@ continuous reconstruction uses an estimated profile. Keep the measured
 work below independent until its approaches, bridges and tunnel portals
 can be joined at the original scale.
 
+For G01/G03/G06/G09/G12/G16/G22/G24, use the fresh race verifier with the
+same build and hardware setup.
+
+```sh
+TCR_HOPE_LIVE=1 TCR_CYPRESS_FIXTURE=hope-drive \
+  npx playwright test hope-live-race.spec.ts --project=chromium --trace off
+```
+
+Set `TCR_HOPE_LIVE_TARGET_M=2300` to check the first streamed seam. The
+default target is Douglas Street. The test starts from New Journey with
+15 rivals, uses the game’s keyboard controls, and records progress and
+real IndexedDB checkpoint saves in `hope-live-race.jsonl`. Preserve the
+last physics and timing snapshot when diagnosing a stopped run.
+To isolate rival scoring through the first bend with the real graded
+opening, run the fixed-step regression.
+
+```sh
+TCR_HOPE_RIVAL_OPENING=assets/geodata/hope-drive/world \
+  npx vitest run tests/hope-rival-opening.test.ts --silent=false
+```
+
+If the live race pauses near launch, compare the actual frame trace
+with the paused renderer preparation, input and fixed-clock marks.
+[Fresh-race and rival evidence](../evidence/recovery-20261207/hope-live-race-opening.json).
+
 For G29 run
 `TCR_HOPE_TREE_CHECK=assets/geodata/hope-drive/world npx vitest run tests/world-streamed-render.test.ts --silent=false`.
 This checks Minimum quality tree transforms at all 78 tile midpoints
@@ -53,9 +78,21 @@ The outer right band mixed layers in 25 transects. The best fixed DSM
 pair agreed within 0.5 m at 27 of 29 transects after aligning the two
 sources' offset directions. Check the DSM at km 15.461 and km 15.504
 and establish the right pavement edge before fitting the full deck.
-The correction exceeds 3 m from the km 15.566 bin. Check the transition
-from cloud 158336 to 159903 at km 15.621 and retain the original bounds.
-Then retest both directions, seam contact and the full opening.
+The [native transects](../evidence/recovery-20261207/hope-third-bridge-native-transects.json)
+now corroborate the deck at two fixed left offsets at all 29 stations.
+The projected 8.2 m asymmetric trial clears the pinned native terrain
+by 0.068 m under the pavement and 0.057 m under the verge. It uses an
+estimated 0.173 m deck rise and 0.010 m deck-side taper. The conservative
+DSM difference is 0.498 m under the 0.500 m limit. The new orthophoto
+places the canonical line near the eastbound right shoulder stripe.
+Use the visible median and right paved edge to set asymmetric pavement
+limits near 7.8 m left and 3.0 m right without relocating the canonical
+line. Extend the independent
+height checks to the median side and then test world-frame mesh clearance,
+abutments and both seams with the full paved width.
+The east approach still needs a local grade correction from km 15.566.
+Check the transition from cloud 158336 to 159903 at km 15.621, then drive
+both directions and repeat the full measured opening.
 The preceding lateral-pair prototype still needs a reproducible compiler
 and structural acceptance. Do not promote the archived development tiles.
 

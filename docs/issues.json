@@ -19,9 +19,9 @@
       "worktreeClean": false,
       "discoveredAt": "2026-12-07T20:46:32.645218+00:00",
       "reproduction": "Inspect public/world/route-manifest.json and initialize TransCanadaGame.",
-      "expected": "The first release must drive from Horseshoe Bay to Calgary at real scale and end at a fictional boarding area. The later PEI route remains separate.",
+      "expected": "The first public build must drive continuously from Horseshoe Bay to Water Avenue in Hope at real scale, with six scheduled checkpoints and a verified finish.",
       "actual": "The live manifest declares fullRouteComplete=false and a 7,913.866 m excerpt; national source candidates are not the playable national world.",
-      "nextAction": "Join and verify road, terrain, estimated support and structures. Test the opt-in live handoff with campaign actors and geographic rebasing before applying it to a continuous campaign.",
+      "nextAction": "Verify the current 78-tile Hope build in a fresh continuous browser race with the live field, checkpoint saves and the Water Avenue stop. Continue independently checking reconstructed grades, support and structures.",
       "rootCauseHypothesis": "The live manifest declares fullRouteComplete=false and a 7,913.866 m excerpt; national source candidates are not the playable national world.",
       "evidence": [
         "docs/AUDIT-2026-12-07.md",

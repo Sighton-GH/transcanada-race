@@ -1,0 +1,485 @@
+{
+  "acceptance": [
+    "G02",
+    "G03",
+    "G06",
+    "G19",
+    "G22",
+    "G24"
+  ],
+  "productionReady": false,
+  "roadSurfaceVerified": false,
+  "collisionVerified": false,
+  "sourceCommit": "f8c4826b02d4b550b6137f7c3ced7bcd737c7dd0",
+  "bridge": {
+    "structure": "Bridge",
+    "structureId": "fc3bea42968311d99c9f000ea65e52d8",
+    "province": "bc",
+    "startChainage": 15445.716862324914,
+    "endChainage": 15550.995057930873,
+    "startVertex": 192,
+    "endVertex": 194,
+    "sourceIds": [
+      "NRN_BC_14_0_ROADSEG:9f9eedb0d6c843b8acbebdb2015f63bd:258859:0"
+    ],
+    "id": "structure-15f48f890f4b70fdbe86",
+    "requestStart": 1670,
+    "requestEnd": 1845
+  },
+  "canonicalCandidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+  "nativeLidarWindow": {
+    "path": "artifacts/temp/recovery/hope-local-9856240/returns/manifest.json",
+    "sha256": "8de7109b9cd3304a5fccb1617a535daf26c09e6f1df583e491ca046e520e5f0c"
+  },
+  "nativeLidarReturnArray": {
+    "path": "artifacts/temp/recovery/hope-local-9856240/returns/158336.npy",
+    "sha256": "70f97709317e6f0ca5c6b5bab780f37d8c33c4e5b18a47eee5f9247cbce3166e"
+  },
+  "nativeLidarRawSource": {
+    "sourceId": "lidarbc-point-cloud:158336",
+    "cloudSha256": "1bebe55d704134f1bbf48e1d03c1442cc6ec64c6d5fa575267ed86ec3ba36b69",
+    "nativePointsRead": 108278765,
+    "retainedReturns": 227503,
+    "path": "158336.npy",
+    "sha256": "70f97709317e6f0ca5c6b5bab780f37d8c33c4e5b18a47eee5f9247cbce3166e"
+  },
+  "archived1mSha256": "95f2048f0715050a8129d923642209d6eb4f3387fe8ce2a0833ce770e30a360a",
+  "priorEstimatedProfileManifestSha256": "e1a9a616826b5214b951c2149588b34e4065d886adcf15dab46be79867f90221",
+  "priorProfileTile": {
+    "path": "grade-7a13c00beeb9b87be8f747d661a8d92511fe7a77cfa98ce07b97d6b614a5a8c3.json.gz",
+    "bytes": 91930,
+    "sha256": "7a13c00beeb9b87be8f747d661a8d92511fe7a77cfa98ce07b97d6b614a5a8c3",
+    "contentSha256": "34fd9bb5caabfafae0c907a7e215d5c01d670fad9a24656c2d4e9d61097afa00",
+    "startChainage": 0,
+    "endChainage": 25000.0,
+    "sampleCount": 1720
+  },
+  "freshNativeRasterPins": {
+    "dtm": {
+      "schemaVersion": 1,
+      "kind": "offline-hrdem-1m-dtm-crop",
+      "productionReady": false,
+      "sourceUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dtm.tif",
+      "sourceETag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+      "sourceCRS": "EPSG:3979",
+      "sourceAffineTransform": [
+        1.0,
+        0.0,
+        -2000000.0,
+        0.0,
+        -1.0,
+        500000.0
+      ],
+      "verticalDatum": "CGVD2013 orthometric metres",
+      "sourceWindow": [
+        19660,
+        25700,
+        19815,
+        25942
+      ],
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/native-window/dtm.npy",
+      "pixelArraySha256": "3f5c0b81090e5401772387f186d0848f734504038e605c47a54a02a9ecb5ee3e",
+      "bytes": 150168,
+      "sha256": "c1ce2db6d1024b2d3fac92ad2be98390208cfa6431db61ff3ea1ddd3674659a8",
+      "attribution": "Contains information licensed under the Open Government Licence - Canada (CanElevation HRDEM).",
+      "rasterioVersion": "1.5.2",
+      "numpyVersion": "2.5.5",
+      "manifestSha256": "6903080df6c061ab93f0d6629f0073aee3ad361f4075de3303f2ffb627d886e8",
+      "manifest": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/native-window/dtm.json",
+        "sha256": "6903080df6c061ab93f0d6629f0073aee3ad361f4075de3303f2ffb627d886e8"
+      }
+    },
+    "dsm": {
+      "schemaVersion": 1,
+      "kind": "offline-hrdem-1m-dsm-crop",
+      "productionReady": false,
+      "sourceUrl": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-dsm.tif",
+      "sourceETag": "\"c54439cc879d959f68a2899b610a9308-497\"",
+      "sourceCRS": "EPSG:3979",
+      "sourceAffineTransform": [
+        1.0,
+        0.0,
+        -2000000.0,
+        0.0,
+        -1.0,
+        500000.0
+      ],
+      "verticalDatum": "CGVD2013 orthometric metres",
+      "sourceWindow": [
+        19660,
+        25700,
+        19815,
+        25942
+      ],
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/native-window/dsm.npy",
+      "pixelArraySha256": "441ace15586f5279523205c97160ff90e9bed0c03566faf83511dc4041e38ff1",
+      "bytes": 150168,
+      "sha256": "f026b3942cd6d3c632c3394f30cc0948110d74d3d3a4958fca3807b5f1394be0",
+      "attribution": "Contains information licensed under the Open Government Licence - Canada (CanElevation HRDEM).",
+      "rasterioVersion": "1.5.2",
+      "numpyVersion": "2.5.5",
+      "manifestSha256": "90e9cc5aa51983cc45bec002ce774a59fb393608c7026b7bb771cb2e834fe635",
+      "manifest": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/native-window/dsm.json",
+        "sha256": "90e9cc5aa51983cc45bec002ce774a59fb393608c7026b7bb771cb2e834fe635"
+      }
+    }
+  },
+  "environment": {
+    "numpy": "2.5.5",
+    "rasterio": "1.5.2",
+    "proj": "9.8.1"
+  },
+  "method": [
+    "Canonical source EPSG:4617 transformed to EPSG:3157 and interpolated using the LiDAR projector chainage convention. Positive offsets lie to the left. Bilinear raster value from surrounding EPSG:3979 native pixel centres.",
+    "Compare the single-return class 1 layer inside a fixed \u00b10.25 m height band from the local centre control to the DSM.",
+    "Use fixed disjoint \u00b10.25 m horizontal bands at +3.5 and +4.0 m left-positive offsets. Use 4 m station windows and keep each full window inside the mapped bridge. The adjacent bilinear DSM queries use the same native raster and can share pixel contributors.",
+    "A separate width screen keeps centred station windows clipped at the mapped bridge endpoints. An east-approach screen uses single-return class 2 ground and matching native DTM."
+  ],
+  "deck": {
+    "transects": 29,
+    "corroboratedFixedLidarBands": [
+      {
+        "leftPositiveOffsetM": 3.5,
+        "coherentLayers": 29,
+        "corroboratedNativeDsm": 29,
+        "maximumAbsoluteDifferenceM": 0.27948793031211494,
+        "minimumReturnCount": 22,
+        "maximumSpreadM": 0.05200000000000671,
+        "maximumAbsoluteDifferenceWithRepresentedDeckRiseM": 0.15948793031211494
+      },
+      {
+        "leftPositiveOffsetM": 4.0,
+        "coherentLayers": 29,
+        "corroboratedNativeDsm": 29,
+        "maximumAbsoluteDifferenceM": 0.32485607370702496,
+        "minimumReturnCount": 19,
+        "maximumSpreadM": 0.06099999999999994,
+        "maximumAbsoluteDifferenceWithRepresentedDeckRiseM": 0.20485607370702497
+      }
+    ],
+    "supportedOffsetBoundsM": [
+      -3.6,
+      4.6
+    ],
+    "supportInterpretation": "An 8.2 m span had at least 16 coherent LiDAR returns in every screened band and transect. The estimate has no independent pavement-edge confirmation.",
+    "outerRightBand": {
+      "leftPositiveOffsetsM": [
+        -4.6,
+        -3.6
+      ],
+      "minimumCoherentReturns": 11,
+      "failedStationsM": [
+        15445.716862324914,
+        15469.112016904017,
+        15484.708786623418
+      ],
+      "lowerReturns": 1,
+      "upperReturns": 206
+    }
+  },
+  "east": {
+    "nativeAgreement": {
+      "transects": 16,
+      "bandCount": 144,
+      "passingBandCount": 143,
+      "nativeDtmMaxAbsDifferenceM": 0.11107642214974334,
+      "oldProfileLargestCentreDifferenceM": 3.4730284834680134,
+      "firstOldProfileDeltaAbove3M": 15566.0
+    },
+    "insufficientReturnBand": {
+      "stationM": 15594.0,
+      "leftPositiveOffsetM": -3.0,
+      "returns": 13
+    },
+    "startAndEndStationM": [
+      15554.0,
+      15614.0
+    ],
+    "firstAndLastCentreLidarHeightsM": [
+      53.915000000000006,
+      55.22
+    ],
+    "nextAction": "Acquire overlap with source 159903 around km 15.621, bind the corroborated east estimates as distinct approach anchors, and validate the native terrain gap and existing cap under the stock compiler gates."
+  },
+  "localReproduction": {
+    "command": "PYTHONPATH=artifacts/temp/recovery/hope-third-bridge-20261212/python OPENBLAS_NUM_THREADS=1 python3 artifacts/temp/recovery/hope-third-bridge-20261212/check_native_transects.py",
+    "acquisition": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/acquire_native_window.py",
+      "sha256": "b662b0a2abb747da4428045ae1b2fab9317421ce1b9893d7cd1109552d46b610"
+    },
+    "analysis": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/check_native_transects.py",
+      "sha256": "0b0f4a7f641891c8433420dd5f41154ca67628ebee273cb153ee94f0b45a4179"
+    },
+    "strictDisjointAnalysis": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/check_native_disjoint_inward.py",
+      "sha256": "bd35bd024267eed08f46fda6d2dfc960104dcec5c1651aac866b9298d2a56058"
+    },
+    "rawReport": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/native-transects.json",
+      "sha256": "e9e94a84d8bb34eedccd869a191e423ea06c9f45f0cc8bdbe20e8877290fb63b"
+    },
+    "strictDisjointRawReport": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/native-disjoint-inward-bands.json",
+      "sha256": "de3f9c649142dd6b1bf1abb3de675afda889c7f7a4861d067e6864fa2dce53c7"
+    }
+  },
+  "offlineTerrainTrials": {
+    "intervalM": [
+      15403.290455453722,
+      15614.0
+    ],
+    "method": "Intersections cover every projected road and verge triangle against the unchanged 1 m DTM with the stock south-to-north triangle diagonal. Orthometric heights are compared in one datum. These estimates still require a world-frame compiler check, physical abutment support, exterior seams, and Rapier and Chromium proof.",
+    "protectedClearanceBoundM": 0.05,
+    "exposedApproachCutBoundM": 1.5,
+    "independentDsmHeightBoundM": 0.5,
+    "stockRiseM": 0.12,
+    "stockDeckSideDropM": 0.025,
+    "stockOutcome": "FAIL protected gap",
+    "stock": {
+      "scope": "Offline full-triangle projected comparison in native EPSG:3979 pixel metres and common orthometric datum. Use one coherent class 1 LiDAR layer and robust lateral slope per deck station, class 2 on approaches, the stock .12 m deck rise and the stock verge taper. Both candidate widths share the same height knots and source alignment. All DTM pixels stay fixed. No crossing support, pavement boundary survey, geography promotion, runtime installation or collision claim.",
+      "script": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/test_asymmetric_terrain.py",
+        "sha256": "e6fc7093f71a68acf6776b259faeddb3378353950529a4e622c1a308281630ac"
+      },
+      "raw": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/asymmetric-terrain.json",
+        "sha256": "03e6395208ca155725486ee5e2e8878da7853202bb14ffb17aba42a5472e3466"
+      },
+      "crossfallFits": 56,
+      "crossfallFailures": [],
+      "maximumAbsoluteCentreGrade": 0.028956855585901664,
+      "localDsmChecks": {},
+      "models": {
+        "symmetric92": {
+          "testedLeftPositiveOffsetsM": [
+            -4.6,
+            4.6
+          ],
+          "protectedPavementGapM": 0.007434195061733817,
+          "protectedVergeGapM": -0.016973444569167384,
+          "protectedPavementFacesPassing": 8,
+          "protectedVergeFacesPassing": 0,
+          "maximumApproachCutNeededIncludingMarginM": 0.34313599750352636,
+          "approachFacesBeyondCutBound": 0
+        },
+        "asymmetric82": {
+          "testedLeftPositiveOffsetsM": [
+            -3.6,
+            4.6
+          ],
+          "protectedPavementGapM": 0.014965061736290863,
+          "protectedVergeGapM": -0.01058048824749136,
+          "protectedPavementFacesPassing": 8,
+          "protectedVergeFacesPassing": 0,
+          "maximumApproachCutNeededIncludingMarginM": 0.3305724503688012,
+          "approachFacesBeyondCutBound": 0
+        }
+      }
+    },
+    "highTrialRiseM": 0.19,
+    "highTrialOutcome": "FAIL conservative DSM bound at +4.0 m offset",
+    "highTrial": {
+      "scope": "Offline full-triangle projected comparison in native EPSG:3979 pixel metres and common orthometric datum. Use one coherent class 1 LiDAR layer and robust lateral slope per deck station, class 2 on approaches, the explicit .19 m local deck-rise trial and the stock verge taper. Both candidate widths share the same height knots and source alignment. All DTM pixels stay fixed. No crossing support, pavement boundary survey, geography promotion, runtime installation or collision claim.",
+      "script": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/test_asymmetric_terrain_raised_019.py",
+        "sha256": "16acaa20c386de783103ab546db04ff2466ecca56f617da0a49b570f988c9e8d"
+      },
+      "raw": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/asymmetric-terrain-raised-019.json",
+        "sha256": "ba617b1e7fc4e5525898320a328f1715771b959464ce403cc170d9f1aab11078"
+      },
+      "crossfallFits": 56,
+      "crossfallFailures": [],
+      "maximumAbsoluteCentreGrade": 0.028956855585901664,
+      "localDsmChecks": {
+        "3.5": {
+          "directBaseMaxM": 0.28482838899282825,
+          "directRaisedMaxM": 0.09482838899283053,
+          "conservativeSumBoundM": 0.47482838899282825
+        },
+        "4.0": {
+          "directBaseMaxM": 0.3250450002692844,
+          "directRaisedMaxM": 0.13504500026928667,
+          "conservativeSumBoundM": 0.5150450002692843
+        }
+      },
+      "models": {
+        "symmetric92": {
+          "testedLeftPositiveOffsetsM": [
+            -4.6,
+            4.6
+          ],
+          "protectedPavementGapM": 0.0774341950617341,
+          "protectedVergeGapM": 0.0530265554308329,
+          "protectedPavementFacesPassing": 56,
+          "protectedVergeFacesPassing": 56,
+          "maximumApproachCutNeededIncludingMarginM": 0.34313599750352636,
+          "approachFacesBeyondCutBound": 0
+        },
+        "asymmetric82": {
+          "testedLeftPositiveOffsetsM": [
+            -3.6,
+            4.6
+          ],
+          "protectedPavementGapM": 0.08496506173629115,
+          "protectedVergeGapM": 0.059419511752508924,
+          "protectedPavementFacesPassing": 56,
+          "protectedVergeFacesPassing": 56,
+          "maximumApproachCutNeededIncludingMarginM": 0.3305724503688012,
+          "approachFacesBeyondCutBound": 0
+        }
+      }
+    },
+    "candidateRiseM": 0.173,
+    "candidateDeckSideDropM": 0.01,
+    "candidateOutcome": "PASS local projected height and clearance screens",
+    "candidate": {
+      "scope": "Offline full-triangle projected comparison in native EPSG:3979 pixel metres and common orthometric datum. Use one coherent class 1 LiDAR layer and robust lateral slope per deck station, class 2 on approaches, the explicit .173 m local deck rise and .01 m deck-side drop with the stock 24 m taper. Both candidate widths share the same height knots and source alignment. All DTM pixels stay fixed. No crossing support, pavement boundary survey, geography promotion, runtime installation or collision claim.",
+      "script": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/test_asymmetric_terrain_raised_0173_drop_001.py",
+        "sha256": "1004cf3ddc3bd4574032fe5d704ce9d0d789ca429c62baab4aaa404cc99b4e52"
+      },
+      "raw": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/asymmetric-terrain-raised-0173-drop-001.json",
+        "sha256": "d1477c1e40cbb5674336c79b4a31f18ed2b8864545494ae91bf8f8f5cd6d93d0"
+      },
+      "crossfallFits": 56,
+      "crossfallFailures": [],
+      "maximumAbsoluteCentreGrade": 0.028956855585901664,
+      "localDsmChecks": {
+        "3.5": {
+          "directBaseMaxM": 0.28482838899282825,
+          "directRaisedMaxM": 0.11182838899282643,
+          "conservativeSumBoundM": 0.45782838899282824
+        },
+        "4.0": {
+          "directBaseMaxM": 0.3250450002692844,
+          "directRaisedMaxM": 0.15204500026928258,
+          "conservativeSumBoundM": 0.4980450002692844
+        }
+      },
+      "models": {
+        "symmetric92": {
+          "testedLeftPositiveOffsetsM": [
+            -4.6,
+            4.6
+          ],
+          "protectedPavementGapM": 0.060434195061738194,
+          "protectedVergeGapM": 0.05102655543083756,
+          "protectedPavementFacesPassing": 56,
+          "protectedVergeFacesPassing": 56,
+          "maximumApproachCutNeededIncludingMarginM": 0.34313599750352636,
+          "approachFacesBeyondCutBound": 0
+        },
+        "asymmetric82": {
+          "testedLeftPositiveOffsetsM": [
+            -3.6,
+            4.6
+          ],
+          "protectedPavementGapM": 0.06796506173629524,
+          "protectedVergeGapM": 0.057419511752513586,
+          "protectedPavementFacesPassing": 56,
+          "protectedVergeFacesPassing": 56,
+          "maximumApproachCutNeededIncludingMarginM": 0.3305724503688012,
+          "approachFacesBeyondCutBound": 0
+        }
+      }
+    },
+    "nextAction": "Repeat the protected terrain, approach and cap checks with asymmetric pavement bounds from the independent orthophoto. The tested 8.2 m and 9.2 m widths are development diagnostics because both terminate inside the eastbound pavement on the left. Bind the eastern approach beyond km 15.614 and check the world-frame seams and abutment support before preparing a browser fixture."
+  },
+  "orthophotoFootprint": {
+    "scope": "Offline visual width check. Centre paint and visible edge estimates use the annotated cross sections. Image projection and registration support approximate widths; they do not certify pavement boundaries or survey accuracy.",
+    "catalogue": "https://open-data-portal-metrovancouver.hub.arcgis.com/content/d5c683380e4e4b6883e993fc660fb6e7",
+    "source": {
+      "kind": "offline-metro-vancouver-orthophoto-members",
+      "sourceUrl": "https://www.arcgis.com/sharing/rest/content/items/d5c683380e4e4b6883e993fc660fb6e7/data",
+      "itemId": "d5c683380e4e4b6883e993fc660fb6e7",
+      "licence": "https://open-data-portal-metrovancouver.hub.arcgis.com/pages/Open%20Government%20Licence",
+      "etag": "\"3fc1010f73bded5811f903132c97d0ea-240\"",
+      "archiveSizeBytes": 6289597511,
+      "rangeBytesAcquired": 59883014,
+      "members": [
+        {
+          "name": "492000_5463000.sdw",
+          "bytes": 126,
+          "sha256": "19b23b700e8657b4e4d81b80cdce5fb28470a7f2394a7f68ccddf99cea420d2e",
+          "crc32": "04c62728"
+        },
+        {
+          "name": "492000_5463000.sid",
+          "bytes": 60076814,
+          "sha256": "12ddc7b092ed6eb0711ee928227c1a4c11c74948e178d6fcc4043515ead1073c",
+          "crc32": "fe58b47a"
+        }
+      ]
+    },
+    "sourceLicence": "Contains information licensed under the Open Government Licence - Metro Vancouver. Source image and cached licensed decoder remain local offline inputs; no credentials or imagery are packaged.",
+    "nativeCrs": "EPSG:3157",
+    "nativePixelSizeM": 0.075,
+    "decodeCommand": "mrsiddecode -i 492000_5463000.sid -o bridge-crop.tif -of tif -wf -coord geo -ulxy 492535 5464444 -lrxy 492690 5464363",
+    "decoderVersion": "10.0.1.5245",
+    "decoder": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/mrsiddecode",
+      "sha256": "a1ee6ce2dadcb77e973897f1d71031c5fd97946d6508bd5a59b76bcdaaf37b0b"
+    },
+    "sourceManifest": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/north-orthophoto/manifest.json",
+      "sha256": "ec524fc18393c50c4b7b2afeaae18e27f86bb307514371afa9fa2b11e2f88187"
+    },
+    "georeferencedCrop": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/north-orthophoto/bridge-crop.tif",
+      "sha256": "935f84fa6711997aa208615b7e88d6ec4364d962277a949259c281312e0536f5"
+    },
+    "cropWorldFile": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/north-orthophoto/bridge-crop.tfw",
+      "sha256": "f0b00b649cbde994e5274966d6862bcda7f609c393babb20f3f3d5d90d542ce8"
+    },
+    "markedTransects": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/north-orthophoto/transects.jpg",
+      "sha256": "fc86cfab51753774dc0bb072c8f09de83fc2d3ab943c505f88464f19f2ecb518"
+    },
+    "crossSectionSheet": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/north-orthophoto/cross-sections.jpg",
+      "sha256": "0405b819fbb66a71c152978cac2aaded9213d53095a3f2e5d0f199f80bfe0db9"
+    },
+    "crossSectionScript": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/render_orthophoto_cross_sections.py",
+      "sha256": "8252af0ead732311c9f24d9b949cd754e83a1e34843071cae1ab6241e4ceeada"
+    },
+    "notes": [
+      "Offsets are left-positive relative to eastbound travel, with manual visual picks at about \u00b10.15 m reading precision in the image.",
+      "The canonical route follows the outer white edge marking. The far side of the eastbound pavement and its median edge lie beyond +4.6 m, so the 8.2 m study strip cannot represent the full eastbound carriageway.",
+      "Trees and shadow cover the outer right side near km 15.469 and 15.485. The visible paved shoulder terminates near -3 m where unobscured. The under-supported range -4.6 to -3.6 m lies outside the two through lanes in the source orthophoto.",
+      "Preserve canonical stationing and source geometry for route identity and checkpoints. Feed independent left/right pavement extents to the terrain and collider compiler, re-fit widening on the left using the full raw return strip, and taper from the existing west cap to those extents before checking exact support, seams and browser driving."
+    ],
+    "manuallyReadTransects": [
+      {
+        "stationM": 15461.313632044315,
+        "outerRightWhiteMarkingOffsetM": -0.33,
+        "dashedLaneDividerOffsetM": 3.34,
+        "insideMedianMarkingOffsetM": 6.96,
+        "rightOutsidePavementBoundaryOffsetM": null,
+        "leftMedianBarrierOffsetM": null
+      },
+      {
+        "stationM": 15522.0,
+        "outerRightWhiteMarkingOffsetM": -0.5,
+        "dashedLaneDividerOffsetM": null,
+        "insideMedianMarkingOffsetM": 6.79,
+        "rightOutsidePavementBoundaryOffsetM": -3.01,
+        "leftMedianBarrierOffsetM": 7.86
+      },
+      {
+        "stationM": 15550.995057930873,
+        "outerRightWhiteMarkingOffsetM": -0.65,
+        "dashedLaneDividerOffsetM": 3.03,
+        "insideMedianMarkingOffsetM": 6.66,
+        "rightOutsidePavementBoundaryOffsetM": -3.05,
+        "leftMedianBarrierOffsetM": 7.73
+      }
+    ]
+  }
+}

@@ -41,6 +41,21 @@ saved drive. Use `npm run build:horseshoe` for the older 7.914 km opening.
   continuous real-time browser drive with the live field through all six
   checkpoints still needs verification.
   [Exact browser builds and checkpoint evidence](../evidence/recovery-20261207/hope-six-checkpoint-browser.json).
+- G03/G06/G09/G22/G30 · A fresh desktop race exposed a rival progress
+  freeze near the first bend. Seven rivals reported about 41 m while
+  physically driving away. The real first-tile regression reproduced a
+  1.58 m jump between closest centreline segments with four wheels on
+  the road. Hope rivals now use the same continuous road-surface
+  chainage as the player. The corrected Rapier run reached m 317.910
+  with zero rejected projections. The fresh browser verifier retains
+  the live field, the first-seam target and exact failure traces.
+  [Fresh race and fixed-step evidence](../evidence/recovery-20261207/hope-live-race-opening.json).
+- G02/G03/G06/G19/G22 · The next measured bridge has pinned native
+  transects and an offline 8.2 m clearance trial. A new orthophoto puts
+  the canonical line near the right shoulder stripe. The physical deck
+  needs a wider median side. Compiler integration and the abutment,
+  seam and driving checks remain open.
+  [Native transects and geometry bounds](../evidence/recovery-20261207/hope-third-bridge-native-transects.json).
 
 ## 11 December 2026 · Continuous drive to Hope
 

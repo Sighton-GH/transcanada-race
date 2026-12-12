@@ -127,6 +127,8 @@ export interface PhysicalAgentContext {
   playerProgressM: number; elapsedS: number; routeMetadata: RouteMetadata; environment?: VehicleEnvironment;
   /** If provided, only promote into collision that is installed for the body's footprint. */
   hasPromotionCoverage?: (state: Readonly<VehicleState>, progressM: number) => boolean;
+  /** Use the continuous road strip where a closest-segment projection can jump at a bend. */
+  roadChainageAt?: (position: Vec3, projection: RouteProjection) => number | undefined;
 }
 export interface PhysicalAgentEvent {
   id: string; kind: 'promoted' | 'demoted' | 'spawn-blocked' | 'budget-blocked' | 'projection-rejected' | 'coverage-blocked'; elapsedS: number; progressM: number;
@@ -335,7 +337,8 @@ export class PhysicalAgentCoordinator {
       // Progress is measured from the traversed physical path, never assigned to move the rigid body.
       if (binding.rival) {
         const rival = binding.rival, def = getVehicleDefinition(handle.state.definitionId);
-        const candidate = clamp(projection.chainage, 0, Math.min(context.routeMetadata.availableLengthM, this.route.length));
+        const station = context.roadChainageAt?.(handle.state.position, projection) ?? projection.chainage;
+        const candidate = clamp(station, 0, Math.min(context.routeMetadata.availableLengthM, this.route.length));
         const plausibleAdvance = Math.max(.5, Math.abs(handle.state.speedMps) * VEHICLE_FIXED_DT * 1.75 + .25);
         if (Math.abs(candidate - rival.progressM) <= plausibleAdvance) rival.progressM = candidate;
         else { this.counts.rejectedProjections++; this.event(binding, 'projection-rejected', context.elapsedS); }
