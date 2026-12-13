@@ -1,6 +1,6 @@
 import { routeFollowingControl, type RouteFollowerObstacle } from '../ai/physical-agents';
 import { addRivalHistory } from '../ai/rivals';
-import { getStandings, type CampaignState } from '../race';
+import { awardFinish, campaignWallet, getStandings, type CampaignState } from '../race';
 import { getVehicleDefinition, VEHICLE_FIXED_DT, type VehicleInput, type VehicleState } from '../vehicles';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { HOPE_COLLISION_CAP_M, HOPE_SCORING_CHAINAGE_M as line, validateRoute, type RouteProjection, type WorldRoute } from '../world/route';
@@ -185,6 +185,7 @@ export class HopePreviewFinish {
     if (state.mode === 'campaign') {
       state.finishRank = getStandings(state).findIndex(row => row.id === 'player') + 1;
       state.status = 'finished';
+      awardFinish(campaignWallet(state), state.finishRank, state.rivals.length + 1);
     } else {
       state.status = 'coverage-end';
     }

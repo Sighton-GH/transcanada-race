@@ -6,6 +6,7 @@ import { assertFinite, assertStep, clamp } from './random';
 import { createStory, enterChapter, chapterById, stepStory, dismissStory } from './story';
 import { createWeather, stepWeather, weatherGrip } from './weather';
 import { canBoardCalgaryFlight, hasCalgaryRouteCoverage } from './calgary-boarding';
+import { awardCheckpoint, awardFinish, createWallet, stepWallet, type WalletState } from './wallet';
 import type { CampaignOptions, CampaignState, CheckpointEvent, PlayerTelemetry, RouteMetadata } from './types';
 export * from './types';
 export { CHAPTERS } from './story';
@@ -33,6 +34,7 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     director: createDirector(seed), story: createStory(mode === 'campaign'),
     stats: { distanceM: 0, peakSpeedMps: 0, energyUsed: 0, energyUnit: 'MJ', collisions: 0, retries: 0, objectivesCompleted: 0 },
     finishRank: null, finishTimeS: null, cinematicS: 0, datasetId: null, routeHash: null,
+    wallet: createWallet(options.startingCredits ?? 0),
   };
 }
 function validateRoute(route: RouteMetadata): void {
@@ -52,8 +54,14 @@ function validateRoute(route: RouteMetadata): void {
     last = place.startM;
   }
 }
+/** Older saves have no wallet: they start with $0 (migration on first use). */
+export function campaignWallet(state: CampaignState): WalletState {
+  state.wallet ??= createWallet(0);
+  return state.wallet;
+}
 function addCheckpoint(state: CampaignState, progressM: number, kind: CheckpointEvent['kind'], id: string): void {
   state.checkpointM = Math.max(state.checkpointM, progressM);
+  awardCheckpoint(campaignWallet(state), kind);
   state.checkpointEvents.push({ id, progressM, kind, elapsedS: state.elapsedS });
   // The consumer drains events each frame. Retain a bound if a storage failure stalls it.
   if (state.checkpointEvents.length > 64) state.checkpointEvents.shift();
@@ -93,11 +101,14 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   state.stats.peakSpeedMps = Math.max(state.stats.peakSpeedMps, Math.abs(player.speedMps));
   state.stats.energyUsed += Math.max(0, player.energyUsed ?? 0);
   if ((player.collisionSeverity ?? 0) > 0) state.stats.collisions++;
+  stepWallet(campaignWallet(state), state.validatedProgressM - previousValidated, (player.collisionSeverity ?? 0) > 0);
   stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds);
   stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: new Date(state.worldUtcMs).getUTCHours(), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign');
-  if ((player.damage ?? 0) >= 1 || state.pursuit.stage === 'caught') {
+  // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any
+  // other damage is limp-on. Being caught by the fictional race response is a separate rule.
+  if (player.totalled === true || state.pursuit.stage === 'caught') {
     calgarySettledS.delete(state);
     state.status = 'restart-required';
     if (state.mode === 'campaign') stepDirector(state.director, dt, state.elapsedS, player, state.stats.collisions, state.rivals, state.weather, { availableLengthM: route.availableLengthM, gameplayStatus: state.status });
@@ -136,7 +147,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
     return; // Preserve the approach checkpoint before switching to the cinematic.
   }
   if (state.status !== 'finale') return;
-  if (!bay || !player.calgaryArrival || player.onRoad !== true || player.damage !== 0
+  if (!bay || !player.calgaryArrival || player.onRoad !== true
       || !canBoardCalgaryFlight(state, route, bay, player.calgaryArrival)) {
     calgarySettledS.delete(state);
     return;
@@ -149,6 +160,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   calgarySettledS.delete(state);
   state.status = 'cinematic'; state.cinematicS = 0;
   state.finishTimeS = state.elapsedS; state.finishRank = getStandings(state).findIndex(row => row.id === 'player') + 1;
+  awardFinish(campaignWallet(state), state.finishRank, state.rivals.length + 1);
 }
 export function setPaused(state: CampaignState, paused: boolean): void {
   state.paused = paused;

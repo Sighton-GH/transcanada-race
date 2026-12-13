@@ -80,7 +80,8 @@ export class RaceLegSession {
   carriedOptions(options: CampaignOptions): CampaignOptions {
     const c = this.carry;
     if (!c) return options;
-    return { ...options, carId: c.carId, mode: c.mode, seed: c.seed, season: c.season, difficulty: c.difficulty, initialWeather: c.weather, startUtcMs: c.startUtcMs };
+    return { ...options, carId: c.carId, mode: c.mode, seed: c.seed, season: c.season, difficulty: c.difficulty, initialWeather: c.weather, startUtcMs: c.startUtcMs,
+      ...(c.credits !== undefined ? { startingCredits: c.credits } : {}) };
   }
 
   /** Results of the earlier stages (empty when this stage was opened on its own). */

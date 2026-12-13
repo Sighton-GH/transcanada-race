@@ -137,7 +137,7 @@ describe('fair deterministic regional race direction', () => {
   });
   it('does not reward or create an objective on a fatal campaign tick', () => {
     const campaign = createCampaign(options);campaign.director.active = event({ startS: 0, targetM: 0 });
-    stepCampaign(campaign, 1 / 120, player(0, { speedMps: 0, damage: 1 }), { id: 'synthetic-fixture', hash: 'fixture', lengthM: 100_000, availableLengthM: 100_000, complete: false });
+    stepCampaign(campaign, 1 / 120, player(0, { speedMps: 0, damage: 1, totalled: true }), { id: 'synthetic-fixture', hash: 'fixture', lengthM: 100_000, availableLengthM: 100_000, complete: false });
     expect(campaign.stats.objectivesCompleted).toBe(0);expect(campaign.director.active).toBeNull();expect(campaign.director.history[0]?.outcomeReason).toBe('vehicle-unavailable');
   });
 });

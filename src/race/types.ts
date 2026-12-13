@@ -1,3 +1,4 @@
+import type { WalletState } from './wallet';
 import type { TrafficState, TrafficLane } from '../ai/traffic';
 import type { WorldActorsState } from '../ai/world-actors';
 import type { VehicleState } from '../vehicles/types';
@@ -64,6 +65,8 @@ export interface CampaignState {
   cinematicS: number; datasetId: string | null; routeHash: string | null;
   /** Optional v1 extension: complete persistent civilian/police/aircraft states. */
   worldActors?: WorldActorsState;
+  /** Optional v1 extension (round 6): race money for instant repairs. Older saves have none and start at $0. */
+  wallet?: WalletState;
 }
 export interface RouteMetadata {
   id: string; hash: string; lengthM: number; availableLengthM: number; complete: boolean;
@@ -82,7 +85,11 @@ export interface RouteMetadata {
   managedTrafficIds?: ReadonlySet<string>;
 }
 export interface PlayerTelemetry {
-  progressM: number; speedMps: number; distanceDeltaM?: number; damage?: number;
+  progressM: number; speedMps: number; distanceDeltaM?: number;
+  /** Structural damage share, 0 to 1. Informational: a damaged car keeps racing (limp-on). */
+  damage?: number;
+  /** The car is totalled (src/vehicles/totalled.ts): the only damage outcome that stops the run. */
+  totalled?: boolean;
   /** Gross consumed energy delta in MJ, never a sum of litres and kWh. */
   energyUsed?: number; energyFraction?: number; collisionSeverity?: number;
   onRoad?: boolean; lane?: number; nearbyPursuers?: number; serviceActive?: boolean;
@@ -98,4 +105,6 @@ export interface CampaignOptions {
   initialWeather?: WeatherKind;
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;
+  /** Money carried over from the previous stage. */
+  startingCredits?: number;
 }

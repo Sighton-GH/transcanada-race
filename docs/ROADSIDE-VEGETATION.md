@@ -60,6 +60,32 @@ side before ground checks).
 
 The legacy whole-route forest used outside the streamed Hope drive is unchanged.
 
+## Solid trunks (December 2026, round 6)
+
+The streaming installer (`src/app/world-streaming-pilot.ts`) places each terrain tile's
+trees once with `placeTileTrees` on the final graded terrain; the renderer draws exactly
+those (`SurfaceMesh.trees`) and the physics world gets the same trees as trunks, so what
+you see is what you hit.
+
+- `trunkFor` (`src/render/roadside-trees.ts`): a vertical cylinder from 1 m below the
+  ground to 6 m up (or the drawn trunk top, if lower), as thick as the drawn trunk's base
+  times a species factor (veteran cedar 1.25, cedar 1.1, fir and cottonwood 1.0, hemlock,
+  maple and pine about 0.9, poplar 0.85, alder 0.8; modelled). Big sagebrush and anything
+  under 3 m tall is not solid: a car drives through it.
+- `TreeColliderField` (`src/app/tree-colliders.ts`): only trunks within 180 m of the player
+  have a Rapier collider, refreshed every 20 m of travel from a 32 m grid, pooled and
+  recycled. Trunks are in their own collision group that the wheel suspension rays skip.
+- A hit is an ordinary contact-force impact (`PhysicsWorld.lastImpact`, with `tree` set),
+  so damage and impact sound apply as for barriers.
+- `tests/tree-clearance.test.ts` (opt-in) streams every tile of the Hope drive and both
+  Highway 1 legs and checks every solid trunk against the actual road (ramps and
+  crossroads included) and shoulder surfaces: none within the trunk radius + 1.5 m.
+  Result (December 2026): Hope 68,304 trunks, nearest road surface 9.5 m from a trunk;
+  Hope to Cache Creek 39,905 and Cache Creek to Kamloops 2,602, none within 10 m.
+- Cost (synthetic benchmark, 60 s at 108 km/h): 0.027 ms per physics step with no trees,
+  0.063 ms with Hope-like forest (about 140 active colliders), 0.113 ms with a very dense
+  forest (about 500 active).
+
 ## Software snapshots
 
 `tests/support/null-scene.ts` records the procedural texture painting as SVG, and
@@ -84,3 +110,6 @@ route end, name every profile used, and give evidence for each stretch in words.
   crowns do not self-shadow.
 - Only the streamed Hope drive uses the stretch planting; the legacy whole-route forest
   and other routes keep the original three conifers.
+- The legacy whole-route forest has no trunk colliders; only streamed tiles do.
+- Trees do not react when hit (no shake or fall), and the chassis collision box stops about 4 % of
+  the car's length short of each end, so a stopped car can show a hand's width of air in front of the trunk.

@@ -102,6 +102,8 @@ export interface LegCarry {
   startUtcMs: number;
   results: LegResult[];
   tuning?: unknown; cosmetics?: unknown;
+  /** Race money carried to the next stage (round 6); absent in older carry-overs. */
+  credits?: number;
 }
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'], DIFFICULTIES = ['relaxed', 'balanced', 'relentless'], WEATHER = ['clear', 'rain', 'fog', 'snow'];
 export function validateLegCarry(value: unknown): LegCarry {
@@ -109,6 +111,7 @@ export function validateLegCarry(value: unknown): LegCarry {
   if (!c || typeof c !== 'object' || c.schemaVersion !== 1 || !legById(c.toLegId) || typeof c.carId !== 'string' || !c.carId ||
       !['campaign', 'free-drive'].includes(c.mode) || !Number.isSafeInteger(c.seed) || !SEASONS.includes(c.season) ||
       !DIFFICULTIES.includes(c.difficulty) || !WEATHER.includes(c.weather) || !Number.isFinite(c.startUtcMs) || !Array.isArray(c.results) ||
+      (c.credits !== undefined && !(typeof c.credits === 'number' && Number.isFinite(c.credits) && c.credits >= 0 && c.credits <= 10_000_000)) ||
       c.results.some(r => !r || !legById(r.legId) || !(r.timeS > 0) || !Number.isInteger(r.rank) || r.rank < 1 || !Number.isInteger(r.field) || r.rank > r.field ||
         !r.times || typeof r.times !== 'object' || r.times.player !== r.timeS || Object.values(r.times).some(t => t !== null && !(Number.isFinite(t) && t > 0)))) {
     throw new Error('Invalid stage carry-over');

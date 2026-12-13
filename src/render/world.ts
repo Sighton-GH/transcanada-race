@@ -28,16 +28,16 @@ import type {VegetationPosition} from './vegetation-selection';
 import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
 import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-markings';
 import type {InterchangePaint} from '../world/interchanges';
-import {plantTileTrees,type TreeInstance} from './roadside-trees';
-import {HOPE_HIGHWAY_1_VEGETATION} from '../world/generated/hope-highway-1-vegetation';
-import {HWY1_LEG_VEGETATION} from '../world/hwy1-vegetation';
+import {localTreeWater,plantTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
 import {bridgeConcreteSurface,concreteBarrierSurface,riverWaterSurfaces,steelRailSurface} from './roadside-materials';
 import {canyonGroundSurfaces} from './canyon-ground';
-import {inRiverWater,sceneryFor} from '../world/canyon-scenery';
+import {sceneryFor} from '../world/canyon-scenery';
 import {groundCoverGroups} from '../world/ground-cover';
 /** Extra visuals that ride on a streamed road tile: interchange ramp paint (see src/world/interchanges.ts), and the highway's own pavement to drape the main-line paint on. */
 export interface SurfaceOverlays {paintSurface?:SurfaceMesh;paint?:readonly InterchangePaint[];edgeBreaks?:readonly EdgeBreak[];}
-export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];overlays?:SurfaceOverlays;}
+export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];overlays?:SurfaceOverlays;
+ /** Terrain tiles: the roadside trees placed on this tile by the streaming installer, shared with their trunk colliders. */
+ trees?:readonly PlacedTree[];}
 import {buildFuelStations} from './fuel-stations';
 import {stationsForRoute} from '../world/fuel-stations';
 /** Streamed surface kinds: the package's three, plus the concrete barriers graded at runtime. */
@@ -121,13 +121,14 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // In the Hope drive the bootstrap grid covers only the launch area. Anchor
  // estimated conifers to the actual resident triangles, with no effect on physics.
  // Highway 1 legs beyond Hope plant their own stretches the same way.
- const tileVegetation=route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope?HOPE_HIGHWAY_1_VEGETATION:HWY1_LEG_VEGETATION[route.id];
+ const tileVegetation=vegetationForRoute(route);
  const streamTrees=surfaceMode==='streamed'&&!!tileVegetation;
  function makeTrees(tile?:{mesh:SurfaceMesh;anchor:Readonly<Vec3>;interval:readonly [number,number]}):TreeInstance[]{
   // Hope tiles: per-stretch planting from tools/vegetation (see src/render/roadside-trees.ts).
+  // The streaming installer places them once (they also get trunk colliders); draw exactly those.
+  if(tile?.mesh.trees)return treeInstances(tile.mesh.trees,coastal.cardsPerTree);
   if(tile&&tileVegetation)return plantTileTrees({route,spec:tileVegetation,sampler:new SurfaceSampler([tile.mesh],48),anchor:tile.anchor,interval:tile.interval,cardsPerTree:coastal.cardsPerTree,
-   // The flat Howe Sound water plane is confined to the coastal launch.
-   inLocalWater:(x,z,y)=>(Math.abs(x)<12000&&Math.abs(z)<12000&&y<terrainGrid.waterLevelLocal+2)||(!!scenery&&inRiverWater(scenery,route,x,z,y,(tile.interval[0]+tile.interval[1])/2))});
+   inLocalWater:localTreeWater(route,terrainGrid.waterLevelLocal,tile.interval)});
   // Whole-route (legacy) forest, unchanged from the original game.
   const random=seedRandom(68211),sampler=groundSampler,count=1800,population:TreeInstance[]=[];
   for(let i=0;i<count;i++){

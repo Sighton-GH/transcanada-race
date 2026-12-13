@@ -88,7 +88,7 @@ describe('campaign clock, checkpoints and completion', () => {
   });
   it('never overwrites a safe checkpoint when destroyed on the crossing tick', () => {
     const state = createCampaign(options); state.progressM = 24_999.9; state.validatedProgressM = 24_999.9;
-    stepCampaign(state, 1 / 120, { ...telemetry(25_000.1, 30), damage: 1, collisionSeverity: 1 }, route);
+    stepCampaign(state, 1 / 120, { ...telemetry(25_000.1, 30), damage: 1, totalled: true, collisionSeverity: 1 }, route);
     expect(state.status).toBe('restart-required'); expect(state.checkpointM).toBe(0);
     expect(drainCheckpointEvents(state)).toHaveLength(0);
   });
@@ -193,7 +193,7 @@ describe('campaign clock, checkpoints and completion', () => {
   });
   it('restores a detached consistent checkpoint with retry accounting', () => {
     const state = createCampaign(options); drive(state, 1); const snapshot = structuredClone(state);
-    stepCampaign(state, 1 / 120, { ...telemetry(state.progressM, 0), damage: 1 }, route);
+    stepCampaign(state, 1 / 120, { ...telemetry(state.progressM, 0), damage: 1, totalled: true }, route);
     expect(state.status).toBe('restart-required');
     const restored = restoreCheckpoint(snapshot, 1);
     expect(restored.elapsedS).toBe(snapshot.elapsedS); expect(restored.rivals).toEqual(snapshot.rivals);

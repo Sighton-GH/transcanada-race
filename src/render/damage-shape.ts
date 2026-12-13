@@ -1,0 +1,86 @@
+import type { DamageState, WheelId } from '../vehicles';
+
+/**
+ * Visible body deformation, derived only from the saved damage state so a restored save looks
+ * the same as the car that was saved. applyCollision (vehicles/damage.ts) books 100% of a hit's
+ * severity on the wheels of the struck side and 12% on the others, so the corner pattern tells
+ * which end or side took the blows. The shapes are stylised, not a crash-structure simulation.
+ */
+export interface DamageZones { front: number; rear: number; left: number; right: number; body: number }
+const SPILL = 0.12;
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+export function damageZones(damage: DamageState): DamageZones {
+  const w = damage.wheels;
+  const zone = (a: number, b: number, c: number, d: number) => clamp01(Math.min(a, b) - SPILL * Math.max(c, d));
+  // Bodywork damage scales the zone so wheel wear alone (no crash) never crumples panels.
+  const body = clamp01(damage.body);
+  const scale = Math.min(1, body * 1.6);
+  return {
+    front: zone(w.frontLeft, w.frontRight, w.rearLeft, w.rearRight) * scale,
+    rear: zone(w.rearLeft, w.rearRight, w.frontLeft, w.frontRight) * scale,
+    left: zone(w.frontLeft, w.rearLeft, w.frontRight, w.rearRight) * scale,
+    right: zone(w.frontRight, w.rearRight, w.frontLeft, w.rearLeft) * scale,
+    body,
+  };
+}
+
+/** Largest crumple of the nose or tail, metres (a heavy frontal hit shortens the car by this). */
+export const MAX_CRUMPLE_M = 0.38;
+/** Largest inward door/side-panel dent, metres. */
+export const MAX_SIDE_DENT_M = 0.12;
+
+export interface BodyFrame { lengthM: number; widthM: number; minY: number; maxY: number; minZ: number; maxZ: number }
+
+/**
+ * Writes the deformed body into out (same layout as base: x, y, z triples; +z is the nose,
+ * -x is the left side). Keeps the original uniform end/side dents for overall body damage and
+ * adds directional crumple, bonnet buckling and side dents from the zones.
+ */
+export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFrame, zones: DamageZones): number[] {
+  const l = frame.lengthM, w = frame.widthM, height = Math.max(1e-3, frame.maxY - frame.minY);
+  out.length = base.length;
+  const damage = zones.body;
+  for (let i = 0; i < base.length; i += 3) {
+    let x = base[i]!, y = base[i + 1]!, z = base[i + 2]!;
+    const bx = x, bz = z, zr = bz / l, xr = bx / (w * 0.5), up = (y - frame.minY) / height;
+    // Original uniform dents (kept so no damage level looks cleaner than before).
+    const end = Math.max(0, (Math.abs(bz) / l - 0.34) / 0.16), sideDent = Math.max(0, 1 - Math.abs(zr) / 0.2) * Math.max(0, (Math.abs(xr) - 0.82) / 0.18);
+    x -= Math.sign(bx) * damage * sideDent * 0.025; z -= Math.sign(bz) * damage * end * end * 0.065; y -= damage * end * 0.022;
+    // Nose and tail crumple: the outer 28% of each end is pushed in, most at the very end.
+    for (const [sign, amount] of [[1, zones.front], [-1, zones.rear]] as const) {
+      if (amount <= 0) continue;
+      const t = Math.max(0, (sign * zr - 0.22) / 0.28);
+      if (t <= 0) continue;
+      const k = amount * t ** 1.5;
+      z -= sign * MAX_CRUMPLE_M * k;
+      // Folded sheet metal: a few ridges across the panel, bonnet/boot lid buckles upward.
+      const ridge = Math.sin(bx * 17 + bz * 9) * 0.5 + Math.sin(bz * 23) * 0.5;
+      y += k * (0.035 * ridge + (up > 0.55 ? 0.07 * Math.sin(t * Math.PI) : -0.02));
+      x *= 1 - 0.07 * k;
+    }
+    // Door and side-panel dents, deepest around the middle of the car at mid height.
+    for (const [sign, amount] of [[-1, zones.left], [1, zones.right]] as const) {
+      if (amount <= 0) continue;
+      const s = Math.max(0, (sign * xr - 0.55) / 0.45);
+      if (s <= 0) continue;
+      const bell = Math.exp(-(((zr + 0.04) / 0.24) ** 2)) * Math.exp(-(((up - 0.45) / 0.3) ** 2));
+      const k = amount * s * bell;
+      x -= sign * k * (MAX_SIDE_DENT_M + 0.025 * Math.sin(bz * 13 + up * 7));
+    }
+    out[i] = x; out[i + 1] = y; out[i + 2] = z;
+  }
+  return out;
+}
+
+export interface WheelTilt { camberRad: number; toeRad: number }
+/** Bent suspension shows as a leaning, toed wheel once a corner is badly hit (over 55%). */
+export function wheelTilt(id: WheelId, wheelDamage: number): WheelTilt {
+  const k = clamp01((wheelDamage - 0.55) / 0.45);
+  if (k <= 0) return { camberRad: 0, toeRad: 0 };
+  const left = id.endsWith('Left'), front = id.startsWith('front');
+  return { camberRad: (left ? -1 : 1) * 0.16 * k, toeRad: (left ? 1 : -1) * (front ? 0.09 : 0.05) * k };
+}
+
+/** How far a torn bumper hangs down at the end that took the hits (0 = attached). */
+export function looseBumper(amount: number): number { return clamp01((amount - 0.45) / 0.4); }

@@ -2,6 +2,32 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## 13 December 2026 · Damage: limp on, one totalled rule, money and repairs (round 6)
+
+- G06/G07/G14 · A damaged car keeps driving with reduced power, grip, brakes and steering, never
+  below set floors (30% power); overheating is a limp mode, not a wreck. A car is reset only when
+  totalled: one impact of 25 m/s delta-v or more, a roll-over from 72 km/h or more, or structure
+  and powertrain both at 100% (`src/vehicles/totalled.ts`). The police "caught" rule is unchanged.
+  Impact delta-v is now bounded by the chassis' real velocity change, and the struck side is no
+  longer reversed. Race money (distance, clean driving, checkpoints, finishing place) is saved and
+  carried to the next stage; key G repairs instantly for money anywhere, free at a fuel stop.
+  Crashes jolt the camera, throw sparks and debris, crumple the struck end or side; a totalled car
+  gets a short slow-motion and orbit sequence before the checkpoint reset. Details in
+  [DAMAGE.md](DAMAGE.md). Tested headless; not yet checked by a person in a browser.
+
+## 13 December 2026 · Calmer keyboard steering (round 6)
+
+- G06.03/G08.01/G08.06 · A held steering key now asks for a turn the tyres can carry at the
+  current speed (full lock when parking), the key response is gentle for short taps at speed,
+  the wheel centres faster on release and countersteering a slide is quick
+  (`src/app/keyboard-steering.ts`, `src/app/input.ts`). The stability assist no longer pushes
+  the car towards a yaw rate beyond grip and now damps rear-axle slides
+  (`src/vehicles/stability.ts`). Measured headless with the real input controller and Rapier
+  chassis against the original game and round 5 ([STEERING-FEEL.md](STEERING-FEEL.md)): a 0.2 s
+  tap at 100 km/h turns the default car 1.0 degree (round 5: 10.4), a key held 1 s at 130 km/h
+  peaks at 2.4 degrees of sideslip (round 5: 46) and 15 degree slides recover within 1 s.
+  `tests/steering-feel.test.ts` locks these in. Not yet checked by a person in a browser.
+
 ## 13 December 2026 · Stage 2 of the race: Hope to Cache Creek joined to the game
 
 - G02/G04/G24 · The race is a list of stages (`tools/legs/highway-1-legs.json`,
@@ -293,6 +319,14 @@ almost none on Sumas Prairie. Eight species have their own cards. Trees
 are kept out of modelled water under bridges and away from decks
 instead of a 160 m gap at every bridge. Checked with unit tests and
 software snapshots only; not yet seen on a GPU.
+
+Round 6 (G06/G08/G24): roadside trees in the streamed drives are solid. Trunks within
+180 m of the car are Rapier colliders shared with the drawn trees, sized by species;
+sagebrush and saplings stay passable. A 60 km/h hit stops the car with an ordinary
+impact (about 18 m/s delta-v, about a quarter structural damage); a 15 km/h bump leaves 0.3 %
+structural damage. Checked with unit tests, an all-tile clearance scan of all three stages
+and software pictures; see [ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md#solid-trunks-december-2026-round-6).
+Not yet seen on a GPU.
 
 The process stopped during the next test. A separate rerun with
 `--trace off` passed the [seeded finish](../evidence/recovery-20261207/hope-finish-6317136.jpg)

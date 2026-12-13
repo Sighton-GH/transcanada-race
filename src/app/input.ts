@@ -1,4 +1,5 @@
 import type { Action, Settings } from './settings';
+import { isCountersteer, keyboardSteerLimit, keyboardSteerShape, type SteeringMotion } from './keyboard-steering';
 export interface DriveInput {throttle:number;brake:number;steer:number;nitro:boolean;handbrake:boolean;}
 const DRIVING_ACTIONS:readonly Action[]=['throttle','brake','left','right','nitro','handbrake'];
 const ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
@@ -34,8 +35,12 @@ export function keyboardSteerRate(speedMps:number):number {
   const speed=Number.isFinite(speedMps)?Math.abs(speedMps):0;
   return 3.2/(1+Math.max(0,speed-20)/60);
 }
+/** Build-up rate (per second) of a key that countersteers a slide: quick, so a slide can be caught. */
+export const COUNTERSTEER_RATE=7;
+/** Return-to-centre rate (per second) when the steering key is released. */
+export const KEYBOARD_CENTRE_RATE=10;
 export class InputController {
-  private keys=new Set<string>(); private steering=0; private enabled=false; private speedMps=0;
+  private keys=new Set<string>(); private steering=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
   private readonly abort=new AbortController();
   constructor(private settings:Settings,private readonly action:(action:Action)=>void,private readonly lostFocus:()=>void){
     const opts={signal:this.abort.signal};
@@ -70,6 +75,12 @@ export class InputController {
   setEnabled(value:boolean){this.enabled=value;this.clear();}
   /** The car's current speed, so keyboard steering builds up more gently on the highway. */
   setSpeed(speedMps:number){this.speedMps=Number.isFinite(speedMps)?speedMps:0;}
+  /** The car and how it is moving, so a held key asks for a turn the tyres can carry and countersteer is quick. */
+  setMotion(motion:SteeringMotion){
+    const ok=[motion.speedMps,motion.lateralSpeedMps,motion.yawRate,motion.wheelbaseM,motion.maxSteerRad,motion.tyreGrip].every(Number.isFinite);
+    this.motion=ok?{...motion,steeringHelp:motion.steeringHelp&&this.settings.steeringHelp}:null;
+    this.setSpeed(ok?motion.speedMps:0);
+  }
   clear(){this.keys.clear();this.steering=0;}
   private connectedGamepad():Gamepad|null {
     try{
@@ -99,12 +110,18 @@ export class InputController {
       if(Math.abs(analog)>Math.abs(axis)){axis=analog*(this.settings.invertSteering?-1:1);analogSteer=true;}
       throttle=Math.max(throttle,analogValue(pad.buttons?.[7]?.value,0,1));brake=Math.max(brake,analogValue(pad.buttons?.[6]?.value,0,1));nitro ||= !!pad.buttons?.[0]?.pressed;handbrake ||= !!pad.buttons?.[1]?.pressed;
     }
-    // Steering builds up gradually and returns to centre quickly.
+    // Steering builds up gradually and returns to centre quickly; countersteering a slide builds up fast.
+    const motion=this.motion,countersteer=!analogSteer&&motion!==null&&isCountersteer(motion,axis);
     const building=Math.abs(axis)>Math.abs(this.steering)&&Math.sign(axis)===Math.sign(this.steering||axis);
-    const rate=building?(analogSteer?3.2:keyboardSteerRate(this.speedMps)):9;
+    const rate=building?(analogSteer?3.2:countersteer?COUNTERSTEER_RATE:keyboardSteerRate(this.speedMps)):analogSteer?9:KEYBOARD_CENTRE_RATE;
     this.steering += (axis-this.steering)*Math.min(1,dt*rate);
     if(axis===0&&Math.abs(this.steering)<1e-4)this.steering=0;
-    return {throttle,brake,steer:this.steering,nitro,handbrake};
+    // At speed a held key asks only for a turn the tyres can carry (see keyboard-steering.ts).
+    // With steering help switched off the key drives the wheels directly, as before.
+    const helped=motion!==null&&motion.steeringHelp;
+    const limit=helped?keyboardSteerLimit(motion,Math.sign(this.steering)):1;
+    const steer=(analogSteer||!helped?this.steering:keyboardSteerShape(this.steering,this.speedMps))*limit;
+    return {throttle,brake,steer,nitro,handbrake};
   }
   dispose(){this.abort.abort();this.clear();}
 }

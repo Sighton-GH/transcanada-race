@@ -1,6 +1,8 @@
 import { getVehicleDefinition } from './definitions';
 import { redlineTorqueFactor, torqueRatioAtRpm } from './powertrain';
 import { stepService } from './service';
+import { stabilityYawTorque } from './stability';
+import { limpFactors, OVERHEAT_DAMAGE_CAP } from './limp';
 import { sanitizeTuning } from './tuning';
 import { WHEEL_IDS, type VehicleEnvironment, type VehicleInput, type VehicleState, type VehicleTelemetry, type WheelForce } from './types';
 
@@ -71,9 +73,13 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const availableElectricity = def.propulsion !== 'electric' || state.batteryKwh > 0;
   if (!availableFuel || !availableElectricity) { throttle = 0; state.cruiseActive = false; }
 
+  // Limp-on damage: slower, looser and pulling, but never stopped (see limp.ts and totalled.ts).
+  const limp = limpFactors(state.damage, state.temperatureC);
   const steerFactor = state.assists.steering ? steeringAssistFactor(absSpeed) : 1;
-  const desiredSteer = clamp(finite(input.steer, 0), -1, 1) * def.maxSteerRad * steerFactor;
-  state.steeringAngleRad = moveTowards(state.steeringAngleRad, desiredSteer, dt * (state.assists.steering ? 0.9 : 2.4));
+  // A bent wheel shimmies with road speed; deterministic so replays and tests repeat exactly.
+  const shimmy = limp.vibrationRad > 0 && absSpeed > 2 ? limp.vibrationRad * Math.sin(state.distanceM / Math.max(0.2, def.wheelRadiusM)) * Math.min(1, absSpeed / 15) : 0;
+  const desiredSteer = clamp(finite(input.steer, 0), -1, 1) * def.maxSteerRad * steerFactor + (absSpeed > 1 ? limp.pullRad + shimmy : 0);
+  state.steeringAngleRad = moveTowards(state.steeringAngleRad, desiredSteer, dt * (state.assists.steering ? 0.9 : 2.4) * limp.steerRate);
   const gearRatio = () => (def.gearRatios[state.gear - 1] ?? def.gearRatios[0] ?? 1) * def.finalDrive * tuning.finalDrive;
   const coupledRpm = () => absSpeed / def.wheelRadiusM * gearRatio() * 60 / (2 * Math.PI);
   const directDriveHybrid = def.propulsion === 'hybrid' && def.gearRatios.length === 1;
@@ -109,19 +115,19 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     state.nitro = Math.max(0, state.nitro - dt * 8);
     if (state.nitro <= 0) state.nitroCooldownS = 4;
   } else if (state.nitroCooldownS === 0) state.nitro = Math.min(100, state.nitro + dt * 4);
-  const envelope = nitroPermitted ? def.boostedEnvelopeMps : def.stockTopSpeedMps;
+  const envelope = (nitroPermitted ? def.boostedEnvelopeMps : def.stockTopSpeedMps) * limp.topSpeed;
   const speedGovernor = clamp((envelope - speed) / 3, 0, 1);
   const boostFactor = nitroPermitted ? 1.7 : 1;
   const performanceFactor = input.performanceMode ? 1 : 0.9;
-  const thermalFactor = clamp(1 - Math.max(0, state.temperatureC - 110) / 65, 0.22, 1);
-  const damageFactor = 1 - 0.8 * state.damage.powertrain;
+  // Heat and powertrain damage together; limp.power keeps at least LIMP_POWER_FLOOR of the engine.
+  const damageFactor = limp.power;
   const batteryFactor = def.propulsion === 'electric' ? clamp(state.batteryKwh / Math.max(0.001, def.batteryCapacityKwh * 0.025), 0, 1) : 1;
   const hybridFactor = def.propulsion === 'hybrid' && state.batteryKwh <= 0 ? 0.76 : 1;
-  const powerBudget = def.peakPowerW * tuning.power * performanceFactor * boostFactor * thermalFactor * damageFactor * batteryFactor * hybridFactor;
+  const powerBudget = def.peakPowerW * tuning.power * performanceFactor * boostFactor * damageFactor * batteryFactor * hybridFactor;
   const driveEfficiency = def.propulsion === 'electric' ? 0.95 : 0.91;
   const torqueShape = torqueRatioAtRpm(def, rpm);
   const turboFactor = def.turbocharged ? 0.72 + 0.28 * state.turboSpool : 1;
-  const engineTorque = def.peakTorqueNm * torqueShape * turboFactor * tuning.power * performanceFactor * boostFactor * thermalFactor * damageFactor * hybridFactor;
+  const engineTorque = def.peakTorqueNm * torqueShape * turboFactor * tuning.power * performanceFactor * boostFactor * damageFactor * hybridFactor;
   let availableDriveForce = Math.min(engineTorque * gearRatio() * driveEfficiency / def.wheelRadiusM, powerBudget * driveEfficiency / Math.max(1, absSpeed));
   if (directDriveHybrid && state.batteryKwh > 0) {
     // Direct-drive electric launch fills the low-speed engine torque gap; power still bounded.
@@ -181,15 +187,14 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const totalLoad = frontLoad + rearLoad;
   const tyreWear = WHEEL_IDS.reduce((sum, id) => sum + state.wheels[id].wear, 0) / 4;
   const compoundGrip = tuning.tyreCompound === 'sport' ? (roadGrip < 0.8 ? 0.94 : 1) : tuning.tyreCompound === 'all-weather' ? (roadGrip < 0.8 ? 1.12 : 0.91) : 0.94;
-  const wheelDamage = WHEEL_IDS.reduce((sum, id) => sum + state.damage.wheels[id], 0) / 4;
-  const tyreGrip = def.tyreGrip * roadGrip * compoundGrip * (1 - tyreWear * 0.3) * (1 - wheelDamage * 0.55);
+  const tyreGrip = def.tyreGrip * roadGrip * compoundGrip * (1 - tyreWear * 0.3) * limp.grip;
   const a = def.wheelbaseM * (1 - def.frontWeightFraction);
   const b = def.wheelbaseM * def.frontWeightFraction;
   const direction = speed < 0 ? -1 : 1;
   const safeSpeed = Math.max(3, absSpeed);
   const frontSlip = state.steeringAngleRad * direction - Math.atan2(state.lateralSpeedMps + a * state.yawRate, safeSpeed);
   const rearSlip = -Math.atan2(state.lateralSpeedMps - b * state.yawRate, safeSpeed);
-  const stiffness = def.corneringStiffnessNPerRad * (1 - state.damage.suspension * 0.6);
+  const stiffness = def.corneringStiffnessNPerRad * limp.cornering;
   const frontStiffness = stiffness * 2 * frontLoad / Math.max(1, totalLoad);
   const rearStiffness = stiffness * 2 * rearLoad / Math.max(1, totalLoad);
   const lowSpeedFactor = clamp(absSpeed / 4, 0, 1);
@@ -212,7 +217,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   } else if (wheelSpin) requestedDrive = Math.min(requestedDrive, driveGrip * 0.78);
   if (reverse) requestedDrive = -requestedDrive;
   const brakeFade = clamp(1 - Math.max(0, state.brakeTemperatureC - 700) / 900, 0.4, 1);
-  const demandedBrake = brake * def.maxBrakeForceN * brakeFade * (1 - state.damage.brakes * 0.7) + (input.handbrake ? def.maxBrakeForceN * 0.3 : 0);
+  const demandedBrake = brake * def.maxBrakeForceN * brakeFade * limp.brakes + (input.handbrake ? def.maxBrakeForceN * 0.3 : 0);
   const brakeLock = demandedBrake > tyreGrip * totalLoad && !state.assists.abs;
   const brakingForce = Math.min(demandedBrake, tyreGrip * totalLoad * (brakeLock ? 0.72 : 1));
   const rolling = 0.012 * totalLoad * Math.tanh(speed / 0.4) * (1 + state.damage.suspension);
@@ -248,7 +253,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const lateralForce = frontLat + rearLat;
   const idealYawRate = speed / def.wheelbaseM * Math.tan(state.steeringAngleRad);
   const yawInertia = def.massKg * (def.lengthM ** 2 + def.widthM ** 2) / 12;
-  const stabilityTorque = state.assists.stability ? clamp((idealYawRate - state.yawRate) * yawInertia * 1.0 - state.lateralSpeedMps * 100, -totalLoad * 0.12, totalLoad * 0.12) : 0;
+  const stabilityTorque = state.assists.stability ? stabilityYawTorque({ speedMps: speed, lateralSpeedMps: state.lateralSpeedMps, yawRate: state.yawRate,
+    steeringAngleRad: state.steeringAngleRad, wheelbaseM: def.wheelbaseM, trackM: def.trackM, yawInertia, rearAxleM: b, tyreGrip, totalLoadN: totalLoad }) : 0;
   const yawTorque = frontLat * a - rearLat * b + stabilityTorque;
   const longitudinalForce = axleFx.front + axleFx.rear - drag - def.massKg * GRAVITY * Math.sin(grade);
   const ax = longitudinalForce / def.massKg;
@@ -327,8 +333,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const cooling = (state.temperatureC - ambient) * (500 + absSpeed * 35) * (1 - 0.8 * state.damage.cooling);
   state.temperatureC = Math.max(ambient, state.temperatureC + (heatPower - cooling) / 140000 * dt);
   state.brakeTemperatureC = Math.max(ambient, state.brakeTemperatureC + ((brakingWorkW - regenPower) * 0.85 - (state.brakeTemperatureC - ambient) * (90 + absSpeed * 8)) / 40000 * dt);
-  if (state.temperatureC > 145) state.damage.powertrain = clamp(state.damage.powertrain + dt * 0.003, 0, 1);
-  if (state.damage.powertrain >= 0.98) state.destroyed = true;
+  // Running very hot wears the engine, but only up to OVERHEAT_DAMAGE_CAP: overheating is limp
+  // mode (less power, see limp.ts), never a write-off. Only totalled.ts decides that.
+  if (state.temperatureC > 145 && state.damage.powertrain < OVERHEAT_DAMAGE_CAP) state.damage.powertrain = Math.min(OVERHEAT_DAMAGE_CAP, state.damage.powertrain + dt * 0.003);
   stepService(state, environment, dt);
   return { longitudinalForceN: longitudinalForce, lateralForceN: lateralForce, yawTorqueNm: yawTorque,
     driveForceN: deliveredDrive, brakeForceN: Math.abs(deliveredBrakeSigned), dragForceN: drag, downforceN: downforce,

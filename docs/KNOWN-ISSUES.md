@@ -21,6 +21,28 @@ The corrected lane paint is visible in the driving capture. The cut end of the
 road in the menu, coarse terrain and repetitive tree silhouettes still limit the
 visual result. This development retest is not a release-candidate closure.
 
+## Damage, money and crash effects (round 6)
+
+- Not yet seen on a GPU: smoke puffs are single semi-transparent spheres that grow and do not
+  fade (instances share one material), so up close they can read as grey balls. The software
+  pictures draw them opaque.
+- Crumple and dents are a stylised vertex warp of the authored body; interior parts near the
+  ends warp with it, and glass, mirrors and the wheels do not. A torn bumper is a plain bar.
+- Money rates and repair prices are first-guess game balance; no playtest has tuned them.
+- Abstract (non-physical) traffic still stops at damage 1. AI cars left upside down are still
+  not righted; they now limp only if they land on their wheels.
+- A totalled car with no saved checkpoint pauses with a message instead of resetting.
+## Solid trees and impact readings (round 6)
+
+Trees in the streamed drives are now solid (see ROADSIDE-VEGETATION.md). Found while
+testing them, and fixed in `PhysicsWorld.readImpacts`: impact sides were reversed (a front
+crash was recorded as rear, damaging the wrong wheels) because Rapier's contact force is
+the force on the second collider; and delta-v came straight from the solver's force,
+which spikes far above the real velocity change (43 m/s against a post and over 500 m/s
+against a trunk at 60 km/h, writing the car off). Delta-v is now bounded by the chassis
+velocity change over the step. Still open: the legacy whole-route forest has no
+colliders; hit trees do not move.
+
 ## Stage 2, Hope to Cache Creek, in the race (round 5)
 
 - The leg's world starts at the Hope scoring line: looking back from the stage-2
@@ -741,6 +763,8 @@ Actual: Synthetic longitudinal tests and actual Rapier fixtures cover subsets. F
 Fresh recovery observation (2026-12-08): 116 scoped checks pass for the recovered rolling/work and tangent-basis repairs, but a complete wheel-reaction check remains wrong: chassis-up suspension support adds ground-tangent force, reaching 1.61667 times the actual surface-normal friction limit in one compound-tilt fixture. The tyre-only guarantee is not complete contact acceptance. Four lost reference-integrity tests are excluded. See [the independent recovery audit](../evidence/VEHICLE-INDEPENDENT-RECOVERY-AUDIT.md). No status or release criterion is closed.
 
 Follow-up scoped repair (2026-12-08): the complete wheel reaction now uses a physically consistent normal projection and passes 130 unique checks, including the ten previously failing contact/work cases. All ten actual Rapier acceleration and packaged-road runs remain stable. No definition/tolerance retune was made. See [the complete wheel-reaction audit](../evidence/VEHICLE-TOTAL-REACTION-AUDIT.md). TCR-010 and every mandatory release gate remain open.
+
+Keyboard steering (2026-12-13, round 6): held-key steering at speed, the stability assist and slide recovery were measured headless and changed ([STEERING-FEEL.md](STEERING-FEEL.md)). Still open: no person has driven it in a real browser; the stability assist applies a modelled yaw moment and does not also slow the car as single-wheel braking would; only dry grip was measured; at 280 km/h the harness's simple keyboard player overshoots a lane change by about 1 m.
 
 Required next action: Calibrate declared stock configurations and inspect all ten cars, cockpit, wheels and damage on actual production scenes.
 

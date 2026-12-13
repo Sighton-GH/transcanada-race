@@ -1,0 +1,134 @@
+# Keyboard steering feel (round 6)
+
+Acceptance: G06.03 (handling calibrated), G08.01 (keyboard controls), G08.06 (assists functional).
+Status: measured headless only. Not yet checked by a person in a real browser.
+
+## What was wrong
+
+A key is either down or up, so the game decides how far the wheels turn while it is held.
+Before this change, at 100 km/h a held key asked for about 11 degrees of road-wheel angle
+(the original game about 15), roughly five times what the tyres can use at that speed. The
+stability assist then made it worse: it pushed the car towards the yaw rate of that angle
+(`speed / wheelbase * tan(angle)`, about 110 deg/s at 100 km/h), far above what grip allows,
+and its sideslip term had the wrong sign. Result in the harness: a 0.2 s tap at 100 km/h
+turned the car about 10 degrees and moved it nearly 3 m sideways within a second; a key
+held for 1 s at 130 km/h ended in a 45 to 90 degree slide.
+
+## What changed
+
+- `src/app/keyboard-steering.ts` (new): a held key asks for a steady turn of at most a share
+  of the car's own dry tyre grip (85 % up to 54 km/h, falling to 50 % at 212 km/h and above),
+  using the car's wheelbase (neutral-steer kinematics). Below about 25 km/h that is full lock,
+  so parking and U-turns are unchanged (4.7 to 4.8 m radius). The key response is progressive
+  at speed, so the first part of a press turns the wheels gently: a short tap is a small
+  correction, a held key still reaches the limit. Pressing the key towards a slide
+  (countersteer, rear axle slipping more than 3 degrees) may always reach the angle that
+  points the front wheels where the car is going, and builds up fast (7/s).
+- `src/app/input.ts`: uses the above for the keyboard (`setMotion`, called by `Game.step`
+  with the car's speed, sideways speed, yaw rate, wheelbase, steering lock and tyre grip).
+  Release returns to centre at 10/s (was 9/s). A gamepad stick gets the same speed-sensitive
+  limit but no progressive curve. With "Speed-sensitive steering assistance" switched off
+  the keyboard drives the wheels directly, as before (the less-assist option).
+- `src/vehicles/stability.ts` (new), used by `stepVehicle` when "Stability assistance" is on
+  (the default; rivals and traffic use it too): the assist holds the yaw rate the steering asks
+  for but never more than the tyres can carry (`0.9 * grip * g / speed`), and turns the nose
+  back when the rear axle slides more than 4 degrees. Its yaw moment is bounded by what one
+  side's brakes could do on the available grip (30 % of grip times load times half the track).
+  Modelled, not sourced: a real ESC brakes single wheels; here only the resulting yaw moment is
+  applied, so the assist does not also slow the car.
+
+Limits still come from the tyre model: the keyboard share is of dry grip, so on a wet road a
+held key can still ask for more than the road gives (the car then understeers and the
+stability assist helps).
+
+## How it is measured
+
+`tests/support/steering-harness.ts` drives the real game input path: `KeyboardEvent`s on
+`window` go to the real `InputController`, whose `sample()` output goes to the production
+`PhysicsWorld` (Rapier, 120 Hz, `stepVehicle` with the default assists) on a flat plane. The
+throttle is a harness speed hold (a stand-in for a player feathering W). Lane changes and the
+curve use a simple keyboard "player": it aims at a point 1.2 s ahead, looks 0.35 s ahead on its
+own yaw rate, decides 10 times a second and lets errors under about 0.25 m pass. It is crude
+and the same for every build. Slides start from a settled straight run with the velocity
+turned 15 degrees right of the nose and the car yawing 8.6 deg/s further out, throttle lifted.
+
+- `tests/steering-feel.test.ts` runs it for the default car (Atlas V16, AWD) and the
+  rear-drive Northstar RS at 50, 100 and 130 km/h and fails if the numbers below get worse
+  (about 2 s).
+- `TCR_STEERING_MEASURE=out.json [TCR_STEERING_TRACES=traces.json] npx vitest run tests/steering-measure.test.ts`
+  writes the numbers (and traces); `node scripts/steering-feel-table.mjs "label=out.json" ...`
+  prints these tables. The original game (8c6f1ec) and round 5 (r5-merge) were measured with
+  the same harness copied into detached worktrees; the original has no `setSpeed`/`setMotion`,
+  so the harness calls whichever exists.
+
+Columns: `orig` = original 8c6f1ec, `r5` = round 5 merge, `r6` = this change; numbers after
+the label are km/h. "never" = did not reach the target within the run. The lift-off row for
+`orig`/`r5` is large because the car was already sliding from the 2.5 s held key before the
+lift.
+
+### atlas-v16
+
+| Measure | orig 50 | r5 50 | r6 50 | orig 100 | r5 100 | r6 100 | orig 130 | r5 130 | r6 130 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.2 s tap: heading change (deg) | 16.62 | 9.81 | 3.34 | 24.45 | 10.40 | 1.00 | 54.43 | 9.71 | 0.63 |
+| 0.2 s tap: sideways 1 s after release (m) | 3.13 | 1.94 | 0.70 | 6.18 | 2.86 | 0.32 | 6.94 | 2.82 | 0.23 |
+| 0.3 s tap: peak yaw rate (deg/s) | 56.3 | 42.3 | 18.2 | 50.1 | 33.8 | 5.2 | 48.7 | 27.8 | 3.1 |
+| 1 s key: peak yaw rate (deg/s) | 71.3 | 67.3 | 41.2 | 64.2 | 58.2 | 17.1 | 63.2 | 54.1 | 11.3 |
+| 1 s key: peak sideslip (deg) | 11.2 | 8.4 | 1.9 | 49.0 | 34.8 | 2.8 | 87.8 | 46.1 | 2.4 |
+| 1 s key: yaw overshoot after release (%) | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 1 | 0 |
+| 1 s key: settle after release (s) | 1.21 | 1.03 | 0.60 | 2.80 | 2.61 | 0.63 | 4.00 | 3.63 | 0.63 |
+| lane change 3.7 m: time to within 0.3 m (s) | never | never | 2.62 | 9.35 | 8.64 | 2.42 | never | never | 4.83 |
+| lane change: overshoot (m) | 0.71 | 0.00 | 0.07 | 1.17 | 0.86 | 0.26 | 1.19 | 0.07 | 0.38 |
+| lane change: weaving crossings after arriving | 8 | 0 | 0 | 2 | 2 | 1 | 1 | 0 | 2 |
+| lane hold after 6 s: RMS error (m) | 0.38 | 0.58 | 0.01 | 1.07 | 0.42 | 0.17 | 0.73 | 0.71 | 0.12 |
+| 1000 m curve: RMS / max lateral error (m) | 0.44 / 0.86 | 0.40 / 0.78 | 0.08 / 0.13 | 0.67 / 1.36 | 0.24 / 0.66 | 0.08 / 0.10 | 1.29 / 2.66 | 0.39 / 0.67 | 0.23 / 0.28 |
+| 15 deg slide, no keys: recovered after (s) | 0.37 | 0.37 | 0.29 | 0.79 | 0.79 | 0.51 | 1.14 | 1.13 | 0.63 |
+| 15 deg slide, countersteer taps: recovered (s) | 1.10 | 0.99 | 0.69 | never | 2.32 | 0.86 | never SPIN | 3.30 | 0.99 |
+| lift-off in a held turn: sideslip change (deg) | 33.73 | 29.00 | 1.04 | 65.38 | 72.88 | 0.05 | 43.51 | 68.29 | 0.02 |
+| Full lock at 10 km/h: turning radius (m) | 4.7 / 4.8 / 4.8 (all speeds) |
+
+### northstar-rs
+
+| Measure | orig 50 | r5 50 | r6 50 | orig 100 | r5 100 | r6 100 | orig 130 | r5 130 | r6 130 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.2 s tap: heading change (deg) | 16.31 | 9.88 | 3.52 | 34.24 | 10.44 | 1.06 | 77.54 | 9.65 | 0.66 |
+| 0.2 s tap: sideways 1 s after release (m) | 3.38 | 2.15 | 0.79 | 7.80 | 3.53 | 0.39 | 8.23 | 3.65 | 0.29 |
+| 0.3 s tap: peak yaw rate (deg/s) | 58.6 | 47.8 | 21.2 | 50.6 | 41.0 | 6.2 | 50.3 | 34.5 | 3.7 |
+| 1 s key: peak yaw rate (deg/s) | 74.5 | 67.8 | 44.6 | 68.5 | 62.6 | 18.4 | 69.1 | 59.7 | 12.2 |
+| 1 s key: peak sideslip (deg) | 9.5 | 5.3 | 0.9 | 53.0 | 37.6 | 2.1 | 88.5 | 78.0 | 1.9 |
+| 1 s key: yaw overshoot after release (%) | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
+| 1 s key: settle after release (s) | 0.98 | 0.77 | 0.51 | 2.53 | 2.51 | 0.52 | 2.81 | 4.00 | 0.52 |
+| lane change 3.7 m: time to within 0.3 m (s) | 8.51 | 9.53 | 2.42 | never | never | 2.47 | never | never | 4.45 |
+| lane change: overshoot (m) | 0.64 | 0.78 | 0.09 | 3.72 | 1.19 | 0.18 | 1.16 | 0.82 | 0.33 |
+| lane change: weaving crossings after arriving | 3 | 4 | 0 | 1 | 1 | 1 | 4 | 2 | 2 |
+| lane hold after 6 s: RMS error (m) | 0.63 | 0.25 | 0.04 | 2.80 | 0.49 | 0.12 | 1.13 | 1.00 | 0.10 |
+| 1000 m curve: RMS / max lateral error (m) | 0.40 / 0.82 | 0.36 / 0.73 | 0.05 / 0.08 | 2.07 / 4.32 | 0.42 / 0.76 | 0.05 / 0.07 | 2.45 / 6.21 | 0.29 / 0.62 | 0.14 / 0.17 |
+| 15 deg slide, no keys: recovered after (s) | 0.33 | 0.33 | 0.25 | 0.72 | 0.72 | 0.47 | 1.04 | 1.03 | 0.56 |
+| 15 deg slide, countersteer taps: recovered (s) | 0.98 | 0.88 | 0.63 | 5.45 | 1.51 | 0.76 | 5.31 | 1.98 | 0.82 |
+| lift-off in a held turn: sideslip change (deg) | 35.73 | 29.58 | 0.97 | 53.11 | 69.27 | 0.05 | 28.48 | 54.70 | 0.01 |
+| Full lock at 10 km/h: turning radius (m) | 4.7 / 4.7 / 4.7 (all speeds) |
+
+Plot (headless data, not game footage): `playtest/2026-12-13-round-6/steering/keyboard-steering-before-after.png`
+in the project files: yaw rate and sideslip for a key held 1 s at 130 km/h, and the path after a
+0.2 s tap at 100 km/h, for all three builds.
+
+## Other checks
+
+- Faster cars and speeds (ad hoc, same harness): at 200 and 280 km/h a held key still turns
+  (5 and 3 deg/s after 1 s) without sliding (peak sideslip under 3.1 degrees after 2.5 s held);
+  round 5 spun. The crude player's lane change at 200 km/h takes about 5 s with 0.5 to 0.7 m
+  overshoot, and at 280 km/h it does not settle within 0.3 m inside 10 s (about 1 m overshoot).
+- With the stability assist off, countersteer taps catch a 25 degree slide at 130 km/h in under
+  3 s for both cars (tested); round 5 spun the Northstar RS in that case.
+- Rivals use the same dynamics: on the curved fixture of `tests/physical-agents.test.ts` the
+  peak lane error went down for all ten cars (for example Atlas V16 0.61 to 0.56 m, Aurora E
+  0.77 to 0.70 m). The Hope through-drive passes (arrived with 28.10 m to spare, zero
+  impacts, four wheels down at every seam), both Highway 1 leg drives pass with zero impacts,
+  and the stage-2 race (`TCR_LEG_RACE`) gives the same result as round 5 (zero impacts,
+  rivals seen at the start, same finish time).
+
+## Not checked
+
+- No real browser or real keyboard: key repeat, frame pacing and how it feels to a person.
+- Gamepads and steering wheels.
+- Wet, snow and gravel surfaces in the harness (only dry grip was measured).

@@ -60,7 +60,7 @@ it.skipIf(!folder)('G02/G03/G06/G19 streams a Highway 1 leg beyond Hope end to e
   let pilot: WorldStreamingPilot | undefined;
   const surfaces = new Set<string>();
   const seams = index.tiles.slice(1).map(tile => tile.startChainage);
-  let station = 0, ticks = 0, rebases = 0, peakDistance = 0, seam = 0, minSeamWheels = 4, lastProgress = 0, lastAdvanceTick = 0, minFuelL = vehicle.fuelL;
+  let station = 0, ticks = 0, rebases = 0, peakDistance = 0, seam = 0, minSeamWheels = 4, lastProgress = 0, lastAdvanceTick = 0, minFuelL = vehicle.fuelL, stepMs = 0;
   vi.stubGlobal('fetch', fetcher);
   try {
     pilot = await WorldStreamingPilot.install(route, manifest.route.sha256, manifest.terrain!.sha256, physics, {
@@ -85,7 +85,9 @@ it.skipIf(!folder)('G02/G03/G06/G19 streams a Highway 1 leg beyond Hope end to e
         required = key;
       }
       pilot.setOccupiedCollisionSpans([stoppingCollisionSpan(route, vehicle, projected, grip, 1)]);
+      const stepStart = performance.now();
       physics.step(controls(vehicle, station, grip), { grip, gradeRad: Math.atan(projected.sample.grade), ambientTemperatureC: 15, windForwardMps: 0 });
+      stepMs += performance.now() - stepStart;
       ticks++;
       const { x, y, z } = vehicle.position;
       projected = route.project(x, z, station, 350);
@@ -111,7 +113,7 @@ it.skipIf(!folder)('G02/G03/G06/G19 streams a Highway 1 leg beyond Hope end to e
       if (station > route.length - 40 && Math.abs(vehicle.speedMps) < .15) break;
     }
     const peakTiles = pilot.diagnostics(station).peakInstalledTiles;
-    console.info(JSON.stringify({ dataset: route.id, station, lengthM: route.length, minutes: ticks * dt / 60, rebases, peakDistance, peakTiles, minSeamWheels, impacts: physics.impactCount, minFuelL }));
+    console.info(JSON.stringify({ dataset: route.id, station, lengthM: route.length, minutes: ticks * dt / 60, rebases, peakDistance, peakTiles, minSeamWheels, impacts: physics.impactCount, minFuelL, physicsStepMs: +(stepMs / ticks).toFixed(4), treeColliders: physics.trees.stats }));
     expect(fetched).toEqual(index.tiles.map(tile => tile.path));
     expect(seam).toBe(seams.length);
     expect(minSeamWheels).toBe(4);

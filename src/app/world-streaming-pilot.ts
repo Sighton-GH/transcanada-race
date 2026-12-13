@@ -15,6 +15,9 @@ import type { SurfaceMesh } from '../render/world';
 import { SURFACE_PARTITION_METRES } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
 import type { PhysicsWorld } from './physics-world';
+import { localTreeWater, placeTileTrees, trunkFor, vegetationForRoute } from '../render/roadside-trees';
+import { SurfaceSampler } from '../world/surface-sampler';
+import type { SolidTrunk } from './tree-colliders';
 
 type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
@@ -295,6 +298,20 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
   return pieces.structure.indices.length ? pieces.structure : null;
 }
 
+/**
+ * Places the roadside trees of a terrain tile once, on the final graded terrain. The renderer
+ * draws `mesh.trees`; the solid ones become trunk colliders near the player.
+ */
+function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading): SolidTrunk[] {
+  const spec = vegetationForRoute(route), terrain = leases.find(lease => lease.kind === 'terrain');
+  if (!spec || !terrain?.mesh.interval) return [];
+  const interval = terrain.mesh.interval;
+  const trees = placeTileTrees({ route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval,
+    inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) });
+  terrain.mesh = { ...terrain.mesh, trees };
+  return trees.flatMap(tree => trunkFor(tree) ?? []);
+}
+
 /** Shared tiled collision/render installer. Development data requires explicit opt-in. */
 export class WorldStreamingPilot {
   private disposed = false;
@@ -349,6 +366,7 @@ export class WorldStreamingPilot {
           startupMark?.(`tile:${tile.id}:mesh:begin`);
           if (chapterIndex) checkChapterTile(tile, route);
           const leases = prepareSurfaces(tile, context.frame, route, grading);
+          const trunks = plantTerrainTrees(route, leases, grading);
           startupMark?.(`tile:${tile.id}:mesh:end`);
           assertActive(signal);
           assertActive(context.signal);
@@ -410,6 +428,12 @@ export class WorldStreamingPilot {
                   lease.visualDispose();
                   lease.visualDispose = null;
                 });
+              }
+              // Fakes in tests may stand in for the physics world without trees.
+              const treeField = (physics as Partial<PhysicsWorld>).trees;
+              if (treeField && trunks.length) {
+                treeField.addTile(tile.id, trunks);
+                cleanups.push(() => treeField.removeTile(tile.id));
               }
               committedSurfaces.push(...leases);
               meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
