@@ -131,3 +131,16 @@
 #hold-brake { touch-action:none; user-select:none; color:#ffc0ae }
 #hold-brake:active { background:#922f23; color:white }
 @media(max-width:1000px){.driving-shortcuts{gap:10px}}
+/* Put the cap beside the other driving choices, above the sticky footer. */
+.dialog:has(#start-speed) .form-grid { margin:12px 0; gap:12px 20px }
+.dialog:has(#start-speed) .field { margin:0; gap:4px }
+@media (min-width:700px) and (max-height:700px) {
+  .dialog:has(#start-speed) .form-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .dialog:has(#start-speed) .speed-limit { grid-column:span 2 }
+  .dialog:has(#start-speed) .dialog-header, .dialog:has(#start-speed) .dialog-footer { padding:10px 20px }
+  .dialog:has(#start-speed) .dialog-body { padding:10px 20px }
+  .dialog:has(#start-speed) .eyebrow { display:none }
+  .dialog:has(#start-speed) .muted { margin-bottom:8px }
+  .dialog:has(#start-speed) .field select { min-width:0 }
+}
+.hope-drive .systems { bottom:calc(100% + 8px) }

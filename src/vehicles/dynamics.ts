@@ -235,9 +235,14 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     front: frontDrive - brakeSigned * tuning.brakeBias - rolling * frontShare,
     rear: rearDrive - brakeSigned * (1 - tuning.brakeBias) - engineBraking - rolling * rearShare,
   };
+  // With ABS, leave grip for lateral control as the rear unloads under braking.
+  // The handbrake still allows intentional rear slip.
+  const assistedStop = state.assists.abs && !input.handbrake && brake > .05;
+  const frontLimit = assistedStop ? .96 * frontMax : frontMax;
+  const rearLimit = assistedStop ? .90 * rearMax : rearMax;
   const axleFx = {
-    front: clamp(requestedAxleFx.front, -frontMax, frontMax),
-    rear: clamp(requestedAxleFx.rear, -rearMax, rearMax),
+    front: clamp(requestedAxleFx.front, -frontLimit, frontLimit),
+    rear: clamp(requestedAxleFx.rear, -rearLimit, rearLimit),
   };
   // Clip the constituent forces by the same ratio as their resultant so energy,
   // regeneration and brake heating cannot use work that the tyre did not supply.
@@ -248,8 +253,13 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const deliveredRolling = rolling * (frontShare * frontDelivery + rearShare * rearDelivery);
   const frontLateralBudget = Math.sqrt(Math.max(0, frontMax ** 2 - Math.min(frontMax, Math.abs(axleFx.front)) ** 2));
   const rearLateralBudget = Math.sqrt(Math.max(0, rearMax ** 2 - Math.min(rearMax, Math.abs(axleFx.rear)) ** 2));
-  const frontLat = clamp(frontStiffness * frontSlip, -frontLateralBudget, frontLateralBudget) * lowSpeedFactor;
-  const rearLat = clamp(rearStiffness * rearSlip, -rearLateralBudget, rearLateralBudget) * lowSpeedFactor;
+  // Holding the brakes should still resist sideways roll at zero forward speed.
+  // Fade out the steering contribution alone as the front wheels stop rolling.
+  const hold = assistedStop ? brake * (1-lowSpeedFactor) : 0;
+  const frontRolling = clamp(frontStiffness * frontSlip, -frontLateralBudget, frontLateralBudget);
+  const frontStatic = clamp(frontStiffness * (frontSlip - state.steeringAngleRad * direction), -frontLateralBudget, frontLateralBudget);
+  const frontLat = frontRolling * lowSpeedFactor + frontStatic * hold;
+  const rearLat = clamp(rearStiffness * rearSlip, -rearLateralBudget, rearLateralBudget) * (lowSpeedFactor + hold);
   const lateralForce = frontLat + rearLat;
   const idealYawRate = speed / def.wheelbaseM * Math.tan(state.steeringAngleRad);
   const yawInertia = def.massKg * (def.lengthM ** 2 + def.widthM ** 2) / 12;

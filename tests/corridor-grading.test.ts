@@ -207,3 +207,20 @@ it('G03/G16 drives a multi-tile Hope window with a pinned trailing car and a lon
     expect(pilot.hasInstalledCollision(tail)).toBe(true);
   } finally {pilot.dispose();physics.dispose();}
 },60000);
+
+it('G06/G08 brakes on the actual Hope opening without swinging the rear around',async()=>{
+  const {route,physics,pilot}=await installHope(true);
+  try{
+    const point=route.sample(0),def=getVehicleDefinition('atlas-v16'),offset=Math.min(2.2,point.width*.23);
+    const car=createVehicleState(def,{x:point.x+Math.cos(point.heading)*offset,y:point.y+.12+def.cogHeightM,z:point.z-Math.sin(point.heading)*offset});
+    car.heading=point.heading;car.limiterEnabled=true;car.limiterTargetMps=70/3.6;
+    physics.setVehicle(car);
+    for(let n=0;n<36;n++)physics.step({throttle:0,brake:0,steer:0});
+    for(let n=0;n<372;n++)physics.step({throttle:1,brake:0,steer:0,nitro:true});
+    expect(car.speedMps).toBeGreaterThan(17);
+    const heading=car.heading;
+    for(let n=0;n<372;n++)physics.step({throttle:0,brake:1,steer:0});
+    expect(Math.cos(car.heading-heading)).toBeGreaterThan(.98);
+    expect(Math.hypot(car.speedMps,car.lateralSpeedMps)).toBeLessThan(.3);
+  }finally{pilot.dispose();physics.dispose();}
+},60000);

@@ -1,4 +1,4 @@
-# Damage, totalled cars, money and repairs (round 6)
+# Damage, totalled cars, money and repairs
 
 Status: implemented and tested headless (NullEngine, Rapier). Not yet checked by a person in a
 browser. All numbers below are game balance (modelled), not measurements of real cars or prices.
@@ -26,18 +26,17 @@ over 15 m/s in 20 s (`tests/damage-limp.test.ts`).
 
 ## Totalled: the one damage reset
 
-Defined only in `src/vehicles/totalled.ts`. A car is totalled when any of these happens:
+The HUD durability bar runs from 100% to 0%. Its last sliver stays visible
+until the car is totalled. Impacts remove durability in proportion to the
+square of the collision velocity change above 2.8 m/s, divided by 2,600.
+A roll costs 6% plus a speed-dependent amount up to 34% more. Both count
+towards the same bar. A hard impact can still empty it in one hit. Damage to
+individual components affects handling and performance separately.
 
-1. **Violent crash**: one impact with a chassis velocity change of 32 m/s (115.2 km/h) or more.
-   A 60 km/h wall hit is about 16 m/s and is not totalling; 100 km/h into a wall is.
-2. **High-speed roll-over**: the car goes over (upright factor below 0.15) having been at
-   30 m/s (108 km/h) or more just before (`src/app/rollover-watch.ts`).
-3. **Accumulated damage**: structure 100% **and** powertrain 100%.
-
-Totalled is the only damage condition that resets the player: the campaign restarts only for
-`totalled` or the police `caught` rule (unchanged). Damage percentages no longer stop events
-(director), the Calgary finish, results, saves or fuel stops. Rivals and traffic use the same
-dynamics, so they also limp on; only a totalled rival retires.
+The optional `damage.loss` field stores consumed durability in new saves.
+Previously saved vehicles without that field use the old weighted component
+score until the next impact or repair. Existing write-offs remain totalled.
+The checkpoint system and the separate pursuit rules still apply.
 
 When the player's car is totalled the game plays a short sequence (`src/app/crash-sequence.ts`):
 1.2 s slow motion (physics one step in four, brakes on), a freeze, smoke, the camera orbiting
@@ -63,10 +62,13 @@ The HUD shows the money beside fuel and the car's condition.
 
 ## Repairs
 
-- **Instant repair**, key **G** (rebindable; also the HUD button): works anywhere, even while
-  driving. Cost is $100 call-out plus $2,400 × damage score, rounded to $10. If there is not
-  enough money it is refused and nothing changes: "Repair costs $X; you have $Y. Keep driving to
-  earn more, or stop at a fuel stop for a free repair." (`src/app/repair.ts`)
+- Press **G** or the HUD repair button to start or stop. Each active simulation
+  tick restores 1/2,400 of full durability and the same proportion of
+  outstanding component damage for $1 of race money. This works out to
+  $120 per second and five percentage points per second. The button shows
+  the remaining price. A partial balance buys partial work. Work stops at
+  full durability or when you run out of money. Reloading keeps completed
+  work and requires a new button press to continue spending.
 - **Fuel stop**: stopped at the pumps the same key repairs for free.
 - A totalled car cannot be repaired; only the checkpoint reset brings it back.
 

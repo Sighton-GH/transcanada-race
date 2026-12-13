@@ -1,6 +1,23 @@
 # Keyboard steering feel
 
-## Faster turn-in on 13 December 2026
+## Maximum speed controls
+
+In the start or pause menu enter a maximum speed in km/h. Clear the field
+to turn the limiter off. The limiter reduces power and uses bounded braking,
+including when using nitro. **L** toggles it and **+** / **−** change the
+target by 10 km/h. Hold **B** or the on-screen Brake button to brake to a
+stop without reversing. Holding **S** or Down Arrow can select reverse.
+All keyboard controls can be rebound.
+
+Assisted steering now holds the input ramp rate steady above 144 km/h and
+uses at least 72% of nominal dry grip for the held-key turn limit. In the
+flat Rapier fixture the Atlas V16 at 440 km/h reached 3.99°/s peak yaw
+for a one-second press, up from 2.09°/s. At 520 km/h the result was 3.52°/s,
+up from 1.71°/s. Both are test starting speeds. The fixture also checks the
+Northstar RS at stock and boosted speeds and short corrections in both cars.
+See `tests/top-speed-steering.test.ts`.
+
+## Historical faster turn-in on 13 December 2026
 
 G06.03, G08.01 and G08.06. With steering help enabled, a held key now
 builds steering faster after the initial small correction. The faster ramp
