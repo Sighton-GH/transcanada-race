@@ -2,6 +2,17 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## DRIVE-1213 follow-up — Route and hardware validation remains open
+
+The 800×480 software-rendered production smoke at 7b5bafc passed after
+the braking grip fix. Heading changed about 9.8 degrees during the first
+stop near the median. Repeat on a clear straight and check sustained
+frame pacing on hardware. An earlier 900×540 run under competing load
+hit the frame pause guard. The Hope regression covers the reported budget
+conflict, but genuine missing collision data can still pause driving.
+Off-road travel depends on available terrain. The seam and tunnel tests
+cover selected geometries only. Check adjoining terrain along the full route.
+
 ## DRIVE-1213 — Sustained frame pacing and live road transitions remain open
 
 On 4e40fb7 the Chromium SwiftShader drive at 1440×900 paused for a simulation

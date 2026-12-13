@@ -2,6 +2,24 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Driving and streaming follow-up on 13 December 2026
+
+G03/G06–G08/G12/G16/G17. Tested source 7b5bafc85aa99626ed69cc243b879e69fdbd37b5
+produced build ed9ee84203ed0febcbe995c465f6d98f373f112a95551150c98f7c7afa9e7821.
+Typecheck, lint, production build, budget and requirements audits passed.
+958 tests passed and 66 were skipped. The release gate remains blocked
+by 76 open requirements, 448 criteria, unresolved defects and no frozen candidate.
+
+[Browser measurements and screenshots](../evidence/driving-20261213/) show
+69.5 km/h with nitro under a 70 km/h limit. B and the pointer brake each
+stopped the car without reversing. Pause accepted a new 90 km/h limit.
+In a separate damaged test save, G raised displayed durability from 50% to
+57% for $158 in game money. Toggling it off stopped further charges.
+Regression tests cover boosted steering, terrain seams and tunnels, leaving
+the corridor, and packaged Hope coverage with a trailing pinned body.
+The moving loader fits up to six tiles within the existing memory limits
+and shortens speculative demand while preserving swept collision coverage.
+
 ## Driving changes on 13 December 2026
 
 G03/G06/G07/G08/G16. Source 4e40fb7f016768ab8c69c9152f1c2c5197602123
