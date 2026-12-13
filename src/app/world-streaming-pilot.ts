@@ -7,6 +7,8 @@ import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
 import { gradeCorridor, reshapeCarriageway } from '../world/corridor-grading';
+import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
+import type { WaterCrossing } from '../world/corridor-spec';
 import type { SurfaceMesh } from '../render/world';
 import { SURFACE_PARTITION_METRES } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
@@ -20,10 +22,16 @@ export interface PilotGrading {
   waterLevelLocal?: number;
   /** Where to build the opposite carriageway; defaults to the route's own rule. */
   opposite?: (chainage: number) => boolean;
+  /** Rivers and sea under bridges; defaults to the route's corridor data. */
+  waterCrossings?: readonly WaterCrossing[];
 }
+/** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
+type RuntimeSurfaceKind = 'barrier' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea';
 interface PilotSurfaceLease {
   tileId: string;
-  kind: PilotSurfaceKind;
+  kind: PilotSurfaceKind | RuntimeSurfaceKind;
+  /** Drawn but never collided with (water, bridge piers and deck sides). */
+  visualOnly?: boolean;
   mesh: SurfaceMesh;
   anchor: Vec3;
   uvs: readonly number[];
@@ -166,7 +174,7 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   }
   // Subtract the anchor in double precision before storing vertex offsets.
   const tx = t.x - anchor.x, ty = t.y - anchor.y, tz = t.z - anchor.z;
-  const leases = payloads.map(payload => {
+  const leases: PilotSurfaceLease[] = payloads.map(payload => {
     const positions = new Float32Array(payload.positions.length);
     for (let i = 0; i < positions.length; i += 3) {
       const x = payload.positions[i]!, y = payload.positions[i + 1]!, z = payload.positions[i + 2]!;
@@ -188,10 +196,12 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   if (![shaped.road, shaped.shoulder].every(p => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES))) throw new Error('Shaped carriageway exceeds the installed coordinate bounds');
   road.mesh = { ...road.mesh, positions: shaped.road };
   shoulder.mesh = { ...shoulder.mesh, positions: shaped.shoulder };
-  const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal,
+  const crossings = grading.waterCrossings ?? waterCrossingsFor(route.id);
+  const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal, clearSpans: clearSpans(crossings),
     opposite: grading.opposite ?? (chainage => route.hasOppositeCarriageway(chainage)),
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
     shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });
+  carveRiverbeds(graded.terrain.positions, anchor, crossings, route, frame, [tile.startChainage, tile.endChainage]);
   for (const [lease, surface] of [[terrain, graded.terrain], [shoulder, graded.shoulder]] as const) {
     if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error('Graded corridor exceeds the installed coordinate bounds');
     lease.mesh = { ...lease.mesh, positions: surface.positions, indices: surface.indices };
@@ -209,6 +219,16 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
     road.mesh = { ...road.mesh, positions, indices };
     road.uvs = [...road.uvs, ...other.uvs];
     road.accountedBytes = surfaceAccounting(positions.length, indices.length, road.uvs.length).totalBytes;
+  }
+  const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
+    ['barrier', graded.barrier, false], ['structure', graded.structure, true],
+    ...waterSurfacesForTile(crossings, [tile.startChainage, tile.endChainage], route, frame, anchor).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
+  ];
+  for (const [kind, surface, visualOnly] of runtime) {
+    if (!surface.indices.length || leases.some(lease => lease.kind === kind)) continue;
+    if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error(`Corridor ${kind} exceeds the installed coordinate bounds`);
+    leases.push({ tileId: tile.id, kind, visualOnly, mesh: { positions: surface.positions, indices: surface.indices }, anchor, uvs: surface.uvs, collision: null, visualDispose: null,
+      accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
   }
   return leases;
 }
@@ -301,8 +321,7 @@ export class WorldStreamingPilot {
               const visualTarget = rendererRef.current;
               for (const lease of leases) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
-                const collider = physics.addSurface(lease.mesh, lease.anchor);
-                lease.collision = collider;
+                lease.collision = lease.visualOnly ? null : physics.addSurface(lease.mesh, lease.anchor);
                 cleanups.push(() => {
                   if (!lease.collision) return;
                   physics.removeSurface(lease.collision);
@@ -354,7 +373,7 @@ export class WorldStreamingPilot {
       const readiness = await coordinator.prepareCoverage({ chainage: 0, velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 6 });
       assertActive(signal);
       if (!readiness.ready) throw new Error(`Streaming pilot collision coverage is not ready; missing=${readiness.missingCollisionIds.join(',') || 'none'} blockers=${Object.entries(readiness.blockers).map(([id, reasons]) => `${id}:${reasons.join('|')}`).join(',') || 'none'}`);
-      if (committedSurfaces.length !== SURFACE_KINDS.length * readiness.requiredTileIds.length) throw new Error('Streaming pilot did not install every payload surface');
+      if (committedSurfaces.filter(lease => (SURFACE_KINDS as readonly string[]).includes(lease.kind)).length !== SURFACE_KINDS.length * readiness.requiredTileIds.length) throw new Error('Streaming pilot did not install every payload surface');
       startupMark?.('coverage:end');
       return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage, counts);
     } catch (error) {

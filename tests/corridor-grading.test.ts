@@ -81,16 +81,20 @@ it('keeps streamed Hope terrain below the road and closes the gap beside it', as
   } finally { pilot.dispose(); }
 }, 60_000);
 
-it('adds a median barrier along the divided carriageway', async () => {
+it('adds a concrete median barrier along the divided carriageway, in its own surface', async () => {
   const { pilot, captured } = await installHope(true);
   try {
-    const shoulders = captured.filter(s => s.kind === 'shoulder');
+    const barriers = captured.filter(s => s.kind === 'barrier'), shoulders = captured.filter(s => s.kind === 'shoulder');
     const plain = (await installHope(false)).captured.filter(s => s.kind === 'shoulder');
     const top = (s: Captured) => { let y = -Infinity; for (let i = 1; i < s.positions.length; i += 3) y = Math.max(y, s.positions[i]!); return y + s.anchor.y; };
+    expect(barriers.length).toBe(plain.length);
     for (const shoulder of shoulders) {
-      const before = plain.find(p => p.tileId === shoulder.tileId)!;
-      expect(shoulder.positions.length).toBeGreaterThan(before.positions.length);
-      expect(top(shoulder)).toBeGreaterThan(top(before) + BARRIER_HEIGHT_M * .5);
+      const before = plain.find(p => p.tileId === shoulder.tileId)!, barrier = barriers.find(b => b.tileId === shoulder.tileId)!;
+      // The barrier stands above the pavement; the gravel shoulder itself carries no barrier.
+      expect(top(barrier)).toBeGreaterThan(top(before) + BARRIER_HEIGHT_M * .5);
+      expect(top(shoulder)).toBeLessThan(top(before) + BARRIER_HEIGHT_M * .5);
+      // Both windings of every face, so it collides from either side.
+      expect(barrier.indices.length % 12).toBe(0);
     }
   } finally { pilot.dispose(); }
 }, 60_000);
@@ -155,3 +159,21 @@ it('paves a full outside shoulder that can be driven, then the gravel, without a
     expect(physics.state.destroyed).toBe(false);
   } finally { pilot.dispose(); }
 }, 120_000);
+
+it('hangs a deck, pier caps and columns under bridges, below the pavement and as drawing only', async () => {
+  const { route, pilot, captured } = await installHope(true);
+  try {
+    const structures = captured.filter(s => s.kind === 'structure');
+    expect(structures.length).toBeGreaterThan(0);
+    let below = 0, total = 0;
+    for (const s of structures) for (let i = 0; i < s.positions.length; i += 3) {
+      const x = s.positions[i]! + s.anchor.x, y = s.positions[i + 1]! + s.anchor.y, z = s.positions[i + 2]! + s.anchor.z;
+      const p = route.project(x, z);
+      total++; if (y < p.sample.y - .25) below++;
+      expect(p.sample.structure === 'bridge' || p.distance > 1, 'structure only under bridges').toBe(true);
+    }
+    expect(below / total).toBeGreaterThan(.99);
+    // Some bridge near Horseshoe Bay is tall enough for piers: vertices far below the deck.
+    expect(structures.some(s => { for (let i = 1; i < s.positions.length; i += 3) if (s.positions[i]! + s.anchor.y < route.sample(2450).y - 20) return true; return false; })).toBe(true);
+  } finally { pilot.dispose(); }
+}, 60_000);

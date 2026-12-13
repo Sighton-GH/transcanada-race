@@ -28,6 +28,16 @@ Everything runs offline; nothing here fetches data at runtime.
   `osmWays` when the count came from OpenStreetMap.
 - `median.kind`: only `concrete-barrier` is supported by the renderer today.
   Grassed or wide medians need renderer work before they can be listed.
+- `waterCrossings`: rivers and sea under bridges. Each gives the bridge span
+  (`fromM`/`toM`, which must be a bridge in the route), where the water lies
+  under it (`waterFromM`/`waterToM`), the water level (`levelCGVD2013M`) and
+  geoid height (`geoidM`), how far the water plane reaches across the road
+  (`halfWidthM`), how far above the water terrain is carved down into a bed
+  (`carveM`, for ravines the 30 m terrain smooths away), a `tone` (`silty`,
+  `clear` or `sea`), optional `clearSpanM` (a main span kept free of piers,
+  centred on the water), `evidence` and `status`.
+  `node scripts/corridor-sections.mjs water-levels` reads the terrain under each
+  crossing from the route tiles and suggests levels and geoid heights.
 - `opposite.exclusions`: stretches where the other direction's carriageway is
   not drawn. Tunnels and the run-out past the finish are already excluded.
 - `status`: `modelled` until a stretch has been checked against a source.
@@ -90,6 +100,18 @@ direction is drawn. `gradeCorridor` paves it, with its verge, beyond the median
 barrier and keeps the terrain below it, and the renderer mirrors the lane paint
 onto it. Its true alignment, where the carriageways split apart, is modelled,
 not measured; see [known issues](KNOWN-ISSUES.md#continuous-hope-reconstruction).
+
+## Barriers, bridges and water
+
+`gradeCorridor` returns the median and outside barriers as their own surface
+(`barrier`, concrete material, same collision as before) and a visual-only
+`structure` surface: a 1.8 m deck fascia and soffit under every bridge row, and
+pier caps with a column under each carriageway. Piers are at least 42 m apart,
+further on tall bridges (1.8 × clearance, at most 110 m), and stay out of
+`clearSpanM`. `src/world/water-crossings.ts` draws each crossing's water as a
+level plane in the game frame (visual only; the terrain decides the shoreline)
+and carves terrain in the water span below it, never beside the road beyond the
+bridge. Bridge towers and stay cables (Port Mann) are not drawn.
 
 ## Snapshots without a GPU browser
 

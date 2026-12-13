@@ -400,11 +400,18 @@ station is a new observation. The opening terrain is reused for startup,
 the opening sign and service props. The streaming tiles supply the
 actual colliders and ground heights for the preview trees.
 
-The conifers use the project's original procedural coastal foliage.
-Tree sites and species are illustrative. A fixed seed per tile places
-them beside the road, excludes steep faces and checks local road
-clearance. Each trunk extends 30 cm into its terrain triangle. No
+Roadside trees use procedural foliage cards (the original three coastal
+conifers plus western hemlock and four broadleaf species). The kind of
+planting per stretch and side (coastal forest, urban belts, suburban
+deciduous, rural woodlots, open farmland, Sumas Prairie, valley forest,
+the Fraser riverbank) is **modelled**: judged from satellite imagery
+viewed as a visual reference only (Google Maps, 2026-12-12), with
+stretch limits at municipal boundaries already in the repository. No
+tree, field or forest edge was traced or copied. Individual tree sites
+are procedural (seeded per 100 m of chainage); water spans under bridges
+are modelled. Each trunk extends 30 cm into its terrain triangle. No
 tree inventory, forest boundary or land use is inferred from the DTM.
+See [ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md).
 
 The compiler inserts midpoints on legs over 12 m and samples a symmetric
 Gaussian along the estimated profile with 18 m standard deviation and
@@ -467,6 +474,41 @@ hash changes, and the published package stays available as `route.source`.
   this one across the concrete median barrier, with the same lane count, paint and paved
   shoulders. Where the real carriageways split apart, or the median is grassed or wide,
   this is not yet modelled. It is not drawn in tunnels or past the finish.
+- **Road paint (modelled).** Lines are 15 cm wide; lane lines are 3 m of paint every 12 m,
+  phased on route chainage so they continue across tile joins. These are typical Canadian
+  freeway values; no BC specification was retrieved to source them. Paint is draped on the
+  installed pavement triangles 1.5 cm above the surface.
+- **Water under bridges (modelled).** `waterCrossings` in
+  `tools/corridor/hope-highway-1.json` places water under five route bridges. The bridge spans
+  are NRN structures; water extent and level come from the lowest, flat MRDEM ground under the
+  deck (level = that ground + 0.3 m, CGVD2013; geoid height from the route tiles). Names come
+  from each crossing's location; OpenStreetMap could not be queried for water polygons, so
+  extents, levels and the pier-free main spans (Port Mann 470 m, Second Narrows 335 m, centred
+  on the water) are modelled. Piers and deck depth are generic, not surveyed.
 - **Median barrier (modelled).** A concrete barrier runs the whole route. Imagery shows one
   through Burnaby, Surrey, Langley and at Young Road in Chilliwack; other sections have not
   been checked.
+
+## Route time zones
+
+`src/world/time-zones.ts` chooses the HUD clock's zone from the player's
+longitude (D12, G13; 08-GRAPHICS asks for time-zone labels).
+
+- **British Columbia Pacific time — sourced.** Province of British
+  Columbia, "B.C.'s new time zone (Pacific time)", www2.gov.bc.ca, read
+  12 December 2026: the clock change of 8 March 2026 was the last one, and
+  Pacific time is UTC-7 all year. The module applies UTC-7 from
+  2026-03-08 10:00 UTC itself, so browsers whose time-zone database
+  predates the law still show the right time; earlier dates use the
+  browser's `America/Vancouver` rules. Glacier National Park is on Pacific
+  time (Parks Canada, Glacier National Park "Hours of operation" page).
+- **Everything east of Glacier National Park — modelled.** The BC page
+  says Golden and the southeast stay aligned with Alberta. The longitude
+  where Highway 1 crosses that line, and every boundary further east
+  (Alberta, Saskatchewan's all-year Central standard time, Manitoba,
+  the Ontario Central/Eastern line on Highway 17, Atlantic time), are
+  modelled from provincial boundaries and are not used by the Horseshoe
+  Bay to Hope release. A September 2026 news report says Golden council
+  voted for permanent time; the report is inconsistent about which zone,
+  so it is not applied. Check all modelled rows against a sourced
+  boundary file before the route is extended past Hope.

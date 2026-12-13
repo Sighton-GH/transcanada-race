@@ -5,6 +5,7 @@ import { getVehicleDefinition, VEHICLE_FIXED_DT, type VehicleInput, type Vehicle
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { HOPE_COLLISION_CAP_M, HOPE_SCORING_CHAINAGE_M as line, validateRoute, type RouteProjection, type WorldRoute } from '../world/route';
 import { streamingDemand } from './swept-collision-span';
+import { formatRaceResult, summariseRace, type ResultVehicle } from '../race/results';
 
 const target = line + 62;
 
@@ -162,9 +163,10 @@ export class HopePreviewFinish {
     }
   }
 
-  result(state: CampaignState): string | undefined {
+  result(state: CampaignState, vehicle?: ResultVehicle): string | undefined {
     if (state.status === 'finished' && state.finishRank && state.finishTimeS !== null) {
-      return `Hope preview complete • Place ${state.finishRank}/16 • ${(line / 1000).toFixed(3)} km • Douglas Street time ${state.finishTimeS.toFixed(2)} s • ${state.stats.retries} retries.`;
+      // G14.06: rank, time, distance, peak speed, energy, damage and retries from the campaign ledger.
+      return `Hope preview complete at Douglas Street, km ${(line / 1000).toFixed(3)} • ${formatRaceResult(summariseRace(state, vehicle))}.`;
     }
     if (state.status === 'coverage-end' && state.mode === 'free-drive' && state.progressM >= line + 20 && state.progressM <= line + 72) {
       return 'You reached Hope and stopped safely on Water Avenue. Free drive has no race result.';

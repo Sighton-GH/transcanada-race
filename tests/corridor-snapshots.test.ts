@@ -27,14 +27,14 @@ import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import type { WorldRoute } from '../src/world/route';
 import { SurfaceSampler } from '../src/world/surface-sampler';
 import { nullScene, nullWorld } from './support/null-scene';
-import { chaseCamera, encodePng, rasterScene, tagCounts, type RasterCamera } from './support/scene-raster';
+import { chaseCamera, encodePng, prepareCardTextures, rasterScene, tagCounts, type RasterCamera } from './support/scene-raster';
 
 const folder = process.env.TCR_CORRIDOR_SNAPSHOTS;
 const out = process.env.TCR_CORRIDOR_OUT ?? 'artifacts/temp/corridor-snapshots';
 const overheadM = Number(process.env.TCR_CORRIDOR_OVERHEAD_M ?? 120);
 const chainages = (process.env.TCR_CORRIDOR_CHAINAGES ?? '1200,24600,31000,45500,60000,90000,130000,165000').split(',').map(Number).filter(Number.isFinite);
 const SKIP = /sky|dome|helper|probe/i, UNDERSIDE = /^(source-backed-road|streamed-road|road-marking)/;
-const TAGS: Array<[string, RegExp]> = [['road', /^(source-backed-road|streamed-road)/], ['shoulder', /^(road-shoulders|streamed-shoulder)/], ['marking', /^road-marking/], ['terrain', /^(source-terrain|streamed-terrain)/], ['tree', /tree|trunk|forest|conifer/i], ['car', /./]];
+const TAGS: Array<[string, RegExp]> = [['road', /^(source-backed-road|streamed-road)/], ['shoulder', /^(road-shoulders|streamed-shoulder)/], ['barrier', /^streamed-barrier/], ['structure', /^streamed-structure/], ['water', /^streamed-water/], ['marking', /^road-marking/], ['terrain', /^(source-terrain|streamed-terrain)/], ['tree', /tree|trunk|forest|conifer/i], ['car', /./]];
 
 interface Shot { file: string; caption: string; data: Record<string, unknown> }
 
@@ -51,6 +51,8 @@ it.skipIf(!folder)('saves corridor snapshots of the streamed Hope drive', async 
   try {
     const { route, manifest, terrain, chapterIndex } = await loadWorld(fetcher, 'hope-preview');
     const world = nullWorld(scene, route, terrain, QUALITY.High, 'streamed');
+    // Draw foliage cards with the textures the game paints (alpha-tested), not as flat triangles.
+    await prepareCardTextures(scene);
     const model = getVehicleDefinition('atlas-v16');
     const car = createCarVisual(scene, model, true);
     const live = new Set<string>();

@@ -1,6 +1,7 @@
 export type QualityName = 'Minimum' | 'Low' | 'Medium' | 'High' | 'Ultra' | 'Extreme' | 'Auto' | 'Custom';
-export type Action = 'throttle' | 'brake' | 'left' | 'right' | 'nitro' | 'performance' | 'cruise' | 'targetUp' | 'targetDown' | 'service' | 'gearUp' | 'gearDown' | 'camera' | 'pause' | 'photo' | 'limiter' | 'reset';
-export const DEFAULT_BINDINGS: Record<Action, string> = { throttle:'KeyW', brake:'KeyS', left:'KeyA', right:'KeyD', nitro:'ShiftLeft', performance:'KeyT', cruise:'KeyC', targetUp:'Equal', targetDown:'Minus', service:'KeyF', gearUp:'KeyE', gearDown:'KeyQ', camera:'KeyV', pause:'Escape', photo:'KeyP', limiter:'KeyL', reset:'KeyR' };
+export type Action = 'throttle' | 'brake' | 'left' | 'right' | 'nitro' | 'performance' | 'cruise' | 'targetUp' | 'targetDown' | 'service' | 'gearUp' | 'gearDown' | 'camera' | 'pause' | 'photo' | 'limiter' | 'reset' | 'handbrake';
+export const DEFAULT_BINDINGS: Record<Action, string> = { throttle:'KeyW', brake:'KeyS', left:'KeyA', right:'KeyD', nitro:'ShiftLeft', performance:'KeyT', cruise:'KeyC', targetUp:'Equal', targetDown:'Minus', service:'KeyF', gearUp:'KeyE', gearDown:'KeyQ', camera:'KeyV', pause:'Escape', photo:'KeyP', limiter:'KeyL', reset:'KeyR', handbrake:'Space' };
+const SPARE_KEYS=['KeyH','KeyB','KeyG','KeyX','KeyZ','KeyN','KeyM','KeyJ','KeyK','KeyU','KeyI','KeyO','KeyY'];
 export const QUALITY_NAMES: QualityName[] = ['Minimum','Low','Medium','High','Ultra','Extreme','Auto','Custom'];
 export interface Settings {
   version: 1; quality: QualityName; api: 'auto'|'webgl2'|'webgpu'; renderScale: number; fov: number; cameraShake: boolean;
@@ -27,13 +28,44 @@ export function validateSettings(input: unknown): Settings {
     const bindings=v.bindings as Record<string,unknown>;
     // Saves from before an action existed keep their bindings and gain its default key when free.
     const merged={...bindings} as Record<string,unknown>;
-    for(const key of Object.keys(DEFAULT_BINDINGS) as Action[]) if(merged[key]===undefined&&!Object.values(bindings).includes(DEFAULT_BINDINGS[key])) merged[key]=DEFAULT_BINDINGS[key];
+    // If that key is already taken, the new action gets the first free spare key so custom bindings are never discarded.
+    for(const key of Object.keys(DEFAULT_BINDINGS) as Action[]) if(merged[key]===undefined){
+      const used=new Set(Object.values(merged));
+      merged[key]=[DEFAULT_BINDINGS[key],...SPARE_KEYS].find(code=>!used.has(code));
+    }
     const entries=Object.keys(DEFAULT_BINDINGS).map(key=>merged[key]);
     if(entries.every(k=>typeof k==='string'&&/^(Key[A-Z]|Digit\d|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Space|Escape|Equal|Minus|Bracket(Left|Right))$/.test(k)) && new Set(entries).size===entries.length) out.bindings=Object.fromEntries(Object.keys(DEFAULT_BINDINGS).map(key=>[key,merged[key]])) as Record<Action,string>;
   }
   return out;
 }
+/** Arrow keys always drive (input.ts), whatever the bindings say. */
+export const ARROW_ALTERNATES:Readonly<Record<string,Action>>={ArrowUp:'throttle',ArrowDown:'brake',ArrowLeft:'left',ArrowRight:'right'};
+/** The driving action an arrow key already performs, when binding it to a different action would fire both. */
+export function arrowAlternateConflict(action:Action,code:string):Action|null {
+  const built=ARROW_ALTERNATES[code];
+  return built&&built!==action?built:null;
+}
 const SETTINGS_KEY='transcanada-race:settings:v1';
 export function loadSettings():Settings {try{return validateSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null'));}catch{return defaultSettings();}}
 export function saveSettings(settings:Settings):boolean {try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(validateSettings(settings)));return true;}catch{return false;}}
-export function keyLabel(code:string):string {return code.replace('Key','').replace('Digit','').replace('Arrow','').replace('ShiftLeft','Shift').replace('Equal','+').replace('Minus','−').replace('Escape','Esc');}
+const KEY_NAMES:Record<string,string>={ShiftLeft:'Shift',ShiftRight:'Right Shift',Space:'Space',Escape:'Esc',Equal:'+',Minus:'−',BracketLeft:'[',BracketRight:']',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
+let layoutLabels:ReadonlyMap<string,string>|null=null;
+/**
+ * Bindings are stored as physical key codes (WASD stays in the same place on
+ * AZERTY or Dvorak). Where the browser exposes the keyboard layout, labels show
+ * the character printed on the player's own key instead of the US one.
+ */
+export async function loadKeyboardLayout():Promise<boolean>{
+  try{
+    const keyboard=(navigator as Navigator&{keyboard?:{getLayoutMap?:()=>Promise<ReadonlyMap<string,string>>}}).keyboard;
+    if(!keyboard?.getLayoutMap)return false;
+    layoutLabels=await keyboard.getLayoutMap();
+    return true;
+  }catch{return false;}
+}
+export function keyLabel(code:string):string {
+  const named=KEY_NAMES[code];if(named)return named;
+  const printed=/^(Key[A-Z]|Digit\d)$/.test(code)?layoutLabels?.get(code):undefined;
+  if(printed&&printed.trim())return printed.toUpperCase();
+  return code.replace('Key','').replace('Digit','');
+}

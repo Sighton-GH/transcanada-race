@@ -2,6 +2,17 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## 12 December 2026 · Specification checklist (round 4)
+
+- G21/D26 · [Specification checklist](SPEC-CHECKLIST.md): every D/G
+  requirement, issue and planning item with status and the code and tests
+  checked. 9 of 76 requirements are done in code, 58 partly done, 9 not
+  done; none is release-verified. `node scripts/spec-checklist.mjs`
+  regenerates its register appendix and a test fails when it is stale.
+- G14 · The Hope arrival dialog reports place, finish time, distance,
+  top speed, energy used, damage, collisions and retries (G14.06 fields).
+- G20 · TCR-024 and TCR-025 added to `issues.json` from KNOWN-ISSUES.
+
 ## 12 December 2026 · Hope driving fixes and corridor tools
 
 Development branch `fix-driving-and-hope-road`, on top of `8c6f1ec`. Only
@@ -22,6 +33,21 @@ is unchanged. No release flag changes.
   other direction's carriageway is drawn beyond the median barrier,
   mirrored from this one (modelled), and trees are kept off it. Lane
   paint is laid on the pavement, so bridges no longer hide it.
+- G03/G22 · Road paint (round 4): solid white edge and yellow
+  median-side lines, on both carriageways, now run without a break. Each
+  12 m pavement quad is twisted by its crossfall, and paint that touched
+  the pavement only at the rows ran up to ~7 cm under the fold, so it
+  showed as pieces. Paint is now cut at every pavement triangle edge and
+  laid 1.5 cm above it, with a depth offset against distant flicker.
+  `tests/road-marking-continuity.test.ts` walks all 78 road tiles: no
+  solid line is hidden for more than 5 cm, joins meet within 1 cm, and
+  dashes keep a 3 m / 12 m pattern across tile joins. Checked with
+  software renders only; see KNOWN-ISSUES for what is not checked.
+- G19/G22/G23 · Median and bridge barriers are concrete grey in their own
+  mesh. Five bridges have water under them from `waterCrossings` in the
+  corridor file (Fraser at Port Mann, Burrard Inlet at Second Narrows,
+  Capilano, Brunette, Vedder Canal; levels modelled from the terrain
+  model), and bridges have a deck, piers and open sides (visual only).
 - G09 · Rivals keep to lanes, follow the curve ahead and pass instead of
   driving into the car in front.
 - G19/G21 · [Corridor tools](CORRIDOR-TOOLS.md): `npm run corridor:build`
@@ -30,6 +56,22 @@ is unchanged. No release flag changes.
 - G12/G22 · `TCR_HOPE_THROUGH_DRIVE` passed: 945,046 ticks, 77 seams with
   four wheels down, zero impacts, arrival with 28.10 m to spare. The unit
   suite passed 743 tests (56 skipped).
+- G07/G08 · Controls: either Shift key fires nitro (Shift+W keeps the
+  throttle), the HUD nitro gauge shows boost, cooldown and low states and, while
+  nitro is held without effect, why (brake on, no throttle, reverse,
+  heat, limiter, or BOOST · GRIP LIMIT when the tyres are the limit),
+  Space is a handbrake, and holding brake at a standstill selects a
+  bounded reverse (about 32 km/h); accelerate selects drive again. Held
+  keys clear on blur, hidden tab, context menu, focus in a form field
+  and Command release; Ctrl/Cmd/Alt shortcuts are left to the browser.
+  Keyboard steering builds up a little more gently above 72 km/h. Key
+  hints along the bottom of the HUD list every driving key (nitro as
+  Shift+W). Remapping an action onto an arrow key that already drives a
+  different action is refused with a message. Tested with
+  DOM unit tests and the headless Rapier chassis
+  (`tests/controls-input.test.ts`, `tests/controls-nitro-physics.test.ts`,
+  `tests/controls-nitro-gauge.test.ts`),
+  not in a browser.
 - G15 · No WebGL browser could run in the development environment, so
   views were checked with software renders of the game's scene. These
   check geometry only; GPU rendering and frame pacing were not tested.
@@ -117,6 +159,16 @@ test passed including save, reload and recovery. The
 [km 150 view](../evidence/recovery-20261207/hope-km150-6317136.jpg)
 shows trees on both sides and 21.3 km to Hope. The sparse horizon
 and repetitive tree shapes still need work.
+
+December 2026 (G22): planting now follows the stretch of road, from a
+data file and generator ([ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md)):
+closed conifer forest on the North Shore and from Popkum to Hope,
+mixed belts through Burnaby, scattered deciduous trees in Langley and
+Abbotsford, hedgerows and farmstead clumps in the Chilliwack farmland,
+almost none on Sumas Prairie. Eight species have their own cards. Trees
+are kept out of modelled water under bridges and away from decks
+instead of a 160 m gap at every bridge. Checked with unit tests and
+software snapshots only; not yet seen on a GPU.
 
 The process stopped during the next test. A separate rerun with
 `--trace off` passed the [seeded finish](../evidence/recovery-20261207/hope-finish-6317136.jpg)

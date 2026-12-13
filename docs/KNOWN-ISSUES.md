@@ -6,7 +6,10 @@ The independent review inspected the actual CI menu image and failed movement re
 
 On `0e915cd`, the [new menu view](../evidence/recovery-20261207/0e9-01-menu.jpg)
 shows the road ahead but crops the player car against the bottom and right of
-the screen. Trees still appear as nearly identical dark triangles. These are
+the screen. Trees still appeared as nearly identical dark triangles (the
+software snapshots drew cards as triangles; since December 2026 they draw the
+painted card textures, and the Hope drive mixes eight species by stretch; a GPU
+check is still outstanding). These are
 visual failures even though all four browser scenarios passed. The actual race
 start did correct the earlier [13/16 queue-ranking error](../evidence/recovery-20261207/a64-grid-before.log):
 the same HUD now starts at 1/16 before any opponent is released.
@@ -17,6 +20,27 @@ requirement intact. See [build and device evidence](../evidence/recovery-2026120
 The corrected lane paint is visible in the driving capture. The cut end of the
 road in the menu, coarse terrain and repetitive tree silhouettes still limit the
 visual result. This development retest is not a release-candidate closure.
+
+## Hope road paint (round 4)
+
+G03/G22 · The solid-line gaps are fixed in the geometry and covered by a
+whole-route test, but only software renders were checked; the polygon
+depth offset that keeps distant paint above the pavement on a GPU was not
+seen on real hardware. The lane-line pattern (3 m paint, 9 m gap) and the
+15 cm line width are modelled: no BC Ministry of Transportation marking
+specification could be retrieved to confirm them. Where a lane ends its
+dashed line simply stops; real lane-drop markings (wider dotted lines,
+arrows) are not drawn, and neither are gore markings at ramps.
+## Specification checklist audit, 12 December
+
+The [specification checklist](SPEC-CHECKLIST.md) found 9 of 76 mandatory
+requirements done in code and none release-verified. TCR-024 and TCR-025
+were described here but missing from the issue register; both are now in
+`issues.json`. Smaller findings not yet tracked as issues at the time: the HUD clock was
+always labelled PT (since fixed with route time zones), stationary service
+points exist only at km 0 to 6, responding police units cannot keep pace with
+the player, and right Shift did not trigger nitro (since fixed). Each is listed with its owning area
+in the checklist.
 
 ## Continuous Hope reconstruction
 
@@ -31,14 +55,19 @@ frame times across the full trip on target hardware before acceptance.
 - G03/G22/G23 · Corridor shape on the Hope drive is partly modelled.
   The other direction's carriageway is a mirror across a concrete
   barrier, so places where the real carriageways separate, run at
-  different heights or have a grassed median are wrong. The barrier
-  uses the gravel shoulder material instead of concrete grey. Lane
+  different heights or have a grassed median are wrong (the Fraser
+  Valley's grass medians are still drawn as concrete barrier: the NRN
+  line only separates the carriageways in West Vancouver, and no OSM
+  geometry was available to measure them). Lane
   counts outside Burnaby, the Port Mann Bridge and Surrey to Langley
   keep the NRN width; the Abbotsford widening has not been checked.
   Interchanges, ramps, overpasses and sound walls are not drawn, and
   the Burnaby section is shown as forest. No oncoming traffic yet.
-  Rivers under bridges, such as the Fraser at the Port Mann Bridge, are
-  drawn as grass, and long bridges as solid walls with no piers or cables.
+  Water is drawn under five bridges (Capilano, Second Narrows, Brunette,
+  Port Mann, Vedder Canal) with modelled levels; smaller creeks are not.
+  Bridges have a deck, piers and concrete parapets but no towers or
+  cables (Port Mann), trusses (Second Narrows) or see-through railings;
+  pier positions are modelled, not surveyed.
 - G15/G21 · The December 2026 checks of shoulders, curves, the
   opposite carriageway and trees used software renders of the game's
   scene (`tests/corridor-snapshots.test.ts`) because no WebGL browser
@@ -68,6 +97,19 @@ frame times across the full trip on target hardware before acceptance.
   indicator. The local Hope dashboard retest also had a 266 ms
   presentation delay on the GTX 745 before an isolated finish passed.
   Preserve the 250 ms pause guard while investigating frame timing.
+- G07/G08 · Keyboard controls, nitro and reverse (round 4) are checked
+  only by DOM unit tests (happy-dom) and the headless Rapier chassis, not
+  in a real browser. Not yet observed in a browser: key handling with
+  non-US layouts, the Windows Sticky Keys prompt after five Shift taps
+  (it takes focus, so the drive pauses and keys are cleared), and how
+  the new key-hint line and nitro gauge look at each window size. Where
+  the tyres, not the engine, limit acceleration, nitro adds little:
+  below about 200 km/h on the Boreal Absolut and below about 120 km/h on
+  the Northstar RS and Longbow GT. Once a car is power-limited, nitro
+  adds 40 to 90 % more acceleration (headless Rapier, flat road).
+  Nitro is kept as extra power, not extra grip (vehicle specs keep their
+  tyre grip), so instead of retuning it the gauge reads
+  BOOST · GRIP LIMIT while the tyres cap the gain.
 - G29 · Sampling the opening terrain for the entire drive left bare
   stretches and misplaced trees. The follow-up uses resident terrain
   and passes the midpoint height check. Regional land cover, visual

@@ -1,0 +1,215 @@
+// @vitest-environment happy-dom
+// DOM/controller unit tests for keyboard driving (G08.01, G08.08, G07.05). Not browser hardware evidence.
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
+import {InputController,keyboardSteerRate} from '../src/app/input';
+import {DriveDirection,REVERSE_ENGAGE_HOLD_S} from '../src/app/drive-direction';
+import {DEFAULT_BINDINGS,defaultSettings,keyLabel,loadKeyboardLayout,validateSettings} from '../src/app/settings';
+import type {Settings} from '../src/app/settings';
+
+const DT=1/120;
+const controllers:InputController[]=[];
+function create(settings:Settings=defaultSettings()){
+ const action=vi.fn(),lostFocus=vi.fn(),input=new InputController(settings,action,lostFocus);
+ input.setEnabled(true);controllers.push(input);
+ return {input,settings,action,lostFocus};
+}
+function key(type:'keydown'|'keyup',code:string,init:KeyboardEventInit={},target:EventTarget=window){
+ const event=new KeyboardEvent(type,{code,bubbles:true,cancelable:true,...init});
+ target.dispatchEvent(event);
+ return event;
+}
+const tap=(code:string)=>{key('keydown',code);key('keyup',code);};
+beforeEach(()=>{Object.defineProperty(navigator,'getGamepads',{configurable:true,writable:true,value:()=>[]});});
+afterEach(()=>{for(const c of controllers.splice(0))c.dispose();document.body.innerHTML='';vi.restoreAllMocks();});
+
+describe('keyboard driving keys',()=>{
+ it('drives with WASD and with the arrow keys',()=>{
+  const h=create();
+  for(const [throttle,brake,left,right] of [['KeyW','KeyS','KeyA','KeyD'],['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']] as const){
+   key('keydown',throttle);expect(h.input.sample(1)).toMatchObject({throttle:1,brake:0});key('keyup',throttle);
+   key('keydown',brake);expect(h.input.sample(1)).toMatchObject({throttle:0,brake:1});key('keyup',brake);
+   key('keydown',left);expect(h.input.sample(1).steer).toBe(-1);key('keyup',left);
+   expect(h.input.sample(1).steer).toBe(0);
+   key('keydown',right);expect(h.input.sample(1).steer).toBe(1);key('keyup',right);
+   expect(h.input.sample(1)).toEqual({throttle:0,brake:0,steer:0,nitro:false,handbrake:false});
+  }
+ });
+ it('prevents the page from scrolling or clicking on bound keys, including Space',()=>{
+  create();
+  for(const code of ['KeyW','ArrowDown','Space','ShiftLeft','ShiftRight'])expect(key('keydown',code).defaultPrevented,code).toBe(true);
+  expect(key('keydown','KeyK').defaultPrevented).toBe(false);
+ });
+ it('fires nitro from either Shift key and stops on release',()=>{
+  const h=create();
+  for(const shift of ['ShiftLeft','ShiftRight']){
+   key('keydown',shift,{shiftKey:true});
+   expect(h.input.sample(DT).nitro,shift).toBe(true);
+   key('keyup',shift);
+   expect(h.input.sample(DT).nitro,shift).toBe(false);
+  }
+  expect(h.action).not.toHaveBeenCalled();
+ });
+ it('keeps the throttle when W is pressed with Shift held, and when Shift is released first',()=>{
+  const h=create();
+  key('keydown','ShiftLeft',{shiftKey:true});key('keydown','KeyW',{shiftKey:true,key:'W'});
+  expect(h.input.sample(DT)).toMatchObject({throttle:1,nitro:true});
+  key('keydown','ShiftLeft',{shiftKey:true,repeat:true});key('keydown','KeyW',{shiftKey:true,repeat:true,key:'W'});
+  expect(h.input.sample(DT)).toMatchObject({throttle:1,nitro:true});
+  key('keyup','ShiftLeft');
+  expect(h.input.sample(DT)).toMatchObject({throttle:1,nitro:false});
+  key('keyup','KeyW',{key:'w'});
+  expect(h.input.sample(DT).throttle).toBe(0);
+  key('keydown','KeyD',{shiftKey:true,key:'D'});key('keydown','ShiftRight',{shiftKey:true});
+  expect(h.input.sample(1)).toMatchObject({steer:1,nitro:true});
+ });
+ it('leaves the right Shift alone when the player binds it to another action',()=>{
+  const settings=defaultSettings();settings.bindings.handbrake='ShiftRight';
+  const h=create(settings);
+  key('keydown','ShiftRight',{shiftKey:true});
+  expect(h.input.sample(DT)).toMatchObject({nitro:false,handbrake:true});
+  key('keydown','ShiftLeft',{shiftKey:true});
+  expect(h.input.sample(DT)).toMatchObject({nitro:true,handbrake:true});
+ });
+ it('moves nitro with a remap, so the old key no longer boosts',()=>{
+  const settings=defaultSettings();settings.bindings.nitro='KeyN';
+  const h=create(settings);
+  key('keydown','ShiftLeft',{shiftKey:true});expect(h.input.sample(DT).nitro).toBe(false);
+  key('keydown','KeyN');expect(h.input.sample(DT).nitro).toBe(true);
+ });
+ it('holds the handbrake on Space',()=>{
+  const h=create();
+  key('keydown','Space');expect(h.input.sample(DT).handbrake).toBe(true);
+  key('keyup','Space');expect(h.input.sample(DT).handbrake).toBe(false);
+ });
+ it('fires one-shot actions once per press, ignoring key repeat',()=>{
+  const h=create();
+  key('keydown','KeyV');key('keydown','KeyV',{repeat:true});key('keydown','KeyV',{repeat:true});key('keyup','KeyV');
+  tap('KeyR');tap('KeyC');tap('KeyL');tap('Equal');tap('Minus');tap('KeyE');tap('KeyQ');tap('KeyT');tap('KeyF');tap('KeyP');tap('Escape');
+  expect(h.action.mock.calls.map(c=>c[0])).toEqual(['camera','reset','cruise','limiter','targetUp','targetDown','gearUp','gearDown','performance','service','photo','pause']);
+ });
+ it('lets pause through while driving input is disabled, but nothing else',()=>{
+  const h=create();h.input.setEnabled(false);
+  tap('KeyV');key('keydown','KeyW');tap('Escape');
+  expect(h.action.mock.calls.map(c=>c[0])).toEqual(['pause']);
+  expect(h.input.sample(DT).throttle).toBe(0);
+ });
+ it('leaves Ctrl, Cmd and Alt shortcuts to the browser',()=>{
+  const h=create();
+  for(const mod of [{ctrlKey:true},{metaKey:true},{altKey:true}]){
+   const event=key('keydown','KeyW',mod);
+   expect(event.defaultPrevented).toBe(false);
+   expect(h.input.sample(DT).throttle).toBe(0);
+  }
+  key('keydown','KeyR',{ctrlKey:true});expect(h.action).not.toHaveBeenCalled();
+ });
+});
+
+describe('no stuck or lost keys',()=>{
+ const holdAll=()=>{for(const code of ['KeyW','KeyA','ShiftLeft','Space'])key('keydown',code,{shiftKey:code==='ShiftLeft'});};
+ const cleared={throttle:0,brake:0,steer:0,nitro:false,handbrake:false};
+ it('clears every held key on window blur and pauses',()=>{
+  const h=create();holdAll();expect(h.input.sample(DT)).toMatchObject({throttle:1,nitro:true,handbrake:true});
+  window.dispatchEvent(new Event('blur'));
+  expect(h.input.sample(DT)).toEqual(cleared);expect(h.lostFocus).toHaveBeenCalledTimes(1);
+ });
+ it('clears held keys when the tab is hidden',()=>{
+  const h=create();holdAll();
+  const hidden=Object.getOwnPropertyDescriptor(Document.prototype,'hidden')??Object.getOwnPropertyDescriptor(document,'hidden');
+  Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  if(hidden)Object.defineProperty(document,'hidden',hidden);else delete (document as unknown as {hidden?:boolean}).hidden;
+  expect(h.input.sample(DT)).toEqual(cleared);expect(h.lostFocus).toHaveBeenCalledTimes(1);
+ });
+ it('clears held keys when a context menu opens or the page is hidden',()=>{
+  const h=create();holdAll();window.dispatchEvent(new Event('contextmenu'));expect(h.input.sample(DT)).toEqual(cleared);
+  holdAll();window.dispatchEvent(new Event('pagehide'));expect(h.input.sample(DT)).toEqual(cleared);
+  expect(h.lostFocus).not.toHaveBeenCalled();
+ });
+ it('clears held keys when focus moves into a form control, and ignores typing there',()=>{
+  const h=create(),field=document.createElement('input');document.body.append(field);
+  holdAll();field.focus();field.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));
+  expect(h.input.sample(DT)).toEqual(cleared);
+  key('keydown','KeyW',{},field);expect(h.input.sample(DT).throttle).toBe(0);
+ });
+ it('clears held keys when the controller is disabled or settings change',()=>{
+  const h=create();holdAll();h.input.setEnabled(false);h.input.setEnabled(true);expect(h.input.sample(DT)).toEqual(cleared);
+  holdAll();h.input.updateSettings(defaultSettings());expect(h.input.sample(DT)).toEqual(cleared);
+ });
+ it('clears held keys when Command is released, since macOS drops their keyup',()=>{
+  const h=create();holdAll();key('keyup','MetaLeft',{key:'Meta'});
+  expect(h.input.sample(DT)).toEqual(cleared);
+ });
+});
+
+describe('smooth keyboard steering',()=>{
+ it('ramps in over several hundred milliseconds instead of snapping, and centres faster',()=>{
+  const h=create();key('keydown','KeyD');
+  const trace:number[]=[];for(let n=0;n<120;n++)trace.push(h.input.sample(DT).steer);
+  expect(trace[0]!).toBeGreaterThan(0);expect(trace[0]!).toBeLessThan(.05);
+  for(let n=1;n<trace.length;n++)expect(trace[n]!).toBeGreaterThan(trace[n-1]!);
+  expect(trace[35]!).toBeGreaterThan(.55);expect(trace[35]!).toBeLessThan(.75);
+  expect(trace.at(-1)!).toBeGreaterThan(.95);
+  key('keyup','KeyD');
+  let ticks=0;while(h.input.sample(DT).steer>.05&&ticks<240)ticks++;
+  expect(ticks).toBeGreaterThan(20);expect(ticks).toBeLessThan(45);
+  for(let n=0;n<120;n++)h.input.sample(DT);
+  expect(h.input.sample(DT).steer).toBe(0);
+ });
+ it('builds up more gently at highway speed than in town',()=>{
+  expect(keyboardSteerRate(10)).toBe(3.2);expect(keyboardSteerRate(-15)).toBe(3.2);
+  expect(keyboardSteerRate(30)).toBeLessThan(3.2);expect(keyboardSteerRate(50)).toBeLessThan(keyboardSteerRate(30));
+  expect(keyboardSteerRate(50)).toBeGreaterThan(2);expect(keyboardSteerRate(Number.NaN)).toBe(3.2);
+  const at=(speed:number)=>{const h=create();h.input.setSpeed(speed);key('keydown','KeyA');let s=0;for(let n=0;n<24;n++)s=h.input.sample(DT).steer;key('keyup','KeyA');h.input.dispose();return s;};
+  expect(at(35)).toBeGreaterThan(at(5));
+ });
+ it('counter-steers promptly when switching from one side to the other',()=>{
+  const h=create();key('keydown','KeyA');for(let n=0;n<120;n++)h.input.sample(DT);
+  key('keyup','KeyA');key('keydown','KeyD');
+  let ticks=0;while(h.input.sample(DT).steer<0&&ticks<240)ticks++;
+  expect(ticks).toBeLessThan(25);
+ });
+});
+
+describe('brake-to-reverse selection',()=>{
+ it('selects reverse only after holding brake at a standstill, swaps the pedals, and accelerate selects drive',()=>{
+  const d=new DriveDirection();
+  expect(d.apply({throttle:0,brake:1},12,DT)).toEqual({throttle:0,brake:1,reverse:false});
+  let out=d.apply({throttle:0,brake:1},0,DT);
+  for(let t=DT;t<REVERSE_ENGAGE_HOLD_S-DT;t+=DT)out=d.apply({throttle:0,brake:1},0,DT);
+  expect(out.reverse).toBe(false);
+  for(let n=0;n<4;n++)out=d.apply({throttle:0,brake:1},0,DT);
+  expect(out).toEqual({throttle:1,brake:0,reverse:true});
+  expect(d.apply({throttle:0,brake:0},-3,DT)).toEqual({throttle:0,brake:0,reverse:true});
+  expect(d.apply({throttle:1,brake:0},-4,DT)).toEqual({throttle:0,brake:1,reverse:true});
+  expect(d.apply({throttle:1,brake:0},-.2,DT)).toEqual({throttle:1,brake:0,reverse:false});
+  expect(d.reverse).toBe(false);
+ });
+ it('never selects reverse while the car rolls backwards or the driver also accelerates',()=>{
+  const d=new DriveDirection();
+  for(let n=0;n<120;n++){expect(d.apply({throttle:0,brake:1},-2,DT).reverse).toBe(false);expect(d.apply({throttle:1,brake:1},0,DT).reverse).toBe(false);}
+  d.apply({throttle:0,brake:1},0,1);expect(d.reverse).toBe(true);d.reset();expect(d.reverse).toBe(false);
+ });
+});
+
+describe('bindings and key labels',()=>{
+ it('gives older saves the handbrake key without discarding their custom bindings',()=>{
+  const old:Record<string,string>={...DEFAULT_BINDINGS,camera:'KeyB'};delete old.handbrake;
+  expect(validateSettings({version:1,bindings:old}).bindings).toMatchObject({camera:'KeyB',handbrake:'Space'});
+  const spaceTaken:Record<string,string>={...DEFAULT_BINDINGS,cruise:'Space'};delete spaceTaken.handbrake;
+  const migrated=validateSettings({version:1,bindings:spaceTaken}).bindings;
+  expect(migrated.cruise).toBe('Space');expect(migrated.handbrake).toBe('KeyH');
+  expect(new Set(Object.values(migrated)).size).toBe(Object.keys(DEFAULT_BINDINGS).length);
+ });
+ it('labels keys readably and follows the player keyboard layout where the browser shares it',async()=>{
+  expect(['ShiftLeft','ShiftRight','Space','Escape','Equal','Minus','KeyW','Digit3','ArrowUp'].map(keyLabel)).toEqual(['Shift','Right Shift','Space','Esc','+','−','W','3','↑']);
+  expect(await loadKeyboardLayout()).toBe(false);
+  Object.defineProperty(navigator,'keyboard',{configurable:true,value:{getLayoutMap:async()=>new Map([['KeyW','z'],['KeyA','q']])}});
+  try{
+   expect(await loadKeyboardLayout()).toBe(true);
+   expect([keyLabel('KeyW'),keyLabel('KeyA'),keyLabel('KeyD')]).toEqual(['Z','Q','D']);
+  }finally{
+   Object.defineProperty(navigator,'keyboard',{configurable:true,value:{getLayoutMap:async()=>new Map()}});await loadKeyboardLayout();
+   delete (navigator as unknown as {keyboard?:unknown}).keyboard;
+  }
+ });
+});

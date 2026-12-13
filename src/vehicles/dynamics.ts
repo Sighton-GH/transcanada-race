@@ -6,6 +6,9 @@ import { WHEEL_IDS, type VehicleEnvironment, type VehicleInput, type VehicleStat
 
 export const VEHICLE_FIXED_DT = 1 / 120;
 export const GRAVITY = 9.80665;
+/** Bounded reverse gear: about 32 km/h and a gentle push, like a real car backing out. */
+export const REVERSE_MAX_MPS = 9;
+const REVERSE_MAX_ACCEL_MPS2 = 3.2;
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x));
 const finite = (x: number | undefined, fallback: number) => typeof x === 'number' && Number.isFinite(x) ? x : fallback;
 const moveTowards = (from: number, to: number, amount: number) => from + clamp(to - from, -amount, amount);
@@ -39,12 +42,13 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   state.shiftCooldownS = Math.max(0, state.shiftCooldownS - dt);
   state.nitroCooldownS = Math.max(0, state.nitroCooldownS - dt);
   state.elapsedS += dt;
+  const reverse = Boolean(input.reverse) && !state.destroyed;
   if (input.cruiseToggle) {
     state.cruiseActive = !state.cruiseActive && !state.destroyed && speed > 2 && brake === 0;
     state.cruiseIntegral = 0;
     if (state.cruiseActive) state.cruiseTargetMps = Math.max(2, speed);
   }
-  if (brake > 0.02 || input.handbrake || state.destroyed || Math.abs(state.lateralSpeedMps) > 8) {
+  if (brake > 0.02 || input.handbrake || reverse || state.destroyed || Math.abs(state.lateralSpeedMps) > 8) {
     state.cruiseActive = false; state.cruiseIntegral = 0;
   }
   if (state.cruiseActive) {
@@ -79,7 +83,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     const next = clamp(state.gear + change, 1, def.gearRatios.length);
     if (next !== state.gear && state.shiftCooldownS === 0) { state.gear = next; state.shiftCooldownS = 0.12; }
   };
-  if (state.assists.automaticGearbox) {
+  if (reverse) state.gear = 1;
+  else if (state.assists.automaticGearbox) {
     if (rpm > def.redlineRpm * 0.92) shift(1);
     else if (rpm < def.redlineRpm * 0.3 && state.gear > 1) shift(-1);
   } else {
@@ -93,7 +98,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   rpm = Math.max(def.idleRpm, coupledRpm(), clutchLaunchRpm);
   state.engineRpm = rpm;
   state.turboSpool += (throttle - state.turboSpool) * (1 - Math.exp(-dt / (throttle > state.turboSpool ? 0.3 : 0.16)));
-  const nitroPermitted = Boolean(input.nitro && throttle > 0.1 && brake < 0.05 && (state.nitroActive ? state.nitro > 0 : state.nitro >= 10) && state.nitroCooldownS === 0 && !state.destroyed && state.temperatureC < 135);
+  const nitroPermitted = Boolean(input.nitro && !reverse && throttle > 0.1 && brake < 0.05 && (state.nitroActive ? state.nitro > 0 : state.nitro >= 10) && state.nitroCooldownS === 0 && !state.destroyed && state.temperatureC < 135);
   state.nitroActive = nitroPermitted;
   if (nitroPermitted) {
     state.nitro = Math.max(0, state.nitro - dt * 8);
@@ -119,7 +124,13 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   }
   availableDriveForce *= redlineTorqueFactor(def, rpm);
   if (state.shiftCooldownS > 0) availableDriveForce *= 0.2;
-  let requestedDrive = throttle * availableDriveForce * speedGovernor;
+  // Drive magnitude; reverse applies the sign after the traction limits below.
+  const reverseGovernor = clamp((REVERSE_MAX_MPS + speed) / 2, 0, 1);
+  let requestedDrive = reverse
+    ? throttle * Math.min(availableDriveForce, def.massKg * REVERSE_MAX_ACCEL_MPS2) * reverseGovernor
+    : throttle * availableDriveForce * speedGovernor;
+  // What the powertrain (with any boost) asks for before the tyres limit it.
+  const powertrainDrive = requestedDrive;
 
   const airSpeed = speed - finite(environment.windForwardMps, 0);
   const dragArea = def.dragAreaM2 * (0.85 + 0.15 * tuning.aero) * (1 + state.damage.aero * 0.5);
@@ -194,6 +205,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     ) : rearDriveBudget;
     requestedDrive = Math.min(requestedDrive, driveGrip, combinedDriveBudget);
   } else if (wheelSpin) requestedDrive = Math.min(requestedDrive, driveGrip * 0.78);
+  if (reverse) requestedDrive = -requestedDrive;
   const brakeFade = clamp(1 - Math.max(0, state.brakeTemperatureC - 700) / 900, 0.4, 1);
   const demandedBrake = brake * def.maxBrakeForceN * brakeFade * (1 - state.damage.brakes * 0.7) + (input.handbrake ? def.maxBrakeForceN * 0.3 : 0);
   const brakeLock = demandedBrake > tyreGrip * totalLoad && !state.assists.abs;
@@ -311,7 +323,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   stepService(state, environment, dt);
   return { longitudinalForceN: longitudinalForce, lateralForceN: lateralForce, yawTorqueNm: yawTorque,
     driveForceN: deliveredDrive, brakeForceN: Math.abs(deliveredBrakeSigned), dragForceN: drag, downforceN: downforce,
-    rollingForceN: deliveredRolling, powerW: shaftPower, regenPowerW: regenPower, throttle, brake, tyreGrip, wheelForces };
+    rollingForceN: deliveredRolling, powerW: shaftPower, regenPowerW: regenPower, throttle, brake, tyreGrip, wheelForces,
+    driveGripLimited: powertrainDrive > 50 && Math.abs(deliveredDrive) < powertrainDrive * 0.85 };
 }
 
 /** Speed-sensitive steering with the assist on: full lock when parking, a small fraction at highway speed. */

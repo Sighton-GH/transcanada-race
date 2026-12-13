@@ -1,7 +1,7 @@
 // Types for scripts/corridor-sections.mjs, so the tests can call it with checking.
 import type { LaneSection } from '../src/world/corridor-spec';
 
-export interface RouteFile { id: string; origin: { lat: number; lon: number; height: number }; points: { lat: number; lon: number; chainage: number }[] }
+export interface RouteFile { id: string; origin: { lat: number; lon: number; height: number }; points: { lat: number; lon: number; chainage: number; width?: number; sourceId?: string; structure?: string }[] }
 export interface SuggestedSection extends LaneSection { osmWays: number[] }
 export interface OverpassSuggestion {
   routeId: string;
@@ -15,6 +15,9 @@ export const DEFAULT_SPEC: string;
 export const SCHEMA: string;
 export const MAX_LANES: number;
 export const MEDIAN_KINDS: readonly string[];
+export const WATER_TONES: readonly string[];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function waterLevelsFromTiles(spec: any, tilesDir: string): { name: string; fromM: number; toM: number; groundUnderRoadCGVD2013M: { min: number | null; p05: number | null; median: number | null }; suggestedLevelCGVD2013M: number | null; geoidM: number | null; current: { levelCGVD2013M: number; geoidM: number } }[];
 export function generatedPath(specPath: string): string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function validateCorridor(spec: any, route: RouteFile): string[];

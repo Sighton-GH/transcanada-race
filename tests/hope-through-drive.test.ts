@@ -119,7 +119,8 @@ it.skipIf(!folder)('G02/G03/G06/G12/G22/G24 streams Horseshoe Bay to the Hope ru
       if (!readiness.ready || key !== required) {
         const result = await pilot.prepareCoverage(demand);
         expect(result.ready).toBe(true);
-        expect(surfaces.size).toBe(result.requiredTileIds.length * 3);
+        // Three package surfaces per tile, plus runtime barriers, bridge structure and water.
+        expect([...surfaces].filter(k => /\/(road|terrain|shoulder)$/.test(k)).length).toBe(result.requiredTileIds.length * 3);
         required = key;
       }
       pilot.setOccupiedCollisionSpans([stoppingCollisionSpan(route, vehicle, projected, grip, 1)]);

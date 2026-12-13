@@ -26,11 +26,15 @@ const TEXTURE_SIZE=256,SUPERSAMPLE=2,CARD_HEIGHT=21;
 const cedarPalette:FoliagePalette={shadow:[13,31,24],deep:[22,49,33],mid:[43,83,48],lit:[91,130,70],olive:[96,108,50],bark:[72,48,31],barkLight:[119,82,50]};
 const firPalette:FoliagePalette={shadow:[10,28,27],deep:[18,45,39],mid:[35,76,59],lit:[75,117,83],olive:[74,95,55],bark:[65,45,32],barkLight:[108,78,52]};
 const veteranPalette:FoliagePalette={shadow:[12,29,22],deep:[20,46,30],mid:[39,78,43],lit:[84,122,63],olive:[103,105,48],bark:[76,49,30],barkLight:[126,84,48]};
+const hemlockPalette:FoliagePalette={shadow:[9,26,25],deep:[16,42,38],mid:[32,70,58],lit:[70,108,82],olive:[70,88,58],bark:[70,50,38],barkLight:[112,84,62]};
 const VARIANTS:readonly VariantSpec[]=[
  {key:'western-red-cedar',label:'Western red cedar — drooping fans',family:'cedar',seed:48117,width:11.8,crownHalfWidth:.36,crownBottom:.735,tiers:15,lean:.012,phase:.7,leftBias:.95,rightBias:1.07,palette:cedarPalette},
  {key:'douglas-fir',label:'Douglas-fir — tiered whorls',family:'fir',seed:9197,width:9.7,crownHalfWidth:.325,crownBottom:.765,tiers:13,lean:-.006,phase:2.1,leftBias:1.03,rightBias:.94,palette:firPalette},
  {key:'veteran-red-cedar',label:'Veteran red cedar — broad asymmetric crown',family:'cedar',seed:61231,width:13,crownHalfWidth:.39,crownBottom:.705,tiers:17,lean:.022,phase:4.4,leftBias:.88,rightBias:1.13,palette:veteranPalette},
+ {key:'western-hemlock',label:'Western hemlock — narrow crown, nodding top',family:'cedar',seed:23417,width:9.2,crownHalfWidth:.3,crownBottom:.79,tiers:16,lean:.03,phase:1.3,leftBias:1,rightBias:.97,palette:hemlockPalette},
 ];
+/** The three species the original coastal forest used, kept for coastalTreeVariation. */
+const ORIGINAL_VARIANT_COUNT=3;
 
 function seeded(seed:number){let state=seed>>>0;return()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};}
 function clamp(value:number,low:number,high:number){return Math.min(high,Math.max(low,value));}
@@ -123,43 +127,122 @@ function paintTrunk(ctx:CanvasRenderingContext2D,spec:VariantSpec){
  ctx.strokeStyle=css(palette.barkLight,.45);ctx.lineWidth=.0012;ctx.beginPath();ctx.moveTo(topX+.0008,topY+.015);ctx.quadraticCurveTo(bottomX+.0018,(topY+1)*.55,bottomX+.001,.985);ctx.stroke();
  ctx.strokeStyle=css(mix(palette.bark,palette.shadow,.45),.5);ctx.lineWidth=.001;ctx.beginPath();ctx.moveTo(topX-.0009,topY+.02);ctx.quadraticCurveTo(bottomX-.002,(topY+1)*.6,bottomX-.0014,.985);ctx.stroke();
 }
-function paintCoastalVariant(spec:VariantSpec){
- const size=TEXTURE_SIZE*SUPERSAMPLE,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
- const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is required for procedural coastal foliage.');
- const rand=seeded(spec.seed);ctx.clearRect(0,0,size,size);ctx.scale(size,size);ctx.lineCap='round';ctx.lineJoin='round';
- paintLeader(ctx,rand,spec);paintBranches(ctx,rand,spec);carveSkyGaps(ctx,rand,spec);paintTrunk(ctx,spec);return canvas;
+function paintConifer(ctx:CanvasRenderingContext2D,spec:VariantSpec){
+ const rand=seeded(spec.seed);ctx.lineCap='round';ctx.lineJoin='round';
+ paintLeader(ctx,rand,spec);paintBranches(ctx,rand,spec);carveSkyGaps(ctx,rand,spec);paintTrunk(ctx,spec);
+}
+
+/**
+ * Broadleaf crowns (bigleaf maple, black cottonwood, red alder, Lombardy poplar): a lumpy
+ * elliptical crown built from overlapping leaf clumps, lit from the upper left, over a
+ * forked trunk. Procedural and original, like the conifer cards.
+ */
+interface BroadleafSpec {readonly key:string;readonly label:string;readonly seed:number;readonly width:number;readonly cx:number;readonly cy:number;readonly rx:number;readonly ry:number;readonly clumps:number;readonly clumpSize:number;readonly limbs:number;readonly upright:number;readonly palette:FoliagePalette}
+function crownRadius(spec:BroadleafSpec,angle:number,phase:number){return 1+.11*Math.sin(3*angle+phase)+.07*Math.sin(5*angle+phase*1.7)+.04*Math.sin(9*angle+phase*.3);}
+function paintBroadleaf(ctx:CanvasRenderingContext2D,spec:BroadleafSpec){
+ const rand=seeded(spec.seed),palette=spec.palette,phase=rand()*6.28;
+ ctx.lineCap='round';ctx.lineJoin='round';
+ const base=spec.cy+spec.ry*.55,trunkTop=spec.cy+spec.ry*.15;
+ // Trunk and the main limbs that fork into the crown.
+ ctx.fillStyle=css(palette.bark,.95);ctx.beginPath();ctx.moveTo(.5-.009,.998);ctx.lineTo(.5+.009,.998);ctx.lineTo(spec.cx+.005,trunkTop);ctx.lineTo(spec.cx-.005,trunkTop);ctx.closePath();ctx.fill();
+ ctx.strokeStyle=css(palette.barkLight,.5);ctx.lineWidth=.002;ctx.beginPath();ctx.moveTo(.5+.004,.99);ctx.quadraticCurveTo(spec.cx+.006,(base+1)/2,spec.cx+.002,base);ctx.stroke();
+ for(let i=0;i<spec.limbs;i++){
+  const side=i%2?1:-1,spread=(.25+.75*rand())*side,startY=base-rand()*(base-trunkTop)*.6;
+  const endX=spec.cx+spread*spec.rx*.8,endY=spec.cy-spec.ry*(.15+.6*rand())*spec.upright;
+  ctx.strokeStyle=css(mix(palette.bark,palette.shadow,.25),.9);ctx.lineWidth=.007-.003*rand();
+  ctx.beginPath();ctx.moveTo(spec.cx,startY);ctx.quadraticCurveTo(spec.cx+spread*spec.rx*.2,(startY+endY)/2,endX,endY);ctx.stroke();
+ }
+ // Leaf clumps: a dark inner mass first, then lit clumps toward the rim and the upper left.
+ for(const pass of [0,1,2]){
+  const count=Math.round(spec.clumps*(pass===0?.45:pass===1?.6:.4));
+  for(let i=0;i<count;i++){
+   const angle=rand()*Math.PI*2,reach=Math.pow(rand(),pass===0?.9:.45)*(pass===2?.95:.9)*crownRadius(spec,angle,phase);
+   const x=spec.cx+Math.cos(angle)*spec.rx*reach,y=spec.cy+Math.sin(angle)*spec.ry*reach,r=spec.clumpSize*(.6+.7*rand())*(pass===0?1.3:1);
+   const facing=clamp(.5-.42*Math.cos(angle)*reach*.7-.5*Math.sin(angle)*reach*.8,0,1);
+   const light=pass===0?.12+.2*rand():clamp(.25+facing*.65+(rand()-.5)*.2+(pass===2?.1:0),0,1);
+   const sprays=pass===0?10:16;
+   for(let k=0;k<sprays;k++){
+    const a=rand()*Math.PI*2,d=Math.sqrt(rand())*r,px=x+Math.cos(a)*d,py=y+Math.sin(a)*d*.85,len=r*(.25+.35*rand());
+    const tilt=a+(rand()-.5)*1.2;
+    ctx.strokeStyle=css(shade(palette,clamp(light+(rand()-.5)*.14,0,1),pass===0?.35:.08+.12*rand(),rand),.84+rand()*.14);
+    ctx.lineWidth=r*(.28+.22*rand());
+    ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+Math.cos(tilt)*len,py+Math.sin(tilt)*len*.8+len*.15);ctx.stroke();
+   }
+  }
+ }
+ // A few sky holes through the crown so it does not read as a solid disc.
+ ctx.save();ctx.globalCompositeOperation='destination-out';ctx.strokeStyle='rgba(0,0,0,1)';
+ for(let i=0;i<Math.round(spec.clumps/9);i++){
+  const angle=rand()*Math.PI*2,reach=.35+.5*rand(),x=spec.cx+Math.cos(angle)*spec.rx*reach,y=spec.cy+Math.sin(angle)*spec.ry*reach*.9;
+  ctx.lineWidth=spec.clumpSize*(.35+.4*rand());ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*spec.clumpSize,y+(rand()-.5)*spec.clumpSize*.6);ctx.stroke();
+ }
+ ctx.restore();
+}
+
+const BROADLEAF_VARIANTS:readonly BroadleafSpec[]=[
+ {key:'bigleaf-maple',label:'Bigleaf maple — broad rounded crown',seed:30211,width:15,cx:.5,cy:.36,rx:.43,ry:.3,clumps:120,clumpSize:.05,limbs:7,upright:.9,palette:{shadow:[20,38,16],deep:[34,60,24],mid:[68,102,38],lit:[124,152,64],olive:[112,120,50],bark:[78,66,50],barkLight:[122,108,86]}},
+ {key:'black-cottonwood',label:'Black cottonwood — tall open crown',seed:77141,width:12,cx:.5,cy:.36,rx:.36,ry:.33,clumps:120,clumpSize:.045,limbs:6,upright:1,palette:{shadow:[18,34,22],deep:[30,54,34],mid:[58,90,54],lit:[106,138,84],olive:[96,108,62],bark:[86,80,70],barkLight:[134,126,112]}},
+ {key:'red-alder',label:'Red alder — narrow oval crown',seed:51307,width:10,cx:.5,cy:.4,rx:.33,ry:.32,clumps:105,clumpSize:.045,limbs:5,upright:1,palette:{shadow:[18,38,20],deep:[30,60,30],mid:[60,98,46],lit:[112,146,72],olive:[100,112,54],bark:[118,116,104],barkLight:[168,166,152]}},
+ {key:'lombardy-poplar',label:'Lombardy poplar — columnar shelterbelt',seed:8837,width:6.5,cx:.5,cy:.44,rx:.26,ry:.43,clumps:110,clumpSize:.05,limbs:6,upright:1.15,palette:{shadow:[16,34,18],deep:[28,56,28],mid:[56,92,42],lit:[104,138,66],olive:[96,108,50],bark:[84,74,60],barkLight:[128,116,96]}},
+];
+
+/** Every roadside tree species with its own card; index = foliage mesh/variant index. */
+export interface FoliageSpecies {readonly key:string;readonly label:string;readonly kind:'conifer'|'broadleaf';readonly cardWidthM:number;readonly heightM:readonly [number,number]}
+const HEIGHTS:Record<string,readonly [number,number]>={
+ 'western-red-cedar':[16,32],'douglas-fir':[18,38],'veteran-red-cedar':[26,40],'western-hemlock':[16,34],
+ 'bigleaf-maple':[12,22],'black-cottonwood':[18,32],'red-alder':[10,20],'lombardy-poplar':[14,24],
+};
+export const FOLIAGE_SPECIES:readonly FoliageSpecies[]=[
+ ...VARIANTS.map(v=>({key:v.key,label:v.label,kind:'conifer' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!})),
+ ...BROADLEAF_VARIANTS.map(v=>({key:v.key,label:v.label,kind:'broadleaf' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!})),
+];
+/** Height of the painted tree on a card of scale 1 (the card is 21 m; the foot sits 0.1 m below ground). */
+export const CARD_TREE_HEIGHT_M=20.3;
+/** Card height in metres at scale 1. */
+export const FOLIAGE_CARD_HEIGHT_M=CARD_TREE_HEIGHT_M+.7;
+
+/** Paints species `index` onto any 2D context of `sizePx` square (also used by the software snapshot renderer). */
+export function paintFoliageVariant(index:number,ctx:CanvasRenderingContext2D,sizePx:number){
+ if(!Number.isInteger(index)||index<0||index>=FOLIAGE_SPECIES.length)throw new Error(`Unknown foliage variant ${index}`);
+ ctx.clearRect(0,0,sizePx,sizePx);ctx.save();ctx.scale(sizePx,sizePx);
+ if(index<VARIANTS.length)paintConifer(ctx,VARIANTS[index]!);else paintBroadleaf(ctx,BROADLEAF_VARIANTS[index-VARIANTS.length]!);
+ ctx.restore();
 }
 function dynamicTextureFromPainted(scene:Scene,name:string,painted:HTMLCanvasElement){
  const texture=new DynamicTexture(name,{width:TEXTURE_SIZE,height:TEXTURE_SIZE},scene,true);texture.hasAlpha=true;texture.anisotropicFilteringLevel=4;texture.gammaSpace=true;
  const output=texture.getContext() as CanvasRenderingContext2D;output.clearRect(0,0,TEXTURE_SIZE,TEXTURE_SIZE);output.imageSmoothingEnabled=true;output.imageSmoothingQuality='high';output.drawImage(painted,0,0,TEXTURE_SIZE,TEXTURE_SIZE);texture.update();return texture;
 }
-
+/** Original coastal mix: one of the three original conifers, chosen by position. */
 export function coastalTreeVariation(x:number,z:number):CoastalTreeVariation{
  if(!Number.isFinite(x)||!Number.isFinite(z))throw new Error('Invalid coastal tree position');
- return {variant:Math.min(VARIANTS.length-1,Math.floor(coordinateHash(x,z,11)*VARIANTS.length)),widthScale:.88+coordinateHash(x,z,971)*.26};
+ return {variant:Math.min(ORIGINAL_VARIANT_COUNT-1,Math.floor(coordinateHash(x,z,11)*ORIGINAL_VARIANT_COUNT)),widthScale:.88+coordinateHash(x,z,971)*.26};
 }
-
+function paintVariantCanvas(index:number){
+ const size=TEXTURE_SIZE*SUPERSAMPLE,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+ const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is required for procedural coastal foliage.');
+ paintFoliageVariant(index,ctx,size);return canvas;
+}
 export function createCoastalFoliage(scene:Scene,parent:TransformNode):CoastalFoliageVisuals{
  const materials:StandardMaterial[]=[],textures:DynamicTexture[]=[],foliage:Mesh[]=[];let trunk:Mesh|null=null;
  try{
   const barkMaterial=new StandardMaterial('cedar-bark',scene);barkMaterial.diffuseColor=new Color3(.31,.25,.19);barkMaterial.specularColor=Color3.Black();materials.push(barkMaterial);
-  for(const spec of VARIANTS){
-   const texture=dynamicTextureFromPainted(scene,`original-procedural-${spec.key}`,paintCoastalVariant(spec));textures.push(texture);
+  for(const [index,spec] of FOLIAGE_SPECIES.entries()){
+   const texture=dynamicTextureFromPainted(scene,`original-procedural-${spec.key}`,paintVariantCanvas(index));textures.push(texture);
    const material=new StandardMaterial(`coastal-conifer-foliage-${spec.key}`,scene);material.diffuseColor=Color3.White();material.emissiveColor=new Color3(.018,.032,.021);material.specularColor=Color3.Black();material.backFaceCulling=false;material.diffuseTexture=texture;material.useAlphaFromDiffuseTexture=true;material.transparencyMode=Material.MATERIAL_ALPHATEST;material.alphaCutOff=.38;materials.push(material);
-   const mesh=MeshBuilder.CreatePlane(`forest-foliage-${spec.key}`,{width:spec.width,height:CARD_HEIGHT},scene);mesh.material=material;mesh.parent=parent;mesh.isPickable=false;foliage.push(mesh);
+   const mesh=MeshBuilder.CreatePlane(`forest-foliage-${spec.key}`,{width:spec.cardWidthM,height:CARD_HEIGHT},scene);mesh.material=material;mesh.parent=parent;mesh.isPickable=false;foliage.push(mesh);
   }
   trunk=MeshBuilder.CreateCylinder('forest-trunks',{height:20,diameterTop:.18,diameterBottom:.64,tessellation:7},scene);trunk.material=barkMaterial;trunk.parent=parent;trunk.isPickable=false;
-  return {barkMaterial,materials,textures,foliage,trunk,meshes:[...foliage,trunk],cardsPerTree:3,variantCount:VARIANTS.length};
+  return {barkMaterial,materials,textures,foliage,trunk,meshes:[...foliage,trunk],cardsPerTree:3,variantCount:FOLIAGE_SPECIES.length};
  }catch(error){
   trunk?.dispose();for(const mesh of foliage)mesh.dispose();for(const material of materials)material.dispose();for(const texture of textures)texture.dispose();throw error;
  }
 }
 
 export function coastalFoliageAtlasPreview():HTMLCanvasElement{
- const canvas=document.createElement('canvas');canvas.width=960;canvas.height=350;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is required for procedural coastal foliage.');
+ const canvas=document.createElement('canvas');canvas.width=28+FOLIAGE_SPECIES.length*320;canvas.height=350;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is required for procedural coastal foliage.');
  ctx.fillStyle='#87a8b8';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#5d743f';ctx.fillRect(0,304,canvas.width,46);
- VARIANTS.forEach((spec,index)=>{
-  const x=28+index*320,painted=paintCoastalVariant(spec);ctx.drawImage(painted,x,16,288,288);ctx.fillStyle='rgba(20,32,29,.82)';ctx.fillRect(x,310,288,28);ctx.fillStyle='#eef5ed';ctx.font='13px sans-serif';ctx.fillText(spec.label,x+9,328);
+ FOLIAGE_SPECIES.forEach((spec,index)=>{
+  const x=28+index*320,painted=paintVariantCanvas(index);ctx.drawImage(painted,x,16,288,288);ctx.fillStyle='rgba(20,32,29,.82)';ctx.fillRect(x,310,288,28);ctx.fillStyle='#eef5ed';ctx.font='13px sans-serif';ctx.fillText(spec.label,x+9,328);
  });
  return canvas;
 }

@@ -1,6 +1,7 @@
 import type { Settings } from '../app/settings';
 import { SpatialAudioMixer } from './spatial-mixer';
 import type { SpatialAudioScene } from './spatial';
+import { impactSound, type ImpactSide } from './impact';
 export interface AudioFrame { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;tunnel:boolean;timeS?:number }
 type Bus='engine'|'vehicles'|'environment'|'siren'|'music'|'ui';
 type Voice={source:OscillatorNode|AudioBufferSourceNode;gain:GainNode;filter?:BiquadFilterNode};
@@ -35,7 +36,7 @@ export class GameAudio {
       this.noiseBuffer=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const data=this.noiseBuffer.getChannelData(0);let seed=7021;
       for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}
       this.osc('engine','sawtooth',90,'engine');this.osc('harmonic','triangle',180,'engine');this.osc('electric','sine',600,'engine');this.osc('turbo','sine',1600,'engine');
-      this.noise('wind','lowpass',500,'environment');this.noise('road','bandpass',260,'environment');this.noise('tyres','bandpass',1800,'engine');this.noise('rain','lowpass',2500,'environment');this.noise('boost','highpass',2800,'engine');this.noise('shift','bandpass',180,'engine');
+      this.noise('wind','lowpass',500,'environment');this.noise('road','bandpass',260,'environment');this.noise('tyres','bandpass',1800,'engine');this.noise('rain','lowpass',2500,'environment');this.noise('boost','highpass',2800,'engine');this.noise('shift','bandpass',180,'engine');this.noise('impact','lowpass',900,'vehicles');
       this.osc('bass','triangle',55,'music');this.osc('pad','sine',220,'music');this.osc('arp','sine',440,'music');this.osc('ui','sine',550,'ui');
       this.spatial=new SpatialAudioMixer(c,this.buses.vehicles!,this.buses.siren!,this.noiseBuffer);
       this.applyVolumes();
@@ -84,6 +85,15 @@ export class GameAudio {
     if(!this.context||!this.running||this.context.state!=='running')return;
     const time=this.context.currentTime,voice=this.voices.ui!;this.frequency('ui',kind==='confirm'?650:kind==='service'?480:240,.005);
     voice.gain.gain.cancelScheduledValues(time);voice.gain.gain.setValueAtTime(0,time);voice.gain.gain.linearRampToValueAtTime(this.settings.reducedAudio?.025:.06,time+.006);voice.gain.gain.linearRampToValueAtTime(0,time+.075);
+  }
+  /** One-shot collision burst from the physics contact's velocity change (G32.06). */
+  playImpact(deltaVMps:number,side:ImpactSide,cockpit:boolean):boolean{
+    if(!this.context||!this.running||this.context.state!=='running')return false;
+    const sound=impactSound(deltaVMps,side,{cockpit,reducedAudio:this.settings.reducedAudio});if(!sound)return false;
+    const time=this.context.currentTime,voice=this.voices.impact!,parameter=voice.gain.gain;
+    voice.filter!.frequency.cancelScheduledValues(time);voice.filter!.frequency.setValueAtTime(sound.lowpassHz,time);voice.filter!.frequency.linearRampToValueAtTime(Math.max(120,sound.lowpassHz*.35),time+sound.decayS);
+    parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);parameter.linearRampToValueAtTime(sound.gain,time+sound.attackS);parameter.linearRampToValueAtTime(0,time+sound.attackS+sound.decayS);
+    return true;
   }
   async pause():Promise<void>{
     this.generation++;this.wantRunning=false;this.running=false;this.previousGear=null;

@@ -143,6 +143,7 @@ describe('G03/G06/G12/G16/G22/G24 Hope development finish', () => {
       expect(state.finishTimeS).toBe(mode === 'campaign' ? lineTime : null);
       expect(state.finishRank).toBe(mode === 'campaign' ? 1 : null);
       expect(finish.result(state)).toContain('Hope');
+      if (mode === 'campaign') for (const field of ['Place 1/16', 'Top speed', 'Energy used', 'Damage', 'Retries']) expect(finish.result(state, vehicle)).toContain(field);
       const saved = await encodeSave({schemaVersion: 1, releaseId: 'development-v0.1', datasetId: route.id, routeHash: metadata.hash,
         campaign: state, vehicle, globalPosition: route.frame.toGlobal(vehicle.position), settingsRef: 'settings:v1'});
       const restored = await decodeSave<VehicleState>(saved, {datasetId: route.id, routeHash: metadata.hash});

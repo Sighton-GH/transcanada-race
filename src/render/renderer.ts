@@ -24,7 +24,7 @@ import {createRoadVehicleVisual} from './road-vehicles';
 import {HelicopterVisual} from './helicopter';
 import type {CarVisual} from './car';
 import {buildWorld} from './world';
-import type {SurfaceMesh,WorldVisual} from './world';
+import type {StreamedSurfaceKind,SurfaceMesh,WorldVisual} from './world';
 import {profileFor,AdaptiveQuality} from './quality';
 import {solarDirection} from './solar';
 import {WeatherVisual} from './weather';
@@ -92,7 +92,7 @@ export class GameRenderer {
   return new GameRenderer(engine,api,reason,canvas,route,terrain,settings,def,onLost,surfaceMode);
  }
  useStreamedSurfaces(){this.world.useStreamedSurfaces();}
- installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[],anchor?:Parameters<WorldVisual['installStreamedSurface']>[4]):()=>void{
+ installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Parameters<WorldVisual['installStreamedSurface']>[4]):()=>void{
   const previousLength=this.world.roadMeshes.length,dispose=this.world.installStreamedSurface(id,kind,surface,uvs,anchor);
   if(kind!=='road')return dispose;
   const installed=this.world.roadMeshes.slice(previousLength);

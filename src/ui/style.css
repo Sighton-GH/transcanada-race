@@ -98,3 +98,17 @@
   .hope-drive .systems { position: absolute; right: 0; bottom: 198px; gap: 6px }
   .hope-drive .story { left: 35px; bottom: 234px; transform: none; width: min(32vw,395px); gap: 12px }
 }
+
+/* Driving key hints and nitro state (round 4 controls). */
+.drive-keys{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);display:flex;gap:16px;margin:0;white-space:nowrap;font-size:.47rem;letter-spacing:.04em;color:#b9cdca;pointer-events:none}
+.drive-keys kbd{font-size:.44rem;padding:1px 4px;margin-right:3px;background:#0b202b8c}
+.nitro-gauge.nitro-active span#nitro-label,.nitro-gauge.nitro-active b{color:var(--accent)}
+.nitro-gauge.nitro-active i{box-shadow:0 0 8px var(--accent)}
+.nitro-gauge.nitro-cooldown #nitro-fill{opacity:.45}
+.nitro-gauge.nitro-low #nitro-label{color:#ed8d60}
+.nitro-gauge.nitro-grip #nitro-label,.nitro-gauge.nitro-grip b{color:var(--accent);opacity:.75}
+.nitro-gauge.nitro-hot #nitro-label{color:#ed8d60}
+.nitro-gauge.nitro-blocked #nitro-label{color:#f1d38a}
+.hud.boosting .speed{color:var(--accent);transition:color .15s}
+@media (max-height: 650px){.drive-keys{display:none}}
+@media (max-width: 1100px){.drive-keys{gap:10px}}

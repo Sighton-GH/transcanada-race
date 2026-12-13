@@ -5,15 +5,18 @@
  *   node scripts/corridor-sections.mjs build [tools/corridor/hope-highway-1.json]
  *   node scripts/corridor-sections.mjs check [tools/corridor/hope-highway-1.json]
  *   node scripts/corridor-sections.mjs from-overpass --overpass ways.json [--spec tools/corridor/hope-highway-1.json]
+ *   node scripts/corridor-sections.mjs water-levels [--spec ...] [--tiles assets/geodata/hope-drive/world/stream-pilot]
  *
  * `build` validates a corridor JSON file against its packaged route and writes
  * src/world/generated/<name>.ts. `check` fails when the JSON is invalid or the generated
  * module is out of date (the test suite runs it). `from-overpass` reads an Overpass API
  * result saved with `out geom;` and suggests lane sections along the route; it never
- * edits the JSON, so a person reviews each suggestion before copying it in.
+ * edits the JSON, so a person reviews each suggestion before copying it in. `water-levels` reads the terrain model under each bridge from the
+ * route tiles and suggests water levels and geoid heights for the water crossings.
  * See docs/CORRIDOR-TOOLS.md.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +25,7 @@ export const DEFAULT_SPEC = 'tools/corridor/hope-highway-1.json';
 export const SCHEMA = 'tcr-corridor/1';
 export const MAX_LANES = 5;
 export const MEDIAN_KINDS = ['concrete-barrier'];
+export const WATER_TONES = ['silty', 'clear', 'sea'];
 const EARTH_RADIUS_M = 6371008.8;
 
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -68,6 +72,28 @@ export function validateCorridor(spec, route) {
     else if (typeof spec[part].note !== 'string' || !spec[part].note.trim()) fail(`${part}.note is required`);
   }
   previous = -Infinity;
+  for (const [i, water] of (Array.isArray(spec.waterCrossings) ? spec.waterCrossings : (fail('waterCrossings must be a list'), [])).entries()) {
+    const label = `waterCrossings[${i}]`;
+    if (!isObject(water)) { fail(`${label} is not an object`); continue; }
+    span(water, label);
+    if (water.fromM < previous) fail(`${label} overlaps or is out of order`);
+    previous = water.toM;
+    if (!(water.waterFromM >= water.fromM && water.waterToM <= water.toM && water.waterToM > water.waterFromM)) fail(`${label}: waterFromM/waterToM must lie inside the bridge span`);
+    if (route && length) {
+      const structureAt = chainage => { const p = route.points.find(q => q.chainage >= chainage); return p?.structure; };
+      if (structureAt((water.waterFromM + water.waterToM) / 2) !== 'bridge') fail(`${label} does not lie on a bridge of the route`);
+    }
+    if (typeof water.name !== 'string' || !water.name.trim()) fail(`${label}.name is required`);
+    if (!Number.isFinite(water.levelCGVD2013M) || water.levelCGVD2013M < -5 || water.levelCGVD2013M > 1500) fail(`${label}.levelCGVD2013M must be a height in metres`);
+    if (!Number.isFinite(water.geoidM) || water.geoidM < -40 || water.geoidM > 0) fail(`${label}.geoidM must be the geoid height at the crossing (about -17 to -20 m in the Lower Mainland)`);
+    if (!(water.halfWidthM >= 20 && water.halfWidthM <= 3000)) fail(`${label}.halfWidthM must be 20 to 3000 m`);
+    if (!(water.carveM >= 0 && water.carveM <= 10)) fail(`${label}.carveM must be 0 to 10 m`);
+    if (!WATER_TONES.includes(water.tone)) fail(`${label}.tone must be one of ${WATER_TONES.join(', ')}`);
+    if (typeof water.evidence !== 'string' || !water.evidence.trim()) fail(`${label}.evidence is required`);
+    if (!['modelled', 'checked'].includes(water.status)) fail(`${label}.status must be modelled or checked`);
+    if (water.clearSpanM !== undefined && !(water.clearSpanM > 0 && water.clearSpanM <= water.toM - water.fromM)) fail(`${label}.clearSpanM must be a length on the bridge`);
+  }
+  previous = -Infinity;
   for (const [i, exclusion] of (Array.isArray(spec.opposite?.exclusions) ? spec.opposite.exclusions : (fail('opposite.exclusions must be a list'), [])).entries()) {
     const label = `opposite.exclusions[${i}]`;
     span(exclusion, label);
@@ -88,6 +114,11 @@ export function renderModule(spec, specPath) {
     laneTaperM: spec.laneTaperM,
     laneSections: spec.laneSections.map(section),
     median: { kind: spec.median.kind, status: spec.median.status, note: spec.median.note },
+    waterCrossings: spec.waterCrossings.map(w => ({
+      name: w.name, fromM: w.fromM, toM: w.toM, waterFromM: w.waterFromM, waterToM: w.waterToM, levelCGVD2013M: w.levelCGVD2013M, geoidM: w.geoidM,
+      halfWidthM: w.halfWidthM, carveM: w.carveM, tone: w.tone, evidence: w.evidence, status: w.status,
+      ...(w.clearSpanM ? { clearSpanM: w.clearSpanM } : {}),
+    })),
     opposite: { status: spec.opposite.status, note: spec.opposite.note, exclusions: spec.opposite.exclusions.map(e => ({ fromM: e.fromM, toM: e.toM, reason: e.reason })) },
     checked: spec.checked,
     licences: spec.licences,
@@ -219,6 +250,31 @@ export function lanesFromOverpass(route, overpass, options = {}) {
   return { routeId: route.id, matchedWays: matched, laneSections: suggest('with'), against: suggest('against'), unmapped: { with: unmapped('with'), against: unmapped('against') } };
 }
 
+/**
+ * Terrain heights under each water crossing, read from the route tiles. The 30 m terrain
+ * model flattens large rivers and the sea to their surface, so a low, flat 5th percentile
+ * under the bridge is the water level. Returns suggestions; a person checks them.
+ */
+export function waterLevelsFromTiles(spec, tilesDir) {
+  const manifest = JSON.parse(readFileSync(resolve(ROOT, tilesDir, 'manifest.json'), 'utf8'));
+  const cache = new Map();
+  const tile = chainage => {
+    const d = manifest.tiles.find(t => chainage >= t.startChainage && chainage < t.endChainage) ?? manifest.tiles.at(-1);
+    if (!cache.has(d.id)) cache.set(d.id, JSON.parse(gunzipSync(readFileSync(resolve(ROOT, tilesDir, basename(d.path)))).toString('utf8')));
+    return cache.get(d.id);
+  };
+  return spec.waterCrossings.map(w => {
+    const ground = [], geoid = [];
+    for (let chainage = w.waterFromM; chainage <= w.waterToM; chainage += 10) {
+      for (const sample of tile(chainage).samples) if (Math.abs(sample[2] - chainage) <= 6) { ground.push(sample[3]); geoid.push(sample[4] - sample[3]); }
+    }
+    ground.sort((a, b) => a - b);
+    const q = f => ground.length ? +ground[Math.floor(f * (ground.length - 1))].toFixed(2) : null;
+    const geoidM = geoid.length ? +(geoid.reduce((a, b) => a + b, 0) / geoid.length).toFixed(2) : null;
+    return { name: w.name, fromM: w.fromM, toM: w.toM, groundUnderRoadCGVD2013M: { min: q(0), p05: q(.05), median: q(.5) }, suggestedLevelCGVD2013M: q(.05) === null ? null : +(q(.05) + .3).toFixed(1), geoidM, current: { levelCGVD2013M: w.levelCGVD2013M, geoidM: w.geoidM } };
+  });
+}
+
 /** Differences between a corridor file's sections and suggested ones, in words. */
 export function compareSections(current, suggested) {
   const notes = [];
@@ -274,8 +330,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         minRunM: Number(argument(args, '--min-run', 400)), maxOffsetM: Number(argument(args, '--max-offset', 40)), minLanes: spec.minLanesEachWay,
       });
       console.log(JSON.stringify({ ...result, differences: compareSections(spec.laneSections, result.laneSections) }, null, 2));
+    } else if (command === 'water-levels') {
+      const spec = loadJson(argument(args, '--spec', DEFAULT_SPEC));
+      console.log(JSON.stringify(waterLevelsFromTiles(spec, argument(args, '--tiles', join(dirname(spec.routeFile), 'stream-pilot'))), null, 2));
     } else {
-      console.error('usage: corridor-sections.mjs build|check [corridor.json] | from-overpass --overpass file.json [--spec corridor.json]');
+      console.error('usage: corridor-sections.mjs build|check [corridor.json] | from-overpass --overpass file.json [--spec corridor.json] | water-levels');
       process.exitCode = 2;
     }
   } catch (error) {

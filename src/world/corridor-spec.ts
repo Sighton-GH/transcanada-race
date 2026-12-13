@@ -24,6 +24,38 @@ export interface OppositeExclusion { fromM: number; toM: number; reason: string 
 /** Median kinds the renderer can build. */
 export type MedianKind = 'concrete-barrier';
 
+/** Water surface tone: silty river, clearer stream or sea water. */
+export type WaterTone = 'silty' | 'clear' | 'sea';
+
+/**
+ * A bridge over water. The water surface is drawn as a level plane under the bridge; the
+ * terrain model (MRDEM) already holds the flattened water surface of large rivers and the
+ * plane shows where the ground is lower. Small creeks in ravines the 30 m terrain cannot
+ * resolve get a channel carved below the water level (`carveM`).
+ */
+export interface WaterCrossing {
+  name: string;
+  /** The bridge (structure) span on the route. */
+  fromM: number;
+  toM: number;
+  /** Where the water itself lies under the bridge. */
+  waterFromM: number;
+  waterToM: number;
+  /** Water surface height, CGVD2013 metres. */
+  levelCGVD2013M: number;
+  /** Geoid height (WGS84 ellipsoidal minus CGVD2013) at the crossing, from the route tiles. */
+  geoidM: number;
+  /** How far the water plane reaches either side of the road. */
+  halfWidthM: number;
+  /** Terrain lower than level + carveM inside the water span is cut below the water (0: none). */
+  carveM: number;
+  tone: WaterTone;
+  evidence: string;
+  status: 'modelled' | 'checked';
+  /** Length of the navigation span, centred on the water, that has no piers (modelled). */
+  clearSpanM?: number;
+}
+
 export interface CorridorSpec {
   routeId: string;
   /** Lane count used where no section applies and the packaged width is narrower. */
@@ -32,6 +64,8 @@ export interface CorridorSpec {
   laneTaperM: number;
   laneSections: readonly LaneSection[];
   median: { kind: MedianKind; status: 'modelled' | 'checked'; note: string };
+  /** Bridges over rivers and the sea. */
+  waterCrossings: readonly WaterCrossing[];
   opposite: { status: 'modelled' | 'checked'; note: string; exclusions: readonly OppositeExclusion[] };
   /** When the evidence was last reviewed, YYYY-MM. */
   checked: string;

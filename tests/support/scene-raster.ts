@@ -4,15 +4,18 @@
  * It draws the geometry the game actually adds to the scene (streamed road,
  * shoulders, terrain, markings, signs, trees and car rigs) with flat Lambert
  * shading and distance fog, so corridor changes can be inspected as pictures on
- * machines without WebGL. It does not reproduce the game's shaders, textures,
+ * machines without WebGL. It does not reproduce the game's shaders, most textures,
  * shadows or post-processing: treat its output as a geometry check, never as
- * visual-quality or GPU evidence.
+ * visual-quality or GPU evidence. Foliage cards are the exception once
+ * prepareCardTextures() has run: they are drawn with the painted card texture and the
+ * material's alpha cut-off (flat Lambert light per card, no mipmaps).
  */
 import { deflateSync } from 'node:zlib';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { canvasRecording } from './null-scene';
 
 export interface RasterCamera { eye: { x: number; y: number; z: number }; heading: number; pitch: number; fovDeg: number }
 export interface RasterImage { width: number; height: number; rgb: Uint8Array; tags: Uint16Array; tagNames: string[] }
@@ -34,6 +37,33 @@ function materialColour(mesh: AbstractMesh): RGB {
   return base ? [Math.round(255 * base.r), Math.round(255 * base.g), Math.round(255 * base.b)] : [160, 160, 160];
 }
 
+/** RGBA pixels of a foliage card texture, row 0 at the top of the card. */
+interface CardTexture { width: number; height: number; rgba: Uint8Array; cutoff: number }
+const preparedCards = new WeakMap<object, CardTexture>();
+
+/**
+ * Renders the foliage card textures the game painted (recorded by null-scene.ts's canvas
+ * stand-in) to pixels, so rasterScene draws each card as the alpha-tested picture the GPU
+ * would show instead of a flat triangle. Call once after the world is built; meshes whose
+ * texture was not recorded keep the triangle fallback.
+ */
+export async function prepareCardTextures(scene: Scene): Promise<number> {
+  const { default: sharp } = await import('sharp');
+  let prepared = 0;
+  for (const mesh of scene.meshes) {
+    const material = mesh.material as unknown as { diffuseTexture?: { getContext?: () => unknown }; alphaCutOff?: number } | null;
+    if (!/foliage/.test(mesh.name) || !material?.diffuseTexture?.getContext || preparedCards.has(material)) continue;
+    const record = canvasRecording(material.diffuseTexture.getContext());
+    if (!record || !record.width || !record.height) continue;
+    const defs: string[] = [], body = record.svg(defs, { n: 0 });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${record.width}" height="${record.height}" viewBox="0 0 ${record.width} ${record.height}"><defs>${defs.join('')}</defs>${body}</svg>`;
+    const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    preparedCards.set(material, { width: info.width, height: info.height, rgba: new Uint8Array(data), cutoff: Math.round(255 * (material.alphaCutOff ?? .4)) });
+    prepared++;
+  }
+  return prepared;
+}
+
 export interface RasterOptions {
   width?: number; height?: number; maxDistanceM?: number;
   /** Meshes whose names match are skipped (sky domes, debug helpers). */
@@ -42,6 +72,8 @@ export interface RasterOptions {
   undersideCheck?: RegExp;
   /** Extra tag groups by mesh-name pattern, counted in the output. */
   tags?: Array<[string, RegExp]>;
+  /** Instances of meshes matching `pattern` whose origin is within `radiusM` (horizontally) of the eye are not drawn, so a camera set down inside a tree still sees the scene. */
+  clearAroundEye?: { radiusM: number; pattern: RegExp };
 }
 
 /** Draw every enabled, visible mesh in the scene from the camera. */
@@ -62,7 +94,9 @@ export function rasterScene(scene: Scene, camera: RasterCamera, options: RasterO
     if (!mesh.isEnabled() || !mesh.isVisible || mesh.visibility <= 0 || options.skip?.test(mesh.name)) continue;
     let positions = mesh.getVerticesData(VertexBuffer.PositionKind), indices = mesh.getIndices();
     if (!positions || !indices || indices.length < 3) continue;
-    if (/foliage/.test(mesh.name) && positions.length === 12) {
+    const card = /foliage/.test(mesh.name) && positions.length === 12 ? preparedCards.get(mesh.material as object) : undefined;
+    const uvs = card ? mesh.getVerticesData(VertexBuffer.UVKind) : null;
+    if (/foliage/.test(mesh.name) && positions.length === 12 && !(card && uvs)) {
       // Foliage is an alpha-cut card; with no textures here, draw the conifer outline
       // (a triangle from the card's foot to its tip) instead of a solid rectangle.
       const order = [0, 1, 2, 3].sort((i, j) => positions![i * 3 + 1]! - positions![j * 3 + 1]!);
@@ -77,7 +111,9 @@ export function rasterScene(scene: Scene, camera: RasterCamera, options: RasterO
     const colour = materialColour(mesh);
     const underside = options.undersideCheck?.test(mesh.name) ?? false;
     const tagIndex = (options.tags ?? []).findIndex(([, pattern]) => pattern.test(mesh.name));
+    const clear = options.clearAroundEye && options.clearAroundEye.pattern.test(mesh.name) ? options.clearAroundEye.radiusM : 0;
     for (const transform of transforms) {
+      if (clear > 0 && Math.hypot(transform.m[12]! - camera.eye.x, transform.m[14]! - camera.eye.z) < clear) continue;
       const count = positions.length / 3, vx = new Float32Array(count * 3);
       for (let i = 0; i < count; i++) {
         local.set(positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!);
@@ -112,7 +148,8 @@ export function rasterScene(scene: Scene, camera: RasterCamera, options: RasterO
           if (p[2] >= near) poly.push(p);
           if ((p[2] >= near) !== (q[2] >= near)) { const s = (near - p[2]) / (q[2] - p[2]); poly.push([p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, near]); }
         }
-        if (poly.length < 3) continue;
+        if (poly.length < 3 || (card && poly.length !== 3) || (card && cam.some(p => p[2] < near))) continue;
+        const tuv = card && uvs ? [a, b, c].map(o => [uvs[(o / 3) * 2]!, uvs[(o / 3) * 2 + 1]!] as const) : null;
         const scr = poly.map(p => [W / 2 + focal * p[0] / p[2], H / 2 - focal * p[1] / p[2], 1 / p[2]] as const);
         for (let k = 1; k + 1 < scr.length; k++) {
           const A = scr[0]!, B = scr[k]!, C = scr[k + 1]!;
@@ -129,6 +166,18 @@ export function rasterScene(scene: Scene, camera: RasterCamera, options: RasterO
             const iz = w0 * A[2] + w1 * B[2] + w2 * C[2];
             const pixel = y * W + x;
             if (iz <= depth[pixel]! * 1.00002) continue;
+            if (card && tuv) {
+              // Perspective-correct texture lookup with the game's alpha test.
+              const u = (w0 * A[2] * tuv[0]![0] + w1 * B[2] * tuv[1]![0] + w2 * C[2] * tuv[2]![0]) / iz;
+              const v = (w0 * A[2] * tuv[0]![1] + w1 * B[2] * tuv[1]![1] + w2 * C[2] * tuv[2]![1]) / iz;
+              const tx = Math.min(card.width - 1, Math.max(0, Math.floor(u * card.width))), ty = Math.min(card.height - 1, Math.max(0, Math.floor((1 - v) * card.height)));
+              const ti = (ty * card.width + tx) * 4;
+              if (card.rgba[ti + 3]! < card.cutoff) continue;
+              const light = .42 + .58 * lambert;
+              depth[pixel] = iz; tags[pixel] = tag;
+              for (let ch = 0; ch < 3; ch++) rgb[pixel * 3 + ch] = Math.round(card.rgba[ti + ch]! * light * (1 - fog) + [170, 200, 230][ch]! * fog);
+              continue;
+            }
             depth[pixel] = iz; tags[pixel] = tag;
             rgb[pixel * 3] = shade[0]!; rgb[pixel * 3 + 1] = shade[1]!; rgb[pixel * 3 + 2] = shade[2]!;
           }
