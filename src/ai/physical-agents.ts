@@ -5,10 +5,24 @@ import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VE
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
-import { carriagewayLayout } from '../world/carriageway';
+import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
+import { stationSection, stationStopOffsetM } from '../world/fuel-stations';
+import { isDividedLaneGraph } from './traffic';
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 const angle = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
+
+/**
+ * Largest change of a body's route progress accepted in one step. Off the centreline, the
+ * projection jumps where the polyline turns at a vertex (by about twice the lateral offset times
+ * the tangent of half the turn). Without that allowance a body in an outer lane keeps a stale
+ * progress at the first sharp vertex and steers off the road; on a straight road nothing changes.
+ */
+export function plausibleProgressStep(route: WorldRoute, previousM: number, lateralM: number, speedMps: number, dt = VEHICLE_FIXED_DT): number {
+  const reach = Math.abs(lateralM) + 3, end = route.length;
+  const turn = Math.min(1.4, Math.abs(angle(route.sample(clamp(previousM + reach, 0, end)).heading - route.sample(clamp(previousM - reach, 0, end)).heading)));
+  return Math.max(.5, Math.abs(speedMps) * dt * 1.75 + .25) + (Math.abs(lateralM) + .5) * 2 * Math.tan(turn / 2);
+}
 const horizontalDistance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 type Rotation = NonNullable<VehicleState['rotation']>;
 function yawRotation(q: Rotation, turn: number): Rotation {
@@ -28,6 +42,8 @@ export interface RouteFollowerPlan {
   progressM: number; laneOffsetM: number; direction?: 1 | -1; targetSpeedMps: number;
   endM: number; headwayS?: number; maxThrottle?: number; grip?: number;
   stopM?: number; maxAccelerationMps2?: number; obstacles?: readonly RouteFollowerObstacle[];
+  /** Lateral range (positive right) the lane target may use; defaults to this carriageway's width. */
+  laneLimitsM?: readonly [number, number];
 }
 export interface RouteFollowerControl {
   input: VehicleInput; targetSpeedMps: number; curvaturePerM: number; laneErrorM: number; nearestGapM: number;
@@ -38,7 +54,8 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   const grip = clamp(plan.grip ?? 1, .15, 1.2), speed = Math.max(0, state.speedMps);
   const here = route.sample(plan.progressM), lookahead = clamp(9 + speed * .55, 9, 42);
   const next = route.sample(clamp(plan.progressM + direction * lookahead, 0, plan.endM));
-  const lane = clamp(plan.laneOffsetM, -next.width / 2 + def.widthM / 2 + .25, next.width / 2 - def.widthM / 2 - .25);
+  const lane = plan.laneLimitsM ? clamp(plan.laneOffsetM, Math.min(...plan.laneLimitsM), Math.max(...plan.laneLimitsM))
+    : clamp(plan.laneOffsetM, -next.width / 2 + def.widthM / 2 + .25, next.width / 2 - def.widthM / 2 - .25);
   const dx = next.x + Math.cos(next.heading) * lane - state.position.x;
   const dz = next.z - Math.sin(next.heading) * lane - state.position.z;
   const right = dx * Math.cos(state.heading) - dz * Math.sin(state.heading);
@@ -116,6 +133,10 @@ export interface PhysicalRouteActor {
   id: string; kind: 'civilian' | 'police'; vehicle: VehicleState; progressM: number;
   laneOffsetM: number; direction: 1 | -1; targetSpeedMps: number;
   active: boolean; headwayS?: number; stopM?: number; maxAccelerationMps2?: number;
+  /** Throttle ceiling for this driver (default .75); a responding pursuit unit uses its full power. */
+  maxThrottle?: number;
+  /** Lateral range of the lane target, e.g. the other carriageway or a paved shoulder; refreshed by the owner. */
+  laneLimitsM?: [number, number];
   /** false when an external manager already integrates the far world pose. */
   transportFarPose?: boolean;
 }
@@ -198,8 +219,8 @@ export class PhysicalAgentCoordinator {
       if (ids.has(rival.id) || this.generic.has(rival.id)) throw new Error('Duplicate persistent actor ID');
       ids.add(rival.id); this.knownRivals.set(rival.id, rival);
       const sample = this.route.sample(rival.progressM), def = getVehicleDefinition(rival.carId);
-      const layout = this.divided ? carriagewayLayout(sample.width) : null;
-      const offset = layout ? layout.laneCentresM[rival.lane % layout.lanes]!
+      const lanes = this.travelLanes(sample.width);
+      const offset = lanes ? lanes[rival.lane % lanes.length]!
         : Math.max(0, Math.min(1.8, sample.width / 2 - def.widthM / 2 - .3)) * (rival.lane % 2 === 0 ? 1 : -1);
       if (!this.baselines.has(rival.id)) {
         // Initial spawn placement only. A saved/migrated physical pose is never reset to the route centerline.
@@ -231,9 +252,18 @@ export class PhysicalAgentCoordinator {
     return this.route.project(state.position.x, state.position.z, previousM, Math.max(60, Math.abs(state.speedMps) * .5));
   }
 
+  /**
+   * Lane centres a rival may use, slow lane first: every lane of a divided carriageway, or this
+   * direction's lanes right of the centre line on a two-way undivided road (a rival never uses the
+   * opposing lane). Null on a generic two-way lane graph without an undivided route package.
+   */
+  private travelLanes(widthM: number): number[] | null {
+    if (this.route.undivided) return twoWayLaneCentres(widthM).ours;
+    return this.divided ? carriagewayLayout(widthM).laneCentresM : null;
+  }
   /** Keep right; move left to pass a slower car when the passing lane is clear, and back once past. */
   private chooseRivalLane(binding: ActorBinding, state: VehicleState, targetSpeedMps: number, obstacles: readonly RouteFollowerObstacle[], elapsedS: number): number {
-    const layout = carriagewayLayout(this.route.sample(binding.progressM).width), def = getVehicleDefinition(state.definitionId);
+    const centres = this.travelLanes(this.route.sample(binding.progressM).width)!, layout = { lanes: centres.length, laneCentresM: centres }, def = getVehicleDefinition(state.definitionId);
     const speed = Math.max(0, state.speedMps);
     let lane = this.rivalLanes.get(binding.id);
     if (!lane) { lane = { index: binding.rival!.lane % layout.lanes, offsetM: binding.laneOffsetM, heldUntilS: 0 }; this.rivalLanes.set(binding.id, lane); }
@@ -263,7 +293,7 @@ export class PhysicalAgentCoordinator {
   prepare(rivals: readonly RivalState[], context: PhysicalAgentContext): void {
     if (this.pendingStepAt !== null) throw new Error('Physical actors already prepared; finish the fixed tick first');
     if (![context.elapsedS, context.playerProgressM, context.routeMetadata.availableLengthM].every(Number.isFinite)) throw new Error('Invalid physical agent context');
-    this.divided = !!context.routeMetadata.trafficLanes?.length && context.routeMetadata.trafficLanes.every(lane => lane.direction === 1);
+    this.divided = isDividedLaneGraph(context.routeMetadata.trafficLanes);
     const bindings = this.bindings(rivals), current = new Map(bindings.map(b => [b.id, b]));
     for (const [id] of this.physical) {
       const binding = current.get(id);
@@ -271,7 +301,11 @@ export class PhysicalAgentCoordinator {
       const handle = this.physics.getAgent(id); if (!handle) throw new Error('Physical actor removed outside the coordinator');
       this.assign(binding, handle.state);
       const settled = Math.abs(handle.state.verticalSpeedMps ?? 0) < .5 && Object.values(handle.state.wheels).every(w => w.grounded);
-      if (horizontalDistance(handle.state.position, this.physics.state.position) > this.options.demotionRadiusM && settled) {
+      // Also hand an actor back to the far integrator before it drives off the installed road collision
+      // (the streamed window holds only a few tiles), rather than letting it fall through or holding the player up.
+      const separation = horizontalDistance(handle.state.position, this.physics.state.position);
+      const uncovered = separation > 250 && !!context.hasPromotionCoverage && !context.hasPromotionCoverage(handle.state, binding.progressM);
+      if ((separation > this.options.demotionRadiusM || uncovered) && settled) {
         const preserved = this.physics.removeAgent(id)!;
         this.assign(binding, preserved); this.physical.delete(id); this.rivalIds.delete(id);
         this.baselines.set(id, this.pose(preserved, binding.progressM)); this.counts.demotions++;
@@ -317,10 +351,16 @@ export class PhysicalAgentCoordinator {
         rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
       }
       if (rival && (rival.status === 'servicing' || rival.status === 'finished' || rival.status === 'failed')) target = 0;
-      const laneOffsetM = rival && this.divided ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS) : binding.laneOffsetM;
+      // Pulling in for fuel: leave the lanes for the shoulder beside the pumps over the last 250 m.
+      const pullIn = rival && rival.nextServiceM !== null && rival.nextServiceM - binding.progressM < 250 && rival.nextServiceM - binding.progressM > -30;
+      const stopSample = pullIn ? this.route.sample(rival.nextServiceM!) : null;
+      const section = stationSection(this.route.undivided);
+      const laneOffsetM = stopSample ? stationStopOffsetM(stopSample, def.widthM, section)
+        : rival && (this.divided || this.route.undivided) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS) : binding.laneOffsetM;
+      const laneLimitsM = stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,
-        maxThrottle: rival ? .65 + rival.traits.pace * .35 : .75, headwayS: binding.other?.headwayS ?? (rival ? .9 + rival.traits.caution * .7 : 1.6),
+        maxThrottle: rival ? .65 + rival.traits.pace * .35 : binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: binding.other?.headwayS ?? (rival ? .9 + rival.traits.caution * .7 : 1.6),
         stopM: rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2, obstacles: obstacles.filter(other => other.id !== binding.id) });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       this.physics.setAgentInput(binding.id, control.input, { ...context.environment, service });
@@ -339,7 +379,7 @@ export class PhysicalAgentCoordinator {
         const rival = binding.rival, def = getVehicleDefinition(handle.state.definitionId);
         const station = context.roadChainageAt?.(handle.state.position, projection) ?? projection.chainage;
         const candidate = clamp(station, 0, Math.min(context.routeMetadata.availableLengthM, this.route.length));
-        const plausibleAdvance = Math.max(.5, Math.abs(handle.state.speedMps) * VEHICLE_FIXED_DT * 1.75 + .25);
+        const plausibleAdvance = plausibleProgressStep(this.route, rival.progressM, projection.lateral, handle.state.speedMps);
         if (Math.abs(candidate - rival.progressM) <= plausibleAdvance) rival.progressM = candidate;
         else { this.counts.rejectedProjections++; this.event(binding, 'projection-rejected', context.elapsedS); }
         rival.speedMps = handle.state.speedMps;

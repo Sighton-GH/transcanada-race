@@ -1,0 +1,217 @@
+{
+  "schema": "tcr-vegetation/1",
+  "routeId": "hwy1-cache-creek-kamloops-dev-v1",
+  "routeFile": "assets/geodata/hwy1-cache-creek-kamloops/world/route-bf8d11f3dee88f0b.json",
+  "status": "modelled",
+  "checked": "2026-12",
+  "licences": [
+    "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada"
+  ],
+  "note": "Planting is modelled from the broad zones of the Thompson valley in the corridor survey (tools/corridor/hope-calgary-highway-1.json, scenery: Ponderosa Pine and Bunchgrass, then the Kamloops grasslands): nearly treeless big sagebrush and bunchgrass benches from Cache Creek past Walhachin, a bare shore along Kamloops Lake at Savona, open ponderosa pine and Douglas-fir parkland with a little sagebrush on the uplands east of Savona and at Cherry Creek, and grass and sagebrush hills with scattered pines and planted broadleaf trees on the Kamloops freeway. Stretch ends are rounded positions, not traced from imagery. No water surfaces yet, so the lake side of the shore stretch is left without trees. The ponderosa pine and big sagebrush cards are the same as on the Hope to Cache Creek stage.",
+  "heightsM": {
+    "douglas-fir": [
+      14,
+      30
+    ],
+    "black-cottonwood": [
+      14,
+      26
+    ],
+    "lombardy-poplar": [
+      12,
+      22
+    ],
+    "ponderosa-pine": [
+      12,
+      28
+    ],
+    "big-sagebrush": [
+      3.5,
+      6
+    ]
+  },
+  "profiles": {
+    "sagebrush-benches": {
+      "label": "Big sagebrush and bunchgrass benches: a rare pine on the slopes, cottonwoods in the draws",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 130,
+          "offsetM": [
+            3,
+            90
+          ],
+          "nearBias": 1.4,
+          "species": {
+            "big-sagebrush": 100
+          }
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 5,
+          "offsetM": [
+            35,
+            140
+          ],
+          "clumpSize": [
+            1,
+            4
+          ],
+          "clumpRadiusM": 18,
+          "species": {
+            "ponderosa-pine": 65,
+            "black-cottonwood": 35
+          }
+        }
+      ]
+    },
+    "lakeshore-bare": {
+      "label": "Open shore and bunchgrass toward Kamloops Lake: a few roadside cottonwoods",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 3,
+          "offsetM": [
+            6,
+            30
+          ],
+          "nearBias": 1.3,
+          "species": {
+            "black-cottonwood": 70,
+            "ponderosa-pine": 30
+          }
+        }
+      ]
+    },
+    "ponderosa-parkland": {
+      "label": "Open ponderosa pine parkland with some Douglas-fir over bunchgrass, a little sagebrush",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 40,
+          "offsetM": [
+            3,
+            60
+          ],
+          "nearBias": 1.3,
+          "species": {
+            "big-sagebrush": 100
+          }
+        },
+        {
+          "arrangement": "scatter",
+          "perKm": 20,
+          "offsetM": [
+            12,
+            90
+          ],
+          "nearBias": 1,
+          "species": {
+            "ponderosa-pine": 85,
+            "douglas-fir": 15
+          }
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 16,
+          "offsetM": [
+            40,
+            145
+          ],
+          "clumpSize": [
+            3,
+            7
+          ],
+          "clumpRadiusM": 26,
+          "species": {
+            "ponderosa-pine": 70,
+            "douglas-fir": 30
+          }
+        }
+      ]
+    },
+    "kamloops-grass-hills": {
+      "label": "Kamloops freeway: grass and sagebrush hills with scattered pines and planted broadleaf groups",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 40,
+          "offsetM": [
+            3,
+            60
+          ],
+          "nearBias": 1.3,
+          "species": {
+            "big-sagebrush": 100
+          }
+        },
+        {
+          "arrangement": "scatter",
+          "perKm": 8,
+          "offsetM": [
+            15,
+            110
+          ],
+          "nearBias": 1,
+          "species": {
+            "ponderosa-pine": 80,
+            "douglas-fir": 20
+          }
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 6,
+          "offsetM": [
+            20,
+            90
+          ],
+          "clumpSize": [
+            3,
+            6
+          ],
+          "clumpRadiusM": 14,
+          "species": {
+            "black-cottonwood": 60,
+            "lombardy-poplar": 40
+          },
+          "heightScale": 0.85
+        }
+      ]
+    }
+  },
+  "stretches": [
+    {
+      "fromM": 0,
+      "toM": 33500,
+      "left": "sagebrush-benches",
+      "right": "sagebrush-benches",
+      "place": "Cache Creek, Walhachin and the Thompson benches to the Deadman River (Bunchgrass zone)",
+      "evidence": "Corridor survey scenery zone dry-interior (BC biogeoclimatic zones as generally mapped); modelled, not checked against imagery"
+    },
+    {
+      "fromM": 33500,
+      "toM": 43500,
+      "left": "lakeshore-bare",
+      "right": "sagebrush-benches",
+      "place": "Savona bridge and the south shore of Kamloops Lake (lake on the left)",
+      "evidence": "Corridor survey: Savona (Kamloops Lake) bridge over the Thompson River at about 35.3 km; climb east of Savona at about 43 km. Planting modelled"
+    },
+    {
+      "fromM": 43500,
+      "toM": 69000,
+      "left": "ponderosa-parkland",
+      "right": "ponderosa-parkland",
+      "place": "Uplands east of Savona and Cherry Creek (Ponderosa Pine zone)",
+      "evidence": "Corridor survey scenery zone dry-interior (open ponderosa pine); modelled, not checked against imagery"
+    },
+    {
+      "fromM": 69000,
+      "toM": 85000,
+      "left": "kamloops-grass-hills",
+      "right": "kamloops-grass-hills",
+      "place": "Highway 5 junction and the Kamloops freeway descent to Valleyview (Kamloops grasslands)",
+      "evidence": "Corridor survey scenery zone dry-interior-grassland from about 69.2 km; modelled, not checked against imagery"
+    }
+  ],
+  "waterSpans": []
+}

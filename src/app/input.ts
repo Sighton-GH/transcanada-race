@@ -1,5 +1,8 @@
 import type { Action, Settings } from './settings';
+import { isCountersteer, keyboardSteerLimit, keyboardSteerShape, type SteeringMotion } from './keyboard-steering';
 export interface DriveInput {throttle:number;brake:number;steer:number;nitro:boolean;handbrake:boolean;}
+const DRIVING_ACTIONS:readonly Action[]=['throttle','brake','left','right','nitro','handbrake'];
+const ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 function inputTarget(target:EventTarget|null):boolean {
   return target instanceof Element && target.matches('input,select,textarea');
 }
@@ -19,25 +22,65 @@ function editableTarget(target:EventTarget|null):boolean {
 function analogValue(value:unknown,min:number,max:number):number {
   return typeof value==='number'&&Number.isFinite(value)?Math.min(max,Math.max(min,value)):0;
 }
+/** The other Shift key also drives an action bound to a Shift key, unless the player bound it to something else. */
+function shiftTwin(code:string):string {
+  return code==='ShiftLeft'?'ShiftRight':code==='ShiftRight'?'ShiftLeft':'';
+}
+/**
+ * Keyboard steering build-up rate (per second, exponential approach to full input).
+ * The same 3.2/s as before up to 20 m/s, then gentler at highway speed so a tap
+ * changes lanes instead of darting. Release always returns to centre at 9/s.
+ */
+export function keyboardSteerRate(speedMps:number):number {
+  const speed=Number.isFinite(speedMps)?Math.abs(speedMps):0;
+  return 3.2/(1+Math.max(0,speed-20)/60);
+}
+/** Build-up rate (per second) of a key that countersteers a slide: quick, so a slide can be caught. */
+export const COUNTERSTEER_RATE=7;
+/** Return-to-centre rate (per second) when the steering key is released. */
+export const KEYBOARD_CENTRE_RATE=10;
 export class InputController {
-  private keys=new Set<string>(); private steering=0; private enabled=false;
+  private keys=new Set<string>(); private steering=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
   private readonly abort=new AbortController();
   constructor(private settings:Settings,private readonly action:(action:Action)=>void,private readonly lostFocus:()=>void){
     const opts={signal:this.abort.signal};
     window.addEventListener('keydown',e=>{
       if(editableTarget(e.target)){this.clear();return;}
       if(inputTarget(e.target))return;
-      const binding=(Object.entries(this.settings.bindings) as [Action,string][]).find(([,code])=>code===e.code)?.[0];
+      // Leave browser and system shortcuts (Ctrl/Cmd/Alt combinations) to the browser.
+      // Shift combinations still count, so Shift+W keeps the throttle and nitro both held.
+      if(e.ctrlKey||e.metaKey||e.altKey)return;
+      const binding=this.bindingFor(e.code);
       if(!this.enabled && binding!=='pause') return;
-      if(binding||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();this.keys.add(e.code);}
-      if(binding && !e.repeat && !['throttle','brake','left','right','nitro'].includes(binding)) this.action(binding);
+      if(binding||ARROWS.includes(e.code)){e.preventDefault();this.keys.add(e.code);}
+      if(binding && !e.repeat && !DRIVING_ACTIONS.includes(binding)) this.action(binding);
     },opts);
-    window.addEventListener('keyup',e=>this.keys.delete(e.code),opts);
+    window.addEventListener('keyup',e=>{
+      this.keys.delete(e.code);
+      // macOS does not send keyup for keys released while Command is held.
+      if(e.code==='MetaLeft'||e.code==='MetaRight')this.keys.clear();
+    },opts);
     window.addEventListener('blur',()=>{this.clear();this.lostFocus();},opts);
+    window.addEventListener('pagehide',()=>this.clear(),opts);
+    // A context menu or a focused form control swallows the matching keyup.
+    window.addEventListener('contextmenu',()=>this.clear(),opts);
+    document.addEventListener('focusin',e=>{if(inputTarget(e.target)||editableTarget(e.target))this.clear();},opts);
     document.addEventListener('visibilitychange',()=>{if(document.hidden){this.clear();this.lostFocus();}},opts);
+  }
+  private bindingFor(code:string):Action|undefined {
+    const entries=Object.entries(this.settings.bindings) as [Action,string][];
+    return entries.find(([,bound])=>bound===code)?.[0]??entries.find(([,bound])=>shiftTwin(bound)===code)?.[0];
   }
   updateSettings(settings:Settings){this.settings=settings;this.clear();}
   setEnabled(value:boolean){this.enabled=value;this.clear();}
+  /** The car's current speed, so keyboard steering builds up more gently on the highway. */
+  setSpeed(speedMps:number){this.speedMps=Number.isFinite(speedMps)?speedMps:0;}
+  /** The car and how it is moving, so a held key asks for a turn the tyres can carry and countersteer is quick. */
+  setMotion(motion:SteeringMotion){
+    const ok=[motion.speedMps,motion.lateralSpeedMps,motion.yawRate,motion.wheelbaseM,motion.maxSteerRad,motion.tyreGrip].every(Number.isFinite);
+    this.motion=ok?{...motion,steeringHelp:motion.steeringHelp&&this.settings.steeringHelp}:null;
+    this.setSpeed(ok?motion.speedMps:0);
+  }
   clear(){this.keys.clear();this.steering=0;}
   private connectedGamepad():Gamepad|null {
     try{
@@ -47,23 +90,38 @@ export class InputController {
       return null;
     }
   }
+  private held(action:Action,alternate=''):boolean {
+    const code=this.settings.bindings[action];
+    if(this.keys.has(code)||(alternate!==''&&this.keys.has(alternate)))return true;
+    const twin=shiftTwin(code);
+    return twin!==''&&this.keys.has(twin)&&!Object.values(this.settings.bindings).includes(twin);
+  }
   sample(dt:number):DriveInput {
     if(!this.enabled) return {throttle:0,brake:0,steer:0,nitro:false,handbrake:false};
-    const active=(action:Action,alternate='')=>this.keys.has(this.settings.bindings[action])||this.keys.has(alternate);
-    let throttle=active('throttle','ArrowUp')?1:0,brake=active('brake','ArrowDown')?1:0;
-    let axis=(active('right','ArrowRight')?1:0)-(active('left','ArrowLeft')?1:0);
-    let nitro=active('nitro');
+    let throttle=this.held('throttle','ArrowUp')?1:0,brake=this.held('brake','ArrowDown')?1:0;
+    let axis=(this.held('right','ArrowRight')?1:0)-(this.held('left','ArrowLeft')?1:0);
+    let nitro=this.held('nitro');
+    let handbrake=this.held('handbrake');
+    let analogSteer=false;
     const pad=this.connectedGamepad();
     if(pad){
       const raw=analogValue(pad.axes?.[0],-1,1),dz=this.settings.deadzone;
       const analog=Math.abs(raw)<=dz?0:Math.sign(raw)*(Math.abs(raw)-dz)/(1-dz);
-      if(Math.abs(analog)>Math.abs(axis))axis=analog*(this.settings.invertSteering?-1:1);
-      throttle=Math.max(throttle,analogValue(pad.buttons?.[7]?.value,0,1));brake=Math.max(brake,analogValue(pad.buttons?.[6]?.value,0,1));nitro ||= !!pad.buttons?.[0]?.pressed;
+      if(Math.abs(analog)>Math.abs(axis)){axis=analog*(this.settings.invertSteering?-1:1);analogSteer=true;}
+      throttle=Math.max(throttle,analogValue(pad.buttons?.[7]?.value,0,1));brake=Math.max(brake,analogValue(pad.buttons?.[6]?.value,0,1));nitro ||= !!pad.buttons?.[0]?.pressed;handbrake ||= !!pad.buttons?.[1]?.pressed;
     }
-    // Steering builds up gradually and returns to centre quickly.
-    const rate=Math.abs(axis)>Math.abs(this.steering)&&Math.sign(axis)===Math.sign(this.steering||axis)?3.2:9;
+    // Steering builds up gradually and returns to centre quickly; countersteering a slide builds up fast.
+    const motion=this.motion,countersteer=!analogSteer&&motion!==null&&isCountersteer(motion,axis);
+    const building=Math.abs(axis)>Math.abs(this.steering)&&Math.sign(axis)===Math.sign(this.steering||axis);
+    const rate=building?(analogSteer?3.2:countersteer?COUNTERSTEER_RATE:keyboardSteerRate(this.speedMps)):analogSteer?9:KEYBOARD_CENTRE_RATE;
     this.steering += (axis-this.steering)*Math.min(1,dt*rate);
-    return {throttle,brake,steer:this.steering,nitro,handbrake:false};
+    if(axis===0&&Math.abs(this.steering)<1e-4)this.steering=0;
+    // At speed a held key asks only for a turn the tyres can carry (see keyboard-steering.ts).
+    // With steering help switched off the key drives the wheels directly, as before.
+    const helped=motion!==null&&motion.steeringHelp;
+    const limit=helped?keyboardSteerLimit(motion,Math.sign(this.steering)):1;
+    const steer=(analogSteer||!helped?this.steering:keyboardSteerShape(this.steering,this.speedMps))*limit;
+    return {throttle,brake,steer,nitro,handbrake};
   }
   dispose(){this.abort.abort();this.clear();}
 }

@@ -1,0 +1,294 @@
+{
+  "schema": "tcr-vegetation/1",
+  "routeId": "hwy1-hope-cache-creek-dev-v1",
+  "routeFile": "assets/geodata/hwy1-hope-cache-creek/world/route-7a93ebd7e113db98.json",
+  "status": "modelled",
+  "checked": "2026-12",
+  "licences": [
+    "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada"
+  ],
+  "note": "Planting is modelled from the broad forest zones of the Fraser and Thompson canyons: wet coastal conifer forest from Hope to Yale, Douglas-fir slopes through the canyon to Boston Bar, open Douglas-fir with ponderosa pine north of Boston Bar, ponderosa pine parkland over bunchgrass around Lytton and Spences Bridge, and big sagebrush benches with very few trees to Cache Creek. River water is drawn from tools/scenery/hwy1-hope-cache-creek.json; trees are kept out of it at runtime.",
+  "heightsM": {
+    "western-red-cedar": [
+      16,
+      32
+    ],
+    "douglas-fir": [
+      18,
+      38
+    ],
+    "veteran-red-cedar": [
+      26,
+      40
+    ],
+    "western-hemlock": [
+      16,
+      34
+    ],
+    "bigleaf-maple": [
+      12,
+      22
+    ],
+    "black-cottonwood": [
+      18,
+      32
+    ],
+    "red-alder": [
+      10,
+      20
+    ],
+    "lombardy-poplar": [
+      14,
+      24
+    ],
+    "ponderosa-pine": [
+      15,
+      32
+    ],
+    "big-sagebrush": [
+      3.5,
+      6
+    ]
+  },
+  "profiles": {
+    "valley-mixed-forest": {
+      "label": "Dense mixed Fraser Valley forest with a broadleaf edge",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 110,
+          "offsetM": [
+            3,
+            16
+          ],
+          "nearBias": 1.2,
+          "species": {
+            "red-alder": 25,
+            "bigleaf-maple": 20,
+            "black-cottonwood": 15,
+            "douglas-fir": 25,
+            "western-red-cedar": 15
+          },
+          "heightScale": 0.95
+        },
+        {
+          "arrangement": "scatter",
+          "perKm": 300,
+          "offsetM": [
+            6,
+            105
+          ],
+          "nearBias": 1.6,
+          "species": {
+            "douglas-fir": 28,
+            "western-red-cedar": 20,
+            "western-hemlock": 14,
+            "veteran-red-cedar": 4,
+            "black-cottonwood": 12,
+            "red-alder": 12,
+            "bigleaf-maple": 10
+          }
+        }
+      ]
+    },
+    "canyon-fir-slopes": {
+      "label": "Douglas-fir and cedar on steep canyon slopes, broken by rock",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 60,
+          "offsetM": [
+            4,
+            20
+          ],
+          "nearBias": 1.2,
+          "species": {
+            "douglas-fir": 45,
+            "red-alder": 20,
+            "bigleaf-maple": 15,
+            "western-red-cedar": 20
+          }
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 120,
+          "offsetM": [
+            12,
+            105
+          ],
+          "clumpSize": [
+            4,
+            10
+          ],
+          "clumpRadiusM": 20,
+          "species": {
+            "douglas-fir": 60,
+            "western-red-cedar": 20,
+            "western-hemlock": 10,
+            "bigleaf-maple": 10
+          }
+        }
+      ]
+    },
+    "interior-fir-open": {
+      "label": "Open Interior Douglas-fir stands with ponderosa pine on dry slopes",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 24,
+          "offsetM": [
+            8,
+            45
+          ],
+          "nearBias": 1.0,
+          "species": {
+            "douglas-fir": 60,
+            "ponderosa-pine": 28,
+            "black-cottonwood": 12
+          }
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 36,
+          "offsetM": [
+            20,
+            105
+          ],
+          "clumpSize": [
+            3,
+            8
+          ],
+          "clumpRadiusM": 22,
+          "species": {
+            "douglas-fir": 70,
+            "ponderosa-pine": 30
+          }
+        }
+      ]
+    },
+    "pine-grass-open": {
+      "label": "Ponderosa pine parkland over bunchgrass, a little sagebrush",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 40,
+          "offsetM": [
+            3,
+            60
+          ],
+          "nearBias": 1.3,
+          "species": {
+            "big-sagebrush": 100
+          }
+        },
+        {
+          "arrangement": "scatter",
+          "perKm": 20,
+          "offsetM": [
+            8,
+            60
+          ],
+          "nearBias": 1.0,
+          "species": {
+            "ponderosa-pine": 75,
+            "douglas-fir": 25
+          }
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 26,
+          "offsetM": [
+            20,
+            105
+          ],
+          "clumpSize": [
+            2,
+            6
+          ],
+          "clumpRadiusM": 25,
+          "species": {
+            "ponderosa-pine": 80,
+            "douglas-fir": 20
+          }
+        }
+      ]
+    },
+    "sagebrush-bench": {
+      "label": "Big sagebrush and bunchgrass benches, a few pines in the draws",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 130,
+          "offsetM": [
+            3,
+            90
+          ],
+          "nearBias": 1.4,
+          "species": {
+            "big-sagebrush": 100
+          }
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 5,
+          "offsetM": [
+            30,
+            105
+          ],
+          "clumpSize": [
+            2,
+            4
+          ],
+          "clumpRadiusM": 15,
+          "species": {
+            "ponderosa-pine": 70,
+            "black-cottonwood": 30
+          }
+        }
+      ]
+    }
+  },
+  "stretches": [
+    {
+      "fromM": 0,
+      "toM": 23000,
+      "left": "valley-mixed-forest",
+      "right": "valley-mixed-forest",
+      "place": "Hope to Yale (Coastal Western Hemlock zone)",
+      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied; not checked against imagery in this session)"
+    },
+    {
+      "fromM": 23000,
+      "toM": 64000,
+      "left": "canyon-fir-slopes",
+      "right": "canyon-fir-slopes",
+      "place": "Yale, the tunnels and Hell's Gate to Boston Bar",
+      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied; not checked against imagery in this session)"
+    },
+    {
+      "fromM": 64000,
+      "toM": 98000,
+      "left": "interior-fir-open",
+      "right": "interior-fir-open",
+      "place": "Boston Bar to Jackass Mountain and Kanaka Bar (Interior Douglas-fir zone)",
+      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied)"
+    },
+    {
+      "fromM": 98000,
+      "toM": 150000,
+      "left": "pine-grass-open",
+      "right": "pine-grass-open",
+      "place": "Kanaka Bar, Lytton and the Thompson Canyon to Spences Bridge (Ponderosa Pine zone)",
+      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied)"
+    },
+    {
+      "fromM": 150000,
+      "toM": 193000,
+      "left": "sagebrush-bench",
+      "right": "sagebrush-bench",
+      "place": "Spences Bridge to Ashcroft and Cache Creek (Bunchgrass zone)",
+      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied)"
+    }
+  ],
+  "waterSpans": []
+}

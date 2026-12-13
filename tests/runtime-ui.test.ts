@@ -27,7 +27,7 @@ function routeFixture(){
  return new WorldRoute({schemaVersion:1,id:'synthetic-controller-fixture',title:'Synthetic controller fixture',fullRouteComplete:false,elevationStatus:'fixture',sourceIds:['fixture'],origin,points});
 }
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
-function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined)},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
+function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined)},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
  const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
@@ -82,6 +82,10 @@ it('G04/G16 changes the Hope objective after launch and at the finish',()=>{
   game.ui.hudUpdate(game.vehicle,game.campaign,false,1000+station);
   expect(document.querySelector('#objective-copy')!.textContent).toContain(expected);
  }
+ // D12/G13: British Columbia Pacific time is UTC-7 all year from March 2026, whatever the browser database says.
+ game.campaign.worldUtcMs=Date.UTC(2026,11,15,18);
+ game.ui.hudUpdate(game.vehicle,game.campaign,false,500000);
+ expect(document.querySelector('#hud-clock')!.textContent).toBe('11:00 PT');
  game.ui.pause('Result',{arrived:true,canResume:false,canRestore:true,canSave:false});
  expect(document.querySelector('#dialog-title')!.textContent).toBe('Welcome to Hope.');
 });
@@ -519,5 +523,56 @@ describe('portable replay controller integration',()=>{
  it('uses a deterministic legacy season instead of the live paused campaign season',async()=>{
   const h=runtime(),data=recording(h);for(const frame of data.frames)delete frame.season;h.game.campaign.season='winter';
   await h.call('change',{target:inputFor(data).input});expect(h.renderer.update.mock.lastCall?.[1].season).toBe('summer');expect(h.game.campaign.season).toBe('winter');
+ });
+});
+
+describe('keyboard driving reaches the simulation (G08.01; DOM fixture, stub physics)',()=>{
+ const key=(type:'keydown'|'keyup',code:string,shiftKey=false)=>window.dispatchEvent(new KeyboardEvent(type,{code,shiftKey,bubbles:true,cancelable:true}));
+ function driving(){
+  const h=runtime();const {x,y,z}=h.route.sample(30);h.game.vehicle.position={x,y:y+.7,z};h.game.vehicle.speedMps=0;
+  h.set('mode','driving');h.set('ready',true);Object.assign(h.game.campaign,{paused:false,progressM:30,validatedProgressM:30});
+  (h.get('input') as {setEnabled(v:boolean):void}).setEnabled(true);
+  const physicsStep=(h.get('physics') as {step:ReturnType<typeof vi.fn>}).step;physicsStep.mockClear();
+  const lastInput=()=>physicsStep.mock.calls.at(-1)![0] as Record<string,unknown>;
+  return {...h,physicsStep,lastInput};
+ }
+ it('sends Shift+W as throttle with nitro, from either Shift key',()=>{
+  const h=driving();
+  for(const shift of ['ShiftLeft','ShiftRight']){
+   key('keydown',shift,true);key('keydown','KeyW',true);h.call<void>('step',1/120);
+   expect(h.lastInput()).toMatchObject({throttle:1,brake:0,nitro:true,reverse:false});
+   key('keyup',shift);h.call<void>('step',1/120);
+   expect(h.lastInput()).toMatchObject({throttle:1,nitro:false});
+   key('keyup','KeyW');
+  }
+ });
+ it('selects reverse after holding S at a standstill and shows R on the HUD',()=>{
+  const h=driving();key('keydown','KeyS');
+  for(let n=0;n<48;n++)h.call<void>('step',1/120);
+  expect(h.lastInput()).toMatchObject({throttle:1,brake:0,reverse:true});
+  h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,5000,true);
+  expect(document.querySelector('#hud-gear')!.textContent).toBe('R');
+  key('keyup','KeyS');key('keydown','KeyW');h.call<void>('step',1/120);
+  expect(h.lastInput()).toMatchObject({throttle:1,brake:0,reverse:false});
+  window.dispatchEvent(new Event('blur'));
+ });
+ it('shows the nitro state and every driving key on the HUD',()=>{
+  const h=driving(),v=h.game.vehicle,hud=document.querySelector('#hud')!;
+  h.game.ui.updateBindings(h.game.settings);
+  const keys=document.querySelector('#drive-keys')!.textContent!;
+  for(const part of ['W','S','A','D','Shift','+W','Nitro','Space','Handbrake','R','reverse'])expect(keys).toContain(part);
+  v.nitroActive=true;v.nitro=60;h.game.ui.hudUpdate(v,h.game.campaign,false,10_000);
+  expect(document.querySelector('#nitro-label')!.textContent).toBe('NITRO · BOOST');
+  expect(document.querySelector('#nitro-gauge')!.classList.contains('nitro-active')).toBe(true);expect(hud.classList.contains('boosting')).toBe(true);
+  v.nitroActive=false;v.nitro=0;v.nitroCooldownS=3.2;h.game.ui.hudUpdate(v,h.game.campaign,false,20_000);
+  expect(document.querySelector('#nitro-label')!.textContent).toBe('NITRO · 4 S');expect(hud.classList.contains('boosting')).toBe(false);
+  v.nitroCooldownS=0;v.nitro=6;h.game.ui.hudUpdate(v,h.game.campaign,false,30_000);
+  expect(document.querySelector('#nitro-label')!.textContent).toBe('NITRO · LOW');
+  v.nitro=80;h.game.ui.hudUpdate(v,h.game.campaign,false,40_000);
+  expect(document.querySelector('#nitro-label')!.textContent).toBe('NITRO');expect(document.querySelector('#nitro-value')!.textContent).toBe('80%');
+ });
+ it('takes focus off a clicked HUD button so Space and Enter keep driving',()=>{
+  const h=driving();const camera=document.querySelector<HTMLButtonElement>('#hud [data-action="camera"]')!;
+  camera.focus();camera.click();expect(document.activeElement).not.toBe(camera);h.game.ui.setMode('driving');
  });
 });

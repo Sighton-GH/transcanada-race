@@ -53,7 +53,7 @@ export function stepDirector(state: DirectorState, dt: number, elapsedS: number,
     const event = state.active;
     const rival = rivals.find(candidate => candidate.id === event.targetRivalId);
     let failure: DirectorEvent['outcomeReason'];
-    if ((player.damage ?? 0) >= 1) failure = 'vehicle-unavailable';
+    if (player.totalled === true) failure = 'vehicle-unavailable';
     else if (context.gameplayStatus && context.gameplayStatus !== 'racing') failure = 'interrupted';
     else if (elapsedS > event.deadlineS) failure = 'deadline';
     else if (incidentCount !== event.incidentCountAtStart) failure = 'collision';

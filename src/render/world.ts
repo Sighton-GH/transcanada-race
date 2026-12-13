@@ -17,23 +17,44 @@ import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSurface,visualIndices} from './mesh-geometry';
-import {buildRoadMarkings,tileMarkingSamples} from './road-markings';
+import {carriagewayMarkingLines,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines} from './road-markings';
+import {MarkingDrape} from './marking-drape';
 import {ROADSIDE_M} from '../world/carriageway';
+import {medianAt,oppositeAt} from '../world/medians';
 import {scannedSurface,groundUvMetres} from './surface-materials';
 import type {ScannedSurface} from './surface-materials';
 import {VegetationSelection} from './vegetation-selection';
 import type {VegetationPosition} from './vegetation-selection';
 import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
-export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];}
-export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;useStreamedSurfaces():void;installStreamedSurface(id:string,kind:'road'|'terrain'|'shoulder',surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
+import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-markings';
+import type {InterchangePaint} from '../world/interchanges';
+import {localTreeWater,plantTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
+import {bridgeConcreteSurface,concreteBarrierSurface,riverWaterSurfaces,steelRailSurface} from './roadside-materials';
+import {canyonGroundSurfaces} from './canyon-ground';
+import {sceneryFor} from '../world/canyon-scenery';
+import {groundCoverGroups} from '../world/ground-cover';
+/** Extra visuals that ride on a streamed road tile: interchange ramp paint (see src/world/interchanges.ts), and the highway's own pavement to drape the main-line paint on. */
+export interface SurfaceOverlays {paintSurface?:SurfaceMesh;paint?:readonly InterchangePaint[];edgeBreaks?:readonly EdgeBreak[];}
+export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];overlays?:SurfaceOverlays;
+ /** Terrain tiles: the roadside trees placed on this tile by the streaming installer, shared with their trunk colliders. */
+ trees?:readonly PlacedTree[];}
+import {buildFuelStations} from './fuel-stations';
+import {stationsForRoute} from '../world/fuel-stations';
+/** Streamed surface kinds: the package's three, plus the concrete barriers graded at runtime. */
+export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea';
+export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;useStreamedSurfaces():void;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
 function seedRandom(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,profile:QualityProfile,surfaceMode:'legacy'|'streamed'='legacy'):WorldVisual {
  const root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:DynamicTexture[]=[],trees:Mesh[]=[];
+ const disposeStations=buildFuelStations(scene,route,stationsForRoute(route.id),root);
  const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1);
- const scanned=[asphaltSurface,groundSurface,shoulderSurface],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
+  const barrierSurface=concreteBarrierSurface(scene),railSurface=steelRailSurface(scene),structureSurface=bridgeConcreteSurface(scene),waterSurfaces=riverWaterSurfaces(scene);
+  // Canyon legs (tools/scenery): rock, talus, dry grass and forest floor by zone, slope and aspect.
+  const scenery=surfaceMode==='streamed'?sceneryFor(route.id):undefined,canyonGround=scenery?canyonGroundSurfaces(scene,scenery):{};
+  const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,structureSurface,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
  const scannedMeshBindings:{mesh:Mesh;sourceMaterial:PBRMaterial;surface:ScannedSurface}[]=[];
  let minimumSurfaceActive=profile.shadows===0;
  const bindScannedMesh=(mesh:Mesh,surface:ScannedSurface)=>{
@@ -42,6 +63,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  };
  const white=new StandardMaterial('carriageway-white-lines',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
  const yellow=new StandardMaterial('carriageway-yellow-median-line',scene);yellow.diffuseColor=new Color3(0.91,0.66,0.16);yellow.specularColor=Color3.Black();materials.push(yellow);
+ // Paint is 1.5 cm proud of the pavement. With the 6 cm near plane a 24-bit depth buffer
+ // cannot separate that beyond ~100 m, so pull the paint forward in depth (polygon offset)
+ // as decals are; it changes no geometry.
+ for(const line of [white,yellow]){line.zOffset=-2;line.zOffsetUnits=-4;}
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
  // Streamed surfaces supply their own checked shoulders. The Hope drive also streams tree placement.
  const groundGeometry=buildGroundGeometry(terrainGrid,samples,surfaceMode==='legacy'),{positions:spos,indices:sidx}=groundGeometry.shoulder;
@@ -71,8 +96,16 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const initialTerrainMeshes=surfaceMode==='legacy'?spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface):[];
  // Essential road markings have the same size and geometry on every quality preset.
  const tileMarkings=surfaceMode==='streamed'&&route.data.meshStationSpacingM===12;
- function paint(rows:typeof samples,reclaim?:Array<()=>void>){
-  const {center,edges}=buildRoadMarkings(rows);
+ function paint(rows:typeof samples,reclaim?:Array<()=>void>,road?:MarkingDrape,around?:typeof samples,edgeBreaks:readonly EdgeBreak[]=[]){
+  // Lay the paint on the pavement it belongs to, cut at every pavement triangle edge: the
+  // route height sits below the baked deck on bridges and crests, and each tile's twisted
+  // crossfall quads fold above the straight chords between rows (see marking-drape.ts).
+  // The other direction's carriageway is modelled, mirrored across the median barrier.
+  // A leg that is undivided except in its divided spans paints each run its own way.
+  const gap=(chainage:number)=>medianAt(route.id,chainage).gapM,opposite=(chainage:number)=>route.hasOppositeCarriageway(chainage);
+  const {center,edges}=markingStrips(route.undivided
+   ?(route.data.dividedSpans?.length?breakEdgeLines(mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,road,around,gap),edgeBreaks):twoWayMarkingLines(rows,road))
+   :breakEdgeLines(carriagewayMarkingLines(rows,opposite,road,around,gap),edgeBreaks));
   return [
    ...spatialSurface('road-marking-median-line',center.positions,center.indices,center.uvs,yellow,[],undefined,reclaim),
    ...spatialSurface('road-marking-white-lines',edges.positions,edges.indices,edges.uvs,white,[],undefined,reclaim)
@@ -87,28 +120,28 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const coastal=createCoastalFoliage(scene,root);materials.push(...coastal.materials);textures.push(...coastal.textures);const bark=coastal.barkMaterial;
  // In the Hope drive the bootstrap grid covers only the launch area. Anchor
  // estimated conifers to the actual resident triangles, with no effect on physics.
- const streamTrees=surfaceMode==='streamed'&&route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope;
- function makeTrees(tile?:{mesh:SurfaceMesh;anchor:Readonly<Vec3>;interval:readonly [number,number]}){
-  const [start,end]=tile?.interval??[0,route.length];
-  const random=seedRandom(68211+Math.round(start*1000));
-  const sampler=tile?new SurfaceSampler([tile.mesh],48):groundSampler;
-  const anchor=tile?.anchor??{x:0,y:0,z:0};
-  const count=tile?Math.min(1800,Math.ceil((end-start)*.7)):1800;
-  const population=[];
+ // Highway 1 legs beyond Hope plant their own stretches the same way.
+ const tileVegetation=vegetationForRoute(route);
+ const streamTrees=surfaceMode==='streamed'&&!!tileVegetation;
+ function makeTrees(tile?:{mesh:SurfaceMesh;anchor:Readonly<Vec3>;interval:readonly [number,number]}):TreeInstance[]{
+  // Hope tiles: per-stretch planting from tools/vegetation (see src/render/roadside-trees.ts).
+  // The streaming installer places them once (they also get trunk colliders); draw exactly those.
+  if(tile?.mesh.trees)return treeInstances(tile.mesh.trees,coastal.cardsPerTree);
+  if(tile&&tileVegetation)return plantTileTrees({route,spec:tileVegetation,sampler:new SurfaceSampler([tile.mesh],48),anchor:tile.anchor,interval:tile.interval,cardsPerTree:coastal.cardsPerTree,
+   inLocalWater:localTreeWater(route,terrainGrid.waterLevelLocal,tile.interval)});
+  // Whole-route (legacy) forest, unchanged from the original game.
+  const random=seedRandom(68211),sampler=groundSampler,count=1800,population:TreeInstance[]=[];
   for(let i=0;i<count;i++){
-   const station=start+random()*(end-start),p=route.sample(station),side=random()<.5?-1:1;
-   const offset=p.width/2+12+random()**1.6*(tile?105:470);
+   const station=random()*route.length,p=route.sample(station),side=random()<.5?-1:1;
+   // Keep clear of the other direction's carriageway and its verge on the median side.
+   const clear=side<0&&route.hasOppositeCarriageway(station)?-oppositeAt(route,station,p.width).vergeOuterM+8:p.width/2+12;
+   const offset=clear+random()**1.6*470;
    const x=p.x+Math.cos(p.heading)*offset*side,z=p.z-Math.sin(p.heading)*offset*side;
-   const hit=sampler.sample(x-anchor.x,z-anchor.z);
+   const hit=sampler.sample(x,z);
    if(!hit)continue;
-   const height=hit.height+anchor.y;
-   if(tile){
-    // The flat Howe Sound water plane is confined to the coastal launch.
-    if(Math.abs(hit.normal.y)<.72||(Math.abs(x)<12000&&Math.abs(z)<12000&&height<terrainGrid.waterLevelLocal+2))continue;
-    const nearest=route.project(x,z,station,350);
-    if(nearest.distance<nearest.sample.width/2+10)continue;
-   }else if(hit.surfaceIndex===1||hit.triangleIndex>=tidx.length/3||height<terrainGrid.waterLevelLocal+2)continue;
-   const y=height-(tile ? .3 : 0),size=.65+random()*.8,variation=coastalTreeVariation(x,z),width=size*variation.widthScale;
+   const y=hit.height;
+   if(hit.surfaceIndex===1||hit.triangleIndex>=tidx.length/3||y<terrainGrid.waterLevelLocal+2)continue;
+   const size=.65+random()*.8,variation=coastalTreeVariation(x,z),width=size*variation.widthScale;
    const leaves=new Float32Array(16*coastal.cardsPerTree);
    for(let k=0;k<coastal.cardsPerTree;k++){
     Matrix.Compose(new Vector3(width,size,width),Quaternion.FromEulerAngles(0,k*Math.PI/3+random()*.15,0),new Vector3(x,y+10.4*size,z)).copyToArray(leaves,k*16);
@@ -183,8 +216,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   for(const mesh of initialRoadMeshes)removeMeshIdentity(roadMeshes,mesh);
   streamedSurfacesActive=true;
  };
- type StreamedSurfaceKind='road'|'terrain'|'shoulder';
- const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface};
+ const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea};
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
  const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>)=>{
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
@@ -194,7 +226,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const reclaim:Array<()=>void>=[];
   let installed:Mesh[];
   try{
-   installed=spatialSurface(`streamed-${kind}-${id}`,Array.from(surface.positions),Array.from(surface.indices),Array.from(uvs),streamedScanned[kind].material,[],streamedScanned[kind],reclaim);
+   if(kind==='terrain'&&scenery&&surface.interval&&anchor){
+    const groups=groundCoverGroups(scenery,route,surface.positions,surface.indices,anchor,surface.interval),positions=Array.from(surface.positions),uvList=Array.from(uvs);
+    installed=Object.entries(groups).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,positions,indices,uvList,canyonGround[key]!.material,[],canyonGround[key],reclaim));
+   }else installed=spatialSurface(`streamed-${kind}-${id}`,Array.from(surface.positions),Array.from(surface.indices),Array.from(uvs),streamedScanned[kind].material,[],streamedScanned[kind],reclaim);
    if(kind==='terrain'&&streamTrees){
     if(!surface.interval||!anchor)throw new Error('Missing Hope terrain interval or anchor');
     tileTrees.set(id,makeTrees({mesh:surface,anchor,interval:surface.interval}));
@@ -203,8 +238,16 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    }
    if(kind==='road'&&tileMarkings){
     if(!surface.interval||!anchor)throw new Error('Missing marking interval or anchor');
-    const lines=paint(tileMarkingSamples(samples,surface.interval,anchor),reclaim);
+    // Drape the highway's own paint on its own pavement, not on a ramp or crossroad beside or above it.
+    const lines=paint(tileMarkingSamples(samples,surface.interval,anchor),reclaim,new MarkingDrape([surface.overlays?.paintSurface??surface]),tileMarkingSurround(samples,surface.interval,anchor),surface.overlays?.edgeBreaks);
     for(const line of lines)line.position.set(anchor.x,anchor.y,anchor.z);
+   }
+   if(kind==='road'&&surface.overlays?.paint?.length){
+    // Ramp, gore, lane-drop and crossroad paint, draped on the whole tile pavement (the highest surface wins: a crossroad deck over the highway).
+    const strips=interchangeStrips(surface.overlays.paint,new MarkingDrape([surface])),extra:Mesh[]=[];
+    if(strips.white.indices.length)extra.push(...spatialSurface('interchange-marking-white',strips.white.positions,strips.white.indices,strips.white.uvs,white,[],undefined,reclaim));
+    if(strips.yellow.indices.length)extra.push(...spatialSurface('interchange-marking-yellow',strips.yellow.positions,strips.yellow.indices,strips.yellow.uvs,yellow,[],undefined,reclaim));
+    for(const mesh of extra)if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
    }
    for(const mesh of installed){
     mesh.useVertexColors=false;
@@ -231,5 +274,5 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);
   const wetSpecular=.12*wetness;asphaltSurface.minimumMaterial.specularColor.setAll(wetSpecular);
   if(season==='winter')ground.albedoColor.set(.85,.88,.9);else if(season==='autumn')ground.albedoColor.set(1,.93,.82);else ground.albedoColor.set(1,1,1);
- },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
+ },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();disposeStations();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
 }

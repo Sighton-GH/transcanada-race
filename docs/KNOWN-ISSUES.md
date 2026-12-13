@@ -6,7 +6,10 @@ The independent review inspected the actual CI menu image and failed movement re
 
 On `0e915cd`, the [new menu view](../evidence/recovery-20261207/0e9-01-menu.jpg)
 shows the road ahead but crops the player car against the bottom and right of
-the screen. Trees still appear as nearly identical dark triangles. These are
+the screen. Trees still appeared as nearly identical dark triangles (the
+software snapshots drew cards as triangles; since December 2026 they draw the
+painted card textures, and the Hope drive mixes eight species by stretch; a GPU
+check is still outstanding). These are
 visual failures even though all four browser scenarios passed. The actual race
 start did correct the earlier [13/16 queue-ranking error](../evidence/recovery-20261207/a64-grid-before.log):
 the same HUD now starts at 1/16 before any opponent is released.
@@ -17,6 +20,115 @@ requirement intact. See [build and device evidence](../evidence/recovery-2026120
 The corrected lane paint is visible in the driving capture. The cut end of the
 road in the menu, coarse terrain and repetitive tree silhouettes still limit the
 visual result. This development retest is not a release-candidate closure.
+
+## Damage, money and crash effects (round 6)
+
+- Not yet seen on a GPU: smoke puffs are single semi-transparent spheres that grow and do not
+  fade (instances share one material), so up close they can read as grey balls. The software
+  pictures draw them opaque.
+- Crumple and dents are a stylised vertex warp of the authored body; interior parts near the
+  ends warp with it, and glass, mirrors and the wheels do not. A torn bumper is a plain bar.
+- Money rates and repair prices are first-guess game balance; no playtest has tuned them.
+- Abstract (non-physical) traffic still stops at damage 1. AI cars left upside down are still
+  not righted; they now limp only if they land on their wheels.
+- A totalled car with no saved checkpoint pauses with a message instead of resetting.
+## Solid trees and impact readings (round 6)
+
+Trees in the streamed drives are now solid (see ROADSIDE-VEGETATION.md). Found while
+testing them, and fixed in `PhysicsWorld.readImpacts`: impact sides were reversed (a front
+crash was recorded as rear, damaging the wrong wheels) because Rapier's contact force is
+the force on the second collider; and delta-v came straight from the solver's force,
+which spikes far above the real velocity change (43 m/s against a post and over 500 m/s
+against a trunk at 60 km/h, writing the car off). Delta-v is now bounded by the chassis
+velocity change over the step. Still open: the legacy whole-route forest has no
+colliders; hit trees do not move.
+
+## Stage 2, Hope to Cache Creek, in the race (round 5)
+
+- The leg's world starts at the Hope scoring line: looking back from the stage-2
+  grid shows the end of the world (sky below the road edge) about 15 m behind the
+  car. The Hope town and the stage-1 road are not drawn behind it.
+- A stage is a new page load; the carry-over lives in this browser's local storage.
+  Rivals still racing when the player finishes get an estimated time from their
+  average pace (the result screen says how many). Stage 2 opened on its own from the
+  menu starts a fresh race with no earlier times.
+- Fuel stops at Lytton and Spences Bridge are modelled at the survey's community
+  position (Lytton's station after the 2021 fire was not checked); Boston Bar's
+  community is checked, its stop position is modelled. No stop at Hope (start) or
+  Cache Creek (finish).
+- The stage's traffic, rivals and police were checked in the headless live run only,
+  over the first 1.8 km, around Yale and the last 1.5 km, not over the whole canyon.
+  The test driver holds close to the centre line through some bends.
+- Not checked in a GPU browser.
+
+## Cache Creek to Kamloops development stage (round 5)
+
+G19 · Kamloops Lake and the Thompson River have no water surface: the lake is
+flat MRDEM ground beside the road at Savona (water crossings exist only on the
+Hope drive). On a few tight curves (inside of the Savona bridge curve at 35.3 km,
+right side near Columbia Street at 79.3 km) the shortened terrain leaves a gap
+where sky shows below the horizon. The divided section's median (barrier plus a
+mirrored opposite carriageway about 12.6 m from the centreline) is modelled; the
+real carriageways are 10 to 28 m apart and the interchanges have no ramps or
+overpasses. The ground is still the shared green material, not dry-belt grass.
+Speed limits, lane widths and the no-passing paint are modelled as on stage 1.
+
+G03 · Round 5 merge: the median work had dropped the left-hand bridge parapets and
+high-fill guardrails on the two-way legs (both stages beyond Hope); they are back
+(left edge of undivided chainages, same rule as the right). Only software renders and
+the headless drives checked it.
+
+G04/G24/G28 · As race stage 3 it has no fuel stops (the corridor survey's Savona and
+Kamloops stations are not checked). The Kamloops line (Columbia Street, exit 369) is
+close to the terrain gap at 79.3 km. The stage was checked by the unit tests and the
+end-to-end drive only: no live race run with rivals, traffic and police, no GPU check.
+The story chapter is not set for it.
+
+## Hope to Cache Creek development leg (round 4)
+
+G19 · The leg's road heights are modelled: the refined ottawa-v2 candidates are
+ground reconstructions, so the builder fits a grade-limited line (at most 8.5%)
+that bypasses wrong stretches (59 of 16,089 fit stations differ by more than
+6 m; the worst is the north portal of the China Bar tunnel, where the source
+section ends ~400 m early and the candidate follows the hillside 90 m up).
+Tunnel cross-sections, portals, shoulder widths and the no-passing paint are
+modelled; NRN lane counts over spans longer than 3.5 km are not used (they
+would make 13 km four-lane stretches in the canyon). The leg is joined to the
+race as stage 2 (see above); its ground, rock cuts and rivers came in round 5 (below).
+
+G19/G24 · Round 5 gave the leg ground cover by zone, slope and road cut, interior
+pine and sagebrush cards and the Fraser and Thompson beside the road. All of it is
+modelled (zones from BC biogeoclimatic descriptions, water levels from the 30 m
+terrain), checked only in software renders, not on a GPU. Known gaps: the water
+level can sit a few metres off where the 30 m terrain smooths the gorge (Hell's
+Gate); the Thompson past about km 164.5 is outside the terrain and not drawn; at
+tight bends a few river triangles fold; the pine cards still read as rounded
+crowns at a distance; rock faces look pale through the haze; the Thompson uses the
+existing clear-water tone rather than its own green.
+
+## Hope road paint (round 4)
+
+G03/G22 · The solid-line gaps are fixed in the geometry and covered by a
+whole-route test, but only software renders were checked; the polygon
+depth offset that keeps distant paint above the pavement on a GPU was not
+seen on real hardware. The lane-line pattern (3 m paint, 9 m gap) and the
+15 cm line width are modelled: no BC Ministry of Transportation marking
+specification could be retrieved to confirm them. Where a lane ends its
+dashed line simply stops; real lane-drop markings (wider dotted lines,
+arrows) are not drawn. Gore chevrons and dotted lane-drop lines are drawn at the
+nine modelled interchanges only.
+
+## Specification checklist audit, 12 December
+
+The [specification checklist](SPEC-CHECKLIST.md) found 9 of 76 mandatory
+requirements done in code and none release-verified. TCR-024 and TCR-025
+were described here but missing from the issue register; both are now in
+`issues.json`. Smaller findings not yet tracked as issues at the time: the HUD clock was
+always labelled PT (since fixed with route time zones), stationary service
+points exist only at km 0 to 6 (since replaced by stops at real Highway 1
+exits), responding police units cannot keep pace with the player (since fixed:
+see TCR-005), and right Shift did not trigger nitro (since fixed). Each is listed with its owning area
+in the checklist.
 
 ## Continuous Hope reconstruction
 
@@ -39,6 +151,41 @@ The [opening race samples](../evidence/recovery-20261207/hope-recovery-ae88a34.j
 cover only 148 m on a GTX 745. Repeat the finish and measure sustained
 frame times across the full trip on target hardware before acceptance.
 
+- G03/G22/G23 · Corridor shape on the Hope drive is partly modelled.
+  The other direction's carriageway is a mirror across the median, so
+  places where the real carriageways separate or run at different heights
+  are wrong. Fraser Valley grass medians (`medianSections`) have a modelled
+  14 m width and modelled ends: no OSM geometry was available to measure
+  them, whether a cable barrier stands on Sumas Prairie and east of Bridal
+  Falls was not confirmed (none drawn), and the Aldergrove median is drawn
+  as it was before the 2023-on widening (no berms, no construction). The
+  93 m NRN bridge at km 120 (Young Road) keeps its concrete parapets but
+  nothing is drawn under it, so it reads as a walled deck on the grass.
+  Cable posts shimmer as a dotted line far ahead in software renders. Lane
+  counts outside Burnaby, the Port Mann Bridge and Surrey to Langley
+  keep the NRN width; the Abbotsford widening has not been checked.
+  Only nine interchanges are drawn (exits 66 to 138, Langley to Popkum),
+  all as simplified diamonds with the crossroad bridged over the highway;
+  real layouts (partial cloverleafs, loops, crossroads under the
+  highway, skew) are not modelled, nor are interchanges west of Langley.
+  Ramps end in a plain T on a short dead-end crossroad, there are no
+  signs, signals or exit-number boards, and the deck has no railing
+  detail or bearings. Software renders show a few grazing one-pixel
+  slivers at the top of crossroad fills where the pavement underside
+  shows. Sound walls are not drawn, and the Burnaby section is shown as
+  forest. Oncoming civilian traffic drives the modelled other carriageway
+  (not in tunnels, where it is not drawn).
+  Water is drawn under five bridges (Capilano, Second Narrows, Brunette,
+  Port Mann, Vedder Canal) with modelled levels; smaller creeks are not.
+  Bridges have a deck, piers and concrete parapets but no towers or
+  cables (Port Mann), trusses (Second Narrows) or see-through railings;
+  pier positions are modelled, not surveyed.
+- G15/G21 · The December 2026 checks of shoulders, curves, the
+  opposite carriageway and trees used software renders of the game's
+  scene (`tests/corridor-snapshots.test.ts`) because no WebGL browser
+  could run in that environment. They check geometry only, not GPU
+  image quality, textures, shadows or frame rate. Repeat them in
+  Chromium on hardware.
 - TCR-001 and TCR-003 remain open. The optional 171.275 km drive has
   estimated decks and open cuts at covered roads. Ground cuts reach
   39.72 m. No bridge underside, portal, clearance, scenery or
@@ -62,6 +209,19 @@ frame times across the full trip on target hardware before acceptance.
   indicator. The local Hope dashboard retest also had a 266 ms
   presentation delay on the GTX 745 before an isolated finish passed.
   Preserve the 250 ms pause guard while investigating frame timing.
+- G07/G08 · Keyboard controls, nitro and reverse (round 4) are checked
+  only by DOM unit tests (happy-dom) and the headless Rapier chassis, not
+  in a real browser. Not yet observed in a browser: key handling with
+  non-US layouts, the Windows Sticky Keys prompt after five Shift taps
+  (it takes focus, so the drive pauses and keys are cleared), and how
+  the new key-hint line and nitro gauge look at each window size. Where
+  the tyres, not the engine, limit acceleration, nitro adds little:
+  below about 200 km/h on the Boreal Absolut and below about 120 km/h on
+  the Northstar RS and Longbow GT. Once a car is power-limited, nitro
+  adds 40 to 90 % more acceleration (headless Rapier, flat road).
+  Nitro is kept as extra power, not extra grip (vehicle specs keep their
+  tyre grip), so instead of retuning it the gauge reads
+  BOOST · GRIP LIMIT while the tyres cap the gain.
 - G29 · Sampling the opening terrain for the entire drive left bare
   stretches and misplaced trees. The follow-up uses resident terrain
   and passes the midpoint height check. Regional land cover, visual
@@ -544,6 +704,16 @@ Current state: The excerpt integrates fictional ground units and an animated
 helicopter. Encounter fairness, capture, reset and finish still need browser
 evidence on the complete first-release route.
 
+Round 4 (headless only, no browser): the opt-in `tests/live-actors.test.ts` run on
+the streamed Hope route has a patrol see the player pass at 170 km/h near km 64.8,
+respond, close from behind and hold 39 to 103 m back for 45 s at 168 km/h, then
+stop behind the player on the shoulder; the run ends as caught with no contact.
+A responding unit follows about 0.8 s back and never faster than it could stop
+if the player braked hard; a unit ahead blocks the lane only when another unit
+is on the player's tail; driving on with a unit close behind keeps raising heat.
+Being caught still ends the run with a checkpoint restore (no ticket-and-continue
+outcome). A supercar faster than the units' 230 to 245 km/h still outruns them.
+
 ## TCR-006: Fictional controlled aircraft finale is unavailable
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
@@ -617,6 +787,8 @@ Actual: Synthetic longitudinal tests and actual Rapier fixtures cover subsets. F
 Fresh recovery observation (2026-12-08): 116 scoped checks pass for the recovered rolling/work and tangent-basis repairs, but a complete wheel-reaction check remains wrong: chassis-up suspension support adds ground-tangent force, reaching 1.61667 times the actual surface-normal friction limit in one compound-tilt fixture. The tyre-only guarantee is not complete contact acceptance. Four lost reference-integrity tests are excluded. See [the independent recovery audit](../evidence/VEHICLE-INDEPENDENT-RECOVERY-AUDIT.md). No status or release criterion is closed.
 
 Follow-up scoped repair (2026-12-08): the complete wheel reaction now uses a physically consistent normal projection and passes 130 unique checks, including the ten previously failing contact/work cases. All ten actual Rapier acceleration and packaged-road runs remain stable. No definition/tolerance retune was made. See [the complete wheel-reaction audit](../evidence/VEHICLE-TOTAL-REACTION-AUDIT.md). TCR-010 and every mandatory release gate remain open.
+
+Keyboard steering (2026-12-13, round 6): held-key steering at speed, the stability assist and slide recovery were measured headless and changed ([STEERING-FEEL.md](STEERING-FEEL.md)). Still open: no person has driven it in a real browser; the stability assist applies a modelled yaw moment and does not also slow the car as single-wheel braking would; only dry grip was measured; at 280 km/h the harness's simple keyboard player overshoots a lane change by about 1 m.
 
 Required next action: Calibrate declared stock configurations and inspect all ten cars, cockpit, wheels and damage on actual production scenes.
 

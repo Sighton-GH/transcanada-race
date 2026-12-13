@@ -96,7 +96,7 @@ it.skipIf(!folder)('G02/G03/G06/G12/G22/G24 streams Horseshoe Bay to the Hope ru
   const seams = index.tiles.slice(1).map(tile => tile.startChainage);
   const seamTicks = seams.map(() => 0);
   const actors = new Map<string, VehicleState>(), rivalIds = new Set<string>();
-  let station = 0, ticks = 0, rebases = 0, arrived = false, crossingS = 0, peakDistance = 0;
+  let station = 0, ticks = 0, rebases = 0, arrived = false, crossingS = 0, peakDistance = 0, stepMs = 0;
   let seam = 0, minSeamWheels = 4, lastProgress = 0, lastAdvanceTick = 0;
   vi.stubGlobal('fetch', fetcher);
   try {
@@ -119,15 +119,18 @@ it.skipIf(!folder)('G02/G03/G06/G12/G22/G24 streams Horseshoe Bay to the Hope ru
       if (!readiness.ready || key !== required) {
         const result = await pilot.prepareCoverage(demand);
         expect(result.ready).toBe(true);
-        expect(surfaces.size).toBe(result.requiredTileIds.length * 3);
+        // Three package surfaces per tile, plus runtime barriers, bridge structure and water.
+        expect([...surfaces].filter(k => /\/(road|terrain|shoulder)$/.test(k)).length).toBe(result.requiredTileIds.length * 3);
         required = key;
       }
       pilot.setOccupiedCollisionSpans([stoppingCollisionSpan(route, vehicle, projected, grip, 1)]);
       const distance = vehicle.distanceM, energy = consumedEnergyMj(vehicle);
       const before = projected;
       const input = finish.beforeStep(campaign, vehicle, projected, grip, controls(vehicle, station, grip), actors);
+      const stepStart = performance.now();
       physics.step(input, { grip, gradeRad: Math.atan(projected.sample.grade),
         ambientTemperatureC: campaign.weather.temperatureC, windForwardMps: campaign.weather.windMps * .3 });
+      stepMs += performance.now() - stepStart;
       ticks++;
       const { x, y, z } = vehicle.position;
       projected = route.project(x, z, station, 350);
@@ -186,7 +189,8 @@ it.skipIf(!folder)('G02/G03/G06/G12/G22/G24 streams Horseshoe Bay to the Hope ru
     const peakTiles = pilot.diagnostics(station).peakInstalledTiles;
     console.info(JSON.stringify({ dataset: route.id, hash: metadata.hash, station, saved, crossingS, reserveM: cap - station,
       elapsedS: campaign.elapsedS, ticks, rebases, peakDistance, peakTiles, minSeamWheels, seamTicks,
-      impacts: physics.impactCount, fuelL: vehicle.fuelL, speedMps: vehicle.speedMps, arrived }));
+      impacts: physics.impactCount, fuelL: vehicle.fuelL, speedMps: vehicle.speedMps, arrived,
+      physicsStepMs: +(stepMs / ticks).toFixed(4), treeColliders: physics.trees.stats }));
     expect(fetched).toEqual(index.tiles.map(tile => tile.path));
     expect(seam).toBe(seams.length);
     expect(minSeamWheels).toBe(4);

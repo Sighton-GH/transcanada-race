@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { PhysicsWorld } from '../src/app/physics-world';
+import type { SolidTrunk } from '../src/app/tree-colliders';
+import { trunkFor, type PlacedTree } from '../src/render/roadside-trees';
+import { TREE_SPECIES, type TreeSpecies } from '../src/world/vegetation-spec';
+import { createVehicleState, IDLE_INPUT, VEHICLE_FIXED_DT } from '../src/vehicles';
+import type { VehicleInput } from '../src/vehicles';
+
+// G06/G08 (synthetic fixtures): roadside trees are solid. A car driven into a trunk records a
+// normal physics impact through the same contact-force pipeline as barriers and other cars.
+const flat = {
+  positions: new Float32Array([-2000, 0, -2000, 2000, 0, -2000, -2000, 0, 2000, 2000, 0, 2000]),
+  indices: new Uint32Array([0, 2, 1, 1, 2, 3]),
+};
+const owned: PhysicsWorld[] = [];
+afterEach(() => { for (const w of owned) w.dispose(); owned.length = 0; });
+
+function tree(species: TreeSpecies, heightM: number, x: number, z: number, y = 0): PlacedTree {
+  return { station: 0, side: 1, offsetM: 0, species, speciesIndex: TREE_SPECIES.indexOf(species), heightM, widthScale: 1, yaw: 0, x, y, z };
+}
+async function car(speedMps: number) {
+  const state = createVehicleState('atlas-v16', { x: 0, y: 0.7, z: 0 }); state.speedMps = speedMps;
+  const world = await PhysicsWorld.create(flat, null, state); owned.push(world); return world;
+}
+/** Holds a speed with the throttle until the first impact, then coasts. */
+function drive(world: PhysicsWorld, seconds: number, targetMps: number) {
+  let maxZ = -Infinity;
+  for (let n = 0; n < Math.round(seconds / VEHICLE_FIXED_DT); n++) {
+    const s = world.state, input: VehicleInput = world.impactCount ? IDLE_INPUT : { throttle: Math.min(1, Math.max(0, .4 * (targetMps - s.speedMps))), brake: 0, steer: 0 };
+    world.step(input);
+    maxZ = Math.max(maxZ, world.state.position.z);
+  }
+  return maxZ;
+}
+
+describe('solid roadside trees', () => {
+  it('gives trunks a size by species; shrubs and saplings stay passable', () => {
+    const fir = trunkFor(tree('douglas-fir', 30, 0, 0))!, veteran = trunkFor(tree('veteran-red-cedar', 30, 0, 0))!, alder = trunkFor(tree('red-alder', 30, 0, 0))!;
+    expect(fir.radiusM).toBeGreaterThan(.4);
+    expect(veteran.radiusM).toBeGreaterThan(fir.radiusM);
+    expect(alder.radiusM).toBeLessThan(fir.radiusM);
+    expect(fir.heightM).toBeGreaterThan(4);
+    expect(trunkFor(tree('big-sagebrush', 1.5, 0, 0))).toBeNull();
+    expect(trunkFor(tree('red-alder', 2, 0, 0))).toBeNull();
+    for (const species of TREE_SPECIES) {
+      const trunk = trunkFor(tree(species, 20, 0, 0));
+      if (trunk) expect(trunk.radiusM).toBeLessThan(.8);
+    }
+  });
+
+  it('keeps colliders only near the player and recycles them as the player moves', async () => {
+    const world = await car(0);
+    const trunks: SolidTrunk[] = [];
+    for (let z = -1000; z <= 1000; z += 10) for (const x of [-40, -20, 20, 40]) trunks.push({ x, y: 0, z, radiusM: .4, heightM: 6, speciesIndex: 1 });
+    world.trees.addTile('a', trunks);
+    world.trees.update(0, 0);
+    const near = trunks.filter(t => Math.hypot(t.x, t.z) <= world.trees.radiusM).length;
+    expect(world.trees.stats.active).toBe(near);
+    world.trees.update(0, 500);
+    expect(world.trees.stats.active).toBe(trunks.filter(t => Math.hypot(t.x, t.z - 500) <= world.trees.radiusM).length);
+    // Recycled from the pool: never more colliders than the peak set.
+    expect(world.trees.stats.created).toBeLessThanOrEqual(world.trees.stats.peakActive + near);
+    world.trees.update(0, 0);
+    expect(world.trees.stats.created).toBeLessThanOrEqual(2 * near);
+    world.trees.removeTile('a');
+    expect(world.trees.stats).toMatchObject({ known: 0, active: 0 });
+  });
+
+  it('stops a car driven into a fir at 60 km/h with a damaging impact', async () => {
+    const world = await car(60 / 3.6);
+    world.trees.addTile('t', [trunkFor(tree('douglas-fir', 30, 0, 40))!]);
+    const maxZ = drive(world, 4, 60 / 3.6);
+    expect(world.impactCount).toBeGreaterThan(0);
+    expect(world.treeImpactCount).toBeGreaterThan(0);
+    expect(world.lastImpact?.tree).toMatchObject({ x: 0, z: 40 });
+    expect(world.lastImpact?.side).toBe('front');
+    // Delta-v is what the chassis actually lost (about its speed), not a solver spike.
+    expect(world.peakImpactDeltaVMps).toBeGreaterThan(12);
+    expect(world.peakImpactDeltaVMps).toBeLessThan(25);
+    expect(world.state.damage.structure).toBeGreaterThan(.03);
+    // Never through the trunk: the nose stops short of it.
+    expect(maxZ).toBeLessThan(40);
+    expect(Math.hypot(world.state.speedMps, world.state.lateralSpeedMps)).toBeLessThan(5);
+  });
+
+  it('bumps a tree at 15 km/h without real damage', async () => {
+    const world = await car(15 / 3.6);
+    world.trees.addTile('t', [trunkFor(tree('western-red-cedar', 25, 0, 20))!]);
+    const maxZ = drive(world, 5, 15 / 3.6);
+    expect(maxZ).toBeLessThan(20);
+    expect(world.state.damage.structure).toBeLessThan(.005);
+    expect(world.state.destroyed).toBe(false);
+  });
+
+  it('labels a sideways slide into a trunk as a hit on that side', async () => {
+    for (const side of [1, -1] as const) {
+      const state = createVehicleState('atlas-v16', { x: 0, y: 0.7, z: 0 }); state.lateralSpeedMps = 8 * side;
+      const world = await PhysicsWorld.create(flat, null, state); owned.push(world);
+      world.trees.addTile('t', [trunkFor(tree('douglas-fir', 30, 3 * side, 0))!]);
+      for (let n = 0; n < 120 && !world.impactCount; n++) world.step(IDLE_INPUT);
+      expect(world.lastImpact?.side).toBe(side > 0 ? 'right' : 'left');
+    }
+  });
+
+  it('a glancing blow deflects the car instead of passing through', async () => {
+    const world = await car(60 / 3.6);
+    world.trees.addTile('t', [trunkFor(tree('douglas-fir', 30, .8, 40))!]);
+    drive(world, 4, 60 / 3.6);
+    expect(world.treeImpactCount).toBeGreaterThan(0);
+    // The car was pushed off its line to the left of the trunk.
+    expect(world.state.position.x).toBeLessThan(0);
+  });
+
+  it('drives past trees beside the road untouched, and over a sagebrush', async () => {
+    const world = await car(60 / 3.6);
+    const trunks = [-3, 3].flatMap(x => Array.from({ length: 20 }, (_, i) => trunkFor(tree('douglas-fir', 30, x, 20 + i * 15))!));
+    world.trees.addTile('t', trunks);
+    expect(trunkFor(tree('big-sagebrush', 1.5, 0, 60))).toBeNull();
+    drive(world, 5, 60 / 3.6);
+    expect(world.impactCount).toBe(0);
+    expect(world.state.position.z).toBeGreaterThan(70);
+  });
+
+  it('trunks stay where they stand across an origin rebase', async () => {
+    const world = await car(60 / 3.6);
+    world.trees.addTile('t', [trunkFor(tree('douglas-fir', 30, 0, 40))!]);
+    drive(world, .2, 60 / 3.6);
+    world.rebase({ x: 256, y: 0, z: 256 });
+    const maxZ = drive(world, 4, 60 / 3.6);
+    expect(world.treeImpactCount).toBeGreaterThan(0);
+    expect(maxZ).toBeLessThan(40);
+  });
+});

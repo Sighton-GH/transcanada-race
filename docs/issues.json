@@ -830,6 +830,60 @@
       ],
       "ownerWaiver": null,
       "closureChecks": []
+    },
+    {
+      "id": "TCR-024",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "Eastbound Cypress tile handoff hits the browser safety pause",
+      "requirements": [
+        "G01",
+        "G03",
+        "G12",
+        "G16",
+        "G22"
+      ],
+      "candidateSha": "ca3f05d0c20d0f92380a6d1d699176d182eb3097",
+      "worktreeClean": true,
+      "discoveredAt": "2026-12-10T06:17:52.000Z",
+      "reproduction": "Run the joined Cypress Chromium verifier (tools/geodata/README.md, Drive the joined Cypress opening) on the clean ca3f05d SwiftShader build and drive eastbound across the installed east tile.",
+      "expected": "The eastbound drive crosses the tile handoff without a presentation gap over the unchanged 250 ms safety guard, then passes the save/reload assertion.",
+      "actual": "The east tile installed, then the 250 ms safety guard paused the drive at km 10.903 after a 412.3 ms presentation gap; a prior run paused at the same station after 393.7 ms. Westbound and missing-tile cases passed. Later default suites intermittently paused free drive and the 16-car grid after 252-415 ms gaps.",
+      "rootCauseHypothesis": "Not established. A detached Rapier warmup cut the first live solver callback from 173-181 ms to 52-54 ms, but a profiled run still paused during a later GPU raster stall.",
+      "nextAction": "Profile the first simulation callbacks after resume together with frame presentation, keep the 250 ms guard intact, and repeat the eastbound Cypress crossing with save/reload and the local grid case.",
+      "evidence": [
+        "evidence/recovery-20261207/cypress-opening-handoff-hope-recovery.json",
+        "evidence/recovery-20261207/hope-measured-anchor-rapier.json",
+        "evidence/recovery-20261207/hope-tile-local-coordinates.json"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
+    },
+    {
+      "id": "TCR-025",
+      "severity": "P1",
+      "status": "OPEN",
+      "title": "The estimated grade at km 25 lies above the source surface",
+      "requirements": [
+        "G02",
+        "G03",
+        "G22",
+        "G24"
+      ],
+      "candidateSha": null,
+      "worktreeClean": false,
+      "discoveredAt": "2026-12-10T10:25:39.000Z",
+      "reproduction": "Compare the legacy road grade at the km 25 centreline with the paired 1 m ground and visible-surface rasters (CGVD2013) recorded in the measured checkpoint fixture.",
+      "expected": "The roadway grade at the km 25 checkpoint follows verified source evidence, with full-width terrain and both joins checked before the checkpoint counts as covered.",
+      "actual": "The rasters give 26.764 m (ground) and 26.851 m (visible surface) at the km 25 centreline; the legacy grade is 31.855 m. The corrected two-lane fixture drives both ways in Rapier and one compact Chromium run passed, but three clean runs paused before the crossing after 250.9, 252.8 and 302.3 ms presentation gaps.",
+      "rootCauseHypothesis": "The legacy grade was estimated without LiDAR support at this station.",
+      "nextAction": "Connect the missing approaches to the corrected km 25 alignment and verify the continuous browser drive through the checkpoint.",
+      "evidence": [
+        "evidence/recovery-20261207/hope-measured-anchor-rapier.json",
+        "evidence/recovery-20261207/hope-opening-lidar-extension.json"
+      ],
+      "ownerWaiver": null,
+      "closureChecks": []
     }
   ]
 }

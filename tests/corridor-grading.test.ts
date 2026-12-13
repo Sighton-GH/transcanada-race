@@ -5,6 +5,7 @@ import { PhysicsWorld } from '../src/app/physics-world';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
 import { createVehicleState, getVehicleDefinition, steeringAssistFactor, VEHICLE_FIXED_DT } from '../src/vehicles';
 import { crossSection } from '../src/world/carriageway';
+import { oppositeAt } from '../src/world/medians';
 import { loadWorld } from '../src/world/load-world';
 import { BARRIER_HEIGHT_M, ROAD_CLEARANCE_M } from '../src/world/corridor-grading';
 
@@ -81,17 +82,44 @@ it('keeps streamed Hope terrain below the road and closes the gap beside it', as
   } finally { pilot.dispose(); }
 }, 60_000);
 
-it('adds a median barrier along the divided carriageway', async () => {
+it('adds a concrete median barrier along the divided carriageway, in its own surface', async () => {
   const { pilot, captured } = await installHope(true);
   try {
-    const shoulders = captured.filter(s => s.kind === 'shoulder');
+    const barriers = captured.filter(s => s.kind === 'barrier'), shoulders = captured.filter(s => s.kind === 'shoulder');
     const plain = (await installHope(false)).captured.filter(s => s.kind === 'shoulder');
     const top = (s: Captured) => { let y = -Infinity; for (let i = 1; i < s.positions.length; i += 3) y = Math.max(y, s.positions[i]!); return y + s.anchor.y; };
+    expect(barriers.length).toBe(plain.length);
     for (const shoulder of shoulders) {
-      const before = plain.find(p => p.tileId === shoulder.tileId)!;
-      expect(shoulder.positions.length).toBeGreaterThan(before.positions.length);
-      expect(top(shoulder)).toBeGreaterThan(top(before) + BARRIER_HEIGHT_M * .5);
+      const before = plain.find(p => p.tileId === shoulder.tileId)!, barrier = barriers.find(b => b.tileId === shoulder.tileId)!;
+      // The barrier stands above the pavement; the gravel shoulder itself carries no barrier.
+      expect(top(barrier)).toBeGreaterThan(top(before) + BARRIER_HEIGHT_M * .5);
+      expect(top(shoulder)).toBeLessThan(top(before) + BARRIER_HEIGHT_M * .5);
+      // Both windings of every face, so it collides from either side.
+      expect(barrier.indices.length % 12).toBe(0);
     }
+  } finally { pilot.dispose(); }
+}, 60_000);
+
+it('builds the other direction\'s carriageway beyond the median barrier, with ground beyond it', async () => {
+  const { route, pilot, captured } = await installHope(true);
+  try {
+    const roads = captured.filter(s => s.kind === 'road'), terrain = captured.filter(s => s.kind === 'terrain');
+    let paved = 0, checked = 0;
+    for (let chainage = 40; chainage < 2400; chainage += 53) {
+      if (!route.hasOppositeCarriageway(chainage)) continue;
+      const s = route.sample(chainage), o = oppositeAt(route, chainage, s.width), nx = Math.cos(s.heading), nz = -Math.sin(s.heading);
+      checked++;
+      // Mid-lane of the oncoming carriageway: paved, at about our road's height.
+      const lane = o.centreM, x = s.x + nx * lane, z = s.z + nz * lane;
+      const ys = roads.map(r => heightAt(r, x, z)).filter((y): y is number => y !== null);
+      if (ys.length) { paved++; expect(Math.abs(Math.max(...ys) - s.y)).toBeLessThan(1.5); }
+      for (const t of terrain) { const y = heightAt(t, x, z); if (y !== null) expect(y).toBeLessThan(s.y - ROAD_CLEARANCE_M + .05); }
+      expect(o.centreM).toBeLessThan(crossSection(s.width).vergeLeftM);
+      expect(o.vergeOuterM).toBeLessThan(o.pavedOuterM);
+    }
+    expect(checked).toBeGreaterThan(30);
+    expect(paved / checked).toBeGreaterThan(.9);
+    expect(route.hasOppositeCarriageway(route.length)).toBe(false);
   } finally { pilot.dispose(); }
 }, 60_000);
 
@@ -132,3 +160,21 @@ it('paves a full outside shoulder that can be driven, then the gravel, without a
     expect(physics.state.destroyed).toBe(false);
   } finally { pilot.dispose(); }
 }, 120_000);
+
+it('hangs a deck, pier caps and columns under bridges, below the pavement and as drawing only', async () => {
+  const { route, pilot, captured } = await installHope(true);
+  try {
+    const structures = captured.filter(s => s.kind === 'structure');
+    expect(structures.length).toBeGreaterThan(0);
+    let below = 0, total = 0;
+    for (const s of structures) for (let i = 0; i < s.positions.length; i += 3) {
+      const x = s.positions[i]! + s.anchor.x, y = s.positions[i + 1]! + s.anchor.y, z = s.positions[i + 2]! + s.anchor.z;
+      const p = route.project(x, z);
+      total++; if (y < p.sample.y - .25) below++;
+      expect(p.sample.structure === 'bridge' || p.distance > 1, 'structure only under bridges').toBe(true);
+    }
+    expect(below / total).toBeGreaterThan(.99);
+    // Some bridge near Horseshoe Bay is tall enough for piers: vertices far below the deck.
+    expect(structures.some(s => { for (let i = 1; i < s.positions.length; i += 3) if (s.positions[i]! + s.anchor.y < route.sample(2450).y - 20) return true; return false; })).toBe(true);
+  } finally { pilot.dispose(); }
+}, 60_000);

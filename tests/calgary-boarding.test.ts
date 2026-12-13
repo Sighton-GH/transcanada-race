@@ -17,7 +17,8 @@ describe('fictional Calgary boarding', () => {
     expect(canBoardCalgaryFlight(state, route, bay, { ...car, centre: { ...car.centre, y: 0 } })).toBe(false);
     expect(canBoardCalgaryFlight(state, route, bay, { ...car, groundedWheels: 3 })).toBe(false);
     expect(canBoardCalgaryFlight(state, route, bay, { ...car, destroyed: true })).toBe(false);
-    expect(canBoardCalgaryFlight(state, route, bay, { ...car, damaged: true })).toBe(false);
+    // Round 6: a damaged car that still drives may board; only a totalled one may not.
+    expect(canBoardCalgaryFlight(state, route, bay, { ...car, damaged: true })).toBe(true);
   });
   it.each([
     ['reverse', { x: -.151, y: 0, z: 0 }],

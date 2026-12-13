@@ -13,6 +13,7 @@ export interface CalgaryArrival {
   velocity: Vec3;
   groundedWheels: number;
   destroyed: boolean;
+  /** Informational since round 6: a damaged car that still drives may board; only a totalled one may not. */
   damaged: boolean;
 }
 
@@ -32,7 +33,7 @@ export function canBoardCalgaryFlight(
   car: CalgaryArrival,
 ): boolean {
   if (state.status !== 'finale' || state.paused || !hasCalgaryRouteCoverage(state, route)
-      || car.destroyed || car.damaged || car.groundedWheels !== 4) return false;
+      || car.destroyed || car.groundedWheels !== 4) return false;
   const { centre, heading } = bay;
   const dx = car.centre.x - centre.x, dy = car.centre.y - centre.y, dz = car.centre.z - centre.z;
   const speedMps = Math.hypot(car.velocity.x, car.velocity.y, car.velocity.z);

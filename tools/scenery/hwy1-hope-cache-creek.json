@@ -1,0 +1,230 @@
+{
+  "schema": "tcr-scenery/1",
+  "routeId": "hwy1-hope-cache-creek-dev-v1",
+  "routeFile": "assets/geodata/hwy1-hope-cache-creek/world/route-7a93ebd7e113db98.json",
+  "world": "assets/geodata/hwy1-hope-cache-creek/world",
+  "status": "modelled",
+  "checked": "2026-12",
+  "licences": [
+    "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada",
+    "River levels: derived from the leg's streamed CanElevation MRDEM 30 m terrain (Natural Resources Canada, Open Government Licence - Canada)"
+  ],
+  "note": "Ground cover is modelled from the broad biogeoclimatic zones along Highway 1 (Coastal Western Hemlock to Yale, Interior Douglas-fir through the canyon, Ponderosa Pine and Bunchgrass from Lytton to Cache Creek) and from slope and aspect of the 30 m terrain. No land-cover polygons were traced or copied. River sides and levels come from the leg's own terrain (the deepest ground beside the road); widths are estimates.",
+  "blendM": 4000,
+  "materials": {
+    "canyon-forest": {
+      "label": "Moss and needle litter under closed conifer forest",
+      "texture": "forrest_ground_01",
+      "repeatM": 2,
+      "tint": [
+        0.32,
+        0.46,
+        0.33
+      ]
+    },
+    "open-forest": {
+      "label": "Needle litter and grass under open Douglas-fir",
+      "texture": "forrest_ground_01",
+      "repeatM": 2,
+      "tint": [
+        0.82,
+        0.86,
+        0.62
+      ]
+    },
+    "dry-grass": {
+      "label": "Bunchgrass, cured straw-brown in summer",
+      "texture": "forrest_ground_01",
+      "repeatM": 2.5,
+      "tint": [
+        1.32,
+        1.2,
+        1.12
+      ]
+    },
+    "sagebrush-steppe": {
+      "label": "Sagebrush and bunchgrass on silt benches",
+      "texture": "gravel_ground_01",
+      "repeatM": 4,
+      "tint": [
+        1.02,
+        1.12,
+        1.0
+      ]
+    },
+    "coast-rock": {
+      "label": "Grey granitic rock of the lower canyon",
+      "texture": "gravel_ground_01",
+      "repeatM": 14,
+      "tint": [
+        0.66,
+        0.74,
+        0.88
+      ]
+    },
+    "interior-rock": {
+      "label": "Weathered brown-grey volcanic and sedimentary rock",
+      "texture": "gravel_ground_01",
+      "repeatM": 14,
+      "tint": [
+        0.86,
+        0.82,
+        0.8
+      ]
+    },
+    "talus": {
+      "label": "Talus and scree below the rock faces",
+      "texture": "gravel_ground_01",
+      "repeatM": 7,
+      "tint": [
+        0.92,
+        0.9,
+        0.88
+      ]
+    }
+  },
+  "zones": {
+    "coastal-canyon": {
+      "label": "Wet coastal forest on steep lower-canyon walls",
+      "base": "canyon-forest",
+      "rock": "coast-rock",
+      "rockSlopeDeg": 45
+    },
+    "canyon-walls": {
+      "label": "Douglas-fir and cedar on the canyon walls, bare granite on the steepest faces",
+      "base": "canyon-forest",
+      "rock": "coast-rock",
+      "rockSlopeDeg": 42,
+      "talus": "talus",
+      "talusSlopeDeg": 39
+    },
+    "interior-fir": {
+      "label": "Open Interior Douglas-fir; dry grass on sunny slopes",
+      "base": "dry-grass",
+      "northFacing": "open-forest",
+      "northFacingMinSlopeDeg": 8,
+      "rock": "interior-rock",
+      "rockSlopeDeg": 37,
+      "talus": "talus",
+      "talusSlopeDeg": 32
+    },
+    "pine-grass": {
+      "label": "Ponderosa pine and bunchgrass, rock bluffs and talus",
+      "base": "dry-grass",
+      "northFacing": "open-forest",
+      "northFacingMinSlopeDeg": 14,
+      "rock": "interior-rock",
+      "rockSlopeDeg": 35,
+      "talus": "talus",
+      "talusSlopeDeg": 30
+    },
+    "sagebrush": {
+      "label": "Sagebrush benches and bare eroded slopes",
+      "base": "sagebrush-steppe",
+      "northFacing": "dry-grass",
+      "northFacingMinSlopeDeg": 14,
+      "rock": "interior-rock",
+      "rockSlopeDeg": 34,
+      "talus": "talus",
+      "talusSlopeDeg": 29
+    }
+  },
+  "stretches": [
+    {
+      "fromM": 0,
+      "toM": 23000,
+      "zone": "coastal-canyon",
+      "place": "Hope to Yale (Coastal Western Hemlock zone)",
+      "evidence": "BC biogeoclimatic zone map (modelled; zone boundaries placed by town, not traced)"
+    },
+    {
+      "fromM": 23000,
+      "toM": 66000,
+      "zone": "canyon-walls",
+      "place": "Yale, the tunnels and Hell's Gate to Boston Bar",
+      "evidence": "BC biogeoclimatic zone map; steep granite canyon walls (modelled from slope)"
+    },
+    {
+      "fromM": 66000,
+      "toM": 98000,
+      "zone": "interior-fir",
+      "place": "Boston Bar to Jackass Mountain and Kanaka Bar (Interior Douglas-fir zone)",
+      "evidence": "BC biogeoclimatic zone map (modelled; boundary placed by town)"
+    },
+    {
+      "fromM": 98000,
+      "toM": 150000,
+      "zone": "pine-grass",
+      "place": "Kanaka Bar, Lytton and the Thompson Canyon to Spences Bridge (Ponderosa Pine zone)",
+      "evidence": "BC biogeoclimatic zone map (modelled; boundary placed by town)"
+    },
+    {
+      "fromM": 150000,
+      "toM": 193000,
+      "zone": "sagebrush",
+      "place": "Spences Bridge to Ashcroft and Cache Creek (Bunchgrass zone)",
+      "evidence": "BC biogeoclimatic zone map (modelled; boundary placed by town)"
+    }
+  ],
+  "roadCuts": {
+    "reachM": 45,
+    "minHeightAboveRoadM": 2,
+    "minSlopeDeg": 30
+  },
+  "rivers": [
+    {
+      "name": "Fraser River",
+      "tone": "silty",
+      "fromM": 1200,
+      "toM": 42500,
+      "side": 1,
+      "halfWidthM": 75,
+      "evidence": "Deepest ground of the leg terrain lies right of the road from Hope to Spuzzum; width estimated"
+    },
+    {
+      "name": "Fraser River at the Alexandra Bridge",
+      "tone": "silty",
+      "fromM": 42500,
+      "toM": 43300,
+      "side": 0,
+      "halfWidthM": 60,
+      "evidence": "The route crosses the river on the 464 m bridge at Spuzzum (NRN structure); the deepest ground changes side here"
+    },
+    {
+      "name": "Fraser River",
+      "tone": "silty",
+      "fromM": 43300,
+      "toM": 108000,
+      "side": -1,
+      "halfWidthM": 45,
+      "evidence": "Deepest ground of the leg terrain lies left of the road from Spuzzum to Lytton; narrow at Hell's Gate; width estimated"
+    },
+    {
+      "name": "Thompson River",
+      "tone": "clear",
+      "fromM": 108000,
+      "toM": 143350,
+      "side": -1,
+      "halfWidthM": 45,
+      "evidence": "Deepest ground of the leg terrain lies left of the road from Lytton to Spences Bridge; width estimated"
+    },
+    {
+      "name": "Thompson River at Spences Bridge",
+      "tone": "clear",
+      "fromM": 143350,
+      "toM": 143950,
+      "side": 0,
+      "halfWidthM": 50,
+      "evidence": "The route crosses the river on the 330 m bridge at Spences Bridge (NRN structure)"
+    },
+    {
+      "name": "Thompson River",
+      "tone": "clear",
+      "fromM": 143950,
+      "toM": 164500,
+      "side": 1,
+      "halfWidthM": 45,
+      "evidence": "Deepest ground of the leg terrain lies right of the road from Spences Bridge toward Ashcroft until the river leaves the terrain's 720 m reach; width estimated"
+    }
+  ]
+}

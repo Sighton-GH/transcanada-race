@@ -1,7 +1,8 @@
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
 import { readBoundedBytes } from './bounded-bytes';
-import { HOPE_ROUTE_ID, applyHopeLaneSections } from './highway-lanes';
+import { HOPE_ROUTE_ID, applyHopeLaneSections, hopeOppositeExcluded } from './highway-lanes';
+import { smoothCentreline, taperWidths, type SmoothingReport } from './centreline-smoothing';
 export interface RouteCoordinate extends Geodetic {
   chainage: number;
   width: number;
@@ -32,6 +33,13 @@ export interface RoutePackage {
   roadSurfaceVerified?: boolean;
   /** Authored chapter scoring line. Collision authority comes from the verified stream. */
   chapterFinish?: { kind: 'hope-water-avenue'; scoringChainageM: number };
+  /** Two-way undivided highway on one centreline (Highway 1 legs beyond Hope): centre-line
+   * paint, symmetric shoulders, no median barrier, lined tunnels. */
+  undivided?: boolean;
+  /** With `undivided`: sections, [from, to] in route chainage, where the highway is divided
+   * after all. There the centreline is the eastbound carriageway, and the westbound one is
+   * mirrored across a median barrier as on the Hope route (scripts/hwy1/build-leg.mjs). */
+  dividedSpans?: Array<[number, number]>;
 }
 export interface WorldAssetDescriptor { url: string; sha256: string; bytes: number }
 export interface PackageDescriptor extends WorldAssetDescriptor { id: string; startChainage: number; endChainage: number }
@@ -107,6 +115,14 @@ export function validateRoute(data: RoutePackage): void {
     }
     previous = p;
   }
+  if (data.dividedSpans !== undefined) {
+    const end = data.points.at(-1)!.chainage;
+    let last = -Infinity;
+    for (const span of data.dividedSpans) {
+      if (data.undivided !== true || !Array.isArray(span) || span.length !== 2 || !span.every(Number.isFinite) || span[0] < Math.max(0, last) || span[1] <= span[0] || span[1] > end + .001) throw new Error('Invalid divided spans');
+      last = span[1];
+    }
+  }
   if (data.chapterFinish !== undefined) {
     const finish = data.chapterFinish;
     const knotIndex = data.points.findIndex(point => point.chainage === HOPE_SCORING_CHAINAGE_M);
@@ -154,10 +170,18 @@ export class WorldRoute {
   readonly id: string;
   readonly title: string;
   readonly fullRouteComplete: boolean;
+  /** See RoutePackage.undivided. */
+  readonly undivided: boolean;
   readonly elevationStatus: string;
   readonly endsAtHope: boolean;
   readonly data: RoutePackage;
-  constructor(data: RoutePackage) {
+  /**
+   * The verified package exactly as published. Differs from this route only where
+   * corridor corrections were applied (lanes, tapers, rounded curves); baked tile data
+   * is checked against it, then fitted to this route.
+   */
+  readonly source: WorldRoute;
+  constructor(data: RoutePackage, source?: WorldRoute) {
     validateRoute(data);
     this.data = structuredClone(data);
     this.frame = new LocalFrame(data.origin);
@@ -165,13 +189,32 @@ export class WorldRoute {
     this.length = this.points[this.points.length - 1]!.chainage;
     const end = this.points.at(-1)!;
     this.endsAtHope = end.sourceId === HOPE_WATER_AVENUE_RUNOUT && geodesicDistance(end, HOPE_DOUGLAS_KNOT) < 100;
-    this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.elevationStatus = data.elevationStatus;
+    this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.undivided = data.undivided === true; this.elevationStatus = data.elevationStatus;
+    this.source = source ?? this;
+  }
+  /**
+   * Whether the other direction's carriageway is drawn beside this one (modelled, see
+   * docs/DATA-PROVENANCE.md). Highway 1 is divided from Horseshoe Bay to Hope; the NRN
+   * package carries one centreline, so the other side is mirrored across the median
+   * barrier. Not drawn in tunnels, on the Water Avenue run-out past the finish, or where
+   * tools/corridor/hope-highway-1.json excludes it. On the undivided Highway 1 legs beyond
+   * Hope, only in their dividedSpans (outside tunnels).
+   */
+  hasOppositeCarriageway(chainage: number): boolean {
+    if (this.undivided) return !this.undividedAt(chainage) && this.sample(chainage).structure !== 'tunnel';
+    if (this.id !== HOPE_ROUTE_ID || chainage > HOPE_SCORING_CHAINAGE_M || hopeOppositeExcluded(chainage)) return false;
+    return this.sample(chainage).structure !== 'tunnel';
+  }
+  /** Whether both directions share the one roadway here (RoutePackage.undivided, except its dividedSpans). */
+  undividedAt(chainage: number): boolean {
+    return this.undivided && !(this.data.dividedSpans ?? []).some(([from, to]) => chainage >= from && chainage <= to);
   }
   private localPoints(): RoutePoint[] { return this.data.points.map(p => ({ ...p, ...this.frame.toLocal(p) })); }
   /** Caller must atomically rebase every scene/physics entity using oldFrame->global->newFrame. */
   rebase(origin: Geodetic): { oldFrame: LocalFrame; newFrame: LocalFrame } {
     const oldFrame = this.frame;
     this.frame = new LocalFrame(origin); this.points = this.localPoints();
+    if (this.source !== this) this.source.rebase(origin);
     return { oldFrame, newFrame: this.frame };
   }
   sample(chainage: number): RouteSample {
@@ -237,13 +280,32 @@ export async function loadWorldManifest(fetcher: typeof fetch = fetch, developme
   validateWorldManifest(m, development);
   return m;
 }
+/**
+ * Corridor corrections for the Hope drive, applied to the verified package before use:
+ * the checked lane counts (the NRN width under-counts lanes in Metro Vancouver), tapered
+ * width changes instead of steps, and rounded curves instead of the source polyline's
+ * corners (plus one repaired sideways jog in the NRN line). Only the ends and the scoring
+ * knot keep their exact source positions; bridges and cuts follow the rounded line because
+ * their decks, grading and markings are all built from it.
+ */
+export function prepareHopeCorridor(data: RoutePackage): SmoothingReport {
+  applyHopeLaneSections(data.points);
+  // Taper through the starting approach too, so it still meets the canonical start exactly.
+  const approach = data.startApproach ?? [];
+  taperWidths([...approach.slice(0, -1), ...data.points]);
+  if (approach.length) approach[approach.length - 1]!.width = data.points[0]!.width;
+  return smoothCentreline(data.points, data.origin, {
+    pinned: point => point.chainage === HOPE_SCORING_CHAINAGE_M,
+  });
+}
+
 export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: WorldManifest, development?: DevelopmentWorld): Promise<WorldRoute> {
   const m = manifest ?? (await loadWorldManifest(fetcher, development));
   validateWorldManifest(m, development);
   const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
-  // The NRN width under-counts lanes in Metro Vancouver; widen those sections to the checked counts.
-  if (data.id === HOPE_ROUTE_ID) { applyHopeLaneSections(data.points); }
-  const route = new WorldRoute(data);
+  const source = data.id === HOPE_ROUTE_ID ? new WorldRoute(data) : undefined;
+  if (source) prepareHopeCorridor(data);
+  const route = new WorldRoute(data, source);
   if (!!data.chapterFinish !== !!m.chapterIndex) throw new Error('Hope chapter requires both a finish and a streaming index');
   if (data.chapterFinish && (data.productionReady !== true || data.collisionReady !== true || data.roadSurfaceVerified !== true)) {
     throw new Error('Offline Hope alignment cannot supply playable coverage');

@@ -98,3 +98,24 @@
   .hope-drive .systems { position: absolute; right: 0; bottom: 198px; gap: 6px }
   .hope-drive .story { left: 35px; bottom: 234px; transform: none; width: min(32vw,395px); gap: 12px }
 }
+
+/* Driving key hints and nitro state (round 4 controls). */
+.drive-keys{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);display:flex;gap:16px;margin:0;white-space:nowrap;font-size:.47rem;letter-spacing:.04em;color:#b9cdca;pointer-events:none}
+.drive-keys kbd{font-size:.44rem;padding:1px 4px;margin-right:3px;background:#0b202b8c}
+.nitro-gauge.nitro-active span#nitro-label,.nitro-gauge.nitro-active b{color:var(--accent)}
+.nitro-gauge.nitro-active i{box-shadow:0 0 8px var(--accent)}
+.nitro-gauge.nitro-cooldown #nitro-fill{opacity:.45}
+.nitro-gauge.nitro-low #nitro-label{color:#ed8d60}
+.nitro-gauge.nitro-grip #nitro-label,.nitro-gauge.nitro-grip b{color:var(--accent);opacity:.75}
+.nitro-gauge.nitro-hot #nitro-label{color:#ed8d60}
+.nitro-gauge.nitro-blocked #nitro-label{color:#f1d38a}
+.hud.boosting .speed{color:var(--accent);transition:color .15s}
+@media (max-height: 650px){.drive-keys{display:none}}
+@media (max-width: 1100px){.drive-keys{gap:10px}}
+/* Round 6 damage: money, repair and the totalled message. */
+.resources .money-gauge{grid-column:1/-1;display:flex;justify-content:center;gap:9px;margin-top:-4px}
+.resources .money-gauge b{font-variant-numeric:tabular-nums}
+.driving-shortcuts #repair-button.repair-due{color:#f2d58a}
+.driving-shortcuts #repair-button.repair-short{color:#c2d4d1;opacity:.7}
+.limp-mode #heat-status{color:#ed8d60;border-color:#ed8d6080}
+.crash-banner{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);z-index:25;padding:18px 30px;max-width:620px;text-align:center;background:#2a0f0ccc;border:1px solid #ed8d6066;border-radius:4px;color:#f6e6df;font-size:.95rem;letter-spacing:.04em;line-height:1.5;pointer-events:none;box-shadow:0 10px 40px #0007}

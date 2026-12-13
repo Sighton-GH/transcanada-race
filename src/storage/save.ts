@@ -2,6 +2,7 @@ import { validateVehicleState } from '../vehicles/state';
 import type { CampaignState } from '../race/types';
 import { CHAPTERS } from '../race/story';
 import { validateWorldActors } from '../ai/world-actors';
+import { validateWallet } from '../race/wallet';
 export const SAVE_SCHEMA_VERSION = 1 as const;
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 export interface GameSnapshot<TVehicle = unknown> {
@@ -114,6 +115,8 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
     try { validateWorldActors(value.worldActors); } catch (error) { throw new SaveError('invalid', error instanceof Error ? error.message : 'Invalid world actors'); }
     if (value.worldActors.ground.some(actor => ids.has(actor.id) || actor.id === 'player')) throw new SaveError('invalid', 'World actor conflicts with a race identity');
   }
+  // Round 6 money; optional so saves from before it load (they start at $0).
+  if (value.wallet !== undefined && !validateWallet(value.wallet)) throw new SaveError('invalid', 'Invalid race money');
   if (isRecord(value.stats) && value.stats.energyUnit !== undefined && value.stats.energyUnit !== 'MJ') throw new SaveError('invalid', 'Invalid energy ledger unit');
   if (!isRecord(value.traffic) || value.traffic.schemaVersion !== 1 || !Array.isArray(value.traffic.agents) || !Array.isArray(value.traffic.history)) throw new SaveError('invalid', 'Traffic persistence is missing');
   requireNumber(value.traffic.maxAgents, 'traffic budget', 1, 96);
@@ -145,7 +148,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   for (const key of ['distanceM', 'peakSpeedMps', 'energyUsed', 'collisions', 'retries', 'objectivesCompleted']) requireNumber(value.stats[key], `stat ${key}`, 0);
   if (!Array.isArray(value.checkpointEvents) || value.checkpointEvents.length > 64) throw new SaveError('invalid', 'Invalid checkpoint events');
   for (const checkpoint of value.checkpointEvents) {
-    if (!isRecord(checkpoint) || !['interval', 'chapter', 'finale'].includes(checkpoint.kind as string)) throw new SaveError('invalid', 'Invalid checkpoint event');
+    if (!isRecord(checkpoint) || !['interval', 'chapter', 'place', 'finale'].includes(checkpoint.kind as string)) throw new SaveError('invalid', 'Invalid checkpoint event');
     requireString(checkpoint.id, 'checkpoint identity'); requireNumber(checkpoint.progressM, 'checkpoint progress', 0); requireNumber(checkpoint.elapsedS, 'checkpoint time', 0);
   }
   if (!Array.isArray(value.director.history) || value.director.history.length > 64 || !Array.isArray(value.director.lastTypes) || value.director.lastTypes.length > 3) throw new SaveError('invalid', 'Invalid event history');

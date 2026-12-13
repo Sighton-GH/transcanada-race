@@ -1,25 +1,27 @@
 import { carriagewayWidthForLanes } from './carriageway';
+import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
 
-export const HOPE_ROUTE_ID = 'nrn-bc-hope-offline-v1';
+export type { LaneSection } from './corridor-spec';
+
+export const HOPE_ROUTE_ID = HOPE_HIGHWAY_1_CORRIDOR.routeId;
 /** Highway 1 is never narrower than two full lanes each way between Horseshoe Bay and Hope. */
-export const MIN_DIVIDED_LANES = 2;
+export const MIN_DIVIDED_LANES = HOPE_HIGHWAY_1_CORRIDOR.minLanesEachWay;
 /** Lane additions and drops are spread over this length, like a painted taper. */
-export const LANE_TAPER_M = 180;
-
-export interface LaneSection { fromM: number; toM: number; lanes: number; place: string; evidence: string }
+export const LANE_TAPER_M = HOPE_HIGHWAY_1_CORRIDOR.laneTaperM;
 
 /**
- * Sections where the National Road Network width under-counts Highway 1's lanes each way.
- * Lane counts were checked against OpenStreetMap (© OpenStreetMap contributors, ODbL) and
- * satellite imagery in December 2026. Everywhere else the NRN width is kept, which already
- * gives two lanes (Upper Levels, Fraser Valley) or three (Horseshoe Bay, Ironworkers bridge,
+ * Sections where the National Road Network width under-counts Highway 1's lanes each way,
+ * with the evidence for each. Generated from tools/corridor/hope-highway-1.json (see
+ * docs/CORRIDOR-TOOLS.md); everywhere else the NRN width is kept, which already gives two
+ * lanes (Upper Levels, Fraser Valley) or three (Horseshoe Bay, Ironworkers bridge,
  * Abbotsford) each way. Chainages are metres along nrn-bc-hope-offline-v1.
  */
-export const HOPE_LANE_SECTIONS: readonly LaneSection[] = [
-  { fromM: 28600, toM: 44560, lanes: 4, place: 'Burnaby, Grandview to Cape Horn', evidence: 'OSM way 1276122679 at Sprott St: 4 through lanes plus an exit lane, HOV lane on the left' },
-  { fromM: 44560, toM: 46600, lanes: 5, place: 'Port Mann Bridge', evidence: 'Five lanes each way on the bridge' },
-  { fromM: 46600, toM: 63450, lanes: 4, place: 'Surrey and Langley to 216 Street', evidence: 'OSM way 475249195 in Langley: lanes=4, HOV lane on the left, 100 km/h' },
-];
+export const HOPE_LANE_SECTIONS = HOPE_HIGHWAY_1_CORRIDOR.laneSections;
+
+/** True where the corridor file leaves out the other direction's carriageway. */
+export function hopeOppositeExcluded(chainage: number): boolean {
+  return HOPE_HIGHWAY_1_CORRIDOR.opposite.exclusions.some(e => chainage >= e.fromM && chainage <= e.toM);
+}
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 

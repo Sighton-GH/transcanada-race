@@ -1,3 +1,4 @@
+import type { WalletState } from './wallet';
 import type { TrafficState, TrafficLane } from '../ai/traffic';
 import type { WorldActorsState } from '../ai/world-actors';
 import type { VehicleState } from '../vehicles/types';
@@ -53,7 +54,7 @@ export interface CampaignStats {
   energyUnit?: 'MJ';
   retries: number; objectivesCompleted: number;
 }
-export interface CheckpointEvent { id: string; progressM: number; elapsedS: number; kind: 'interval' | 'chapter' | 'finale' }
+export interface CheckpointEvent { id: string; progressM: number; elapsedS: number; kind: 'interval' | 'chapter' | 'place' | 'finale' }
 export interface CampaignState {
   schemaVersion: 1; runId: string; carId: string; mode: 'campaign' | 'free-drive'; seed: number;
   season: Season; startUtcMs: number; elapsedS: number; worldUtcMs: number;
@@ -64,11 +65,15 @@ export interface CampaignState {
   cinematicS: number; datasetId: string | null; routeHash: string | null;
   /** Optional v1 extension: complete persistent civilian/police/aircraft states. */
   worldActors?: WorldActorsState;
+  /** Optional v1 extension (round 6): race money for instant repairs. Older saves have none and start at $0. */
+  wallet?: WalletState;
 }
 export interface RouteMetadata {
   id: string; hash: string; lengthM: number; availableLengthM: number; complete: boolean;
   calgaryBoardingBay?: CalgaryBoardingBay;
   chapters?: ReadonlyArray<{ id: string; startM: number }>;
+  /** Named place checkpoints of a race leg (src/race/legs.ts), in road order. */
+  placeCheckpoints?: ReadonlyArray<{ id: string; name: string; startM: number }>;
   region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number; servicePointsM?: readonly number[];
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;
@@ -80,13 +85,19 @@ export interface RouteMetadata {
   managedTrafficIds?: ReadonlySet<string>;
 }
 export interface PlayerTelemetry {
-  progressM: number; speedMps: number; distanceDeltaM?: number; damage?: number;
+  progressM: number; speedMps: number; distanceDeltaM?: number;
+  /** Structural damage share, 0 to 1. Informational: a damaged car keeps racing (limp-on). */
+  damage?: number;
+  /** The car is totalled (src/vehicles/totalled.ts): the only damage outcome that stops the run. */
+  totalled?: boolean;
   /** Gross consumed energy delta in MJ, never a sum of litres and kWh. */
   energyUsed?: number; energyFraction?: number; collisionSeverity?: number;
   onRoad?: boolean; lane?: number; nearbyPursuers?: number; serviceActive?: boolean;
   calgaryArrival?: CalgaryArrival;
   /** A fictional game incident, never real enforcement metadata. */
   raceIncident?: boolean;
+  /** Driving on while a responding unit with its lights on is close behind or beside the player. */
+  failingToStop?: boolean;
 }
 export interface CampaignOptions {
   carId: string; seed?: number; season?: Season; difficulty?: PursuitDifficulty;
@@ -94,4 +105,6 @@ export interface CampaignOptions {
   initialWeather?: WeatherKind;
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;
+  /** Money carried over from the previous stage. */
+  startingCredits?: number;
 }

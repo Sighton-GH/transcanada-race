@@ -1,8 +1,10 @@
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
 import type { SurfaceMesh } from '../render/world';
 import { suspensionCompressionVelocity } from '../vehicles/suspension';
+import { RolloverWatch } from './rollover-watch';
 import { applyCollision, getVehicleDefinition, GRAVITY, IDLE_INPUT, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT, WHEEL_IDS } from '../vehicles';
-import type { CollisionEvent, Vec3, VehicleEnvironment, VehicleInput, VehicleState, VehicleTelemetry, WheelContact, WheelId } from '../vehicles';
+import type { CollisionEvent, TotalledCause, Vec3, VehicleEnvironment, VehicleInput, VehicleState, VehicleTelemetry, WheelContact, WheelId } from '../vehicles';
+import { TreeColliderField, WHEEL_RAY_GROUPS } from './tree-colliders';
 
 type Rotation = { x: number; y: number; z: number; w: number };
 const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -59,12 +61,17 @@ interface AgentRecord extends VehicleAgentHandle {
   input: VehicleInput;
   environment: VehicleEnvironment;
   rolledOverS: number;
+  roll: RolloverWatch;
 }
 
 export interface PhysicsImpact extends CollisionEvent {
   elapsedS: number;
   position: Vec3;
   otherActorId: string | null;
+  /** Set when this impact (or roll-over) totalled the car; see src/vehicles/totalled.ts. */
+  totalled?: TotalledCause;
+  /** Set when the car hit a tree trunk: where the tree stands (route frame) and its species index. */
+  tree?: { x: number; y: number; z: number; speciesIndex: number };
 }
 
 /** Near-field authoritative 3D rigid-body vehicle. No normal-driving transform writes. */
@@ -90,9 +97,15 @@ export class PhysicsWorld {
   readonly maxAgents = 31;
   get agentCount(): number { return this.agents.size; }
   private rolledOverS = 0;
+  private readonly playerRoll = new RolloverWatch();
+  private readonly preStepVelocity = new Map<number, Vec3>();
   /** Set after the player's car has rested upside down or on its side for 2 s; cleared by setVehicle. */
   playerRolledOver = false;
   private disposed = false;
+  /** Solid trunks of the streamed roadside trees around the player (tree-colliders.ts). */
+  readonly trees: TreeColliderField;
+  /** Player impacts against tree trunks. */
+  treeImpactCount = 0;
 
   static async create(roadSurface: SurfaceMesh | null, terrainSurface: SurfaceMesh | null, vehicleState: VehicleState): Promise<PhysicsWorld> {
     initialization ??= RAPIER.init().then(warmRapierSolver); await initialization;
@@ -109,6 +122,7 @@ export class PhysicsWorld {
     this.state = state;
     this.world = createRapierWorld();
     this.events = new RAPIER.EventQueue(true);
+    this.trees = new TreeColliderField(this.world, this.origin);
   }
 
   /** The opening water plane is not at sea level in distant parts of the route frame. */
@@ -166,7 +180,7 @@ export class PhysicsWorld {
     this.releaseVehicle();
     const actor = this.createActor(state);
     this.state = state; this.playerBody = actor.body; this.chassisColliders = actor.colliders;
-    this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
+    this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
     this.events.clear(); this.world.propagateModifiedBodyPositionsToColliders();
   }
 
@@ -195,7 +209,7 @@ export class PhysicsWorld {
     body.recomputeMassPropertiesFromColliders();
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
     body.setAngvel(state.angularVelocity ?? { x: 0, y: state.yawRate, z: 0 }, true);
-    return { state, body, colliders, input: { ...IDLE_INPUT }, environment: {}, rolledOverS: 0 };
+    return { state, body, colliders, input: { ...IDLE_INPUT }, environment: {}, rolledOverS: 0, roll: new RolloverWatch() };
   }
 
   addAgent(id: string, state: VehicleState): VehicleAgentHandle {
@@ -241,18 +255,36 @@ export class PhysicsWorld {
   step(input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT): VehicleTelemetry {
     this.assertLive();
     if (Math.abs(dt - VEHICLE_FIXED_DT) > 1e-10) throw new Error('PhysicsWorld requires a fixed 120 Hz step');
+    const at = this.body.translation();
+    this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt);
     for (const actor of this.agents.values()) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt);
+    // Chassis velocity before the solver runs: an impact's delta-v is bounded by how much the
+    // chassis velocity actually changed. Rapier's contact force for one step includes position
+    // correction and can read several times higher than the real change (a 60 km/h wall hit
+    // reported 39 m/s), which would wrongly total cars at ordinary speeds.
+    this.preStepVelocity.clear();
+    this.preStepVelocity.set(this.body.handle, { ...this.body.linvel() });
+    for (const actor of this.agents.values()) this.preStepVelocity.set(actor.body.handle, { ...actor.body.linvel() });
     this.world.timestep = dt; this.world.step(this.events); this.queryNeedsRefresh = false;
     this.readImpacts(dt);
     const up = rotate(this.body.rotation(), { x: 0, y: 1, z: 0 });
     this.rolledOverS = up.y < 0.15 && length(this.body.linvel()) < 4 ? this.rolledOverS + dt : 0;
+    const rollSpeed = this.playerRoll.update(up.y, length(this.body.linvel()));
+    if (rollSpeed !== null) {
+      // Going over at speed can total the car (totalled.ts); a slow tip is righted by the game below.
+      const totalled = applyCollision(this.state, { deltaVMps: 0, side: 'bottom', rollOver: true, rollOverSpeedMps: rollSpeed });
+      this.impactCount++;
+      this.lastImpact = { deltaVMps: rollSpeed, side: 'bottom', rollOver: true, rollOverSpeedMps: rollSpeed, elapsedS: this.state.elapsedS, position: add(this.body.translation(), this.origin), otherActorId: null, ...(totalled ? { totalled } : {}) };
+    }
     // A car resting on its roof or side is put back on the road by the game, not written off.
     if (this.rolledOverS > 2) { this.playerRolledOver = true; this.rolledOverS = 0; }
     this.syncState();
     for (const actor of this.agents.values()) {
       const actorUp = rotate(actor.body.rotation(), { x: 0, y: 1, z: 0 });
       actor.rolledOverS = actorUp.y < 0.15 && length(actor.body.linvel()) < 4 ? actor.rolledOverS + dt : 0;
+      const actorRollSpeed = actor.roll.update(actorUp.y, length(actor.body.linvel()));
+      if (actorRollSpeed !== null) applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true, rollOverSpeedMps: actorRollSpeed });
       if (actor.rolledOverS > 2) { applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true }); actor.rolledOverS = 0; }
       this.syncActor(actor.state, actor.body);
     }
@@ -285,7 +317,7 @@ export class PhysicsWorld {
           const candidate = collider.castRayAndGetNormal(ray, reach, true);
           if (candidate && (!hit || candidate.timeOfImpact < hit.timeOfImpact)) hit = { timeOfImpact: candidate.timeOfImpact, normal: candidate.normal, collider };
         }
-      } else hit = this.world.castRayAndGetNormal(ray, reach, true, undefined, undefined, undefined, body);
+      } else hit = this.world.castRayAndGetNormal(ray, reach, true, undefined, WHEEL_RAY_GROUPS, undefined, body);
       if (hit) hit.normal = normalized(hit.normal);
       if (hit && dot(hit.normal, up) > 0.2) {
         const compression = Math.max(0, Math.min(def.suspensionTravelM, reach - hit.timeOfImpact));
@@ -333,6 +365,7 @@ export class PhysicsWorld {
     this.origin.x += delta.x; this.origin.y += delta.y; this.origin.z += delta.z;
     this.world.forEachRigidBody(body => body.setTranslation(sub(body.translation(), delta), true));
     for (const collider of [...this.surfaces.keys(), ...this.obstacles.keys()]) collider.setTranslation(sub(collider.translation(), delta));
+    this.trees.rebase();
     this.world.propagateModifiedBodyPositionsToColliders(); this.queryNeedsRefresh = true; this.syncState();
     for (const actor of this.agents.values()) this.syncActor(actor.state, actor.body);
   }
@@ -354,10 +387,16 @@ export class PhysicsWorld {
     const surfaceHandles = new Set<number>([...this.surfaces.keys()].map(collider => collider.handle));
     this.events.drainContactForceEvents(event => {
       const one = event.collider1(), two = event.collider2();
-      for (const [handle, other, sign] of [[one, two, 1], [two, one, -1]]) {
+      // Rapier reports the pair's force as acting on collider2 (it points from collider1 towards
+      // collider2: a car driving into a wall as collider1 reads +forward). The force on collider1
+      // is the opposite. Before round 6 the signs were the other way round, so a head-on hit was
+      // booked as a rear impact (measured in tests/damage-limp.test.ts).
+      for (const [handle, other, sign] of [[one, two, -1], [two, one, 1]]) {
         const actor = owners.get(handle); if (!actor) continue;
         const key = `${actor.id}:${other}`;
-        const deltaV = event.totalForceMagnitude() * dt / getVehicleDefinition(actor.state.definitionId).massKg;
+        const before = this.preStepVelocity.get(actor.body.handle), after = actor.body.linvel();
+        const chassisChange = before ? Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) : Infinity;
+        const deltaV = Math.min(event.totalForceMagnitude() * dt / getVehicleDefinition(actor.state.definitionId).massKg, chassisChange);
         if (deltaV < 1.5 || actor.state.elapsedS - (this.lastContactAt.get(key) ?? -Infinity) < 0.2) continue;
         const localForce = rotate(inverse(actor.body.rotation()), scale(event.totalForce(), sign));
         const side: CollisionEvent['side'] = Math.abs(localForce.y) > Math.max(Math.abs(localForce.x), Math.abs(localForce.z)) ? 'bottom' : Math.abs(localForce.x) > Math.abs(localForce.z) ? (localForce.x > 0 ? 'left' : 'right') : (localForce.z < 0 ? 'front' : 'rear');
@@ -367,11 +406,13 @@ export class PhysicsWorld {
         const ground = surfaceHandles.has(other);
         const worldForce = scale(event.totalForce(), sign), magnitude = Math.max(1e-6, length(worldForce));
         if (ground && worldForce.y / magnitude > .55 && deltaV < 12) continue;
-        applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
+        const totalled = applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {
+          const trunk = this.trees.trunkOf(other);
           this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaV);
-          this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? null };
+          this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? null, ...(totalled ? { totalled } : {}) };
+          if (trunk) { this.treeImpactCount++; this.lastImpact.tree = { x: trunk.x, y: trunk.y, z: trunk.z, speciesIndex: trunk.speciesIndex }; }
         }
       }
     });
@@ -381,7 +422,7 @@ export class PhysicsWorld {
 
   dispose(): void {
     if (this.disposed) return;
-    this.events.free(); this.world.free(); this.disposed = true; this.playerBody = null;
+    this.events.free(); this.world.free(); this.trees.dispose(); this.disposed = true; this.playerBody = null;
     this.surfaces.clear(); this.obstacles.clear(); this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }

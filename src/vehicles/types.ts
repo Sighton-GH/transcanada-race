@@ -114,6 +114,8 @@ export interface VehicleInput {
   handbrake?: boolean;
   nitro?: boolean;
   performanceMode?: boolean;
+  /** Reverse gear selected: throttle drives the car backwards at a bounded reverse speed. */
+  reverse?: boolean;
   /** Rising-edge commands. Do not hold true on successive simulation ticks. */
   shiftUp?: boolean;
   shiftDown?: boolean;
@@ -251,4 +253,6 @@ export interface VehicleTelemetry {
   brake: number;
   tyreGrip: number;
   wheelForces: WheelForce[];
+  /** The tyres, not the powertrain, are limiting drive: at least 15 % of the requested drive force was cut. */
+  driveGripLimited?: boolean;
 }

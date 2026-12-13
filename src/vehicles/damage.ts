@@ -1,5 +1,6 @@
 import { WHEEL_IDS, type DamageState, type VehicleState } from './types';
 import { cancelService } from './service';
+import { updateTotalled, type TotalledCause } from './totalled';
 
 export function createDamageState(): DamageState {
   return { structure: 0, body: 0, powertrain: 0, cooling: 0, brakes: 0, aero: 0,
@@ -11,14 +12,20 @@ export interface CollisionEvent {
   side: 'front' | 'rear' | 'left' | 'right' | 'bottom';
   /** Suppress duplicate callbacks from the same physical contact in the caller. */
   rollOver?: boolean;
+  /** Speed when a roll-over began (totalled.ts: a fast roll-over is a write-off). */
+  rollOverSpeedMps?: number;
 }
-export function applyCollision(state: VehicleState, event: CollisionEvent): void {
+/**
+ * Adds collision damage. Below "totalled" (totalled.ts) damage only reduces performance (limp.ts);
+ * returns the totalled cause when this crash wrecked the car, otherwise null.
+ */
+export function applyCollision(state: VehicleState, event: CollisionEvent): TotalledCause | null {
   if (!Number.isFinite(event.deltaVMps) || event.deltaVMps < 0) throw new Error('Invalid collision delta-v');
   state.cruiseActive = false; state.cruiseIntegral = 0;
   cancelService(state, 'Service interrupted by collision');
   // Bumps below about 10 km/h of velocity change leave no structural mark.
   const severity = Math.min(1, Math.max(0, event.deltaVMps - 2.8) ** 2 / 760);
-  if (severity <= 0 && !event.rollOver) return;
+  if (severity <= 0 && !event.rollOver) return null;
   const d = state.damage;
   const add = (key: Exclude<keyof DamageState, 'wheels'>, amount: number) => { d[key] = Math.min(1, d[key] + amount); };
   add('structure', severity * 0.85 + (event.rollOver ? 0.06 : 0));
@@ -32,13 +39,22 @@ export function applyCollision(state: VehicleState, event: CollisionEvent): void
     const hit = event.side === 'bottom' || (event.side === 'front' && wheel.startsWith('front')) || (event.side === 'rear' && wheel.startsWith('rear')) || (event.side === 'left' && wheel.endsWith('Left')) || (event.side === 'right' && wheel.endsWith('Right'));
     d.wheels[wheel] = Math.min(1, d.wheels[wheel] + severity * (hit ? 1.0 : 0.12));
   }
-  state.destroyed = d.structure >= 0.85 || d.powertrain >= 0.98 || WHEEL_IDS.filter(id => d.wheels[id] >= 0.98).length >= 3;
-  if (state.destroyed) { state.nitroActive = false; state.cruiseActive = false; }
+  return updateTotalled(state, event);
 }
-/** Requires an actual station and a stopped vehicle; never repairs on collision. */
+/** Free station repair: requires an actual station and a stopped vehicle; never repairs on collision. */
 export function repairVehicle(state: VehicleState, atStation: boolean): boolean {
-  if (!atStation || state.destroyed || Math.abs(state.speedMps) > 0.1 || Math.abs(state.lateralSpeedMps) > 0.1) return false;
+  if (!atStation || state.destroyed || Math.abs(state.speedMps) > 0.5 || Math.abs(state.lateralSpeedMps) > 0.5) return false;
+  restoreCondition(state);
+  return true;
+}
+/**
+ * Puts a car that is not totalled back to as-new condition (the paid "magic" repair and the
+ * station repair both end here). A totalled car is only recovered by restoring a checkpoint.
+ */
+export function restoreCondition(state: VehicleState): boolean {
+  if (state.destroyed) return false;
   state.damage = createDamageState();
   for (const id of WHEEL_IDS) { state.wheels[id].wear = 0; state.wheels[id].temperatureC = 25; }
+  state.temperatureC = Math.min(state.temperatureC, 90);
   return true;
 }

@@ -56,6 +56,229 @@ saved drive. Use `npm run build:horseshoe` for the older 7.914 km opening.
   needs a wider median side. Compiler integration and the abutment,
   seam and driving checks remain open.
   [Native transects and geometry bounds](../evidence/recovery-20261207/hope-third-bridge-native-transects.json).
+## 13 December 2026 · Damage: limp on, one totalled rule, money and repairs (round 6)
+
+- G06/G07/G14 · A damaged car keeps driving with reduced power, grip, brakes and steering, never
+  below set floors (30% power); overheating is a limp mode, not a wreck. A car is reset only when
+  totalled: one impact of 25 m/s delta-v or more, a roll-over from 72 km/h or more, or structure
+  and powertrain both at 100% (`src/vehicles/totalled.ts`). The police "caught" rule is unchanged.
+  Impact delta-v is now bounded by the chassis' real velocity change, and the struck side is no
+  longer reversed. Race money (distance, clean driving, checkpoints, finishing place) is saved and
+  carried to the next stage; key G repairs instantly for money anywhere, free at a fuel stop.
+  Crashes jolt the camera, throw sparks and debris, crumple the struck end or side; a totalled car
+  gets a short slow-motion and orbit sequence before the checkpoint reset. Details in
+  [DAMAGE.md](DAMAGE.md). Tested headless; not yet checked by a person in a browser.
+
+## 13 December 2026 · Calmer keyboard steering (round 6)
+
+- G06.03/G08.01/G08.06 · A held steering key now asks for a turn the tyres can carry at the
+  current speed (full lock when parking), the key response is gentle for short taps at speed,
+  the wheel centres faster on release and countersteering a slide is quick
+  (`src/app/keyboard-steering.ts`, `src/app/input.ts`). The stability assist no longer pushes
+  the car towards a yaw rate beyond grip and now damps rear-axle slides
+  (`src/vehicles/stability.ts`). Measured headless with the real input controller and Rapier
+  chassis against the original game and round 5 ([STEERING-FEEL.md](STEERING-FEEL.md)): a 0.2 s
+  tap at 100 km/h turns the default car 1.0 degree (round 5: 10.4), a key held 1 s at 130 km/h
+  peaks at 2.4 degrees of sideslip (round 5: 46) and 15 degree slides recover within 1 s.
+  `tests/steering-feel.test.ts` locks these in. Not yet checked by a person in a browser.
+
+## 13 December 2026 · Stage 2 of the race: Hope to Cache Creek joined to the game
+
+- G02/G04/G24 · The race is a list of stages (`tools/legs/highway-1-legs.json`,
+  built and checked by `npm run legs:build` / `legs:check` into
+  `src/race/generated/highway-1-legs.ts`; `src/race/legs.ts`). Stage 1 is the Hope
+  drive (unchanged); stage 2 is Hope to Cache Creek on the development leg. Later
+  legs plug in by adding an entry with its world folder.
+- Finishing the Hope stage offers "Drive on to Cache Creek": the next page load
+  (`?leg=hope-cache-creek`) serves the leg's world from `/world/legs/hope-cache-creek/`
+  (copied by the build, checksums verified), keeps its own saves, and carries over the
+  car, its tuning and paint, the field's seed, conditions, the world clock and the
+  stage-1 times (`src/app/race-leg.ts`). The menu also lists each stage to start on
+  its own. The result screen shows race time over the stages and the overall place.
+- Stage 2 has place checkpoints at Yale (23.4 km), Boston Bar (64.1), Lytton (107.4)
+  and Spences Bridge (143.1) besides the 25 km intervals, a scored line at Cache
+  Creek (Highway 97 junction, 192.3 km) with the Hope finish rules, the HUD's next
+  place and finish distance, fuel stops at Boston Bar, Lytton and Spences Bridge on
+  the shoulder of the two-way road, and rivals, civilian traffic both ways and
+  police keeping to their side of the centre line. The field lines up 15 m into
+  the leg's road (`gridM`), where the whole car is on the mesh.
+- Rivals, traffic and police no longer lose their route progress at sharp polyline
+  vertices off the centreline (they drove off the road at Hope and past the Cache
+  Creek line); nothing changes on straight road (`plausibleProgressStep`).
+- Tests: `tests/race-legs.test.ts` (leg list, checkpoints, finish, carry-over,
+  fuel stops, lanes); opt-in live stage run
+  `TCR_LEG_RACE=assets/geodata/hwy1-hope-cache-creek/world npx vitest run tests/leg-race.test.ts`
+  (grid start with 14 rivals near the player, traffic both ways and none on the
+  wrong side, Yale recorded once, finish at Cache Creek, no vehicle off the
+  pavement). Pictures: `playtest/2026-12-13-round-5/join-leg/`.
+- Not checked in a GPU browser. Rival stage times for rivals still on the road when
+  the player finishes are estimated from their average pace.
+
+## 13 December 2026 · Highway 1 beyond Hope, stage 2: Cache Creek to Kamloops (development leg)
+
+- G19/G02/G03 · Stages are now data files (`tools/hwy1/<stage>.json`: candidate
+  start/end, corridor, vegetation, divided-carriageway settings; each stage
+  continues the previous one). `node scripts/hwy1/build-leg.mjs --stage cache-creek-kamloops`
+  builds 84.25 km from the end of stage 1 at Cache Creek past Walhachin, the
+  Deadman River, the Savona bridge, along Kamloops Lake and Cherry Creek, and down
+  the Kamloops freeway past the Hwy 5 junctions to 300 m beyond exit 375
+  (Valleyview): `assets/geodata/hwy1-cache-creek-kamloops/world`, 39 tiles, 10.5 MB.
+  Rebuilding stage 1 with the generalised builder gives byte-identical files.
+- Divided sections (`RoutePackage.dividedSpans`): from about 72.1 km the stage is
+  four-lane divided with the median barrier and mirrored opposite carriageway of
+  the Hope freeway; two-way paint elsewhere. The centreline is moved from the
+  westbound NRN carriageway (which the candidate follows) onto the eastbound one.
+- G24 · Data-driven Thompson planting
+  (`tools/vegetation/hwy1-cache-creek-kamloops.json`): big sagebrush benches, bare
+  lakeshore, ponderosa parkland, grass hills, with the stage-1 ponderosa pine and big
+  sagebrush cards. The pine card is this branch's tufted-needle painter (merged in
+  round 5 with canyon-look's species list and sagebrush; stage 1 keeps canyon-look's
+  zone planting).
+- `TCR_HWY1_LEG_DRIVE=assets/geodata/hwy1-cache-creek-kamloops/world npx vitest run tests/hwy1-leg-drive.test.ts`:
+  0 impacts, all 39 tiles, about 59 simulated minutes.
+- G02/G04/G24 · Joined to the race as stage 3 (`tools/legs/highway-1-legs.json`,
+  `?leg=cache-creek-kamloops`, world copied by the build to
+  `/world/legs/cache-creek-kamloops/`): finishing at Cache Creek offers "Drive on to
+  Kamloops". Place checkpoints at Walhachin (25.2 km; its centre is across the
+  Thompson, about 1.1 km from the road) and Savona (37.9 km), both from BC
+  Geographical Names, besides the 25 km intervals; a scored line at Kamloops
+  (Columbia Street, exit 369, 79.3 km) with about 4.9 km of run-out on the freeway.
+  No fuel stops: the survey's Savona and Kamloops stations are not checked, so none
+  is drawn and the stage has no service points (the 0 to 6 km development fallback
+  is kept only for stand-alone development worlds). `scripts/race-legs.mjs` now
+  searches a community's whole allowed reach (3 km) when it projects it onto a leg.
+- Not done: no Kamloops Lake or Thompson River water surface, no interchange
+  ramps, terrain gaps on some tight curves (KNOWN-ISSUES); stage 3 has not had the
+  live headless race run (`tests/leg-race.test.ts` is written for stage 2) or a GPU
+  check. Kamloops to Salmon Arm is not started.
+
+## 13 December 2026 · Highway 1 beyond Hope, stage 1: Hope to Cache Creek (development leg)
+
+- G19/G02/G03 · `node scripts/hwy1/build-leg.mjs --leg hope-cache-creek` builds a
+  192.85 km development leg from the Douglas Street knot in Hope through the Fraser
+  Canyon (Yale, seven tunnels, Hell's Gate, Boston Bar, Lytton, Spences Bridge) to
+  Cache Creek: `assets/geodata/hwy1-hope-cache-creek/world`, 88 streamed tiles.
+  Sources and modelled parts: [DATA-PROVENANCE](DATA-PROVENANCE.md#highway-1-beyond-hope-development-legs).
+- `TCR_HWY1_LEG_DRIVE=assets/geodata/hwy1-hope-cache-creek/world npx vitest run tests/hwy1-leg-drive.test.ts`
+  drives it end to end with the unmodified car through the real streaming
+  coordinator: 0 impacts, all 88 tiles, about 136 simulated minutes.
+- Two-way undivided road (`RoutePackage.undivided`): double yellow centre line,
+  white edge lines, symmetric 1 m shoulders, no median barrier, and lined tunnels
+  with portals with the hillside closed over them (`src/world/tunnel-lining.ts`).
+  The Horseshoe Bay to Hope drive is unchanged (all of this is off for it).
+- Not done (at the time): the leg was a separate development package, not yet joined
+  to the Hope chapter or the race/campaign flow (joined since as race stage 2, see
+  above); no river surfaces, roadside rock or dry-belt vegetation (added in round 5,
+  below). Later stages (Kamloops, Revelstoke, Golden, Banff, Calgary) were not built
+  (Cache Creek to Kamloops since, see above).
+  `npm run preview:hope -- --world assets/geodata/hwy1-hope-cache-creek/world` serves it
+  in the browser (not checked on a GPU here).
+- G19/G24 (round 5, canyon look) · Ground cover by zone, slope, aspect and road
+  cut (`tools/scenery/hwy1-hope-cache-creek.json`, `src/world/ground-cover.ts`):
+  forest in the wet canyon, rock walls and talus, dry grass and sagebrush past
+  Lytton; Ponderosa pine and big sagebrush cards; the Fraser (silty) and Thompson
+  (clear) drawn beside the road from modelled levels (`src/world/canyon-scenery.ts`).
+  The pine card is now the tufted-needle painter from the Kamloops stage (round 5
+  merge); the species order and the sagebrush card are unchanged.
+  `npm run scenery:check` keeps the generated module current. The Hope drive is
+  unchanged (software renders identical). Gaps: [KNOWN-ISSUES](KNOWN-ISSUES.md#hope-to-cache-creek-development-leg-round-4).
+
+## 12 December 2026 · Specification checklist (round 4)
+
+- G21/D26 · [Specification checklist](SPEC-CHECKLIST.md): every D/G
+  requirement, issue and planning item with status and the code and tests
+  checked. 9 of 76 requirements are done in code, 58 partly done, 9 not
+  done; none is release-verified. `node scripts/spec-checklist.mjs`
+  regenerates its register appendix and a test fails when it is stale.
+- G14 · The Hope arrival dialog reports place, finish time, distance,
+  top speed, energy used, damage, collisions and retries (G14.06 fields).
+- G20 · TCR-024 and TCR-025 added to `issues.json` from KNOWN-ISSUES.
+
+## 12 December 2026 · Hope driving fixes and corridor tools
+
+Development branch `fix-driving-and-hope-road`, on top of `8c6f1ec`. Only
+the optional Hope drive (`npm run preview:hope`) changes; the default build
+is unchanged. No release flag changes.
+
+- G06/G08 · Steering is less sensitive at speed, the car is declared
+  wrecked only after real structural damage, and a recovery puts the car
+  back in the nearest lane facing along the road. Touching the ground
+  while the car is held up by it is not an impact.
+- G03/G22 · Highway 1 has at least two lanes each way, four through
+  Burnaby and Surrey to Langley and five on the Port Mann Bridge, with
+  evidence in `tools/corridor/hope-highway-1.json`. Each carriageway has
+  a 3.0 m paved outside shoulder, a 1.2 m median shoulder and gravel,
+  and driving there does not count as leaving the road.
+- G03/G23 · The NRN polyline is rounded into arcs (apex moved at most
+  1.5 m, chainage kept); the 8 m sideways jog at km 24.7 is repaired. The
+  other direction's carriageway is drawn beyond the median barrier,
+  mirrored from this one (modelled), and trees are kept off it. Lane
+  paint is laid on the pavement, so bridges no longer hide it.
+- G03/G22 · Road paint (round 4): solid white edge and yellow
+  median-side lines, on both carriageways, now run without a break. Each
+  12 m pavement quad is twisted by its crossfall, and paint that touched
+  the pavement only at the rows ran up to ~7 cm under the fold, so it
+  showed as pieces. Paint is now cut at every pavement triangle edge and
+  laid 1.5 cm above it, with a depth offset against distant flicker.
+  `tests/road-marking-continuity.test.ts` walks all 78 road tiles: no
+  solid line is hidden for more than 5 cm, joins meet within 1 cm, and
+  dashes keep a 3 m / 12 m pattern across tile joins. Checked with
+  software renders only; see KNOWN-ISSUES for what is not checked.
+- G19/G24 · Medians come from `medianSections` in the corridor file: a
+  concrete barrier in Metro Vancouver, Surrey, Langley, Abbotsford and
+  central Chilliwack; a sunken grass median (14 m, modelled) at Aldergrove
+  and from Sumas Prairie to Hope, with a galvanised cable barrier east of
+  Young Road to Bridal Falls, the other carriageway eased out over 300 m and
+  twin bridge decks across it. Farm stretches (`roadsideSections`) have no
+  roadside guardrail except bridge parapets. `tests/medians.test.ts`; renders:
+  playtest/2026-12-13-round-5/medians (original | r4-merge | r5-medians).
+- G19/G22/G23 · Median and bridge barriers are concrete grey in their own
+  mesh. Five bridges have water under them from `waterCrossings` in the
+  corridor file (Fraser at Port Mann, Burrard Inlet at Second Narrows,
+  Capilano, Brunette, Vedder Canal; levels modelled from the terrain
+  model), and bridges have a deck, piers and open sides (visual only).
+- G03/G19/G22 · Nine modelled diamond interchanges (exits 66 to 138) from
+  `interchanges` in the corridor file: exit ramps with a 75 m taper and
+  parallel deceleration lane, entry ramps with an acceleration lane, painted
+  gores with chevrons and dotted lane-drop lines, ramp shoulders, guardrail
+  openings, and a crossroad bridge with deck, parapets, median pier,
+  abutments, wing walls and at least 5.4 m clearance. Ramps and bridges
+  collide; `tests/interchange-ramp-drive.test.ts` drives an exit, an entry
+  and an other-direction exit ramp on the streamed tiles with no impacts.
+  Side-by-side renders: playtest/2026-12-12-round-4/ramps.
+- G09 · Rivals keep to lanes, follow the curve ahead and pass instead of
+  driving into the car in front.
+- G09/G10/G11 · Opt-in `TCR_LIVE_ACTORS` run on the streamed route (headless,
+  software pictures): 8 rivals within 150 m of the player in the first 100 s,
+  oncoming civilians on the other carriageway, a fill-up at the Exit 58 stop
+  (8 % to full) and a police response that keeps up at 168 km/h and stops the
+  player (caught, no contact). Physical actors leaving the two-tile collision
+  window are handed to the far integrator instead of pausing the player.
+- G19/G21 · [Corridor tools](CORRIDOR-TOOLS.md): `npm run corridor:build`
+  and `corridor:check` generate lane data from the JSON file;
+  `corridor:from-overpass` suggests lane sections from saved OSM data.
+- G12/G22 · `TCR_HOPE_THROUGH_DRIVE` passed: 945,046 ticks, 77 seams with
+  four wheels down, zero impacts, arrival with 28.10 m to spare. The unit
+  suite passed 743 tests (56 skipped).
+- G07/G08 · Controls: either Shift key fires nitro (Shift+W keeps the
+  throttle), the HUD nitro gauge shows boost, cooldown and low states and, while
+  nitro is held without effect, why (brake on, no throttle, reverse,
+  heat, limiter, or BOOST · GRIP LIMIT when the tyres are the limit),
+  Space is a handbrake, and holding brake at a standstill selects a
+  bounded reverse (about 32 km/h); accelerate selects drive again. Held
+  keys clear on blur, hidden tab, context menu, focus in a form field
+  and Command release; Ctrl/Cmd/Alt shortcuts are left to the browser.
+  Keyboard steering builds up a little more gently above 72 km/h. Key
+  hints along the bottom of the HUD list every driving key (nitro as
+  Shift+W). Remapping an action onto an arrow key that already drives a
+  different action is refused with a message. Tested with
+  DOM unit tests and the headless Rapier chassis
+  (`tests/controls-input.test.ts`, `tests/controls-nitro-physics.test.ts`,
+  `tests/controls-nitro-gauge.test.ts`),
+  not in a browser.
+- G15 · No WebGL browser could run in the development environment, so
+  views were checked with software renders of the game's scene. These
+  check geometry only; GPU rendering and frame pacing were not tested.
 
 ## 11 December 2026 · Continuous drive to Hope
 
@@ -140,6 +363,24 @@ test passed including save, reload and recovery. The
 [km 150 view](../evidence/recovery-20261207/hope-km150-6317136.jpg)
 shows trees on both sides and 21.3 km to Hope. The sparse horizon
 and repetitive tree shapes still need work.
+
+December 2026 (G22): planting now follows the stretch of road, from a
+data file and generator ([ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md)):
+closed conifer forest on the North Shore and from Popkum to Hope,
+mixed belts through Burnaby, scattered deciduous trees in Langley and
+Abbotsford, hedgerows and farmstead clumps in the Chilliwack farmland,
+almost none on Sumas Prairie. Eight species have their own cards. Trees
+are kept out of modelled water under bridges and away from decks
+instead of a 160 m gap at every bridge. Checked with unit tests and
+software snapshots only; not yet seen on a GPU.
+
+Round 6 (G06/G08/G24): roadside trees in the streamed drives are solid. Trunks within
+180 m of the car are Rapier colliders shared with the drawn trees, sized by species;
+sagebrush and saplings stay passable. A 60 km/h hit stops the car with an ordinary
+impact (about 18 m/s delta-v, about a quarter structural damage); a 15 km/h bump leaves 0.3 %
+structural damage. Checked with unit tests, an all-tile clearance scan of all three stages
+and software pictures; see [ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md#solid-trunks-december-2026-round-6).
+Not yet seen on a GPU.
 
 The process stopped during the next test. A separate rerun with
 `--trace off` passed the [seeded finish](../evidence/recovery-20261207/hope-finish-6317136.jpg)

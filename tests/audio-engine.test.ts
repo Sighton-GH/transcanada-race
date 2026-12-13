@@ -87,3 +87,28 @@ describe('bounded procedural audio scheduling and lifecycle (mock graph)',()=>{
   expect(sirenGain(reduced.c).gain.value).toBeLessThan(sirenGain(normal.c).gain.value);expect(sirenGain(reduced.c).gain.events.at(-1)?.smoothing).toBe(.2);await normal.audio.dispose();await reduced.audio.dispose();
  });
 });
+describe('G32.06 collision sound from physical contacts (mock graph)',()=>{
+ it('scales loudness, brightness and length with the velocity change and muffles it in the cockpit',async()=>{
+  const {impactSound,impactCaption}=await import('../src/audio/impact');
+  expect(impactSound(1,'front',{cockpit:false,reducedAudio:false})).toBeNull();
+  expect(impactSound(Number.NaN,'front',{cockpit:false,reducedAudio:false})).toBeNull();
+  const light=impactSound(3,'front',{cockpit:false,reducedAudio:false})!,hard=impactSound(20,'front',{cockpit:false,reducedAudio:false})!;
+  expect(hard.gain).toBeGreaterThan(light.gain);expect(hard.lowpassHz).toBeGreaterThan(light.lowpassHz);expect(hard.decayS).toBeGreaterThan(light.decayS);
+  expect(hard.gain).toBeLessThanOrEqual(.5);
+  const cabin=impactSound(20,'front',{cockpit:true,reducedAudio:false})!;expect(cabin.lowpassHz).toBeLessThan(hard.lowpassHz);expect(cabin.gain).toBeLessThan(hard.gain);
+  expect(impactSound(20,'front',{cockpit:false,reducedAudio:true})!.gain).toBeLessThan(hard.gain);
+  expect(impactSound(10,'bottom',{cockpit:false,reducedAudio:false})!.lowpassHz).toBeLessThan(impactSound(10,'left',{cockpit:false,reducedAudio:false})!.lowpassHz);
+  expect(impactCaption('left')).toBe('Impact on the left');expect(impactCaption('bottom')).toBe('Underbody impact');
+ });
+ it('plays one bounded burst on the vehicles bus only after unlock and never while paused',async()=>{
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext());
+  expect(audio.playImpact(12,'front',false)).toBe(false);
+  await audio.unlock();const before=audio.nodeCount;
+  c.currentTime=2;expect(audio.playImpact(12,'front',false)).toBe(true);expect(audio.nodeCount).toBe(before);
+  const burst=c.nodes.filter(node=>node.kind==='gain'&&node.gain.events.some(event=>event.kind==='ramp'&&event.value>.1&&event.time>2));
+  expect(burst).toHaveLength(1);const events=burst[0]!.gain.events.filter(event=>event.time>=2);
+  expect(events.at(-1)).toMatchObject({kind:'ramp',value:0});expect(events.at(-1)!.time).toBeLessThan(3);
+  expect(audio.playImpact(.5,'front',false)).toBe(false);
+  await audio.pause();expect(audio.playImpact(12,'front',false)).toBe(false);await audio.dispose();
+ });
+});
