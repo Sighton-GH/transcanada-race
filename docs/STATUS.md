@@ -2,6 +2,27 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## 13 December 2026 · Highway 1 beyond Hope, stage 1: Hope to Cache Creek (development leg)
+
+- G19/G02/G03 · `node scripts/hwy1/build-leg.mjs --leg hope-cache-creek` builds a
+  192.85 km development leg from the Douglas Street knot in Hope through the Fraser
+  Canyon (Yale, seven tunnels, Hell's Gate, Boston Bar, Lytton, Spences Bridge) to
+  Cache Creek: `assets/geodata/hwy1-hope-cache-creek/world`, 88 streamed tiles.
+  Sources and modelled parts: [DATA-PROVENANCE](DATA-PROVENANCE.md#highway-1-beyond-hope-development-legs).
+- `TCR_HWY1_LEG_DRIVE=assets/geodata/hwy1-hope-cache-creek/world npx vitest run tests/hwy1-leg-drive.test.ts`
+  drives it end to end with the unmodified car through the real streaming
+  coordinator: 0 impacts, all 88 tiles, about 136 simulated minutes.
+- Two-way undivided road (`RoutePackage.undivided`): double yellow centre line,
+  white edge lines, symmetric 1 m shoulders, no median barrier, and lined tunnels
+  with portals with the hillside closed over them (`src/world/tunnel-lining.ts`).
+  The Horseshoe Bay to Hope drive is unchanged (all of this is off for it).
+- Not done: the leg is a separate development package, not yet joined to the Hope
+  chapter or the race/campaign flow (no checkpoints, traffic, police or fuel stops
+  along it); no river surfaces, roadside rock or dry-belt vegetation. Later stages
+  (Kamloops, Revelstoke, Golden, Banff, Calgary) are not built.
+  `npm run preview:hope -- --world assets/geodata/hwy1-hope-cache-creek/world` serves it
+  in the browser (not checked on a GPU here).
+
 ## 12 December 2026 · Specification checklist (round 4)
 
 - G21/D26 · [Specification checklist](SPEC-CHECKLIST.md): every D/G
@@ -48,8 +69,23 @@ is unchanged. No release flag changes.
   corridor file (Fraser at Port Mann, Burrard Inlet at Second Narrows,
   Capilano, Brunette, Vedder Canal; levels modelled from the terrain
   model), and bridges have a deck, piers and open sides (visual only).
+- G03/G19/G22 · Nine modelled diamond interchanges (exits 66 to 138) from
+  `interchanges` in the corridor file: exit ramps with a 75 m taper and
+  parallel deceleration lane, entry ramps with an acceleration lane, painted
+  gores with chevrons and dotted lane-drop lines, ramp shoulders, guardrail
+  openings, and a crossroad bridge with deck, parapets, median pier,
+  abutments, wing walls and at least 5.4 m clearance. Ramps and bridges
+  collide; `tests/interchange-ramp-drive.test.ts` drives an exit, an entry
+  and an other-direction exit ramp on the streamed tiles with no impacts.
+  Side-by-side renders: playtest/2026-12-12-round-4/ramps.
 - G09 · Rivals keep to lanes, follow the curve ahead and pass instead of
   driving into the car in front.
+- G09/G10/G11 · Opt-in `TCR_LIVE_ACTORS` run on the streamed route (headless,
+  software pictures): 8 rivals within 150 m of the player in the first 100 s,
+  oncoming civilians on the other carriageway, a fill-up at the Exit 58 stop
+  (8 % to full) and a police response that keeps up at 168 km/h and stops the
+  player (caught, no contact). Physical actors leaving the two-tile collision
+  window are handed to the far integrator instead of pausing the player.
 - G19/G21 · [Corridor tools](CORRIDOR-TOOLS.md): `npm run corridor:build`
   and `corridor:check` generate lane data from the JSON file;
   `corridor:from-overpass` suggests lane sections from saved OSM data.

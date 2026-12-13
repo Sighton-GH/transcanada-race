@@ -19,6 +19,8 @@
     "corridor:build": "node scripts/corridor-sections.mjs build",
     "corridor:check": "node scripts/corridor-sections.mjs check",
     "corridor:from-overpass": "node scripts/corridor-sections.mjs from-overpass",
+    "stations:build": "node scripts/fuel-stations.mjs build",
+    "stations:check": "node scripts/fuel-stations.mjs check",
     "vegetation:build": "node scripts/vegetation-stretches.mjs build",
     "vegetation:check": "node scripts/vegetation-stretches.mjs check",
     "release:check": "node scripts/check-requirements.mjs --release",

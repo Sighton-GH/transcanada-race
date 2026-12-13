@@ -5,7 +5,8 @@
   "checked": "2026-12",
   "licences": [
     "Lane counts: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
-    "Centreline: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada"
+    "Centreline: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada",
+    "Exit numbers and kilometres: Wikipedia, 'British Columbia Highway 1' exit list (CC BY-SA 4.0), read 2026-12"
   ],
   "minLanesEachWay": 2,
   "laneTaperM": 180,
@@ -121,5 +122,107 @@
     "status": "modelled",
     "note": "Highway 1 is divided from Horseshoe Bay to Hope. The NRN package has one centreline, so the other direction is mirrored across the median barrier with the same lanes. Its true alignment, where the carriageways split apart, is not modelled.",
     "exclusions": []
-  }
+  },
+  "interchangeDefaults": {"taperM": 75, "decelParallelM": 110, "accelParallelM": 200, "terminalOffsetM": 34, "clearanceM": 5.4, "deckDepthM": 1.3, "crossroadLanes": 2},
+  "interchanges": [
+    {
+      "id": "exit-66-232-street", "exit": "66", "name": "232 Street (Hwy 10 west), Langley", "chainageM": 65315, "type": "diamond", "crossing": "over",
+      "ramps": [
+        {"carriageway": "with", "kind": "off", "goreM": 64963},
+        {"carriageway": "against", "kind": "on", "goreM": 64963, "parallelM": 170},
+        {"carriageway": "with", "kind": "on", "goreM": 65667},
+        {"carriageway": "against", "kind": "off", "goreM": 65667}
+      ],
+      "status": "modelled",
+      "evidence": "Exit 66 at km 65.73 in the Wikipedia exit list (about 65430 m of route chainage). The NRN eastbound line splits into new segments at 64963 m and 65667 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-73-264-street", "exit": "73", "name": "264 Street (Hwy 13 south), Aldergrove", "chainageM": 72781, "type": "diamond", "crossing": "over",
+      "ramps": [
+        {"carriageway": "with", "kind": "off", "goreM": 72335},
+        {"carriageway": "against", "kind": "on", "goreM": 72335},
+        {"carriageway": "with", "kind": "on", "goreM": 73227},
+        {"carriageway": "against", "kind": "off", "goreM": 73227}
+      ],
+      "status": "modelled",
+      "evidence": "Exit 73 at km 73.25 in the Wikipedia exit list (about 72950 m of route chainage). The NRN eastbound line splits into new segments at 72335 m and 73227 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-90-mccallum-road", "exit": "90", "name": "McCallum Road, Abbotsford", "chainageM": 89676, "type": "diamond", "crossing": "over",
+      "ramps": [
+        {"carriageway": "with", "kind": "off", "goreM": 89372},
+        {"carriageway": "against", "kind": "on", "goreM": 89373},
+        {"carriageway": "with", "kind": "on", "goreM": 89979},
+        {"carriageway": "against", "kind": "off", "goreM": 89980}
+      ],
+      "status": "modelled",
+      "evidence": "Exit 90 at km 90.21 in the Wikipedia exit list (about 89910 m of route chainage). The NRN eastbound line splits into new segments at 89372 m and 89979 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-95-whatcom-road", "exit": "95", "name": "Whatcom Road, Abbotsford", "chainageM": 95126, "type": "diamond", "crossing": "over",
+      "ramps": [
+        {"carriageway": "with", "kind": "off", "goreM": 94584},
+        {"carriageway": "against", "kind": "on", "goreM": 94584},
+        {"carriageway": "with", "kind": "on", "goreM": 95668},
+        {"carriageway": "against", "kind": "off", "goreM": 95668}
+      ],
+      "status": "modelled",
+      "evidence": "Exit 95 at km 95.51 in the Wikipedia exit list (about 95210 m of route chainage). The NRN eastbound line splits into new segments at 94584 m and 95668 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-104-no-3-road", "exit": "104", "name": "No. 3 Road (Yarrow, Cultus Lake)", "chainageM": 104147, "type": "diamond", "crossing": "over",
+      "ramps": [
+        {"carriageway": "with", "kind": "off", "goreM": 103753},
+        {"carriageway": "against", "kind": "on", "goreM": 103753},
+        {"carriageway": "with", "kind": "on", "goreM": 104541},
+        {"carriageway": "against", "kind": "off", "goreM": 104541}
+      ],
+      "status": "modelled",
+      "evidence": "Exit 104 at km 104.52 in the Wikipedia exit list (about 104220 m of route chainage). The NRN eastbound line splits into new segments at 103753 m and 104541 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-109-yale-road-west", "exit": "109", "name": "Yale Road West, Chilliwack", "chainageM": 109650, "type": "diamond", "crossing": "over",
+      "ramps": [
+        {"carriageway": "with", "kind": "off", "goreM": 109175},
+        {"carriageway": "against", "kind": "on", "goreM": 109175},
+        {"carriageway": "with", "kind": "on", "goreM": 110125},
+        {"carriageway": "against", "kind": "off", "goreM": 110125}
+      ],
+      "status": "modelled",
+      "evidence": "Exit 109 at km 110.16 in the Wikipedia exit list (about 109860 m of route chainage). The NRN eastbound line splits into new segments at 109175 m and 110125 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-129-annis-road", "exit": "129", "name": "Annis Road, Rosedale", "chainageM": 128678, "type": "diamond", "crossing": "over",
+      "ramps": [
+        {"carriageway": "with", "kind": "off", "goreM": 128284},
+        {"carriageway": "against", "kind": "on", "goreM": 128284},
+        {"carriageway": "with", "kind": "on", "goreM": 129072},
+        {"carriageway": "against", "kind": "off", "goreM": 129072}
+      ],
+      "status": "modelled",
+      "evidence": "Exit 129 at km 129.21 in the Wikipedia exit list (about 128910 m of route chainage). The NRN eastbound line splits into new segments at 128284 m and 129072 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-135-highway-9", "exit": "135", "name": "Hwy 9 north (Agassiz, Harrison Hot Springs)", "chainageM": 134783, "type": "diamond", "crossing": "over",
+      "ramps": [
+        {"carriageway": "with", "kind": "off", "goreM": 134526},
+        {"carriageway": "against", "kind": "on", "goreM": 134526},
+        {"carriageway": "with", "kind": "on", "goreM": 135040},
+        {"carriageway": "against", "kind": "off", "goreM": 135040}
+      ],
+      "status": "modelled",
+      "evidence": "Exit 135 at km 135.29 in the Wikipedia exit list (about 134990 m of route chainage). The NRN eastbound line splits into new segments at 134526 m and 135040 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-138-popkum-road", "exit": "138", "name": "Popkum Road (Bridal Falls)", "chainageM": 137870, "type": "diamond", "crossing": "over",
+      "ramps": [
+        {"carriageway": "with", "kind": "off", "goreM": 137546},
+        {"carriageway": "against", "kind": "on", "goreM": 137547},
+        {"carriageway": "with", "kind": "on", "goreM": 138193},
+        {"carriageway": "against", "kind": "off", "goreM": 138194}
+      ],
+      "status": "modelled",
+      "evidence": "Exit 138 at km 138.07 in the Wikipedia exit list (about 137770 m of route chainage). The NRN eastbound line splits into new segments at 137546 m and 138193 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    }
+  ]
 }

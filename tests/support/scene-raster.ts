@@ -74,6 +74,8 @@ export interface RasterOptions {
   tags?: Array<[string, RegExp]>;
   /** Instances of meshes matching `pattern` whose origin is within `radiusM` (horizontally) of the eye are not drawn, so a camera set down inside a tree still sees the scene. */
   clearAroundEye?: { radiusM: number; pattern: RegExp };
+  /** Add each material's emissive colour unshaded, as the GPU does (lamps, light bars, signs). Off by default so older pictures stay comparable. */
+  emissive?: boolean;
 }
 
 /** Draw every enabled, visible mesh in the scene from the camera. */
@@ -109,6 +111,8 @@ export function rasterScene(scene: Scene, camera: RasterCamera, options: RasterO
     const thin = (mesh as unknown as { thinInstanceCount?: number }).thinInstanceCount ? (mesh as unknown as { thinInstanceGetWorldMatrices(): Matrix[] }).thinInstanceGetWorldMatrices() : null;
     const transforms = thin?.length ? thin.map(m => m.multiply(meshWorld)) : [meshWorld];
     const colour = materialColour(mesh);
+    const glow = options.emissive ? (mesh.material as unknown as { emissiveColor?: { r: number; g: number; b: number } } | null)?.emissiveColor : undefined;
+    const emitted = glow ? [glow.r, glow.g, glow.b].map(v => 255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2)) : null;
     const underside = options.undersideCheck?.test(mesh.name) ?? false;
     const tagIndex = (options.tags ?? []).findIndex(([, pattern]) => pattern.test(mesh.name));
     const clear = options.clearAroundEye && options.clearAroundEye.pattern.test(mesh.name) ? options.clearAroundEye.radiusM : 0;
@@ -136,7 +140,7 @@ export function rasterScene(scene: Scene, camera: RasterCamera, options: RasterO
         const base: RGB = fromBelow ? [255, 0, 255] : colour;
         const lambert = Math.max(0, n[0]! * sun[0]! + n[1]! * sun[1]! + n[2]! * sun[2]!);
         const fog = fromBelow ? 0 : Math.min(1, dist / (maxDistance * .9));
-        const shade = [0, 1, 2].map(i => Math.round(base[i]! * (fromBelow ? 1 : .42 + .58 * lambert) * (1 - fog) + [170, 200, 230][i]! * fog));
+        const shade = [0, 1, 2].map(i => Math.round(Math.min(255, base[i]! * (fromBelow ? 1 : .42 + .58 * lambert) + (emitted && !fromBelow ? emitted[i]! : 0)) * (1 - fog) + [170, 200, 230][i]! * fog));
         const tag = fromBelow ? 1 : tagIndex >= 0 ? tagIndex + 2 : 0;
         const cam = [a, b, c].map(o => {
           const d = [vx[o]! - E.x, vx[o + 1]! - E.y, vx[o + 2]! - E.z];

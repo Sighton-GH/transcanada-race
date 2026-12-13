@@ -21,6 +21,19 @@ The corrected lane paint is visible in the driving capture. The cut end of the
 road in the menu, coarse terrain and repetitive tree silhouettes still limit the
 visual result. This development retest is not a release-candidate closure.
 
+## Hope to Cache Creek development leg (round 4)
+
+G19 · The leg's road heights are modelled: the refined ottawa-v2 candidates are
+ground reconstructions, so the builder fits a grade-limited line (at most 8.5%)
+that bypasses wrong stretches (59 of 16,089 fit stations differ by more than
+6 m; the worst is the north portal of the China Bar tunnel, where the source
+section ends ~400 m early and the candidate follows the hillside 90 m up).
+Tunnel cross-sections, portals, shoulder widths and the no-passing paint are
+modelled; NRN lane counts over spans longer than 3.5 km are not used (they
+would make 13 km four-lane stretches in the canyon). The ground is the shared
+green material: the dry Thompson canyon, rock cuts and the Fraser itself are
+missing. The leg is not joined to the Hope chapter or the race flow.
+
 ## Hope road paint (round 4)
 
 G03/G22 · The solid-line gaps are fixed in the geometry and covered by a
@@ -30,7 +43,8 @@ seen on real hardware. The lane-line pattern (3 m paint, 9 m gap) and the
 15 cm line width are modelled: no BC Ministry of Transportation marking
 specification could be retrieved to confirm them. Where a lane ends its
 dashed line simply stops; real lane-drop markings (wider dotted lines,
-arrows) are not drawn, and neither are gore markings at ramps.
+arrows) are not drawn. Gore chevrons and dotted lane-drop lines are drawn at the
+nine modelled interchanges only.
 ## Specification checklist audit, 12 December
 
 The [specification checklist](SPEC-CHECKLIST.md) found 9 of 76 mandatory
@@ -38,8 +52,9 @@ requirements done in code and none release-verified. TCR-024 and TCR-025
 were described here but missing from the issue register; both are now in
 `issues.json`. Smaller findings not yet tracked as issues at the time: the HUD clock was
 always labelled PT (since fixed with route time zones), stationary service
-points exist only at km 0 to 6, responding police units cannot keep pace with
-the player, and right Shift did not trigger nitro (since fixed). Each is listed with its owning area
+points exist only at km 0 to 6 (since replaced by stops at real Highway 1
+exits), responding police units cannot keep pace with the player (since fixed:
+see TCR-005), and right Shift did not trigger nitro (since fixed). Each is listed with its owning area
 in the checklist.
 
 ## Continuous Hope reconstruction
@@ -61,8 +76,17 @@ frame times across the full trip on target hardware before acceptance.
   geometry was available to measure them). Lane
   counts outside Burnaby, the Port Mann Bridge and Surrey to Langley
   keep the NRN width; the Abbotsford widening has not been checked.
-  Interchanges, ramps, overpasses and sound walls are not drawn, and
-  the Burnaby section is shown as forest. No oncoming traffic yet.
+  Only nine interchanges are drawn (exits 66 to 138, Langley to Popkum),
+  all as simplified diamonds with the crossroad bridged over the highway;
+  real layouts (partial cloverleafs, loops, crossroads under the
+  highway, skew) are not modelled, nor are interchanges west of Langley.
+  Ramps end in a plain T on a short dead-end crossroad, there are no
+  signs, signals or exit-number boards, and the deck has no railing
+  detail or bearings. Software renders show a few grazing one-pixel
+  slivers at the top of crossroad fills where the pavement underside
+  shows. Sound walls are not drawn, and the Burnaby section is shown as
+  forest. Oncoming civilian traffic drives the modelled other carriageway
+  (not in tunnels, where it is not drawn).
   Water is drawn under five bridges (Capilano, Second Narrows, Brunette,
   Port Mann, Vedder Canal) with modelled levels; smaller creeks are not.
   Bridges have a deck, piers and concrete parapets but no towers or
@@ -578,6 +602,16 @@ presence.
 Current state: The excerpt integrates fictional ground units and an animated
 helicopter. Encounter fairness, capture, reset and finish still need browser
 evidence on the complete first-release route.
+
+Round 4 (headless only, no browser): the opt-in `tests/live-actors.test.ts` run on
+the streamed Hope route has a patrol see the player pass at 170 km/h near km 64.8,
+respond, close from behind and hold 39 to 103 m back for 45 s at 168 km/h, then
+stop behind the player on the shoulder; the run ends as caught with no contact.
+A responding unit follows about 0.8 s back and never faster than it could stop
+if the player braked hard; a unit ahead blocks the lane only when another unit
+is on the player's tail; driving on with a unit close behind keeps raising heat.
+Being caught still ends the run with a checkpoint restore (no ticket-and-continue
+outcome). A supercar faster than the units' 230 to 245 km/h still outruns them.
 
 ## TCR-006: Fictional controlled aircraft finale is unavailable
 

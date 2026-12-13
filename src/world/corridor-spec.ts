@@ -70,4 +70,114 @@ export interface CorridorSpec {
   /** When the evidence was last reviewed, YYYY-MM. */
   checked: string;
   licences: readonly string[];
+  /** Interchanges and overpasses (ramps, crossroad bridges); see docs/CORRIDOR-TOOLS.md. */
+  interchangeDefaults?: InterchangeDefaults;
+  interchanges?: readonly InterchangeSpec[];
 }
+
+/** Which carriageway a ramp leaves or joins: the route's own direction or the other one. */
+export type RampCarriageway = 'with' | 'against';
+/** One ramp of an interchange. The gore is where the ramp lane separates from (or joins) the through lanes. */
+export interface RampSpec {
+  carriageway: RampCarriageway;
+  kind: 'off' | 'on';
+  /** Route chainage of the gore (the painted nose where the lane lines part). */
+  goreM: number;
+  /** Parallel deceleration or acceleration lane before the taper; defaults from interchangeDefaults. */
+  parallelM?: number;
+}
+/** How a ramp layout is drawn. Loops and parclos are not drawn yet; see docs/CORRIDOR-TOOLS.md. */
+export type InterchangeType = 'diamond' | 'half-diamond' | 'overpass';
+export interface InterchangeSpec {
+  id: string;
+  /** Exit number as signed, or '' for a crossing with no ramps. */
+  exit: string;
+  name: string;
+  /** Route chainage where the crossroad's centreline crosses the highway. */
+  chainageM: number;
+  type: InterchangeType;
+  /** The crossroad passes over Highway 1 (the only crossing drawn so far). */
+  crossing: 'over';
+  ramps: readonly RampSpec[];
+  status: 'modelled' | 'checked';
+  evidence: string;
+}
+/** Dimensions shared by every interchange of a corridor (all modelled from typical BC practice). */
+export interface InterchangeDefaults {
+  /** Linear taper at the start of a deceleration lane or the end of an acceleration lane. */
+  taperM: number;
+  decelParallelM: number;
+  accelParallelM: number;
+  /** Outward distance from the through lanes' outside edge line to a ramp lane's inside edge at the crossroad. */
+  terminalOffsetM: number;
+  /** Clear height from the highway pavement to the underside of a crossroad bridge. */
+  clearanceM: number;
+  /** Bridge depth from the deck surface to the underside of the girders. */
+  deckDepthM: number;
+  crossroadLanes: number;
+}
+
+/*
+ * Optional, data-only parts of a corridor file (added for the Hope-Calgary survey). Nothing in
+ * the renderer reads them yet; they carry the surveyed road so later work and audits can.
+ * Every item says whether it was checked against a source or modelled, what the evidence is,
+ * and the day it was last checked. Positions are chainage metres in the file's frame; the
+ * generated module adds latitude and longitude so items can be projected onto any route.
+ */
+
+export type SurveyStatus = 'checked' | 'modelled';
+
+/** A WGS84 position the generator computed from the frame for one chainage. */
+export interface CorridorGeo { lat: number; lon: number }
+
+interface Surveyed { evidence: string; status: SurveyStatus; /** YYYY-MM-DD */ checked: string }
+interface Span extends Surveyed { fromM: number; toM: number; geo?: { from: CorridorGeo; to: CorridorGeo } }
+interface Spot extends Surveyed { atM: number; geo?: CorridorGeo }
+
+/** Where chainage comes from when no packaged route exists yet. */
+export interface CorridorFrame {
+  kind: 'national-candidate';
+  /** The national route candidate file the chainage is measured along. */
+  file: string;
+  /** Chainage 0: the nearest candidate vertex to this point. */
+  start: { lat: number; lon: number; note: string };
+  lengthM: number;
+  note: string;
+}
+
+export type CarriagewayLayout = 'two-lane' | 'four-lane-undivided' | 'four-lane-divided' | 'freeway' | 'urban-arterial';
+export type SurveyMedian = 'none' | 'painted' | 'concrete-barrier' | 'cable-barrier' | 'grass' | 'unknown';
+export interface Carriageway extends Span { layout: CarriagewayLayout; lanesEachWay: number; median: SurveyMedian; place: string }
+export interface AuxiliaryLane extends Span { totalLanes: number; kind: 'passing-lane' | 'passing-lanes-both-ways' | 'climbing-lane' }
+export type StructureKind = 'bridge' | 'tunnel' | 'snowshed' | 'wildlife-overpass' | 'underpass';
+export interface CorridorStructure extends Span { kind: StructureKind; name: string; nrnStructureId?: string; osmWays?: readonly number[] }
+export interface MountainPass extends Spot { name: string; elevationM: number }
+/** Average grade over the span, positive uphill in the direction of travel (towards Calgary). */
+export interface GradeSection extends Span { percent: number; name: string }
+export interface Junction extends Spot { name: string; kind: 'interchange' | 'at-grade' | 'signalized'; exit?: string }
+export interface WildlifeMeasure extends Span { kind: 'fence-and-crossings' | 'fence'; name: string }
+export interface SpeedLimit extends Span { kmh: number }
+export interface FuelStop extends Spot { community: string }
+export interface FuelGap { fromM: number; toM: number; note: string; status: SurveyStatus; checked: string }
+export type SceneryZone = 'coastal-rainforest' | 'canyon-transition' | 'dry-interior' | 'dry-interior-grassland' | 'interior-douglas-fir'
+  | 'interior-wet-belt' | 'subalpine' | 'montane-trench' | 'montane-canyon' | 'montane' | 'foothills-parkland' | 'prairie-urban';
+export interface SceneryBand extends Span { zone: SceneryZone; vegetation: string }
+
+/** The optional survey parts; present only in files that have them. */
+export interface CorridorSurvey {
+  frame?: CorridorFrame;
+  carriageways?: readonly Carriageway[];
+  auxiliaryLanes?: readonly AuxiliaryLane[];
+  structures?: readonly CorridorStructure[];
+  passes?: readonly MountainPass[];
+  grades?: readonly GradeSection[];
+  junctions?: readonly Junction[];
+  wildlife?: readonly WildlifeMeasure[];
+  speedLimits?: readonly SpeedLimit[];
+  fuel?: readonly FuelStop[];
+  fuelGaps?: readonly FuelGap[];
+  scenery?: readonly SceneryBand[];
+}
+
+/** A corridor file with any survey parts it carries. */
+export type SurveyedCorridorSpec = CorridorSpec & CorridorSurvey;

@@ -25,8 +25,28 @@ export const DEFAULT_SPEC = 'tools/corridor/hope-highway-1.json';
 export const SCHEMA = 'tcr-corridor/1';
 export const MAX_LANES = 5;
 export const MEDIAN_KINDS = ['concrete-barrier'];
+export const INTERCHANGE_TYPES = ['diamond', 'half-diamond', 'overpass'];
+/** Steepest average ramp grade accepted between the gore and the crossroad. */
+export const MAX_RAMP_GRADE = .06;
+/** Tightest highway radius at an interchange the ramp geometry is drawn for. */
+export const MIN_INTERCHANGE_RADIUS_M = 900;
 export const WATER_TONES = ['silty', 'clear', 'sea'];
 const EARTH_RADIUS_M = 6371008.8;
+
+/** Optional survey parts (see src/world/corridor-spec.ts); all are data-only. */
+export const SURVEY_STATUS = ['checked', 'modelled'];
+export const CARRIAGEWAY_LAYOUTS = ['two-lane', 'four-lane-undivided', 'four-lane-divided', 'freeway', 'urban-arterial'];
+export const UNDIVIDED_LAYOUTS = ['two-lane', 'four-lane-undivided'];
+export const SURVEY_MEDIANS = ['none', 'painted', 'concrete-barrier', 'cable-barrier', 'grass', 'unknown'];
+export const STRUCTURE_KINDS = ['bridge', 'tunnel', 'snowshed', 'wildlife-overpass', 'underpass'];
+export const JUNCTION_KINDS = ['interchange', 'at-grade', 'signalized'];
+export const AUX_KINDS = ['passing-lane', 'passing-lanes-both-ways', 'climbing-lane'];
+export const WILDLIFE_KINDS = ['fence-and-crossings', 'fence'];
+export const SCENERY_ZONES = ['coastal-rainforest', 'canyon-transition', 'dry-interior', 'dry-interior-grassland', 'interior-douglas-fir',
+  'interior-wet-belt', 'subalpine', 'montane-trench', 'montane-canyon', 'montane', 'foothills-parkland', 'prairie-urban'];
+const SPAN_LISTS = ['carriageways', 'auxiliaryLanes', 'structures', 'grades', 'wildlife', 'speedLimits', 'scenery'];
+const SPOT_LISTS = ['passes', 'junctions', 'fuel'];
+export const SURVEY_KEYS = ['frame', ...SPAN_LISTS, ...SPOT_LISTS, 'fuelGaps'];
 
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
 const constant = name => name.replace(/[^a-zA-Z0-9]+/g, '_').toUpperCase();
@@ -101,11 +121,172 @@ export function validateCorridor(spec, route) {
     previous = exclusion.toM;
     if (typeof exclusion.reason !== 'string' || !exclusion.reason.trim()) fail(`${label}.reason is required`);
   }
+  if (spec.frame !== undefined) validateFrame(spec, route, fail);
+  validateSurvey(spec, length, fail);
+  if (spec.interchanges !== undefined) errors.push(...validateInterchanges(spec, route));
   return errors;
 }
 
+/** Route lookups by chainage on the published package: structure, height and heading. */
+function routeProfile(route) {
+  const toLocal = projector(route.origin);
+  const pts = route.points.map(p => ({ ...toLocal(p), chainage: p.chainage, height: p.height ?? 0, structure: p.structure ?? 'road' }));
+  const index = chainage => {
+    let low = 0, high = pts.length - 1;
+    while (high - low > 1) { const mid = (low + high) >> 1; if (pts[mid].chainage <= chainage) low = mid; else high = mid; }
+    return low;
+  };
+  const at = chainage => {
+    const i = index(chainage), a = pts[i], b = pts[Math.min(pts.length - 1, i + 1)], t = b.chainage > a.chainage ? (chainage - a.chainage) / (b.chainage - a.chainage) : 0;
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, height: a.height + (b.height - a.height) * t, structure: a.structure };
+  };
+  const heading = chainage => { const a = at(chainage - 25), b = at(chainage + 25); return Math.atan2(b.x - a.x, b.z - a.z); };
+  const structures = (from, to) => {
+    const found = new Set();
+    for (let i = index(from); i < pts.length && pts[i].chainage <= to; i++) if (pts[i].structure !== 'road') found.add(pts[i].structure);
+    return [...found];
+  };
+  return { at, heading, structures };
+}
+
+/** Problems with the interchange list: placement, ramp order, room for the lanes, grades. */
+export function validateInterchanges(spec, route) {
+  const errors = [], fail = message => errors.push(message);
+  const length = route?.points?.at(-1)?.chainage ?? 0;
+  const d = spec.interchangeDefaults;
+  if (!isObject(d)) return ['interchangeDefaults is required with interchanges'];
+  for (const [key, lo, hi] of [['taperM', 30, 300], ['decelParallelM', 0, 600], ['accelParallelM', 0, 800], ['terminalOffsetM', 12, 120], ['clearanceM', 5, 8], ['deckDepthM', .6, 3]]) {
+    if (!(d[key] >= lo && d[key] <= hi)) fail(`interchangeDefaults.${key} must be between ${lo} and ${hi}`);
+  }
+  if (!Number.isInteger(d.crossroadLanes) || d.crossroadLanes < 2 || d.crossroadLanes > 6 || d.crossroadLanes % 2) fail('interchangeDefaults.crossroadLanes must be an even number from 2 to 6');
+  if (!Array.isArray(spec.interchanges)) return [...errors, 'interchanges must be a list'];
+  const profile = routeProfile(route);
+  const ids = new Set();
+  const excluded = (from, to) => (spec.opposite?.exclusions ?? []).some(e => e.toM > from && e.fromM < to);
+  const laneBreaks = (spec.laneSections ?? []).flatMap(s => [s.fromM, s.toM]);
+  let previousEnd = -Infinity;
+  for (const [i, item] of spec.interchanges.entries()) {
+    const label = `interchanges[${i}]`;
+    if (!isObject(item)) { fail(`${label} is not an object`); continue; }
+    if (typeof item.id !== 'string' || !/^[a-z0-9-]+$/.test(item.id) || ids.has(item.id)) fail(`${label}.id must be a unique lower-case slug`);
+    ids.add(item.id);
+    for (const key of ['name', 'evidence']) if (typeof item[key] !== 'string' || !item[key].trim()) fail(`${label}.${key} is required`);
+    if (typeof item.exit !== 'string') fail(`${label}.exit must be a string`);
+    if (!INTERCHANGE_TYPES.includes(item.type)) fail(`${label}.type must be one of ${INTERCHANGE_TYPES.join(', ')}`);
+    if (item.crossing !== 'over') fail(`${label}.crossing must be "over" (crossroads under the highway are not drawn yet)`);
+    if (!['modelled', 'checked'].includes(item.status)) fail(`${label}.status must be modelled or checked`);
+    const x = item.chainageM;
+    if (!Number.isFinite(x) || x < 1000 || x > length - 1000) { fail(`${label}.chainageM must lie at least 1 km inside the route`); continue; }
+    if (profile.structures(x - 40, x + 40).length) fail(`${label}: the crossroad would cross a highway bridge or tunnel`);
+    const ramps = Array.isArray(item.ramps) ? item.ramps : (fail(`${label}.ramps must be a list`), []);
+    if (item.type === 'overpass' && ramps.length) fail(`${label}: an overpass has no ramps`);
+    if (item.type === 'diamond' && ramps.length !== 4) fail(`${label}: a diamond has four ramps`);
+    if (item.type === 'half-diamond' && (ramps.length < 1 || ramps.length > 3)) fail(`${label}: a half-diamond has one to three ramps`);
+    let from = x - 60, to = x + 60;
+    const seen = new Set();
+    for (const [j, ramp] of ramps.entries()) {
+      const rl = `${label}.ramps[${j}]`;
+      if (!isObject(ramp) || !['with', 'against'].includes(ramp.carriageway) || !['off', 'on'].includes(ramp.kind) || !Number.isFinite(ramp.goreM)) { fail(`${rl} needs carriageway with|against, kind off|on and goreM`); continue; }
+      const key = `${ramp.carriageway}-${ramp.kind}`;
+      if (seen.has(key)) fail(`${rl} repeats ${key}`);
+      seen.add(key);
+      // Ramps leave and join on the outside, before and after the crossroad in their own direction of travel.
+      const before = (ramp.carriageway === 'with') === (ramp.kind === 'off');
+      if (before ? ramp.goreM >= x : ramp.goreM <= x) fail(`${rl}: an ${ramp.kind}-ramp of the ${ramp.carriageway} carriageway must have its gore ${before ? 'before' : 'after'} the crossroad`);
+      const reach = Math.abs(x - ramp.goreM);
+      if (reach < 220 || reach > 1000) fail(`${rl}: the gore must be 220 to 1000 m from the crossroad (is ${reach.toFixed(0)} m)`);
+      const parallel = ramp.parallelM ?? (ramp.kind === 'off' ? d.decelParallelM : d.accelParallelM);
+      if (!(parallel >= 0 && parallel <= 800)) fail(`${rl}.parallelM must be 0 to 800`);
+      const lane = parallel + d.taperM, sign = Math.sign(x - ramp.goreM);
+      const a = Math.min(ramp.goreM, ramp.goreM - sign * lane), b = Math.max(ramp.goreM, x);
+      from = Math.min(from, a); to = Math.max(to, b);
+      if (profile.structures(a, b).length) fail(`${rl}: its lanes from ${a.toFixed(0)} to ${b.toFixed(0)} m run onto a highway bridge or tunnel`);
+      if (ramp.carriageway === 'against' && excluded(a, b)) fail(`${rl}: the other carriageway is not drawn there`);
+      // Average climb from the gore to the deck: the highway's own grade plus the crossing height.
+      const rise = Math.abs(profile.at(x).height + d.clearanceM + d.deckDepthM - profile.at(ramp.goreM).height);
+      if (rise / Math.max(1, reach - 60) > MAX_RAMP_GRADE) fail(`${rl}: the ramp would climb ${rise.toFixed(1)} m in ${reach.toFixed(0)} m, steeper than ${MAX_RAMP_GRADE * 100}%`);
+    }
+    if (laneBreaks.some(c => c > from - spec.laneTaperM && c < to + spec.laneTaperM)) fail(`${label}: a lane section starts or ends inside the interchange`);
+    const turn = Math.abs(((profile.heading(to) - profile.heading(from) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+    if (turn > 1e-6 && (to - from) / turn < MIN_INTERCHANGE_RADIUS_M) fail(`${label}: the highway curves tighter than ${MIN_INTERCHANGE_RADIUS_M} m radius through the interchange`);
+    if (from < previousEnd + 100) fail(`${label} overlaps the previous interchange or is out of order`);
+    previousEnd = to;
+  }
+  return errors;
+}
+
+function validateFrame(spec, route, fail) {
+  const frame = spec.frame;
+  if (!isObject(frame) || frame.kind !== 'national-candidate') { fail('frame.kind must be national-candidate'); return; }
+  if (typeof frame.file !== 'string' || !frame.file.endsWith('.json.gz')) fail('frame.file must name a national route candidate (.json.gz)');
+  if (!isObject(frame.start) || !Number.isFinite(frame.start.lat) || !Number.isFinite(frame.start.lon)) fail('frame.start needs lat and lon');
+  if (!(frame.lengthM > 0)) fail('frame.lengthM must be positive');
+  if (typeof frame.note !== 'string' || !frame.note.trim()) fail('frame.note is required');
+  const length = route?.points?.at(-1)?.chainage ?? 0;
+  if (frame.lengthM > 0 && length + 1 < frame.lengthM) fail(`frame.lengthM ${frame.lengthM} runs past the end of the candidate (${length.toFixed(0)} m)`);
+}
+
+/** Checks the optional survey lists: spans inside the route, evidence, status, known kinds, sane values. */
+function validateSurvey(spec, length, fail) {
+  const surveyed = (item, label) => {
+    if (typeof item.evidence !== 'string' || !item.evidence.trim()) fail(`${label}.evidence is required`);
+    if (!SURVEY_STATUS.includes(item.status)) fail(`${label}.status must be checked or modelled`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.checked ?? '')) fail(`${label}.checked must be YYYY-MM-DD`);
+  };
+  const inside = value => Number.isFinite(value) && value >= 0 && value <= length + 1e-6;
+  const oneOf = (value, allowed, label) => { if (!allowed.includes(value)) fail(`${label} must be one of ${allowed.join(', ')}`); };
+  const text = (value, label) => { if (typeof value !== 'string' || !value.trim()) fail(`${label} is required`); };
+  const between = (value, lo, hi, label) => { if (!(Number.isFinite(value) && value >= lo && value <= hi)) fail(`${label} must be ${lo} to ${hi}`); };
+  const lists = {};
+  for (const key of [...SPAN_LISTS, ...SPOT_LISTS, 'fuelGaps']) {
+    if (spec[key] === undefined) continue;
+    if (!Array.isArray(spec[key])) { fail(`${key} must be a list`); continue; }
+    lists[key] = spec[key];
+    let previous = -Infinity;
+    for (const [i, item] of spec[key].entries()) {
+      const label = `${key}[${i}]`;
+      if (!isObject(item)) { fail(`${label} is not an object`); continue; }
+      if (key === 'fuelGaps') {
+        if (!inside(item.fromM) || !inside(item.toM) || item.toM <= item.fromM) fail(`${label}: fromM/toM must lie in 0..${length.toFixed(1)} with fromM < toM`);
+        text(item.note, `${label}.note`); oneOf(item.status, SURVEY_STATUS, `${label}.status`);
+        continue;
+      }
+      surveyed(item, label);
+      const at = SPOT_LISTS.includes(key) ? item.atM : item.fromM;
+      if (SPOT_LISTS.includes(key)) { if (!inside(item.atM)) fail(`${label}.atM must lie in 0..${length.toFixed(1)}`); }
+      else if (!inside(item.fromM) || !inside(item.toM) || item.toM <= item.fromM) fail(`${label}: fromM/toM must lie in 0..${length.toFixed(1)} with fromM < toM`);
+      if (at < previous) fail(`${label} is out of order`);
+      // Lists that describe one value per stretch may not overlap.
+      if (['carriageways', 'auxiliaryLanes', 'speedLimits', 'scenery'].includes(key) && i > 0 && item.fromM < spec[key][i - 1].toM - 1e-6) fail(`${label} overlaps the previous entry`);
+      previous = at;
+      if (key === 'carriageways') {
+        oneOf(item.layout, CARRIAGEWAY_LAYOUTS, `${label}.layout`); oneOf(item.median, SURVEY_MEDIANS, `${label}.median`); text(item.place, `${label}.place`);
+        if (!Number.isInteger(item.lanesEachWay) || item.lanesEachWay < 1 || item.lanesEachWay > MAX_LANES) fail(`${label}.lanesEachWay must be 1 to ${MAX_LANES}`);
+        if (UNDIVIDED_LAYOUTS.includes(item.layout) && item.median !== 'none' && item.median !== 'painted') fail(`${label}: an undivided layout cannot have a ${item.median} median`);
+      } else if (key === 'auxiliaryLanes') { oneOf(item.kind, AUX_KINDS, `${label}.kind`); between(item.totalLanes, 3, 6, `${label}.totalLanes`); }
+      else if (key === 'structures') { oneOf(item.kind, STRUCTURE_KINDS, `${label}.kind`); text(item.name, `${label}.name`); }
+      else if (key === 'grades') { between(item.percent, -15, 15, `${label}.percent`); text(item.name, `${label}.name`); }
+      else if (key === 'wildlife') { oneOf(item.kind, WILDLIFE_KINDS, `${label}.kind`); text(item.name, `${label}.name`); }
+      else if (key === 'speedLimits') between(item.kmh, 10, 130, `${label}.kmh`);
+      else if (key === 'scenery') { oneOf(item.zone, SCENERY_ZONES, `${label}.zone`); text(item.vegetation, `${label}.vegetation`); }
+      else if (key === 'passes') { text(item.name, `${label}.name`); between(item.elevationM, -100, 5000, `${label}.elevationM`); }
+      else if (key === 'junctions') { text(item.name, `${label}.name`); oneOf(item.kind, JUNCTION_KINDS, `${label}.kind`); }
+      else if (key === 'fuel') text(item.community, `${label}.community`);
+    }
+  }
+  const cw = lists.carriageways;
+  if (!cw?.length) return;
+  // Carriageways describe the whole frame without gaps, and agree with the lane and opposite data.
+  if (Math.abs(cw[0].fromM) > 1 || Math.abs(cw.at(-1).toM - length) > 1) fail(`carriageways must run from 0 to the route end (${length.toFixed(0)} m)`);
+  for (let i = 1; i < cw.length; i++) if (Math.abs(cw[i].fromM - cw[i - 1].toM) > 1) fail(`carriageways[${i}] leaves a gap after the previous entry`);
+  const undivided = m => cw.some(c => UNDIVIDED_LAYOUTS.includes(c.layout) && m >= c.fromM - 1 && m <= c.toM + 1);
+  for (const [i, e] of (spec.opposite?.exclusions ?? []).entries()) if (!undivided(e.fromM) || !undivided(e.toM)) fail(`opposite.exclusions[${i}] is not on an undivided carriageway`);
+  for (const [i, c] of cw.entries()) if (UNDIVIDED_LAYOUTS.includes(c.layout) && !(spec.opposite?.exclusions ?? []).some(e => e.fromM <= c.fromM + 1 && e.toM >= c.toM - 1)) fail(`carriageways[${i}] is undivided but the other carriageway is not excluded`);
+  for (const [i, s] of (spec.laneSections ?? []).entries()) if (cw.some(c => UNDIVIDED_LAYOUTS.includes(c.layout) && c.fromM < s.toM - 1 && c.toM > s.fromM + 1)) fail(`laneSections[${i}] overlaps an undivided carriageway`);
+}
+
 /** The TypeScript module for a validated corridor file. */
-export function renderModule(spec, specPath) {
+export function renderModule(spec, specPath, route = null) {
   const name = `${constant(basename(specPath, '.json'))}_CORRIDOR`;
   const section = s => ({ fromM: s.fromM, toM: s.toM, lanes: s.lanes, place: s.place, evidence: s.evidence, ...(s.osmWays ? { osmWays: s.osmWays } : {}) });
   const body = {
@@ -122,15 +303,83 @@ export function renderModule(spec, specPath) {
     opposite: { status: spec.opposite.status, note: spec.opposite.note, exclusions: spec.opposite.exclusions.map(e => ({ fromM: e.fromM, toM: e.toM, reason: e.reason })) },
     checked: spec.checked,
     licences: spec.licences,
+    ...(spec.interchanges ? {
+      interchangeDefaults: spec.interchangeDefaults,
+      interchanges: spec.interchanges.map(i => ({
+        id: i.id, exit: i.exit, name: i.name, chainageM: i.chainageM, type: i.type, crossing: i.crossing,
+        ramps: i.ramps.map(r => ({ carriageway: r.carriageway, kind: r.kind, goreM: r.goreM, ...(r.parallelM !== undefined ? { parallelM: r.parallelM } : {}) })),
+        status: i.status, evidence: i.evidence,
+      })),
+    } : {}),
+    ...renderSurvey(spec, route),
   };
+  const surveyed = SURVEY_KEYS.some(key => spec[key] !== undefined);
+  const type = surveyed ? 'SurveyedCorridorSpec' : 'CorridorSpec';
   return [
     `// Generated by scripts/corridor-sections.mjs from ${specPath.replaceAll('\\', '/')}. Do not edit;`,
     '// change the JSON file and run `npm run corridor:build`.',
-    "import type { CorridorSpec } from '../corridor-spec';",
+    `import type { ${type} } from '../corridor-spec';`,
     '',
-    `export const ${name}: CorridorSpec = ${JSON.stringify(body, null, 2)};`,
+    `export const ${name}: ${type} = ${JSON.stringify(body, null, 2)};`,
     '',
   ].join('\n');
+}
+
+/** Survey parts for the generated module, with latitude and longitude added from the route. */
+function renderSurvey(spec, route) {
+  const out = {};
+  if (!SURVEY_KEYS.some(key => spec[key] !== undefined)) return out;
+  const locate = route ? routeLocator(route) : null;
+  if (spec.frame) out.frame = spec.frame;
+  for (const key of [...SPAN_LISTS, ...SPOT_LISTS, 'fuelGaps']) {
+    if (spec[key] === undefined) continue;
+    out[key] = spec[key].map(item => {
+      if (!locate || key === 'fuelGaps') return item;
+      return SPOT_LISTS.includes(key) ? { ...item, geo: locate(item.atM) } : { ...item, geo: { from: locate(item.fromM), to: locate(item.toM) } };
+    });
+  }
+  return out;
+}
+
+/** Chainage to WGS84 along a route's points (linear between points, 6 decimals). */
+export function routeLocator(route) {
+  const pts = route.points;
+  return chainage => {
+    let lo = 0, hi = pts.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (pts[mid].chainage <= chainage) lo = mid; else hi = mid; }
+    const a = pts[lo], b = pts[hi], t = Math.max(0, Math.min(1, (chainage - a.chainage) / ((b.chainage - a.chainage) || 1)));
+    const round = v => Math.round(v * 1e6) / 1e6;
+    return { lat: round(a.lat + (b.lat - a.lat) * t), lon: round(a.lon + (b.lon - a.lon) * t) };
+  };
+}
+
+/**
+ * The route a corridor file is checked against: its packaged route file, or, for a file with a
+ * frame, the stretch of the national route candidate starting nearest frame.start, rechained
+ * from 0 and cut at frame.lengthM.
+ */
+export function routeForSpec(spec) {
+  if (!spec.frame) return loadJson(spec.routeFile);
+  const { file, start, lengthM } = spec.frame;
+  const candidate = JSON.parse(gunzipSync(readFileSync(resolve(ROOT, file))).toString('utf8'));
+  const points = candidate.points;
+  const k = Math.PI / 180 * EARTH_RADIUS_M, c = Math.cos(start.lat * Math.PI / 180);
+  let first = 0, best = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const d = Math.hypot((points[i][0] - start.lon) * k * c, (points[i][1] - start.lat) * k);
+    if (d < best) { best = d; first = i; }
+  }
+  const zero = points[first][2], out = [];
+  for (let i = first; i < points.length; i++) {
+    const [lon, lat, chain] = points[i], chainage = chain - zero;
+    if (chainage > lengthM) {
+      const [plon, plat, pchain] = points[i - 1], t = (lengthM - (pchain - zero)) / (chain - pchain);
+      out.push({ lat: plat + (lat - plat) * t, lon: plon + (lon - plon) * t, chainage: lengthM });
+      break;
+    }
+    out.push({ lat, lon, chainage });
+  }
+  return { id: spec.routeId, origin: { lat: out[0].lat, lon: out[0].lon, height: 0 }, points: out, startOffsetM: best };
 }
 
 export function loadJson(path) {
@@ -288,10 +537,10 @@ export function compareSections(current, suggested) {
 }
 
 function build(specPath, write) {
-  const spec = loadJson(specPath), route = loadJson(spec.routeFile);
+  const spec = loadJson(specPath), route = routeForSpec(spec);
   const errors = validateCorridor(spec, route);
   if (errors.length) throw new Error(`${specPath} is not valid:\n- ${errors.join('\n- ')}`);
-  const out = generatedPath(specPath), text = renderModule(spec, specPath);
+  const out = generatedPath(specPath), text = renderModule(spec, specPath, route);
   let current = null;
   try { current = readFileSync(resolve(ROOT, out), 'utf8'); } catch { /* not generated yet */ }
   if (write) {
@@ -305,12 +554,12 @@ function build(specPath, write) {
 
 /** True when the generated module matches its corridor file. Used by the tests. */
 export function corridorIsCurrent(specPath = DEFAULT_SPEC) {
-  const spec = loadJson(specPath);
-  const errors = validateCorridor(spec, loadJson(spec.routeFile));
+  const spec = loadJson(specPath), route = routeForSpec(spec);
+  const errors = validateCorridor(spec, route);
   if (errors.length) return { ok: false, errors };
   let current = '';
   try { current = readFileSync(resolve(ROOT, generatedPath(specPath)), 'utf8'); } catch { /* missing */ }
-  return current === renderModule(spec, specPath) ? { ok: true, errors: [] } : { ok: false, errors: [`${generatedPath(specPath)} is out of date`] };
+  return current === renderModule(spec, specPath, route) ? { ok: true, errors: [] } : { ok: false, errors: [`${generatedPath(specPath)} is out of date`] };
 }
 
 function argument(args, name, fallback) {

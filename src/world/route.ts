@@ -33,6 +33,9 @@ export interface RoutePackage {
   roadSurfaceVerified?: boolean;
   /** Authored chapter scoring line. Collision authority comes from the verified stream. */
   chapterFinish?: { kind: 'hope-water-avenue'; scoringChainageM: number };
+  /** Two-way undivided highway on one centreline (Highway 1 legs beyond Hope): centre-line
+   * paint, symmetric shoulders, no median barrier, lined tunnels. */
+  undivided?: boolean;
 }
 export interface WorldAssetDescriptor { url: string; sha256: string; bytes: number }
 export interface PackageDescriptor extends WorldAssetDescriptor { id: string; startChainage: number; endChainage: number }
@@ -155,6 +158,8 @@ export class WorldRoute {
   readonly id: string;
   readonly title: string;
   readonly fullRouteComplete: boolean;
+  /** See RoutePackage.undivided. */
+  readonly undivided: boolean;
   readonly elevationStatus: string;
   readonly endsAtHope: boolean;
   readonly data: RoutePackage;
@@ -172,7 +177,7 @@ export class WorldRoute {
     this.length = this.points[this.points.length - 1]!.chainage;
     const end = this.points.at(-1)!;
     this.endsAtHope = end.sourceId === HOPE_WATER_AVENUE_RUNOUT && geodesicDistance(end, HOPE_DOUGLAS_KNOT) < 100;
-    this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.elevationStatus = data.elevationStatus;
+    this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.undivided = data.undivided === true; this.elevationStatus = data.elevationStatus;
     this.source = source ?? this;
   }
   /**

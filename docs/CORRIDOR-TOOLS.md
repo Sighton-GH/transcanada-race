@@ -40,6 +40,19 @@ Everything runs offline; nothing here fetches data at runtime.
   crossing from the route tiles and suggests levels and geoid heights.
 - `opposite.exclusions`: stretches where the other direction's carriageway is
   not drawn. Tunnels and the run-out past the finish are already excluded.
+- `interchangeDefaults` and `interchanges`: diamond interchanges with a crossroad
+  bridged over the highway. Each gives `id`, `exit` (exit number), `name`,
+  `chainageM` (crossroad centre), `type` (`diamond`, `half-diamond` or
+  `overpass`), `crossing` (`over` only for now), `ramps` (each with
+  `carriageway` `with`/`against`, `kind` `off`/`on`, `goreM` and optional
+  `parallelM`), `evidence` and `status`. The defaults set the taper, parallel
+  deceleration/acceleration lane lengths, the ramp terminal offset, bridge
+  clearance (5.4 m) and deck depth, and crossroad lanes. The build refuses
+  interchanges on highway bridges or tight curves, gores out of order or
+  closer than 220 m to the crossroad, ramps steeper than 6 % on average,
+  overlaps and lane-section changes inside an interchange.
+  `src/world/interchanges.ts` turns each one into ramp, gore and crossroad
+  pavement, earthworks, paint and bridge concrete for the streamed tiles.
 - `status`: `modelled` until a stretch has been checked against a source.
 
 After editing, run `npm run corridor:build` and commit the JSON and the

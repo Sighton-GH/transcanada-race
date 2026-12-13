@@ -85,8 +85,13 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   };
   if (reverse) state.gear = 1;
   else if (state.assists.automaticGearbox) {
-    if (rpm > def.redlineRpm * 0.92) shift(1);
-    else if (rpm < def.redlineRpm * 0.3 && state.gear > 1) shift(-1);
+    // Load-based schedule: full throttle holds a gear to near redline, a light throttle shifts up
+    // early to cruise at low engine speed, and a floored pedal kicks down when the lower gear fits.
+    const ratioAt = (gear: number) => def.gearRatios[gear - 1] ?? 1;
+    const rpmIn = (gear: number) => absSpeed / def.wheelRadiusM * ratioAt(gear) * def.finalDrive * tuning.finalDrive * 60 / (2 * Math.PI);
+    const upshiftRpm = def.redlineRpm * (throttle > 0.85 ? 0.92 : 0.36 + 0.6 * throttle);
+    if (state.gear < def.gearRatios.length && rpm > upshiftRpm && rpmIn(state.gear + 1) > Math.max(def.idleRpm * 1.4, def.redlineRpm * 0.33)) shift(1);
+    else if (state.gear > 1 && (rpm < def.redlineRpm * 0.3 || (throttle > 0.9 && rpmIn(state.gear - 1) < def.redlineRpm * 0.8))) shift(-1);
   } else {
     if (input.shiftUp) shift(1);
     if (input.shiftDown && state.gear > 1) {
@@ -310,7 +315,11 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   state.energyUsedKwh += electricDraw; state.energyRegeneratedKwh += recovered;
   let fuelDraw = 0;
   if (def.fuelCapacityL > 0 && !state.destroyed && state.fuelL > 0) {
-    const fuelPower = shaftPower * (1 - hybridShare) / 0.32;
+    // Engine friction and pumping (a Willans line): a large engine burns fuel just to turn over,
+    // so light-load highway cruising costs more than the tractive work alone. Game calibration
+    // giving about 13 L/100 km at 100 km/h for the largest cars; see docs/KNOWN-ISSUES.md.
+    const frictionPower = def.propulsion === 'electric' ? 0 : def.peakPowerW * ENGINE_FRICTION_FRACTION * (rpm / def.redlineRpm) ** 1.5;
+    const fuelPower = shaftPower * (1 - hybridShare) / 0.32 + frictionPower / 0.38;
     fuelDraw = Math.min(state.fuelL, (fuelPower / 34000000 + 0.00035) * dt);
     state.fuelL -= fuelDraw; state.fuelUsedL += fuelDraw;
   }
@@ -326,6 +335,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     rollingForceN: deliveredRolling, powerW: shaftPower, regenPowerW: regenPower, throttle, brake, tyreGrip, wheelForces,
     driveGripLimited: powertrainDrive > 50 && Math.abs(deliveredDrive) < powertrainDrive * 0.85 };
 }
+
+/** Friction power at redline as a share of peak power (combustion engines). */
+export const ENGINE_FRICTION_FRACTION = 0.1;
 
 /** Speed-sensitive steering with the assist on: full lock when parking, a small fraction at highway speed. */
 export function steeringAssistFactor(speedMps: number): number {

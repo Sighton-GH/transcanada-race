@@ -1,5 +1,6 @@
 import type { WorldRoute } from './route';
-import { crossSection, MEDIAN_BARRIER_WIDTH_M, oppositeCarriageway } from './carriageway';
+import { crossSection, MEDIAN_BARRIER_WIDTH_M, oppositeCarriageway, UNDIVIDED_VERGE_M, undividedSection } from './carriageway';
+import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 
 /** A surface in tile-anchored coordinates: local position = vertex + anchor. */
 export interface GradedSurface { positions: Float32Array; indices: Uint32Array; uvs: number[] }
@@ -13,8 +14,13 @@ export interface CorridorGradingInput {
   waterLevelLocal?: number;
   /** Where to model the other direction's carriageway beyond the median barrier. */
   opposite?: (chainage: number) => boolean;
+  /** Where a ramp leaves or joins (side 1: right of travel, 0: left): no outside skirt or guardrail there. */
+  openings?: (chainage: number, side: 0 | 1) => boolean;
   /** Bridge spans kept free of piers (main navigation spans), as chainage ranges. */
   clearSpans?: ReadonlyArray<readonly [number, number]>;
+  /** Two-way undivided road (RoutePackage.undivided): symmetric shoulders, no median
+   * barrier, and lined tunnels with the terrain left closed over them. */
+  undivided?: boolean;
 }
 export interface CorridorGradingResult {
   shoulder: GradedSurface;
@@ -26,7 +32,7 @@ export interface CorridorGradingResult {
   barrier: GradedSurface;
   /** Visual-only bridge structure: deck fascia and soffit, pier caps and columns. */
   structure: GradedSurface;
-  stats: { rows: number; loweredTerrainVertices: number; skirtRows: number; medianBarrierRows: number; outsideBarrierRows: number; oppositeRows: number; piers: number };
+  stats: { rows: number; loweredTerrainVertices: number; skirtRows: number; medianBarrierRows: number; outsideBarrierRows: number; oppositeRows: number; piers: number; tunnelRows: number };
 }
 
 /** Lateral stations (m beyond the shoulder edge) of the earthwork skirt. */
@@ -50,7 +56,7 @@ export const PIER_SPACING_M = 42;
 export const PIER_MIN_CLEARANCE_M = 2.5;
 
 interface Row {
-  chainage: number; left: [number, number, number]; right: [number, number, number]; outLeft: [number, number]; outRight: [number, number]; bridge: boolean;
+  chainage: number; left: [number, number, number]; right: [number, number, number]; outLeft: [number, number]; outRight: [number, number]; bridge: boolean; tunnel: boolean;
   /** Opposite carriageway beyond the median barrier: distances out from `left` and heights. */
   opposite?: { verge: number; inner: number; outer: number; edge: number; innerY: number; outerY: number; edgeY: number };
 }
@@ -91,7 +97,7 @@ class TriangleGrid {
 }
 
 /** Least-squares affine UV map u,v = f(x, z) of a terrain tile, so skirt texels match the ground. */
-function fitUv(positions: Float32Array, uvs: readonly number[]): (x: number, z: number) => [number, number] {
+export function fitUv(positions: Float32Array, uvs: readonly number[]): (x: number, z: number) => [number, number] {
   const n = positions.length / 3;
   let sxx = 0, sxz = 0, szz = 0, sx = 0, sz = 0, su = [0, 0, 0], sv = [0, 0, 0];
   for (let i = 0; i < n; i++) {
@@ -125,7 +131,8 @@ function fitUv(positions: Float32Array, uvs: readonly number[]): (x: number, z: 
  * width, keeping the pair's height and crossfall, so the road is paved out to the
  * shoulder edge and the gravel band only shows past it. Vertex order and indices are
  * unchanged, so collision, winding and tile seams stay as they were. */
-export function reshapeCarriageway(input: { route: WorldRoute; anchor: Readonly<{ x: number; y: number; z: number }>; interval: readonly [number, number]; road: Float32Array; shoulder: Float32Array }): { road: Float32Array; shoulder: Float32Array } {
+export function reshapeCarriageway(input: { route: WorldRoute; anchor: Readonly<{ x: number; y: number; z: number }>; interval: readonly [number, number]; road: Float32Array; shoulder: Float32Array; undivided?: boolean }): { road: Float32Array; shoulder: Float32Array } {
+  const section = input.undivided ? undividedSection : crossSection;
   const { route, anchor } = input, [start, end] = input.interval, middle = (start + end) / 2, radius = (end - start) / 2 + 400;
   const reshape = (source: Float32Array, edges: (width: number) => [number, number]) => {
     const out = new Float32Array(source);
@@ -148,8 +155,8 @@ export function reshapeCarriageway(input: { route: WorldRoute; anchor: Readonly<
     return out;
   };
   return {
-    road: reshape(input.road, width => { const c = crossSection(width); return [c.pavedLeftM, c.pavedRightM]; }),
-    shoulder: reshape(input.shoulder, width => { const c = crossSection(width); return [c.vergeLeftM, c.vergeRightM]; }),
+    road: reshape(input.road, width => { const c = section(width); return [c.pavedLeftM, c.pavedRightM]; }),
+    shoulder: reshape(input.shoulder, width => { const c = section(width); return [c.vergeLeftM, c.vergeRightM]; }),
   };
 }
 
@@ -162,7 +169,9 @@ export function reshapeCarriageway(input: { route: WorldRoute; anchor: Readonly<
  * route and the tile's own meshes, so adjacent tiles grade the same way. */
 export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResult {
   const { route, anchor, shoulder, terrain } = input;
-  const stats = { rows: 0, loweredTerrainVertices: 0, skirtRows: 0, medianBarrierRows: 0, outsideBarrierRows: 0, oppositeRows: 0, piers: 0 };
+  const stats = { rows: 0, loweredTerrainVertices: 0, skirtRows: 0, medianBarrierRows: 0, outsideBarrierRows: 0, oppositeRows: 0, piers: 0, tunnelRows: 0 };
+  const sectionOf = input.undivided ? undividedSection : crossSection, lined = input.undivided === true;
+  const spans = lined ? tunnelSpans(route) : [], inTunnel = (chainage: number) => !!tunnelSpanAt(spans, chainage);
   const none: GradedSurface = { positions: new Float32Array(), indices: new Uint32Array(), uvs: [] };
   const copy = (s: Readonly<GradedSurface>): GradedSurface => ({ positions: new Float32Array(s.positions), indices: new Uint32Array(s.indices), uvs: [...s.uvs] });
   const sp = shoulder.positions;
@@ -181,7 +190,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
     if ((b[0] - a[0]) * rx + (b[2] - a[2]) * rz < 0) [a, b] = [b, a];
     const span = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
     const ox = (b[0] - a[0]) / span, oz = (b[2] - a[2]) / span;
-    const row: Row = { chainage: projection.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: projection.sample.structure === 'bridge' };
+    const row: Row = { chainage: projection.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: projection.sample.structure === 'bridge', tunnel: inTunnel(projection.chainage) };
     if (input.opposite?.(projection.chainage)) {
       const c = crossSection(projection.sample.width), o = oppositeCarriageway(projection.sample.width);
       const inner = c.vergeLeftM - o.pavedInnerM, outer = c.vergeLeftM - o.pavedOuterM, edge = c.vergeLeftM - o.vergeOuterM;
@@ -209,7 +218,9 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   const waterFloor = input.waterLevelLocal === undefined ? -Infinity : input.waterLevelLocal + .3 - anchor.y;
   for (let v = 0; v < tp.length; v += 3) {
     const projection = route.project(tp[v]! + anchor.x, tp[v + 2]! + anchor.z, middle, radius);
-    const section = crossSection(projection.sample.width);
+    // Over a lined tunnel the terrain stays closed (the hillside above the lining).
+    if (inTunnel(projection.chainage)) continue;
+    const section = sectionOf(projection.sample.width);
     const leftReach = input.opposite?.(projection.chainage) ? -oppositeCarriageway(projection.sample.width).vergeOuterM : -section.vergeLeftM;
     const half = projection.lateral >= 0 ? section.vergeRightM : leftReach;
     if (projection.distance > half + GRADED_BENCH_M + 80) continue;
@@ -228,7 +239,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   const dropBeside: number[][] = [[], []];
   const skirtRowIndex: number[] = [];
   for (const row of rows) {
-    if (row.bridge) { skirtRowIndex.push(-1); dropBeside[0]!.push(Infinity); dropBeside[1]!.push(Infinity); continue; }
+    if (row.bridge || row.tunnel) { skirtRowIndex.push(-1); dropBeside[0]!.push(Infinity); dropBeside[1]!.push(Infinity); continue; }
     skirtRowIndex.push((skirtPositions.length / 3) / (ring * 2));
     const leftEdge: [number, number, number] = row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
     for (const [side, edge, out] of [[0, leftEdge, row.outLeft], [1, row.right, row.outRight]] as const) {
@@ -248,10 +259,12 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
       }
     }
   }
+  const open = (row: Row, side: 0 | 1) => (side === 1 || !!row.opposite) && !!input.openings?.(row.chainage, side);
   for (let i = 1; i < rows.length; i++) {
     const a = skirtRowIndex[i - 1]!, b = skirtRowIndex[i]!;
     if (a < 0 || b < 0) continue;
     for (let side = 0; side < 2; side++) for (let k = 1; k < ring; k++) {
+      if (open(rows[i - 1]!, side as 0 | 1) || open(rows[i]!, side as 0 | 1)) continue;
       const p0 = base + a * ring * 2 + side * ring + k - 1, p1 = p0 + 1;
       const q0 = base + b * ring * 2 + side * ring + k - 1, q1 = q0 + 1;
       // Upward-facing triangles on both sides of travel.
@@ -276,7 +289,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
     let previous = -1;
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i]!, edge = side === 0 ? row.left : row.right, o = side === 0 ? row.outLeft : row.outRight;
-      const wanted = side === 0 || row.bridge || dropBeside[side]![i]! > GUARDRAIL_DROP_M;
+      const wanted = !row.tunnel && ((side === 0 && !input.undivided) || ((row.bridge || dropBeside[side]![i]! > GUARDRAIL_DROP_M) && !open(row, 1)));
       if (!wanted) { previous = -1; continue; }
       if (side === 0) stats.medianBarrierRows++; else stats.outsideBarrierRows++;
       const at = wp.length / 3;
@@ -299,6 +312,20 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
       }
       previous = at;
     }
+  }
+  // Tunnel linings and portals, in the barrier surface (concrete; collides from both sides).
+  if (lined) {
+    const liningRows: LiningRow[] = [];
+    for (const row of rows) {
+      if (!row.tunnel) continue;
+      stats.tunnelRows++;
+      const half = Math.hypot(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 - UNDIVIDED_VERGE_M;
+      const [first, last] = tunnelSpanAt(spans, row.chainage)!;
+      const portal = Math.abs(row.chainage - first) < .5 ? -1 : Math.abs(row.chainage - last) < .5 ? 1 : undefined;
+      liningRows.push({ chainage: row.chainage, centre: [(row.left[0] + row.right[0]) / 2, (row.left[1] + row.right[1]) / 2, (row.left[2] + row.right[2]) / 2],
+        right: row.outRight, halfSpanM: half, ...(portal ? { portal } : {}) });
+    }
+    appendTunnelLining(liningRows, wp, wu, wi);
   }
   // 4. Opposite carriageway: pavement (for the road surface) and its two gravel verges
   // (appended to the shoulder surface), plus a guardrail on its outside where ours has one.

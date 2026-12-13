@@ -34,6 +34,24 @@ describe('corridor generator', () => {
     expect(validateCorridor({ ...spec, routeId: 'other' }, hope).join()).toMatch(/does not match/);
   });
 
+  it('rejects misplaced or unsourced interchanges', () => {
+    const spec = loadJson('tools/corridor/hope-highway-1.json');
+    const hope = loadJson(spec.routeFile);
+    expect(spec.interchanges.length).toBeGreaterThan(0);
+    const broken = structuredClone(spec);
+    broken.interchanges[0].crossing = 'under';
+    broken.interchanges[0].evidence = '';
+    broken.interchanges[1].ramps[0].goreM = broken.interchanges[1].chainageM - 100;
+    broken.interchanges[2].ramps.pop();
+    broken.interchanges[3].chainageM = broken.interchanges[2].chainageM;
+    const errors = validateCorridor(broken, hope).join('\n');
+    expect(errors).toMatch(/interchanges\[0\]\.crossing/);
+    expect(errors).toMatch(/interchanges\[0\]\.evidence/);
+    expect(errors).toMatch(/interchanges\[1\]\.ramps\[0\].*220 to 1000 m/);
+    expect(errors).toMatch(/interchanges\[2\]: a diamond has four ramps/);
+    expect(errors).toMatch(/interchanges\[3\].*(overlaps|out of order|gore)/);
+  });
+
   it('reads through lanes per direction from OSM tags', () => {
     expect(directionalLanes({ highway: 'motorway', lanes: '4' })).toBe(4);
     expect(directionalLanes({ highway: 'trunk', oneway: 'yes', lanes: '3' })).toBe(3);

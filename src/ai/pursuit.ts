@@ -17,8 +17,13 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
     state.heat = clamp(state.heat + (8 + 45 * severity) * tuning.incidentGain, 0, 100);
     state.incidents++; state.lastIncidentS = elapsedS; state.quietS = 0;
   } else if (player.raceIncident) {
-    state.heat = clamp(state.heat + dt * 1.5 * tuning.incidentGain, 0, 100);
+    // Seen racing by a patrol: passing one at speed is enough to start a fictional response.
+    state.heat = clamp(state.heat + dt * 4 * tuning.incidentGain, 0, 100);
     state.lastIncidentS = elapsedS; state.quietS = 0;
+  } else if (player.failingToStop) {
+    // Not pulling over for a unit on the player's bumper: the response grows, more slowly than racing past a patrol.
+    state.heat = clamp(state.heat + dt * 1.2 * tuning.incidentGain, 0, 100);
+    state.quietS = 0;
   } else {
     state.quietS += dt;
     if (state.quietS > 15) state.heat = Math.max(0, state.heat - tuning.cooling * dt);
@@ -31,7 +36,9 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
   else state.stage = 'calm';
   state.requestedGroundUnits = state.heat >= 25 ? Math.min(tuning.maximumUnits, Math.max(1, Math.floor(state.heat / 20))) : 0;
   state.helicopterRequested = state.heat >= 65;
-  if (state.heat >= 25 && Math.abs(player.speedMps) < 1 && (player.nearbyPursuers ?? 0) > 0) state.captureS += dt;
+  // Stopped beside a unit, or crawling while boxed in by two, for the preset's capture time.
+  const nearby = player.nearbyPursuers ?? 0, speed = Math.abs(player.speedMps);
+  if (state.heat >= 25 && nearby > 0 && (speed < 2 || (nearby >= 2 && speed < 6))) state.captureS += dt;
   else state.captureS = Math.max(0, state.captureS - dt * 2);
   if (state.captureS >= tuning.captureS) state.stage = 'caught';
 }

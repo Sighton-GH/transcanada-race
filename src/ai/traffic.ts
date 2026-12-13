@@ -1,5 +1,9 @@
 import { assertStep, clamp, nextRandom } from '../race/random';
-export interface TrafficLane { id: number; direction: 1 | -1; speedLimitMps: number; widthM: number }
+export interface TrafficLane {
+  id: number; direction: 1 | -1; speedLimitMps: number; widthM: number;
+  /** On a divided highway, a lane on the other direction's carriageway beyond the median barrier. */
+  carriageway?: 'opposite';
+}
 export interface TrafficObstacle { progressM: number; lane: number; direction: 1 | -1; speedMps: number; lengthM: number }
 export interface TrafficHistory { timeS: number; kind: 'spawn' | 'collision' | 'stopped' | 'retired'; progressM: number }
 export interface TrafficAgent {
@@ -35,11 +39,18 @@ export const DEFAULT_TRAFFIC_LANES: readonly TrafficLane[] = [
   { id: 0, direction: 1, speedLimitMps: 27.777778, widthM: 3.6 },
   { id: 1, direction: -1, speedLimitMps: 27.777778, widthM: 3.6 },
 ];
-/** Divided freeway: both lanes of this carriageway run with the player; the other direction is a separate roadway. */
+/** Divided freeway: lanes 0 and 1 run with the player on this carriageway; lanes 2 and 3 are the
+ * other direction's carriageway beyond the median barrier (slow lane first in each direction). */
 export const DIVIDED_FREEWAY_LANES: readonly TrafficLane[] = [
   { id: 0, direction: 1, speedLimitMps: 25, widthM: 3.6 },
   { id: 1, direction: 1, speedLimitMps: 30.555556, widthM: 3.6 },
+  { id: 2, direction: -1, speedLimitMps: 25, widthM: 3.6, carriageway: 'opposite' },
+  { id: 3, direction: -1, speedLimitMps: 30.555556, widthM: 3.6, carriageway: 'opposite' },
 ];
+/** True for a divided highway's lane graph: every lane on this carriageway runs with the player. */
+export function isDividedLaneGraph(lanes: readonly TrafficLane[] | undefined): boolean {
+  return !!lanes?.length && lanes.every(lane => lane.direction === 1 || lane.carriageway === 'opposite');
+}
 export function createTraffic(seed: number, options: { density?: number; maxAgents?: number } = {}): TrafficState {
   const density = options.density ?? .45; const maxAgents = options.maxAgents ?? 48;
   if (!Number.isFinite(density) || density < 0 || density > 1 || !Number.isInteger(maxAgents) || maxAgents < 1 || maxAgents > 96) throw new Error('Invalid traffic budget');
@@ -62,7 +73,7 @@ function validateEnvironment(environment: TrafficEnvironment): void {
   if (![environment.playerProgressM, environment.routeLengthM, environment.availableLengthM].every(Number.isFinite) || environment.availableLengthM <= 0 || environment.availableLengthM > environment.routeLengthM) throw new Error('Invalid traffic route extent');
   const ids = new Set<number>();
   for (const lane of environment.lanes ?? DEFAULT_TRAFFIC_LANES) {
-    if (!Number.isInteger(lane.id) || ids.has(lane.id) || ![1, -1].includes(lane.direction) || !Number.isFinite(lane.speedLimitMps) || lane.speedLimitMps <= 0 || lane.speedLimitMps > 45 || !Number.isFinite(lane.widthM) || lane.widthM < 2.5 || lane.widthM > 5) throw new Error('Invalid civilian lane graph');
+    if (!Number.isInteger(lane.id) || ids.has(lane.id) || ![1, -1].includes(lane.direction) || (lane.carriageway !== undefined && (lane.carriageway !== 'opposite' || lane.direction !== -1)) || !Number.isFinite(lane.speedLimitMps) || lane.speedLimitMps <= 0 || lane.speedLimitMps > 45 || !Number.isFinite(lane.widthM) || lane.widthM < 2.5 || lane.widthM > 5) throw new Error('Invalid civilian lane graph');
     ids.add(lane.id);
   }
 }

@@ -5,6 +5,7 @@
  * - a tree stands on the tile's terrain, never on a slope steeper than about 44 degrees;
  * - never on the pavement or verge of either carriageway, measured from the nearest road
  *   point, so curves and loops are respected;
+ * - never on an interchange ramp, crossroad or their earthwork slopes (src/world/interchanges.ts);
  * - never in open water under a bridge (the modelled water spans of the vegetation file);
  * - never where its crown would reach a bridge deck: beside a deck only trees whose top
  *   stays below the deck stand (in the valley under it).
@@ -13,13 +14,14 @@ import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {WorldRoute} from '../world/route';
 import type {Vec3} from '../world/geodesy';
 import {oppositeCarriageway} from '../world/carriageway';
+import {insideInterchangeArea} from '../world/interchanges';
 import type {SurfaceSampler} from '../world/surface-sampler';
 import type {VegetationSpec} from '../world/vegetation-spec';
 import {planRoadsideTrees,waterSpanAt,type PlannedTree} from '../world/roadside-vegetation';
 import {CARD_TREE_HEIGHT_M,FOLIAGE_SPECIES} from './coastal-foliage';
 
 export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[]}
-export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck';
+export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck'|'interchange';
 export interface TilePlanting {
  route:WorldRoute;
  spec:VegetationSpec;
@@ -64,6 +66,7 @@ function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,a
  if(waterSpanAt(spec,nearest.chainage,nearest.lateral))return 'water';
  const reach=vergeEdgeM(route,nearest.chainage,nearest.sample.width,side);
  if(nearest.distance<reach)return 'pavement';
+ if(insideInterchangeArea(route,nearest.chainage,nearest.lateral,4))return 'interchange';
  if(nearest.sample.structure==='bridge'){
   const crown=FOLIAGE_SPECIES[tree.speciesIndex]!.cardWidthM*tree.heightM/CARD_TREE_HEIGHT_M*tree.widthScale/2;
   if(nearest.distance<reach+crown+2&&y+tree.heightM>nearest.sample.y-1)return 'deck';

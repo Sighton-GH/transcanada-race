@@ -1,0 +1,3426 @@
+{
+  "schema": "tcr-corridor/1",
+  "routeId": "national-candidate:hope-calgary",
+  "frame": {
+    "kind": "national-candidate",
+    "file": "assets/geodata/national-route-candidate.json.gz",
+    "start": {
+      "lat": 49.381562257072424,
+      "lon": -121.44668429231102,
+      "note": "End of the Hope route nrn-bc-hope-offline-v1 (chainage 171364.7 m)"
+    },
+    "lengthM": 903520,
+    "note": "Chainage is metres from the end of the Hope route, measured along the national route candidate (NRN). A route that continues the Hope chainage adds 171364.7 m. The generated module also gives latitude and longitude for every item, so it can be placed on any route package by projection."
+  },
+  "checked": "2026-12",
+  "licences": [
+    "Road geometry, structures and lane counts: National Road Network, Statistics Canada / Government of British Columbia / Government of Alberta, Open Government Licence - Canada",
+    "Terrain: MRDEM-30, Natural Resources Canada, Open Government Licence - Canada",
+    "OpenStreetMap way tags: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+    "Facts from Wikipedia (CC BY-SA 4.0), BC Ministry of Transportation and Transit and Parks Canada pages, cited per item"
+  ],
+  "minLanesEachWay": 1,
+  "laneTaperM": 180,
+  "laneSections": [
+    {
+      "fromM": 264900,
+      "toM": 317800,
+      "lanes": 2,
+      "place": "Kamloops freeway, exit 362 (Highway 5 south) to exit 375 (Valleyview); Kamloops east (Valleyview) to Monte Creek, at-grade intersections; Monte Creek to Pritchard and Hoffman's Bluff",
+      "evidence": "see carriageways: checked"
+    },
+    {
+      "fromM": 327600,
+      "toM": 332500,
+      "lanes": 2,
+      "place": "Chase four-laning, Brooke Drive interchange",
+      "evidence": "see carriageways: modelled"
+    },
+    {
+      "fromM": 351100,
+      "toM": 362700,
+      "lanes": 2,
+      "place": "Sorrento, Blind Bay interchange, Balmoral to Ford Road",
+      "evidence": "see carriageways: checked"
+    },
+    {
+      "fromM": 382100,
+      "toM": 388000,
+      "lanes": 2,
+      "place": "Salmon Arm, Hospital Road to Highway 97B",
+      "evidence": "see carriageways: checked"
+    },
+    {
+      "fromM": 425600,
+      "toM": 434200,
+      "lanes": 2,
+      "place": "Malakwa twinning",
+      "evidence": "see carriageways: checked"
+    },
+    {
+      "fromM": 466000,
+      "toM": 468300,
+      "lanes": 2,
+      "place": "Clanwilliam overhead, west of Revelstoke",
+      "evidence": "see carriageways: modelled"
+    },
+    {
+      "fromM": 500300,
+      "toM": 502600,
+      "lanes": 2,
+      "place": "East of Revelstoke",
+      "evidence": "see carriageways: modelled"
+    },
+    {
+      "fromM": 526800,
+      "toM": 528800,
+      "lanes": 2,
+      "place": "Illecillewaet four-laning and brake check",
+      "evidence": "see carriageways: modelled"
+    },
+    {
+      "fromM": 588000,
+      "toM": 592400,
+      "lanes": 2,
+      "place": "Quartz Creek bridge",
+      "evidence": "see carriageways: modelled"
+    },
+    {
+      "fromM": 604300,
+      "toM": 608300,
+      "lanes": 2,
+      "place": "Donald Bridge over the Columbia River",
+      "evidence": "see carriageways: modelled"
+    },
+    {
+      "fromM": 612600,
+      "toM": 615100,
+      "lanes": 2,
+      "place": "Donald to Forde Station Road four-laning",
+      "evidence": "see carriageways: modelled"
+    },
+    {
+      "fromM": 630800,
+      "toM": 658000,
+      "lanes": 2,
+      "place": "Golden and the Kicking Horse Canyon to the Yoho National Park boundary",
+      "evidence": "see carriageways: checked"
+    },
+    {
+      "fromM": 703490,
+      "toM": 876080,
+      "lanes": 2,
+      "place": "Banff National Park, Lake Louise, Castle Junction and Banff to the East Gate; Canmore, Dead Man's Flats, Kananaskis, Morley and Springbank to the Calgary city limit",
+      "evidence": "see carriageways: checked"
+    },
+    {
+      "fromM": 876080,
+      "toM": 903520,
+      "lanes": 3,
+      "place": "Calgary: city limit, Stoney Trail and Canada Olympic Park to Sarcee Trail; Calgary: 16 Avenue N, Bow River, Crowchild Trail, Deerfoot Trail, to the east city limit",
+      "evidence": "see carriageways: checked"
+    }
+  ],
+  "median": {
+    "kind": "concrete-barrier",
+    "status": "modelled",
+    "note": "Only a concrete barrier can be drawn today. carriageways[].median gives the real type where known: grassed medians about 20-30 m wide in Banff NP and Canmore-Calgary, a barrier in the Kicking Horse Canyon, unknown elsewhere."
+  },
+  "waterCrossings": [],
+  "opposite": {
+    "status": "modelled",
+    "note": "Undivided stretches carry both directions on one roadway, so no separate other-direction carriageway is drawn there.",
+    "exclusions": [
+      {
+        "fromM": 0,
+        "toM": 264900,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 317800,
+        "toM": 327600,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 332500,
+        "toM": 351100,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 362700,
+        "toM": 382100,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 388000,
+        "toM": 425600,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 434200,
+        "toM": 466000,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 468300,
+        "toM": 500300,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 502600,
+        "toM": 526800,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 528800,
+        "toM": 588000,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 592400,
+        "toM": 604300,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 608300,
+        "toM": 612600,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 615100,
+        "toM": 630800,
+        "reason": "Undivided: both directions share one roadway"
+      },
+      {
+        "fromM": 658000,
+        "toM": 703490,
+        "reason": "Undivided: both directions share one roadway"
+      }
+    ]
+  },
+  "carriageways": [
+    {
+      "fromM": 0,
+      "toM": 2300,
+      "layout": "four-lane-undivided",
+      "lanesEachWay": 2,
+      "median": "none",
+      "place": "Hope: Water Avenue, Hope bridge over the Fraser, Haig interchange (Highway 7)",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline 0.1-2.5 km; not checked against imagery",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 2300,
+      "toM": 264900,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Fraser Canyon, Thompson Canyon, Cache Creek, Savona and Cherry Creek to the Highway 5 junction",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list route description (\"most of the route is an undivided two-lane highway\"); NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline, no parallel carriageway, NBRLANES 2-4 (passing lanes listed separately)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 264900,
+      "toM": 276700,
+      "layout": "freeway",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Kamloops freeway, exit 362 (Highway 5 south) to exit 375 (Valleyview)",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (\"freeway begins\" at exit 362, \"east end of freeway\" at 375); NRN road segments in assets/geodata/national-tch-source.geojson.gz: separate carriageway about 18 m away; NBRLANES 3 on 264.6-271.8 km",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 276700,
+      "toM": 302300,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Kamloops east (Valleyview) to Monte Creek, at-grade intersections",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list lists at-grade roads (Vicars, Highland, Oriole, River, Tanager); NRN road segments in assets/geodata/national-tch-source.geojson.gz: separate carriageway about 18 m away",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 302300,
+      "toM": 317800,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Monte Creek to Pritchard and Hoffman's Bluff",
+      "evidence": "BC MoTI Highway 1 Kamloops to Alberta completed projects: Monte Creek to Pritchard 10.5 km (2012, 2016), Pritchard to Hoffman's Bluff 5.8 km (2016); NRN road segments in assets/geodata/national-tch-source.geojson.gz: separate carriageway",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 317800,
+      "toM": 327600,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Hoffman's Bluff to Chase",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline, NBRLANES=2",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 327600,
+      "toM": 332500,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Chase four-laning, Brooke Drive interchange",
+      "evidence": "BC MoTI completed projects: Chase four-laning 4.9 km (west 2024, east 2026); position modelled around the Brooke Drive interchange (BC km 502.6 placed by interpolating between NRN structures named in the same list (about ±0.3 km)); the NRN (2016) still shows two lanes",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 332500,
+      "toM": 351100,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Chase to Sorrento",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline, NBRLANES=2",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 351100,
+      "toM": 362700,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Sorrento, Blind Bay interchange, Balmoral to Ford Road",
+      "evidence": "BC MoTI completed projects: Hilltop-Balmoral 4.8 km (2011), Balmoral-Broderick 2.8 km (2001), Broderick-Ford 4.2 km (2004); NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 over 351.1-362.7 km",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 362700,
+      "toM": 382100,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Ford Road, Tappen and west Salmon Arm",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline, NBRLANES 2-4; Ford Road to Tappen and Salmon Arm West four-laning are listed by BC MoTI as current projects, not finished",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 382100,
+      "toM": 388000,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Salmon Arm, Hospital Road to Highway 97B",
+      "evidence": "BC MoTI completed projects: Hospital Road to Highway 97B 4 km four-lane (2006); NRN road segments in assets/geodata/national-tch-source.geojson.gz: separate carriageway about 12 m away",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 388000,
+      "toM": 425600,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Canoe, Sicamous (R.W. Bruhn Bridge) and Solsqua",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline; the R.W. Bruhn Bridge four-laning is listed by BC MoTI as a current project",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 425600,
+      "toM": 434200,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Malakwa twinning",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list route description (12 km through Malakwa twinned 1984-85, the first east of Kamloops); BC MoTI Malakwa Bridge 2.7 km (2016); NRN road segments in assets/geodata/national-tch-source.geojson.gz: Freeway class with a separate carriageway about 20 m away",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 434200,
+      "toM": 466000,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Craigellachie, Eagle Pass and Three Valley Gap",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline, NBRLANES 2-3",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 466000,
+      "toM": 468300,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Clanwilliam overhead, west of Revelstoke",
+      "evidence": "BC MoTI completed projects: Clanwilliam Overhead 2.3 km four-lane (2013); position modelled on the NRN bridge at 467.0 km",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 468300,
+      "toM": 500300,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Revelstoke (Columbia River bridge) and Mount Revelstoke National Park",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: mostly one centreline, NBRLANES 2-3; a short split at the Victoria Road intersection (484.5-485.5 km)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 500300,
+      "toM": 502600,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "East of Revelstoke",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: separate carriageway about 10 m away; not matched to a named BC MoTI project",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 502600,
+      "toM": 526800,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Albert Canyon and the Illecillewaet valley",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline, NBRLANES 2-3",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 526800,
+      "toM": 528800,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Illecillewaet four-laning and brake check",
+      "evidence": "BC MoTI completed projects: Illecillewaet 2 km four-lane, 42 km east of Revelstoke (2021); position modelled from that distance",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 528800,
+      "toM": 588000,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Glacier National Park, Rogers Pass and the Beaver valley",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline with passing lanes; split carriageways at the Rogers Pass summit 549.5-550.8 km; Jumping Creek to Jack MacDonald Snowshed median work is a current project",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 588000,
+      "toM": 592400,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Quartz Creek bridge",
+      "evidence": "BC MoTI completed projects: Quartz Creek 4.4 km four-lane bridge and widening (2024), \"40 km west of Golden\"; position modelled on the NRN bridge at 589.8 km",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 592400,
+      "toM": 604300,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Selkirk section to Donald",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline, NBRLANES 2-3; Selkirk four-laning is a current BC MoTI project",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 604300,
+      "toM": 608300,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Donald Bridge over the Columbia River",
+      "evidence": "BC MoTI completed projects: Donald Bridge 4 km four-lane (2024); NRN bridge at 606.1-606.4 km; extent modelled",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 608300,
+      "toM": 612600,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Donald to Forde Station",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 612600,
+      "toM": 615100,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "unknown",
+      "place": "Donald to Forde Station Road four-laning",
+      "evidence": "BC MoTI completed projects: 2.5 km four-lane, 20 km west of Golden (2019); position modelled from that distance",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 615100,
+      "toM": 630800,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Blaeberry to Golden",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline (a short split at 625.8-626.2 km)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 630800,
+      "toM": 658000,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "concrete-barrier",
+      "place": "Golden and the Kicking Horse Canyon to the Yoho National Park boundary",
+      "evidence": "BC MoTI: Kicking Horse Canyon Project, Highway 95 at Golden to the west boundary of Yoho NP, 26 km, full four-lane operation 30 Nov 2023, Phase 4 (4.8 km, median barrier) complete 2024; Wikipedia, British Columbia Highway 1, major intersections list Yoho west boundary at BC km 830.65 maps to 658.0 km; NRN road segments in assets/geodata/national-tch-source.geojson.gz: separate carriageway 630.8-637.1 and 641.6-658.0 km (older data)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 658000,
+      "toM": 703490,
+      "layout": "two-lane",
+      "lanesEachWay": 1,
+      "median": "none",
+      "place": "Yoho National Park: Field, Field Hill and the Kicking Horse Pass",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: one centreline, NBRLANES=2 (short split at 694.6-695.1 km); not checked against current imagery",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 703490,
+      "toM": 784800,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "grass",
+      "place": "Banff National Park, Lake Louise, Castle Junction and Banff to the East Gate",
+      "evidence": "Parks Canada, Wildlife crossing structures and research: 82 km upgraded to four-lane divided from 1981, completed January 2014; Wikipedia, Alberta Highway 1, major intersections list (park speed limit 90 km/h); NRN road segments in assets/geodata/national-tch-source.geojson.gz: separate carriageways about 28 m apart from 711 km (the NRN still draws one centreline over 703.5-711 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 784800,
+      "toM": 876080,
+      "layout": "four-lane-divided",
+      "lanesEachWay": 2,
+      "median": "grass",
+      "place": "Canmore, Dead Man's Flats, Kananaskis, Morley and Springbank to the Calgary city limit",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list (\"entire highway is at least four lanes\", 110 km/h, no at-grade intersections Canmore-Calgary); NRN road segments in assets/geodata/national-tch-source.geojson.gz: separate carriageways about 22 m apart; NBRLANES=3 at 785.4-787.8, 825.0-825.3 and 840.7-843.4 km",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 876080,
+      "toM": 880400,
+      "layout": "freeway",
+      "lanesEachWay": 3,
+      "median": "unknown",
+      "place": "Calgary: city limit, Stoney Trail and Canada Olympic Park to Sarcee Trail",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list (freeway to Sarcee Trail; widens to eight lanes entering the city); City of Calgary boundary in assets/geodata/calgary-city-boundary-source.geojson.gz crossed at 876.08 km; NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES 3-4 per carriageway",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 880400,
+      "toM": 903520,
+      "layout": "urban-arterial",
+      "lanesEachWay": 3,
+      "median": "unknown",
+      "place": "Calgary: 16 Avenue N, Bow River, Crowchild Trail, Deerfoot Trail, to the east city limit",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list (signalized four- to six-lane arterial with interchanges); NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES 2-4 per carriageway, mostly separate carriageways; Calgary boundary left at 903.52 km",
+      "status": "checked",
+      "checked": "2026-12-12"
+    }
+  ],
+  "auxiliaryLanes": [
+    {
+      "fromM": 2540,
+      "toM": 7990,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 7990,
+      "toM": 15240,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 15240,
+      "toM": 16050,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 16870,
+      "toM": 19570,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 34750,
+      "toM": 38090,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 38750,
+      "toM": 39360,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 39360,
+      "toM": 41300,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 41300,
+      "toM": 43710,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 48480,
+      "toM": 50060,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 54170,
+      "toM": 56430,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 66110,
+      "toM": 67890,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 68790,
+      "toM": 72460,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 72460,
+      "toM": 72950,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 74250,
+      "toM": 76430,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 76430,
+      "toM": 89660,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 89660,
+      "toM": 92520,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 94180,
+      "toM": 94970,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 98310,
+      "toM": 104260,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 107920,
+      "toM": 120720,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 124590,
+      "toM": 133470,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 145330,
+      "toM": 154270,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 154270,
+      "toM": 158300,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 158300,
+      "toM": 165440,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 182030,
+      "toM": 194650,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 241330,
+      "toM": 242540,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 242540,
+      "toM": 243420,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 251550,
+      "toM": 252300,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 261360,
+      "toM": 263540,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 363690,
+      "toM": 366330,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 366330,
+      "toM": 367020,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 370690,
+      "toM": 373140,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 390200,
+      "toM": 391230,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 403940,
+      "toM": 405730,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 410640,
+      "toM": 412060,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 455640,
+      "toM": 460130,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 473630,
+      "toM": 475750,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 477080,
+      "toM": 478400,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 485330,
+      "toM": 487260,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 487540,
+      "toM": 488300,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 494910,
+      "toM": 496490,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 496490,
+      "toM": 497280,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 497280,
+      "toM": 498770,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 505850,
+      "toM": 506700,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 520290,
+      "toM": 521700,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 529490,
+      "toM": 530050,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 534260,
+      "toM": 535770,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 537160,
+      "toM": 540300,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 550630,
+      "toM": 552040,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 557070,
+      "toM": 557780,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 559960,
+      "toM": 561490,
+      "totalLanes": 4,
+      "kind": "passing-lanes-both-ways",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=4 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 561490,
+      "toM": 564750,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 565360,
+      "toM": 566570,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 568570,
+      "toM": 570200,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 573840,
+      "toM": 578280,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 592850,
+      "toM": 593990,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 595470,
+      "toM": 603540,
+      "totalLanes": 3,
+      "kind": "passing-lane",
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz: NBRLANES=3 on one centreline; direction of the extra lane not recorded",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    }
+  ],
+  "structures": [
+    {
+      "kind": "bridge",
+      "name": "Hope bridge (Water Avenue) over the Fraser River",
+      "fromM": 610,
+      "toM": 990,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (Water Avenue bridge across the Fraser River, BC km 172.87); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 002f851e968411d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "002f851e968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Hope (name not checked)",
+      "fromM": 1810,
+      "toM": 1900,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ff2c7b86968311d99c9f000ea65e52d8 (Bridge, about 90 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ff2c7b86968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Hope (name not checked)",
+      "fromM": 7020,
+      "toM": 7110,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ff7ac8cc968311d99c9f000ea65e52d8 (Bridge, about 90 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ff7ac8cc968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Yale (name not checked)",
+      "fromM": 16050,
+      "toM": 16120,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 01194816968411d99c9f000ea65e52d8 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "01194816968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "tunnel",
+      "name": "Yale Tunnel",
+      "fromM": 24500,
+      "toM": 24820,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 196.72); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fdb5eca6968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fdb5eca6968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "tunnel",
+      "name": "Saddle Rock Tunnel",
+      "fromM": 28560,
+      "toM": 28690,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 200.70); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ffd192a6968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ffd192a6968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "tunnel",
+      "name": "Sailor Bar Tunnel",
+      "fromM": 34750,
+      "toM": 35040,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 206.96); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 007cbc80968411d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "007cbc80968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Spuzzum (name not checked)",
+      "fromM": 38590,
+      "toM": 38750,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fc2fa30e968311d99c9f000ea65e52d8 (Bridge, about 160 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fc2fa30e968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Alexandra Bridge over the Fraser River (1962 arch)",
+      "fromM": 42560,
+      "toM": 43040,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 214.89); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fc656228968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fc656228968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "tunnel",
+      "name": "Alexandra Tunnel",
+      "fromM": 46670,
+      "toM": 46950,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 218.90); OSM way 43069799 Alexandra Tunnel: highway=trunk, lanes=2, maxspeed=90, tunnel=yes; extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ffd5a1ac968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ffd5a1ac968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "tunnel",
+      "name": "Hell's Gate Tunnel",
+      "fromM": 51400,
+      "toM": 51520,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 223.58); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 00a11c2e968411d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "00a11c2e968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "tunnel",
+      "name": "Ferrabee Tunnel",
+      "fromM": 51680,
+      "toM": 51870,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 223.90); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe05eef4968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fe05eef4968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "tunnel",
+      "name": "China Bar Tunnel",
+      "fromM": 56310,
+      "toM": 56560,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 228.74); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe6e7f28968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fe6e7f28968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Boston Bar (name not checked)",
+      "fromM": 61440,
+      "toM": 61650,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fbcca9ac968311d99c9f000ea65e52d8 (Bridge, about 210 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fbcca9ac968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Boston Bar (name not checked)",
+      "fromM": 73700,
+      "toM": 73960,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fc6f7efc968311d99c9f000ea65e52d8 (Bridge, about 260 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fc6f7efc968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Lytton (name not checked)",
+      "fromM": 124490,
+      "toM": 124550,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fef81238968311d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fef81238968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Spences Bridge (name not checked)",
+      "fromM": 129680,
+      "toM": 129750,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fd966462968311d99c9f000ea65e52d8 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fd966462968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Spences Bridge (name not checked)",
+      "fromM": 135290,
+      "toM": 135380,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 009dae5e968411d99c9f000ea65e52d8 (Bridge, about 90 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "009dae5e968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Spences Bridge (name not checked)",
+      "fromM": 137160,
+      "toM": 137250,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fd33e29c968311d99c9f000ea65e52d8 (Bridge, about 90 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fd33e29c968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Spences Bridge (new bridge) over the Thompson River",
+      "fromM": 143390,
+      "toM": 143730,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 315.68); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fdd288ac968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fdd288ac968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Skeetchestn IR (name not checked)",
+      "fromM": 224690,
+      "toM": 224750,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe636f02968311d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fe636f02968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Savona (Kamloops Lake) Bridge over the Thompson River",
+      "fromM": 228010,
+      "toM": 228450,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 400.38); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ffde63dc968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ffde63dc968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Kamloops (name not checked)",
+      "fromM": 272120,
+      "toM": 272210,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ff604ff6968311d99c9f000ea65e52d8 (Bridge, about 90 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ff604ff6968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Kamloops (name not checked)",
+      "fromM": 272650,
+      "toM": 272720,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 0009f4ca968411d99c9f000ea65e52d8 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "0009f4ca968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Kamloops (name not checked)",
+      "fromM": 273880,
+      "toM": 274070,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ff2a1d14968311d99c9f000ea65e52d8 (Bridge, about 190 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ff2a1d14968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Kamloops (name not checked)",
+      "fromM": 276580,
+      "toM": 276640,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ff414ce6968311d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ff414ce6968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Kamloops (name not checked)",
+      "fromM": 285210,
+      "toM": 285270,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure bc9c69524cdf11db8123000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "bc9c69524cdf11db8123000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Kamloops (name not checked)",
+      "fromM": 289880,
+      "toM": 289960,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 626ff171eabe4206bde0c92dc4075563 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "626ff171eabe4206bde0c92dc4075563"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Monte Creek (name not checked)",
+      "fromM": 299610,
+      "toM": 299670,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fc12beba968311d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fc12beba968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Monte Creek (name not checked)",
+      "fromM": 301490,
+      "toM": 301550,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fec5785a968311d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fec5785a968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Chase (name not checked)",
+      "fromM": 336330,
+      "toM": 336460,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fde3c7a2968311d99c9f000ea65e52d8 (Bridge, about 130 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fde3c7a2968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Blind Bay (name not checked)",
+      "fromM": 355810,
+      "toM": 355870,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure f6da37666c9748cf992e318cc17c3713 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "f6da37666c9748cf992e318cc17c3713"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Blind Bay (name not checked)",
+      "fromM": 360550,
+      "toM": 360610,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 006f8fba968411d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "006f8fba968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Blind Bay (name not checked)",
+      "fromM": 361950,
+      "toM": 362010,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 0161fba6968411d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "0161fba6968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near White Lake (name not checked)",
+      "fromM": 363590,
+      "toM": 363650,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure bce89a344cdf11db8123000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "bce89a344cdf11db8123000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Tappen (name not checked)",
+      "fromM": 368620,
+      "toM": 368730,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fccfc94c968311d99c9f000ea65e52d8 (Bridge, about 110 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fccfc94c968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Salmon Arm (name not checked)",
+      "fromM": 379690,
+      "toM": 379770,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure bc9453ac4cdf11db8123000ea65e52d8 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "bc9453ac4cdf11db8123000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Salmon Arm (name not checked)",
+      "fromM": 385130,
+      "toM": 385190,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 40f1177638bc11e09c8c000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "40f1177638bc11e09c8c000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "R.W. Bruhn Bridge, Sicamous narrows",
+      "fromM": 412500,
+      "toM": 412750,
+      "evidence": "BC MoTI current project RW Bruhn Bridge (replacement with a four-lane bridge under way); placed on the NRN bridge at Sicamous; extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe0595e4968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fe0595e4968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Craigellachie (name not checked)",
+      "fromM": 434660,
+      "toM": 434720,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fc7c330e968311d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fc7c330e968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Craigellachie (name not checked)",
+      "fromM": 438160,
+      "toM": 438330,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ffa96a42968311d99c9f000ea65e52d8 (Bridge, about 170 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ffa96a42968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Craigellachie (name not checked)",
+      "fromM": 442750,
+      "toM": 442820,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 01110124968411d99c9f000ea65e52d8 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "01110124968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Craigellachie (name not checked)",
+      "fromM": 446520,
+      "toM": 446600,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fc9600ae968311d99c9f000ea65e52d8 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fc9600ae968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Craigellachie (name not checked)",
+      "fromM": 447240,
+      "toM": 447410,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fdb153d0968311d99c9f000ea65e52d8 (Bridge, about 170 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fdb153d0968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Craigellachie (name not checked)",
+      "fromM": 450040,
+      "toM": 450170,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 00532960968411d99c9f000ea65e52d8 (Bridge, about 130 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "00532960968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Three Valley (name not checked)",
+      "fromM": 454760,
+      "toM": 454880,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fd38fbec968311d99c9f000ea65e52d8 (Bridge, about 120 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fd38fbec968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Three Valley (name not checked)",
+      "fromM": 461390,
+      "toM": 461470,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fcbf4298968311d99c9f000ea65e52d8 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fcbf4298968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Revelstoke (name not checked)",
+      "fromM": 467020,
+      "toM": 467190,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ffdc1992968311d99c9f000ea65e52d8 (Bridge, about 170 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ffdc1992968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Revelstoke (name not checked)",
+      "fromM": 471340,
+      "toM": 471490,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fd4a94f6968311d99c9f000ea65e52d8 (Bridge, about 150 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fd4a94f6968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Revelstoke (name not checked)",
+      "fromM": 473080,
+      "toM": 473140,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fefa4238968311d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fefa4238968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Revelstoke Bridge over the Columbia River",
+      "fromM": 484090,
+      "toM": 484410,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 656.93); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fbcecf48968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fbcecf48968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Revelstoke (name not checked)",
+      "fromM": 485980,
+      "toM": 486150,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 00547162968411d99c9f000ea65e52d8 (Bridge, about 170 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "00547162968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Canyon Hot Springs (name not checked)",
+      "fromM": 515090,
+      "toM": 515190,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 01318944968411d99c9f000ea65e52d8 (Bridge, about 100 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "01318944968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Canyon Hot Springs (name not checked)",
+      "fromM": 518290,
+      "toM": 518380,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure dbf41aa26ac14a91ba13d69254a72b99 (Bridge, about 90 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "dbf41aa26ac14a91ba13d69254a72b99"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Canyon Hot Springs (name not checked)",
+      "fromM": 519990,
+      "toM": 520130,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ef70175088f84fd08ef4887cb69f4760 (Bridge, about 140 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ef70175088f84fd08ef4887cb69f4760"
+    },
+    {
+      "kind": "snowshed",
+      "name": "Jack MacDonald Snowshed",
+      "fromM": 530390,
+      "toM": 530540,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 703.17); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fc9b4c44968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fc9b4c44968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "snowshed",
+      "name": "Twins Snowshed",
+      "fromM": 531210,
+      "toM": 531430,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 704.02); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 0125fbec968411d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "0125fbec968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "snowshed",
+      "name": "Lanark Snowshed",
+      "fromM": 531920,
+      "toM": 532240,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 704.78); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 00f3d6a8968411d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "00f3d6a8968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Rogers Pass (name not checked)",
+      "fromM": 533100,
+      "toM": 533200,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 6ccd955cbce847748528370ba9b9eb01 (Bridge, about 100 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "6ccd955cbce847748528370ba9b9eb01"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Rogers Pass (name not checked)",
+      "fromM": 534120,
+      "toM": 534220,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe144d50968311d99c9f000ea65e52d8 (Bridge, about 100 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fe144d50968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Rogers Pass (name not checked)",
+      "fromM": 546550,
+      "toM": 546610,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ff43f5cc968311d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ff43f5cc968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Rogers Pass (name not checked)",
+      "fromM": 546860,
+      "toM": 546930,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure febcb13e968311d99c9f000ea65e52d8 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "febcb13e968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "snowshed",
+      "name": "Bench Snowshed",
+      "fromM": 556680,
+      "toM": 556890,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 729.56); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 00c9b468968411d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "00c9b468968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "snowshed",
+      "name": "Len's Snowshed",
+      "fromM": 557580,
+      "toM": 557760,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 730.46); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fbfb796c968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fbfb796c968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "snowshed",
+      "name": "Tupper No. 1 Snowshed",
+      "fromM": 558180,
+      "toM": 558440,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 730.96); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe4bb2a4968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fe4bb2a4968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "snowshed",
+      "name": "Tupper No. 2 Snowshed",
+      "fromM": 558670,
+      "toM": 559260,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 731.75); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe9110a6968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fe9110a6968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "snowshed",
+      "name": "Tupper Timber Snowshed",
+      "fromM": 559410,
+      "toM": 559680,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 732.33); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ff305210968311d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ff305210968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Rogers Pass (name not checked)",
+      "fromM": 566790,
+      "toM": 566860,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 0070b9b2968411d99c9f000ea65e52d8 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "0070b9b2968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Quartz Creek bridge",
+      "fromM": 589780,
+      "toM": 589910,
+      "evidence": "BC MoTI completed projects: Quartz Creek four-lane bridge (2024), \"40 km west of Golden\"; name matched to the NRN bridge by position, not checked; extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 0121635c968411d99c9f000ea65e52d8",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "0121635c968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Donald Bridge over the Columbia River",
+      "fromM": 606100,
+      "toM": 606390,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (BC km 779.63); BC MoTI: replaced by a four-lane bridge (2024); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 2b65ee9635b642389f9312cd01026499",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "2b65ee9635b642389f9312cd01026499"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Donald (name not checked)",
+      "fromM": 606680,
+      "toM": 606790,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 40bc8b6e38bc11e09c8c000ea65e52d8 (Bridge, about 110 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "40bc8b6e38bc11e09c8c000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Blaeberry (name not checked)",
+      "fromM": 617020,
+      "toM": 617090,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 000846f2968411d99c9f000ea65e52d8 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "000846f2968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Leanchoil (name not checked)",
+      "fromM": 641460,
+      "toM": 642020,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 00cd1a36968411d99c9f000ea65e52d8 (Bridge, about 560 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "00cd1a36968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Park Bridge over the Kicking Horse River (2007, 405 m, piers up to 90 m)",
+      "fromM": 645488,
+      "toM": 645893,
+      "evidence": "Wikipedia Park Bridge (British Columbia): 51.27842 N, 116.80631 W, 405 m, four lanes, opened 30 Aug 2007; Government of Canada news H 160/07; projected onto the route at 645.69 km (11 m off the line); the NRN does not code it",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Leanchoil (name not checked)",
+      "fromM": 651570,
+      "toM": 651660,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fd54a4e6968311d99c9f000ea65e52d8 (Bridge, about 90 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fd54a4e6968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Leanchoil (name not checked)",
+      "fromM": 657430,
+      "toM": 657490,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 6d88728fcfae40089868eb1c6028f73c (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "6d88728fcfae40089868eb1c6028f73c"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Leanchoil (name not checked)",
+      "fromM": 661800,
+      "toM": 661880,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 008b8ecc968411d99c9f000ea65e52d8 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "008b8ecc968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Field (name not checked)",
+      "fromM": 664010,
+      "toM": 664090,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ff9e08b4968311d99c9f000ea65e52d8 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ff9e08b4968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Field (name not checked)",
+      "fromM": 678650,
+      "toM": 678730,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fe7b0720968311d99c9f000ea65e52d8 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fe7b0720968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Field (name not checked)",
+      "fromM": 684530,
+      "toM": 684600,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fd2976fe968311d99c9f000ea65e52d8 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fd2976fe968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Field (name not checked)",
+      "fromM": 691510,
+      "toM": 691570,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure fd2c4a32968311d99c9f000ea65e52d8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "fd2c4a32968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Field (name not checked)",
+      "fromM": 692930,
+      "toM": 693010,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure feae14ee968311d99c9f000ea65e52d8 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "feae14ee968311d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Field (name not checked)",
+      "fromM": 694360,
+      "toM": 694430,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 017b4df4968411d99c9f000ea65e52d8 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "017b4df4968411d99c9f000ea65e52d8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 704130,
+      "toM": 704250,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure bec2ec2de21d483392aa8fe9bda24469 (Bridge, about 120 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "bec2ec2de21d483392aa8fe9bda24469"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 708130,
+      "toM": 708210,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 31f5ee5c5646457a867973b6f57ca8d6 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "31f5ee5c5646457a867973b6f57ca8d6"
+    },
+    {
+      "kind": "wildlife-overpass",
+      "name": "Wildlife overpass (name not checked)",
+      "fromM": 711120,
+      "toM": 711160,
+      "evidence": "NRN codes Highway 1 under this structure as a tunnel; Parks Canada counts 6 wildlife overpasses in Banff NP; extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 6e2141be48e14136bb0814ff6fd77677",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "6e2141be48e14136bb0814ff6fd77677"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 715650,
+      "toM": 715750,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure f5e156aa2063487e8bf3a66a51b43fe6 (Bridge, about 100 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "f5e156aa2063487e8bf3a66a51b43fe6"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 715940,
+      "toM": 716040,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 2b8c4b55c2ca4bb6b504ff472de954b1 (Bridge, about 100 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "2b8c4b55c2ca4bb6b504ff472de954b1"
+    },
+    {
+      "kind": "wildlife-overpass",
+      "name": "Wildlife overpass (name not checked)",
+      "fromM": 720610,
+      "toM": 720690,
+      "evidence": "NRN codes Highway 1 under this structure as a tunnel; Parks Canada counts 6 wildlife overpasses in Banff NP; extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 0f8151d95a974c9d9b2a67f8b204b36e",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "0f8151d95a974c9d9b2a67f8b204b36e"
+    },
+    {
+      "kind": "wildlife-overpass",
+      "name": "Wildlife overpass (name not checked)",
+      "fromM": 749050,
+      "toM": 749110,
+      "evidence": "NRN codes Highway 1 under this structure as a tunnel; Parks Canada counts 6 wildlife overpasses in Banff NP; extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 1cd3c2a62604441eb3e579234857380e",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "1cd3c2a62604441eb3e579234857380e"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 755920,
+      "toM": 755980,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 2be9755c8e73466487c737a5b809a53f (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "2be9755c8e73466487c737a5b809a53f"
+    },
+    {
+      "kind": "wildlife-overpass",
+      "name": "Wildlife overpass (name not checked)",
+      "fromM": 758000,
+      "toM": 758090,
+      "evidence": "NRN codes Highway 1 under this structure as a tunnel; Parks Canada counts 6 wildlife overpasses in Banff NP; extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure e6b6c5e699aa486695825bbc6c045647",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "e6b6c5e699aa486695825bbc6c045647"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 762400,
+      "toM": 762590,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 643526c47548483ca65e1c6c02d6250f (Bridge, about 190 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "643526c47548483ca65e1c6c02d6250f"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 763060,
+      "toM": 763210,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 376e603539c34dccb8e51a657e1d4398 (Bridge, about 150 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "376e603539c34dccb8e51a657e1d4398"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 766880,
+      "toM": 766950,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 5c52797721d24d8fa9ef325c539de35f (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "5c52797721d24d8fa9ef325c539de35f"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 769890,
+      "toM": 769950,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure c03df491f8504da8a8d310d4b5d098a8 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "c03df491f8504da8a8d310d4b5d098a8"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 770470,
+      "toM": 770550,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 3abee450feb441b5905eae1c19325a15 (Bridge, about 80 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "3abee450feb441b5905eae1c19325a15"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near I.D. No. 9 Banff (name not checked)",
+      "fromM": 773010,
+      "toM": 773070,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure cd44637c1faf4ff8a026973cde7611e5 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "cd44637c1faf4ff8a026973cde7611e5"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Canmore (name not checked)",
+      "fromM": 793850,
+      "toM": 793970,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure c4a28bdf68a746db94470d70ae47c155 (Bridge, about 120 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "c4a28bdf68a746db94470d70ae47c155"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Bighorn No. 8, M.D. of (name not checked)",
+      "fromM": 795260,
+      "toM": 795410,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure e4040e59091e4e88804310d2163e8c39 (Bridge, about 150 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "e4040e59091e4e88804310d2163e8c39"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Kananaskis I.D. (name not checked)",
+      "fromM": 817870,
+      "toM": 817960,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 277fab74d9b946ee9b8a029e0ceb45ff (Bridge, about 90 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "277fab74d9b946ee9b8a029e0ceb45ff"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Rocky View County (name not checked)",
+      "fromM": 846530,
+      "toM": 846600,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 0f6e26ca8b424a1e8d40a8224d12cb4d (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "0f6e26ca8b424a1e8d40a8224d12cb4d"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Rocky View County (name not checked)",
+      "fromM": 858280,
+      "toM": 858390,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure a38a82c992f749e8b7fac4e4998b0d0b (Bridge, about 110 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "a38a82c992f749e8b7fac4e4998b0d0b"
+    },
+    {
+      "kind": "underpass",
+      "name": "Underpass in west Calgary (crossing road not checked)",
+      "fromM": 881940,
+      "toM": 882020,
+      "evidence": "NRN codes Highway 1 as a tunnel here; extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 62985a6cb10649ffbf594237c00dac39",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "62985a6cb10649ffbf594237c00dac39"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bow River bridge, 16 Avenue NW",
+      "fromM": 884280,
+      "toM": 884450,
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list (crosses the Bow River at Alberta km 180.2); extent from NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 021341fd095742679365bb49373a1811",
+      "status": "checked",
+      "checked": "2026-12-12",
+      "nrnStructureId": "021341fd095742679365bb49373a1811"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Calgary (name not checked)",
+      "fromM": 886570,
+      "toM": 886640,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure ab69e121f1b8422785ff7c5c6f65de65 (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "ab69e121f1b8422785ff7c5c6f65de65"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Calgary (name not checked)",
+      "fromM": 888670,
+      "toM": 888740,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 812b94c3ef254d24918a933ad2ee9c2d (Bridge, about 70 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "812b94c3ef254d24918a933ad2ee9c2d"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Calgary (name not checked)",
+      "fromM": 890630,
+      "toM": 890690,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 268c9b350b274c669db6e7809650b307 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "268c9b350b274c669db6e7809650b307"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Calgary (name not checked)",
+      "fromM": 895150,
+      "toM": 895260,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 0c30878e52f54d1e8eee5d890b4e3aeb (Bridge, about 110 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "0c30878e52f54d1e8eee5d890b4e3aeb"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Calgary (name not checked)",
+      "fromM": 895360,
+      "toM": 895450,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 1d23106c1b884935a1a13003b3c66c69 (Bridge, about 90 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "1d23106c1b884935a1a13003b3c66c69"
+    },
+    {
+      "kind": "bridge",
+      "name": "Bridge near Calgary (name not checked)",
+      "fromM": 897160,
+      "toM": 897220,
+      "evidence": "NRN road segments in assets/geodata/national-tch-source.geojson.gz structure 2bffd0f9ecf743e381bb65c67b381090 (Bridge, about 60 m)",
+      "status": "modelled",
+      "checked": "2026-12-12",
+      "nrnStructureId": "2bffd0f9ecf743e381bb65c67b381090"
+    }
+  ],
+  "passes": [
+    {
+      "name": "Jackass Mountain",
+      "atM": 90380,
+      "elevationM": 377,
+      "evidence": "Highest terrain sample in the Boston Bar-Lytton stretch, MRDEM-30 terrain in assets/geodata/national-elevation-samples.json.gz; the road summit is not surveyed",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "name": "Eagle Pass (Three Valley Gap) high point",
+      "atM": 469850,
+      "elevationM": 549,
+      "evidence": "Highest MRDEM-30 terrain sample between Sicamous and Revelstoke; not checked against a published summit",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "name": "Rogers Pass",
+      "atM": 552300,
+      "elevationM": 1330,
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list (Rogers Pass 1,330 m at BC km 725.27); MRDEM-30 maximum 1,333 m at 552.3 km",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "name": "Kicking Horse Pass (Continental Divide, highway high point)",
+      "atM": 702490,
+      "elevationM": 1643,
+      "evidence": "Wikipedia Kicking Horse Pass: pass 1,627 m, Highway 1 high point 1,643 m; MRDEM-30 maximum 1,648 m at 702.5 km; BC/Alberta border at 703.49 km (NRN province change)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "name": "Scott Lake Hill",
+      "atM": 843480,
+      "elevationM": 1410,
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list (Scott Lake Hill 1,410 m at Alberta km 140.1); MRDEM-30 maximum 1,411 m at 843.5 km",
+      "status": "checked",
+      "checked": "2026-12-12"
+    }
+  ],
+  "grades": [
+    {
+      "fromM": 49100,
+      "toM": 50200,
+      "percent": 6.1,
+      "name": "Climb past Hell's Gate",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 88200,
+      "toM": 89600,
+      "percent": 7,
+      "name": "Jackass Mountain climb",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 235800,
+      "toM": 236900,
+      "percent": 5.6,
+      "name": "Climb east of Savona",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 264600,
+      "toM": 278900,
+      "percent": -2.7,
+      "name": "Descent into Kamloops (746 m to 346 m over 14 km)",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 520500,
+      "toM": 521600,
+      "percent": 6.2,
+      "name": "Illecillewaet valley climb",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 550100,
+      "toM": 551400,
+      "percent": 6.3,
+      "name": "Final climb to Rogers Pass",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 552300,
+      "toM": 565000,
+      "percent": -3.6,
+      "name": "Rogers Pass east descent through the Tupper snowsheds (1,333 m to 868 m)",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 561400,
+      "toM": 564000,
+      "percent": -6,
+      "name": "Steepest part of the Rogers Pass east descent",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 683300,
+      "toM": 702500,
+      "percent": 1.9,
+      "name": "Field to Kicking Horse Pass (1,277 m to 1,648 m)",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 692000,
+      "toM": 694900,
+      "percent": 6.4,
+      "name": "Field Hill",
+      "evidence": "MRDEM-30 terrain along the NRN line, 400 m median then 2 km average; terrain beside a cliff road can differ from the road surface",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    }
+  ],
+  "junctions": [
+    {
+      "atM": 2191,
+      "name": "Highway 7 west (Haig interchange)",
+      "kind": "interchange",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 174.26 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 63885,
+      "name": "Boston Bar Station Road, North Bend",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 236.17 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 107315,
+      "name": "Highway 12 north to Lillooet (Lytton)",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 279.51 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 142989,
+      "name": "Highway 8 east to Merritt (Spences Bridge)",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 315.11 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 188034,
+      "name": "Highway 97C south to Ashcroft and Logan Lake",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 360.17 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 192213,
+      "name": "Highway 97 north (Cariboo), Cache Creek",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 364.35 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 264116,
+      "name": "Highway 5 south (Coquihalla), exit 362",
+      "kind": "interchange",
+      "exit": "362",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 436.34 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 268337,
+      "name": "Copperhead Drive, exit 366",
+      "kind": "interchange",
+      "exit": "366",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 440.57 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 270014,
+      "name": "Pacific Way, exit 367",
+      "kind": "interchange",
+      "exit": "367",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 442.25 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 270802,
+      "name": "Highway 5A, Aberdeen interchange, exit 368",
+      "kind": "interchange",
+      "exit": "368",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 443.04 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 272099,
+      "name": "Columbia Street, Sagebrush interchange, exit 369",
+      "kind": "interchange",
+      "exit": "369",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 444.34 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 272678,
+      "name": "Summit Drive, exit 370",
+      "kind": "interchange",
+      "exit": "370",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 444.92 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 276161,
+      "name": "Highway 5 north (Yellowhead), exit 374",
+      "kind": "interchange",
+      "exit": "374",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 448.41 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 276610,
+      "name": "Battle Street, Valleyview, exit 375",
+      "kind": "interchange",
+      "exit": "375",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 448.86 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 277837,
+      "name": "Vicars Road",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 450.09 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 279474,
+      "name": "Highland Road",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 451.73 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 280212,
+      "name": "River Road",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 452.47 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 282019,
+      "name": "Grand Boulevard",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 454.28 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 285222,
+      "name": "Kipp Road, exit 384",
+      "kind": "interchange",
+      "exit": "384",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 457.49 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 289862,
+      "name": "O'Connor interchange, exits 386/388",
+      "kind": "interchange",
+      "exit": "386",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 462.14 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 299562,
+      "name": "Hook Road, exits 396/397",
+      "kind": "interchange",
+      "exit": "396",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 471.86 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 302107,
+      "name": "Highway 97 south to Vernon, Monte Creek interchange, exit 399",
+      "kind": "interchange",
+      "exit": "399",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 474.41 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 313394,
+      "name": "Pritchard, exit 411",
+      "kind": "interchange",
+      "exit": "411",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 485.72 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 329321,
+      "name": "Shuswap Avenue, Chase (west)",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 501.68 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 330239,
+      "name": "Brooke Drive interchange, Chase",
+      "kind": "interchange",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 502.6 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 340827,
+      "name": "Squilax-Anglemont Road",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 513.21 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 349898,
+      "name": "Notch Hill Road, Sorrento",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 522.3 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 355806,
+      "name": "Blind Bay interchange",
+      "kind": "interchange",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 528.22 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 363330,
+      "name": "White Lake Road (grade-separated)",
+      "kind": "interchange",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 535.76 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 379307,
+      "name": "Salmon Arm interchange, exit 547",
+      "kind": "interchange",
+      "exit": "547",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 551.77 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 387361,
+      "name": "Highway 97B south to Vernon",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 559.84 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 414145,
+      "name": "Highway 97A south to Vernon, Sicamous",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 586.68 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 483701,
+      "name": "Highway 23 south to Nakusp, Revelstoke",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 656.38 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 484710,
+      "name": "Victoria Road, Revelstoke city centre",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 657.39 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 485140,
+      "name": "Highway 23 north to Mica Creek",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 657.82 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 486049,
+      "name": "Meadows-in-the-Sky Parkway",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 658.73 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 633180,
+      "name": "Highway 95 south to Radium, Golden",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 806.13 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 634603,
+      "name": "Golden interchange, exit 780",
+      "kind": "interchange",
+      "exit": "780",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 807.53 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 657260,
+      "name": "Wapta Road and Beaverfoot Road interchange",
+      "kind": "interchange",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 830.22 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 686597,
+      "name": "Field access road",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 860.09 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 699689,
+      "name": "Lake O'Hara Road",
+      "kind": "at-grade",
+      "evidence": "Wikipedia, British Columbia Highway 1, major intersections list; BC km 873.42 placed by interpolating between NRN structures named in the same list (about ±0.3 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 710377,
+      "name": "Highway 93 north (Icefields Parkway)",
+      "kind": "interchange",
+      "exit": "7",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 6.7 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 713050,
+      "name": "Lake Louise, Highway 1A east",
+      "kind": "interchange",
+      "exit": "10",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 9.3 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 738429,
+      "name": "Highway 93 south, Castle Junction",
+      "kind": "interchange",
+      "exit": "35",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 34.7 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 760410,
+      "name": "Sunshine Road",
+      "kind": "interchange",
+      "exit": "56",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 56.7 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 762508,
+      "name": "Highway 1A west (Bow Valley Parkway)",
+      "kind": "interchange",
+      "exit": "59",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 58.8 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 768203,
+      "name": "Norquay Road",
+      "kind": "interchange",
+      "exit": "65",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 64.5 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 772300,
+      "name": "Banff Avenue",
+      "kind": "interchange",
+      "exit": "69",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 68.6 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 786358,
+      "name": "Harvie Heights",
+      "kind": "interchange",
+      "exit": "83",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 82.6 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 789069,
+      "name": "Bow Valley Trail, Canmore",
+      "kind": "interchange",
+      "exit": "86",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 85.3 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 791981,
+      "name": "Canmore town centre",
+      "kind": "interchange",
+      "exit": "89",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 88.2 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 793889,
+      "name": "Highway 1A east to Exshaw",
+      "kind": "interchange",
+      "exit": "91",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 90.1 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 796399,
+      "name": "Three Sisters Parkway",
+      "kind": "interchange",
+      "exit": "93",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 92.6 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 801018,
+      "name": "Dead Man's Flats",
+      "kind": "interchange",
+      "exit": "98",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 97.2 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 808348,
+      "name": "Lac des Arcs",
+      "kind": "interchange",
+      "exit": "105",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 104.5 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 817084,
+      "name": "Highway 1X, Exshaw",
+      "kind": "interchange",
+      "exit": "114",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 113.2 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 821201,
+      "name": "Highway 40 south (Kananaskis Trail)",
+      "kind": "interchange",
+      "exit": "118",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 117.3 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 834656,
+      "name": "Mini Thni Road (Morley)",
+      "kind": "interchange",
+      "exit": "131",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 130.7 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 840179,
+      "name": "Bear Hill Road",
+      "kind": "interchange",
+      "exit": "137",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 136.2 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 846605,
+      "name": "Highway 68 (Sibbald Creek Trail)",
+      "kind": "interchange",
+      "exit": "143",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 142.6 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 859056,
+      "name": "Jumping Pound Road",
+      "kind": "interchange",
+      "exit": "156",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 155 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 863876,
+      "name": "Highway 22 (Cowboy Trail)",
+      "kind": "interchange",
+      "exit": "161",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 159.8 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 872110,
+      "name": "Range Road 33, Calaway Park",
+      "kind": "interchange",
+      "exit": "169",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 168 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 875323,
+      "name": "Old Banff Coach Road",
+      "kind": "interchange",
+      "exit": "172",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 171.2 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 879139,
+      "name": "Valley Ridge Boulevard",
+      "kind": "interchange",
+      "exit": "176",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 175 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 880344,
+      "name": "Stoney Trail (Highway 201)",
+      "kind": "interchange",
+      "exit": "177",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 176.2 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 881950,
+      "name": "Canada Olympic Drive",
+      "kind": "interchange",
+      "exit": "179",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 177.8 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 883456,
+      "name": "Sarcee Trail (end of freeway)",
+      "kind": "interchange",
+      "exit": "180",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 179.3 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 886770,
+      "name": "Shaganappi Trail / Bowness Road",
+      "kind": "interchange",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 182.6 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 888778,
+      "name": "Crowchild Trail",
+      "kind": "interchange",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 184.6 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 890685,
+      "name": "14 Street NW",
+      "kind": "signalized",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 186.5 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 892995,
+      "name": "Centre Street N",
+      "kind": "signalized",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 188.8 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 895404,
+      "name": "Deerfoot Trail (Highway 2)",
+      "kind": "interchange",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 191.2 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 897212,
+      "name": "Barlow Trail",
+      "kind": "interchange",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 193 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 898617,
+      "name": "36 Street NE",
+      "kind": "interchange",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 194.4 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 900224,
+      "name": "52 Street NE",
+      "kind": "interchange",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 196 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 901931,
+      "name": "68 Street NE",
+      "kind": "signalized",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 197.7 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 902935,
+      "name": "Stoney Trail east",
+      "kind": "interchange",
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list; Alberta km 198.7 placed by interpolating between NRN interchange ramps and the Bow River bridge (about ±0.5 km)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    }
+  ],
+  "wildlife": [
+    {
+      "fromM": 634000,
+      "toM": 658000,
+      "kind": "fence-and-crossings",
+      "name": "Kicking Horse Canyon wildlife fencing",
+      "evidence": "kickinghorsecanyon.ca previous phases (Phase 3 East and West: wildlife fencing and crossing structures) and Phase 4 overview (exclusion fencing); extent modelled as the whole project",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 703490,
+      "toM": 785153,
+      "kind": "fence-and-crossings",
+      "name": "Banff National Park highway fence",
+      "evidence": "Parks Canada: 82 km of fencing, 6 overpasses and 38 underpasses from the East Gate to the Yoho border; East Gate at Alberta km 81.4 (Wikipedia)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    }
+  ],
+  "speedLimits": [
+    {
+      "fromM": 0,
+      "toM": 2300,
+      "kmh": 60,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 2300,
+      "toM": 64000,
+      "kmh": 90,
+      "evidence": "BC MoTI June 2016 (reported by the Quesnel Observer): Hope to Boston Bar lowered from 100 to 90 km/h; OSM way 43069799 (Alexandra Tunnel) maxspeed=90",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 64000,
+      "toM": 88000,
+      "kmh": 100,
+      "evidence": "BC MoTI June 2016 (Quesnel Observer): Boston Bar to Jackass Mountain (24 km) stays at 100 km/h",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 88000,
+      "toM": 186000,
+      "kmh": 90,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 186000,
+      "toM": 194700,
+      "kmh": 70,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (Ashcroft junction and Cache Creek)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 194700,
+      "toM": 264900,
+      "kmh": 100,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM; Cache Creek-Kamloops was raised in part in 2014 (Quesnel Observer)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 264900,
+      "toM": 276700,
+      "kmh": 90,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (urban freeway)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 276700,
+      "toM": 302300,
+      "kmh": 80,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (signalized at-grade intersections)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 302300,
+      "toM": 382100,
+      "kmh": 100,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 382100,
+      "toM": 388000,
+      "kmh": 70,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (Salmon Arm)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 388000,
+      "toM": 482000,
+      "kmh": 100,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 482000,
+      "toM": 488500,
+      "kmh": 70,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (Revelstoke)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 488500,
+      "toM": 628000,
+      "kmh": 90,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (national parks and Rogers Pass)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 628000,
+      "toM": 637000,
+      "kmh": 70,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (Golden)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 637000,
+      "toM": 658000,
+      "kmh": 90,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (Kicking Horse Canyon)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 658000,
+      "toM": 703490,
+      "kmh": 90,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (Yoho NP)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 703490,
+      "toM": 784800,
+      "kmh": 90,
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list: Banff National Park limit 90 km/h",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 784800,
+      "toM": 876080,
+      "kmh": 110,
+      "evidence": "Wikipedia, Alberta Highway 1, major intersections list: Canmore to Calgary 110 km/h",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 876080,
+      "toM": 880400,
+      "kmh": 100,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (Calgary freeway section)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 880400,
+      "toM": 903520,
+      "kmh": 70,
+      "evidence": "typical posted limit for this kind of road, not read from signs or OSM (16 Avenue N arterial)",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    }
+  ],
+  "fuel": [
+    {
+      "atM": 1000,
+      "community": "Hope",
+      "evidence": "happiestoutdoors.ca Fraser Canyon road trip: gas and fast food on the outskirts of Hope",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 64000,
+      "community": "Boston Bar",
+      "evidence": "GasBuddy Boston Bar listing: three stations on or by the Trans-Canada Highway",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 108300,
+      "community": "Lytton",
+      "evidence": "Village rebuilding after the 2021 fire; whether a station is open was not checked",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 144100,
+      "community": "Spences Bridge",
+      "evidence": "Small community at the Highway 8 junction; station not checked",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 192000,
+      "community": "Cache Creek",
+      "evidence": "Highway 97 junction town with highway services; stations not checked individually",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 228500,
+      "community": "Savona",
+      "evidence": "Station not checked",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 272000,
+      "community": "Kamloops",
+      "evidence": "City; stations not checked individually",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 302300,
+      "community": "Monte Creek",
+      "evidence": "Highway 97 junction; station not checked",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 330000,
+      "community": "Chase",
+      "evidence": "Station not checked",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 385000,
+      "community": "Salmon Arm",
+      "evidence": "City; stations not checked individually",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 413600,
+      "community": "Sicamous",
+      "evidence": "Station not checked",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 485000,
+      "community": "Revelstoke",
+      "evidence": "Parks Canada Glacier NP Getting here: \"Fuel is available in the city of Revelstoke and the town of Golden\"; none at Rogers Pass",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 633900,
+      "community": "Golden",
+      "evidence": "Parks Canada Glacier NP Getting here (fuel in Golden)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 687200,
+      "community": "Field",
+      "evidence": "Parks Canada Yoho NP Facilities and services: \"Fuel and an EV charging station are available at Field\"",
+      "status": "checked",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 713050,
+      "community": "Lake Louise",
+      "evidence": "Station not checked",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 772300,
+      "community": "Banff",
+      "evidence": "Town; stations not checked individually",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 792000,
+      "community": "Canmore",
+      "evidence": "Town; stations not checked individually",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 800900,
+      "community": "Dead Man's Flats",
+      "evidence": "Station not checked",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 834600,
+      "community": "Morley (Stoney Nakoda, exit 131)",
+      "evidence": "Station not checked",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "atM": 878000,
+      "community": "Calgary",
+      "evidence": "City; stations not checked individually",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    }
+  ],
+  "fuelGaps": [
+    {
+      "fromM": 485000,
+      "toM": 633900,
+      "note": "No fuel between Revelstoke and Golden: Parks Canada says fuel is unavailable at Rogers Pass; the Glacier Park Lodge station closed in 2009 (Wikipedia Rogers Pass)",
+      "status": "checked",
+      "checked": "2026-12-12"
+    }
+  ],
+  "scenery": [
+    {
+      "fromM": 0,
+      "toM": 30000,
+      "zone": "coastal-rainforest",
+      "vegetation": "Coastal Western Hemlock: western redcedar, hemlock, Douglas-fir, bigleaf maple, moss; wet canyon walls",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 30000,
+      "toM": 75000,
+      "zone": "canyon-transition",
+      "vegetation": "Transition to the interior: Douglas-fir, fewer cedars, drier rock faces in the Fraser Canyon",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 75000,
+      "toM": 262000,
+      "zone": "dry-interior",
+      "vegetation": "Ponderosa Pine and Bunchgrass: open ponderosa pine, big sagebrush, rabbitbrush and bunchgrass; bare benches and clay hoodoos (Lytton, Spences Bridge, Ashcroft, Cache Creek, Kamloops Lake)",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 262000,
+      "toM": 320000,
+      "zone": "dry-interior-grassland",
+      "vegetation": "Kamloops and the South Thompson: bunchgrass hills, sagebrush, ponderosa pine on north slopes, irrigated river flats",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 320000,
+      "toM": 380000,
+      "zone": "interior-douglas-fir",
+      "vegetation": "Interior Douglas-fir with farmland and lakes (Chase, Shuswap Lake)",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 380000,
+      "toM": 530000,
+      "zone": "interior-wet-belt",
+      "vegetation": "Interior Cedar-Hemlock wet belt: dense redcedar, hemlock and spruce; ferns, devil's club; heavy snow (Sicamous, Revelstoke, Illecillewaet)",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 530000,
+      "toM": 568000,
+      "zone": "subalpine",
+      "vegetation": "Engelmann Spruce-Subalpine Fir; avalanche paths, glaciers and alpine peaks of the Selkirks around Rogers Pass",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 568000,
+      "toM": 634000,
+      "zone": "montane-trench",
+      "vegetation": "Rocky Mountain Trench: Interior Cedar-Hemlock and Montane Spruce, drier Douglas-fir near Golden",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 634000,
+      "toM": 660000,
+      "zone": "montane-canyon",
+      "vegetation": "Kicking Horse Canyon: Douglas-fir and lodgepole pine on steep rock walls above the river",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 660000,
+      "toM": 720000,
+      "zone": "subalpine",
+      "vegetation": "Yoho and Lake Louise: lodgepole pine, Engelmann spruce and subalpine fir; high peaks",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 720000,
+      "toM": 815000,
+      "zone": "montane",
+      "vegetation": "Bow Valley montane: lodgepole pine, Douglas-fir, aspen and white spruce; open grassland on valley floors",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 815000,
+      "toM": 872000,
+      "zone": "foothills-parkland",
+      "vegetation": "Foothills: aspen groves and rough fescue grassland, ranchland (Morley, Springbank)",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    },
+    {
+      "fromM": 872000,
+      "toM": 903520,
+      "zone": "prairie-urban",
+      "vegetation": "Fescue prairie edge and the City of Calgary",
+      "evidence": "BC Biogeoclimatic Ecosystem Classification zones and Alberta Natural Subregions as generally mapped; boundaries placed by km, not traced from the zone maps",
+      "status": "modelled",
+      "checked": "2026-12-12"
+    }
+  ]
+}

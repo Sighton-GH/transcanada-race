@@ -6,7 +6,8 @@ import { LocalFrame, geodesicDistance } from '../world/geodesy';
 import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
-import { gradeCorridor, reshapeCarriageway } from '../world/corridor-grading';
+import { fitUv, gradeCorridor, reshapeCarriageway } from '../world/corridor-grading';
+import { buildInterchangeTile, cutTerrainForInterchanges, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
 import type { WaterCrossing } from '../world/corridor-spec';
 import type { SurfaceMesh } from '../render/world';
@@ -36,6 +37,9 @@ interface PilotSurfaceLease {
   anchor: Vec3;
   uvs: readonly number[];
   collision: PhysicsSurface | null;
+  /** Concrete of interchange bridges in this tile: collides, drawn by the renderer from mesh.overlays. */
+  structure?: SurfaceMesh;
+  structureCollision?: PhysicsSurface | null;
   visualDispose: (() => void) | null;
   accountedBytes: number;
 }
@@ -192,13 +196,17 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   const terrain = leases.find(lease => lease.kind === 'terrain'), shoulder = leases.find(lease => lease.kind === 'shoulder');
   const road = leases.find(lease => lease.kind === 'road');
   if (!terrain || !shoulder || !road) return leases;
-  const shaped = reshapeCarriageway({ route, anchor, interval: [tile.startChainage, tile.endChainage], road: road.mesh.positions, shoulder: shoulder.mesh.positions });
+  const interval: readonly [number, number] = [tile.startChainage, tile.endChainage];
+  const plans = interchangePlans(route).filter(p => p.toM >= interval[0] - 1500 && p.fromM <= interval[1] + 1500);
+  if (plans.length) cutTerrainForInterchanges(route, terrain.mesh.positions, anchor, interval, plans);
+  const shaped = reshapeCarriageway({ route, anchor, interval: [tile.startChainage, tile.endChainage], road: road.mesh.positions, shoulder: shoulder.mesh.positions, undivided: route.undivided });
   if (![shaped.road, shaped.shoulder].every(p => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES))) throw new Error('Shaped carriageway exceeds the installed coordinate bounds');
   road.mesh = { ...road.mesh, positions: shaped.road };
   shoulder.mesh = { ...shoulder.mesh, positions: shaped.shoulder };
   const crossings = grading.waterCrossings ?? waterCrossingsFor(route.id);
-  const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal, clearSpans: clearSpans(crossings),
+  const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal, clearSpans: clearSpans(crossings), undivided: route.undivided,
     opposite: grading.opposite ?? (chainage => route.hasOppositeCarriageway(chainage)),
+    openings: plans.length ? rampOpeningAt(route, plans) : undefined,
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
     shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });
   carveRiverbeds(graded.terrain.positions, anchor, crossings, route, frame, [tile.startChainage, tile.endChainage]);
@@ -220,8 +228,10 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
     road.uvs = [...road.uvs, ...other.uvs];
     road.accountedBytes = surfaceAccounting(positions.length, indices.length, road.uvs.length).totalBytes;
   }
+  const interchangeStructure = plans.length ? addInterchanges(route, anchor, interval, plans, road, terrain) : null;
+  const structure = interchangeStructure ? joinSurfaces(graded.structure, interchangeStructure) : graded.structure;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
-    ['barrier', graded.barrier, false], ['structure', graded.structure, true],
+    ['barrier', graded.barrier, false], ['structure', structure, true],
     ...waterSurfacesForTile(crossings, [tile.startChainage, tile.endChainage], route, frame, anchor).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
   ];
   for (const [kind, surface, visualOnly] of runtime) {
@@ -231,6 +241,48 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
       accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
   }
   return leases;
+}
+
+/** Joins two surfaces with the same vertex layout. */
+function joinSurfaces(a: { positions: Float32Array; indices: Uint32Array; uvs: readonly number[] }, b: { positions: Float32Array; indices: Uint32Array; uvs: readonly number[] }): { positions: Float32Array; indices: Uint32Array; uvs: number[] } {
+  const positions = new Float32Array(a.positions.length + b.positions.length), base = a.positions.length / 3;
+  positions.set(a.positions); positions.set(b.positions, a.positions.length);
+  const indices = new Uint32Array(a.indices.length + b.indices.length);
+  indices.set(a.indices); indices.set(Array.from(b.indices, i => i + base), a.indices.length);
+  return { positions, indices, uvs: [...a.uvs, ...b.uvs] };
+}
+
+/**
+ * Ramps and crossroad pavement join the road surface, their earthworks the terrain, and the ramp
+ * paint rides along as road overlays. Returns the bridge concrete: drawn with the tile's visual
+ * structure surface, and collided through the road lease's `structure`.
+ */
+function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease): { positions: Float32Array; indices: Uint32Array; uvs: number[] } | null {
+  const pieces = buildInterchangeTile({ route, anchor, interval, plans, terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
+  const finite = (p: Float32Array) => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES);
+  if (![pieces.road, pieces.skirts, pieces.structure].every(piece => finite(piece.positions)) || !pieces.paint.every(line => line.rows.every(r => [...r.left, ...r.right].every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)))) throw new Error('Interchange geometry exceeds the installed coordinate bounds');
+  const append = (lease: PilotSurfaceLease, extra: { positions: Float32Array; indices: Uint32Array }, uvs: readonly number[]) => {
+    if (!extra.indices.length) return;
+    const base = lease.mesh.positions.length / 3, positions = new Float32Array(lease.mesh.positions.length + extra.positions.length);
+    positions.set(lease.mesh.positions); positions.set(extra.positions, lease.mesh.positions.length);
+    const indices = new Uint32Array(lease.mesh.indices.length + extra.indices.length);
+    indices.set(lease.mesh.indices); indices.set(Array.from(extra.indices, i => i + base), lease.mesh.indices.length);
+    lease.mesh = { ...lease.mesh, positions, indices };
+    lease.uvs = [...lease.uvs, ...uvs];
+  };
+  const paint = road.mesh;
+  append(road, pieces.road, pieces.road.uvs);
+  const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
+  for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
+  append(terrain, pieces.skirts, skirtUvs);
+  road.mesh.overlays = { paintSurface: paint, paint: pieces.paint, edgeBreaks: edgeLineBreaks(route, plans ?? []) };
+  if (pieces.structure.indices.length) road.structure = { positions: pieces.structure.positions, indices: pieces.structure.indices };
+  // Draped paint: about four vertices a source row once cut at the pavement's triangle edges.
+  const paintRows = pieces.paint.reduce((sum, line) => sum + line.rows.length, 0);
+  const overlayBytes = surfaceAccounting(paintRows * 8 * 3, paintRows * 4 * 6, paintRows * 8 * 2).totalBytes;
+  road.accountedBytes = surfaceAccounting(road.mesh.positions.length, road.mesh.indices.length, road.uvs.length).totalBytes + overlayBytes;
+  terrain.accountedBytes = surfaceAccounting(terrain.mesh.positions.length, terrain.mesh.indices.length, terrain.uvs.length).totalBytes;
+  return pieces.structure.indices.length ? pieces.structure : null;
 }
 
 /** Shared tiled collision/render installer. Development data requires explicit opt-in. */
@@ -327,6 +379,14 @@ export class WorldStreamingPilot {
                   physics.removeSurface(lease.collision);
                   lease.collision = null;
                 });
+                if (lease.structure) {
+                  lease.structureCollision = physics.addSurface(lease.structure, lease.anchor);
+                  cleanups.push(() => {
+                    if (!lease.structureCollision) return;
+                    physics.removeSurface(lease.structureCollision);
+                    lease.structureCollision = null;
+                  });
+                }
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
                 if (visualTarget) {
                   startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);

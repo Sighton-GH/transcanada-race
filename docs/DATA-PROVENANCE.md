@@ -485,9 +485,46 @@ hash changes, and the published package stays available as `route.source`.
   from each crossing's location; OpenStreetMap could not be queried for water polygons, so
   extents, levels and the pier-free main spans (Port Mann 470 m, Second Narrows 335 m, centred
   on the water) are modelled. Piers and deck depth are generic, not surveyed.
+- **Interchanges and overpasses (modelled).** `interchanges` in
+  `tools/corridor/hope-highway-1.json` places nine diamond interchanges (exits 66, 73, 90, 95,
+  104, 109, 129, 135, 138). Exit numbers, names and approximate kilometres come from the
+  Wikipedia exit list for BC Highway 1; the gore chainages are where the NRN eastbound line
+  splits into new segments near each exit, taken as the ramp junctions. OpenStreetMap
+  junction and bridge data could not be queried from this environment, so the westbound
+  ramps (mirrored about the crossroad), ramp shapes, a right-angle crossroad drawn over the
+  highway at every exit, 5.4 m clearance, deck, wing walls, median pier and abutments are
+  modelled, not surveyed. Real interchanges at some of these exits are partial cloverleafs or
+  have the crossroad under the highway.
 - **Median barrier (modelled).** A concrete barrier runs the whole route. Imagery shows one
   through Burnaby, Surrey, Langley and at Young Road in Chilliwack; other sections have not
   been checked.
+
+## Highway 1 beyond Hope (development legs)
+
+`scripts/hwy1/build-leg.mjs` (geodesy `geo.mjs`, MRDEM reader `mrdem.mjs`) writes one
+leg as a development world package (`report.json` beside it records every input).
+
+- Alignment: NRN national route candidate ottawa-v2
+  (`assets/geodata/national-route-candidate-ottawa-v2.json.gz`, SHA-256 pinned in the
+  builder), between candidate knots; densified to 12 m. Stubs under 6 m beside a bend
+  are dropped where the chord stays within 0.3% of the chainage. Corners are rounded
+  as on the Hope drive (`smoothCentreline`), except where that would break the 0.5%
+  chainage scale.
+- Road heights: `national-road-profile-candidates-ottawa-v2-refined-v1.json.gz`
+  (MRDEM/HRDEM ground reconstruction, unverified). Modelled: a dynamic-programming
+  fit (12 m stations, truncated absolute error, grades at most 8.5%); bridges,
+  tunnels and snowsheds and any stretch the fit leaves more than 6 m from the
+  candidate become straight grades; 18 m Gaussian vertical curves.
+- Ground: CanElevation MRDEM 30 m DTM (CGVD2013), read by HTTP range request from
+  the pinned public COG (ETag and size checked, tiles hashed in `report.json`),
+  plus the geoid separation carried by the profile. Terrain is closed over tunnel
+  stations at least 8.7 m above the pavement (modelled). Terrain reaches up to 720 m
+  beyond the shoulder (360 m on the Hope drive) so the far canyon wall is drawn;
+  inside curves and near other parts of the road it is shortened, so it never folds.
+- Lanes: `tools/corridor/hope-calgary-highway-1.json` (NRN NBRLANES, not checked
+  against imagery), placed by coordinates; passing-lane spans over 3.5 km are not
+  used (modelled). Lane width 3.6 m, 1 m paved shoulders, no-passing paint: modelled.
+- Hope to Cache Creek: candidate chainage 171,274.73 to 364,129.48 m, 192.85 km.
 
 ## Route time zones
 

@@ -1,4 +1,4 @@
-import { carriagewayLayout, oppositeCarriageway } from '../world/carriageway';
+import { carriagewayLayout, oppositeCarriageway, twoWayLayout } from '../world/carriageway';
 export { carriagewayLayout, type CarriagewayLayout } from '../world/carriageway';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import type { RoadMeshSample } from '../world/road-surface';
@@ -45,7 +45,7 @@ const mixPoint = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0])
 
 /** Cut each segment of a ribbon where either of its edges or its centre crosses a
  * pavement triangle edge, then set every vertex on the pavement. */
-function drapeRibbon(rows: readonly RibbonRow[], drape: MarkingDrape): RibbonRow[] {
+export function drapeRibbon(rows: readonly RibbonRow[], drape: MarkingDrape): RibbonRow[] {
   const out: RibbonRow[] = [];
   for (let i = 0; i < rows.length; i++) {
     const b = rows[i]!;
@@ -84,7 +84,7 @@ function laidRows(rows: readonly RibbonRow[], drape?: MarkingDrape): RibbonRow[]
   return drape ? drapeRibbon(rows, drape) : rows.map(row => ({ left: [...row.left], right: [...row.right], v: row.v }));
 }
 
-function appendRibbon(strip: Strip, rows: readonly RibbonRow[]): void {
+export function appendRibbon(strip: Strip, rows: readonly RibbonRow[]): void {
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!, base = strip.positions.length / 3;
     strip.positions.push(...row.left, ...row.right);
@@ -217,6 +217,29 @@ export function carriagewayMarkingLines(rows: readonly RoadMeshSample[], hasOppo
     ? oppositeRuns(around, hasOpposite, 1).flatMap(run => markingLines(run, mirror, drape)).flatMap(line => clipToPavement(line, drape))
     : oppositeRuns(rows, hasOpposite).flatMap(run => markingLines(run, mirror, drape));
   return [...markingLines(rows, undefined, drape), ...opposite];
+}
+
+/** Gap between the two lines of a double solid yellow centre line (BC no-passing paint). */
+export const DOUBLE_YELLOW_GAP_M = .1;
+/**
+ * Paint of a two-way undivided highway (RoutePackage.undivided): a double solid yellow
+ * centre line, a solid white edge line on both sides and dashed white lines between lanes
+ * running the same way. Where passing is allowed is not in the source data, so the whole
+ * leg is painted no-passing (modelled).
+ */
+export function twoWayMarkingLines(rows: readonly RoadMeshSample[], drape?: MarkingDrape): MarkingLine[] {
+  const solid = (kind: 'median' | 'edge', offset: MarkingOffset): MarkingLine =>
+    ({ kind, mirrored: false, rows: laidRows(rows.map(row => ribbonRow(row, offset(row))), drape) });
+  const widest = rows.reduce((n, row) => Math.max(n, twoWayLayout(row.width).dividersM.length), 0);
+  const dividers: DividerOffset[] = Array.from({ length: widest }, (_, i) => row => twoWayLayout(row.width).dividersM[i]);
+  const half = DOUBLE_YELLOW_GAP_M / 2 + MARKING_HALF_WIDTH_M;
+  return [
+    solid('median', row => twoWayLayout(row.width).centreLineM - half),
+    solid('median', row => twoWayLayout(row.width).centreLineM + half),
+    solid('edge', row => twoWayLayout(row.width).leftEdgeM),
+    solid('edge', row => twoWayLayout(row.width).rightEdgeM),
+    ...dashLines(rows, dividers, false, drape),
+  ];
 }
 
 /** `tileMarkingSamples` plus up to `margin` rows on each side, for the opposite

@@ -14,6 +14,8 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
 import { MarkingDrape } from '../src/render/marking-drape';
+import { breakEdgeLines } from '../src/render/interchange-markings';
+import { edgeLineBreaks } from '../src/world/interchanges';
 import { carriagewayMarkingLines, LANE_DASH_M, LANE_DASH_PERIOD_M, MARKING_LIFT_M, tileMarkingSamples, tileMarkingSurround, type MarkingLine } from '../src/render/road-markings';
 import { loadWorld } from '../src/world/load-world';
 import { buildRoadGeometry } from '../src/world/road-surface';
@@ -25,6 +27,8 @@ type Vec = { x: number; y: number; z: number };
 interface Tile { id: string; interval: readonly [number, number]; anchor: Vec; pavement: SurfaceSampler; lines: MarkingLine[] }
 
 let route: WorldRoute;
+let breaks: ReturnType<typeof edgeLineBreaks> = [];
+const brokenAt = new Set<string>();
 const tiles: Tile[] = [];
 
 beforeAll(async () => {
@@ -36,6 +40,7 @@ beforeAll(async () => {
   vi.stubGlobal('fetch', fetcher);
   const world = await loadWorld(fetcher, 'hope-preview');
   route = world.route;
+  breaks = edgeLineBreaks(route);
   const samples = buildRoadGeometry(route).samples;
   const seen = new Set<string>();
   const noCollision = { addSurface: () => ({}), removeSurface: () => {} } as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
@@ -45,9 +50,11 @@ beforeAll(async () => {
       if (kind !== 'road' || seen.has(id)) return () => {};
       seen.add(id);
       const at = { x: anchor?.x ?? 0, y: anchor?.y ?? 0, z: anchor?.z ?? 0 }, interval = mesh.interval!;
-      // The same call world.ts makes for each installed road tile.
-      const lines = carriagewayMarkingLines(tileMarkingSamples(samples, interval, at), chainage => route.hasOppositeCarriageway(chainage), new MarkingDrape([mesh]), tileMarkingSurround(samples, interval, at));
-      tiles.push({ id, interval, anchor: at, pavement: new SurfaceSampler([mesh], 16), lines });
+      // The same call world.ts makes for each installed road tile: the highway's paint drapes
+      // on the highway's own pavement (paintSurface), not on interchange ramps or crossroads.
+      const own = mesh.overlays?.paintSurface ?? mesh;
+      const lines = breakEdgeLines(carriagewayMarkingLines(tileMarkingSamples(samples, interval, at), chainage => route.hasOppositeCarriageway(chainage), new MarkingDrape([own]), tileMarkingSurround(samples, interval, at)), mesh.overlays?.edgeBreaks ?? []);
+      tiles.push({ id, interval, anchor: at, pavement: new SurfaceSampler([own], 16), lines });
       return () => {};
     },
   }, new AbortController().signal, undefined, 'handoff', world.chapterIndex, { waterLevelLocal: -1e6 });
@@ -143,6 +150,12 @@ describe('Hope route road markings, every streamed tile', () => {
       list.sort((a, b) => a.from - b.from);
       for (let i = 1; i < list.length; i++) {
         const a = list[i - 1]!, b = list[i]!;
+        // Beside an interchange's full-width auxiliary lane the solid edge line gives way to the
+        // dotted lane-drop line (edgeLineBreaks): the gap must be exactly such a span.
+        if (k.endsWith('edge') && b.from - a.to > 1e-3 && breaks.some(x => x.mirrored === k.startsWith('opposite') && Math.abs(x.fromM - a.to) < .01 && Math.abs(x.toM - b.from) < .01)) {
+          brokenAt.add(`${k} ${a.to.toFixed(0)}`);
+          continue;
+        }
         if (k.startsWith('opposite') && b.from - a.to > 1e-3) {
           // The modelled opposite carriageway (and its paint) is absent here on purpose.
           const between = [a.to + 1, (a.to + b.from) / 2, b.from - 1].filter(c => c > a.to && c < b.from);
@@ -162,6 +175,9 @@ describe('Hope route road markings, every streamed tile', () => {
         expect(list.at(-1)!.to).toBeCloseTo(route.length, 3);
       }
     }
+    // Every interchange auxiliary lane broke its carriageway's edge line, and nothing else did.
+    expect(breaks.length).toBeGreaterThan(0);
+    expect(brokenAt.size).toBe(breaks.length);
   }, 300_000);
 
   it('keeps the lane lines dashed, 3 m of paint in every 12 m, across tile joins', () => {

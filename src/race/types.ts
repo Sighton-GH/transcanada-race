@@ -87,6 +87,8 @@ export interface PlayerTelemetry {
   calgaryArrival?: CalgaryArrival;
   /** A fictional game incident, never real enforcement metadata. */
   raceIncident?: boolean;
+  /** Driving on while a responding unit with its lights on is close behind or beside the player. */
+  failingToStop?: boolean;
 }
 export interface CampaignOptions {
   carId: string; seed?: number; season?: Season; difficulty?: PursuitDifficulty;

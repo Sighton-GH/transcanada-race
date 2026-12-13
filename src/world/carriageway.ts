@@ -28,6 +28,28 @@ export function crossSection(widthM: number): CrossSection {
   const pavedLeftM = layout.leftEdgeM - INSIDE_SHOULDER_M, pavedRightM = layout.rightEdgeM + OUTSIDE_SHOULDER_M;
   return { ...layout, pavedLeftM, pavedRightM, vergeLeftM: pavedLeftM - MEDIAN_VERGE_M, vergeRightM: pavedRightM + OUTSIDE_VERGE_M };
 }
+/** Two-way undivided highway (Highway 1 beyond Hope): the paved width carries both
+ * directions, with a narrow paved shoulder and a gravel rounding on each side (modelled;
+ * the Fraser Canyon has shoulders of about a metre). */
+export const UNDIVIDED_SHOULDER_M = 1.0;
+export const UNDIVIDED_VERGE_M = .8;
+export function undividedSection(widthM: number): CrossSection {
+  const layout = carriagewayLayout(widthM), half = widthM / 2;
+  return { ...layout, pavedLeftM: -half - UNDIVIDED_SHOULDER_M, pavedRightM: half + UNDIVIDED_SHOULDER_M,
+    vergeLeftM: -half - UNDIVIDED_SHOULDER_M - UNDIVIDED_VERGE_M, vergeRightM: half + UNDIVIDED_SHOULDER_M + UNDIVIDED_VERGE_M };
+}
+/** Lanes of a two-way undivided road from the right: travel-direction lanes first (the extra
+ * lane of an odd count is this direction's passing lane, modelled), then the yellow centre
+ * line, then the opposing lanes. Offsets are lateral, positive right of travel. */
+export interface TwoWayLayout { lanes: number; laneWidthM: number; leftEdgeM: number; rightEdgeM: number; centreLineM: number; dividersM: number[] }
+export function twoWayLayout(widthM: number): TwoWayLayout {
+  if (!Number.isFinite(widthM) || widthM <= 0) throw new Error('Invalid carriageway width');
+  const lanes = Math.max(2, Math.min(6, Math.round((widthM - 1.8) / 3.6)));
+  const laneWidthM = Math.min(3.7, (widthM - .6) / lanes), rightEdgeM = lanes * laneWidthM / 2, leftEdgeM = -rightEdgeM;
+  const ours = Math.ceil(lanes / 2), centreLineM = rightEdgeM - ours * laneWidthM;
+  const dividersM = Array.from({ length: lanes - 1 }, (_, i) => rightEdgeM - laneWidthM * (i + 1)).filter(d => Math.abs(d - centreLineM) > 1e-6);
+  return { lanes, laneWidthM, leftEdgeM, rightEdgeM, centreLineM, dividersM };
+}
 /** Concrete median barrier, standing on the median-side verge edge. */
 export const MEDIAN_BARRIER_WIDTH_M = .5;
 /**

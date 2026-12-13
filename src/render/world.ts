@@ -17,7 +17,7 @@ import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSurface,visualIndices} from './mesh-geometry';
-import {carriagewayMarkingLines,markingStrips,tileMarkingSamples,tileMarkingSurround} from './road-markings';
+import {carriagewayMarkingLines,markingStrips,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines} from './road-markings';
 import {MarkingDrape} from './marking-drape';
 import {ROADSIDE_M,oppositeCarriageway} from '../world/carriageway';
 import {scannedSurface,groundUvMetres} from './surface-materials';
@@ -25,10 +25,17 @@ import type {ScannedSurface} from './surface-materials';
 import {VegetationSelection} from './vegetation-selection';
 import type {VegetationPosition} from './vegetation-selection';
 import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
+import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-markings';
+import type {InterchangePaint} from '../world/interchanges';
 import {plantTileTrees,type TreeInstance} from './roadside-trees';
 import {HOPE_HIGHWAY_1_VEGETATION} from '../world/generated/hope-highway-1-vegetation';
+import {HWY1_LEG_VEGETATION} from '../world/hwy1-vegetation';
 import {bridgeConcreteSurface,concreteBarrierSurface,riverWaterSurfaces} from './roadside-materials';
-export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];}
+/** Extra visuals that ride on a streamed road tile: interchange ramp paint (see src/world/interchanges.ts), and the highway's own pavement to drape the main-line paint on. */
+export interface SurfaceOverlays {paintSurface?:SurfaceMesh;paint?:readonly InterchangePaint[];edgeBreaks?:readonly EdgeBreak[];}
+export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];overlays?:SurfaceOverlays;}
+import {buildFuelStations} from './fuel-stations';
+import {stationsForRoute} from '../world/fuel-stations';
 /** Streamed surface kinds: the package's three, plus the concrete barriers graded at runtime. */
 export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'structure'|'water-silty'|'water-clear'|'water-sea';
 export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;useStreamedSurfaces():void;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
@@ -38,6 +45,7 @@ function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uv
 function seedRandom(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,profile:QualityProfile,surfaceMode:'legacy'|'streamed'='legacy'):WorldVisual {
  const root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:DynamicTexture[]=[],trees:Mesh[]=[];
+ const disposeStations=buildFuelStations(scene,route,stationsForRoute(route.id),root);
  const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1);
  const barrierSurface=concreteBarrierSurface(scene),structureSurface=bridgeConcreteSurface(scene),waterSurfaces=riverWaterSurfaces(scene);
  const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,structureSurface,...Object.values(waterSurfaces)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
@@ -82,12 +90,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const initialTerrainMeshes=surfaceMode==='legacy'?spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface):[];
  // Essential road markings have the same size and geometry on every quality preset.
  const tileMarkings=surfaceMode==='streamed'&&route.data.meshStationSpacingM===12;
- function paint(rows:typeof samples,reclaim?:Array<()=>void>,road?:MarkingDrape,around?:typeof samples){
+ function paint(rows:typeof samples,reclaim?:Array<()=>void>,road?:MarkingDrape,around?:typeof samples,edgeBreaks:readonly EdgeBreak[]=[]){
   // Lay the paint on the pavement it belongs to, cut at every pavement triangle edge: the
   // route height sits below the baked deck on bridges and crests, and each tile's twisted
   // crossfall quads fold above the straight chords between rows (see marking-drape.ts).
   // The other direction's carriageway is modelled, mirrored across the median barrier.
-  const {center,edges}=markingStrips(carriagewayMarkingLines(rows,chainage=>route.hasOppositeCarriageway(chainage),road,around));
+  const {center,edges}=markingStrips(route.undivided?twoWayMarkingLines(rows,road):breakEdgeLines(carriagewayMarkingLines(rows,chainage=>route.hasOppositeCarriageway(chainage),road,around),edgeBreaks));
   return [
    ...spatialSurface('road-marking-median-line',center.positions,center.indices,center.uvs,yellow,[],undefined,reclaim),
    ...spatialSurface('road-marking-white-lines',edges.positions,edges.indices,edges.uvs,white,[],undefined,reclaim)
@@ -102,10 +110,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const coastal=createCoastalFoliage(scene,root);materials.push(...coastal.materials);textures.push(...coastal.textures);const bark=coastal.barkMaterial;
  // In the Hope drive the bootstrap grid covers only the launch area. Anchor
  // estimated conifers to the actual resident triangles, with no effect on physics.
- const streamTrees=surfaceMode==='streamed'&&route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope;
+ // Highway 1 legs beyond Hope plant their own stretches the same way.
+ const tileVegetation=route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope?HOPE_HIGHWAY_1_VEGETATION:HWY1_LEG_VEGETATION[route.id];
+ const streamTrees=surfaceMode==='streamed'&&!!tileVegetation;
  function makeTrees(tile?:{mesh:SurfaceMesh;anchor:Readonly<Vec3>;interval:readonly [number,number]}):TreeInstance[]{
   // Hope tiles: per-stretch planting from tools/vegetation (see src/render/roadside-trees.ts).
-  if(tile)return plantTileTrees({route,spec:HOPE_HIGHWAY_1_VEGETATION,sampler:new SurfaceSampler([tile.mesh],48),anchor:tile.anchor,interval:tile.interval,cardsPerTree:coastal.cardsPerTree,
+  if(tile&&tileVegetation)return plantTileTrees({route,spec:tileVegetation,sampler:new SurfaceSampler([tile.mesh],48),anchor:tile.anchor,interval:tile.interval,cardsPerTree:coastal.cardsPerTree,
    // The flat Howe Sound water plane is confined to the coastal launch.
    inLocalWater:(x,z,y)=>Math.abs(x)<12000&&Math.abs(z)<12000&&y<terrainGrid.waterLevelLocal+2});
   // Whole-route (legacy) forest, unchanged from the original game.
@@ -214,8 +224,16 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    }
    if(kind==='road'&&tileMarkings){
     if(!surface.interval||!anchor)throw new Error('Missing marking interval or anchor');
-    const lines=paint(tileMarkingSamples(samples,surface.interval,anchor),reclaim,new MarkingDrape([surface]),tileMarkingSurround(samples,surface.interval,anchor));
+    // Drape the highway's own paint on its own pavement, not on a ramp or crossroad beside or above it.
+    const lines=paint(tileMarkingSamples(samples,surface.interval,anchor),reclaim,new MarkingDrape([surface.overlays?.paintSurface??surface]),tileMarkingSurround(samples,surface.interval,anchor),surface.overlays?.edgeBreaks);
     for(const line of lines)line.position.set(anchor.x,anchor.y,anchor.z);
+   }
+   if(kind==='road'&&surface.overlays?.paint?.length){
+    // Ramp, gore, lane-drop and crossroad paint, draped on the whole tile pavement (the highest surface wins: a crossroad deck over the highway).
+    const strips=interchangeStrips(surface.overlays.paint,new MarkingDrape([surface])),extra:Mesh[]=[];
+    if(strips.white.indices.length)extra.push(...spatialSurface('interchange-marking-white',strips.white.positions,strips.white.indices,strips.white.uvs,white,[],undefined,reclaim));
+    if(strips.yellow.indices.length)extra.push(...spatialSurface('interchange-marking-yellow',strips.yellow.positions,strips.yellow.indices,strips.yellow.uvs,yellow,[],undefined,reclaim));
+    for(const mesh of extra)if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
    }
    for(const mesh of installed){
     mesh.useVertexColors=false;
@@ -242,5 +260,5 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);
   const wetSpecular=.12*wetness;asphaltSurface.minimumMaterial.specularColor.setAll(wetSpecular);
   if(season==='winter')ground.albedoColor.set(.85,.88,.9);else if(season==='autumn')ground.albedoColor.set(1,.93,.82);else ground.albedoColor.set(1,1,1);
- },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
+ },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();disposeStations();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
 }
