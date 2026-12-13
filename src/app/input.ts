@@ -29,7 +29,7 @@ function shiftTwin(code:string):string {
 /**
  * Keyboard steering build-up rate (per second, exponential approach to full input).
  * The same 3.2/s as before up to 20 m/s, then gentler at highway speed so a tap
- * changes lanes instead of darting. Release always returns to centre at 9/s.
+ * changes lanes instead of darting. Longer presses accelerate after the initial correction.
  */
 export function keyboardSteerRate(speedMps:number):number {
   const speed=Number.isFinite(speedMps)?Math.abs(speedMps):0;
@@ -38,7 +38,7 @@ export function keyboardSteerRate(speedMps:number):number {
 /** Build-up rate (per second) of a key that countersteers a slide: quick, so a slide can be caught. */
 export const COUNTERSTEER_RATE=7;
 /** Return-to-centre rate (per second) when the steering key is released. */
-export const KEYBOARD_CENTRE_RATE=10;
+export const KEYBOARD_CENTRE_RATE=12;
 export class InputController {
   private keys=new Set<string>(); private steering=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
   private readonly abort=new AbortController();
@@ -113,7 +113,14 @@ export class InputController {
     // Steering builds up gradually and returns to centre quickly; countersteering a slide builds up fast.
     const motion=this.motion,countersteer=!analogSteer&&motion!==null&&isCountersteer(motion,axis);
     const building=Math.abs(axis)>Math.abs(this.steering)&&Math.sign(axis)===Math.sign(this.steering||axis);
-    const rate=building?(analogSteer?3.2:countersteer?COUNTERSTEER_RATE:keyboardSteerRate(this.speedMps)):analogSteer?9:KEYBOARD_CENTRE_RATE;
+    // Keep the first tap precise, then reach the grip-limited turn sooner on sustained bends.
+    // At highway speeds the available wheel angle is smaller, so start the faster ramp earlier.
+    const highway=Math.min(1,Math.max(0,(Math.abs(this.speedMps)-15)/12));
+    const threshold=.32-.17*highway;
+    const held=Math.min(1,Math.max(0,(Math.abs(this.steering)-threshold)/.25));
+    const boost=motion?.steeringHelp?1+(.85+.25*highway)*held:1;
+    const buildRate=countersteer?COUNTERSTEER_RATE:keyboardSteerRate(this.speedMps)*boost;
+    const rate=analogSteer?(building?3.2:9):(building?buildRate:KEYBOARD_CENTRE_RATE);
     this.steering += (axis-this.steering)*Math.min(1,dt*rate);
     if(axis===0&&Math.abs(this.steering)<1e-4)this.steering=0;
     // At speed a held key asks only for a turn the tyres can carry (see keyboard-steering.ts).

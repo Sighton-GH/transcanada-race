@@ -16,6 +16,15 @@ beforeAll(async () => {
 
 describe.each(cars)('keyboard steering feel: %s', car => {
   const at = (kmh: number) => measured.get(car)!.speeds[kmh]!;
+  it('turns promptly into highway bends while keeping short corrections small', () => {
+    for (const [kmh, minimumYaw] of [[100, 7], [130, 4.3]] as const) {
+      const { tap02, tap03, tap10 } = at(kmh);
+      expect(tap03.peakYawDegS).toBeGreaterThan(minimumYaw);
+      expect(tap02.headingDeg).toBeLessThan(1.5);
+      expect(tap10.settleS).toBeLessThan(0.75);
+    }
+  });
+
   it('a short tap is a small, predictable correction, smaller the faster the car goes', () => {
     expect(Math.abs(at(50).tap02.headingDeg)).toBeLessThan(5);
     expect(Math.abs(at(100).tap02.headingDeg)).toBeLessThan(2);
