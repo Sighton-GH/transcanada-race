@@ -25,6 +25,15 @@ export const DEFAULT_SPEC = 'tools/corridor/hope-highway-1.json';
 export const SCHEMA = 'tcr-corridor/1';
 export const MAX_LANES = 5;
 export const MEDIAN_KINDS = ['concrete-barrier'];
+/** Median kinds a median section may give (see src/world/medians.ts). */
+export const MEDIAN_SECTION_KINDS = ['concrete-barrier', 'grass', 'w-beam'];
+export const GRASS_MEDIAN_BARRIERS = ['none', 'cable'];
+export const ROADSIDE_KINDS = ['open'];
+/** Inside paved edge to inside paved edge across the default concrete median barrier
+ * (two 0.3 m gravel strips and the 0.5 m barrier; src/world/carriageway.ts). */
+export const BARRIER_MEDIAN_GAP_M = 1.1;
+/** Median widths (inside paved edge to inside paved edge) the renderer draws, by kind. */
+export const MEDIAN_WIDTHS = { 'concrete-barrier': [BARRIER_MEDIAN_GAP_M, BARRIER_MEDIAN_GAP_M], grass: [4, 40], 'w-beam': [3, 20] };
 export const INTERCHANGE_TYPES = ['diamond', 'half-diamond', 'overpass'];
 /** Steepest average ramp grade accepted between the gore and the crossroad. */
 export const MAX_RAMP_GRADE = .06;
@@ -121,9 +130,89 @@ export function validateCorridor(spec, route) {
     previous = exclusion.toM;
     if (typeof exclusion.reason !== 'string' || !exclusion.reason.trim()) fail(`${label}.reason is required`);
   }
+  errors.push(...validateMedians(spec, route));
   if (spec.frame !== undefined) validateFrame(spec, route, fail);
   validateSurvey(spec, length, fail);
   if (spec.interchanges !== undefined) errors.push(...validateInterchanges(spec, route));
+  return errors;
+}
+
+/** Chainage reach of each interchange: its ramps' tapers and parallel lanes. */
+function interchangeExtents(spec) {
+  const d = spec.interchangeDefaults ?? { taperM: 0, decelParallelM: 0, accelParallelM: 0 };
+  return (Array.isArray(spec.interchanges) ? spec.interchanges : []).map(item => {
+    let from = item.chainageM - 60, to = item.chainageM + 60;
+    for (const ramp of Array.isArray(item.ramps) ? item.ramps : []) {
+      const parallel = ramp.parallelM ?? (ramp.kind === 'off' ? d.decelParallelM : d.accelParallelM), sign = Math.sign(item.chainageM - ramp.goreM);
+      const end = ramp.goreM - sign * (parallel + d.taperM);
+      from = Math.min(from, end, ramp.goreM); to = Math.max(to, end, ramp.goreM);
+    }
+    return { id: item.id, fromM: from, toM: to };
+  });
+}
+
+/** Problems with the median and roadside sections. A median that widens or narrows does so
+ * over `medianTaperM` beyond the section's end, which must stay clear of interchanges (their
+ * ramps follow the carriageway edges), tunnels and other sections. */
+export function validateMedians(spec, route) {
+  const errors = [], fail = message => errors.push(message);
+  const length = route?.points?.at(-1)?.chainage ?? 0;
+  const profile = route?.points?.length ? routeProfile(route) : null;
+  const text = (item, key, label) => { if (typeof item[key] !== 'string' || !item[key].trim()) fail(`${label}.${key} is required`); };
+  const sources = (item, label) => { if (item.sources !== undefined && (!Array.isArray(item.sources) || item.sources.some(x => typeof x !== 'string' || !x.trim()))) fail(`${label}.sources must be a list of source names`); };
+  const spanOk = (item, label) => {
+    if (!Number.isFinite(item.fromM) || !Number.isFinite(item.toM) || item.fromM < 0 || item.toM > length + 1e-6 || item.toM <= item.fromM) { fail(`${label}: fromM/toM must lie in 0..${length.toFixed(1)} with fromM < toM`); return false; }
+    return true;
+  };
+  if (spec.medianSections !== undefined) {
+    const taper = spec.medianTaperM;
+    if (!(taper >= 100 && taper <= 1000)) fail('medianTaperM must be 100 to 1000 m when medianSections are given');
+    if (!Array.isArray(spec.medianSections)) fail('medianSections must be a list');
+    const sections = Array.isArray(spec.medianSections) ? spec.medianSections : [];
+    const extents = interchangeExtents(spec);
+    let previous = null;
+    for (const [i, section] of sections.entries()) {
+      const label = `medianSections[${i}]`;
+      if (!isObject(section)) { fail(`${label} is not an object`); continue; }
+      if (!spanOk(section, label)) continue;
+      if (!MEDIAN_SECTION_KINDS.includes(section.kind)) { fail(`${label}.kind must be one of ${MEDIAN_SECTION_KINDS.join(', ')}`); continue; }
+      const [lo, hi] = MEDIAN_WIDTHS[section.kind];
+      if (!(section.widthM >= lo && section.widthM <= hi)) fail(`${label}.widthM must be ${lo === hi ? lo : `${lo} to ${hi}`} m for ${section.kind}`);
+      if (section.kind === 'grass' ? !GRASS_MEDIAN_BARRIERS.includes(section.barrier) : section.barrier !== undefined) fail(`${label}.barrier must be ${section.kind === 'grass' ? `one of ${GRASS_MEDIAN_BARRIERS.join(', ')}` : 'left out'} for ${section.kind}`);
+      text(section, 'place', label); text(section, 'evidence', label); sources(section, label);
+      if (!['modelled', 'checked'].includes(section.status)) fail(`${label}.status must be modelled or checked`);
+      if (section.toM - section.fromM < taper) fail(`${label} is shorter than the median taper`);
+      const touches = previous && Math.abs(previous.toM - section.fromM) < 1e-6;
+      if (previous && section.fromM < previous.toM - 1e-6) fail(`${label} overlaps or is out of order`);
+      else if (previous && !touches && section.fromM - previous.toM < 2 * taper) fail(`${label} starts within two median tapers of the previous section; make them touch or move them apart`);
+      if (touches && previous.widthM !== section.widthM) fail(`${label} touches the previous section with another width; the width may only change over a taper`);
+      // Ends where the width changes: the taper runs beyond the end, from the old width to the new.
+      const ends = [];
+      if (!touches) ends.push([section.fromM - taper, section.fromM]);
+      const next = sections[i + 1];
+      if (!(isObject(next) && Math.abs(next.fromM - section.toM) < 1e-6)) ends.push([section.toM, section.toM + taper]);
+      for (const [from, to] of ends) {
+        if (from < 0 || to > length) fail(`${label}: its taper ${from.toFixed(0)}-${to.toFixed(0)} runs off the route`);
+        for (const extent of extents) if (extent.toM > from && extent.fromM < to) fail(`${label}: its taper ${from.toFixed(0)}-${to.toFixed(0)} overlaps interchange ${extent.id} (${extent.fromM.toFixed(0)}-${extent.toM.toFixed(0)})`);
+        if (profile && profile.structures(from, to).length) fail(`${label}: its taper ${from.toFixed(0)}-${to.toFixed(0)} runs onto a bridge or tunnel`);
+      }
+      previous = section;
+    }
+  }
+  if (spec.roadsideSections !== undefined) {
+    if (!Array.isArray(spec.roadsideSections)) fail('roadsideSections must be a list');
+    let previous = -Infinity;
+    for (const [i, section] of (Array.isArray(spec.roadsideSections) ? spec.roadsideSections : []).entries()) {
+      const label = `roadsideSections[${i}]`;
+      if (!isObject(section)) { fail(`${label} is not an object`); continue; }
+      if (!spanOk(section, label)) continue;
+      if (section.fromM < previous) fail(`${label} overlaps or is out of order`);
+      previous = section.toM;
+      if (!ROADSIDE_KINDS.includes(section.outside)) fail(`${label}.outside must be one of ${ROADSIDE_KINDS.join(', ')}`);
+      text(section, 'place', label); text(section, 'evidence', label); sources(section, label);
+      if (!['modelled', 'checked'].includes(section.status)) fail(`${label}.status must be modelled or checked`);
+    }
+  }
   return errors;
 }
 
@@ -295,6 +384,14 @@ export function renderModule(spec, specPath, route = null) {
     laneTaperM: spec.laneTaperM,
     laneSections: spec.laneSections.map(section),
     median: { kind: spec.median.kind, status: spec.median.status, note: spec.median.note },
+    ...(spec.medianSections ? {
+      medianTaperM: spec.medianTaperM,
+      medianSections: spec.medianSections.map(m => ({ fromM: m.fromM, toM: m.toM, kind: m.kind, widthM: m.widthM, ...(m.barrier ? { barrier: m.barrier } : {}),
+        place: m.place, evidence: m.evidence, ...(m.sources ? { sources: m.sources } : {}), status: m.status })),
+    } : {}),
+    ...(spec.roadsideSections ? {
+      roadsideSections: spec.roadsideSections.map(r => ({ fromM: r.fromM, toM: r.toM, outside: r.outside, place: r.place, evidence: r.evidence, ...(r.sources ? { sources: r.sources } : {}), status: r.status })),
+    } : {}),
     waterCrossings: spec.waterCrossings.map(w => ({
       name: w.name, fromM: w.fromM, toM: w.toM, waterFromM: w.waterFromM, waterToM: w.waterToM, levelCGVD2013M: w.levelCGVD2013M, geoidM: w.geoidM,
       halfWidthM: w.halfWidthM, carveM: w.carveM, tone: w.tone, evidence: w.evidence, status: w.status,

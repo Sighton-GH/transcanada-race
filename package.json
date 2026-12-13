@@ -21,8 +21,12 @@
     "corridor:from-overpass": "node scripts/corridor-sections.mjs from-overpass",
     "stations:build": "node scripts/fuel-stations.mjs build",
     "stations:check": "node scripts/fuel-stations.mjs check",
+    "legs:build": "node scripts/race-legs.mjs build",
+    "legs:check": "node scripts/race-legs.mjs check",
     "vegetation:build": "node scripts/vegetation-stretches.mjs build",
     "vegetation:check": "node scripts/vegetation-stretches.mjs check",
+    "scenery:build": "node scripts/canyon-scenery.mjs build",
+    "scenery:check": "node scripts/canyon-scenery.mjs check",
     "release:check": "node scripts/check-requirements.mjs --release",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run audit:budget && npm run audit:requirements"
   },

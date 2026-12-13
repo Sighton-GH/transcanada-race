@@ -24,6 +24,13 @@ export function concreteBarrierSurface(scene:Scene):ScannedSurface {
  return flatSurface(scene,'concrete-barrier',CONCRETE_ALBEDO);
 }
 
+/** Galvanised steel of median cable barriers and W-beam guardrail: a light, dull grey (linear
+ * albedo about 0.5, weathered zinc) and fairly smooth. Untextured. */
+export const GALVANISED_ALBEDO = Object.freeze({r: .5, g: .51, b: .52});
+export function steelRailSurface(scene:Scene):ScannedSurface {
+ return flatSurface(scene,'galvanised-steel-rail',GALVANISED_ALBEDO,.55);
+}
+
 /** Bridge decks, pier caps and columns: the same concrete, a little darker for shade and age. */
 export function bridgeConcreteSurface(scene:Scene):ScannedSurface {
  return flatSurface(scene,'bridge-concrete',{r:CONCRETE_ALBEDO.r*.85,g:CONCRETE_ALBEDO.g*.85,b:CONCRETE_ALBEDO.b*.85});

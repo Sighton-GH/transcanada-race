@@ -186,15 +186,73 @@ const BROADLEAF_VARIANTS:readonly BroadleafSpec[]=[
  {key:'lombardy-poplar',label:'Lombardy poplar — columnar shelterbelt',seed:8837,width:6.5,cx:.5,cy:.44,rx:.26,ry:.43,clumps:110,clumpSize:.05,limbs:6,upright:1.15,palette:{shadow:[16,34,18],deep:[28,56,28],mid:[56,92,42],lit:[104,138,66],olive:[96,108,50],bark:[84,74,60],barkLight:[128,116,96]}},
 ];
 
-/** Every roadside tree species with its own card; index = foliage mesh/variant index. */
-export interface FoliageSpecies {readonly key:string;readonly label:string;readonly kind:'conifer'|'broadleaf';readonly cardWidthM:number;readonly heightM:readonly [number,number]}
+/**
+ * Pines of the dry interior (Highway 1 beyond Spences Bridge): a straight stem with orange
+ * plated bark, bare for its lower half, and an open, irregular crown of near-horizontal
+ * branches ending in tufts of long needles, with sky between the branches.
+ */
+interface PineSpec {readonly key:string;readonly label:string;readonly trunkShare:number;readonly seed:number;readonly width:number;readonly crownTop:number;readonly crownBottom:number;readonly halfWidth:number;readonly branches:number;readonly tuftSize:number;readonly lean:number;readonly palette:FoliagePalette}
+const PINE_VARIANTS:readonly PineSpec[]=[
+ {key:'ponderosa-pine',label:'Ponderosa pine — open tufted crown, orange bark',trunkShare:.8,seed:44021,width:10,crownTop:.075,crownBottom:.54,halfWidth:.27,branches:24,tuftSize:.05,lean:.008,palette:{shadow:[24,34,24],deep:[40,56,36],mid:[78,94,56],lit:[140,148,94],olive:[124,120,66],bark:[132,80,46],barkLight:[188,130,82]}},
+];
+function paintTuft(ctx:CanvasRenderingContext2D,rand:()=>number,palette:FoliagePalette,x:number,y:number,r:number,light:number){
+ // A dark core, then needles radiating out and mostly upward, lit on the upper left.
+ ctx.lineCap='round';
+ ctx.strokeStyle=css(shade(palette,light*.35,.45,rand),.95);ctx.lineWidth=r*.55;
+ ctx.beginPath();ctx.moveTo(x-r*.35,y+r*.05);ctx.lineTo(x+r*.35,y-r*.05);ctx.stroke();
+ for(let k=0;k<30;k++){
+  const a=-Math.PI/2+(rand()-.5)*Math.PI*1.7,len=r*(.55+.6*rand()),facing=clamp(.5-.4*Math.cos(a)-.35*Math.sin(a),0,1);
+  ctx.strokeStyle=css(shade(palette,clamp(light*.65+facing*.4+(rand()-.5)*.15,0,1),.1+.15*rand(),rand),.88);
+  ctx.lineWidth=r*(.1+.07*rand());
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len*.8);ctx.stroke();
+ }
+}
+function paintPine(ctx:CanvasRenderingContext2D,spec:PineSpec){
+ const rand=seeded(spec.seed),palette=spec.palette,top=spec.crownTop,bottom=spec.crownBottom;
+ const stemX=(y:number)=>.5+spec.lean*(1-y);
+ // Stem: tapering, orange-brown with a lit plate stripe.
+ ctx.fillStyle=css(palette.bark,.97);ctx.beginPath();ctx.moveTo(.5-.013,.998);ctx.lineTo(.5+.013,.998);ctx.lineTo(stemX(top)+.003,top+.02);ctx.lineTo(stemX(top)-.003,top+.02);ctx.closePath();ctx.fill();
+ ctx.strokeStyle=css(palette.barkLight,.6);ctx.lineWidth=.004;ctx.beginPath();ctx.moveTo(.5-.006,.99);ctx.lineTo(stemX(bottom)-.002,bottom);ctx.stroke();
+ const tufts:Array<[number,number,number,number]>=[];
+ for(let i=0;i<spec.branches;i++){
+  const p=(i+.3+.5*rand())/spec.branches,y=top+.035+(bottom-top-.035)*p;
+  // Irregular oval crown, widest a little below the middle.
+  const width=spec.halfWidth*Math.pow(Math.sin(Math.PI*(.12+.82*p)),.75)*(.6+.55*rand());
+  const side=rand()<.5?-1:1,x0=stemX(y),x1=x0+side*width,y1=y-width*(.08+.22*rand());
+  ctx.strokeStyle=css(mix(palette.bark,palette.shadow,.45),.95);ctx.lineWidth=.0055-.0025*p;
+  ctx.beginPath();ctx.moveTo(x0,y);ctx.quadraticCurveTo(x0+side*width*.55,y-width*.02,x1,y1);ctx.stroke();
+  const n=3+Math.floor(rand()*3);
+  for(let k=0;k<n;k++){const t=.3+.7*(k+1)/n;tufts.push([x0+(x1-x0)*t+(rand()-.5)*.02,y+(y1-y)*t-.01-.012*rand(),spec.tuftSize*(.75+.5*rand())*(1.1-.3*p),.45+.5*(1-p)*rand()]);}
+ }
+ for(let k=0;k<8;k++)tufts.push([stemX(top)+(rand()-.5)*.05,top+.02+.05*rand(),spec.tuftSize*(.7+.4*rand()),.7+.3*rand()]);
+ // Deeper tufts first so the lit outer ones overlap them.
+ tufts.sort((a,b)=>a[3]-b[3]);
+ for(const [x,y,r,light] of tufts)paintTuft(ctx,rand,palette,x,y,r,light);
+}
+/**
+ * Big sagebrush of the dry benches (Spences Bridge to Cache Creek and beyond): a low, wide,
+ * grey-green shrub painted with the broadleaf clump method; its card is mostly empty above the bush.
+ */
+const SHRUB_VARIANTS:readonly (BroadleafSpec&{readonly trunkShare:number})[]=[
+ {key:'big-sagebrush',label:'Big sagebrush — low grey-green shrub',trunkShare:.1,seed:40961,width:12,cx:.5,cy:.85,rx:.4,ry:.12,clumps:80,clumpSize:.03,limbs:4,upright:.4,palette:{shadow:[64,72,60],deep:[86,94,78],mid:[124,132,108],lit:[172,178,146],olive:[146,142,100],bark:[96,86,70],barkLight:[132,122,102]}},
+];
+
+/** Every roadside tree species with its own card; index = foliage mesh/variant index
+ * (the first eight keep their order for the Hope route; the interior pine and sagebrush follow). */
+export interface FoliageSpecies {readonly key:string;readonly label:string;readonly kind:'conifer'|'broadleaf';readonly cardWidthM:number;readonly heightM:readonly [number,number];
+ /** Share of the tree's height the 3D trunk reaches (default: conifers to the top, broadleaf crowns 0.62). */
+ readonly trunkShare?:number}
 const HEIGHTS:Record<string,readonly [number,number]>={
  'western-red-cedar':[16,32],'douglas-fir':[18,38],'veteran-red-cedar':[26,40],'western-hemlock':[16,34],
  'bigleaf-maple':[12,22],'black-cottonwood':[18,32],'red-alder':[10,20],'lombardy-poplar':[14,24],
+ // Sagebrush: the card height; the painted shrub is the lowest third of it (about 1 to 2 m).
+ 'ponderosa-pine':[15,32],'big-sagebrush':[3.5,6],
 };
 export const FOLIAGE_SPECIES:readonly FoliageSpecies[]=[
  ...VARIANTS.map(v=>({key:v.key,label:v.label,kind:'conifer' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!})),
  ...BROADLEAF_VARIANTS.map(v=>({key:v.key,label:v.label,kind:'broadleaf' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!})),
+ ...PINE_VARIANTS.map(v=>({key:v.key,label:v.label,kind:'conifer' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!,trunkShare:v.trunkShare})),
+ ...SHRUB_VARIANTS.map(v=>({key:v.key,label:v.label,kind:'broadleaf' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!,trunkShare:v.trunkShare})),
 ];
 /** Height of the painted tree on a card of scale 1 (the card is 21 m; the foot sits 0.1 m below ground). */
 export const CARD_TREE_HEIGHT_M=20.3;
@@ -205,7 +263,10 @@ export const FOLIAGE_CARD_HEIGHT_M=CARD_TREE_HEIGHT_M+.7;
 export function paintFoliageVariant(index:number,ctx:CanvasRenderingContext2D,sizePx:number){
  if(!Number.isInteger(index)||index<0||index>=FOLIAGE_SPECIES.length)throw new Error(`Unknown foliage variant ${index}`);
  ctx.clearRect(0,0,sizePx,sizePx);ctx.save();ctx.scale(sizePx,sizePx);
- if(index<VARIANTS.length)paintConifer(ctx,VARIANTS[index]!);else paintBroadleaf(ctx,BROADLEAF_VARIANTS[index-VARIANTS.length]!);
+ if(index<VARIANTS.length)paintConifer(ctx,VARIANTS[index]!);
+ else if(index<VARIANTS.length+BROADLEAF_VARIANTS.length)paintBroadleaf(ctx,BROADLEAF_VARIANTS[index-VARIANTS.length]!);
+ else if(index<VARIANTS.length+BROADLEAF_VARIANTS.length+PINE_VARIANTS.length)paintPine(ctx,PINE_VARIANTS[index-VARIANTS.length-BROADLEAF_VARIANTS.length]!);
+ else paintBroadleaf(ctx,SHRUB_VARIANTS[index-VARIANTS.length-BROADLEAF_VARIANTS.length-PINE_VARIANTS.length]!);
  ctx.restore();
 }
 function dynamicTextureFromPainted(scene:Scene,name:string,painted:HTMLCanvasElement){

@@ -2,6 +2,76 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## 13 December 2026 · Stage 2 of the race: Hope to Cache Creek joined to the game
+
+- G02/G04/G24 · The race is a list of stages (`tools/legs/highway-1-legs.json`,
+  built and checked by `npm run legs:build` / `legs:check` into
+  `src/race/generated/highway-1-legs.ts`; `src/race/legs.ts`). Stage 1 is the Hope
+  drive (unchanged); stage 2 is Hope to Cache Creek on the development leg. Later
+  legs plug in by adding an entry with its world folder.
+- Finishing the Hope stage offers "Drive on to Cache Creek": the next page load
+  (`?leg=hope-cache-creek`) serves the leg's world from `/world/legs/hope-cache-creek/`
+  (copied by the build, checksums verified), keeps its own saves, and carries over the
+  car, its tuning and paint, the field's seed, conditions, the world clock and the
+  stage-1 times (`src/app/race-leg.ts`). The menu also lists each stage to start on
+  its own. The result screen shows race time over the stages and the overall place.
+- Stage 2 has place checkpoints at Yale (23.4 km), Boston Bar (64.1), Lytton (107.4)
+  and Spences Bridge (143.1) besides the 25 km intervals, a scored line at Cache
+  Creek (Highway 97 junction, 192.3 km) with the Hope finish rules, the HUD's next
+  place and finish distance, fuel stops at Boston Bar, Lytton and Spences Bridge on
+  the shoulder of the two-way road, and rivals, civilian traffic both ways and
+  police keeping to their side of the centre line. The field lines up 15 m into
+  the leg's road (`gridM`), where the whole car is on the mesh.
+- Rivals, traffic and police no longer lose their route progress at sharp polyline
+  vertices off the centreline (they drove off the road at Hope and past the Cache
+  Creek line); nothing changes on straight road (`plausibleProgressStep`).
+- Tests: `tests/race-legs.test.ts` (leg list, checkpoints, finish, carry-over,
+  fuel stops, lanes); opt-in live stage run
+  `TCR_LEG_RACE=assets/geodata/hwy1-hope-cache-creek/world npx vitest run tests/leg-race.test.ts`
+  (grid start with 14 rivals near the player, traffic both ways and none on the
+  wrong side, Yale recorded once, finish at Cache Creek, no vehicle off the
+  pavement). Pictures: `playtest/2026-12-13-round-5/join-leg/`.
+- Not checked in a GPU browser. Rival stage times for rivals still on the road when
+  the player finishes are estimated from their average pace.
+
+## 13 December 2026 · Highway 1 beyond Hope, stage 2: Cache Creek to Kamloops (development leg)
+
+- G19/G02/G03 · Stages are now data files (`tools/hwy1/<stage>.json`: candidate
+  start/end, corridor, vegetation, divided-carriageway settings; each stage
+  continues the previous one). `node scripts/hwy1/build-leg.mjs --stage cache-creek-kamloops`
+  builds 84.25 km from the end of stage 1 at Cache Creek past Walhachin, the
+  Deadman River, the Savona bridge, along Kamloops Lake and Cherry Creek, and down
+  the Kamloops freeway past the Hwy 5 junctions to 300 m beyond exit 375
+  (Valleyview): `assets/geodata/hwy1-cache-creek-kamloops/world`, 39 tiles, 10.5 MB.
+  Rebuilding stage 1 with the generalised builder gives byte-identical files.
+- Divided sections (`RoutePackage.dividedSpans`): from about 72.1 km the stage is
+  four-lane divided with the median barrier and mirrored opposite carriageway of
+  the Hope freeway; two-way paint elsewhere. The centreline is moved from the
+  westbound NRN carriageway (which the candidate follows) onto the eastbound one.
+- G24 · Data-driven Thompson planting
+  (`tools/vegetation/hwy1-cache-creek-kamloops.json`): big sagebrush benches, bare
+  lakeshore, ponderosa parkland, grass hills, with the stage-1 ponderosa pine and big
+  sagebrush cards. The pine card is this branch's tufted-needle painter (merged in
+  round 5 with canyon-look's species list and sagebrush; stage 1 keeps canyon-look's
+  zone planting).
+- `TCR_HWY1_LEG_DRIVE=assets/geodata/hwy1-cache-creek-kamloops/world npx vitest run tests/hwy1-leg-drive.test.ts`:
+  0 impacts, all 39 tiles, about 59 simulated minutes.
+- G02/G04/G24 · Joined to the race as stage 3 (`tools/legs/highway-1-legs.json`,
+  `?leg=cache-creek-kamloops`, world copied by the build to
+  `/world/legs/cache-creek-kamloops/`): finishing at Cache Creek offers "Drive on to
+  Kamloops". Place checkpoints at Walhachin (25.2 km; its centre is across the
+  Thompson, about 1.1 km from the road) and Savona (37.9 km), both from BC
+  Geographical Names, besides the 25 km intervals; a scored line at Kamloops
+  (Columbia Street, exit 369, 79.3 km) with about 4.9 km of run-out on the freeway.
+  No fuel stops: the survey's Savona and Kamloops stations are not checked, so none
+  is drawn and the stage has no service points (the 0 to 6 km development fallback
+  is kept only for stand-alone development worlds). `scripts/race-legs.mjs` now
+  searches a community's whole allowed reach (3 km) when it projects it onto a leg.
+- Not done: no Kamloops Lake or Thompson River water surface, no interchange
+  ramps, terrain gaps on some tight curves (KNOWN-ISSUES); stage 3 has not had the
+  live headless race run (`tests/leg-race.test.ts` is written for stage 2) or a GPU
+  check. Kamloops to Salmon Arm is not started.
+
 ## 13 December 2026 · Highway 1 beyond Hope, stage 1: Hope to Cache Creek (development leg)
 
 - G19/G02/G03 · `node scripts/hwy1/build-leg.mjs --leg hope-cache-creek` builds a
@@ -16,12 +86,22 @@
   white edge lines, symmetric 1 m shoulders, no median barrier, and lined tunnels
   with portals with the hillside closed over them (`src/world/tunnel-lining.ts`).
   The Horseshoe Bay to Hope drive is unchanged (all of this is off for it).
-- Not done: the leg is a separate development package, not yet joined to the Hope
-  chapter or the race/campaign flow (no checkpoints, traffic, police or fuel stops
-  along it); no river surfaces, roadside rock or dry-belt vegetation. Later stages
-  (Kamloops, Revelstoke, Golden, Banff, Calgary) are not built.
+- Not done (at the time): the leg was a separate development package, not yet joined
+  to the Hope chapter or the race/campaign flow (joined since as race stage 2, see
+  above); no river surfaces, roadside rock or dry-belt vegetation (added in round 5,
+  below). Later stages (Kamloops, Revelstoke, Golden, Banff, Calgary) were not built
+  (Cache Creek to Kamloops since, see above).
   `npm run preview:hope -- --world assets/geodata/hwy1-hope-cache-creek/world` serves it
   in the browser (not checked on a GPU here).
+- G19/G24 (round 5, canyon look) · Ground cover by zone, slope, aspect and road
+  cut (`tools/scenery/hwy1-hope-cache-creek.json`, `src/world/ground-cover.ts`):
+  forest in the wet canyon, rock walls and talus, dry grass and sagebrush past
+  Lytton; Ponderosa pine and big sagebrush cards; the Fraser (silty) and Thompson
+  (clear) drawn beside the road from modelled levels (`src/world/canyon-scenery.ts`).
+  The pine card is now the tufted-needle painter from the Kamloops stage (round 5
+  merge); the species order and the sagebrush card are unchanged.
+  `npm run scenery:check` keeps the generated module current. The Hope drive is
+  unchanged (software renders identical). Gaps: [KNOWN-ISSUES](KNOWN-ISSUES.md#hope-to-cache-creek-development-leg-round-4).
 
 ## 12 December 2026 · Specification checklist (round 4)
 
@@ -64,6 +144,14 @@ is unchanged. No release flag changes.
   solid line is hidden for more than 5 cm, joins meet within 1 cm, and
   dashes keep a 3 m / 12 m pattern across tile joins. Checked with
   software renders only; see KNOWN-ISSUES for what is not checked.
+- G19/G24 · Medians come from `medianSections` in the corridor file: a
+  concrete barrier in Metro Vancouver, Surrey, Langley, Abbotsford and
+  central Chilliwack; a sunken grass median (14 m, modelled) at Aldergrove
+  and from Sumas Prairie to Hope, with a galvanised cable barrier east of
+  Young Road to Bridal Falls, the other carriageway eased out over 300 m and
+  twin bridge decks across it. Farm stretches (`roadsideSections`) have no
+  roadside guardrail except bridge parapets. `tests/medians.test.ts`; renders:
+  playtest/2026-12-13-round-5/medians (original | r4-merge | r5-medians).
 - G19/G22/G23 · Median and bridge barriers are concrete grey in their own
   mesh. Five bridges have water under them from `waterCrossings` in the
   corridor file (Fraser at Port Mann, Burrard Inlet at Second Narrows,

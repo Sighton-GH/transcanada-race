@@ -6,9 +6,10 @@ import { LocalFrame, geodesicDistance } from '../world/geodesy';
 import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
-import { fitUv, gradeCorridor, reshapeCarriageway } from '../world/corridor-grading';
+import { fitUv, gradeCorridor, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
 import { buildInterchangeTile, cutTerrainForInterchanges, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
+import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
 import type { WaterCrossing } from '../world/corridor-spec';
 import type { SurfaceMesh } from '../render/world';
 import { SURFACE_PARTITION_METRES } from '../render/mesh-geometry';
@@ -27,7 +28,7 @@ export interface PilotGrading {
   waterCrossings?: readonly WaterCrossing[];
 }
 /** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
-type RuntimeSurfaceKind = 'barrier' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea';
+type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea';
 interface PilotSurfaceLease {
   tileId: string;
   kind: PilotSurfaceKind | RuntimeSurfaceKind;
@@ -107,9 +108,9 @@ async function readBoundedResponse(response: Response, signal: AbortSignal): Pro
     reader.releaseLock();
   }
 }
-async function fetchPilotManifest(signal: AbortSignal): Promise<unknown> {
+async function fetchPilotManifest(signal: AbortSignal, fetcher: typeof fetch): Promise<unknown> {
   assertActive(signal);
-  const response = await fetch(PILOT_MANIFEST_URL, { cache: 'no-cache', signal, redirect: 'error', mode: 'same-origin' });
+  const response = await fetcher(PILOT_MANIFEST_URL, { cache: 'no-cache', signal, redirect: 'error', mode: 'same-origin' });
   if (!response.ok) throw new Error(`Streaming pilot manifest unavailable (${response.status})`);
   const bytes = await readBoundedResponse(response, signal);
   assertActive(signal);
@@ -199,12 +200,12 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   const interval: readonly [number, number] = [tile.startChainage, tile.endChainage];
   const plans = interchangePlans(route).filter(p => p.toM >= interval[0] - 1500 && p.fromM <= interval[1] + 1500);
   if (plans.length) cutTerrainForInterchanges(route, terrain.mesh.positions, anchor, interval, plans);
-  const shaped = reshapeCarriageway({ route, anchor, interval: [tile.startChainage, tile.endChainage], road: road.mesh.positions, shoulder: shoulder.mesh.positions, undivided: route.undivided });
+  const shaped = reshapeCarriageway({ route, anchor, interval: [tile.startChainage, tile.endChainage], road: road.mesh.positions, shoulder: shoulder.mesh.positions, undivided: routeUndivided(route) });
   if (![shaped.road, shaped.shoulder].every(p => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES))) throw new Error('Shaped carriageway exceeds the installed coordinate bounds');
   road.mesh = { ...road.mesh, positions: shaped.road };
   shoulder.mesh = { ...shoulder.mesh, positions: shaped.shoulder };
   const crossings = grading.waterCrossings ?? waterCrossingsFor(route.id);
-  const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal, clearSpans: clearSpans(crossings), undivided: route.undivided,
+  const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal, clearSpans: clearSpans(crossings), undivided: routeUndivided(route),
     opposite: grading.opposite ?? (chainage => route.hasOppositeCarriageway(chainage)),
     openings: plans.length ? rampOpeningAt(route, plans) : undefined,
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
@@ -231,8 +232,8 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
   const interchangeStructure = plans.length ? addInterchanges(route, anchor, interval, plans, road, terrain) : null;
   const structure = interchangeStructure ? joinSurfaces(graded.structure, interchangeStructure) : graded.structure;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
-    ['barrier', graded.barrier, false], ['structure', structure, true],
-    ...waterSurfacesForTile(crossings, [tile.startChainage, tile.endChainage], route, frame, anchor).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
+    ['barrier', graded.barrier, false], ['rail', graded.rail, false], ['structure', structure, true],
+    ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage]).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
   ];
   for (const [kind, surface, visualOnly] of runtime) {
     if (!surface.indices.length || leases.some(lease => lease.kind === kind)) continue;
@@ -241,6 +242,15 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
       accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
   }
   return leases;
+}
+
+/** Water under bridges (water-crossings.ts) and rivers beside the road (canyon-scenery.ts), one surface per tone. */
+function waterSurfacesOfTile(route: WorldRoute, crossings: readonly WaterCrossing[], frame: LocalFrame, anchor: Vec3, interval: readonly [number, number]): Array<{ tone: string; positions: Float32Array; indices: Uint32Array; uvs: number[] }> {
+  const scenery = sceneryFor(route.id);
+  const all = [...waterSurfacesForTile(crossings, interval, route, frame, anchor), ...(scenery ? riverSurfacesForTile(scenery, route, frame, anchor, interval) : [])];
+  const byTone = new Map<string, { positions: Float32Array; indices: Uint32Array; uvs: number[] }>();
+  for (const surface of all) { const had = byTone.get(surface.tone); byTone.set(surface.tone, had ? joinSurfaces(had, surface) : surface); }
+  return [...byTone.entries()].map(([tone, surface]) => ({ tone, ...surface }));
 }
 
 /** Joins two surfaces with the same vertex layout. */
@@ -299,7 +309,9 @@ export class WorldStreamingPilot {
     private readonly counts: { peakInstalledTiles: number },
   ) {}
 
-  static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading): Promise<WorldStreamingPilot> {
+  static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading,
+    /** Reads `/world/...` (a race leg maps it onto its own folder, see legWorldFetch). */
+    worldFetch: typeof fetch = (input, init) => fetch(input, init)): Promise<WorldStreamingPilot> {
     assertActive(signal);
     let coordinator: NationalStreamingCoordinator | null = null;
     const abortStartup = () => {
@@ -316,7 +328,7 @@ export class WorldStreamingPilot {
             manifest.canonicalLengthMetres !== route.length) throw new Error('Hope installation requires matching streamed coverage');
       } else {
         if (route.data.chapterFinish) throw new Error('Hope cannot use development collision');
-        const manifestValue = await fetchPilotManifest(signal);
+        const manifestValue = await fetchPilotManifest(signal, worldFetch);
         validatePilotManifest(manifestValue, route, routeHash, terrainHash, coverageMode);
         manifest = parseNationalManifest(manifestValue);
         if (manifest.kind !== 'development-national-world-manifest') throw new Error('Streaming pilot manifest kind changed during validation');
@@ -417,7 +429,7 @@ export class WorldStreamingPilot {
       const options: NationalStreamingOptions = {
         origin: route.frame.origin,
         resolveUrl: tile => '/' + tile.path,
-        fetcher: (url, init) => fetch(url, { ...init, redirect: 'error', mode: 'same-origin' }),
+        fetcher: (url, init) => worldFetch(url, { ...init, redirect: 'error', mode: 'same-origin' }),
         installer,
         allowDevelopmentPilot: !chapterIndex,
         maximumResidentTiles: 2,

@@ -20,6 +20,7 @@ export const SCHEMA = 'tcr-vegetation/1';
 export const TREE_SPECIES = [
   'western-red-cedar', 'douglas-fir', 'veteran-red-cedar', 'western-hemlock',
   'bigleaf-maple', 'black-cottonwood', 'red-alder', 'lombardy-poplar',
+  'ponderosa-pine', 'big-sagebrush',
 ];
 export const ARRANGEMENTS = ['scatter', 'clumps', 'rows-across', 'row-along'];
 /** Trees may be planned no farther than this beyond the verge (the streamed tiles are narrower). */
@@ -69,8 +70,11 @@ export function validateVegetation(spec, route) {
   if (!['modelled', 'checked'].includes(spec.status)) fail('status must be modelled or checked');
   if (!/^\d{4}-\d{2}$/.test(spec.checked ?? '')) fail('checked must be YYYY-MM');
   if (!Array.isArray(spec.licences) || !spec.licences.length || spec.licences.some(l => typeof l !== 'string' || !l.trim())) fail('licences must list the data licences');
-  for (const key of TREE_SPECIES) if (!isRange(spec.heightsM?.[key], 2, 80)) fail(`heightsM.${key} must be [min, max] metres`);
   const profiles = isObject(spec.profiles) ? spec.profiles : (fail('profiles must be an object'), {});
+  // Heights for every species a profile plants; any other listed species must be valid too.
+  const used = new Set(Object.values(profiles).flatMap(p => (Array.isArray(p?.layers) ? p.layers : []).flatMap(l => isObject(l?.species) ? Object.keys(l.species) : [])));
+  for (const key of TREE_SPECIES) if ((used.has(key) || spec.heightsM?.[key] !== undefined) && !isRange(spec.heightsM?.[key], 2, 80)) fail(`heightsM.${key} must be [min, max] metres`);
+  for (const key of Object.keys(spec.heightsM ?? {})) if (!TREE_SPECIES.includes(key)) fail(`heightsM has unknown species ${key}`);
   for (const [name, profile] of Object.entries(profiles)) {
     if (!isObject(profile) || typeof profile.label !== 'string' || !profile.label.trim()) { fail(`profiles.${name} needs a label`); continue; }
     if (!Array.isArray(profile.layers)) { fail(`profiles.${name}.layers must be a list`); continue; }
@@ -118,7 +122,7 @@ export function renderModule(spec, specPath) {
     status: spec.status,
     checked: spec.checked,
     licences: spec.licences,
-    heightsM: Object.fromEntries(TREE_SPECIES.map(key => [key, spec.heightsM[key]])),
+    heightsM: Object.fromEntries(TREE_SPECIES.filter(key => spec.heightsM[key] !== undefined).map(key => [key, spec.heightsM[key]])),
     profiles: Object.fromEntries(Object.entries(spec.profiles).map(([key, p]) => [key, { label: p.label, layers: p.layers.map(layer) }])),
     stretches: spec.stretches.map(s => ({ fromM: s.fromM, toM: s.toM, left: s.left, right: s.right, place: s.place, evidence: s.evidence })),
     waterSpans: spec.waterSpans.map(w => ({ fromM: w.fromM, toM: w.toM, name: w.name, halfWidthM: w.halfWidthM, evidence: w.evidence })),

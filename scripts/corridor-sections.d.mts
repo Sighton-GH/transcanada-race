@@ -15,6 +15,13 @@ export const DEFAULT_SPEC: string;
 export const SCHEMA: string;
 export const MAX_LANES: number;
 export const MEDIAN_KINDS: readonly string[];
+export const MEDIAN_SECTION_KINDS: readonly string[];
+export const GRASS_MEDIAN_BARRIERS: readonly string[];
+export const ROADSIDE_KINDS: readonly string[];
+export const BARRIER_MEDIAN_GAP_M: number;
+export const MEDIAN_WIDTHS: Readonly<Record<string, readonly [number, number]>>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function validateMedians(spec: any, route: RouteFile): string[];
 export const WATER_TONES: readonly string[];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function waterLevelsFromTiles(spec: any, tilesDir: string): { name: string; fromM: number; toM: number; groundUnderRoadCGVD2013M: { min: number | null; p05: number | null; median: number | null }; suggestedLevelCGVD2013M: number | null; geoidM: number | null; current: { levelCGVD2013M: number; geoidM: number } }[];

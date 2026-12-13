@@ -5,7 +5,8 @@ import { PhysicsWorld } from '../src/app/physics-world';
 import { hopePreviewPrefetch, stoppingCollisionSpan, streamingDemand } from '../src/app/swept-collision-span';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
 import { createVehicleState, getVehicleDefinition, type VehicleInput, type VehicleState } from '../src/vehicles';
-import { crossSection, oppositeCarriageway } from '../src/world/carriageway';
+import { crossSection } from '../src/world/carriageway';
+import { oppositeAt } from '../src/world/medians';
 import { RAMP_LANE_M, frameAt, interchangePlans, rampPoint, rampRow, type InterchangePlan, type RampPlan, type Vec } from '../src/world/interchanges';
 import { loadWorld } from '../src/world/load-world';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
@@ -24,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals());
 /** Rightmost (outside) lane centre of a carriageway, as a lateral offset of the route. */
 function outsideLane(route: WorldRoute, s: number, carriageway: 'with' | 'against'): number {
   const width = route.sample(s).width, lane = crossSection(width).laneCentresM.at(-1)!;
-  return carriageway === 'with' ? lane : oppositeCarriageway(width).centreM - lane;
+  return carriageway === 'with' ? lane : oppositeAt(route, s, width).centreM - lane;
 }
 
 /** Lane-centre path of a ramp in its direction of travel, with 120 m of main line on the highway end. */

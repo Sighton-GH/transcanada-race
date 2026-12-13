@@ -6,10 +6,11 @@ import { createVehicleState, getVehicleDefinition, stepVehicle, validateVehicleS
 import type { WorldRoute } from '../world/route';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { clamp, nextRandom } from '../race/random';
-import { PhysicalAgentCoordinator, routeFollowingControl } from './physical-agents';
+import { PhysicalAgentCoordinator, plausibleProgressStep, routeFollowingControl } from './physical-agents';
 import type { PhysicalAgentContext, PhysicalRouteActor, RouteFollowerObstacle } from './physical-agents';
 import { DEFAULT_TRAFFIC_LANES, isDividedLaneGraph, retireTrafficAgent } from './traffic';
-import { carriagewayLayout, crossSection, oppositeCarriageway } from '../world/carriageway';
+import { carriagewayLayout, crossSection, twoWayLaneCentres, undividedSection } from '../world/carriageway';
+import { oppositeAt } from '../world/medians';
 import type { TrafficAgent, TrafficLane } from './traffic';
 import { createHelicopter, stepHelicopter } from './helicopter';
 import type { HelicopterState } from './helicopter';
@@ -110,7 +111,12 @@ export class WorldActorManager {
       // direction's carriageway is the mirror image of this one across the median barrier.
       const width = this.route.sample(progressM).width, layout = carriagewayLayout(width);
       const centre = layout.laneCentresM[Math.min(layout.lanes - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
-      return lane.carriageway === 'opposite' ? oppositeCarriageway(width).centreM - centre : centre;
+      return lane.carriageway === 'opposite' ? oppositeAt(this.route, progressM, width).centreM - centre : centre;
+    }
+    if (this.route.undivided) {
+      // Two-way undivided road: each direction keeps to its own side of the centre line.
+      const two = twoWayLaneCentres(this.route.sample(progressM).width), side = lane.direction > 0 ? two.ours : two.theirs;
+      return side[Math.min(side.length - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
     }
     const halfWidth = this.route.sample(progressM).width * .5;
     return lane.direction * Math.min(halfWidth - .3, (Math.max(0, peers.findIndex(item=>item.id===lane.id)) + .5) * Math.min(lane.widthM, halfWidth / Math.max(1,peers.length)));
@@ -118,8 +124,13 @@ export class WorldActorManager {
   /** Lateral range of a lane target: the other carriageway's lanes, or this carriageway plus its outside paved shoulder for a responding unit. */
   private laneLimits(lane: TrafficLane | undefined, progressM: number, widthM: number, shoulder = false): [number, number] | undefined {
     const width = this.route.sample(progressM).width;
-    if (lane?.carriageway === 'opposite') { const o = oppositeCarriageway(width); return [o.pavedOuterM + widthM / 2 + .3, o.pavedInnerM - widthM / 2 - .3]; }
+    if (lane?.carriageway === 'opposite') { const o = oppositeAt(this.route, progressM, width); return [o.pavedOuterM + widthM / 2 + .3, o.pavedInnerM - widthM / 2 - .3]; }
     if (!shoulder) return undefined;
+    if (this.route.undivided) {
+      // This side of the centre line and its paved shoulder: a responding unit never takes the opposing lane.
+      const two = twoWayLaneCentres(width);
+      return [two.centreLineM + widthM / 2 + .2, undividedSection(width).pavedRightM - widthM / 2 - .3];
+    }
     const c = crossSection(width);
     return [c.leftEdgeM + widthM / 2 + .2, c.pavedRightM - widthM / 2 - .3];
   }
@@ -210,7 +221,7 @@ export class WorldActorManager {
       }
       const lane=this.lanes(context.routeMetadata).find(item=>item.id===actor.lane);
       if(!lane||lane.direction!==actor.direction){actor.targetSpeedMps=0;if(actor.status!=='disabled')record(state,actor,'disabled','Source lane no longer available; vehicle stopped without relocation.');actor.status='disabled';continue;}
-      if(divided&&actor.kind==='civilian'){
+      if((divided||this.route.undivided)&&actor.kind==='civilian'){
         // Keep to the same lane through tapers, where the carriageway width (and the other carriageway's position) changes.
         const def=getVehicleDefinition(actor.vehicle.definitionId),ahead=clamp(actor.progressM+actor.direction*25,0,this.route.length);
         actor.laneOffsetM=this.laneOffset(lane,context.routeMetadata,ahead);
@@ -240,7 +251,7 @@ export class WorldActorManager {
    * No catch-up multiplier: a faster player pulls away, and units dispatched ahead are caught up with. */
   private pursue(actor:WorldGroundActor,context:PhysicalAgentContext,player:{progressM:number;lateralM:number;speedMps:number},boxing:boolean):void{
     const def=getVehicleDefinition(actor.vehicle.definitionId),top=def.stockTopSpeedMps,gap=(player.progressM-actor.progressM)*actor.direction;
-    const layout=carriagewayLayout(this.route.sample(actor.progressM).width),speed=Math.max(0,player.speedMps);
+    const width=this.route.sample(actor.progressM).width,centres=this.route.undivided?twoWayLaneCentres(width).ours:carriagewayLayout(width).laneCentresM,layout={lanes:centres.length,laneCentresM:centres},speed=Math.max(0,player.speedMps);
     actor.maxThrottle=1;actor.maxAccelerationMps2=6;actor.laneLimitsM=this.laneLimits(undefined,actor.progressM,def.widthM,true);
     if(gap>0){
       // Behind the player: close at full pace, then hold a short following distance in the player's lane.
@@ -292,7 +303,7 @@ export class WorldActorManager {
         const control=routeFollowingControl(vehicle,this.route,{progressM:actor.progressM,laneOffsetM:actor.laneOffsetM,direction:actor.direction,targetSpeedMps:actor.status==='disabled'||unpromotedNear?0:actor.targetSpeedMps,endM:Math.min(this.route.length,context.routeMetadata.availableLengthM),headwayS:actor.headwayS,maxAccelerationMps2:actor.maxAccelerationMps2,maxThrottle:actor.maxThrottle,laneLimitsM:actor.laneLimitsM,grip:context.environment?.grip,obstacles:obstacles.filter(other=>other.id!==actor.id)});
         stepVehicle(vehicle,{...control.input,nitro:false},{...context.environment,gradeRad:Math.atan(oldRoad.grade*actor.direction)},dt);
         const projected=this.route.project(vehicle.position.x,vehicle.position.z,actor.progressM,Math.max(60,Math.abs(vehicle.speedMps))).chainage;
-        const plausible=Math.max(.5,Math.abs(vehicle.speedMps)*dt*1.75+.25);
+        const plausible=plausibleProgressStep(this.route,previous,Math.abs(actor.laneOffsetM)+1,vehicle.speedMps,dt);
         actor.progressM=Math.abs(projected-previous)<=plausible?projected:previous;
         const newRoad=this.route.sample(actor.progressM),gradeChange=Math.atan(newRoad.grade*actor.direction)-Math.atan(oldRoad.grade*actor.direction);
         // Far motion is constrained to the continuous source road profile. Move
@@ -303,7 +314,7 @@ export class WorldActorManager {
         const q=vehicle.rotation,up={x:2*(q.x*q.y-q.w*q.z),y:1-2*(q.x*q.x+q.z*q.z),z:2*(q.y*q.z+q.w*q.x)},angular=vehicle.angularVelocity??{x:0,y:0,z:0},oldYaw=angular.x*up.x+angular.y*up.y+angular.z*up.z;
         vehicle.angularVelocity={x:angular.x+up.x*(vehicle.yawRate-oldYaw),y:angular.y+up.y*(vehicle.yawRate-oldYaw),z:angular.z+up.z*(vehicle.yawRate-oldYaw)};
       }
-      const plausible=Math.max(.5,Math.abs(actor.vehicle.speedMps)*dt*1.75+.25);if(Math.abs(actor.progressM-previous)>plausible)actor.progressM=previous;
+      const plausible=plausibleProgressStep(this.route,previous,Math.abs(actor.laneOffsetM)+1,actor.vehicle.speedMps,dt);if(Math.abs(actor.progressM-previous)>plausible)actor.progressM=previous;
       actor.lightPhaseS=(actor.lightPhaseS+dt)%1;
       if(actor.vehicle.damage.structure>actor.damageRecorded+.015&&state.elapsedS-actor.lastImpactS>.5){record(state,actor,'impact','Shared vehicle contact changed the persistent damage state.');actor.lastImpactS=state.elapsedS;actor.damageRecorded=actor.vehicle.damage.structure;}
       if(actor.kind==='civilian')this.syncTraffic(campaign,actor,dt);

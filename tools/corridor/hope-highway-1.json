@@ -42,8 +42,88 @@
   "median": {
     "kind": "concrete-barrier",
     "status": "modelled",
-    "note": "A concrete barrier is drawn along the whole route. Grassed or wide medians, such as parts of the Fraser Valley, have not been checked and are not drawn yet."
+    "note": "A concrete barrier is the default median (Metro Vancouver, Surrey, Langley to 264 Street, Abbotsford, central Chilliwack). The Fraser Valley stretches with a sunken grass median, with or without a cable barrier, are listed in medianSections."
   },
+  "medianTaperM": 300,
+  "medianSections": [
+    {
+      "fromM": 73900,
+      "toM": 82400,
+      "kind": "grass",
+      "widthM": 14,
+      "barrier": "none",
+      "place": "Aldergrove, 264 Street to Mt. Lehman Road",
+      "evidence": "Grass median with soil berms: the 264 St to Mt. Lehman Rd widening (Phase 3A, under construction in 2026) removes soil berms in about 3.5 km of the Highway 1 median. Width 14 m between the inside paved edges is modelled (imagery-scale estimate); berms and construction are not drawn.",
+      "sources": [
+        "Highway 1 264th Street to Highway 11 discussion guide, 2023 (gov.bc.ca)",
+        "Fraser Valley Highway 1 Corridor Improvement Program pages, BC Ministry of Transportation and Transit (gov.bc.ca, read 2026-12)"
+      ],
+      "status": "modelled"
+    },
+    {
+      "fromM": 96400,
+      "toM": 114700,
+      "kind": "grass",
+      "widthM": 14,
+      "barrier": "none",
+      "place": "Sumas Prairie and west Chilliwack, Whatcom Road to Lickman Road",
+      "evidence": "Rural four-lane freeway across farmland with a grass median (no concrete median between Whatcom Road and Chilliwack). Whether a cable barrier stands here was not confirmed, so none is drawn; width modelled.",
+      "sources": [
+        "Fraser Valley Highway 1 Corridor Improvement Program pages, BC Ministry of Transportation and Transit (gov.bc.ca, read 2026-12)"
+      ],
+      "status": "modelled"
+    },
+    {
+      "fromM": 120400,
+      "toM": 138400,
+      "kind": "grass",
+      "widthM": 14,
+      "barrier": "cable",
+      "place": "Chilliwack and Rosedale, east of Young Road to Bridal Falls",
+      "evidence": "Cable median barrier (\"cable fencing\") in the grass median between Young Road and Annis Road, repaired after crossover crashes in August 2025; BC first used median cable barriers about 2005 near Harrison Hot Springs and then near Chilliwack. Extent east of Annis Road and the width are modelled. Through central Chilliwack (Lickman Road to Young Road) the default concrete barrier stays, as imagery reviewed in round 3 showed one at Young Road.",
+      "sources": [
+        "Fraser Valley Today, cable fence repairs on Highway 1 in Chilliwack, Aug 2025",
+        "TranBC, 3 types of barriers you will find on BC highways, 2016"
+      ],
+      "status": "modelled"
+    },
+    {
+      "fromM": 138400,
+      "toM": 167700,
+      "kind": "grass",
+      "widthM": 14,
+      "barrier": "none",
+      "place": "Bridal Falls to Hope",
+      "evidence": "Rural divided highway along the Fraser with a grass median; barrier and width not checked (modelled). The concrete barrier returns before the bridge at Flood-Hope Road.",
+      "status": "modelled"
+    }
+  ],
+  "roadsideSections": [
+    {
+      "fromM": 74000,
+      "toM": 82300,
+      "outside": "open",
+      "place": "Aldergrove farmland",
+      "evidence": "Open paved shoulder to a grass ditch and farm fences; guardrail only on bridges (modelled from the rural cross-section).",
+      "status": "modelled"
+    },
+    {
+      "fromM": 96400,
+      "toM": 114500,
+      "outside": "open",
+      "place": "Sumas Prairie and west Chilliwack farmland",
+      "evidence": "Open paved shoulder to a grass ditch and farm fences on the flat Sumas Prairie; guardrail only on bridges (modelled).",
+      "status": "modelled"
+    },
+    {
+      "fromM": 121000,
+      "toM": 134000,
+      "outside": "open",
+      "place": "East Chilliwack and Rosedale farmland",
+      "evidence": "Open paved shoulder to a grass ditch and fields; guardrail only on bridges (modelled).",
+      "status": "modelled"
+    }
+  ],
   "waterCrossings": [
     {
       "name": "Capilano River",

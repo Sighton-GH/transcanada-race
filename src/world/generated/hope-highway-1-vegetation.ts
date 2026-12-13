@@ -42,6 +42,14 @@ export const HOPE_HIGHWAY_1_VEGETATION: VegetationSpec = {
     "lombardy-poplar": [
       14,
       24
+    ],
+    "ponderosa-pine": [
+      15,
+      32
+    ],
+    "big-sagebrush": [
+      3.5,
+      6
     ]
   },
   "profiles": {

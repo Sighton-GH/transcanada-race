@@ -41,6 +41,14 @@ export const HWY1_HOPE_CACHE_CREEK_VEGETATION: VegetationSpec = {
     "lombardy-poplar": [
       14,
       24
+    ],
+    "ponderosa-pine": [
+      15,
+      32
+    ],
+    "big-sagebrush": [
+      3.5,
+      6
     ]
   },
   "profiles": {
@@ -124,56 +132,117 @@ export const HWY1_HOPE_CACHE_CREEK_VEGETATION: VegetationSpec = {
       ]
     },
     "interior-fir-open": {
-      "label": "Open interior Douglas-fir stands on dry slopes",
+      "label": "Open Interior Douglas-fir stands with ponderosa pine on dry slopes",
       "layers": [
         {
           "arrangement": "scatter",
-          "perKm": 18,
+          "perKm": 24,
           "offsetM": [
             8,
-            40
+            45
           ],
           "species": {
-            "douglas-fir": 85,
-            "black-cottonwood": 15
+            "douglas-fir": 60,
+            "ponderosa-pine": 28,
+            "black-cottonwood": 12
           },
           "nearBias": 1
         },
         {
           "arrangement": "clumps",
-          "perKm": 25,
+          "perKm": 36,
           "offsetM": [
-            25,
+            20,
             105
           ],
           "species": {
-            "douglas-fir": 100
+            "douglas-fir": 70,
+            "ponderosa-pine": 30
           },
           "clumpSize": [
             3,
-            7
+            8
           ],
           "clumpRadiusM": 22
         }
       ]
     },
-    "dry-bench-sparse": {
-      "label": "Sagebrush and bunchgrass benches with very few trees",
+    "pine-grass-open": {
+      "label": "Ponderosa pine parkland over bunchgrass, a little sagebrush",
       "layers": [
         {
+          "arrangement": "scatter",
+          "perKm": 40,
+          "offsetM": [
+            3,
+            60
+          ],
+          "species": {
+            "big-sagebrush": 100
+          },
+          "nearBias": 1.3
+        },
+        {
+          "arrangement": "scatter",
+          "perKm": 20,
+          "offsetM": [
+            8,
+            60
+          ],
+          "species": {
+            "ponderosa-pine": 75,
+            "douglas-fir": 25
+          },
+          "nearBias": 1
+        },
+        {
           "arrangement": "clumps",
-          "perKm": 6,
+          "perKm": 26,
+          "offsetM": [
+            20,
+            105
+          ],
+          "species": {
+            "ponderosa-pine": 80,
+            "douglas-fir": 20
+          },
+          "clumpSize": [
+            2,
+            6
+          ],
+          "clumpRadiusM": 25
+        }
+      ]
+    },
+    "sagebrush-bench": {
+      "label": "Big sagebrush and bunchgrass benches, a few pines in the draws",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 130,
+          "offsetM": [
+            3,
+            90
+          ],
+          "species": {
+            "big-sagebrush": 100
+          },
+          "nearBias": 1.4
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 5,
           "offsetM": [
             30,
             105
           ],
           "species": {
-            "douglas-fir": 70,
+            "ponderosa-pine": 70,
             "black-cottonwood": 30
           },
           "clumpSize": [
             2,
-            5
+            4
           ],
           "clumpRadiusM": 15
         }
@@ -199,27 +268,27 @@ export const HWY1_HOPE_CACHE_CREEK_VEGETATION: VegetationSpec = {
     },
     {
       "fromM": 64000,
-      "toM": 100000,
+      "toM": 98000,
       "left": "interior-fir-open",
       "right": "interior-fir-open",
       "place": "Boston Bar to Jackass Mountain and Kanaka Bar (Interior Douglas-fir zone)",
-      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied; not checked against imagery in this session)"
+      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied)"
     },
     {
-      "fromM": 100000,
+      "fromM": 98000,
       "toM": 150000,
-      "left": "interior-fir-open",
-      "right": "dry-bench-sparse",
-      "place": "Lytton to Spences Bridge (Ponderosa Pine and Bunchgrass zones)",
-      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied; not checked against imagery in this session)"
+      "left": "pine-grass-open",
+      "right": "pine-grass-open",
+      "place": "Kanaka Bar, Lytton and the Thompson Canyon to Spences Bridge (Ponderosa Pine zone)",
+      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied)"
     },
     {
       "fromM": 150000,
       "toM": 193000,
-      "left": "dry-bench-sparse",
-      "right": "dry-bench-sparse",
-      "place": "Thompson Canyon to Cache Creek (Bunchgrass zone)",
-      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied; not checked against imagery in this session)"
+      "left": "sagebrush-bench",
+      "right": "sagebrush-bench",
+      "place": "Spences Bridge to Ashcroft and Cache Creek (Bunchgrass zone)",
+      "evidence": "Modelled from the BC biogeoclimatic zones along the canyon (no imagery traced or copied)"
     }
   ],
   "waterSpans": []

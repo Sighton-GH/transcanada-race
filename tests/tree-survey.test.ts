@@ -16,7 +16,8 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
 import { QUALITY } from '../src/render/quality';
-import { crossSection, oppositeCarriageway } from '../src/world/carriageway';
+import { crossSection } from '../src/world/carriageway';
+import { oppositeAt } from '../src/world/medians';
 import { loadWorld } from '../src/world/load-world';
 import { nullScene, nullWorld } from './support/null-scene';
 
@@ -55,7 +56,7 @@ it.skipIf(!folder)('surveys roadside tree placement', async () => {
           const x = m.m[12]!, z = m.m[14]!, size = Math.hypot(m.m[0]!, m.m[1]!, m.m[2]!);
           const p = route.project(x, z, chainage, WINDOW_M * 3);
           if (Math.abs(p.chainage - chainage) > WINDOW_M) continue;
-          const c = crossSection(p.sample.width), o = opposite(p.chainage) ? oppositeCarriageway(p.sample.width) : null;
+          const c = crossSection(p.sample.width), o = opposite(p.chainage) ? oppositeAt(route, p.chainage, p.sample.width) : null;
           if (p.lateral > c.pavedLeftM && p.lateral < c.pavedRightM) onPavement++;
           if (o && p.lateral > o.pavedOuterM && p.lateral < o.pavedInnerM) onOpposite++;
           if (p.sample.structure === 'bridge' && Math.abs(p.lateral) < (o ? -o.pavedOuterM : c.pavedRightM) + 3) onBridgeDeck++;

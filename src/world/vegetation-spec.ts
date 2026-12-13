@@ -10,6 +10,7 @@
 export const TREE_SPECIES = [
   'western-red-cedar', 'douglas-fir', 'veteran-red-cedar', 'western-hemlock',
   'bigleaf-maple', 'black-cottonwood', 'red-alder', 'lombardy-poplar',
+  'ponderosa-pine', 'big-sagebrush',
 ] as const;
 export type TreeSpecies = typeof TREE_SPECIES[number];
 
@@ -75,8 +76,8 @@ export interface VegetationSpec {
   /** When the evidence was last reviewed, YYYY-MM. */
   checked: string;
   licences: readonly string[];
-  /** Species heights in metres at maturity, as planted beside this route. */
-  heightsM: Record<TreeSpecies, readonly [number, number]>;
+  /** Species heights in metres at maturity, as planted beside this route (every species the profiles use). */
+  heightsM: Partial<Record<TreeSpecies, readonly [number, number]>>;
   profiles: Record<string, VegetationProfile>;
   stretches: readonly VegetationStretch[];
   waterSpans: readonly WaterSpan[];

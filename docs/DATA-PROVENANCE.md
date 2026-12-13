@@ -472,8 +472,9 @@ hash changes, and the published package stays available as `route.source`.
 - **Other-direction carriageway (modelled).** Highway 1 is divided from Horseshoe Bay to
   Hope, but the package has one centreline. The other direction is drawn as a mirror of
   this one across the concrete median barrier, with the same lane count, paint and paved
-  shoulders. Where the real carriageways split apart, or the median is grassed or wide,
-  this is not yet modelled. It is not drawn in tunnels or past the finish.
+  shoulders. Across a grass median (`medianSections`) it moves out by the median width.
+  Where the real carriageways split apart or run at different heights this is not yet
+  modelled. It is not drawn in tunnels or past the finish.
 - **Road paint (modelled).** Lines are 15 cm wide; lane lines are 3 m of paint every 12 m,
   phased on route chainage so they continue across tile joins. These are typical Canadian
   freeway values; no BC specification was retrieved to source them. Paint is draped on the
@@ -495,9 +496,21 @@ hash changes, and the published package stays available as `route.source`.
   highway at every exit, 5.4 m clearance, deck, wing walls, median pier and abutments are
   modelled, not surveyed. Real interchanges at some of these exits are partial cloverleafs or
   have the crossroad under the highway.
-- **Median barrier (modelled).** A concrete barrier runs the whole route. Imagery shows one
-  through Burnaby, Surrey, Langley and at Young Road in Chilliwack; other sections have not
-  been checked.
+- **Median (modelled, partly sourced).** A concrete barrier is the default. Imagery shows one
+  through Burnaby, Surrey, Langley and at Young Road in Chilliwack. `medianSections` in
+  `tools/corridor/hope-highway-1.json` lists the Fraser Valley grass medians: Aldergrove
+  (264 St to Mt. Lehman Rd; the 2023 BC Ministry discussion guide for the 264 St to
+  Highway 11 widening describes soil berms in the median that the widening removes),
+  Sumas Prairie to Lickman Rd, east of Young Rd to Bridal Falls with a cable barrier (a
+  Fraser Valley Today report of August 2025 on cable median barrier repairs between Young
+  and Annis roads; TranBC on BC's first cable barriers near Harrison Hot Springs and
+  Chilliwack), and Bridal Falls to Hope. OpenStreetMap geometry could not be queried, so
+  every width (14 m between inside paved edges), every section end, the swale shape and
+  where the cable barrier stops are modelled. The 216 St to 264 St widening (lanes added in
+  the median, under construction in 2026) is drawn with the concrete barrier.
+- **Open roadside (modelled).** `roadsideSections` marks the Aldergrove, Sumas Prairie and
+  east Chilliwack-Rosedale farm stretches as open shoulder to ditch: no guardrail is drawn
+  on fills there, only bridge parapets. Ditches and farm fences themselves are not drawn.
 
 ## Highway 1 beyond Hope (development legs)
 
@@ -525,6 +538,63 @@ leg as a development world package (`report.json` beside it records every input)
   against imagery), placed by coordinates; passing-lane spans over 3.5 km are not
   used (modelled). Lane width 3.6 m, 1 m paved shoulders, no-passing paint: modelled.
 - Hope to Cache Creek: candidate chainage 171,274.73 to 364,129.48 m, 192.85 km.
+- Canyon ground cover, planting and rivers (round 5): `tools/scenery/hwy1-hope-cache-creek.json`
+  and `tools/vegetation/hwy1-hope-cache-creek.json`, compiled by
+  `npm run scenery:build` / `npm run vegetation:build`. The five zones (wet coastal
+  canyon to Yale, canyon walls to Boston Bar, interior Douglas-fir to Kanaka Bar,
+  Ponderosa pine and bunchgrass past Lytton, sagebrush steppe toward Cache Creek)
+  are **modelled** from the published BC biogeoclimatic zone descriptions (BC
+  Ministry of Forests BEC zone map and Thompson region habitat pages); no land
+  cover, forest edge or rock outcrop was traced. Rock, talus and road cuts follow
+  the terrain's own slope (modelled thresholds). River runs and sides were read
+  from the streamed terrain (the Fraser east of the road to Alexandra Bridge, then
+  west; the Thompson west of the road to Spences Bridge, then east); the water
+  level every 60 m is derived from that MRDEM terrain (level filled to the modelled
+  river width above the lowest point, never rising downstream, at least 7.5 m
+  below the road) and is **modelled**, not a gauged level. Past about km 164.5 the
+  Thompson lies beyond the terrain's 720 m reach and is not drawn.
+- Cache Creek to Kamloops: candidate chainage 364,129.48 to 448,378.52 m, 84.25 km
+  (`tools/hwy1/cache-creek-kamloops.json`). Divided from about 72.1 km to the end
+  (corridor survey freeway/four-lane-divided spans). In those spans the candidate
+  follows the westbound NRN carriageway; the builder finds the other NRN
+  carriageway 6 to 32 m to the right (`national-tch-source.geojson.gz`, parallel
+  within 30 degrees), takes a running median of that offset, tapers it over 240 m
+  and moves the line onto the eastbound carriageway (mean 13.7 m, at most 28.6 m;
+  recorded in `report.json`). Profile and geoid are still read at the original
+  candidate chainage. The opposite carriageway and median barrier are mirrored
+  (modelled), as on the Hope freeway.
+- Vegetation: `tools/vegetation/hwy1-cache-creek-kamloops.json`. Species mix
+  (big sagebrush steppe, ponderosa pine parkland, bare lakeshore) is modelled from
+  the Bunchgrass and Ponderosa Pine biogeoclimatic zones of the Thompson valley;
+  the stretch limits are placed by chainage, not mapped. The ponderosa pine and
+  big sagebrush cards are the same procedural, original cards as on stage 1.
+
+### Race stages and their checkpoints
+
+`tools/legs/highway-1-legs.json` lists the stages; `scripts/race-legs.mjs` checks it
+against each leg's world and places its checkpoints.
+
+- Lytton (Highway 12 junction), Spences Bridge (Highway 8 junction) and the Cache
+  Creek finish (Highway 97 junction): corridor survey junctions
+  (`tools/corridor/hope-calgary-highway-1.json`, Wikipedia list of Highway 1
+  intersections, about +/-0.3 km), projected onto the leg by position.
+- Boston Bar: the survey's fuel community (checked there).
+- Yale: BC Geographical Names (Province of British Columbia, Open Government
+  Licence - British Columbia), community position 49 33 44 N, 121 25 50 W (the
+  approximate population centre), 84 m from the road.
+- Walhachin and Savona (stage 3): BC Geographical Names (Province of British
+  Columbia, Open Government Licence - British Columbia), read 2026-12-13: Walhachin
+  50 45 15 N, 120 59 23 W (approximate population centre, north of the Thompson,
+  about 1.07 km from the road), Savona 50 45 10 N, 120 50 33 W (87 m from the road).
+- Kamloops finish (stage 3): corridor survey junction Columbia Street, Sagebrush
+  interchange, exit 369 (about +/-0.3 km), projected onto the leg by position.
+  Stage 3 has no fuel stops: the survey lists Savona and Kamloops as fuel
+  communities but their stations are not checked.
+- Fuel stops (`tools/fuel/hwy1-hope-cache-creek-stations.json`): the survey's fuel
+  communities; positions along the road and the stop beside the shoulder are
+  modelled. Lytton and Spences Bridge stations are not checked.
+- The start grid 15 m into the leg (`gridM`), the 90 km/h road speed used by the
+  AI and the two-way traffic lanes are modelled.
 
 ## Route time zones
 

@@ -211,8 +211,9 @@ export function clipToPavement(line: MarkingLine, drape: MarkingDrape): MarkingL
  * height, up to 0.47 m in the air).
  */
 export function carriagewayMarkingLines(rows: readonly RoadMeshSample[], hasOpposite: (chainage: number) => boolean, drape?: MarkingDrape,
-  around?: readonly RoadMeshSample[]): MarkingLine[] {
-  const mirror = (row: RoadMeshSample) => oppositeCarriageway(row.width).centreM / 2;
+  around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number): MarkingLine[] {
+  // The median between the inside paved edges: the concrete barrier's, or a wider grass median (src/world/medians.ts).
+  const mirror = (row: RoadMeshSample) => oppositeCarriageway(row.width, medianGapM?.(row.chainage)).centreM / 2;
   const opposite = drape && around
     ? oppositeRuns(around, hasOpposite, 1).flatMap(run => markingLines(run, mirror, drape)).flatMap(line => clipToPavement(line, drape))
     : oppositeRuns(rows, hasOpposite).flatMap(run => markingLines(run, mirror, drape));
@@ -263,4 +264,25 @@ export function tileMarkingSamples(samples: readonly RoadMeshSample[], [start, e
   return samples.slice(start === 0 ? 0 : first, last + 1).map(p => ({
     ...p, x: p.x - anchor.x, y: p.y - anchor.y, z: p.z - anchor.z,
   }));
+}
+
+/** Maximal runs of rows on which `test` holds or fails; neighbouring runs share their boundary row so the paint meets. */
+export function runsBy(rows: readonly RoadMeshSample[], test: (row: RoadMeshSample) => boolean): Array<{ value: boolean; rows: RoadMeshSample[] }> {
+  const runs: Array<{ value: boolean; rows: RoadMeshSample[] }> = [];
+  rows.forEach((row, i) => {
+    const value = test(row), last = runs.at(-1);
+    if (last && last.value === value) last.rows.push(row);
+    else runs.push({ value, rows: i > 0 ? [rows[i - 1]!, row] : [row] });
+  });
+  return runs.filter(run => run.rows.length > 1);
+}
+
+/**
+ * Paint of a Highway 1 leg that is undivided except in its divided spans
+ * (RoutePackage.dividedSpans): two-way paint where both directions share the roadway,
+ * and this carriageway's lines plus the mirrored other direction's where it is divided.
+ */
+export function mixedMarkingLines(rows: readonly RoadMeshSample[], undividedAt: (chainage: number) => boolean, hasOpposite: (chainage: number) => boolean,
+  drape?: MarkingDrape, around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number): MarkingLine[] {
+  return runsBy(rows, row => undividedAt(row.chainage)).flatMap(run => run.value ? twoWayMarkingLines(run.rows, drape) : carriagewayMarkingLines(run.rows, hasOpposite, drape, around, medianGapM));
 }

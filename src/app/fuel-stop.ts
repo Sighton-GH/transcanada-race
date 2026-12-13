@@ -4,7 +4,7 @@
  * a pump would; the Support key still asks for it at once. Leaving before it is full cancels it.
  */
 import { getVehicleDefinition, requestService, type VehicleState } from '../vehicles';
-import { stationAt, stationHint, type FuelStation } from '../world/fuel-stations';
+import { stationAt, stationHint, stationLabel, stationSection, type FuelStation } from '../world/fuel-stations';
 import type { RouteSample } from '../world/route';
 
 /** Seconds stopped beside the pumps before the transfer starts by itself. */
@@ -14,12 +14,13 @@ const ACTIVE = ['requested', 'approaching', 'connecting', 'transferring'];
 export class FuelStop {
   private stoppedS = 0;
   private lastStationId: string | null = null;
-  constructor(readonly stations: readonly FuelStation[]) {}
+  /** `undivided`: the stops stand beside a two-way undivided road (Highway 1 beyond Hope). */
+  constructor(readonly stations: readonly FuelStation[], private readonly undivided = false) {}
   /** The station whose stop contains this position while the car is (nearly) stopped there. */
   station(vehicle: Readonly<VehicleState>, position: { chainage: number; lateral: number; sample: Pick<RouteSample, 'width'> }): FuelStation | null {
     if (Math.abs(vehicle.speedMps) >= .5) return null;
     const def = getVehicleDefinition(vehicle.definitionId);
-    return stationAt(this.stations, position.chainage, position.sample, position.lateral, def.propulsion === 'electric' ? 'electric' : 'fuel');
+    return stationAt(this.stations, position.chainage, position.sample, position.lateral, def.propulsion === 'electric' ? 'electric' : 'fuel', stationSection(this.undivided));
   }
   /** Call once per fixed step. Returns a message for the driver when a transfer starts. */
   update(vehicle: VehicleState, position: { chainage: number; lateral: number; sample: Pick<RouteSample, 'width'> }, dt: number): string | null {
@@ -32,7 +33,7 @@ export class FuelStop {
     // One automatic fill per visit; a full tank, or a cooldown after a fill, needs nothing.
     this.lastStationId = station.id;
     if (fraction > .98 || !requestService(vehicle, 'stationary')) return null;
-    return `${def.propulsion === 'electric' ? 'Charging' : 'Filling up'} at Exit ${station.exit}, ${station.place}. Stay stopped until it is full.`;
+    return `${def.propulsion === 'electric' ? 'Charging' : 'Filling up'} at ${station.exit ? `${stationLabel(station)}, ${station.place}` : stationLabel(station)}. Stay stopped until it is full.`;
   }
   /** HUD text about the next stop for this car, e.g. "FUEL 12.4 KM · EXIT 58". */
   hint(vehicle: Readonly<VehicleState>, chainageM: number): string | null {

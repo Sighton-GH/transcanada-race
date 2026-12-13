@@ -56,7 +56,9 @@ export function resolveStations(spec, route) {
     }
     if (!Number.isFinite(chainage) || chainage < 50 || chainage > length - 50) { fail(`${label}: chainageM (or lat/lon) must place it inside 50..${(length - 50).toFixed(0)} m`); continue; }
     if (structureNear(chainage)) fail(`${label} is within 60 m of a bridge or tunnel; move it to open ground`);
-    for (const key of ['exit', 'place', 'evidence']) if (typeof station[key] !== 'string' || !station[key].trim()) fail(`${label}.${key} is required`);
+    for (const key of ['place', 'evidence']) if (typeof station[key] !== 'string' || !station[key].trim()) fail(`${label}.${key} is required`);
+    // An at-grade stop in a community (beyond Hope) has no exit number: give an empty string.
+    if (typeof station.exit !== 'string') fail(`${label}.exit is required (an empty string where there is no exit)`);
     if (!Array.isArray(station.services) || !station.services.length || station.services.some(s => !SERVICES.includes(s))) fail(`${label}.services must list fuel and/or electric`);
     if (!['modelled', 'checked'].includes(station.status)) fail(`${label}.status must be modelled or checked`);
     placed.push({ ...station, chainageM: chainage });

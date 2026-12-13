@@ -36,6 +36,10 @@ export interface RoutePackage {
   /** Two-way undivided highway on one centreline (Highway 1 legs beyond Hope): centre-line
    * paint, symmetric shoulders, no median barrier, lined tunnels. */
   undivided?: boolean;
+  /** With `undivided`: sections, [from, to] in route chainage, where the highway is divided
+   * after all. There the centreline is the eastbound carriageway, and the westbound one is
+   * mirrored across a median barrier as on the Hope route (scripts/hwy1/build-leg.mjs). */
+  dividedSpans?: Array<[number, number]>;
 }
 export interface WorldAssetDescriptor { url: string; sha256: string; bytes: number }
 export interface PackageDescriptor extends WorldAssetDescriptor { id: string; startChainage: number; endChainage: number }
@@ -111,6 +115,14 @@ export function validateRoute(data: RoutePackage): void {
     }
     previous = p;
   }
+  if (data.dividedSpans !== undefined) {
+    const end = data.points.at(-1)!.chainage;
+    let last = -Infinity;
+    for (const span of data.dividedSpans) {
+      if (data.undivided !== true || !Array.isArray(span) || span.length !== 2 || !span.every(Number.isFinite) || span[0] < Math.max(0, last) || span[1] <= span[0] || span[1] > end + .001) throw new Error('Invalid divided spans');
+      last = span[1];
+    }
+  }
   if (data.chapterFinish !== undefined) {
     const finish = data.chapterFinish;
     const knotIndex = data.points.findIndex(point => point.chainage === HOPE_SCORING_CHAINAGE_M);
@@ -185,11 +197,17 @@ export class WorldRoute {
    * docs/DATA-PROVENANCE.md). Highway 1 is divided from Horseshoe Bay to Hope; the NRN
    * package carries one centreline, so the other side is mirrored across the median
    * barrier. Not drawn in tunnels, on the Water Avenue run-out past the finish, or where
-   * tools/corridor/hope-highway-1.json excludes it.
+   * tools/corridor/hope-highway-1.json excludes it. On the undivided Highway 1 legs beyond
+   * Hope, only in their dividedSpans (outside tunnels).
    */
   hasOppositeCarriageway(chainage: number): boolean {
+    if (this.undivided) return !this.undividedAt(chainage) && this.sample(chainage).structure !== 'tunnel';
     if (this.id !== HOPE_ROUTE_ID || chainage > HOPE_SCORING_CHAINAGE_M || hopeOppositeExcluded(chainage)) return false;
     return this.sample(chainage).structure !== 'tunnel';
+  }
+  /** Whether both directions share the one roadway here (RoutePackage.undivided, except its dividedSpans). */
+  undividedAt(chainage: number): boolean {
+    return this.undivided && !(this.data.dividedSpans ?? []).some(([from, to]) => chainage >= from && chainage <= to);
   }
   private localPoints(): RoutePoint[] { return this.data.points.map(p => ({ ...p, ...this.frame.toLocal(p) })); }
   /** Caller must atomically rebase every scene/physics entity using oldFrame->global->newFrame. */

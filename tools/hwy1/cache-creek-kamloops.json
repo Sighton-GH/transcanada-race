@@ -1,0 +1,21 @@
+{
+  "schema": "tcr-hwy1-stage/1",
+  "id": "cache-creek-kamloops",
+  "order": 2,
+  "continues": "hope-cache-creek",
+  "title": "Cache Creek to Kamloops · development drive",
+  "place": "Thompson valley: Cache Creek, Walhachin, Savona and Kamloops Lake, Cherry Creek, the Kamloops freeway to Valleyview",
+  "candidate": {
+    "startM": 364129.47614723333,
+    "endNearM": 448378,
+    "note": "Starts on the last knot of the Hope to Cache Creek stage; ends on the knot about 300 m past exit 375 (Battle Street, Valleyview), where the corridor survey ends the Kamloops freeway."
+  },
+  "corridor": "tools/corridor/hope-calgary-highway-1.json",
+  "vegetation": "tools/vegetation/hwy1-cache-creek-kamloops.json",
+  "dividedCarriageway": {
+    "note": "Where the corridor survey says four-lane-divided or freeway, the NRN has one centreline per direction and the ottawa-v2 candidate follows the left (westbound) one. The stage follows the eastbound one instead: each station moves right by the measured distance to the parallel NRN carriageway, and the other direction is drawn mirrored across a median barrier (modelled, as on the Hope route).",
+    "otherCarriagewayLateralM": [6, 32],
+    "parallelWithinDeg": 30,
+    "taperM": 240
+  }
+}

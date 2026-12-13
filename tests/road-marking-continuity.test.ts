@@ -17,6 +17,7 @@ import { MarkingDrape } from '../src/render/marking-drape';
 import { breakEdgeLines } from '../src/render/interchange-markings';
 import { edgeLineBreaks } from '../src/world/interchanges';
 import { carriagewayMarkingLines, LANE_DASH_M, LANE_DASH_PERIOD_M, MARKING_LIFT_M, tileMarkingSamples, tileMarkingSurround, type MarkingLine } from '../src/render/road-markings';
+import { medianAt } from '../src/world/medians';
 import { loadWorld } from '../src/world/load-world';
 import { buildRoadGeometry } from '../src/world/road-surface';
 import type { WorldRoute } from '../src/world/route';
@@ -53,7 +54,7 @@ beforeAll(async () => {
       // The same call world.ts makes for each installed road tile: the highway's paint drapes
       // on the highway's own pavement (paintSurface), not on interchange ramps or crossroads.
       const own = mesh.overlays?.paintSurface ?? mesh;
-      const lines = breakEdgeLines(carriagewayMarkingLines(tileMarkingSamples(samples, interval, at), chainage => route.hasOppositeCarriageway(chainage), new MarkingDrape([own]), tileMarkingSurround(samples, interval, at)), mesh.overlays?.edgeBreaks ?? []);
+      const lines = breakEdgeLines(carriagewayMarkingLines(tileMarkingSamples(samples, interval, at), chainage => route.hasOppositeCarriageway(chainage), new MarkingDrape([own]), tileMarkingSurround(samples, interval, at), chainage => medianAt(route.id, chainage).gapM), mesh.overlays?.edgeBreaks ?? []);
       tiles.push({ id, interval, anchor: at, pavement: new SurfaceSampler([own], 16), lines });
       return () => {};
     },
@@ -156,7 +157,8 @@ describe('Hope route road markings, every streamed tile', () => {
           brokenAt.add(`${k} ${a.to.toFixed(0)}`);
           continue;
         }
-        if (k.startsWith('opposite') && b.from - a.to > 1e-3) {
+        // (A join may differ by millimetres, more across a wide grass median; .01 as below.)
+        if (k.startsWith('opposite') && b.from - a.to > .01) {
           // The modelled opposite carriageway (and its paint) is absent here on purpose.
           const between = [a.to + 1, (a.to + b.from) / 2, b.from - 1].filter(c => c > a.to && c < b.from);
           expect(between.some(c => !route.hasOppositeCarriageway(c)), `${k} gap ${a.to}-${b.from}`).toBe(true);

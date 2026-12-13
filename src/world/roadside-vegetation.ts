@@ -65,7 +65,7 @@ export function waterSpanAt(spec: VegetationSpec, chainage: number, lateralM: nu
 
 function plantOne(spec: VegetationSpec, layer: VegetationLayer, rand: () => number, station: number, side: -1 | 1, offsetM: number): PlannedTree {
   const species = pickSpecies(layer.species, rand());
-  const [low, high] = spec.heightsM[species];
+  const [low, high] = spec.heightsM[species]!;
   // Heights lean toward the middle of the range (sum of two uniforms).
   const t = (rand() + rand()) / 2;
   return {

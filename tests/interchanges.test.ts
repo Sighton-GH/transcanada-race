@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadWorld } from '../src/world/load-world';
 import type { WorldRoute } from '../src/world/route';
-import { crossSection, oppositeCarriageway } from '../src/world/carriageway';
+import { crossSection } from '../src/world/carriageway';
+import { oppositeAt } from '../src/world/medians';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import { SurfaceSampler } from '../src/world/surface-sampler';
 import { HOPE_HIGHWAY_1_CORRIDOR } from '../src/world/generated/hope-highway-1';
@@ -39,7 +40,7 @@ function wholeTile(plan: InterchangePlan) {
 /** Lateral bands (route coordinates) of the main line's paved carriageways, shoulders included. */
 function pavedBands(chainage: number): Array<[number, number]> {
   const width = route.sample(chainage).width, c = crossSection(width), bands: Array<[number, number]> = [[c.pavedLeftM, c.pavedRightM]];
-  if (route.hasOppositeCarriageway(chainage)) { const o = oppositeCarriageway(width); bands.push([o.pavedOuterM, o.pavedInnerM]); }
+  if (route.hasOppositeCarriageway(chainage)) { const o = oppositeAt(route, chainage, width); bands.push([o.pavedOuterM, o.pavedInnerM]); }
   return bands;
 }
 
@@ -80,7 +81,7 @@ describe('Hope interchanges (tools/corridor/hope-highway-1.json)', () => {
           const near = route.project(wx, wz, x.s, 400);
           if (Math.abs(near.chainage - x.s) > x.halfPavedM + 6) continue;
           // Ramp pavement joins the outside shoulders on purpose; only travel lanes and the inside shoulders must stay clear.
-          const bands = label === 'road' ? pavedBands(near.chainage).map(([a, b], k) => k === 0 ? [a, crossSection(near.sample.width).rightEdgeM] : [oppositeCarriageway(near.sample.width).centreM - crossSection(near.sample.width).rightEdgeM, b]) : pavedBands(near.chainage);
+          const bands = label === 'road' ? pavedBands(near.chainage).map(([a, b], k) => k === 0 ? [a, crossSection(near.sample.width).rightEdgeM] : [oppositeAt(route, near.chainage, near.sample.width).centreM - crossSection(near.sample.width).rightEdgeM, b]) : pavedBands(near.chainage);
           if (!bands.some(([a, b]) => near.lateral > a! + .05 && near.lateral < b! - .05)) continue;
           over++;
           const pavement = frameAt(route, near.chainage).y + ROAD_SURFACE_RISE_M;

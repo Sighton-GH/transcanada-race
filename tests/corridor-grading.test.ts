@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
 import { createVehicleState, getVehicleDefinition, steeringAssistFactor, VEHICLE_FIXED_DT } from '../src/vehicles';
-import { crossSection, oppositeCarriageway } from '../src/world/carriageway';
+import { crossSection } from '../src/world/carriageway';
+import { oppositeAt } from '../src/world/medians';
 import { loadWorld } from '../src/world/load-world';
 import { BARRIER_HEIGHT_M, ROAD_CLEARANCE_M } from '../src/world/corridor-grading';
 
@@ -106,7 +107,7 @@ it('builds the other direction\'s carriageway beyond the median barrier, with gr
     let paved = 0, checked = 0;
     for (let chainage = 40; chainage < 2400; chainage += 53) {
       if (!route.hasOppositeCarriageway(chainage)) continue;
-      const s = route.sample(chainage), o = oppositeCarriageway(s.width), nx = Math.cos(s.heading), nz = -Math.sin(s.heading);
+      const s = route.sample(chainage), o = oppositeAt(route, chainage, s.width), nx = Math.cos(s.heading), nz = -Math.sin(s.heading);
       checked++;
       // Mid-lane of the oncoming carriageway: paved, at about our road's height.
       const lane = o.centreM, x = s.x + nx * lane, z = s.z + nz * lane;

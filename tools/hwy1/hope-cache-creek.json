@@ -1,0 +1,14 @@
+{
+  "schema": "tcr-hwy1-stage/1",
+  "id": "hope-cache-creek",
+  "order": 1,
+  "title": "Hope to Cache Creek · development drive",
+  "place": "Fraser Canyon and Thompson Canyon: Yale, Boston Bar, Lytton, Spences Bridge, Cache Creek",
+  "candidate": {
+    "startM": 171274.7337128037,
+    "endNearM": 364129,
+    "note": "Ottawa-v2 national route candidate knots: the Hope scoring line (Douglas Street) and the knot nearest Cache Creek."
+  },
+  "corridor": "tools/corridor/hope-calgary-highway-1.json",
+  "vegetation": "tools/vegetation/hwy1-hope-cache-creek.json"
+}

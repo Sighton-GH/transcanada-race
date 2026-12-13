@@ -16,7 +16,8 @@
  * in a plain T, and the crossroad slopes back down to highway level beyond the ramps.
  */
 import type { WorldRoute } from './route';
-import { crossSection, oppositeCarriageway } from './carriageway';
+import { crossSection } from './carriageway';
+import { medianAt, oppositeAt } from './medians';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import { SurfaceSampler } from './surface-sampler';
 import type { InterchangeDefaults, InterchangeSpec, RampCarriageway, RampSpec } from './corridor-spec';
@@ -79,7 +80,7 @@ export interface CarriagewayEdge { line: number; paved: number; verge: number; s
 export function carriagewayEdge(route: WorldRoute, s: number, carriageway: RampCarriageway, frame = frameAt(route, s)): CarriagewayEdge {
   const c = crossSection(frame.width);
   if (carriageway === 'with') return { line: c.rightEdgeM, paved: c.pavedRightM, verge: c.vergeRightM, sign: 1, height: frame.y + ROAD_SURFACE_RISE_M };
-  const o = oppositeCarriageway(frame.width);
+  const o = oppositeAt(route, s, frame.width);
   return {
     line: o.centreM - c.rightEdgeM, paved: o.pavedOuterM, verge: o.vergeOuterM, sign: -1,
     height: frame.y + SHOULDER_SURFACE_RISE_M - OPPOSITE_FALL * (o.pavedInnerM - o.pavedOuterM),
@@ -183,7 +184,7 @@ function planInterchange(route: WorldRoute, spec: InterchangeSpec, d: Interchang
     plan.fromM = Math.min(a, b); plan.toM = Math.max(a, b);
     return plan;
   });
-  const c = crossSection(f.width), o = oppositeCarriageway(f.width);
+  const c = crossSection(f.width), o = oppositeAt(route, sx, f.width);
   const opposite = route.hasOppositeCarriageway(sx);
   const abutmentRight = c.vergeRightM + ABUTMENT_SETBACK_M, abutmentLeft = (opposite ? o.vergeOuterM : c.vergeLeftM) - ABUTMENT_SETBACK_M;
   const mouths = ramps.map(r => {
@@ -196,7 +197,8 @@ function planInterchange(route: WorldRoute, spec: InterchangeSpec, d: Interchang
   const crossroad = {
     s: sx, ox: f.x, oz: f.z, nx: f.nx, nz: f.nz, tx: f.tx, tz: f.tz, deckY, undersideY, halfPavedM, lanes: d.crossroadLanes, highwayY,
     abutmentLeft, abutmentRight, levelLeft, levelRight, endLeft: levelLeft - run, endRight: levelRight + run, groundY, mouths,
-    pierM: opposite ? c.vergeLeftM - .25 : null,
+    // On the concrete barrier, or in the middle of a grass median.
+    pierM: opposite ? c.pavedLeftM - medianAt(route.id, sx).gapM / 2 : null,
   };
   const fromM = Math.min(sx - halfPavedM - 25, ...ramps.map(r => r.fromM)), toM = Math.max(sx + halfPavedM + 25, ...ramps.map(r => r.toM));
   return { spec, ramps, crossroad, fromM, toM };
@@ -592,7 +594,7 @@ export function cutTerrainForInterchanges(route: WorldRoute, positions: Float32A
     if (py <= cap) continue;
     // The highway's own pavement, verges and skirt toes are graded by corridor-grading.ts.
     const projection = route.project(px, pz, middle, radius), c = crossSection(projection.sample.width);
-    const left = route.hasOppositeCarriageway(projection.chainage) ? oppositeCarriageway(projection.sample.width).vergeOuterM : c.vergeLeftM;
+    const left = route.hasOppositeCarriageway(projection.chainage) ? oppositeAt(route, projection.chainage, projection.sample.width).vergeOuterM : c.vergeLeftM;
     if (projection.lateral > left - .3 && projection.lateral < c.vergeRightM + .3) continue;
     positions[v + 1] = cap - anchor.y;
     lowered++;

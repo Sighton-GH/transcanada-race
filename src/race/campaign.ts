@@ -45,6 +45,12 @@ function validateRoute(route: RouteMetadata): void {
     if (chapter.startM < last || chapter.startM < 0 || chapter.startM > route.lengthM) throw new Error('Chapter markers must be ordered and inside the route');
     last = chapter.startM;
   }
+  last = -1;
+  for (const place of route.placeCheckpoints ?? []) {
+    assertFinite(place.startM, 'place checkpoint');
+    if (!place.id || place.startM <= last || place.startM <= 0 || place.startM > route.lengthM) throw new Error('Place checkpoints must be named, ordered and inside the route');
+    last = place.startM;
+  }
 }
 function addCheckpoint(state: CampaignState, progressM: number, kind: CheckpointEvent['kind'], id: string): void {
   state.checkpointM = Math.max(state.checkpointM, progressM);
@@ -74,7 +80,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   if ((player.energyUsed ?? 0) < 0) throw new Error('Energy use cannot be negative');
   state.elapsedS += dt;
   state.worldUtcMs = state.startUtcMs + state.elapsedS * 1000;
-  const previousProgress = state.progressM;
+  const previousProgress = state.progressM, previousValidated = state.validatedProgressM;
   const candidate = clamp(player.progressM, 0, route.availableLengthM);
   // Reject jumps, including a town-road projection snapping far ahead on the highway.
   const plausibleAdvance = Math.max(.5, Math.abs(player.speedMps) * dt * 1.75 + .25);
@@ -97,11 +103,17 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
     if (state.mode === 'campaign') stepDirector(state.director, dt, state.elapsedS, player, state.stats.collisions, state.rivals, state.weather, { availableLengthM: route.availableLengthM, gameplayStatus: state.status });
     return;
   }
+  const due: Array<{ progressM: number; kind: CheckpointEvent['kind']; id: string }> = [];
   while (state.validatedProgressM >= state.nextCheckpointM) {
     const canonicalM = Math.round(state.nextCheckpointM + (route.canonicalChainageOffsetM ?? 0));
-    addCheckpoint(state, state.nextCheckpointM, 'interval', `km-${canonicalM / 1000}`);
+    due.push({ progressM: state.nextCheckpointM, kind: 'interval', id: `km-${canonicalM / 1000}` });
     state.nextCheckpointM += INTERVAL_CHECKPOINT_M;
   }
+  // A named place is reached once, when validated progress first passes it.
+  for (const place of route.placeCheckpoints ?? []) {
+    if (place.startM > previousValidated && place.startM <= state.validatedProgressM) due.push({ progressM: place.startM, kind: 'place', id: `place-${place.id}` });
+  }
+  for (const item of due.sort((a, b) => a.progressM - b.progressM)) addCheckpoint(state, item.progressM, item.kind, item.id);
   for (const marker of route.chapters ?? []) {
     if (state.validatedProgressM >= marker.startM && enterChapter(state.story, marker.id)) addCheckpoint(state, marker.startM, 'chapter', `chapter-${marker.id}`);
   }

@@ -13,6 +13,7 @@ Everything runs offline; nothing here fetches data at runtime.
 | `scripts/corridor-sections.mjs check` | Fails if the JSON is invalid or the generated module is stale (also a unit test) | `npm run corridor:check` |
 | `scripts/corridor-sections.mjs from-overpass` | Suggests lane sections from a saved OpenStreetMap Overpass result | `npm run corridor:from-overpass -- --overpass ways.json` |
 | `src/world/centreline-smoothing.ts` | Rounds the NRN polyline into arcs and repairs digitising jogs, keeping chainage | runs when the route loads |
+| `tools/legs/highway-1-legs.json`, `scripts/race-legs.mjs build` / `check` | Race stages in order, their worlds, place checkpoints and finish; writes `src/race/generated/highway-1-legs.ts` (checked by `tests/race-legs.test.ts`) | `npm run legs:build` |
 | `tests/corridor-snapshots.test.ts` | Drives the real streamed tiles and renders PNG views in software | see below |
 
 ## Corridor file
@@ -26,8 +27,27 @@ Everything runs offline; nothing here fetches data at runtime.
   Each needs `fromM`/`toM` chainage, `lanes` (through lanes in one direction,
   not counting exit or auxiliary lanes), `place`, `evidence` in words, and
   `osmWays` when the count came from OpenStreetMap.
-- `median.kind`: only `concrete-barrier` is supported by the renderer today.
-  Grassed or wide medians need renderer work before they can be listed.
+- `median.kind`: the default median, always `concrete-barrier`.
+- `medianTaperM` and `medianSections`: stretches whose median differs from the
+  default. Each gives `fromM`/`toM`, `kind` (`grass`, `w-beam` or
+  `concrete-barrier`), `widthM` between the two carriageways' inside paved
+  edges (grass 4 to 40 m, W-beam 3 to 20 m, concrete exactly 1.1 m), for a
+  grass median `barrier` (`none` or `cable`), `place`, `evidence`, optional
+  `sources` (names of the pages or documents read, no copied text) and
+  `status`. The width eases in and out over `medianTaperM` beyond each end
+  unless the next section touches (touching sections must share the width).
+  The build refuses tapers over interchanges (their ramps follow the
+  carriageway edges), bridges, tunnels or another section.
+  `src/world/medians.ts` turns the sections into a median per chainage: below
+  2.2 m it is still the concrete barrier; wider, the other direction moves
+  out, a grass swale (about 1:7 sides, at most 0.9 m deep) fills the median,
+  a cable barrier (three ropes on posts every 5 m) or double W-beam (posts
+  every 2 m) stands down its middle in its own galvanised-steel `rail`
+  surface (`src/world/median-rails.ts`, collides), and bridges become twin
+  decks with a parapet on each inside edge.
+- `roadsideSections`: stretches whose outside roadside is `open` (paved
+  shoulder to a ditch or field): no guardrail on high fills there, only
+  bridge parapets. Same `place`/`evidence`/`sources`/`status` fields.
 - `waterCrossings`: rivers and sea under bridges. Each gives the bridge span
   (`fromM`/`toM`, which must be a bridge in the route), where the water lies
   under it (`waterFromM`/`waterToM`), the water level (`levelCGVD2013M`) and

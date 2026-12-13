@@ -21,6 +21,47 @@ The corrected lane paint is visible in the driving capture. The cut end of the
 road in the menu, coarse terrain and repetitive tree silhouettes still limit the
 visual result. This development retest is not a release-candidate closure.
 
+## Stage 2, Hope to Cache Creek, in the race (round 5)
+
+- The leg's world starts at the Hope scoring line: looking back from the stage-2
+  grid shows the end of the world (sky below the road edge) about 15 m behind the
+  car. The Hope town and the stage-1 road are not drawn behind it.
+- A stage is a new page load; the carry-over lives in this browser's local storage.
+  Rivals still racing when the player finishes get an estimated time from their
+  average pace (the result screen says how many). Stage 2 opened on its own from the
+  menu starts a fresh race with no earlier times.
+- Fuel stops at Lytton and Spences Bridge are modelled at the survey's community
+  position (Lytton's station after the 2021 fire was not checked); Boston Bar's
+  community is checked, its stop position is modelled. No stop at Hope (start) or
+  Cache Creek (finish).
+- The stage's traffic, rivals and police were checked in the headless live run only,
+  over the first 1.8 km, around Yale and the last 1.5 km, not over the whole canyon.
+  The test driver holds close to the centre line through some bends.
+- Not checked in a GPU browser.
+
+## Cache Creek to Kamloops development stage (round 5)
+
+G19 · Kamloops Lake and the Thompson River have no water surface: the lake is
+flat MRDEM ground beside the road at Savona (water crossings exist only on the
+Hope drive). On a few tight curves (inside of the Savona bridge curve at 35.3 km,
+right side near Columbia Street at 79.3 km) the shortened terrain leaves a gap
+where sky shows below the horizon. The divided section's median (barrier plus a
+mirrored opposite carriageway about 12.6 m from the centreline) is modelled; the
+real carriageways are 10 to 28 m apart and the interchanges have no ramps or
+overpasses. The ground is still the shared green material, not dry-belt grass.
+Speed limits, lane widths and the no-passing paint are modelled as on stage 1.
+
+G03 · Round 5 merge: the median work had dropped the left-hand bridge parapets and
+high-fill guardrails on the two-way legs (both stages beyond Hope); they are back
+(left edge of undivided chainages, same rule as the right). Only software renders and
+the headless drives checked it.
+
+G04/G24/G28 · As race stage 3 it has no fuel stops (the corridor survey's Savona and
+Kamloops stations are not checked). The Kamloops line (Columbia Street, exit 369) is
+close to the terrain gap at 79.3 km. The stage was checked by the unit tests and the
+end-to-end drive only: no live race run with rivals, traffic and police, no GPU check.
+The story chapter is not set for it.
+
 ## Hope to Cache Creek development leg (round 4)
 
 G19 · The leg's road heights are modelled: the refined ottawa-v2 candidates are
@@ -30,9 +71,18 @@ that bypasses wrong stretches (59 of 16,089 fit stations differ by more than
 section ends ~400 m early and the candidate follows the hillside 90 m up).
 Tunnel cross-sections, portals, shoulder widths and the no-passing paint are
 modelled; NRN lane counts over spans longer than 3.5 km are not used (they
-would make 13 km four-lane stretches in the canyon). The ground is the shared
-green material: the dry Thompson canyon, rock cuts and the Fraser itself are
-missing. The leg is not joined to the Hope chapter or the race flow.
+would make 13 km four-lane stretches in the canyon). The leg is joined to the
+race as stage 2 (see above); its ground, rock cuts and rivers came in round 5 (below).
+
+G19/G24 · Round 5 gave the leg ground cover by zone, slope and road cut, interior
+pine and sagebrush cards and the Fraser and Thompson beside the road. All of it is
+modelled (zones from BC biogeoclimatic descriptions, water levels from the 30 m
+terrain), checked only in software renders, not on a GPU. Known gaps: the water
+level can sit a few metres off where the 30 m terrain smooths the gorge (Hell's
+Gate); the Thompson past about km 164.5 is outside the terrain and not drawn; at
+tight bends a few river triangles fold; the pine cards still read as rounded
+crowns at a distance; rock faces look pale through the haze; the Thompson uses the
+existing clear-water tone rather than its own green.
 
 ## Hope road paint (round 4)
 
@@ -45,6 +95,7 @@ specification could be retrieved to confirm them. Where a lane ends its
 dashed line simply stops; real lane-drop markings (wider dotted lines,
 arrows) are not drawn. Gore chevrons and dotted lane-drop lines are drawn at the
 nine modelled interchanges only.
+
 ## Specification checklist audit, 12 December
 
 The [specification checklist](SPEC-CHECKLIST.md) found 9 of 76 mandatory
@@ -68,12 +119,16 @@ cover only 148 m on a GTX 745. Repeat the finish and measure sustained
 frame times across the full trip on target hardware before acceptance.
 
 - G03/G22/G23 · Corridor shape on the Hope drive is partly modelled.
-  The other direction's carriageway is a mirror across a concrete
-  barrier, so places where the real carriageways separate, run at
-  different heights or have a grassed median are wrong (the Fraser
-  Valley's grass medians are still drawn as concrete barrier: the NRN
-  line only separates the carriageways in West Vancouver, and no OSM
-  geometry was available to measure them). Lane
+  The other direction's carriageway is a mirror across the median, so
+  places where the real carriageways separate or run at different heights
+  are wrong. Fraser Valley grass medians (`medianSections`) have a modelled
+  14 m width and modelled ends: no OSM geometry was available to measure
+  them, whether a cable barrier stands on Sumas Prairie and east of Bridal
+  Falls was not confirmed (none drawn), and the Aldergrove median is drawn
+  as it was before the 2023-on widening (no berms, no construction). The
+  93 m NRN bridge at km 120 (Young Road) keeps its concrete parapets but
+  nothing is drawn under it, so it reads as a walled deck on the grass.
+  Cable posts shimmer as a dotted line far ahead in software renders. Lane
   counts outside Burnaby, the Port Mann Bridge and Surrey to Langley
   keep the NRN width; the Abbotsford widening has not been checked.
   Only nine interchanges are drawn (exits 66 to 138, Langley to Popkum),

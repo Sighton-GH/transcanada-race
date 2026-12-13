@@ -21,7 +21,8 @@ import { QUALITY } from '../src/render/quality';
 import { getVehicleDefinition } from '../src/vehicles';
 import { loadWorld } from '../src/world/load-world';
 import { nullScene, nullWorld } from './support/null-scene';
-import { chaseCamera, encodePng, prepareCardTextures, rasterScene, tagCounts, type RasterCamera } from './support/scene-raster';
+import * as raster from './support/scene-raster';
+import { chaseCamera, encodePng, rasterScene, tagCounts, type RasterCamera } from './support/scene-raster';
 
 const folder = process.env.TCR_AUDIT_WORLD;
 const out = process.env.TCR_AUDIT_OUT ?? 'artifacts/temp/audit-views';
@@ -58,9 +59,11 @@ it.skipIf(!folder)('renders comparison views along the Hope drive', async () => 
     const lanes = await laneRule();
     const { route, manifest, terrain, chapterIndex } = await loadWorld(fetcher, 'hope-preview');
     const world = nullWorld(scene, route, terrain, QUALITY.High, 'streamed');
+    // Texture-mean colours and painted foliage cards, when this rasteriser has them (both sides of a comparison use the same one).
+    const prepare = raster as unknown as { prepareSurfaceTextures?: () => Promise<number>; prepareCardTextures?: (s: typeof scene) => Promise<number> };
+    if (process.env.TCR_AUDIT_TEXTURES === '1') { await prepare.prepareSurfaceTextures?.(); await prepare.prepareCardTextures?.(scene); }
     const model = getVehicleDefinition('atlas-v16');
     const car = createCarVisual(scene, model, true);
-    await prepareCardTextures(scene);
     const surfaces = { useStreamedSurfaces: world.useStreamedSurfaces, installStreamedSurface: world.installStreamedSurface };
     const noCollision = { addSurface: () => ({}), removeSurface: () => {} } as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
     const shoot = (file: string, camera: RasterCamera, caption: string, data: Record<string, unknown>, clearTreesM = 0) => {
@@ -88,6 +91,10 @@ it.skipIf(!folder)('renders comparison views along the Hope drive', async () => 
         car.root.setEnabled(false);
         shoot(`km${km}-driver.png`, { eye: { x: eye.x, y: eye.y, z: eye.z }, heading: s.heading, pitch: -.04, fovDeg: 70 }, `Driver's eye, km ${km} (car hidden)`, facts);
         shoot(`km${km}-overhead.png`, { eye: { x: s.x, y: s.y + overheadM, z: s.z }, heading: s.heading, pitch: -1.5, fovDeg: 60 }, `${overheadM} m above km ${km}`, facts);
+        if (process.env.TCR_AUDIT_VISTA === '1') {
+          // Valley view: high above the road, looking ahead and down across the canyon.
+          shoot(`km${km}-vista.png`, { eye: { x: s.x - Math.sin(s.heading) * 120, y: s.y + 140, z: s.z - Math.cos(s.heading) * 120 }, heading: s.heading, pitch: -.32, fovDeg: 75 }, `Valley view 140 m above km ${km}`, facts);
+        }
         car.root.setEnabled(true);
         const sx = s.x + nx * (lane.outsideM + 14) - Math.sin(s.heading) * 30, sz = s.z + nz * (lane.outsideM + 14) - Math.cos(s.heading) * 30;
         // Stay above the source terrain where the roadside rises (a cut), as a person standing there would.

@@ -21,8 +21,46 @@ export interface LaneSection {
 /** A stretch where the other direction's carriageway is not drawn. */
 export interface OppositeExclusion { fromM: number; toM: number; reason: string }
 
-/** Median kinds the renderer can build. */
+/** Median kinds the renderer can build. The corridor default (`median.kind`) is always a
+ * concrete barrier; other kinds are listed by stretch in `medianSections`. */
 export type MedianKind = 'concrete-barrier';
+/** Median of one stretch: a concrete barrier between the inside shoulders, a sunken grass
+ * median (optionally with a cable barrier along it), or a grass median with a double-sided
+ * steel W-beam guardrail down its middle. */
+export type MedianSectionKind = 'concrete-barrier' | 'grass' | 'w-beam';
+/** Barrier standing in a grass median. */
+export type GrassMedianBarrier = 'none' | 'cable';
+/**
+ * A stretch whose median differs from the corridor default. `widthM` is measured between
+ * the inside paved edges of the two carriageways; the other direction moves out to match,
+ * spreading the change over `medianTaperM` beyond each end (unless the next section touches).
+ */
+export interface MedianSection {
+  fromM: number;
+  toM: number;
+  kind: MedianSectionKind;
+  widthM: number;
+  /** Grass medians only: what stands in the grass. */
+  barrier?: GrassMedianBarrier;
+  place: string;
+  /** What the median type was checked against, in words. */
+  evidence: string;
+  /** Where the evidence came from (page titles or source names; no copied text). */
+  sources?: readonly string[];
+  status: 'modelled' | 'checked';
+}
+/** Outside (right of travel) roadside of one stretch. `open`: a paved shoulder running out to
+ * a ditch, fence or field, with no guardrail except on bridges. */
+export type RoadsideKind = 'open';
+export interface RoadsideSection {
+  fromM: number;
+  toM: number;
+  outside: RoadsideKind;
+  place: string;
+  evidence: string;
+  sources?: readonly string[];
+  status: 'modelled' | 'checked';
+}
 
 /** Water surface tone: silty river, clearer stream or sea water. */
 export type WaterTone = 'silty' | 'clear' | 'sea';
@@ -64,6 +102,12 @@ export interface CorridorSpec {
   laneTaperM: number;
   laneSections: readonly LaneSection[];
   median: { kind: MedianKind; status: 'modelled' | 'checked'; note: string };
+  /** Length over which the median widens or narrows beyond a median section's ends. */
+  medianTaperM?: number;
+  /** Stretches whose median differs from `median.kind` (see docs/CORRIDOR-TOOLS.md). */
+  medianSections?: readonly MedianSection[];
+  /** Stretches whose outside roadside is open (no guardrail except on bridges). */
+  roadsideSections?: readonly RoadsideSection[];
   /** Bridges over rivers and the sea. */
   waterCrossings: readonly WaterCrossing[];
   opposite: { status: 'modelled' | 'checked'; note: string; exclusions: readonly OppositeExclusion[] };

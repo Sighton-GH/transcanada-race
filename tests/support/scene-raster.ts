@@ -27,11 +27,34 @@ const NAMED_COLOURS: Array<[RegExp, RGB]> = [
   [/water|sound/i, [30, 70, 84]], [/bark|trunk/i, [84, 62, 44]], [/leaf|needle|fol|canopy|conifer/i, [40, 78, 44]],
 ];
 
+/** Mean sRGB colour of each scanned material texture, by its URL (see prepareSurfaceTextures). */
+const textureMeans = new Map<string, RGB>();
+
+/**
+ * Reads the mean colour of every scanned surface texture under public/art/materials, so
+ * textured materials (ground, gravel, asphalt) are drawn in their texture's average colour
+ * times the material's albedo tint, as a mipmapped texture looks from a few metres away,
+ * instead of a fixed colour picked by name. Materials of other textures keep the name colours.
+ */
+export async function prepareSurfaceTextures(folder = 'public/art/materials'): Promise<number> {
+  const { default: sharp } = await import('sharp');
+  const { readdirSync, existsSync } = await import('node:fs');
+  if (!existsSync(folder)) return 0;
+  for (const file of readdirSync(folder).filter(f => /-diffuse-[0-9a-f]+\.(jpg|png)$/.test(f))) {
+    const stats = await sharp(`${folder}/${file}`).stats();
+    textureMeans.set(`/art/materials/${file}`, [0, 1, 2].map(k => stats.channels[k]!.mean) as unknown as RGB);
+  }
+  return textureMeans.size;
+}
+const toLinear = (v: number) => (v / 255) ** 2.2, toSrgb = (v: number) => Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2));
+
 function materialColour(mesh: AbstractMesh): RGB {
-  const material = mesh.material as unknown as { name?: string; albedoColor?: { r: number; g: number; b: number }; diffuseColor?: { r: number; g: number; b: number }; albedoTexture?: unknown; diffuseTexture?: unknown } | null;
+  const material = mesh.material as unknown as { name?: string; albedoColor?: { r: number; g: number; b: number }; diffuseColor?: { r: number; g: number; b: number }; albedoTexture?: { url?: string | null }; diffuseTexture?: { url?: string | null } } | null;
   const name = `${material?.name ?? ''} ${mesh.name}`;
   const textured = Boolean(material?.albedoTexture ?? material?.diffuseTexture);
   const base = material?.albedoColor ?? material?.diffuseColor;
+  const mean = textureMeans.get((material?.albedoTexture ?? material?.diffuseTexture)?.url ?? '');
+  if (mean) { const tint = base ?? { r: 1, g: 1, b: 1 }; return [toSrgb(toLinear(mean[0]) * tint.r), toSrgb(toLinear(mean[1]) * tint.g), toSrgb(toLinear(mean[2]) * tint.b)]; }
   if (base && !textured) return [Math.round(255 * Math.min(1, base.r) ** (1 / 2.2)), Math.round(255 * Math.min(1, base.g) ** (1 / 2.2)), Math.round(255 * Math.min(1, base.b) ** (1 / 2.2))];
   for (const [pattern, colour] of NAMED_COLOURS) if (pattern.test(name)) return colour;
   return base ? [Math.round(255 * base.r), Math.round(255 * base.g), Math.round(255 * base.b)] : [160, 160, 160];

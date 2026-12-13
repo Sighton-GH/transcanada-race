@@ -53,7 +53,7 @@ export interface CampaignStats {
   energyUnit?: 'MJ';
   retries: number; objectivesCompleted: number;
 }
-export interface CheckpointEvent { id: string; progressM: number; elapsedS: number; kind: 'interval' | 'chapter' | 'finale' }
+export interface CheckpointEvent { id: string; progressM: number; elapsedS: number; kind: 'interval' | 'chapter' | 'place' | 'finale' }
 export interface CampaignState {
   schemaVersion: 1; runId: string; carId: string; mode: 'campaign' | 'free-drive'; seed: number;
   season: Season; startUtcMs: number; elapsedS: number; worldUtcMs: number;
@@ -69,6 +69,8 @@ export interface RouteMetadata {
   id: string; hash: string; lengthM: number; availableLengthM: number; complete: boolean;
   calgaryBoardingBay?: CalgaryBoardingBay;
   chapters?: ReadonlyArray<{ id: string; startM: number }>;
+  /** Named place checkpoints of a race leg (src/race/legs.ts), in road order. */
+  placeCheckpoints?: ReadonlyArray<{ id: string; name: string; startM: number }>;
   region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number; servicePointsM?: readonly number[];
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;

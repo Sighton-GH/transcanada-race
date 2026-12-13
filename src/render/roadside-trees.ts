@@ -13,7 +13,7 @@
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {WorldRoute} from '../world/route';
 import type {Vec3} from '../world/geodesy';
-import {oppositeCarriageway} from '../world/carriageway';
+import {oppositeAt} from '../world/medians';
 import {insideInterchangeArea} from '../world/interchanges';
 import type {SurfaceSampler} from '../world/surface-sampler';
 import type {VegetationSpec} from '../world/vegetation-spec';
@@ -37,7 +37,7 @@ export interface TilePlanting {
 
 /** Lateral distance from the centreline to the verge edge on one side, metres. */
 export function vergeEdgeM(route:WorldRoute,chainage:number,width:number,side:-1|1){
- return side<0&&route.hasOppositeCarriageway(chainage)?-oppositeCarriageway(width).vergeOuterM+6:width/2+10;
+ return side<0&&route.hasOppositeCarriageway(chainage)?-oppositeAt(route,chainage,width).vergeOuterM+6:width/2+10;
 }
 
 const MIN_NORMAL_Y=.72;
@@ -79,8 +79,8 @@ function instanceFor(tree:PlannedTree,at:{x:number;y:number;z:number},cardsPerTr
  for(let k=0;k<cardsPerTree;k++){
   Matrix.Compose(new Vector3(width,size,width),Quaternion.FromEulerAngles(0,tree.yaw+k*Math.PI/cardsPerTree,0),new Vector3(at.x,at.y+10.4*size,at.z)).copyToArray(leaves,k*16);
  }
- // Broadleaf crowns start low: their trunk stops inside the crown instead of running to the top.
- const trunkY=FOLIAGE_SPECIES[tree.speciesIndex]!.kind==='broadleaf'?.62:1;
+ // Broadleaf, pine and shrub crowns: the trunk stops inside the crown instead of running to the top.
+ const species=FOLIAGE_SPECIES[tree.speciesIndex]!,trunkY=species.trunkShare??(species.kind==='broadleaf'?.62:1);
  const trunk=Matrix.Compose(new Vector3(size,size*trunkY,size),Quaternion.Identity(),new Vector3(at.x,at.y+10*size*trunkY,at.z)).asArray();
  return {x:at.x,z:at.z,variant:tree.speciesIndex,leaves,trunk};
 }

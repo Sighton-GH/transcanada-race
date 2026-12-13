@@ -26,6 +26,23 @@ process.env.VITE_TCR_ENABLE_WORLD_PILOT = 'handoff';
 process.env.TCR_BROWSER_DIST = outDir;
 await build({build: {outDir, emptyOutDir: true}, logLevel: 'warn'});
 await cp(source, join(outDir, 'world'), {recursive: true});
+// The later race stages (tools/legs/highway-1-legs.json) ship beside the Hope drive, each in its own
+// folder under /world/legs/, checked against its own manifests like the Hope package.
+if (!other && !opening) {
+  const legs = JSON.parse(await readFile('tools/legs/highway-1-legs.json', 'utf8')).legs.filter(leg => leg.servedAt !== '/world/');
+  for (const leg of legs) {
+    const read = async (path, hash) => {
+      const bytes = await readFile(join(leg.world, path));
+      if (hash !== undefined && createHash('sha256').update(bytes).digest('hex') !== hash) throw new Error(`Unexpected ${leg.id} asset ${path}`);
+      return bytes;
+    };
+    const legWorld = JSON.parse(await read('route-manifest.json')), legStream = JSON.parse(await read('stream-pilot/manifest.json'));
+    if (legWorld.route.id !== leg.routeId) throw new Error(`Stage ${leg.id} world is ${legWorld.route.id}, not ${leg.routeId}`);
+    for (const asset of [legWorld.route, legWorld.terrain]) await read(asset.url.slice('/world/'.length), asset.sha256);
+    for (const tile of legStream.tiles) await read(tile.path.slice('world/'.length), tile.sha256);
+    await cp(leg.world, join(outDir, leg.servedAt.slice(1)), {recursive: true});
+  }
+}
 await import('./build-manifest.mjs');
 console.log((other ? world.title : 'Horseshoe Bay to Hope') + ' build in ' + outDir);
 if (!process.argv.includes('--build-only')) {

@@ -145,7 +145,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   for (const key of ['distanceM', 'peakSpeedMps', 'energyUsed', 'collisions', 'retries', 'objectivesCompleted']) requireNumber(value.stats[key], `stat ${key}`, 0);
   if (!Array.isArray(value.checkpointEvents) || value.checkpointEvents.length > 64) throw new SaveError('invalid', 'Invalid checkpoint events');
   for (const checkpoint of value.checkpointEvents) {
-    if (!isRecord(checkpoint) || !['interval', 'chapter', 'finale'].includes(checkpoint.kind as string)) throw new SaveError('invalid', 'Invalid checkpoint event');
+    if (!isRecord(checkpoint) || !['interval', 'chapter', 'place', 'finale'].includes(checkpoint.kind as string)) throw new SaveError('invalid', 'Invalid checkpoint event');
     requireString(checkpoint.id, 'checkpoint identity'); requireNumber(checkpoint.progressM, 'checkpoint progress', 0); requireNumber(checkpoint.elapsedS, 'checkpoint time', 0);
   }
   if (!Array.isArray(value.director.history) || value.director.history.length > 64 || !Array.isArray(value.director.lastTypes) || value.director.lastTypes.length > 3) throw new SaveError('invalid', 'Invalid event history');

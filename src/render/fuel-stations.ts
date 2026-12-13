@@ -9,8 +9,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
-import { crossSection } from '../world/carriageway';
-import { STATION_APRON_DEPTH_M, STATION_HALF_LENGTH_M, type FuelStation } from '../world/fuel-stations';
+import { STATION_APRON_DEPTH_M, STATION_HALF_LENGTH_M, stationSection, type FuelStation } from '../world/fuel-stations';
 import type { WorldRoute } from '../world/route';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 
@@ -34,7 +33,7 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
   const nodes: TransformNode[] = [];
   for (const station of stations) {
     if (station.chainageM < 0 || station.chainageM > route.length) continue;
-    const s = route.sample(station.chainageM), c = crossSection(s.width);
+    const s = route.sample(station.chainageM), c = stationSection(route.undivided)(s.width);
     const node = new TransformNode(`fuel-station-${station.id}`, scene);
     node.parent = parent; node.position.set(s.x, s.y + ROAD_SURFACE_RISE_M, s.z); node.rotation.y = s.heading;
     nodes.push(node);
