@@ -2,6 +2,16 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Highway 1 integration on 13 December 2026
+
+Merged patches 3–9 over 55592dc. Patches 1–2 were already present. Source
+2709ef5c1c9be1361eb2673fcd49ad60546068df produced build
+60d45804be3ef3a136c090644c2cf59435750d27afb18992b6557837c0b938d5.
+TypeScript, ESLint, static budget and pre-release requirements checks passed.
+Vitest passed 941 tests with 66 skipped and one sandbox Git error. All 22
+tests in that audit file passed on rerun outside the sandbox, where the build
+manifest was also completed. Release checks remain blocked. See HWY1-1213.
+
 ## 12 December 2026 · Divided Highway 1 to Hope
 
 The default `npm run build` now packages the full 171.275 km development

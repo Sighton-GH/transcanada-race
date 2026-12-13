@@ -2,6 +2,14 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## HWY1-1213 — Hope finish browser verification remains open
+
+On 2709ef5, Chromium with SwiftShader paused for a simulation interruption
+before the limiter assertion in hope-finish.spec.ts (hope-drive fixture).
+The GPU retry also reported SwiftShader and failed the hardware check.
+Repeat the finish drive on physical hardware and inspect the pause timing.
+G03/G06/G16/G22 remain unverified for this drive.
+
 The independent review inspected the actual CI menu image and failed movement report from a514370, in addition to source. Live worktree repairs do not retroactively change that evidence. See [audit](AUDIT-2026-12-07.md) and the machine-readable [issue register](issues.json).
 
 On `0e915cd`, the [new menu view](../evidence/recovery-20261207/0e9-01-menu.jpg)
