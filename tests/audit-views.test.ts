@@ -21,7 +21,7 @@ import { QUALITY } from '../src/render/quality';
 import { getVehicleDefinition } from '../src/vehicles';
 import { loadWorld } from '../src/world/load-world';
 import { nullScene, nullWorld } from './support/null-scene';
-import { chaseCamera, encodePng, rasterScene, tagCounts, type RasterCamera } from './support/scene-raster';
+import { chaseCamera, encodePng, prepareCardTextures, rasterScene, tagCounts, type RasterCamera } from './support/scene-raster';
 
 const folder = process.env.TCR_AUDIT_WORLD;
 const out = process.env.TCR_AUDIT_OUT ?? 'artifacts/temp/audit-views';
@@ -60,6 +60,7 @@ it.skipIf(!folder)('renders comparison views along the Hope drive', async () => 
     const world = nullWorld(scene, route, terrain, QUALITY.High, 'streamed');
     const model = getVehicleDefinition('atlas-v16');
     const car = createCarVisual(scene, model, true);
+    await prepareCardTextures(scene);
     const surfaces = { useStreamedSurfaces: world.useStreamedSurfaces, installStreamedSurface: world.installStreamedSurface };
     const noCollision = { addSurface: () => ({}), removeSurface: () => {} } as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
     const shoot = (file: string, camera: RasterCamera, caption: string, data: Record<string, unknown>, clearTreesM = 0) => {
