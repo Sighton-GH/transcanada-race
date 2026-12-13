@@ -106,7 +106,9 @@ describe('instant repair', () => {
     const car = damaged([[16, 'rear']]), wallet = createWallet(0);
     expect(requestRepair(car, wallet, true)).toMatchObject({ ok: true, free: true, cost: 0 });
     expect(requestRepair(car, wallet, true)).toMatchObject({ ok: false, reason: 'undamaged' });
-    const wreck = damaged([[27, 'front']]);
+    const repairable = damaged([[27, 'front']]);
+    expect(requestRepair(repairable, createWallet(1e6), false)).toMatchObject({ ok: true });
+    const wreck = damaged([[35, 'front']]);
     expect(wreck.destroyed).toBe(true);
     expect(requestRepair(wreck, createWallet(1e6), false)).toMatchObject({ ok: false, reason: 'totalled' });
     expect(wreck.destroyed).toBe(true);

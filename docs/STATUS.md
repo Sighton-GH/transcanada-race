@@ -2,6 +2,23 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Driving changes on 13 December 2026
+
+G03/G06/G07/G08/G16. Source 4e40fb7f016768ab8c69c9152f1c2c5197602123
+produced build 05cff4967d3acb46d6a40c1a53ba47913db0276ea726290b9c169be3f82e2780.
+The [steering measurements](STEERING-FEEL.md) compare both cars at three speeds.
+[Damage rules](DAMAGE.md) now allow more repairs before a write-off.
+When stopping coverage is missing, the simulation waits for required tiles
+and resumes after checking collision coverage. A failed request or 15 second
+timeout still pauses the drive. Player and camera presentation interpolate
+two physics steps behind the clock. Saves and physics use current state.
+
+TypeScript, ESLint, build, asset budget and requirements register passed.
+Vitest passed 948 tests and skipped 66. The one failed repair fixture assumed
+the old write-off threshold. All 14 damage economy tests passed after changing
+the fixture to check both sides of the new threshold. Release checks remain
+blocked. See DRIVE-1213 for browser limitations.
+
 ## Highway 1 integration on 13 December 2026
 
 Merged patches 3–9 over 55592dc. Patches 1–2 were already present. Source

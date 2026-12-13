@@ -2,6 +2,16 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## DRIVE-1213 — Sustained frame pacing and live road transitions remain open
+
+On 4e40fb7 the Chromium SwiftShader drive at 1440×900 paused for a simulation
+interruption before the limiter assertion in game.spec.ts. At 800×450 with
+Minimum graphics, 0.5 render scale and a 30 fps target, a separate free drive
+using W and right arrow reached 42.16 m in 2.975 simulation seconds without
+pausing. Steering moved from 0.02971 rad to 0.0000064 rad after release.
+This short run did not cross a tile boundary. Repeat the full drive and
+check slow tile delivery, missing tiles and frame timing on physical hardware.
+
 ## HWY1-1213 — Hope finish browser verification remains open
 
 On 2709ef5, Chromium with SwiftShader paused for a simulation interruption
