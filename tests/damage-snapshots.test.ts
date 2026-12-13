@@ -60,7 +60,7 @@ it.skipIf(!out)('saves pictures of the car at several damage levels and a crash 
     // debris and bonnet smoke from the renderer's pooled particles.
     const state = createVehicleState(def, { x: 0, y: def.cogHeightM, z: 0 });
     applyCollision(state, { deltaVMps: 20, side: 'front' });
-    const cause = applyCollision(state, { deltaVMps: 35, side: 'front' });
+    const cause = applyCollision(state, { deltaVMps: 60, side: 'front' });
     car.update(state, false);
     const effects = new CrashEffects(scene), crash = new CrashSequence();
     const burst = crash.impact(27, 'front', { x: 0, y: def.cogHeightM, z: 0 }, 0)!;
@@ -74,7 +74,7 @@ it.skipIf(!out)('saves pictures of the car at several damage levels and a crash 
     const orbit = crash.view(1 / 60).orbit;
     const angle = orbit ? Math.PI + orbit.angleRad : Math.PI, dist = orbit?.distanceM ?? 8, up = orbit?.heightM ?? 3;
     writeFileSync(join(out!, '06-totalled-orbit.png'), encodePng(rasterScene(scene, lookAt(new Vector3(Math.sin(angle) * dist, up, Math.cos(angle) * dist), target), { emissive: true })));
-    notes.push(`05/06: two frontal hits (20 then 35 m/s delta-v), totalled cause ${cause}; particles in flight ${JSON.stringify(effects.counts)}; banner "${view.message}"`);
+    notes.push(`05/06: two frontal hits (20 then 60 m/s delta-v), totalled cause ${cause}; particles in flight ${JSON.stringify(effects.counts)}; banner "${view.message}"`);
     writeFileSync(join(out!, 'README.txt'), [
       'Software-raster pictures (tests/damage-snapshots.test.ts), car atlas-v16 on a flat grey plane.',
       'Not GPU output: no transparency (smoke puffs are solid grey), no shadows, no reflections, flat sky.',

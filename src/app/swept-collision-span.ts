@@ -38,3 +38,32 @@ export function hopePreviewPrefetch(route: WorldRoute, demand: NationalDemand): 
     endChainage: Math.min(route.length, demand.chainage + 400) };
   return { ...demand, actorSpans: [...(demand.actorSpans ?? []), nearby] };
 }
+
+/** A long airborne or damaged-brake prediction can cover tens of kilometres.
+ * If that cannot be resident simultaneously, keep a moving interval around
+ * every body. Recheck before every physics step, including while airborne. */
+export function driveCoverage(
+  route: WorldRoute,
+  bodies: readonly {state:Readonly<VehicleState>; projection:RouteProjection}[],
+  grip: number, latency: number,
+  fits: (request:NationalDemand)=>boolean,
+): NationalDemand {
+  const player=bodies[0]!;
+  const full={...streamingDemand(player.state,player.projection,grip,latency),
+    actorSpans:bodies.map(({state,projection})=>stoppingCollisionSpan(route,state,projection,grip,1+latency))};
+  if (fits(full)) return full;
+  // Explicit spans replace the coordinator's additional speed-based lookahead.
+  // Never shorten the actual swept footprint, even on a short final tile.
+  const footprints=bodies.map(({state,projection})=>sweptCollisionSpan(route,state,projection));
+  for (const seconds of [4+latency,2,1]){
+    const actorSpans=footprints.map((foot,i)=>{
+      const v=bodies[i]!.state, distance=seconds*Math.hypot(v.speedMps,v.lateralSpeedMps);
+      const stop=full.actorSpans[i]!;
+      return {startChainage:Math.max(foot.startChainage-distance,stop.startChainage),
+        endChainage:Math.min(foot.endChainage+distance,stop.endChainage)};
+    });
+    const window={...full,velocityMps:0,actorSpans};
+    if(fits(window))return window;
+  }
+  return {...full,velocityMps:0,actorSpans:footprints};
+}

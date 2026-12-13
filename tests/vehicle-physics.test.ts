@@ -185,14 +185,15 @@ describe('damage and service state machines (G06/G28)', () => {
     applyCollision(s, { deltaVMps: 1, side: 'left' }); expect(s.destroyed).toBe(false);
     applyCollision(s, { deltaVMps: 20, side: 'left' });
     expect(s.damage.wheels.frontLeft).toBeGreaterThan(s.damage.wheels.frontRight); expect(s.cruiseActive).toBe(false);
-    applyCollision(s, { deltaVMps: 35, side: 'front' }); expect(s.destroyed).toBe(true);
+    applyCollision(s, { deltaVMps: 35, side: 'front' }); expect(s.destroyed).toBe(false);
+    applyCollision(s, { deltaVMps: 45, side: 'front' }); expect(s.destroyed).toBe(true);
     expect(drive(s, 2).driveForceN).toBe(0);
   });
   it('repairs require a stopped car at an actual station; destruction requires checkpoint recovery', () => {
     const s = createVehicleState('atlas-v16'); applyCollision(s, { deltaVMps: 8, side: 'front' });
     expect(repairVehicle(s, false)).toBe(false); s.speedMps = 10; expect(repairVehicle(s, true)).toBe(false);
     s.speedMps = 0; expect(repairVehicle(s, true)).toBe(true); expect(s.damage.body).toBe(0);
-    applyCollision(s, { deltaVMps: 40, side: 'front' }); expect(repairVehicle(s, true)).toBe(false);
+    applyCollision(s, { deltaVMps: 60, side: 'front' }); expect(repairVehicle(s, true)).toBe(false);
   });
   it('stationary EV service requires compatibility and station presence and transfers actual energy', () => {
     const s = createVehicleState('aurora-e'); s.batteryKwh = 10;

@@ -208,7 +208,7 @@ describe('lifecycle and reachable interactions',()=>{
   await h.call('action','resume');
   let ready=false,complete!:()=>void;
   const pending=new Promise<void>(resolve=>{complete=resolve;});
-  const pilot={hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),
+  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),
    readiness:()=>({ready,requiredTileIds:['next']}),
    prepareCoverage:vi.fn(async()=>{await pending;if(outcome==='failed')throw new Error('Tile missing (404)');ready=true;return {ready};})};
   h.set('streamingPilot',pilot);
@@ -597,4 +597,49 @@ describe('keyboard driving reaches the simulation (G08.01; DOM fixture, stub phy
   const h=driving();const camera=document.querySelector<HTMLButtonElement>('#hud [data-action="camera"]')!;
   camera.focus();camera.click();expect(document.activeElement).not.toBe(camera);h.game.ui.setMode('driving');
  });
+});
+
+it('G07 shows a start speed cap and lets a paused driver set or remove it',async()=>{
+ const h=runtime();
+ h.game.ui.startOptions(h.game.vehicle);
+ expect(document.querySelector<HTMLInputElement>('#start-speed')!.value).toBe('');
+ h.game.pause();
+ const field=document.querySelector<HTMLInputElement>('#pause-speed')!;
+ field.value='85';field.dispatchEvent(new Event('change',{bubbles:true}));
+ expect(h.game.vehicle.limiterEnabled).toBe(true);
+ expect(h.game.vehicle.limiterTargetMps).toBeCloseTo(85/3.6);
+ field.value='';field.dispatchEvent(new Event('change',{bubbles:true}));
+ expect(h.game.vehicle.limiterEnabled).toBe(false);
+});
+
+it('G03 allows off-road travel and restore beyond 250 metres without resetting',async()=>{
+ const h=runtime();simulationTimerControl();
+ await h.call('action','resume');
+ h.game.vehicle.position.x+=350;
+ const x=h.game.vehicle.position.x;
+ h.call<void>('step',1/120);
+ expect(h.game.vehicle.position.x).toBe(x);
+ expect(h.game.physics.setVehicle).not.toHaveBeenCalled();
+ expect(()=>h.call('projectHandoffPose',h.game.vehicle,h.game.campaign.progressM)).not.toThrow();
+});
+
+it('G07/G17 shows remaining durability and allows paid repair to be stopped',async()=>{
+ const h=runtime();simulationTimerControl();
+ await h.call('action','resume');
+ h.game.vehicle.speedMps=10;
+ h.game.vehicle.damage.loss=.5;
+ h.game.vehicle.damage.structure=.8;
+ h.game.campaign.wallet!.credits=500;
+ await h.call('action','repair');
+ h.call<void>('step',1/120);
+ const after=h.game.vehicle.damage.loss;
+ expect(after).toBeLessThan(.5);
+ await h.call('action','repair');
+ h.call<void>('step',1/120);
+ expect(h.game.vehicle.damage.loss).toBe(after);
+ h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1000);
+ expect(document.querySelector('#durability-bar')?.getAttribute('aria-valuenow')).toBe('50');
+ h.game.vehicle.destroyed=true;
+ h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1200);
+ expect(document.querySelector('#condition-value')?.textContent).toBe('0%');
 });

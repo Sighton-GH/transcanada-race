@@ -15,7 +15,7 @@ afterEach(() => { for (const w of owned) w.dispose(); owned.length = 0; });
 describe('driving fixes', () => {
   it('keeps custom bindings from older saves and adds the reset key', () => {
     const old: Record<string, string> = { ...DEFAULT_BINDINGS, camera: 'KeyB' };
-    delete old.reset;
+    delete old.brakeOnly; delete old.reset;
     const settings = validateSettings({ version: 1, bindings: old });
     expect(settings.bindings.camera).toBe('KeyB');
     expect(settings.bindings.reset).toBe('KeyR');
@@ -23,7 +23,7 @@ describe('driving fixes', () => {
 
   it('preserves an existing R binding and assigns reset a free key across reloads', () => {
     const old: Record<string, string> = { ...DEFAULT_BINDINGS, camera: 'KeyR', photo: 'KeyB' };
-    delete old.reset;
+    delete old.brakeOnly; delete old.reset;
     const settings = validateSettings({ version: 1, bindings: old });
     expect(settings.bindings).toMatchObject(old);
     expect(Object.values(old)).not.toContain(settings.bindings.reset);

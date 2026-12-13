@@ -13,7 +13,7 @@ describe('keyboard steering limit', () => {
     expect(keyboardSteerLimit(motion(5), 1)).toBe(1);
     const town = keyboardSteerLimit(motion(14), 1), highway = keyboardSteerLimit(motion(28), 1), fast = keyboardSteerLimit(motion(36), 1);
     expect(town).toBeLessThan(1); expect(highway).toBeLessThan(town); expect(fast).toBeLessThan(highway);
-    expect(keyboardGripShare(10)).toBe(0.85); expect(keyboardGripShare(80)).toBe(0.5);
+    expect(keyboardGripShare(10)).toBe(0.85); expect(keyboardGripShare(80)).toBe(0.72);
   });
   it('lets a countersteer key reach the angle that points the front wheels along the slide', () => {
     const sliding = motion(30, { lateralSpeedMps: 30 * Math.tan(15 * Math.PI / 180) });

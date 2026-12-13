@@ -1,5 +1,5 @@
 /**
- * G06/G07/G14 round 6: race money, the instant repair, the crash sequence and the visible damage
+ * G06/G07/G14 round 6: race money, the gradual repair, the crash sequence and the visible damage
  * shape. Headless (NullEngine where a scene is needed).
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createCampaign, stepCampaign, campaignWallet } from '../src/race/campaign';
 import { CREDITS_PER_KM, CLEAN_KM_BONUS, CHECKPOINT_BONUS, MAX_CREDITS, awardCheckpoint, awardFinish, createWallet, finishBonus, formatMoney, spend, stepWallet, validateWallet } from '../src/race/wallet';
 import { decodeSave, encodeSave, type GameSnapshot } from '../src/storage/save';
-import { repairCost, requestRepair } from '../src/app/repair';
+import { repairCost, requestRepair, repairTick } from '../src/app/repair';
 import { CrashSequence, TOTALLED_SEQUENCE_S, TOTALLED_SLOW_MOTION_S } from '../src/app/crash-sequence';
 import { DEFAULT_BINDINGS, defaultSettings, validateSettings } from '../src/app/settings';
 import { CrashEffects, CRASH_POOL, smokeRate } from '../src/render/crash-effects';
@@ -83,24 +83,30 @@ describe('race money', () => {
   });
 });
 
-describe('instant repair', () => {
+describe('gradual repair', () => {
   it('costs more for more damage, is refused without money and changes nothing then', () => {
     const light = damaged([[9, 'front']]), heavy = damaged([[20, 'front'], [20, 'front'], [15, 'left']]);
     expect(repairCost(createVehicleState(carId))).toBe(0);
     expect(repairCost(light)).toBeGreaterThan(0);
     expect(repairCost(heavy)).toBeGreaterThan(repairCost(light));
-    const wallet = createWallet(50);
+    const wallet = createWallet(0);
     const before = structuredClone(heavy.damage);
-    const refused = requestRepair(heavy, wallet, false);
-    expect(refused).toMatchObject({ ok: false, reason: 'funds' });
-    expect(refused.message).toMatch(/Repair costs \$[\d,]+; you have \$50/);
-    expect(heavy.damage).toEqual(before); expect(wallet.credits).toBe(50);
-    wallet.credits = 10_000;
-    heavy.speedMps = 30; // works while driving
-    const paid = requestRepair(heavy, wallet, false);
-    expect(paid).toMatchObject({ ok: true, free: false });
-    expect(wallet.credits).toBe(10_000 - paid.cost);
-    expect(heavy.damage.structure).toBe(0); expect(heavy.damage.wheels.frontLeft).toBe(0);
+    expect(requestRepair(heavy,wallet,false)).toMatchObject({ok:false,reason:'funds'});
+    wallet.credits=50;
+    heavy.speedMps=30;
+    expect(requestRepair(heavy,wallet,false)).toMatchObject({ok:true,free:false});
+    expect(heavy.damage).toEqual(before);
+    const cost=repairCost(heavy);
+    for(let i=0;i<50;i++)expect(repairTick(heavy,wallet)).toBeNull();
+    expect(wallet.credits).toBe(0);
+    expect(repairTick(heavy,wallet)).toMatch(/money/);
+    expect(heavy.damage.structure).toBeLessThan(before.structure);
+    expect(heavy.damage.structure).toBeGreaterThan(0);
+    expect(repairCost(heavy)).toBe(cost-50);
+    wallet.credits=cost-50;
+    for(let i=50;i<cost;i++)repairTick(heavy,wallet);
+    expect(heavy.damage.structure).toBe(0);
+    expect(wallet.spent).toBe(cost);
   });
   it('is free stopped at a fuel stop, refused when undamaged or totalled', () => {
     const car = damaged([[16, 'rear']]), wallet = createWallet(0);
@@ -108,7 +114,7 @@ describe('instant repair', () => {
     expect(requestRepair(car, wallet, true)).toMatchObject({ ok: false, reason: 'undamaged' });
     const repairable = damaged([[27, 'front']]);
     expect(requestRepair(repairable, createWallet(1e6), false)).toMatchObject({ ok: true });
-    const wreck = damaged([[35, 'front']]);
+    const wreck = damaged([[60, 'front']]);
     expect(wreck.destroyed).toBe(true);
     expect(requestRepair(wreck, createWallet(1e6), false)).toMatchObject({ ok: false, reason: 'totalled' });
     expect(wreck.destroyed).toBe(true);

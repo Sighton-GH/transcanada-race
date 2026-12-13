@@ -193,7 +193,7 @@ describe('brake-to-reverse selection',()=>{
 
 describe('bindings and key labels',()=>{
  it('gives older saves the handbrake key without discarding their custom bindings',()=>{
-  const old:Record<string,string>={...DEFAULT_BINDINGS,camera:'KeyB'};delete old.handbrake;
+  const old:Record<string,string>={...DEFAULT_BINDINGS,camera:'KeyB'};delete old.brakeOnly;delete old.handbrake;
   expect(validateSettings({version:1,bindings:old}).bindings).toMatchObject({camera:'KeyB',handbrake:'Space'});
   const spaceTaken:Record<string,string>={...DEFAULT_BINDINGS,cruise:'Space'};delete spaceTaken.handbrake;
   const migrated=validateSettings({version:1,bindings:spaceTaken}).bindings;
@@ -212,4 +212,16 @@ describe('bindings and key labels',()=>{
    delete (navigator as unknown as {keyboard?:unknown}).keyboard;
   }
  });
+});
+
+it('G08 holds the brake without reverse even with acceleration and nitro held',()=>{
+ const {input}=create(),direction=new DriveDirection();
+ key('keydown','KeyW');key('keydown','ShiftLeft');key('keydown','KeyB');
+ for(let n=0;n<120;n++){
+  const sample=input.sample(DT);
+  expect(sample.nitro).toBe(false);
+  expect(direction.apply(sample,0,DT)).toEqual({throttle:0,brake:1,reverse:false});
+ }
+ key('keyup','KeyB');
+ expect(input.sample(DT).throttle).toBe(1);
 });

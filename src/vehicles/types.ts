@@ -122,6 +122,8 @@ export interface VehicleInput {
   cruiseToggle?: boolean;
 }
 export interface DamageState {
+  /** Fraction of durability used. Absent in legacy saves. */
+  loss?: number;
   structure: number;
   body: number;
   powertrain: number;

@@ -177,3 +177,19 @@ describe('actual Rapier chassis and CCD (G06/G08; synthetic fixtures)', () => {
     w.dispose(); w.dispose(); expect(() => w.step(IDLE_INPUT)).toThrow();
   });
 });
+
+it('G03 keeps the chassis above terrain across a narrow split and respects tunnel cover',async()=>{
+  const state=createVehicleState('atlas-v16',{x:0,y:-1,z:0});
+  const world=await PhysicsWorld.create(null,null,state);owned.push(world);
+  for(const side of [-1,1]){
+    const a=side*.4,b=side*8;
+    world.addSurface({positions:Float32Array.of(a,0,-8,b,0,-8,a,0,8,b,0,8),indices:flat.indices},undefined,true);
+  }
+  world.step(IDLE_INPUT,{},VEHICLE_FIXED_DT,true);
+  expect(state.position.y).toBeLessThan(0);
+  world.step(IDLE_INPUT);
+  expect(state.position.y).toBeGreaterThan(0);
+  world.rebase({x:80,y:10,z:30});
+  run(world,.3);
+  expect(state.position.y).toBeGreaterThan(0);
+});

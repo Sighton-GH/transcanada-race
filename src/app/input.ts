@@ -1,7 +1,7 @@
 import type { Action, Settings } from './settings';
 import { isCountersteer, keyboardSteerLimit, keyboardSteerShape, type SteeringMotion } from './keyboard-steering';
-export interface DriveInput {throttle:number;brake:number;steer:number;nitro:boolean;handbrake:boolean;}
-const DRIVING_ACTIONS:readonly Action[]=['throttle','brake','left','right','nitro','handbrake'];
+export interface DriveInput {brakeOnly?:boolean;throttle:number;brake:number;steer:number;nitro:boolean;handbrake:boolean;}
+const DRIVING_ACTIONS:readonly Action[]=['throttle','brake','left','right','nitro','handbrake','brakeOnly'];
 const ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 function inputTarget(target:EventTarget|null):boolean {
   return target instanceof Element && target.matches('input,select,textarea');
@@ -40,10 +40,22 @@ export const COUNTERSTEER_RATE=7;
 /** Return-to-centre rate (per second) when the steering key is released. */
 export const KEYBOARD_CENTRE_RATE=12;
 export class InputController {
+  private brakePointer=false;
   private keys=new Set<string>(); private steering=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
   private readonly abort=new AbortController();
   constructor(private settings:Settings,private readonly action:(action:Action)=>void,private readonly lostFocus:()=>void){
     const opts={signal:this.abort.signal};
+    const button=document.querySelector<HTMLButtonElement>('#hold-brake');
+    if(button){
+      button.addEventListener('pointerdown',e=>{
+        if(!this.enabled||e.button!==0)return;
+        e.preventDefault();
+        button.setPointerCapture(e.pointerId);
+        this.brakePointer=true;
+      },opts);
+      for(const event of ['pointerup','pointercancel','lostpointercapture'])
+        button.addEventListener(event,()=>{this.brakePointer=false;},opts);
+    }
     window.addEventListener('keydown',e=>{
       if(editableTarget(e.target)){this.clear();return;}
       if(inputTarget(e.target))return;
@@ -81,7 +93,7 @@ export class InputController {
     this.motion=ok?{...motion,steeringHelp:motion.steeringHelp&&this.settings.steeringHelp}:null;
     this.setSpeed(ok?motion.speedMps:0);
   }
-  clear(){this.keys.clear();this.steering=0;}
+  clear(){this.brakePointer=false;this.keys.clear();this.steering=0;}
   private connectedGamepad():Gamepad|null {
     try{
       const pads=navigator.getGamepads?.()??[];
@@ -119,7 +131,9 @@ export class InputController {
     const threshold=.32-.17*highway;
     const held=Math.min(1,Math.max(0,(Math.abs(this.steering)-threshold)/.25));
     const boost=motion?.steeringHelp?1+(.85+.25*highway)*held:1;
-    const buildRate=countersteer?COUNTERSTEER_RATE:keyboardSteerRate(this.speedMps)*boost;
+    // At racing speeds the grip limit already reduces available steering lock.
+    const rampSpeed=motion?.steeringHelp?Math.min(40,Math.abs(this.speedMps)):this.speedMps;
+    const buildRate=countersteer?COUNTERSTEER_RATE:keyboardSteerRate(rampSpeed)*boost;
     const rate=analogSteer?(building?3.2:9):(building?buildRate:KEYBOARD_CENTRE_RATE);
     this.steering += (axis-this.steering)*Math.min(1,dt*rate);
     if(axis===0&&Math.abs(this.steering)<1e-4)this.steering=0;
@@ -128,6 +142,7 @@ export class InputController {
     const helped=motion!==null&&motion.steeringHelp;
     const limit=helped?keyboardSteerLimit(motion,Math.sign(this.steering)):1;
     const steer=(analogSteer||!helped?this.steering:keyboardSteerShape(this.steering,this.speedMps))*limit;
+    if(this.brakePointer||this.held('brakeOnly'))return {throttle:0,brake:1,steer,nitro:false,handbrake:false,brakeOnly:true};
     return {throttle,brake,steer,nitro,handbrake};
   }
   dispose(){this.abort.abort();this.clear();}

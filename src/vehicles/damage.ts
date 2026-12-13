@@ -1,5 +1,6 @@
 import { WHEEL_IDS, type DamageState, type VehicleState } from './types';
 import { cancelService } from './service';
+import { damageScore } from './limp';
 import { updateTotalled, type TotalledCause } from './totalled';
 
 export function createDamageState(): DamageState {
@@ -12,7 +13,7 @@ export interface CollisionEvent {
   side: 'front' | 'rear' | 'left' | 'right' | 'bottom';
   /** Suppress duplicate callbacks from the same physical contact in the caller. */
   rollOver?: boolean;
-  /** Speed when a roll-over began (totalled.ts: a fast roll-over is a write-off). */
+  /** Speed when a roll-over began (totalled.ts: a faster roll consumes more durability). */
   rollOverSpeedMps?: number;
 }
 /**
@@ -24,10 +25,14 @@ export function applyCollision(state: VehicleState, event: CollisionEvent): Tota
   state.cruiseActive = false; state.cruiseIntegral = 0;
   cancelService(state, 'Service interrupted by collision');
   // Bumps below about 10 km/h of velocity change leave no structural mark.
-  const severity = Math.min(1, Math.max(0, event.deltaVMps - 2.8) ** 2 / 760);
+  const severity = Math.min(1, Math.max(0, event.deltaVMps - 2.8) ** 2 / 900);
   if (severity <= 0 && !event.rollOver) return null;
   const d = state.damage;
-  const add = (key: Exclude<keyof DamageState, 'wheels'>, amount: number) => { d[key] = Math.min(1, d[key] + amount); };
+  // A single durability pool pays for each hit, including rolls that do not stop the car.
+  const impact = Math.max(0, event.deltaVMps - 2.8) ** 2 / 2600;
+  const roll = event.rollOver ? .06 + Math.min(.34, Math.max(0,event.rollOverSpeedMps ?? 0) / 150) : 0;
+  d.loss = Math.min(1, damageScore(d) + impact + roll);
+  const add = (key: Exclude<keyof DamageState, 'wheels' | 'loss'>, amount: number) => { d[key] = Math.min(1, d[key] + amount); };
   add('structure', severity * 0.85 + (event.rollOver ? 0.06 : 0));
   add('body', severity * 1.2 + (event.rollOver ? 0.15 : 0));
   add('aero', severity * 0.8);
@@ -48,7 +53,7 @@ export function repairVehicle(state: VehicleState, atStation: boolean): boolean 
   return true;
 }
 /**
- * Puts a car that is not totalled back to as-new condition (the paid "magic" repair and the
+ * Puts a car that is not totalled back to as-new condition (a completed paid repair and the
  * station repair both end here). A totalled car is only recovered by restoring a checkpoint.
  */
 export function restoreCondition(state: VehicleState): boolean {

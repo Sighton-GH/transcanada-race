@@ -1,6 +1,6 @@
 /**
  * Race money (G07/G14): a simple in-game currency, shown as dollars, earned by driving and spent
- * on instant ("magic") repairs anywhere on the road. It is a fictional game economy (modelled):
+ * on gradual repairs anywhere on the road. It is a fictional game economy (modelled):
  * the rates below are game balance, not real prices. Money is part of the campaign state, so it
  * is saved with the drive, kept in checkpoints and carried to the next stage.
  *

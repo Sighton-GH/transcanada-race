@@ -190,6 +190,17 @@ export class NationalStreamingCoordinator {
     const actorTiles = new Set(demand.actorSpans?.flatMap(span => this.collisionTiles(span).map(tile => tile.id)));
     return this.manifest.tiles.filter(tile => actorTiles.has(tile.id) || (tile.endChainage >= from && tile.startChainage <= to));
   }
+  /** Plan a moving window without cancelling outstanding work. Only physical
+   * occupants are irreplaceable when the caller supplies new retention pins. */
+  fitsOccupied(demand: NationalDemand): boolean {
+    const ids = new Set(this.occupiedPins);
+    for (const tile of this.required(demand)) ids.add(tile.id);
+    if (ids.size > this.maximumResidentTiles) return false;
+    let cost = 0;
+    for (const tile of this.manifest.tiles) if (ids.has(tile.id)) cost += this.sourceCost(tile);
+    return cost <= this.sourceBudgetBytes;
+  }
+
   readiness(demand: NationalDemand): NationalReadiness {
     const required = this.required(demand), blockers: Record<string, string[]> = {};
     for (const tile of required) {
@@ -209,7 +220,17 @@ export class NationalStreamingCoordinator {
         endChainage < startChainage || endChainage > this.manifest.canonicalLengthMetres) {
       throw new Error('Invalid occupied national collision span');
     }
-    return this.manifest.tiles.filter(tile => tile.endChainage >= startChainage && tile.startChainage <= endChainage);
+    // The validated manifest is ordered by chainage. A live race queries
+    // stopping and swept spans for every nearby body at 120 Hz.
+    const tiles=this.manifest.tiles;
+    let lo=0,hi=tiles.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>>1;
+      if(tiles[mid]!.endChainage<startChainage)lo=mid+1;else hi=mid;
+    }
+    let end=lo;
+    while(end<tiles.length&&tiles[end]!.startChainage<=endChainage)end++;
+    return tiles.slice(lo,end);
   }
   /** A staged or fetched tile cannot support a body until its colliders are installed. */
   hasInstalledCollision(span: NationalOccupiedSpan): boolean {
@@ -402,7 +423,7 @@ export class NationalStreamingCoordinator {
     } catch (error) { this.failAfterRollback(records, error); }
   }
   /** A new demand supersedes asynchronous work, while the last installed near coverage stays pinned. */
-  async prepareCoverage(input: NationalDemand, retainIfInstalled?: NationalDemand): Promise<NationalReadiness> {
+  async prepareCoverage(input: NationalDemand, retainIfInstalled?: NationalDemand, liveHandoff = false): Promise<NationalReadiness> {
     this.assertMutationAllowed('prepare national coverage');
     this.assertOpen();
     const request = { ...input, actorSpans: input.actorSpans?.map(span => ({ ...span })) };
@@ -418,6 +439,12 @@ export class NationalStreamingCoordinator {
       if (retained.ready && retained.requiredTileIds.every(id => required.some(tile => tile.id === id))) {
         this.committedPins = new Set(retained.requiredTileIds);
       }
+    }
+    // On a live handoff the caller has stopped the clock and explicitly
+    // pinned all occupied bodies. Old speculative tiles may be released even
+    // if the retention window itself straddles a still-unloaded seam.
+    if (liveHandoff && this.occupiedPins.size && retainIfInstalled && !this.readiness(retainIfInstalled).ready) {
+      this.committedPins = new Set(this.occupiedPins);
     }
     const union = new Set([...this.committedPins, ...this.occupiedPins, ...required.map(tile => tile.id)]);
     const unionCost = this.manifest.tiles.filter(tile => union.has(tile.id)).reduce((sum, tile) => sum + this.sourceCost(tile), 0);

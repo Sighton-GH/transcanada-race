@@ -178,3 +178,32 @@ it('hangs a deck, pier caps and columns under bridges, below the pavement and as
     expect(structures.some(s => { for (let i = 1; i < s.positions.length; i += 3) if (s.positions[i]! + s.anchor.y < route.sample(2450).y - 20) return true; return false; })).toBe(true);
   } finally { pilot.dispose(); }
 }, 60_000);
+
+it('G03/G16 drives a multi-tile Hope window with a pinned trailing car and a long airborne prediction',async()=>{
+  const {driveCoverage,stoppingCollisionSpan}=await import('../src/app/swept-collision-span');
+  const {route,pilot,physics}=await installHope(true);
+  try {
+    const car=createVehicleState('atlas-v16');
+    const start=pilot.seamM-40;
+    const point=route.sample(start);
+    car.position={x:point.x,y:point.y+.4,z:point.z};
+    car.heading=point.heading;car.speedMps=140;
+    const projection=route.project(point.x,point.z,start,50);
+    const tail={startChainage:start-200,endChainage:start-190};
+    pilot.setOccupiedCollisionSpans([tail]);
+    for(const wheel of Object.values(car.wheels))wheel.grounded=true;
+    const demand=()=>driveCoverage(route,[{state:car,projection}],1,0,r=>pilot.fitsOccupied(r));
+    const fast=demand();
+    expect(pilot.readiness(fast).requiredTileIds.length).toBeGreaterThan(2);
+    expect((await pilot.prepareCoverage(fast)).ready).toBe(true);
+    expect(pilot.hasInstalledCollision(tail)).toBe(true);
+    for(const wheel of Object.values(car.wheels))wheel.grounded=false;
+    const airborne=stoppingCollisionSpan(route,car,projection,1,1);
+    expect(pilot.fitsOccupied({...fast,actorSpans:[airborne]})).toBe(false);
+    const bounded=demand();
+    expect(pilot.fitsOccupied(bounded)).toBe(true);
+    expect((await pilot.prepareCoverage(bounded)).ready).toBe(true);
+    expect(pilot.hasInstalledCollision({startChainage:start-5,endChainage:start+500})).toBe(true);
+    expect(pilot.hasInstalledCollision(tail)).toBe(true);
+  } finally {pilot.dispose();physics.dispose();}
+},60000);

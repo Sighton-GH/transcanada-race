@@ -89,6 +89,7 @@ export class PhysicsWorld {
   peakImpactDeltaVMps = 0;
   private queryNeedsRefresh = true;
   private chassisColliders: Collider[] = [];
+  private terrainTops = new Map<Collider, number>();
   private surfaces = new Map<Collider, number>();
   private obstacles = new Map<Collider, number>();
   private events: RAPIER.EventQueue;
@@ -112,7 +113,7 @@ export class PhysicsWorld {
     const instance = new PhysicsWorld(vehicleState);
     try {
       if (roadSurface) instance.addSurface(roadSurface);
-      if (terrainSurface) instance.addSurface(terrainSurface);
+      if (terrainSurface) instance.addSurface(terrainSurface, undefined, true);
       instance.setVehicle(vehicleState);
       return instance;
     } catch (error) { instance.dispose(); throw error; }
@@ -138,7 +139,7 @@ export class PhysicsWorld {
     return lowest === Infinity ? null : lowest;
   }
 
-  addSurface(surface: SurfaceMesh, anchor: Readonly<Vec3> = { x: 0, y: 0, z: 0 }): Collider {
+  addSurface(surface: SurfaceMesh, anchor: Readonly<Vec3> = { x: 0, y: 0, z: 0 }, terrain = false): Collider {
     this.assertLive();
     if (![anchor.x, anchor.y, anchor.z].every(Number.isFinite)) throw new Error('Invalid physical surface anchor');
     if (surface.positions.length < 9 || surface.positions.length % 3 || surface.indices.length < 3 || surface.indices.length % 3 || !surface.positions.every(Number.isFinite) || !surface.indices.every(i => i < surface.positions.length / 3)) throw new Error('Invalid physical surface mesh');
@@ -146,9 +147,15 @@ export class PhysicsWorld {
       .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0));
     let lowest = Infinity;
     for (let i = 1; i < surface.positions.length; i += 3) lowest = Math.min(lowest, surface.positions[i]!);
+    if (terrain) {
+      let top = -Infinity;
+      for (let i=1;i<surface.positions.length;i+=3) top = Math.max(top,surface.positions[i]!);
+      this.terrainTops.set(collider,top + anchor.y);
+    }
     this.surfaces.set(collider, lowest + anchor.y); this.queryNeedsRefresh = true; return collider;
   }
   removeSurface(collider: Collider): void {
+    this.terrainTops.delete(collider);
     if (this.surfaces.delete(collider)) this.world.removeCollider(collider, true);
   }
   addBoxObstacle(center: Vec3, halfExtents: Vec3): Collider {
@@ -252,7 +259,37 @@ export class PhysicsWorld {
     return true;
   }
 
-  step(input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT): VehicleTelemetry {
+  /** Cast from above the tile, even if a wheel ray already starts below its surface.
+   * Road decks and overhead structures are separate colliders and are never sampled. */
+  private groundAt(x: number, z: number): number | undefined {
+    let highest: number | undefined;
+    for (const [collider,top] of this.terrainTops) {
+      const y = top - this.origin.y + 1;
+      const ray = new RAPIER.Ray({x,y,z},{x:0,y:-1,z:0});
+      const hit = collider.castRayAndGetNormal(ray,top-this.surfaces.get(collider)!+2,true);
+      if (hit) highest = Math.max(highest ?? -Infinity,y-hit.timeOfImpact);
+    }
+    return highest;
+  }
+
+  private supportTerrain() {
+    const p = this.body.translation();
+    let floor = this.groundAt(p.x,p.z);
+    if (floor === undefined) {
+      // Interpolate only narrow cracks bounded by nearby terrain on both sides.
+      for (const [dx,dz] of [[2,0],[0,2]] as const) {
+        const a=this.groundAt(p.x-dx,p.z-dz), b=this.groundAt(p.x+dx,p.z+dz);
+        if (a!==undefined && b!==undefined && Math.abs(a-b)<2) { floor=(a+b)/2; break; }
+      }
+    }
+    if (floor===undefined || p.y>=floor+.12) return;
+    const velocity=this.body.linvel();
+    this.body.setTranslation({...p,y:floor+getVehicleDefinition(this.state.definitionId).cogHeightM},true);
+    if (velocity.y<0) this.body.setLinvel({...velocity,y:0},true);
+    this.queryNeedsRefresh=true;
+  }
+
+  step(input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT, inTunnel = false): VehicleTelemetry {
     this.assertLive();
     if (Math.abs(dt - VEHICLE_FIXED_DT) > 1e-10) throw new Error('PhysicsWorld requires a fixed 120 Hz step');
     const at = this.body.translation();
@@ -268,6 +305,7 @@ export class PhysicsWorld {
     for (const actor of this.agents.values()) this.preStepVelocity.set(actor.body.handle, { ...actor.body.linvel() });
     this.world.timestep = dt; this.world.step(this.events); this.queryNeedsRefresh = false;
     this.readImpacts(dt);
+    if (!inTunnel && this.terrainTops.size) this.supportTerrain();
     const up = rotate(this.body.rotation(), { x: 0, y: 1, z: 0 });
     this.rolledOverS = up.y < 0.15 && length(this.body.linvel()) < 4 ? this.rolledOverS + dt : 0;
     const rollSpeed = this.playerRoll.update(up.y, length(this.body.linvel()));
@@ -423,7 +461,7 @@ export class PhysicsWorld {
   dispose(): void {
     if (this.disposed) return;
     this.events.free(); this.world.free(); this.trees.dispose(); this.disposed = true; this.playerBody = null;
-    this.surfaces.clear(); this.obstacles.clear(); this.lastContactAt.clear(); this.agents.clear();
+    this.terrainTops.clear(); this.surfaces.clear(); this.obstacles.clear(); this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
 }

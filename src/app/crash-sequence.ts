@@ -42,7 +42,7 @@ export interface CrashView {
 const CAUSE_TEXT: Readonly<Record<TotalledCause, string>> = {
   'violent-crash': 'The impact was too violent for the car to drive on.',
   'high-speed-rollover': 'The car rolled over at speed.',
-  'accumulated-damage': 'The structure and the engine are both destroyed.',
+  'accumulated-damage': 'Vehicle durability reached zero.',
 };
 
 export function impactSeverity(deltaVMps: number): number {

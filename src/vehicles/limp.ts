@@ -74,6 +74,7 @@ export function inHeatLimp(state: Readonly<Pick<VehicleState, 'temperatureC' | '
 
 /** One number for "how damaged" (0 = like new, 1 = as bad as limp-on gets), for the HUD and repair price. */
 export function damageScore(damage: Readonly<DamageState>): number {
+  if (damage.loss !== undefined) return unit(damage.loss);
   const wheels = WHEEL_IDS.reduce((sum, id) => sum + unit(damage.wheels[id]), 0) / 4;
   return unit(0.3 * unit(damage.structure) + 0.2 * unit(damage.powertrain) + 0.1 * unit(damage.body) + 0.1 * unit(damage.cooling)
     + 0.08 * unit(damage.suspension) + 0.07 * unit(damage.brakes) + 0.05 * unit(damage.aero) + 0.1 * wheels);

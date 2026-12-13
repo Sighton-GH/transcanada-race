@@ -119,3 +119,15 @@
 .driving-shortcuts #repair-button.repair-short{color:#c2d4d1;opacity:.7}
 .limp-mode #heat-status{color:#ed8d60;border-color:#ed8d6080}
 .crash-banner{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);z-index:25;padding:18px 30px;max-width:620px;text-align:center;background:#2a0f0ccc;border:1px solid #ed8d6066;border-radius:4px;color:#f6e6df;font-size:.95rem;letter-spacing:.04em;line-height:1.5;pointer-events:none;box-shadow:0 10px 40px #0007}
+
+.resources { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.resources .damage-gauge { grid-column: 1/-1; gap: 3px }
+.resources #durability-bar { height: 7px; overflow: hidden; border-radius: 2px; background: #582e32 }
+#condition-fill { background: #65e1bb }
+.critical #condition-fill { background: #ff765e }
+.speed-limit input { width:100%; padding:10px 12px; color:#fff; background:#0b202b; border:1px solid #78918e; border-radius:5px; font:inherit }
+.speed-limit small { color:#bfd4ce; line-height:1.35; font-size:.7rem; letter-spacing:0 }
+.speed-limit:has(#pause-speed) { margin:0 0 16px }
+#hold-brake { touch-action:none; user-select:none; color:#ffc0ae }
+#hold-brake:active { background:#922f23; color:white }
+@media(max-width:1000px){.driving-shortcuts{gap:10px}}

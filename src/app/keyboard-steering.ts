@@ -23,7 +23,7 @@ export interface SteeringMotion {
  * the real limit: on a wet road the same key can ask for more than the road gives.
  */
 export function keyboardGripShare(speedMps: number): number {
-  return clamp(0.85 - Math.max(0, Math.abs(speedMps) - 15) * 0.006, 0.5, 0.85);
+  return clamp(0.85 - Math.max(0, Math.abs(speedMps) - 15) * 0.006, 0.72, 0.85);
 }
 
 /** Road-wheel angle (rad) of the stepVehicle lock for a steer command of 1. */

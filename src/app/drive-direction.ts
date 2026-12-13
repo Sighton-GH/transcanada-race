@@ -7,7 +7,7 @@
  */
 export const REVERSE_ENGAGE_HOLD_S = 0.3;
 const STOPPED_MPS = 0.6;
-export interface PedalInput {throttle:number;brake:number;}
+export interface PedalInput {brakeOnly?:boolean;throttle:number;brake:number;}
 export interface DirectedPedals {throttle:number;brake:number;reverse:boolean;}
 export class DriveDirection {
   private reverseSelected=false;
@@ -15,6 +15,10 @@ export class DriveDirection {
   get reverse(){return this.reverseSelected;}
   reset(){this.reverseSelected=false;this.brakeHoldS=0;}
   apply(pedals:PedalInput,speedMps:number,dt:number):DirectedPedals {
+    if(pedals.brakeOnly){
+      this.reset();
+      return {throttle:0,brake:1,reverse:false};
+    }
     const accelerate=pedals.throttle,brake=pedals.brake,speed=Number.isFinite(speedMps)?speedMps:0;
     if(!this.reverseSelected){
       if(brake>0.5&&accelerate<0.05&&Math.abs(speed)<STOPPED_MPS){

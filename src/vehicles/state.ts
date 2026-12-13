@@ -40,6 +40,7 @@ export function validateVehicleState(value: unknown): value is VehicleState {
   if (!Number.isInteger(s.gear) || s.gear < 1 || s.gear > def.gearRatios.length) return false;
   if (s.fuelL < 0 || s.fuelL > def.fuelCapacityL + 0.001 || s.batteryKwh < 0 || s.batteryKwh > def.batteryCapacityKwh + 0.001 || s.nitro < 0 || s.nitro > 100) return false;
   if (Math.abs(s.speedMps) > 300 || Math.abs(s.lateralSpeedMps) > 300 || Math.abs(s.yawRate) > 100) return false;
+  if (s.damage.loss !== undefined && (!Number.isFinite(s.damage.loss) || s.damage.loss < 0 || s.damage.loss > 1 || (s.damage.loss === 1 && !s.destroyed))) return false;
   for (const value of [s.damage.structure, s.damage.body, s.damage.powertrain, s.damage.cooling, s.damage.brakes, s.damage.aero, s.damage.suspension, ...Object.values(s.damage.wheels)]) {
     if (!Number.isFinite(value) || value < 0 || value > 1) return false;
   }

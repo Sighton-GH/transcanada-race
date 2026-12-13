@@ -335,7 +335,11 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   state.brakeTemperatureC = Math.max(ambient, state.brakeTemperatureC + ((brakingWorkW - regenPower) * 0.85 - (state.brakeTemperatureC - ambient) * (90 + absSpeed * 8)) / 40000 * dt);
   // Running very hot wears the engine, but only up to OVERHEAT_DAMAGE_CAP: overheating is limp
   // mode (less power, see limp.ts), never a write-off. Only totalled.ts decides that.
-  if (state.temperatureC > 145 && state.damage.powertrain < OVERHEAT_DAMAGE_CAP) state.damage.powertrain = Math.min(OVERHEAT_DAMAGE_CAP, state.damage.powertrain + dt * 0.003);
+  if (state.temperatureC > 145 && state.damage.powertrain < OVERHEAT_DAMAGE_CAP) {
+    const added = Math.min(OVERHEAT_DAMAGE_CAP - state.damage.powertrain, dt * 0.003);
+    state.damage.powertrain += added;
+    if (state.damage.loss !== undefined) state.damage.loss = Math.max(state.damage.loss, Math.min(.99, state.damage.loss + .2 * added));
+  }
   stepService(state, environment, dt);
   return { longitudinalForceN: longitudinalForce, lateralForceN: lateralForce, yawTorqueNm: yawTorque,
     driveForceN: deliveredDrive, brakeForceN: Math.abs(deliveredBrakeSigned), dragForceN: drag, downforceN: downforce,

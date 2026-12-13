@@ -1,3 +1,4 @@
+import { joinTerrain } from '../world/terrain-join';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
 import type { NationalDemand, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
 import { CHAPTER_SOURCE_BUDGET, HANDOFF_RETENTION_METRES, parseNationalManifest, type NationalManifest } from '../world/national-data';
@@ -33,6 +34,7 @@ export interface PilotGrading {
 /** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
 type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea';
 interface PilotSurfaceLease {
+  groundCoordinates?: number;
   tileId: string;
   kind: PilotSurfaceKind | RuntimeSurfaceKind;
   /** Drawn but never collided with (water, bridge piers and deck sides). */
@@ -196,6 +198,7 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
     const accounting = surfaceAccounting(mesh.positions.length, mesh.indices.length, payload.uvs.length);
     return { tileId: tile.id, kind: payload.kind, mesh, anchor, uvs: payload.uvs, collision: null, visualDispose: null, accountedBytes: accounting.totalBytes };
   });
+  for (const lease of leases) if (lease.kind === 'terrain') lease.groundCoordinates = lease.mesh.positions.length;
   if (!grading) return leases;
   const terrain = leases.find(lease => lease.kind === 'terrain'), shoulder = leases.find(lease => lease.kind === 'shoulder');
   const road = leases.find(lease => lease.kind === 'road');
@@ -366,6 +369,13 @@ export class WorldStreamingPilot {
           startupMark?.(`tile:${tile.id}:mesh:begin`);
           if (chapterIndex) checkChapterTile(tile, route);
           const leases = prepareSurfaces(tile, context.frame, route, grading);
+          const ground = leases.find(l => l.kind === 'terrain');
+          if (ground?.groundCoordinates) for (const neighbour of committedSurfaces) {
+            if (!neighbour.groundCoordinates || !neighbour.mesh.interval) continue;
+            const [start,end] = neighbour.mesh.interval;
+            if (end === tile.startChainage || start === tile.endChainage)
+              joinTerrain(ground,neighbour,ground.groundCoordinates,neighbour.groundCoordinates);
+          }
           const trunks = plantTerrainTrees(route, leases, grading);
           startupMark?.(`tile:${tile.id}:mesh:end`);
           if (grading && typeof window !== 'undefined') {
@@ -408,7 +418,7 @@ export class WorldStreamingPilot {
               const visualTarget = rendererRef.current;
               for (const lease of leases) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
-                lease.collision = lease.visualOnly ? null : physics.addSurface(lease.mesh, lease.anchor);
+                lease.collision = lease.visualOnly ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain');
                 cleanups.push(() => {
                   if (!lease.collision) return;
                   physics.removeSurface(lease.collision);
@@ -461,7 +471,9 @@ export class WorldStreamingPilot {
         fetcher: (url, init) => worldFetch(url, { ...init, redirect: 'error', mode: 'same-origin' }),
         installer,
         allowDevelopmentPilot: !chapterIndex,
-        maximumResidentTiles: 2,
+        // Hand-offs can include a trailing actor, the player and multiple
+        // forward tiles. Keep the byte budgets enforced independently.
+        maximumResidentTiles: coverageMode === 'handoff' ? 6 : 2,
         retentionMetres: coverageMode === 'handoff' ? HANDOFF_RETENTION_METRES : route.length,
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
         installedBudgetBytes: 96 * 1024 ** 2,
@@ -488,7 +500,8 @@ export class WorldStreamingPilot {
     }
   }
 
-  prepareCoverage(demand: NationalDemand, retainIfInstalled?: NationalDemand): Promise<NationalReadiness> { return this.coordinator.prepareCoverage(demand, retainIfInstalled); }
+  prepareCoverage(demand: NationalDemand, retainIfInstalled?: NationalDemand): Promise<NationalReadiness> { return this.coordinator.prepareCoverage(demand, retainIfInstalled, true); }
+  fitsOccupied(demand: NationalDemand): boolean { return this.coordinator.fitsOccupied(demand); }
   resetCoverage(): void { this.coordinator.clear(); }
   readiness(demand: NationalDemand): NationalReadiness { return this.coordinator.readiness(demand); }
   hasInstalledCollision(span: NationalOccupiedSpan): boolean { return this.coordinator.hasInstalledCollision(span); }

@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { RolloverWatch } from '../src/app/rollover-watch';
 import {
-  applyCollision, crashTotalsCar, createVehicleState, damageTotalsCar, IDLE_INPUT, limpFactors, LIMP_POWER_FLOOR,
-  OVERHEAT_DAMAGE_CAP, stepVehicle, TOTALLING_DELTA_V_MPS, TOTALLING_ROLLOVER_SPEED_MPS, updateTotalled, VEHICLES, VEHICLE_FIXED_DT, WHEEL_IDS,
+  applyCollision, durabilityPercent, createVehicleState, damageTotalsCar, IDLE_INPUT, limpFactors, LIMP_POWER_FLOOR,
+  OVERHEAT_DAMAGE_CAP, stepVehicle, updateTotalled, VEHICLES, VEHICLE_FIXED_DT, WHEEL_IDS,
 } from '../src/vehicles';
 import type { VehicleState } from '../src/vehicles';
 
@@ -65,32 +65,37 @@ describe('G06/G07 limp-on damage: a damaged car keeps driving', () => {
 });
 
 describe('G06/G07 totalled: the single definition', () => {
-  it('one crash totals the car only at 115.2 km/h of velocity change or a roll-over from 108 km/h', () => {
-    expect(TOTALLING_DELTA_V_MPS).toBe(32); expect(TOTALLING_ROLLOVER_SPEED_MPS).toBe(30);
-    expect(crashTotalsCar({ deltaVMps: 31.9 })).toBeNull();
-    expect(crashTotalsCar({ deltaVMps: 32 })).toBe('violent-crash');
-    expect(crashTotalsCar({ deltaVMps: 0, rollOver: true, rollOverSpeedMps: 29.9 })).toBeNull();
-    expect(crashTotalsCar({ deltaVMps: 0, rollOver: true, rollOverSpeedMps: 30 })).toBe('high-speed-rollover');
+  it('accumulates impacts and rolls and totals only when the bar is empty', () => {
+    const car=createVehicleState('atlas-v16');
+    expect(durabilityPercent(car)).toBe(100);
+    applyCollision(car,{deltaVMps:35,side:'front'});
+    expect(durabilityPercent(car)).toBe(60);
+    applyCollision(car,{deltaVMps:0,side:'bottom',rollOver:true,rollOverSpeedMps:30});
+    expect(durabilityPercent(car)).toBe(34);
+    expect(car.destroyed).toBe(false);
+    applyCollision(car,{deltaVMps:35,side:'rear'});
+    expect(durabilityPercent(car)).toBe(0);
+    expect(car.destroyed).toBe(true);
+    expect(damageTotalsCar(car.damage)).toBe(true);
   });
 
-  it('accumulated damage totals the car only with structure and powertrain both at 100 %', () => {
-    const s = createVehicleState('atlas-v16'); wreckButNotTotalled(s);
-    expect(damageTotalsCar(s.damage)).toBe(false); expect(updateTotalled(s)).toBeNull();
-    s.damage.powertrain = 1;
-    expect(updateTotalled(s)).toBe('accumulated-damage'); expect(s.destroyed).toBe(true);
-    // Never un-totals: only a checkpoint restore brings the car back.
-    s.damage.powertrain = 0; expect(updateTotalled(s)).toBeNull(); expect(s.destroyed).toBe(true);
+  it('retains a visible last percent and reads old component damage', () => {
+    const car=createVehicleState('atlas-v16'); wreckButNotTotalled(car);
+    expect(durabilityPercent(car)).toBe(1);
+    expect(updateTotalled(car)).toBeNull();
+    car.damage.powertrain=1;
+    expect(updateTotalled(car)).toBe('accumulated-damage');
+    expect(durabilityPercent(car)).toBe(0);
   });
 
-  it('several 72 km/h knocks wreck the structure but the car limps on until the powertrain is gone too', () => {
-    const s = createVehicleState('atlas-v16');
-    for (let n = 0; n < 6; n++) applyCollision(s, { deltaVMps: 20, side: n % 2 ? 'left' : 'front' });
-    expect(s.damage.structure).toBe(1); expect(s.damage.powertrain).toBeLessThan(1); expect(s.destroyed).toBe(false);
-    for (let n = 0; n < 6; n++) applyCollision(s, { deltaVMps: 20, side: 'front' });
-    expect(s.destroyed).toBe(true);
-    const r = createVehicleState('atlas-v16');
-    for (let n = 0; n < 12; n++) applyCollision(r, { deltaVMps: 20, side: 'rear' });
-    expect(r.damage.structure).toBe(1); expect(r.damage.powertrain).toBe(1); expect(r.destroyed).toBe(true);
+  it('survives repeated moderate impacts until durability runs out', () => {
+    const car=createVehicleState('atlas-v16');
+    for(let i=0;i<8;i++)applyCollision(car,{deltaVMps:20,side:'rear'});
+    expect(car.damage.structure).toBe(1);
+    expect(car.damage.powertrain).toBe(1);
+    expect(car.destroyed).toBe(false);
+    applyCollision(car,{deltaVMps:20,side:'front'});
+    expect(car.destroyed).toBe(true);
   });
 
   it('a roll-over watch reports the speed the car had before it went over, once per roll', () => {
@@ -124,9 +129,9 @@ describe('G06/G07 real Rapier wall hits (synthetic flat fixture)', () => {
     expect(w.state.damage.structure).toBeGreaterThan(.4);
     expect(w.state.destroyed).toBe(false);
   });
-  it('a 140 km/h head-on is a write-off and the physics flags the totalling impact', async () => {
-    const w = await wallHit(140);
-    expect(w.peakImpactDeltaVMps).toBeGreaterThanOrEqual(TOTALLING_DELTA_V_MPS);
+  it('a 220 km/h head-on is a write-off and the physics flags the totalling impact', async () => {
+    const w = await wallHit(220);
+    expect(w.peakImpactDeltaVMps).toBeGreaterThan(54);
     expect(w.state.destroyed).toBe(true);
     expect(w.lastImpact?.totalled).toBe('violent-crash');
   });
