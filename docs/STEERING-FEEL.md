@@ -1,4 +1,35 @@
-# Keyboard steering feel (round 6)
+# Keyboard steering feel
+
+## Faster turn-in on 13 December 2026
+
+G06.03, G08.01 and G08.06. With steering help enabled, a held key now
+builds steering faster after the initial small correction. The faster ramp
+starts earlier at highway speeds. Applying the highway response in town
+caused four centreline crossings in the Atlas lane-change test at 50 km/h.
+The final tune blends the two responses between 54 and 97.2 km/h.
+
+The return rate increased from 10 to 12 per second. The assisted turn limit
+now tapers from 85% of nominal dry grip at 54 km/h to 50% at 264 km/h.
+The shared limit also applies to gamepad steering. Tyre physics are unchanged.
+
+### Peak yaw rate in degrees per second after a 0.3 s key press
+
+| Car | Speed | f01f4e4 | f419048 |
+|---|---:|---:|---:|
+| Atlas V16 | 50 km/h | 18.22 | 21.72 |
+| Atlas V16 | 100 km/h | 5.24 | 8.09 |
+| Atlas V16 | 130 km/h | 3.10 | 4.84 |
+| Northstar RS | 50 km/h | 21.19 | 25.43 |
+| Northstar RS | 100 km/h | 6.20 | 9.66 |
+| Northstar RS | 130 km/h | 3.66 | 5.76 |
+
+Run `TCR_STEERING_MEASURE=/tmp/steering.json npm test -- tests/steering-measure.test.ts`
+to repeat the flat-road simulation. The [measurements](../evidence/steering-20261213/)
+include lane changes, curve tracking, slides and settling time. Atlas curve
+tracking RMS error at 130 km/h increased from 0.23 to 0.26 m, within the
+0.4 m test limit. Human driving assessment remains open.
+
+## Historical round 6 results
 
 Acceptance: G06.03 (handling calibrated), G08.01 (keyboard controls), G08.06 (assists functional).
 Status: measured headless only. Not yet checked by a person in a real browser.

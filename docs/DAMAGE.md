@@ -28,10 +28,10 @@ over 15 m/s in 20 s (`tests/damage-limp.test.ts`).
 
 Defined only in `src/vehicles/totalled.ts`. A car is totalled when any of these happens:
 
-1. **Violent crash**: one impact with a chassis velocity change of 25 m/s (90 km/h) or more.
+1. **Violent crash**: one impact with a chassis velocity change of 32 m/s (115.2 km/h) or more.
    A 60 km/h wall hit is about 16 m/s and is not totalling; 100 km/h into a wall is.
 2. **High-speed roll-over**: the car goes over (upright factor below 0.15) having been at
-   20 m/s (72 km/h) or more just before (`src/app/rollover-watch.ts`).
+   30 m/s (108 km/h) or more just before (`src/app/rollover-watch.ts`).
 3. **Accumulated damage**: structure 100% **and** powertrain 100%.
 
 Totalled is the only damage condition that resets the player: the campaign restarts only for

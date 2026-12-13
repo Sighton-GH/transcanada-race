@@ -1,0 +1,386 @@
+[
+ {
+  "car": "atlas-v16",
+  "speeds": {
+   "50": {
+    "tap02": {
+     "peakYawDegS": 11.89470655647147,
+     "overshootPct": 5.079794932832013e-7,
+     "headingDeg": 3.2373622444612984,
+     "offsetM": 0.686453994606613,
+     "settleS": 0.4583333333333333,
+     "peakBetaDeg": 0.43279409851576883
+    },
+    "tap03": {
+     "peakYawDegS": 21.71684722287673,
+     "overshootPct": 2.371123063295403e-7,
+     "headingDeg": 6.606333264936632,
+     "offsetM": 1.4526256087511948,
+     "settleS": 0.5083333333333333,
+     "peakBetaDeg": 0.8456504601990643
+    },
+    "tap10": {
+     "peakYawDegS": 43.623618883428975,
+     "overshootPct": 0.0000011946029980792698,
+     "headingDeg": 37.22841502364178,
+     "offsetM": 10.345366538525097,
+     "settleS": 0.575,
+     "peakBetaDeg": 2.075645451631105
+    },
+    "lane": {
+     "reachS": 2.391666666666661,
+     "overshootM": 0.053853254324391475,
+     "rmsM": 0.008757085004822756,
+     "maxM": 0.01848158940060385,
+     "reversals": 74,
+     "crossings": 0,
+     "pressesPerS": 7.699999999999944,
+     "peakBetaDeg": 1.6254633469448538
+    },
+    "curve": {
+     "reachS": null,
+     "overshootM": 0,
+     "rmsM": 0.03120336731263931,
+     "maxM": 0.061286995434215896,
+     "reversals": 116,
+     "crossings": 0,
+     "pressesPerS": 6.050000000000149,
+     "peakBetaDeg": 0.3105583549950973
+    },
+    "slideFree": {
+     "maxBetaDeg": 14.641213216730295,
+     "recoverS": 0.29166666666666674,
+     "spun": false,
+     "headingDeg": -0.10801571415180151
+    },
+    "slideCounter": {
+     "maxBetaDeg": 14.641213216730295,
+     "recoverS": 0.6666666666666667,
+     "spun": false,
+     "headingDeg": 6.007415795849477
+    },
+    "lift": {
+     "yawGainPct": 12.877462233684152,
+     "betaChangeDeg": 1.0420403453724423
+    }
+   },
+   "100": {
+    "tap02": {
+     "peakYawDegS": 4.162338852594012,
+     "overshootPct": 0.000011799877433329238,
+     "headingDeg": 1.2935100058943567,
+     "offsetM": 0.41880973397557075,
+     "settleS": 0.44166666666666665,
+     "peakBetaDeg": 0.4425403029960246
+    },
+    "tap03": {
+     "peakYawDegS": 8.086371523562661,
+     "overshootPct": 0.000012864708839129873,
+     "headingDeg": 2.7072854564835533,
+     "offsetM": 0.9257290911105708,
+     "settleS": 0.525,
+     "peakBetaDeg": 0.9067848032273768
+    },
+    "tap10": {
+     "peakYawDegS": 20.107619176868756,
+     "overshootPct": 0.000028418213598289143,
+     "headingDeg": 16.342775709128286,
+     "offsetM": 7.930508787308454,
+     "settleS": 0.625,
+     "peakBetaDeg": 3.531792397032872
+    },
+    "lane": {
+     "reachS": 2.424999999999994,
+     "overshootM": 0.25853511708001475,
+     "rmsM": 0.09406338181236037,
+     "maxM": 0.17960283100600627,
+     "reversals": 8,
+     "crossings": 2,
+     "pressesPerS": 1.1999999999999913,
+     "peakBetaDeg": 1.422468793743782
+    },
+    "curve": {
+     "reachS": null,
+     "overshootM": 0,
+     "rmsM": 0.12013481198921565,
+     "maxM": 0.13075099718753336,
+     "reversals": 48,
+     "crossings": 0,
+     "pressesPerS": 4.100000000000101,
+     "peakBetaDeg": 0.49708496234149513
+    },
+    "slideFree": {
+     "maxBetaDeg": 14.850017065176253,
+     "recoverS": 0.508333333333334,
+     "spun": false,
+     "headingDeg": 1.7837606544649451
+    },
+    "slideCounter": {
+     "maxBetaDeg": 14.850017065176253,
+     "recoverS": 0.8416666666666661,
+     "spun": false,
+     "headingDeg": 9.101811101534121
+    },
+    "lift": {
+     "yawGainPct": 9.037679816433753,
+     "betaChangeDeg": 0.07086292408703132
+    }
+   },
+   "130": {
+    "tap02": {
+     "peakYawDegS": 2.3834899018258398,
+     "overshootPct": 0.00014315634365131503,
+     "headingDeg": 0.7996103340431572,
+     "offsetM": 0.2930703977463231,
+     "settleS": 0.39166666666666666,
+     "peakBetaDeg": 0.32125370529318614
+    },
+    "tap03": {
+     "peakYawDegS": 4.840784699595845,
+     "overshootPct": 0.00015624816766864492,
+     "headingDeg": 1.72344451236237,
+     "offsetM": 0.6691080814474019,
+     "settleS": 0.49166666666666664,
+     "peakBetaDeg": 0.6823128231465343
+    },
+    "tap10": {
+     "peakYawDegS": 14.287248436206047,
+     "overshootPct": 0.000307623826842919,
+     "headingDeg": 11.366670035102935,
+     "offsetM": 6.455021099269721,
+     "settleS": 0.6333333333333333,
+     "peakBetaDeg": 3.2473408004541335
+    },
+    "lane": {
+     "reachS": 4.541666666666682,
+     "overshootM": 0.38666967478997805,
+     "rmsM": 0.1541696212879806,
+     "maxM": 0.20728860341862143,
+     "reversals": 4,
+     "crossings": 2,
+     "pressesPerS": 1.099999999999992,
+     "peakBetaDeg": 1.4252747848303937
+    },
+    "curve": {
+     "reachS": null,
+     "overshootM": 0,
+     "rmsM": 0.2545112964166386,
+     "maxM": 0.2910622660409672,
+     "reversals": 2,
+     "crossings": 0,
+     "pressesPerS": 2.350000000000058,
+     "peakBetaDeg": 0.8224792998518146
+    },
+    "slideFree": {
+     "maxBetaDeg": 14.897788621762057,
+     "recoverS": 0.6333333333333335,
+     "spun": false,
+     "headingDeg": 2.953891862182139
+    },
+    "slideCounter": {
+     "maxBetaDeg": 14.897788621762057,
+     "recoverS": 0.9833333333333323,
+     "spun": false,
+     "headingDeg": 12.072994024150953
+    },
+    "lift": {
+     "yawGainPct": 6.94407446017194,
+     "betaChangeDeg": 0.031373968211708014
+    }
+   }
+  },
+  "uTurnM": 4.766161408568039
+ },
+ {
+  "car": "northstar-rs",
+  "speeds": {
+   "50": {
+    "tap02": {
+     "peakYawDegS": 14.425819356293038,
+     "overshootPct": 3.8376265638442536e-7,
+     "headingDeg": 3.4170619282424903,
+     "offsetM": 0.778243953602444,
+     "settleS": 0.39166666666666666,
+     "peakBetaDeg": 0.4820939318013221
+    },
+    "tap03": {
+     "peakYawDegS": 25.428092503130642,
+     "overshootPct": 7.838988780409855e-7,
+     "headingDeg": 7.016955067423989,
+     "offsetM": 1.6516941882646625,
+     "settleS": 0.425,
+     "peakBetaDeg": 0.6532206476401987
+    },
+    "tap10": {
+     "peakYawDegS": 47.313108762179304,
+     "overshootPct": 0.0000010456841623519248,
+     "headingDeg": 39.9339249537011,
+     "offsetM": 11.523134669763088,
+     "settleS": 0.4666666666666667,
+     "peakBetaDeg": 0.9979935869067048
+    },
+    "lane": {
+     "reachS": 2.449999999999994,
+     "overshootM": 0.1171129939684894,
+     "rmsM": 0.10376737134765486,
+     "maxM": 0.1171129939684894,
+     "reversals": 79,
+     "crossings": 1,
+     "pressesPerS": 8.099999999999941,
+     "peakBetaDeg": 1.1465938848403492
+    },
+    "curve": {
+     "reachS": null,
+     "overshootM": 0,
+     "rmsM": 0.04126046851409098,
+     "maxM": 0.08180737481995948,
+     "reversals": 125,
+     "crossings": 0,
+     "pressesPerS": 6.500000000000161,
+     "peakBetaDeg": 0.33690921276108277
+    },
+    "slideFree": {
+     "maxBetaDeg": 14.613613942962363,
+     "recoverS": 0.24999999999999997,
+     "spun": false,
+     "headingDeg": -0.0035933025753049595
+    },
+    "slideCounter": {
+     "maxBetaDeg": 14.613613942962363,
+     "recoverS": 0.6166666666666669,
+     "spun": false,
+     "headingDeg": 6.3117338316989695
+    },
+    "lift": {
+     "yawGainPct": 11.051422705317478,
+     "betaChangeDeg": 0.9760244049304967
+    }
+   },
+   "100": {
+    "tap02": {
+     "peakYawDegS": 5.077868799367549,
+     "overshootPct": 0.00007782486294942528,
+     "headingDeg": 1.3634243441273137,
+     "offsetM": 0.5076579182606569,
+     "settleS": 0.3833333333333333,
+     "peakBetaDeg": 0.3895424373553649
+    },
+    "tap03": {
+     "peakYawDegS": 9.663851301224348,
+     "overshootPct": 0.00008247978793987903,
+     "headingDeg": 2.8542595056356617,
+     "offsetM": 1.116132274027492,
+     "settleS": 0.44166666666666665,
+     "peakBetaDeg": 0.7875654395684459
+    },
+    "tap10": {
+     "peakYawDegS": 21.502985547331576,
+     "overshootPct": 0.00017340581994371312,
+     "headingDeg": 17.261506111346407,
+     "offsetM": 9.232537439398413,
+     "settleS": 0.5,
+     "peakBetaDeg": 2.5645286626110506
+    },
+    "lane": {
+     "reachS": 2.3749999999999942,
+     "overshootM": 0.2366886452159851,
+     "rmsM": 0.18331284174347415,
+     "maxM": 0.2366886452159851,
+     "reversals": 10,
+     "crossings": 1,
+     "pressesPerS": 1.4999999999999891,
+     "peakBetaDeg": 1.1421245441903674
+    },
+    "curve": {
+     "reachS": null,
+     "overshootM": 0,
+     "rmsM": 0.06740549521809051,
+     "maxM": 0.0874506457090547,
+     "reversals": 36,
+     "crossings": 0,
+     "pressesPerS": 3.9500000000000974,
+     "peakBetaDeg": 0.3797933591024059
+    },
+    "slideFree": {
+     "maxBetaDeg": 14.82898419116694,
+     "recoverS": 0.4666666666666673,
+     "spun": false,
+     "headingDeg": 1.8377314694353661
+    },
+    "slideCounter": {
+     "maxBetaDeg": 14.82898419116694,
+     "recoverS": 0.7416666666666665,
+     "spun": false,
+     "headingDeg": 8.324424581753002
+    },
+    "lift": {
+     "yawGainPct": 9.26847086833493,
+     "betaChangeDeg": 0.07411719873169265
+    }
+   },
+   "130": {
+    "tap02": {
+     "peakYawDegS": 2.8779861447415285,
+     "overshootPct": 0.0015317427782817038,
+     "headingDeg": 0.8420679178029576,
+     "offsetM": 0.36690651216546744,
+     "settleS": 0.35833333333333334,
+     "peakBetaDeg": 0.294026485155113
+    },
+    "tap03": {
+     "peakYawDegS": 5.763527481746976,
+     "overshootPct": 0.0016411181624879192,
+     "headingDeg": 1.8149837758820417,
+     "offsetM": 0.8326123426436028,
+     "settleS": 0.43333333333333335,
+     "peakBetaDeg": 0.6194109761455664
+    },
+    "tap10": {
+     "peakYawDegS": 15.25005142443806,
+     "overshootPct": 0.0032926195588964327,
+     "headingDeg": 11.932080581279441,
+     "offsetM": 7.686336698764608,
+     "settleS": 0.5166666666666666,
+     "peakBetaDeg": 2.529751912711837
+    },
+    "lane": {
+     "reachS": 2.3583333333333276,
+     "overshootM": 0.2782910168824859,
+     "rmsM": 0.1301636734198616,
+     "maxM": 0.15010063559115538,
+     "reversals": 6,
+     "crossings": 2,
+     "pressesPerS": 1.1999999999999913,
+     "peakBetaDeg": 1.2849375951854316
+    },
+    "curve": {
+     "reachS": null,
+     "overshootM": 0,
+     "rmsM": 0.06790086328347408,
+     "maxM": 0.11751368798525164,
+     "reversals": 2,
+     "crossings": 0,
+     "pressesPerS": 2.3000000000000567,
+     "peakBetaDeg": 0.5156381536119692
+    },
+    "slideFree": {
+     "maxBetaDeg": 14.876782308786385,
+     "recoverS": 0.5583333333333338,
+     "spun": false,
+     "headingDeg": 2.9019922779002907
+    },
+    "slideCounter": {
+     "maxBetaDeg": 14.876782308786385,
+     "recoverS": 0.8083333333333329,
+     "spun": false,
+     "headingDeg": 9.999437120777419
+    },
+    "lift": {
+     "yawGainPct": 8.343960045520852,
+     "betaChangeDeg": 0.017090326643933285
+    }
+   }
+  },
+  "uTurnM": 4.717580395538248
+ }
+]

@@ -65,12 +65,12 @@ describe('G06/G07 limp-on damage: a damaged car keeps driving', () => {
 });
 
 describe('G06/G07 totalled: the single definition', () => {
-  it('one crash totals the car only at 90 km/h of velocity change or a roll-over from 72 km/h', () => {
-    expect(TOTALLING_DELTA_V_MPS).toBe(25); expect(TOTALLING_ROLLOVER_SPEED_MPS).toBe(20);
-    expect(crashTotalsCar({ deltaVMps: 24.9 })).toBeNull();
-    expect(crashTotalsCar({ deltaVMps: 25 })).toBe('violent-crash');
-    expect(crashTotalsCar({ deltaVMps: 0, rollOver: true, rollOverSpeedMps: 12 })).toBeNull();
-    expect(crashTotalsCar({ deltaVMps: 0, rollOver: true, rollOverSpeedMps: 21 })).toBe('high-speed-rollover');
+  it('one crash totals the car only at 115.2 km/h of velocity change or a roll-over from 108 km/h', () => {
+    expect(TOTALLING_DELTA_V_MPS).toBe(32); expect(TOTALLING_ROLLOVER_SPEED_MPS).toBe(30);
+    expect(crashTotalsCar({ deltaVMps: 31.9 })).toBeNull();
+    expect(crashTotalsCar({ deltaVMps: 32 })).toBe('violent-crash');
+    expect(crashTotalsCar({ deltaVMps: 0, rollOver: true, rollOverSpeedMps: 29.9 })).toBeNull();
+    expect(crashTotalsCar({ deltaVMps: 0, rollOver: true, rollOverSpeedMps: 30 })).toBe('high-speed-rollover');
   });
 
   it('accumulated damage totals the car only with structure and powertrain both at 100 %', () => {
@@ -118,8 +118,14 @@ describe('G06/G07 real Rapier wall hits (synthetic flat fixture)', () => {
     for (let n = 0; n < 360; n++) w.step({ throttle: 1, brake: 0, steer: 0, reverse: true });
     expect(w.state.speedMps).toBeLessThan(-3);
   });
-  it('a 110 km/h head-on is a write-off and the physics flags the totalling impact', async () => {
-    const w = await wallHit(110);
+  it('a 95 km/h head-on causes serious repairable damage', async () => {
+    const w = await wallHit(95);
+    expect(w.peakImpactDeltaVMps).toBeGreaterThan(25);
+    expect(w.state.damage.structure).toBeGreaterThan(.4);
+    expect(w.state.destroyed).toBe(false);
+  });
+  it('a 140 km/h head-on is a write-off and the physics flags the totalling impact', async () => {
+    const w = await wallHit(140);
     expect(w.peakImpactDeltaVMps).toBeGreaterThanOrEqual(TOTALLING_DELTA_V_MPS);
     expect(w.state.destroyed).toBe(true);
     expect(w.lastImpact?.totalled).toBe('violent-crash');

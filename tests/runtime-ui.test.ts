@@ -203,6 +203,28 @@ describe('lifecycle and reachable interactions',()=>{
   const h=runtime();expect(document.querySelector('[data-action="station-service"]')).not.toBeNull();h.game.vehicle.fuelL*=.5;
   await h.call('action','station-service');expect(h.game.vehicle.service.mode).toBe('stationary');expect(h.game.vehicle.service.phase).toBe('requested');
  });
+ it.each(['loaded','failed','paused'] as const)('G03/G16 waits for required road coverage before advancing (%s)',async outcome=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl();
+  await h.call('action','resume');
+  let ready=false,complete!:()=>void;
+  const pending=new Promise<void>(resolve=>{complete=resolve;});
+  const pilot={hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),
+   readiness:()=>({ready,requiredTileIds:['next']}),
+   prepareCoverage:vi.fn(async()=>{await pending;if(outcome==='failed')throw new Error('Tile missing (404)');ready=true;return {ready};})};
+  h.set('streamingPilot',pilot);
+  const position=h.route.project(0,0,0,100);
+  expect(h.call<boolean>('handoffCanStep',position,1)).toBe(false);
+  expect(timers.callbacks.size).toBe(0);
+  expect(h.get('mode')).toBe('driving');
+  expect(pilot.prepareCoverage).toHaveBeenCalledWith(expect.objectContaining({latencySeconds:0}),expect.anything());
+  if(outcome==='paused')h.game.pause('User pause');
+  complete();
+  await (h.get('handoffRequest') as {promise:Promise<unknown>}).promise;
+  expect(timers.callbacks.size).toBe(outcome==='loaded'?1:0);
+  expect(h.get('mode')).toBe(outcome==='loaded'?'driving':'paused');
+  if(outcome==='failed')expect(h.get('pauseReason')).toContain('Tile missing (404)');
+  if(outcome==='paused')expect(h.get('pauseReason')).toBe('User pause');
+ });
  it('advances exactly 36 fixed steps through 300ms of timer pulses while slow live presentation continues',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
   await h.call('action','resume');expect(timers.callbacks.size).toBe(1);const pulse=[...timers.callbacks.values()][0]!;
