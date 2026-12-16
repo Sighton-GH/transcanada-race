@@ -393,7 +393,7 @@
       }
     }
   },
-  "nextAction": "Verify the retained abutment supports and source heights through the east cap and the m 15621 cloud boundary. Package the closed insert with common-frame edge coordinates and verify both Rapier driving directions before repeating the measured opening in Chromium.",
+  "nextAction": "Refit the east approach from m 15566 and obtain sufficient evidence for the outer left band at the 158336/159903 join. Check abutment support, keep common-frame edge coordinates when packaging the closed insert, then drive both directions in Rapier and repeat the measured opening in Chromium.",
   "fixedApproachCut": {
     "status": "PASS",
     "raw": {
@@ -1645,5 +1645,385 @@
     },
     "attribution": "Source: GeoBC, LidarBC Program. Contains information licensed under the Open Government Licence - British Columbia.",
     "licenseUrl": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+  },
+  "eastApproachBoundaryScreen": {
+    "report": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cloud-159903/east-cloud-boundary.json",
+      "sha256": "aabef94fce5808962baccc7b299e79f039a78d01443a115ebf0c63e3c7085dcd"
+    },
+    "scanner": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cloud-159903/check_east_cloud_boundary.py",
+      "sha256": "b8f9efd71ad129439b76466e95d0682c7be7d0c6e39da7dccc927d84d5740928"
+    },
+    "scope": "Pinned source-level east approach screen. No road refit, support, tile packaging or driving proof.",
+    "reproduction": "PYTHONPATH=artifacts/temp/recovery/hope-third-bridge-20261212/python OPENBLAS_NUM_THREADS=1 python3 artifacts/temp/recovery/hope-third-bridge-20261212/east-cloud-159903/check_east_cloud_boundary.py",
+    "sourcePins": {
+      "158336": "1bebe55d704134f1bbf48e1d03c1442cc6ec64c6d5fa575267ed86ec3ba36b69",
+      "159903": "4a8b8d783b8180bd17ca29b111cbcaad7b57285524061e63a2ef69121b4ad38e"
+    },
+    "scannerSourceSHA256": "b8f9efd71ad129439b76466e95d0682c7be7d0c6e39da7dccc927d84d5740928",
+    "projectionFunctionSourceSHA256": "48b4a307d941ccd9a17f330e19f5acdc429cbadab863049e6e0f43f2fce8fa68",
+    "canonicalRouteSHA256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "dtmPin": {
+      "manifestSha256": "6903080df6c061ab93f0d6629f0073aee3ad361f4075de3303f2ffb627d886e8",
+      "sha256": "c1ce2db6d1024b2d3fac92ad2be98390208cfa6431db61ff3ea1ddd3674659a8"
+    },
+    "category": "ground-class single returns",
+    "indexedPreviousCentrelineCutoffM": 15620.726826968244,
+    "headers": {
+      "158336": {
+        "version": "1.4",
+        "pointFormat": 6,
+        "compressed": true,
+        "pointCount": 108278765,
+        "minimum": [
+          490916.83,
+          5463591.91,
+          -40.35
+        ],
+        "maximum": [
+          492735.28,
+          5464982.62,
+          157.87
+        ],
+        "scales": [
+          0.01,
+          0.01,
+          0.01
+        ],
+        "offsets": [
+          -0.0,
+          5000000.0,
+          -0.0
+        ],
+        "compoundCrs": "EPSG:6653",
+        "horizontalCrs": "EPSG:3157",
+        "verticalCrs": "EPSG:6647",
+        "wktSha256": "824f220a95e0f296b71be4a2079e04547e4695a9aaa68aef9e825fc9b9ff467b",
+        "array": "158336-east-window.npy",
+        "arraySha256": "c79bab6b078c30f1f79c7fa651bdf0fc83b0b1d5ac768024446cca7527685059",
+        "retainedReturns": 73916,
+        "retainedChainageRangeM": [
+          15552.000235231555,
+          15621.90021212825
+        ]
+      },
+      "159903": {
+        "version": "1.4",
+        "pointFormat": 6,
+        "compressed": true,
+        "pointCount": 103087322,
+        "minimum": [
+          492733.47000000003,
+          5463589.49,
+          -5.62
+        ],
+        "maximum": [
+          494551.55,
+          5464980.24,
+          222.66
+        ],
+        "scales": [
+          0.01,
+          0.01,
+          0.01
+        ],
+        "offsets": [
+          -0.0,
+          5000000.0,
+          -0.0
+        ],
+        "compoundCrs": "EPSG:6653",
+        "horizontalCrs": "EPSG:3157",
+        "verticalCrs": "EPSG:6647",
+        "wktSha256": "824f220a95e0f296b71be4a2079e04547e4695a9aaa68aef9e825fc9b9ff467b",
+        "array": "159903-east-window.npy",
+        "arraySha256": "96621e5c5f8c3fafec65c3ba410a50a780c6167ac8215e124fafa16ae8761ef0",
+        "retainedReturns": 47668,
+        "retainedChainageRangeM": [
+          15619.622761189687,
+          15663.998657856779
+        ]
+      }
+    },
+    "localBoundaryHeightFits": [
+      {
+        "leftPositiveOffsetM": -2.5,
+        "158336": {
+          "count": 67,
+          "estimatedHeightAtCutoffM": 55.364289427399605,
+          "grade": 0.028567482978483605,
+          "residualP10ToP90M": 0.04023993055725868,
+          "sourceSpanFromCutoffM": [
+            -7.959023727635213,
+            -0.0061199549727462
+          ],
+          "extrapolationM": 0.0061199549727462
+        },
+        "159903": {
+          "count": 69,
+          "estimatedHeightAtCutoffM": 55.363090885260014,
+          "grade": 0.03182707363559087,
+          "residualP10ToP90M": 0.03654379278061129,
+          "sourceSpanFromCutoffM": [
+            0.2704246121829783,
+            7.888640454320921
+          ],
+          "extrapolationM": 0.2704246121829783
+        },
+        "independentFitDeltaM": -0.001198542139590586
+      },
+      {
+        "leftPositiveOffsetM": -1.5,
+        "158336": {
+          "count": 57,
+          "estimatedHeightAtCutoffM": 55.38693072004602,
+          "grade": 0.02877465933353869,
+          "residualP10ToP90M": 0.03301339859705905,
+          "sourceSpanFromCutoffM": [
+            -7.9276449066419445,
+            -0.15414778198828571
+          ],
+          "extrapolationM": 0.15414778198828571
+        },
+        "159903": {
+          "count": 65,
+          "estimatedHeightAtCutoffM": 55.40012219186856,
+          "grade": 0.02859059875648376,
+          "residualP10ToP90M": 0.037898030092148365,
+          "sourceSpanFromCutoffM": [
+            0.1708210953784146,
+            7.9559670124745026
+          ],
+          "extrapolationM": 0.1708210953784146
+        },
+        "independentFitDeltaM": 0.013191471822544543
+      },
+      {
+        "leftPositiveOffsetM": -0.5,
+        "158336": {
+          "count": 53,
+          "estimatedHeightAtCutoffM": 55.41241155548183,
+          "grade": 0.030044487690620965,
+          "residualP10ToP90M": 0.03625355794464725,
+          "sourceSpanFromCutoffM": [
+            -7.972267598128383,
+            -0.05333908439570223
+          ],
+          "extrapolationM": 0.05333908439570223
+        },
+        "159903": {
+          "count": 63,
+          "estimatedHeightAtCutoffM": 55.41614612716883,
+          "grade": 0.03014315692163663,
+          "residualP10ToP90M": 0.03338684317402141,
+          "sourceSpanFromCutoffM": [
+            0.07406057641128427,
+            7.6796841259365465
+          ],
+          "extrapolationM": 0.07406057641128427
+        },
+        "independentFitDeltaM": 0.0037345716869978673
+      },
+      {
+        "leftPositiveOffsetM": 0.5,
+        "158336": {
+          "count": 65,
+          "estimatedHeightAtCutoffM": 55.440899966987566,
+          "grade": 0.03130837309909933,
+          "residualP10ToP90M": 0.03282862416272536,
+          "sourceSpanFromCutoffM": [
+            -7.994332384061636,
+            -0.024876241677702637
+          ],
+          "extrapolationM": 0.024876241677702637
+        },
+        "159903": {
+          "count": 58,
+          "estimatedHeightAtCutoffM": 55.43243298256154,
+          "grade": 0.030956984117536647,
+          "residualP10ToP90M": 0.03583678777543469,
+          "sourceSpanFromCutoffM": [
+            0.07847103419408086,
+            7.952515175822555
+          ],
+          "extrapolationM": 0.07847103419408086
+        },
+        "independentFitDeltaM": -0.008466984426029
+      },
+      {
+        "leftPositiveOffsetM": 1.5,
+        "158336": {
+          "count": 45,
+          "estimatedHeightAtCutoffM": 55.43669677232235,
+          "grade": 0.026763887844627184,
+          "residualP10ToP90M": 0.03436340985849426,
+          "sourceSpanFromCutoffM": [
+            -7.747903597395634,
+            -0.1813324632421427
+          ],
+          "extrapolationM": 0.1813324632421427
+        },
+        "159903": {
+          "count": 50,
+          "estimatedHeightAtCutoffM": 55.44479125788899,
+          "grade": 0.031809349345619464,
+          "residualP10ToP90M": 0.0329288187334754,
+          "sourceSpanFromCutoffM": [
+            0.12788158346120326,
+            7.943100542161119
+          ],
+          "extrapolationM": 0.12788158346120326
+        },
+        "independentFitDeltaM": 0.008094485566637388
+      },
+      {
+        "leftPositiveOffsetM": 2.5,
+        "158336": {
+          "count": 46,
+          "estimatedHeightAtCutoffM": 55.454818577581875,
+          "grade": 0.02572172655852981,
+          "residualP10ToP90M": 0.038807407345355927,
+          "sourceSpanFromCutoffM": [
+            -7.891898366686291,
+            -0.22006533839885378
+          ],
+          "extrapolationM": 0.22006533839885378
+        },
+        "159903": {
+          "count": 55,
+          "estimatedHeightAtCutoffM": 55.465863818383,
+          "grade": 0.031434175588674756,
+          "residualP10ToP90M": 0.033610955112064286,
+          "sourceSpanFromCutoffM": [
+            -0.02200300222102669,
+            7.831833112133609
+          ],
+          "extrapolationM": 0.0
+        },
+        "independentFitDeltaM": 0.011045240801124123
+      },
+      {
+        "leftPositiveOffsetM": 3.5,
+        "158336": {
+          "count": 61,
+          "estimatedHeightAtCutoffM": 55.48470913638609,
+          "grade": 0.02701099972907705,
+          "residualP10ToP90M": 0.030918834742443835,
+          "sourceSpanFromCutoffM": [
+            -7.9546257669990155,
+            -0.45835502905538306
+          ],
+          "extrapolationM": 0.45835502905538306
+        },
+        "159903": {
+          "count": 59,
+          "estimatedHeightAtCutoffM": 55.48648662069219,
+          "grade": 0.030484396245222013,
+          "residualP10ToP90M": 0.03440558034995718,
+          "sourceSpanFromCutoffM": [
+            -0.05869041859841673,
+            7.915785020568364
+          ],
+          "extrapolationM": 0.0
+        },
+        "independentFitDeltaM": 0.0017774843061033607
+      },
+      {
+        "leftPositiveOffsetM": 4.5,
+        "158336": {
+          "count": 54,
+          "estimatedHeightAtCutoffM": 55.49868825404102,
+          "grade": 0.025987158977075257,
+          "residualP10ToP90M": 0.04034399159486455,
+          "sourceSpanFromCutoffM": [
+            -7.631455788576204,
+            -0.3216564540834952
+          ],
+          "extrapolationM": 0.3216564540834952
+        },
+        "159903": {
+          "count": 61,
+          "estimatedHeightAtCutoffM": 55.50865861059424,
+          "grade": 0.030318410587179156,
+          "residualP10ToP90M": 0.036543657238794935,
+          "sourceSpanFromCutoffM": [
+            -0.2622651710462378,
+            7.800861932935732
+          ],
+          "extrapolationM": 0.0
+        },
+        "independentFitDeltaM": 0.009970356553218096
+      },
+      {
+        "leftPositiveOffsetM": 5.5,
+        "158336": {
+          "count": 61,
+          "estimatedHeightAtCutoffM": 55.52852697365988,
+          "grade": 0.028072257434731906,
+          "residualP10ToP90M": 0.0270658254751055,
+          "sourceSpanFromCutoffM": [
+            -7.866452100841343,
+            -0.3771303988996806
+          ],
+          "extrapolationM": 0.3771303988996806
+        },
+        "159903": {
+          "count": 60,
+          "estimatedHeightAtCutoffM": 55.51592285646896,
+          "grade": 0.031227223713019767,
+          "residualP10ToP90M": 0.03667069619971528,
+          "sourceSpanFromCutoffM": [
+            -0.34768131718919904,
+            7.981385660335945
+          ],
+          "extrapolationM": 0.0
+        },
+        "independentFitDeltaM": -0.012604117190917918
+      },
+      {
+        "leftPositiveOffsetM": 6.5,
+        "158336": {
+          "count": 63,
+          "estimatedHeightAtCutoffM": 55.54007626785394,
+          "grade": 0.02680624135566016,
+          "residualP10ToP90M": 0.02615672781543026,
+          "sourceSpanFromCutoffM": [
+            -7.807742637356569,
+            -0.5568993261276773
+          ],
+          "extrapolationM": 0.5568993261276773
+        },
+        "159903": {
+          "count": 60,
+          "estimatedHeightAtCutoffM": 55.52937185664269,
+          "grade": 0.03238902359813927,
+          "residualP10ToP90M": 0.03781158649376906,
+          "sourceSpanFromCutoffM": [
+            -0.4202007512212731,
+            7.8799832446457
+          ],
+          "extrapolationM": 0.0
+        },
+        "independentFitDeltaM": -0.01070441121125043
+      },
+      {
+        "leftPositiveOffsetM": 7.3,
+        "158336": {
+          "count": 13
+        },
+        "159903": {
+          "count": 12
+        }
+      }
+    ],
+    "coherentBands": {
+      "158336": 170,
+      "159903": 110
+    },
+    "pairedCoherentBands": 0,
+    "maxAbsolutePairedDifferenceM": null,
+    "qualifiedIndependentFits": 10,
+    "maximumIndependentFitDifferenceM": 0.013191471822544543
   }
 }

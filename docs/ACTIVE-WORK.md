@@ -120,8 +120,12 @@ faces clear the ground by at least 0.050029 m. The extra cut is at most
 core extends beyond the previous terrain by km 15.610. Fit the east cap
 as a separate join and verify abutment support before driving the insert.
 The east approach still needs a local grade correction from km 15.566.
-Check the transition from cloud 158336 to 159903 at km 15.621, then drive
-both directions and repeat the full measured opening.
+Cloud 159903 is now checksum-pinned. Near km 15.621 the independently
+fit heights of clouds 158336 and 159903 agree within 0.0132 m in 10
+lateral bands. The outer left band at +7.3 m remains short of coherent
+returns, and the narrow overlap produced no directly paired 4 m bins.
+Fit the full-width east cap and check that outer band and the abutments,
+then drive both directions and repeat the full measured opening.
 The preceding lateral-pair prototype still needs a reproducible compiler
 and structural acceptance. Do not promote the archived development tiles.
 

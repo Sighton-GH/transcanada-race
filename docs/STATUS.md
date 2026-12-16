@@ -22,8 +22,12 @@ origin shift, zero stalls and zero impacts. Presented frames measured
 
 Offline comparisons matched every geometry, tree and trunk buffer on
 tiles 0, 56 and 57. Tile 57 road, terrain and cable rail render partitions
-also matched byte for byte. The fresh uninterrupted campaign remains
-open. [Exact builds, source patches and timings](../evidence/recovery-20261207/hope-streaming-slices.json).
+also matched byte for byte. Clean source `1167d3b` reproduced all 415
+hardware-tested assets as build
+`0d1391017826845fbf529323ffe5b6b42144b8d5b2ff5298791002a7486746d7`.
+Full verification passed 961 tests and skipped 66. The remaining live
+campaign, release audit requirements and candidate freeze are open.
+[Exact builds, source patches and timings](../evidence/recovery-20261207/hope-streaming-slices.json).
 
 ## Measured bridge near km 15.5 on 16 December 2026
 
@@ -33,8 +37,11 @@ and all 1,363 protected deck vertices. The installed Float32 frame has
 zero seam gap, footprint loss or positive-area overlap. All 220 checked
 pavement and verge faces have at least 0.050029 m clearance. The final
 approach cut lowers 297 unprotected vertices by at most 0.003257 m.
-The east approach, structural support and actual driving checks remain
-open. [Exact mesh report and reproducer](../evidence/recovery-20261207/hope-third-bridge-widened-clearance.json).
+At the east approach near km 15.621, the newly pinned cloud made
+independent height fits possible in 10 bands. They agree with the
+previous cloud within 0.0132 m. The full-width fit, outer left evidence,
+structural support and actual driving checks remain open.
+[Exact mesh, source and transect evidence](../evidence/recovery-20261207/hope-third-bridge-widened-clearance.json).
 
 ## Hope hardware checks on 15 December 2026
 

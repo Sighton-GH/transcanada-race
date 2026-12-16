@@ -2006,5 +2006,42 @@
         ]
       }
     ]
+  },
+  "integratedBuild": {
+    "sourceSha": "1167d3b61cc0831e613e3a0f535121f4ce79e35b",
+    "dirty": false,
+    "buildHash": "0d1391017826845fbf529323ffe5b6b42144b8d5b2ff5298791002a7486746d7",
+    "assetCount": 415,
+    "identicalToHardwareTestedAssets": true,
+    "verify": {
+      "path": "artifacts/temp/hope-stream-20261216/final-verify.log",
+      "sha256": "7047834cab109fdc125d280d3af4dafffc2e722fcd2a024e6320e6ba71411a97"
+    },
+    "testsPassed": 961,
+    "testsSkipped": 66,
+    "manifest": {
+      "path": "artifacts/temp/hope-stream-20261216/integrated-build.json",
+      "sha256": "6884341298abdd443bd0f2ebfb0306ff0a6a62b4740e81a4c7b4bff536f74ba2"
+    },
+    "releaseAudit": {
+      "log": {
+        "path": "artifacts/temp/hope-stream-20261216/integrated-release.log",
+        "sha256": "7c1561f9da1d98b8db0468558034b2fbacd4480300928d82bb48aec88584d0fc"
+      },
+      "status": "FAIL",
+      "scope": "mandatory exact-candidate release decision",
+      "candidateSha": null,
+      "evidenceCommitSha": "1167d3b61cc0831e613e3a0f535121f4ce79e35b",
+      "evidenceWorktreeClean": true,
+      "openRequirements": 76,
+      "openCriteria": 448,
+      "verdict": "PRE-RELEASE",
+      "errors": [
+        "No frozen clean release candidate",
+        "76 mandatory requirements and 448 atomic criteria remain open",
+        "Unresolved defects",
+        "Build is not the clean frozen candidate"
+      ]
+    }
   }
 }
