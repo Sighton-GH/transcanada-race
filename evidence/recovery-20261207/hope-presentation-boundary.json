@@ -1,0 +1,2060 @@
+{
+  "acceptance": [
+    "G01",
+    "G03",
+    "G12",
+    "G16",
+    "G22",
+    "G24"
+  ],
+  "productionReady": false,
+  "scope": "Local Hope development builds. Seeded checkpoints, finish and opt-in fresh race are observed independently.",
+  "baseline": "evidence/recovery-20261207/hope-live-race-opening.json",
+  "changes": [
+    "Close the modal and apply the driving HUD before paused renderer warmup and activation.",
+    "Allow a foreground render iteration between preparing and atomically installing a graded tile.",
+    "Record resume failures and live activation marks before keyboard input."
+  ],
+  "guardMs": 250,
+  "attempts": [
+    {
+      "report": {
+        "path": "artifacts/temp/hope-presentation-20261212/regression.json",
+        "sha256": "5f3cc5d47d48d51248bf6cc33b2c7359aa6039df59831ea7f226fa7453a86570"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-presentation-20261212/regression.log",
+        "sha256": "1d851fc0e3ecdbae5f5c59a19464e29d3acd1789ac95e7e3096ea802543f2dbb"
+      },
+      "buildManifest": {
+        "path": "artifacts/temp/hope-presentation-20261212/regression-build.json",
+        "sha256": "286d4b725a4a12d689deee184df6ae75baa83e0be3f9eb574ed8d023a7e16e76"
+      },
+      "build": {
+        "sourceSha": "55592dc4645b887c370ecd65e145785982d507e5",
+        "dirty": true,
+        "buildHash": "3ac0315f7b0ce4fa0c5ba496a186e320afee00e68c70311cbd15c1360c84b484"
+      },
+      "sourcePins": {
+        "path": "artifacts/temp/hope-presentation-20261212/regression-pins.txt",
+        "sha256": "ed9e829aeadf055208532701de8a3d9ab75bf27172fc32e7fa1a91b8a2bec67c"
+      },
+      "stats": {
+        "startTime": "2026-12-12T22:20:56.839Z",
+        "duration": 167280.879,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 4,
+        "flaky": 0
+      },
+      "cases": [
+        {
+          "case": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+          "status": "failed",
+          "durationMs": 44830,
+          "drive": {
+            "progressM": 124942.01045428972,
+            "elapsedS": 0.4000000000000004,
+            "groundedWheels": 4,
+            "paused": true
+          },
+          "diagnostics": {
+            "stalls": 1,
+            "lastStall": {
+              "elapsedMs": 392.10000002384186,
+              "previousMs": 13762.899999976158,
+              "nowMs": 14155,
+              "source": "raf-presentation-age"
+            },
+            "impactCount": 0,
+            "errors": 0
+          },
+          "terminal": {},
+          "activationTiming": [
+            {
+              "name": "tcr-drive:layout",
+              "startTime": 12957
+            },
+            {
+              "name": "tcr-drive:active",
+              "startTime": 13536.699999928474
+            }
+          ],
+          "stage": "initial resume",
+          "pauseText": "TransCanada RaceTake a breath.\u00d7This older save has no separate recovery checkpoint. It can resume, and the next valid checkpoint will add one.The simulation was interrupted. Your car and the race clock are paused.Continue driving Save driveRestore checkpointStationary energy servicePhoto modeReplay your driveImport replaySettingsControlsExport saveImport saveMain menuSaves are local to this browser. Manual progress and your last safe checkpoint are stored separately in the same save. Export a copy before clearing browser data. No recovery checkpoint is available for this drive.",
+          "tileTiming": [],
+          "errors": [
+            [
+              "Error: expect(received).toBe(expected) // Object.is equality",
+              "",
+              "Expected: true",
+              "Received: false",
+              "",
+              "Call Log:",
+              "- Timeout 30000ms exceeded while waiting on the predicate"
+            ]
+          ]
+        },
+        {
+          "case": "G03/G06/G12/G24 Hope checkpoint autosaves the km 150 crossing and restores it",
+          "status": "failed",
+          "durationMs": 18237,
+          "drive": {
+            "progressM": 149941.82236081336,
+            "elapsedS": 1.4083333333333308,
+            "groundedWheels": 4,
+            "paused": true
+          },
+          "diagnostics": {
+            "stalls": 1,
+            "lastStall": {
+              "elapsedMs": 262.6999999284744,
+              "previousMs": 15326.400000095367,
+              "nowMs": 15589.100000023842,
+              "source": "timer-presentation-age"
+            },
+            "impactCount": 0,
+            "errors": 0
+          },
+          "terminal": {},
+          "activationTiming": [
+            {
+              "name": "tcr-drive:layout",
+              "startTime": 13623.400000095367
+            },
+            {
+              "name": "tcr-drive:active",
+              "startTime": 14165
+            }
+          ],
+          "tileTiming": [],
+          "errors": [
+            [
+              "Error: expect(received).toBe(expected) // Object.is equality",
+              "",
+              "Expected: true",
+              "Received: false",
+              "",
+              "   at drive-fixture.ts:66",
+              ""
+            ]
+          ]
+        },
+        {
+          "case": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+          "status": "failed",
+          "durationMs": 15435,
+          "drive": {
+            "progressM": 171230.70209184865,
+            "elapsedS": 0.591666666666667,
+            "groundedWheels": 4,
+            "paused": true
+          },
+          "diagnostics": {
+            "stalls": 1,
+            "lastStall": {
+              "elapsedMs": 250.10000000000036,
+              "previousMs": 12050,
+              "nowMs": 12300.1,
+              "source": "raf-interval"
+            },
+            "impactCount": 0,
+            "errors": 0
+          },
+          "terminal": {
+            "campaignStatus": "racing",
+            "finishTimeS": null,
+            "finishRank": null
+          },
+          "activationTiming": [],
+          "tileTiming": [],
+          "errors": [
+            [
+              "Error: expect(received).toBe(expected) // Object.is equality",
+              "",
+              "Expected: true",
+              "Received: false",
+              "",
+              "   at drive-fixture.ts:66",
+              ""
+            ]
+          ]
+        },
+        {
+          "case": "D03/G09 production race grid persists through driving, pause, save and reload",
+          "status": "failed",
+          "durationMs": 47796,
+          "gridFailure": {
+            "progressM": 0,
+            "elapsedS": 0.6500000000000001,
+            "lastStall": {
+              "elapsedMs": 416.60000000000036,
+              "previousMs": 13906.4,
+              "nowMs": 14323,
+              "source": "raf-interval"
+            },
+            "rivals": 15
+          },
+          "errors": [
+            [
+              "Error: expect(locator).toBeVisible() failed",
+              "",
+              "Locator:  locator('#hud-place')",
+              "Expected: visible",
+              "Received: hidden",
+              "Timeout:  30000ms",
+              ""
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "terrainCulling": {
+    "scope": "Single-process comparison with identical full terrain and shoulder outputs on six exact Hope tiles. Timing under contention does not establish a wall-clock improvement.",
+    "comparison": {
+      "path": "artifacts/temp/hope-corridor-cull-20261212/projection-comparison.json",
+      "sha256": "df91c2b191cebd539eb0960b7f8394e7401de33bdca27d11b42778121f5e9c9d"
+    },
+    "implementationPatch": {
+      "path": "artifacts/temp/hope-corridor-cull-20261212/corridor-cull.patch",
+      "sha256": "09f98d975730b57133158fc1d7790f34fbc1220a0b45869cba2995f4ae7a8f00"
+    },
+    "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+    "streamIndexSha256": "6eb68ae80c6c8f77d385cca5375797c9e95d8d319b152b7818df0ff35081afb2",
+    "tiles": [
+      {
+        "tileId": "horseshoe-pilot-00",
+        "sourceHash": "55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317",
+        "baselineProjections": 3632,
+        "culledProjections": 2619,
+        "identicalOutputSha256": {
+          "terrain/positions": "8eac764dc3db98a47482c46d79a0c7e3b41add3611d42cc1e539debdbc372555",
+          "terrain/indices": "6dfc6d0f701913c849b29c6f9969d669a0894d1499e1b7938001baf57fead012",
+          "terrain/uvs": "cd68efb2cc432f48ae6737e52579132a4516651b2da42a3009942528a25bc018",
+          "shoulder/positions": "323dda92f23afef31727f38c04e53e117b10f378f8a25a678f474372c7213070",
+          "shoulder/indices": "d9dae25852190a029f04c28ee51779f6b7f538ce4251dd60019fb52e0a578a52",
+          "shoulder/uvs": "da86fbd0293bfe47ab0acdff800b7ebb8872b65a6a462c8300d4eb29f791498c"
+        }
+      },
+      {
+        "tileId": "horseshoe-pilot-01",
+        "sourceHash": "45aac17eb564c4631c2a328a5e3a661d5cc1834fc1ca240b9f1c88c7eecfb727",
+        "baselineProjections": 3366,
+        "culledProjections": 3061,
+        "identicalOutputSha256": {
+          "terrain/positions": "765bc35da02f760d397c2888adfb2e45f8efdc9a296775fb78a3d1f6603cc330",
+          "terrain/indices": "52d7c5b2612dcdb01838fe3ecc494bc6b3aaf1a777f393b88d7b3c58c9e081c6",
+          "terrain/uvs": "b070b89dc1b20462d9f615ca499ba4da81378af9e929cecb4b01dacbd075bf21",
+          "shoulder/positions": "c9a13eacb3a5c466b7aded051f9a47242ebc5ba099fa81dfc344b96c03df932c",
+          "shoulder/indices": "49d4868278281d7ff55182588dd2e9f8868949202161bbfc54620e3d5e0a7c64",
+          "shoulder/uvs": "740933f087a58a679f61528be3999b8f64c081e62d0e9df129ff4cb6f2fe0bce"
+        }
+      },
+      {
+        "tileId": "horseshoe-pilot-57",
+        "sourceHash": "60456aceb5f6160ee8c54bc3a25d6197895357ad4ffdea08a81c1a762b20f701",
+        "baselineProjections": 2922,
+        "culledProjections": 1718,
+        "identicalOutputSha256": {
+          "terrain/positions": "15080cbadef0ae19100f60c8dc33d80cd7b4ec7b9851c0369a97fc3b9ca433ab",
+          "terrain/indices": "801ff5197d5cfe3e8629263dde5560e5dbf492701cf5f5ecedc75e7093e60bd0",
+          "terrain/uvs": "2ef13dbc881eaf202ce4e3cbbe44cb7ae1f5fa39a9e50e0b1da66396733bf4c3",
+          "shoulder/positions": "12820ff9a2a0890a582efef89580682b0a3173c1b6ed313f0f31849852c04c81",
+          "shoulder/indices": "e0d2c6ee11374219aa8a70678b525fcc51883733109fe3cc98ce45ca34b92912",
+          "shoulder/uvs": "822a007dce826038fbdf660595c170b107292c2f237ac88dae6921ca3e06a129"
+        }
+      },
+      {
+        "tileId": "horseshoe-pilot-67",
+        "sourceHash": "03b0345cbc2cedf941f383484ac22fa44f9789b2891ca077ff53d5be4c8f11f9",
+        "baselineProjections": 3290,
+        "culledProjections": 2929,
+        "identicalOutputSha256": {
+          "terrain/positions": "1b2eb527b78e42800d8a67500b93e5835fda3b92478820b9bfeff1520b1b6710",
+          "terrain/indices": "057309a10162a33bab16e0343d0f2f8a0addc54abf0c2547e4493f6db4440464",
+          "terrain/uvs": "d5f48ac169ab84a7966ab6971bd5f3ef438343bbf25e2dcf17bd972b0c27ce4f",
+          "shoulder/positions": "a634fdaf0ad67469dacd9a7f748347a1c3261840553e67d7f59b057b99714d4b",
+          "shoulder/indices": "113ce97c1d418fc9813fdfefbae6d3700039ea0e78d0f8497b6183adf3541dd6",
+          "shoulder/uvs": "8593850af61310c0d745c0587ca999402fc1535dcdd841d8ed7e5e7f6bea4855"
+        }
+      },
+      {
+        "tileId": "horseshoe-pilot-68",
+        "sourceHash": "4302d7b839f934bf06406ab972e7530ea3a13a5d250802960f79654bca1a3e53",
+        "baselineProjections": 3636,
+        "culledProjections": 3473,
+        "identicalOutputSha256": {
+          "terrain/positions": "e7050056b59d682fc969008de8bc788342b7df5ad65c7aef871d480eb2a84872",
+          "terrain/indices": "28e46af69dcf46b0695f9a2b459005141d7989848eda13bec9324b3219d740f0",
+          "terrain/uvs": "bd74c31c59b7cf3183a66efb1b3654e6233420c2a388858644d7d8195dba958d",
+          "shoulder/positions": "f74042ac551a17e7d370cb32083e309334dfa7a099ba59a1e853d573985adb18",
+          "shoulder/indices": "9c388bdb0bba402475ebad02666b5c3fb0d23291fca14c5c5c6b9e390a77c3c4",
+          "shoulder/uvs": "5287c0411cd91c6f39b9669a7c56070f471a450ad67aa285a04893c1ca16b223"
+        }
+      },
+      {
+        "tileId": "horseshoe-pilot-77",
+        "sourceHash": "ed999e301a58440856e40ad26b6c0667a5c68003a5052fd93fe9c393fe5daac7",
+        "baselineProjections": 3520,
+        "culledProjections": 2943,
+        "identicalOutputSha256": {
+          "terrain/positions": "ba43bf7212ee1527e00eba408d0b1c268f049b7a675cd2a0d36703363362fd99",
+          "terrain/indices": "d1e7818b11fcf3e81edc85f0475d28a24744a4e52c5e65e9fd646dc4eeef4670",
+          "terrain/uvs": "833e3ab28fd7d28bbebbc63837f1ffc5c90bfae5111647ad5e741547a19aae20",
+          "shoulder/positions": "c5f61c122b4d9106445f10e055ab71da880165d6ebd8405d485a7b60f64a900c",
+          "shoulder/indices": "fe92759f9da2567029419a8ba898e912047a6be7668173ea86f9f3553b762601",
+          "shoulder/uvs": "d57ca7bda448767725440414b34eacc9c8f57419bc40b2652224f2e1cfeb7bce"
+        }
+      }
+    ]
+  },
+  "checkLogs": {
+    "verify": {
+      "path": "artifacts/temp/hope-presentation-20261212/verify.log",
+      "sha256": "2328bd5d5c04b018ff198ee89a57aab647cbed30205590fe0cbcef3b733b047b"
+    }
+  },
+  "currentMainAttempts": {
+    "main-20261215": {
+      "report": {
+        "path": "artifacts/temp/hope-presentation-20261212/main-20261215.json",
+        "sha256": "1e9ddb1e5d89e1a5001b5580da13902c3b6361a641ef66d6b90e28d96ab09066"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-presentation-20261212/main-20261215.log",
+        "sha256": "87532e0b168dbb084a7feb85d225026917ebb30c9c00b1047fc71911b1a5671f"
+      },
+      "manifest": {
+        "path": "artifacts/temp/hope-presentation-20261212/main-20261215-build.json",
+        "sha256": "829d435363dd809e830b48638aa18cb78335970f1bb75f3a3509b330a66b00f3"
+      },
+      "build": {
+        "sourceSha": "d91918501d2703076f082e3495387616fa4f1c06",
+        "dirty": true,
+        "buildHash": "6e4074c140c86033d2eca5a4bc6d70787f26da8827690ea8cfcd530b0b9eba6a"
+      },
+      "assetCount": 415,
+      "stats": {
+        "startTime": "2026-12-16T06:22:53.354Z",
+        "duration": 173003.394,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 3,
+        "flaky": 0
+      },
+      "cases": [
+        {
+          "case": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+          "status": "failed",
+          "durationMs": 28974,
+          "checkpoint-environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+          },
+          "drive": {
+            "progressM": 125006.95323578281,
+            "elapsedS": 12.73333333333325,
+            "groundedWheels": 4,
+            "paused": true,
+            "speedMps": 5.513923426947436
+          },
+          "diagnostics": {
+            "stalls": 1,
+            "lastStall": {
+              "elapsedMs": 367.2000000476837,
+              "previousMs": 26020.200000047684,
+              "nowMs": 26387.400000095367,
+              "source": "raf-presentation-age"
+            },
+            "impactCount": 0,
+            "errors": 0,
+            "streamingPilot": {
+              "ids": [
+                "horseshoe-pilot-56",
+                "horseshoe-pilot-57"
+              ],
+              "seamM": 2202.244206054094,
+              "currentTileId": "horseshoe-pilot-56",
+              "meshOrigins": [
+                {
+                  "lon": -121.89108997563973,
+                  "lat": 49.155208367833424,
+                  "height": -6.570130792630011
+                },
+                {
+                  "lon": -121.86094526569514,
+                  "lat": 49.155038039011856,
+                  "height": -4.691602582069895
+                }
+              ],
+              "peakInstalledTiles": 2,
+              "originShifts": 1,
+              "collisionOrigin": {
+                "x": 101360,
+                "y": 0,
+                "z": -23328
+              },
+              "coverageError": null
+            }
+          },
+          "activationTiming": [
+            {
+              "name": "tcr-drive:layout",
+              "startTime": 12709.100000143051
+            },
+            {
+              "name": "tcr-drive:active",
+              "startTime": 13287.5
+            }
+          ],
+          "tileTiming": [
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:mesh:begin",
+              "startTime": 26055.900000095367
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:mesh:end",
+              "startTime": 26387
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:install:ready",
+              "startTime": 26429
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:collision:begin",
+              "startTime": 26429
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:collision:end",
+              "startTime": 26433.200000047684
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:visual:begin",
+              "startTime": 26433.300000190735
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:road:visual:end",
+              "startTime": 26663.60000014305
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:collision:begin",
+              "startTime": 26663.700000047684
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:collision:end",
+              "startTime": 26687.700000047684
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:visual:begin",
+              "startTime": 26687.800000190735
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:terrain:visual:end",
+              "startTime": 26735.300000190735
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:collision:begin",
+              "startTime": 26735.5
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:collision:end",
+              "startTime": 26738.400000095367
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:visual:begin",
+              "startTime": 26738.5
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:shoulder:visual:end",
+              "startTime": 26744
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:rail:collision:begin",
+              "startTime": 26744.10000014305
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:rail:collision:end",
+              "startTime": 26770.800000190735
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:rail:visual:begin",
+              "startTime": 26770.900000095367
+            },
+            {
+              "name": "tcr-pilot-startup:tile:horseshoe-pilot-57:rail:visual:end",
+              "startTime": 26867.200000047684
+            }
+          ],
+          "errors": [
+            [
+              "Error: {\"elapsedMs\":367.2000000476837,\"previousMs\":26020.200000047684,\"nowMs\":26387.400000095367,\"source\":\"raf-presentation-age\"}",
+              "",
+              "expect(received).toBe(expected) // Object.is equality",
+              "",
+              "Expected: 0",
+              "Received: 1",
+              "",
+              "  157 |   }"
+            ]
+          ]
+        },
+        {
+          "case": "G03/G06/G12/G24 Hope checkpoint autosaves the km 150 crossing and restores it",
+          "status": "passed",
+          "durationMs": 40698,
+          "checkpoint-environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+          },
+          "checkpoint-restore": {
+            "checkpointCanonicalM": 150000,
+            "auto": 150000.01103630467,
+            "manual": 150019.69828045662,
+            "autosaveWheels": 4,
+            "reloadDriftM": 0.001969632780086489,
+            "recoveryDriftM": 0,
+            "retryCount": 1
+          },
+          "drive": {
+            "progressM": 150019.6949266541,
+            "elapsedS": 15.724999999999747,
+            "groundedWheels": 4,
+            "paused": false,
+            "speedMps": -0.0015339313703485523
+          },
+          "diagnostics": {
+            "stalls": 0,
+            "lastStall": null,
+            "impactCount": 0,
+            "errors": 0,
+            "streamingPilot": {
+              "ids": [
+                "horseshoe-pilot-68"
+              ],
+              "seamM": 2202.244206054094,
+              "currentTileId": "horseshoe-pilot-68",
+              "meshOrigins": [
+                {
+                  "lon": -121.65865759528897,
+                  "lat": 49.29411514955378,
+                  "height": 17.76621731098332
+                }
+              ],
+              "peakInstalledTiles": 2,
+              "originShifts": 1,
+              "collisionOrigin": {
+                "x": 116720,
+                "y": 0,
+                "z": -7968
+              },
+              "coverageError": null
+            }
+          },
+          "activationTiming": [
+            {
+              "name": "tcr-drive:layout",
+              "startTime": 10940.200000047684
+            },
+            {
+              "name": "tcr-drive:active",
+              "startTime": 11363.899999856949
+            }
+          ],
+          "tileTiming": [],
+          "errors": []
+        },
+        {
+          "case": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+          "status": "passed",
+          "durationMs": 45348,
+          "hope-finish-environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+            "viewport": {
+              "width": 800,
+              "height": 500
+            }
+          },
+          "drive": {
+            "progressM": 171336.63405704574,
+            "elapsedS": 25.25833333333254,
+            "groundedWheels": 4,
+            "paused": true,
+            "speedMps": 7.041375721184256e-06
+          },
+          "diagnostics": {
+            "stalls": 0,
+            "lastStall": null,
+            "impactCount": 0,
+            "errors": 0,
+            "streamingPilot": {
+              "ids": [
+                "horseshoe-pilot-77"
+              ],
+              "seamM": 2202.244206054094,
+              "currentTileId": "horseshoe-pilot-77",
+              "meshOrigins": [
+                {
+                  "lon": -121.44199367183386,
+                  "lat": 49.373555636508556,
+                  "height": 40.864058093378034
+                }
+              ],
+              "peakInstalledTiles": 1,
+              "originShifts": 1,
+              "collisionOrigin": {
+                "x": 132592,
+                "y": 0,
+                "z": 2400
+              },
+              "coverageError": null
+            }
+          },
+          "activationTiming": [],
+          "finish": {
+            "campaignStatus": "finished",
+            "finishTimeS": 9.141666666666788,
+            "finishRank": 1,
+            "lineM": 171274.7337128037,
+            "lastInputSample": {
+              "timeMs": 24354.50779899999,
+              "chainageM": 171336.63405704574,
+              "distanceFromCentreM": 1.5474360723949334,
+              "headingErrorRad": 0.07063262201867532,
+              "speedMps": 1.2501889094122728e-05,
+              "lateralSpeedMps": 8.085429871375526e-07,
+              "groundedWheels": 4,
+              "steer": "KeyD"
+            }
+          },
+          "tileTiming": [],
+          "errors": []
+        },
+        {
+          "case": "G01/G03/G06/G09/G12/G16/G22/G24 drives the live Hope race from a fresh start",
+          "status": "failed",
+          "durationMs": 12140,
+          "liveTrace": {
+            "path": "artifacts/temp/hope-presentation-20261212/main-20261215/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/attachments/hope-live-race-64b890c20d317a91e6f64f913ce9a8d985e4d758.jsonl",
+            "sha256": "60af79c4bc455d3ab2d69dbdc48864efa40c518c65313420f9e9d3148b247545"
+          },
+          "configuration": {
+            "sourceSha": "d91918501d2703076f082e3495387616fa4f1c06",
+            "dirty": true,
+            "buildHash": "6e4074c140c86033d2eca5a4bc6d70787f26da8827690ea8cfcd530b0b9eba6a",
+            "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+            "targetM": 2300,
+            "seed": 181018662,
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+            "viewport": {
+              "width": 1440,
+              "height": 900
+            }
+          },
+          "departure": {
+            "runId": "run-aca2026-1784138400000-atlas-v16",
+            "checkpointM": 0,
+            "rivalIds": [
+              "mara-vale",
+              "noah-chen",
+              "ines-morin",
+              "ari-bell",
+              "sana-malik",
+              "luca-roy",
+              "jules-hart",
+              "elias-reed",
+              "mei-park",
+              "ren-mercer",
+              "ava-desrosiers",
+              "theo-north",
+              "leila-stone",
+              "owen-sato",
+              "celia-brooks"
+            ]
+          },
+          "drive-end": {
+            "outcome": "paused",
+            "telemetry": {
+              "definitionId": "atlas-v16",
+              "x": -2.6691339015960693,
+              "z": -9.512629508972168,
+              "heading": -3.095149335263191,
+              "speedMps": 11.886595268524117,
+              "lateralSpeedMps": -0.0003918075097397577,
+              "steeringAngleRad": 0,
+              "groundedWheels": 4,
+              "limiterTargetMps": 33.333333333333336,
+              "limiterEnabled": false,
+              "progressM": 9.71359866438916,
+              "elapsedS": 2.041666666666662,
+              "mode": "paused",
+              "paused": true,
+              "wallMs": 1714.1959449999995,
+              "chainageM": 9.702837241511045,
+              "lateralM": 1.862659595266451,
+              "headingErrorRad": 0.022649391220098018,
+              "targetSpeedMps": 11.11111111111111,
+              "keys": [],
+              "nearby": [
+                {
+                  "id": "mara-vale",
+                  "chainageM": 0.6108068878315165,
+                  "lateralM": 1.816075824957158,
+                  "speedMps": 3.0875824826916105,
+                  "lateralSpeedMps": 0.11738759737437839,
+                  "widthM": 2.02,
+                  "lengthM": 4.98
+                }
+              ]
+            },
+            "maxProgressM": 9.71359866438916,
+            "diag": {
+              "release": "development-v0.1",
+              "mode": "paused",
+              "readyToDrive": false,
+              "canProfileRendering": true,
+              "frameTrace": [
+                {
+                  "atMs": 10401.799999952316,
+                  "rafIntervalMs": 16.600000000000364,
+                  "mode": "driving",
+                  "clockMs": 3.9000000953674316,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.3000001907348633
+                },
+                {
+                  "atMs": 10419.299999952316,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 1.4000000953674316,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 7.199999809265137,
+                  "hudMs": 0.3000001907348633,
+                  "totalMs": 7.800000190734863
+                },
+                {
+                  "atMs": 10435.5,
+                  "rafIntervalMs": 16.599999999998545,
+                  "mode": "driving",
+                  "clockMs": 4.200000047683716,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.09999990463256836,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.20000004768371582
+                },
+                {
+                  "atMs": 10452.299999952316,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 1.3000001907348633,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 5.599999904632568,
+                  "hudMs": 0,
+                  "totalMs": 5.900000095367432
+                },
+                {
+                  "atMs": 10470.200000047684,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 11.599999904632568,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.10000014305114746,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.20000004768371582
+                },
+                {
+                  "atMs": 10485.200000047684,
+                  "rafIntervalMs": 16.69999999999891,
+                  "mode": "driving",
+                  "clockMs": 1.2000000476837158,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 21.100000143051147,
+                  "hudMs": 0,
+                  "totalMs": 21.40000009536743
+                },
+                {
+                  "atMs": 10508.400000095367,
+                  "rafIntervalMs": 16.600000000000364,
+                  "mode": "driving",
+                  "clockMs": 0,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 0,
+                  "hudMs": 0.20000004768371582,
+                  "totalMs": 0.5
+                },
+                {
+                  "atMs": 10526.5,
+                  "rafIntervalMs": 16.600000000000364,
+                  "mode": "driving",
+                  "clockMs": 14.900000095367432,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.19999980926513672,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.2999999523162842
+                },
+                {
+                  "atMs": 10535.299999952316,
+                  "rafIntervalMs": 16.799999999999272,
+                  "mode": "driving",
+                  "clockMs": 6.599999904632568,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 22,
+                  "hudMs": 0,
+                  "totalMs": 22.300000190734863
+                },
+                {
+                  "atMs": 10574.100000143051,
+                  "rafIntervalMs": 16.600000000000364,
+                  "mode": "driving",
+                  "clockMs": 15.300000190734863,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.2999999523162842
+                },
+                {
+                  "atMs": 10583.200000047684,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 8,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 1,
+                  "drawMs": 6.6000001430511475,
+                  "hudMs": 0,
+                  "totalMs": 7.700000047683716
+                },
+                {
+                  "atMs": 10595.799999952316,
+                  "rafIntervalMs": 16.599999999998545,
+                  "mode": "driving",
+                  "clockMs": 4.5,
+                  "updateMs": 0,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 0,
+                  "hudMs": 0.5,
+                  "totalMs": 0.7000000476837158
+                },
+                {
+                  "atMs": 10601.900000095367,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 2.9000000953674316,
+                  "updateMs": 0,
+                  "audioMs": 0.7999999523162842,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.7999999523162842
+                },
+                {
+                  "atMs": 10619.299999952316,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 0,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.2999999523162842,
+                  "drawMs": 98.90000009536743,
+                  "hudMs": 0,
+                  "totalMs": 99.30000019073486
+                },
+                {
+                  "atMs": 10719.799999952316,
+                  "rafIntervalMs": 99.89999999999964,
+                  "mode": "driving",
+                  "clockMs": 0,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.39999985694885254,
+                  "drawMs": 0,
+                  "hudMs": 0.3000001907348633,
+                  "totalMs": 0.8000001907348633
+                },
+                {
+                  "atMs": 10754.900000095367,
+                  "rafIntervalMs": 16.69999999999891,
+                  "mode": "driving",
+                  "clockMs": 31.700000047683716,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 1.2000000476837158,
+                  "drawMs": 7.400000095367432,
+                  "hudMs": 0,
+                  "totalMs": 8.700000047683716
+                },
+                {
+                  "atMs": 10772,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 7.5,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.2999999523162842,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.40000009536743164
+                },
+                {
+                  "atMs": 10772.700000047684,
+                  "rafIntervalMs": 16.600000000000364,
+                  "mode": "driving",
+                  "clockMs": 0,
+                  "updateMs": 0,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.20000004768371582
+                },
+                {
+                  "atMs": 10785.200000047684,
+                  "rafIntervalMs": 16.799999999999272,
+                  "mode": "driving",
+                  "clockMs": 1.7000000476837158,
+                  "updateMs": 0.20000004768371582,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 11.899999856948853,
+                  "hudMs": 0,
+                  "totalMs": 12.299999952316284
+                },
+                {
+                  "atMs": 10811.200000047684,
+                  "rafIntervalMs": 16.600000000000364,
+                  "mode": "driving",
+                  "clockMs": 13.300000190734863,
+                  "updateMs": 0.20000004768371582,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 0,
+                  "hudMs": 0.39999985694885254,
+                  "totalMs": 0.7999999523162842
+                },
+                {
+                  "atMs": 10821.700000047684,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 4.599999904632568,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.6000001430511475,
+                  "drawMs": 9.899999856948853,
+                  "hudMs": 0,
+                  "totalMs": 10.599999904632568
+                },
+                {
+                  "atMs": 10837.600000143051,
+                  "rafIntervalMs": 16.599999999998545,
+                  "mode": "driving",
+                  "clockMs": 4.5,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.2999999523162842
+                },
+                {
+                  "atMs": 10852.400000095367,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 0,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.2999999523162842,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.39999985694885254
+                },
+                {
+                  "atMs": 10869.299999952316,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 3.700000047683716,
+                  "updateMs": 0.20000004768371582,
+                  "audioMs": 0.2999999523162842,
+                  "drawMs": 9,
+                  "hudMs": 0,
+                  "totalMs": 9.5
+                },
+                {
+                  "atMs": 10885.5,
+                  "rafIntervalMs": 16.69999999999891,
+                  "mode": "driving",
+                  "clockMs": 6.299999952316284,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.2999999523162842,
+                  "drawMs": 0,
+                  "hudMs": 0.39999985694885254,
+                  "totalMs": 0.7999999523162842
+                },
+                {
+                  "atMs": 10903.600000143051,
+                  "rafIntervalMs": 16.600000000000364,
+                  "mode": "driving",
+                  "clockMs": 11.200000047683716,
+                  "updateMs": 0,
+                  "audioMs": 0.2999999523162842,
+                  "drawMs": 15.700000047683716,
+                  "hudMs": 0,
+                  "totalMs": 16
+                },
+                {
+                  "atMs": 10920.900000095367,
+                  "rafIntervalMs": 16.600000000000364,
+                  "mode": "driving",
+                  "clockMs": 0,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.2999999523162842
+                },
+                {
+                  "atMs": 10935.400000095367,
+                  "rafIntervalMs": 16.69999999999891,
+                  "mode": "driving",
+                  "clockMs": 11,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.2999999523162842,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 0.39999985694885254
+                },
+                {
+                  "atMs": 10967.299999952316,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 24.00000023841858,
+                  "updateMs": 0.10000014305114746,
+                  "audioMs": 0.8999998569488525,
+                  "drawMs": 14.400000095367432,
+                  "hudMs": 0,
+                  "totalMs": 15.400000095367432
+                },
+                {
+                  "atMs": 10997.400000095367,
+                  "rafIntervalMs": 16.700000000000728,
+                  "mode": "driving",
+                  "clockMs": 13.799999952316284,
+                  "updateMs": 0.09999990463256836,
+                  "audioMs": 0.2999999523162842,
+                  "drawMs": 0,
+                  "hudMs": 0.3000001907348633,
+                  "totalMs": 0.7000000476837158
+                },
+                {
+                  "atMs": 11005.200000047684,
+                  "rafIntervalMs": 16.599999999998545,
+                  "mode": "driving",
+                  "clockMs": 4.5,
+                  "updateMs": 0.20000004768371582,
+                  "audioMs": 0.20000004768371582,
+                  "drawMs": 7.699999809265137,
+                  "hudMs": 0,
+                  "totalMs": 8.099999904632568
+                },
+                {
+                  "atMs": 11019.299999952316,
+                  "rafIntervalMs": 33.400000000001455,
+                  "mode": "driving",
+                  "clockMs": 0,
+                  "updateMs": 0.20000004768371582,
+                  "audioMs": 1.7999999523162842,
+                  "drawMs": 0,
+                  "hudMs": 0,
+                  "totalMs": 2
+                }
+              ],
+              "errors": 0,
+              "clockSteps": 245,
+              "stalls": 1,
+              "lastStall": {
+                "elapsedMs": 271.5,
+                "previousMs": 11019.299999952316,
+                "nowMs": 11290.799999952316,
+                "source": "raf-presentation-age"
+              },
+              "stallContext": {
+                "lastRafMs": 11018.2,
+                "lastSeenMs": 11019.299999952316,
+                "simulationCallbackMs": 5.5,
+                "submission": {
+                  "frameQueue": {
+                    "inFlight": 1,
+                    "submitted": 50,
+                    "deferred": 27,
+                    "completedMs": [
+                      16.90000009536743,
+                      17.799999952316284,
+                      31.699999809265137,
+                      26.299999952316284,
+                      19.200000047683716,
+                      57.10000014305115,
+                      89.20000004768372,
+                      26.899999856948853,
+                      31.799999952316284,
+                      699.7000000476837,
+                      118.10000014305115,
+                      54.90000009536743,
+                      19.09999990463257,
+                      93.89999985694885,
+                      27.200000047683716,
+                      26.90000009536743,
+                      33.89999985694885,
+                      27.40000009536743,
+                      26.300000190734863,
+                      37.09999990463257,
+                      23.100000143051147,
+                      75,
+                      22.90000009536743,
+                      40.09999990463257,
+                      37.5,
+                      22.799999952316284,
+                      36.10000014305115,
+                      26.40000009536743,
+                      40.200000047683716,
+                      21.299999952316284,
+                      42.5,
+                      26.700000047683716,
+                      27.700000047683716,
+                      26.700000047683716,
+                      36.39999985694885,
+                      25.800000190734863,
+                      25.90000009536743,
+                      27.299999952316284,
+                      29.100000143051147,
+                      26.799999952316284,
+                      28.899999856948853,
+                      37.69999980926514,
+                      22.09999990463257,
+                      24.90000009536743,
+                      37.5,
+                      25.200000047683716,
+                      48.69999980926514,
+                      22.90000009536743
+                    ],
+                    "timingScope": "submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time"
+                  },
+                  "drawTrace": [
+                    {
+                      "mode": "menu",
+                      "cpuMs": 98.20000004768372,
+                      "atMs": 5890.900000095367
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 39.799999952316284,
+                      "atMs": 7012.200000047684
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 13.600000143051147,
+                      "atMs": 7026.100000143051
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 13.699999809265137,
+                      "atMs": 7469.299999952316
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 15.400000095367432,
+                      "atMs": 7501.700000047684
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 17.40000009536743,
+                      "atMs": 7537.600000143051
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 24.5,
+                      "atMs": 7594
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 12.400000095367432,
+                      "atMs": 7632.900000095367
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 11.900000095367432,
+                      "atMs": 7664.200000047684
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 11.799999952316284,
+                      "atMs": 7733.400000095367
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 6.5,
+                      "atMs": 7829.299999952316
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 14,
+                      "atMs": 7870.400000095367
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 16.299999952316284,
+                      "atMs": 7918.799999952316
+                    },
+                    {
+                      "mode": "menu",
+                      "cpuMs": 114.10000014305115,
+                      "atMs": 8732.900000095367
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 20.59999990463257,
+                      "atMs": 8781.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 2.9000000953674316,
+                      "atMs": 8845.600000143051
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 5.299999952316284,
+                      "atMs": 8906.5
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 13.900000095367432,
+                      "atMs": 9002.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 50.19999980926514,
+                      "atMs": 9262.799999952316
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 7.5,
+                      "atMs": 9326.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 14,
+                      "atMs": 9362.600000143051
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 8.900000095367432,
+                      "atMs": 9466.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 9.700000047683716,
+                      "atMs": 9504.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 14.600000143051147,
+                      "atMs": 9548.100000143051
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 8.900000095367432,
+                      "atMs": 9592.200000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 9.399999856948853,
+                      "atMs": 9630.299999952316
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 15.799999952316284,
+                      "atMs": 9673.5
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 10.799999952316284,
+                      "atMs": 9723.900000095367
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 12.899999856948853,
+                      "atMs": 9761
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 10.099999904632568,
+                      "atMs": 9847.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 7,
+                      "atMs": 9878.900000095367
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 10.700000047683716,
+                      "atMs": 9931.400000095367
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 10.899999856948853,
+                      "atMs": 9981
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 10.899999856948853,
+                      "atMs": 10016.5
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 5.3999998569488525,
+                      "atMs": 10059.299999952316
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 9.299999952316284,
+                      "atMs": 10096.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 9.799999952316284,
+                      "atMs": 10148
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 5.400000095367432,
+                      "atMs": 10176.100000143051
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 6.200000047683716,
+                      "atMs": 10226.200000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 13.899999856948853,
+                      "atMs": 10274.5
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 6.400000095367432,
+                      "atMs": 10309.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 11.800000190734863,
+                      "atMs": 10349.100000143051
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 7.099999904632568,
+                      "atMs": 10393.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 5.599999904632568,
+                      "atMs": 10426.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 5.1000001430511475,
+                      "atMs": 10458.100000143051
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 7.200000047683716,
+                      "atMs": 10506.5
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 15.799999952316284,
+                      "atMs": 10557.5
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 4.799999952316284,
+                      "atMs": 10590.900000095367
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 16.600000143051147,
+                      "atMs": 10718.600000143051
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 5.800000190734863,
+                      "atMs": 10763.600000143051
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 10.799999952316284,
+                      "atMs": 10797.5
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 8.299999952316284,
+                      "atMs": 10832.299999952316
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 7.799999952316284,
+                      "atMs": 10878.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 13.700000047683716,
+                      "atMs": 10919.5
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 12.900000095367432,
+                      "atMs": 10982.700000047684
+                    },
+                    {
+                      "mode": "chase",
+                      "cpuMs": 5.900000095367432,
+                      "atMs": 11013.200000047684
+                    }
+                  ]
+                }
+              },
+              "simulationSeconds": 2.041666666666662,
+              "routeMetres": 171364.7337128037,
+              "fullRoute": false,
+              "worldHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+              "frameMs": {
+                "samples": 38,
+                "median": 50,
+                "p95": 116.59999999999854,
+                "p99": 183.39999999999964
+              },
+              "render": {
+                "api": "WebGL 2",
+                "renderer": {
+                  "vendor": "Google Inc. (NVIDIA Corporation)",
+                  "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0)",
+                  "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+                },
+                "width": 864,
+                "height": 540,
+                "fps": 18.262616426300212,
+                "meshes": 438,
+                "materials": 103,
+                "npcs": 2,
+                "preparedNpcs": 0,
+                "aircraft": 0,
+                "activeMeshes": 120,
+                "activeIndices": 344139,
+                "drawCalls": 121,
+                "drawCallsScope": "last-submitted-frame",
+                "scale": 0.6,
+                "trees": 150,
+                "reflectionSize": 32,
+                "particles": 0,
+                "rain": 0,
+                "warming": false,
+                "profiling": false,
+                "frameQueue": {
+                  "inFlight": 1,
+                  "submitted": 53,
+                  "deferred": 30,
+                  "completedMs": [
+                    16.90000009536743,
+                    17.799999952316284,
+                    31.699999809265137,
+                    26.299999952316284,
+                    19.200000047683716,
+                    57.10000014305115,
+                    89.20000004768372,
+                    26.899999856948853,
+                    31.799999952316284,
+                    699.7000000476837,
+                    118.10000014305115,
+                    54.90000009536743,
+                    19.09999990463257,
+                    93.89999985694885,
+                    27.200000047683716,
+                    26.90000009536743,
+                    33.89999985694885,
+                    27.40000009536743,
+                    26.300000190734863,
+                    37.09999990463257,
+                    23.100000143051147,
+                    75,
+                    22.90000009536743,
+                    40.09999990463257,
+                    37.5,
+                    22.799999952316284,
+                    36.10000014305115,
+                    26.40000009536743,
+                    40.200000047683716,
+                    21.299999952316284,
+                    42.5,
+                    26.700000047683716,
+                    27.700000047683716,
+                    26.700000047683716,
+                    36.39999985694885,
+                    25.800000190734863,
+                    25.90000009536743,
+                    27.299999952316284,
+                    29.100000143051147,
+                    26.799999952316284,
+                    28.899999856948853,
+                    37.69999980926514,
+                    22.09999990463257,
+                    24.90000009536743,
+                    37.5,
+                    25.200000047683716,
+                    48.69999980926514,
+                    22.90000009536743,
+                    281,
+                    17.200000047683716,
+                    64.79999995231628
+                  ],
+                  "timingScope": "submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time"
+                },
+                "drawTrace": [
+                  {
+                    "mode": "menu",
+                    "cpuMs": 98.20000004768372,
+                    "atMs": 5890.900000095367
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 39.799999952316284,
+                    "atMs": 7012.200000047684
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 13.600000143051147,
+                    "atMs": 7026.100000143051
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 13.699999809265137,
+                    "atMs": 7469.299999952316
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 15.400000095367432,
+                    "atMs": 7501.700000047684
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 17.40000009536743,
+                    "atMs": 7537.600000143051
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 24.5,
+                    "atMs": 7594
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 12.400000095367432,
+                    "atMs": 7632.900000095367
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 11.900000095367432,
+                    "atMs": 7664.200000047684
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 11.799999952316284,
+                    "atMs": 7733.400000095367
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 6.5,
+                    "atMs": 7829.299999952316
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 14,
+                    "atMs": 7870.400000095367
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 16.299999952316284,
+                    "atMs": 7918.799999952316
+                  },
+                  {
+                    "mode": "menu",
+                    "cpuMs": 114.10000014305115,
+                    "atMs": 8732.900000095367
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 20.59999990463257,
+                    "atMs": 8781.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 2.9000000953674316,
+                    "atMs": 8845.600000143051
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 5.299999952316284,
+                    "atMs": 8906.5
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 13.900000095367432,
+                    "atMs": 9002.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 50.19999980926514,
+                    "atMs": 9262.799999952316
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 7.5,
+                    "atMs": 9326.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 14,
+                    "atMs": 9362.600000143051
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 8.900000095367432,
+                    "atMs": 9466.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 9.700000047683716,
+                    "atMs": 9504.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 14.600000143051147,
+                    "atMs": 9548.100000143051
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 8.900000095367432,
+                    "atMs": 9592.200000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 9.399999856948853,
+                    "atMs": 9630.299999952316
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 15.799999952316284,
+                    "atMs": 9673.5
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 10.799999952316284,
+                    "atMs": 9723.900000095367
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 12.899999856948853,
+                    "atMs": 9761
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 10.099999904632568,
+                    "atMs": 9847.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 7,
+                    "atMs": 9878.900000095367
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 10.700000047683716,
+                    "atMs": 9931.400000095367
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 10.899999856948853,
+                    "atMs": 9981
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 10.899999856948853,
+                    "atMs": 10016.5
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 5.3999998569488525,
+                    "atMs": 10059.299999952316
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 9.299999952316284,
+                    "atMs": 10096.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 9.799999952316284,
+                    "atMs": 10148
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 5.400000095367432,
+                    "atMs": 10176.100000143051
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 6.200000047683716,
+                    "atMs": 10226.200000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 13.899999856948853,
+                    "atMs": 10274.5
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 6.400000095367432,
+                    "atMs": 10309.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 11.800000190734863,
+                    "atMs": 10349.100000143051
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 7.099999904632568,
+                    "atMs": 10393.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 5.599999904632568,
+                    "atMs": 10426.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 5.1000001430511475,
+                    "atMs": 10458.100000143051
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 7.200000047683716,
+                    "atMs": 10506.5
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 15.799999952316284,
+                    "atMs": 10557.5
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 4.799999952316284,
+                    "atMs": 10590.900000095367
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 16.600000143051147,
+                    "atMs": 10718.600000143051
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 5.800000190734863,
+                    "atMs": 10763.600000143051
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 10.799999952316284,
+                    "atMs": 10797.5
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 8.299999952316284,
+                    "atMs": 10832.299999952316
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 7.799999952316284,
+                    "atMs": 10878.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 13.700000047683716,
+                    "atMs": 10919.5
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 12.900000095367432,
+                    "atMs": 10982.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 5.900000095367432,
+                    "atMs": 11013.200000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 7,
+                    "atMs": 11301.700000047684
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 6.900000095367432,
+                    "atMs": 11325.900000095367
+                  },
+                  {
+                    "mode": "chase",
+                    "cpuMs": 6.6000001430511475,
+                    "atMs": 11397.400000095367
+                  }
+                ]
+              },
+              "audioNodes": 149,
+              "audio": {
+                "nodes": 149,
+                "spatialIds": [],
+                "state": "suspended",
+                "running": false,
+                "muted": false
+              },
+              "lastSaveS": 0,
+              "physicsPosition": {
+                "x": -2.6691339015960693,
+                "y": 1.1323702335357666,
+                "z": -9.512629508972168
+              },
+              "impactCount": 0,
+              "lastImpact": null,
+              "rivals": 15,
+              "traffic": 1,
+              "streamingPilot": {
+                "ids": [
+                  "horseshoe-pilot-00"
+                ],
+                "seamM": 2202.244206054094,
+                "currentTileId": "horseshoe-pilot-00",
+                "meshOrigins": [
+                  {
+                    "lon": -123.27568721297614,
+                    "lat": 49.364406209731605,
+                    "height": 64.69446883812637
+                  }
+                ],
+                "peakInstalledTiles": 1,
+                "originShifts": 0,
+                "collisionOrigin": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                },
+                "coverageError": null
+              }
+            },
+            "campaignStatus": "racing",
+            "finishTimeS": null,
+            "finishRank": null
+          },
+          "errors": [
+            [
+              "Error: {\"elapsedMs\":271.5,\"previousMs\":11019.299999952316,\"nowMs\":11290.799999952316,\"source\":\"raf-presentation-age\"}",
+              "",
+              "expect(received).toBe(expected) // Object.is equality",
+              "",
+              "Expected: 0",
+              "Received: 1",
+              "",
+              "  114 |     record('drive-end', {outcome: result.outcome, telemetry: result.last, maxProgressM: result.maxProgressM,"
+            ]
+          ]
+        },
+        {
+          "case": "D03/G09 production race grid persists through driving, pause, save and reload",
+          "status": "failed",
+          "durationMs": 21828,
+          "gridEnd": {
+            "progressM": 6.625711366933109,
+            "elapsedS": 8.466666666666827,
+            "lastStall": {
+              "elapsedMs": 296.2999999523163,
+              "previousMs": 20247.5,
+              "nowMs": 20543.799999952316,
+              "source": "raf-presentation-age"
+            }
+          },
+          "errors": [
+            [
+              "Error: Unexpected pause while driving at wall-clock 7311ms, simulation 8.467s, position x=-2.72,z=-6.41, progressM=6.63, mode=paused",
+              "",
+              "   at drive-fixture.ts:71",
+              "",
+              "  69 |   const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.driveTelemetry());",
+              "  70 |   if(state.paused&&options?.stopOnPause)break;",
+              "> 71 |   if(state.paused)throw new Error(`Unexpected pause while driving at wall-clock ${elapsed.toFixed(0)}ms, simulation ${state.elapsedS.toFixed(3)}s, position x=${state.x.toFixed(2)},z=${state.z.toFixed(2)}, progressM=${state.progressM.toFixed(2)}, mode=${state.mode}`);",
+              "     |                         ^"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "currentMainChecks": {
+    "reverify.log": {
+      "path": "artifacts/temp/hope-runtime-20261215/reverify.log",
+      "sha256": "51ae3375fa7b0e60e515f71b62c70fd059ad7f3a98d3f1baba1a90fb04f68eef"
+    },
+    "repair-and-build.log": {
+      "path": "artifacts/temp/hope-runtime-20261215/repair-and-build.log",
+      "sha256": "6f3eea469fb1d702e52ed1c61451eefd5e05e357cc2bf8e576fc5bf1d1500824"
+    },
+    "source-pins.txt": {
+      "path": "artifacts/temp/hope-runtime-20261215/source-pins.txt",
+      "sha256": "bb4eaeb3d2c15cabb9d70482c4f56c047179320ca9aae85e8c8d90ccf618baa4"
+    }
+  },
+  "currentMainLaunchTrace": {
+    "sourceSha": "d91918501d2703076f082e3495387616fa4f1c06",
+    "dirty": true,
+    "buildHash": "6e4074c140c86033d2eca5a4bc6d70787f26da8827690ea8cfcd530b0b9eba6a",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "chromium": "143.0.7499.4",
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+    "traceBytes": 48485953,
+    "scope": "Instrumented follow-up launch with W only for up to eight seconds in the fresh campaign. This capture has no route-following steering and is diagnostic only.",
+    "trace": {
+      "path": "artifacts/temp/hope-runtime-20261215/main-launch-1440x900.json",
+      "sha256": "c20d92c3a597daeacf70006121948db468854eff9bac53bb5b7a1d35be444fc3"
+    },
+    "summary": {
+      "path": "artifacts/temp/hope-runtime-20261215/main-launch-1440x900-summary.json",
+      "sha256": "f8e3097e1d6f429b73f4a07e7ec7e1094b46a9cb4604d94a1d00c125893e117a"
+    },
+    "script": {
+      "path": "artifacts/temp/hope-runtime-20261215/profile-launch.mjs",
+      "sha256": "ca4d2be0556d5070c58e99dcfa28d9ce68ecba418e3ce5ed1a7370d7a2c6f58a"
+    },
+    "presentationLayoutBeforeActivationMs": 207.85,
+    "observedAfterActivationMs": 8605.57,
+    "telemetry": {
+      "definitionId": "atlas-v16",
+      "x": -79.75261688232422,
+      "z": -101.15223693847656,
+      "heading": 1.1128510874686954,
+      "speedMps": -5.081746327119476,
+      "lateralSpeedMps": -0.9053356321947872,
+      "steeringAngleRad": -0.003612060108502624,
+      "groundedWheels": 4,
+      "limiterTargetMps": 33.333333333333336,
+      "limiterEnabled": false,
+      "progressM": 139.4071679343747,
+      "elapsedS": 8.47500000000016,
+      "mode": "driving",
+      "paused": false
+    },
+    "diagnostics": {
+      "lastStall": null,
+      "stalls": 0,
+      "impactCount": 2,
+      "rivals": 15,
+      "frameMs": {
+        "samples": 200,
+        "median": 33.399999999999636,
+        "p95": 66.70000000000073,
+        "p99": 116.70000000000073
+      },
+      "streamingPilot": {
+        "ids": [
+          "horseshoe-pilot-00"
+        ],
+        "seamM": 2202.244206054094,
+        "currentTileId": "horseshoe-pilot-00",
+        "meshOrigins": [
+          {
+            "lon": -123.27568721297614,
+            "lat": 49.364406209731605,
+            "height": 64.69446883812637
+          }
+        ],
+        "peakInstalledTiles": 1,
+        "originShifts": 0,
+        "collisionOrigin": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "coverageError": null
+      }
+    },
+    "longestMainThreadEventsAfterActivation": [
+      {
+        "name": "RunTask",
+        "atMs": 1538.568,
+        "durationMs": 115.906
+      },
+      {
+        "name": "ThreadControllerImpl::RunTask",
+        "atMs": 1538.573,
+        "durationMs": 115.867
+      },
+      {
+        "name": "ProxyMain::BeginMainFrame",
+        "atMs": 1538.579,
+        "durationMs": 115.857
+      },
+      {
+        "name": "FireAnimationFrame",
+        "atMs": 1538.618,
+        "durationMs": 115.347
+      },
+      {
+        "name": "FunctionCall",
+        "atMs": 1538.634,
+        "durationMs": 115.293
+      },
+      {
+        "name": "RunTask",
+        "atMs": 3824.376,
+        "durationMs": 106.063
+      },
+      {
+        "name": "ThreadControllerImpl::RunTask",
+        "atMs": 3824.378,
+        "durationMs": 106.029
+      },
+      {
+        "name": "ProxyMain::BeginMainFrame",
+        "atMs": 3824.383,
+        "durationMs": 106.02
+      },
+      {
+        "name": "RunTask",
+        "atMs": 8291.787,
+        "durationMs": 103.444
+      },
+      {
+        "name": "ThreadControllerImpl::RunTask",
+        "atMs": 8291.789,
+        "durationMs": 103.401
+      },
+      {
+        "name": "ProxyMain::BeginMainFrame",
+        "atMs": 8291.793,
+        "durationMs": 103.394
+      },
+      {
+        "name": "FireAnimationFrame",
+        "atMs": 3827.73,
+        "durationMs": 102.121
+      }
+    ]
+  }
+}

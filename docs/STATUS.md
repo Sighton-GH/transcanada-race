@@ -2,6 +2,38 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Hope hardware checks on 15 December 2026
+
+G01/G03/G06/G09/G12/G16/G22/G24. The local runtime changes built over
+d919185 as `6e4074c140c86033d2eca5a4bc6d70787f26da8827690ea8cfcd530b0b9eba6a`.
+Typecheck, lint, build, budget and requirements audits passed. The first
+unit run passed 955 tests and skipped 66. Its sole failed suite used an
+encoded path to this checkout. All 133 focused tests passed after correcting
+the file URL conversion, including that suite and the timing regressions.
+
+On GTX 745 Chromium 143, two of five scenarios passed. At km 150 the
+checkpoint autosaved with four grounded wheels and restored with zero
+position drift. The Water Avenue drive crossed Douglas Street and stopped
+with 28.10 m of paved reserve, four grounded wheels, zero impacts and zero
+stalls. The finished result survived reload. Km 125 crossed before a
+367.2 ms pause during tile 57 mesh preparation. The fresh race and grid
+paused at 9.714 m and 6.626 m. The uninterrupted browser drive remains open.
+[Exact build, checkpoint and finish evidence](../evidence/recovery-20261207/hope-presentation-boundary.json).
+
+## Measured bridge near km 15.5 on 15 December 2026
+
+G02/G03/G06/G19/G22. A 12 m transverse terrain weld shares 12 edges
+with zero gap after installation coordinates round to Float32. It
+preserves 1,363 tested deck-overlap vertices and leaves at least 0.19854 m
+under the eight pavement faces and 0.050006 m under the eight verge
+faces. The weld reduces the surrounding terrain footprint from 425.060 m
+to 26.962 m six metres east of the cap. A closed insert from km 15.403 to
+15.602 then passed the planar footprint check with zero overlap or area
+loss. It keeps all protected deck terrain and 4,257 of 4,321 previous
+triangles. Mesh the insert and verify heights, supports and the east cap
+before installing it.
+[Exact source, weld and footprint measurements](../evidence/recovery-20261207/hope-third-bridge-widened-clearance.json).
+
 ## Driving and streaming follow-up on 13 December 2026
 
 G03/G06–G08/G12/G16/G17. Tested source 7b5bafc85aa99626ed69cc243b879e69fdbd37b5
@@ -324,6 +356,19 @@ is unchanged. No release flag changes.
 - G15 · No WebGL browser could run in the development environment, so
   views were checked with software renders of the game's scene. These
   check geometry only; GPU rendering and frame pacing were not tested.
+- G02/G03/G06/G19/G22 · The widened 10.8 m deck trial cleared all 112
+  pavement and verge faces in the Horseshoe Bay Float32 frame. The west
+  road and shoulder edges matched the existing opening. Both approach
+  cuts preserved all 1,831 native deck and boundary vertices. The
+  west terrain weld, east cap and abutment supports still need checks.
+  [Widened bridge checks](../evidence/recovery-20261207/hope-third-bridge-widened-clearance.json).
+- G03/G12/G16 · The driving HUD now lays out while the frame warmup
+  holds the clock. Graded tiles allow a render iteration before
+  installation. Terrain grading also skips vertices beyond the maximum
+  cut distance. Six source tiles produced byte-identical graded meshes
+  and tile 57 used 1,204 fewer route projections. Chromium still hit
+  timing pauses before the long drive could be verified.
+  [Structural checks and browser timing](../evidence/recovery-20261207/hope-presentation-boundary.json).
 
 ## 11 December 2026 · Continuous drive to Hope
 

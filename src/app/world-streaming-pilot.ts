@@ -77,6 +77,35 @@ function record(value: unknown, label: string): Record<string, unknown> {
 function assertActive(signal: AbortSignal): void {
   if (signal.aborted) throw new DOMException('World streaming pilot cancelled', 'AbortError');
 }
+
+async function yieldForPresentation(signal: AbortSignal): Promise<void> {
+  if (typeof window === 'undefined') return;
+  assertActive(signal);
+  await new Promise<void>(resolve => {
+    let frame: number | undefined;
+    let timer: number | undefined;
+    const finish = () => {
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+      if (timer !== undefined) window.clearTimeout(timer);
+      window.document.removeEventListener('visibilitychange', onVisibilityChange);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const queueTask = () => {
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+      frame = undefined;
+      timer ??= window.setTimeout(finish, 0);
+    };
+    const onVisibilityChange = () => { if (window.document.hidden) queueTask(); };
+    signal.addEventListener('abort', finish, { once: true });
+    window.document.addEventListener('visibilitychange', onVisibilityChange);
+    if (window.document.hidden) queueTask();
+    // Let a render iteration run before scheduling synchronous tile installation.
+    else frame = window.requestAnimationFrame(() => { frame = window.requestAnimationFrame(queueTask); });
+  });
+  assertActive(signal);
+}
+
 async function readBoundedResponse(response: Response, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
   if (!response.body) throw new Error('Streaming pilot manifest response body is unavailable');
   const contentLength = response.headers.has('content-encoding') ? null : response.headers.get('content-length');
@@ -379,9 +408,8 @@ export class WorldStreamingPilot {
           const trunks = plantTerrainTrees(route, leases, grading);
           startupMark?.(`tile:${tile.id}:mesh:end`);
           if (grading && typeof window !== 'undefined') {
-            // Grade and install in separate browser tasks so the driving clock
-            // and presentation can run between these two CPU-heavy phases.
-            await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+            await yieldForPresentation(context.signal);
+            startupMark?.(`tile:${tile.id}:install:ready`);
           }
           assertActive(signal);
           assertActive(context.signal);

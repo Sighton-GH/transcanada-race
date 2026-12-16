@@ -31,6 +31,18 @@ The GPU retry also reported SwiftShader and failed the hardware check.
 Repeat the finish drive on physical hardware and inspect the pause timing.
 G03/G06/G16/G22 remain unverified for this drive.
 
+The 15 December GTX 745 run on the combined timing build passed the
+seeded Hope finish and persisted the result through reload. Km 150 also
+passed save, reload and recovery. At km 125 the 331.1 ms mesh preparation
+blocked presentation long enough for the 250 ms guard to pause the drive
+at m 125006.953, before tile installation. The fresh 16-car race and grid
+paused before the first streamed seam with presentation gaps of 271.5 and
+296.3 ms. A separate traced launch with throttle only ran for 8.6 seconds
+after activation without a stall and recorded two impacts. It did not
+repeat the interruption. The complete browser run and release candidate
+remain open.
+[Hardware results and timing marks](../evidence/recovery-20261207/hope-presentation-boundary.json).
+
 The independent review inspected the actual CI menu image and failed movement report from a514370, in addition to source. Live worktree repairs do not retroactively change that evidence. See [audit](AUDIT-2026-12-07.md) and the machine-readable [issue register](issues.json).
 
 On `0e915cd`, the [new menu view](../evidence/recovery-20261207/0e9-01-menu.jpg)
@@ -1274,6 +1286,16 @@ The instrumented launches at 800 and 801 px ran at the starting
 station without pausing. They recorded long work around activation but
 did not isolate the viewport breakpoint.
 [Exact fresh-race observations](../evidence/recovery-20261207/hope-live-race-opening.json).
+
+The next timing build applies the driving layout during paused warmup
+and waits for a foreground render iteration before graded tile install.
+The focused runtime tests cover cancellation and retention of occupied
+collision. The initial Chromium retest still paused in all four cases.
+Km 125 paused during initial resume at m 124942.010 with a 392.1 ms gap,
+before preparing the approaching tile. Km 150 and the finish paused
+with gaps of 262.7 and 250.1 ms. The race grid paused at the start with a
+416.6 ms gap. Keep launch performance and the long active handoff open.
+[Build, activation marks and browser results](../evidence/recovery-20261207/hope-presentation-boundary.json).
 
 ## TCR-025: The estimated grade at km 25 lies above the source surface
 

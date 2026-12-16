@@ -471,7 +471,7 @@ export class TransCanadaGame {
   }
   try{
    const soundReady=audioReady??this.unlockAudioGesture();
-   const generation=++this.lifecycle;this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);
+   const generation=++this.lifecycle;this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);setPaused(this.campaign,true);
    if(this.movingHandoff){
     const pilot=this.streamingPilot!,v=this.vehicle,p=this.route.project(v.position.x,v.position.z,this.campaign.progressM,350);
     const grip=weatherGrip(this.campaign.weather), bodies=this.handoffBodies(p);
@@ -498,7 +498,10 @@ export class TransCanadaGame {
      if(!pilot.readiness(safe).ready){this.pause('Saved road coverage is unavailable.');return;}
     }
    }
-   this.mode='driving';this.restoreReplayVisual();this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingCamera);this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup(prepareRestored?this.physicalAgents.options:undefined);
+   // Commit the driving layout before warming the active view. The first HUD layout can take longer than a driving frame.
+   this.mode='driving';this.ui.closeModal();this.ui.setMode('driving');
+   if(this.diagnosticEnabled){performance.clearMarks('tcr-drive:layout');performance.clearMarks('tcr-drive:active');performance.mark('tcr-drive:layout');}
+   this.restoreReplayVisual();this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingCamera);this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup(prepareRestored?this.physicalAgents.options:undefined);
    if(generation!==this.lifecycle)return;
    if(this.movingHandoff&&document.hidden){this.pause('Paused when the game lost focus.');return;}
    if(prepareRestored&&this.diagnosticEnabled){
@@ -510,7 +513,8 @@ export class TransCanadaGame {
      installedTileIds:this.streamingPilot?.diagnostics(this.campaign.progressM).ids,
     }});
    }
-   this.ui.closeModal();this.mode='driving';this.ui.setMode('driving');this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true);setPaused(this.campaign,false);
+   this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true);setPaused(this.campaign,false);
+   if(this.diagnosticEnabled)performance.mark('tcr-drive:active');
    const audible=await soundReady;if(generation!==this.lifecycle||this.mode!=='driving')await this.audio.pause();else if(!audible)this.ui.toast('Audio is unavailable. Driving continues; check your browser sound permission.');
   }finally{if(this.movingHandoff)this.handoffResumeBusy=false;}
  }

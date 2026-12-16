@@ -47,6 +47,16 @@ TCR_HOPE_RIVAL_OPENING=assets/geodata/hope-drive/world \
 If the live race pauses near launch, compare the actual frame trace
 with the paused renderer preparation, input and fixed-clock marks.
 [Fresh-race and rival evidence](../evidence/recovery-20261207/hope-live-race-opening.json).
+The 15 December GTX 745 retest passed km 150 save and restore and the
+seeded Hope finish. At km 125 the drive crossed the checkpoint before a
+367.2 ms presentation pause. Tile 57 mesh preparation occupied 331.1 ms
+and finished 0.4 ms before the pause. Installation began afterward.
+Measure road grading and tree preparation within that stage, then repeat
+the crossing with the long computation moved off the presentation thread
+or split into shorter tasks. Use the unchanged 250 ms guard. The fresh
+race and grid also paused on tile 0. Profile their launch gaps separately
+before trying a longer live run.
+[Browser timing evidence](../evidence/recovery-20261207/hope-presentation-boundary.json).
 
 For G29 run
 `TCR_HOPE_TREE_CHECK=assets/geodata/hope-drive/world npx vitest run tests/world-streamed-render.test.ts --silent=false`.
@@ -90,6 +100,22 @@ limits near 7.8 m left and 3.0 m right without relocating the canonical
 line. Extend the independent
 height checks to the median side and then test world-frame mesh clearance,
 abutments and both seams with the full paved width.
+The [widened clearance trial](../evidence/recovery-20261207/hope-third-bridge-widened-clearance.json)
+uses the full 10.8 m pavement width. All 112 pavement and verge faces
+clear native terrain in the installed Float32 frame. The west taper
+matches the existing road and shoulder cap. Preserve the protected
+native terrain under the deck when shaping the exposed approaches. The
+offline cut now retains all 1,831 protected vertices and clears both
+approaches with a maximum cut of 0.403 m. A 12 m wide transverse weld
+shares 12 edges with zero installed seam gap and clears the tested road
+and verge. Six metres east of the cap, this weld reduces the terrain
+width from 425.060 m to 26.962 m. A separate planar insert fits both
+sources from m 15403.290455 to m 15602 with a 0.817–4 m transition.
+It preserves 4,257 of 4,321 old triangles and the full protected deck
+footprint. Mesh the insert at exact source-edge intersections and
+check installed Float32 clearance, footprint and support. The widened
+core extends beyond the previous terrain by km 15.610. Fit the east cap
+as a separate join before packaging.
 The east approach still needs a local grade correction from km 15.566.
 Check the transition from cloud 158336 to 159903 at km 15.621, then drive
 both directions and repeat the full measured opening.

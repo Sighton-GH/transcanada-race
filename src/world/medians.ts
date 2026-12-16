@@ -29,6 +29,8 @@ export const NARROW_MEDIAN_M = 2.2;
 export const MAX_SWALE_DEPTH_M = .9;
 export const SWALE_SLOPE = 1 / 7;
 const DEFAULT: MedianProfile = Object.freeze({ gapM: BARRIER_MEDIAN_GAP_M, kind: 'concrete-barrier', barrier: 'concrete', swaleDepthM: 0 });
+const HOPE_MAX_MEDIAN_GAP_M = Math.max(BARRIER_MEDIAN_GAP_M,
+  ...(HOPE_HIGHWAY_1_CORRIDOR.medianSections ?? []).map(section => section.widthM));
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
@@ -61,6 +63,9 @@ export function roadsideOpen(corridor: Corridor, chainage: number): boolean {
 /** Median of a route at a chainage (the default concrete barrier off the Hope drive). */
 export function medianAt(routeId: string, chainage: number): MedianProfile {
   return routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, chainage) : DEFAULT;
+}
+export function maximumMedianGap(routeId: string): number {
+  return routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? HOPE_MAX_MEDIAN_GAP_M : BARRIER_MEDIAN_GAP_M;
 }
 export function outsideOpenAt(routeId: string, chainage: number): boolean {
   return routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId && roadsideOpen(HOPE_HIGHWAY_1_CORRIDOR, chainage);

@@ -1,6 +1,6 @@
 import type { WorldRoute } from './route';
-import { crossSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M, undividedSection } from './carriageway';
-import { medianAt, outsideOpenAt, type MedianProfile } from './medians';
+import { crossSection, ROADSIDE_M, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M, undividedSection } from './carriageway';
+import { maximumMedianGap, medianAt, outsideOpenAt, type MedianProfile } from './medians';
 import { appendRailRun, type RailRow } from './median-rails';
 import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 
@@ -85,6 +85,25 @@ interface Row {
 }
 /** A median wider than the concrete barrier's: the two decks of a bridge stand apart (twin bridges). */
 const wide = (row: Row) => !!row.opposite && row.opposite.median.barrier !== 'concrete';
+
+function terrainCutBounds(route: WorldRoute, middle: number, radius: number) {
+  const lower = middle - radius, upper = middle + radius;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxWidth = 0;
+  for (let i = 1; i < route.points.length; i++) {
+    const a = route.points[i - 1]!, b = route.points[i]!;
+    if (b.chainage < lower) continue;
+    if (a.chainage > upper) break;
+    minX = Math.min(minX, a.x, b.x); maxX = Math.max(maxX, a.x, b.x);
+    minZ = Math.min(minZ, a.z, b.z); maxZ = Math.max(maxZ, a.z, b.z);
+    maxWidth = Math.max(maxWidth, a.width, b.width);
+  }
+  if (maxWidth === 0) return undefined;
+  // A projection stays inside the selected segments' bounds. Include the
+  // opposite verge across the widest median on this route.
+  const oppositeReach = -oppositeCarriageway(maxWidth, maximumMedianGap(route.id)).vergeOuterM;
+  const padding = Math.max(maxWidth / 2 + ROADSIDE_M, oppositeReach) + GRADED_BENCH_M + 80 + .001;
+  return { minX: minX - padding, maxX: maxX + padding, minZ: minZ - padding, maxZ: maxZ + padding };
+}
 
 class TriangleGrid {
   private cells = new Map<string, number[]>();
@@ -247,8 +266,13 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   // 1. Cut terrain below the pavement across a bench, then at a cut slope beyond it.
   const graded = copy(terrain), tp = graded.positions;
   const waterFloor = input.waterLevelLocal === undefined ? -Infinity : input.waterLevelLocal + .3 - anchor.y;
+  // Custom median profiles can extend the opposite verge arbitrarily far.
+  const bounds = input.opposite && input.median ? undefined : terrainCutBounds(route, middle, radius);
   for (let v = 0; v < tp.length; v += 3) {
-    const projection = route.project(tp[v]! + anchor.x, tp[v + 2]! + anchor.z, middle, radius);
+    const x = tp[v]! + anchor.x, z = tp[v + 2]! + anchor.z;
+    if (bounds && Number.isFinite(x) && Number.isFinite(z) &&
+        (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ)) continue;
+    const projection = route.project(x, z, middle, radius);
     // Over a lined tunnel the terrain stays closed (the hillside above the lining).
     if (inTunnel(projection.chainage)) continue;
     const section = sectionOf(projection.sample.width, projection.chainage);

@@ -107,6 +107,86 @@ describe('version 2 development pilot mesh frames', () => {
     return { route, manifest: { ...f.manifest, pilotRouteSha256, pilotTerrainSha256, tiles } };
   }
 
+  it('G03/G16 yields to presentation before graded installation and cancels superseded waits', async () => {
+    const f = framedFixture(3), { route, manifest } = pilotWorld(f);
+    const frames = new Map<number, () => void>(), tasks = new Map<number, () => void>();
+    const document = Object.assign(new EventTarget(), { hidden: false });
+    let handle = 0;
+    const schedule = (queue: Map<number, () => void>, task: () => void) => {
+      queue.set(++handle, task);
+      return handle;
+    };
+    const advance = (queue: Map<number, () => void>) => {
+      expect(queue.size).toBe(1);
+      const [id, task] = queue.entries().next().value!;
+      queue.delete(id);
+      task();
+    };
+    const addSurface = vi.fn(() => ({}));
+    const removeSurface = vi.fn();
+    const physics = { addSurface, removeSurface } as unknown as PhysicsWorld;
+    const renderer = { useStreamedSurfaces() {}, installStreamedSurface: vi.fn(() => () => {}) };
+    let meshPrepared = deferred<void>();
+    let pilot: WorldStreamingPilot | undefined;
+    vi.stubGlobal('window', {
+      document, requestAnimationFrame: (task: () => void) => schedule(frames, task),
+      cancelAnimationFrame: (id: number) => frames.delete(id),
+      setTimeout: (task: () => void) => schedule(tasks, task), clearTimeout: (id: number) => tasks.delete(id),
+    });
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url.endsWith('/manifest.json')) return Promise.resolve(Response.json(manifest));
+      const index = manifest.tiles.findIndex(tile => '/' + tile.path === url);
+      return f.fetcher(index < 0 ? '' : '/' + f.descriptors[index]!.path);
+    });
+    const abort = new AbortController();
+    try {
+      const installing = WorldStreamingPilot.install(route, manifest.pilotRouteSha256, manifest.pilotTerrainSha256,
+        physics, renderer, abort.signal, phase => { if (phase.endsWith(':mesh:end')) meshPrepared.resolve(); },
+        'handoff', undefined, {});
+      await meshPrepared.promise;
+      expect(addSurface).not.toHaveBeenCalled();
+      advance(frames);
+      expect(tasks.size).toBe(0);
+      advance(frames);
+      expect(renderer.installStreamedSurface).not.toHaveBeenCalled();
+      advance(tasks);
+      pilot = await installing;
+      expect(addSurface).toHaveBeenCalledTimes(4);
+      expect(renderer.installStreamedSurface).toHaveBeenCalledTimes(4);
+      const span = {startChainage: 970, endChainage: 985};
+      pilot.setOccupiedCollisionSpans([span]);
+
+      meshPrepared = deferred<void>();
+      const adjacent = pilot.prepareCoverage(demand(990, 10));
+      const cancellation = expect(adjacent).rejects.toThrow(/cancelled/);
+      await meshPrepared.promise;
+      expect(pilot.hasInstalledCollision(span)).toBe(true);
+      advance(frames);
+      advance(frames);
+      expect(tasks.size).toBe(1);
+      await pilot.prepareCoverage(demand());
+      await cancellation;
+      expect(tasks.size).toBe(0);
+      expect(addSurface).toHaveBeenCalledTimes(4);
+      expect(removeSurface).not.toHaveBeenCalled();
+
+      meshPrepared = deferred<void>();
+      const background = pilot.prepareCoverage(demand(990, 10));
+      await meshPrepared.promise;
+      document.hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(frames.size).toBe(0);
+      advance(tasks);
+      await expect(background).resolves.toMatchObject({ ready: true });
+      expect(addSurface).toHaveBeenCalledTimes(8);
+      expect(renderer.installStreamedSurface).toHaveBeenCalledTimes(8);
+    } finally {
+      abort.abort();
+      pilot?.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('accepts distinct local edge numbers at the same ECEF points and blocks a shifted shoulder before prepare', async () => {
     const f = framedFixture();
     const manifest = parseNationalManifest(f.manifest);

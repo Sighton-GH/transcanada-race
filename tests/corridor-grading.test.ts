@@ -7,7 +7,9 @@ import { createVehicleState, getVehicleDefinition, steeringAssistFactor, VEHICLE
 import { crossSection } from '../src/world/carriageway';
 import { oppositeAt } from '../src/world/medians';
 import { loadWorld } from '../src/world/load-world';
-import { BARRIER_HEIGHT_M, ROAD_CLEARANCE_M } from '../src/world/corridor-grading';
+import { BARRIER_HEIGHT_M, CUT_SLOPE, GRADED_BENCH_M, ROAD_CLEARANCE_M, gradeCorridor } from '../src/world/corridor-grading';
+import { LocalFrame } from '../src/world/geodesy';
+import { WorldRoute } from '../src/world/route';
 
 const folder = 'assets/geodata/hope-drive/world';
 interface Captured { tileId: string; kind: string; positions: Float32Array; indices: Uint32Array; anchor: { x: number; y: number; z: number } }
@@ -54,6 +56,51 @@ function heightAt(surface: Captured, x: number, z: number): number | null {
   }
   return best;
 }
+
+it('G03/G16 skips distant terrain projections and preserves the graded corridor', () => {
+  const origin = {lon: -123.27, lat: 49.37, height: 20}, frame = new LocalFrame(origin);
+  const width = 19.8;
+  const route = new WorldRoute({
+    schemaVersion: 1, id: 'synthetic-graded-corridor', title: 'Synthetic graded corridor',
+    origin, sourceIds: ['synthetic'], fullRouteComplete: false, elevationStatus: 'Synthetic',
+    points: [0, 100].map(chainage => ({
+      ...frame.toGlobal({x: chainage, y: 0, z: 0}), chainage, width, sourceId: 'synthetic',
+    })),
+  });
+  const anchor = {x: 600, y: 30, z: -600};
+  const makeGrid = (xs: number[], zs: number[], height: number) => {
+    const positions = Float32Array.from(zs.flatMap(z => xs.flatMap(x => [x - anchor.x, height - anchor.y, z - anchor.z])));
+    const indices: number[] = [];
+    for (let row = 0; row < zs.length - 1; row++) {
+      for (let col = 0; col < xs.length - 1; col++) {
+        const a = row * xs.length + col, b = a + xs.length;
+        indices.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    return {positions, indices: Uint32Array.from(indices), uvs: zs.flatMap(z => xs.flatMap(x => [x, z]))};
+  };
+  const xs = [-400, 20, 40, 500], zs = [-400, -124, 0, 400];
+  const terrain = makeGrid(xs, zs, 80);
+  const shoulder = {
+    positions: Float32Array.from([0, 100].flatMap(x => [-7, 7].flatMap(z => [x - anchor.x, -anchor.y, z - anchor.z]))),
+    indices: Uint32Array.of(0, 1, 2, 1, 3, 2), uvs: [0, 0, 1, 0, 0, 1, 1, 1],
+  };
+  const project = vi.spyOn(route, 'project');
+  const graded = gradeCorridor({route, anchor, interval: [0, 100], terrain, shoulder});
+  const road = crossSection(width), half = Math.max(road.vergeRightM, -road.vergeLeftM);
+  expect(project.mock.calls.map(([x, z]) => [x, z])).toEqual([[0, 0], [100, 0], [20, -124], [40, -124], [20, 0], [40, 0]]);
+  expect(graded.stats.loweredTerrainVertices).toBe(4);
+  expect(graded.terrain.indices.slice(0, terrain.indices.length)).toEqual(terrain.indices);
+  for (const [row, z] of zs.entries()) {
+    for (const [col, x] of xs.entries()) {
+      const output = graded.terrain.positions[(row * xs.length + col) * 3 + 1]! + anchor.y;
+      const expected = (x === 20 || x === 40) && (z === 0 || z === -124)
+        ? -ROAD_CLEARANCE_M + Math.max(0, Math.abs(z) - half - GRADED_BENCH_M) * CUT_SLOPE
+        : 80;
+      expect(output).toBeCloseTo(expected, 4);
+    }
+  }
+});
 
 it('keeps streamed Hope terrain below the road and closes the gap beside it', async () => {
   const { route, pilot, captured } = await installHope(true);

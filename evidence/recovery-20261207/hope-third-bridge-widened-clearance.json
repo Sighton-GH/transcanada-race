@@ -1,0 +1,1469 @@
+{
+  "acceptance": [
+    "G02",
+    "G03",
+    "G06",
+    "G19",
+    "G22"
+  ],
+  "sourceCommit": "55592dc4645b887c370ecd65e145785982d507e5",
+  "productionReady": false,
+  "collisionVerified": false,
+  "structuralSupportVerified": false,
+  "scope": "Source-bound offline asymmetric deck reconstruction and west cap proof. No game packages are changed.",
+  "structureId": "fc3bea42968311d99c9f000ea65e52d8",
+  "deckIntervalMetres": [
+    15445.716862324914,
+    15550.995057930873
+  ],
+  "preparedProfileIntervalMetres": [
+    15403.290455453722,
+    15614.0
+  ],
+  "asymmetricPavementOffsetsMetresLeftPositive": [
+    -3.0,
+    7.8
+  ],
+  "approachCutLimitM": 1.5,
+  "minimumDeckClearanceM": 0.05,
+  "maximumIndependentDsmDifferenceM": 0.5,
+  "sources": {
+    "canonicalCandidateContentSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "retainedLidarWindowSha256": "8de7109b9cd3304a5fccb1617a535daf26c09e6f1df583e491ca046e520e5f0c",
+    "lidarReturnArraySha256": "70f97709317e6f0ca5c6b5bab780f37d8c33c4e5b18a47eee5f9247cbce3166e",
+    "rawLidarCloudSha256": "1bebe55d704134f1bbf48e1d03c1442cc6ec64c6d5fa575267ed86ec3ba36b69",
+    "orthophotoEvidence": "evidence/recovery-20261207/hope-third-bridge-native-transects.json",
+    "orthophotoRawArchiveMemberSha256": "12ddc7b092ed6eb0711ee928227c1a4c11c74948e178d6fcc4043515ead1073c",
+    "native1mRasters": {
+      "dtm": {
+        "sourceETag": "\"6af5ce3ffc6d44efff8a6c179cca19b3-487\"",
+        "manifestSha256": "6903080df6c061ab93f0d6629f0073aee3ad361f4075de3303f2ffb627d886e8",
+        "sha256": "c1ce2db6d1024b2d3fac92ad2be98390208cfa6431db61ff3ea1ddd3674659a8",
+        "pixelArraySha256": "3f5c0b81090e5401772387f186d0848f734504038e605c47a54a02a9ecb5ee3e",
+        "sourceWindow": [
+          19660,
+          25700,
+          19815,
+          25942
+        ]
+      },
+      "dsm": {
+        "sourceETag": "\"c54439cc879d959f68a2899b610a9308-497\"",
+        "manifestSha256": "90e9cc5aa51983cc45bec002ce774a59fb393608c7026b7bb771cb2e834fe635",
+        "sha256": "f026b3942cd6d3c632c3394f30cc0948110d74d3d3a4958fca3807b5f1394be0",
+        "pixelArraySha256": "441ace15586f5279523205c97160ff90e9bed0c03566faf83511dc4041e38ff1",
+        "sourceWindow": [
+          19660,
+          25700,
+          19815,
+          25942
+        ]
+      }
+    }
+  },
+  "nativeFullWidth": {
+    "raw": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/native-widened-road-bands.json",
+      "sha256": "7ea85699d4c7b5f17752b391cb35516254e56dfcf640cee05d36c49f45ec98cf"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/check_native_widened_bands.py",
+      "sha256": "5e6b43ef3445276c03f0b289bd610eb9264be0de3e635aaaac7b0fd206bec091"
+    },
+    "transects": 29,
+    "minimumReturnCountAcrossAll319Bands": 16,
+    "bands": [
+      {
+        "leftPositiveOffsetsM": [
+          -3.0,
+          -2.0
+        ],
+        "minimumCoherentReturns": 26,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 126
+      },
+      {
+        "leftPositiveOffsetsM": [
+          -2.0,
+          -1.0
+        ],
+        "minimumCoherentReturns": 26,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 20
+      },
+      {
+        "leftPositiveOffsetsM": [
+          -1.0,
+          0.0
+        ],
+        "minimumCoherentReturns": 23,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 3
+      },
+      {
+        "leftPositiveOffsetsM": [
+          0.0,
+          1.0
+        ],
+        "minimumCoherentReturns": 35,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 0
+      },
+      {
+        "leftPositiveOffsetsM": [
+          1.0,
+          2.0
+        ],
+        "minimumCoherentReturns": 36,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 0
+      },
+      {
+        "leftPositiveOffsetsM": [
+          2.0,
+          3.0
+        ],
+        "minimumCoherentReturns": 45,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 0
+      },
+      {
+        "leftPositiveOffsetsM": [
+          3.0,
+          4.0
+        ],
+        "minimumCoherentReturns": 47,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 0
+      },
+      {
+        "leftPositiveOffsetsM": [
+          4.0,
+          5.0
+        ],
+        "minimumCoherentReturns": 50,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 0
+      },
+      {
+        "leftPositiveOffsetsM": [
+          5.0,
+          6.0
+        ],
+        "minimumCoherentReturns": 53,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 0
+      },
+      {
+        "leftPositiveOffsetsM": [
+          6.0,
+          7.0
+        ],
+        "minimumCoherentReturns": 48,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 0
+      },
+      {
+        "leftPositiveOffsetsM": [
+          7.0,
+          7.8
+        ],
+        "minimumCoherentReturns": 16,
+        "failedStationsM": [],
+        "lowerReturns": 0,
+        "upperReturns": 860
+      }
+    ],
+    "fixedDsmPairs": [
+      {
+        "leftPositiveOffsetsM": [
+          3.5,
+          4.0
+        ],
+        "failedStationsM": []
+      }
+    ],
+    "selectedDsmOffsetsMetresLeftPositive": [
+      3.5,
+      4.0
+    ]
+  },
+  "projectedTrials": {
+    "initialRiseRejectedByIndependentDsmBound": {
+      "raw": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/widened-terrain-raised-0173-drop-001.json",
+        "sha256": "481b0c4a3f51a5dfdffa82458d8ba0e3c68b1c26ebe2e2693b131a3eff1b5a26"
+      },
+      "script": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/test_widened_terrain.py",
+        "sha256": "c17d6d15d997ecb4f6f3a2a63cb4cd9f633b9323d5edc6461f9dfb0e163c7b30"
+      },
+      "estimatedRiseM": 0.173,
+      "estimatedVergeTaperDropM": 0.01,
+      "conservativeDsmHeightBounds": {
+        "3.5": {
+          "directBaseMaxM": 0.29085535793524286,
+          "directRaisedMaxM": 0.11785535793524105,
+          "conservativeSumBoundM": 0.46385535793524285
+        },
+        "4.0": {
+          "directBaseMaxM": 0.3273667373551632,
+          "directRaisedMaxM": 0.15436673735516138,
+          "conservativeSumBoundM": 0.5003667373551632
+        }
+      },
+      "crossfallFits": 56,
+      "crossfallFailures": 0,
+      "maximumAbsoluteCentreGrade": 0.029178787928952232,
+      "clearance": {
+        "road": {
+          "deckFaces": 56,
+          "minDeckGapM": 0.06779041582692003,
+          "deckFacesBelowMargin": 0,
+          "minimumGapIntervalM": [
+            15523.700710921921,
+            15527.599903351771
+          ],
+          "maximumApproachCutIncludingMarginM": 0.1639354808684345
+        },
+        "vergeExtent": {
+          "deckFaces": 56,
+          "minDeckGapM": 0.057726372969924,
+          "deckFacesBelowMargin": 0,
+          "minimumGapIntervalM": [
+            15523.700710921921,
+            15527.599903351771
+          ],
+          "maximumApproachCutIncludingMarginM": 0.32369546756078477
+        }
+      }
+    },
+    "reducedRisePassesLocalBounds": {
+      "raw": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/widened-terrain-raised-0172-drop-001.json",
+        "sha256": "333c1494ecd83bd1d8f7cb133cc526909e7fbbd154acb95391eb7d4c146baa00"
+      },
+      "script": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/test_widened_terrain_0172.py",
+        "sha256": "0ce3b84848fb5bcb613e003e113276db641f9a901ca4c909b7ef1befa3a21e6d"
+      },
+      "estimatedRiseM": 0.172,
+      "estimatedVergeTaperDropM": 0.01,
+      "conservativeDsmHeightBounds": {
+        "3.5": {
+          "directBaseMaxM": 0.29085535793524286,
+          "directRaisedMaxM": 0.11885535793524582,
+          "conservativeSumBoundM": 0.46285535793524285
+        },
+        "4.0": {
+          "directBaseMaxM": 0.3273667373551632,
+          "directRaisedMaxM": 0.15536673735516615,
+          "conservativeSumBoundM": 0.4993667373551632
+        }
+      },
+      "crossfallFits": 56,
+      "crossfallFailures": 0,
+      "maximumAbsoluteCentreGrade": 0.029178787928952232,
+      "clearance": {
+        "road": {
+          "deckFaces": 56,
+          "minDeckGapM": 0.06679041582691525,
+          "deckFacesBelowMargin": 0,
+          "minimumGapIntervalM": [
+            15523.700710921921,
+            15527.599903351771
+          ],
+          "maximumApproachCutIncludingMarginM": 0.1639354808684345
+        },
+        "vergeExtent": {
+          "deckFaces": 56,
+          "minDeckGapM": 0.056726372969919225,
+          "deckFacesBelowMargin": 0,
+          "minimumGapIntervalM": [
+            15523.700710921921,
+            15527.599903351771
+          ],
+          "maximumApproachCutIncludingMarginM": 0.32369546756078477
+        }
+      }
+    }
+  },
+  "worldFrame": {
+    "raw": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/widened-hope-third-bridge-world-frame.json",
+      "sha256": "b756f1d4b6527ee346d17057266258e00362a5d87b10bde15d56441cf783cc93"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/test_widened_world_frame.py",
+      "sha256": "dada160a7c111be1f746ec26009197fd5d4d13f2460e83646628c7df7e846a5c"
+    },
+    "geoidSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "worldFrameOrigin": {
+      "lat": 49.37332865898518,
+      "lon": -123.27204873213584,
+      "height": -5.721105338074267
+    },
+    "precedingPilotManifestSha256": "12fe586516047d51000a3de751354875a6ed459c4b82dd61b116fd59e57b474f",
+    "precedingTileSha256": "e58463477e8fc4191a17d80495d6d59a5b6c7218202e9c0632964286d873809a",
+    "openingWorldRouteSha256": "19cd6770b8ec576cc9199f8532b46b71a2d6be83d2049c04295f97f0de952345",
+    "existingAnchor": [
+      12000.0,
+      0.0,
+      -4800.0
+    ],
+    "trialAnchor": [
+      12600.0,
+      0.0,
+      -4800.0
+    ],
+    "westCap": {
+      "road": {
+        "originalUnblendedEdgeDeltaMetres": [
+          3.206956417330795,
+          1.601087703293021
+        ],
+        "matchedGapMetres": 0.0,
+        "roundedColliderGapMetresAtTrialAnchors": 0.0
+      },
+      "shoulder": {
+        "originalUnblendedEdgeDeltaMetres": [
+          3.2072617544869577,
+          1.6007855005290776
+        ],
+        "matchedGapMetres": 0.0,
+        "roundedColliderGapMetresAtTrialAnchors": 0.0
+      }
+    },
+    "stockApproachCut": {
+      "status": "FAIL",
+      "reason": "An approach cut would alter native terrain beneath a protected structure"
+    },
+    "nativeClearance": {
+      "road": {
+        "deckFaces": 56,
+        "minDeckGapM": 0.06682046590001178,
+        "deckFacesBelowMargin": 0,
+        "minimumGapIntervalM": [
+          15504.204748772669,
+          15508.10394120252
+        ],
+        "maximumApproachCutIncludingMarginM": 0.23731310925810617
+      },
+      "vergeExtent": {
+        "deckFaces": 56,
+        "minDeckGapM": 0.05678279557606203,
+        "deckFacesBelowMargin": 0,
+        "minimumGapIntervalM": [
+          15523.700710921921,
+          15527.599903351771
+        ],
+        "maximumApproachCutIncludingMarginM": 0.40256777411163397
+      }
+    },
+    "trialFloat32Clearance": {
+      "road": {
+        "deckFaces": 56,
+        "minDeckGapM": 0.06681970426698314,
+        "deckFacesBelowMargin": 0,
+        "minimumGapIntervalM": [
+          15504.204748772669,
+          15508.10394120252
+        ],
+        "maximumApproachCutIncludingMarginM": 0.23731175243288688
+      },
+      "vergeExtent": {
+        "deckFaces": 56,
+        "minDeckGapM": 0.056783693070652674,
+        "deckFacesBelowMargin": 0,
+        "minimumGapIntervalM": [
+          15523.700710921921,
+          15527.599903351771
+        ],
+        "maximumApproachCutIncludingMarginM": 0.4025669223390473
+      }
+    }
+  },
+  "nextAction": "Mesh the closed native insert from m 15403.290455 to m 15602. Node each collar crossing on both source triangulations, preserve the legacy surface outside the insert and the protected native terrain inside, then verify Float32 clearance and support. Treat the remaining east approach and cloud boundary at about m 15621 as a separate join.",
+  "fixedApproachCut": {
+    "status": "PASS",
+    "raw": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/widened-hope-third-bridge-fixed-approach-cut.json",
+      "sha256": "b6d467138ab921ea4d6c2dac4906a8e90098c6f84c76db6207fce3af68f90c00"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/test_widened_fixed_approach_cut.py",
+      "sha256": "2515e3a9d592dd6963f4ef2c1d64fc28df18c7977e5a660582b3b2148ca10820"
+    },
+    "method": "Preserve all terrain vertices contributing to a mapped deck overlap and the existing native crop boundary. Solve each affine overlap inequality using only its outside contributors. Keep the existing .05 m margin and 1.5 m cut limit, and add .00001 m to the projected target to allow Float32 rounding. Recheck complete overlap after lowering.",
+    "fixedNativeVerticesByteIdentical": true,
+    "stats": {
+      "fixedNativeTerrainVertices": 1831,
+      "intersectionTests": 38387,
+      "approachCoordinateMarginM": 0.050010000000000006,
+      "maximumCutProposedM": 0.402577774111634,
+      "verticesProposedForLowering": 1396,
+      "failureCount": 0,
+      "failures": []
+    },
+    "trialFloat32Clearance": {
+      "road": {
+        "westApproach": {
+          "facesWithFullGroundCoverage": 22,
+          "minimumGroundGapM": 0.06662686175579324,
+          "maximumGroundGapM": 0.24188748200568355,
+          "facesBelowClearanceMargin": 0
+        },
+        "protectedDeck": {
+          "facesWithFullGroundCoverage": 56,
+          "minimumGroundGapM": 0.06681970426698314,
+          "maximumGroundGapM": 0.1583004141094264,
+          "facesBelowClearanceMargin": 0
+        },
+        "eastApproach": {
+          "facesWithFullGroundCoverage": 32,
+          "minimumGroundGapM": 0.07699059688740917,
+          "maximumGroundGapM": 0.24661006024601662,
+          "facesBelowClearanceMargin": 0
+        }
+      },
+      "vergeExtent": {
+        "westApproach": {
+          "facesWithFullGroundCoverage": 22,
+          "minimumGroundGapM": 0.0500091170603163,
+          "maximumGroundGapM": 0.12132967211059764,
+          "facesBelowClearanceMargin": 0
+        },
+        "protectedDeck": {
+          "facesWithFullGroundCoverage": 56,
+          "minimumGroundGapM": 0.056783693070652674,
+          "maximumGroundGapM": 0.14849292844755624,
+          "facesBelowClearanceMargin": 0
+        },
+        "eastApproach": {
+          "facesWithFullGroundCoverage": 32,
+          "minimumGroundGapM": 0.05000825517075924,
+          "maximumGroundGapM": 0.11300033809998666,
+          "facesBelowClearanceMargin": 0
+        }
+      }
+    }
+  },
+  "westTerrainSeam": {
+    "raw": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/widened-hope-third-bridge-west-terrain-seam.json",
+      "sha256": "633e52171e7f2d3ea38630e101867fe9575e1bd222efab4011e09a2ee865b134"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/measure_widened_west_terrain_seam.py",
+      "sha256": "43e446577ae5459d88cbe2fca00cb26bf6556814d42a1546bce931ae99df1698"
+    },
+    "method": "Barycentric height probes in the shared Horseshoe Bay frame after provisional Float32 rounding. Compare retained terrain and fitted new terrain across eight parallel planes, with separate checks of the existing mesh exterior.",
+    "gridStepM": 0.25,
+    "lateralProbeIntervalM": [
+      -12.5,
+      12.5
+    ],
+    "planes": [
+      {
+        "longitudinalOffsetM": -4.0,
+        "probes": 101,
+        "existingGroundCovered": 101,
+        "widenedGroundCovered": 0,
+        "bothCovered": 0,
+        "largestAbsoluteGapProbe": null
+      },
+      {
+        "longitudinalOffsetM": -2.0,
+        "probes": 101,
+        "existingGroundCovered": 101,
+        "widenedGroundCovered": 45,
+        "bothCovered": 45,
+        "largestAbsoluteGapProbe": {
+          "longitudinalOffsetM": -2.0,
+          "leftPositiveOffsetM": 9.0,
+          "existingTerrainHeightM": 27.13814763183225,
+          "newNativeTerrainHeightM": 28.002548104583237,
+          "fittedApproachTerrainHeightM": 28.002548104583237,
+          "fittedMinusExistingM": 0.8644004727509866
+        }
+      },
+      {
+        "longitudinalOffsetM": -0.5,
+        "probes": 101,
+        "existingGroundCovered": 101,
+        "widenedGroundCovered": 60,
+        "bothCovered": 60,
+        "largestAbsoluteGapProbe": {
+          "longitudinalOffsetM": -0.5,
+          "leftPositiveOffsetM": 8.75,
+          "existingTerrainHeightM": 27.11239323930672,
+          "newNativeTerrainHeightM": 27.98664998298657,
+          "fittedApproachTerrainHeightM": 27.98664998298657,
+          "fittedMinusExistingM": 0.874256743679851
+        }
+      },
+      {
+        "longitudinalOffsetM": 0.0,
+        "probes": 101,
+        "existingGroundCovered": 101,
+        "widenedGroundCovered": 65,
+        "bothCovered": 65,
+        "largestAbsoluteGapProbe": {
+          "longitudinalOffsetM": 0.0,
+          "leftPositiveOffsetM": 9.0,
+          "existingTerrainHeightM": 27.088785181179873,
+          "newNativeTerrainHeightM": 27.98166078896453,
+          "fittedApproachTerrainHeightM": 27.98166078896453,
+          "fittedMinusExistingM": 0.8928756077846565
+        }
+      },
+      {
+        "longitudinalOffsetM": 0.5,
+        "probes": 101,
+        "existingGroundCovered": 101,
+        "widenedGroundCovered": 68,
+        "bothCovered": 68,
+        "largestAbsoluteGapProbe": {
+          "longitudinalOffsetM": 0.5,
+          "leftPositiveOffsetM": 9.0,
+          "existingTerrainHeightM": 27.076444568516795,
+          "newNativeTerrainHeightM": 27.976899010765358,
+          "fittedApproachTerrainHeightM": 27.976899010765358,
+          "fittedMinusExistingM": 0.900454442248563
+        }
+      },
+      {
+        "longitudinalOffsetM": 2.0,
+        "probes": 101,
+        "existingGroundCovered": 101,
+        "widenedGroundCovered": 79,
+        "bothCovered": 79,
+        "largestAbsoluteGapProbe": {
+          "longitudinalOffsetM": 2.0,
+          "leftPositiveOffsetM": 9.0,
+          "existingTerrainHeightM": 27.039422730527498,
+          "newNativeTerrainHeightM": 27.964364172541757,
+          "fittedApproachTerrainHeightM": 27.964364172541757,
+          "fittedMinusExistingM": 0.9249414420142585
+        }
+      },
+      {
+        "longitudinalOffsetM": 4.0,
+        "probes": 101,
+        "existingGroundCovered": 101,
+        "widenedGroundCovered": 87,
+        "bothCovered": 87,
+        "largestAbsoluteGapProbe": {
+          "longitudinalOffsetM": 4.0,
+          "leftPositiveOffsetM": 9.0,
+          "existingTerrainHeightM": 26.991067389808638,
+          "newNativeTerrainHeightM": 27.938390128097375,
+          "fittedApproachTerrainHeightM": 27.938390128097375,
+          "fittedMinusExistingM": 0.9473227382887366
+        }
+      },
+      {
+        "longitudinalOffsetM": 6.0,
+        "probes": 101,
+        "existingGroundCovered": 101,
+        "widenedGroundCovered": 87,
+        "bothCovered": 87,
+        "largestAbsoluteGapProbe": {
+          "longitudinalOffsetM": 6.0,
+          "leftPositiveOffsetM": 9.0,
+          "existingTerrainHeightM": 26.947150999352253,
+          "newNativeTerrainHeightM": 27.916882619568025,
+          "fittedApproachTerrainHeightM": 27.916882619568025,
+          "fittedMinusExistingM": 0.9697316202157715
+        }
+      }
+    ],
+    "existingBoundary": {
+      "probes": 0,
+      "existingGroundCovered": 0,
+      "widenedGroundCovered": 0,
+      "bothCovered": 0,
+      "largestAbsoluteGapProbe": null,
+      "previousBoundaryEdgesInWindow": 0,
+      "existingBoundaryKnownHeightCountWithinWindow": 0,
+      "largestAbsoluteDeltaFromKnownEndpointHeight": null
+    },
+    "interpretation": "The prior terrain covers all sampled points through 6 m past the road cap. Its mesh exterior has no edge in the sampled near-cap corridor. The two surfaces overlap with a measurable elevation difference, so a common boundary must be established inside the retained coverage."
+  },
+  "westTerrainWeldScreen": {
+    "sourceCommit": "d91918501d2703076f082e3495387616fa4f1c06",
+    "report": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/widened-west-weld-screen.json",
+      "sha256": "c98e25b940657e62d54cf33a10983ff5a8793414b2803b663c5611439290f615"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/check_widened_west_weld.py",
+      "sha256": "50a868fc9128d2a55f3eef00f948b17e1c0a58904e1b8d5af8fff56e41acd446"
+    },
+    "geometry": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/widened-west-geom.npz",
+      "sha256": "2a856b464b38069658c610c03ea25ae4152de0a1ca754b90729654c52c58b8fd"
+    },
+    "primitiveSourceSha256": {
+      "tools/geodata/compile_cypress_terrain_join.py": "b2514bef19b95068c5f5dcf93f4088a3fecfb5c33a6d5ca7ba6321aac192bcce",
+      "tools/geodata/compile_cypress_opening_handoff.py": "938ae582cfc674eefaad9f11534458dcaecaeacd4c5129ca458cbf71618a7842"
+    },
+    "scope": "Offline transverse join and near-cap road support screen. Entire terrain footprint and abutments require separate checks.",
+    "results": [
+      {
+        "halfWidthM": 4.0,
+        "triangles": 140,
+        "clearanceBefore": [
+          {
+            "faces": 6,
+            "minClearanceM": 0.17947088021104918,
+            "maxGapM": 0.4935294311075822,
+            "maxUncoveredAreaM2": 1.6271428648906294e-12
+          },
+          {
+            "faces": 6,
+            "minClearanceM": 0.020999341155956586,
+            "maxGapM": 0.3777766245920873,
+            "maxUncoveredAreaM2": 1.8633983245308627e-12
+          }
+        ],
+        "cutBorderLateralM": [
+          [
+            -209.67530025286322,
+            209.93787841311809
+          ],
+          [
+            -14.236155626020787,
+            9.1651664710112
+          ]
+        ],
+        "failure": "An approach cut would alter the fixed terrain boundary"
+      },
+      {
+        "halfWidthM": 6.0,
+        "triangles": 150,
+        "clearanceBefore": [
+          {
+            "faces": 8,
+            "minClearanceM": 0.08397830492772584,
+            "maxGapM": 0.467175618974192,
+            "maxUncoveredAreaM2": 3.389288849575678e-12
+          },
+          {
+            "faces": 8,
+            "minClearanceM": -0.17571936584371883,
+            "maxGapM": 0.35142753959421924,
+            "maxUncoveredAreaM2": 3.3217872896784684e-12
+          }
+        ],
+        "cutBorderLateralM": [
+          [
+            -209.10573998680832,
+            210.5074416588898
+          ],
+          [
+            -17.82964152170558,
+            9.132592934947017
+          ]
+        ],
+        "auditWithNumericalReserve": {
+          "intersectionTests": 684,
+          "nativeMaximumTerrainMinusSurfaceMetres": 0.17572936584371845,
+          "reconstructedMaximumTerrainMinusSurfaceMetres": -0.04999999999999716,
+          "loweredVertices": 10,
+          "maximumCutMetres": 0.22572936584371844,
+          "unchangedProtectedVertices": 0,
+          "unchangedBoundaryVertices": 7899,
+          "maximumSurfaceAboveNative": {
+            "0": {
+              "gapMetres": 0.4671656189741924,
+              "surfaceFaceIndex": 0
+            },
+            "1": {
+              "gapMetres": 0.3514175395942196,
+              "surfaceFaceIndex": 0
+            }
+          }
+        },
+        "extraMarginM": 1e-05,
+        "fixedOutsideBand": 7899,
+        "unchangedNativeDeckOverlapVertices": 1363,
+        "buildingPartitionSharedEdges": 12,
+        "worldFloat32SeamGapM": 0.0,
+        "clearanceAfterFloat32": [
+          {
+            "faces": 8,
+            "minClearanceM": 0.1985405342662041,
+            "maxGapM": 0.6925423494321485,
+            "maxUncoveredAreaM2": 2.7995383788947947e-12
+          },
+          {
+            "faces": 8,
+            "minClearanceM": 0.050006153306210166,
+            "maxGapM": 0.576670348461608,
+            "maxUncoveredAreaM2": 1.9753088054130785e-12
+          }
+        ],
+        "footprintWidths": [
+          {
+            "offsetEastOfCapM": 0.0,
+            "oldCoveredM": 420.012770197616,
+            "widenedCropCoveredM": 16.2812104901488,
+            "joinedCoveredM": 223.28770805117944,
+            "previousAndNativeOverlapM": 16.2812104901488
+          },
+          {
+            "offsetEastOfCapM": 2.0,
+            "oldCoveredM": 421.6950954188665,
+            "widenedCropCoveredM": 19.84115460166448,
+            "joinedCoveredM": 157.84588351968944,
+            "previousAndNativeOverlapM": 19.84115460166448
+          },
+          {
+            "offsetEastOfCapM": 6.0,
+            "oldCoveredM": 425.05974586136927,
+            "widenedCropCoveredM": 26.96223445665259,
+            "joinedCoveredM": 26.96223445665259,
+            "previousAndNativeOverlapM": 26.96223445665259
+          },
+          {
+            "offsetEastOfCapM": 7.0,
+            "oldCoveredM": 425.900908471994,
+            "widenedCropCoveredM": 28.47182137362374,
+            "joinedCoveredM": 28.47182137362374,
+            "previousAndNativeOverlapM": 28.47182137362374
+          },
+          {
+            "offsetEastOfCapM": 16.0,
+            "oldCoveredM": 421.8448253246207,
+            "widenedCropCoveredM": 28.64914291669439,
+            "joinedCoveredM": 28.64914291669439,
+            "previousAndNativeOverlapM": 28.64914291669439
+          },
+          {
+            "offsetEastOfCapM": 32.0,
+            "oldCoveredM": 418.7057556312896,
+            "widenedCropCoveredM": 28.484515200805376,
+            "joinedCoveredM": 28.484515200805376,
+            "previousAndNativeOverlapM": 28.484515200805376
+          },
+          {
+            "offsetEastOfCapM": 48.0,
+            "oldCoveredM": 408.5709074073512,
+            "widenedCropCoveredM": 28.037152847061787,
+            "joinedCoveredM": 28.037152847061787,
+            "previousAndNativeOverlapM": 28.037152847061787
+          },
+          {
+            "offsetEastOfCapM": 64.0,
+            "oldCoveredM": 403.7085385340863,
+            "widenedCropCoveredM": 28.710323274454076,
+            "joinedCoveredM": 28.710323274454076,
+            "previousAndNativeOverlapM": 28.710323274454076
+          },
+          {
+            "offsetEastOfCapM": 96.0,
+            "oldCoveredM": 374.2978525516693,
+            "widenedCropCoveredM": 28.040872812927848,
+            "joinedCoveredM": 28.040872812927848,
+            "previousAndNativeOverlapM": 28.040872812927848
+          },
+          {
+            "offsetEastOfCapM": 128.0,
+            "oldCoveredM": 329.8584683867047,
+            "widenedCropCoveredM": 28.64386450388698,
+            "joinedCoveredM": 28.64386450388698,
+            "previousAndNativeOverlapM": 28.64386450388698
+          },
+          {
+            "offsetEastOfCapM": 176.0,
+            "oldCoveredM": 227.75072588135106,
+            "widenedCropCoveredM": 28.71038730383001,
+            "joinedCoveredM": 28.71038730383001,
+            "previousAndNativeOverlapM": 28.71038730383001
+          },
+          {
+            "offsetEastOfCapM": 208.0,
+            "oldCoveredM": 55.76969346639694,
+            "widenedCropCoveredM": 27.974305771332723,
+            "joinedCoveredM": 27.974305771332723,
+            "previousAndNativeOverlapM": 21.297944458271925
+          }
+        ]
+      },
+      {
+        "halfWidthM": 8.0,
+        "triangles": 152,
+        "clearanceBefore": [
+          {
+            "faces": 10,
+            "minClearanceM": 0.13492181243061552,
+            "maxGapM": 0.4314401522094933,
+            "maxUncoveredAreaM2": 1.0835776720341528e-12
+          },
+          {
+            "faces": 10,
+            "minClearanceM": -0.04197016453886704,
+            "maxGapM": 0.31608643260728186,
+            "maxUncoveredAreaM2": 3.61666252501891e-12
+          }
+        ],
+        "cutBorderLateralM": [
+          [
+            -208.5361797207525,
+            211.0770049046605
+          ],
+          [
+            -18.746370464096454,
+            9.22783608087884
+          ]
+        ],
+        "failure": "An approach cut would alter the fixed terrain boundary"
+      },
+      {
+        "halfWidthM": 12.0,
+        "triangles": 154,
+        "clearanceBefore": [
+          {
+            "faces": 14,
+            "minClearanceM": 0.13202463666402053,
+            "maxGapM": 0.357967934596477,
+            "maxUncoveredAreaM2": 3.431921413721284e-12
+          },
+          {
+            "faces": 14,
+            "minClearanceM": -0.10305720877478208,
+            "maxGapM": 0.24261420277153078,
+            "maxUncoveredAreaM2": 5.9401372709544376e-12
+          }
+        ],
+        "cutBorderLateralM": [
+          [
+            -210.0227563944072,
+            212.2161313962029
+          ],
+          [
+            -18.468157023172616,
+            9.561037812474776
+          ]
+        ],
+        "failure": "An approach cut would alter the fixed terrain boundary"
+      }
+    ],
+    "acceptedForInstall": false,
+    "nextAction": "Keep the existing terrain outside a closed native corridor insert. Sample the previous mesh at exact boundary crossings and triangulate the transition within source overlap. Preserve native terrain beneath the deck. Check the union footprint, positive-area overlaps, installed clearance, the east cap and abutment support before collision installation.",
+    "fullNativeCropCoverage": {
+      "report": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/full-native-crop-coverage.json",
+        "sha256": "e63384664d70f81be16bbe4265ef1e6195608de72f0a2cc40de2361d6740c948"
+      },
+      "script": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/measure_native_crop_coverage.py",
+        "sha256": "8d0fe4049ed76c67dd60d8f75fa476768560d198dd57659765464302493d8db2"
+      },
+      "nativeDtmArraySha256": "c1ce2db6d1024b2d3fac92ad2be98390208cfa6431db61ff3ea1ddd3674659a8",
+      "geoidSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+      "sections": [
+        {
+          "offsetEastOfCapM": -16.0,
+          "oldCoveredM": 425.60469192186315,
+          "fullNativeCropCoveredM": 0.0,
+          "previousAndNativeOverlapM": 0.0
+        },
+        {
+          "offsetEastOfCapM": -8.0,
+          "oldCoveredM": 419.613184625414,
+          "fullNativeCropCoveredM": 2.039654240677245,
+          "previousAndNativeOverlapM": 2.039654240677245
+        },
+        {
+          "offsetEastOfCapM": -6.0,
+          "oldCoveredM": 419.6131816456981,
+          "fullNativeCropCoveredM": 6.746003654953929,
+          "previousAndNativeOverlapM": 6.746003654953929
+        },
+        {
+          "offsetEastOfCapM": 0.0,
+          "oldCoveredM": 420.012770197616,
+          "fullNativeCropCoveredM": 20.865092839774732,
+          "previousAndNativeOverlapM": 20.865092839774732
+        },
+        {
+          "offsetEastOfCapM": 6.0,
+          "oldCoveredM": 425.05974586136927,
+          "fullNativeCropCoveredM": 34.984122543300806,
+          "previousAndNativeOverlapM": 34.984122543300806
+        },
+        {
+          "offsetEastOfCapM": 16.0,
+          "oldCoveredM": 421.8448253246207,
+          "fullNativeCropCoveredM": 58.5157660951099,
+          "previousAndNativeOverlapM": 58.5157660951099
+        },
+        {
+          "offsetEastOfCapM": 32.0,
+          "oldCoveredM": 418.7057556312896,
+          "fullNativeCropCoveredM": 96.17164923079238,
+          "previousAndNativeOverlapM": 96.17164923079238
+        },
+        {
+          "offsetEastOfCapM": 48.0,
+          "oldCoveredM": 408.5709074073512,
+          "fullNativeCropCoveredM": 133.83363169822903,
+          "previousAndNativeOverlapM": 133.83363169822903
+        },
+        {
+          "offsetEastOfCapM": 64.0,
+          "oldCoveredM": 403.7085385340863,
+          "fullNativeCropCoveredM": 171.49109339023468,
+          "previousAndNativeOverlapM": 171.49109339023468
+        },
+        {
+          "offsetEastOfCapM": 96.0,
+          "oldCoveredM": 374.2978525516693,
+          "fullNativeCropCoveredM": 176.49395833423992,
+          "previousAndNativeOverlapM": 176.49395833423992
+        },
+        {
+          "offsetEastOfCapM": 128.0,
+          "oldCoveredM": 329.8584683867047,
+          "fullNativeCropCoveredM": 176.47276208866603,
+          "previousAndNativeOverlapM": 176.47276208866603
+        },
+        {
+          "offsetEastOfCapM": 176.0,
+          "oldCoveredM": 227.75072588135106,
+          "fullNativeCropCoveredM": 176.45487133349604,
+          "previousAndNativeOverlapM": 172.69714271136505
+        },
+        {
+          "offsetEastOfCapM": 208.0,
+          "oldCoveredM": 55.76969346639694,
+          "fullNativeCropCoveredM": 162.2682374731655,
+          "previousAndNativeOverlapM": 49.47222890015175
+        }
+      ]
+    }
+  },
+  "closedNativeInsertFootprint": {
+    "report": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/closed-insert-footprint.json",
+      "sha256": "ecf93b256ef61c8a92527d845399f45321d0bb79c7b484e4ceffa52044e9549f"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/check_closed_insert_footprint.py",
+      "sha256": "c5f01b81f6653d99ffd6b4c6e2fbb7d6cfd783bba683ea6121fec4659ababa58"
+    },
+    "geometrySha256": "2a856b464b38069658c610c03ea25ae4152de0a1ca754b90729654c52c58b8fd",
+    "nativeDtmArraySha256": "c1ce2db6d1024b2d3fac92ad2be98390208cfa6431db61ff3ea1ddd3674659a8",
+    "geoidSha256": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+    "previousFootprintM2": 474297.953055592,
+    "nativeFootprintM2": 37207.23920090416,
+    "overlapFootprintM2": 30336.04958877524,
+    "results": [
+      {
+        "case": [
+          15403.290455453722,
+          15558.0
+        ],
+        "buffers": [
+          {
+            "bufferM": 0.0,
+            "holeAreaM2": 1804.95439377405,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 0.5,
+            "holeAreaM2": 1979.4446403463771,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 1.0,
+            "holeAreaM2": 2153.9002425247168,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.11737005394970434
+          },
+          {
+            "bufferM": 2.0,
+            "holeAreaM2": 2503.374621530108,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 3.2748571235110457
+          },
+          {
+            "bufferM": 3.0,
+            "holeAreaM2": 2854.322522376735,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 10.328569018109361
+          },
+          {
+            "bufferM": 4.0,
+            "holeAreaM2": 3209.3497868649433,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 21.258484885821936
+          },
+          {
+            "bufferM": 6.0,
+            "holeAreaM2": 3935.139610010524,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 54.74692774673875
+          }
+        ],
+        "closedCandidate": {
+          "minimumCollarWidthM": 0.8170632452438373,
+          "collarAreaM2": 1383.0285248270839,
+          "maximumRequestedCollarWidthM": 4.0,
+          "fixedOldTrianglesOutsideCut": 4271,
+          "oldTrianglesIntersectingCut": 50,
+          "cutAreaAcrossOldTrianglesM2": 3187.982918601135,
+          "oldFootprintSymmetricDifferenceM2": 0.0,
+          "positiveAreaOldOverlapM2": 0.0,
+          "protectedDeckTerrainOutsideUnchangedCoreM2": 0.0,
+          "minimumSourceBoundariesFromCoreM": {
+            "old": 48.21522207880782,
+            "native": 0.8270632452234673
+          }
+        }
+      },
+      {
+        "case": [
+          15403.290455453722,
+          15578.0
+        ],
+        "buffers": [
+          {
+            "bufferM": 0.0,
+            "holeAreaM2": 2043.255253008821,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 0.5,
+            "holeAreaM2": 2238.3127489857875,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 1.0,
+            "holeAreaM2": 2433.3366697107895,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.11737005394970434
+          },
+          {
+            "bufferM": 2.0,
+            "holeAreaM2": 2823.9508932355566,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 3.2748571235110457
+          },
+          {
+            "bufferM": 3.0,
+            "holeAreaM2": 3216.0429151696876,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 10.328569018109361
+          },
+          {
+            "bufferM": 4.0,
+            "holeAreaM2": 3612.2185773134565,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 21.258484885821936
+          },
+          {
+            "bufferM": 6.0,
+            "holeAreaM2": 4420.318025474384,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 54.74692774673875
+          }
+        ],
+        "closedCandidate": {
+          "minimumCollarWidthM": 0.8170632452438373,
+          "collarAreaM2": 1547.5964560408229,
+          "maximumRequestedCollarWidthM": 4.0,
+          "fixedOldTrianglesOutsideCut": 4265,
+          "oldTrianglesIntersectingCut": 56,
+          "cutAreaAcrossOldTrianglesM2": 3590.851709049651,
+          "oldFootprintSymmetricDifferenceM2": 0.0,
+          "positiveAreaOldOverlapM2": 0.0,
+          "protectedDeckTerrainOutsideUnchangedCoreM2": 0.0,
+          "minimumSourceBoundariesFromCoreM": {
+            "old": 29.220350553778353,
+            "native": 0.8270632452234673
+          }
+        }
+      },
+      {
+        "case": [
+          15403.290455453722,
+          15586.0
+        ],
+        "buffers": [
+          {
+            "bufferM": 0.0,
+            "holeAreaM2": 2141.6984427771686,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 0.5,
+            "holeAreaM2": 2344.756342519457,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 1.0,
+            "holeAreaM2": 2547.780700431646,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.11737005394970434
+          },
+          {
+            "bufferM": 2.0,
+            "holeAreaM2": 2954.3958985963495,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 3.2748571235110457
+          },
+          {
+            "bufferM": 3.0,
+            "holeAreaM2": 3362.489028857825,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 10.328569018109361
+          },
+          {
+            "bufferM": 4.0,
+            "holeAreaM2": 3774.665933016345,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 21.258484885821936
+          },
+          {
+            "bufferM": 6.0,
+            "holeAreaM2": 4614.768266269097,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 54.74692774673875
+          }
+        ],
+        "closedCandidate": {
+          "minimumCollarWidthM": 0.8170632452438373,
+          "collarAreaM2": 1611.6006219753658,
+          "maximumRequestedCollarWidthM": 4.0,
+          "fixedOldTrianglesOutsideCut": 4262,
+          "oldTrianglesIntersectingCut": 59,
+          "cutAreaAcrossOldTrianglesM2": 3753.2990647525303,
+          "oldFootprintSymmetricDifferenceM2": 0.0,
+          "positiveAreaOldOverlapM2": 0.0,
+          "protectedDeckTerrainOutsideUnchangedCoreM2": 0.0,
+          "minimumSourceBoundariesFromCoreM": {
+            "old": 21.219966043997978,
+            "native": 0.8270632452234673
+          }
+        }
+      },
+      {
+        "case": [
+          15403.290455453722,
+          15594.0
+        ],
+        "buffers": [
+          {
+            "bufferM": 0.0,
+            "holeAreaM2": 2240.1419064671086,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 0.5,
+            "holeAreaM2": 2451.2002202581857,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 1.0,
+            "holeAreaM2": 2662.2249921854254,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.11737005394970434
+          },
+          {
+            "bufferM": 2.0,
+            "holeAreaM2": 3084.841018279054,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 3.2748571235110457
+          },
+          {
+            "bufferM": 3.0,
+            "holeAreaM2": 3508.9349763345554,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 10.328569018109361
+          },
+          {
+            "bufferM": 4.0,
+            "holeAreaM2": 3937.1127081522236,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 21.258484885821936
+          },
+          {
+            "bufferM": 6.0,
+            "holeAreaM2": 4809.216696318453,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 54.74692774673875
+          }
+        ],
+        "closedCandidate": {
+          "minimumCollarWidthM": 0.8170632452438373,
+          "collarAreaM2": 1675.6039334213056,
+          "maximumRequestedCollarWidthM": 4.0,
+          "fixedOldTrianglesOutsideCut": 4261,
+          "oldTrianglesIntersectingCut": 60,
+          "cutAreaAcrossOldTrianglesM2": 3915.7458398884173,
+          "oldFootprintSymmetricDifferenceM2": 0.0,
+          "positiveAreaOldOverlapM2": 0.0,
+          "protectedDeckTerrainOutsideUnchangedCoreM2": 0.0,
+          "minimumSourceBoundariesFromCoreM": {
+            "old": 13.219523846203817,
+            "native": 0.8270632452234673
+          }
+        }
+      },
+      {
+        "case": [
+          15403.290455453722,
+          15602.0
+        ],
+        "buffers": [
+          {
+            "bufferM": 0.0,
+            "holeAreaM2": 2338.5853973392163,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 0.5,
+            "holeAreaM2": 2557.6441117459403,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 1.0,
+            "holeAreaM2": 2776.6692842856833,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.11737005394970434
+          },
+          {
+            "bufferM": 2.0,
+            "holeAreaM2": 3215.286111594859,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 3.2748571235110457
+          },
+          {
+            "bufferM": 3.0,
+            "holeAreaM2": 3655.3808708533206,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 10.328569018109361
+          },
+          {
+            "bufferM": 4.0,
+            "holeAreaM2": 4099.559403861337,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 21.258484885821936
+          },
+          {
+            "bufferM": 6.0,
+            "holeAreaM2": 5003.66499437052,
+            "oldMissingM2": 0.5733608103801106,
+            "nativeMissingM2": 54.74692774673875
+          }
+        ],
+        "closedCandidate": {
+          "minimumCollarWidthM": 0.8170632452438373,
+          "collarAreaM2": 1739.6071382583168,
+          "maximumRequestedCollarWidthM": 4.0,
+          "fixedOldTrianglesOutsideCut": 4257,
+          "oldTrianglesIntersectingCut": 64,
+          "cutAreaAcrossOldTrianglesM2": 4078.1925355975395,
+          "oldFootprintSymmetricDifferenceM2": 0.0,
+          "positiveAreaOldOverlapM2": 0.0,
+          "protectedDeckTerrainOutsideUnchangedCoreM2": 0.0,
+          "minimumSourceBoundariesFromCoreM": {
+            "old": 5.2191121496292485,
+            "native": 0.8270632452234673
+          }
+        }
+      },
+      {
+        "case": [
+          15403.290455453722,
+          15606.0
+        ],
+        "buffers": [
+          {
+            "bufferM": 0.0,
+            "holeAreaM2": 2387.807305271802,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 0.5,
+            "holeAreaM2": 2610.866229263396,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 1.0,
+            "holeAreaM2": 2833.891611419674,
+            "oldMissingM2": 0.0,
+            "nativeMissingM2": 0.11737005394970434
+          },
+          {
+            "bufferM": 2.0,
+            "holeAreaM2": 3280.508858056857,
+            "oldMissingM2": 0.5633349290923242,
+            "nativeMissingM2": 3.2748571235110457
+          },
+          {
+            "bufferM": 3.0,
+            "holeAreaM2": 3728.604036769986,
+            "oldMissingM2": 2.771338106525893,
+            "nativeMissingM2": 10.328569018109361
+          },
+          {
+            "bufferM": 4.0,
+            "holeAreaM2": 4180.782989359311,
+            "oldMissingM2": 6.603271534387837,
+            "nativeMissingM2": 21.258484885821936
+          },
+          {
+            "bufferM": 6.0,
+            "holeAreaM2": 5100.889419410973,
+            "oldMissingM2": 19.06852583748256,
+            "nativeMissingM2": 54.74692774673875
+          }
+        ],
+        "closedCandidate": {
+          "minimumCollarWidthM": 0.8170632452438373,
+          "collarAreaM2": 1764.9410213501278,
+          "maximumRequestedCollarWidthM": 4.0,
+          "fixedOldTrianglesOutsideCut": 4257,
+          "oldTrianglesIntersectingCut": 64,
+          "cutAreaAcrossOldTrianglesM2": 4152.748326621931,
+          "oldFootprintSymmetricDifferenceM2": 0.0,
+          "positiveAreaOldOverlapM2": 0.0,
+          "protectedDeckTerrainOutsideUnchangedCoreM2": 0.0,
+          "minimumSourceBoundariesFromCoreM": {
+            "old": 1.2189001711734369,
+            "native": 0.8270632452234673
+          }
+        }
+      },
+      {
+        "case": [
+          15403.290455453722,
+          15610.0
+        ],
+        "buffers": [
+          {
+            "bufferM": 0.0,
+            "holeAreaM2": 2437.0294032846073,
+            "oldMissingM2": 2.158365139878277,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 0.5,
+            "holeAreaM2": 2664.0885524728797,
+            "oldMissingM2": 4.515710172134546,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 1.0,
+            "holeAreaM2": 2891.114159812391,
+            "oldMissingM2": 7.255772846647057,
+            "nativeMissingM2": 0.11737005394970434
+          },
+          {
+            "bufferM": 2.0,
+            "holeAreaM2": 3345.731856775812,
+            "oldMissingM2": 13.884051122439969,
+            "nativeMissingM2": 3.2748571235110457
+          },
+          {
+            "bufferM": 3.0,
+            "holeAreaM2": 3801.827485761462,
+            "oldMissingM2": 22.04319996726216,
+            "nativeMissingM2": 10.328569018109361
+          },
+          {
+            "bufferM": 4.0,
+            "holeAreaM2": 4262.006888569632,
+            "oldMissingM2": 31.733219381117,
+            "nativeMissingM2": 21.258484885821936
+          },
+          {
+            "bufferM": 6.0,
+            "holeAreaM2": 5198.114218897892,
+            "oldMissingM2": 55.73420912058732,
+            "nativeMissingM2": 54.74692774673875
+          }
+        ],
+        "closedCandidate": null
+      },
+      {
+        "case": [
+          15403.290455453722,
+          15614.0
+        ],
+        "buffers": [
+          {
+            "bufferM": 0.0,
+            "holeAreaM2": 2486.2517736462746,
+            "oldMissingM2": 12.82289379352908,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 0.5,
+            "holeAreaM2": 2717.311169175012,
+            "oldMissingM2": 18.295188651615373,
+            "nativeMissingM2": 0.0
+          },
+          {
+            "bufferM": 1.0,
+            "holeAreaM2": 2948.3370228452436,
+            "oldMissingM2": 24.15020093289969,
+            "nativeMissingM2": 0.11737005394970434
+          },
+          {
+            "bufferM": 2.0,
+            "holeAreaM2": 3410.955212440854,
+            "oldMissingM2": 37.00837776506986,
+            "nativeMissingM2": 3.2748571235110457
+          },
+          {
+            "bufferM": 3.0,
+            "holeAreaM2": 3875.0513340197185,
+            "oldMissingM2": 51.39742429005488,
+            "nativeMissingM2": 10.328569018109361
+          },
+          {
+            "bufferM": 4.0,
+            "holeAreaM2": 4343.231229382082,
+            "oldMissingM2": 70.17437862717713,
+            "nativeMissingM2": 21.258484885821936
+          },
+          {
+            "bufferM": 6.0,
+            "holeAreaM2": 5295.339544701832,
+            "oldMissingM2": 125.3655714666152,
+            "nativeMissingM2": 54.74692774673875
+          }
+        ],
+        "closedCandidate": null
+      }
+    ],
+    "scope": "Planar footprint only. No mesh/collision installation or structural proof."
+  }
+}

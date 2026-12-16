@@ -96,15 +96,42 @@ const registerCheckpointTest = (fixture: typeof checkpointCases[number]) => test
   const restoration = () => page.evaluate(() => (performance.getEntriesByName('tcr-restore:before-resume').at(-1) as PerformanceMark | undefined)?.detail as {
     position: {x: number; y: number; z: number}; runId: string; elapsedS: number; distanceM: number; clockPaused: boolean; installedTileIds?: string[];
   } | undefined);
-  await ready(page, 'Minimum', through ? '/?diagnostics' : '/?diagnostics&stream-pilot');
+  const observeStage = async <T>(stage: string, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      const final = await page.evaluate(() => ({
+        diagnostics: window.__tcr?.diagnostics() ?? null,
+        vehicle: window.__tcr?.driveTelemetry() ?? null,
+        pauseText: document.querySelector('[role="dialog"]')?.textContent ?? null,
+        tileTiming: performance.getEntriesByType('mark')
+          .filter(entry => entry.name.startsWith('tcr-pilot-startup:tile:'))
+          .map(({name, startTime}) => ({name, startTime})),
+        activationTiming: performance.getEntriesByType('mark')
+          .filter(entry => entry.name === 'tcr-drive:layout' || entry.name === 'tcr-drive:active')
+          .map(({name, startTime}) => ({name, startTime})),
+        restorationMarks: performance.getEntriesByName('tcr-restore:before-resume').map(entry => ({
+          startTime: entry.startTime, detail: (entry as PerformanceMark).detail,
+        })),
+      })).catch((observationError: unknown) => ({observationError: String(observationError)}));
+      await info.attach('checkpoint-stage-failure', {
+        body: JSON.stringify({stage, from, seam, final}), contentType: 'application/json',
+      }).catch(() => undefined);
+      throw error;
+    }
+  };
+  await observeStage('startup', () => ready(page, 'Minimum', through ? '/?diagnostics' : '/?diagnostics&stream-pilot'));
   const initial = await diagnostics();
   if (handoff) expect(initial.streamingPilot?.ids).toEqual([tiles[0]!.id]);
   else expect(initial.streamingPilot?.ids).toHaveLength(2);
   // The span resumes near a later seam, but diagnostics reports only the first.
   expect(initial.streamingPilot?.seamM).toBe(handoff ? tiles[0]!.endChainage : seam);
   expect(await page.evaluate(() => performance.getEntriesByName('tcr-pilot-startup:warmup:fence-ready').length)).toBe(1);
-  await page.getByRole('button', {name: /Continue journey/}).click();
-  await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
+  const continueJourney = async () => {
+    await page.getByRole('button', {name: /Continue journey/}).click();
+    await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
+  };
+  await observeStage('initial resume', continueJourney);
   if (through) {
     const mark = await restoration();
     expect(mark?.clockPaused).toBe(true);
@@ -122,6 +149,9 @@ const registerCheckpointTest = (fixture: typeof checkpointCases[number]) => test
       tileTiming: performance.getEntriesByType('mark')
         .filter(entry => entry.name.startsWith('tcr-pilot-startup:tile:'))
         .map(entry => ({name: entry.name, startTime: entry.startTime})),
+      activationTiming: performance.getEntriesByType('mark')
+        .filter(entry => entry.name === 'tcr-drive:layout' || entry.name === 'tcr-drive:active')
+        .map(({name, startTime}) => ({name, startTime})),
     }));
     await info.attach('checkpoint-drive', {body: JSON.stringify({from, seam, final, trace}), contentType: 'application/json'});
   }
@@ -171,16 +201,19 @@ const registerCheckpointTest = (fixture: typeof checkpointCases[number]) => test
   const manual = await readCheckpointSave();
   expect(manual.campaign.progressM - auto.campaign.progressM).toBeGreaterThan(16);
   expect(manual.recovery).toEqual(auto.recovery);
-  await page.reload();
-  await page.getByRole('button', {name: /Continue journey/}).click();
-  await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
+  await observeStage('manual save reload', async () => {
+    await page.reload();
+    await continueJourney();
+  });
   const reloaded = await restoration();
   expect(reloaded).toMatchObject({runId: manual.campaign.runId, elapsedS: manual.campaign.elapsedS, distanceM: manual.vehicle.distanceM, clockPaused: true});
   const drift = (a: {x: number; y: number; z: number}, b: {x: number; y: number; z: number}) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
   expect(drift(reloaded!.position, manual.vehicle.position)).toBeLessThan(.02);
   await page.getByRole('button', {name: /Pause/}).click();
-  await page.getByRole('button', {name: 'Restore checkpoint', exact: true}).click();
-  await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
+  await observeStage('checkpoint restore', async () => {
+    await page.getByRole('button', {name: 'Restore checkpoint', exact: true}).click();
+    await expect.poll(async () => (await diagnostics()).readyToDrive).toBe(true);
+  });
   const recovered = await restoration();
   expect(recovered).toMatchObject({runId: auto.campaign.runId, elapsedS: auto.campaign.elapsedS, distanceM: auto.vehicle.distanceM, clockPaused: true});
   expect(drift(recovered!.position, auto.vehicle.position)).toBeLessThan(.02);

@@ -286,8 +286,12 @@ describe('lifecycle and reachable interactions',()=>{
  });
  it('does not accumulate simulation timers across interrupted warmup, repeated resume or checkpoint restart',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  h.game.ui.pause('Preparing a drive');h.game.campaign.paused=false;
   let releaseWarmup:()=>void=()=>undefined;h.renderer.warmup.mockImplementationOnce(()=>new Promise<void>(resolve=>{releaseWarmup=resolve;}));
   const interrupted=h.call('action','resume');await vi.waitFor(()=>expect(h.renderer.warmup).toHaveBeenCalledOnce());expect(timers.callbacks.size).toBe(0);
+  expect(document.querySelector<HTMLElement>('#overlay')?.hidden).toBe(true);
+  expect(document.querySelector<HTMLElement>('#hud')?.hidden).toBe(false);
+  expect(h.game.campaign.paused).toBe(true);
   h.game.pause('Focus lost');releaseWarmup();await interrupted;expect(timers.callbacks.size).toBe(0);expect(clock.paused).toBe(true);
   await h.call('action','resume');expect(timers.callbacks.size).toBe(1);h.game.pause('Manual pause');expect(timers.callbacks.size).toBe(0);
   await h.call('action','resume');expect(timers.callbacks.size).toBe(1);const active=[...timers.callbacks.values()][0]!;

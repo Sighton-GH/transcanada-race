@@ -1,9 +1,10 @@
 // G21/D26: the planning checklist, the acceptance register and the issue list stay in step.
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AREAS, REQUIREMENT_AREAS, loadInputs, renderRegisterAppendix, replaceAppendix } from '../scripts/spec-checklist.mjs';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const { registry, issues, document } = await loadInputs(root);
 const STATUSES = ['done', 'partly done', 'not done'];
 
