@@ -107,7 +107,7 @@ describe('version 2 development pilot mesh frames', () => {
     return { route, manifest: { ...f.manifest, pilotRouteSha256, pilotTerrainSha256, tiles } };
   }
 
-  it('G03/G16 yields to presentation before graded installation and cancels superseded waits', async () => {
+  it('G03/G16 yields during grading and before installation and cancels superseded waits', async () => {
     const f = framedFixture(3), { route, manifest } = pilotWorld(f);
     const frames = new Map<number, () => void>(), tasks = new Map<number, () => void>();
     const document = Object.assign(new EventTarget(), { hidden: false });
@@ -127,6 +127,9 @@ describe('version 2 development pilot mesh frames', () => {
     const physics = { addSurface, removeSurface } as unknown as PhysicsWorld;
     const renderer = { useStreamedSurfaces() {}, installStreamedSurface: vi.fn(() => () => {}) };
     let meshPrepared = deferred<void>();
+    const preparationYielded = deferred<void>();
+    let now = 0, exhaustPreparationSlice = false;
+    const time = vi.spyOn(performance, 'now').mockImplementation(() => now);
     let pilot: WorldStreamingPilot | undefined;
     vi.stubGlobal('window', {
       document, requestAnimationFrame: (task: () => void) => schedule(frames, task),
@@ -141,7 +144,11 @@ describe('version 2 development pilot mesh frames', () => {
     const abort = new AbortController();
     try {
       const installing = WorldStreamingPilot.install(route, manifest.pilotRouteSha256, manifest.pilotTerrainSha256,
-        physics, renderer, abort.signal, phase => { if (phase.endsWith(':mesh:end')) meshPrepared.resolve(); },
+        physics, renderer, abort.signal, phase => {
+          if (phase.endsWith(':mesh:transform:end') && exhaustPreparationSlice) now += 21;
+          if (phase.endsWith(':mesh:yield')) preparationYielded.resolve();
+          if (phase.endsWith(':mesh:end')) meshPrepared.resolve();
+        },
         'handoff', undefined, {});
       await meshPrepared.promise;
       expect(addSurface).not.toHaveBeenCalled();
@@ -155,6 +162,19 @@ describe('version 2 development pilot mesh frames', () => {
       expect(renderer.installStreamedSurface).toHaveBeenCalledTimes(4);
       const span = {startChainage: 970, endChainage: 985};
       pilot.setOccupiedCollisionSpans([span]);
+
+      exhaustPreparationSlice = true;
+      const grading = pilot.prepareCoverage(demand(990, 10));
+      const gradingCancellation = expect(grading).rejects.toThrow(/cancelled/);
+      await preparationYielded.promise;
+      expect(frames.size).toBe(1);
+      expect(pilot.hasInstalledCollision(span)).toBe(true);
+      await pilot.prepareCoverage(demand());
+      await gradingCancellation;
+      expect(frames.size).toBe(0);
+      expect(addSurface).toHaveBeenCalledTimes(4);
+      expect(renderer.installStreamedSurface).toHaveBeenCalledTimes(4);
+      exhaustPreparationSlice = false;
 
       meshPrepared = deferred<void>();
       const adjacent = pilot.prepareCoverage(demand(990, 10));
@@ -181,6 +201,7 @@ describe('version 2 development pilot mesh frames', () => {
       expect(addSurface).toHaveBeenCalledTimes(8);
       expect(renderer.installStreamedSurface).toHaveBeenCalledTimes(8);
     } finally {
+      time.mockRestore();
       abort.abort();
       pilot?.dispose();
       vi.unstubAllGlobals();

@@ -393,7 +393,7 @@
       }
     }
   },
-  "nextAction": "Mesh the closed native insert from m 15403.290455 to m 15602. Node each collar crossing on both source triangulations, preserve the legacy surface outside the insert and the protected native terrain inside, then verify Float32 clearance and support. Treat the remaining east approach and cloud boundary at about m 15621 as a separate join.",
+  "nextAction": "Verify the retained abutment supports and source heights through the east cap and the m 15621 cloud boundary. Package the closed insert with common-frame edge coordinates and verify both Rapier driving directions before repeating the measured opening in Chromium.",
   "fixedApproachCut": {
     "status": "PASS",
     "raw": {
@@ -1465,5 +1465,185 @@
       }
     ],
     "scope": "Planar footprint only. No mesh/collision installation or structural proof."
+  },
+  "closedNativeInsertMesh": {
+    "report": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/closed-insert-mesh.json",
+      "sha256": "24f2b93fa15aa4ed94699cbcb8ada5e2b710aa84debfe6d092ac34c990fb1510"
+    },
+    "meshArchive": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/closed-insert-mesh.npz",
+      "sha256": "34f44efe0e295fe15b48c4033099c528d45b23e679988a08f56786aef72fa1ea"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/check_closed_insert_mesh.py",
+      "sha256": "df481b0cd426f1b0d31f4067b5f46746a06b768af114b664772579ead88aa2c6"
+    },
+    "scope": "Offline conforming closed terrain insert. Runtime installation, abutment support and east cap require independent evidence.",
+    "sourceCommit": "acabdc7c929f1901729b3a8349672527d26f9b50",
+    "inputSha256": {
+      "widened-west-geom.npz": "2a856b464b38069658c610c03ea25ae4152de0a1ca754b90729654c52c58b8fd",
+      "closed-insert-footprint.json": "ecf93b256ef61c8a92527d845399f45321d0bb79c7b484e4ceffa52044e9549f"
+    },
+    "rangeM": [
+      15403.290455453722,
+      15602.0
+    ],
+    "coreExtraReserveM": 0.02,
+    "positions": 6011,
+    "triangles": 11829,
+    "oldFacesUnchanged": 4257,
+    "nativeFacesUnchanged": 4477,
+    "collarTriangles": 1343,
+    "outerWeldEdges": 335,
+    "nativeWeldEdges": 1008,
+    "protectedVerticesExactlyPreserved": 1363,
+    "maximumMixedAnchorWorldFloat32GapM": 0.0009765625,
+    "planarAreaChangeM2": 0.0,
+    "planarOverlapM2": 6.402842700481415e-10,
+    "clearancePreFloat32": [
+      {
+        "faces": 6,
+        "minClearanceM": 0.20805864733213397,
+        "maxGapM": 0.4935294311075751,
+        "maxUncoveredAreaM2": 7.0912165028858e-12
+      },
+      {
+        "faces": 6,
+        "minClearanceM": 0.046771997719677216,
+        "maxGapM": 0.37777662459208017,
+        "maxUncoveredAreaM2": 2.490452288839151e-12
+      },
+      {
+        "faces": 104,
+        "minClearanceM": 0.06662593050077703,
+        "maxGapM": 0.2466104349440421,
+        "maxUncoveredAreaM2": 4.0181191707233666e-12
+      },
+      {
+        "faces": 104,
+        "minClearanceM": 0.050009999938485095,
+        "maxGapM": 0.1484929590171724,
+        "maxUncoveredAreaM2": 3.673505943879718e-12
+      }
+    ],
+    "canonicalizedWeldGapM": 0.0,
+    "installedFloat32ClearanceBeforeExtraCut": [
+      {
+        "faces": 6,
+        "minClearanceM": 0.2080590531764379,
+        "maxGapM": 0.49351682678821973,
+        "maxUncoveredAreaM2": 4.9631410092843e-12
+      },
+      {
+        "faces": 6,
+        "minClearanceM": 0.046773155483251116,
+        "maxGapM": 0.37778912865360326,
+        "maxUncoveredAreaM2": 6.316724920907291e-12
+      },
+      {
+        "faces": 104,
+        "minClearanceM": 0.06662858911914782,
+        "maxGapM": 0.24661047209407627,
+        "maxUncoveredAreaM2": 4.902744876744691e-12
+      },
+      {
+        "faces": 104,
+        "minClearanceM": 0.0499912361880952,
+        "maxGapM": 0.14849335259517105,
+        "maxUncoveredAreaM2": 4.1389114358025836e-12
+      }
+    ],
+    "installedFloat32ApproachCut": {
+      "fixedVertices": 3937,
+      "loweredVertices": 297,
+      "maximumExtraCutM": 0.0032568445167488816,
+      "requestedClearanceM": 0.05003
+    },
+    "installedFloat32Clearance": [
+      {
+        "faces": 6,
+        "minClearanceM": 0.2080590531764379,
+        "maxGapM": 0.49351682678821973,
+        "maxUncoveredAreaM2": 4.9631410092843e-12
+      },
+      {
+        "faces": 6,
+        "minClearanceM": 0.05002916623194764,
+        "maxGapM": 0.37778912865360326,
+        "maxUncoveredAreaM2": 6.316724920907291e-12
+      },
+      {
+        "faces": 104,
+        "minClearanceM": 0.06662858911914782,
+        "maxGapM": 0.24661047209407627,
+        "maxUncoveredAreaM2": 4.902744876744691e-12
+      },
+      {
+        "faces": 104,
+        "minClearanceM": 0.050029069697487216,
+        "maxGapM": 0.14849335259517105,
+        "maxUncoveredAreaM2": 4.1389114358025836e-12
+      }
+    ],
+    "installedFloat32CollapsedFaces": 1,
+    "installedFloat32RetriangulatedCollarFaces": 1342,
+    "installedFloat32OverlapM2": 0.0,
+    "installedFloat32FootprintDeltaM2": 0.0,
+    "runtimeInstalled": false,
+    "structuralSupportVerified": false
+  },
+  "eastApproachSource": {
+    "metadata": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cloud-159903/source-159903.json",
+      "sha256": "245315dfb123e9eba73f8ea2374566427be043fe420919b80b99e010cacbaef8"
+    },
+    "headers": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cloud-159903/http-headers.txt",
+      "sha256": "9807f20ebce75ace8d6407ab21e3c5ba5e094b243b620fc140766ceba9e86f9b"
+    },
+    "resumeHeaders": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cloud-159903/resume-headers.txt",
+      "sha256": "f7d7d61ce814434353947e860db8afdc946e649e75e788088124e948b8123864"
+    },
+    "archivePath": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cloud-159903/159903.laz",
+    "sourceId": "lidarbc-point-cloud:159903",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/pointcloud/bc_092g035_2_3_1_xyes_8_utm10_20250826_20250826.laz",
+    "version": "1770460224464",
+    "etag": "\"dd7fd39a4a8caa2306f85c7aeee3c8f7-5\"",
+    "bytes": 615267675,
+    "sha256": "4a8b8d783b8180bd17ca29b111cbcaad7b57285524061e63a2ef69121b4ad38e",
+    "header": {
+      "version": "1.4",
+      "pointFormat": 6,
+      "compressed": true,
+      "pointCount": 103087322,
+      "minimum": [
+        492733.47000000003,
+        5463589.49,
+        -5.62
+      ],
+      "maximum": [
+        494551.55,
+        5464980.24,
+        222.66
+      ],
+      "scales": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "offsets": [
+        -0.0,
+        5000000.0,
+        -0.0
+      ],
+      "compoundCrs": "EPSG:6653",
+      "horizontalCrs": "EPSG:3157",
+      "verticalCrs": "EPSG:6647",
+      "wktSha256": "824f220a95e0f296b71be4a2079e04547e4695a9aaa68aef9e825fc9b9ff467b"
+    },
+    "attribution": "Source: GeoBC, LidarBC Program. Contains information licensed under the Open Government Licence - British Columbia.",
+    "licenseUrl": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
   }
 }

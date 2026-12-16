@@ -16,7 +16,7 @@ import {buildRoadGeometry} from '../world/road-surface';
 import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
-import {partitionSurface,visualIndices} from './mesh-geometry';
+import {partitionSurface,visualIndices,type RenderPartition} from './mesh-geometry';
 import {carriagewayMarkingLines,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines} from './road-markings';
 import {MarkingDrape} from './marking-drape';
 import {ROADSIDE_M} from '../world/carriageway';
@@ -42,7 +42,7 @@ import {buildFuelStations} from './fuel-stations';
 import {stationsForRoute} from '../world/fuel-stations';
 /** Streamed surface kinds: the package's three, plus the concrete barriers graded at runtime. */
 export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea';
-export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;useStreamedSurfaces():void;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;useStreamedSurfaces():void;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[]):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -76,8 +76,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // Every original triangle and metre-scaled UV survives. Smaller bounds let
  // the camera cull distant bends instead of submitting the entire highway.
  const unbindScannedMesh=(mesh:Mesh)=>{for(let i=scannedMeshBindings.length-1;i>=0;i--)if(scannedMeshBindings[i]!.mesh===mesh)scannedMeshBindings.splice(i,1);};
- function spatialSurface(name:string,positions:number[],indices:number[],uvs:number[],material:PBRMaterial|StandardMaterial,colors:number[]=[],surface?:ScannedSurface,reclaim?:Array<()=>void>){
-  return partitionSurface(positions,indices,uvs,colors).map(chunk=>{
+ function spatialSurface(name:string,positions:ArrayLike<number>,indices:ArrayLike<number>,uvs:ArrayLike<number>,material:PBRMaterial|StandardMaterial,colors:number[]=[],surface?:ScannedSurface,reclaim?:Array<()=>void>,partitions?:readonly RenderPartition[]){
+  return (partitions??partitionSurface(positions,indices,uvs,colors)).map(chunk=>{
    const mesh=new Mesh(name+'-'+chunk.key,scene),data=new VertexData();
    let released=false;
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
@@ -218,7 +218,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  };
  const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea};
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
- const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>)=>{
+ const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[])=>{
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
   if(streamedInstallations.has(key))throw new Error(`Streamed surface is already installed: ${key}`);
@@ -227,9 +227,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   let installed:Mesh[];
   try{
    if(kind==='terrain'&&scenery&&surface.interval&&anchor){
-    const groups=groundCoverGroups(scenery,route,surface.positions,surface.indices,anchor,surface.interval),positions=Array.from(surface.positions),uvList=Array.from(uvs);
-    installed=Object.entries(groups).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,positions,indices,uvList,canyonGround[key]!.material,[],canyonGround[key],reclaim));
-   }else installed=spatialSurface(`streamed-${kind}-${id}`,Array.from(surface.positions),Array.from(surface.indices),Array.from(uvs),streamedScanned[kind].material,[],streamedScanned[kind],reclaim);
+    const groups=groundCoverGroups(scenery,route,surface.positions,surface.indices,anchor,surface.interval);
+    installed=Object.entries(groups).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,canyonGround[key]!.material,[],canyonGround[key],reclaim));
+   }else installed=spatialSurface(`streamed-${kind}-${id}`,surface.positions,surface.indices,uvs,streamedScanned[kind].material,[],streamedScanned[kind],reclaim,partitions);
    if(kind==='terrain'&&streamTrees){
     if(!surface.interval||!anchor)throw new Error('Missing Hope terrain interval or anchor');
     tileTrees.set(id,makeTrees({mesh:surface,anchor,interval:surface.interval}));

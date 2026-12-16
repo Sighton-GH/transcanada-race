@@ -1,0 +1,2010 @@
+{
+  "scope": "Local development builds for the full-scale Hope preview.",
+  "requirements": [
+    "G03",
+    "G06",
+    "G12",
+    "G16",
+    "G22",
+    "G24"
+  ],
+  "productionReady": false,
+  "safetyPauseMs": 250,
+  "scheduledPreparationSliceMs": 20,
+  "offlinePreparation": {
+    "report": {
+      "path": "artifacts/temp/hope-tile57-20261216/staged-comparison.json",
+      "sha256": "091d7e41cb82932d30f54a9149aec109b81ed2f1b66022cda888739d4353280c"
+    },
+    "baseSourceCommit": "acabdc7c929f1901729b3a8349672527d26f9b50",
+    "candidateSourcePins": {
+      "src/app/world-streaming-pilot.ts": "f1367574a14d31e5a5652cf004f351cc50a40d1c778c55f56f6ab4246ce1288d",
+      "src/world/corridor-grading.ts": "217f59f213c2d5f657bd7fc80921b77c3981cc2832532ad96be2b004d9aff368",
+      "src/world/median-rails.ts": "cf7ea4f0c5682fcb8ca27b458876935c94547191008bc84884ac0cd172bdd636"
+    },
+    "referenceAssetBuildHash": "6e4074c140c86033d2eca5a4bc6d70787f26da8827690ea8cfcd530b0b9eba6a",
+    "assetRoot": "assets/geodata/hope-drive",
+    "routeSha256": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+    "terrainSha256": "10f7919fe1cf1636ae37ef86b2999ee13b378ce93d1b1d3fa873f141310a4b0a",
+    "streamIndexSha256": "6eb68ae80c6c8f77d385cca5375797c9e95d8d319b152b7818df0ff35081afb2",
+    "tileDescriptors": [
+      {
+        "id": "horseshoe-pilot-00",
+        "startChainage": 0,
+        "endChainage": 2202.244206054094,
+        "sampleCount": 297,
+        "sourceSectionCount": 17,
+        "productionReady": false,
+        "collisionReady": false,
+        "path": "world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin",
+        "sha256": "55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317",
+        "bytes": 145850,
+        "contentSha256": "21965d27a0eb9a2afdb874c036f71dff3f95e4c1a5affbc4616bc23b36c8d58e",
+        "contentBytes": 383589,
+        "encoding": "gzip",
+        "planStations": []
+      },
+      {
+        "id": "horseshoe-pilot-56",
+        "startChainage": 123207.87640721459,
+        "endChainage": 125406.55184611531,
+        "sampleCount": 278,
+        "sourceSectionCount": 2,
+        "productionReady": false,
+        "collisionReady": false,
+        "path": "world/stream-pilot/tile-e4ef1fdee4731185384576716aabd5db22fb9f6c0f568de47d2ff615c4783521.bin",
+        "sha256": "e4ef1fdee4731185384576716aabd5db22fb9f6c0f568de47d2ff615c4783521",
+        "bytes": 122331,
+        "contentSha256": "b59de7eb50a1d6f0d81492b26b598d0de9235a5fd6ee062bac11b2c88f8d320c",
+        "contentBytes": 322237,
+        "encoding": "gzip",
+        "planStations": []
+      },
+      {
+        "id": "horseshoe-pilot-57",
+        "startChainage": 125406.55184611531,
+        "endChainage": 127605.80843166036,
+        "sampleCount": 278,
+        "sourceSectionCount": 2,
+        "productionReady": false,
+        "collisionReady": false,
+        "path": "world/stream-pilot/tile-60456aceb5f6160ee8c54bc3a25d6197895357ad4ffdea08a81c1a762b20f701.bin",
+        "sha256": "60456aceb5f6160ee8c54bc3a25d6197895357ad4ffdea08a81c1a762b20f701",
+        "bytes": 123560,
+        "contentSha256": "8614aba1708927ee41f6171722142efb2635e3518907de5cc007a9c28f758f09",
+        "contentBytes": 323511,
+        "encoding": "gzip",
+        "planStations": [
+          128678
+        ]
+      }
+    ],
+    "baselineReport": {
+      "path": "artifacts/temp/hope-tile57-20261216/profile.json",
+      "sha256": "d51f85a9704ad0e9676055de759fb2b69eb5e0d930d3a46c3a2954ad06aed55a"
+    },
+    "stagedReport": {
+      "path": "artifacts/temp/hope-tile57-20261216/staged-profile.json",
+      "sha256": "1a23af28683196324c36fdae9259a1a3508b8683292dc4b83f0e87f3ced72ee6"
+    },
+    "stagedEntryScript": {
+      "path": "artifacts/temp/hope-tile57-20261216/staged-profile.ts",
+      "sha256": "23f5389efe9637d10196a3ed1d9203f4996dd55883f9c7b9087bdab8bac51f86"
+    },
+    "stagedPilotSourceCopy": {
+      "path": "artifacts/temp/hope-tile57-20261216/staged-pilot.ts",
+      "sha256": "17cd188badd359360d252a8e13678b35b1fa70bf79ff771c648ea90ffa2ac8c8"
+    },
+    "stagedNodeBundle": {
+      "path": "artifacts/temp/hope-tile57-20261216/staged-profile.mjs",
+      "sha256": "5c7c88c47912363a72a53e1798400c1496aef465e71c896e39f5e9ac835ec9aa"
+    },
+    "sameByteDigests": [
+      "Float32 vertex positions",
+      "Uint32 triangle indices",
+      "Float64 UVs",
+      "tree and trunk JSON"
+    ],
+    "scope": "Canonical Hope packages, verified source route and corrected local route frame, stock surface and tree computation, model of 20ms yield scheduler without browser animation waits. Colliders and visual install are not part of these timing samples.",
+    "tiles": {
+      "horseshoe-pilot-00": [
+        {
+          "stockWallMs": 261.34161500000005,
+          "stagedWallWithoutBrowserWaitMs": 319.9317470000001,
+          "longestIndividualGeometryStepMs": 40.99825799999985,
+          "longestModeledPreparationSliceMs": 126.17083699999989,
+          "modeledSlices": 8,
+          "stockTreePlacementMs": 92.65163399999983,
+          "stagedTreePlacementMs": 111.69462500000009
+        }
+      ],
+      "horseshoe-pilot-56": [
+        {
+          "stockWallMs": 227.11412599999994,
+          "stagedWallWithoutBrowserWaitMs": 157.23246999999992,
+          "longestIndividualGeometryStepMs": 17.67053800000008,
+          "longestModeledPreparationSliceMs": 26.04586900000004,
+          "modeledSlices": 7,
+          "stockTreePlacementMs": 39.352879999999914,
+          "stagedTreePlacementMs": 19.597470999999814
+        }
+      ],
+      "horseshoe-pilot-57": [
+        {
+          "stockWallMs": 332.7452310000001,
+          "stagedWallWithoutBrowserWaitMs": 152.90168900000003,
+          "longestIndividualGeometryStepMs": 14.889904000000115,
+          "longestModeledPreparationSliceMs": 25.321633999999904,
+          "modeledSlices": 7,
+          "stockTreePlacementMs": 19.95908099999997,
+          "stagedTreePlacementMs": 15.104677999999922
+        },
+        {
+          "stockWallMs": 193.11740800000007,
+          "stagedWallWithoutBrowserWaitMs": 113.18368800000007,
+          "longestIndividualGeometryStepMs": 9.311486000000059,
+          "longestModeledPreparationSliceMs": 29.442486000000144,
+          "modeledSlices": 5,
+          "stockTreePlacementMs": 16.390989999999874,
+          "stagedTreePlacementMs": 9.761710999999877
+        },
+        {
+          "stockWallMs": 174.89265100000011,
+          "stagedWallWithoutBrowserWaitMs": 109.5889450000002,
+          "longestIndividualGeometryStepMs": 8.039906999999857,
+          "longestModeledPreparationSliceMs": 26.50225800000021,
+          "modeledSlices": 5,
+          "stockTreePlacementMs": 15.259028999999828,
+          "stagedTreePlacementMs": 25.989223000000266
+        },
+        {
+          "stockWallMs": 223.17002200000024,
+          "stagedWallWithoutBrowserWaitMs": 121.57059400000026,
+          "longestIndividualGeometryStepMs": 14.878643000000011,
+          "longestModeledPreparationSliceMs": 24.854775000000245,
+          "modeledSlices": 6,
+          "stockTreePlacementMs": 17.678151999999955,
+          "stagedTreePlacementMs": 9.122342000000117
+        },
+        {
+          "stockWallMs": 222.31198399999994,
+          "stagedWallWithoutBrowserWaitMs": 102.49739499999987,
+          "longestIndividualGeometryStepMs": 9.828804000000218,
+          "longestModeledPreparationSliceMs": 21.907936999999947,
+          "modeledSlices": 5,
+          "stockTreePlacementMs": 18.91278599999987,
+          "stagedTreePlacementMs": 14.107805000000099
+        },
+        {
+          "stockWallMs": 156.77268400000003,
+          "stagedWallWithoutBrowserWaitMs": 96.95367599999963,
+          "longestIndividualGeometryStepMs": 14.643679000000247,
+          "longestModeledPreparationSliceMs": 23.31282999999985,
+          "modeledSlices": 5,
+          "stockTreePlacementMs": 12.75431400000025,
+          "stagedTreePlacementMs": 8.333988999999747
+        }
+      ]
+    }
+  },
+  "hardwareAttempts": {
+    "mesh-before-20261216": {
+      "rawReport": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-before-20261216.json",
+        "sha256": "d050032ae5c0413631ceefc60ec4edd4c740a86dc19513ce0bb78cd1385e5501"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-before-20261216.log",
+        "sha256": "76ae626a5f186042c73fa2b56765b71697f2c5cc3580b3e57451da3e2ba7dce7"
+      },
+      "manifest": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-before-20261216-build.json",
+        "sha256": "bf621feb80233db3e0a5b7e53a168590e843ddd6e68cf004febe844f4c1bc2aa"
+      },
+      "sourcePatch": {
+        "path": "artifacts/temp/hope-stream-20261216/before-source.patch",
+        "sha256": "70302835ca497b07af8b9fbfb11562ca6cb020d7da0f0f555eb6a62e3716b18a"
+      },
+      "build": {
+        "sourceSha": "acabdc7c929f1901729b3a8349672527d26f9b50",
+        "dirty": true,
+        "buildHash": "96210f9febd58fd5aaa2271d95c61968c16022e587bfa5fa79aee5152d55a6f2"
+      },
+      "assetCount": 415,
+      "stats": {
+        "startTime": "2026-12-16T11:19:48.327Z",
+        "duration": 28215.097,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "cases": [
+        {
+          "name": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+          "status": "failed",
+          "durationMs": 24457,
+          "checkpoint-environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+          },
+          "failures": [
+            [
+              "Error: {\"elapsedMs\":284.5,\"previousMs\":22517.700000047684,\"nowMs\":22802.200000047684,\"source\":\"raf-presentation-age\"}",
+              "",
+              "expect(received).toBe(expected) // Object.is equality",
+              "",
+              "Expected: 0",
+              "Received: 1",
+              "",
+              "  157 |   }"
+            ]
+          ],
+          "vehicle": {
+            "progressM": 125008.19277460036,
+            "elapsedS": 12.949999999999905,
+            "groundedWheels": 4,
+            "paused": true,
+            "speedMps": 5.511116626242148
+          },
+          "diagnostics": {
+            "stalls": 1,
+            "lastStall": {
+              "elapsedMs": 284.5,
+              "previousMs": 22517.700000047684,
+              "nowMs": 22802.200000047684,
+              "source": "raf-presentation-age"
+            },
+            "impactCount": 0,
+            "errors": 0,
+            "streamingPilot": {
+              "ids": [
+                "horseshoe-pilot-56",
+                "horseshoe-pilot-57"
+              ],
+              "seamM": 2202.244206054094,
+              "currentTileId": "horseshoe-pilot-56",
+              "meshOrigins": [
+                {
+                  "lon": -121.89108997563973,
+                  "lat": 49.155208367833424,
+                  "height": -6.570130792630011
+                },
+                {
+                  "lon": -121.86094526569514,
+                  "lat": 49.155038039011856,
+                  "height": -4.691602582069895
+                }
+              ],
+              "peakInstalledTiles": 2,
+              "originShifts": 1,
+              "collisionOrigin": {
+                "x": 101360,
+                "y": 0,
+                "z": -23328
+              },
+              "coverageError": null
+            }
+          },
+          "tile57Marks": {
+            "mesh:begin": [
+              22296.599999904633
+            ],
+            "mesh:transform:end": [
+              22300.799999952316
+            ],
+            "mesh:interchange-cut:end": [
+              22307.099999904633
+            ],
+            "mesh:reshape:end": [
+              22326.099999904633
+            ],
+            "mesh:grade:end": [
+              22457.599999904633
+            ],
+            "mesh:structure:end": [
+              22470.799999952316
+            ],
+            "mesh:surfaces:end": [
+              22475.400000095367
+            ],
+            "mesh:join:end": [
+              22477.200000047684
+            ],
+            "mesh:end": [
+              22497.200000047684
+            ],
+            "install:ready": [
+              22525.900000095367
+            ],
+            "road:collision:begin": [
+              22526
+            ],
+            "road:collision:end": [
+              22527.099999904633
+            ],
+            "road:visual:begin": [
+              22527.099999904633
+            ],
+            "road:visual:end": [
+              22626.400000095367
+            ],
+            "terrain:collision:begin": [
+              22626.5
+            ],
+            "terrain:collision:end": [
+              22642.900000095367
+            ],
+            "terrain:visual:begin": [
+              22643
+            ],
+            "terrain:visual:end": [
+              22678.700000047684
+            ],
+            "shoulder:collision:begin": [
+              22678.799999952316
+            ],
+            "shoulder:collision:end": [
+              22680.400000095367
+            ],
+            "shoulder:visual:begin": [
+              22680.400000095367
+            ],
+            "shoulder:visual:end": [
+              22685.400000095367
+            ],
+            "rail:collision:begin": [
+              22685.400000095367
+            ],
+            "rail:collision:end": [
+              22706.799999952316
+            ],
+            "rail:visual:begin": [
+              22706.900000095367
+            ],
+            "rail:visual:end": [
+              22801.200000047684
+            ]
+          }
+        }
+      ]
+    },
+    "mesh-staged-20261216": {
+      "rawReport": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-staged-20261216.json",
+        "sha256": "1c96326cc8264ce1722cc2078addf3d8dd8d5e0c75c1405302e99eaa0868bd5d"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-staged-20261216.log",
+        "sha256": "cef04eebc803f73a5f6c174bd5a1ad55feee317bc564a411f89f75faba9859a3"
+      },
+      "manifest": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-staged-20261216-build.json",
+        "sha256": "b88990631831cd60ac5ccd14232eb5e8af3cd4db23a7a5a07874264e460d621c"
+      },
+      "sourcePatch": {
+        "path": "artifacts/temp/hope-stream-20261216/candidate-source.patch",
+        "sha256": "6362660c7c10311ac69ba0dcd93e93efd55c5c0adb66b8a0216712f8c44c42af"
+      },
+      "build": {
+        "sourceSha": "acabdc7c929f1901729b3a8349672527d26f9b50",
+        "dirty": true,
+        "buildHash": "5e4f4feca9d88c29947f5f96dbf4fb3e77ac2794f64e4ae4513ee81f811bb0f8"
+      },
+      "assetCount": 415,
+      "stats": {
+        "startTime": "2026-12-16T11:23:16.266Z",
+        "duration": 75371.049,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "cases": [
+        {
+          "name": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+          "status": "failed",
+          "durationMs": 24776,
+          "checkpoint-environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+          },
+          "failures": [
+            [
+              "Error: {\"elapsedMs\":255.79999995231628,\"previousMs\":22780.299999952316,\"nowMs\":23036.099999904633,\"source\":\"raf-presentation-age\"}",
+              "",
+              "expect(received).toBe(expected) // Object.is equality",
+              "",
+              "Expected: 0",
+              "Received: 1",
+              "",
+              "  157 |   }"
+            ]
+          ],
+          "vehicle": {
+            "progressM": 125008.73025994681,
+            "elapsedS": 12.958333333333238,
+            "groundedWheels": 4,
+            "paused": true,
+            "speedMps": 5.516628618340625
+          },
+          "diagnostics": {
+            "stalls": 1,
+            "lastStall": {
+              "elapsedMs": 255.79999995231628,
+              "previousMs": 22780.299999952316,
+              "nowMs": 23036.099999904633,
+              "source": "raf-presentation-age"
+            },
+            "impactCount": 0,
+            "errors": 0,
+            "streamingPilot": {
+              "ids": [
+                "horseshoe-pilot-56",
+                "horseshoe-pilot-57"
+              ],
+              "seamM": 2202.244206054094,
+              "currentTileId": "horseshoe-pilot-56",
+              "meshOrigins": [
+                {
+                  "lon": -121.89108997563973,
+                  "lat": 49.155208367833424,
+                  "height": -6.570130792630011
+                },
+                {
+                  "lon": -121.86094526569514,
+                  "lat": 49.155038039011856,
+                  "height": -4.691602582069895
+                }
+              ],
+              "peakInstalledTiles": 2,
+              "originShifts": 1,
+              "collisionOrigin": {
+                "x": 101360,
+                "y": 0,
+                "z": -23328
+              },
+              "coverageError": null
+            }
+          },
+          "tile57Marks": {
+            "mesh:begin": [
+              22424.700000047684
+            ],
+            "mesh:transform:end": [
+              22429.400000095367
+            ],
+            "mesh:interchange-cut:end": [
+              22434.900000095367
+            ],
+            "mesh:reshape:end": [
+              22451.5
+            ],
+            "mesh:yield": [
+              22452,
+              22483.400000095367,
+              22512.5,
+              22542.799999952316,
+              22572.299999952316,
+              22606.700000047684,
+              22641.700000047684,
+              22696.700000047684
+            ],
+            "mesh:resume": [
+              22463.400000095367,
+              22490.900000095367,
+              22519.700000047684,
+              22552.299999952316,
+              22585.5,
+              22620.5,
+              22652.599999904633,
+              22724.200000047684
+            ],
+            "mesh:grade:end": [
+              22654.5
+            ],
+            "mesh:structure:end": [
+              22696.599999904633
+            ],
+            "mesh:surfaces:end": [
+              22728.299999952316
+            ],
+            "mesh:join:end": [
+              22734
+            ],
+            "mesh:end": [
+              22759.299999952316
+            ],
+            "install:ready": [
+              22785.5
+            ],
+            "road:collision:begin": [
+              22786
+            ],
+            "road:collision:end": [
+              22787.5
+            ],
+            "road:visual:begin": [
+              22787.5
+            ],
+            "road:visual:end": [
+              22912.700000047684
+            ],
+            "terrain:collision:begin": [
+              22912.799999952316
+            ],
+            "terrain:collision:end": [
+              22934.599999904633
+            ],
+            "terrain:visual:begin": [
+              22934.799999952316
+            ],
+            "terrain:visual:end": [
+              22950.400000095367
+            ],
+            "shoulder:collision:begin": [
+              22950.400000095367
+            ],
+            "shoulder:collision:end": [
+              22951.400000095367
+            ],
+            "shoulder:visual:begin": [
+              22951.400000095367
+            ],
+            "shoulder:visual:end": [
+              22954.700000047684
+            ],
+            "rail:collision:begin": [
+              22954.700000047684
+            ],
+            "rail:collision:end": [
+              22976.5
+            ],
+            "rail:visual:begin": [
+              22976.599999904633
+            ],
+            "rail:visual:end": [
+              23035.299999952316
+            ]
+          }
+        },
+        {
+          "name": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+          "status": "passed",
+          "durationMs": 42942,
+          "hope-finish-environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+            "viewport": {
+              "width": 800,
+              "height": 500
+            }
+          },
+          "vehicle": {
+            "progressM": 171336.63408071693,
+            "elapsedS": 24.99166666666589,
+            "groundedWheels": 4,
+            "paused": true,
+            "speedMps": 7.121017917959842e-06
+          },
+          "diagnostics": {
+            "stalls": 0,
+            "lastStall": null,
+            "impactCount": 0,
+            "errors": 0,
+            "streamingPilot": {
+              "ids": [
+                "horseshoe-pilot-77"
+              ],
+              "seamM": 2202.244206054094,
+              "currentTileId": "horseshoe-pilot-77",
+              "meshOrigins": [
+                {
+                  "lon": -121.44199367183386,
+                  "lat": 49.373555636508556,
+                  "height": 40.864058093378034
+                }
+              ],
+              "peakInstalledTiles": 1,
+              "originShifts": 1,
+              "collisionOrigin": {
+                "x": 132592,
+                "y": 0,
+                "z": 2400
+              },
+              "coverageError": null
+            }
+          },
+          "finish": {
+            "lineM": 171274.7337128037,
+            "campaignStatus": "finished",
+            "finishTimeS": 8.875000000000137,
+            "finishRank": 1
+          }
+        }
+      ]
+    },
+    "mesh-rail-20261216": {
+      "rawReport": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-rail-20261216.json",
+        "sha256": "8ccdb40ca2b398ea5b63735ff9fb279429627d500b1dd5aba5aa2cfa18799e4d"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-rail-20261216.log",
+        "sha256": "999eb9e1b5f8970b11a0d15fbbca77355b9f5b9e53876cb6425d6bd8ddf52d86"
+      },
+      "manifest": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-rail-20261216-build.json",
+        "sha256": "5b6672d8237538827bc1948a499a7c748dbc3784b388319940d2b385a4026a26"
+      },
+      "sourcePatch": {
+        "path": "artifacts/temp/hope-stream-20261216/rail-source.patch",
+        "sha256": "09fc17a18dc0641f8533726e0124f3e56cdcb9e9da39dd2e38bd62ba5cb05dc7"
+      },
+      "build": {
+        "sourceSha": "acabdc7c929f1901729b3a8349672527d26f9b50",
+        "dirty": true,
+        "buildHash": "0d1391017826845fbf529323ffe5b6b42144b8d5b2ff5298791002a7486746d7"
+      },
+      "assetCount": 415,
+      "stats": {
+        "startTime": "2026-12-16T11:25:51.669Z",
+        "duration": 79134.83,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "cases": [
+        {
+          "name": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+          "status": "passed",
+          "durationMs": 35588,
+          "checkpoint-environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+          },
+          "checkpoint-restore": {
+            "checkpointCanonicalM": 125000,
+            "auto": 125000.00688424126,
+            "manual": 125019.43829072248,
+            "autosaveWheels": 4,
+            "reloadDriftM": 0.002820919662228586,
+            "recoveryDriftM": 0,
+            "retryCount": 1
+          },
+          "vehicle": {
+            "progressM": 125019.43626158126,
+            "elapsedS": 15.20833333333311,
+            "groundedWheels": 4,
+            "paused": false,
+            "speedMps": -0.0022183863623696843
+          },
+          "diagnostics": {
+            "stalls": 0,
+            "lastStall": null,
+            "impactCount": 0,
+            "errors": 0,
+            "streamingPilot": {
+              "ids": [
+                "horseshoe-pilot-56",
+                "horseshoe-pilot-57"
+              ],
+              "seamM": 2202.244206054094,
+              "currentTileId": "horseshoe-pilot-56",
+              "meshOrigins": [
+                {
+                  "lon": -121.89108997563973,
+                  "lat": 49.155208367833424,
+                  "height": -6.570130792630011
+                },
+                {
+                  "lon": -121.86094526569514,
+                  "lat": 49.155038039011856,
+                  "height": -4.691602582069895
+                }
+              ],
+              "peakInstalledTiles": 2,
+              "originShifts": 1,
+              "collisionOrigin": {
+                "x": 101360,
+                "y": 0,
+                "z": -23328
+              },
+              "coverageError": null
+            }
+          },
+          "tile57Marks": {
+            "mesh:begin": [
+              22336.299999952316
+            ],
+            "mesh:transform:end": [
+              22340.700000047684
+            ],
+            "mesh:interchange-cut:end": [
+              22344.89999985695
+            ],
+            "mesh:reshape:end": [
+              22361.89999985695
+            ],
+            "mesh:yield": [
+              22362.200000047684,
+              22418.200000047684,
+              22450.799999952316,
+              22498.39999985695,
+              22539.89999985695,
+              22572,
+              22605
+            ],
+            "mesh:resume": [
+              22396.5,
+              22428.700000047684,
+              22474.39999985695,
+              22518.599999904633,
+              22551.200000047684,
+              22579.200000047684,
+              22619.89999985695
+            ],
+            "mesh:grade:end": [
+              22621.599999904633
+            ],
+            "mesh:structure:end": [
+              22633.099999904633
+            ],
+            "mesh:surfaces:end": [
+              22636.599999904633
+            ],
+            "mesh:join:end": [
+              22638.39999985695
+            ],
+            "mesh:end": [
+              22656.299999952316
+            ],
+            "rail:partition:begin": [
+              22676.89999985695
+            ],
+            "rail:partition:end": [
+              22759.099999904633
+            ],
+            "install:ready": [
+              22775
+            ],
+            "road:collision:begin": [
+              22775.099999904633
+            ],
+            "road:collision:end": [
+              22776.799999952316
+            ],
+            "road:visual:begin": [
+              22776.799999952316
+            ],
+            "road:visual:end": [
+              22876.89999985695
+            ],
+            "terrain:collision:begin": [
+              22877
+            ],
+            "terrain:collision:end": [
+              22894.200000047684
+            ],
+            "terrain:visual:begin": [
+              22894.299999952316
+            ],
+            "terrain:visual:end": [
+              22921.200000047684
+            ],
+            "shoulder:collision:begin": [
+              22921.39999985695
+            ],
+            "shoulder:collision:end": [
+              22923.099999904633
+            ],
+            "shoulder:visual:begin": [
+              22923.299999952316
+            ],
+            "shoulder:visual:end": [
+              22928.299999952316
+            ],
+            "rail:collision:begin": [
+              22928.39999985695
+            ],
+            "rail:collision:end": [
+              22957.200000047684
+            ],
+            "rail:visual:begin": [
+              22957.299999952316
+            ],
+            "rail:visual:end": [
+              22962.39999985695
+            ]
+          }
+        },
+        {
+          "name": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+          "status": "passed",
+          "durationMs": 39289,
+          "hope-finish-environment": {
+            "chromium": "143.0.7499.4",
+            "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+            "viewport": {
+              "width": 800,
+              "height": 500
+            }
+          },
+          "vehicle": {
+            "progressM": 171336.63413551392,
+            "elapsedS": 25.216666666665876,
+            "groundedWheels": 4,
+            "paused": true,
+            "speedMps": 7.224017175197893e-06
+          },
+          "diagnostics": {
+            "stalls": 0,
+            "lastStall": null,
+            "impactCount": 0,
+            "errors": 0,
+            "streamingPilot": {
+              "ids": [
+                "horseshoe-pilot-77"
+              ],
+              "seamM": 2202.244206054094,
+              "currentTileId": "horseshoe-pilot-77",
+              "meshOrigins": [
+                {
+                  "lon": -121.44199367183386,
+                  "lat": 49.373555636508556,
+                  "height": 40.864058093378034
+                }
+              ],
+              "peakInstalledTiles": 1,
+              "originShifts": 1,
+              "collisionOrigin": {
+                "x": 132592,
+                "y": 0,
+                "z": 2400
+              },
+              "coverageError": null
+            }
+          },
+          "finish": {
+            "lineM": 171274.7337128037,
+            "campaignStatus": "finished",
+            "finishTimeS": 9.100000000000124,
+            "finishRank": 1
+          }
+        }
+      ]
+    },
+    "mesh-rail-live-20261216": {
+      "rawReport": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-rail-live-20261216.json",
+        "sha256": "6233ca808948a9c259ead1f5c68fdc242b2bce6e58e5eb5f27dd4c11cede79b8"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-rail-live-20261216.log",
+        "sha256": "c8f9fd640dca4c329be163aee7f1c75e5831c1d9a0bf27c77e2c9c45aa04b1ff"
+      },
+      "manifest": {
+        "path": "artifacts/temp/hope-presentation-20261212/mesh-rail-live-20261216-build.json",
+        "sha256": "5b6672d8237538827bc1948a499a7c748dbc3784b388319940d2b385a4026a26"
+      },
+      "sourcePatch": {
+        "path": "artifacts/temp/hope-stream-20261216/rail-source.patch",
+        "sha256": "09fc17a18dc0641f8533726e0124f3e56cdcb9e9da39dd2e38bd62ba5cb05dc7"
+      },
+      "build": {
+        "sourceSha": "acabdc7c929f1901729b3a8349672527d26f9b50",
+        "dirty": true,
+        "buildHash": "0d1391017826845fbf529323ffe5b6b42144b8d5b2ff5298791002a7486746d7"
+      },
+      "assetCount": 415,
+      "stats": {
+        "startTime": "2026-12-16T11:27:22.667Z",
+        "duration": 175549.417,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "cases": [
+        {
+          "name": "G01/G03/G06/G09/G12/G16/G22/G24 drives the live Hope race from a fresh start",
+          "status": "passed",
+          "durationMs": 171896,
+          "freshRace": {
+            "trace": {
+              "path": "artifacts/temp/hope-presentation-20261212/mesh-rail-live-20261216/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/attachments/hope-live-race-460bba36d4c9ff2372e4b201570536a4c7928e11.jsonl",
+              "sha256": "b76cdb61566168d3777d03bb8598b2a23d99c3be94c26dc4457ec28868133cde"
+            },
+            "configuration": {
+              "sourceSha": "acabdc7c929f1901729b3a8349672527d26f9b50",
+              "dirty": true,
+              "buildHash": "0d1391017826845fbf529323ffe5b6b42144b8d5b2ff5298791002a7486746d7",
+              "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+              "targetM": 2300,
+              "seed": 181018662,
+              "chromium": "143.0.7499.4",
+              "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+              "viewport": {
+                "width": 1440,
+                "height": 900
+              }
+            },
+            "departure": {
+              "runId": "run-aca2026-1784138400000-atlas-v16",
+              "checkpointM": 0,
+              "rivalIds": [
+                "mara-vale",
+                "noah-chen",
+                "ines-morin",
+                "ari-bell",
+                "sana-malik",
+                "luca-roy",
+                "jules-hart",
+                "elias-reed",
+                "mei-park",
+                "ren-mercer",
+                "ava-desrosiers",
+                "theo-north",
+                "leila-stone",
+                "owen-sato",
+                "celia-brooks"
+              ]
+            },
+            "maxProgressM": 2300.8919573818525,
+            "outcome": "target-reached",
+            "endTelemetry": {
+              "definitionId": "atlas-v16",
+              "x": 596.2455978393555,
+              "z": -1262.5476989746094,
+              "heading": 1.502860188818641,
+              "speedMps": 19.190201515671298,
+              "lateralSpeedMps": -0.0789808345288153,
+              "steeringAngleRad": 0.0016240593048897317,
+              "groundedWheels": 4,
+              "limiterTargetMps": 33.333333333333336,
+              "limiterEnabled": false,
+              "progressM": 2300.8919573818525,
+              "elapsedS": 162.47500000001656,
+              "mode": "driving",
+              "paused": false,
+              "wallMs": 161987.886219,
+              "chainageM": 2300.9449690557135,
+              "lateralM": 0.9410908721577051,
+              "headingErrorRad": 0.05017625155323646,
+              "targetSpeedMps": 18.765703455842708,
+              "keys": [],
+              "nearby": []
+            },
+            "diagnostics": {
+              "lastStall": null,
+              "stalls": 0,
+              "rivals": 15,
+              "impactCount": 0,
+              "errors": 0,
+              "streamingPilot": {
+                "ids": [
+                  "horseshoe-pilot-00",
+                  "horseshoe-pilot-01"
+                ],
+                "seamM": 2202.244206054094,
+                "currentTileId": "horseshoe-pilot-01",
+                "meshOrigins": [
+                  {
+                    "lon": -123.27568721297614,
+                    "lat": 49.364406209731605,
+                    "height": 64.69446883812637
+                  },
+                  {
+                    "lon": -123.25365381428847,
+                    "lat": 49.35721633061143,
+                    "height": 117.89459900678686
+                  }
+                ],
+                "peakInstalledTiles": 2,
+                "originShifts": 1,
+                "collisionOrigin": {
+                  "x": 512,
+                  "y": 0,
+                  "z": -1280
+                },
+                "coverageError": null
+              },
+              "frameMs": {
+                "samples": 4582,
+                "median": 33.30000000000291,
+                "p95": 50,
+                "p99": 66.70000000000437
+              }
+            },
+            "lastTileMarks": [
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:structure:visual:begin",
+                "startTime": 5090.200000047684
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:structure:visual:end",
+                "startTime": 5091.400000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:begin",
+                "startTime": 7351.5
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:transform:end",
+                "startTime": 7354
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:interchange-cut:end",
+                "startTime": 7354
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:reshape:end",
+                "startTime": 7366.400000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:yield",
+                "startTime": 7373
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:resume",
+                "startTime": 7373.600000143051
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:yield",
+                "startTime": 7394.5
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:resume",
+                "startTime": 7400.200000047684
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:yield",
+                "startTime": 7420.400000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:resume",
+                "startTime": 7433.700000047684
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:yield",
+                "startTime": 7461.700000047684
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:resume",
+                "startTime": 7467
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:grade:end",
+                "startTime": 7474.400000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:structure:end",
+                "startTime": 7475.700000047684
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:surfaces:end",
+                "startTime": 7476.700000047684
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:join:end",
+                "startTime": 7476.700000047684
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:mesh:end",
+                "startTime": 7513.200000047684
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:install:ready",
+                "startTime": 7513.600000143051
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:road:collision:begin",
+                "startTime": 7513.700000047684
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:road:collision:end",
+                "startTime": 7515.100000143051
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:road:visual:begin",
+                "startTime": 7515.100000143051
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:road:visual:end",
+                "startTime": 7609.799999952316
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:terrain:collision:begin",
+                "startTime": 7609.900000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:terrain:collision:end",
+                "startTime": 7620.900000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:terrain:visual:begin",
+                "startTime": 7621
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:terrain:visual:end",
+                "startTime": 7640.400000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:shoulder:collision:begin",
+                "startTime": 7640.400000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:shoulder:collision:end",
+                "startTime": 7641.799999952316
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:shoulder:visual:begin",
+                "startTime": 7641.799999952316
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:shoulder:visual:end",
+                "startTime": 7646
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:barrier:collision:begin",
+                "startTime": 7646
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:barrier:collision:end",
+                "startTime": 7649.900000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:barrier:visual:begin",
+                "startTime": 7649.900000095367
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:barrier:visual:end",
+                "startTime": 7659.600000143051
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:structure:collision:begin",
+                "startTime": 7659.600000143051
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:structure:collision:end",
+                "startTime": 7659.600000143051
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:structure:visual:begin",
+                "startTime": 7659.600000143051
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-00:structure:visual:end",
+                "startTime": 7660.600000143051
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:begin",
+                "startTime": 74208.10000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:transform:end",
+                "startTime": 74213
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+                "startTime": 74213
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+                "startTime": 74235
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+                "startTime": 74235.20000004768
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+                "startTime": 74298.10000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+                "startTime": 74321.29999995232
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+                "startTime": 74374.5
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+                "startTime": 74394.60000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+                "startTime": 74418.5
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+                "startTime": 74440.40000009537
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+                "startTime": 74513.60000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+                "startTime": 74551.20000004768
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+                "startTime": 74627.29999995232
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:grade:end",
+                "startTime": 74639.40000009537
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:structure:end",
+                "startTime": 74641.60000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:surfaces:end",
+                "startTime": 74644
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:join:end",
+                "startTime": 74645.60000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:end",
+                "startTime": 74675.5
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:install:ready",
+                "startTime": 74770.79999995232
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:collision:begin",
+                "startTime": 74771
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:collision:end",
+                "startTime": 74772.40000009537
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:visual:begin",
+                "startTime": 74772.40000009537
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:visual:end",
+                "startTime": 74890.90000009537
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:collision:begin",
+                "startTime": 74891.10000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:collision:end",
+                "startTime": 74906.10000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:visual:begin",
+                "startTime": 74906.29999995232
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:visual:end",
+                "startTime": 74929.10000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:collision:begin",
+                "startTime": 74929.29999995232
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:collision:end",
+                "startTime": 74931.40000009537
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:visual:begin",
+                "startTime": 74932.70000004768
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:visual:end",
+                "startTime": 74936.5
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:collision:begin",
+                "startTime": 74936.60000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:collision:end",
+                "startTime": 74940.29999995232
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:visual:begin",
+                "startTime": 74940.40000009537
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:visual:end",
+                "startTime": 74950.60000014305
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:collision:begin",
+                "startTime": 74950.70000004768
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:collision:end",
+                "startTime": 74950.79999995232
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:visual:begin",
+                "startTime": 74950.90000009537
+              },
+              {
+                "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:visual:end",
+                "startTime": 74952.90000009537
+              }
+            ],
+            "pageErrors": [],
+            "externalRequests": [],
+            "tileRequests": {
+              "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2,
+              "/world/stream-pilot/tile-45aac17eb564c4631c2a328a5e3a661d5cc1834fc1ca240b9f1c88c7eecfb727.bin": 2
+            }
+          }
+        }
+      ]
+    }
+  },
+  "logPins": {
+    "final-verify.log": {
+      "path": "artifacts/temp/hope-stream-20261216/final-verify.log",
+      "sha256": "7047834cab109fdc125d280d3af4dafffc2e722fcd2a024e6320e6ba71411a97"
+    }
+  },
+  "offlineRender": {
+    "report": {
+      "path": "artifacts/temp/hope-tile57-20261216/render/partition-comparison.json",
+      "sha256": "1fe06b12ac018740da4d5f5784813d1562a23554247823a04d9b3ae6468f9385"
+    },
+    "baselineSourceCommit": "acabdc7c929f1901729b3a8349672527d26f9b50",
+    "node": "v24.22.3",
+    "sourcePins": {
+      "artifacts/temp/hope-tile57-20261216/render/baseline.ts": "c3b2f17a864a586ffda2a318e8971e7471625df0e75e3e3b265f0752ce9754d6",
+      "artifacts/temp/hope-tile57-20261216/render/candidate.ts": "0a4de002da9b1b881d3c4d9814172c68caf99c91f42f5c1fae5016cffacce3f8",
+      "artifacts/temp/hope-tile57-20261216/render/compare.ts": "a20660040654ccc49d34e384d3ff3d1f5dd3f3efdf7731f52008df564af4f6f3",
+      "src/render/world.ts": "e5d55878baa0c33ba67914054fef1ec9bcf6416df69940c5c851cabd0cc98d36",
+      "src/world/corridor-grading.ts": "217f59f213c2d5f657bd7fc80921b77c3981cc2832532ad96be2b004d9aff368",
+      "src/world/median-rails.ts": "cf7ea4f0c5682fcb8ca27b458876935c94547191008bc84884ac0cd172bdd636",
+      "artifacts/temp/hope-tile57-20261216/staged-pilot.ts": "17cd188badd359360d252a8e13678b35b1fa70bf79ff771c648ea90ffa2ac8c8"
+    },
+    "routeSha256": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+    "terrainSha256": "10f7919fe1cf1636ae37ef86b2999ee13b378ce93d1b1d3fa873f141310a4b0a",
+    "streamIndexSha256": "6eb68ae80c6c8f77d385cca5375797c9e95d8d319b152b7818df0ff35081afb2",
+    "sourceTiles": [
+      {
+        "id": "horseshoe-pilot-56",
+        "startChainage": 123207.87640721459,
+        "endChainage": 125406.55184611531,
+        "sampleCount": 278,
+        "sourceSectionCount": 2,
+        "productionReady": false,
+        "collisionReady": false,
+        "path": "world/stream-pilot/tile-e4ef1fdee4731185384576716aabd5db22fb9f6c0f568de47d2ff615c4783521.bin",
+        "sha256": "e4ef1fdee4731185384576716aabd5db22fb9f6c0f568de47d2ff615c4783521",
+        "bytes": 122331,
+        "contentSha256": "b59de7eb50a1d6f0d81492b26b598d0de9235a5fd6ee062bac11b2c88f8d320c",
+        "contentBytes": 322237,
+        "encoding": "gzip"
+      },
+      {
+        "id": "horseshoe-pilot-57",
+        "startChainage": 125406.55184611531,
+        "endChainage": 127605.80843166036,
+        "sampleCount": 278,
+        "sourceSectionCount": 2,
+        "productionReady": false,
+        "collisionReady": false,
+        "path": "world/stream-pilot/tile-60456aceb5f6160ee8c54bc3a25d6197895357ad4ffdea08a81c1a762b20f701.bin",
+        "sha256": "60456aceb5f6160ee8c54bc3a25d6197895357ad4ffdea08a81c1a762b20f701",
+        "bytes": 123560,
+        "contentSha256": "8614aba1708927ee41f6171722142efb2635e3518907de5cc007a9c28f758f09",
+        "contentBytes": 323511,
+        "encoding": "gzip"
+      }
+    ],
+    "scope": "Exact Hope tile 57 road, cable rail and ungrouped terrain using staged geometry and joined tile 56 ground. Times include original Array.from input conversion and current typed inputs. Buffer checks use Float64 bytes for every numeric output. Node includes no upload, collision installation, Chromium or GPU.",
+    "results": [
+      {
+        "surface": "road",
+        "inputPositionsSha256": "23c8486525131d3bf7f0a112f68d0fe8a8c5d514d268e061626cb87ce3846d2e",
+        "inputIndicesSha256": "e07021dc76ce46c6113e1906ea0d1e9eb99f94b971958eb8c38489d0ee4ecc5a",
+        "inputUvSha256": "b957b523432197963869f50d758f05fe3fce929a80f358940f2a12f70ede1e50",
+        "inputVertices": 1112,
+        "inputTriangles": 1108,
+        "partitions": [
+          {
+            "key": "-3,0",
+            "positions": "669e52fd5e616e57b9161b54c950958de51b5df31f59cd1460b9ea743d2073e6",
+            "indices": "826cb72d3234ab6bf25efc5b98d8d4fab79cc4607898445afa96a6c0b11edc9e",
+            "normals": "a2fcdadcdad72b6ead802a7c38c75d82f7d25a85280fe22049e9f693db954945",
+            "uvs": "4be39f1414a2b7072fe0af63faba81dbfe2b3ba6577678e0d756c31b9dd1385b",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 96,
+            "triangles": 92
+          },
+          {
+            "key": "-2,0",
+            "positions": "e5acf7faf3fa6c0e95a3d5a1a19c6b10b09657363a8084632fba7753bb24f36d",
+            "indices": "14e4eae60dd085bc09451539ecc538a0afabab2f909f63ac126516efda964ebd",
+            "normals": "2cf5e0e7b0a25db394b0fda0e5332321f2b6c02bc9317741060ede9985b73533",
+            "uvs": "d8e2706388e837bb48c4e9ebce7e389bc9cdd22cedbf1f6ce4a5defa38677572",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 304,
+            "triangles": 300
+          },
+          {
+            "key": "-1,0",
+            "positions": "3639de2f632f1bc173d4a797d98756ea372ef96c256622f0bb5a56d21b2fbf60",
+            "indices": "d4707e902a2ea946bfb4ae2b2edca59f09e60532678b2abeb04b67d8f83b9b5a",
+            "normals": "a9e3ff85c194ad259ebfbc4166f1472baab13f2cfc41d8b7799cf76d0829bda3",
+            "uvs": "781d253456b6c84f3e8d5ec9526aa2f8629318e6838a606cd85a39b6d3bb12e4",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 306,
+            "triangles": 302
+          },
+          {
+            "key": "0,0",
+            "positions": "3a6f239dfd392e3d35997f803e0a6d43365c9b1a36520302de337c37d90e90b3",
+            "indices": "a8ef7d553ed8f99ef8c268dd4648950ded276741b50d18f744589bed9c8fb0e0",
+            "normals": "a81cc7f648ac3341e036961eab2173f04a516bee568c21d1dcc428ac8d972cb0",
+            "uvs": "0b6e9313997da0a027c12f928b6693f451d0536cdba2288684a3c50061fb2304",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 306,
+            "triangles": 302
+          },
+          {
+            "key": "1,0",
+            "positions": "41d4abcb10768d08a01b743eee4371727a9d88d41f321d8ba7938fa8251fb8f8",
+            "indices": "f6f7b6a039f1a8d65863341ee06c117315915c2035630990914d91897bc1576b",
+            "normals": "fb7911e918af999c33ce29393bc7728e85554a9aa9b5ddf4ee9d75b5135976de",
+            "uvs": "54e20c959939d05d20f0499c0c42b1e16e2be752886bcb79c09afa973583748b",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 116,
+            "triangles": 112
+          }
+        ],
+        "samples": [
+          {
+            "sample": 0,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 31.072126000000026,
+              "cpuMs": 29.662
+            },
+            "candidate": {
+              "wallMs": 23.13408299999992,
+              "cpuMs": 22.445
+            }
+          },
+          {
+            "sample": 1,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 6.022180999999819,
+              "cpuMs": 9.445
+            },
+            "candidate": {
+              "wallMs": 4.452706000000035,
+              "cpuMs": 7.765
+            }
+          },
+          {
+            "sample": 2,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 1.9314079999999194,
+              "cpuMs": 4.593
+            },
+            "candidate": {
+              "wallMs": 2.0391059999997196,
+              "cpuMs": 3.388
+            }
+          },
+          {
+            "sample": 3,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 4.157392999999956,
+              "cpuMs": 12.908
+            },
+            "candidate": {
+              "wallMs": 2.830688000000009,
+              "cpuMs": 10.567
+            }
+          },
+          {
+            "sample": 4,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 8.92414400000007,
+              "cpuMs": 12.799
+            },
+            "candidate": {
+              "wallMs": 1.3348460000001978,
+              "cpuMs": 2.315
+            }
+          },
+          {
+            "sample": 5,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 3.0199819999998,
+              "cpuMs": 6.028
+            },
+            "candidate": {
+              "wallMs": 3.578085000000101,
+              "cpuMs": 6.901
+            }
+          },
+          {
+            "sample": 6,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 3.5024530000000595,
+              "cpuMs": 7.5
+            },
+            "candidate": {
+              "wallMs": 2.7440260000003036,
+              "cpuMs": 5.389
+            }
+          },
+          {
+            "sample": 7,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 3.1160299999996823,
+              "cpuMs": 2.954
+            },
+            "candidate": {
+              "wallMs": 1.8583760000001348,
+              "cpuMs": 2.089
+            }
+          },
+          {
+            "sample": 8,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 3.095205999999962,
+              "cpuMs": 3.071
+            },
+            "candidate": {
+              "wallMs": 1.9549160000001393,
+              "cpuMs": 1.964
+            }
+          },
+          {
+            "sample": 9,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 3.137673000000177,
+              "cpuMs": 3.145
+            },
+            "candidate": {
+              "wallMs": 1.9567379999998593,
+              "cpuMs": 1.965
+            }
+          }
+        ]
+      },
+      {
+        "surface": "rail",
+        "inputPositionsSha256": "62d45cba101aff30b758174d345e3dbca88f61a700a7fb20cb2a0d2bd6427ec2",
+        "inputIndicesSha256": "19fc34239094193a3dc0c622eed45b0e826c10301dece963de1b71baa8303491",
+        "inputUvSha256": "d48273f04146580755a21a3018bbde1f15b47e4df38990c02ba6ce45239572e7",
+        "inputVertices": 40672,
+        "inputTriangles": 20336,
+        "partitions": [
+          {
+            "key": "-3,0",
+            "positions": "f36f464005052fe72011a9a745088136d450bb3d3eede4ba13a097c83e6e2794",
+            "indices": "b174192924088cd6ba17236faf3b83b8a20c64098e7b670239e52f025f392bb1",
+            "normals": "c2248ce05334cc9dffefd64510ef7369cf6c834d55f3f30601fde19a5c58be69",
+            "uvs": "9d83b4b889ccddafe348dd19332e3157a10de4ba566438719e01ea40cf8b8a60",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 3328,
+            "triangles": 1664
+          },
+          {
+            "key": "-2,0",
+            "positions": "757f507b4b67208d5939a65086fdf9048409551d57b1303b78fe427f1664f775",
+            "indices": "b3cf54d1cee4257ac5eae07aaf68c42038853f5d7fb145fd90321a14ffdf9b6c",
+            "normals": "b8d5c5233ffde87cf8e744cd42811468487013fcb831efd53eb8211345922fab",
+            "uvs": "be54d5fbde280507bbe6f4873c6a69a60b9cfa507476e50d5975c85a34edc1af",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 11040,
+            "triangles": 5520
+          },
+          {
+            "key": "-1,0",
+            "positions": "b2188b92e25d193615ba2d2a21705d1cae2def5674eff430a38c162f1c4dd533",
+            "indices": "3cd41a6ec796b0e77dbefbda1a1a86e240dd118e93e93647e38d96926e78299c",
+            "normals": "225028ac3d4ced619a7275e6549be91aff9a15b4762dcb2ae35a75c363881d06",
+            "uvs": "4d984cdf42a3ce0ab7eb3559a8f0953ff3e2d15a0cf35296ca29b6b683e08baf",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 11112,
+            "triangles": 5544
+          },
+          {
+            "key": "0,0",
+            "positions": "5879286cfae04abcee6403153fd76149779a9b59573c018adb597edcbe83cdfd",
+            "indices": "bfa299abf66e2b973d131ee19ee4787bcb14004ce7c3335cf5c3ddccc617739a",
+            "normals": "15270cb0f92f632781304da8781bbff2da8b4f29f4794c650fe9d83f3451764f",
+            "uvs": "3825c36d7605806da4988bfb2eaaa8000c0c372dc808dd495acd4f8f2ab2c091",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 11112,
+            "triangles": 5544
+          },
+          {
+            "key": "1,0",
+            "positions": "ddbfe64c2b2571fb4174bdfe2715f56c2e63a42570f239cea04dbc8f3b6a18ca",
+            "indices": "71f56aa001a4f0b0aba57cd12f19400f910878f141462e217dcc0da292dc01b7",
+            "normals": "d323bc4f3891d06ec7d8cb5bafe05f49592de784e74dbd80311fa3aeae33733b",
+            "uvs": "7ad7db4b01709435030b15ab84648d08e3197785a1f2379026514288b6207e93",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 4128,
+            "triangles": 2064
+          }
+        ],
+        "samples": [
+          {
+            "sample": 0,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 170.59385599999996,
+              "cpuMs": 148.742
+            },
+            "candidate": {
+              "wallMs": 197.20422700000017,
+              "cpuMs": 136.164
+            }
+          },
+          {
+            "sample": 1,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 165.761892,
+              "cpuMs": 194.226
+            },
+            "candidate": {
+              "wallMs": 185.02471100000002,
+              "cpuMs": 203.288
+            }
+          },
+          {
+            "sample": 2,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 123.83813899999996,
+              "cpuMs": 125.073
+            },
+            "candidate": {
+              "wallMs": 92.60320900000033,
+              "cpuMs": 76.383
+            }
+          },
+          {
+            "sample": 3,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 108.60118199999988,
+              "cpuMs": 107.853
+            },
+            "candidate": {
+              "wallMs": 82.27733399999988,
+              "cpuMs": 81.674
+            }
+          },
+          {
+            "sample": 4,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 108.24722800000018,
+              "cpuMs": 114.934
+            },
+            "candidate": {
+              "wallMs": 70.71622700000034,
+              "cpuMs": 69.619
+            }
+          },
+          {
+            "sample": 5,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 138.81044199999997,
+              "cpuMs": 127.935
+            },
+            "candidate": {
+              "wallMs": 86.0390910000001,
+              "cpuMs": 81.934
+            }
+          },
+          {
+            "sample": 6,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 119.63166999999976,
+              "cpuMs": 119.996
+            },
+            "candidate": {
+              "wallMs": 86.08613400000013,
+              "cpuMs": 86.856
+            }
+          },
+          {
+            "sample": 7,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 138.11561999999958,
+              "cpuMs": 129.313
+            },
+            "candidate": {
+              "wallMs": 81.86891599999944,
+              "cpuMs": 81.613
+            }
+          },
+          {
+            "sample": 8,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 133.06634699999995,
+              "cpuMs": 113.219
+            },
+            "candidate": {
+              "wallMs": 90.27179400000023,
+              "cpuMs": 87.744
+            }
+          },
+          {
+            "sample": 9,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 108.50824600000033,
+              "cpuMs": 102.461
+            },
+            "candidate": {
+              "wallMs": 66.73074699999961,
+              "cpuMs": 70.772
+            }
+          }
+        ]
+      },
+      {
+        "surface": "terrain",
+        "inputPositionsSha256": "868f8a6f73fb2b94af9fb885c930d8d4fd34d5e4057c0d3d87b8cfa65a34108d",
+        "inputIndicesSha256": "966567d8984322ba54432f2853f89bef5d457ce1735156855b8b4b3b32d76778",
+        "inputUvSha256": "ba8714b99aeb0e14a341712fcc6bd62323b8b28657ee5a54bed8feee85e79419",
+        "inputVertices": 7926,
+        "inputTriangles": 13943,
+        "partitions": [
+          {
+            "key": "-2,0",
+            "positions": "c09d0fc34cc06bc6323a34096af54f3c5a83d14116d0816b9bde43147dc7d4ea",
+            "indices": "a498022dc93be2f4bd0959146a7b5f387c3c5e27e1775c04f8c8c2fdc48ace96",
+            "normals": "20f77c0bf10770064ce9efb0cf786d01e54b45d890c257d0f761cf24d6647c65",
+            "uvs": "2c7aa1b3b06b88680ba6d7a50c901837855757d05805ae5e2c472109ca7ffaca",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 1995,
+            "triangles": 3422
+          },
+          {
+            "key": "-1,0",
+            "positions": "39825a89eb682adb2b9bfe4b13a0dc0cec63a16c8e81ef3a724994c22217b304",
+            "indices": "9aeff44ff19b930d2bf21a4a930d5aad9f25d2e8c6b91ac391c05b16296adf2c",
+            "normals": "031d8397ca196b2ea70f294eebf5a13fa8744d6a341c587503ea579ab370442c",
+            "uvs": "05e28e244ee25cf63f92edc154477af1429ff360d62ef7dba69129ce77e68f6d",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 2001,
+            "triangles": 3421
+          },
+          {
+            "key": "0,0",
+            "positions": "c5f07f87c49dec1e17ba1119e22f440c50983e8d471fd7025c3f5e1a24121b60",
+            "indices": "30dad62075415b7d4df59196ea8fd7292c71552db77327016889ab8c3b7f1fa8",
+            "normals": "67010a2b103776f9aa731f2c405a3aa0a2c9843df6842e7f06b8445b07b69ea2",
+            "uvs": "b1336278559ed3762c90e09ee677bf00a3191d07840ad1f714ab02d6b5edd894",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 2006,
+            "triangles": 3434
+          },
+          {
+            "key": "-3,0",
+            "positions": "344c5ea216ac6b11528fe02d1634f22ce599e0eb9664f561ef7c6827690f99dc",
+            "indices": "000a5e042c4121b053c86d7d8b7890539c514c8aefa5681f53f4296357839497",
+            "normals": "c9c474fe479df045484f1237adec7fa90eaa53037a3e05449b81894c46a69fb6",
+            "uvs": "745a22ccb05151f9a6828c507011a9d727b585c1d138f7261d52cbaac8e24787",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 643,
+            "triangles": 1058
+          },
+          {
+            "key": "-2,-1",
+            "positions": "7bdbbc9245b35c7ecca67fdbda63fa68426ce78788c894c260880c876a4a16b4",
+            "indices": "75695f18301d870d1360870d9f14e4fb0dd36b048c96301e315575d67ed3f57e",
+            "normals": "03f7f343d60ef10fb83aa326a4afe2cc3888c911e197885ab64e3d4eb99f1df3",
+            "uvs": "7931d66e3f2f4d49b20e31a65b29b1a5ab267d8d7bd05957571c08aaa230d3e1",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 221,
+            "triangles": 381
+          },
+          {
+            "key": "1,0",
+            "positions": "33a68addc1e579f1d523bf7b0ba47de89b796ec31b5c30d2cdf163b8c90c03b8",
+            "indices": "ee58f79a172340b12f9fa8a84d5a673f84e10c052143133207c625d828c8fdcb",
+            "normals": "f5a1e3b4b34cfc0a64716801b7d7d87066637e27babad4cd28f5d8ca55b8bd4f",
+            "uvs": "f93b621dddec093d0a0512f37a6c2d7949f16c464321b627ad681090620f466f",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 758,
+            "triangles": 1258
+          },
+          {
+            "key": "-1,-1",
+            "positions": "9e7b16ee144a4aef9ccf9a7d8929fc057ad4e03b14778f495f6de6bdd0633a18",
+            "indices": "f1fa958753b41e034828bffb96df15ae5a164efa42fd131338f3d6427cd6f9fb",
+            "normals": "001173e7a2211fcebb850f1be4362b9f1d024523360e50620db06ebb47da79a5",
+            "uvs": "3426fd236f2c8e9843f8876e08ffc04f265ba075ecd72084f563249e4309d6bc",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 210,
+            "triangles": 360
+          },
+          {
+            "key": "1,-1",
+            "positions": "4657ea40f44dec21225bc0eaf7382a905fb1f9a018d98ed3aba3af4362f97b27",
+            "indices": "d19eb1a848c43935dfb2aa3e88f1f42c6c3af6ab3531cf72d6ea2d463aa4e364",
+            "normals": "b7dae1bb474426dc0bbbced43fd9e99ec0f1449df7f08d46583a0fee218f1374",
+            "uvs": "05e2f808d3b78cb1f8aad63c18258bb76cf96908eca5a83a9bfe2a67287be3e0",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 83,
+            "triangles": 129
+          },
+          {
+            "key": "0,-1",
+            "positions": "b0d1acde2918e36f1d5aa8fe74e900ee2acb634129400226b12ae93fd9c3fcdb",
+            "indices": "7612cbf9a2a0ac387bb0276531cb6e5bfc543d4536a18fb891a81bbca92312fe",
+            "normals": "f1a623445fce12da2bff5389b91fc0664f320137a424e2286963c39e846fc62d",
+            "uvs": "e35df78c8e026deef386165e7c643c24da1295e2a7b090c35a0052b1f069be25",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 210,
+            "triangles": 360
+          },
+          {
+            "key": "-3,-1",
+            "positions": "a20993fc776c40449981633c8760819412b245bbff69cd478252ddb64f1f598f",
+            "indices": "7ec95cf7a31de596e826b4adbb4d6c6ad9ae9c49ac81f70de3c1698f487673c1",
+            "normals": "333c77a99bd25a8d5ad7c3911c368099d23e76e41226cfb3308b1cccb7fcdf05",
+            "uvs": "cf34fce59b35e243d3175fa0326a31ef92d96584f271bdea366a1a8d8bd8332c",
+            "colors": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "vertices": 77,
+            "triangles": 120
+          }
+        ],
+        "samples": [
+          {
+            "sample": 0,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 27.203725999999733,
+              "cpuMs": 26.123
+            },
+            "candidate": {
+              "wallMs": 16.618258999999853,
+              "cpuMs": 16.628
+            }
+          },
+          {
+            "sample": 1,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 33.13216999999986,
+              "cpuMs": 31.918
+            },
+            "candidate": {
+              "wallMs": 16.67340200000035,
+              "cpuMs": 16.68
+            }
+          },
+          {
+            "sample": 2,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 26.58042999999998,
+              "cpuMs": 26.541
+            },
+            "candidate": {
+              "wallMs": 16.815647999999783,
+              "cpuMs": 16.791
+            }
+          },
+          {
+            "sample": 3,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 152.47452299999986,
+              "cpuMs": 33.952
+            },
+            "candidate": {
+              "wallMs": 17.828511000000617,
+              "cpuMs": 17.827
+            }
+          },
+          {
+            "sample": 4,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 31.713103000000046,
+              "cpuMs": 28.035
+            },
+            "candidate": {
+              "wallMs": 19.786935999999514,
+              "cpuMs": 18.182
+            }
+          },
+          {
+            "sample": 5,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 34.61217199999919,
+              "cpuMs": 31.502
+            },
+            "candidate": {
+              "wallMs": 20.661065999999664,
+              "cpuMs": 18.914
+            }
+          },
+          {
+            "sample": 6,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 31.441256000000067,
+              "cpuMs": 28.05
+            },
+            "candidate": {
+              "wallMs": 19.767996999999923,
+              "cpuMs": 18.154
+            }
+          },
+          {
+            "sample": 7,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 36.369888000000174,
+              "cpuMs": 32.58
+            },
+            "candidate": {
+              "wallMs": 21.681934000000183,
+              "cpuMs": 18.537
+            }
+          },
+          {
+            "sample": 8,
+            "stockFirst": true,
+            "stock": {
+              "wallMs": 32.48303300000043,
+              "cpuMs": 29.088
+            },
+            "candidate": {
+              "wallMs": 22.27689200000077,
+              "cpuMs": 18.849
+            }
+          },
+          {
+            "sample": 9,
+            "stockFirst": false,
+            "stock": {
+              "wallMs": 47.340439000000515,
+              "cpuMs": 30.115
+            },
+            "candidate": {
+              "wallMs": 43.46304499999951,
+              "cpuMs": 19.64
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

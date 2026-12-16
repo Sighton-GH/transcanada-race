@@ -2,6 +2,40 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Hope streaming on 16 December 2026
+
+G01/G03/G06/G09/G12/G16/G22/G24. The three-stage hardware comparison over
+`acabdc7` measured 284.5 ms and 255.8 ms presentation pauses during km 125
+installation before the rail's CPU partitioning moved earlier. On the
+final local build, tile 57's rail partitioning took 82.2 ms in a separate
+task, followed by 187.4 ms for atomic surface installation. The GTX 745
+crossing, autosave, manual reload and recovery passed with zero stalls.
+Autosave had four grounded wheels, manual reload drift was 2.821 mm,
+and checkpoint recovery drift was zero. The seeded Hope finish passed
+again with 28.10 m of paved reserve and persisted through reload.
+
+The same build drove a fresh full-grid campaign for 162.475 simulation
+seconds, through the first seam to m 2300.892. It retained all 15 rivals
+and reached the target on four wheels with two resident tiles, one
+origin shift, zero stalls and zero impacts. Presented frames measured
+33.3 ms median, 50.0 ms p95 and 66.7 ms p99.
+
+Offline comparisons matched every geometry, tree and trunk buffer on
+tiles 0, 56 and 57. Tile 57 road, terrain and cable rail render partitions
+also matched byte for byte. The fresh uninterrupted campaign remains
+open. [Exact builds, source patches and timings](../evidence/recovery-20261207/hope-streaming-slices.json).
+
+## Measured bridge near km 15.5 on 16 December 2026
+
+G02/G03/G06/G19/G22. The offline conforming terrain mesh now covers the
+closed insert from m 15403.290455 to m 15602. It retains 4,257 old faces
+and all 1,363 protected deck vertices. The installed Float32 frame has
+zero seam gap, footprint loss or positive-area overlap. All 220 checked
+pavement and verge faces have at least 0.050029 m clearance. The final
+approach cut lowers 297 unprotected vertices by at most 0.003257 m.
+The east approach, structural support and actual driving checks remain
+open. [Exact mesh report and reproducer](../evidence/recovery-20261207/hope-third-bridge-widened-clearance.json).
+
 ## Hope hardware checks on 15 December 2026
 
 G01/G03/G06/G09/G12/G16/G22/G24. Clean source `efd9637` produced build

@@ -157,7 +157,9 @@ describe('actual Babylon render geometry', () => {
     // Two independently indexed adjacent source cells; vertex 3 duplicates 1,
     // and vertex 4 duplicates 2. Different slopes expose index-only averaging.
     const positions = [0, 0, 0, 4, 0, 0, 0, 0, 4, 4, 0, 0, 0, 0, 4, 4, 3, 4];
-    const parts = partitionSurface(positions, [0, 2, 1, 3, 4, 5], [0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1], [], 2);
+    const indices = [0, 2, 1, 3, 4, 5], uvs = [0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1];
+    const parts = partitionSurface(positions, indices, uvs, [], 2);
+    expect(partitionSurface(Float32Array.from(positions), Uint32Array.from(indices), uvs, [], 2)).toEqual(parts);
     const normals = new Map<string, number[]>(); let shared = 0;
     for (const part of parts) for (let i = 0; i < part.positions.length; i += 3) {
       const key = part.positions.slice(i, i + 3).join(','), normal = part.normals.slice(i, i + 3), prior = normals.get(key);

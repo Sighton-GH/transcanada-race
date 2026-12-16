@@ -13,6 +13,15 @@ conflict, but genuine missing collision data can still pause driving.
 Off-road travel depends on available terrain. The seam and tunnel tests
 cover selected geometries only. Check adjoining terrain along the full route.
 
+The 16 December build passed the seeded km 125 and Hope finish checks
+on GTX 745 Chromium. Km 125's atomic installation took 187.4 ms after
+slicing corridor grading and moving cable rail partitioning into its own
+earlier task. Two earlier instrumented builds paused while installing
+the same tile. The same final build passed the first live seam with all
+15 rivals and zero stalls, reaching m 2300.892 from a fresh start. Repeat
+the longer journey through the live checkpoint saves and the Hope finish.
+[Exact hardware timing](../evidence/recovery-20261207/hope-streaming-slices.json).
+
 ## DRIVE-1213 — Sustained frame pacing and live road transitions remain open
 
 On 4e40fb7 the Chromium SwiftShader drive at 1440×900 paused for a simulation

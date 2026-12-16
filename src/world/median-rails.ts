@@ -27,6 +27,11 @@ export const W_BEAM = Object.freeze({ bottomM: .48, topM: .79, depthM: .2, spaci
 
 /** Appends one continuous run of rail along `rows` (sorted by chainage). */
 export function appendRailRun(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[]): void {
+  for (const _ of railRunSteps(kind, rows, positions, uvs, indices)) { /* Drain for synchronous callers. */ }
+}
+
+/** Appends the same rail in bounded groups of posts and band sections. */
+export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[]): Generator<void, void> {
   if (rows.length < 2) return;
   const quad = (a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[], u0: number, u1: number) => {
     for (let winding = 0; winding < 2; winding++) {
@@ -38,19 +43,21 @@ export function appendRailRun(kind: MedianRailKind, rows: readonly RailRow[], po
   };
   const lift = (p: readonly number[], across: readonly [number, number], offset: number, up: number) => [p[0]! + across[0] * offset, p[1]! + up, p[2]! + across[1] * offset];
   // Rails or ropes: a closed tube of four faces between consecutive rows.
-  const band = (bottom: number, top: number, half: number, centre = 0) => {
+  function* band(bottom: number, top: number, half: number, centre = 0) {
     for (let i = 1; i < rows.length; i++) {
+      if (i % 64 === 0) yield;
       const p = rows[i - 1]!, q = rows[i]!;
       const ring = (r: RailRow) => [lift(r.base, r.across, centre - half, bottom), lift(r.base, r.across, centre - half, top), lift(r.base, r.across, centre + half, top), lift(r.base, r.across, centre + half, bottom)];
       const a = ring(p), b = ring(q);
       for (let f = 0; f < 4; f++) quad(a[f]!, a[(f + 1) % 4]!, b[(f + 1) % 4]!, b[f]!, p.chainage, q.chainage);
     }
-  };
+  }
   // Posts at a fixed spacing along the run, interpolated between rows.
-  const posts = (spacing: number, height: number, size: number) => {
+  function* posts(spacing: number, height: number, size: number) {
     const first = Math.ceil(rows[0]!.chainage / spacing) * spacing;
-    let j = 1;
+    let j = 1, count = 0;
     for (let s = first; s <= rows.at(-1)!.chainage; s += spacing) {
+      if (++count % 64 === 0) yield;
       while (j < rows.length - 1 && rows[j]!.chainage < s) j++;
       const p = rows[j - 1]!, q = rows[j]!, t = Math.max(0, Math.min(1, (s - p.chainage) / Math.max(1e-6, q.chainage - p.chainage)));
       const base = [0, 1, 2].map(k => p.base[k]! + (q.base[k]! - p.base[k]!) * t);
@@ -62,14 +69,14 @@ export function appendRailRun(kind: MedianRailKind, rows: readonly RailRow[], po
         quad(corner(x0, z0, height), corner(x1, z1, height), corner(x1, z1, -.3), corner(x0, z0, -.3), 0, height);
       }
     }
-  };
+  }
   if (kind === 'cable') {
-    posts(CABLE_POST.spacingM, CABLE_POST.heightM, CABLE_POST.sizeM);
-    for (const h of CABLE_HEIGHTS_M) band(h - CABLE_THICKNESS_M / 2, h + CABLE_THICKNESS_M / 2, CABLE_THICKNESS_M / 2);
+    yield* posts(CABLE_POST.spacingM, CABLE_POST.heightM, CABLE_POST.sizeM);
+    for (const h of CABLE_HEIGHTS_M) yield* band(h - CABLE_THICKNESS_M / 2, h + CABLE_THICKNESS_M / 2, CABLE_THICKNESS_M / 2);
   } else {
-    posts(W_BEAM.spacingM, W_BEAM.postHeightM, W_BEAM.postSizeM);
+    yield* posts(W_BEAM.spacingM, W_BEAM.postHeightM, W_BEAM.postSizeM);
     // Double-sided: a beam (shown 4 cm thick) on blockouts each side of the posts.
     const out = W_BEAM.postSizeM / 2 + W_BEAM.depthM / 2;
-    for (const side of [-1, 1]) band(W_BEAM.bottomM, W_BEAM.topM, .02, side * out);
+    for (const side of [-1, 1]) yield* band(W_BEAM.bottomM, W_BEAM.topM, .02, side * out);
   }
 }

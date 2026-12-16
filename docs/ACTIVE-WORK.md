@@ -47,16 +47,17 @@ TCR_HOPE_RIVAL_OPENING=assets/geodata/hope-drive/world \
 If the live race pauses near launch, compare the actual frame trace
 with the paused renderer preparation, input and fixed-clock marks.
 [Fresh-race and rival evidence](../evidence/recovery-20261207/hope-live-race-opening.json).
-The 15 December GTX 745 retest passed km 150 save and restore and the
-seeded Hope finish. At km 125 the drive crossed the checkpoint before a
-367.2 ms presentation pause. Tile 57 mesh preparation occupied 331.1 ms
-and finished 0.4 ms before the pause. Installation began afterward.
-Measure road grading and tree preparation within that stage, then repeat
-the crossing with the long computation moved off the presentation thread
-or split into shorter tasks. Use the unchanged 250 ms guard. The fresh
-race and grid also paused on tile 0. Profile their launch gaps separately
-before trying a longer live run.
-[Browser timing evidence](../evidence/recovery-20261207/hope-presentation-boundary.json).
+The 16 December GTX 745 build passed the km 125 crossing, autosave,
+manual reload, checkpoint restore and the seeded Hope finish. Grading
+yields between short batches. Rail render partitioning runs before the
+atomic collider and visual install, which took 187.4 ms on that crossing.
+The 15 December GTX 745 build already passed km 150 and the seeded
+finish. The 16 December build also drove a fresh 16-car campaign through
+the first streamed seam at m 2202.244 and reached m 2300.892 with four
+grounded wheels and zero stalls or impacts. Extend the live verifier
+through the first 25 km autosave, then through all six stations and the
+Hope finish with the 250 ms guard enabled.
+[Current build and A/B timing evidence](../evidence/recovery-20261207/hope-streaming-slices.json).
 
 For G29 run
 `TCR_HOPE_TREE_CHECK=assets/geodata/hope-drive/world npx vitest run tests/world-streamed-render.test.ts --silent=false`.
@@ -111,11 +112,13 @@ shares 12 edges with zero installed seam gap and clears the tested road
 and verge. Six metres east of the cap, this weld reduces the terrain
 width from 425.060 m to 26.962 m. A separate planar insert fits both
 sources from m 15403.290455 to m 15602 with a 0.817–4 m transition.
-It preserves 4,257 of 4,321 old triangles and the full protected deck
-footprint. Mesh the insert at exact source-edge intersections and
-check installed Float32 clearance, footprint and support. The widened
+The 16 December conforming mesh preserves 4,257 of 4,321 old triangles
+and all 1,363 protected deck vertices. In the common Float32 frame the
+seam gap and footprint change are zero. All 220 tested pavement and verge
+faces clear the ground by at least 0.050029 m. The extra cut is at most
+0.003257 m. Keep the common edge coordinates when packaging. The widened
 core extends beyond the previous terrain by km 15.610. Fit the east cap
-as a separate join before packaging.
+as a separate join and verify abutment support before driving the insert.
 The east approach still needs a local grade correction from km 15.566.
 Check the transition from cloud 158336 to 159903 at km 15.621, then drive
 both directions and repeat the full measured opening.

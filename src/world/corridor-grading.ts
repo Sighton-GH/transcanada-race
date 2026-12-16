@@ -1,7 +1,7 @@
 import type { WorldRoute } from './route';
 import { crossSection, ROADSIDE_M, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M, undividedSection } from './carriageway';
 import { maximumMedianGap, medianAt, outsideOpenAt, type MedianProfile } from './medians';
-import { appendRailRun, type RailRow } from './median-rails';
+import { railRunSteps, type RailRow } from './median-rails';
 import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 
 /** A surface in tile-anchored coordinates: local position = vertex + anchor. */
@@ -213,6 +213,14 @@ export function reshapeCarriageway(input: { route: WorldRoute; anchor: Readonly<
  * barrier lines the outside on bridges and high fills (both in their own surface). Everything is derived from the loaded
  * route and the tile's own meshes, so adjacent tiles grade the same way. */
 export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResult {
+  const steps = corridorGradingSteps(input);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** Keeps partially graded geometry private while callers give the browser time to render. */
+export function* corridorGradingSteps(input: CorridorGradingInput): Generator<void, CorridorGradingResult> {
   const { route, anchor, shoulder, terrain } = input;
   const stats = { rows: 0, loweredTerrainVertices: 0, skirtRows: 0, medianBarrierRows: 0, outsideBarrierRows: 0, oppositeRows: 0, piers: 0, tunnelRows: 0, medianStripRows: 0, railRows: 0, twinParapetRows: 0 };
   const medianOf = input.median ?? ((chainage: number) => medianAt(route.id, chainage));
@@ -230,6 +238,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   const rows: Row[] = [];
   const count = sp.length / 6;
   for (let i = 0; i < count; i++) {
+    if (i % 128 === 0) yield;
     let a: [number, number, number] = [sp[i * 6]!, sp[i * 6 + 1]!, sp[i * 6 + 2]!];
     let b: [number, number, number] = [sp[i * 6 + 3]!, sp[i * 6 + 4]!, sp[i * 6 + 5]!];
     const mx = (a[0] + b[0]) / 2 + anchor.x, mz = (a[2] + b[2]) / 2 + anchor.z;
@@ -269,6 +278,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   // Custom median profiles can extend the opposite verge arbitrarily far.
   const bounds = input.opposite && input.median ? undefined : terrainCutBounds(route, middle, radius);
   for (let v = 0; v < tp.length; v += 3) {
+    if (v % (128 * 3) === 0) yield;
     const x = tp[v]! + anchor.x, z = tp[v + 2]! + anchor.z;
     if (bounds && Number.isFinite(x) && Number.isFinite(z) &&
         (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ)) continue;
@@ -288,6 +298,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
     const lowered = Math.max(cap, Math.min(y, waterFloor));
     if (lowered < y) { tp[v + 1] = lowered; stats.loweredTerrainVertices++; }
   }
+  yield;
   const ground = new TriangleGrid(tp, graded.indices);
   const uvAt = fitUv(terrain.positions, terrain.uvs);
 
@@ -296,7 +307,9 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   const base = tp.length / 3, ring = SKIRT_STATIONS_M.length;
   const dropBeside: number[][] = [[], []];
   const skirtRowIndex: number[] = [];
-  for (const row of rows) {
+  for (let i = 0; i < rows.length; i++) {
+    if (i % 128 === 0) yield;
+    const row = rows[i]!;
     if (row.bridge || row.tunnel) { skirtRowIndex.push(-1); dropBeside[0]!.push(Infinity); dropBeside[1]!.push(Infinity); continue; }
     skirtRowIndex.push((skirtPositions.length / 3) / (ring * 2));
     const leftEdge: [number, number, number] = row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
@@ -319,6 +332,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   }
   const open = (row: Row, side: 0 | 1) => (side === 1 || !!row.opposite) && !!input.openings?.(row.chainage, side);
   for (let i = 1; i < rows.length; i++) {
+    if (i % 128 === 0) yield;
     const a = skirtRowIndex[i - 1]!, b = skirtRowIndex[i]!;
     if (a < 0 || b < 0) continue;
     for (let side = 0; side < 2; side++) for (let k = 1; k < ring; k++) {
@@ -334,7 +348,9 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   // edge across to the other direction's, sunk into a shallow swale; a flat strip where a
   // narrowing median meets the concrete barrier. Bridges leave the gap between twin decks open.
   let previousStrip = -1;
-  for (const row of rows) {
+  for (let i = 0; i < rows.length; i++) {
+    if (i % 128 === 0) yield;
+    const row = rows[i]!;
     const o = row.opposite;
     if (!o || row.bridge || row.tunnel || o.verge <= MEDIAN_BARRIER_WIDTH_M + .05) { previousStrip = -1; continue; }
     stats.medianStripRows++;
@@ -378,6 +394,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   for (const line of lines) {
     let previous = -1;
     for (let i = 0; i < rows.length; i++) {
+      if (i % 128 === 0) yield;
       const row = rows[i]!, foot = line.foot(row, i);
       if (!foot) { previous = -1; continue; }
       if (line.count === 'median') stats.medianBarrierRows++; else if (line.count === 'outside') stats.outsideBarrierRows++; else stats.twinParapetRows++;
@@ -405,17 +422,19 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   // Steel cable or W-beam barrier down the middle of a grass median (not on bridges).
   const rp: number[] = [], ru: number[] = [], ri: number[] = [];
   let run: RailRow[] = [], runKind: 'cable' | 'w-beam' | null = null;
-  const flushRail = () => { if (runKind && run.length > 1) appendRailRun(runKind, run, rp, ru, ri); run = []; runKind = null; };
   for (const row of rows) {
     const o = row.opposite, kind = o && !row.bridge && !row.tunnel && (o.median.barrier === 'cable' || o.median.barrier === 'w-beam') ? o.median.barrier : null;
-    if (kind !== runKind) flushRail();
+    if (kind !== runKind) {
+      if (runKind) yield* railRunSteps(runKind, run, rp, ru, ri);
+      run = [];
+      runKind = kind;
+    }
     if (!kind) continue;
     stats.railRows++;
     const d = o!.verge / 2, y0 = row.left[1], y1 = o!.innerY - .02;
     run.push({ chainage: row.chainage, base: [row.left[0] + row.outLeft[0] * d, (y0 + y1) / 2 - o!.median.swaleDepthM, row.left[2] + row.outLeft[1] * d], across: row.outLeft });
-    runKind = kind;
   }
-  flushRail();
+  if (runKind) yield* railRunSteps(runKind, run, rp, ru, ri);
   // Tunnel linings and portals, in the barrier surface (concrete; collides from both sides).
   if (lined) {
     const liningRows: LiningRow[] = [];
@@ -435,7 +454,9 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   const op: number[] = [], ou: number[] = [], oi: number[] = [];
   const at = (row: Row, d: number, y: number) => [row.left[0] + row.outLeft[0] * d, y, row.left[2] + row.outLeft[1] * d];
   let previousRow: Row | undefined;
-  for (const row of rows) {
+  for (let i = 0; i < rows.length; i++) {
+    if (i % 128 === 0) yield;
+    const row = rows[i]!;
     const o = row.opposite;
     if (!o) { previousRow = undefined; continue; }
     stats.oppositeRows++;
@@ -478,6 +499,7 @@ export function gradeCorridor(input: CorridorGradingInput): CorridorGradingResul
   const inClearSpan = (chainage: number) => (input.clearSpans ?? []).some(([from, to]) => chainage > from && chainage < to);
   let bridgeStart = -Infinity, lastPier = -Infinity;
   for (let i = 0; i < rows.length; i++) {
+    if (i % 128 === 0) yield;
     const row = rows[i]!, previousRow = rows[i - 1];
     if (!row.bridge) { bridgeStart = -Infinity; continue; }
     if (!previousRow?.bridge) { bridgeStart = row.chainage; lastPier = row.chainage; }

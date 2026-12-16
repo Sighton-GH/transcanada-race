@@ -7,13 +7,13 @@ import { LocalFrame, geodesicDistance } from '../world/geodesy';
 import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
-import { fitUv, gradeCorridor, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
+import { corridorGradingSteps, fitUv, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
 import { buildInterchangeTile, cutTerrainForInterchanges, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
 import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
 import type { WaterCrossing } from '../world/corridor-spec';
 import type { SurfaceMesh } from '../render/world';
-import { SURFACE_PARTITION_METRES } from '../render/mesh-geometry';
+import { partitionSurface, SURFACE_PARTITION_METRES, type RenderPartition } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
 import type { PhysicsWorld } from './physics-world';
 import { localTreeWater, placeTileTrees, trunkFor, vegetationForRoute } from '../render/roadside-trees';
@@ -23,6 +23,7 @@ import type { SolidTrunk } from './tree-colliders';
 type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
+const PREPARATION_SLICE_MS = 20;
 /** Runtime earthworks for the estimated source corridor (see corridor-grading.ts). */
 export interface PilotGrading {
   waterLevelLocal?: number;
@@ -198,7 +199,7 @@ function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): 
   }
 }
 
-function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute, grading?: PilotGrading): PilotSurfaceLease[] {
+function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute, grading?: PilotGrading, mark?: (phase: string) => void): Generator<void, PilotSurfaceLease[]> {
   const { pilotSurfaces: payloads, pilotMeshOrigin: origin } = tile;
   if (!payloads || !origin) throw new Error('Streaming pilot tile does not contain framed surfaces');
   const midpoint = route.source.sample((tile.startChainage + tile.endChainage) / 2);
@@ -228,23 +229,30 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
     return { tileId: tile.id, kind: payload.kind, mesh, anchor, uvs: payload.uvs, collision: null, visualDispose: null, accountedBytes: accounting.totalBytes };
   });
   for (const lease of leases) if (lease.kind === 'terrain') lease.groundCoordinates = lease.mesh.positions.length;
+  mark?.('transform:end');
   if (!grading) return leases;
+  yield;
   const terrain = leases.find(lease => lease.kind === 'terrain'), shoulder = leases.find(lease => lease.kind === 'shoulder');
   const road = leases.find(lease => lease.kind === 'road');
   if (!terrain || !shoulder || !road) return leases;
   const interval: readonly [number, number] = [tile.startChainage, tile.endChainage];
   const plans = interchangePlans(route).filter(p => p.toM >= interval[0] - 1500 && p.fromM <= interval[1] + 1500);
   if (plans.length) cutTerrainForInterchanges(route, terrain.mesh.positions, anchor, interval, plans);
+  mark?.('interchange-cut:end');
+  yield;
   const shaped = reshapeCarriageway({ route, anchor, interval: [tile.startChainage, tile.endChainage], road: road.mesh.positions, shoulder: shoulder.mesh.positions, undivided: routeUndivided(route) });
   if (![shaped.road, shaped.shoulder].every(p => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES))) throw new Error('Shaped carriageway exceeds the installed coordinate bounds');
   road.mesh = { ...road.mesh, positions: shaped.road };
   shoulder.mesh = { ...shoulder.mesh, positions: shaped.shoulder };
+  mark?.('reshape:end');
   const crossings = grading.waterCrossings ?? waterCrossingsFor(route.id);
-  const graded = gradeCorridor({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal, clearSpans: clearSpans(crossings), undivided: routeUndivided(route),
+  const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal, clearSpans: clearSpans(crossings), undivided: routeUndivided(route),
     opposite: grading.opposite ?? (chainage => route.hasOppositeCarriageway(chainage)),
     openings: plans.length ? rampOpeningAt(route, plans) : undefined,
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
     shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });
+  mark?.('grade:end');
+  yield;
   carveRiverbeds(graded.terrain.positions, anchor, crossings, route, frame, [tile.startChainage, tile.endChainage]);
   for (const [lease, surface] of [[terrain, graded.terrain], [shoulder, graded.shoulder]] as const) {
     if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error('Graded corridor exceeds the installed coordinate bounds');
@@ -264,7 +272,10 @@ function prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, ro
     road.uvs = [...road.uvs, ...other.uvs];
     road.accountedBytes = surfaceAccounting(positions.length, indices.length, road.uvs.length).totalBytes;
   }
+  yield;
   const interchangeStructure = plans.length ? addInterchanges(route, anchor, interval, plans, road, terrain) : null;
+  mark?.('structure:end');
+  yield;
   const structure = interchangeStructure ? joinSurfaces(graded.structure, interchangeStructure) : graded.structure;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', graded.rail, false], ['structure', structure, true],
@@ -397,7 +408,26 @@ export class WorldStreamingPilot {
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
           startupMark?.(`tile:${tile.id}:mesh:begin`);
           if (chapterIndex) checkChapterTile(tile, route);
-          const leases = prepareSurfaces(tile, context.frame, route, grading);
+          const markPreparation = startupMark ? (phase: string) => startupMark(`tile:${tile.id}:mesh:${phase}`) : undefined;
+          const steps = prepareSurfaces(tile, context.frame, route, grading, markPreparation);
+          const canYield = !!grading && typeof window !== 'undefined';
+          let sliceStart = canYield ? performance.now() : 0;
+          let step = steps.next();
+          while (!step.done) {
+            if (canYield && performance.now() - sliceStart >= PREPARATION_SLICE_MS) {
+              markPreparation?.('yield');
+              await yieldForPresentation(context.signal);
+              assertActive(signal);
+              sliceStart = performance.now();
+              markPreparation?.('resume');
+            }
+            step = steps.next();
+          }
+          const leases = step.value;
+          markPreparation?.('surfaces:end');
+          if (canYield && performance.now() - sliceStart >= PREPARATION_SLICE_MS) await yieldForPresentation(context.signal);
+          assertActive(signal);
+          assertActive(context.signal);
           const ground = leases.find(l => l.kind === 'terrain');
           if (ground?.groundCoordinates) for (const neighbour of committedSurfaces) {
             if (!neighbour.groundCoordinates || !neighbour.mesh.interval) continue;
@@ -405,19 +435,31 @@ export class WorldStreamingPilot {
             if (end === tile.startChainage || start === tile.endChainage)
               joinTerrain(ground,neighbour,ground.groundCoordinates,neighbour.groundCoordinates);
           }
+          markPreparation?.('join:end');
           const trunks = plantTerrainTrees(route, leases, grading);
           startupMark?.(`tile:${tile.id}:mesh:end`);
-          if (grading && typeof window !== 'undefined') {
+          const residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
+          if (!Number.isSafeInteger(residentBytes) || residentBytes < 1 || residentBytes > context.maximumResidentBytes) throw new Error('Streaming pilot tile exceeds its installed byte accounting bound');
+          let railPartitions: RenderPartition[] | undefined;
+          if (canYield) {
             await yieldForPresentation(context.signal);
+            assertActive(signal);
+            const rail = rendererRef.current && leases.find(lease => lease.kind === 'rail');
+            if (rail) {
+              // Prepare CPU buffers under the tile reservation. Upload and publish with the colliders.
+              startupMark?.(`tile:${tile.id}:rail:partition:begin`);
+              railPartitions = partitionSurface(rail.mesh.positions, rail.mesh.indices, rail.uvs, []);
+              startupMark?.(`tile:${tile.id}:rail:partition:end`);
+              await yieldForPresentation(context.signal);
+            }
             startupMark?.(`tile:${tile.id}:install:ready`);
           }
           assertActive(signal);
           assertActive(context.signal);
-          const residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
-          if (!Number.isSafeInteger(residentBytes) || residentBytes < 1 || residentBytes > context.maximumResidentBytes) throw new Error('Streaming pilot tile exceeds its installed byte accounting bound');
           const cleanups: Array<(() => void) | undefined> = [];
           let published = false;
           const release = () => {
+            railPartitions = undefined;
             const errors: unknown[] = [];
             for (let index = cleanups.length - 1; index >= 0; index--) {
               const cleanup = cleanups[index];
@@ -463,7 +505,8 @@ export class WorldStreamingPilot {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
                 if (visualTarget) {
                   startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
-                  lease.visualDispose = visualTarget.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor);
+                  lease.visualDispose = visualTarget.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor,
+                    lease.kind === 'rail' ? railPartitions : undefined);
                   startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
                 }
                 cleanups.push(() => {
@@ -472,6 +515,7 @@ export class WorldStreamingPilot {
                   lease.visualDispose = null;
                 });
               }
+              railPartitions = undefined;
               // Fakes in tests may stand in for the physics world without trees.
               const treeField = (physics as Partial<PhysicsWorld>).trees;
               if (treeField && trunks.length) {

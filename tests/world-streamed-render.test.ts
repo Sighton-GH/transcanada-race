@@ -8,6 +8,7 @@ import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {buildWorld} from '../src/render/world';
 import type {SurfaceMesh,WorldVisual} from '../src/render/world';
+import {partitionSurface} from '../src/render/mesh-geometry';
 import {GameRenderer} from '../src/render/renderer';
 import {QUALITY} from '../src/render/quality';
 import {LocalFrame,geodesicDistance} from '../src/world/geodesy';
@@ -112,11 +113,29 @@ function expectTileUvs(meshes:Mesh[],surface:SurfaceMesh,uvs:readonly number[]){
   for(let vertex=0;vertex<positions.length/3;vertex++)expect(`${actualUvs[vertex*2]},${actualUvs[vertex*2+1]}`).toBe(expected.get(pointKey(positions,vertex)));
  }
 }
-function installed(scene:Scene,id:string,kind:'road'|'terrain'|'shoulder'):Mesh[]{
+function installed(scene:Scene,id:string,kind:'road'|'terrain'|'shoulder'|'rail'):Mesh[]{
  return scene.meshes.filter(mesh=>mesh.name.startsWith(`streamed-${kind}-${id}-`)) as Mesh[];
 }
 
 describe('G03/G15/G22 streamed surface render installer',()=>{
+ it('installs and reclaims precomputed rail partitions with the same geometry as direct install',()=>{
+  const {scene,world}=worldFixture(QUALITY.High,'streamed'),{surface,uvs}=tileSurface(594);
+  const parts=partitionSurface(surface.positions,surface.indices,uvs,[]);
+  const disposeStaged=world.installStreamedSurface('staged-rail','rail',surface,uvs,undefined,parts);
+  const disposeDirect=world.installStreamedSurface('direct-rail','rail',surface,uvs);
+  const staged=installed(scene,'staged-rail','rail'),direct=installed(scene,'direct-rail','rail');
+  expect(staged).toHaveLength(2);
+  expect(meshTriangleKeys(staged)).toEqual(meshTriangleKeys(direct));
+  for(const [index,mesh] of staged.entries()){
+   expect(mesh.getVerticesData(VertexBuffer.NormalKind)).toEqual(direct[index]!.getVerticesData(VertexBuffer.NormalKind));
+   expect(mesh.material).toBe(direct[index]!.material);
+  }
+  expectTileUvs(staged,surface,uvs);
+  disposeStaged();
+  disposeDirect();
+  expect(installed(scene,'staged-rail','rail')).toHaveLength(0);
+  expect(installed(scene,'direct-rail','rail')).toHaveLength(0);
+ });
  it('disables only the captured legacy road, shoulder and terrain arrays without touching collision data',()=>{
   const {scene,world}=worldFixture();
   const legacyRoad=scene.meshes.filter(mesh=>mesh.name.startsWith('source-backed-road-')),legacyShoulders=scene.meshes.filter(mesh=>mesh.name.startsWith('road-shoulders-')),legacyTerrain=scene.meshes.filter(mesh=>mesh.name.startsWith('source-terrain-'));
@@ -266,7 +285,7 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   expect(world.useStreamedSurfaces).toHaveBeenCalledOnce();
   const anchor={x:133200,y:0,z:0};
   const dispose=renderer.installStreamedSurface('renderer-tile','road',tile.surface,tile.uvs,anchor);
-  expect(world.installStreamedSurface).toHaveBeenCalledWith('renderer-tile','road',tile.surface,tile.uvs,anchor);
+  expect(world.installStreamedSurface).toHaveBeenCalledWith('renderer-tile','road',tile.surface,tile.uvs,anchor,undefined);
   dispose();
   expect(disposeWorld).toHaveBeenCalledOnce();
  });

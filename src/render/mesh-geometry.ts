@@ -12,7 +12,7 @@ export interface RenderPartition {key:string;positions:number[];indices:number[]
 export const SURFACE_PARTITION_METRES=600;
 /** Native raster rows and route rows can run in opposite directions. Heightfield
  * faces must be oriented from their coordinates, not from an assumed row order. */
-export function upwardVisualIndices(positions:readonly number[],source:readonly number[]):number[] {
+export function upwardVisualIndices(positions:ArrayLike<number>,source:ArrayLike<number>):number[] {
  const result:number[]=[];
  for(let i=0;i<source.length;i+=3){const a=source[i]!,b=source[i+1]!,c=source[i+2]!,ax=positions[a*3]!,az=positions[a*3+2]!;
   const mathematicalY=(positions[b*3+2]!-az)*(positions[c*3]!-ax)-(positions[b*3]!-ax)*(positions[c*3+2]!-az);
@@ -23,30 +23,40 @@ export function upwardVisualIndices(positions:readonly number[],source:readonly 
 /** Area-weighted normals weld coincident render vertices only. Adaptive cells
  * duplicate boundary vertices; calculating normals by index leaves hard stripes.
  * Neither the source geometry nor the collider positions/indices are welded. */
-export function smoothSurfaceNormals(positions:readonly number[],indices:readonly number[]):number[] {
- const keys:string[]=[],sums=new Map<string,[number,number,number]>();
- for(let i=0;i<positions.length;i+=3){const key=`${positions[i]!.toFixed(5)},${positions[i+1]!.toFixed(5)},${positions[i+2]!.toFixed(5)}`;keys.push(key);if(!sums.has(key))sums.set(key,[0,0,0]);}
+export function smoothSurfaceNormals(positions:ArrayLike<number>,indices:readonly number[]):number[] {
+ const byVertex:Array<[number,number,number]>=[],sums=new Map<string,[number,number,number]>();
+ for(let i=0;i<positions.length;i+=3){
+  const key=`${positions[i]!.toFixed(5)},${positions[i+1]!.toFixed(5)},${positions[i+2]!.toFixed(5)}`;
+  let sum=sums.get(key);
+  if(!sum){sum=[0,0,0];sums.set(key,sum);}
+  byVertex.push(sum);
+ }
  for(let i=0;i<indices.length;i+=3){const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!,ai=a*3,bi=b*3,ci=c*3;
   const ux=positions[bi]!-positions[ai]!,uy=positions[bi+1]!-positions[ai+1]!,uz=positions[bi+2]!-positions[ai+2]!,vx=positions[ci]!-positions[ai]!,vy=positions[ci+1]!-positions[ai+1]!,vz=positions[ci+2]!-positions[ai+2]!;
-  const normal=[uz*vy-uy*vz,ux*vz-uz*vx,uy*vx-ux*vy];
-  for(const vertex of [a,b,c]){const sum=sums.get(keys[vertex]!)!;for(let j=0;j<3;j++)sum[j]!+=normal[j]!;}
+  const nx=uz*vy-uy*vz,ny=ux*vz-uz*vx,nz=uy*vx-ux*vy;
+  for(const vertex of [a,b,c]){const sum=byVertex[vertex]!;sum[0]+=nx;sum[1]+=ny;sum[2]+=nz;}
+ }
+ for(const sum of sums.values()){
+  const length=Math.hypot(...sum);
+  if(length>1e-12){sum[0]/=length;sum[1]/=length;sum[2]/=length;}
+  else{sum[0]=0;sum[1]=1;sum[2]=0;}
  }
  const normals:number[]=[];
- for(const key of keys){const sum=sums.get(key)!,length=Math.hypot(...sum);normals.push(...(length>1e-12?sum.map(n=>n/length):[0,1,0]));}
+ for(const [x,y,z] of byVertex)normals.push(x,y,z);
  return normals;
 }
 /** Preserve every source triangle and its globally computed smooth normals while
  * giving the renderer small spatial bounds that it can actually cull. */
-export function partitionSurface(positions:readonly number[],sourceIndices:readonly number[],uvs:readonly number[],colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):RenderPartition[] {
+export function partitionSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):RenderPartition[] {
  if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
  const indices=upwardVisualIndices(positions,sourceIndices),normals=smoothSurfaceNormals(positions,indices);
  const groups=new Map<string,{mesh:RenderPartition;vertices:Map<number,number>}>();
  for(let i=0;i<indices.length;i+=3){
-  const triangle=indices.slice(i,i+3);
-  const x=triangle.reduce((sum,v)=>sum+positions[v*3]!,0)/3,z=triangle.reduce((sum,v)=>sum+positions[v*3+2]!,0)/3;
+  const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;
+  const x=(positions[a*3]!+positions[b*3]!+positions[c*3]!)/3,z=(positions[a*3+2]!+positions[b*3+2]!+positions[c*3+2]!)/3;
   const key=`${Math.floor(x/sizeM)},${Math.floor(z/sizeM)}`;
   let group=groups.get(key);if(!group){group={mesh:{key,positions:[],indices:[],normals:[],uvs:[],colors:[]},vertices:new Map()};groups.set(key,group);}
-  for(const vertex of triangle){
+  for(const vertex of [a,b,c]){
    let local=group.vertices.get(vertex);
    if(local===undefined){local=group.vertices.size;group.vertices.set(vertex,local);
     for(let j=0;j<3;j++){group.mesh.positions.push(positions[vertex*3+j]!);group.mesh.normals.push(normals[vertex*3+j]!);}
