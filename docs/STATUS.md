@@ -4,12 +4,13 @@
 
 ## Hope hardware checks on 15 December 2026
 
-G01/G03/G06/G09/G12/G16/G22/G24. The local runtime changes built over
-d919185 as `6e4074c140c86033d2eca5a4bc6d70787f26da8827690ea8cfcd530b0b9eba6a`.
-Typecheck, lint, build, budget and requirements audits passed. The first
-unit run passed 955 tests and skipped 66. Its sole failed suite used an
-encoded path to this checkout. All 133 focused tests passed after correcting
-the file URL conversion, including that suite and the timing regressions.
+G01/G03/G06/G09/G12/G16/G22/G24. Clean source `efd9637` produced build
+`6e4074c140c86033d2eca5a4bc6d70787f26da8827690ea8cfcd530b0b9eba6a`.
+All 415 assets match the hardware-tested build over d919185. The clean
+`npm run verify` passed 960 tests with 66 skipped, along with typecheck,
+lint, production build, budget and requirements audits. The release audit
+still reports 76 open requirements, 448 open criteria, unresolved defects
+and no frozen candidate.
 
 On GTX 745 Chromium 143, two of five scenarios passed. At km 150 the
 checkpoint autosaved with four grounded wheels and restored with zero

@@ -2056,5 +2056,42 @@
         "durationMs": 102.121
       }
     ]
+  },
+  "integratedBuildVerification": {
+    "commit": "efd9637512c2acc98f2928bae00e46f10abc42f0",
+    "dirty": false,
+    "buildHash": "6e4074c140c86033d2eca5a4bc6d70787f26da8827690ea8cfcd530b0b9eba6a",
+    "assetCount": 415,
+    "identicalToBrowserTestedAssets": true,
+    "testsPassed": 960,
+    "testsSkipped": 66,
+    "verifyLog": {
+      "path": "artifacts/temp/hope-runtime-20261215/clean-verify.log",
+      "sha256": "8041c6ed4bdcc2efc23109e9c5bdcc10b778697aeff3962e80f4a54341c62489"
+    },
+    "buildManifest": {
+      "path": "artifacts/temp/hope-runtime-20261215/clean-build-manifest.json",
+      "sha256": "86e0300774089fbffd3d81f3b572ca17256baf9ed21c0e5577673a6a1d718059"
+    },
+    "releaseAudit": {
+      "log": {
+        "path": "artifacts/temp/hope-runtime-20261215/clean-release.log",
+        "sha256": "a6c24b854a07c4e2a0b1b4f342028445116c8d3b730a338d7cf0dd8ffcfb4c3d"
+      },
+      "status": "FAIL",
+      "scope": "mandatory exact-candidate release decision",
+      "candidateSha": null,
+      "evidenceCommitSha": "efd9637512c2acc98f2928bae00e46f10abc42f0",
+      "evidenceWorktreeClean": true,
+      "openRequirements": 76,
+      "openCriteria": 448,
+      "verdict": "PRE-RELEASE",
+      "errors": [
+        "No frozen clean release candidate",
+        "76 mandatory requirements and 448 atomic criteria remain open",
+        "Unresolved defects",
+        "Build is not the clean frozen candidate"
+      ]
+    }
   }
 }
