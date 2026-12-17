@@ -1,5 +1,34 @@
 # Keyboard steering feel
 
+## Tyres that peak, then slide, on 17 December 2026
+
+Realism audit item 1. Lateral tyre force (`tyreLateralForce` in
+`src/vehicles/dynamics.ts`) stays linear below 80% of the grip budget, as
+before, so taps, lane changes and bends measure the same. It then rounds over
+to its peak at about 6 to 7 degrees of slip. Past the peak a rear tyre falls to
+95% of the peak, so a tail that has stepped out keeps going unless it is
+caught; front tyres hold their peak. With falloff on the front as well (tried at
+80 to 90%), full lock at speed washed the nose wide and the held-key slide fell
+to 6 to 10 degrees, and with the rear at 80 to 90% neither car could catch a
+25 degree slide at 130 km/h with keyboard countersteer, so both were dropped.
+Each axle also loses a little grip as cornering load moves onto its outside
+wheel (`axleLoadSensitiveGrip`, 10% per doubling of a wheel's share). Game
+tuning, not a measured tyre.
+
+Same flat-road harness, key held from straight-line driving, peak sideslip:
+
+| Car | Speed | Stability on, 1 s / 2 s | Stability off, 1 s / 2 s | 25° catch at 130 km/h, assist off |
+|---|---:|---:|---:|---:|
+| Atlas V16 | 100 km/h | 5.2° / 5.2° | 8.3° / 18.9° | caught in 2.8 s |
+| Atlas V16 | 130 km/h | 5.9° / 6.0° | 8.5° / 23.5° | |
+| Northstar RS | 100 km/h | 3.9° / 3.9° | 6.8° / 13.2° | caught in 2.4 s |
+| Northstar RS | 130 km/h | 4.8° / 4.8° | 8.0° / 20.5° | |
+
+The slide angles are within a degree of the table below: the stability
+assist, on by default, is still what keeps a held key from sliding the car
+out. To slide, switch off Stability assistance under Driving assists in the
+settings.
+
 ## Held key to full lock on 17 December 2026
 
 Player request: A or D should turn the wheel all the way, not stop at the
