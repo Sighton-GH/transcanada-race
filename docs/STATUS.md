@@ -22,7 +22,9 @@ crossing, autosave, manual reload and recovery. It autosaved at
 m 25000.000488 with four grounded wheels. Position drift was 0.948 mm
 after manual reload and zero after checkpoint restore. Km 125 and the
 seeded Hope finish passed on the same asset build. Full verification
-passed 962 tests and skipped 66.
+passed 962 tests and skipped 66. Clean source `c16b9cd` reproduced all
+415 hardware-tested assets. The release audit still has 76 open
+requirements, 448 open criteria and no frozen candidate.
 
 ## Measured bridge east approach on 17 December 2026
 
