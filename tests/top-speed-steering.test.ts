@@ -12,7 +12,8 @@ it('G06/G08 keeps short corrections precise and sustained turns responsive at ma
       expect(short.headingDeg).toBeGreaterThan(.12);
       expect(short.headingDeg).toBeLessThan(.35);
       expect(held.peakYawDegS).toBeGreaterThan(3);
-      expect(held.peakBetaDeg).toBeLessThan(5);
+      // A held key goes on to full lock; the stability assist keeps the slip small.
+      expect(held.peakBetaDeg).toBeLessThan(8);
     }
   }
 });

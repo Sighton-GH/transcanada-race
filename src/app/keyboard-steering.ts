@@ -77,3 +77,19 @@ export function isCountersteer(motion: Pick<SteeringMotion, 'speedMps' | 'latera
   const beta = sideslipRad(motion);
   return direction !== 0 && Math.sign(direction) === Math.sign(beta) && Math.abs(beta) > COUNTERSTEER_SLIP_RAD;
 }
+
+/** Key build-up (0..1) from which a held key keeps turning the wheel past the grip limit. */
+export const FULL_LOCK_FROM = 0.8;
+
+/**
+ * Steer command (-1..1) for a held key. The first part of a press works as before: a tap or a
+ * lane change asks for no more than the tyres can carry (keyboardSteerLimit). Keep holding and the
+ * wheel goes on turning to the car's full lock in that direction, about 0.8 s into the press, so
+ * turning harder than the grip allows can slide the car out. The player decides, not the assist.
+ * `ceiling` caps the held-key angle; countersteering passes the slide-catching angle here.
+ */
+export function keyboardSteerCommand(buildUp: number, speedMps: number, limit: number, ceiling = 1): number {
+  const x = clamp(Math.abs(buildUp), 0, 1), top = clamp(ceiling, 0, 1), safe = Math.min(top, clamp(limit, 0, 1));
+  const past = clamp((x - FULL_LOCK_FROM) / (1 - FULL_LOCK_FROM), 0, 1);
+  return keyboardSteerShape(buildUp, speedMps) * (safe + (top - safe) * past);
+}

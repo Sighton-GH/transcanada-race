@@ -1,5 +1,30 @@
 # Keyboard steering feel
 
+## Held key to full lock on 17 December 2026
+
+Player request: A or D should turn the wheel all the way, not stop at the
+angle the tyres can carry, so over-steering can slide the car out. A held
+key now follows the old grip-limited response for the first part of the
+press, then keeps turning to the car's full lock (with steering help on,
+the speed-sensitive rack in `stepVehicle` still applies) about 0.8 s in
+(`keyboardSteerCommand` in `src/app/keyboard-steering.ts`). Taps and lane
+changes measure as before. A press that has countersteered a slide stays
+capped at the catching angle until the key is released, so slides are still
+caught. A gamepad stick keeps the grip limit.
+
+Flat-road harness, key held from straight-line driving, peak rear slip:
+
+| Car | Speed | Stability on, 1 s / 2 s | Stability off, 1 s / 2 s |
+|---|---:|---:|---:|
+| Atlas V16 | 100 km/h | 5.2° / 5.2° | 8.5° / 19.6° |
+| Atlas V16 | 130 km/h | 5.9° / 5.9° | 8.7° / 24.1° |
+| Northstar RS | 100 km/h | 3.7° / 3.7° | 7.1° / 14.1° |
+| Northstar RS | 130 km/h | 4.7° / 4.7° | 8.2° / 20.4° |
+
+With the stability assist on (the default) the car runs wide and the tail
+steps out a few degrees; with it off a held key slides the car out.
+No run spun past 45°.
+
 ## Maximum speed controls
 
 In the start or pause menu enter a maximum speed in km/h. Clear the field
