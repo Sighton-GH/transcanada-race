@@ -31,6 +31,7 @@ import {PhysicalAgentCoordinator} from '../ai/physical-agents';
 import type {PhysicalAgentContext} from '../ai/physical-agents';
 import {WorldActorManager} from '../ai/world-actors';
 import {DIVIDED_FREEWAY_LANES} from '../ai/traffic';
+import {routeCurvatureSampler} from '../ai/rival-pace';
 import {FuelStop} from './fuel-stop';
 import {CrashSequence} from './crash-sequence';
 import {requestRepair,repairTick} from './repair';
@@ -143,7 +144,7 @@ export class TransCanadaGame {
   startupMark?.('physics-created');
   if(this.useStreamingPilot){this.ui.loading('Preparing streamed collision and road surfaces…');this.streamingPilot=await WorldStreamingPilot.install(this.route,this.manifest.route.sha256,this.manifest.terrain!.sha256,this.physics,this.renderer,this.abort.signal,startupMark,this.movingHandoff?'handoff':'fixed',world.chapterIndex,{waterLevelLocal:this.terrain.waterLevelLocal},this.legSession.worldFetch());}
   this.hopeFinish=HopePreviewFinish.create(this.route,this.handoffBuild&&this.movingHandoff&&!world.chapterIndex)??(this.legSession.isFirst?null:HopePreviewFinish.forLeg(this.route,this.legSession.leg));
-  this.routeMetadata=this.legSession.routeMetadata({canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,id:this.route.id,hash:this.manifest.route.sha256,lengthM:this.route.length,availableLengthM:this.route.length,complete:this.route.fullRouteComplete,region:'Coastal British Columbia',progressIsContinuous:true,roadSpeedMps:27.8,servicePointsM:this.serviceChainages(),...(this.route.endsAtHope?{trafficLanes:DIVIDED_FREEWAY_LANES}:{})});
+  this.routeMetadata=this.legSession.routeMetadata({canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,id:this.route.id,hash:this.manifest.route.sha256,lengthM:this.route.length,availableLengthM:this.route.length,complete:this.route.fullRouteComplete,region:'Coastal British Columbia',progressIsContinuous:true,roadSpeedMps:27.8,curvatureAt:routeCurvatureSampler(chainage=>this.route.sample(chainage),this.route.length),servicePointsM:this.serviceChainages(),...(this.route.endsAtHope?{trafficLanes:DIVIDED_FREEWAY_LANES}:{})});
   this.physicalAgents=new PhysicalAgentCoordinator(this.physics,this.route);this.renderer.setPhysicalStates(this.physicalAgents.states);this.renderer.setOrigin(this.physics.origin);
   this.worldActors=new WorldActorManager(this.physicalAgents,this.route,{terrainHeightAt:(x,z)=>this.terrain.sampleHeight(x,z)});this.renderer.setWorldActors(this.worldActors.scene);
   this.audioScenes=new AudioSceneBuilder(this.physics);

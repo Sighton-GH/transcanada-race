@@ -1,6 +1,8 @@
 import type { RivalState, RivalTraits, RouteMetadata } from '../race/types';
 import { clamp } from '../race/random';
 import { createVehicleState, getVehicleDefinition, requestService, stepVehicle, VEHICLE_FIXED_DT } from '../vehicles';
+import type { TrafficAgent } from './traffic';
+import { rivalCornerLimitMps, rivalCruiseSpeedMps, rivalTrafficFactor } from './rival-pace';
 
 const CAST: ReadonlyArray<readonly [string, string, string, string, RivalTraits]> = [
   ['mara-vale', 'Mara Vale', 'An independent chassis engineer who trusts a patient line more than bravado.', '#d9e5e8', { pace: .84, caution: .92, efficiency: .94, consistency: .97 }],
@@ -39,10 +41,11 @@ export function createRivals(vehicleIds: readonly string[]): RivalState[] {
   });});
 }
 /** Same wheel/powertrain/resource integrator as the player, advanced at 120 Hz.
- * Navigation here is a one-dimensional route planner until near collision AI is attached.
+ * Navigation here is a one-dimensional route planner until near collision AI is attached: race
+ * pace on the open road, slowing for bends (route.curvatureAt) and through civilian traffic.
  * It never reads the player's position: distance cannot cause hidden catch-up boosts.
  */
-export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, route: RouteMetadata, grip: number, physicalRivalIds?: ReadonlySet<string>): void {
+export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, route: RouteMetadata, grip: number, physicalRivalIds?: ReadonlySet<string>, traffic?: readonly TrafficAgent[]): void {
   const end = Math.min(route.lengthM, route.availableLengthM);
   for (const rival of rivals) {
     rival.elapsedS = elapsedS;
@@ -61,8 +64,11 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
     }
     const chunks = physicalRivalIds?.has(rival.id) ? 0 : Math.max(1, Math.ceil(dt / VEHICLE_FIXED_DT - 1e-9));
     const step = chunks ? dt / chunks : 0;
+    // Pace is planned once per frame: open-road speed, the next bends and the traffic ahead.
+    let pace = chunks ? rivalCruiseSpeedMps(def, rival.traits, route.roadSpeedMps ?? 33.333333, grip, vehicle.damage.powertrain) * rivalTrafficFactor(traffic, rival.progressM) : 0;
+    if (chunks && route.curvatureAt) pace = Math.min(pace, rivalCornerLimitMps(route.curvatureAt, rival.progressM, end, Math.max(0, vehicle.speedMps), def, grip));
     for (let tick = 0; tick < chunks; tick++) {
-      let target = Math.min(def.stockTopSpeedMps, (route.roadSpeedMps ?? 33.333333) * (1.1 + rival.traits.pace * .28)) * Math.sqrt(clamp(grip, .15, 1)) * (1 - vehicle.damage.powertrain * .5);
+      let target = pace;
       if (rival.nextServiceM !== null) target = Math.min(target, Math.sqrt(Math.max(0, 2 * 3 * (rival.nextServiceM - rival.progressM - .2))));
       target = Math.min(target, Math.sqrt(Math.max(0, 2 * 3 * (end - rival.progressM - .05))));
       if (rival.nextServiceM !== null && rival.nextServiceM - rival.progressM < .75 && Math.abs(vehicle.speedMps) < .4 && rival.status !== 'servicing') {
