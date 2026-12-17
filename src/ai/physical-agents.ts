@@ -8,6 +8,7 @@ import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
 import { stationSection, stationStopOffsetM } from '../world/fuel-stations';
 import { isDividedLaneGraph } from './traffic';
+import { rivalCruiseSpeedMps } from './rival-pace';
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 const angle = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
@@ -346,7 +347,8 @@ export class PhysicalAgentCoordinator {
     for (const binding of bindings) {
       if (!this.physical.has(binding.id)) { this.baselines.set(binding.id, this.pose(binding.vehicle, binding.progressM)); continue; }
       const rival = binding.rival, state = binding.vehicle, def = getVehicleDefinition(state.definitionId);
-      let target = binding.other?.targetSpeedMps ?? Math.min(def.stockTopSpeedMps, (context.routeMetadata.roadSpeedMps ?? 33.333333) * (1.1 + (rival?.traits.pace ?? .8) * .28)) * Math.sqrt(clamp(context.environment?.grip ?? 1, .15, 1)) * (1 - state.damage.powertrain * .5);
+      // Same open-road pace as far-off rivals (rival-pace.ts); the route follower adds bends and gaps.
+      let target = binding.other?.targetSpeedMps ?? rivalCruiseSpeedMps(def, rival?.traits ?? { pace: .8 }, context.routeMetadata.roadSpeedMps ?? 33.333333, context.environment?.grip ?? 1, state.damage.powertrain);
       if (rival && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(state.speedMps) < .4 && rival.status !== 'servicing' && requestService(state, 'stationary')) {
         rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
       }

@@ -12,8 +12,13 @@
  */
 import type { CheckpointEvent } from './types';
 
-export const CREDITS_PER_KM = 20;
-export const CLEAN_KM_BONUS = 10;
+/**
+ * Driving pays enough to matter for repairs: about 1 s of paid repair work ($120) per clean
+ * kilometre, so a light scrape is paid off within a few kilometres and a full repair
+ * ($2,400) within about 16 clean kilometres. The money counter visibly ticks up every ~7 m.
+ */
+export const CREDITS_PER_KM = 100;
+export const CLEAN_KM_BONUS = 50;
 export const CHECKPOINT_BONUS: Readonly<Record<CheckpointEvent['kind'], number>> = { interval: 300, place: 150, chapter: 200, finale: 0 };
 /** Finishing place bonus: FINISH_PER_PLACE for every racer beaten or matched, plus a winner's bonus. */
 export const FINISH_PER_PLACE = 100;

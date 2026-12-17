@@ -103,7 +103,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   if ((player.collisionSeverity ?? 0) > 0) state.stats.collisions++;
   stepWallet(campaignWallet(state), state.validatedProgressM - previousValidated, (player.collisionSeverity ?? 0) > 0);
   stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
-  stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds);
+  stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
   stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: new Date(state.worldUtcMs).getUTCHours(), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign');
   // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any

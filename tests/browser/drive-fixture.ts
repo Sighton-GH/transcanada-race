@@ -81,7 +81,8 @@ export async function driveAlongProductionRoad(page:Page,options?:DriveOptions){
   braking=braking||(options?direction*(p.chainage-options.brakeAfterM)>=0:elapsed>=2200);
   await setKey('KeyA',steer==='KeyA');await setKey('KeyD',steer==='KeyD');await setKey('KeyW',!braking);await setKey('KeyS',braking);
   trace.push({timeMs:elapsed,chainageM:p.chainage,distanceFromCentreM:p.distance,headingErrorRad:error,speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,groundedWheels:v.groundedWheels,steer});
-  if((options?braking:elapsed>=3800)&&Math.abs(v.speedMps)<.25&&Math.abs(v.lateralSpeedMps)<.25&&v.groundedWheels>=3)break;
+  // Stop as soon as the car is at rest after braking: holding the brake while stopped selects reverse (src/app/drive-direction.ts).
+  if(braking&&Math.abs(v.speedMps)<.25&&Math.abs(v.lateralSpeedMps)<.25&&v.groundedWheels>=3)break;
   await page.waitForTimeout(70);
  }}finally{for(const key of [...held])await setKey(key,false);}
  return trace;

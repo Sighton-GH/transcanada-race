@@ -2,6 +2,14 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## PLAYER-1217 — Phantom hits, hitch pauses, repair money, steering (fixes awaiting hardware check)
+
+A player reported hits from no visible car, stutter and crashes, too little
+money for repairs, and keyboard steering that stops at the safe angle. Fixes
+are described in STATUS.md (17 December). Still open: confirm on hardware
+that no impact comes from an undrawn car, that short hitches no longer open
+the pause menu, and how the new full-lock steering feels to a person.
+
 ## DRIVE-1213 follow-up — Route and hardware validation remains open
 
 The 800×480 software-rendered production smoke at 7b5bafc passed after

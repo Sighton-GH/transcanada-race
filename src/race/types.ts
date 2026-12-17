@@ -79,6 +79,8 @@ export interface RouteMetadata {
   canonicalChainageOffsetM?: number;
   /** True only when ALL intervening route packages and collision surfaces are validated. */
   progressIsContinuous?: boolean;
+  /** Centreline curvature (1/m) at a local chainage, so far-off rivals slow for bends (src/ai/rival-pace.ts). */
+  curvatureAt?: (progressM: number) => number;
   /** Near rivals already advanced by Rapier this tick; never integrate them twice. */
   physicalRivalIds?: ReadonlySet<string>;
   /** Actors advanced once by the world manager/shared physics, excluded from coarse traffic integration. */

@@ -1,6 +1,6 @@
 // Unit checks for the keyboard steering limit and the stability assist (G06.03, G08.06).
 import { describe, expect, it } from 'vitest';
-import { isCountersteer, keyboardGripShare, keyboardSteerLimit, keyboardSteerShape, type SteeringMotion } from '../src/app/keyboard-steering';
+import { isCountersteer, keyboardGripShare, keyboardSteerCommand, keyboardSteerLimit, keyboardSteerShape, type SteeringMotion } from '../src/app/keyboard-steering';
 import { getVehicleDefinition, stabilityReferenceYawRate, stabilityYawTorque } from '../src/vehicles';
 
 const def = getVehicleDefinition('atlas-v16');
@@ -21,6 +21,13 @@ describe('keyboard steering limit', () => {
     expect(keyboardSteerLimit(sliding, 1)).toBeGreaterThan(keyboardSteerLimit(sliding, -1) * 3);
     // A car turning with its tyres gripping is not sliding.
     expect(isCountersteer(motion(5, { yawRate: 1, lateralSpeedMps: 1.35 * 1.0 }), 1)).toBe(false);
+  });
+  it('lets a held key go past the grip limit to full lock, but keeps taps and countersteer capped', () => {
+    expect(keyboardSteerCommand(0.5, 30, 0.2)).toBeCloseTo(keyboardSteerShape(0.5, 30) * 0.2, 10);
+    expect(keyboardSteerCommand(1, 30, 0.2)).toBe(1);
+    expect(keyboardSteerCommand(-1, 30, 0.2)).toBe(-1);
+    expect(keyboardSteerCommand(0.9, 30, 0.2)).toBeGreaterThan(0.2 * keyboardSteerShape(0.9, 30));
+    expect(keyboardSteerCommand(1, 30, 1, 0.3)).toBeCloseTo(0.3, 10);
   });
   it('is progressive at speed and linear when parking, never past full', () => {
     expect(keyboardSteerShape(0.3, 0)).toBeCloseTo(0.3, 10);

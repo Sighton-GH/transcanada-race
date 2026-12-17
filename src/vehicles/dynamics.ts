@@ -198,15 +198,21 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const frontStiffness = stiffness * 2 * frontLoad / Math.max(1, totalLoad);
   const rearStiffness = stiffness * 2 * rearLoad / Math.max(1, totalLoad);
   const lowSpeedFactor = clamp(absSpeed / 4, 0, 1);
-  const frontMax = tyreGrip * frontLoad;
-  const rearMax = tyreGrip * rearLoad * (input.handbrake ? 0.5 : 1);
+  // Each tyre grips a little less per newton as its load rises, so weight shifting onto the
+  // outside wheel in a corner lowers the axle's total grip (tyre load sensitivity).
+  const axleGrip = (leftIndex: number, rightIndex: number) => {
+    const left = normalLoads[leftIndex] ?? 0, right = normalLoads[rightIndex] ?? 0;
+    return tyreGrip * axleLoadSensitiveGrip(left, right);
+  };
+  const frontMax = axleGrip(0, 1);
+  const rearMax = axleGrip(2, 3) * (input.handbrake ? 0.5 : 1);
   const drivenLoad = def.drivetrain === 'awd' ? totalLoad : rearLoad;
   const driveGrip = tyreGrip * drivenLoad;
   const wheelSpin = requestedDrive > driveGrip * 1.03;
   if (state.assists.traction) {
     // Reserve the lateral demand on each supported axle before requesting drive.
-    const frontLateralDemand = clamp(frontStiffness * frontSlip * lowSpeedFactor, -frontMax, frontMax);
-    const rearLateralDemand = clamp(rearStiffness * rearSlip * lowSpeedFactor, -rearMax, rearMax);
+    const frontLateralDemand = tyreLateralForce(frontStiffness, frontSlip, frontMax, FRONT_SLIDING_GRIP_RATIO) * lowSpeedFactor;
+    const rearLateralDemand = tyreLateralForce(rearStiffness, rearSlip, rearMax) * lowSpeedFactor;
     const frontDriveBudget = Math.sqrt(Math.max(0, frontMax ** 2 - frontLateralDemand ** 2));
     const rearDriveBudget = Math.sqrt(Math.max(0, rearMax ** 2 - rearLateralDemand ** 2));
     const combinedDriveBudget = def.drivetrain === 'awd' ? Math.min(
@@ -256,10 +262,12 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   // Holding the brakes should still resist sideways roll at zero forward speed.
   // Fade out the steering contribution alone as the front wheels stop rolling.
   const hold = assistedStop ? brake * (1-lowSpeedFactor) : 0;
-  const frontRolling = clamp(frontStiffness * frontSlip, -frontLateralBudget, frontLateralBudget);
+  // Past the peak slip angle a tyre slides and carries less side force, so a car pushed beyond
+  // the limit breaks away instead of holding the limit forever (tyreLateralForce below).
+  const frontRolling = tyreLateralForce(frontStiffness, frontSlip, frontLateralBudget, FRONT_SLIDING_GRIP_RATIO);
   const frontStatic = clamp(frontStiffness * (frontSlip - state.steeringAngleRad * direction), -frontLateralBudget, frontLateralBudget);
   const frontLat = frontRolling * lowSpeedFactor + frontStatic * hold;
-  const rearLat = clamp(rearStiffness * rearSlip, -rearLateralBudget, rearLateralBudget) * (lowSpeedFactor + hold);
+  const rearLat = tyreLateralForce(rearStiffness, rearSlip, rearLateralBudget) * (lowSpeedFactor + hold);
   const lateralForce = frontLat + rearLat;
   const idealYawRate = speed / def.wheelbaseM * Math.tan(state.steeringAngleRad);
   const yawInertia = def.massKg * (def.lengthM ** 2 + def.widthM ** 2) / 12;
@@ -355,6 +363,56 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     driveForceN: deliveredDrive, brakeForceN: Math.abs(deliveredBrakeSigned), dragForceN: drag, downforceN: downforce,
     rollingForceN: deliveredRolling, powerW: shaftPower, regenPowerW: regenPower, throttle, brake, tyreGrip, wheelForces,
     driveGripLimited: powertrainDrive > 50 && Math.abs(deliveredDrive) < powertrainDrive * 0.85 };
+}
+
+/**
+ * Side force that a sliding rear tyre keeps, as a share of its peak. Game tuning, not a measured
+ * tyre: 0.95 lets a car pushed past the limit step out (the held-key slide asked for on 17 Dec
+ * 2026) while a keyboard countersteer can still catch a 25 degree slide at 130 km/h. Lower values
+ * (0.8 to 0.9) made those slides uncatchable with the speed-sensitive steering rack.
+ */
+export const SLIDING_GRIP_RATIO = 0.95;
+/**
+ * Front tyres hold their peak once sliding. With falloff on the front too, full lock at speed
+ * washes the nose wide (understeer) and the car never steps out; see docs/STEERING-FEEL.md.
+ */
+export const FRONT_SLIDING_GRIP_RATIO = 1;
+/** Normalised slip (1 = where a straight-line tyre would reach the limit) below which the tyre is linear, as before. */
+const LINEAR_SLIP_RATIO = 0.8;
+/** Normalised slip where side force peaks: about 6 to 7 degrees of slip for the roster. */
+const PEAK_SLIP_RATIO = 1.2;
+/** How quickly side force falls from the peak to the sliding value, in the same normalised slip. */
+const SLIDE_FALLOFF_WIDTH = 1.5;
+/** Grip lost per unit of extra load: a wheel carrying twice its axle's mean load grips 10% less per newton. */
+export const TYRE_LOAD_SENSITIVITY = 0.1;
+
+/**
+ * Lateral tyre force with a peak and a slide (G06.01). Below 80% of the grip budget the tyre is
+ * linear in slip, exactly as before, so normal driving feels the same. It then rounds over to the
+ * full budget at about 6 to 7 degrees of slip and, past that peak, falls towards slidingRatio of
+ * the budget as the tyre slides, so a car pushed beyond the limit breaks away instead of holding
+ * the limit. Odd in slip; zero budget gives zero force.
+ */
+export function tyreLateralForce(stiffnessNPerRad: number, slipRad: number, budgetN: number, slidingRatio = SLIDING_GRIP_RATIO): number {
+  if (!(budgetN > 0) || !(stiffnessNPerRad > 0) || !Number.isFinite(slipRad)) return 0;
+  const x = Math.abs(stiffnessNPerRad * slipRad) / budgetN;
+  const shape = x <= LINEAR_SLIP_RATIO ? x
+    : x <= PEAK_SLIP_RATIO ? 1 - (PEAK_SLIP_RATIO - x) ** 2 / (2 * (PEAK_SLIP_RATIO - LINEAR_SLIP_RATIO))
+    : slidingRatio + (1 - slidingRatio) * Math.exp(-(((x - PEAK_SLIP_RATIO) / SLIDE_FALLOFF_WIDTH) ** 2));
+  return Math.sign(slipRad) * budgetN * shape;
+}
+
+/**
+ * Grip-carrying load of one axle after load sensitivity, in newtons per unit friction coefficient.
+ * An evenly loaded axle carries its full load; moving load from one wheel to the other costs grip,
+ * because the heavier wheel's friction coefficient falls more than the lighter wheel's rises.
+ */
+export function axleLoadSensitiveGrip(leftLoadN: number, rightLoadN: number): number {
+  const left = Math.max(0, leftLoadN), right = Math.max(0, rightLoadN);
+  const mean = (left + right) / 2;
+  if (!(mean > 0)) return 0;
+  const wheel = (load: number) => load * clamp(1 - TYRE_LOAD_SENSITIVITY * (load / mean - 1), 0.8, 1.15);
+  return wheel(left) + wheel(right);
 }
 
 /** Friction power at redline as a share of peak power (combustion engines). */

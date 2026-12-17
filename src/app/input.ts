@@ -1,5 +1,5 @@
 import type { Action, Settings } from './settings';
-import { isCountersteer, keyboardSteerLimit, keyboardSteerShape, type SteeringMotion } from './keyboard-steering';
+import { isCountersteer, keyboardSteerCommand, keyboardSteerLimit, type SteeringMotion } from './keyboard-steering';
 export interface DriveInput {brakeOnly?:boolean;throttle:number;brake:number;steer:number;nitro:boolean;handbrake:boolean;}
 const DRIVING_ACTIONS:readonly Action[]=['throttle','brake','left','right','nitro','handbrake','brakeOnly'];
 const ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
@@ -41,7 +41,7 @@ export const COUNTERSTEER_RATE=7;
 export const KEYBOARD_CENTRE_RATE=12;
 export class InputController {
   private brakePointer=false;
-  private keys=new Set<string>(); private steering=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
+  private keys=new Set<string>(); private steering=0; private countersteerSign=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
   private readonly abort=new AbortController();
   constructor(private settings:Settings,private readonly action:(action:Action)=>void,private readonly lostFocus:()=>void){
     const opts={signal:this.abort.signal};
@@ -93,7 +93,7 @@ export class InputController {
     this.motion=ok?{...motion,steeringHelp:motion.steeringHelp&&this.settings.steeringHelp}:null;
     this.setSpeed(ok?motion.speedMps:0);
   }
-  clear(){this.brakePointer=false;this.keys.clear();this.steering=0;}
+  clear(){this.brakePointer=false;this.keys.clear();this.steering=0;this.countersteerSign=0;}
   private connectedGamepad():Gamepad|null {
     try{
       const pads=navigator.getGamepads?.()??[];
@@ -137,11 +137,15 @@ export class InputController {
     const rate=analogSteer?(building?3.2:9):(building?buildRate:KEYBOARD_CENTRE_RATE);
     this.steering += (axis-this.steering)*Math.min(1,dt*rate);
     if(axis===0&&Math.abs(this.steering)<1e-4)this.steering=0;
-    // At speed a held key asks only for a turn the tyres can carry (see keyboard-steering.ts).
-    // With steering help switched off the key drives the wheels directly, as before.
+    // A tap asks only for a turn the tyres can carry; a held key goes on to the car's full lock,
+    // so turning harder than the grip allows can slide the car (see keyboard-steering.ts).
+    // Countersteering a slide stops at the angle that catches it. A gamepad stick keeps the grip limit. With steering help off the key drives the wheels directly.
     const helped=motion!==null&&motion.steeringHelp;
     const limit=helped?keyboardSteerLimit(motion,Math.sign(this.steering)):1;
-    const steer=(analogSteer||!helped?this.steering:keyboardSteerShape(this.steering,this.speedMps))*limit;
+    // A press that has countersteered stays capped at the catching angle until the key is let go.
+    if(axis===0||analogSteer||Math.sign(axis)!==this.countersteerSign)this.countersteerSign=countersteer?Math.sign(axis):0;
+    const capped=this.countersteerSign!==0;
+    const steer=!helped?this.steering:analogSteer?this.steering*limit:keyboardSteerCommand(this.steering,this.speedMps,capped?1:limit,capped?limit:1);
     if(this.brakePointer||this.held('brakeOnly'))return {throttle:0,brake:1,steer,nitro:false,handbrake:false,brakeOnly:true};
     return {throttle,brake,steer,nitro,handbrake};
   }
