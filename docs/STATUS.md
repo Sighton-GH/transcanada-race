@@ -2,6 +2,42 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Player-reported fixes on 17 December 2026
+
+Four changes from a player report, measured headless and in headless
+Chromium with SwiftShader only. Not yet driven by a person on hardware.
+
+- **Hits from no visible car.** The renderer drew a rival only while it was
+  racing or servicing and its reported route progress was within 450 m.
+  The physical agent coordinator keeps every released rival as a Rapier
+  body within 900 m, including totalled, out-of-fuel and finished rivals,
+  so those cars stayed solid on the road but invisible. Any rival body now
+  draws when its real position is within 450 m (`src/render/rival-visibility.ts`).
+  `diagnostics().render.undrawnBodies` counts bodies in range with no car
+  drawn; a 6 km live drive held it at 0. Tree trunks were checked: every
+  solid trunk within 180 m draws except at Minimum beyond 120 m.
+- **Pauses that look like crashes.** Any presentation gap over 250 ms paused
+  the drive behind the "simulation was interrupted" menu, including the
+  255 to 285 ms tile installs measured at km 125. The 250 ms guard is
+  unchanged and the clock still never steps physics across the gap. An
+  occasional short hitch on a visible, focused page now holds the clock,
+  drops the lost time and resumes on the next presented frame
+  (`src/app/hitch-policy.ts`). Gaps over 2 s, a hidden or
+  unfocused page, or a third hitch within 10 s still pause; the last
+  explains that a lower graphics quality should help.
+- **Money from driving.** $100 per validated km plus $50 per clean km (was
+  $20 and $10), so a full $2,400 repair takes about 16 clean km.
+- **Keyboard steering.** A held key now goes on past the grip-limited angle
+  to the car's full lock about 0.8 s into the press, so it can slide the car.
+  Taps, lane changes and countersteer are unchanged. With the stability
+  assist on (the default) the car runs wide at full lock; with it off the
+  rear lets go. A real break-away with the assist on needs tyre grip that
+  falls off past its peak, which is separate work. See STEERING-FEEL.md.
+
+Long drive at Minimum (SwiftShader, 6 km): no page errors, JS heap steady
+at 115 to 150 MB after garbage collection, meshes and materials rise and
+fall with nearby traffic.
+
 ## Hope streaming on 16 December 2026
 
 G01/G03/G06/G09/G12/G16/G22/G24. The three-stage hardware comparison over
