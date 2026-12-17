@@ -9,7 +9,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createCampaign, stepCampaign, campaignWallet } from '../src/race/campaign';
 import { CREDITS_PER_KM, CLEAN_KM_BONUS, CHECKPOINT_BONUS, MAX_CREDITS, awardCheckpoint, awardFinish, createWallet, finishBonus, formatMoney, spend, stepWallet, validateWallet } from '../src/race/wallet';
 import { decodeSave, encodeSave, type GameSnapshot } from '../src/storage/save';
-import { repairCost, requestRepair, repairTick } from '../src/app/repair';
+import { REPAIR_FULL_WORK, repairCost, requestRepair, repairTick } from '../src/app/repair';
 import { CrashSequence, TOTALLED_SEQUENCE_S, TOTALLED_SLOW_MOTION_S } from '../src/app/crash-sequence';
 import { DEFAULT_BINDINGS, defaultSettings, validateSettings } from '../src/app/settings';
 import { CrashEffects, CRASH_POOL, smokeRate } from '../src/render/crash-effects';
@@ -29,6 +29,15 @@ const damaged = (hits: Array<[number, 'front' | 'rear' | 'left' | 'right']>): Ve
 };
 
 describe('race money', () => {
+  it('pays for repairs from driving alone: a full repair within 16 clean km, a light scrape within 2 km', () => {
+    const w = createWallet();
+    for (let i = 0; i < 2000; i++) stepWallet(w, 1, false); // 2 km at 1 m per tick
+    const scrape = damaged([[4, 'left']]);
+    expect(repairCost(scrape)).toBeGreaterThan(0);
+    expect(w.credits).toBeGreaterThanOrEqual(repairCost(scrape));
+    for (let i = 0; i < 14_010; i++) stepWallet(w, 1, false);
+    expect(w.credits).toBeGreaterThanOrEqual(REPAIR_FULL_WORK);
+  });
   it('earns for distance and clean kilometres, resets the clean streak on a collision', () => {
     const w = createWallet();
     for (let i = 0; i < 100; i++) stepWallet(w, 20, false); // 2 km clean

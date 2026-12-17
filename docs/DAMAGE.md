@@ -54,7 +54,9 @@ front hit used to be booked as rear).
 `src/race/wallet.ts`, saved in the campaign (`campaign.wallet`; older saves load with $0) and
 carried to the next stage.
 
-- $20 per km of new validated route progress, plus $10 per further clean km (no collision).
+- $100 per km of new validated route progress, plus $50 per further clean km (no collision).
+  A clean kilometre pays for about one second of paid repair work, so a light scrape is paid
+  off within a few kilometres and a full repair ($2,400) within about 16 clean kilometres.
 - Checkpoints: interval $300, place $150, chapter $200.
 - Finish: $100 for each racer at or behind your place, plus $500 for a win.
 
