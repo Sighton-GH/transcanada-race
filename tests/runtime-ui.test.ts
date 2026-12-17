@@ -2,6 +2,7 @@
 // DOM/controller unit integration only; this is not browser/WebGL acceptance evidence.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameUI } from '../src/ui/interface';
+import { HitchPolicy } from '../src/app/hitch-policy';
 import { TransCanadaGame, checkpointFromSave, withRecovery, validateRestoreWorld } from '../src/app/game';
 import { WorldRoute } from '../src/world/route';
 import type { WorldManifest } from '../src/world/route';
@@ -254,7 +255,7 @@ describe('lifecycle and reachable interactions',()=>{
   expect(clock.lastStall).toMatchObject({elapsedMs:251,source:'raf-presentation-age'});
  });
  it('uses wall-clock presentation age when an accepted queued rAF is followed by missing frames',async()=>{
-  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  const h=runtime();h.set('hitches',new HitchPolicy(0));h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
   await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
   time.set(1002);h.call<void>('tick',995);
   expect(clock.stalls).toBe(0);expect(h.game.campaign.paused).toBe(false);
@@ -265,7 +266,7 @@ describe('lifecycle and reachable interactions',()=>{
   expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');expect(timers.callbacks.size).toBe(0);
  });
  it('suspends invisible driving when no presentation frame arrives for more than 250ms',async()=>{
-  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  const h=runtime();h.set('hitches',new HitchPolicy(0));h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
   await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
   for(let i=0;i<12;i++){time.advance(20);pulse();}
   expect(clock.totalSteps).toBe(28);expect(clock.stalls).toBe(0);
@@ -277,12 +278,44 @@ describe('lifecycle and reachable interactions',()=>{
   expect(clock.totalSteps).toBe(28);
  });
  it('preserves the 251ms simulation-timer stall independently of fresh presentation',async()=>{
-  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  const h=runtime();h.set('hitches',new HitchPolicy(0));h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
   await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
   time.advance(10);pulse();time.advance(240);h.call<void>('tick',time.now);time.advance(11);pulse();
   expect(clock).toMatchObject({stalls:1,paused:true,lastStall:{elapsedMs:251,previousMs:1010,nowMs:1261,source:'simulation-clock'}});
   expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');expect(timers.callbacks.size).toBe(0);
   expect(document.querySelector('#overlay')?.textContent).toContain('The simulation was interrupted. Your car and the race clock are paused.');
+ });
+ it('drives on after a short hitch once the next frame is presented, without stepping across the gap',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  vi.spyOn(document,'hasFocus').mockReturnValue(true);
+  await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
+  time.set(1002);h.call<void>('tick',995);
+  time.set(1300);pulse();
+  expect(clock).toMatchObject({stalls:1,paused:true});const steps=clock.totalSteps;
+  expect(h.game.campaign.paused).toBe(false);expect(h.get('mode')).toBe('driving');
+  time.advance(20);pulse();expect(clock.totalSteps).toBe(steps);
+  time.advance(5);h.call<void>('tick',time.now);
+  expect(clock.paused).toBe(false);expect(h.game.campaign.paused).toBe(false);expect(h.game.diagnostics().hitchesSkipped).toBe(1);
+  for(let i=0;i<3;i++){time.advance(16);h.call<void>('tick',time.now);pulse();}
+  expect(clock.totalSteps).toBeGreaterThan(steps);expect(clock.stalls).toBe(1);
+ });
+ it('still pauses when no frame is presented within two seconds of a hitch',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  vi.spyOn(document,'hasFocus').mockReturnValue(true);
+  await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
+  time.set(1260);pulse();expect(clock.stalls).toBe(1);expect(h.game.campaign.paused).toBe(false);
+  time.advance(1990);pulse();expect(h.game.campaign.paused).toBe(false);
+  time.advance(30);pulse();
+  expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');expect(timers.callbacks.size).toBe(0);
+  expect(document.querySelector('#overlay')?.textContent).toContain('The simulation was interrupted. Your car and the race clock are paused.');
+ });
+ it('pauses with advice to lower the graphics quality when hitches keep coming',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000);
+  vi.spyOn(document,'hasFocus').mockReturnValue(true);
+  await h.call('action','resume');
+  for(let i=0;i<3&&!h.game.campaign.paused;i++){const pulse=[...timers.callbacks.values()][0]!;time.advance(300);pulse();time.advance(5);h.call<void>('tick',time.now);}
+  expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');
+  expect(document.querySelector('#overlay')?.textContent).toContain('lower graphics quality');
  });
  it('does not accumulate simulation timers across interrupted warmup, repeated resume or checkpoint restart',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
@@ -378,7 +411,7 @@ describe('paused diagnostic integration without GPU acceptance',()=>{
  it('retains the pre-suspension driving frame trace after later paused frames overwrite the live ring',async()=>{
   window.history.replaceState(null,'','/?diagnostics');
   try{
-   const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+   const h=runtime();h.set('hitches',new HitchPolicy(0));h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
    await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
    for(let i=0;i<3;i++){time.advance(100);pulse();h.call<void>('tick',time.now);}
    const before=h.game.diagnostics().frameTrace;
