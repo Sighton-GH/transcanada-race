@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { TransCanadaGame } from '../../src/app/game';
 import type { NationalManifest } from '../../src/world/national-data';
-import { HOPE_COLLISION_CAP_M, HOPE_SCORING_CHAINAGE_M, WorldRoute, type RoutePackage, type WorldManifest } from '../../src/world/route';
+import { HOPE_COLLISION_CAP_M, HOPE_SCORING_CHAINAGE_M, loadWorldRoute, type WorldManifest } from '../../src/world/route';
 import { attachStartupOnFailure, readBrowserSave, ready } from './drive-fixture';
 import { driveHopeRace } from './hope-live-input';
 
@@ -27,7 +27,8 @@ test('G01/G03/G06/G09/G12/G16/G22/G24 drives the live Hope race from a fresh sta
   const read = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
   const build = read('build-manifest.json') as {sourceSha: string; dirty: boolean; buildHash: string};
   const manifest = read('world/route-manifest.json') as WorldManifest;
-  const route = new WorldRoute(read(manifest.route.url) as RoutePackage);
+  // Use the same rounded centreline and lane widths as the browser's streamed road.
+  const route = await loadWorldRoute(async input => new Response(Uint8Array.from(readFileSync(join(root, String(input))))), manifest, 'hope-preview');
   const index = read('world/stream-pilot/manifest.json') as NationalManifest;
   expect(route.length).toBe(HOPE_COLLISION_CAP_M);
   expect(route.id).toBe('nrn-bc-hope-offline-v1');
@@ -76,6 +77,12 @@ test('G01/G03/G06/G09/G12/G16/G22/G24 drives the live Hope race from a fresh sta
     const startup = await diagnostics();
     expect(startup.worldHash).toBe(manifest.route.sha256);
     expect(startup.routeMetres).toBe(route.length);
+    expect(route.source).not.toBe(route);
+    record('steering-route', [index.tiles[0]!.endChainage, 24710, CHECKPOINT_INTERVAL_M].map(chainageM => {
+      const corrected = route.sample(chainageM), raw = route.source.sample(chainageM);
+      return {chainageM, offsetFromSourceM: Math.hypot(corrected.x - raw.x, corrected.z - raw.z),
+        correctedWidthM: corrected.width, sourceWidthM: raw.width};
+    }));
     await page.getByRole('button', {name: /Start driving/}).click();
     await page.locator('#start-mode').selectOption('campaign');
     await page.locator('#start-season').selectOption('summer');

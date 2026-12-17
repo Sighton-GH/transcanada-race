@@ -22,6 +22,14 @@ the same tile. The same final build passed the first live seam with all
 the longer journey through the live checkpoint saves and the Hope finish.
 [Exact hardware timing](../evidence/recovery-20261207/hope-streaming-slices.json).
 
+The 17 December build moved the main-line road paint geometry ahead of
+tile installation. The fresh campaign crossed nine seams and reached
+m 20711.945. It paused on a 304.6 ms gap between simulation callbacks as
+tile 10 installed. The marked install lasted 102.4 ms. The first live
+autosave still needs verification. Trace clock scheduling and repeated
+prefetch demand separately before attributing the whole gap to one task.
+[First-checkpoint hardware evidence](../evidence/recovery-20261207/hope-live-25km.json).
+
 ## DRIVE-1213 — Sustained frame pacing and live road transitions remain open
 
 On 4e40fb7 the Chromium SwiftShader drive at 1440×900 paused for a simulation

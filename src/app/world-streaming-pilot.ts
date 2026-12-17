@@ -12,7 +12,7 @@ import { buildInterchangeTile, cutTerrainForInterchanges, edgeLineBreaks, interc
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
 import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
 import type { WaterCrossing } from '../world/corridor-spec';
-import type { SurfaceMesh } from '../render/world';
+import type { PreparedRoadMarkings, SurfaceMesh } from '../render/world';
 import { partitionSurface, SURFACE_PARTITION_METRES, type RenderPartition } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
 import type { PhysicsWorld } from './physics-world';
@@ -20,7 +20,7 @@ import { localTreeWater, placeTileTrees, trunkFor, vegetationForRoute } from '..
 import { SurfaceSampler } from '../world/surface-sampler';
 import type { SolidTrunk } from './tree-colliders';
 
-type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'>;
+type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'prepareStreamedRoadMarkings'>>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
 const PREPARATION_SLICE_MS = 20;
@@ -438,12 +438,30 @@ export class WorldStreamingPilot {
           markPreparation?.('join:end');
           const trunks = plantTerrainTrees(route, leases, grading);
           startupMark?.(`tile:${tile.id}:mesh:end`);
-          const residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
+          let residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
           if (!Number.isSafeInteger(residentBytes) || residentBytes < 1 || residentBytes > context.maximumResidentBytes) throw new Error('Streaming pilot tile exceeds its installed byte accounting bound');
           let railPartitions: RenderPartition[] | undefined;
+          let roadMarkings: PreparedRoadMarkings | undefined;
           if (canYield) {
             await yieldForPresentation(context.signal);
             assertActive(signal);
+            const visualTarget = rendererRef.current;
+            const road = leases.find(lease => lease.kind === 'road');
+            if (road && visualTarget?.prepareStreamedRoadMarkings) {
+              startupMark?.(`tile:${tile.id}:road:markings:begin`);
+              roadMarkings = visualTarget.prepareStreamedRoadMarkings(road.mesh, road.anchor);
+              startupMark?.(`tile:${tile.id}:road:markings:end`);
+              if (roadMarkings) {
+                // Account for the staged numeric arrays and their installed vertex buffers.
+                for (const part of [...roadMarkings.center, ...roadMarkings.edges]) {
+                  residentBytes += (part.positions.length + part.normals.length + part.indices.length + part.uvs.length + part.colors.length) * 12
+                    + ACCOUNTING_OBJECT_BYTES_PER_SURFACE;
+                }
+                if (!Number.isSafeInteger(residentBytes) || residentBytes > context.maximumResidentBytes) throw new Error('Streamed road markings exceed the installed byte accounting bound');
+                await yieldForPresentation(context.signal);
+                assertActive(signal);
+              }
+            }
             const rail = rendererRef.current && leases.find(lease => lease.kind === 'rail');
             if (rail) {
               // Prepare CPU buffers under the tile reservation. Upload and publish with the colliders.
@@ -460,6 +478,7 @@ export class WorldStreamingPilot {
           let published = false;
           const release = () => {
             railPartitions = undefined;
+            roadMarkings = undefined;
             const errors: unknown[] = [];
             for (let index = cleanups.length - 1; index >= 0; index--) {
               const cleanup = cleanups[index];
@@ -506,7 +525,7 @@ export class WorldStreamingPilot {
                 if (visualTarget) {
                   startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
                   lease.visualDispose = visualTarget.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor,
-                    lease.kind === 'rail' ? railPartitions : undefined);
+                    lease.kind === 'rail' ? railPartitions : undefined, lease.kind === 'road' ? roadMarkings : undefined);
                   startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
                 }
                 cleanups.push(() => {
@@ -516,6 +535,7 @@ export class WorldStreamingPilot {
                 });
               }
               railPartitions = undefined;
+              roadMarkings = undefined;
               // Fakes in tests may stand in for the physics world without trees.
               const treeField = (physics as Partial<PhysicsWorld>).trees;
               if (treeField && trunks.length) {

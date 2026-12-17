@@ -59,6 +59,23 @@ through the first 25 km autosave, then through all six stations and the
 Hope finish with the 250 ms guard enabled.
 [Current build and A/B timing evidence](../evidence/recovery-20261207/hope-streaming-slices.json).
 
+On 17 December the browser verifier switched to the production route
+loader. At m 24710 the prepared centreline is 13.808 m from the raw
+sample. Preparing road paint before atomic installation let the fresh
+race reach m 20711.945 in 1003.442 simulation seconds. It paused after a
+304.6 ms simulation-clock gap with all 15 rivals, four grounded wheels
+and zero impacts. Tile 10's marked installation took 102.4 ms, including
+21.8 ms for road visuals. Reproduce this timing near tile 10 with both
+simulation timer and frame timestamps. The run observed three installed
+tiles and 70 requests for tile 01. Trace optional demand changes and the
+required collision for trailing actors against the release coverage limit.
+[First-checkpoint race evidence](../evidence/recovery-20261207/hope-live-25km.json).
+
+The seeded km 25 test now uses the same prepared route for the saved
+pose and its steering. It passed autosave, reload and recovery on the
+17 December asset build. The live campaign must still reach and verify
+the checkpoint from its original departure.
+
 For G29 run
 `TCR_HOPE_TREE_CHECK=assets/geodata/hope-drive/world npx vitest run tests/world-streamed-render.test.ts --silent=false`.
 This checks Minimum quality tree transforms at all 78 tile midpoints
@@ -119,13 +136,19 @@ faces clear the ground by at least 0.050029 m. The extra cut is at most
 0.003257 m. Keep the common edge coordinates when packaging. The widened
 core extends beyond the previous terrain by km 15.610. Fit the east cap
 as a separate join and verify abutment support before driving the insert.
-The east approach still needs a local grade correction from km 15.566.
-Cloud 159903 is now checksum-pinned. Near km 15.621 the independently
-fit heights of clouds 158336 and 159903 agree within 0.0132 m in 10
-lateral bands. The outer left band at +7.3 m remains short of coherent
-returns, and the narrow overlap produced no directly paired 4 m bins.
-Fit the full-width east cap and check that outer band and the abutments,
-then drive both directions and repeat the full measured opening.
+Cloud 159903 is checksum-pinned. A ±12 m longitudinal window near
+km 15.621 supplies 22 west and 19 east ground returns at the +7.3 m
+outer band. Independent heights agree within 0.00485 m there. A separate
+fit at the +7.8 m paved edge agrees within 0.00862 m. The offline fit
+extends the pavement and verge from m 15602 to m 15662 with zero
+Float32 gap at the cap and at least 0.050008 m of terrain clearance.
+The terrain at m 15602 overlaps by 24.115 m across the 12.305 m full
+verge. Heights differ by at most 0.00456 m at 23 paired probes. At
+m 15606 the older terrain rises as much as 3.285 m above its replacement.
+Fit the weld near m 15602 and retain the surrounding ground outside the
+corridor. An estimated approach retaining fill clears the protected deck.
+Source imagery or measured drawings are still needed for the bridge
+substructure. Verify both driving directions before packaging.
 The preceding lateral-pair prototype still needs a reproducible compiler
 and structural acceptance. Do not promote the archived development tiles.
 

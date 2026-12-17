@@ -1,0 +1,4047 @@
+{
+  "requirements": [
+    "G01",
+    "G03",
+    "G06",
+    "G09",
+    "G12",
+    "G16",
+    "G22",
+    "G24"
+  ],
+  "scope": "Fresh 16-car campaign, keyboard controls and real-time clock through the opening checkpoints of the full-scale Hope development build.",
+  "productionReady": false,
+  "safetyPauseMs": 250,
+  "attempts": {
+    "live-25km-20261216": {
+      "build": {
+        "sourceSha": "1167d3b61cc0831e613e3a0f535121f4ce79e35b",
+        "dirty": false,
+        "buildHash": "0d1391017826845fbf529323ffe5b6b42144b8d5b2ff5298791002a7486746d7"
+      },
+      "assetCount": 415,
+      "buildManifest": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-20261216-build.json",
+        "sha256": "6884341298abdd443bd0f2ebfb0306ff0a6a62b4740e81a4c7b4bff536f74ba2"
+      },
+      "testSource": {
+        "path": "artifacts/temp/hope-live-25km-20261216/test-source.txt",
+        "sha256": "ea46254eadda7e0ec94b46e102c4ee9fd65cbf6abcd52cfd4769646a478fd906"
+      },
+      "report": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-20261216.json",
+        "sha256": "c02b4804a7e96534d7c6fc8187bfdb5aeb5723d49090b469f0d6795d03d05eb4"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-20261216.log",
+        "sha256": "23c7c14c2aed767a81a657cb459b2c1312f76421dda6c41f1d21007a4b10f210"
+      },
+      "trace": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-20261216/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/attachments/hope-live-race-97aedcddc66df9ff3f46df2cbd4e4496d62a5143.jsonl",
+        "sha256": "6238526bd6ac2125f6622d0cbbbba2ceb373bcfa1b78762c814f22b1460d003e"
+      },
+      "configuration": {
+        "sourceSha": "1167d3b61cc0831e613e3a0f535121f4ce79e35b",
+        "dirty": false,
+        "buildHash": "0d1391017826845fbf529323ffe5b6b42144b8d5b2ff5298791002a7486746d7",
+        "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+        "targetM": 25300,
+        "seed": 181018662,
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      },
+      "departure": {
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "checkpointM": 0,
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "status": "failed",
+      "durationMs": 95885,
+      "lastSample": {
+        "definitionId": "atlas-v16",
+        "x": -262.26434326171875,
+        "z": -981.7361450195312,
+        "heading": -2.87598615045465,
+        "speedMps": 14.904169768120124,
+        "lateralSpeedMps": -0.006955694156626812,
+        "steeringAngleRad": 0.015896868361698444,
+        "groundedWheels": 4,
+        "limiterTargetMps": 33.333333333333336,
+        "limiterEnabled": false,
+        "progressM": 1090.313038958804,
+        "elapsedS": 84.23333333334644,
+        "mode": "paused",
+        "paused": true,
+        "wallMs": 84021.326674,
+        "chainageM": 1090.5281958692035,
+        "lateralM": 2.026901363713946,
+        "headingErrorRad": 0.08907291014732355,
+        "targetSpeedMps": 16.55097461832234,
+        "keys": [],
+        "nearby": []
+      },
+      "maxProgressM": 1090.313038958804,
+      "outcome": "paused",
+      "checkpoints": [],
+      "diagnostics": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 312.40000009536743,
+          "previousMs": 93867.59999990463,
+          "nowMs": 94180,
+          "source": "raf-presentation-age"
+        },
+        "stallContext": {
+          "lastRafMs": 93802,
+          "lastSeenMs": 93867.59999990463,
+          "simulationCallbackMs": 35.299999952316284,
+          "submission": {
+            "frameQueue": {
+              "inFlight": 1,
+              "submitted": 1787,
+              "deferred": 439,
+              "completedMs": [
+                108.59999990463257,
+                38.5,
+                53.59999990463257,
+                71.40000009536743,
+                36,
+                32.40000009536743,
+                65.59999990463257,
+                80.30000019073486,
+                76.79999995231628,
+                67.20000004768372,
+                55.200000047683716,
+                36.89999985694885,
+                38.90000009536743,
+                32.40000009536743,
+                85.10000014305115,
+                35.09999990463257,
+                182.70000004768372,
+                84.29999995231628,
+                36.40000009536743,
+                85.29999995231628,
+                65.59999990463257,
+                325.7000000476837,
+                186.89999985694885,
+                65.79999995231628,
+                90.40000009536743,
+                51.90000009536743,
+                42.40000009536743,
+                72.60000014305115,
+                64.20000004768372,
+                79.29999995231628,
+                61.59999990463257,
+                151.70000004768372,
+                142.70000004768372,
+                34,
+                47.200000047683716,
+                58.40000009536743,
+                29.200000047683716,
+                23,
+                45.299999952316284,
+                46.40000009536743,
+                41.39999985694885,
+                35.60000014305115,
+                51.90000009536743,
+                40.700000047683716,
+                79.59999990463257,
+                32.200000047683716,
+                28.600000143051147,
+                50.5,
+                29.799999952316284,
+                43,
+                35.200000047683716,
+                37.40000009536743,
+                52.59999990463257,
+                38.60000014305115,
+                61.59999990463257,
+                47.200000047683716,
+                66.30000019073486,
+                38.10000014305115,
+                51.700000047683716,
+                59.299999952316284,
+                66.70000004768372,
+                103.60000014305115,
+                40,
+                43.200000047683716,
+                38.5,
+                69.60000014305115,
+                88.40000009536743,
+                68.40000009536743,
+                110.30000019073486,
+                167.60000014305115,
+                74.29999995231628,
+                73,
+                88.09999990463257,
+                40.09999990463257,
+                40,
+                77.20000004768372,
+                90.40000009536743,
+                35.799999952316284,
+                30.600000143051147,
+                29.59999990463257,
+                29.5,
+                43.60000014305115,
+                40.39999985694885,
+                96.09999990463257,
+                30.700000047683716,
+                27.299999952316284,
+                16,
+                23,
+                30.90000009536743,
+                42.200000047683716,
+                21.90000009536743,
+                18.700000047683716,
+                29.59999990463257,
+                18.199999809265137,
+                23.59999990463257,
+                42.69999980926514,
+                63.299999952316284,
+                49.09999990463257,
+                34.60000014305115,
+                30.799999952316284,
+                37,
+                32.299999952316284,
+                35,
+                74.69999980926514,
+                36.200000047683716,
+                115.09999990463257,
+                60.5,
+                65.40000009536743,
+                44.5,
+                66.40000009536743,
+                44.39999985694885,
+                63.89999985694885,
+                47.69999980926514,
+                66.59999990463257,
+                57.799999952316284,
+                122.59999990463257,
+                35.200000047683716,
+                51.60000014305115,
+                66.5,
+                207.5
+              ],
+              "timingScope": "submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time"
+            },
+            "drawTrace": [
+              {
+                "mode": "chase",
+                "cpuMs": 15.099999904632568,
+                "atMs": 89201.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.5,
+                "atMs": 89250.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 16.600000143051147,
+                "atMs": 89341.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.899999856948853,
+                "atMs": 89412.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.5,
+                "atMs": 89489.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.099999904632568,
+                "atMs": 89604.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.799999952316284,
+                "atMs": 89656.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10,
+                "atMs": 89711.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.200000047683716,
+                "atMs": 89762.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.700000047683716,
+                "atMs": 89844
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.700000047683716,
+                "atMs": 89943.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10,
+                "atMs": 90048.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 16,
+                "atMs": 90178.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.5,
+                "atMs": 90357.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10,
+                "atMs": 90468.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.799999952316284,
+                "atMs": 90552.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.200000047683716,
+                "atMs": 90668.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.299999952316284,
+                "atMs": 90720.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.799999952316284,
+                "atMs": 90793.09999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.399999856948853,
+                "atMs": 90883.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.099999904632568,
+                "atMs": 90986.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.699999809265137,
+                "atMs": 91033.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.300000190734863,
+                "atMs": 91074.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.400000095367432,
+                "atMs": 91115.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.099999904632568,
+                "atMs": 91176.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.100000143051147,
+                "atMs": 91233.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 14.100000143051147,
+                "atMs": 91319.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.799999952316284,
+                "atMs": 91428.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.200000047683716,
+                "atMs": 91469.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.8999998569488525,
+                "atMs": 91518.09999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.799999952316284,
+                "atMs": 91542
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.700000047683716,
+                "atMs": 91574.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10,
+                "atMs": 91633.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.099999904632568,
+                "atMs": 91685.09999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.600000143051147,
+                "atMs": 91718.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.5,
+                "atMs": 91747.09999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.700000047683716,
+                "atMs": 91795.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.200000047683716,
+                "atMs": 91823.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.5,
+                "atMs": 91858.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.5,
+                "atMs": 91913.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.8999998569488525,
+                "atMs": 92015.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9,
+                "atMs": 92075.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.600000143051147,
+                "atMs": 92120.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.5,
+                "atMs": 92177.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.599999904632568,
+                "atMs": 92227
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.900000095367432,
+                "atMs": 92272.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.400000095367432,
+                "atMs": 92340.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.900000095367432,
+                "atMs": 92428.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.5,
+                "atMs": 92476.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.900000095367432,
+                "atMs": 92627.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.8999998569488525,
+                "atMs": 92697.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.900000095367432,
+                "atMs": 92773.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.200000047683716,
+                "atMs": 92829
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.900000095367432,
+                "atMs": 92905.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.900000095367432,
+                "atMs": 92960.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.399999856948853,
+                "atMs": 93036.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.900000095367432,
+                "atMs": 93095.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.299999952316284,
+                "atMs": 93173.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.5,
+                "atMs": 93255.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.400000095367432,
+                "atMs": 93389.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.299999952316284,
+                "atMs": 93435.09999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12.799999952316284,
+                "atMs": 93501.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.299999952316284,
+                "atMs": 93578.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.700000047683716,
+                "atMs": 93812.40000009537
+              }
+            ]
+          }
+        },
+        "impactCount": 0,
+        "lastImpact": null,
+        "errors": 0,
+        "rivals": 15,
+        "streamingPilot": {
+          "ids": [
+            "horseshoe-pilot-00",
+            "horseshoe-pilot-01"
+          ],
+          "seamM": 2202.244206054094,
+          "currentTileId": "horseshoe-pilot-00",
+          "meshOrigins": [
+            {
+              "lon": -123.27568721297614,
+              "lat": 49.364406209731605,
+              "height": 64.69446883812637
+            },
+            {
+              "lon": -123.25365381428847,
+              "lat": 49.35721633061143,
+              "height": 117.89459900678686
+            }
+          ],
+          "peakInstalledTiles": 2,
+          "originShifts": 0,
+          "collisionOrigin": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "coverageError": null
+        },
+        "frameMs": {
+          "samples": 1760,
+          "median": 33.400000000001455,
+          "p95": 100,
+          "p99": 166.6999999999971
+        }
+      },
+      "framesBeforeStop": [
+        {
+          "atMs": 93024,
+          "rafIntervalMs": 49.89999999999418,
+          "mode": "driving",
+          "clockMs": 35.299999952316284,
+          "updateMs": 0.09999990463256836,
+          "audioMs": 0.5,
+          "drawMs": 11.800000190734863,
+          "hudMs": 0,
+          "totalMs": 12.400000095367432
+        },
+        {
+          "atMs": 93083.79999995232,
+          "rafIntervalMs": 83.5,
+          "mode": "driving",
+          "clockMs": 46.09999990463257,
+          "updateMs": 0,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 11.900000095367432,
+          "hudMs": 0.20000004768371582,
+          "totalMs": 12.400000095367432
+        },
+        {
+          "atMs": 93162,
+          "rafIntervalMs": 49.89999999999418,
+          "mode": "driving",
+          "clockMs": 39.200000047683716,
+          "updateMs": 0,
+          "audioMs": 0.5,
+          "drawMs": 10.900000095367432,
+          "hudMs": 0,
+          "totalMs": 11.400000095367432
+        },
+        {
+          "atMs": 93230.59999990463,
+          "rafIntervalMs": 83.30000000000291,
+          "mode": "driving",
+          "clockMs": 56.39999985694885,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 24.40000009536743,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 25.100000143051147
+        },
+        {
+          "atMs": 93309.59999990463,
+          "rafIntervalMs": 83.40000000000873,
+          "mode": "driving",
+          "clockMs": 51.10000014305115,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.5,
+          "drawMs": 0,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 0.9000000953674316
+        },
+        {
+          "atMs": 93377.59999990463,
+          "rafIntervalMs": 50,
+          "mode": "driving",
+          "clockMs": 41.700000047683716,
+          "updateMs": 0,
+          "audioMs": 0.3000001907348633,
+          "drawMs": 11.899999856948853,
+          "hudMs": 0,
+          "totalMs": 12.200000047683716
+        },
+        {
+          "atMs": 93424.29999995232,
+          "rafIntervalMs": 83.29999999998836,
+          "mode": "driving",
+          "clockMs": 33.299999952316284,
+          "updateMs": 0,
+          "audioMs": 0.6000001430511475,
+          "drawMs": 10.199999809265137,
+          "hudMs": 0.3000001907348633,
+          "totalMs": 11.100000143051147
+        },
+        {
+          "atMs": 93486.29999995232,
+          "rafIntervalMs": 50.10000000000582,
+          "mode": "driving",
+          "clockMs": 27.799999952316284,
+          "updateMs": 0,
+          "audioMs": 0.40000009536743164,
+          "drawMs": 15.099999904632568,
+          "hudMs": 0,
+          "totalMs": 15.5
+        },
+        {
+          "atMs": 93565.29999995232,
+          "rafIntervalMs": 49.89999999999418,
+          "mode": "driving",
+          "clockMs": 61.39999985694885,
+          "updateMs": 0,
+          "audioMs": 2.4000000953674316,
+          "drawMs": 10.700000047683716,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 13.400000095367432
+        },
+        {
+          "atMs": 93626.90000009537,
+          "rafIntervalMs": 83.40000000000873,
+          "mode": "driving",
+          "clockMs": 43.80000019073486,
+          "updateMs": 0,
+          "audioMs": 0.5,
+          "drawMs": 0,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 0.7999999523162842
+        },
+        {
+          "atMs": 93785.29999995232,
+          "rafIntervalMs": 50,
+          "mode": "driving",
+          "clockMs": 72.10000014305115,
+          "updateMs": 0,
+          "audioMs": 0.40000009536743164,
+          "drawMs": 26.700000047683716,
+          "hudMs": 0,
+          "totalMs": 27.100000143051147
+        },
+        {
+          "atMs": 93867.59999990463,
+          "rafIntervalMs": 183.1999999999971,
+          "mode": "driving",
+          "clockMs": 54.09999990463257,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 0,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 0.7000000476837158
+        }
+      ],
+      "lastTileMarks": [
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+          "startTime": 77321.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+          "startTime": 77339.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 77339.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:begin",
+          "startTime": 82426.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:transform:end",
+          "startTime": 82429.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+          "startTime": 82429.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+          "startTime": 82447.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 82447.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 82694.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 82718.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 82959.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 82981.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 83199.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 83223
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:begin",
+          "startTime": 87039.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:transform:end",
+          "startTime": 87044.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+          "startTime": 87044.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+          "startTime": 87065.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 87065.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 87230.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 87259.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 87431.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 87457.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 87623.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 87644.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:begin",
+          "startTime": 89809.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:transform:end",
+          "startTime": 89812.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+          "startTime": 89812.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+          "startTime": 89831.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 89831.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 89947.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 89969.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 90178.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 90202
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 90404.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 90430.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:begin",
+          "startTime": 92521.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:transform:end",
+          "startTime": 92525.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+          "startTime": 92525.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+          "startTime": 92544.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 92545.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 92740.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 92762.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 92870.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 92894.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 93000.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 93023.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 93139.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 93161.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 93313.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 93335.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 93465.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 93485.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 93630.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:grade:end",
+          "startTime": 93631.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:structure:end",
+          "startTime": 93633.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:surfaces:end",
+          "startTime": 93634.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:join:end",
+          "startTime": 93637.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:end",
+          "startTime": 93712.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:install:ready",
+          "startTime": 93906.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:collision:begin",
+          "startTime": 93907.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:collision:end",
+          "startTime": 93909.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:visual:begin",
+          "startTime": 93909.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:visual:end",
+          "startTime": 94090.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:collision:begin",
+          "startTime": 94090.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:collision:end",
+          "startTime": 94112.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:visual:begin",
+          "startTime": 94112.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:visual:end",
+          "startTime": 94148.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:collision:begin",
+          "startTime": 94148.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:collision:end",
+          "startTime": 94150.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:visual:begin",
+          "startTime": 94150.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:visual:end",
+          "startTime": 94156
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:collision:begin",
+          "startTime": 94156.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:collision:end",
+          "startTime": 94161.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:visual:begin",
+          "startTime": 94161.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:visual:end",
+          "startTime": 94175
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:collision:begin",
+          "startTime": 94175.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:collision:end",
+          "startTime": 94175.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:visual:begin",
+          "startTime": 94175.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:visual:end",
+          "startTime": 94177.79999995232
+        }
+      ],
+      "pauseText": "TransCanada RaceTake a breath.\u00d7The simulation was interrupted. Your car and the race clock are paused.Maximum speed (km/h)1\u2013520 km/h \u00b7 Leave blank for no limit. Applies to nitro too.Continue driving Save driveRestore checkpointStationary energy servicePhoto modeReplay your driveImport replaySettingsControlsExport saveImport saveMain menuSaves are local to this browser. Manual progress and your last safe checkpoint are stored separately in the same save. Export a copy before clearing browser data.",
+      "tileRequests": {
+        "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2,
+        "/world/stream-pilot/tile-45aac17eb564c4631c2a328a5e3a661d5cc1834fc1ca240b9f1c88c7eecfb727.bin": 61
+      },
+      "externalRequests": [],
+      "pageErrors": [],
+      "lastDriveSamples": [
+        {
+          "definitionId": "atlas-v16",
+          "x": -251.36807250976562,
+          "z": -932.3378295898438,
+          "heading": -3.006208242034698,
+          "speedMps": 12.386900436225822,
+          "lateralSpeedMps": -0.009535414479149365,
+          "steeringAngleRad": 0.008362621117016245,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1039.410395933729,
+          "elapsedS": 80.55833333334351,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 80093.038428,
+          "chainageM": 1039.3596972382427,
+          "lateralM": 1.1830905837897419,
+          "headingErrorRad": 0.052549208751701666,
+          "targetSpeedMps": 13.193421360175085,
+          "keys": [
+            "KeyW"
+          ],
+          "nearby": []
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": -254.00909423828125,
+          "z": -947.1259155273438,
+          "heading": -2.905021644793179,
+          "speedMps": 16.827838631299763,
+          "lateralSpeedMps": -0.06274166634561379,
+          "steeringAngleRad": 0.000131376571608198,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1054.4872091154753,
+          "elapsedS": 81.60000000001101,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 81133.207027,
+          "chainageM": 1054.59067830458,
+          "lateralM": 1.4695973138153162,
+          "headingErrorRad": -0.01645686243033184,
+          "targetSpeedMps": 15.05851784803995,
+          "keys": [
+            "KeyS"
+          ],
+          "nearby": []
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": -258.14837646484375,
+          "z": -964.2440795898438,
+          "heading": -2.9058923909855414,
+          "speedMps": 13.23043846976209,
+          "lateralSpeedMps": -0.04498076071119049,
+          "steeringAngleRad": -0.03294340917066368,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1072.2409796724537,
+          "elapsedS": 82.79166666667862,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 82294.157664,
+          "chainageM": 1072.1951744727273,
+          "lateralM": 1.953602590838897,
+          "headingErrorRad": -0.04590082508936577,
+          "targetSpeedMps": 12.913535724829515,
+          "keys": [],
+          "nearby": []
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": -260.8641052246094,
+          "z": -976.4563598632812,
+          "heading": -2.8885976169515026,
+          "speedMps": 11.646628022258025,
+          "lateralSpeedMps": -0.06036738019057066,
+          "steeringAngleRad": 0.007530350889930999,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1084.811813320403,
+          "elapsedS": 83.80000000001276,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 83315.584055,
+          "chainageM": 1084.7050066613072,
+          "lateralM": 2.066820738259524,
+          "headingErrorRad": 0.05097621984097378,
+          "targetSpeedMps": 11.948196722369788,
+          "keys": [
+            "KeyW"
+          ],
+          "nearby": []
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": -262.26434326171875,
+          "z": -981.7361450195312,
+          "heading": -2.87598615045465,
+          "speedMps": 14.904169768120124,
+          "lateralSpeedMps": -0.006955694156626812,
+          "steeringAngleRad": 0.015896868361698444,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1090.313038958804,
+          "elapsedS": 84.23333333334644,
+          "mode": "paused",
+          "paused": true,
+          "wallMs": 84021.326674,
+          "chainageM": 1090.5281958692035,
+          "lateralM": 2.026901363713946,
+          "headingErrorRad": 0.08907291014732355,
+          "targetSpeedMps": 16.55097461832234,
+          "keys": [],
+          "nearby": []
+        }
+      ],
+      "errors": [
+        [
+          "Error: {\"elapsedMs\":312.40000009536743,\"previousMs\":93867.59999990463,\"nowMs\":94180,\"source\":\"raf-presentation-age\"}",
+          "",
+          "expect(received).toBe(expected) // Object.is equality",
+          "",
+          "Expected: 0",
+          "Received: 1",
+          "",
+          "  114 |       expect(recovery?.campaign).toMatchObject({runId, checkpointM: nextCheckpointM});",
+          "  115 |       expect(recovery?.campaign.validatedProgressM).toBeGreaterThanOrEqual(nextCheckpointM);"
+        ]
+      ],
+      "failureSnapshot": {
+        "elapsedS": 84.23333333334644,
+        "worldUtcMs": 1784138484233.3333,
+        "status": "racing",
+        "progressM": 1090.313038958804,
+        "validatedProgressM": 1090.313038958804,
+        "checkpointM": 0,
+        "nextCheckpointM": 25000,
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "stats": {
+          "distanceM": 1092.001295739154,
+          "peakSpeedMps": 24.086208156985812,
+          "energyUsed": 29.077041789728952,
+          "energyUnit": "MJ",
+          "collisions": 0,
+          "retries": 0,
+          "objectivesCompleted": 0
+        }
+      }
+    },
+    "live-25km-corrected-20261217": {
+      "build": {
+        "sourceSha": "1167d3b61cc0831e613e3a0f535121f4ce79e35b",
+        "dirty": false,
+        "buildHash": "0d1391017826845fbf529323ffe5b6b42144b8d5b2ff5298791002a7486746d7"
+      },
+      "assetCount": 415,
+      "buildManifest": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-corrected-20261217-build.json",
+        "sha256": "6884341298abdd443bd0f2ebfb0306ff0a6a62b4740e81a4c7b4bff536f74ba2"
+      },
+      "testSource": {
+        "path": "artifacts/temp/hope-live-25km-20261216/corrected-20261217-test-source.txt",
+        "sha256": "04213ba8aeed8652e7db9757f1412f8a66b2bcf223dc3d11566fe655024efab0"
+      },
+      "steeringRoute": [
+        {
+          "chainageM": 2202.244206054094,
+          "offsetFromSourceM": 0,
+          "correctedWidthM": 9.2,
+          "sourceWidthM": 9.2
+        },
+        {
+          "chainageM": 24710,
+          "offsetFromSourceM": 13.808416392686993,
+          "correctedWidthM": 9.2,
+          "sourceWidthM": 9.2
+        },
+        {
+          "chainageM": 25000,
+          "offsetFromSourceM": 6.376625323336297,
+          "correctedWidthM": 9.2,
+          "sourceWidthM": 9.2
+        }
+      ],
+      "report": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-corrected-20261217.json",
+        "sha256": "409329556936756466df06dac10e6cd9109590b80a97edc9603a29f7434bffb2"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-corrected-20261217.log",
+        "sha256": "915bc50b5d8eb4bc736cf9d4a4262fd410c735cfe8e5706c1af4346ffce04b5a"
+      },
+      "trace": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-corrected-20261217/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/attachments/hope-live-race-976b0ba90e3de175bc30308517965dbe4d53db88.jsonl",
+        "sha256": "8518d01aafdebfec45f01f081152f86a3480d70189bb12b5cf197b27ab7ed64c"
+      },
+      "configuration": {
+        "sourceSha": "1167d3b61cc0831e613e3a0f535121f4ce79e35b",
+        "dirty": false,
+        "buildHash": "0d1391017826845fbf529323ffe5b6b42144b8d5b2ff5298791002a7486746d7",
+        "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+        "targetM": 25300,
+        "seed": 181018662,
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      },
+      "departure": {
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "checkpointM": 0,
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "status": "failed",
+      "durationMs": 96093,
+      "lastSample": {
+        "definitionId": "atlas-v16",
+        "x": -296.11767578125,
+        "z": -1090.666748046875,
+        "heading": -3.031839519398596,
+        "speedMps": 18.85312670590441,
+        "lateralSpeedMps": 0.16642866675943066,
+        "steeringAngleRad": -0.06366265668486784,
+        "groundedWheels": 4,
+        "limiterTargetMps": 33.333333333333336,
+        "limiterEnabled": false,
+        "progressM": 1204.6724668512652,
+        "elapsedS": 82.03333333334469,
+        "mode": "paused",
+        "paused": true,
+        "wallMs": 81856.454978,
+        "chainageM": 1204.6551595638405,
+        "lateralM": 1.9797624343354168,
+        "headingErrorRad": -0.046806672989425195,
+        "targetSpeedMps": 22,
+        "keys": [],
+        "nearby": []
+      },
+      "maxProgressM": 1204.6724668512652,
+      "outcome": "paused",
+      "checkpoints": [],
+      "diagnostics": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 285,
+          "previousMs": 93304.09999990463,
+          "nowMs": 93589.09999990463,
+          "source": "simulation-clock"
+        },
+        "stallContext": {
+          "lastRafMs": 93341.1,
+          "lastSeenMs": 93569.09999990463,
+          "simulationCallbackMs": 0,
+          "submission": {
+            "frameQueue": {
+              "inFlight": 1,
+              "submitted": 1830,
+              "deferred": 376,
+              "completedMs": [
+                43.09999990463257,
+                69.5,
+                40.09999990463257,
+                35.10000014305115,
+                30,
+                37.30000019073486,
+                30.59999990463257,
+                58.299999952316284,
+                65.5,
+                97,
+                53.40000009536743,
+                43.90000009536743,
+                29.200000047683716,
+                31.799999952316284,
+                24.5,
+                31.40000009536743,
+                196.09999990463257,
+                41.90000009536743,
+                54.700000047683716,
+                53.299999952316284,
+                53.200000047683716,
+                53.39999985694885,
+                215.5,
+                210,
+                167.90000009536743,
+                55.09999990463257,
+                39.89999985694885,
+                73.70000004768372,
+                86.09999990463257,
+                34,
+                68.40000009536743,
+                32.700000047683716,
+                24.5,
+                34.5,
+                52.299999952316284,
+                25.399999856948853,
+                28.600000143051147,
+                23.200000047683716,
+                32.700000047683716,
+                28.299999952316284,
+                28.299999952316284,
+                40.200000047683716,
+                23.100000143051147,
+                22.699999809265137,
+                30.100000143051147,
+                56.799999952316284,
+                30.5,
+                44.80000019073486,
+                28,
+                39.299999952316284,
+                39.90000009536743,
+                146.5,
+                181.5,
+                141.09999990463257,
+                68.29999995231628,
+                102.5,
+                44.700000047683716,
+                47.299999952316284,
+                39.19999980926514,
+                46.39999985694885,
+                74.79999995231628,
+                41.60000014305115,
+                25.299999952316284,
+                40.299999952316284,
+                71.10000014305115,
+                28.299999952316284,
+                32.90000009536743,
+                59.799999952316284,
+                48.799999952316284,
+                57.700000047683716,
+                67.40000009536743,
+                46.799999952316284,
+                310.5,
+                84.5,
+                110.89999985694885,
+                97.79999995231628,
+                162.70000004768372,
+                63.200000047683716,
+                42.10000014305115,
+                57,
+                41.299999952316284,
+                38,
+                32,
+                62.5,
+                83.19999980926514,
+                29.700000047683716,
+                29,
+                45.10000014305115,
+                48,
+                59.200000047683716,
+                117.69999980926514,
+                49.200000047683716,
+                30.799999952316284,
+                34.59999990463257,
+                51.40000009536743,
+                51,
+                30.59999990463257,
+                223.70000004768372,
+                97.39999985694885,
+                324.7000000476837,
+                270.90000009536743,
+                167,
+                75.79999995231628,
+                91,
+                95.09999990463257,
+                86.90000009536743,
+                157.39999985694885,
+                50.30000019073486,
+                103.79999995231628,
+                23.40000009536743,
+                40.40000009536743,
+                30,
+                64.40000009536743,
+                43.80000019073486,
+                56,
+                43.60000014305115,
+                55.90000009536743,
+                160.79999995231628,
+                54.5,
+                272.39999985694885
+              ],
+              "timingScope": "submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time"
+            },
+            "drawTrace": [
+              {
+                "mode": "chase",
+                "cpuMs": 12.200000047683716,
+                "atMs": 87404.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.600000143051147,
+                "atMs": 87464.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12.5,
+                "atMs": 87536.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 13.200000047683716,
+                "atMs": 87598.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10,
+                "atMs": 87703.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.600000143051147,
+                "atMs": 87754.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.400000095367432,
+                "atMs": 87808.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.099999904632568,
+                "atMs": 87862.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.100000143051147,
+                "atMs": 87945.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8,
+                "atMs": 87999.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.100000143051147,
+                "atMs": 88045.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12.699999809265137,
+                "atMs": 88120.09999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.900000095367432,
+                "atMs": 88182.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12.899999856948853,
+                "atMs": 88257.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.299999952316284,
+                "atMs": 88338.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.299999952316284,
+                "atMs": 88415.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.900000095367432,
+                "atMs": 88739.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11,
+                "atMs": 88836.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.100000143051147,
+                "atMs": 88993.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 13.400000095367432,
+                "atMs": 89107.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9,
+                "atMs": 89280.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.200000047683716,
+                "atMs": 89356.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.699999809265137,
+                "atMs": 89409.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.700000047683716,
+                "atMs": 89478.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10,
+                "atMs": 89548
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.799999952316284,
+                "atMs": 89597.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.200000047683716,
+                "atMs": 89641
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.300000190734863,
+                "atMs": 89716.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.300000190734863,
+                "atMs": 89810.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.600000143051147,
+                "atMs": 89852.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.700000047683716,
+                "atMs": 89914.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.599999904632568,
+                "atMs": 89971.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12,
+                "atMs": 90034.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.700000047683716,
+                "atMs": 90125.79999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.599999904632568,
+                "atMs": 90257.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.799999952316284,
+                "atMs": 90318.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.099999904632568,
+                "atMs": 90363.70000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11,
+                "atMs": 90435
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 14.5,
+                "atMs": 90502.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.900000095367432,
+                "atMs": 90566.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 13.200000047683716,
+                "atMs": 90633
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12,
+                "atMs": 90872.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 13.700000047683716,
+                "atMs": 90987
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 27.600000143051147,
+                "atMs": 91341.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12.299999952316284,
+                "atMs": 91626.09999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 14,
+                "atMs": 91809.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.400000095367432,
+                "atMs": 91897.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.700000047683716,
+                "atMs": 92003.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 17.90000009536743,
+                "atMs": 92142.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.900000095367432,
+                "atMs": 92244.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 10.199999809265137,
+                "atMs": 92413.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.599999904632568,
+                "atMs": 92475
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.700000047683716,
+                "atMs": 92589
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.700000047683716,
+                "atMs": 92622.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.300000190734863,
+                "atMs": 92672.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.799999952316284,
+                "atMs": 92712.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.299999952316284,
+                "atMs": 92791.09999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.600000143051147,
+                "atMs": 92845.90000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.899999856948853,
+                "atMs": 92913.59999990463
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.599999904632568,
+                "atMs": 92967.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 13,
+                "atMs": 93038.40000009537
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.099999904632568,
+                "atMs": 93228.29999995232
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.400000095367432,
+                "atMs": 93297.20000004768
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12.200000047683716,
+                "atMs": 93584.20000004768
+              }
+            ]
+          }
+        },
+        "impactCount": 0,
+        "lastImpact": null,
+        "errors": 0,
+        "rivals": 15,
+        "streamingPilot": {
+          "ids": [
+            "horseshoe-pilot-00",
+            "horseshoe-pilot-01"
+          ],
+          "seamM": 2202.244206054094,
+          "currentTileId": "horseshoe-pilot-00",
+          "meshOrigins": [
+            {
+              "lon": -123.27568721297614,
+              "lat": 49.364406209731605,
+              "height": 64.69446883812637
+            },
+            {
+              "lon": -123.25365381428847,
+              "lat": 49.35721633061143,
+              "height": 117.89459900678686
+            }
+          ],
+          "peakInstalledTiles": 2,
+          "originShifts": 0,
+          "collisionOrigin": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "coverageError": null
+        },
+        "frameMs": {
+          "samples": 1789,
+          "median": 33.39999999999782,
+          "p95": 99.90000000000873,
+          "p99": 183.3000000000029
+        }
+      },
+      "framesBeforeStop": [
+        {
+          "atMs": 92713.09999990463,
+          "rafIntervalMs": 33.30000000000291,
+          "mode": "driving",
+          "clockMs": 0,
+          "updateMs": 0,
+          "audioMs": 0.3000001907348633,
+          "drawMs": 0,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 0.6000001430511475
+        },
+        {
+          "atMs": 92776.59999990463,
+          "rafIntervalMs": 16.69999999999709,
+          "mode": "driving",
+          "clockMs": 36.200000047683716,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 14.400000095367432,
+          "hudMs": 0,
+          "totalMs": 14.800000190734863
+        },
+        {
+          "atMs": 92834.29999995232,
+          "rafIntervalMs": 66.60000000000582,
+          "mode": "driving",
+          "clockMs": 42.200000047683716,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.39999985694885254,
+          "drawMs": 11.100000143051147,
+          "hudMs": 0.39999985694885254,
+          "totalMs": 12
+        },
+        {
+          "atMs": 92901.59999990463,
+          "rafIntervalMs": 50,
+          "mode": "driving",
+          "clockMs": 24.90000009536743,
+          "updateMs": 0,
+          "audioMs": 0.3000001907348633,
+          "drawMs": 11.799999952316284,
+          "hudMs": 0,
+          "totalMs": 12.100000143051147
+        },
+        {
+          "atMs": 92956.79999995232,
+          "rafIntervalMs": 66.69999999999709,
+          "mode": "driving",
+          "clockMs": 42.59999990463257,
+          "updateMs": 0,
+          "audioMs": 0.40000009536743164,
+          "drawMs": 10.399999856948853,
+          "hudMs": 0.40000009536743164,
+          "totalMs": 11.200000047683716
+        },
+        {
+          "atMs": 93023.20000004768,
+          "rafIntervalMs": 49.89999999999418,
+          "mode": "driving",
+          "clockMs": 30.100000143051147,
+          "updateMs": 0,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 14.900000095367432,
+          "hudMs": 0,
+          "totalMs": 15.200000047683716
+        },
+        {
+          "atMs": 93040.20000004768,
+          "rafIntervalMs": 66.69999999999709,
+          "mode": "driving",
+          "clockMs": 0,
+          "updateMs": 0.09999990463256836,
+          "audioMs": 0.40000009536743164,
+          "drawMs": 0,
+          "hudMs": 0.20000004768371582,
+          "totalMs": 0.7000000476837158
+        },
+        {
+          "atMs": 93086.20000004768,
+          "rafIntervalMs": 16.70000000001164,
+          "mode": "driving",
+          "clockMs": 42.5,
+          "updateMs": 0.09999990463256836,
+          "audioMs": 0.5,
+          "drawMs": 0,
+          "hudMs": 0,
+          "totalMs": 0.5999999046325684
+        },
+        {
+          "atMs": 93198.79999995232,
+          "rafIntervalMs": 33.29999999998836,
+          "mode": "driving",
+          "clockMs": 54.700000047683716,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 29.200000047683716,
+          "hudMs": 0,
+          "totalMs": 29.600000143051147
+        },
+        {
+          "atMs": 93282.40000009537,
+          "rafIntervalMs": 150,
+          "mode": "driving",
+          "clockMs": 51.60000014305115,
+          "updateMs": 0,
+          "audioMs": 0.5,
+          "drawMs": 14.299999952316284,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 15.099999904632568
+        },
+        {
+          "atMs": 93344.40000009537,
+          "rafIntervalMs": 66.70000000001164,
+          "mode": "driving",
+          "clockMs": 40,
+          "updateMs": 0,
+          "audioMs": 0.39999985694885254,
+          "drawMs": 0,
+          "hudMs": 0,
+          "totalMs": 0.39999985694885254
+        },
+        {
+          "atMs": 93569.09999990463,
+          "rafIntervalMs": 50,
+          "mode": "driving",
+          "clockMs": 0,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.39999985694885254,
+          "drawMs": 14.700000047683716,
+          "hudMs": 0.40000009536743164,
+          "totalMs": 15.600000143051147
+        }
+      ],
+      "lastTileMarks": [
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 77631.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 77746.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 77767.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 77941.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 77961.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 78109.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 78136.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 78368.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 78391.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 78509.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 78531.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 78674.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 78699.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:begin",
+          "startTime": 83481.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:transform:end",
+          "startTime": 83484.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+          "startTime": 83484.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+          "startTime": 83501.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 83501.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 83584.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 83608.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:begin",
+          "startTime": 84689.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:transform:end",
+          "startTime": 84691.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+          "startTime": 84691.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+          "startTime": 84718.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 84718.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 84915.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 84940.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 85108.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 85129.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:begin",
+          "startTime": 89130.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:transform:end",
+          "startTime": 89135.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+          "startTime": 89135.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+          "startTime": 89157.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 89157.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 89320.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 89343
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 89442.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 89465.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:begin",
+          "startTime": 92070.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:transform:end",
+          "startTime": 92076.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:interchange-cut:end",
+          "startTime": 92076.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:reshape:end",
+          "startTime": 92092.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 92096.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 92309.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 92332.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 92522.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 92544.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 92641
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 92662
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 92755.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 92776.40000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 92874.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:yield",
+          "startTime": 92901.29999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:resume",
+          "startTime": 93000.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:grade:end",
+          "startTime": 93016.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:structure:end",
+          "startTime": 93019.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:surfaces:end",
+          "startTime": 93022
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:join:end",
+          "startTime": 93089.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:mesh:end",
+          "startTime": 93143.90000009537
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:install:ready",
+          "startTime": 93345.09999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:collision:begin",
+          "startTime": 93345.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:collision:end",
+          "startTime": 93347.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:visual:begin",
+          "startTime": 93347.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:road:visual:end",
+          "startTime": 93494.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:collision:begin",
+          "startTime": 93494.79999995232
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:collision:end",
+          "startTime": 93510.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:visual:begin",
+          "startTime": 93510.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:terrain:visual:end",
+          "startTime": 93537.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:collision:begin",
+          "startTime": 93537.59999990463
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:collision:end",
+          "startTime": 93539.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:visual:begin",
+          "startTime": 93539.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:shoulder:visual:end",
+          "startTime": 93545.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:collision:begin",
+          "startTime": 93545.20000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:collision:end",
+          "startTime": 93550.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:visual:begin",
+          "startTime": 93550.70000004768
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:barrier:visual:end",
+          "startTime": 93564.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:collision:begin",
+          "startTime": 93564.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:collision:end",
+          "startTime": 93564.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:visual:begin",
+          "startTime": 93564.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-01:structure:visual:end",
+          "startTime": 93567
+        }
+      ],
+      "pauseText": "TransCanada RaceTake a breath.\u00d7The simulation was interrupted. Your car and the race clock are paused.Maximum speed (km/h)1\u2013520 km/h \u00b7 Leave blank for no limit. Applies to nitro too.Continue driving Save driveRestore checkpointStationary energy servicePhoto modeReplay your driveImport replaySettingsControlsExport saveImport saveMain menuSaves are local to this browser. Manual progress and your last safe checkpoint are stored separately in the same save. Export a copy before clearing browser data.",
+      "tileRequests": {
+        "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2,
+        "/world/stream-pilot/tile-45aac17eb564c4631c2a328a5e3a661d5cc1834fc1ca240b9f1c88c7eecfb727.bin": 45
+      },
+      "externalRequests": [],
+      "pageErrors": [],
+      "lastDriveSamples": [
+        {
+          "definitionId": "atlas-v16",
+          "x": -270.66180419921875,
+          "z": -1006.3060302734375,
+          "heading": -2.719931076902426,
+          "speedMps": 25.589740879255395,
+          "lateralSpeedMps": -0.6260714246781123,
+          "steeringAngleRad": 0.006696294947688415,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1116.4351100835909,
+          "elapsedS": 77.56666666667446,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 77218.937776,
+          "chainageM": 1116.4409933609763,
+          "lateralM": 0.7667738224728213,
+          "headingErrorRad": -0.00511672433592869,
+          "targetSpeedMps": 22,
+          "keys": [
+            "KeyS"
+          ],
+          "nearby": [
+            {
+              "id": "celia-brooks",
+              "chainageM": 1126.1424734067514,
+              "lateralM": -2.3937293584886055,
+              "speedMps": 28.83488822535231,
+              "lateralSpeedMps": 0.45609600448887505,
+              "widthM": 1.99,
+              "lengthM": 4.75
+            }
+          ]
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": -280.83245849609375,
+          "z": -1028.2945556640625,
+          "heading": -2.7219207724513055,
+          "speedMps": 16.734277726571264,
+          "lateralSpeedMps": 0.15852994875447518,
+          "steeringAngleRad": -0.0100624482079073,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1140.668515381099,
+          "elapsedS": 78.7000000000087,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 78278.75194700001,
+          "chainageM": 1140.6655799665562,
+          "lateralM": 2.107140908436973,
+          "headingErrorRad": -0.08413918388966568,
+          "targetSpeedMps": 17.649547696618413,
+          "keys": [
+            "KeyA",
+            "KeyW"
+          ],
+          "nearby": [
+            {
+              "id": "celia-brooks",
+              "chainageM": 1165.844417563196,
+              "lateralM": -1.9020678224261247,
+              "speedMps": 26.973504942853292,
+              "lateralSpeedMps": 0.7378718872057173,
+              "widthM": 1.99,
+              "lengthM": 4.75
+            }
+          ]
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": -289.5206604003906,
+          "z": -1052.847412109375,
+          "heading": -2.9457438786401196,
+          "speedMps": 22.51790797665472,
+          "lateralSpeedMps": 0.91005018055012,
+          "steeringAngleRad": -0.003053343950419164,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1166.5805579205073,
+          "elapsedS": 80.0750000000098,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 79730.53852500001,
+          "chainageM": 1166.561955060695,
+          "lateralM": 2.043436928735156,
+          "headingErrorRad": 0.0067605180650747165,
+          "targetSpeedMps": 17.983599083399913,
+          "keys": [
+            "KeyS"
+          ],
+          "nearby": [
+            {
+              "id": "celia-brooks",
+              "chainageM": 1206.419992146564,
+              "lateralM": 0.3926690113055093,
+              "speedMps": 30.38101321401987,
+              "lateralSpeedMps": 2.1175018140179676,
+              "widthM": 1.99,
+              "lengthM": 4.75
+            }
+          ]
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": -293.8620300292969,
+          "z": -1076.3251953125,
+          "heading": -2.974360520740056,
+          "speedMps": 17.835719371650427,
+          "lateralSpeedMps": 0.0013007416533186737,
+          "steeringAngleRad": 0,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1190.2784694319143,
+          "elapsedS": 81.31666666667745,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 80840.143334,
+          "chainageM": 1190.2172584022549,
+          "lateralM": 1.3117706171283654,
+          "headingErrorRad": -0.04443071590980674,
+          "targetSpeedMps": 21.21124813910364,
+          "keys": [
+            "KeyW"
+          ],
+          "nearby": [
+            {
+              "id": "celia-brooks",
+              "chainageM": 1234.3148364486442,
+              "lateralM": 1.4817353264110078,
+              "speedMps": 30.050046349727115,
+              "lateralSpeedMps": 0.9251393397891974,
+              "widthM": 1.99,
+              "lengthM": 4.75
+            }
+          ]
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": -296.11767578125,
+          "z": -1090.666748046875,
+          "heading": -3.031839519398596,
+          "speedMps": 18.85312670590441,
+          "lateralSpeedMps": 0.16642866675943066,
+          "steeringAngleRad": -0.06366265668486784,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 1204.6724668512652,
+          "elapsedS": 82.03333333334469,
+          "mode": "paused",
+          "paused": true,
+          "wallMs": 81856.454978,
+          "chainageM": 1204.6551595638405,
+          "lateralM": 1.9797624343354168,
+          "headingErrorRad": -0.046806672989425195,
+          "targetSpeedMps": 22,
+          "keys": [],
+          "nearby": []
+        }
+      ],
+      "errors": [
+        [
+          "Error: {\"elapsedMs\":285,\"previousMs\":93304.09999990463,\"nowMs\":93589.09999990463,\"source\":\"simulation-clock\"}",
+          "",
+          "expect(received).toBe(expected) // Object.is equality",
+          "",
+          "Expected: 0",
+          "Received: 1",
+          "",
+          "  121 |     record('drive-end', {outcome: result.outcome, telemetry: result.last, maxProgressM: result.maxProgressM,",
+          "  122 |       diag, campaignStatus: end.campaign.status, finishTimeS: end.campaign.finishTimeS, finishRank: end.campaign.finishRank});"
+        ]
+      ],
+      "sourcePatch": {
+        "path": "artifacts/temp/hope-live-25km-20261216/verifier-20261217.patch",
+        "sha256": "bfd29900b5f544ef4b544bb694c3db25465af24332d312009b73f2a1da4a8a4c"
+      },
+      "failureSnapshot": {
+        "elapsedS": 82.03333333334469,
+        "worldUtcMs": 1784138482033.3333,
+        "status": "racing",
+        "progressM": 1204.6724668512652,
+        "validatedProgressM": 1204.6724668512652,
+        "checkpointM": 0,
+        "nextCheckpointM": 25000,
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "stats": {
+          "distanceM": 1206.7143145395944,
+          "peakSpeedMps": 27.240643181965687,
+          "energyUsed": 38.434182519183786,
+          "energyUnit": "MJ",
+          "collisions": 0,
+          "retries": 0,
+          "objectivesCompleted": 0
+        }
+      }
+    },
+    "live-25km-paint-20261217": {
+      "build": {
+        "sourceSha": "9fc4be7686e276b0d79735e1960ae7a73fba988f",
+        "dirty": true,
+        "buildHash": "98543d85cfb1005e702244def7b0ff0ec6c12775f38e85ded5cb7c339b6c73a4"
+      },
+      "assetCount": 415,
+      "buildManifest": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-paint-20261217-build.json",
+        "sha256": "eae6e01705fd3543db108335cfb15b0bd63d7d24c78bbe75c71a4b0ccc95d170"
+      },
+      "testSource": {
+        "path": "artifacts/temp/hope-live-25km-20261216/corrected-20261217-test-source.txt",
+        "sha256": "04213ba8aeed8652e7db9757f1412f8a66b2bcf223dc3d11566fe655024efab0"
+      },
+      "steeringRoute": [
+        {
+          "chainageM": 2202.244206054094,
+          "offsetFromSourceM": 0,
+          "correctedWidthM": 9.2,
+          "sourceWidthM": 9.2
+        },
+        {
+          "chainageM": 24710,
+          "offsetFromSourceM": 13.808416392686993,
+          "correctedWidthM": 9.2,
+          "sourceWidthM": 9.2
+        },
+        {
+          "chainageM": 25000,
+          "offsetFromSourceM": 6.376625323336297,
+          "correctedWidthM": 9.2,
+          "sourceWidthM": 9.2
+        }
+      ],
+      "report": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-paint-20261217.json",
+        "sha256": "de59a1f7597ee3c3a1e26f9f74f80ff77e09da6e232bd4a4c76beb07c0d6a79f"
+      },
+      "log": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-paint-20261217.log",
+        "sha256": "2013490b090bd8319a1af3c801658b2d96de3cacf31aa797f82e5bf2d1ee75c5"
+      },
+      "trace": {
+        "path": "artifacts/temp/hope-presentation-20261212/live-25km-paint-20261217/hope-live-race-G01-G03-G06-10661-ope-race-from-a-fresh-start-chromium/attachments/hope-live-race-9a1987d7e8b74a0048daecf58270d04747b83551.jsonl",
+        "sha256": "f38ae341ec08e15aed3f4ba448607ee45cc467c1749cd3e42cf303da11fdc2d6"
+      },
+      "configuration": {
+        "sourceSha": "9fc4be7686e276b0d79735e1960ae7a73fba988f",
+        "dirty": true,
+        "buildHash": "98543d85cfb1005e702244def7b0ff0ec6c12775f38e85ded5cb7c339b6c73a4",
+        "routeHash": "b49a78331277f9873686c02c58909c1b4003cbf0984fda97c21cb06a84952f0f",
+        "targetM": 25300,
+        "seed": 181018662,
+        "chromium": "143.0.7499.4",
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      },
+      "departure": {
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "checkpointM": 0,
+        "rivalIds": [
+          "mara-vale",
+          "noah-chen",
+          "ines-morin",
+          "ari-bell",
+          "sana-malik",
+          "luca-roy",
+          "jules-hart",
+          "elias-reed",
+          "mei-park",
+          "ren-mercer",
+          "ava-desrosiers",
+          "theo-north",
+          "leila-stone",
+          "owen-sato",
+          "celia-brooks"
+        ]
+      },
+      "status": "failed",
+      "durationMs": 1017118,
+      "lastSample": {
+        "definitionId": "atlas-v16",
+        "x": 16863.68927001953,
+        "z": -6083.275939941406,
+        "heading": 2.664692667897264,
+        "speedMps": 21.892887282388088,
+        "lateralSpeedMps": -0.0003025639282325781,
+        "steeringAngleRad": 0,
+        "groundedWheels": 4,
+        "limiterTargetMps": 33.333333333333336,
+        "limiterEnabled": false,
+        "progressM": 20711.94537866161,
+        "elapsedS": 1003.4416666659184,
+        "mode": "paused",
+        "paused": true,
+        "wallMs": 1003105.0986540001,
+        "chainageM": 20711.945195354372,
+        "lateralM": 1.7667365366696028,
+        "headingErrorRad": -0.008558095434725297,
+        "targetSpeedMps": 22,
+        "keys": [],
+        "nearby": []
+      },
+      "maxProgressM": 20711.94537866161,
+      "outcome": "paused",
+      "checkpoints": [],
+      "diagnostics": {
+        "stalls": 1,
+        "lastStall": {
+          "elapsedMs": 304.60000014305115,
+          "previousMs": 1013858.899999857,
+          "nowMs": 1014163.5,
+          "source": "simulation-clock"
+        },
+        "stallContext": {
+          "lastRafMs": 1014041.3,
+          "lastSeenMs": 1014154.5,
+          "simulationCallbackMs": 0,
+          "submission": {
+            "frameQueue": {
+              "inFlight": 1,
+              "submitted": 26726,
+              "deferred": 2964,
+              "completedMs": [
+                40.40000009536743,
+                24.399999856948853,
+                23.799999952316284,
+                41.5,
+                28.600000143051147,
+                25.40000009536743,
+                20.700000047683716,
+                26.899999856948853,
+                33.09999990463257,
+                29.399999856948853,
+                26.200000047683716,
+                24.09999990463257,
+                28.09999990463257,
+                27.09999990463257,
+                24.700000047683716,
+                37.69999980926514,
+                22.200000047683716,
+                49.799999952316284,
+                20.700000047683716,
+                20.800000190734863,
+                24.09999990463257,
+                28,
+                15.700000047683716,
+                45.200000047683716,
+                28.200000047683716,
+                35.5,
+                14.799999952316284,
+                37.59999990463257,
+                30.59999990463257,
+                21,
+                24.5,
+                24,
+                50.799999952316284,
+                72.10000014305115,
+                29,
+                23.700000047683716,
+                27.40000009536743,
+                16.899999856948853,
+                31.59999990463257,
+                28.09999990463257,
+                27.59999990463257,
+                21.5,
+                35.200000047683716,
+                33.89999985694885,
+                17.5,
+                30.399999856948853,
+                29,
+                30,
+                23.799999952316284,
+                25.5,
+                36.90000009536743,
+                51.10000014305115,
+                20.399999856948853,
+                22,
+                24.799999952316284,
+                33.60000014305115,
+                19,
+                42.40000009536743,
+                42.200000047683716,
+                17.5,
+                27.700000047683716,
+                63.10000014305115,
+                62.299999952316284,
+                51.700000047683716,
+                56.40000009536743,
+                30.200000047683716,
+                42.299999952316284,
+                36.700000047683716,
+                44.10000014305115,
+                23.200000047683716,
+                41.10000014305115,
+                27.90000009536743,
+                19.100000143051147,
+                18,
+                39.59999990463257,
+                22.299999952316284,
+                27,
+                19.09999990463257,
+                28.90000009536743,
+                22.699999809265137,
+                46,
+                45.5,
+                26.100000143051147,
+                21.200000047683716,
+                27.200000047683716,
+                20.799999952316284,
+                74.89999985694885,
+                51.299999952316284,
+                29.600000143051147,
+                30.799999952316284,
+                28.5,
+                39.59999990463257,
+                41.40000009536743,
+                30.800000190734863,
+                33.5,
+                26.199999809265137,
+                29.100000143051147,
+                22.40000009536743,
+                30.799999952316284,
+                24.299999952316284,
+                21.399999856948853,
+                39.59999990463257,
+                27.299999952316284,
+                67.09999990463257,
+                47.5,
+                86.69999980926514,
+                60,
+                84.09999990463257,
+                64.5,
+                105.5,
+                72.09999990463257,
+                82.09999990463257,
+                53,
+                68.39999985694885,
+                48,
+                73,
+                58.5,
+                121.29999995231628,
+                342.7000000476837,
+                325.2000000476837
+              ],
+              "timingScope": "submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time"
+            },
+            "drawTrace": [
+              {
+                "mode": "chase",
+                "cpuMs": 7.299999952316284,
+                "atMs": 1010088.399999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.899999856948853,
+                "atMs": 1010141.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.6000001430511475,
+                "atMs": 1010193.2000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.200000047683716,
+                "atMs": 1010217.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.200000047683716,
+                "atMs": 1010253.5999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 52.19999980926514,
+                "atMs": 1010372.399999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.900000095367432,
+                "atMs": 1010442
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.400000095367432,
+                "atMs": 1010502.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.299999952316284,
+                "atMs": 1010566.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.700000047683716,
+                "atMs": 1010607.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.600000143051147,
+                "atMs": 1010660.7000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.8999998569488525,
+                "atMs": 1010705.899999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.400000095367432,
+                "atMs": 1010758.7999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.099999904632568,
+                "atMs": 1010790.7999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.799999952316284,
+                "atMs": 1010842.899999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.3999998569488525,
+                "atMs": 1010877.399999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.3999998569488525,
+                "atMs": 1010903.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.200000047683716,
+                "atMs": 1010926.7999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.099999904632568,
+                "atMs": 1010975.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.5,
+                "atMs": 1011005.2999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.900000095367432,
+                "atMs": 1011039.7000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.5,
+                "atMs": 1011067.899999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6,
+                "atMs": 1011104.2000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.5,
+                "atMs": 1011136.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.700000047683716,
+                "atMs": 1011189.2000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.199999809265137,
+                "atMs": 1011243.399999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.400000095367432,
+                "atMs": 1011280
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.599999904632568,
+                "atMs": 1011311.2999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.200000047683716,
+                "atMs": 1011345.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.300000190734863,
+                "atMs": 1011374.2000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.299999952316284,
+                "atMs": 1011456.7999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.599999904632568,
+                "atMs": 1011515.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.5,
+                "atMs": 1011553.7999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5,
+                "atMs": 1011590.899999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.3999998569488525,
+                "atMs": 1011628.399999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.800000190734863,
+                "atMs": 1011675.2000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12,
+                "atMs": 1011733.2999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 13.099999904632568,
+                "atMs": 1011779.2999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.6000001430511475,
+                "atMs": 1011819.7000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.799999952316284,
+                "atMs": 1011863.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.200000047683716,
+                "atMs": 1011900.7999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.400000095367432,
+                "atMs": 1011934.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 12.799999952316284,
+                "atMs": 1011979.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6,
+                "atMs": 1012011.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 17.100000143051147,
+                "atMs": 1012050.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.599999904632568,
+                "atMs": 1012097.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.700000047683716,
+                "atMs": 1012130.7000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.1000001430511475,
+                "atMs": 1012206.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.8999998569488525,
+                "atMs": 1012263.5999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.799999952316284,
+                "atMs": 1012360
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7,
+                "atMs": 1012428.5999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7,
+                "atMs": 1012523.0999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.900000095367432,
+                "atMs": 1012597
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.5,
+                "atMs": 1012710.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.700000047683716,
+                "atMs": 1012791.7999999523
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.8999998569488525,
+                "atMs": 1012881.5999999046
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.700000047683716,
+                "atMs": 1012941.7000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.599999904632568,
+                "atMs": 1013016.899999857
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 5.5,
+                "atMs": 1013071.7000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 7.400000095367432,
+                "atMs": 1013153.5
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 6.5,
+                "atMs": 1013220
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 11.300000190734863,
+                "atMs": 1013354.7000000477
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 8.799999952316284,
+                "atMs": 1013708
+              },
+              {
+                "mode": "chase",
+                "cpuMs": 9.599999904632568,
+                "atMs": 1014047.0999999046
+              }
+            ]
+          }
+        },
+        "impactCount": 0,
+        "lastImpact": null,
+        "errors": 0,
+        "rivals": 15,
+        "streamingPilot": {
+          "ids": [
+            "horseshoe-pilot-08",
+            "horseshoe-pilot-09",
+            "horseshoe-pilot-10"
+          ],
+          "seamM": 2202.244206054094,
+          "currentTileId": "horseshoe-pilot-09",
+          "meshOrigins": [
+            {
+              "lon": -123.05772987762484,
+              "lat": 49.33149606191528,
+              "height": 139.46176072954648
+            },
+            {
+              "lon": -123.03883354381674,
+              "lat": 49.316858367449335,
+              "height": 22.634713057718294
+            },
+            {
+              "lon": -123.02649767321802,
+              "lat": 49.30078745127792,
+              "height": 12.217692646013525
+            }
+          ],
+          "peakInstalledTiles": 3,
+          "originShifts": 1,
+          "collisionOrigin": {
+            "x": 16384,
+            "y": 0,
+            "z": -5120
+          },
+          "coverageError": null
+        },
+        "frameMs": {
+          "samples": 7200,
+          "median": 33.300000000046566,
+          "p95": 66.59999999997672,
+          "p99": 100
+        }
+      },
+      "framesBeforeStop": [
+        {
+          "atMs": 1012873.5,
+          "rafIntervalMs": 83.30000000004657,
+          "mode": "driving",
+          "clockMs": 58,
+          "updateMs": 0,
+          "audioMs": 0.39999985694885254,
+          "drawMs": 7.700000047683716,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 8.399999856948853
+        },
+        {
+          "atMs": 1012934.2999999523,
+          "rafIntervalMs": 83.29999999993015,
+          "mode": "driving",
+          "clockMs": 49.60000014305115,
+          "updateMs": 0,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 7.200000047683716,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 7.799999952316284
+        },
+        {
+          "atMs": 1013009.7000000477,
+          "rafIntervalMs": 66.70000000006985,
+          "mode": "driving",
+          "clockMs": 42.59999990463257,
+          "updateMs": 0.09999990463256836,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 6.900000095367432,
+          "hudMs": 0,
+          "totalMs": 7.299999952316284
+        },
+        {
+          "atMs": 1013064.5999999046,
+          "rafIntervalMs": 66.59999999997672,
+          "mode": "driving",
+          "clockMs": 43.40000009536743,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.19999980926513672,
+          "drawMs": 6.800000190734863,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 7.400000095367432
+        },
+        {
+          "atMs": 1013144.399999857,
+          "rafIntervalMs": 50,
+          "mode": "driving",
+          "clockMs": 26.899999856948853,
+          "updateMs": 0,
+          "audioMs": 0.3000001907348633,
+          "drawMs": 8.799999952316284,
+          "hudMs": 0,
+          "totalMs": 9.100000143051147
+        },
+        {
+          "atMs": 1013211.7000000477,
+          "rafIntervalMs": 83.30000000004657,
+          "mode": "driving",
+          "clockMs": 54.39999985694885,
+          "updateMs": 0.09999990463256836,
+          "audioMs": 0.20000004768371582,
+          "drawMs": 8,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 8.599999904632568
+        },
+        {
+          "atMs": 1013340.899999857,
+          "rafIntervalMs": 66.69999999995343,
+          "mode": "driving",
+          "clockMs": 55,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 16.40000009536743,
+          "hudMs": 0,
+          "totalMs": 16.800000190734863
+        },
+        {
+          "atMs": 1013473.5999999046,
+          "rafIntervalMs": 133.40000000002328,
+          "mode": "driving",
+          "clockMs": 114.79999995231628,
+          "updateMs": 0,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 0,
+          "hudMs": 0.3000001907348633,
+          "totalMs": 0.6000001430511475
+        },
+        {
+          "atMs": 1013697.2999999523,
+          "rafIntervalMs": 133.29999999993015,
+          "mode": "driving",
+          "clockMs": 75.29999995231628,
+          "updateMs": 0,
+          "audioMs": 0.40000009536743164,
+          "drawMs": 10.599999904632568,
+          "hudMs": 0.5,
+          "totalMs": 11.5
+        },
+        {
+          "atMs": 1013855.899999857,
+          "rafIntervalMs": 233.30000000004657,
+          "mode": "driving",
+          "clockMs": 144.70000004768372,
+          "updateMs": 0.10000014305114746,
+          "audioMs": 0.2999999523162842,
+          "drawMs": 0,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 0.7000000476837158
+        },
+        {
+          "atMs": 1014032.7999999523,
+          "rafIntervalMs": 133.30000000004657,
+          "mode": "driving",
+          "clockMs": 173.30000019073486,
+          "updateMs": 0.09999990463256836,
+          "audioMs": 0.3000001907348633,
+          "drawMs": 14.399999856948853,
+          "hudMs": 0.5,
+          "totalMs": 15.299999952316284
+        },
+        {
+          "atMs": 1014154.5,
+          "rafIntervalMs": 200,
+          "mode": "driving",
+          "clockMs": 0,
+          "updateMs": 0.09999990463256836,
+          "audioMs": 0.20000004768371582,
+          "drawMs": 0,
+          "hudMs": 0.2999999523162842,
+          "totalMs": 0.5999999046325684
+        }
+      ],
+      "lastTileMarks": [
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:mesh:yield",
+          "startTime": 943346
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:mesh:resume",
+          "startTime": 943437.2999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:mesh:yield",
+          "startTime": 943457.399999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:mesh:resume",
+          "startTime": 943528.7999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:mesh:grade:end",
+          "startTime": 943539
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:mesh:structure:end",
+          "startTime": 943541.399999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:mesh:surfaces:end",
+          "startTime": 943542.5999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:mesh:join:end",
+          "startTime": 943543.0999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:mesh:end",
+          "startTime": 943584.0999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:road:markings:begin",
+          "startTime": 943706.5999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:road:markings:end",
+          "startTime": 943822.7999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:install:ready",
+          "startTime": 944008.899999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:road:collision:begin",
+          "startTime": 944009.2999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:road:collision:end",
+          "startTime": 944010.7999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:road:visual:begin",
+          "startTime": 944011.0999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:road:visual:end",
+          "startTime": 944019.0999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:terrain:collision:begin",
+          "startTime": 944019.399999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:terrain:collision:end",
+          "startTime": 944030.5999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:terrain:visual:begin",
+          "startTime": 944030.899999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:terrain:visual:end",
+          "startTime": 944054.2000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:shoulder:collision:begin",
+          "startTime": 944054.2999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:shoulder:collision:end",
+          "startTime": 944056.2999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:shoulder:visual:begin",
+          "startTime": 944056.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:shoulder:visual:end",
+          "startTime": 944061.399999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:barrier:collision:begin",
+          "startTime": 944061.5999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:barrier:collision:end",
+          "startTime": 944065.2999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:barrier:visual:begin",
+          "startTime": 944065.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:barrier:visual:end",
+          "startTime": 944075.399999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:structure:collision:begin",
+          "startTime": 944075.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:structure:collision:end",
+          "startTime": 944075.5999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:structure:visual:begin",
+          "startTime": 944075.7000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-07:structure:visual:end",
+          "startTime": 944078
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:begin",
+          "startTime": 1012323.2000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:transform:end",
+          "startTime": 1012329.0999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:interchange-cut:end",
+          "startTime": 1012329.2000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:reshape:end",
+          "startTime": 1012349.5999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:yield",
+          "startTime": 1012349.7999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:resume",
+          "startTime": 1012489.7999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:yield",
+          "startTime": 1012512.2999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:resume",
+          "startTime": 1012680.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:yield",
+          "startTime": 1012701.899999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:resume",
+          "startTime": 1012852.899999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:yield",
+          "startTime": 1012873.2999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:resume",
+          "startTime": 1012987.399999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:yield",
+          "startTime": 1013009.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:resume",
+          "startTime": 1013101.0999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:grade:end",
+          "startTime": 1013120.899999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:yield",
+          "startTime": 1013144.0999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:resume",
+          "startTime": 1013279
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:structure:end",
+          "startTime": 1013279
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:surfaces:end",
+          "startTime": 1013282
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:join:end",
+          "startTime": 1013282.5999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:mesh:end",
+          "startTime": 1013340.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:road:markings:begin",
+          "startTime": 1013555.2000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:road:markings:end",
+          "startTime": 1013696.899999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:install:ready",
+          "startTime": 1014050.7000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:road:collision:begin",
+          "startTime": 1014051
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:road:collision:end",
+          "startTime": 1014056.7000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:road:visual:begin",
+          "startTime": 1014056.7999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:road:visual:end",
+          "startTime": 1014078.5999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:terrain:collision:begin",
+          "startTime": 1014078.7000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:terrain:collision:end",
+          "startTime": 1014088.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:terrain:visual:begin",
+          "startTime": 1014088.7000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:terrain:visual:end",
+          "startTime": 1014109.0999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:shoulder:collision:begin",
+          "startTime": 1014109.2000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:shoulder:collision:end",
+          "startTime": 1014110.899999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:shoulder:visual:begin",
+          "startTime": 1014110.899999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:shoulder:visual:end",
+          "startTime": 1014116.2000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:barrier:collision:begin",
+          "startTime": 1014116.2999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:barrier:collision:end",
+          "startTime": 1014122.5
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:barrier:visual:begin",
+          "startTime": 1014122.5999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:barrier:visual:end",
+          "startTime": 1014137
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:structure:collision:begin",
+          "startTime": 1014137.0999999046
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:structure:collision:end",
+          "startTime": 1014137.2000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:structure:visual:begin",
+          "startTime": 1014137.2000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:structure:visual:end",
+          "startTime": 1014148.7000000477
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:water-sea:collision:begin",
+          "startTime": 1014148.7999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:water-sea:collision:end",
+          "startTime": 1014148.7999999523
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:water-sea:visual:begin",
+          "startTime": 1014148.899999857
+        },
+        {
+          "name": "tcr-pilot-startup:tile:horseshoe-pilot-10:water-sea:visual:end",
+          "startTime": 1014153.0999999046
+        }
+      ],
+      "pauseText": "TransCanada RaceTake a breath.\u00d7The simulation was interrupted. Your car and the race clock are paused.Maximum speed (km/h)1\u2013520 km/h \u00b7 Leave blank for no limit. Applies to nitro too.Continue driving Save driveRestore checkpointStationary energy servicePhoto modeReplay your driveImport replaySettingsControlsExport saveImport saveMain menuSaves are local to this browser. Manual progress and your last safe checkpoint are stored separately in the same save. Export a copy before clearing browser data.",
+      "tileRequests": {
+        "/world/stream-pilot/tile-55ca92c774bbd758c7af86eebcbe004895b11002c27a68a8c6205fc260650317.bin": 2,
+        "/world/stream-pilot/tile-45aac17eb564c4631c2a328a5e3a661d5cc1834fc1ca240b9f1c88c7eecfb727.bin": 70,
+        "/world/stream-pilot/tile-dd855ed2ec25049fdaedfbeb77429a7f363cd31b80dfeb1012b86f58542f456f.bin": 1,
+        "/world/stream-pilot/tile-30b3f66b8fd675659a3c93f40b30751e928ae55c3d80d5c6a19dbd85a5abceeb.bin": 1,
+        "/world/stream-pilot/tile-50cfea7a42581b139531d2a7e4e41392d428f52ec67c40a23f16c4c4604cd3df.bin": 2,
+        "/world/stream-pilot/tile-9fa863dcbdc7246683ade4efa1fd66cf4dd6ace75c707aef836942dda37b3991.bin": 1,
+        "/world/stream-pilot/tile-ee75b0587267c723898406f31882d57ea5620177c1a5ad6ffdd52fd1037ba33c.bin": 3,
+        "/world/stream-pilot/tile-bc45aef52b21198a056aa9c59182872480de0590bc56d2d0a42925583469ef29.bin": 2,
+        "/world/stream-pilot/tile-5b4bdb9b934d09a8111dddc1282eb87c4bb58dfc3fa5e3480b673465afa97b3d.bin": 1,
+        "/world/stream-pilot/tile-b2f71cc707b6549d1cc0be9b32130df1367cf935b71cc36ec06ada8676dc1d64.bin": 1,
+        "/world/stream-pilot/tile-ecefe823d9a04fc4a1d00725a98eff5c39d58e7f983983ccea4ed9740c80ac41.bin": 1
+      },
+      "externalRequests": [],
+      "pageErrors": [],
+      "lastDriveSamples": [
+        {
+          "definitionId": "atlas-v16",
+          "x": 16828.60321044922,
+          "z": -6015.370361328125,
+          "heading": 2.66469543746951,
+          "speedMps": 22.107641695824462,
+          "lateralSpeedMps": -0.00038862032655816343,
+          "steeringAngleRad": 0,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 20635.462601018557,
+          "elapsedS": 999.9583333325883,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 999284.08812,
+          "chainageM": 20635.462719303614,
+          "lateralM": 1.5472660698937215,
+          "headingErrorRad": 0.002081454414254225,
+          "targetSpeedMps": 22,
+          "keys": [],
+          "nearby": []
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": 16839.554473876953,
+          "z": -6036.564758300781,
+          "heading": 2.664690855366419,
+          "speedMps": 22.039077210304914,
+          "lateralSpeedMps": -0.0003209900950311116,
+          "steeringAngleRad": 0,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 20659.33441365737,
+          "elapsedS": 1001.0416666659206,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 1000329.8948580001,
+          "chainageM": 20659.33423290079,
+          "lateralM": 1.6154469799806768,
+          "headingErrorRad": -0.0012073466263298192,
+          "targetSpeedMps": 22,
+          "keys": [],
+          "nearby": []
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": 16849.380310058594,
+          "z": -6055.5811767578125,
+          "heading": 2.664692421895194,
+          "speedMps": 21.97394150848624,
+          "lateralSpeedMps": -0.0003742431245151098,
+          "steeringAngleRad": 0,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 20680.752428978718,
+          "elapsedS": 1002.0166666659197,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 1001363.769749,
+          "chainageM": 20680.752641502375,
+          "lateralM": 1.676705837485432,
+          "headingErrorRad": -0.004175795313775765,
+          "targetSpeedMps": 22,
+          "keys": [],
+          "nearby": []
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": 16862.26983642578,
+          "z": -6080.528381347656,
+          "heading": 2.6646966856976073,
+          "speedMps": 21.900922591334776,
+          "lateralSpeedMps": -0.0003476375401736953,
+          "steeringAngleRad": 0,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 20708.850770877114,
+          "elapsedS": 1003.2999999992519,
+          "mode": "driving",
+          "paused": false,
+          "wallMs": 1002697.803607,
+          "chainageM": 20708.850687793758,
+          "lateralM": 1.7576842830967163,
+          "headingErrorRad": -0.008120159087238843,
+          "targetSpeedMps": 22,
+          "keys": [],
+          "nearby": []
+        },
+        {
+          "definitionId": "atlas-v16",
+          "x": 16863.68927001953,
+          "z": -6083.275939941406,
+          "heading": 2.664692667897264,
+          "speedMps": 21.892887282388088,
+          "lateralSpeedMps": -0.0003025639282325781,
+          "steeringAngleRad": 0,
+          "groundedWheels": 4,
+          "limiterTargetMps": 33.333333333333336,
+          "limiterEnabled": false,
+          "progressM": 20711.94537866161,
+          "elapsedS": 1003.4416666659184,
+          "mode": "paused",
+          "paused": true,
+          "wallMs": 1003105.0986540001,
+          "chainageM": 20711.945195354372,
+          "lateralM": 1.7667365366696028,
+          "headingErrorRad": -0.008558095434725297,
+          "targetSpeedMps": 22,
+          "keys": [],
+          "nearby": []
+        }
+      ],
+      "errors": [
+        [
+          "Error: {\"elapsedMs\":304.60000014305115,\"previousMs\":1013858.899999857,\"nowMs\":1014163.5,\"source\":\"simulation-clock\"}",
+          "",
+          "expect(received).toBe(expected) // Object.is equality",
+          "",
+          "Expected: 0",
+          "Received: 1",
+          "",
+          "  121 |     record('drive-end', {outcome: result.outcome, telemetry: result.last, maxProgressM: result.maxProgressM,",
+          "  122 |       diag, campaignStatus: end.campaign.status, finishTimeS: end.campaign.finishTimeS, finishRank: end.campaign.finishRank});"
+        ]
+      ],
+      "sourcePatch": {
+        "path": "artifacts/temp/hope-live-25km-20261216/paint-source.patch",
+        "sha256": "940416efa562e9b5d15d132c1b055663fb1a75ca1ff91aa373a3e20dfc8e3010"
+      },
+      "failureSnapshot": {
+        "elapsedS": 1003.4416666659184,
+        "worldUtcMs": 1784139403441.6667,
+        "status": "racing",
+        "progressM": 20711.94537866161,
+        "validatedProgressM": 20711.94537866161,
+        "checkpointM": 0,
+        "nextCheckpointM": 25000,
+        "runId": "run-aca2026-1784138400000-atlas-v16",
+        "stats": {
+          "distanceM": 20727.5841699812,
+          "peakSpeedMps": 25.399979189063913,
+          "energyUsed": 287.36310835876924,
+          "energyUnit": "MJ",
+          "collisions": 0,
+          "retries": 0,
+          "objectivesCompleted": 4
+        }
+      }
+    }
+  },
+  "seededSmoke": {
+    "report": {
+      "path": "artifacts/temp/hope-presentation-20261212/paint-seeded-20261217.json",
+      "sha256": "6e805e228aa037cf914e3ac346d8b88c5bae61501c4acd65c0f32afcb008c4eb"
+    },
+    "log": {
+      "path": "artifacts/temp/hope-presentation-20261212/paint-seeded-20261217.log",
+      "sha256": "4eea5d44bf4e5ce1424446c259d5660786497530c929b33b0fa948973b279ce1"
+    },
+    "manifest": {
+      "path": "artifacts/temp/hope-presentation-20261212/paint-seeded-20261217-build.json",
+      "sha256": "eae6e01705fd3543db108335cfb15b0bd63d7d24c78bbe75c71a4b0ccc95d170"
+    },
+    "sourcePatch": {
+      "path": "artifacts/temp/hope-live-25km-20261216/paint-source.patch",
+      "sha256": "940416efa562e9b5d15d132c1b055663fb1a75ca1ff91aa373a3e20dfc8e3010"
+    },
+    "build": {
+      "sourceSha": "9fc4be7686e276b0d79735e1960ae7a73fba988f",
+      "dirty": true,
+      "buildHash": "98543d85cfb1005e702244def7b0ff0ec6c12775f38e85ded5cb7c339b6c73a4"
+    },
+    "stats": {
+      "startTime": "2026-12-17T22:41:14.867Z",
+      "duration": 130893.495,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "cases": [
+      {
+        "case": "G03/G06/G12/G24 Hope checkpoint autosaves the km 25 crossing and restores it",
+        "status": "failed",
+        "durationMs": 40738,
+        "checkpoint-environment": {
+          "chromium": "143.0.7499.4",
+          "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+        },
+        "drive": {
+          "progressM": 0,
+          "groundedWheels": 4,
+          "speedMps": 0,
+          "elapsedS": 0
+        },
+        "diagnostics": {
+          "lastStall": null,
+          "stalls": 0,
+          "impactCount": 0,
+          "errors": 1,
+          "streamingPilot": {
+            "ids": [
+              "horseshoe-pilot-00"
+            ],
+            "seamM": 2202.244206054094,
+            "currentTileId": "horseshoe-pilot-00",
+            "meshOrigins": [
+              {
+                "lon": -123.27568721297614,
+                "lat": 49.364406209731605,
+                "height": 64.69446883812637
+              }
+            ],
+            "peakInstalledTiles": 1,
+            "originShifts": 0,
+            "collisionOrigin": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "coverageError": null
+          }
+        },
+        "stage": "initial resume",
+        "pauseText": "TransCanada RaceThe road is temporarily unavailable.Saved position does not meet the requested route station.Your existing save is preserved. Retry loading the verified world data or return after checking browser support.Retry",
+        "errors": [
+          [
+            "Error: expect(received).toBe(expected) // Object.is equality",
+            "",
+            "Expected: true",
+            "Received: false",
+            "",
+            "Call Log:",
+            "- Timeout 30000ms exceeded while waiting on the predicate",
+            "",
+            "  130 |   const continueJourney = async () => {"
+          ]
+        ]
+      },
+      {
+        "case": "G03/G06/G12/G24 Hope checkpoint autosaves the km 125 crossing and restores it",
+        "status": "passed",
+        "durationMs": 37774,
+        "checkpoint-environment": {
+          "chromium": "143.0.7499.4",
+          "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+        },
+        "checkpoint-restore": {
+          "checkpointCanonicalM": 125000,
+          "auto": 125000.04100124125,
+          "manual": 125019.65767425226,
+          "autosaveWheels": 4,
+          "reloadDriftM": 0.002185526145833646,
+          "recoveryDriftM": 0,
+          "retryCount": 1
+        },
+        "drive": {
+          "progressM": 125019.65439406909,
+          "groundedWheels": 4,
+          "speedMps": -0.0022281106292512923,
+          "elapsedS": 15.883333333333072
+        },
+        "diagnostics": {
+          "lastStall": null,
+          "stalls": 0,
+          "impactCount": 0,
+          "errors": 0,
+          "streamingPilot": {
+            "ids": [
+              "horseshoe-pilot-56",
+              "horseshoe-pilot-57"
+            ],
+            "seamM": 2202.244206054094,
+            "currentTileId": "horseshoe-pilot-56",
+            "meshOrigins": [
+              {
+                "lon": -121.89108997563973,
+                "lat": 49.155208367833424,
+                "height": -6.570130792630011
+              },
+              {
+                "lon": -121.86094526569514,
+                "lat": 49.155038039011856,
+                "height": -4.691602582069895
+              }
+            ],
+            "peakInstalledTiles": 2,
+            "originShifts": 1,
+            "collisionOrigin": {
+              "x": 101360,
+              "y": 0,
+              "z": -23328
+            },
+            "coverageError": null
+          }
+        }
+      },
+      {
+        "case": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+        "status": "passed",
+        "durationMs": 43588,
+        "hope-finish-environment": {
+          "chromium": "143.0.7499.4",
+          "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+          "viewport": {
+            "width": 800,
+            "height": 500
+          }
+        },
+        "drive": {
+          "progressM": 171336.63416303426,
+          "groundedWheels": 4,
+          "speedMps": 5.5812440798761696e-06,
+          "elapsedS": 25.658333333332518
+        },
+        "diagnostics": {
+          "lastStall": null,
+          "stalls": 0,
+          "impactCount": 0,
+          "errors": 0,
+          "streamingPilot": {
+            "ids": [
+              "horseshoe-pilot-77"
+            ],
+            "seamM": 2202.244206054094,
+            "currentTileId": "horseshoe-pilot-77",
+            "meshOrigins": [
+              {
+                "lon": -121.44199367183386,
+                "lat": 49.373555636508556,
+                "height": 40.864058093378034
+              }
+            ],
+            "peakInstalledTiles": 1,
+            "originShifts": 1,
+            "collisionOrigin": {
+              "x": 132592,
+              "y": 0,
+              "z": 2400
+            },
+            "coverageError": null
+          }
+        },
+        "finish": {
+          "lineM": 171274.7337128037,
+          "campaignStatus": "finished",
+          "finishTimeS": 9.5250000000001,
+          "finishRank": 1
+        }
+      }
+    ]
+  },
+  "correctedSeededSmoke": {
+    "report": {
+      "path": "artifacts/temp/hope-presentation-20261212/paint-seeded-corrected-20261217.json",
+      "sha256": "bc6e43fdcec0995e6490332f2340504479fb61127465c7c38cab9e48e46a9b11"
+    },
+    "log": {
+      "path": "artifacts/temp/hope-presentation-20261212/paint-seeded-corrected-20261217.log",
+      "sha256": "0fae52ae2db2659c8acc91469fd4dfed2fe95eddd2b59a8689630f134c489f4c"
+    },
+    "manifest": {
+      "path": "artifacts/temp/hope-presentation-20261212/paint-seeded-corrected-20261217-build.json",
+      "sha256": "eae6e01705fd3543db108335cfb15b0bd63d7d24c78bbe75c71a4b0ccc95d170"
+    },
+    "sourcePatch": {
+      "path": "artifacts/temp/hope-live-25km-20261216/paint-source.patch",
+      "sha256": "940416efa562e9b5d15d132c1b055663fb1a75ca1ff91aa373a3e20dfc8e3010"
+    },
+    "checkpointVerifierPatch": {
+      "path": "artifacts/temp/hope-live-25km-20261216/checkpoint-verifier-20261217.patch",
+      "sha256": "37f18184d8d293a81b4b9defa0ab8740749b0231206155c9d831620b2e7d495a"
+    },
+    "build": {
+      "sourceSha": "9fc4be7686e276b0d79735e1960ae7a73fba988f",
+      "dirty": true,
+      "buildHash": "98543d85cfb1005e702244def7b0ff0ec6c12775f38e85ded5cb7c339b6c73a4"
+    },
+    "stats": {
+      "startTime": "2026-12-17T22:48:20.527Z",
+      "duration": 45138.29,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "cases": [
+      {
+        "case": "G03/G06/G12/G24 Hope checkpoint autosaves the km 25 crossing and restores it",
+        "status": "passed",
+        "durationMs": 38966,
+        "checkpoint-environment": {
+          "chromium": "143.0.7499.4",
+          "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+        },
+        "checkpoint-restore": {
+          "checkpointCanonicalM": 25000,
+          "auto": 25000.00048818336,
+          "manual": 25019.32020603296,
+          "autosaveWheels": 4,
+          "reloadDriftM": 0.000947599134159805,
+          "recoveryDriftM": 0,
+          "retryCount": 1
+        },
+        "drive": {
+          "progressM": 25019.356167929745,
+          "groundedWheels": 4,
+          "speedMps": -0.0022782227032296597,
+          "elapsedS": 15.03333333333312
+        },
+        "diagnostics": {
+          "lastStall": null,
+          "stalls": 0,
+          "impactCount": 0,
+          "errors": 0,
+          "streamingPilot": {
+            "ids": [
+              "horseshoe-pilot-11"
+            ],
+            "seamM": 2202.244206054094,
+            "currentTileId": "horseshoe-pilot-11",
+            "meshOrigins": [
+              {
+                "lon": -123.03157869995736,
+                "lat": 49.28222016484539,
+                "height": 14.460613845362817
+              }
+            ],
+            "peakInstalledTiles": 1,
+            "originShifts": 1,
+            "collisionOrigin": {
+              "x": 17472,
+              "y": 0,
+              "z": -9744
+            },
+            "coverageError": null
+          }
+        }
+      }
+    ]
+  }
+}

@@ -7,7 +7,7 @@ import { encodeSave } from '../../src/storage';
 import { createVehicleState, getVehicleDefinition } from '../../src/vehicles';
 import type { NationalManifest } from '../../src/world/national-data';
 import { ROAD_SURFACE_RISE_M } from '../../src/world/road-surface';
-import { WorldRoute, type WorldManifest, type RoutePackage } from '../../src/world/route';
+import { loadWorldRoute, WorldRoute, type WorldManifest, type RoutePackage } from '../../src/world/route';
 import { attachStartupOnFailure, driveAlongProductionRoad, readBrowserSave, ready } from './drive-fixture';
 
 const extended = process.env.TCR_CYPRESS_FIXTURE === 'calgary-span';
@@ -53,7 +53,9 @@ const registerCheckpointTest = (fixture: typeof checkpointCases[number]) => test
   }
   const root = process.env.TCR_BROWSER_DIST ?? 'dist';
   const manifest = JSON.parse(readFileSync(join(root, 'world/route-manifest.json'), 'utf8')) as WorldManifest;
-  const route = new WorldRoute(JSON.parse(readFileSync(join(root, manifest.route.url), 'utf8')) as RoutePackage);
+  const route = through
+    ? await loadWorldRoute(async input => new Response(Uint8Array.from(readFileSync(join(root, String(input))))), manifest, 'hope-preview')
+    : new WorldRoute(JSON.parse(readFileSync(join(root, manifest.route.url), 'utf8')) as RoutePackage);
   const offset = route.data.nationalChainageOffsetMetres ?? 0;
   expect(offset).toBe(hopeHandoff?.offset ?? (extended ? 342307.6923076923 : hope ? 24964 : 73076.92307692308));
   expect(route.id).toBe(hopeHandoff?.id ?? (extended ? 'calgary-exposed-pilot-2bf1b64b142a73bf' : hope ? 'hope-checkpoint-25000-c2fbbe5e0b848037' : 'calgary-exposed-pilot-d17ad710e0b99f7e'));
@@ -141,7 +143,7 @@ const registerCheckpointTest = (fixture: typeof checkpointCases[number]) => test
   }
   else if (handoff) expect((await diagnostics()).streamingPilot?.ids).toEqual([tiles[crossingTile - 1]!.id]);
   const trace: Awaited<ReturnType<typeof driveAlongProductionRoad>> = [];
-  try { await driveAlongProductionRoad(page, {brakeAfterM: seam + 18, driveTimeoutMs: 40_000, trace,
+  try { await driveAlongProductionRoad(page, {brakeAfterM: seam + 18, driveTimeoutMs: 40_000, trace, route,
     stopOnPause: Boolean(hopeHandoff), ...(hope || hopeHandoff ? {limiterKph: 20} : {})}); }
   finally {
     const final = await page.evaluate(() => ({

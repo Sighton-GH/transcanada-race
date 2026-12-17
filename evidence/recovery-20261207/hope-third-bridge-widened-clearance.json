@@ -393,7 +393,7 @@
       }
     }
   },
-  "nextAction": "Refit the east approach from m 15566 and obtain sufficient evidence for the outer left band at the 158336/159903 join. Check abutment support, keep common-frame edge coordinates when packaging the closed insert, then drive both directions in Rapier and repeat the measured opening in Chromium.",
+  "nextAction": "Fit the east terrain weld at the m 15602 cap where the bounded meshes overlap across the full verge. Preserve surrounding old terrain and extend native terrain beyond its footprint. Qualify the bridge substructure from source imagery or measured drawings, then verify both driving directions.",
   "fixedApproachCut": {
     "status": "PASS",
     "raw": {
@@ -2025,5 +2025,875 @@
     "maxAbsolutePairedDifferenceM": null,
     "qualifiedIndependentFits": 10,
     "maximumIndependentFitDifferenceM": 0.013191471822544543
+  },
+  "eastApproachFit": {
+    "report": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-approach-fit.json",
+      "sha256": "a0492392c3634376c803aeeb4d10e244ef6cde0cfc3b173a835a281fd63a9daf"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/fit_east_cap.py",
+      "sha256": "91edda918756d662ca3eec4018c447111b215d8773470711bf6adb9f8d73dfaa"
+    },
+    "archive": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-approach-fit.npz",
+      "sha256": "b34827b9387dd91cecdd58616fddee7a47e736b977696ca313a10977fc593f51"
+    },
+    "scope": "Estimated offline east approach in the checked installation frame, with native terrain from pinned HRDEM. The four existing approach rows and their geometry are preserved. The standalone ground crop still needs a terrain seam to the closed bridge insert. No retaining/abutment support or runtime installation claim.",
+    "acceptance": [
+      "G02",
+      "G03",
+      "G06",
+      "G19",
+      "G22"
+    ],
+    "reproduction": "PYTHONPATH=artifacts/temp/recovery/hope-third-bridge-20261212/python OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/fit_east_cap.py",
+    "sourceCommit": "9fc4be7686e276b0d79735e1960ae7a73fba988f",
+    "sourceInputs": {
+      "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/hope-third-bridge-20261212/widened-terrain-raised-0172-drop-001.json": "333c1494ecd83bd1d8f7cb133cc526909e7fbbd154acb95391eb7d4c146baa00",
+      "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/hope-third-bridge-20261212/widened-west-geom.npz": "2a856b464b38069658c610c03ea25ae4152de0a1ca754b90729654c52c58b8fd",
+      "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/hope-third-bridge-20261212/closed-insert-mesh.npz": "34f44efe0e295fe15b48c4033099c528d45b23e679988a08f56786aef72fa1ea",
+      "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/hope-third-bridge-20261212/east-cloud-159903/east-cloud-boundary.json": "aabef94fce5808962baccc7b299e79f039a78d01443a115ebf0c63e3c7085dcd",
+      "/tmp/tcr-cgg2013a-nad83.tif": "a129e9e9b023bb5c7133b3a91e41f1d528892fc28e99dcecb251cd71292968cb",
+      "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/hope-third-bridge-20261212/native-window/dtm.json": "6903080df6c061ab93f0d6629f0073aee3ad361f4075de3303f2ffb627d886e8",
+      "/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/hope-third-bridge-20261212/native-window/dsm.json": "90e9cc5aa51983cc45bec002ce774a59fb393608c7026b7bb771cb2e834fe635"
+    },
+    "canonicalRouteSha256": "5cfa562e30edce981d2b909962e6a5af2b80c46c087a585ef6bad9a4bda4138a",
+    "orthophotoInheritedLimitsM": [
+      -3.0,
+      7.8
+    ],
+    "boundaryCutoffM": 15620.726826968244,
+    "fittedRows": [
+      {
+        "stationM": 15602.0,
+        "heightM": 54.903090344027596,
+        "alongSlope": 0.02312019128375977,
+        "leftSlope": 0.023136208509440457,
+        "leftInliers": 159,
+        "rightInliers": 57,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.028848242143232027,
+        "passesCrossfallBounds": true,
+        "source": "pinned previous widened bridge fit"
+      },
+      {
+        "stationM": 15606.0,
+        "heightM": 55.00090418145873,
+        "alongSlope": 0.024407284095875136,
+        "leftSlope": 0.022796073242150577,
+        "leftInliers": 173,
+        "rightInliers": 64,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.02529236951574134,
+        "passesCrossfallBounds": true,
+        "source": "pinned previous widened bridge fit"
+      },
+      {
+        "stationM": 15610.0,
+        "heightM": 55.10684356288869,
+        "alongSlope": 0.027161399618497072,
+        "leftSlope": 0.022012537510799582,
+        "leftInliers": 147,
+        "rightInliers": 56,
+        "fractionInliers": 0.996268656716418,
+        "p95ResidualM": 0.02702541353580514,
+        "passesCrossfallBounds": true,
+        "source": "pinned previous widened bridge fit"
+      },
+      {
+        "stationM": 15614.0,
+        "heightM": 55.2235587146045,
+        "alongSlope": 0.028877428668138277,
+        "leftSlope": 0.02090731395207933,
+        "leftInliers": 166,
+        "rightInliers": 59,
+        "fractionInliers": 0.9965156794425087,
+        "p95ResidualM": 0.02252394797137569,
+        "passesCrossfallBounds": true,
+        "source": "pinned previous widened bridge fit"
+      },
+      {
+        "stationM": 15618.0,
+        "heightM": 55.33872815264566,
+        "alongSlope": 0.025955704891337403,
+        "leftSlope": 0.020222422095020384,
+        "leftInliers": 176,
+        "rightInliers": 62,
+        "fractionInliers": 0.9965635738831615,
+        "p95ResidualM": 0.02552788315838513,
+        "passesCrossfallBounds": true,
+        "source": "158336",
+        "groundSingleReturns": 291
+      },
+      {
+        "stationM": 15620.726826968244,
+        "heightM": 55.42080072385285,
+        "alongSlope": 0.030966276202209916,
+        "leftSlope": 0.01885704430028369,
+        "leftInliers": 155,
+        "rightInliers": 56,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.02783267265537857,
+        "passesCrossfallBounds": true,
+        "source": "both checksum-pinned clouds",
+        "groundSingleReturns": 278
+      },
+      {
+        "stationM": 15622.0,
+        "heightM": 55.4610593532648,
+        "alongSlope": 0.028710034960313803,
+        "leftSlope": 0.0179086543502927,
+        "leftInliers": 134,
+        "rightInliers": 49,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.026059369591482806,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 232
+      },
+      {
+        "stationM": 15626.0,
+        "heightM": 55.58150954798291,
+        "alongSlope": 0.03208473096398401,
+        "leftSlope": 0.018775699940220693,
+        "leftInliers": 180,
+        "rightInliers": 70,
+        "fractionInliers": 0.9935897435897436,
+        "p95ResidualM": 0.025680313290065017,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 312
+      },
+      {
+        "stationM": 15630.0,
+        "heightM": 55.706169081058405,
+        "alongSlope": 0.03213757991630902,
+        "leftSlope": 0.01861735322927919,
+        "leftInliers": 166,
+        "rightInliers": 59,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.023566570344883075,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 291
+      },
+      {
+        "stationM": 15634.0,
+        "heightM": 55.836175746008465,
+        "alongSlope": 0.03441859135535304,
+        "leftSlope": 0.018129425426880008,
+        "leftInliers": 180,
+        "rightInliers": 71,
+        "fractionInliers": 0.9969230769230769,
+        "p95ResidualM": 0.028890101674664936,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 325
+      },
+      {
+        "stationM": 15638.0,
+        "heightM": 55.967595843547194,
+        "alongSlope": 0.03371866602778885,
+        "leftSlope": 0.01819187140042834,
+        "leftInliers": 174,
+        "rightInliers": 69,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.02938668686884469,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 292
+      },
+      {
+        "stationM": 15642.0,
+        "heightM": 56.103932141821645,
+        "alongSlope": 0.0367167049960208,
+        "leftSlope": 0.017352017272713065,
+        "leftInliers": 176,
+        "rightInliers": 52,
+        "fractionInliers": 0.9965156794425087,
+        "p95ResidualM": 0.030188756933693384,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 287
+      },
+      {
+        "stationM": 15646.0,
+        "heightM": 56.245008784068496,
+        "alongSlope": 0.03316653273736167,
+        "leftSlope": 0.01551395788225229,
+        "leftInliers": 174,
+        "rightInliers": 69,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.0314096230036057,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 292
+      },
+      {
+        "stationM": 15650.0,
+        "heightM": 56.39429623752686,
+        "alongSlope": 0.03764621543332322,
+        "leftSlope": 0.013799538207013608,
+        "leftInliers": 160,
+        "rightInliers": 62,
+        "fractionInliers": 0.9928057553956835,
+        "p95ResidualM": 0.0276105331637595,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 278
+      },
+      {
+        "stationM": 15654.0,
+        "heightM": 56.55095166554224,
+        "alongSlope": 0.037038860636376285,
+        "leftSlope": 0.011738328525845717,
+        "leftInliers": 162,
+        "rightInliers": 57,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.031285577462011105,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 271
+      },
+      {
+        "stationM": 15658.0,
+        "heightM": 56.70927468800178,
+        "alongSlope": 0.037975322381965874,
+        "leftSlope": 0.009912995444823162,
+        "leftInliers": 190,
+        "rightInliers": 64,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.03281258938098297,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 306
+      },
+      {
+        "stationM": 15662.0,
+        "heightM": 56.869329982786994,
+        "alongSlope": 0.04020679306608767,
+        "leftSlope": 0.006766731702343716,
+        "leftInliers": 155,
+        "rightInliers": 60,
+        "fractionInliers": 1.0,
+        "p95ResidualM": 0.03504134347084822,
+        "passesCrossfallBounds": true,
+        "source": "159903",
+        "groundSingleReturns": 290
+      }
+    ],
+    "maximumAbsoluteCentreGrade": 0.04001382369630413,
+    "canonicalExtentM": [
+      15602.0,
+      15662.0
+    ],
+    "seamAt15602": {
+      "road": {
+        "sourceCapM": 15602.0,
+        "preSnapMaxPointDeltaM": 0.0,
+        "installedCapGapM": 0.0,
+        "unchangedSourceRows": 4
+      },
+      "verge": {
+        "sourceCapM": 15602.0,
+        "preSnapMaxPointDeltaM": 0.0,
+        "installedCapGapM": 0.0,
+        "unchangedSourceRows": 4
+      }
+    },
+    "terrainApproachCut": {
+      "fixedNativeTerrainVertices": 226,
+      "intersectionTests": 22842,
+      "approachCoordinateMarginM": 0.050010000000000006,
+      "maximumCutProposedM": 0.3145295214661129,
+      "verticesProposedForLowering": 878,
+      "failureCount": 0,
+      "failures": []
+    },
+    "installedClearance": {
+      "road": {
+        "eastApproach": {
+          "facesWithFullGroundCoverage": 32,
+          "overlapVertexSamples": 10721,
+          "minimumGroundGapM": 0.18654288345110004,
+          "maximumGroundGapM": 0.2388083078824721,
+          "facesBelowClearanceMargin": 0,
+          "facesBeyondApproachCutLimit": 0,
+          "worstGapIntervalM": [
+            15610.0,
+            15614.0
+          ],
+          "largestSupportGapIntervalM": [
+            15634.0,
+            15638.0
+          ]
+        }
+      },
+      "vergeExtent": {
+        "eastApproach": {
+          "facesWithFullGroundCoverage": 32,
+          "overlapVertexSamples": 12121,
+          "minimumGroundGapM": 0.05000825517075924,
+          "maximumGroundGapM": 0.08438338333859363,
+          "facesBelowClearanceMargin": 0,
+          "facesBeyondApproachCutLimit": 0,
+          "worstGapIntervalM": [
+            15610.0,
+            15614.0
+          ],
+          "largestSupportGapIntervalM": [
+            15614.0,
+            15618.0
+          ]
+        }
+      }
+    },
+    "terrainSeamVerified": false,
+    "abutmentSupportVerified": false,
+    "collisionVerified": false,
+    "productionReady": false,
+    "outerBandSensitivity": [
+      {
+        "windowHalfLengthM": 8.0,
+        "leftPositiveOffsetM": 7.3,
+        "158336": {
+          "count": 13,
+          "heightAtCutoffM": 55.52886234031409,
+          "grade": 0.02336119984606576,
+          "detrendedP10ToP90M": 0.022502420585388448,
+          "alongRangeM": [
+            -7.9310362598207576,
+            -1.1071882016076415
+          ],
+          "lateralRangeM": [
+            6.802509044459226,
+            7.765294109522904
+          ],
+          "extrapolationM": 1.1071882016076415,
+          "qualified": false
+        },
+        "159903": {
+          "count": 12,
+          "heightAtCutoffM": 55.52980327493269,
+          "grade": 0.03444901693681253,
+          "detrendedP10ToP90M": 0.017757391055639005,
+          "alongRangeM": [
+            0.8807037363094423,
+            5.970007437597815
+          ],
+          "lateralRangeM": [
+            6.800549845967532,
+            7.796207574413525
+          ],
+          "extrapolationM": 0.8807037363094423,
+          "qualified": false
+        }
+      },
+      {
+        "windowHalfLengthM": 8.0,
+        "leftPositiveOffsetM": 7.8,
+        "158336": {
+          "count": 27,
+          "heightAtCutoffM": 55.53589433252762,
+          "grade": 0.026545520825935743,
+          "detrendedP10ToP90M": 0.03527372072582012,
+          "alongRangeM": [
+            -7.67754271771264,
+            -0.6249504427196371
+          ],
+          "lateralRangeM": [
+            7.643166361809346,
+            8.254154743756915
+          ],
+          "extrapolationM": 0.6249504427196371,
+          "qualified": true
+        },
+        "159903": {
+          "count": 37,
+          "heightAtCutoffM": 55.53280207734666,
+          "grade": 0.030656114073049447,
+          "detrendedP10ToP90M": 0.03563152723950651,
+          "alongRangeM": [
+            -0.4925314851952862,
+            7.902063151481343
+          ],
+          "lateralRangeM": [
+            7.688392319196095,
+            8.260389227579767
+          ],
+          "extrapolationM": 0.0,
+          "qualified": true
+        },
+        "independentFitDeltaM": -0.003092255180959569
+      },
+      {
+        "windowHalfLengthM": 12.0,
+        "leftPositiveOffsetM": 7.3,
+        "158336": {
+          "count": 22,
+          "heightAtCutoffM": 55.53852954760934,
+          "grade": 0.025660836705317602,
+          "detrendedP10ToP90M": 0.02681102144335341,
+          "alongRangeM": [
+            -11.888179568384658,
+            -1.1071882016076415
+          ],
+          "lateralRangeM": [
+            6.802509044459226,
+            7.765294109522904
+          ],
+          "extrapolationM": 1.1071882016076415,
+          "qualified": true
+        },
+        "159903": {
+          "count": 19,
+          "heightAtCutoffM": 55.54337095358968,
+          "grade": 0.03139102455944187,
+          "detrendedP10ToP90M": 0.03202308781422544,
+          "alongRangeM": [
+            0.8807037363094423,
+            11.866633494642883
+          ],
+          "lateralRangeM": [
+            6.800549845967532,
+            7.796207574413525
+          ],
+          "extrapolationM": 0.8807037363094423,
+          "qualified": true
+        },
+        "independentFitDeltaM": 0.004841405980336333
+      },
+      {
+        "windowHalfLengthM": 12.0,
+        "leftPositiveOffsetM": 7.8,
+        "158336": {
+          "count": 40,
+          "heightAtCutoffM": 55.53666855049077,
+          "grade": 0.026861562813777506,
+          "detrendedP10ToP90M": 0.03790308421798372,
+          "alongRangeM": [
+            -11.880853132268385,
+            -0.6249504427196371
+          ],
+          "lateralRangeM": [
+            7.643166361809346,
+            8.254154743756915
+          ],
+          "extrapolationM": 0.6249504427196371,
+          "qualified": true
+        },
+        "159903": {
+          "count": 61,
+          "heightAtCutoffM": 55.528058341526766,
+          "grade": 0.032039757107312744,
+          "detrendedP10ToP90M": 0.03567867843978689,
+          "alongRangeM": [
+            -0.4925314851952862,
+            11.80775045199698
+          ],
+          "lateralRangeM": [
+            7.654485843636934,
+            8.2746110309118
+          ],
+          "extrapolationM": 0.0,
+          "qualified": true
+        },
+        "independentFitDeltaM": -0.008610208964000776
+      },
+      {
+        "windowHalfLengthM": 16.0,
+        "leftPositiveOffsetM": 7.3,
+        "158336": {
+          "count": 32,
+          "heightAtCutoffM": 55.543141231199236,
+          "grade": 0.026584617729403865,
+          "detrendedP10ToP90M": 0.032801406672567174,
+          "alongRangeM": [
+            -15.597414731610115,
+            -1.1071882016076415
+          ],
+          "lateralRangeM": [
+            6.8019333015281305,
+            7.765294109522904
+          ],
+          "extrapolationM": 1.1071882016076415,
+          "qualified": true
+        },
+        "159903": {
+          "count": 29,
+          "heightAtCutoffM": 55.54289115942996,
+          "grade": 0.031511695819075605,
+          "detrendedP10ToP90M": 0.02850754164147275,
+          "alongRangeM": [
+            0.8807037363094423,
+            15.267713830839057
+          ],
+          "lateralRangeM": [
+            6.800549845967532,
+            7.796207574413525
+          ],
+          "extrapolationM": 0.8807037363094423,
+          "qualified": true
+        },
+        "independentFitDeltaM": -0.00025007176927260844
+      },
+      {
+        "windowHalfLengthM": 16.0,
+        "leftPositiveOffsetM": 7.8,
+        "158336": {
+          "count": 61,
+          "heightAtCutoffM": 55.531714593783704,
+          "grade": 0.02577295526891194,
+          "detrendedP10ToP90M": 0.03522940720661438,
+          "alongRangeM": [
+            -15.790384790452663,
+            -0.6249504427196371
+          ],
+          "lateralRangeM": [
+            7.643166361809346,
+            8.293239528952816
+          ],
+          "extrapolationM": 0.6249504427196371,
+          "qualified": true
+        },
+        "159903": {
+          "count": 85,
+          "heightAtCutoffM": 55.53086708945223,
+          "grade": 0.03148561404362304,
+          "detrendedP10ToP90M": 0.03664314801069253,
+          "alongRangeM": [
+            -0.4925314851952862,
+            15.952293543346968
+          ],
+          "lateralRangeM": [
+            7.654485843636934,
+            8.2746110309118
+          ],
+          "extrapolationM": 0.0,
+          "qualified": true
+        },
+        "independentFitDeltaM": -0.0008475043314746245
+      }
+    ]
+  },
+  "approachRetainingFillScreen": {
+    "report": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/abutment-screen.json",
+      "sha256": "4950d81cd528eeab5c426482a6c56b3bd724770363ba53c55cd2f0e2c86aaff3"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/audit_flanking_roadbed.py",
+      "sha256": "ee75033db003359c5b285b767907b474e089baa373a5cd48006c51a41c33d6c6"
+    },
+    "scope": "Offline ground and retaining fill screen immediately outside both mapped deck ends.",
+    "acceptance": [
+      "G02",
+      "G03",
+      "G06",
+      "G19",
+      "G22"
+    ],
+    "structuralSupportVerified": false,
+    "productionReady": false,
+    "collisionVerified": false,
+    "bridgeStructureId": "fc3bea42968311d99c9f000ea65e52d8",
+    "deckChainageM": [
+      15445.716862324914,
+      15550.995057930873
+    ],
+    "inputSha256": {
+      "artifacts/temp/recovery/hope-third-bridge-20261212/widened-west-geom.npz": "2a856b464b38069658c610c03ea25ae4152de0a1ca754b90729654c52c58b8fd",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/closed-insert-mesh.npz": "34f44efe0e295fe15b48c4033099c528d45b23e679988a08f56786aef72fa1ea",
+      "tools/geodata/compile_calgary_roadbed.py": "a0ed04f540bb53ca7d0759fdb8487decb64371be8bcd7563663a12b3dbf6ae14",
+      "tools/geodata/fit_approach_ground.py": "e6b4ce7837989f1ceeda0877c395e18c15bf7d70cfb05ecf758c2564b40d5c73",
+      "tools/geodata/compile_cypress_terrain_join.py": "b2514bef19b95068c5f5dcf93f4088a3fecfb5c33a6d5ca7ba6321aac192bcce",
+      "tools/geodata/compile_cypress_opening_handoff.py": "938ae582cfc674eefaad9f11534458dcaecaeacd4c5129ca458cbf71618a7842"
+    },
+    "rows": [
+      {
+        "side": "west",
+        "approachChainageM": [
+          15442.0,
+          15445.716862324914
+        ],
+        "projectedFootprintM2": 40.720821380615234,
+        "projectedAreaOverProtectedDeckM2": 0.0,
+        "sharedDeckCapEdgeLengthM": 10.904167184087507,
+        "minimumDistanceToProtectedDeckM": 0.0,
+        "installedPavementAndVerge": [
+          {
+            "faces": 2,
+            "minClearanceM": 0.06662858911914782,
+            "maxGapM": 0.13198123949628027,
+            "maxUncoveredAreaM2": 0.0
+          },
+          {
+            "faces": 2,
+            "minClearanceM": 0.05015533577597253,
+            "maxGapM": 0.12133170365229162,
+            "maxUncoveredAreaM2": 2.0250467969162855e-13
+          }
+        ],
+        "nativePavementAndVerge": [
+          {
+            "faces": 2,
+            "minClearanceM": 0.05112285086742929,
+            "maxGapM": 0.13197973857285206,
+            "maxUncoveredAreaM2": 5.790923296444817e-13
+          },
+          {
+            "faces": 2,
+            "minClearanceM": 0.03464747857266559,
+            "maxGapM": 0.12133052855024928,
+            "maxUncoveredAreaM2": 1.7408297026122455e-12
+          }
+        ],
+        "estimatedRoadbed": {
+          "status": "geometry-screen-passed",
+          "repairedGroundOverlapChecks": 207,
+          "maximumTopAboveRepairedGroundMetres": 0.13198123949628027,
+          "minimumTopAboveRepairedGroundMetres": 0.05188593189222246,
+          "extrusionDepthMetres": 0.19,
+          "minimumBaseBelowRepairedGroundMetres": 0.058018760503724565,
+          "closedBoundary": true,
+          "float32TopAboveGroundM": 0.05188593189222246,
+          "float32BaseBelowGroundM": 0.05801929456133692,
+          "file": "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/west-1-sampled-retaining-fill.json",
+          "sha256": "6e45d2e9c1bc420da04577669fda7bf6bbaa86e575b77f1c4bbcc5bf6357a3cb"
+        }
+      },
+      {
+        "side": "east",
+        "approachChainageM": [
+          15550.995057930873,
+          15554.0
+        ],
+        "projectedFootprintM2": 32.855281591415405,
+        "projectedAreaOverProtectedDeckM2": 0.0,
+        "sharedDeckCapEdgeLengthM": 10.904167184087507,
+        "minimumDistanceToProtectedDeckM": 0.0,
+        "installedPavementAndVerge": [
+          {
+            "faces": 2,
+            "minClearanceM": 0.07874873463926946,
+            "maxGapM": 0.12270148390066282,
+            "maxUncoveredAreaM2": 9.805489753489383e-13
+          },
+          {
+            "faces": 2,
+            "minClearanceM": 0.06242389921212066,
+            "maxGapM": 0.11300422037964708,
+            "maxUncoveredAreaM2": 3.339550858072471e-13
+          }
+        ],
+        "nativePavementAndVerge": [
+          {
+            "faces": 2,
+            "minClearanceM": 0.06296357398651864,
+            "maxGapM": 0.12269431295761635,
+            "maxUncoveredAreaM2": 5.719869022868806e-13
+          },
+          {
+            "faces": 2,
+            "minClearanceM": 0.048441641059369545,
+            "maxGapM": 0.1129968411072717,
+            "maxUncoveredAreaM2": 9.485745522397337e-13
+          }
+        ],
+        "estimatedRoadbed": {
+          "status": "geometry-screen-passed",
+          "repairedGroundOverlapChecks": 173,
+          "maximumTopAboveRepairedGroundMetres": 0.12270148390066282,
+          "minimumTopAboveRepairedGroundMetres": 0.06394267662501463,
+          "extrusionDepthMetres": 0.18,
+          "minimumBaseBelowRepairedGroundMetres": 0.057298516099336894,
+          "closedBoundary": true,
+          "float32TopAboveGroundM": 0.06394267662501463,
+          "float32BaseBelowGroundM": 0.05729882127511843,
+          "file": "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/east-1-sampled-retaining-fill.json",
+          "sha256": "427108c2f9aefb1d28471e9c48d5e3b49b86d4fdcc82e3ba879be59073547d8f"
+        }
+      },
+      {
+        "side": "west",
+        "approachChainageM": [
+          15434.0,
+          15438.0,
+          15442.0,
+          15445.716862324914
+        ],
+        "projectedFootprintM2": 130.85506105422974,
+        "projectedAreaOverProtectedDeckM2": 0.0,
+        "sharedDeckCapEdgeLengthM": 10.904167184087507,
+        "minimumDistanceToProtectedDeckM": 0.0,
+        "installedPavementAndVerge": [
+          {
+            "faces": 6,
+            "minClearanceM": 0.06662858911914782,
+            "maxGapM": 0.1675153247498926,
+            "maxUncoveredAreaM2": 2.7036151095671812e-12
+          },
+          {
+            "faces": 6,
+            "minClearanceM": 0.0500291653394207,
+            "maxGapM": 0.12133170365229162,
+            "maxUncoveredAreaM2": 2.2382096176443156e-12
+          }
+        ],
+        "nativePavementAndVerge": [
+          {
+            "faces": 6,
+            "minClearanceM": -0.01640375438094921,
+            "maxGapM": 0.13197973857285206,
+            "maxUncoveredAreaM2": 2.6076918402395677e-12
+          },
+          {
+            "faces": 6,
+            "minClearanceM": -0.09324225305184086,
+            "maxGapM": 0.12133052855024928,
+            "maxUncoveredAreaM2": 1.7408297026122455e-12
+          }
+        ],
+        "estimatedRoadbed": {
+          "status": "geometry-screen-passed",
+          "repairedGroundOverlapChecks": 655,
+          "maximumTopAboveRepairedGroundMetres": 0.1675153247498926,
+          "minimumTopAboveRepairedGroundMetres": 0.05188593189222246,
+          "extrusionDepthMetres": 0.22,
+          "minimumBaseBelowRepairedGroundMetres": 0.05248467525010625,
+          "closedBoundary": true,
+          "float32TopAboveGroundM": 0.05188593189222246,
+          "float32BaseBelowGroundM": 0.052483988604599574,
+          "file": "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/west-3-sampled-retaining-fill.json",
+          "sha256": "24ccd942c72c827a09203f6bcb2253c7f5abfefa4587e99708fdd078fe295283"
+        }
+      },
+      {
+        "side": "east",
+        "approachChainageM": [
+          15550.995057930873,
+          15554.0,
+          15558.0,
+          15562.0
+        ],
+        "projectedFootprintM2": 122.58385109901428,
+        "projectedAreaOverProtectedDeckM2": 0.0,
+        "sharedDeckCapEdgeLengthM": 10.904167184087507,
+        "minimumDistanceToProtectedDeckM": 0.0,
+        "installedPavementAndVerge": [
+          {
+            "faces": 6,
+            "minClearanceM": 0.07699953007191596,
+            "maxGapM": 0.17408503307253298,
+            "maxUncoveredAreaM2": 1.900701818158268e-12
+          },
+          {
+            "faces": 6,
+            "minClearanceM": 0.05002971585388494,
+            "maxGapM": 0.11300422037964708,
+            "maxUncoveredAreaM2": 1.5774048733874224e-12
+          }
+        ],
+        "nativePavementAndVerge": [
+          {
+            "faces": 6,
+            "minClearanceM": -0.016737311577859515,
+            "maxGapM": 0.12269431295761635,
+            "maxUncoveredAreaM2": 2.3305801732931286e-12
+          },
+          {
+            "faces": 6,
+            "minClearanceM": -0.09357983052208496,
+            "maxGapM": 0.1129968411072717,
+            "maxUncoveredAreaM2": 9.485745522397337e-13
+          }
+        ],
+        "estimatedRoadbed": {
+          "status": "geometry-screen-passed",
+          "repairedGroundOverlapChecks": 611,
+          "maximumTopAboveRepairedGroundMetres": 0.17408503307253298,
+          "minimumTopAboveRepairedGroundMetres": 0.05586631448142043,
+          "extrusionDepthMetres": 0.23,
+          "minimumBaseBelowRepairedGroundMetres": 0.055914966927471,
+          "closedBoundary": true,
+          "float32TopAboveGroundM": 0.05586631448142043,
+          "float32BaseBelowGroundM": 0.055914509163795145,
+          "file": "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/east-3-sampled-retaining-fill.json",
+          "sha256": "29517590775ac37a0062b032a2d886c799e9a5659b6ad407fe810c0849e09834"
+        }
+      }
+    ],
+    "limitations": "The roadbed is an estimated retaining volume. This check does not identify the bridge abutments, bearing geometry, wing walls or underside. The retained sources identify the span, upper visible surface and bare earth. Actual substructure requires a survey, bridge drawing or source imagery resolving each exposed face. No game assets are modified or authorized for installation."
+  },
+  "eastTerrainOverlap": {
+    "report": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-terrain-overlap.json",
+      "sha256": "f595859ec7a2de22d65b7f47e859c9ef30f07d5a273088843def43d6bcac16fa"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/check_east_terrain_overlap.py",
+      "sha256": "8fa0eafe93e13662d7ba13eb403f341c607a2406446042858f7d9acb73b98bfb"
+    },
+    "scope": "Offline footprint and height comparison in installed coordinates. Terrain weld remains open.",
+    "inputs": {
+      "artifacts/temp/recovery/hope-third-bridge-20261212/closed-insert-mesh.npz": "34f44efe0e295fe15b48c4033099c528d45b23e679988a08f56786aef72fa1ea",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-approach-fit.npz": "b34827b9387dd91cecdd58616fddee7a47e736b977696ca313a10977fc593f51"
+    },
+    "previousFootprintM2": 474297.92314505577,
+    "eastFootprintM2": 3109.935093140666,
+    "sharedFootprintM2": 552.6263101151769,
+    "crossings": [
+      {
+        "stationM": 15602.0,
+        "actualVergeWidthM": 12.304847544017655,
+        "previousWidthM": 139.15227058680378,
+        "eastWidthM": 24.115297627737217,
+        "sharedWidthM": 24.115297627737217,
+        "vergeCoveredByBothM": 12.304847544017655,
+        "pairedPoints": 23,
+        "largestAbsoluteHeightDeltaM": 0.004555550262764996
+      },
+      {
+        "stationM": 15606.0,
+        "actualVergeWidthM": 12.304831824232075,
+        "previousWidthM": 115.05303215913166,
+        "eastWidthM": 33.53160062429996,
+        "sharedWidthM": 33.53160062429996,
+        "vergeCoveredByBothM": 12.304831824232075,
+        "pairedPoints": 23,
+        "largestAbsoluteHeightDeltaM": 3.2844725240524326
+      },
+      {
+        "stationM": 15610.0,
+        "actualVergeWidthM": 12.304830838505767,
+        "previousWidthM": 70.55538912799169,
+        "eastWidthM": 42.94251226597391,
+        "sharedWidthM": 29.5600392397673,
+        "vergeCoveredByBothM": 10.753768208625269,
+        "pairedPoints": 20,
+        "largestAbsoluteHeightDeltaM": 2.8936657875490503
+      },
+      {
+        "stationM": 15614.0,
+        "actualVergeWidthM": 12.304844586870653,
+        "previousWidthM": 31.565461424212188,
+        "eastWidthM": 52.3497337674321,
+        "sharedWidthM": 21.79147926533775,
+        "vergeCoveredByBothM": 8.5240496169488,
+        "pairedPoints": 16,
+        "largestAbsoluteHeightDeltaM": 2.4312200036591207
+      },
+      {
+        "stationM": 15618.0,
+        "actualVergeWidthM": 12.304858335281674,
+        "previousWidthM": 9.416892709471938,
+        "eastWidthM": 53.86608362294851,
+        "sharedWidthM": 8.72778815995591,
+        "vergeCoveredByBothM": 5.498412629675509,
+        "pairedPoints": 10,
+        "largestAbsoluteHeightDeltaM": 2.1353570229236496
+      }
+    ]
   }
 }

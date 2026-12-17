@@ -42,7 +42,8 @@ import {buildFuelStations} from './fuel-stations';
 import {stationsForRoute} from '../world/fuel-stations';
 /** Streamed surface kinds: the package's three, plus the concrete barriers graded at runtime. */
 export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea';
-export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;useStreamedSurfaces():void;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[]):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export interface PreparedRoadMarkings {center:readonly RenderPartition[];edges:readonly RenderPartition[];}
+export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -76,8 +77,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // Every original triangle and metre-scaled UV survives. Smaller bounds let
  // the camera cull distant bends instead of submitting the entire highway.
  const unbindScannedMesh=(mesh:Mesh)=>{for(let i=scannedMeshBindings.length-1;i>=0;i--)if(scannedMeshBindings[i]!.mesh===mesh)scannedMeshBindings.splice(i,1);};
- function spatialSurface(name:string,positions:ArrayLike<number>,indices:ArrayLike<number>,uvs:ArrayLike<number>,material:PBRMaterial|StandardMaterial,colors:number[]=[],surface?:ScannedSurface,reclaim?:Array<()=>void>,partitions?:readonly RenderPartition[]){
-  return (partitions??partitionSurface(positions,indices,uvs,colors)).map(chunk=>{
+ function installPartitions(name:string,partitions:readonly RenderPartition[],material:PBRMaterial|StandardMaterial,surface?:ScannedSurface,reclaim?:Array<()=>void>){
+  return partitions.map(chunk=>{
    const mesh=new Mesh(name+'-'+chunk.key,scene),data=new VertexData();
    let released=false;
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
@@ -90,13 +91,16 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    }
   });
  }
+ function spatialSurface(name:string,positions:ArrayLike<number>,indices:ArrayLike<number>,uvs:ArrayLike<number>,material:PBRMaterial|StandardMaterial,colors:number[]=[],surface?:ScannedSurface,reclaim?:Array<()=>void>,partitions?:readonly RenderPartition[]){
+  return installPartitions(name,partitions??partitionSurface(positions,indices,uvs,colors),material,surface,reclaim);
+ }
  const initialRoadMeshes=surfaceMode==='legacy'?spatialSurface('source-backed-road',rpos,ridx,ruv,asphalt,[],asphaltSurface):[],roadMeshes=[...initialRoadMeshes];
  const initialShoulderMeshes=surfaceMode==='legacy'?spatialSurface('road-shoulders',spos,sidx,groundUvMetres(spos),shoulder,[],shoulderSurface):[];
  const {positions:terrainPos,indices:tidx,uvs:tuv,colors}=groundGeometry.terrain;
  const initialTerrainMeshes=surfaceMode==='legacy'?spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface):[];
  // Essential road markings have the same size and geometry on every quality preset.
  const tileMarkings=surfaceMode==='streamed'&&route.data.meshStationSpacingM===12;
- function paint(rows:typeof samples,reclaim?:Array<()=>void>,road?:MarkingDrape,around?:typeof samples,edgeBreaks:readonly EdgeBreak[]=[]){
+ function prepareMarkings(rows:typeof samples,road?:MarkingDrape,around?:typeof samples,edgeBreaks:readonly EdgeBreak[]=[]):PreparedRoadMarkings{
   // Lay the paint on the pavement it belongs to, cut at every pavement triangle edge: the
   // route height sits below the baked deck on bridges and crests, and each tile's twisted
   // crossfall quads fold above the straight chords between rows (see marking-drape.ts).
@@ -106,12 +110,21 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const {center,edges}=markingStrips(route.undivided
    ?(route.data.dividedSpans?.length?breakEdgeLines(mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,road,around,gap),edgeBreaks):twoWayMarkingLines(rows,road))
    :breakEdgeLines(carriagewayMarkingLines(rows,opposite,road,around,gap),edgeBreaks));
-  return [
-   ...spatialSurface('road-marking-median-line',center.positions,center.indices,center.uvs,yellow,[],undefined,reclaim),
-   ...spatialSurface('road-marking-white-lines',edges.positions,edges.indices,edges.uvs,white,[],undefined,reclaim)
-  ];
+  return {center:partitionSurface(center.positions,center.indices,center.uvs,[]),
+   edges:partitionSurface(edges.positions,edges.indices,edges.uvs,[])};
  }
- if(!tileMarkings)paint(samples);
+ function installMarkings(markings:PreparedRoadMarkings,reclaim?:Array<()=>void>){
+  return [...installPartitions('road-marking-median-line',markings.center,yellow,undefined,reclaim),
+   ...installPartitions('road-marking-white-lines',markings.edges,white,undefined,reclaim)];
+ }
+ function prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined{
+  if(!tileMarkings)return undefined;
+  if(!surface.interval)throw new Error('Missing marking interval');
+  // Drape the main-line paint on its own pavement, below any interchange deck.
+  return prepareMarkings(tileMarkingSamples(samples,surface.interval,anchor),new MarkingDrape([surface.overlays?.paintSurface??surface]),
+   tileMarkingSurround(samples,surface.interval,anchor),surface.overlays?.edgeBreaks);
+ }
+ if(!tileMarkings)installMarkings(prepareMarkings(samples));
  const wm=new PBRMaterial('moving-coastal-water',scene);wm.albedoColor=new Color3(0.025,0.12,0.145);wm.metallic=0;wm.indexOfRefraction=1.333;wm.roughness=0.19;wm.alpha=1;materials.push(wm);
  const water=MeshBuilder.CreateGround('Howe-Sound',{width:24000,height:24000,subdivisions:64,updatable:true},scene);water.position.set(0,terrainGrid.waterLevelLocal,0);water.parent=root;water.material=wm;water.receiveShadows=true;
  const waterPositions=water.getVerticesData('position')!,waterNormals=water.getVerticesData('normal')!;
@@ -218,7 +231,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  };
  const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea};
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
- const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[])=>{
+ const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings)=>{
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
   if(streamedInstallations.has(key))throw new Error(`Streamed surface is already installed: ${key}`);
@@ -238,8 +251,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    }
    if(kind==='road'&&tileMarkings){
     if(!surface.interval||!anchor)throw new Error('Missing marking interval or anchor');
-    // Drape the highway's own paint on its own pavement, not on a ramp or crossroad beside or above it.
-    const lines=paint(tileMarkingSamples(samples,surface.interval,anchor),reclaim,new MarkingDrape([surface.overlays?.paintSurface??surface]),tileMarkingSurround(samples,surface.interval,anchor),surface.overlays?.edgeBreaks);
+    const lines=installMarkings(markings??prepareStreamedRoadMarkings(surface,anchor)!,reclaim);
     for(const line of lines)line.position.set(anchor.x,anchor.y,anchor.z);
    }
    if(kind==='road'&&surface.overlays?.paint?.length){
@@ -268,7 +280,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   return dispose;
  };
  let lastWaterFrame=-1;
- return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,get treeCount(){return selection.count;},useStreamedSurfaces,installStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
+ return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,get treeCount(){return selection.count;},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
   if(focus)selectTrees(focus);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);

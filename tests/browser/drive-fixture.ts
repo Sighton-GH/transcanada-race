@@ -51,11 +51,15 @@ interface DriveSample {
 }
 interface DriveOptions {
  brakeAfterM:number;driveTimeoutMs?:number;limiterKph?:number;followRightLane?:boolean;trace?:DriveSample[];direction?:1|-1;stopOnPause?:boolean;
+ route?:WorldRoute;
 }
 export async function driveAlongProductionRoad(page:Page,options?:DriveOptions){
- const outDir=process.env.TCR_BROWSER_DIST??'dist';
- const manifest=JSON.parse(readFileSync(join(outDir,'world/route-manifest.json'),'utf8')) as WorldManifest;
- const route=new WorldRoute(JSON.parse(readFileSync(join(outDir,manifest.route.url),'utf8')) as RoutePackage);
+ let route=options?.route;
+ if(!route){
+  const outDir=process.env.TCR_BROWSER_DIST??'dist';
+  const manifest=JSON.parse(readFileSync(join(outDir,'world/route-manifest.json'),'utf8')) as WorldManifest;
+  route=new WorldRoute(JSON.parse(readFileSync(join(outDir,manifest.route.url),'utf8')) as RoutePackage);
+ }
  const held=new Set<string>(),trace=options?.trace??[];
  const setKey=async(key:string,down:boolean)=>{if(down===held.has(key))return;if(down){held.add(key);await page.keyboard.down(key);}else{held.delete(key);await page.keyboard.up(key);}};
  const initial=await page.evaluate(()=>window.__tcr.driveTelemetry());

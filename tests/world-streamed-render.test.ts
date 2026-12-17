@@ -136,6 +136,32 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   expect(installed(scene,'staged-rail','rail')).toHaveLength(0);
   expect(installed(scene,'direct-rail','rail')).toHaveLength(0);
  });
+
+ it('prepares tile pavement markings before publishing an identical anchored mesh',()=>{
+  const source=syntheticRoute([[0,0],[0,10],[0,20],[0,30]],0);
+  const route=new WorldRoute({...source.data,meshStationSpacingM:12});
+  const {scene,world}=worldFixture(QUALITY.Minimum,'streamed',route),road=buildRoadGeometry(route);
+  const anchor={x:128,y:2,z:-256},offset=[anchor.x,anchor.y,anchor.z];
+  const surface:SurfaceMesh={positions:Float32Array.from(road.positions,(value,i)=>value-offset[i%3]!),
+   indices:Uint32Array.from(road.indices),interval:[0,route.length]};
+  const markingMeshes=()=>scene.meshes.filter(mesh=>mesh.name.startsWith('road-marking-'));
+  const buffers=()=>markingMeshes().map(mesh=>({name:mesh.name,position:mesh.position.asArray(),material:mesh.material,
+   indices:mesh.getIndices(),vertices:mesh.getVerticesData(VertexBuffer.PositionKind),
+   normals:mesh.getVerticesData(VertexBuffer.NormalKind),uvs:mesh.getVerticesData(VertexBuffer.UVKind)}));
+  const prepared=world.prepareStreamedRoadMarkings(surface,anchor);
+  expect(prepared?.center.length).toBeGreaterThan(0);
+  expect(prepared?.edges.length).toBeGreaterThan(0);
+  expect(markingMeshes()).toHaveLength(0);
+  const remove=world.installStreamedSurface('prepared','road',surface,road.uvs,anchor,undefined,prepared);
+  const preparedBuffers=buffers();
+  expect(preparedBuffers.every(mesh=>mesh.position.join(',')==='128,2,-256')).toBe(true);
+  remove();
+  expect(markingMeshes()).toHaveLength(0);
+  const removeDirect=world.installStreamedSurface('direct','road',surface,road.uvs,anchor);
+  expect(buffers()).toEqual(preparedBuffers);
+  removeDirect();
+  expect(markingMeshes()).toHaveLength(0);
+ });
  it('disables only the captured legacy road, shoulder and terrain arrays without touching collision data',()=>{
   const {scene,world}=worldFixture();
   const legacyRoad=scene.meshes.filter(mesh=>mesh.name.startsWith('source-backed-road-')),legacyShoulders=scene.meshes.filter(mesh=>mesh.name.startsWith('road-shoulders-')),legacyTerrain=scene.meshes.filter(mesh=>mesh.name.startsWith('source-terrain-'));
@@ -285,7 +311,7 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   expect(world.useStreamedSurfaces).toHaveBeenCalledOnce();
   const anchor={x:133200,y:0,z:0};
   const dispose=renderer.installStreamedSurface('renderer-tile','road',tile.surface,tile.uvs,anchor);
-  expect(world.installStreamedSurface).toHaveBeenCalledWith('renderer-tile','road',tile.surface,tile.uvs,anchor,undefined);
+  expect(world.installStreamedSurface).toHaveBeenCalledWith('renderer-tile','road',tile.surface,tile.uvs,anchor,undefined,undefined);
   dispose();
   expect(disposeWorld).toHaveBeenCalledOnce();
  });

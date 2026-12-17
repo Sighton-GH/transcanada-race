@@ -2,6 +2,43 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## First live checkpoint attempt on 17 December 2026
+
+G01/G03/G06/G09/G12/G16/G22/G24. The GTX 745 build with staged road paint
+reached m 20711.945 from a fresh start in 1003.442 simulation seconds
+with all 15 rivals, four grounded wheels and zero impacts. It stopped
+before the first autosave after a 304.6 ms simulation-clock gap. Tile 10's
+marked install occupied 102.4 ms. The frame trace and peak of three
+installed tiles need a longer candidate investigation.
+
+Two baseline attempts stopped at m 1090.313 and m 1204.672. In their
+tile 01 installs, road visuals took 181.3 and 147.3 ms respectively.
+The verifier now uses the production corridor loader to steer on the
+graded centreline through the bends near the checkpoint.
+[Exact builds, verifier source and live traces](../evidence/recovery-20261207/hope-live-25km.json).
+
+On the same game build, the corrected km 25 seeded save passed the
+crossing, autosave, manual reload and recovery. It autosaved at
+m 25000.000488 with four grounded wheels. Position drift was 0.948 mm
+after manual reload and zero after checkpoint restore. Km 125 and the
+seeded Hope finish passed on the same asset build. Full verification
+passed 962 tests and skipped 66.
+
+## Measured bridge east approach on 17 December 2026
+
+G02/G03/G06/G19/G22. The offline full-width fit preserves four previous
+rows and extends from m 15602 to m 15662. In Float32 the road and verge
+meet the previous cap with zero gap. All 64 checked faces clear the
+standalone ground crop by at least 0.050008 m. The terrain cut reaches
+0.31453 m and preserves 226 fixed vertices. Independent LiDAR height
+fits at +7.3 m and +7.8 m agree to within 0.00485 m and 0.00862 m using
+the selected ±12 m longitudinal window.
+
+Estimated retaining fill outside both deck ends meets the verge caps
+and leaves the protected deck footprint clear. The terrain weld,
+source-backed bridge substructure and driving checks remain open.
+[Exact source, fit and retaining fill evidence](../evidence/recovery-20261207/hope-third-bridge-widened-clearance.json).
+
 ## Hope streaming on 16 December 2026
 
 G01/G03/G06/G09/G12/G16/G22/G24. The three-stage hardware comparison over
