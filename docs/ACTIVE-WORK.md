@@ -76,6 +76,12 @@ pose and its steering. It passed autosave, reload and recovery on the
 17 December asset build. The live campaign must still reach and verify
 the checkpoint from its original departure.
 
+Origin has separate Claude work at `f21f2d5` and `a1dedf5`. The second
+branch includes the first. Their hitch policy in `4872482` can drop
+simulation time during a visible hitch of up to two seconds. Review its
+clock and scoring behaviour against the real-time requirements before
+integrating it into the live race verifier's baseline.
+
 For G29 run
 `TCR_HOPE_TREE_CHECK=assets/geodata/hope-drive/world npx vitest run tests/world-streamed-render.test.ts --silent=false`.
 This checks Minimum quality tree transforms at all 78 tile midpoints
