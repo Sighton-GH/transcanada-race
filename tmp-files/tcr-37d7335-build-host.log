@@ -1,0 +1,15 @@
+npm notice run transcanada-race@0.1.0 build
+npm notice run tsc --noEmit && node scripts/build.mjs
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 700 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+{
+  "sourceSha": "37d73354dda8efe94bd0917d03083e5a4e29fc65",
+  "dirty": true,
+  "buildHash": "9f789e7cc64f97e40c18b2e23df62ac44b65fa1f648b8da21f8fce4cab90500f",
+  "files": 280,
+  "bytes": 55253836
+}
+Horseshoe Bay to Hope build in dist

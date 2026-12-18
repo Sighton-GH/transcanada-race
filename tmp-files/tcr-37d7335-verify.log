@@ -1,0 +1,38 @@
+npm notice run transcanada-race@0.1.0 verify
+npm notice run npm run typecheck && npm run lint && npm test && npm run build && npm run audit:budget && npm run audit:requirements
+npm notice run transcanada-race@0.1.0 typecheck
+npm notice run tsc --noEmit
+npm notice run transcanada-race@0.1.0 lint
+npm notice run eslint src tests scripts --no-warn-ignored
+npm notice run transcanada-race@0.1.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+ ❯ tests/requirements-audit.test.ts (22 tests | 1 failed) 1513ms
+   ❯ real Git candidate/evidence plumbing in a disposable synthetic repository (1)
+     × checks the explicitly selected build against its frozen candidate and rejects subsequent source drift 890ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/requirements-audit.test.ts > real Git candidate/evidence plumbing in a disposable synthetic repository > checks the explicitly selected build against its frozen candidate and rejects subsequent source drift
+SyntaxError: Unexpected end of JSON input
+ ❯ tests/requirements-audit.test.ts:171:25
+    169|     });
+    170|     const accepted = run(); expect(accepted.stderr).toBe(''); expect(a…
+    171|     const report = JSON.parse(accepted.stdout); expect(report.candidat…
+       |                         ^
+    172|     await writeFile(join(build, 'app.js'), 'deliberate_isolated_asset_…
+    173|     const tampered = run(); expect(tampered.status, tampered.stdout).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 72 passed | 6 skipped (79)
+      Tests  1 failed | 734 passed | 55 skipped (790)
+   Start at  05:19:20
+   Duration  80.74s (tests 81%, import 11%, transform 5%, environment 2%, worker 1%)
+
+    Isolate  79 workers spawned · ~465ms startup each (spawn + environment, per file)
+             at least ~8.72s faster with isolate: false — reuses workers across files instead of one per file
+

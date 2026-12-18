@@ -1,0 +1,7 @@
+{'path': 'evidence/recovery-20261207/hope-live-race-opening.json', 'sha256': '5ee24d4b5504315696792dbd5705811ea7ad85b185fdc0e6d765a1766dda9392'}
+first-seam failed 0.014401760809431792 {'elapsedMs': 300, 'previousMs': 9504.8, 'nowMs': 9804.8, 'source': 'raf-interval'} 0
+first-seam-repeat failed 0.013346428312581966 {'elapsedMs': 267.7999999523163, 'previousMs': 9309.600000023842, 'nowMs': 9577.399999976158, 'source': 'simulation-clock'} 0
+first-seam-desktop failed 295.20442070379744 None 5
+first-seam-controlled failed 359.65597129265575 {'elapsedMs': 266.70000000000437, 'previousMs': 43187.7, 'nowMs': 43454.4, 'source': 'raf-interval'} 0
+first-seam-rival-fix failed 5.528843148427217 {'elapsedMs': 257.7999999523163, 'previousMs': 10036.899999976158, 'nowMs': 10294.699999928474, 'source': 'simulation-clock'} 0
+first-seam-rival-fix-repeat failed 0.019749388541710957 {'elapsedMs': 317.1999999284744, 'previousMs': 10279.900000095367, 'nowMs': 10597.100000023842, 'source': 'simulation-clock'} 0

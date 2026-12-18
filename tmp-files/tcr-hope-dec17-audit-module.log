@@ -1,0 +1,6 @@
+file:///tmp/tcr-git-audit-fixture-uYDw7Y/scripts/check-requirements.mjs
+node:fs/promises
+node:crypto
+node:child_process
+node:path
+node:url

@@ -1,0 +1,27 @@
+
+ RUN  v5.1.2 /media/bryan/OptiData1/VS Code/Personal Projects/transcanada race
+
+ ❯ tests/requirements-audit.test.ts (22 tests | 1 failed | 21 skipped) 869ms
+   ❯ real Git candidate/evidence plumbing in a disposable synthetic repository (1)
+     × checks the explicitly selected build against its frozen candidate and rejects subsequent source drift 865ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/requirements-audit.test.ts > real Git candidate/evidence plumbing in a disposable synthetic repository > checks the explicitly selected build against its frozen candidate and rejects subsequent source drift
+SyntaxError: Unexpected end of JSON input
+ ❯ tests/requirements-audit.test.ts:171:25
+    169|     });
+    170|     const accepted = run(); expect(accepted.stderr).toBe(''); expect(a…
+    171|     const report = JSON.parse(accepted.stdout); expect(report.candidat…
+       |                         ^
+    172|     await writeFile(join(build, 'app.js'), 'deliberate_isolated_asset_…
+    173|     const tampered = run(); expect(tampered.status, tampered.stdout).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 skipped (22)
+   Start at  05:20:17
+   Duration  1.61s (tests 83%, import 11%, transform 4%, worker 1%)
+

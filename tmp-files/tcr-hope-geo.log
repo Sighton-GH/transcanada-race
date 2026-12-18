@@ -1,0 +1,9 @@
+............................................................................................................/media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/artifacts/temp/recovery/geo-env/lib/python3.12/site-packages/pyproj/transformer.py:816: DeprecationWarning: Conversion of an array with ndim > 0 to a scalar is deprecated, and will error in future. Ensure you extract a single element from your array before performing this operation. (Deprecated NumPy 1.25.)
+  return self._transformer._transform_point(
+...................................................................................................../media/bryan/OptiData1/VS Code/Personal Projects/transcanada race/tools/geodata/vertical.py:26: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+  lon=np.asarray(lon);lat=np.asarray(lat);col,row=(~self.transform)*(lon,lat);col-=.5;row-=.5
+..
+----------------------------------------------------------------------
+Ran 211 tests in 47.684s
+
+OK
