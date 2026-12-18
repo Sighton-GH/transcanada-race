@@ -1,5 +1,5 @@
 /** Fixed SI timestep. A suspension is a pause, never a giant physics step. */
-export type StallSource = 'simulation-clock' | 'timer-presentation-age' | 'raf-presentation-age' | 'raf-interval';
+export type StallSource = 'simulation-clock' | 'simulation-backlog' | 'timer-presentation-age' | 'raf-presentation-age' | 'raf-interval';
 export class FixedClock {
   readonly stepSeconds = 1 / 120;
   private lastMs: number | null = null;
@@ -18,7 +18,7 @@ export class FixedClock {
     this.pause();
     this.onStall();
   }
-  advance(nowMs: number): number {
+  advance(nowMs: number, shouldYield?: () => boolean): number {
     if (!Number.isFinite(nowMs)) throw new Error('Non-finite frame timestamp');
     if (this.paused) { this.lastMs = nowMs; return 0; }
     if (this.lastMs === null) { this.lastMs = nowMs; return 0; }
@@ -29,12 +29,18 @@ export class FixedClock {
       this.reportStall(previousMs, nowMs);
       return 0;
     }
+    const wasBehind = this.accumulator + 1e-10 >= this.stepSeconds;
     this.accumulator += elapsed;
+    if (wasBehind && this.accumulator > .25 + 1e-10) {
+      this.reportStall(nowMs - this.accumulator * 1000, nowMs, 'simulation-backlog');
+      return 0;
+    }
     let steps = 0;
     while (this.accumulator + 1e-10 >= this.stepSeconds && steps < 30 && !this.paused) {
       if (this.step(this.stepSeconds) === false) { this.pause(); break; }
       if (!this.paused) this.accumulator -= this.stepSeconds;
       this.totalSteps++; steps++;
+      if (this.accumulator + 1e-10 >= this.stepSeconds && shouldYield?.()) break;
     }
     return Math.max(0, this.accumulator / this.stepSeconds);
   }

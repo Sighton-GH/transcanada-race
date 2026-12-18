@@ -9,6 +9,33 @@ describe('real-time fixed simulation',()=>{
   it('pauses on suspension and cannot produce a catch-up teleport',()=>{let steps=0,stalls=0;const c=new FixedClock(()=>{steps++;},()=>stalls++);c.resume();c.advance(0);c.advance(16);c.advance(60000);expect(c.paused).toBe(true);expect(stalls).toBe(1);const before=steps;c.resume();c.advance(60001);expect(steps).toBe(before);c.advance(60017);expect(steps-before).toBe(1);});
   it('does not advance while paused',()=>{const c=new FixedClock(()=>{throw new Error('advanced');});c.advance(0);c.advance(10000);expect(c.totalSteps).toBe(0);});
   it('records the exact offending clock interval independently of rendered-frame metrics',()=>{const c=new FixedClock(()=>undefined);c.resume();c.advance(100);c.advance(116);c.advance(467);expect(c.lastStall).toEqual({elapsedMs:351,previousMs:116,nowMs:467,source:'simulation-clock'});expect(c.paused).toBe(true);expect(c.totalSteps).toBe(1);});
+  it('accounts for every elapsed fixed step when yielding between catch-up slices',()=>{
+    let simulatedS=0;
+    const clock=new FixedClock(dt=>{simulatedS+=dt;});
+    clock.resume();
+    clock.advance(0);
+    const drain=(timeMs:number)=>{
+      const start=clock.totalSteps;
+      return clock.advance(timeMs,()=>clock.totalSteps-start===4);
+    };
+    expect(drain(175)).toBeCloseTo(17,8);
+    expect(clock.totalSteps).toBe(4);
+    for(let time=200;time<=600;time+=25)drain(time);
+    expect(clock.totalSteps).toBe(72);
+    expect(simulatedS).toBeCloseTo(.6,8);
+    expect(clock.stalls).toBe(0);
+  });
+  it('pauses when the accumulated work falls more than 250ms behind despite fresh timer callbacks',()=>{
+    const clock=new FixedClock(()=>{});
+    clock.resume();
+    clock.advance(0);
+    clock.advance(150,()=>true);
+    clock.advance(275,()=>true);
+    expect(clock.paused).toBe(true);
+    expect(clock.totalSteps).toBe(1);
+    expect(clock.lastStall).toMatchObject({source:'simulation-backlog',nowMs:275});
+    expect(clock.lastStall?.elapsedMs).toBeCloseTo(275-1000/120,8);
+  });
   it('does not count a fixed tick refused by the collision gate', () => {
     let blocked = true;
     const clock = new FixedClock(() => { if (blocked) return false; });

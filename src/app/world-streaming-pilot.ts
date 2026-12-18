@@ -355,6 +355,11 @@ function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease
   return trees.flatMap(tree => trunkFor(tree) ?? []);
 }
 
+interface InstallationCounts {
+  peakInstalledTiles: number;
+  peakCoverage?: { ids: string[]; installedTileId: string; atMs: number; pins: NationalStreamingCoordinator['coveragePins'] };
+}
+
 /** Shared tiled collision/render installer. Development data requires explicit opt-in. */
 export class WorldStreamingPilot {
   private disposed = false;
@@ -366,7 +371,7 @@ export class WorldStreamingPilot {
     private readonly removeAbortListener: () => void,
     private readonly rendererRef: { current: PilotRenderer | null },
     readonly seamM: number,
-    private readonly counts: { peakInstalledTiles: number },
+    private readonly counts: InstallationCounts,
   ) {}
 
   static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading,
@@ -397,7 +402,7 @@ export class WorldStreamingPilot {
       const descriptors = new Map(manifest.tiles.map(tile => [tile.id, tile]));
       const committedSurfaces: PilotSurfaceLease[] = [];
       const committedTileIds = new Set<string>();
-      const counts = { peakInstalledTiles: 0 };
+      const counts: InstallationCounts = { peakInstalledTiles: 0 };
       const meshOrigins = new Map<string, Geodetic>();
       const rendererRef: { current: PilotRenderer | null } = { current: renderer };
       const installer: NationalInstaller = {
@@ -545,7 +550,12 @@ export class WorldStreamingPilot {
               committedSurfaces.push(...leases);
               meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
               committedTileIds.add(tile.id);
-              counts.peakInstalledTiles = Math.max(counts.peakInstalledTiles, committedTileIds.size);
+              if (committedTileIds.size > counts.peakInstalledTiles) {
+                counts.peakInstalledTiles = committedTileIds.size;
+                if (startupMark && coordinator) counts.peakCoverage = {
+                  ids: [...committedTileIds], installedTileId: tile.id, atMs: performance.now(), pins: coordinator.coveragePins,
+                };
+              }
               published = true;
               return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes, dispose: release };
             },
@@ -630,9 +640,9 @@ export class WorldStreamingPilot {
     if (!Number.isFinite(chainage)) return '';
     return (this.descriptors.find(tile => chainage >= tile.startChainage && chainage < tile.endChainage) ?? this.descriptors.at(-1))?.id ?? '';
   }
-  diagnostics(chainage: number): { ids: string[]; seamM: number; currentTileId: string; meshOrigins: Geodetic[]; peakInstalledTiles: number } {
+  diagnostics(chainage: number) {
     const ids = this.coordinator.installedIds;
-    return { ids, seamM: this.seamM, currentTileId: this.tileIdAt(chainage), meshOrigins: ids.map(id => ({...this.meshOrigins.get(id)!})), peakInstalledTiles: this.counts.peakInstalledTiles };
+    return { ids, seamM: this.seamM, currentTileId: this.tileIdAt(chainage), meshOrigins: ids.map(id => ({...this.meshOrigins.get(id)!})), ...this.counts };
   }
   dispose(): void {
     if (this.disposed) return;

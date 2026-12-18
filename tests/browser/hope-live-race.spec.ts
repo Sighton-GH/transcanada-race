@@ -44,7 +44,9 @@ test('G01/G03/G06/G09/G12/G16/G22/G24 drives the live Hope race from a fresh sta
     const url = new URL(request.url());
     if ((url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== origin) external.add(url.href);
     if (url.pathname.startsWith('/world/stream-pilot/') && url.pathname.endsWith('.bin')) {
-      requests.set(url.pathname, (requests.get(url.pathname) ?? 0) + 1);
+      const count = (requests.get(url.pathname) ?? 0) + 1;
+      requests.set(url.pathname, count);
+      record('tile-request', {path: url.pathname, count});
     }
   });
 

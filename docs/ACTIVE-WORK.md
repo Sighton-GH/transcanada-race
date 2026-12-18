@@ -71,16 +71,50 @@ tiles and 70 requests for tile 01. Trace optional demand changes and the
 required collision for trailing actors against the release coverage limit.
 [First-checkpoint race evidence](../evidence/recovery-20261207/hope-live-25km.json).
 
+The clean-build repeat paused at m 19270.409 after a 252.3 ms
+presentation-age gap. Tile 09's last install mark was 16.925 s earlier.
+The last frame drew for 61.4 ms and the following interval accumulated
+189 ms of simulation CPU. Tile 01 received 62 requests and peak tile
+residency was three. The controller now lets an in-flight optional
+prefetch finish when a ready subset is requested. A settled request can
+still retire old tiles. Diagnostics capture individual timer callbacks
+and the occupied, retained and requested tile IDs at peak residency.
+Use the same seed and target m 25300 to check the request count,
+callback timings, residency and the first live autosave.
+
+The previous session's prefetch trace reached m 3368.284 and then
+ended without a Playwright verdict. A completed 18 December smoke on
+the same assets paused at m 7.213. A 154.3 ms draw was followed by one
+timer callback that processed 21 fixed steps in 116.2 ms. Presentation
+age reached 275.6 ms. The new 12 ms catch-up budget yields between
+fixed steps, carries the remaining elapsed time and explicitly pauses
+if queued simulation falls more than 250 ms behind. Under background
+host load, the combined build twice reached that backlog limit, before
+departure and at m 354.502. The same assets on the low-load GTX 745
+drove from New Journey to m 25300.356 with all 15 rivals, zero stalls,
+zero impacts and no page errors. The real IndexedDB autosave recorded
+m 25000.052824 with four grounded wheels. Tile 01 received three requests.
+The test failed the two-tile residency check. At the first three-tile
+peak, vehicles occupied tiles 00 and 01 and the request included both
+plus tile 02. Defer the optional third install while both old tiles
+support vehicles. Check the pins again at publication and keep required
+stopping collision available. Repeat the first two seams, then the
+same fresh race to m 25300 before extending to the next checkpoint.
+
 The seeded km 25 test now uses the same prepared route for the saved
 pose and its steering. It passed autosave, reload and recovery on the
-17 December asset build. The live campaign must still reach and verify
-the checkpoint from its original departure.
+17 December asset build. The 18 December live drive verified the
+IndexedDB autosave from the original departure. Repeat its load and
+recovery on the exact next candidate.
 
-Origin has separate Claude work at `f21f2d5` and `a1dedf5`. The second
-branch includes the first. Their hitch policy in `4872482` can drop
-simulation time during a visible hitch of up to two seconds. Review its
-clock and scoring behaviour against the real-time requirements before
-integrating it into the live race verifier's baseline.
+The parallel player fixes, tyre and rival pace changes arrived on main
+via `5e7abc1`. The reconciliation replaces the `4872482` automatic
+hitch resume because resetting the fixed clock discarded active driving
+time. D12.01 and G13.01 require one simulated second per active-play
+second. The revised clock yields between fixed steps, retains queued
+active time across slices and reports an explicit pause after sustained
+backlog or a presentation gap. Count collision-loading suspensions
+when comparing wall time with simulated time in a continuous run.
 
 For G29 run
 `TCR_HOPE_TREE_CHECK=assets/geodata/hope-drive/world npx vitest run tests/world-streamed-render.test.ts --silent=false`.
@@ -150,11 +184,22 @@ extends the pavement and verge from m 15602 to m 15662 with zero
 Float32 gap at the cap and at least 0.050008 m of terrain clearance.
 The terrain at m 15602 overlaps by 24.115 m across the 12.305 m full
 verge. Heights differ by at most 0.00456 m at 23 paired probes. At
-m 15606 the older terrain rises as much as 3.285 m above its replacement.
-Fit the weld near m 15602 and retain the surrounding ground outside the
-corridor. An estimated approach retaining fill clears the protected deck.
+m 15606 the fitted east terrain rises as much as 3.285 m above the older crop.
+The retained 1 m HRDEM pad expands the shared interval at the cap to
+62.073 m. The offline weld has 313 shared edges with zero gap and
+preserves all 1,363 protected deck vertices. The grade transition stays
+in the off-verge collar. Its steepest new east terrain face rises 1.737 m
+per horizontal metre. An estimated approach retaining fill clears the protected deck.
 Source imagery or measured drawings are still needed for the bridge
-substructure. Verify both driving directions before packaging.
+substructure. The mapped Mackay Creek flowline intersects the highway at
+m 15502.431 westbound and m 15510.648 eastbound. The two provincial
+culvert 01946 event lines lie 28.719–30.605 m from the mapped flowline.
+Tree cover hides the potential portals in the licensed orthophoto.
+Find a dimensioned 01946 drawing or a licensed survey of both mouths
+before authoring the structure. The isolated Rapier approach crossed the weld in both
+directions at controller targets of 12 and 22 m/s on the same measured
+carriageway. All four runs reproduced byte for byte. Reuse that fixture
+when testing the streamed collision and the adjoining package.
 The preceding lateral-pair prototype still needs a reproducible compiler
 and structural acceptance. Do not promote the archived development tiles.
 

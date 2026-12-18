@@ -2,6 +2,22 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## First live 25 km autosave on 18 December 2026
+
+D12.01/G01/G03/G06/G09/G12/G13/G16/G22/G24. On GTX 745 Chromium the
+combined build drove a fresh 16-car campaign to m 25300.356 in
+1253.050 simulation seconds. The real IndexedDB recovery save recorded
+m 25000.052824 at 1239.258 simulation seconds with four grounded wheels.
+The run had zero stalls, impacts and page errors. Frame times were
+33.3 ms median, 33.4 ms p95 and 33.5 ms p99. Tile 01 had three requests,
+compared with 62 in the clean 17 December baseline.
+
+The browser assertion for two installed tiles failed. The first peak
+had tiles 00–02 installed. Tile 00 and tile 01 still supported vehicles
+when tile 02 installed. Two runs under competing host load paused with
+simulation backlog over 250 ms. The full host verification passed 985
+tests and skipped 66. [Exact builds, device traces and pins](../evidence/recovery-20261207/hope-live-25km.json).
+
 ## First live checkpoint attempt on 17 December 2026
 
 G01/G03/G06/G09/G12/G16/G22/G24. The GTX 745 build with staged road paint
@@ -10,6 +26,18 @@ with all 15 rivals, four grounded wheels and zero impacts. It stopped
 before the first autosave after a 304.6 ms simulation-clock gap. Tile 10's
 marked install occupied 102.4 ms. The frame trace and peak of three
 installed tiles need a longer candidate investigation.
+
+The clean repeat paused at m 19270.409 after a 252.3 ms
+presentation-age gap, 16.925 s after the last marked tile installation.
+All 15 rivals were still present and the player had four grounded
+wheels and zero impacts. Tile 01 received 62 requests and installed
+coverage peaked at three tiles.
+
+The 18 December smoke isolated a launch pause on the prefetch build.
+At m 7.213 a 154.3 ms draw was followed by a 116.2 ms simulation
+callback with 21 fixed steps. The accumulated presentation gap was
+275.6 ms. Bounded catch-up tests now check that remaining fixed work
+carries across timer callbacks and recovers the elapsed driving time.
 
 Two baseline attempts stopped at m 1090.313 and m 1204.672. In their
 tile 01 installs, road visuals took 181.3 and 147.3 ms respectively.
@@ -37,8 +65,16 @@ fits at +7.3 m and +7.8 m agree to within 0.00485 m and 0.00862 m using
 the selected ±12 m longitudinal window.
 
 Estimated retaining fill outside both deck ends meets the verge caps
-and leaves the protected deck footprint clear. The terrain weld,
-source-backed bridge substructure and driving checks remain open.
+and leaves the protected deck footprint clear. The retained HRDEM pad
+widens the shared terrain at m 15602 from 24.115 m to 62.073 m. The
+resulting offline weld has 313 joined edges with zero gap and preserves
+all 11,691 old faces outside the expansion. All 284 road and verge faces
+have at least 50.029 mm of terrain clearance. The mesh and its audit
+reproduced byte for byte. All four isolated Rapier runs across the weld
+also reproduced byte for byte. They used the same measured carriageway
+in both directions, with four grounded wheels through all 515 seam
+ticks and zero impacts. The streamed collision, browser drive and
+source-backed bridge substructure remain open.
 [Exact source, fit and retaining fill evidence](../evidence/recovery-20261207/hope-third-bridge-widened-clearance.json).
 
 ## Player-reported fixes on 17 December 2026
@@ -55,15 +91,11 @@ Chromium with SwiftShader only. Not yet driven by a person on hardware.
   `diagnostics().render.undrawnBodies` counts bodies in range with no car
   drawn; a 6 km live drive held it at 0. Tree trunks were checked: every
   solid trunk within 180 m draws except at Minimum beyond 120 m.
-- **Pauses that look like crashes.** Any presentation gap over 250 ms paused
-  the drive behind the "simulation was interrupted" menu, including the
-  255 to 285 ms tile installs measured at km 125. The 250 ms guard is
-  unchanged and the clock still never steps physics across the gap. An
-  occasional short hitch on a visible, focused page now holds the clock,
-  drops the lost time and resumes on the next presented frame
-  (`src/app/hitch-policy.ts`). Gaps over 2 s, a hidden or
-  unfocused page, or a third hitch within 10 s still pause; the last
-  explains that a lower graphics quality should help.
+- **Pauses that look like crashes.** The initial fix resumed after a short
+  hitch by dropping active time. The 18 December reconciliation replaces
+  that policy with bounded catch-up. The fixed clock carries pending time
+  between timer callbacks while driving and still pauses explicitly if a
+  presentation gap or accumulated backlog exceeds 250 ms.
 - **Money from driving.** $100 per validated km plus $50 per clean km (was
   $20 and $10), so a full $2,400 repair takes about 16 clean km.
 - **Keyboard steering.** A held key now goes on past the grip-limited angle

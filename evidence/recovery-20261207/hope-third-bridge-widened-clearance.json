@@ -2895,5 +2895,722 @@
         "largestAbsoluteHeightDeltaM": 2.1353570229236496
       }
     ]
+  },
+  "eastTerrainTransitionScreen": {
+    "scope": "Exact offline overlay and source-overlap measurements for designing the off-verge transition. Road, terrain, or structural acceptance remains open.",
+    "raw": [
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-overlay-screen.json",
+        "sha256": "5dee3748be1ae5f9951ba989fd6cc6f513722789c24298d37243491a92a4c7aa"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-support-screen.json",
+        "sha256": "3cec9298595637963688d855272c76f557f14997f59246969f2a083422c5dea4"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-approach-native-pad-12m.json",
+        "sha256": "a9316e665b73492cd98858c7f60daba1ddfb62ddb061f4b4be8187225d617895"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-overlay-padded-screen.json",
+        "sha256": "c48dc38fcd362229c048fb98d397726652fd84d852f9b7d7c259f9444668fcc9"
+      }
+    ],
+    "scripts": [
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/screen_east_overlay.py",
+        "sha256": "832b63555882439220e7247670941ced60f5dc15246a5b36ea16e4c063e2a271"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/screen_east_cap_support.py",
+        "sha256": "5de658b7c455267a0edeb9ca103f2c26aef044b999bd0aed5c575c7ad03e8d75"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/expand_east_native_pad.py",
+        "sha256": "5bd78cf7147115436b00dcaf485ea5e4046c4a5d715ca3bb903aef679349e826"
+      }
+    ],
+    "paddedArchive": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-approach-native-pad-12m.npz",
+      "sha256": "6d37f80b6098393a9b226a5225d4c141de8d8f1ecc79069d40d476d08630e8d1"
+    },
+    "nativePadEdgeMetres": [
+      9,
+      12,
+      12,
+      4
+    ],
+    "unchangedFittedVertices": 3216,
+    "unchangedFittedTriangles": 6204,
+    "beforePadding": {
+      "planeShiftM": 0.0,
+      "overlaidPreviousAreaM2": 429.02033635687263,
+      "previousFacesIntersectingInsert": 126,
+      "previousNativeVerticesInInsert": 0,
+      "previousFootprintLostM2": 0.0,
+      "additionalTerrainM2": 2557.308782361192,
+      "capPlane": {
+        "lineLengthM": 24.11530090297613,
+        "insideVerge": {
+          "samples": 102,
+          "minimumEastMinusOldM": -9.785716471810701e-06,
+          "maximumEastMinusOldM": 0.0045421417926192476,
+          "largestAbsoluteDeltaM": 0.0045421417926192476,
+          "largestDeltaAt": {
+            "eastOfCapM": 3.4740904819585694e-08,
+            "acrossCapM": 3.9086819862221853,
+            "eastMinusOldM": 0.0045421417926192476
+          }
+        },
+        "outsideVerge": {
+          "samples": 148,
+          "minimumEastMinusOldM": -8.090565415841411e-06,
+          "maximumEastMinusOldM": 3.409982796388327,
+          "largestAbsoluteDeltaM": 3.409982796388327,
+          "largestDeltaAt": {
+            "eastOfCapM": -5.588861218264185e-08,
+            "acrossCapM": 10.15221613849374,
+            "eastMinusOldM": 3.409982796388327
+          }
+        }
+      },
+      "eastCropBoundary": {
+        "lineLengthM": 30.765069183029485,
+        "insideVerge": null,
+        "outsideVerge": {
+          "samples": 78,
+          "minimumEastMinusOldM": -2.4367370621229547,
+          "maximumEastMinusOldM": 3.188852183632747,
+          "largestAbsoluteDeltaM": 3.188852183632747,
+          "largestDeltaAt": {
+            "eastOfCapM": 10.293271127088486,
+            "acrossCapM": -15.588556616515067,
+            "eastMinusOldM": 3.188852183632747
+          }
+        }
+      }
+    },
+    "afterPadding": {
+      "planeShiftM": 0.0,
+      "overlaidPreviousAreaM2": 738.3539645349092,
+      "previousFacesIntersectingInsert": 130,
+      "previousNativeVerticesInInsert": 0,
+      "previousFootprintLostM2": 0.0,
+      "additionalTerrainM2": 4019.8880757813185,
+      "capPlane": {
+        "lineLengthM": 62.07267090881597,
+        "insideVerge": {
+          "samples": 92,
+          "minimumEastMinusOldM": -7.162913270519766e-06,
+          "maximumEastMinusOldM": 0.0045421417926192476,
+          "largestAbsoluteDeltaM": 0.0045421417926192476,
+          "largestDeltaAt": {
+            "eastOfCapM": 3.4740904819585694e-08,
+            "acrossCapM": 3.9086819862221853,
+            "eastMinusOldM": 0.0045421417926192476
+          }
+        },
+        "outsideVerge": {
+          "samples": 378,
+          "minimumEastMinusOldM": -2.9550573877310953,
+          "maximumEastMinusOldM": 3.409982796388327,
+          "largestAbsoluteDeltaM": 3.409982796388327,
+          "largestDeltaAt": {
+            "eastOfCapM": -5.588861218264185e-08,
+            "acrossCapM": 10.15221613849374,
+            "eastMinusOldM": 3.409982796388327
+          }
+        }
+      },
+      "eastCropBoundary": {
+        "lineLengthM": 24.016541893507032,
+        "insideVerge": null,
+        "outsideVerge": {
+          "samples": 58,
+          "minimumEastMinusOldM": -1.9221874066468168,
+          "maximumEastMinusOldM": 2.4723783423258894,
+          "largestAbsoluteDeltaM": 2.4723783423258894,
+          "largestDeltaAt": {
+            "eastOfCapM": 6.05541610445531,
+            "acrossCapM": 49.81308266472258,
+            "eastMinusOldM": 2.4723783423258894
+          }
+        }
+      }
+    },
+    "roadClearanceAcrossFirst4m": {
+      "rangeM": [
+        15602.0,
+        15606.0
+      ],
+      "previous": {
+        "supportCoverageFraction": 0.9999999947446515,
+        "minimumGapM": 0.1915981813030605,
+        "maximumGapM": 3.3681090261752757
+      },
+      "east": {
+        "supportCoverageFraction": 0.9999999996856437,
+        "minimumGapM": 0.18833436774551515,
+        "maximumGapM": 0.23248269288156465
+      }
+    },
+    "vergeClearanceAt15602": {
+      "rangeM": [
+        15602.0,
+        15602.0
+      ],
+      "previous": {
+        "supportCoverageFraction": 1.0000000008060201,
+        "minimumGapM": 0.05277394964976523,
+        "maximumGapM": 0.07561297818741863
+      },
+      "east": {
+        "supportCoverageFraction": 1.0000000008059828,
+        "minimumGapM": 0.0509228646576112,
+        "maximumGapM": 0.07533176278940701
+      }
+    },
+    "vergeClearanceAcrossFirst4m": {
+      "rangeM": [
+        15602.0,
+        15606.0
+      ],
+      "previous": {
+        "supportCoverageFraction": 1.0000000029793732,
+        "minimumGapM": 0.05277394964976523,
+        "maximumGapM": 3.33695498742804
+      },
+      "east": {
+        "supportCoverageFraction": 1.0000000010442571,
+        "minimumGapM": 0.05000934269802215,
+        "maximumGapM": 0.07642156564519809
+      }
+    },
+    "nextAction": "Node the full verge crossing at m 15602 and use the wider native crop to fit a grade-bounded off-verge transition without modifying the preserved terrain outside the collar."
+  },
+  "eastTerrainWeldTrial": {
+    "scope": "Offline trial with installed-world Float32 common vertices. No structural approval, collision installation, or runtime claim.",
+    "hashes": {
+      "east-cap-trial.npz": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-trial.npz",
+        "sha256": "8bacb2f9938e482f841227eed06f1cddfd6cf239dcce15276f42d33c421aa654"
+      },
+      "east-cap-trial.json": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-trial.json",
+        "sha256": "9732d28602594f89911db5eb6554e2c4cc89b99ac5f74ca0e1380b31e8a3b549"
+      },
+      "east-cap-quality-audit.json": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-quality-audit.json",
+        "sha256": "47859ad822c4d21d1b4016240a8a2f3840cc4cc122bdeda9a3e604d422b65b60"
+      },
+      "mesh_east_cap.py": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/mesh_east_cap.py",
+        "sha256": "781257b9a42d32bb108f6eca5152a860f58760fdd56550eced07b98b856427ec"
+      },
+      "audit_east_cap.py": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/audit_east_cap.py",
+        "sha256": "152139bafe8573cb6718ae7c30ea22c5be729b275f9bb89c1aff414f2eaffcaf"
+      },
+      "east-cap-reproduction.log": {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-reproduction.log",
+        "sha256": "34a58b5a131d865832966762ba2699f94a7081d8fdf26ec36bea0129748c83e1"
+      }
+    },
+    "inputs": {
+      "artifacts/temp/recovery/hope-third-bridge-20261212/closed-insert-mesh.npz": "34f44efe0e295fe15b48c4033099c528d45b23e679988a08f56786aef72fa1ea",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-approach-fit.npz": "b34827b9387dd91cecdd58616fddee7a47e736b977696ca313a10977fc593f51",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-approach-native-pad-12m.npz": "6d37f80b6098393a9b226a5225d4c141de8d8f1ecc79069d40d476d08630e8d1",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/widened-west-geom.npz": "2a856b464b38069658c610c03ea25ae4152de0a1ca754b90729654c52c58b8fd"
+    },
+    "measurements": {
+      "rangeM": [
+        15602.0,
+        15662.0
+      ],
+      "vertices": 11117,
+      "faces": 21855,
+      "sharedWeldEdges": 313,
+      "maximumSharedNodeGapM": 0.0,
+      "nonManifoldEdges": 0,
+      "reversedOrDegenerateFaces": 0,
+      "exteriorRings": 1,
+      "footprintHolesM2": [],
+      "previousFootprintLostM2": 0.0,
+      "plannedFootprintDifferenceM2": 0.0,
+      "clippedFootprintDifferenceM2": 0.0005910396575927734,
+      "positiveAreaOverlapM2": 0.0,
+      "protectedDeckVerticesExact": 1363,
+      "roadsideTransitionWidthM": 0.2,
+      "transitionWidthBoundM": 8.0,
+      "transitionCorrectionBoundM": [
+        -3.334792620162486,
+        2.8785416137205697
+      ],
+      "sourceCoveredOffVergePocketFilledM2": 0.1478745937347412,
+      "clearanceAdjustment": {
+        "vertices": 256,
+        "maximumCutM": 4.155517032742446e-05
+      },
+      "coverageAndClearanceAfter": {
+        "previousWestRoad": {
+          "faces": 6,
+          "minimumGapM": 0.2080590531764379,
+          "maximumGapM": 0.49351682678821973,
+          "maximumUncoveredAreaM2": 4.9631410092843e-12,
+          "maximumFixedDeficitM": 0.0
+        },
+        "previousEastRoad": {
+          "faces": 104,
+          "minimumGapM": 0.06662858911914427,
+          "maximumGapM": 0.24661047209407627,
+          "maximumUncoveredAreaM2": 4.899192163065891e-12,
+          "maximumFixedDeficitM": 0.0
+        },
+        "previousWestVerge": {
+          "faces": 6,
+          "minimumGapM": 0.050029166231951194,
+          "maximumGapM": 0.37778912865360326,
+          "maximumUncoveredAreaM2": 6.316724920907291e-12,
+          "maximumFixedDeficitM": 0.0
+        },
+        "previousEastVerge": {
+          "faces": 104,
+          "minimumGapM": 0.05002906969749077,
+          "maximumGapM": 0.1484933525951746,
+          "maximumUncoveredAreaM2": 4.135358722123783e-12,
+          "maximumFixedDeficitM": 0.0
+        },
+        "extensionRoad": {
+          "faces": 32,
+          "minimumGapM": 0.18653797981889753,
+          "maximumGapM": 0.2388060976616515,
+          "maximumUncoveredAreaM2": 4.529709940470639e-12,
+          "maximumFixedDeficitM": 0.0
+        },
+        "extensionVerge": {
+          "faces": 32,
+          "minimumGapM": 0.05002925101566191,
+          "maximumGapM": 0.13169248232679465,
+          "maximumUncoveredAreaM2": 2.779110275241692e-12,
+          "maximumFixedDeficitM": 0.0
+        }
+      }
+    },
+    "independentAudit": {
+      "scope": "Independent terrain trial quality audit. Threshold 2 m/m identifies faces to inspect and is not a release specification.",
+      "meshSha256": "8bacb2f9938e482f841227eed06f1cddfd6cf239dcce15276f42d33c421aa654",
+      "retainedPreviousFacesOutsideExpansion": 11691,
+      "previousFacesOutsideExpansion": 11691,
+      "facesOutsideExpansionChanged": 0,
+      "maximumSharedNodeDistanceFromPlannedSeamM": 0.0008178882099418935,
+      "pavementAndVergeSeamHausdorffWithinTwoMmM": 0.0005805638842606427,
+      "grade": {
+        "previousMesh": {
+          "faces": 11827,
+          "p95RisePerRun": 0.5597396169224472,
+          "p99RisePerRun": 1.3031777226246573,
+          "largestRisePerRun": 23.997237440696235,
+          "largestAngleDeg": 87.61378161748173,
+          "largestGradeFaceAreaM2": 1.1920928955078157e-06,
+          "largestGradeFaceWorldVerticesM": [
+            [
+              12471.1376953125,
+              27.67673683166504,
+              -4543.23974609375
+            ],
+            [
+              12471.171875,
+              27.677339553833008,
+              -4543.2421875
+            ],
+            [
+              12471.1572265625,
+              27.67875099182129,
+              -4543.2412109375
+            ]
+          ],
+          "facesAboveTwoMetresPerMetre": 2,
+          "areaAboveTwoMetresPerMetreM2": 2.8610229492187475e-06
+        },
+        "paddedMesh": {
+          "faces": 11152,
+          "p95RisePerRun": 0.7533208323140559,
+          "p99RisePerRun": 0.8900270206087008,
+          "largestRisePerRun": 1.0530567731255294,
+          "largestAngleDeg": 46.48035492507263,
+          "largestGradeFaceAreaM2": 0.500993013381958,
+          "largestGradeFaceWorldVerticesM": [
+            [
+              12483.62109375,
+              21.11479949951172,
+              -4569.4638671875
+            ],
+            [
+              12482.2880859375,
+              21.385099411010742,
+              -4568.98974609375
+            ],
+            [
+              12483.193359375,
+              21.98306655883789,
+              -4568.56005859375
+            ]
+          ],
+          "facesAboveTwoMetresPerMetre": 0,
+          "areaAboveTwoMetresPerMetreM2": 0.0
+        },
+        "generatedOldTerrain": {
+          "faces": 347,
+          "p95RisePerRun": 1.0334765756670519,
+          "p99RisePerRun": 1.049163606591264,
+          "largestRisePerRun": 1.0616182146339512,
+          "largestAngleDeg": 46.71196243449047,
+          "largestGradeFaceAreaM2": 2.3841857910156247e-07,
+          "largestGradeFaceWorldVerticesM": [
+            [
+              12484.904296875,
+              23.566240310668945,
+              -4560.486328125
+            ],
+            [
+              12484.904296875,
+              23.565723419189453,
+              -4560.48681640625
+            ],
+            [
+              12484.9033203125,
+              23.563217163085938,
+              -4560.4892578125
+            ]
+          ],
+          "facesAboveTwoMetresPerMetre": 0,
+          "areaAboveTwoMetresPerMetreM2": 0.0
+        },
+        "generatedEastTerrain": {
+          "faces": 2290,
+          "p95RisePerRun": 0.745912357327245,
+          "p99RisePerRun": 1.1665739054637603,
+          "largestRisePerRun": 1.7369317251268936,
+          "largestAngleDeg": 60.06976650803708,
+          "largestGradeFaceAreaM2": 0.5012969970703125,
+          "largestGradeFaceWorldVerticesM": [
+            [
+              12487.4267578125,
+              27.11222267150879,
+              -4558.7939453125
+            ],
+            [
+              12486.0927734375,
+              26.359451293945312,
+              -4558.31982421875
+            ],
+            [
+              12486.9970703125,
+              27.90692138671875,
+              -4557.8896484375
+            ]
+          ],
+          "facesAboveTwoMetresPerMetre": 0,
+          "areaAboveTwoMetresPerMetreM2": 0.0
+        }
+      }
+    },
+    "nextAction": "Verify the measured verge and welded terrain with actual normal-wheel Rapier traversal in both directions, then source the deck substructure and join the next package. Keep geometry in offline development until those checks and browser validation pass."
+  },
+  "eastTerrainWeldRapier": {
+    "scope": "Offline isolated collision across the m 15602 east terrain cap with normal project vehicle and Rapier physics. Reverses on the same measured carriageway and does not exercise streamed installation, bridge structural supports, or browser rendering.",
+    "acceptance": [
+      "G02",
+      "G03",
+      "G06",
+      "G19",
+      "G22"
+    ],
+    "sourceCommit": "9741edb8a14f44c1c2745cc9e0a02176f0f288c1",
+    "node": "v24.22.3",
+    "rapier": "0.21.0",
+    "rapierModule": {
+      "path": "node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs",
+      "sha256": "02dc6a4e2fffc013bab08fbb44fa68f501d8303615e9afe4c7d89ad4eedda0d0"
+    },
+    "vitest": "5.1.2",
+    "reproduction": "UV_THREADPOOL_SIZE=1 nice -n 18 taskset -c 7 /home/bryan/.npm/_npx/3d6123f67c8f9b45/node_modules/node-linux-x64/bin/node node_modules/vitest/vitest.mjs run --config artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-rapier.config.mjs",
+    "runnerSingleCoreAffinity": 7,
+    "fixtureStartsAtCanonicalM": 15554.0,
+    "terrainCapCanonicalM": 15602.0,
+    "fixtureEndsAtCanonicalM": 15662.0,
+    "repeat": "All four exact witness files reproduced byte for byte.",
+    "driveTicksChecked": 3475,
+    "seamTicksChecked": 515,
+    "maximumRebasePoseChangeM": 3.844384073399806e-06,
+    "maximumSteeringLineOffsetM": 0.029911600041362056,
+    "minimumSeamWheelLoadN": 3640.1786636528022,
+    "files": [
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-rapier-fixture.json",
+        "sha256": "6b3aecf2d95d17ea9e490c98eb93d2d35dcbff2796ce3446081754d71bc9935a"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-rapier.test.ts",
+        "sha256": "4273fcaeffda96c0c8ebdf7f6cbc73ccce95d18789f61afc5d712d200562452c"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-rapier.config.mjs",
+        "sha256": "0be4516ba63a288f08f7a829842002d58bdee6c758a4bff4ec7ddf12430eb895"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/make_east_drive_fixture.py",
+        "sha256": "2fc9f349cdaa14b3a80f4b31c1ffc7aaab80eab69a25d051f8dc44c265cef48f"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-trial.npz",
+        "sha256": "8bacb2f9938e482f841227eed06f1cddfd6cf239dcce15276f42d33c421aa654"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-trial.json",
+        "sha256": "9732d28602594f89911db5eb6554e2c4cc89b99ac5f74ca0e1380b31e8a3b549"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-quality-audit.json",
+        "sha256": "47859ad822c4d21d1b4016240a8a2f3840cc4cc122bdeda9a3e604d422b65b60"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-rapier.log",
+        "sha256": "84d30c2b272ffa4c1fa624ab615f31b4ca23e89fc996eea07c6555cf670160fc"
+      },
+      {
+        "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-rapier-repeat.log",
+        "sha256": "985034534889ab9c4d779be84ebc04c7dbb238a0352592245f15c13de9799344"
+      }
+    ],
+    "proof": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/east-cap-rapier-proof.json",
+      "sha256": "588009b1b7a752f032c2f7225e3befe9ec54db2af195d91802fa0470302898e9"
+    },
+    "runs": [
+      {
+        "run": "eastbound-12",
+        "evidence": {
+          "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/rapier-eastbound-12.json",
+          "sha256": "fddd60485c7b52548f8a889941fa779f1bad63ee3f69f1e3b75ee0ec45bf8237"
+        },
+        "startCanonicalM": 15562.00006611956,
+        "endCanonicalM": 15654.044241232708,
+        "checkTicks": 991,
+        "seamTicks": 161,
+        "crossingSpeedMps": 11.89170990898425,
+        "seamMinimumWheels": 4,
+        "driveMinimumWheels": 4,
+        "unsupportedCentreTicks": 0,
+        "offPavementTicks": 0,
+        "impacts": 0
+      },
+      {
+        "run": "westbound-12",
+        "evidence": {
+          "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/rapier-westbound-12.json",
+          "sha256": "fdbc77b227971b66ee24b828a8c2bdc4bca72047d080d1d298ad4acd65681b4c"
+        },
+        "startCanonicalM": 15654.000424073043,
+        "endCanonicalM": 15561.981758172566,
+        "checkTicks": 981,
+        "seamTicks": 161,
+        "crossingSpeedMps": 11.925591525286496,
+        "seamMinimumWheels": 4,
+        "driveMinimumWheels": 4,
+        "unsupportedCentreTicks": 0,
+        "offPavementTicks": 0,
+        "impacts": 0
+      },
+      {
+        "run": "eastbound-22",
+        "evidence": {
+          "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/rapier-eastbound-22.json",
+          "sha256": "3b2821de4fdb1b244a58c323466678943c63f87169e798a6f0acc5596eca3194"
+        },
+        "startCanonicalM": 15562.00006611956,
+        "endCanonicalM": 15654.04379050096,
+        "checkTicks": 758,
+        "seamTicks": 93,
+        "crossingSpeedMps": 20.75478289110422,
+        "seamMinimumWheels": 4,
+        "driveMinimumWheels": 4,
+        "unsupportedCentreTicks": 0,
+        "offPavementTicks": 0,
+        "impacts": 0
+      },
+      {
+        "run": "westbound-22",
+        "evidence": {
+          "path": "artifacts/temp/recovery/hope-third-bridge-20261212/east-cap-fit/rapier-westbound-22.json",
+          "sha256": "6cc58bec7c859c0998c6510628770a898de859de21d9991ee823dda2101e5f61"
+        },
+        "startCanonicalM": 15654.000424073043,
+        "endCanonicalM": 15561.999474473774,
+        "checkTicks": 745,
+        "seamTicks": 100,
+        "crossingSpeedMps": 19.19151476174127,
+        "seamMinimumWheels": 4,
+        "driveMinimumWheels": 4,
+        "unsupportedCentreTicks": 0,
+        "offPavementTicks": 0,
+        "impacts": 0
+      }
+    ],
+    "assumptions": [
+      "Both directions drive the same measured carriageway in the isolated fixture.",
+      "The pavement midpoint is a test steering line and its local metre axis is mapped back to pinned chainage.",
+      "The unchanged approach is installed west to m15554 and does not exercise bridge substructure.",
+      "Two road and two verge trimeshes and one complete welded terrain trimesh are resident throughout.",
+      "The run begins from rest and ends before the static fixture edge without a stop requirement."
+    ]
+  },
+  "roadStructureInventoryScreen": {
+    "scope": "Preliminary source cross-check. The nearest provincial structure road records and the NRN-labelled span do not define the same geometry.",
+    "inventoryLayer": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/608",
+    "catalogue": "https://open.canada.ca/data/en/dataset/86732641-963e-4329-8aeb-5bbfe35d2dde",
+    "licence": "Open Government Licence \u2013 British Columbia",
+    "raw": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/bmis-structure-envelope.json",
+      "sha256": "f22839aa18f5c828460c109e7561640943ee500078bece980f69ac445bc7486b"
+    },
+    "nrnSpanMetres": [
+      15445.716862324914,
+      15550.995057930873
+    ],
+    "records": [
+      {
+        "OBJECTID": 3356411,
+        "BMIS_STRUCTURE_NUMBER": "01946",
+        "BMIS_STRUCTURE_NAME": "MCKAY CR CULV",
+        "BMIS_STRUCTURE_TYPE": "CULVERT",
+        "BMIS_STRUCT_STATUS_TYPE_DESC": "OPEN/IN USE",
+        "HIGHWAY_NUMBER": "1",
+        "CROSS_SECTION_POSITION": "Under",
+        "FEATURE_LENGTH_M": 2.8659
+      },
+      {
+        "OBJECTID": 3357479,
+        "BMIS_STRUCTURE_NUMBER": "01946",
+        "BMIS_STRUCTURE_NAME": "MCKAY CR CULV",
+        "BMIS_STRUCTURE_TYPE": "CULVERT",
+        "BMIS_STRUCT_STATUS_TYPE_DESC": "OPEN/IN USE",
+        "HIGHWAY_NUMBER": "1",
+        "CROSS_SECTION_POSITION": "Under",
+        "FEATURE_LENGTH_M": 2.8252
+      }
+    ],
+    "municipalContext": "https://www.cnv.org/-/media/City-of-North-Vancouver/Documents/Living-City/Integrated-Stormwater-Management-Plan.pdf#page=13",
+    "missing": "A match between each carriageway and the creek crossing, plus measured inlet, outlet, structure profile and support dimensions for whatever treatment matches the full NRN interval.",
+    "nextAction": "Compare creek flowline and both official event lines against both carriageways and the retained orthophoto. The FEATURE_LENGTH_M values describe event-line segments. The raw return supplies no structure dimensions."
+  },
+  "roadStructureAlignmentAudit": {
+    "scope": "Evidence audit of the public Highway 1 road-structure inventory, carriageway lines and watercourse mapping. No portal or structure dimensions are verified.",
+    "sourceAttribution": [
+      "Contains information licensed under the Open Government Licence - British Columbia.",
+      "Contains information licensed under the Open Government Licence - Canada (CanElevation HRDEM).",
+      "Contains information licensed under the Open Government Licence - Metro Vancouver."
+    ],
+    "sourceUrls": {
+      "bmis": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/608",
+      "fwa": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/56",
+      "rfi": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/429",
+      "pscis": "https://delivery.maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_fish/MapServer/15",
+      "districtCulverts": "https://geoweb.dnv.org/arcgis/rest/services/Data_DynamicLayers/MapServer/10",
+      "metroVancouverOrthophoto": "https://open-data-portal-metrovancouver.hub.arcgis.com/content/d5c683380e4e4b6883e993fc660fb6e7"
+    },
+    "rights": {
+      "province": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+      "canada": "https://open.canada.ca/en/open-government-licence-canada",
+      "metroVancouver": "https://open-data-portal-metrovancouver.hub.arcgis.com/pages/Open%20Government%20Licence",
+      "district": "https://www.geoweb.dnv.org/data/"
+    },
+    "inputs": {
+      "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/bmis-structure-envelope.json": "f22839aa18f5c828460c109e7561640943ee500078bece980f69ac445bc7486b",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/fwa-mckay-envelope.json": "fbaebdd8984c05c45c96dd2e78e24dd387edf169edd8678e62fc260694d3aeaa",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/pscis-mckay-envelope.json": "0ec016d55316f273996def70d7215aa570d2c95c1dfd27257b09c70f6ef9e953",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/dnv-storm-culverts-envelope.json": "367505dc5151ab6b031301aad260d19c624c1902750bb29cb195990a4e0c7e32",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/north-orthophoto/bridge-crop.tif": "935f84fa6711997aa208615b7e88d6ec4364d962277a949259c281312e0536f5",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/native-window/dtm.json": "6903080df6c061ab93f0d6629f0073aee3ad361f4075de3303f2ffb627d886e8",
+      "artifacts/temp/recovery/hope-third-bridge-20261212/native-window/dsm.json": "90e9cc5aa51983cc45bec002ce774a59fb393608c7026b7bb771cb2e834fe635",
+      "assets/geodata/national-route-candidate-ottawa-v2.json.gz": "69997be4e39e74b1784a4279cd2255858acf6b10966f1119d641d0103bf11d7a",
+      "assets/geodata/bc-mot-horseshoe-road-features-c96c619cfa7ea9df.json.gz": "c47a352d7050585d40c80c2126a2cdbd45d1a81dca87f5cab50da5c521eb669f"
+    },
+    "flowline": {
+      "OBJECTID": 11882160,
+      "GNIS_NAME": "Mackay Creek",
+      "BLUE_LINE_KEY": 360662680,
+      "EDGE_TYPE": 1000,
+      "FEATURE_SOURCE": "RiverStream"
+    },
+    "bmis": [
+      {
+        "objectId": 3356411,
+        "structure": "01946",
+        "featureLengthM": 2.8659,
+        "canonicalChainageProjectedM": 15456.254137906595,
+        "canonicalMidpointDistanceM": 12.686785030753768,
+        "minimumDistanceToFlowlineM": 30.60493193792838,
+        "minimumDistanceToRfiM": {
+          "Eastbound": 13.251245376157897,
+          "Westbound": 0.5490958659063936
+        }
+      },
+      {
+        "objectId": 3357479,
+        "structure": "01946",
+        "featureLengthM": 2.8252,
+        "canonicalChainageProjectedM": 15459.09719430841,
+        "canonicalMidpointDistanceM": 12.708044683595713,
+        "minimumDistanceToFlowlineM": 28.719311317797604,
+        "minimumDistanceToRfiM": {
+          "Eastbound": 13.255123293289119,
+          "Westbound": 0.5490958659063936
+        }
+      }
+    ],
+    "carriagewayFlowlineIntersections": {
+      "Eastbound": {
+        "rfiObjectId": 9966192,
+        "pointEPSG3005M": [
+          1210788.5952469462,
+          483868.46017943684
+        ],
+        "canonicalChainageProjectedM": 15510.647515233062,
+        "canonicalDistanceM": 0.5587973160770663,
+        "orthoPixelRowCol": [
+          546,
+          1196
+        ]
+      },
+      "Westbound": {
+        "rfiObjectId": 9965886,
+        "pointEPSG3005M": [
+          1210780.7184758296,
+          483881.93595756084
+        ],
+        "canonicalChainageProjectedM": 15502.430966159836,
+        "canonicalDistanceM": 12.708398381731081,
+        "orthoPixelRowCol": [
+          362,
+          1099
+        ]
+      }
+    },
+    "intersectionSeparationM": 15.608975599671913,
+    "pscisResults": 0,
+    "districtCulvertResults": 0,
+    "orthophotoObservation": "Both RFI intersections fall on their respective paved carriageways. The highway looks continuous. The flowline approaches both shoulders through tree cover and deep shadow; visible imagery provides no identifiable portal mouths.",
+    "terrainObservation": "The DTM traces a broad high fill crest at both carriageways. It samples surface heights only. DSM in the vegetated approaches is strongly affected by canopy.",
+    "missing": "An official dimensional 01946 drawing or licensed dated ground or oblique survey identifying both portal mouths, elevations, barrel alignment and opening geometry.",
+    "nextAction": "Use an asset-identified 01946 survey or dated open oblique imagery to check portal mouths beneath the embankment. Preserve the current pinned road and terrain fit and record the unresolved discrepancy between the FWA flowline and BMIS route events.",
+    "report": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/mckay-source-alignment.json",
+      "sha256": "8c09aecb56f8bf0615b7437beeb053ee912d7273b13380b0b53049eb769746b4"
+    },
+    "script": {
+      "path": "artifacts/temp/recovery/hope-third-bridge-20261212/abutment-screen-20261216/check_mckay_alignment.py",
+      "sha256": "e340c198e3ba719c26314e622c80fd1d045d028dcba3077ebf0bc8ba1ca6d2ba"
+    }
   }
 }

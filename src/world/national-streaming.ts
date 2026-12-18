@@ -149,6 +149,7 @@ export class NationalStreamingCoordinator {
   get pendingOperationCount(): number { return this.reservations.size; }
   get loadedIds(): string[] { return [...this.residents.keys()]; }
   get installedIds(): string[] { return [...this.residents].filter(([, v]) => v.installed).map(([id]) => id); }
+  get coveragePins() { return { occupied: [...this.occupiedPins], retained: [...this.committedPins], requested: [...this.requestedPins] }; }
   data(id: string): Readonly<NationalTileData> | undefined { return this.residents.get(id)?.data; }
   private assertMutationAllowed(action: string): void {
     if (this.syncBoundaryDepth) throw new Error(`Cannot ${action} during a synchronous national collision transaction`);

@@ -6,9 +6,9 @@
 
 A player reported hits from no visible car, stutter and crashes, too little
 money for repairs, and keyboard steering that stops at the safe angle. Fixes
-are described in STATUS.md (17 December). Still open: confirm on hardware
-that no impact comes from an undrawn car, that short hitches no longer open
-the pause menu, and how the new full-lock steering feels to a person.
+are described in STATUS.md (17 December). Confirm on hardware that nearby
+solid cars draw, that the game catches up through short hitches with its
+active time intact, and that full-lock steering feels right to a driver.
 
 ## DRIVE-1213 follow-up — Route and hardware validation remains open
 
@@ -37,6 +37,25 @@ tile 10 installed. The marked install lasted 102.4 ms. The first live
 autosave still needs verification. Trace clock scheduling and repeated
 prefetch demand separately before attributing the whole gap to one task.
 [First-checkpoint hardware evidence](../evidence/recovery-20261207/hope-live-25km.json).
+
+The clean repeat paused at m 19270.409 on a 252.3 ms presentation-age
+gap, with no tile installation marked within 16.925 s of that pause.
+The preceding frame spent 61.4 ms drawing, and the interval then
+accumulated 189 ms of simulation callback time. The new diagnostics
+record individual callbacks and the tile ownership at peak residency.
+The first live autosave and two-tile bound remain open.
+
+An 18 December launch paused at m 7.213 after a 275.6 ms gap. The last
+draw took 154.3 ms. A single timer then took 116.2 ms to advance 21
+fixed steps. The latest tile installation was about two seconds earlier.
+
+The combined sliced build passed the live km 25 autosave and reached
+m 25300.356 with zero stalls on the low-load GTX 745. Under competing
+host load it paused twice on simulation backlog, including at m 354.502.
+The low-load test still failed peak residency. Its first three-tile
+snapshot showed two occupied tiles while a third was published. Preserve
+the occupied pins and bound optional installation. The full Hope drive
+and release-candidate recovery checks remain open.
 
 ## DRIVE-1213 — Sustained frame pacing and live road transitions remain open
 
