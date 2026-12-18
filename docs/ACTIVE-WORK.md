@@ -97,15 +97,19 @@ m 25000.052824 with four grounded wheels. Tile 01 received three requests.
 The test failed the two-tile residency check. At the first three-tile
 peak, vehicles occupied tiles 00 and 01 and the request included both
 plus tile 02. Defer the optional third install while both old tiles
-support vehicles. Check the pins again at publication and keep required
-stopping collision available. Repeat the first two seams, then the
-same fresh race to m 25300 before extending to the next checkpoint.
+support vehicles. Count the union of installed and proposed tiles before
+optional fetch. Use the ready stopping request to retire old unpinned
+tiles and keep mandatory stopping collision available. Include the
+restore warmup and prove the third optional tile is deferred until an
+old pin clears. Repeat the first two seams, then the same fresh race to
+m 25300 before extending to the next checkpoint.
 
 The seeded km 25 test now uses the same prepared route for the saved
 pose and its steering. It passed autosave, reload and recovery on the
 17 December asset build. The 18 December live drive verified the
-IndexedDB autosave from the original departure. Repeat its load and
-recovery on the exact next candidate.
+IndexedDB autosave from the original departure. The matching clean
+build `cee838e` passed the seeded km 25 reload and recovery and the
+seeded Water Avenue finish.
 
 The parallel player fixes, tyre and rival pace changes arrived on main
 via `5e7abc1`. The reconciliation replaces the `4872482` automatic

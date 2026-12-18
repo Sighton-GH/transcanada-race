@@ -18,6 +18,12 @@ when tile 02 installed. Two runs under competing host load paused with
 simulation backlog over 250 ms. The full host verification passed 985
 tests and skipped 66. [Exact builds, device traces and pins](../evidence/recovery-20261207/hope-live-25km.json).
 
+Clean source `cee838e` reproduced all 415 assets from the live drive.
+Seeded Chromium passed the km 25 autosave, reload and recovery on that
+build. Manual reload drift was 0.230 mm and checkpoint recovery drift
+was zero. The seeded Water Avenue finish passed and persisted through
+reload. The release audit keeps 76 requirements and 448 criteria open.
+
 ## First live checkpoint attempt on 17 December 2026
 
 G01/G03/G06/G09/G12/G16/G22/G24. The GTX 745 build with staged road paint

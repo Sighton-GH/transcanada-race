@@ -10155,5 +10155,206 @@
     },
     "replacedAutoResumeCommit": "48724827864329f6abd90c55cf24fa3383d1d39d",
     "policy": "Up to 12 ms of catch-up work per timer callback before yielding, retaining fixed steps until normal catch-up or explicit pause. Individual fixed steps can exceed the slice budget."
+  },
+  "combinedCleanSeededSmoke": {
+    "report": {
+      "path": "artifacts/temp/hope-presentation-20261212/combined-clean-seeded-20261218.json",
+      "sha256": "dff79ff65f4db64bc11660601046ac2f514a4748351f5265ec4550fbe5fbb02f"
+    },
+    "log": {
+      "path": "artifacts/temp/hope-presentation-20261212/combined-clean-seeded-20261218.log",
+      "sha256": "f66558615e4c9f9e7be873686bd8d6b0f7cd11fe807846bb64a87a63871ddea8"
+    },
+    "manifest": {
+      "path": "artifacts/temp/hope-presentation-20261212/combined-clean-seeded-20261218-build.json",
+      "sha256": "8b28700d45ed905b9f42889e587c35ec8e915d33fbf6576043eda4f428aca6d2"
+    },
+    "testSources": {
+      "path": "artifacts/temp/hope-presentation-20261212/combined-clean-seeded-20261218-pins.txt",
+      "sha256": "3c0e670d4e611c2e7ec4888b4f6315db318a253a14c2adfd45aa04806b60f00d"
+    },
+    "build": {
+      "sourceSha": "cee838ec7aefe8b11b11e265a634c4510cba45c8",
+      "dirty": false,
+      "buildHash": "9e9b7ff213e2b56ae4416314951f833ac2e444f40df22575e825e33275ebc4c9"
+    },
+    "stats": {
+      "startTime": "2026-12-18T13:41:29.337Z",
+      "duration": 64664.708,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "cases": [
+      {
+        "case": "G03/G06/G12/G24 Hope checkpoint autosaves the km 25 crossing and restores it",
+        "status": "passed",
+        "durationMs": 27091,
+        "checkpoint-environment": {
+          "chromium": "143.0.7499.4",
+          "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)"
+        },
+        "checkpoint-restore": {
+          "checkpointCanonicalM": 25000,
+          "auto": 25000.009291240814,
+          "manual": 25019.592794247194,
+          "autosaveWheels": 4,
+          "reloadDriftM": 0.0002303414691655137,
+          "recoveryDriftM": 0,
+          "retryCount": 1
+        },
+        "drive": {
+          "progressM": 25019.595036320654,
+          "groundedWheels": 4,
+          "speedMps": -0.002275511181790467,
+          "elapsedS": 14.97499999999979
+        },
+        "diagnostics": {
+          "lastStall": null,
+          "stalls": 0,
+          "impactCount": 0,
+          "errors": 0,
+          "streamingPilot": {
+            "ids": [
+              "horseshoe-pilot-11"
+            ],
+            "seamM": 2202.244206054094,
+            "currentTileId": "horseshoe-pilot-11",
+            "meshOrigins": [
+              {
+                "lon": -123.03157869995736,
+                "lat": 49.28222016484539,
+                "height": 14.460613845362817
+              }
+            ],
+            "peakInstalledTiles": 1,
+            "peakCoverage": {
+              "ids": [
+                "horseshoe-pilot-00"
+              ],
+              "installedTileId": "horseshoe-pilot-00",
+              "atMs": 3470.2999999523163,
+              "pins": {
+                "occupied": [],
+                "retained": [],
+                "requested": [
+                  "horseshoe-pilot-00"
+                ]
+              }
+            },
+            "originShifts": 1,
+            "collisionOrigin": {
+              "x": 17472,
+              "y": 0,
+              "z": -9744
+            },
+            "coverageError": null
+          }
+        }
+      },
+      {
+        "case": "G03/G06/G16/G22 Water Avenue crosses Douglas and brakes inside the paved runout",
+        "status": "passed",
+        "durationMs": 35285,
+        "hope-finish-environment": {
+          "chromium": "143.0.7499.4",
+          "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 745/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.178.04)",
+          "viewport": {
+            "width": 800,
+            "height": 500
+          }
+        },
+        "drive": {
+          "progressM": 171336.63446298055,
+          "groundedWheels": 4,
+          "speedMps": 6.8423931625736915e-06,
+          "elapsedS": 25.066666666665885
+        },
+        "diagnostics": {
+          "lastStall": null,
+          "stalls": 0,
+          "impactCount": 0,
+          "errors": 0,
+          "streamingPilot": {
+            "ids": [
+              "horseshoe-pilot-77"
+            ],
+            "seamM": 2202.244206054094,
+            "currentTileId": "horseshoe-pilot-77",
+            "meshOrigins": [
+              {
+                "lon": -121.44199367183386,
+                "lat": 49.373555636508556,
+                "height": 40.864058093378034
+              }
+            ],
+            "peakInstalledTiles": 1,
+            "peakCoverage": {
+              "ids": [
+                "horseshoe-pilot-00"
+              ],
+              "installedTileId": "horseshoe-pilot-00",
+              "atMs": 2974.199999809265,
+              "pins": {
+                "occupied": [],
+                "retained": [],
+                "requested": [
+                  "horseshoe-pilot-00"
+                ]
+              }
+            },
+            "originShifts": 1,
+            "collisionOrigin": {
+              "x": 132592,
+              "y": 0,
+              "z": 2400
+            },
+            "coverageError": null
+          }
+        },
+        "finish": {
+          "lineM": 171274.7337128037,
+          "campaignStatus": "finished",
+          "finishTimeS": 8.9416666666668,
+          "finishRank": 1
+        }
+      }
+    ]
+  },
+  "combinedCleanBuild": {
+    "sourceSha": "cee838ec7aefe8b11b11e265a634c4510cba45c8",
+    "buildHash": "9e9b7ff213e2b56ae4416314951f833ac2e444f40df22575e825e33275ebc4c9",
+    "assetCount": 415,
+    "dirty": false,
+    "identicalToLiveHardwareAssets": true,
+    "manifest": {
+      "path": "artifacts/temp/hope-clock-20261217/combined-clean-manifest.json",
+      "sha256": "8b28700d45ed905b9f42889e587c35ec8e915d33fbf6576043eda4f428aca6d2"
+    },
+    "buildLog": {
+      "path": "artifacts/temp/hope-clock-20261217/combined-clean-build.log",
+      "sha256": "8fb3786bec3158b4c5f2071e4bbc961acdbe389bbbaffcecee22642d328f3070"
+    },
+    "releaseAudit": {
+      "log": {
+        "path": "artifacts/temp/hope-clock-20261217/combined-clean-release.log",
+        "sha256": "ef6e0d4099a2c94a7cfc3ccaed9667ef2770cb5fc82db967891ada0f1e32f408"
+      },
+      "status": "FAIL",
+      "scope": "mandatory exact-candidate release decision",
+      "candidateSha": null,
+      "evidenceCommitSha": "cee838ec7aefe8b11b11e265a634c4510cba45c8",
+      "evidenceWorktreeClean": true,
+      "openRequirements": 76,
+      "openCriteria": 448,
+      "verdict": "PRE-RELEASE",
+      "errors": [
+        "No frozen clean release candidate",
+        "76 mandatory requirements and 448 atomic criteria remain open",
+        "Unresolved defects",
+        "Build is not the clean frozen candidate"
+      ]
+    }
   }
 }
