@@ -99,7 +99,9 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
     for (const key of ['id', 'name', 'carId', 'bio', 'colour']) requireString(rival[key], `rival ${key}`);
     const id = rival.id as string;
     if (ids.has(id)) throw new SaveError('invalid', 'Duplicate rival identity'); ids.add(id);
-    for (const key of ['progressM', 'speedMps', 'elapsedS', 'checkpointM', 'energyUsed', 'releaseS', 'serviceRemainingS', 'maxSpeedMps', 'accelerationMps2', 'consumptionPerMetre']) requireNumber(rival[key], `rival ${key}`, 0);
+    for (const key of ['progressM', 'elapsedS', 'checkpointM', 'energyUsed', 'releaseS', 'serviceRemainingS', 'maxSpeedMps', 'accelerationMps2', 'consumptionPerMetre']) requireNumber(rival[key], `rival ${key}`, 0);
+    // A rival shunted backwards rolls in reverse, so its speed is signed like its vehicle's.
+    requireNumber(rival.speedMps, 'rival speedMps', -300, 300);
     for (const key of ['energy', 'damage']) requireNumber(rival[key], `rival ${key}`, 0, 1);
     requireNumber(rival.nitro, 'rival nitro', 0, 100);
     if (!['queued', 'racing', 'servicing', 'finished', 'failed'].includes(rival.status as string)) throw new SaveError('invalid', 'Invalid rival state');
