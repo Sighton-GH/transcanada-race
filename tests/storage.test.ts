@@ -48,6 +48,33 @@ describe('save integrity, schema and compatibility', () => {
     (player.vehicle as { speedMps: unknown }).speedMps = null;
     await expect(encodeSave(player)).rejects.toThrow(/Vehicle state/);
   });
+  it('saves and reloads a rival rolling backwards after a shunt', async () => {
+    const source = snapshot(); const route = { id: source.datasetId, hash: source.routeHash, lengthM: 100_000, availableLengthM: 100_000, complete: false };
+    const step = (state: GameSnapshot) => stepCampaign(state.campaign, 1 / 120, { progressM: state.campaign.progressM + .2, speedMps: 24 }, route);
+    for (let i = 0; i < 480; i++) step(source);
+    const rival = source.campaign.rivals.find(r => r.status === 'racing');
+    expect(rival).toBeDefined();
+    rival!.vehicle.speedMps = -6; step(source);
+    expect(rival!.speedMps).toBeLessThan(0);
+    const loaded = await decodeSave(await encodeSave(source));
+    // JSON drops the sign of -0 slip angles, so compare with the JSON form of the source.
+    expect(loaded).toEqual(JSON.parse(JSON.stringify(source)));
+    for (let i = 0; i < 120; i++) { step(source); step(loaded); }
+    // Stepping writes -0 slip angles into both copies again, so compare both in JSON form.
+    expect(JSON.parse(JSON.stringify(loaded))).toEqual(JSON.parse(JSON.stringify(source)));
+  });
+  it('still rejects nonfinite or impossible rival speeds', async () => {
+    for (const speed of [-301, 301]) {
+      const source = snapshot(); source.campaign.rivals[0]!.speedMps = speed;
+      expect(() => validateSnapshot(source)).toThrow(/rival speedMps/);
+    }
+    for (const speed of [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const source = snapshot(); source.campaign.rivals[0]!.speedMps = speed;
+      expect(() => validateSnapshot(source)).toThrow(SaveError);
+    }
+    const nan = snapshot(); nan.campaign.rivals[0]!.speedMps = NaN;
+    await expect(encodeSave(nan)).rejects.toBeInstanceOf(SaveError);
+  });
   it('rejects incompatible versions/worlds and inconsistent active clocks', async () => {
     const text = await encodeSave(snapshot());
     await expect(decodeSave(text, { routeHash: 'other' })).rejects.toMatchObject({ code: 'world' });
