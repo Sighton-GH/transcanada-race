@@ -31,11 +31,12 @@ The garage exposes all ten original cars, paint, bounded tuning and tyres before
 | + / − | Target speed adjustment |
 | E / Q | Gear up / down |
 | F | Request/cancel fictional mobile support |
-| V | Chase / cockpit camera |
+| V | Chase / cockpit camera (in watch mode: put the view back behind the car) |
+| O | Autopilot watch mode: the car drives itself at full pace while you orbit, pan and zoom the camera |
 | P | Photo mode |
 | Escape | Pause / resume |
 
-Gamepad input uses the left stick, triggers and A where the browser exposes a compatible standard mapping. Physical gamepad/wheel verification remains pending. Browser focus loss pauses authoritative simulation. Photo and replay modes pause the race. Manual saves and recovery checkpoints are distinct; exports include both in an integrity-checked envelope. The settings store is independent of the saved journey.
+Gamepad input uses the left stick, triggers and A where the browser exposes a compatible standard mapping. Physical gamepad/wheel verification remains pending. Browser focus loss pauses authoritative simulation. Photo and replay modes pause the race. In autopilot watch mode (O, or the HUD Autopilot button) the route follower drives the car as fast as it can with nitro, lane changes and passes, and pulls in at a fuel or charging stop when what is left would not reach the next one; drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom, and press O again to take back control. Manual saves and recovery checkpoints are distinct; exports include both in an integrity-checked envelope. The settings store is independent of the saved journey.
 
 ## Verification
 

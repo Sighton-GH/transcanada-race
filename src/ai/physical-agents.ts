@@ -45,6 +45,42 @@ export interface RouteFollowerPlan {
   stopM?: number; maxAccelerationMps2?: number; obstacles?: readonly RouteFollowerObstacle[];
   /** Lateral range (positive right) the lane target may use; defaults to this carriageway's width. */
   laneLimitsM?: readonly [number, number];
+  /** Lateral g planned in bends per unit tyreGrip, and its ceiling in g: min(tyreGrip * fraction, limit). Defaults .43 and .55. */
+  cornerGripFraction?: number; cornerLimitG?: number;
+  /** Braking deceleration, in g per unit road grip, assumed when planning for a bend or a stop. Default .36. */
+  brakeGripFraction?: number;
+  /** Speed ceiling of the plan; defaults to the stock top speed (nitro raises the car's own envelope). */
+  topSpeedMps?: number;
+  /** Farthest bend preview, in metres (default 220); a car near its top speed needs more to stop for a bend. */
+  previewMaxM?: number;
+  /**
+   * Also keep each car ahead within braking reach: no faster than its speed plus what braking at this
+   * deceleration (m/s²) sheds before the gap closes to 4 m. Off by default; a closing speed of 40 m/s
+   * outruns the proportional gap rule, which suits rival speeds.
+   */
+  closingBrakeMps2?: number;
+  /**
+   * Also slow for the road's vertical curvature: through a dip v²·k stays under sagLimitG g (the suspension
+   * bottoms out and the nose digs in beyond it) and over a crest under crestLimitG g (the wheels unload and
+   * leave the road near 1 g). Off by default, which suits rival speeds.
+   */
+  sagLimitG?: number; crestLimitG?: number;
+  /** Farthest steering aim point, in metres (default 42). A longer aim steadies the car well above rival speeds. */
+  lookaheadMaxM?: number;
+  /** Steering damping: per rad/s of yaw-rate error (default .055) and per radian of body slip (default .2). */
+  yawDampingGain?: number; slipSteerGain?: number;
+  /**
+   * Eases the bend limit from cornerLimitG at fromMps down to limitG at toMps and above. At very high speed pure
+   * pursuit runs metres wide of its lane and heavy cars slide, so a bend needs more margin than the tyres alone.
+   */
+  cornerTaper?: { fromMps: number; toMps: number; limitG: number };
+  /**
+   * Room in metres beside the car's left and right sides (to the road edge, the centre line or a car alongside), and
+   * how far it runs wide per g of lateral acceleration per m/s of speed. With it every bend is taken slowly enough that
+   * running wide, k v^3 / g * widePerGMps, stays inside the room on the bend's outside. For a car travelling with the
+   * route's chainage. Off by default.
+   */
+  bendRoom?: { leftM: number; rightM: number; widePerGMps: number };
 }
 export interface RouteFollowerControl {
   input: VehicleInput; targetSpeedMps: number; curvaturePerM: number; laneErrorM: number; nearestGapM: number;
@@ -53,7 +89,7 @@ export interface RouteFollowerControl {
 export function routeFollowingControl(state: VehicleState, route: WorldRoute, plan: RouteFollowerPlan): RouteFollowerControl {
   const def = getVehicleDefinition(state.definitionId), direction = plan.direction ?? 1;
   const grip = clamp(plan.grip ?? 1, .15, 1.2), speed = Math.max(0, state.speedMps);
-  const here = route.sample(plan.progressM), lookahead = clamp(9 + speed * .55, 9, 42);
+  const here = route.sample(plan.progressM), lookahead = clamp(9 + speed * .55, 9, Math.max(9, plan.lookaheadMaxM ?? 42));
   const next = route.sample(clamp(plan.progressM + direction * lookahead, 0, plan.endM));
   const lane = plan.laneLimitsM ? clamp(plan.laneOffsetM, Math.min(...plan.laneLimitsM), Math.max(...plan.laneLimitsM))
     : clamp(plan.laneOffsetM, -next.width / 2 + def.widthM / 2 + .25, next.width / 2 - def.widthM / 2 - .25);
@@ -64,29 +100,53 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   const pursuitCurvature = 2 * right / distanceSquared;
   const desiredYaw = speed * pursuitCurvature;
   const steerAngle = Math.atan(def.wheelbaseM * pursuitCurvature)
-    - clamp((state.yawRate - desiredYaw) * .055, -.08, .08)
-    - clamp(Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) * .2, -.06, .06);
+    - clamp((state.yawRate - desiredYaw) * (plan.yawDampingGain ?? .055), -.08, .08)
+    - clamp(Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) * (plan.slipSteerGain ?? .2), -.06, .06);
   const steerAssist = state.assists.steering ? steeringAssistFactor(state.speedMps) : 1;
   const steer = clamp(steerAngle / (def.maxSteerRad * steerAssist), -1, 1);
   const lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
-  const lateralBudget = GRAVITY * grip * Math.min(def.tyreGrip * .43, .55);
-  const brakeAcceleration = Math.max(1.1, GRAVITY * grip * .36);
-  let target = Math.max(0, Math.min(plan.targetSpeedMps, def.stockTopSpeedMps));
+  const lateralBudget = GRAVITY * grip * Math.min(def.tyreGrip * (plan.cornerGripFraction ?? .43), plan.cornerLimitG ?? .55);
+  /** Fastest speed for a curvature: the lateral budget, eased down by plan.cornerTaper between its two speeds. */
+  const taper = plan.cornerTaper;
+  const cornerSpeedFor = (curvature: number) => {
+    const plain = Math.sqrt(lateralBudget / curvature);
+    if (!taper || plain <= taper.fromMps) return plain;
+    // Solve k v^2 = g grip (L1 - s (v - v1)) inside the taper; L1 is cornerLimitG and the slope reaches limitG at toMps.
+    const limit1 = plan.cornerLimitG ?? .55, slope = (limit1 - taper.limitG) / Math.max(1, taper.toMps - taper.fromMps);
+    const b = GRAVITY * grip * slope, c = GRAVITY * grip * (limit1 + slope * taper.fromMps);
+    const inside = (-b + Math.sqrt(b * b + 4 * curvature * c)) / (2 * curvature);
+    return Math.min(plain, inside <= taper.toMps ? inside : Math.sqrt(GRAVITY * grip * taper.limitG / curvature));
+  };
+  const brakeAcceleration = Math.max(1.1, GRAVITY * grip * (plan.brakeGripFraction ?? .36));
+  let target = Math.max(0, Math.min(plan.targetSpeedMps, plan.topSpeedMps ?? def.stockTopSpeedMps));
   let maxCurvature = Math.abs(pursuitCurvature);
   // Preview curvature over the actual stopping distance; a bend beyond the steering lookahead still requires braking.
-  const preview = clamp(speed * speed / (2 * brakeAcceleration) + 35, 45, 220);
+  const preview = clamp(speed * speed / (2 * brakeAcceleration) + 35, 45, Math.max(45, plan.previewMaxM ?? 220));
   for (let distance = 0; distance <= preview; distance += 6) {
     const s = clamp(plan.progressM + direction * distance, 0, plan.endM);
     const a = route.sample(clamp(s - 5, 0, plan.endM)), b = route.sample(clamp(s + 5, 0, plan.endM));
     const curvature = Math.abs(angle(b.heading - a.heading)) / Math.max(.1, Math.abs(b.chainage - a.chainage));
     maxCurvature = Math.max(maxCurvature, curvature);
     if (curvature > 1e-5) {
-      const cornerSpeed = Math.sqrt(lateralBudget / curvature);
+      let cornerSpeed = cornerSpeedFor(curvature);
+      if (plan.bendRoom) {
+        // An increasing heading turns right, so the bend's outside is on the left.
+        const room = Math.max(.3, angle(b.heading - a.heading) > 0 ? plan.bendRoom.leftM : plan.bendRoom.rightM);
+        cornerSpeed = Math.min(cornerSpeed, Math.cbrt(room * GRAVITY / (Math.max(.005, plan.bendRoom.widePerGMps) * curvature)));
+      }
       target = Math.min(target, Math.sqrt(cornerSpeed * cornerSpeed + 2 * brakeAcceleration * Math.max(0, distance - 9)));
+    }
+    if (plan.sagLimitG !== undefined || plan.crestLimitG !== undefined) {
+      // The change of grade per metre is the vertical curvature: positive in a dip whichever way the car travels.
+      const vertical = (b.grade - a.grade) / Math.max(.1, Math.abs(b.chainage - a.chainage)), limit = vertical > 0 ? plan.sagLimitG : plan.crestLimitG;
+      if (limit !== undefined && Math.abs(vertical) > 1e-5) {
+        const verticalSpeed = Math.sqrt(GRAVITY * Math.max(.05, limit) / Math.abs(vertical));
+        target = Math.min(target, Math.sqrt(verticalSpeed * verticalSpeed + 2 * brakeAcceleration * Math.max(0, distance - 9)));
+      }
     }
   }
   // Lateral recovery must not spend the complete grip budget on acceleration.
-  target = Math.min(target, Math.sqrt(lateralBudget / Math.max(.00001, Math.abs(pursuitCurvature))));
+  target = Math.min(target, cornerSpeedFor(Math.max(.00001, Math.abs(pursuitCurvature))));
   const edgeGap = direction > 0 ? plan.endM - plan.progressM - .05 : plan.progressM - .05;
   target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, edgeGap)));
   if (plan.stopM !== undefined) target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, (plan.stopM - plan.progressM) * direction - .1)));
@@ -101,6 +161,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     const headway = plan.headwayS ?? 1.5;
     const desiredGap = 3 + speed * headway;
     target = Math.min(target, Math.max(0, leadSpeed + (gap - desiredGap) * .4));
+    if (plan.closingBrakeMps2 !== undefined) target = Math.min(target, Math.max(0, leadSpeed) + Math.sqrt(2 * Math.max(0, plan.closingBrakeMps2) * Math.max(0, gap - 4)));
   }
   if (Math.abs(angle((here.heading + (direction < 0 ? Math.PI : 0)) - state.heading)) > 1.25) target = Math.min(target, 3);
   if (state.destroyed) target = 0;
@@ -181,7 +242,10 @@ export class PhysicalAgentCoordinator {
   /** One-way divided carriageway: every source lane runs with the player. */
   private divided = false;
   private rivalLanes = new Map<string, { index: number; offsetM: number; heldUntilS: number }>();
+  private preparedObstacles: readonly RouteFollowerObstacle[] = [];
   get states(): ReadonlyMap<string, VehicleState> { return this.physical; }
+  /** Every active actor (and the player, id 'player') as the last prepare() saw them, for another route follower. */
+  get obstacles(): readonly RouteFollowerObstacle[] { return this.preparedObstacles; }
   getPhysicalProgress(id: string): number {
     const progressM = this.knownRivals.get(id)?.progressM ?? this.generic.get(id)?.progressM;
     if (!this.physical.has(id) || progressM === undefined) throw new Error(`Missing physical actor progress: ${id}`);
@@ -343,6 +407,7 @@ export class PhysicalAgentCoordinator {
         id: b.id, progressM: b.progressM, laneOffsetM: projection.lateral, direction: b.direction, speedMps: Math.max(0, b.vehicle.speedMps), lengthM: d.lengthM, widthM: d.widthM,
       }; }),
     ];
+    this.preparedObstacles = obstacles;
     const end = Math.min(context.routeMetadata.lengthM, context.routeMetadata.availableLengthM, this.route.length);
     for (const binding of bindings) {
       if (!this.physical.has(binding.id)) { this.baselines.set(binding.id, this.pose(binding.vehicle, binding.progressM)); continue; }
@@ -442,6 +507,7 @@ export class PhysicalAgentCoordinator {
       if (rival) rival.vehicle = state;
       if (actor) actor.vehicle = state;
     }
+    this.preparedObstacles = [];
     this.physical.clear(); this.rivalIds.clear(); this.rivalLanes.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear();
   }
 }

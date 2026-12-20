@@ -1,0 +1,176 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { GameRenderer, type CameraMode } from '../src/render/renderer';
+import { behindAlpha, WATCH_CAMERA, WatchCameraRig, type WatchOrbit } from '../src/render/watch-camera';
+import { DEFAULT_BINDINGS, defaultSettings, validateSettings } from '../src/app/settings';
+import { createCampaign } from '../src/race/campaign';
+import { createVehicleState, VEHICLES } from '../src/vehicles';
+
+// G08 Controls: watch mode's follow camera and its key. Geometry only; no GPU pixels are claimed.
+const orbitPosition = (orbit: WatchOrbit) => ({
+  x: orbit.target.x + orbit.radius * Math.cos(orbit.alpha) * Math.sin(orbit.beta),
+  y: orbit.target.y + orbit.radius * Math.cos(orbit.beta),
+  z: orbit.target.z + orbit.radius * Math.sin(orbit.alpha) * Math.sin(orbit.beta),
+});
+const forward = (heading: number) => ({ x: Math.sin(heading), z: Math.cos(heading) });
+const right = (heading: number) => ({ x: Math.cos(heading), z: -Math.sin(heading) });
+function settle(rig: WatchCameraRig, orbit: WatchOrbit, position: { x: number; y: number; z: number }, heading: number, seconds = 3) {
+  for (let t = 0; t < seconds; t += 1 / 60) rig.follow(orbit, position, heading, 1 / 60);
+}
+
+describe('watch camera rig', () => {
+  it.each([0, .9, -2.4, Math.PI])('starts behind and above the car at heading %s', heading => {
+    const rig = new WatchCameraRig(), orbit: WatchOrbit = { alpha: 0, beta: 0, radius: 0, target: { x: 0, y: 0, z: 0 } };
+    const car = { x: 120, y: 14, z: -40 };
+    rig.reset(orbit); rig.follow(orbit, car, heading, 1 / 60);
+    const eye = orbitPosition(orbit), f = forward(heading);
+    expect(orbit.alpha).toBeCloseTo(behindAlpha(heading), 9);
+    expect((eye.x - car.x) * f.x + (eye.z - car.z) * f.z).toBeLessThan(-WATCH_CAMERA.radius * .8);
+    expect(eye.y).toBeGreaterThan(car.y + 2);
+    expect(orbit.target).toEqual({ x: car.x, y: car.y + WATCH_CAMERA.targetHeightM, z: car.z });
+  });
+  it('keeps the viewer\'s orbit angle relative to the car as it turns', () => {
+    const rig = new WatchCameraRig(), orbit: WatchOrbit = { alpha: 0, beta: 1, radius: 10, target: { x: 0, y: 0, z: 0 } };
+    rig.reset(orbit); rig.follow(orbit, { x: 0, y: 0, z: 0 }, .3, 1 / 60);
+    orbit.alpha += 1.1; orbit.beta = .7; orbit.radius = 25; // a drag and a zoom between frames
+    settle(rig, orbit, { x: 30, y: 2, z: 80 }, .3 + Math.PI / 2);
+    expect(rig.offsets.relativeAlpha).toBeCloseTo(1.1, 6);
+    expect(Math.cos(orbit.alpha - (behindAlpha(.3 + Math.PI / 2) + 1.1))).toBeCloseTo(1, 4);
+    expect(orbit.beta).toBe(.7); expect(orbit.radius).toBe(25);
+  });
+  it('keeps a pan in the car\'s frame while it drives and turns, and through an origin shift', () => {
+    const rig = new WatchCameraRig(), orbit: WatchOrbit = { alpha: 0, beta: 1, radius: 10, target: { x: 0, y: 0, z: 0 } };
+    rig.reset(orbit); rig.follow(orbit, { x: 0, y: 0, z: 0 }, 0, 1 / 60);
+    const r0 = right(0); orbit.target.x += r0.x * 3; orbit.target.z += r0.z * 3; orbit.target.y += 1; // pan 3 m right, 1 m up
+    const heading = 1.2, car = { x: 50, y: 5, z: 200 };
+    settle(rig, orbit, car, heading);
+    const r = right(heading);
+    expect(orbit.target.x).toBeCloseTo(car.x + r.x * 3, 4); expect(orbit.target.z).toBeCloseTo(car.z + r.z * 3, 4);
+    expect(orbit.target.y).toBeCloseTo(car.y + WATCH_CAMERA.targetHeightM + 1, 6);
+    // Floating-origin rebase: every rendered position moves by -delta, the pan does not change.
+    const delta = { x: 256, y: 0, z: -512 };
+    orbit.target.x -= delta.x; orbit.target.z -= delta.z; rig.shift(delta);
+    rig.follow(orbit, { x: car.x - delta.x, y: car.y, z: car.z - delta.z }, heading, 1 / 60);
+    expect(rig.offsets.pan.right).toBeCloseTo(3, 4); expect(rig.offsets.pan.forward).toBeCloseTo(0, 4);
+  });
+  it('limits a pan to the car\'s surroundings and resets to the default pose', () => {
+    const rig = new WatchCameraRig(), orbit: WatchOrbit = { alpha: 0, beta: 1, radius: 10, target: { x: 0, y: 0, z: 0 } };
+    rig.reset(orbit); rig.follow(orbit, { x: 0, y: 0, z: 0 }, 0, 1 / 60);
+    orbit.target.x += 5000; rig.follow(orbit, { x: 0, y: 0, z: 0 }, 0, 1 / 60);
+    const pan = rig.offsets.pan;
+    expect(Math.hypot(pan.right, pan.forward, pan.up)).toBeCloseTo(WATCH_CAMERA.maxPanM, 6);
+    orbit.alpha += 2; orbit.beta = .4; orbit.radius = 200;
+    rig.reset(orbit); rig.follow(orbit, { x: 10, y: 0, z: 10 }, .5, 1 / 60);
+    expect(orbit.beta).toBe(WATCH_CAMERA.beta); expect(orbit.radius).toBe(WATCH_CAMERA.radius);
+    expect(orbit.alpha).toBeCloseTo(behindAlpha(.5), 9); expect(rig.offsets.pan).toEqual({ right: 0, forward: 0, up: 0 });
+  });
+  it('smooths the follow heading instead of jumping with a yaw wobble', () => {
+    const rig = new WatchCameraRig(), orbit: WatchOrbit = { alpha: 0, beta: 1, radius: 10, target: { x: 0, y: 0, z: 0 } };
+    rig.reset(orbit); rig.follow(orbit, { x: 0, y: 0, z: 0 }, 0, 1 / 60);
+    rig.follow(orbit, { x: 0, y: 0, z: 0 }, .4, 1 / 60);
+    const turned = behindAlpha(0) - orbit.alpha;
+    expect(turned).toBeGreaterThan(0); expect(turned).toBeLessThan(.05);
+  });
+});
+
+const fixtures: { scene: Scene; engine: NullEngine }[] = [];
+afterEach(() => { for (const { scene, engine } of fixtures.splice(0)) { scene.dispose(); engine.dispose(); } });
+function rendererFixture() {
+  const engine = new NullEngine({ renderWidth: 64, renderHeight: 64, textureSize: 64, deterministicLockstep: true, lockstepMaxSteps: 4 });
+  const scene = new Scene(engine);
+  const camera = new FreeCamera('driving-camera', new Vector3(0, 3, -8), scene);
+  const orbit = new ArcRotateCamera('showroom-photo-camera', -2, 1.15, 8, new Vector3(0, 1, 0), scene);
+  orbit.lowerRadiusLimit = 2.8; orbit.upperRadiusLimit = 60;
+  const attached: boolean[] = [];
+  orbit.attachControl = (() => { attached.push(true); }) as typeof orbit.attachControl;
+  orbit.detachControl = (() => { attached.push(false); }) as typeof orbit.detachControl;
+  const settings = { ...defaultSettings(), quality: 'Minimum' as const, reducedMotion: true };
+  const root = new TransformNode('player-rig', scene);
+  const sky = new Mesh('sky', scene); Object.assign(sky, { material: { emissiveColor: Color3.White() } });
+  const water = new Mesh('water', scene), tree = new Mesh('tree', scene);
+  const drawTrace: { mode: CameraMode; cpuMs: number; atMs: number }[] = [];
+  const canvas = { getContext: vi.fn(), toBlob: vi.fn(), width: 64, height: 64 } as unknown as HTMLCanvasElement;
+  const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
+  // The same field set as the menu camera fixture (tests/menu-camera.test.ts), plus the watch rig.
+  Object.assign(renderer, {
+    engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase', watchRig: new WatchCameraRig(),
+    route: { sample: (chainage: number) => ({ x: 0, y: 0, z: chainage, lat: 49.37, lon: -123.27, height: 0, chainage, width: 8, sourceId: 'watch-camera-fixture', structure: 'road' as const, heading: 0, grade: 0 }) },
+    origin: Vector3.Zero(),
+    player: { root, cockpitEye: new Vector3(0, .7, 0), meshes: [], update: vi.fn(), setWeather: vi.fn(), dispose: vi.fn() },
+    world: { root: new TransformNode('world', scene), water, trees: [tree], update: vi.fn(), dispose: vi.fn() },
+    weather: { update: vi.fn(), dispose: vi.fn() }, sky,
+    sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0 }, hemi: { intensity: 0 }, aircraftLight: { intensity: 0 },
+    support: new TransformNode('support', scene), supportBeam: new Mesh('support-beam', scene),
+    npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },
+    preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
+    frameQueue: null, preparationAbort: new AbortController(), warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,
+    captureRequested: false, replayFrame: null, drawTrace, lastLightTime: -Infinity, lastScale: 1,
+    seaTime: 0, weatherRain: 0, shadow: null, observer: { disconnect: vi.fn() },
+    pendingVisualUpdate: null, disposed: false, menuMotionS: 0, menuOrbitRelease: null,
+  });
+  const state = createVehicleState(VEHICLES[0]!, { x: 40, y: 2, z: 90 });
+  const campaign = createCampaign({ carId: state.definitionId, vehicleIds: VEHICLES.map(def => def.id), seed: 12 });
+  campaign.paused = true;
+  fixtures.push({ scene, engine });
+  return { renderer, orbit, camera, scene, attached, state, campaign };
+}
+
+describe('renderer watch mode', () => {
+  it('orbits with the viewer\'s mouse in watch mode and gives the chase camera back after', () => {
+    const { renderer, orbit, camera, scene, attached } = rendererFixture();
+    renderer.setCamera('watch');
+    expect(renderer.cameraMode).toBe('watch'); expect(scene.activeCamera).toBe(orbit); expect(attached.at(-1)).toBe(true);
+    expect(orbit.upperRadiusLimit).toBe(WATCH_CAMERA.upperRadiusLimitM); expect(orbit.lowerRadiusLimit).toBe(WATCH_CAMERA.lowerRadiusLimitM);
+    expect(orbit.beta).toBe(WATCH_CAMERA.beta); expect(orbit.radius).toBe(WATCH_CAMERA.radius);
+    expect(renderer.watchView).toEqual({ relativeAlpha: 0, pan: { right: 0, forward: 0, up: 0 } });
+    orbit.radius = 40; renderer.resetWatchCamera(); expect(orbit.radius).toBe(WATCH_CAMERA.radius);
+    renderer.setCamera('chase');
+    expect(scene.activeCamera).toBe(camera); expect(attached.at(-1)).toBe(false); expect(orbit.upperRadiusLimit).toBe(60); expect(renderer.watchView).toBeNull();
+  });
+  it('keeps the browser menu off the canvas only in watch mode, so right-drag pans', () => {
+    const { renderer } = rendererFixture();
+    const menu = (event: Event) => (renderer as unknown as { preventWatchContextMenu: (event: Event) => void }).preventWatchContextMenu(event);
+    const event = () => ({ preventDefault: vi.fn() }) as unknown as Event & { preventDefault: ReturnType<typeof vi.fn> };
+    const chase = event(); menu(chase); expect(chase.preventDefault).not.toHaveBeenCalled();
+    renderer.setCamera('watch'); const watch = event(); menu(watch); expect(watch.preventDefault).toHaveBeenCalledOnce();
+  });
+  it('follows the car in watch mode on each update and through an origin shift', () => {
+    const { renderer, orbit, state, campaign } = rendererFixture();
+    renderer.setCamera('watch'); state.heading = .6;
+    renderer.update(state, campaign, 1 / 60);
+    expect(orbit.target.x).toBeCloseTo(40, 6); expect(orbit.target.z).toBeCloseTo(90, 6); expect(orbit.target.y).toBeCloseTo(2 + WATCH_CAMERA.targetHeightM, 6);
+    expect(orbit.alpha).toBeCloseTo(behindAlpha(.6), 9);
+    orbit.alpha += .8; // the viewer drags between frames
+    state.position = { x: 60, y: 2, z: 120 };
+    renderer.update(state, campaign, 1 / 60);
+    expect(renderer.watchView!.relativeAlpha).toBeCloseTo(.8, 9);
+    expect(orbit.target.x).toBeCloseTo(60, 6); expect(orbit.target.z).toBeCloseTo(120, 6);
+    renderer.setOrigin({ x: 32, y: 0, z: 64 });
+    renderer.update(state, campaign, 1 / 60);
+    expect(orbit.target.x).toBeCloseTo(60 - 32, 6); expect(orbit.target.z).toBeCloseTo(120 - 64, 6);
+    expect(renderer.watchView!.pan.right).toBeCloseTo(0, 6); expect(renderer.watchView!.pan.forward).toBeCloseTo(0, 6);
+  });
+});
+
+describe('autopilot key', () => {
+  it('is O by default and unique among the bindings', () => {
+    expect(DEFAULT_BINDINGS.autopilot).toBe('KeyO');
+    expect(new Set(Object.values(DEFAULT_BINDINGS)).size).toBe(Object.keys(DEFAULT_BINDINGS).length);
+  });
+  it('gives an older save O without changing its bindings, or a free spare key when O is taken', () => {
+    const old: Record<string, string> = { ...DEFAULT_BINDINGS }; delete old.autopilot;
+    expect(validateSettings({ version: 1, bindings: old }).bindings).toEqual({ ...old, autopilot: 'KeyO' });
+    const taken: Record<string, string> = { ...DEFAULT_BINDINGS, photo: 'KeyO' }; delete taken.autopilot;
+    const migrated = validateSettings({ version: 1, bindings: taken }).bindings;
+    expect(migrated).toMatchObject(taken); expect(migrated.autopilot).not.toBe('KeyO');
+    expect(new Set(Object.values(migrated)).size).toBe(Object.keys(DEFAULT_BINDINGS).length);
+    expect(validateSettings(validateSettings({ version: 1, bindings: taken })).bindings).toEqual(migrated);
+  });
+});
