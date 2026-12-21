@@ -92,6 +92,7 @@ export class PhysicsWorld {
   private terrainTops = new Map<Collider, number>();
   private surfaces = new Map<Collider, number>();
   private obstacles = new Map<Collider, number>();
+  private fixtures = new Set<Collider>();
   private events: RAPIER.EventQueue;
   private lastContactAt = new Map<string, number>();
   private agents = new Map<string, AgentRecord>();
@@ -168,6 +169,23 @@ export class PhysicsWorld {
   }
   removeObstacle(collider: Collider): void {
     if (this.obstacles.delete(collider)) this.world.removeCollider(collider, true);
+  }
+  /**
+   * A fixed roadside solid (a fuel-station pump, canopy column or shop, a sign post, an energy
+   * pedestal): a box turned to a heading about the vertical, so its local +z runs along that
+   * heading. Fixtures are placed for the whole route at once, so unlike streamed surfaces and
+   * obstacles they do not lower the floor (lowestStaticCollisionY) far from the car.
+   */
+  addFixture(center: Vec3, halfExtents: Vec3, headingRad: number): Collider {
+    this.assertLive();
+    if (![center.x, center.y, center.z, halfExtents.x, halfExtents.y, halfExtents.z, headingRad].every(Number.isFinite) || Math.min(halfExtents.x, halfExtents.y, halfExtents.z) <= 0) throw new Error('Invalid fixture');
+    const p = sub(center, this.origin);
+    const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
+      .setTranslation(p.x, p.y, p.z).setRotation({ x: 0, y: Math.sin(headingRad / 2), z: 0, w: Math.cos(headingRad / 2) }).setFriction(0.5).setRestitution(0.05));
+    this.fixtures.add(collider); this.queryNeedsRefresh = true; return collider;
+  }
+  removeFixture(collider: Collider): void {
+    if (this.fixtures.delete(collider)) this.world.removeCollider(collider, true);
   }
 
   /** Explicit paused relocation only; release the player before removing its road. */
@@ -351,7 +369,7 @@ export class PhysicsWorld {
       // Query their local BVHs directly for this one tick; this avoids an airborne rebase frame.
       let hit: { timeOfImpact: number; normal: Vec3; collider: Collider } | null = null;
       if (this.queryNeedsRefresh) {
-        for (const collider of [...this.surfaces.keys(), ...this.obstacles.keys()]) {
+        for (const collider of [...this.surfaces.keys(), ...this.obstacles.keys(), ...this.fixtures]) {
           const candidate = collider.castRayAndGetNormal(ray, reach, true);
           if (candidate && (!hit || candidate.timeOfImpact < hit.timeOfImpact)) hit = { timeOfImpact: candidate.timeOfImpact, normal: candidate.normal, collider };
         }
@@ -402,7 +420,7 @@ export class PhysicsWorld {
     if (![delta.x, delta.y, delta.z].every(Number.isFinite)) throw new Error('Invalid origin shift');
     this.origin.x += delta.x; this.origin.y += delta.y; this.origin.z += delta.z;
     this.world.forEachRigidBody(body => body.setTranslation(sub(body.translation(), delta), true));
-    for (const collider of [...this.surfaces.keys(), ...this.obstacles.keys()]) collider.setTranslation(sub(collider.translation(), delta));
+    for (const collider of [...this.surfaces.keys(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
     this.trees.rebase();
     this.world.propagateModifiedBodyPositionsToColliders(); this.queryNeedsRefresh = true; this.syncState();
     for (const actor of this.agents.values()) this.syncActor(actor.state, actor.body);
@@ -461,7 +479,7 @@ export class PhysicsWorld {
   dispose(): void {
     if (this.disposed) return;
     this.events.free(); this.world.free(); this.trees.dispose(); this.disposed = true; this.playerBody = null;
-    this.terrainTops.clear(); this.surfaces.clear(); this.obstacles.clear(); this.lastContactAt.clear(); this.agents.clear();
+    this.terrainTops.clear(); this.surfaces.clear(); this.obstacles.clear(); this.fixtures.clear(); this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
 }

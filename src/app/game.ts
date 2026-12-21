@@ -144,6 +144,8 @@ export class TransCanadaGame {
   this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy');
   startupMark?.('renderer-created');
   this.ui.loading('Starting the vehicle simulation…');this.physics=await PhysicsWorld.create(this.useStreamingPilot?null:this.renderer.world.road,this.useStreamingPilot?null:this.renderer.world.terrain,this.vehicle);
+  // Fuel-station pumps, columns and shops, sign posts and energy pedestals stop a car where they are drawn.
+  for(const solid of this.renderer.world.solids)this.physics.addFixture(solid.center,solid.halfExtents,solid.headingRad);
   startupMark?.('physics-created');
   if(this.useStreamingPilot){this.ui.loading('Preparing streamed collision and road surfaces…');this.streamingPilot=await WorldStreamingPilot.install(this.route,this.manifest.route.sha256,this.manifest.terrain!.sha256,this.physics,this.renderer,this.abort.signal,startupMark,this.movingHandoff?'handoff':'fixed',world.chapterIndex,{waterLevelLocal:this.terrain.waterLevelLocal},this.legSession.worldFetch());}
   this.hopeFinish=HopePreviewFinish.create(this.route,this.handoffBuild&&this.movingHandoff&&!world.chapterIndex)??(this.legSession.isFirst?null:HopePreviewFinish.forLeg(this.route,this.legSession.leg));

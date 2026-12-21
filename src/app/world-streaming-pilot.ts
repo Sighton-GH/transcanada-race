@@ -13,7 +13,7 @@ import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } f
 import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
 import type { WaterCrossing } from '../world/corridor-spec';
 import type { PreparedRoadMarkings, SurfaceMesh } from '../render/world';
-import { partitionSurface, SURFACE_PARTITION_METRES, type RenderPartition } from '../render/mesh-geometry';
+import { partitionStreamedSurface, SURFACE_PARTITION_METRES, type RenderPartition } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
 import type { PhysicsWorld } from './physics-world';
 import { localTreeWater, placeTileTrees, trunkFor, vegetationForRoute } from '../render/roadside-trees';
@@ -38,15 +38,12 @@ interface PilotSurfaceLease {
   groundCoordinates?: number;
   tileId: string;
   kind: PilotSurfaceKind | RuntimeSurfaceKind;
-  /** Drawn but never collided with (water, bridge piers and deck sides). */
+  /** Drawn but never collided with (water). */
   visualOnly?: boolean;
   mesh: SurfaceMesh;
   anchor: Vec3;
   uvs: readonly number[];
   collision: PhysicsSurface | null;
-  /** Concrete of interchange bridges in this tile: collides, drawn by the renderer from mesh.overlays. */
-  structure?: SurfaceMesh;
-  structureCollision?: PhysicsSurface | null;
   visualDispose: (() => void) | null;
   accountedBytes: number;
 }
@@ -276,9 +273,11 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   const interchangeStructure = plans.length ? addInterchanges(route, anchor, interval, plans, road, terrain) : null;
   mark?.('structure:end');
   yield;
+  // Bridge concrete (main-line decks, piers and abutments; interchange decks, piers and
+  // abutments) is solid: it collides like the barriers, from either side.
   const structure = interchangeStructure ? joinSurfaces(graded.structure, interchangeStructure) : graded.structure;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
-    ['barrier', graded.barrier, false], ['rail', graded.rail, false], ['structure', structure, true],
+    ['barrier', graded.barrier, false], ['rail', graded.rail, false], ['structure', structure, false],
     ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage]).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
   ];
   for (const [kind, surface, visualOnly] of runtime) {
@@ -310,8 +309,8 @@ function joinSurfaces(a: { positions: Float32Array; indices: Uint32Array; uvs: r
 
 /**
  * Ramps and crossroad pavement join the road surface, their earthworks the terrain, and the ramp
- * paint rides along as road overlays. Returns the bridge concrete: drawn with the tile's visual
- * structure surface, and collided through the road lease's `structure`.
+ * paint rides along as road overlays. Returns the bridge concrete, which joins the tile's
+ * structure surface (drawn and collided with it).
  */
 function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease): { positions: Float32Array; indices: Uint32Array; uvs: number[] } | null {
   const pieces = buildInterchangeTile({ route, anchor, interval, plans, terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
@@ -332,7 +331,6 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
   append(terrain, pieces.skirts, skirtUvs);
   road.mesh.overlays = { paintSurface: paint, paint: pieces.paint, edgeBreaks: edgeLineBreaks(route, plans ?? []) };
-  if (pieces.structure.indices.length) road.structure = { positions: pieces.structure.positions, indices: pieces.structure.indices };
   // Draped paint: about four vertices a source row once cut at the pavement's triangle edges.
   const paintRows = pieces.paint.reduce((sum, line) => sum + line.rows.length, 0);
   const overlayBytes = surfaceAccounting(paintRows * 8 * 3, paintRows * 4 * 6, paintRows * 8 * 2).totalBytes;
@@ -471,7 +469,7 @@ export class WorldStreamingPilot {
             if (rail) {
               // Prepare CPU buffers under the tile reservation. Upload and publish with the colliders.
               startupMark?.(`tile:${tile.id}:rail:partition:begin`);
-              railPartitions = partitionSurface(rail.mesh.positions, rail.mesh.indices, rail.uvs, []);
+              railPartitions = partitionStreamedSurface('rail', rail.mesh.positions, rail.mesh.indices, rail.uvs);
               startupMark?.(`tile:${tile.id}:rail:partition:end`);
               await yieldForPresentation(context.signal);
             }
@@ -518,14 +516,6 @@ export class WorldStreamingPilot {
                   physics.removeSurface(lease.collision);
                   lease.collision = null;
                 });
-                if (lease.structure) {
-                  lease.structureCollision = physics.addSurface(lease.structure, lease.anchor);
-                  cleanups.push(() => {
-                    if (!lease.structureCollision) return;
-                    physics.removeSurface(lease.structureCollision);
-                    lease.structureCollision = null;
-                  });
-                }
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
                 if (visualTarget) {
                   startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);

@@ -2,6 +2,29 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## PLAYER-1220 — Bridge undersides and solid structures (fixes awaiting hardware check)
+
+A player could not see the deck from under a bridge and drove through the
+piers. The fix is described in STATUS.md (20 December). Facing and collision
+are checked in vitest and Rapier, not in a GPU browser. Look under a Hope
+bridge (Port Mann, km 44.6 to 46.6) and an interchange overpass (km 65.3) on
+hardware, and drive into a pier and an abutment. Still open:
+
+- The Cassiar tunnel (m 25120 to 25836) and the m 64650 underpass are open
+  cuts on the divided Hope road, with no lining or portal. Linings are built
+  only on undivided legs.
+- Median cable rail bands have open ends. Port Mann towers and stay cables
+  are not drawn.
+- The other carriageway has a parapet on bridges but no guardrail on high
+  fills, where ours has one.
+- Sign posts and pedestals are rigid. Nothing breaks away.
+- Fuel-station forecourts and pump islands are not solid. You drive over
+  them on the terrain.
+- Light poles, sign gantries, snow sheds and buildings other than the
+  station shops are not modelled. There is nothing to see or hit.
+- The 7.9 km dev excerpt (legacy surfaces) has no bridge structure at all.
+  The production build does not use it.
+
 ## PLAYER-1217 — Phantom hits, hitch pauses, repair money, steering (fixes awaiting hardware check)
 
 A player reported hits from no visible car, stutter and crashes, too little

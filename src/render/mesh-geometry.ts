@@ -49,7 +49,41 @@ export function smoothSurfaceNormals(positions:ArrayLike<number>,indices:readonl
  * giving the renderer small spatial bounds that it can actually cull. */
 export function partitionSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):RenderPartition[] {
  if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
- const indices=upwardVisualIndices(positions,sourceIndices),normals=smoothSurfaceNormals(positions,indices);
+ const indices=upwardVisualIndices(positions,sourceIndices);
+ return groupPartitions(positions,indices,smoothSurfaceNormals(positions,indices),uvs,colors,sizeM);
+}
+/** Per-vertex normals summed over the triangles that use each vertex index only (no welding by
+ * position), for the renderer's facing: a face with its own vertices stays flat, and the two
+ * windings of a double-sided face keep opposite normals instead of cancelling. */
+export function flatSurfaceNormals(positions:ArrayLike<number>,indices:readonly number[]):number[] {
+ const normals=new Array<number>(positions.length).fill(0);
+ for(let i=0;i<indices.length;i+=3){const ai=indices[i]!*3,bi=indices[i+1]!*3,ci=indices[i+2]!*3;
+  const ux=positions[bi]!-positions[ai]!,uy=positions[bi+1]!-positions[ai+1]!,uz=positions[bi+2]!-positions[ai+2]!,vx=positions[ci]!-positions[ai]!,vy=positions[ci+1]!-positions[ai+1]!,vz=positions[ci+2]!-positions[ai+2]!;
+  const nx=uz*vy-uy*vz,ny=ux*vz-uz*vx,nz=uy*vx-ux*vy;
+  for(const v of [ai,bi,ci]){normals[v]+=nx;normals[v+1]+=ny;normals[v+2]+=nz;}
+ }
+ for(let v=0;v<normals.length;v+=3){
+  const length=Math.hypot(normals[v]!,normals[v+1]!,normals[v+2]!);
+  if(length>1e-12){normals[v]/=length;normals[v+1]/=length;normals[v+2]/=length;}else{normals[v]=0;normals[v+1]=1;normals[v+2]=0;}
+ }
+ return normals;
+}
+/** Solid structures (bridge decks, piers and abutments, barriers, rails, tunnel linings) are
+ * authored with outward faces, most with both windings. A heightfield partition would turn
+ * every face up, so a deck's underside (and a tunnel's crown) could not be seen from below.
+ * Keep the authored facing instead (reversed for Babylon, as visualIndices) with flat normals. */
+export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):RenderPartition[] {
+ if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
+ const indices=visualIndices(sourceIndices);
+ return groupPartitions(positions,indices,flatSurfaceNormals(positions,indices),uvs,colors,sizeM);
+}
+/** Streamed surface kinds (src/render/world.ts) that are solid structures rather than ground. */
+export const SOLID_SURFACE_KINDS:ReadonlySet<string>=new Set(['barrier','rail','structure']);
+/** Render partitions of a streamed surface of this kind: ground faces up, structures keep their faces. */
+export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[]):RenderPartition[] {
+ return SOLID_SURFACE_KINDS.has(kind)?partitionSolidSurface(positions,sourceIndices,uvs,colors):partitionSurface(positions,sourceIndices,uvs,colors);
+}
+function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number):RenderPartition[] {
  const groups=new Map<string,{mesh:RenderPartition;vertices:Map<number,number>}>();
  for(let i=0;i<indices.length;i+=3){
   const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;

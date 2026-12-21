@@ -137,11 +137,20 @@ not measured; see [known issues](KNOWN-ISSUES.md#continuous-hope-reconstruction)
 ## Barriers, bridges and water
 
 `gradeCorridor` returns the median and outside barriers as their own surface
-(`barrier`, concrete material, same collision as before) and a visual-only
-`structure` surface: a 1.8 m deck fascia and soffit under every bridge row, and
-pier caps with a column under each carriageway. Piers are at least 42 m apart,
-further on tall bridges (1.8 × clearance, at most 110 m), and stay out of
-`clearSpanM`. `src/world/water-crossings.ts` draws each crossing's water as a
+(`barrier`, concrete material, same collision as before). Every barrier run ends
+in a closed end cap, and on bridges a parapet also runs along the other
+carriageway's outer edge. The `structure` surface holds the bridge concrete: a
+1.8 m deck fascia and soffit under every bridge row, widened under the
+parapets; pier caps with a column under each carriageway; and at each true end
+of a bridge an abutment wall down into the ground, with wing walls under the
+approach fill. Piers are at least 42 m apart, further on tall bridges
+(1.8 × clearance, at most 110 m), and stay out of `clearSpanM`. The streaming
+pilot collides with the structure (joined with the interchange overpass
+concrete) like the barriers, so a car stops at a pier or abutment. The renderer
+keeps the authored faces of the barrier, rail and structure surfaces (both
+windings, flat normals; `partitionStreamedSurface` in
+`src/render/mesh-geometry.ts`), so a deck's underside and its sides are seen
+from below and beside. Ground surfaces still face up. `src/world/water-crossings.ts` draws each crossing's water as a
 level plane in the game frame (visual only; the terrain decides the shoreline)
 and carves terrain in the water span below it, never beside the road beyond the
 bridge. Bridge towers and stay cables (Port Mann) are not drawn.
