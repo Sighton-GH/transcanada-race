@@ -3,6 +3,7 @@ import type { CampaignState } from '../race/types';
 import { CHAPTERS } from '../race/story';
 import { validateWorldActors } from '../ai/world-actors';
 import { validateWallet } from '../race/wallet';
+import { raceStarted, validRaceStart } from '../race/race-start';
 export const SAVE_SCHEMA_VERSION = 1 as const;
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 export interface GameSnapshot<TVehicle = unknown> {
@@ -119,6 +120,8 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   }
   // Round 6 money; optional so saves from before it load (they start at $0).
   if (value.wallet !== undefined && !validateWallet(value.wallet)) throw new SaveError('invalid', 'Invalid race money');
+  // Standing start; optional so saves from before it load (they have already started).
+  if (value.start !== undefined && (!validRaceStart(value.start) || value.mode !== 'campaign' || (!raceStarted({ start: value.start }) && (value.elapsedS as number) !== 0))) throw new SaveError('invalid', 'Invalid race start state');
   if (isRecord(value.stats) && value.stats.energyUnit !== undefined && value.stats.energyUnit !== 'MJ') throw new SaveError('invalid', 'Invalid energy ledger unit');
   if (!isRecord(value.traffic) || value.traffic.schemaVersion !== 1 || !Array.isArray(value.traffic.agents) || !Array.isArray(value.traffic.history)) throw new SaveError('invalid', 'Traffic persistence is missing');
   requireNumber(value.traffic.maxAgents, 'traffic budget', 1, 96);

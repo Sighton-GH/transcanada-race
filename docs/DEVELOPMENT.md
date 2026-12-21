@@ -35,6 +35,8 @@ The garage exposes all ten original cars, paint, bounded tuning and tyres before
 | P | Photo mode |
 | Escape | Pause / resume |
 
+A race starts on the grid: all 16 cars line up, the player at the back, and the HUD shows "Get ready", then 3, 2, 1 and GO with a tone on each. Until GO the accelerator, nitro and reverse do nothing and the brakes stay on; steering still turns the wheels. The race clock starts at GO. Pausing, opening a menu or photo mode, or losing focus before GO starts the count again from 3. Loading a save made on the grid shows the whole countdown again; a save made after GO resumes at once. Free drive has no countdown.
+
 Gamepad input uses the left stick, triggers and A where the browser exposes a compatible standard mapping. Physical gamepad/wheel verification remains pending. Browser focus loss pauses authoritative simulation. Photo and replay modes pause the race. Manual saves and recovery checkpoints are distinct; exports include both in an integrity-checked envelope. The settings store is independent of the saved journey.
 
 ## Verification

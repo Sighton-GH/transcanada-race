@@ -83,8 +83,9 @@ describe('independent actor physics edge audit', () => {
     expect(Math.abs(forwardY - expectedForwardY), 'Far actor retains a stale pitch after the road grade changes').toBeLessThan(.0001);
     expect(Math.abs(rightY - expectedRightY), 'Source grade transport erased the migrated roll offset').toBeLessThan(.0001);
     // Explicit test fixture player relocation brings the persistent civilian into
-    // range; the civilian itself receives no position/rotation reset or snap.
-    const playerSample = route.sample(actor.progressM - direction * 100), playerDef = getVehicleDefinition(player.definitionId);
+    // range, still outside the 700 m view radius (an actor out of sight never becomes a
+    // body inside it); the civilian itself receives no position/rotation reset or snap.
+    const playerSample = route.sample(actor.progressM - direction * 800), playerDef = getVehicleDefinition(player.definitionId);
     const nearPlayer = createVehicleState(playerDef, { x: playerSample.x + 1.8, y: playerSample.y + .12 + playerDef.cogHeightM, z: playerSample.z });
     nearPlayer.elapsedS = physics.state.elapsedS; physics.setVehicle(nearPlayer); campaign.progressM = playerSample.chainage; campaign.validatedProgressM = playerSample.chainage;
     context.playerProgressM = campaign.progressM; context.elapsedS = campaign.elapsedS;

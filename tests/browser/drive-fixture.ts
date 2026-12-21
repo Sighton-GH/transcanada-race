@@ -53,7 +53,10 @@ interface DriveOptions {
  brakeAfterM:number;driveTimeoutMs?:number;limiterKph?:number;followRightLane?:boolean;trace?:DriveSample[];direction?:1|-1;stopOnPause?:boolean;
  route?:WorldRoute;
 }
+/** A race starts with a countdown (src/race/race-start.ts): nobody can drive before GO. Free drive has started already. */
+export async function waitForRaceStart(page:Page){await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().raceStart.started),{timeout:30_000}).toBe(true);}
 export async function driveAlongProductionRoad(page:Page,options?:DriveOptions){
+ await waitForRaceStart(page);
  let route=options?.route;
  if(!route){
   const outDir=process.env.TCR_BROWSER_DIST??'dist';

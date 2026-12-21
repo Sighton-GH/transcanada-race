@@ -112,6 +112,11 @@ export async function driveHopeRace(page: Page, route: WorldRoute, options: Hope
       held.add(code);
     }
   }
+  // A race starts with a countdown (src/race/race-start.ts): the car cannot move before GO.
+  for (const until = performance.now() + 30_000; !(await page.evaluate(() => window.__tcr.driveTelemetry().raceStart.started));) {
+    if (performance.now() > until) throw new Error('The race start countdown did not reach GO');
+    await page.waitForTimeout(50);
+  }
   const finish = targetM === HOPE_SCORING_CHAINAGE_M;
   const startsAt = performance.now();
   let first: HopeLiveDriveSample | undefined, lastReported = -Infinity, samples = 0;

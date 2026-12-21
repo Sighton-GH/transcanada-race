@@ -142,7 +142,10 @@ export interface PhysicalRouteActor {
   transportFarPose?: boolean;
 }
 export interface PhysicalAgentOptions {
-  promotionRadiusM?: number; demotionRadiusM?: number; visibleRadiusM?: number;
+  promotionRadiusM?: number; demotionRadiusM?: number;
+  /** An actor that has been out of sight (a far integrator beyond this distance, or handed back
+   * to it) becomes a Rapier body again only beyond this distance, so no car appears in view. */
+  visibleRadiusM?: number;
   maxActors?: number; maxPromotionsPerTick?: number;
 }
 export interface PhysicalAgentContext {
@@ -151,9 +154,13 @@ export interface PhysicalAgentContext {
   hasPromotionCoverage?: (state: Readonly<VehicleState>, progressM: number) => boolean;
   /** Use the continuous road strip where a closest-segment projection can jump at a bend. */
   roadChainageAt?: (position: Vec3, projection: RouteProjection) => number | undefined;
+  /** Standing start (src/race/race-start.ts): until GO every rival holds its grid slot on the brakes. */
+  startHold?: boolean;
 }
 export interface PhysicalAgentEvent {
-  id: string; kind: 'promoted' | 'demoted' | 'spawn-blocked' | 'budget-blocked' | 'projection-rejected' | 'coverage-blocked'; elapsedS: number; progressM: number;
+  id: string; kind: 'promoted' | 'demoted' | 'spawn-blocked' | 'budget-blocked' | 'projection-rejected' | 'coverage-blocked' | 'view-blocked'; elapsedS: number; progressM: number;
+  /** Horizontal distance from the player when a body was added or handed back. */
+  separationM?: number;
 }
 interface ActorBinding {
   id: string; rival?: RivalState; other?: PhysicalRouteActor; vehicle: VehicleState;
@@ -170,7 +177,7 @@ interface FarPose {
 export class PhysicalAgentCoordinator {
   readonly options: Required<PhysicalAgentOptions>;
   readonly events: PhysicalAgentEvent[] = [];
-  readonly counts = { promotions: 0, demotions: 0, rejectedSpawns: 0, deferredByBudget: 0, rejectedProjections: 0 };
+  readonly counts = { promotions: 0, demotions: 0, rejectedSpawns: 0, deferredByBudget: 0, rejectedProjections: 0, deferredInView: 0 };
   private physical = new Map<string, VehicleState>();
   private rivalIds = new Set<string>();
   private generic = new Map<string, PhysicalRouteActor>();
@@ -181,6 +188,8 @@ export class PhysicalAgentCoordinator {
   /** One-way divided carriageway: every source lane runs with the player. */
   private divided = false;
   private rivalLanes = new Map<string, { index: number; offsetM: number; heldUntilS: number }>();
+  /** Actors that have been out of sight since the last reset: they may only reappear out of sight. */
+  private unseen = new Set<string>();
   get states(): ReadonlyMap<string, VehicleState> { return this.physical; }
   getPhysicalProgress(id: string): number {
     const progressM = this.knownRivals.get(id)?.progressM ?? this.generic.get(id)?.progressM;
@@ -204,7 +213,7 @@ export class PhysicalAgentCoordinator {
   unregisterActor(id: string): VehicleState | null {
     const actor = this.generic.get(id); if (!actor) return null;
     const state = this.physics.removeAgent(id) ?? structuredClone(actor.vehicle);
-    actor.vehicle = state; this.generic.delete(id); this.physical.delete(id); this.baselines.delete(id);
+    actor.vehicle = state; this.generic.delete(id); this.physical.delete(id); this.baselines.delete(id); this.unseen.delete(id);
     for (const key of this.lastEvent.keys()) if (key.startsWith(`${id}:`)) this.lastEvent.delete(key);
     return state;
   }
@@ -242,12 +251,58 @@ export class PhysicalAgentCoordinator {
     if (binding.rival) binding.rival.vehicle = state;
     if (binding.other) binding.other.vehicle = state;
   }
-  private event(binding: ActorBinding, kind: PhysicalAgentEvent['kind'], elapsedS: number): void {
+  private event(binding: ActorBinding, kind: PhysicalAgentEvent['kind'], elapsedS: number, separationM?: number): void {
     const key = `${binding.id}:${kind}`;
     if (elapsedS - (this.lastEvent.get(key) ?? -Infinity) < 1) return;
     this.lastEvent.set(key, elapsedS);
-    this.events.push({ id: binding.id, kind, elapsedS, progressM: binding.progressM });
+    this.events.push({ id: binding.id, kind, elapsedS, progressM: binding.progressM, ...(separationM === undefined ? {} : { separationM }) });
     if (this.events.length > 64) this.events.shift();
+  }
+  /**
+   * Adds Rapier bodies for far actors within the promotion radius, nearest first. An actor that
+   * has been out of sight is added only outside the visible radius, never inside it: it stays
+   * with the far integrator (undrawn, no collision) until it is out of view again.
+   */
+  private promote(bindings: readonly ActorBinding[], context: Pick<PhysicalAgentContext, 'elapsedS' | 'hasPromotionCoverage'>, limit: number): number {
+    const player = this.physics.state.position, separation = (b: ActorBinding) => horizontalDistance(b.vehicle.position, player);
+    // Not drawn: far beyond the view, or not yet in the race (an old save's start queue).
+    for (const b of bindings) if (!this.physical.has(b.id) && (!b.active || separation(b) > this.options.visibleRadiusM)) this.unseen.add(b.id);
+    let promotions = 0;
+    const candidates = bindings.filter(b => b.active && !this.physical.has(b.id) && separation(b) <= this.options.promotionRadiusM)
+      .sort((a, b) => separation(a) - separation(b) || a.id.localeCompare(b.id));
+    for (const binding of candidates) {
+      const distanceM = separation(binding);
+      if (this.unseen.has(binding.id) && distanceM <= this.options.visibleRadiusM) {
+        this.counts.deferredInView++; this.event(binding, 'view-blocked', context.elapsedS, distanceM); continue;
+      }
+      if (promotions >= limit || this.physical.size >= this.options.maxActors || this.physics.agentCount >= this.physics.maxAgents) {
+        this.counts.deferredByBudget++; this.event(binding, 'budget-blocked', context.elapsedS); continue;
+      }
+      if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM)) {
+        this.event(binding, 'coverage-blocked', context.elapsedS); continue;
+      }
+      try {
+        const handle = this.physics.addAgent(binding.id, binding.vehicle);
+        this.assign(binding, handle.state); this.physical.set(binding.id, handle.state); this.unseen.delete(binding.id);
+        if (binding.rival) this.rivalIds.add(binding.id);
+        promotions++; this.counts.promotions++; this.event(binding, 'promoted', context.elapsedS, distanceM);
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes('spawn overlaps')) throw error;
+        this.counts.rejectedSpawns++; this.event(binding, 'spawn-blocked', context.elapsedS);
+      }
+    }
+    return promotions;
+  }
+  /**
+   * Standing start: every rival on the grid becomes a Rapier body now, before the first driving
+   * frame is drawn, rather than two per tick, so no car appears on the grid once the view opens.
+   * Returns the number of rivals that are physical afterwards.
+   */
+  promoteGrid(rivals: readonly RivalState[], context: Pick<PhysicalAgentContext, 'elapsedS' | 'hasPromotionCoverage'>): number {
+    if (this.pendingStepAt !== null) throw new Error('Line up the grid between fixed ticks');
+    const bindings = this.bindings(rivals).filter(b => b.rival);
+    this.promote(bindings, context, Infinity);
+    return bindings.filter(b => this.physical.has(b.id)).length;
   }
   private projection(state: VehicleState, previousM: number): RouteProjection {
     return this.route.project(state.position.x, state.position.z, previousM, Math.max(60, Math.abs(state.speedMps) * .5));
@@ -308,31 +363,12 @@ export class PhysicalAgentCoordinator {
       const uncovered = separation > 250 && !!context.hasPromotionCoverage && !context.hasPromotionCoverage(handle.state, binding.progressM);
       if ((separation > this.options.demotionRadiusM || uncovered) && settled) {
         const preserved = this.physics.removeAgent(id)!;
-        this.assign(binding, preserved); this.physical.delete(id); this.rivalIds.delete(id);
+        this.assign(binding, preserved); this.physical.delete(id); this.rivalIds.delete(id); this.unseen.add(id);
         this.baselines.set(id, this.pose(preserved, binding.progressM)); this.counts.demotions++;
-        this.event(binding, 'demoted', context.elapsedS);
+        this.event(binding, 'demoted', context.elapsedS, separation);
       }
     }
-    let promotions = 0;
-    const candidates = bindings.filter(b => b.active && !this.physical.has(b.id) && horizontalDistance(b.vehicle.position, this.physics.state.position) <= this.options.promotionRadiusM)
-      .sort((a, b) => horizontalDistance(a.vehicle.position, this.physics.state.position) - horizontalDistance(b.vehicle.position, this.physics.state.position) || a.id.localeCompare(b.id));
-    for (const binding of candidates) {
-      if (promotions >= this.options.maxPromotionsPerTick || this.physical.size >= this.options.maxActors || this.physics.agentCount >= this.physics.maxAgents) {
-        this.counts.deferredByBudget++; this.event(binding, 'budget-blocked', context.elapsedS); continue;
-      }
-      if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM)) {
-        this.event(binding, 'coverage-blocked', context.elapsedS); continue;
-      }
-      try {
-        const handle = this.physics.addAgent(binding.id, binding.vehicle);
-        this.assign(binding, handle.state); this.physical.set(binding.id, handle.state);
-        if (binding.rival) this.rivalIds.add(binding.id);
-        promotions++; this.counts.promotions++; this.event(binding, 'promoted', context.elapsedS);
-      } catch (error) {
-        if (!(error instanceof Error) || !error.message.includes('spawn overlaps')) throw error;
-        this.counts.rejectedSpawns++; this.event(binding, 'spawn-blocked', context.elapsedS);
-      }
-    }
+    this.promote(bindings, context, this.options.maxPromotionsPerTick);
     const playerDef = getVehicleDefinition(this.physics.state.definitionId);
     const playerProjection = this.projection(this.physics.state, context.playerProgressM);
     const obstacles: RouteFollowerObstacle[] = [
@@ -352,7 +388,7 @@ export class PhysicalAgentCoordinator {
       if (rival && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(state.speedMps) < .4 && rival.status !== 'servicing' && requestService(state, 'stationary')) {
         rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
       }
-      if (rival && (rival.status === 'servicing' || rival.status === 'finished' || rival.status === 'failed')) target = 0;
+      if (rival && (context.startHold || rival.status === 'servicing' || rival.status === 'finished' || rival.status === 'failed')) target = 0;
       // Pulling in for fuel: leave the lanes for the shoulder beside the pumps over the last 250 m.
       const pullIn = rival && rival.nextServiceM !== null && rival.nextServiceM - binding.progressM < 250 && rival.nextServiceM - binding.progressM > -30;
       const stopSample = pullIn ? this.route.sample(rival.nextServiceM!) : null;
@@ -442,6 +478,6 @@ export class PhysicalAgentCoordinator {
       if (rival) rival.vehicle = state;
       if (actor) actor.vehicle = state;
     }
-    this.physical.clear(); this.rivalIds.clear(); this.rivalLanes.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear();
+    this.physical.clear(); this.rivalIds.clear(); this.rivalLanes.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear(); this.unseen.clear();
   }
 }

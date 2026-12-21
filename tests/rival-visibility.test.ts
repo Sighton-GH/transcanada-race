@@ -10,8 +10,8 @@ describe('rival visibility', () => {
       expect(rivalVisualSource({status, progressM}, 0, RIVAL_DRAW_RANGE_M, false)).toBe('body');
     }
   });
-  it('leaves distant bodies undrawn', () => {
-    expect(rivalVisualSource({status: 'racing', progressM: 0}, 0, RIVAL_DRAW_RANGE_M + 1, true)).toBeNull();
+  it('G09 draws a distant body too, so a car shrinks into the distance instead of vanishing in view', () => {
+    for (const distanceM of [RIVAL_DRAW_RANGE_M + 1, 900, 1300]) expect(rivalVisualSource({status: 'racing', progressM: 0}, 0, distanceM, false)).toBe('body');
   });
   it('keeps the saved-pose rules for rivals without a body', () => {
     expect(rivalVisualSource({status: 'racing', progressM: 100}, 0, null, true)).toBe('saved');

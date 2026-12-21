@@ -2,6 +2,28 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## START-1220 — Standing start and countdown (awaiting hardware check)
+
+The grid, countdown and the rule that no car becomes physical in view are
+described in STATUS.md (20 December). They were tested headless and in
+Chromium with SwiftShader only. Check on hardware that the countdown is
+readable, the tones are audible, and the field leaves the grid cleanly.
+
+- A car can still vanish in view. In the streamed build, a rival more than
+  250 m away loses its Rapier body if the road under its stopping distance
+  has no collision installed yet. It may still be in view when that happens.
+  It then becomes a car again only beyond 700 m.
+- A car that is out of sight is not made physical inside 700 m. If its
+  promotion between 900 and 700 m is blocked (no collision coverage, the
+  actor budget, or a spawn overlap), the player can pass where it is without
+  seeing or hitting it. It becomes a car again once it is out of view.
+- Rivals launch at about 3.4 m/s² from a standstill. The front car covers
+  about 16 m in the first 3 s. This comes from the shared route-following
+  controller and was not changed. A sharper launch needs that controller tuned.
+- The grid is ordered by rival pace, and the player always starts at the
+  back. There is no qualifying, and a stage does not start in the order the
+  previous one finished.
+
 ## PLAYER-1217 — Phantom hits, hitch pauses, repair money, steering (fixes awaiting hardware check)
 
 A player reported hits from no visible car, stutter and crashes, too little

@@ -72,7 +72,8 @@ describe('actual Rapier civilian and fictional pursuit actors',()=>{
   tick(f);expect(f.coordinator.states.has(actor.id)).toBe(false);expect(f.manager.scene.ground.has(actor.id)).toBe(false);
   expect(actor.vehicle.elapsedS).toBeCloseTo(before.vehicle.elapsedS+VEHICLE_FIXED_DT,8);expect(Math.hypot(actor.vehicle.position.x-before.vehicle.position.x,actor.vehicle.position.z-before.vehicle.position.z)).toBeLessThan(1);
   for(let i=0;i<120;i++)tick(f);const far=structuredClone(actor);
-  const nearby=createVehicleState('atlas-v16',{x:1.8,y:.51,z:actor.vehicle.position.z-100});nearby.elapsedS=f.physics.state.elapsedS;f.physics.setVehicle(nearby);f.campaign.progressM=actor.progressM-100;f.campaign.validatedProgressM=f.campaign.progressM;
+  // Out of sight, the civilian may become a body again only beyond the 700 m view radius.
+  const nearby=createVehicleState('atlas-v16',{x:1.8,y:.51,z:actor.vehicle.position.z-800});nearby.elapsedS=f.physics.state.elapsedS;f.physics.setVehicle(nearby);f.campaign.progressM=actor.progressM-800;f.campaign.validatedProgressM=f.campaign.progressM;
   tick(f);expect(f.coordinator.states.has(actor.id)).toBe(true);expect(actor.vehicle.elapsedS).toBeCloseTo(far.vehicle.elapsedS+VEHICLE_FIXED_DT,8);
   expect(actor.vehicle.fuelL).toBeLessThanOrEqual(before.vehicle.fuelL);expect(actor.vehicle.damage).toEqual(far.vehicle.damage);expect(actor.id).toBe(before.id);
   expect(Math.hypot(actor.vehicle.position.x-far.vehicle.position.x,actor.vehicle.position.z-far.vehicle.position.z)).toBeLessThan(1);

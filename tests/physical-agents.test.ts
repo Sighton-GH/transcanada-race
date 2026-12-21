@@ -91,13 +91,49 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     f.physics.setVehicle(farPlayer); f.context.playerProgressM = 1000;
     tick(f, false);
     expect(f.coordinator.states.size).toBe(0); expect(rival.vehicle).toEqual(before);
-    const nearPlayer = createVehicleState('atlas-v16', { x: -20, y: .39, z: rival.progressM });
-    f.physics.setVehicle(nearPlayer); f.context.playerProgressM = rival.progressM;
+    // Out of sight, the rival may become a body again only outside the 50 m view radius.
+    const nearPlayer = createVehicleState('atlas-v16', { x: -20, y: .39, z: rival.progressM + 100 });
+    f.physics.setVehicle(nearPlayer); f.context.playerProgressM = rival.progressM + 100;
     f.coordinator.prepare(f.rivals, f.context);
     expect(f.coordinator.states.get(rival.id)).toEqual(before);
     f.physics.step({ throttle: 0, brake: 1, steer: 0 }); f.coordinator.finish(f.rivals, f.context);
     expect(f.coordinator.counts.promotions).toBe(2); expect(f.coordinator.counts.demotions).toBe(1);
     expect(rival.vehicle.damage.body).toBe(before.damage.body);
+  });
+  it('G09 never turns a car that was out of sight into a body inside the view radius', async () => {
+    const f = await setup(false, { visibleRadiusM: 50, promotionRadiusM: 150, demotionRadiusM: 250 });
+    const rival = f.rivals[0]!;
+    tick(f); expect(f.coordinator.states.has(rival.id)).toBe(true); // In view from the start (a grid or a restore): a body at once.
+    for (let i = 0; i < 120; i++) tick(f);
+    f.physics.setVehicle(createVehicleState('atlas-v16', { x: -20, y: .39, z: 1000 })); f.context.playerProgressM = 1000;
+    tick(f, false); expect(f.coordinator.states.has(rival.id)).toBe(false);
+    // The player arrives right beside the far car: it stays with the far integrator, unseen and without collision.
+    f.physics.setVehicle(createVehicleState('atlas-v16', { x: -20, y: .39, z: rival.progressM + 10 })); f.context.playerProgressM = rival.progressM + 10;
+    for (let i = 0; i < 12; i++) tick(f, false);
+    expect(f.coordinator.states.has(rival.id)).toBe(false); expect(f.coordinator.counts.promotions).toBe(1);
+    expect(f.coordinator.counts.deferredInView).toBeGreaterThan(0);
+    expect(f.coordinator.events.find(event => event.kind === 'view-blocked')).toMatchObject({ id: rival.id });
+    // Out of view again, within the promotion radius: now it may become a body.
+    f.physics.setVehicle(createVehicleState('atlas-v16', { x: -20, y: .39, z: rival.progressM + 100 })); f.context.playerProgressM = rival.progressM + 100;
+    tick(f, false); expect(f.coordinator.states.has(rival.id)).toBe(true);
+    const promoted = f.coordinator.events.filter(event => event.kind === 'promoted');
+    expect(promoted).toHaveLength(2); expect(promoted[1]!.separationM).toBeGreaterThan(50);
+  });
+  it('D03 lines up every rival as a body at once, and holds them on the grid until GO', async () => {
+    const f = await setup(false, { maxPromotionsPerTick: 2 }), rivals = createRivals(VEHICLES.map(v => v.id));
+    rivals.forEach((rival, i) => place(rival, f.route, 30 + Math.floor(i / 2) * 8, i % 2 ? -1.8 : 1.8));
+    expect(f.coordinator.promoteGrid(rivals, f.context)).toBe(15);
+    expect(f.coordinator.counts.promotions).toBe(15); expect(f.coordinator.counts.deferredByBudget).toBe(0);
+    const grid = rivals.map(rival => ({ ...rival.vehicle.position }));
+    f.context.startHold = true;
+    for (let i = 0; i < 240; i++) { f.coordinator.prepare(rivals, f.context); f.physics.step({ throttle: 0, brake: 1, steer: 0 }); f.coordinator.finish(rivals, f.context); }
+    rivals.forEach((rival, i) => expect(Math.hypot(rival.vehicle.position.x - grid[i]!.x, rival.vehicle.position.z - grid[i]!.z), rival.id).toBeLessThan(.05));
+    // At GO the front row leaves first and each row behind follows as its gap opens.
+    f.context.startHold = false;
+    for (let i = 0; i < 720; i++) { f.coordinator.prepare(rivals, f.context); f.physics.step({ throttle: 0, brake: 1, steer: 0 }); f.coordinator.finish(rivals, f.context); f.context.elapsedS += VEHICLE_FIXED_DT; }
+    expect(Math.min(...rivals.map((rival, i) => rival.vehicle.position.z - grid[i]!.z))).toBeGreaterThan(1.5);
+    expect(Math.max(...rivals.map((rival, i) => rival.vehicle.position.z - grid[i]!.z))).toBeGreaterThan(30);
+    expect(f.coordinator.counts.promotions).toBe(15);
   });
   it('keeps the full state of a nearby actor until its whole swept span has collision', async () => {
     const f = await setup();
