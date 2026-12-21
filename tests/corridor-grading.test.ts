@@ -208,19 +208,21 @@ it('paves a full outside shoulder that can be driven, then the gravel, without a
   } finally { pilot.dispose(); }
 }, 120_000);
 
-it('hangs a deck, pier caps and columns under bridges, below the pavement and as drawing only', async () => {
+it('hangs a deck, pier caps, columns and abutments under bridges, below the pavement', async () => {
   const { route, pilot, captured } = await installHope(true);
   try {
     const structures = captured.filter(s => s.kind === 'structure');
     expect(structures.length).toBeGreaterThan(0);
-    let below = 0, total = 0;
+    let below = 0, total = 0, highest = -Infinity;
     for (const s of structures) for (let i = 0; i < s.positions.length; i += 3) {
       const x = s.positions[i]! + s.anchor.x, y = s.positions[i + 1]! + s.anchor.y, z = s.positions[i + 2]! + s.anchor.z;
       const p = route.project(x, z);
-      total++; if (y < p.sample.y - .25) below++;
+      total++; if (y < p.sample.y - .25) below++; highest = Math.max(highest, y - p.sample.y);
       expect(p.sample.structure === 'bridge' || p.distance > 1, 'structure only under bridges').toBe(true);
     }
-    expect(below / total).toBeGreaterThan(.99);
+    // Deck, piers and abutments sit under the pavement; only wing-wall tops reach up to the fill near the verge.
+    expect(highest).toBeLessThan(.1);
+    expect(below / total).toBeGreaterThan(.97);
     // Some bridge near Horseshoe Bay is tall enough for piers: vertices far below the deck.
     expect(structures.some(s => { for (let i = 1; i < s.positions.length; i += 3) if (s.positions[i]! + s.anchor.y < route.sample(2450).y - 20) return true; return false; })).toBe(true);
   } finally { pilot.dispose(); }
