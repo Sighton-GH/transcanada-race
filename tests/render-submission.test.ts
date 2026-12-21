@@ -30,7 +30,7 @@ function fixture() {
     clientWaitSync: vi.fn(() => signaled ? 3 : 4), finish: vi.fn(), getExtension: vi.fn(() => null), getParameter: vi.fn(() => 'explicit mock GL'),
   };
   const queue = new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext);
-  const canvas = { getContext: vi.fn(() => gl), toBlob: vi.fn(), width: 64, height: 64 };
+  const canvas = { getContext: vi.fn(() => gl), toBlob: vi.fn(), removeEventListener: vi.fn(), width: 64, height: 64 };
   const settings = { ...defaultSettings(), quality: 'Minimum' as const };
   const root = new TransformNode('player-rig', scene);
   const sky = new Mesh('sky', scene); Object.assign(sky, { material: { emissiveColor: Color3.White() } });
