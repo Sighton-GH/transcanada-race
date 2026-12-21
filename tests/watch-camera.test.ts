@@ -71,6 +71,17 @@ describe('watch camera rig', () => {
     expect(orbit.beta).toBe(WATCH_CAMERA.beta); expect(orbit.radius).toBe(WATCH_CAMERA.radius);
     expect(orbit.alpha).toBeCloseTo(behindAlpha(.5), 9); expect(rig.offsets.pan).toEqual({ right: 0, forward: 0, up: 0 });
   });
+  it('keeps an unpanned view exactly on the car while it drives far from the origin', () => {
+    const rig = new WatchCameraRig(), orbit: WatchOrbit = { alpha: 0, beta: 1, radius: 10, target: { x: 0, y: 0, z: 0 } };
+    rig.reset(orbit);
+    // Large rendered coordinates and a turning car: reading the pan back from the orbit leaves rounding.
+    for (let i = 0; i < 600; i++) {
+      const heading = .3 + i * .004;
+      rig.follow(orbit, { x: 7351.37 + i * 1.731, y: 412.9 - i * .013, z: -18227.5 + i * 2.917 }, heading, 1 / 60);
+    }
+    expect(rig.offsets.pan).toEqual({ right: 0, forward: 0, up: 0 });
+    expect(Object.is(rig.offsets.pan.right, -0) || Object.is(rig.offsets.pan.forward, -0) || Object.is(rig.offsets.pan.up, -0)).toBe(false);
+  });
   it('smooths the follow heading instead of jumping with a yaw wobble', () => {
     const rig = new WatchCameraRig(), orbit: WatchOrbit = { alpha: 0, beta: 1, radius: 10, target: { x: 0, y: 0, z: 0 } };
     rig.reset(orbit); rig.follow(orbit, { x: 0, y: 0, z: 0 }, 0, 1 / 60);

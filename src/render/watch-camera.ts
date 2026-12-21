@@ -18,9 +18,13 @@ export const WATCH_CAMERA = {
   maxPanM: 120,
   /** Zoom range in watch mode (photo mode keeps its own). */
   lowerRadiusLimitM: 3, upperRadiusLimitM: 300,
+  /** A pan component smaller than this is rounding left by reading the pan back, not a drag. */
+  panEpsilonM: 1e-6,
 } as const;
 
 const wrap = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
+/** Drops the rounding residue, so an unpanned view stays exactly on the car however far it drives. */
+const settled = (n: number) => Math.abs(n) < WATCH_CAMERA.panEpsilonM ? 0 : n;
 /** ArcRotateCamera alpha that looks along the car's heading from behind it (forward = sin, cos). */
 export const behindAlpha = (heading: number) => -heading - Math.PI / 2;
 
@@ -50,7 +54,7 @@ export class WatchCameraRig {
       const dx = orbit.target.x - this.anchor.x, dz = orbit.target.z - this.anchor.z;
       const pan = { right: dx * c - dz * s, forward: dx * s + dz * c, up: orbit.target.y - this.anchor.y - WATCH_CAMERA.targetHeightM };
       const length = Math.hypot(pan.right, pan.forward, pan.up), scale = length > WATCH_CAMERA.maxPanM ? WATCH_CAMERA.maxPanM / length : 1;
-      this.pan = Number.isFinite(length) ? { right: pan.right * scale, forward: pan.forward * scale, up: pan.up * scale } : { right: 0, forward: 0, up: 0 };
+      this.pan = Number.isFinite(length) ? { right: settled(pan.right * scale), forward: settled(pan.forward * scale), up: settled(pan.up * scale) } : { right: 0, forward: 0, up: 0 };
     }
     const rate = 1 - Math.exp(-Math.max(0, dt) * WATCH_CAMERA.headingFollowPerS);
     this.heading = this.heading === null ? wrap(heading) : wrap(this.heading + wrap(heading - this.heading) * rate);
