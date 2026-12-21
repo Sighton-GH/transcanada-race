@@ -20,9 +20,28 @@ readable, the tones are audible, and the field leaves the grid cleanly.
 - Rivals launch at about 3.4 m/s² from a standstill. The front car covers
   about 16 m in the first 3 s. This comes from the shared route-following
   controller and was not changed. A sharper launch needs that controller tuned.
+- The field stays packed for minutes after the start. Rivals run two abreast
+  at similar speeds, so neither lane opens and a faster car cannot pass.
+  The autopilot, started from the back of the grid on the packaged road,
+  waited through the countdown and touched nobody in 150 s. It passed 7 of
+  15 rivals, averaging 20 m/s; on its own it averages 36 m/s on that road
+  (tests/start-grid-physics.test.ts). Rivals keeping right unless passing
+  would let the field string out as in a real race. This needs the rivals'
+  lane choice tuned.
 - The grid is ordered by rival pace, and the player always starts at the
   back. There is no qualifying, and a stage does not start in the order the
   previous one finished.
+
+## WATCH-1220 — Autopilot watch mode (headless checks only)
+
+The autopilot watch mode (STATUS.md, 20 December) was tested headless in
+actual Rapier and in SwiftShader Chromium. Watch it on hardware over the
+whole route to Hope, including a fuel or charging stop and the police.
+Check that the orbit, pan and zoom camera feels right with a mouse,
+trackpad, touch and a gamepad. Two road problems it found stay open. The
+dips at km 2.3 and km 5.1 total a car driven through them at full speed.
+The heaviest cars need a slower bend speed in the left lane at the km 9.5
+bend. Both should be checked against the source profile and alignment.
 
 ## PLAYER-1217 — Phantom hits, hitch pauses, repair money, steering (fixes awaiting hardware check)
 

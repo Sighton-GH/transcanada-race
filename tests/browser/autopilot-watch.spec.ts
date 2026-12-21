@@ -1,0 +1,72 @@
+import {test,expect,type Page} from '@playwright/test';
+import {ready,attachStartupOnFailure} from './drive-fixture';
+import {DEFAULT_BINDINGS} from '../../src/app/settings';
+
+// G08 Controls: watch mode. The autopilot drives the production build with no driving key held,
+// and the viewer orbits, pans and resets the follow camera with the real mouse and keys.
+test.afterEach(async({page},info)=>{await attachStartupOnFailure(page,info);});
+const telemetry=(page:Page)=>page.evaluate(()=>window.__tcr.driveTelemetry());
+/**
+ * A slow headless renderer can miss a frame by more than 250 ms, and the game then pauses with "The
+ * simulation was interrupted" (the stall guard, covered by game.spec.ts). This test is about watch
+ * mode, so it presses Continue driving as a player would and counts it; any other pause fails.
+ */
+async function keepDriving(page:Page,resumes:{count:number}){
+ const state=await telemetry(page);if(!state.paused||!await page.getByText('The simulation was interrupted').isVisible())return state;
+ await page.getByRole('button',{name:/Continue driving/}).click();resumes.count++;
+ await expect.poll(async()=>(await telemetry(page)).paused).toBe(false);
+ return telemetry(page);
+}
+test('autopilot watch mode drives the car by itself while the viewer orbits the camera',async({page},info)=>{
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ const resumes={count:0};
+ await ready(page,'Minimum');
+ await page.getByRole('button',{name:/Start driving/}).click();await page.locator('#start-mode').selectOption('free-drive');await page.getByRole('button',{name:/Begin the drive/}).click();
+ await expect.poll(()=>page.evaluate(()=>window.__tcr.diagnostics().mode)).not.toBe('menu');
+ await expect.poll(async()=>{const state=await keepDriving(page,resumes);return state.mode==='driving'&&!state.paused;}).toBe(true);
+ const before=await keepDriving(page,resumes);
+ expect(before).toMatchObject({autopilot:false,cameraMode:'chase',watchView:null});
+ await expect(page.locator('#watch-banner')).toBeHidden();
+
+ await expect.poll(async()=>{if(!(await keepDriving(page,resumes)).autopilot)await page.keyboard.press(DEFAULT_BINDINGS.autopilot);return (await telemetry(page)).autopilot;}).toBe(true);
+ expect((await telemetry(page)).cameraMode).toBe('watch');
+ await expect(page.locator('#watch-banner')).toBeVisible();
+ await expect(page.locator('#autopilot-button')).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#autopilot-text')).toHaveText('Take control');
+ // No key is held: only the autopilot's inputs move the car.
+ await expect.poll(async()=>(await keepDriving(page,resumes)).speedMps,{timeout:45_000}).toBeGreaterThan(8);
+ // Watch mode survives a pause and resume.
+ expect(await telemetry(page)).toMatchObject({autopilot:true,cameraMode:'watch'});
+ await page.screenshot({path:info.outputPath('01-watch-default.jpg'),type:'jpeg',quality:85});
+
+ const box=(await page.locator('#world').boundingBox())!,cx=box.x+box.width/2,cy=box.y+box.height*.45;
+ const drag=async(button:'left'|'right',dx:number,dy:number)=>{await keepDriving(page,resumes);await page.mouse.move(cx,cy);await page.mouse.down({button});await page.mouse.move(cx+dx,cy+dy,{steps:15});await page.mouse.up({button});};
+ await expect.poll(async()=>{await drag('left',300,40);return Math.abs((await telemetry(page)).watchView?.relativeAlpha??0);}).toBeGreaterThan(.2);
+ await expect.poll(async()=>{await drag('right',-220,120);const pan=(await telemetry(page)).watchView?.pan;return pan?Math.hypot(pan.right,pan.forward,pan.up):0;}).toBeGreaterThan(.3);
+ await page.mouse.move(cx,cy);await page.mouse.wheel(0,600);
+ // Let the orbit camera's inertia settle after the drags.
+ await page.waitForTimeout(1500);
+ const turned=await keepDriving(page,resumes);
+ await page.screenshot({path:info.outputPath('02-watch-orbited-panned.jpg'),type:'jpeg',quality:85});
+ // The angle and pan stay relative to the car while it keeps driving.
+ await page.waitForTimeout(1500);
+ const later=await keepDriving(page,resumes);
+ expect(later.progressM).toBeGreaterThan(turned.progressM);
+ expect(Math.abs(later.watchView!.relativeAlpha-turned.watchView!.relativeAlpha)).toBeLessThan(.05);
+
+ // The camera key puts the view back behind the car; the autopilot keeps driving.
+ await keepDriving(page,resumes);await page.keyboard.press(DEFAULT_BINDINGS.camera);
+ await expect.poll(async()=>Math.abs((await telemetry(page)).watchView?.relativeAlpha??1)).toBeLessThan(.01);
+ expect((await telemetry(page)).watchView!.pan).toEqual({right:0,forward:0,up:0});
+ expect((await telemetry(page)).cameraMode).toBe('watch');
+ await info.attach('watch-mode-telemetry',{body:JSON.stringify({resumedAfterStallGuard:resumes.count,before,turned,later,after:await telemetry(page)},null,2),contentType:'application/json'});
+
+ // The HUD button takes back control, with the chase camera and the limiter as they were.
+ await keepDriving(page,resumes);await page.locator('#autopilot-button').click();
+ await expect.poll(async()=>(await telemetry(page)).autopilot).toBe(false);
+ expect(await telemetry(page)).toMatchObject({cameraMode:'chase',watchView:null,limiterEnabled:before.limiterEnabled});
+ await expect(page.locator('#watch-banner')).toBeHidden();
+ await expect(page.locator('#autopilot-button')).toHaveAttribute('aria-pressed','false');
+ expect((await telemetry(page)).progressM).toBeGreaterThan(before.progressM+20);
+ expect(errors).toEqual([]);
+});

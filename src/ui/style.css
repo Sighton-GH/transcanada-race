@@ -132,6 +132,13 @@
 #hold-brake { touch-action:none; user-select:none; color:#ffc0ae }
 #hold-brake:active { background:#922f23; color:white }
 @media(max-width:1000px){.driving-shortcuts{gap:10px}}
+/* Autopilot watch mode: the car drives itself and the camera orbits it. */
+.watch-banner{position:absolute;bottom:64px;left:50%;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:min(860px,92vw);padding:11px 20px;text-align:center;background:#10242bc9;backdrop-filter:blur(12px);border:1px solid #ffffff30;border-radius:5px;pointer-events:none}
+.watch-banner strong{font-size:.62rem;letter-spacing:.16em;color:var(--accent)}
+.watch-banner span{font-size:.66rem;line-height:1.6;color:#cadbd5}
+.watch-banner kbd{font:inherit;font-size:.6rem;padding:1px 6px;border:1px solid #ffffff40;border-radius:3px}
+.driving-shortcuts #autopilot-button.autopilot-on{color:var(--accent)}
+@media(max-width:800px){.watch-banner{bottom:150px}}
 /* Put the cap beside the other driving choices, above the sticky footer. */
 .dialog:has(#start-speed) .form-grid { margin:12px 0; gap:12px 20px }
 .dialog:has(#start-speed) .field { margin:0; gap:4px }
