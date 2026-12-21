@@ -67,3 +67,58 @@ export function driveCoverage(
   }
   return {...full,velocityMps:0,actorSpans:footprints};
 }
+
+/** Within this distance of the player a body is never demoted (TransCanadaGame.handoffBodies). */
+export const HANDOFF_NEAR_M = 250;
+/**
+ * Farther than this along the route from the player, a body no longer holds installed collision.
+ * Two Hope tiles are about 4.4 km; this keeps the field near the player physical while a car
+ * left kilometres behind (a slow civilian, a stopped rival) lets its old tile retire.
+ */
+export const HANDOFF_KEEP_M = 1500;
+
+/**
+ * Whether a body other than the player keeps physical collision coverage this tick, and so pins
+ * the tiles under it: always within HANDOFF_NEAR_M of the player; otherwise while its one-second
+ * stopping span lies on installed collision and it is within HANDOFF_KEEP_M of the player along
+ * the route. Before this, a body far behind stayed physical because its tile was installed and
+ * the tile stayed installed because the body pinned it, so a third tile had to install at the
+ * next seam. A body left out is demoted at the next tick after its tile retires
+ * (PhysicalAgentContext.hasPromotionCoverage), never while collision is still under it.
+ */
+export function keepsHandoffCoverage(
+  player: {state:Readonly<VehicleState>; projection:RouteProjection},
+  body: {state:Readonly<VehicleState>; projection:RouteProjection},
+  stopInstalled: () => boolean,
+): boolean {
+  if (Math.hypot(body.state.position.x-player.state.position.x, body.state.position.z-player.state.position.z) <= HANDOFF_NEAR_M) return true;
+  return Math.abs(body.projection.chainage-player.projection.chainage) <= HANDOFF_KEEP_M && stopInstalled();
+}
+
+/**
+ * Limits the optional prefetch to what the player can reach. The player and every body within
+ * HANDOFF_NEAR_M keep their full prefetch spans. A farther body keeps its prefetch span only
+ * while that span already lies on installed collision; otherwise it keeps just its one-second
+ * stopping span, which is installed (a far body is only physical while it is), so the request
+ * still holds the whole safety window. Such a body is demoted at the edge of the installed road
+ * instead of pulling in another tile: a rival racing far ahead at twice the limit has a stopping
+ * span over a kilometre long and, before this, could make a third tile install while the field
+ * behind still occupied the two old ones. `bodies` and `demand.actorSpans` share one order.
+ */
+export function limitPrefetchToPlayer(
+  route: WorldRoute,
+  demand: NationalDemand,
+  bodies: readonly {state:Readonly<VehicleState>; projection:RouteProjection}[],
+  grip: number,
+  installed: (span:NationalOccupiedSpan)=>boolean,
+): NationalDemand {
+  const spans=demand.actorSpans;
+  if(!spans||spans.length!==bodies.length)return demand;
+  const player=bodies[0]!.state;
+  return {...demand,actorSpans:spans.map((span,i)=>{
+    if(i===0)return span;
+    const {state,projection}=bodies[i]!;
+    if(Math.hypot(state.position.x-player.position.x,state.position.z-player.position.z)<=HANDOFF_NEAR_M||installed(span))return span;
+    return stoppingCollisionSpan(route,state,projection,grip,1);
+  })};
+}

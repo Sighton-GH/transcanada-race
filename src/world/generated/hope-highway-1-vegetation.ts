@@ -8,7 +8,8 @@ export const HOPE_HIGHWAY_1_VEGETATION: VegetationSpec = {
   "checked": "2026-12",
   "licences": [
     "Municipal boundaries used for stretch limits: Government of British Columbia, Open Government Licence - British Columbia (assets/geodata/bc-municipal-boundaries-source.geojson.gz)",
-    "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada"
+    "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada",
+    "Land use, water and buildings beside the road (when tools/osm/hope-highway-1-roadside.json has been compiled from saved OpenStreetMap data): © OpenStreetMap contributors, Open Database License (ODbL) 1.0"
   ],
   "heightsM": {
     "western-red-cedar": [
@@ -520,6 +521,134 @@ export const HOPE_HIGHWAY_1_VEGETATION: VegetationSpec = {
           "clumpRadiusM": 18
         }
       ]
+    },
+    "built-up-belt": {
+      "label": "OpenStreetMap residential land: a mixed belt at the right-of-way edge, then yard and street trees between houses",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 110,
+          "offsetM": [
+            3,
+            24
+          ],
+          "species": {
+            "douglas-fir": 20,
+            "western-red-cedar": 14,
+            "western-hemlock": 6,
+            "bigleaf-maple": 22,
+            "red-alder": 14,
+            "black-cottonwood": 14,
+            "lombardy-poplar": 10
+          },
+          "nearBias": 1.2
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 45,
+          "offsetM": [
+            28,
+            105
+          ],
+          "species": {
+            "bigleaf-maple": 30,
+            "red-alder": 12,
+            "black-cottonwood": 15,
+            "lombardy-poplar": 10,
+            "douglas-fir": 18,
+            "western-red-cedar": 15
+          },
+          "heightScale": 0.85,
+          "clumpSize": [
+            2,
+            4
+          ],
+          "clumpRadiusM": 7
+        }
+      ]
+    },
+    "paved-lots": {
+      "label": "OpenStreetMap commercial, retail or industrial land: a thin edge belt, then yards and parking with few trees",
+      "layers": [
+        {
+          "arrangement": "row-along",
+          "perKm": 40,
+          "offsetM": [
+            4,
+            12
+          ],
+          "species": {
+            "red-alder": 30,
+            "black-cottonwood": 30,
+            "bigleaf-maple": 20,
+            "lombardy-poplar": 20
+          },
+          "heightScale": 0.85,
+          "rowSpacingM": 9,
+          "rowGaps": 0.5
+        },
+        {
+          "arrangement": "scatter",
+          "perKm": 10,
+          "offsetM": [
+            15,
+            105
+          ],
+          "species": {
+            "bigleaf-maple": 40,
+            "red-alder": 30,
+            "lombardy-poplar": 30
+          },
+          "heightScale": 0.7
+        }
+      ]
+    },
+    "open-grass": {
+      "label": "OpenStreetMap parks, playing fields, meadows, golf courses and bare ground: open grass with a few trees",
+      "layers": [
+        {
+          "arrangement": "clumps",
+          "perKm": 18,
+          "offsetM": [
+            10,
+            105
+          ],
+          "species": {
+            "bigleaf-maple": 30,
+            "red-alder": 12,
+            "black-cottonwood": 15,
+            "lombardy-poplar": 10,
+            "douglas-fir": 18,
+            "western-red-cedar": 15
+          },
+          "clumpSize": [
+            2,
+            5
+          ],
+          "clumpRadiusM": 9
+        },
+        {
+          "arrangement": "scatter",
+          "perKm": 8,
+          "offsetM": [
+            6,
+            105
+          ],
+          "species": {
+            "bigleaf-maple": 30,
+            "red-alder": 12,
+            "black-cottonwood": 15,
+            "lombardy-poplar": 10,
+            "douglas-fir": 18,
+            "western-red-cedar": 15
+          },
+          "heightScale": 0.9
+        }
+      ]
+    },
+    "open-water": {
+      "label": "OpenStreetMap water beside the road: no trees",
+      "layers": []
     }
   },
   "stretches": [

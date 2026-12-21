@@ -515,6 +515,26 @@ hash changes, and the published package stays available as `route.source`.
   east Chilliwack-Rosedale farm stretches as open shoulder to ditch: no guardrail is drawn
   on fills there, only bridge parapets. Ditches and farm fences themselves are not drawn.
 
+## Roadside land use, water and buildings (Hope drive)
+
+[OSM-ROADSIDE.md](OSM-ROADSIDE.md) describes the pipeline in full.
+
+- **OpenStreetMap (sourced, not yet fetched).** `scripts/osm/fetch-roadside.mjs` saves Overpass
+  answers for a 450 m corridor around the packaged centreline; each file records its query,
+  endpoint, request time, OSM database timestamp and response SHA-256. Land-use classes,
+  water and building footprints compiled from them are © OpenStreetMap contributors, ODbL 1.0.
+  The class-to-profile mapping, sampling bands, smoothing and heights by building type are
+  **modelled**. Overpass was not reachable from the session that built the pipeline.
+- **NRCan building footprints, West Vancouver (sourced).** The whole-town selection of
+  [TOWN-BUILDINGS.md](TOWN-BUILDINGS.md) is converted from NAD83(CSRS), EPSG:4617, with
+  PROJ's `NAD83(CSRS) to WGS 84 (2)` operation (EPSG:1946, 1 m stated accuracy; implemented
+  in `scripts/osm/roadside-common.mjs`, equal to pyproj within 0.1 mm) and cut to footprints
+  whose centroid is 16–240 m from the route. Heights are the
+  source's LiDAR `heightmax`, clamped to 2.5–60 m. Open Government Licence – Canada.
+  Flat roofs, wall and roof colours, the 0.5 m sink and the placement clearances are
+  **modelled**. The source's Poor/Fair quality classes and 2016–2019 dates apply.
+- No imagery of any kind is used for this; no geometry is traced.
+
 ## Highway 1 beyond Hope (development legs)
 
 `scripts/hwy1/build-leg.mjs` (geodesy `geo.mjs`, MRDEM reader `mrdem.mjs`) writes one

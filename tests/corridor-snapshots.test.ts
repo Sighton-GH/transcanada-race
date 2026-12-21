@@ -34,7 +34,7 @@ const out = process.env.TCR_CORRIDOR_OUT ?? 'artifacts/temp/corridor-snapshots';
 const overheadM = Number(process.env.TCR_CORRIDOR_OVERHEAD_M ?? 120);
 const chainages = (process.env.TCR_CORRIDOR_CHAINAGES ?? '1200,24600,31000,45500,60000,90000,130000,165000').split(',').map(Number).filter(Number.isFinite);
 const SKIP = /sky|dome|helper|probe/i, UNDERSIDE = /^(source-backed-road|streamed-road|road-marking)/;
-const TAGS: Array<[string, RegExp]> = [['road', /^(source-backed-road|streamed-road)/], ['shoulder', /^(road-shoulders|streamed-shoulder)/], ['barrier', /^streamed-barrier/], ['rail', /^streamed-rail/], ['structure', /^streamed-structure/], ['water', /^streamed-water/], ['marking', /^road-marking/], ['terrain', /^(source-terrain|streamed-terrain)/], ['tree', /tree|trunk|forest|conifer/i], ['car', /./]];
+const TAGS: Array<[string, RegExp]> = [['road', /^(source-backed-road|streamed-road)/], ['shoulder', /^(road-shoulders|streamed-shoulder)/], ['barrier', /^streamed-barrier/], ['rail', /^streamed-rail/], ['structure', /^streamed-structure/], ['building', /^streamed-(building|roof)/], ['water', /^streamed-water/], ['marking', /^road-marking/], ['terrain', /^(source-terrain|streamed-terrain)/], ['tree', /tree|trunk|forest|conifer/i], ['car', /./]];
 
 interface Shot { file: string; caption: string; data: Record<string, unknown> }
 
