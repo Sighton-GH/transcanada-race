@@ -183,6 +183,31 @@ build. Manual reload drift was 0.230 mm and checkpoint recovery drift
 was zero. The seeded Water Avenue finish passed and persisted through
 reload. The release audit keeps 76 requirements and 448 criteria open.
 
+## Follow-up to the 18 December residency check: two installed tiles with the live field (21 December 2026)
+
+G03/G09/G16/G22/G24 development work toward the 18 December residency failure (three
+installed tiles at the first seams with vehicles on tiles 00 and 01). Three causes, each
+fixed and tested headless:
+
+- A rival racing far ahead (stopping span over a kilometre at twice the limit) pulled the
+  next tile into the 4 s prefetch for itself. `limitPrefetchToPlayer` keeps a far body's
+  prefetch span only while it is already installed; otherwise it keeps its installed
+  one-second span, so the request still holds the whole safety window.
+- A body kilometres behind stayed physical because its tile was installed, and the tile
+  stayed installed because the body pinned it. `keepsHandoffCoverage` releases bodies more
+  than 1,500 m from the player along the route (never within 250 m); they are demoted the
+  tick after their tile retires.
+- At each install the old unpinned tile was disposed only after the new one committed. On a
+  live handoff it is now retired just before the commit, in the same synchronous step.
+
+`TCR_HOPE_RESIDENCY=assets/geodata/hope-drive/world TCR_HOPE_RESIDENCY_KM=26 npx vitest run
+tests/hope-residency.test.ts` drives the player at 22 m/s from Horseshoe Bay with all 15
+rivals and the world actors under the game's coverage rules, with prefetches awaited: before,
+three tiles were installed for 35,362 ticks (about 295 s) and the peak was 3; after, the peak
+is 2 with no tick over two, no stopping-envelope wait and 15 physical rivals at most. The
+browser verifier (`hope-live-race.spec.ts`, target m 25300) remains the evidence for stalls,
+frame timing and the residency assertion on hardware.
+
 ## First live checkpoint attempt on 17 December 2026
 
 G01/G03/G06/G09/G12/G16/G22/G24. The GTX 745 build with staged road paint

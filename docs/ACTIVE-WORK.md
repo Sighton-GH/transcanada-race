@@ -104,6 +104,11 @@ restore warmup and prove the third optional tile is deferred until an
 old pin clears. Repeat the first two seams, then the same fresh race to
 m 25300 before extending to the next checkpoint.
 
+On 21 December the three-tile peak was traced headless to far-ahead rivals pulling tiles into
+the prefetch, far-behind bodies pinning old tiles indefinitely and the old tile retiring only
+after the new commit; see STATUS.md. Rerun the fresh race to m 25300 on the GTX 745 with the
+residency assertion, then extend to the next checkpoint.
+
 The seeded km 25 test now uses the same prepared route for the saved
 pose and its steering. It passed autosave, reload and recovery on the
 17 December asset build. The 18 December live drive verified the
