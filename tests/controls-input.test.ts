@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // DOM/controller unit tests for keyboard driving (G08.01, G08.08, G07.05). Not browser hardware evidence.
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {InputController,keyboardSteerRate} from '../src/app/input';
+import {InputController} from '../src/app/input';
+import {keyboardRampSeconds,keyboardShape,stickResponse} from '../src/app/keyboard-steering';
 import {DriveDirection,REVERSE_ENGAGE_HOLD_S} from '../src/app/drive-direction';
 import {DEFAULT_BINDINGS,defaultSettings,keyLabel,loadKeyboardLayout,validateSettings} from '../src/app/settings';
 import type {Settings} from '../src/app/settings';
@@ -142,31 +143,40 @@ describe('no stuck or lost keys',()=>{
 });
 
 describe('smooth keyboard steering',()=>{
- it('ramps in over several hundred milliseconds instead of snapping, and centres faster',()=>{
+ it('ramps in steadily over a fifth of a second in town and returns to the centre in a tenth',()=>{
   const h=create();key('keydown','KeyD');
-  const trace:number[]=[];for(let n=0;n<120;n++)trace.push(h.input.sample(DT).steer);
-  expect(trace[0]!).toBeGreaterThan(0);expect(trace[0]!).toBeLessThan(.05);
-  for(let n=1;n<trace.length;n++)expect(trace[n]!).toBeGreaterThan(trace[n-1]!);
-  expect(trace[35]!).toBeGreaterThan(.55);expect(trace[35]!).toBeLessThan(.75);
-  expect(trace.at(-1)!).toBeGreaterThan(.95);
+  const trace:number[]=[];for(let n=0;n<40;n++)trace.push(h.input.sample(DT).steer);
+  expect(trace[0]!).toBeGreaterThan(0);expect(trace[0]!).toBeLessThan(.06);
+  for(let n=1;n<trace.length;n++)expect(trace[n]!).toBeGreaterThanOrEqual(trace[n-1]!);
+  // Linear build-up: half way at 0.1 s, full at 0.2 s.
+  expect(trace[11]!).toBeCloseTo(.5,1);expect(trace[23]!).toBe(1);
   key('keyup','KeyD');
-  let ticks=0;while(h.input.sample(DT).steer>.05&&ticks<240)ticks++;
-  expect(ticks).toBeGreaterThan(20);expect(ticks).toBeLessThan(45);
-  for(let n=0;n<120;n++)h.input.sample(DT);
+  let ticks=0;while(h.input.sample(DT).steer>0&&ticks<240)ticks++;
+  expect(ticks).toBeGreaterThan(9);expect(ticks).toBeLessThan(14);
   expect(h.input.sample(DT).steer).toBe(0);
  });
- it('builds up more gently at highway speed than in town',()=>{
-  expect(keyboardSteerRate(10)).toBe(3.2);expect(keyboardSteerRate(-15)).toBe(3.2);
-  expect(keyboardSteerRate(30)).toBeLessThan(3.2);expect(keyboardSteerRate(50)).toBeLessThan(keyboardSteerRate(30));
-  expect(keyboardSteerRate(50)).toBeGreaterThan(2);expect(keyboardSteerRate(Number.NaN)).toBe(3.2);
+ it('builds up more gently at highway speed than in town, and a light press turns gently at speed',()=>{
+  expect(keyboardRampSeconds(5)).toBe(.2);expect(keyboardRampSeconds(-5)).toBe(.2);
+  expect(keyboardRampSeconds(36)).toBeCloseTo(.5,6);expect(keyboardRampSeconds(200)).toBe(.8);
+  expect(keyboardRampSeconds(Number.NaN)).toBe(.2);
+  expect(keyboardShape(.5,2)).toBeCloseTo(.5,10);expect(keyboardShape(.5,30)).toBeLessThan(.3);
+  expect(keyboardShape(-1,30)).toBe(-1);expect(keyboardShape(1,100)).toBe(1);
   const at=(speed:number)=>{const h=create();h.input.setSpeed(speed);key('keydown','KeyA');let s=0;for(let n=0;n<24;n++)s=h.input.sample(DT).steer;key('keyup','KeyA');h.input.dispose();return s;};
-  expect(at(35)).toBeGreaterThan(at(5));
+  expect(at(35)).toBeGreaterThan(-1);expect(at(5)).toBe(-1);
  });
- it('counter-steers promptly when switching from one side to the other',()=>{
+ it('goes straight through the centre when switching from one side to the other',()=>{
   const h=create();key('keydown','KeyA');for(let n=0;n<120;n++)h.input.sample(DT);
   key('keyup','KeyA');key('keydown','KeyD');
-  let ticks=0;while(h.input.sample(DT).steer<0&&ticks<240)ticks++;
-  expect(ticks).toBeLessThan(25);
+  expect(h.input.sample(DT).steer).toBeGreaterThan(0);
+ });
+ it('follows a thumbstick through a light filter and a response curve',()=>{
+  let x=0;Object.defineProperty(navigator,'getGamepads',{configurable:true,writable:true,value:()=>[{connected:true,axes:[x],buttons:[]}]});
+  const h=create({...defaultSettings(),deadzone:0});
+  x=1;let ticks=0;while(h.input.sample(DT).steer<1&&ticks<60)ticks++;
+  expect(ticks).toBeLessThanOrEqual(12);
+  x=.5;for(let n=0;n<30;n++)h.input.sample(DT);
+  expect(h.input.sample(DT).steer).toBeCloseTo(stickResponse(.5),6);
+  expect(stickResponse(.5)).toBeLessThan(.4);expect(stickResponse(-1)).toBe(-1);
  });
 });
 

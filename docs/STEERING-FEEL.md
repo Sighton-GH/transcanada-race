@@ -1,5 +1,86 @@
 # Keyboard steering feel
 
+## Grip-share steering, like racing games do it, on 21 December 2026
+
+Player report: steering was still hard to use. Measured on main bcf0c49 in the
+flat-road harness (Atlas V16 and Northstar RS, 70 to 160 km/h): a held key gave
+only 19 to 40% of its turn after 0.3 s, then swung the nose 12 to 67% past the
+turn the car settled into (the wheel went on to full lock while the stability
+assist braked the yaw back down), and a full gamepad stick took about 0.8 s to
+reach 90% of its turn because the stick ran through the same slow key filter.
+
+What racing games do for keys and thumbsticks, which have no force feedback:
+
+- Cap the steering at the angle where the front tyres grip hardest, so full
+  input is a turn at the limit, not a lock that washes the nose wide
+  (Assetto Corsa Advanced Gamepad Assist, "steering limit based on the optimal
+  slip angle of the front tyres"; BeamNG Advanced Steering and its
+  Explanation.md).
+- Self-steer: let the front wheels follow the way the car is travelling, as a
+  real car's caster does, so letting go straightens the car and a slide is
+  partly caught by itself (same sources; Gran Turismo 7's countersteering
+  assistance).
+- A short, steady key ramp with a quick return and a snap through the centre
+  when the other key is pressed (Unity Input Manager Sensitivity, Gravity and
+  Snap), and a light stick filter with a response curve that makes the centre
+  less sensitive (Assetto Corsa steering gamma, steering filter and speed
+  sensitivity).
+
+What changed (`src/app/keyboard-steering.ts`, `src/app/input.ts`):
+
+- Above about 50 km/h the input is a share of the front tyres' peak slip
+  angle: the front wheels point along the turn the car is making, then on by
+  80% of the peak slip times the input. Full input is a firm turn at about
+  0.9 of the tyre grip at any speed. The peak comes from the stepVehicle tyre
+  curve and the wheel loads, with the effective grip of the last physics step,
+  so a wet road asks for less. Below about 22 km/h the input turns the wheels
+  in proportion to full lock, as before, for parking and U-turns.
+- The wheels follow the tail once it slides more than 4 degrees past normal
+  cornering (80% caster self-steer), and follow the turn only while the input
+  is held, so letting go straightens the car within half a second.
+- As the car rotates past 90% of the yaw rate the tyres can hold in a steady
+  turn, the wheel eases off, so a sudden full input does not swing the nose.
+- Keys: linear ramp to full in 0.2 s up to 40 km/h, 0.5 s at 130 km/h, 0.8 s
+  near 345 km/h; back to the centre in 0.1 s; the other key goes straight
+  through the centre. At speed the first part of a press is gentler (input to
+  the power 1.8 on the highway), so a 0.2 s tap is still a small correction.
+- Gamepad: the stick follows the thumb through a 0.1 s travel filter and a
+  response curve (stick to the power 1.5 after the deadzone).
+- Stability assist off: a key held at full input for 0.15 s goes on to full
+  lock (blended over 0.3 s), so the car can still be slid, and the yaw guard is
+  off. A key that countersteers a slide never goes past the catching angle.
+- Speed-sensitive steering assistance off: the key or stick drives the wheels
+  directly, as before.
+
+Harness, key held 2 s from straight-line driving (share of the settled turn):
+
+| Car | Speed | at 0.3 s before / after | swing past the turn before / after |
+|---|---:|---:|---:|
+| Atlas V16 | 100 km/h | 29% / 67% | 35% / 5% |
+| Atlas V16 | 130 km/h | 22% / 65% | 53% / 7% |
+| Northstar RS | 100 km/h | 34% / 60% | 32% / 1% |
+| Northstar RS | 130 km/h | 25% / 59% | 50% / 2% |
+
+Gamepad, full stick at 100 km/h: 90% of the turn in under 0.3 s (was about
+0.8 s). A 0.2 s key tap at 100 km/h turns the Atlas 1.7 degrees (1.3 before),
+at 130 km/h 1.4 degrees (0.8 before). The harness keyboard driver holding
+steady bends (both cars, 60 to 160 km/h, 0.3 to 0.85 g) missed the line by at
+most 0.3 to 1.2 m, against 0.1 to 3.4 m before: closer in 10 of 12 cases, but
+wider on the Atlas's 57 m bend at 60 km/h (1.2 m against 0.8 m) and the
+Northstar's gentle 262 m bend at 100 km/h (0.5 m against 0.1 m). Plot:
+`steering-before-after.png` with its traces, kept with the playtest evidence
+for 21 December 2026. Headless only: not yet driven by a
+person in a browser.
+
+Sources:
+- https://github.com/adam10603/AC-Advanced-Gamepad-Assist
+- https://github.com/adam10603/BeamNG-Advanced-Steering/blob/release/Explanation.md
+- https://docs.unity.com/en-us/engine/6000.7/manual/input/legacy/class-input-manager
+- https://simracingsetup.com/assetto-corsa/assetto-corsa-controller-settings/
+- https://www.gtplanet.net/forum/threads/what-is-countersteering-assistance.372109
+
+The sections below describe the steering before this change.
+
 ## Tyres that peak, then slide, on 17 December 2026
 
 Realism audit item 1. Lateral tyre force (`tyreLateralForce` in
