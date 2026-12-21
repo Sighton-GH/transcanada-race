@@ -86,6 +86,8 @@ export class WorldActorManager {
   observedRaceIncident = false;
   /** A responding unit with its lights on is close to a player who is still driving on. */
   failingToStop = false;
+  /** A responding unit or the helicopter's searchlight can see the player: escaping a chase needs this false for a while. */
+  seenByPolice = false;
   constructor(readonly coordinator: PhysicalAgentCoordinator, readonly route: WorldRoute, options: WorldActorOptions = {}) {
     this.options = { visibleRadiusM: options.visibleRadiusM ?? 700, spawnRadiusM: options.spawnRadiusM ?? 1000, retirementRadiusM: options.retirementRadiusM ?? 3300, terrainHeightAt: options.terrainHeightAt };
     const o = this.options;
@@ -336,13 +338,15 @@ export class WorldActorManager {
     return !hit||hit.collider.parent()?.handle===physics.body.handle;
   }
   private updatePresence(campaign:CampaignState,context:PhysicalAgentContext):void{
-    this.nearbyPursuers=0;this.observedRaceIncident=false;this.failingToStop=false;const player=this.coordinator.physics.state;
+    this.nearbyPursuers=0;this.observedRaceIncident=false;this.failingToStop=false;this.seenByPolice=false;const player=this.coordinator.physics.state;
     if(campaign.mode!=='campaign')return;
+    if(campaign.worldActors?.helicopter?.searchlight)this.seenByPolice=true;
     const playerDef=getVehicleDefinition(player.definitionId),target={...player.position,y:player.position.y+.3};
     for(const actor of this.visible.values()){
       if(actor.kind!=='police'||actor.status==='disabled'||actor.status==='withdrawing')continue;
       const separation=distance(actor.vehicle.position,player.position);if(separation>180||Math.abs(actor.vehicle.position.y-player.position.y)>5)continue;
       const visible=this.hasLineOfSight({...actor.vehicle.position,y:actor.vehicle.position.y+.35},target,actor.id);if(!visible)continue;
+      if(actor.status==='responding')this.seenByPolice=true;
       if(Math.abs(player.speedMps)>(context.routeMetadata.roadSpeedMps??27.8)*1.55)this.observedRaceIncident=true;
       // Driving on with a responding unit's lights close behind or beside is failing to stop: the
       // response keeps building instead of cooling off while the unit is on the player's bumper.
@@ -378,7 +382,7 @@ export class WorldActorManager {
   }
   reset():void {
     for(const actor of this.registered.values()){const state=this.coordinator.unregisterActor(actor.id);if(state)actor.vehicle=state;}
-    this.registered.clear();this.previousProgress.clear();this.visible.clear();this.managedTrafficIds.clear();this.scene.helicopter=null;this.campaign=null;this.preparedAt=null;this.nearbyPursuers=0;this.observedRaceIncident=false;this.failingToStop=false;
+    this.registered.clear();this.previousProgress.clear();this.visible.clear();this.managedTrafficIds.clear();this.scene.helicopter=null;this.campaign=null;this.preparedAt=null;this.nearbyPursuers=0;this.observedRaceIncident=false;this.failingToStop=false;this.seenByPolice=false;
   }
   replayVehicles():ReplayVehicle[]{
     return [...this.visible.values()].map(actor=>{const v=actor.vehicle;return{id:actor.id,carId:v.definitionId,actorKind:actor.kind,model:actor.model,emergencyLights:actor.emergencyLights,lightPhaseS:actor.lightPhaseS,x:v.position.x,y:v.position.y,z:v.position.z,heading:v.heading,speedMps:v.speedMps,steer:v.steeringAngleRad,wheelAngle:v.wheels.frontLeft.angleRad,damage:v.damage.body,paint:v.cosmetics.paint,...(v.rotation?{rotation:{...v.rotation}}:{}),wheels:Object.fromEntries(Object.entries(v.wheels).map(([id,w])=>[id,{angleRad:w.angleRad,compressionM:w.compressionM,angularSpeedRad:w.angularSpeedRad}]))};});

@@ -69,6 +69,24 @@ describe('G11 fictional police pursue the player along the road', () => {
     expect(stopped.heat).toBeLessThan(30);
   });
 
+  it('a player breaking enough laws, with no pursuit to begin with, gets a responding unit on their tail', async () => {
+    // Heat 0 and no offences: only the wanted level starts this chase. 153 km/h on a 100 km/h road is
+    // speeding (over 150) but under the 155 at which a patrol seeing the player raises the heat itself.
+    const f = await setup(2000, 0), fast = 153 / 3.6;
+    f.campaign.pursuit.requestedGroundUnits = 0;
+    let respondingAtS: number | null = null, closeS = 0;
+    for (let i = 0; i < 120 * 160 && f.campaign.status !== 'restart-required'; i++) {
+      tick(f, f.c.laneCentresM.at(-1)!, fast);
+      const responding = police(f).filter(a => a.status === 'responding');
+      if (respondingAtS === null && responding.length) respondingAtS = f.campaign.elapsedS;
+      if (gapBehind(f) < 150) closeS += VEHICLE_FIXED_DT;
+    }
+    // Three speeding offences: 3 s grace, then one every 45 s.
+    expect(f.campaign.pursuit.wanted!.total).toBeGreaterThanOrEqual(3);
+    expect(respondingAtS).not.toBeNull(); expect(respondingAtS!).toBeGreaterThan(90); expect(respondingAtS!).toBeLessThan(110);
+    expect(closeS).toBeGreaterThan(0); expect(f.physics.impactCount).toBe(0);
+  }, 180_000);
+
   it('a unit dispatched a kilometre behind catches a player holding 140 km/h, follows in lane and then stops them', async () => {
     const f = await setup(2000, 32), cruise = 140 / 3.6;
     let caughtUpS: number | null = null;

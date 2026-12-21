@@ -1,6 +1,6 @@
 import { createTraffic, stepTraffic } from '../ai/traffic';
 import { createRivals, stepRivals } from '../ai/rivals';
-import { createPursuit, stepPursuit } from '../ai/pursuit';
+import { createPursuit, createWanted, stepPursuit } from '../ai/pursuit';
 import { createDirector, stepDirector } from './director';
 import { assertFinite, assertStep, clamp } from './random';
 import { createStory, enterChapter, chapterById, stepStory, dismissStory } from './story';
@@ -109,7 +109,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
   stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: new Date(state.worldUtcMs).getUTCHours(), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
-  stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign');
+  stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign', route.roadSpeedMps);
   // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any
   // other damage is limp-on. Being caught by the fictional race response is a separate rule.
   if (player.totalled === true || state.pursuit.stage === 'caught') {
@@ -175,6 +175,7 @@ export function completeFinale(state: CampaignState): void {
   if (state.status !== 'cinematic') throw new Error('Finale has not been entered through its valid trigger');
   state.status = 'finished'; state.pursuit.heat = 0; state.pursuit.stage = 'calm';
   state.pursuit.requestedGroundUnits = 0; state.pursuit.helicopterRequested = false;
+  if (state.pursuit.wanted) state.pursuit.wanted = createWanted();
 }
 export function drainCheckpointEvents(state: CampaignState): CheckpointEvent[] {
   const events = state.checkpointEvents; state.checkpointEvents = []; return events;

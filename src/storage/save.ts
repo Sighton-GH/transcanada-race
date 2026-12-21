@@ -146,6 +146,15 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   for (const key of ['quietS', 'captureS', 'lastIncidentS', 'incidents']) requireNumber(value.pursuit[key], key, 0);
   requireNumber(value.pursuit.requestedGroundUnits, 'ground units', 0, 6);
   if (typeof value.pursuit.helicopterRequested !== 'boolean') throw new SaveError('invalid', 'Invalid helicopter state');
+  if (value.pursuit.wanted !== undefined) {
+    const wanted = value.pursuit.wanted;
+    if (!isRecord(wanted)) throw new SaveError('invalid', 'Invalid wanted level');
+    for (const key of ['offences', 'total', 'serial', 'collisionCooldownS', 'fadeS', 'unseenS']) requireNumber(wanted[key], `wanted ${key}`, 0);
+    // Ongoing-offence timers run negative while they wait for a repeat (at most a minute).
+    for (const key of ['speedingS', 'wrongWayS', 'evadingS']) requireNumber(wanted[key], `wanted ${key}`, -60, 60);
+    if ((wanted.offences as number) > (wanted.total as number) || !Number.isInteger(wanted.offences) || !Number.isInteger(wanted.total) || !Number.isInteger(wanted.serial)) throw new SaveError('invalid', 'Invalid wanted level');
+    if (typeof wanted.spotted !== 'boolean' || !(wanted.lastEvent === null || ['speeding', 'wrong-way', 'collision', 'ramming-police', 'evading', 'escaped', 'cleared'].includes(wanted.lastEvent as string))) throw new SaveError('invalid', 'Invalid wanted level');
+  }
   if (!isRecord(value.weather) || !isRecord(value.director) || !isRecord(value.story) || !isRecord(value.stats)) throw new SaveError('invalid', 'Campaign subsystem state is missing');
   for (const key of ['kind', 'target']) if (!['clear', 'rain', 'fog', 'snow'].includes(value.weather[key] as string)) throw new SaveError('invalid', 'Invalid weather state');
   for (const key of ['intensity', 'wetness', 'fog']) requireNumber(value.weather[key], key, 0, 1);

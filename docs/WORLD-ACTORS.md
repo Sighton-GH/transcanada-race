@@ -34,6 +34,25 @@ Police IDs and aircraft IDs never recycle within a run. Ambient fictional patrol
 
 The save validator checks finite values, known model/role pairs, supported vehicle definitions, unique actor IDs, lane/direction, histories, motion/resource bounds and aircraft state. A world actor cannot reuse a racer/player identity. The renderer map and Rapier handles are never serialized. Snapshot synchronization does not advance actor time or stopped-time counters. Reset releases every registered body before the campaign is replaced and also works after an interrupted tick.
 
+## Wanted level
+
+Breaking enough fictional traffic laws starts a chase on its own, without a patrol having to see the player first (`src/ai/pursuit.ts`, tests in `tests/wanted-level.test.ts` and `tests/police-chase.test.ts`). Offences counted:
+
+- Speeding: over the preset's multiple of the posted limit (`speedingFactor`, 1.5 on Balanced, so 150 km/h on a 100 km/h road) for 3 s; again every `repeatS` (45 s on Balanced) while it goes on.
+- Driving the wrong way: moving against the road at over 8 m/s for 3 s, on the road; again every 20 s.
+- Dangerous driving: a hit on another car of at least 2 m/s change in speed; one per crash (3 s apart). Ramming a police car counts two. Walls, trees and barriers count none.
+- Failing to stop: 8 s driving on with a responding unit close behind or beside; again every `repeatS`.
+
+| Difficulty | Offences before police respond | Offences per extra unit | Unit cap | Speeding at | Forgive one offence after | Lose them after |
+| --- | --- | --- | --- | --- | --- | --- |
+| Relaxed | 4 | 3 | 2 | 1.6x limit | 25 s clean | 20 s out of sight |
+| Balanced | 3 | 2 | 4 | 1.5x limit | 35 s clean | 25 s out of sight |
+| Relentless | 2 | 2 | 6 | 1.4x limit | 50 s clean | 35 s out of sight |
+
+At the threshold one unit responds; each further `offencesPerUnit` offences adds one, up to the cap. The record holds the heat at 25 for one unit and 15 more per unit (so four units on Balanced, heat 70, also bring the helicopter). The existing heat (crashes, being seen racing by a patrol, failing to stop) still works as before; the units requested are the larger of the two.
+
+Cooling down: outside a chase, clean driving that no unit can see forgives one offence per fade time; speeding or driving the wrong way holds the record. During a chase the way out is to lose the police: once a responding unit (or the helicopter's searchlight) has seen the player, 25 s out of sight on Balanced ends it, cuts the record to one offence and the heat to 20. A chase whose units never find the player ends after 120 s. Capture is unchanged: stopped beside a unit for the preset's capture time. The HUD shows `PURSUIT · CALM · 2/3 OFFENCES` or `PURSUIT · ACTIVE · 2 UNITS`, and a toast names each offence and each escape. Saves without the record still load and start one at zero.
+
 ## Fictional pursuit causality
 
 `nearbyPursuers` is measured from actual promoted police bodies. A counting unit must be active, close to the player's physical vehicle, on a compatible vertical level, moving slowly and visible through a Rapier ray query. Capture additionally requires sustained low player speed in the existing difficulty state machine. Requested-unit counters, helicopters and budget-blocked logical units cannot capture the player.
