@@ -2,6 +2,18 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Roadside land use, water and buildings on 21 December 2026
+
+D37/G15/G23 development work, Hope drive only. New pipeline from OpenStreetMap
+(`npm run osm:fetch`, `npm run osm:build`, [OSM-ROADSIDE.md](OSM-ROADSIDE.md)): mapped
+land use picks the planting per 100 m and side, trees keep out of mapped water and
+buildings, and building footprints are drawn as solid flat-roofed boxes. The cloud session
+that built it could not reach Overpass, so **no OSM data is fetched yet** and the planting
+is unchanged. The West Vancouver NRCan footprints already in the repository are drawn now:
+2,317 within reach, about 2,230 placed from km 0 to 14. The opt-in clearance scan
+(`TCR_BUILDING_CLEARANCE=0-16000`) found no wall within 2 m of road, shoulder or structure.
+Checked in software renders only; no GPU frame time or browser drive with buildings yet.
+
 ## Standing start with grid and countdown on 20 December 2026
 
 D03/D39/G09/G10/G12/G16/G17/G31. A player asked for a countdown, the
