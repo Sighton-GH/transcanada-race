@@ -81,10 +81,13 @@ export class GameAudio {
     this.gain('bass',.18);this.gain('pad',.07);this.gain('arp',(.035+speed*.025)*(.55+.45*Math.sin((time-this.nextBeat)*12)**2));
     this.voices.road!.filter!.Q.setTargetAtTime(frame.tunnel?2.5:.5,time,.1);
   }
-  playUI(kind:'confirm'|'service'|'error'='confirm'):void{
+  /** Short interface tone. The race start counts with a low beep on 3, 2, 1 and a longer high tone at GO. */
+  playUI(kind:'confirm'|'service'|'error'|'countdown'|'go'='confirm'):void{
     if(!this.context||!this.running||this.context.state!=='running')return;
-    const time=this.context.currentTime,voice=this.voices.ui!;this.frequency('ui',kind==='confirm'?650:kind==='service'?480:240,.005);
-    voice.gain.gain.cancelScheduledValues(time);voice.gain.gain.setValueAtTime(0,time);voice.gain.gain.linearRampToValueAtTime(this.settings.reducedAudio?.025:.06,time+.006);voice.gain.gain.linearRampToValueAtTime(0,time+.075);
+    const time=this.context.currentTime,voice=this.voices.ui!,start=kind==='countdown'||kind==='go';
+    this.frequency('ui',{confirm:650,service:480,error:240,countdown:440,go:880}[kind],.005);
+    const level=(this.settings.reducedAudio?.025:.06)*(start?1.6:1),length=kind==='go'?.42:kind==='countdown'?.16:.075;
+    voice.gain.gain.cancelScheduledValues(time);voice.gain.gain.setValueAtTime(0,time);voice.gain.gain.linearRampToValueAtTime(level,time+.006);if(start)voice.gain.gain.setValueAtTime(level,time+length*.6);voice.gain.gain.linearRampToValueAtTime(0,time+length);
   }
   /** One-shot collision burst from the physics contact's velocity change (G32.06). */
   playImpact(deltaVMps:number,side:ImpactSide,cockpit:boolean):boolean{

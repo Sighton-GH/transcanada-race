@@ -67,7 +67,11 @@ export interface CampaignState {
   worldActors?: WorldActorsState;
   /** Optional v1 extension (round 6): race money for instant repairs. Older saves have none and start at $0. */
   wallet?: WalletState;
+  /** Optional v1 extension: the standing start (src/race/race-start.ts). Absent means the race has started. */
+  start?: RaceStartState;
 }
+/** Time the field has spent on the start grid; GO is given at `START_HOLD_S`. */
+export interface RaceStartState { heldS: number }
 export interface RouteMetadata {
   id: string; hash: string; lengthM: number; availableLengthM: number; complete: boolean;
   calgaryBoardingBay?: CalgaryBoardingBay;

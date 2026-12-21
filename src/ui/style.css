@@ -118,6 +118,7 @@
 .driving-shortcuts #repair-button.repair-due{color:#f2d58a}
 .driving-shortcuts #repair-button.repair-short{color:#c2d4d1;opacity:.7}
 .limp-mode #heat-status{color:#ed8d60;border-color:#ed8d6080}
+.race-countdown{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);z-index:24;min-width:2.2ch;text-align:center;font-size:clamp(4.5rem,13vw,9.5rem);font-weight:800;line-height:1;letter-spacing:.02em;color:#fff8e8;text-shadow:0 4px 22px #000a,0 0 2px #000;pointer-events:none;font-variant-numeric:tabular-nums}.race-countdown[data-cue="ready"]{font-size:clamp(1.6rem,3.4vw,2.6rem);font-weight:700;letter-spacing:.18em;text-transform:uppercase}.race-countdown[data-cue="GO"]{color:#9df2a8}
 .crash-banner{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);z-index:25;padding:18px 30px;max-width:620px;text-align:center;background:#2a0f0ccc;border:1px solid #ed8d6066;border-radius:4px;color:#f6e6df;font-size:.95rem;letter-spacing:.04em;line-height:1.5;pointer-events:none;box-shadow:0 10px 40px #0007}
 
 .resources { grid-template-columns: repeat(2,minmax(0,1fr)) }

@@ -7,8 +7,10 @@ import { createStory, enterChapter, chapterById, stepStory, dismissStory } from 
 import { createWeather, stepWeather, weatherGrip } from './weather';
 import { canBoardCalgaryFlight, hasCalgaryRouteCoverage } from './calgary-boarding';
 import { awardCheckpoint, awardFinish, createWallet, stepWallet, type WalletState } from './wallet';
+import { advanceRaceStart, raceStarted } from './race-start';
 import type { CampaignOptions, CampaignState, CheckpointEvent, PlayerTelemetry, RouteMetadata } from './types';
 export * from './types';
+export * from './race-start';
 export { CHAPTERS } from './story';
 export { PURSUIT_PRESETS } from '../ai/pursuit';
 
@@ -77,6 +79,8 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   if (state.paused || dt === 0 || state.status === 'finished' || state.status === 'restart-required' || state.status === 'coverage-end') return;
   if (state.datasetId !== null && (state.datasetId !== route.id || state.routeHash !== route.hash)) throw new Error('The saved route dataset is incompatible with this world');
   state.datasetId = route.id; state.routeHash = route.hash;
+  // Standing start: the field is held on the grid and the race clock does not run until GO.
+  if (state.start && !raceStarted(state)) { advanceRaceStart(state.start, dt); return; }
   if (state.status === 'cinematic') {
     if (!route.calgaryBoardingBay || !hasCalgaryRouteCoverage(state, route)) throw new Error('Calgary cinematic requires verified route and boarding coverage');
     state.cinematicS += dt;

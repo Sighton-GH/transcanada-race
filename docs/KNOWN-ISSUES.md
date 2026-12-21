@@ -2,6 +2,36 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## START-1220 — Standing start and countdown (awaiting hardware check)
+
+The grid, countdown and the rule that no car becomes physical in view are
+described in STATUS.md (20 December). They were tested headless and in
+Chromium with SwiftShader only. Check on hardware that the countdown is
+readable, the tones are audible, and the field leaves the grid cleanly.
+
+- A car can still vanish in view. In the streamed build, a rival more than
+  250 m away loses its Rapier body if the road under its stopping distance
+  has no collision installed yet. It may still be in view when that happens.
+  It then becomes a car again only beyond 700 m.
+- A car that is out of sight is not made physical inside 700 m. If its
+  promotion between 900 and 700 m is blocked (no collision coverage, the
+  actor budget, or a spawn overlap), the player can pass where it is without
+  seeing or hitting it. It becomes a car again once it is out of view.
+- Rivals launch at about 3.4 m/s² from a standstill. The front car covers
+  about 16 m in the first 3 s. This comes from the shared route-following
+  controller and was not changed. A sharper launch needs that controller tuned.
+- The field stays packed for minutes after the start. Rivals run two abreast
+  at similar speeds, so neither lane opens and a faster car cannot pass.
+  The autopilot, started from the back of the grid on the packaged road,
+  waited through the countdown and touched nobody in 150 s. It passed 7 of
+  15 rivals, averaging 20 m/s; on its own it averages 36 m/s on that road
+  (tests/start-grid-physics.test.ts). Rivals keeping right unless passing
+  would let the field string out as in a real race. This needs the rivals'
+  lane choice tuned.
+- The grid is ordered by rival pace, and the player always starts at the
+  back. There is no qualifying, and a stage does not start in the order the
+  previous one finished.
+
 ## PLAYER-1220 — Bridge undersides and solid structures (fixes awaiting hardware check)
 
 A player could not see the deck from under a bridge and drove through the

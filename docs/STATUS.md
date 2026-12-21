@@ -2,6 +2,72 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Standing start with grid and countdown on 20 December 2026
+
+D03/D39/G09/G10/G12/G16/G17/G31. A player asked for a countdown, the
+whole field lined up, and no car spawning in. Before this change the 15
+rivals waited in a start queue and were released one by one 1.5 to 33 s
+after the start. Each became a physical car beside the player as it was
+released, so cars appeared on the start line one after another. The
+renderer also drew a car only within 450 m, so cars appeared and
+vanished at that distance on an open road.
+
+- **Grid.** A new race lines all 16 cars up behind the start
+  (`src/ai/start-grid.ts`): two abreast and staggered on roads with two
+  travel lanes, single file on a two-way road with one lane each way.
+  The fastest drivers start at the front and the player starts at the back,
+  in 16th place, with the field ahead. Rows are 12 m apart, so on the
+  packaged road the whole field moves 1.2 to 1.5 m in the first second
+  after GO instead of waiting for gaps to open. Every rival is
+  a Rapier car on its slot before the first frame is drawn. No car is
+  released later.
+- **Countdown.** "Get ready" for 1.5 s, then 3, 2, 1 and GO, one second
+  each, with a beep on each number and a longer, higher tone at GO
+  (`src/race/race-start.ts`, `src/app/start-countdown.ts`). Until GO
+  the throttle, nitro and reverse do nothing and the brakes are held.
+  Steering still turns the wheels. Rivals hold their slots. The race clock
+  starts at GO. `driveTelemetry().raceStart` and `TransCanadaGame.raceStart`
+  report `started`, the cue on screen and the seconds left, for any
+  driver that has to wait for GO.
+- **Pause, menus, photo mode and focus loss** before GO start the count
+  again from 3. A save or the start checkpoint taken on the grid restores
+  to the grid with the full countdown. A save made after GO resumes at
+  once, with no second countdown. A save made on the start line before
+  this change lines up on the grid when loaded. Replays begin on the grid
+  because frames are recorded only once the race clock runs. Free drive
+  has no countdown.
+- **No car appears in view.** The coordinator keeps a near car physical as
+  before. A car that has been out of sight, beyond 700 m or handed to
+  the far simulation, becomes a Rapier car again only beyond 700 m. Inside
+  that distance it stays with the far simulation until it is out of view
+  again. Rapier cars are drawn at any distance, so they shrink into the
+  distance instead of vanishing at 450 m. This rule also applies to traffic
+  and police. Diagnostics list `physicalRivals` and the last coordinator
+  events with each car's distance from the player.
+
+All 15 rivals stay physical for the whole race only while they are near
+the player. In the streamed Hope build, collision exists only in the
+resident road tiles, about 2.2 km each. Rivals tens of kilometres apart
+would have no road under them. The CPU cost would be affordable: on the
+packaged road under shared host load, 15 physical rivals took 1.95 ms per
+120 Hz tick (p99 5.0 ms), or 3.9 ms per 60 Hz frame. With no rivals the
+tick took 0.22 ms. Fifteen rivals in the far simulation took 0.20 ms.
+
+**Autopilot.** Watch mode waits on the grid with everyone else. Before GO
+the autopilot is reset and the held pedals win, and it starts driving at GO.
+From the back of the grid on the packaged road, it raced the pack for
+150 s in actual Rapier with no contact and passed 7 of 15 rivals. The
+pack runs two abreast, so it averaged 20 m/s against 36 m/s alone
+(KNOWN-ISSUES START-1220).
+
+New tests: countdown and grid unit tests, an actual-Rapier start on the
+packaged development road (15 cars physical from the first tick, nothing
+moves for 540 ticks, then the field leaves with no car added), coordinator
+view-rule tests, and two Chromium tests on the production Hope build. The
+browser tests cover the grid and countdown, held throttle, pause,
+grid save and reload, and a mid-race reload. Chromium used SwiftShader.
+Nobody has driven the start on hardware yet.
+
 ## Solid bridges and roadside objects on 20 December 2026
 
 G03/G06/G15/G22/G23. A player found the deck invisible from under a bridge

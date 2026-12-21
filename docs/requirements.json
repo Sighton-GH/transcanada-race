@@ -74,11 +74,17 @@
       "implementation": [
         "src/ai/physical-agents.ts",
         "src/ai/rivals.ts",
-        "src/race/campaign.ts"
+        "src/ai/start-grid.ts",
+        "src/app/game.ts",
+        "src/race/campaign.ts",
+        "src/race/race-start.ts"
       ],
       "tests": [
+        "tests/browser/race-grid.spec.ts",
         "tests/campaign.test.ts",
-        "tests/physical-agents.test.ts"
+        "tests/physical-agents.test.ts",
+        "tests/race-start.test.ts",
+        "tests/start-grid-physics.test.ts"
       ],
       "evidence": [],
       "lastVerifiedSha": null,
@@ -1039,16 +1045,21 @@
       "implementation": [
         "src/ai/physical-agents.ts",
         "src/ai/rivals.ts",
+        "src/ai/start-grid.ts",
         "src/app/game.ts",
         "src/race/campaign.ts",
+        "src/race/race-start.ts",
         "src/storage/browser-store.ts",
         "src/storage/save.ts"
       ],
       "tests": [
         "tests/browser/game.spec.ts",
+        "tests/browser/race-grid.spec.ts",
         "tests/campaign.test.ts",
         "tests/physical-agents.test.ts",
+        "tests/race-start.test.ts",
         "tests/runtime-ui.test.ts",
+        "tests/start-grid-physics.test.ts",
         "tests/storage-browser.mjs",
         "tests/storage.test.ts"
       ],
@@ -1523,16 +1534,23 @@
       "implementation": [
         "src/ai/physical-agents.ts",
         "src/ai/rivals.ts",
+        "src/ai/start-grid.ts",
         "src/app/game.ts",
         "src/race/campaign.ts",
+        "src/race/race-start.ts",
+        "src/render/rival-visibility.ts",
         "src/storage/browser-store.ts",
         "src/storage/save.ts"
       ],
       "tests": [
         "tests/browser/game.spec.ts",
+        "tests/browser/race-grid.spec.ts",
         "tests/campaign.test.ts",
         "tests/physical-agents.test.ts",
+        "tests/race-start.test.ts",
+        "tests/rival-visibility.test.ts",
         "tests/runtime-ui.test.ts",
+        "tests/start-grid-physics.test.ts",
         "tests/storage-browser.mjs",
         "tests/storage.test.ts"
       ],
@@ -1826,13 +1844,17 @@
         "src/app/game.ts",
         "src/app/input.ts",
         "src/app/settings.ts",
+        "src/app/start-countdown.ts",
         "src/audio/engine.ts",
+        "src/race/race-start.ts",
         "src/ui/interface.ts",
         "src/ui/style.css"
       ],
       "tests": [
         "tests/app.test.ts",
         "tests/browser/game.spec.ts",
+        "tests/browser/race-grid.spec.ts",
+        "tests/race-start.test.ts",
         "tests/runtime-ui.test.ts"
       ],
       "evidence": [
