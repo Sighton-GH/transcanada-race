@@ -81,6 +81,12 @@ islands need no ring assembly. Big areas are indexed by 0.0005° latitude strips
   (+8 m) or within 30 m of a bridge deck's verge. Flat roofs, one wall and one roof colour
   (modelled).
 - Collision: the wall and roof surfaces go to the physics world like barriers.
+- Cost (Node, 21 December 2026, tiles 00 to 06): placing a tile's 177 to 587 buildings takes
+  7 to 20 ms. Buildings whose nearest wall is over 120 m from the centreline skip the
+  per-point road and deck tests (only the interchange test still runs on them), which cut
+  this from 18 to 60 ms with the same buildings placed. The installer yields to the frame
+  between buildings and trees. Their wall and roof colliders add 3 to 9 ms to a tile's
+  atomic install. Trees on those tiles take about 16 to 25 ms, against 11 to 14 ms before.
 
 Result on 21 December 2026 with only the NRCan source: 2,317 footprints in the file,
 about 2,230 drawn on the first 8 tiles (km 0 to about 14), and the clearance scan found no

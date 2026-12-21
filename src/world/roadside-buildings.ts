@@ -15,7 +15,7 @@ import type { WorldRoute } from './route';
 import type { SurfaceSampler } from './surface-sampler';
 import type { OsmRoadside } from './osm-roadside';
 import { oppositeAt } from './medians';
-import { insideInterchangeArea } from './interchanges';
+import { insideInterchangeArea, interchangePlans } from './interchanges';
 
 export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 'deck';
 
@@ -36,6 +36,13 @@ export const BUILDING_VERGE_CLEARANCE_M = 4;
 /** Ground under a footprint may vary by this much; more reads as a cliff or a cut slope. */
 export const MAX_FOOTPRINT_RELIEF_M = 9;
 const SINK_M = .5;
+/**
+ * A building whose nearest wall is farther than this from the centreline cannot reach either
+ * carriageway's verge (+ clearance) or the 30 m band beside a bridge deck, so only the
+ * interchange test can still drop it. Skipping the per-point road checks for such buildings
+ * keeps placement to a few milliseconds per tile.
+ */
+const FAR_FROM_ROAD_M = 120;
 /** The uphill wall of a building on a slope stands at least this tall, metres. */
 export const MIN_UPHILL_WALL_M = 2.5;
 
@@ -79,8 +86,16 @@ export function placeTileBuildings(options: TileBuildingOptions): PlacedBuilding
     if (missing) { drop('no-ground'); continue; }
     if (high - low > MAX_FOOTPRINT_RELIEF_M) { drop('slope'); continue; }
     let rule: BuildingDrop | null = null;
-    for (const p of edgePoints(ring, 4)) {
-      const nearest = route.project(p.x, p.z, building.chainage, 400), side = nearest.lateral < 0 ? -1 : 1;
+    let cx = 0, cz = 0;
+    for (const p of ring) { cx += p.x; cz += p.z; }
+    cx /= ring.length; cz /= ring.length;
+    const radius = Math.max(...ring.map(p => Math.hypot(p.x - cx, p.z - cz)));
+    const centre = route.project(cx, cz, building.chainage, 400);
+    const far = centre.distance - radius > FAR_FROM_ROAD_M;
+    const nearInterchange = interchangePlans(route).some(plan => centre.chainage + radius + 20 > plan.fromM && centre.chainage - radius - 20 < plan.toM);
+    if (!far || nearInterchange) for (const p of edgePoints(ring, 4)) {
+      const nearest = route.project(p.x, p.z, centre.chainage, radius + 60), side = nearest.lateral < 0 ? -1 : 1;
+      if (far) { if (insideInterchangeArea(route, nearest.chainage, nearest.lateral, 8)) { rule = 'interchange'; break; } continue; }
       const reach = vergeEdge(route, nearest.chainage, nearest.sample.width, side);
       if (nearest.distance < reach + BUILDING_VERGE_CLEARANCE_M) { rule = 'pavement'; break; }
       if (insideInterchangeArea(route, nearest.chainage, nearest.lateral, 8)) { rule = 'interchange'; break; }
