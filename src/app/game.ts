@@ -48,6 +48,7 @@ import {VEHICLES,getVehicleDefinition,createVehicleState,requestService,cancelSe
 import type {VehicleState,VehicleInput,VehicleTuning} from '../vehicles';
 import {createCampaign,stepCampaign,setPaused,skipStory,drainCheckpointEvents,restoreCheckpoint,ReplayRecorder,sampleReplay,weatherGrip,campaignWallet} from '../race';
 import type {CampaignState,CampaignOptions,RouteMetadata,ReplayData,ReplayVehicle} from '../race';
+import {wantedMessage} from '../ai/pursuit';
 import {BrowserSaveStore,encodeSave,decodeSave,validateSnapshot} from '../storage';
 import type {GameSnapshot} from '../storage';
 type Mode='menu'|'driving'|'paused'|'photo'|'replay';
@@ -84,6 +85,8 @@ export function validateRestoreWorld(snapshot:GameSnapshot<VehicleState>,frame:W
 const vector=(v:{x:number;y:number;z:number})=>({x:v.x,y:v.y,z:v.z});
 function download(data:string|Uint8Array,name:string,type='application/json'){const part=typeof data==='string'?data:new Uint8Array(data),url=URL.createObjectURL(new Blob([part],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
 /** Owns runtime lifecycle and makes UI actions modify actual simulation systems. */
+/** What an impact hit, for the wanted level: police units are 'police-N', other actors are vehicles, anything else is an object. */
+function collisionTarget(otherActorId:string|null|undefined):'police'|'vehicle'|'object'{return !otherActorId?'object':otherActorId.startsWith('police-')?'police':'vehicle';}
 export class TransCanadaGame {
  readonly ui:GameUI;settings:Settings=loadSettings();renderer!:GameRenderer;physics!:PhysicsWorld;private physicalAgents!:PhysicalAgentCoordinator;private worldActors!:WorldActorManager;
  route!:WorldRoute;manifest!:WorldManifest;terrain!:TerrainGrid;vehicle=createVehicleState(VEHICLES[0]!);campaign:CampaignState;
@@ -107,7 +110,7 @@ export class TransCanadaGame {
  private checkpoint:GameSnapshot<VehicleState>|null=null;private saved:GameSnapshot<VehicleState>|null=null;private recorder!:ReplayRecorder;private replay:ReplayData|null=null;private replayTime=0;private replayPlaying=false;
  private replayVisualCarId:string|null=null;
  private repairing:VehicleState|null=null;
- private routeMetadata!:RouteMetadata;private nitroDriver:NitroDriverInput={};private driveGripLimited=0;private fuelStop=new FuelStop([]);private lastImpact=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;private resetRequested=false;private readonly direction=new DriveDirection();private readonly autopilot=new Autopilot();private autopilotOn=false;private autopilotLimiter:boolean|null=null;private autopilotLast:AutopilotStep|null=null;private readonly crash=new CrashSequence();private readonly countdown=new StartCountdown();
+ private routeMetadata!:RouteMetadata;private nitroDriver:NitroDriverInput={};private driveGripLimited=0;private fuelStop=new FuelStop([]);private lastImpact=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;private resetRequested=false;private readonly direction=new DriveDirection();private readonly autopilot=new Autopilot();private autopilotOn=false;private autopilotLimiter:boolean|null=null;private autopilotLast:AutopilotStep|null=null;private readonly crash=new CrashSequence();private readonly countdown=new StartCountdown();private wantedSeen:{campaign:CampaignState|null;serial:number}={campaign:null,serial:0};
  private lifecycle=0;private transitionBusy=false;private profileBusy=false;private fatal=false;private rendererNeedsRecovery=false;private drivingCamera:'chase'|'cockpit'='chase';private pauseReason='Your journey is paused.';private simulationTimer:number|null=null;private pendingSimulationCpuMs=0;private stallFrameTrace:FrameTrace[]|null=null;private stallContext:StallContext|null=null;private cameraTransitionBusy=false;private lastPresentationRafMs:number|null=null;private lastPresentationSeenMs:number|null=null;
  private readonly abort=new AbortController();private metrics:number[]=[];private errorCount=0;private savedApi:Settings['api'];
  private readonly diagnosticEnabled=new URLSearchParams(location.search).has('diagnostics');private frameTrace:FrameTrace[]=[];
@@ -359,8 +362,9 @@ export class TransCanadaGame {
    this.ui.toast(recovery+' Press '+keyLabel(this.settings.bindings.reset)+' any time to do this.');
   }
   const progressM=recovered?this.campaign.progressM:this.observedRoadStation(this.vehicle.position,projected);
-  stepCampaign(this.campaign,dt,{progressM,speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,totalled:this.vehicle.destroyed,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:projected.distance<=projected.sample.width/2+ROADSIDE_M,serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident,failingToStop:this.worldActors.failingToStop},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
+  stepCampaign(this.campaign,dt,{progressM,speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,totalled:this.vehicle.destroyed,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:projected.distance<=projected.sample.width/2+ROADSIDE_M,serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident,failingToStop:this.worldActors.failingToStop,seenByPolice:this.worldActors.seenByPolice,wrongWay:this.wrongWay(projected),collisionWith:impact?collisionTarget(this.physics.lastImpact?.otherActorId):undefined},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
   this.physicalAgents.synchronizeFar(this.campaign.rivals);
+  this.announceWanted();
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=energy;
   const events=drainCheckpointEvents(this.campaign);if(events.length&&!this.vehicle.destroyed){this.checkpoint=this.snapshot();void this.persist(this.checkpoint).catch(e=>this.ui.toast(String(e)));}
   const needsRecovery=this.campaign.status==='restart-required';
@@ -681,6 +685,19 @@ export class TransCanadaGame {
   }}finally{if(transition)this.transitionBusy=false;}
  }
  /** Puts the car upright in the nearest clear lane at the current chainage, slowly, facing along the road. */
+ /** Moving against the road's direction of travel at speed, on the road: a wrong-way offence once held (src/ai/pursuit.ts). */
+ private wrongWay(projected:ReturnType<WorldRoute['project']>):boolean{
+  if(projected.distance>projected.sample.width/2+ROADSIDE_M)return false;
+  return this.vehicle.speedMps*Math.cos(this.vehicle.heading-projected.sample.heading)<-8;
+ }
+ /** One toast for each new offence or escape on the wanted level; a restored or new campaign only resyncs. */
+ private announceWanted():void{
+  const wanted=this.campaign.pursuit.wanted;if(!wanted)return;
+  const fresh=this.wantedSeen.campaign===this.campaign&&wanted.serial>this.wantedSeen.serial;
+  this.wantedSeen={campaign:this.campaign,serial:wanted.serial};
+  if(!fresh)return;
+  const message=wantedMessage(this.campaign.pursuit);if(message)this.ui.toast(message);
+ }
  private recoverToRoad(projected:ReturnType<WorldRoute['project']>):boolean{
   const def=getVehicleDefinition(this.vehicle.definitionId),end=Math.max(0,this.routeMetadata.availableLengthM-30);
   const others=[...this.physicalAgents.states.values()].map(v=>v.position);

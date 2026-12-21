@@ -23,6 +23,27 @@ export interface PursuitState {
   stage: 'calm' | 'noticed' | 'active' | 'escalated' | 'intense' | 'cooldown' | 'caught';
   quietS: number; captureS: number; requestedGroundUnits: number; helicopterRequested: boolean;
   lastIncidentS: number; incidents: number;
+  /** Laws broken this run (src/ai/pursuit.ts). Optional so saves from before the wanted level still load. */
+  wanted?: WantedState;
+}
+/** Kinds of fictional traffic offence the wanted level counts. */
+export type OffenceKind = 'speeding' | 'wrong-way' | 'collision' | 'ramming-police' | 'evading';
+export interface WantedState {
+  /** Offences currently on record. Police respond once this reaches the difficulty's threshold. */
+  offences: number;
+  /** Every offence this run, never reduced; for the results and tests. */
+  total: number;
+  /** Bumped on each offence or escape, so the HUD can announce it once. */
+  serial: number;
+  lastEvent: OffenceKind | 'escaped' | 'cleared' | null;
+  /** Seconds the player has been in each ongoing offence (negative while waiting for a repeat). */
+  speedingS: number; wrongWayS: number; evadingS: number;
+  /** Seconds before another collision can count, so one crash is one offence. */
+  collisionCooldownS: number;
+  /** Clean driving towards forgiving one offence, and time out of police sight during a chase. */
+  fadeS: number; unseenS: number;
+  /** Police have seen the player since this chase began, so losing them can end it. */
+  spotted: boolean;
 }
 export interface WeatherState {
   kind: WeatherKind; target: WeatherKind; intensity: number; wetness: number; fog: number;
@@ -104,6 +125,12 @@ export interface PlayerTelemetry {
   raceIncident?: boolean;
   /** Driving on while a responding unit with its lights on is close behind or beside the player. */
   failingToStop?: boolean;
+  /** A responding unit (or the helicopter's searchlight) can see the player this step. */
+  seenByPolice?: boolean;
+  /** Moving against the road's direction of travel. */
+  wrongWay?: boolean;
+  /** What the player hit when collisionSeverity is above zero. */
+  collisionWith?: 'police' | 'vehicle' | 'object';
 }
 export interface CampaignOptions {
   carId: string; seed?: number; season?: Season; difficulty?: PursuitDifficulty;
