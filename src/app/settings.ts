@@ -1,6 +1,6 @@
 export type QualityName = 'Minimum' | 'Low' | 'Medium' | 'High' | 'Ultra' | 'Extreme' | 'Auto' | 'Custom';
-export type Action = 'throttle' | 'brake' | 'left' | 'right' | 'nitro' | 'performance' | 'cruise' | 'targetUp' | 'targetDown' | 'service' | 'gearUp' | 'gearDown' | 'camera' | 'pause' | 'photo' | 'limiter' | 'reset' | 'handbrake' | 'repair' | 'brakeOnly';
-export const DEFAULT_BINDINGS: Record<Action, string> = { throttle:'KeyW', brake:'KeyS', left:'KeyA', right:'KeyD', nitro:'ShiftLeft', performance:'KeyT', cruise:'KeyC', targetUp:'Equal', targetDown:'Minus', service:'KeyF', gearUp:'KeyE', gearDown:'KeyQ', camera:'KeyV', pause:'Escape', photo:'KeyP', limiter:'KeyL', reset:'KeyR', handbrake:'Space', repair:'KeyG', brakeOnly:'KeyB' };
+export type Action = 'throttle' | 'brake' | 'left' | 'right' | 'nitro' | 'performance' | 'cruise' | 'targetUp' | 'targetDown' | 'service' | 'gearUp' | 'gearDown' | 'camera' | 'pause' | 'photo' | 'limiter' | 'reset' | 'handbrake' | 'repair' | 'brakeOnly' | 'autopilot';
+export const DEFAULT_BINDINGS: Record<Action, string> = { throttle:'KeyW', brake:'KeyS', left:'KeyA', right:'KeyD', nitro:'ShiftLeft', performance:'KeyT', cruise:'KeyC', targetUp:'Equal', targetDown:'Minus', service:'KeyF', gearUp:'KeyE', gearDown:'KeyQ', camera:'KeyV', pause:'Escape', photo:'KeyP', limiter:'KeyL', reset:'KeyR', handbrake:'Space', repair:'KeyG', brakeOnly:'KeyB', autopilot:'KeyO' };
 const SPARE_KEYS=['KeyH','KeyB','KeyG','KeyX','KeyZ','KeyN','KeyM','KeyJ','KeyK','KeyU','KeyI','KeyO','KeyY'];
 export const QUALITY_NAMES: QualityName[] = ['Minimum','Low','Medium','High','Ultra','Extreme','Auto','Custom'];
 export interface Settings {

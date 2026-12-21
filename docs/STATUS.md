@@ -24,6 +24,65 @@ Tests: `tests/bridge-structure.test.ts`, `tests/roadside-solids.test.ts`
 and new cases in `tests/world-streamed-render.test.ts`. No GPU browser
 check of the underside was made; see KNOWN-ISSUES.md (PLAYER-1220).
 
+## Autopilot watch mode on 20 December 2026
+
+G08/G06/G07/G09. A mode for vetting the game without driving it. Press O
+(or the HUD Autopilot button) and the car drives itself as fast as it
+can while the camera orbits it: drag to orbit, right-drag or two fingers
+to pan, scroll or pinch to zoom, V to put the view back behind the car
+and O to take back control. The driver is a pure algorithm, the rivals'
+route follower with racing limits (`src/ai/autopilot.ts`), not a learned
+model. It feeds the same input the keys do, so the car moves only through
+the shared tyre and rigid-body model.
+
+- **Pace.** Full throttle, nitro on straights, and more of the tyre grip in
+  bends and under braking than a rival plans. On the packaged development
+  excerpt it finished 26 to 27% faster than the rival driver in the same
+  car: northstar-rs 231.9 s against 314.3 s, aurora-e 220.0 against 298.6,
+  vesper-e 218.5 against 294.8, kestrel-918 234.7 against 319.9. On a wet
+  road (grip .65) aurora-e took 278.9 s.
+- **Traffic.** It keeps right and passes on the left. When a slow car holds
+  the left lane and the right lane moves faster, it passes on the right.
+  On a two-way road it uses the oncoming lane only on a clear straight.
+- **Fuel and charge.** It measures what the car uses per metre at its own
+  pace. At each modelled station it pulls in only if what is left would not
+  reach the next station, or the finish, with 10% to spare. It slows in the
+  slow lane, stops on the shoulder beside the pumps, waits for the fill the
+  game starts and merges back (`src/ai/autopilot-pit.ts`). It never stops
+  in a lane: if traffic keeps it out of the slow lane, it drives on and
+  plans the next station. It calls the mobile support vehicle only when
+  nearly dry with no station in reach.
+- **Road findings from live drives** on the Hope route:
+  - **Km 2.3 and km 5.1 dips.** At km 5.1 a bridge falls at 6.6% straight
+    into a 7.4% climb, a vertical curvature of about .005 per metre.
+    Driven through the copied profile, aurora-e was totalled at a held
+    200 km/h and atlas-v16 at 218. Mirrored as a crest, the cars leave the
+    road near 1 g. The autopilot now plans 1 g through dips and .8 g over
+    crests. A player at full speed will still be totalled there. The dip
+    is far sharper than a real highway's vertical curve, so the profile
+    there should be checked.
+  - **Km 9.5 bend.** A long bend of about 670 m radius, met near 300 km/h.
+    At that speed pure pursuit runs 1.5 to 2 m wide of its lane, more than
+    the 1.5 m beside a car in the left lane, and heavy cars hit the
+    barrier. The bend limit now eases from 1 g at 144 km/h to .6 g at
+    234 km/h and above. Each bend is also slow enough that running wide
+    (about .05 m per g per m/s, measured on a skidpad) stays inside the room
+    to the road edge or a car alongside. All ten cars replayed through the
+    real bend in both lanes, entered at 266 and 310 km/h: no impacts and at
+    least 0.83 m to spare.
+  - **Write-off crash.** After a 230 km/h write-off in an earlier soak, the
+    replay recorder threw `Invalid replay velocity` and stopped the game
+    (TCR-022, already open).
+- **Live soak.** The final build drove a fresh campaign in headless Chromium
+  with SwiftShader. In 330 simulation seconds it covered 17.3 km
+  (189 km/h on average, 311 km/h at the peak) through both dips and the
+  km 9.5 bend. Damage, impacts, page errors and pauses were all zero.
+  Police noticed, chased, escalated and cooled down along the way.
+
+Not yet checked: a person watching it on hardware, a whole route to Hope,
+a fuel or charging stop in the browser (covered in actual Rapier only), and
+gamepad or touch camera control.
+
 ## First live 25 km autosave on 18 December 2026
 
 D12.01/G01/G03/G06/G09/G12/G13/G16/G22/G24. On GTX 745 Chromium the

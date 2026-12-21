@@ -25,6 +25,17 @@ hardware, and drive into a pier and an abutment. Still open:
 - The 7.9 km dev excerpt (legacy surfaces) has no bridge structure at all.
   The production build does not use it.
 
+## WATCH-1220 — Autopilot watch mode (headless checks only)
+
+The autopilot watch mode (STATUS.md, 20 December) was tested headless in
+actual Rapier and in SwiftShader Chromium. Watch it on hardware over the
+whole route to Hope, including a fuel or charging stop and the police.
+Check that the orbit, pan and zoom camera feels right with a mouse,
+trackpad, touch and a gamepad. Two road problems it found stay open. The
+dips at km 2.3 and km 5.1 total a car driven through them at full speed.
+The heaviest cars need a slower bend speed in the left lane at the km 9.5
+bend. Both should be checked against the source profile and alignment.
+
 ## PLAYER-1217 — Phantom hits, hitch pauses, repair money, steering (fixes awaiting hardware check)
 
 A player reported hits from no visible car, stutter and crashes, too little

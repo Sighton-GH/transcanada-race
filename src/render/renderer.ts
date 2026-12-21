@@ -48,13 +48,14 @@ import {RIVAL_DRAW_RANGE_M,rivalVisualSource} from './rival-visibility';
 import type {RestoredVisualBudget} from './restored-visuals';
 import {WebGLFrameQueue} from './frame-queue';
 import {MENU_CAMERA,menuCameraArcRadians,solveMenuCameraPose,captureOrbitPose,applyOrbitPose} from './menu-camera';
+import {WATCH_CAMERA,WatchCameraRig} from './watch-camera';
 import type {OrbitPose} from './menu-camera';
-export type CameraMode='chase'|'cockpit'|'photo'|'menu'|'replay';
+export type CameraMode='chase'|'cockpit'|'photo'|'menu'|'replay'|'watch';
 export class GameRenderer {
  readonly scene:Scene;readonly camera:FreeCamera;readonly orbit:ArcRotateCamera;readonly world:WorldVisual;
  readonly engine:AbstractEngine;readonly api:string;readonly fallbackReason:string;
  player:CarVisual;private shadow:ShadowGenerator|null=null;private sun:DirectionalLight;private hemi:HemisphericLight;
- private mode:CameraMode='menu';private npc=new Map<string,CarVisual>();private settings:Settings;private adaptive=new AdaptiveQuality();private lastScale=1;
+ private mode:CameraMode='menu';private readonly watchRig=new WatchCameraRig();private readonly watchContextMenu=(event:Event)=>this.preventWatchContextMenu(event);private npc=new Map<string,CarVisual>();private settings:Settings;private adaptive=new AdaptiveQuality();private lastScale=1;
  private preparedActorRunId:string|null=null;
  private readonly preparedActorIds=new Set<string>();
  private preparedActorBudget:RestoredVisualBudget|null=null;
@@ -87,7 +88,7 @@ export class GameRenderer {
   const profile=profileFor(settings.quality);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);this.weather=new WeatherVisual(scene);this.player=createCarVisual(scene,def,true);this.crashEffects=new CrashEffects(scene);
   this.support=new TransformNode('fictional-support-car',scene);const body=MeshBuilder.CreateBox('support-body',{width:2,height:1.4,depth:4.8},scene);body.parent=this.support;body.position.y=.9;const sm=new StandardMaterial('support-paint',scene);sm.diffuseColor=new Color3(.74,.79,.72);body.material=sm;const cab=MeshBuilder.CreateBox('support-cab',{width:1.85,height:.65,depth:1.45},scene);cab.parent=this.support;cab.position.set(0,1.6,1.1);cab.material=sm;for(const x of [-1,1])for(const z of [-1.55,1.55]){const wh=MeshBuilder.CreateCylinder('support-wheel',{diameter:.8,height:.3,tessellation:16},scene);wh.rotation.z=Math.PI/2;wh.parent=this.support;wh.position.set(x,.4,z);const rm=new StandardMaterial('support-rubber',scene);rm.diffuseColor=new Color3(.04,.05,.05);wh.material=rm;}
   this.supportBeam=MeshBuilder.CreateCylinder('fictional-service-link',{height:3.8,diameter:.06,tessellation:8},scene);this.supportBeam.parent=this.support;this.supportBeam.rotation.z=Math.PI/2;this.supportBeam.position.set(-1.7,1.2,0);const beamMat=new StandardMaterial('service-link-glow',scene);beamMat.emissiveColor=new Color3(.26,.8,.72);this.supportBeam.material=beamMat;this.support.setEnabled(false);
-  this.setQuality(settings);this.setCamera('menu');this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
+  this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy'):Promise<GameRenderer>{
   let engine:AbstractEngine|undefined,api='WebGL 2',reason='';
@@ -123,8 +124,17 @@ export class GameRenderer {
   if(mode!=='cockpit'&&this.mirrors){this.mirrors.dispose();this.mirrors=null;}
   if(this.mode==='menu'&&mode!=='menu'&&this.menuOrbitRelease){applyOrbitPose(this.orbit,this.menuOrbitRelease);this.menuOrbitRelease=null;this.menuMotionS=0;}
   if(mode==='menu'){if(!this.menuOrbitRelease)this.menuOrbitRelease=captureOrbitPose(this.orbit);if(this.mode!=='menu')this.menuMotionS=0;}
-  this.mode=mode;this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
+  // Watch mode (autopilot) orbits the moving car from its own default pose, with a longer zoom range.
+  if(mode==='watch'&&this.mode!=='watch')this.watchRig.reset(this.orbit);
+  this.orbit.lowerRadiusLimit=mode==='watch'?WATCH_CAMERA.lowerRadiusLimitM:2.8;this.orbit.upperRadiusLimit=mode==='watch'?WATCH_CAMERA.upperRadiusLimitM:60;
+  this.mode=mode;this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'||mode==='watch'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
  }
+ /** Watch mode's orbit angle and pan relative to the car (diagnostics), or null outside watch mode. */
+ get watchView(){return this.mode==='watch'?this.watchRig.offsets:null;}
+ /** Right-drag pans the watch camera, so the browser's menu stays closed over the canvas in watch mode. */
+ private preventWatchContextMenu(event:Event){if(this.mode==='watch')event.preventDefault();}
+ /** Put the watch camera back behind the car (the camera key in watch mode). */
+ resetWatchCamera(){if(this.mode==='watch')this.watchRig.reset(this.orbit);}
  get cameraMode(){return this.mode;}
  setReplayFrame(frame:ReplayFrame|null){this.replayFrame=frame;}
  /** Compile the actual view before starting its authoritative clock. Shader stalls must not consume race time. */
@@ -173,7 +183,7 @@ export class GameRenderer {
  setCrash(view:CrashView|null,bursts:readonly CrashBurst[]=[]){this.crashView=view;if(!this.crashEffects)return;for(const b of bursts)this.crashEffects.burst(b,new Vector3(b.position.x-this.origin.x,b.position.y-this.origin.y,b.position.z-this.origin.z),b.heading);}
  /** Particles in flight (diagnostics and tests). */
  get crashParticles(){return this.crashEffects?.counts??{spark:0,debris:0,smoke:0};}
- setOrigin(origin:{x:number;y:number;z:number}){const delta=new Vector3(origin.x,origin.y,origin.z).subtract(this.origin);this.crashEffects?.shift(delta);this.origin.set(origin.x,origin.y,origin.z);this.world.root.position.copyFrom(this.origin.negate());this.camera.position.subtractInPlace(delta);this.orbit.target.subtractInPlace(delta);}
+ setOrigin(origin:{x:number;y:number;z:number}){const delta=new Vector3(origin.x,origin.y,origin.z).subtract(this.origin);this.crashEffects?.shift(delta);this.origin.set(origin.x,origin.y,origin.z);this.world.root.position.copyFrom(this.origin.negate());this.camera.position.subtractInPlace(delta);this.orbit.target.subtractInPlace(delta);this.watchRig.shift(delta);}
  update(state:VehicleState,campaign:CampaignState,dt:number,rotation?:{x:number;y:number;z:number;w:number}){
   if(this.profiling||this.disposed)return;
   // Keep the CPU camera current for input and spatial audio even when the GPU
@@ -186,6 +196,7 @@ export class GameRenderer {
    const pose=solveMenuCameraPose({vehiclePosition:pos,heading:state.heading,roadAhead:{x:roadAhead.x-this.origin.x,y:roadAhead.y-this.origin.y,z:roadAhead.z-this.origin.z},arcRadians:menuCameraArcRadians(this.menuMotionS,this.settings.reducedMotion)});
    applyOrbitPose(this.orbit,pose);
   }
+  else if(this.mode==='watch')this.watchRig.follow(this.orbit,pos,state.heading,dt);
   else if(this.mode==='photo'||this.mode==='replay'){this.orbit.target.copyFrom(pos);this.orbit.target.y+=.2;}
   else if(this.mode==='cockpit'){const eye=Vector3.TransformCoordinates(player.cockpitEye,player.root.computeWorldMatrix(true));this.camera.position.copyFrom(eye);const jolt=this.crashView?.shake;if(jolt)this.camera.position.addInPlaceFromFloats(jolt.x*.35,jolt.y*.35,jolt.z*.35);const look=Vector3.TransformCoordinates(player.cockpitEye.add(new Vector3(0,0,20)),player.root.getWorldMatrix());this.camera.setTarget(look);}
   else {const desired=pos.subtract(forward.scale(8.2+Math.min(3,Math.abs(state.speedMps)*.025))).add(new Vector3(0,3.1,0));const t=1-Math.exp(-dt*7);if(Vector3.Distance(this.camera.position,desired)>100)this.camera.position.copyFrom(desired);else Vector3.LerpToRef(this.camera.position,desired,t,this.camera.position);const shake=this.settings.cameraShake&&!this.settings.reducedMotion?Math.min(.035,Math.abs(state.speedMps)*.0003)*Math.sin(campaign.elapsedS*33):0;this.camera.position.y+=shake;this.camera.setTarget(pos.add(forward.scale(8)).add(new Vector3(0,.9,0)));
@@ -229,5 +240,5 @@ export class GameRenderer {
  /** Collision bodies within drawing range of the player that have no visible car (should be 0). */
  undrawnBodies(){if(this.replayFrame)return 0;const p=this.player.root.position;let missing=0;for(const [id,state]of this.physicalStates){const dx=state.position.x-this.origin.x-p.x,dz=state.position.z-this.origin.z-p.z;if(Math.hypot(dx,dz)<=RIVAL_DRAW_RANGE_M-5&&!this.npc.get(id)?.root.isEnabled())missing++;}return missing;}
  diagnostics(){return {api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.drawTrace};}
- dispose(){this.disposed=true;this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.weather.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
+ dispose(){this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.weather.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
 }
