@@ -29,7 +29,7 @@ import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
 import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-markings';
 import type {InterchangePaint} from '../world/interchanges';
 import {localTreeWater,plantTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
-import {bridgeConcreteSurface,concreteBarrierSurface,riverWaterSurfaces,steelRailSurface} from './roadside-materials';
+import {bridgeConcreteSurface,concreteBarrierSurface,riverWaterSurfaces,roadsideBuildingSurfaces,steelRailSurface} from './roadside-materials';
 import {canyonGroundSurfaces} from './canyon-ground';
 import {sceneryFor} from '../world/canyon-scenery';
 import {groundCoverGroups} from '../world/ground-cover';
@@ -40,8 +40,8 @@ export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interva
  trees?:readonly PlacedTree[];}
 import {buildFuelStations,type StaticSolid} from './fuel-stations';
 import {stationsForRoute} from '../world/fuel-stations';
-/** Streamed surface kinds: the package's three, plus the barriers, rails, bridge structure and water graded at runtime. */
-export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea';
+/** Streamed surface kinds: the package's three, plus the barriers, rails, bridge structure, water and roadside buildings (walls and roofs) graded at runtime. */
+export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea'|'building'|'roof';
 export interface PreparedRoadMarkings {center:readonly RenderPartition[];edges:readonly RenderPartition[];}
 export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
@@ -54,10 +54,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  /** A box of a roadside object, from its centre and size in a frame turned to a heading. */
  const solidAt=(name:string,x:number,y:number,z:number,heading:number,w:number,h:number,d:number)=>solids.push({name,center:{x,y,z},halfExtents:{x:w/2,y:h/2,z:d/2},headingRad:heading});
  const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1);
-  const barrierSurface=concreteBarrierSurface(scene),railSurface=steelRailSurface(scene),structureSurface=bridgeConcreteSurface(scene),waterSurfaces=riverWaterSurfaces(scene);
+  const barrierSurface=concreteBarrierSurface(scene),railSurface=steelRailSurface(scene),structureSurface=bridgeConcreteSurface(scene),waterSurfaces=riverWaterSurfaces(scene),buildingSurfaces=roadsideBuildingSurfaces(scene);
   // Canyon legs (tools/scenery): rock, talus, dry grass and forest floor by zone, slope and aspect.
   const scenery=surfaceMode==='streamed'?sceneryFor(route.id):undefined,canyonGround=scenery?canyonGroundSurfaces(scene,scenery):{};
-  const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,structureSurface,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
+  const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,structureSurface,buildingSurfaces.walls,buildingSurfaces.roofs,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
  const scannedMeshBindings:{mesh:Mesh;sourceMaterial:PBRMaterial;surface:ScannedSurface}[]=[];
  let minimumSurfaceActive=profile.shadows===0;
  const bindScannedMesh=(mesh:Mesh,surface:ScannedSurface)=>{
@@ -242,7 +242,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   for(const mesh of initialRoadMeshes)removeMeshIdentity(roadMeshes,mesh);
   streamedSurfacesActive=true;
  };
- const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea};
+ const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea,building:buildingSurfaces.walls,roof:buildingSurfaces.roofs};
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
  const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings)=>{
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');

@@ -47,3 +47,15 @@ export const WATER_ALBEDO = Object.freeze({
 export function riverWaterSurfaces(scene:Scene):Record<keyof typeof WATER_ALBEDO,ScannedSurface> {
  return {silty:flatSurface(scene,'river-water-silty',WATER_ALBEDO.silty,.19),clear:flatSurface(scene,'river-water-clear',WATER_ALBEDO.clear,.19),sea:flatSurface(scene,'river-water-sea',WATER_ALBEDO.sea,.19)};
 }
+
+/** Walls and flat roofs of the OpenStreetMap buildings beside the road (src/world/roadside-buildings.ts):
+ * a light weathered siding or stucco and a dark asphalt-shingle or membrane roof (linear albedo,
+ * modelled; no facade or roof data is used). Drawn from both faces, so footprint winding never
+ * hides a wall. */
+export const BUILDING_WALL_ALBEDO = Object.freeze({r: .46, g: .43, b: .38});
+export const BUILDING_ROOF_ALBEDO = Object.freeze({r: .075, g: .075, b: .08});
+export function roadsideBuildingSurfaces(scene:Scene):{walls:ScannedSurface;roofs:ScannedSurface} {
+ const walls=flatSurface(scene,'roadside-building-wall',BUILDING_WALL_ALBEDO,.9),roofs=flatSurface(scene,'roadside-building-roof',BUILDING_ROOF_ALBEDO,.85);
+ for(const surface of [walls,roofs]){surface.material.backFaceCulling=false;surface.minimumMaterial.backFaceCulling=false;}
+ return {walls,roofs};
+}
