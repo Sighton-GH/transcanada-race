@@ -2,6 +2,28 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Solid bridges and roadside objects on 20 December 2026
+
+G03/G06/G15/G22/G23. A player found the deck invisible from under a bridge
+and drove through the piers. Every streamed surface was drawn as ground,
+turned to face up, so the deck soffit and the interchange deck bottoms
+were culled from below. Walls were lit as if they faced the sky. The corridor's
+deck, piers and pier caps were drawing only, with no collider. Barriers,
+rails and bridge concrete now keep their authored faces with flat normals.
+The structure surface collides like the barriers. On real Hope tiles an
+atlas-v16 at 50 km/h now stops at the column near m 14309 (one front
+impact, 14.2 m/s). Without the structure collider it drives through.
+Each true bridge end gets an abutment and wing walls. Barrier runs end in
+caps, and the other carriageway's outer bridge edge gets a parapet.
+Structure triangles in six sampled tiles went from 8176 to 8920, and barrier
+triangles from 30000 to 36048. Fuel-station pumps, canopy columns, chargers,
+shops and sign posts, the road sign posts and the energy pedestals and
+bollards are now fixed solids where they are drawn. The road sign's face
+now faces approaching drivers, and its back and two posts are drawn.
+Tests: `tests/bridge-structure.test.ts`, `tests/roadside-solids.test.ts`
+and new cases in `tests/world-streamed-render.test.ts`. No GPU browser
+check of the underside was made; see KNOWN-ISSUES.md (PLAYER-1220).
+
 ## Autopilot watch mode on 20 December 2026
 
 G08/G06/G07/G09. A mode for vetting the game without driving it. Press O

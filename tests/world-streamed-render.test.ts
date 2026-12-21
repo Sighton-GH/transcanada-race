@@ -8,7 +8,7 @@ import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {buildWorld} from '../src/render/world';
 import type {SurfaceMesh,WorldVisual} from '../src/render/world';
-import {partitionSurface} from '../src/render/mesh-geometry';
+import {partitionStreamedSurface} from '../src/render/mesh-geometry';
 import {GameRenderer} from '../src/render/renderer';
 import {QUALITY} from '../src/render/quality';
 import {LocalFrame,geodesicDistance} from '../src/world/geodesy';
@@ -120,7 +120,7 @@ function installed(scene:Scene,id:string,kind:'road'|'terrain'|'shoulder'|'rail'
 describe('G03/G15/G22 streamed surface render installer',()=>{
  it('installs and reclaims precomputed rail partitions with the same geometry as direct install',()=>{
   const {scene,world}=worldFixture(QUALITY.High,'streamed'),{surface,uvs}=tileSurface(594);
-  const parts=partitionSurface(surface.positions,surface.indices,uvs,[]);
+  const parts=partitionStreamedSurface('rail',surface.positions,surface.indices,uvs);
   const disposeStaged=world.installStreamedSurface('staged-rail','rail',surface,uvs,undefined,parts);
   const disposeDirect=world.installStreamedSurface('direct-rail','rail',surface,uvs);
   const staged=installed(scene,'staged-rail','rail'),direct=installed(scene,'direct-rail','rail');
@@ -135,6 +135,51 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   disposeDirect();
   expect(installed(scene,'staged-rail','rail')).toHaveLength(0);
   expect(installed(scene,'direct-rail','rail')).toHaveLength(0);
+ });
+
+ it('G03/G06 draws bridge concrete with its authored faces: a deck underside faces down, a fascia faces out',()=>{
+  const {scene,world}=worldFixture(QUALITY.High,'streamed');
+  // As corridor grading builds structure: each quad twice, one winding each, on its own vertices.
+  const positions:number[]=[],indices:number[]=[],uvs:number[]=[];
+  const quad=(...corners:number[][])=>{for(const winding of [0,1]){const n=positions.length/3;for(const c of corners){positions.push(...c);uvs.push(c[0]!,c[2]!);}
+   indices.push(...(winding?[n,n+3,n+1,n+1,n+3,n+2]:[n,n+1,n+3,n+1,n+2,n+3]));}};
+  quad([0,-1.8,0],[10,-1.8,0],[10,-1.8,12],[0,-1.8,12]);
+  quad([10,-.3,0],[10,-.3,12],[10,-1.8,12],[10,-1.8,0]);
+  const surface={positions:Float32Array.from(positions),indices:Uint32Array.from(indices)};
+  const dispose=world.installStreamedSurface('deck','structure',surface,uvs),disposeGround=world.installStreamedSurface('deck','shoulder',surface,uvs);
+  const faces=(kind:string)=>scene.meshes.filter(mesh=>mesh.name.startsWith(`streamed-${kind}-deck-`)).flatMap(mesh=>{
+   const p=mesh.getVerticesData(VertexBuffer.PositionKind)!,n=mesh.getVerticesData(VertexBuffer.NormalKind)!,i=mesh.getIndices()!;
+   expect(mesh.material?.backFaceCulling,`${mesh.name} culls back faces`).toBe(true);expect(mesh.material?.sideOrientation??0).toBe(0);
+   const out:Array<{front:Vector3;shaded:Vector3}>=[];
+   for(let t=0;t<i.length;t+=3){const [a,b,c]=[i[t]!,i[t+1]!,i[t+2]!].map(v=>Vector3.FromArray(p,v*3));
+    out.push({front:Vector3.Cross(c!.subtract(a!),b!.subtract(a!)).normalize(),shaded:[i[t]!,i[t+1]!,i[t+2]!].map(v=>Vector3.FromArray(n,v*3)).reduce((s,v)=>s.add(v)).normalize()});}
+   return out;
+  });
+  const solid=faces('structure');
+  expect(solid).toHaveLength(8);
+  for(const [direction,count] of [[new Vector3(0,-1,0),2],[new Vector3(0,1,0),2],[new Vector3(1,0,0),2],[new Vector3(-1,0,0),2]] as const){
+   expect(solid.filter(f=>Vector3.Dot(f.front,direction)>.99&&Vector3.Dot(f.shaded,direction)>.99),`faces toward ${direction.toString()}`).toHaveLength(count);
+  }
+  // Ground kinds still face the sky, whatever their source winding.
+  expect(faces('shoulder').every(f=>f.front.y>-1e-6)).toBe(true);
+  dispose();disposeGround();
+  expect(scene.meshes.filter(mesh=>mesh.name.includes('-deck-'))).toHaveLength(0);
+ });
+
+ it('G06 lists the road sign posts, energy pedestal and bollards as solids where they are drawn',()=>{
+  const {scene,world}=worldFixture(QUALITY.High,'streamed');
+  const drawn=scene.meshes.filter(mesh=>['sign-post','energy-pedestal','pedestal-rounded-cap','energy-bollard'].includes(mesh.name));
+  expect(drawn.map(mesh=>mesh.name).sort()).toEqual(['energy-bollard','energy-bollard','energy-pedestal','pedestal-rounded-cap','sign-post','sign-post']);
+  expect(world.solids.map(solid=>solid.name).sort()).toEqual(['energy-bollard','energy-bollard','energy-pedestal','sign-post','sign-post']);
+  for(const mesh of drawn){
+   mesh.computeWorldMatrix(true);const box=mesh.getBoundingInfo().boundingBox,c=box.centerWorld;
+   const solid=world.solids.find(s=>(s.name===mesh.name||mesh.name==='pedestal-rounded-cap'&&s.name==='energy-pedestal')&&Math.hypot(s.center.x-c.x,s.center.z-c.z)<1e-3);
+   expect(solid,mesh.name).toBeDefined();
+   // The solid spans the drawn part from its foot to its top.
+   expect(solid!.center.y-solid!.halfExtents.y).toBeLessThanOrEqual(box.minimumWorld.y+1e-3);
+   expect(solid!.center.y+solid!.halfExtents.y).toBeGreaterThanOrEqual(box.maximumWorld.y-1e-3);
+   expect(solid!.center.y+solid!.halfExtents.y).toBeLessThan(box.maximumWorld.y+.05+(mesh.name==='energy-pedestal'?.4:0));
+  }
  });
 
  it('prepares tile pavement markings before publishing an identical anchored mesh',()=>{
