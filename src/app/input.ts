@@ -1,5 +1,5 @@
 import type { Action, Settings } from './settings';
-import { isCountersteer, keyboardSteerCommand, keyboardSteerLimit, type SteeringMotion } from './keyboard-steering';
+import { KEYBOARD_RETURN_SECONDS, OVER_LIMIT_AFTER_S, OVER_LIMIT_BLEND_S, STICK_TRAVEL_SECONDS, TURN_YAW_SMOOTHING_S, keyboardRampSeconds, keyboardShape, steeringCommand, stickResponse, type SteeringMotion } from './keyboard-steering';
 export interface DriveInput {brakeOnly?:boolean;throttle:number;brake:number;steer:number;nitro:boolean;handbrake:boolean;}
 const DRIVING_ACTIONS:readonly Action[]=['throttle','brake','left','right','nitro','handbrake','brakeOnly'];
 const ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
@@ -26,22 +26,10 @@ function analogValue(value:unknown,min:number,max:number):number {
 function shiftTwin(code:string):string {
   return code==='ShiftLeft'?'ShiftRight':code==='ShiftRight'?'ShiftLeft':'';
 }
-/**
- * Keyboard steering build-up rate (per second, exponential approach to full input).
- * The same 3.2/s as before up to 20 m/s, then gentler at highway speed so a tap
- * changes lanes instead of darting. Longer presses accelerate after the initial correction.
- */
-export function keyboardSteerRate(speedMps:number):number {
-  const speed=Number.isFinite(speedMps)?Math.abs(speedMps):0;
-  return 3.2/(1+Math.max(0,speed-20)/60);
-}
-/** Build-up rate (per second) of a key that countersteers a slide: quick, so a slide can be caught. */
-export const COUNTERSTEER_RATE=7;
-/** Return-to-centre rate (per second) when the steering key is released. */
-export const KEYBOARD_CENTRE_RATE=12;
+const moveTowards=(value:number,target:number,maxStep:number)=>Math.abs(target-value)<=maxStep+1e-9?target:value+Math.sign(target-value)*maxStep;
 export class InputController {
   private brakePointer=false;
-  private keys=new Set<string>(); private steering=0; private countersteerSign=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
+  private keys=new Set<string>(); private steering=0; private fullHeldS=0; private turnYawRate=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
   private readonly abort=new AbortController();
   constructor(private settings:Settings,private readonly action:(action:Action)=>void,private readonly lostFocus:()=>void){
     const opts={signal:this.abort.signal};
@@ -85,15 +73,15 @@ export class InputController {
   }
   updateSettings(settings:Settings){this.settings=settings;this.clear();}
   setEnabled(value:boolean){this.enabled=value;this.clear();}
-  /** The car's current speed, so keyboard steering builds up more gently on the highway. */
+  /** The car's current speed, so keyboard steering builds up a little more gently on the highway. */
   setSpeed(speedMps:number){this.speedMps=Number.isFinite(speedMps)?speedMps:0;}
-  /** The car and how it is moving, so a held key asks for a turn the tyres can carry and countersteer is quick. */
+  /** The car and how it is moving, so the input asks for a share of the front tyres' grip and the wheels follow the car's travel (keyboard-steering.ts). */
   setMotion(motion:SteeringMotion){
-    const ok=[motion.speedMps,motion.lateralSpeedMps,motion.yawRate,motion.wheelbaseM,motion.maxSteerRad,motion.tyreGrip].every(Number.isFinite);
+    const ok=[motion.speedMps,motion.lateralSpeedMps,motion.yawRate,motion.wheelbaseM,motion.maxSteerRad,motion.tyreGrip].every(Number.isFinite)&&[motion.frontWeightFraction,motion.corneringStiffnessNPerRad,motion.totalLoadN,motion.massKg].every(v=>v===undefined||Number.isFinite(v));
     this.motion=ok?{...motion,steeringHelp:motion.steeringHelp&&this.settings.steeringHelp}:null;
     this.setSpeed(ok?motion.speedMps:0);
   }
-  clear(){this.brakePointer=false;this.keys.clear();this.steering=0;this.countersteerSign=0;}
+  clear(){this.brakePointer=false;this.keys.clear();this.steering=0;this.fullHeldS=0;this.turnYawRate=0;}
   private connectedGamepad():Gamepad|null {
     try{
       const pads=navigator.getGamepads?.()??[];
@@ -119,33 +107,27 @@ export class InputController {
     if(pad){
       const raw=analogValue(pad.axes?.[0],-1,1),dz=this.settings.deadzone;
       const analog=Math.abs(raw)<=dz?0:Math.sign(raw)*(Math.abs(raw)-dz)/(1-dz);
-      if(Math.abs(analog)>Math.abs(axis)){axis=analog*(this.settings.invertSteering?-1:1);analogSteer=true;}
+      if(Math.abs(analog)>Math.abs(axis)){axis=stickResponse(analog)*(this.settings.invertSteering?-1:1);analogSteer=true;}
       throttle=Math.max(throttle,analogValue(pad.buttons?.[7]?.value,0,1));brake=Math.max(brake,analogValue(pad.buttons?.[6]?.value,0,1));nitro ||= !!pad.buttons?.[0]?.pressed;handbrake ||= !!pad.buttons?.[1]?.pressed;
     }
-    // Steering builds up gradually and returns to centre quickly; countersteering a slide builds up fast.
-    const motion=this.motion,countersteer=!analogSteer&&motion!==null&&isCountersteer(motion,axis);
-    const building=Math.abs(axis)>Math.abs(this.steering)&&Math.sign(axis)===Math.sign(this.steering||axis);
-    // Keep the first tap precise, then reach the grip-limited turn sooner on sustained bends.
-    // At highway speeds the available wheel angle is smaller, so start the faster ramp earlier.
-    const highway=Math.min(1,Math.max(0,(Math.abs(this.speedMps)-15)/12));
-    const threshold=.32-.17*highway;
-    const held=Math.min(1,Math.max(0,(Math.abs(this.steering)-threshold)/.25));
-    const boost=motion?.steeringHelp?1+(.85+.25*highway)*held:1;
-    // At racing speeds the grip limit already reduces available steering lock.
-    const rampSpeed=motion?.steeringHelp?Math.min(40,Math.abs(this.speedMps)):this.speedMps;
-    const buildRate=countersteer?COUNTERSTEER_RATE:keyboardSteerRate(rampSpeed)*boost;
-    const rate=analogSteer?(building?3.2:9):(building?buildRate:KEYBOARD_CENTRE_RATE);
-    this.steering += (axis-this.steering)*Math.min(1,dt*rate);
-    if(axis===0&&Math.abs(this.steering)<1e-4)this.steering=0;
-    // A tap asks only for a turn the tyres can carry; a held key goes on to the car's full lock,
-    // so turning harder than the grip allows can slide the car (see keyboard-steering.ts).
-    // Countersteering a slide stops at the angle that catches it. A gamepad stick keeps the grip limit. With steering help off the key drives the wheels directly.
-    const helped=motion!==null&&motion.steeringHelp;
-    const limit=helped?keyboardSteerLimit(motion,Math.sign(this.steering)):1;
-    // A press that has countersteered stays capped at the catching angle until the key is let go.
-    if(axis===0||analogSteer||Math.sign(axis)!==this.countersteerSign)this.countersteerSign=countersteer?Math.sign(axis):0;
-    const capped=this.countersteerSign!==0;
-    const steer=!helped?this.steering:analogSteer?this.steering*limit:keyboardSteerCommand(this.steering,this.speedMps,capped?1:limit,capped?limit:1);
+    // Steering input: a stick follows the thumb through a light filter. A key builds up in a short,
+    // steady ramp (a little gentler at speed), returns quickly when let go, and pressing the other
+    // key goes straight through the centre.
+    const step=Number.isFinite(dt)&&dt>0?dt:0;
+    if(analogSteer)this.steering=moveTowards(this.steering,axis,step/STICK_TRAVEL_SECONDS);
+    else{
+      if(axis!==0&&Math.sign(axis)!==Math.sign(this.steering))this.steering=0;
+      this.steering=moveTowards(this.steering,axis,step/(axis===0?KEYBOARD_RETURN_SECONDS:keyboardRampSeconds(this.speedMps)));
+    }
+    // A key held at full input with the stability assist off goes on past the grip limit to full lock.
+    this.fullHeldS=!analogSteer&&Math.abs(this.steering)>=1?this.fullHeldS+step:0;
+    const motion=this.motion,helped=motion!==null&&motion.steeringHelp;
+    const overLimit=helped&&motion.stability===false?Math.min(1,Math.max(0,(this.fullHeldS-OVER_LIMIT_AFTER_S)/OVER_LIMIT_BLEND_S)):0;
+    // The input asks for a share of the front tyres' grip, and the wheels follow the car's travel
+    // when it is let go (keyboard-steering.ts). With steering help off it drives the wheels directly.
+    if(motion)this.turnYawRate+=(motion.yawRate-this.turnYawRate)*Math.min(1,step/TURN_YAW_SMOOTHING_S);
+    const shaped=analogSteer?this.steering:keyboardShape(this.steering,this.speedMps);
+    const steer=helped?steeringCommand(shaped,motion,overLimit,this.turnYawRate):this.steering;
     if(this.brakePointer||this.held('brakeOnly'))return {throttle:0,brake:1,steer,nitro:false,handbrake:false,brakeOnly:true};
     return {throttle,brake,steer,nitro,handbrake};
   }

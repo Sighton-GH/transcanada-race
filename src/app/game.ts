@@ -23,7 +23,7 @@ import {HopePreviewFinish} from './hope-preview-finish';
 import {LEG_CARRY_KEY,RaceLegSession} from './race-leg';
 import {legById} from '../race/legs';
 import {WorldStreamingPilot} from './world-streaming-pilot';
-import {hopePreviewPrefetch,driveCoverage,stoppingCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
+import {hopePreviewPrefetch,driveCoverage,keepsHandoffCoverage,limitPrefetchToPlayer,stoppingCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
 import {carriagewayLayout,ROADSIDE_M} from '../world/carriageway';
 import type {NationalDemand,NationalOccupiedSpan,NationalReadiness} from '../world/national-streaming';
 import {consumedEnergyMj} from '../vehicles/energy';
@@ -102,6 +102,8 @@ export class TransCanadaGame {
  private handoffResumeBusy=false;
  private store=new BrowserSaveStore<VehicleState>(this.movingHandoff?'transcanada-race-handoff-pilot-saves':this.useStreamingPilot?'transcanada-race-stream-pilot-saves':undefined);
  private mode:Mode='menu';private frame=0;private lastFrame=0;private lastRender=0;private ready=false;private running=false;private performanceMode=false;private command:Partial<VehicleInput>={};
+ /** Tyre grip the last physics step used (road, wear, damage), for the steering's grip share; 0 before the first step. */
+ private steeringGrip=0;
  private checkpoint:GameSnapshot<VehicleState>|null=null;private saved:GameSnapshot<VehicleState>|null=null;private recorder!:ReplayRecorder;private replay:ReplayData|null=null;private replayTime=0;private replayPlaying=false;
  private replayVisualCarId:string|null=null;
  private repairing:VehicleState|null=null;
@@ -194,7 +196,8 @@ export class TransCanadaGame {
   // An actor whose stopping span has left the installed collision is demoted by the coordinator this tick; it
   // must not pin tiles or hold the player's safe envelope.
   const pilot=this.streamingPilot,grip=weatherGrip(this.campaign.weather);
-  return [{state:this.vehicle,projection:player},...[...this.physicalAgents.states].map(([id,state])=>({state,projection:this.actorHandoffProjection(state,this.physicalAgents.getPhysicalProgress(id))})).filter(({state,projection})=>!pilot||Math.hypot(state.position.x-this.vehicle.position.x,state.position.z-this.vehicle.position.z)<=250||pilot.hasInstalledCollision(stoppingCollisionSpan(this.route,state,projection,grip,1)))];
+  const own={state:this.vehicle,projection:player};
+  return [own,...[...this.physicalAgents.states].map(([id,state])=>({state,projection:this.actorHandoffProjection(state,this.physicalAgents.getPhysicalProgress(id))})).filter(body=>!pilot||keepsHandoffCoverage(own,body,()=>pilot.hasInstalledCollision(stoppingCollisionSpan(this.route,body.state,body.projection,grip,1))))];
  }
  private pinHandoffBodies(pilot:WorldStreamingPilot,bodies:ReturnType<TransCanadaGame['handoffBodies']>,grip:number):boolean{
   const spans:NationalOccupiedSpan[]=[];
@@ -248,7 +251,7 @@ export class TransCanadaGame {
    }).catch(error=>this.fail(error));
    return false;
   }
-  const aheadDemand=this.handoffDemand(bodies,grip,4);
+  const aheadDemand=limitPrefetchToPlayer(this.route,this.handoffDemand(bodies,grip,4),bodies,grip,span=>pilot.hasInstalledCollision(span));
   const demand=this.hopeFinish?hopePreviewPrefetch(this.route,aheadDemand):aheadDemand;
   if(!pilot.fitsOccupied(demand))return true;
   const ahead=pilot.readiness(demand);
@@ -300,7 +303,7 @@ export class TransCanadaGame {
    ...(this.route.endsAtHope?{roadChainageAt:this.observedRoadStation}:{}),
    ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1))}:{})} satisfies PhysicalAgentContext;
   if(this.movingHandoff&&!this.handoffCanStep(p,grip))return false;
-  {const v=this.vehicle,car=getVehicleDefinition(v.definitionId);this.input.setMotion({speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,yawRate:v.yawRate,wheelbaseM:car.wheelbaseM,maxSteerRad:car.maxSteerRad,tyreGrip:car.tyreGrip,steeringHelp:v.assists.steering});}const sampled=this.input.sample(dt),pedals=this.direction.apply(sampled,this.vehicle.speedMps,dt);let input:VehicleInput={...sampled,...pedals,...this.command,performanceMode:this.performanceMode};this.command={};
+  {const v=this.vehicle,car=getVehicleDefinition(v.definitionId);this.input.setMotion({speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,yawRate:v.yawRate,wheelbaseM:car.wheelbaseM,maxSteerRad:car.maxSteerRad,tyreGrip:this.steeringGrip>0?this.steeringGrip:car.tyreGrip,steeringHelp:v.assists.steering,frontWeightFraction:car.frontWeightFraction,corneringStiffnessNPerRad:car.corneringStiffnessNPerRad,massKg:car.massKg,totalLoadN:Object.values(v.wheels).reduce((sum,wheel)=>sum+wheel.normalLoadN,0),stability:v.assists.stability});}const sampled=this.input.sample(dt),pedals=this.direction.apply(sampled,this.vehicle.speedMps,dt);let input:VehicleInput={...sampled,...pedals,...this.command,performanceMode:this.performanceMode};this.command={};
   this.worldActors.beforePhysics(this.campaign,agentContext);
   this.physicalAgents.prepare(this.campaign.rivals,agentContext);
   if(this.movingHandoff&&!this.pinHandoffBodies(this.streamingPilot!,this.handoffBodies(p),grip))throw new Error('Physics actor promotion lost its collision coverage.');
@@ -322,7 +325,7 @@ export class TransCanadaGame {
    if(message){this.repairing=null;this.ui.toast(message);}
   }
   const inTunnel=p.distance<=p.sample.width/2+ROADSIDE_M&&!!tunnelSpanAt(tunnelSpans(this.route),p.chainage);
-  const telemetry=this.physics.step(input,{...agentContext.environment,grip:agentContext.environment.grip*(p.distance>p.sample.width/2+ROADSIDE_M?.8:1),gradeRad:Math.atan(p.sample.grade),service:activeService?{partnerPresent:this.vehicle.service.mode==='mobile'||atStation,resource:this.vehicle.service.resource,relativeSpeedMps:behind>0?5:0,distanceM:this.vehicle.service.mode==='stationary'?0:Math.hypot(5.8,behind),atStation}:undefined},dt,inTunnel);
+  const telemetry=this.physics.step(input,{...agentContext.environment,grip:agentContext.environment.grip*(p.distance>p.sample.width/2+ROADSIDE_M?.8:1),gradeRad:Math.atan(p.sample.grade),service:activeService?{partnerPresent:this.vehicle.service.mode==='mobile'||atStation,resource:this.vehicle.service.resource,relativeSpeedMps:behind>0?5:0,distanceM:this.vehicle.service.mode==='stationary'?0:Math.hypot(5.8,behind),atStation}:undefined},dt,inTunnel);this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
   // HUD: smoothed so a single slipping step does not flash GRIP LIMIT.
   this.driveGripLimited+=((telemetry?.driveGripLimited?1:0)-this.driveGripLimited)*Math.min(1,dt*3);
@@ -549,7 +552,7 @@ export class TransCanadaGame {
     // Grade adjacent Hope tiles before the clock resumes, while the saved
     // footprint is pinned. Keep optional prefetch failures separate from safe coverage.
     if(prepareRestored&&this.hopeFinish){
-     const nearby=hopePreviewPrefetch(this.route,this.handoffDemand(bodies,grip,4));
+     const nearby=hopePreviewPrefetch(this.route,limitPrefetchToPlayer(this.route,this.handoffDemand(bodies,grip,4),bodies,grip,span=>pilot.hasInstalledCollision(span)));
      const coverage=pilot.readiness(nearby);
      if(pilot.fitsOccupied(nearby)&&pilot.readiness(safe).requiredTileIds.every(id=>coverage.requiredTileIds.includes(id)))await this.requestedHandoff(pilot,nearby,coverage,safe).promise;
      if(generation!==this.lifecycle)return;

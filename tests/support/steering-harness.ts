@@ -56,7 +56,9 @@ export class SteeringRig {
     // Same call as Game.step on this branch; older builds only had setSpeed, or nothing.
     const def = getVehicleDefinition(s.definitionId);
     const aware = this.input as unknown as { setSpeed?: (v: number) => void; setMotion?: (m: Record<string, unknown>) => void };
-    if (aware.setMotion) aware.setMotion({ speedMps: s.speedMps, lateralSpeedMps: s.lateralSpeedMps, yawRate: s.yawRate, wheelbaseM: def.wheelbaseM, maxSteerRad: def.maxSteerRad, tyreGrip: def.tyreGrip, steeringHelp: s.assists.steering });
+    if (aware.setMotion) aware.setMotion({ speedMps: s.speedMps, lateralSpeedMps: s.lateralSpeedMps, yawRate: s.yawRate, wheelbaseM: def.wheelbaseM, maxSteerRad: def.maxSteerRad, tyreGrip: def.tyreGrip, steeringHelp: s.assists.steering,
+      frontWeightFraction: def.frontWeightFraction, corneringStiffnessNPerRad: def.corneringStiffnessNPerRad, massKg: def.massKg,
+      totalLoadN: Object.values(s.wheels).reduce((sum, wheel) => sum + wheel.normalLoadN, 0), stability: s.assists.stability });
     else aware.setSpeed?.(s.speedMps);
     const sampled = this.input.sample(DT);
     const throttle = this.throttleOn ? Math.min(1, Math.max(0, 0.25 * (this.targetMps - s.speedMps))) : 0;

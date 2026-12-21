@@ -561,6 +561,34 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     expect([...installed]).toEqual(['synthetic-2']);
     expect(events).toContain('dispose:synthetic-0');
   });
+  it('on a live handoff retires unpinned old collision before the next tile commits, so a seam never holds three', async () => {
+    for (const live of [false, true]) {
+      const f = fixture(3), installed = new Set<string>(), events: string[] = [];
+      let most = 0;
+      const backing = testInstaller(f, installed, events);
+      const manager = coordinator(f, { maximumResidentTiles: 3, installer: { prepare: async (tile, context) => {
+        const stage = await backing.prepare(tile, context);
+        return { ...stage, commit: () => { const done = stage.commit(); most = Math.max(most, installed.size); return done; } };
+      } } });
+      expect((await manager.prepareCoverage(demand(990), undefined, live)).ready).toBe(true);
+      expect([...installed].sort()).toEqual(['synthetic-0', 'synthetic-1']);
+      most = 0;
+      // The retained safety window is tile 1 only; nothing occupies tile 0.
+      manager.setOccupiedCollisionSpans([{ startChainage: 1480, endChainage: 1500 }]);
+      expect((await manager.prepareCoverage(demand(1990), demand(1500), live)).ready).toBe(true);
+      expect([...installed].sort()).toEqual(['synthetic-1', 'synthetic-2']);
+      const order = events.filter(e => /dispose:synthetic-0|commit:synthetic-2/.test(e));
+      if (live) { expect(most).toBe(2); expect(order).toEqual(['dispose:synthetic-0', 'commit:synthetic-2']); }
+      else { expect(most).toBe(3); expect(order).toEqual(['commit:synthetic-2', 'dispose:synthetic-0']); }
+    }
+  });
+  it('on a live handoff keeps an occupied old tile installed while the next one commits', async () => {
+    const f = fixture(3), installed = new Set<string>(), manager = coordinator(f, { maximumResidentTiles: 3, installer: testInstaller(f, installed) });
+    expect((await manager.prepareCoverage(demand(990), undefined, true)).ready).toBe(true);
+    manager.setOccupiedCollisionSpans([{ startChainage: 900, endChainage: 920 }, { startChainage: 1480, endChainage: 1500 }]);
+    expect((await manager.prepareCoverage(demand(1990), demand(1500), true)).ready).toBe(true);
+    expect([...installed].sort()).toEqual(['synthetic-0', 'synthetic-1', 'synthetic-2']);
+  });
   it('keeps every live actor stopping interval resident while coverage advances', async () => {
     const f = fixture(3), installed = new Set<string>(), manager = coordinator(f, { maximumResidentTiles: 2, installer: testInstaller(f, installed) });
     await manager.prepareCoverage(demand(1490));

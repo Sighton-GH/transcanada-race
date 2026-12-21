@@ -13,6 +13,18 @@ G32/D36/D44. The owner found the game sounds awful, the sound while driving most
 
 Evidence: offline Web Audio renders and spectrograms (see `docs/AUDIO.md`), `tests/audio-timbre-music.test.ts`, `tests/audio-engine.test.ts`, `npm run verify` passed in the cloud (1073 passed, 66 skipped). Not done: native browser capture and a listening review, so G32 stays open.
 
+## Roadside land use, water and buildings on 21 December 2026
+
+D37/G15/G23 development work, Hope drive only. New pipeline from OpenStreetMap
+(`npm run osm:fetch`, `npm run osm:build`, [OSM-ROADSIDE.md](OSM-ROADSIDE.md)): mapped
+land use picks the planting per 100 m and side, trees keep out of mapped water and
+buildings, and building footprints are drawn as solid flat-roofed boxes. The cloud session
+that built it could not reach Overpass, so **no OSM data is fetched yet** and the planting
+is unchanged. The West Vancouver NRCan footprints already in the repository are drawn now:
+2,317 within reach, about 2,230 placed from km 0 to 14. The opt-in clearance scan
+(`TCR_BUILDING_CLEARANCE=0-16000`) found no wall within 2 m of road, shoulder or structure.
+Checked in software renders only; no GPU frame time or browser drive with buildings yet.
+
 ## Standing start with grid and countdown on 20 December 2026
 
 D03/D39/G09/G10/G12/G16/G17/G31. A player asked for a countdown, the
@@ -181,6 +193,31 @@ Seeded Chromium passed the km 25 autosave, reload and recovery on that
 build. Manual reload drift was 0.230 mm and checkpoint recovery drift
 was zero. The seeded Water Avenue finish passed and persisted through
 reload. The release audit keeps 76 requirements and 448 criteria open.
+
+## Follow-up to the 18 December residency check: two installed tiles with the live field (21 December 2026)
+
+G03/G09/G16/G22/G24 development work toward the 18 December residency failure (three
+installed tiles at the first seams with vehicles on tiles 00 and 01). Three causes, each
+fixed and tested headless:
+
+- A rival racing far ahead (stopping span over a kilometre at twice the limit) pulled the
+  next tile into the 4 s prefetch for itself. `limitPrefetchToPlayer` keeps a far body's
+  prefetch span only while it is already installed; otherwise it keeps its installed
+  one-second span, so the request still holds the whole safety window.
+- A body kilometres behind stayed physical because its tile was installed, and the tile
+  stayed installed because the body pinned it. `keepsHandoffCoverage` releases bodies more
+  than 1,500 m from the player along the route (never within 250 m); they are demoted the
+  tick after their tile retires.
+- At each install the old unpinned tile was disposed only after the new one committed. On a
+  live handoff it is now retired just before the commit, in the same synchronous step.
+
+`TCR_HOPE_RESIDENCY=assets/geodata/hope-drive/world TCR_HOPE_RESIDENCY_KM=26 npx vitest run
+tests/hope-residency.test.ts` drives the player at 22 m/s from Horseshoe Bay with all 15
+rivals and the world actors under the game's coverage rules, with prefetches awaited: before,
+three tiles were installed for 35,362 ticks (about 295 s) and the peak was 3; after, the peak
+is 2 with no tick over two, no stopping-envelope wait and 15 physical rivals at most. The
+browser verifier (`hope-live-race.spec.ts`, target m 25300) remains the evidence for stalls,
+frame timing and the residency assertion on hardware.
 
 ## First live checkpoint attempt on 17 December 2026
 

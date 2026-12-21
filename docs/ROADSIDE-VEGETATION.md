@@ -52,6 +52,8 @@ side before ground checks).
 - Never on the pavement or verge of either carriageway: the distance to the nearest road
   point must exceed the verge edge (half width + 10 m on the outside, the opposite
   carriageway's outer verge + 6 m on the median side).
+- Never in mapped OpenStreetMap water beside the road, nor within 2.5 m of a drawn
+  building ([OSM-ROADSIDE.md](OSM-ROADSIDE.md)).
 - Never in the modelled water spans under bridges (Capilano, Lynn, Seymour, Burrard Inlet,
   Brunette, Fraser at Port Mann, Sumas River, Vedder Canal).
 - Beside a bridge deck only trees whose crown stays below the deck stand. This replaced
@@ -103,8 +105,9 @@ route end, name every profile used, and give evidence for each stretch in words.
 ## Known limits
 
 - Stretch kinds and water spans are modelled from imagery viewed as reference, not from a
-  land-cover or tree data set; OSM landuse could refine them later (Overpass was not
-  reachable when this was written).
+  land-cover or tree data set. OpenStreetMap land use now overrides the stretch per 100 m and
+  side once saved Overpass answers are compiled (`npm run osm:fetch`, `npm run osm:build`;
+  [OSM-ROADSIDE.md](OSM-ROADSIDE.md)). Until then the stretches below apply unchanged.
 - Broadleaf trees keep summer foliage all year; there is no seasonal colour or leaf fall.
 - Trees are three crossed cards; seen from straight above they read as stars, and the
   crowns do not self-shadow.

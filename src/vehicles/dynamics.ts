@@ -380,7 +380,7 @@ export const FRONT_SLIDING_GRIP_RATIO = 1;
 /** Normalised slip (1 = where a straight-line tyre would reach the limit) below which the tyre is linear, as before. */
 const LINEAR_SLIP_RATIO = 0.8;
 /** Normalised slip where side force peaks: about 6 to 7 degrees of slip for the roster. */
-const PEAK_SLIP_RATIO = 1.2;
+export const PEAK_SLIP_RATIO = 1.2;
 /** How quickly side force falls from the peak to the sliding value, in the same normalised slip. */
 const SLIDE_FALLOFF_WIDTH = 1.5;
 /** Grip lost per unit of extra load: a wheel carrying twice its axle's mean load grips 10% less per newton. */

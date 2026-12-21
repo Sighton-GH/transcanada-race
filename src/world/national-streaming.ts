@@ -455,19 +455,29 @@ export class NationalStreamingCoordinator {
     this.requestedPins = new Set(required.map(tile => tile.id));
     // Defer work by one microtask so an immediate repeated frame request observes
     // the same in-flight generation before even the first fetch can start.
-    const promise = Promise.resolve().then(() => this.prepareRequired(required, request, generation, controller));
+    const promise = Promise.resolve().then(() => this.prepareRequired(required, request, generation, controller, liveHandoff));
     this.activePreparation = { key, generation, promise };
     try { return await promise; } finally {
       if (this.activePreparation?.promise === promise) this.activePreparation = undefined;
     }
   }
-  private async prepareRequired(required: readonly Readonly<NationalTileDescriptor>[], request: NationalDemand, generation: number, controller: AbortController): Promise<NationalReadiness> {
+  private async prepareRequired(required: readonly Readonly<NationalTileDescriptor>[], request: NationalDemand, generation: number, controller: AbortController, liveHandoff = false): Promise<NationalReadiness> {
     try {
       // Load and validate every adjoining seam before committing any new collision.
       const entries: Resident[] = [];
       for (const tile of required) entries.push(await this.load(tile, generation, controller.signal));
       if (entries.some(entry => nationalCollisionBlockers(this.manifest, entry.descriptor, entry.data, this.options.allowDevelopmentPilot === true).length)) return this.readiness(request);
       const staged = await this.stageBatch(entries, generation, controller.signal);
+      // On a live handoff, retire installed tiles that nothing pins (no body, no retained safety
+      // window, not requested) in the same synchronous step, before the new collision is
+      // committed rather than after it, so a seam never holds three installed tiles at once.
+      // The pins are those of the latest tick; no tick runs between this and the commit.
+      if (liveHandoff && staged.length) {
+        try {
+          this.assertCurrent(generation, controller.signal);
+          for (const [id, resident] of [...this.residents]) if (resident.installed && !this.pinned(id)) this.evict(id);
+        } catch (error) { this.failAfterRollback(staged, error); }
+      }
       this.commitBatch(staged, generation, controller.signal);
       this.assertCurrent(generation, controller.signal);
       const state = this.readiness(request);

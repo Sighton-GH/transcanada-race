@@ -70,6 +70,18 @@ export interface WaterSpan {
   evidence: string;
 }
 
+/**
+ * A run of route where mapped land use (OpenStreetMap, scripts/osm/build-roadside.mjs) picks
+ * the profile on one side instead of the modelled stretch.
+ */
+export interface VegetationOverride {
+  readonly fromM: number;
+  readonly toM: number;
+  /** -1 left, 1 right of the direction of travel. */
+  readonly side: -1 | 1;
+  readonly profile: string;
+}
+
 export interface VegetationSpec {
   routeId: string;
   status: 'modelled' | 'checked';
@@ -81,4 +93,6 @@ export interface VegetationSpec {
   profiles: Record<string, VegetationProfile>;
   stretches: readonly VegetationStretch[];
   waterSpans: readonly WaterSpan[];
+  /** Mapped land use per side, where it is known; elsewhere the stretch decides. */
+  overrides?: readonly VegetationOverride[];
 }

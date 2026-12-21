@@ -22,11 +22,16 @@ import {HOPE_HIGHWAY_1_VEGETATION} from '../world/generated/hope-highway-1-veget
 import {HWY1_LEG_VEGETATION} from '../world/hwy1-vegetation';
 import {inRiverWater,sceneryFor} from '../world/canyon-scenery';
 import {CARD_TREE_HEIGHT_M,FOLIAGE_SPECIES} from './coastal-foliage';
+import {HOPE_HIGHWAY_1_OSM_ROADSIDE} from '../world/generated/hope-highway-1-osm-roadside';
+import type {OsmRoadside} from '../world/osm-roadside';
+import {nearBuilding,type PlacedBuilding} from '../world/roadside-buildings';
 
 export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[]}
 /** A planned tree that passed every ground check: x, z and its ground height y, in the route frame. */
 export type PlacedTree=PlannedTree&{readonly x:number;readonly y:number;readonly z:number};
-export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck'|'interchange';
+export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck'|'interchange'|'building';
+/** Trees keep this far from the walls of a mapped building, metres. */
+export const TREE_BUILDING_MARGIN_M=2.5;
 export interface TilePlanting {
  route:WorldRoute;
  spec:VegetationSpec;
@@ -36,6 +41,10 @@ export interface TilePlanting {
  cardsPerTree:number;
  /** Extra predicate for local water (e.g. the Howe Sound plane): true drops the tree. */
  inLocalWater?:(x:number,z:number,groundY:number)=>boolean;
+ /** Mapped water and buildings beside the road (OpenStreetMap), when loaded. */
+ osm?:OsmRoadside|null;
+ /** Buildings placed on this tile; no tree stands in or against one. */
+ buildings?:readonly PlacedBuilding[];
  /** Counts trees dropped by each rule (for tests and surveys). */
  drops?:Partial<Record<TreeDrop,number>>;
 }
@@ -49,8 +58,15 @@ const MIN_NORMAL_Y=.72;
 
 /** The roadside planting of a streamed route, if it has one (Hope route or a Highway 1 leg). */
 export function vegetationForRoute(route:WorldRoute):VegetationSpec|undefined{
- return route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope?HOPE_HIGHWAY_1_VEGETATION:HWY1_LEG_VEGETATION[route.id];
+ return route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope?HOPE_PLANTING:HWY1_LEG_VEGETATION[route.id];
 }
+/**
+ * The Hope drive's planting: the modelled stretches, with the land use that OpenStreetMap maps
+ * beside the road choosing the profile where it is known (src/world/osm-roadside.ts).
+ */
+export const HOPE_PLANTING:VegetationSpec=HOPE_HIGHWAY_1_OSM_ROADSIDE.available
+ ?{...HOPE_HIGHWAY_1_VEGETATION,overrides:HOPE_HIGHWAY_1_OSM_ROADSIDE.overrides}
+ :HOPE_HIGHWAY_1_VEGETATION;
 
 /**
  * Water that no tree may stand in beside a tile: the flat Howe Sound plane (confined to the
@@ -71,7 +87,7 @@ export function placeTileTrees(options:Omit<TilePlanting,'cardsPerTree'>):Placed
  const drop=(rule:TreeDrop)=>{if(options.drops)options.drops[rule]=(options.drops[rule]??0)+1;};
  const out:PlacedTree[]=[];
  for(const tree of planRoadsideTrees(spec,interval[0],interval[1])){
-  const placed=placeTree(route,spec,sampler,anchor,tree,options.inLocalWater);
+  const placed=placeTree(route,spec,sampler,anchor,tree,options.inLocalWater,options.osm,options.buildings);
   if(typeof placed==='string'){drop(placed);continue;}
   out.push({...tree,...placed});
  }
@@ -114,7 +130,7 @@ export function plantTileTrees(options:TilePlanting):TreeInstance[]{
  return treeInstances(placeTileTrees(options),options.cardsPerTree);
 }
 
-function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,anchor:Readonly<Vec3>,tree:PlannedTree,inLocalWater?:TilePlanting['inLocalWater']):TreeDrop|{x:number;y:number;z:number}{
+function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,anchor:Readonly<Vec3>,tree:PlannedTree,inLocalWater?:TilePlanting['inLocalWater'],osm?:OsmRoadside|null,buildings?:readonly PlacedBuilding[]):TreeDrop|{x:number;y:number;z:number}{
  const p=route.sample(tree.station),lateral=tree.side*(vergeEdgeM(route,tree.station,p.width,tree.side)+tree.offsetM);
  const x=p.x+Math.cos(p.heading)*lateral,z=p.z-Math.sin(p.heading)*lateral;
  const hit=sampler.sample(x-anchor.x,z-anchor.z);
@@ -123,10 +139,11 @@ function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,a
  if(Math.abs(hit.normal.y)<MIN_NORMAL_Y)return 'slope';
  if(inLocalWater?.(x,z,y))return 'water';
  const nearest=route.project(x,z,tree.station,350),side=nearest.lateral<0?-1:1;
- if(waterSpanAt(spec,nearest.chainage,nearest.lateral))return 'water';
+ if(waterSpanAt(spec,nearest.chainage,nearest.lateral)||osm?.waterAt(nearest.chainage,nearest.lateral))return 'water';
  const reach=vergeEdgeM(route,nearest.chainage,nearest.sample.width,side);
  if(nearest.distance<reach)return 'pavement';
  if(insideInterchangeArea(route,nearest.chainage,nearest.lateral,4))return 'interchange';
+ if(buildings?.length&&nearBuilding(buildings,x,z,TREE_BUILDING_MARGIN_M))return 'building';
  if(nearest.sample.structure==='bridge'){
   const crown=FOLIAGE_SPECIES[tree.speciesIndex]!.cardWidthM*tree.heightM/CARD_TREE_HEIGHT_M*tree.widthScale/2;
   if(nearest.distance<reach+crown+2&&y+tree.heightM>nearest.sample.y-1)return 'deck';

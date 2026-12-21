@@ -1,0 +1,213 @@
+/**
+ * Buildings beside the Hope drive from mapped footprints (src/world/osm-roadside.ts):
+ * OpenStreetMap, and NRCan's LiDAR-extracted footprints in West Vancouver.
+ *
+ * Each footprint is drawn as its own walls and a flat roof: the walls start 0.5 m under the
+ * lowest ground at its corners and the roof stands the building's height above that lowest
+ * ground (and at least 2.5 m above the highest). A building is left out, and counted, when it
+ * would stand on the road or its verge, an interchange, next to a bridge deck, on steep or
+ * missing ground. Roof shapes,
+ * wall colours and heights without OSM height tags are modelled (docs/OSM-ROADSIDE.md).
+ * What is drawn is also what the physics world collides with.
+ */
+import type { Vec3 } from './geodesy';
+import type { WorldRoute } from './route';
+import type { SurfaceSampler } from './surface-sampler';
+import type { OsmRoadside } from './osm-roadside';
+import { oppositeAt } from './medians';
+import { insideInterchangeArea, interchangePlans } from './interchanges';
+
+export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 'deck';
+
+/** A building that passed the ground checks, in the route frame (metres). */
+export interface PlacedBuilding {
+  readonly id: string;
+  /** Footprint, counter-clockwise from above, x east and z north. */
+  readonly ring: readonly { readonly x: number; readonly z: number }[];
+  readonly baseY: number;
+  readonly topY: number;
+  readonly bbox: readonly [number, number, number, number];
+}
+
+export interface BuildingMesh { positions: Float32Array; indices: Uint32Array; uvs: number[] }
+
+/** Clearance kept between any wall and the edge of the verge, metres. */
+export const BUILDING_VERGE_CLEARANCE_M = 4;
+/** Ground under a footprint may vary by this much; more reads as a cliff or a cut slope. */
+export const MAX_FOOTPRINT_RELIEF_M = 9;
+const SINK_M = .5;
+/**
+ * A building whose nearest wall is farther than this from the centreline cannot reach either
+ * carriageway's verge (+ clearance) or the 30 m band beside a bridge deck, so only the
+ * interchange test can still drop it. Skipping the per-point road checks for such buildings
+ * keeps placement to a few milliseconds per tile.
+ */
+const FAR_FROM_ROAD_M = 120;
+/** The uphill wall of a building on a slope stands at least this tall, metres. */
+export const MIN_UPHILL_WALL_M = 2.5;
+
+/** Lateral distance from the centreline to the verge edge on one side (as for trees). */
+function vergeEdge(route: WorldRoute, chainage: number, width: number, side: -1 | 1) {
+  return side < 0 && route.hasOppositeCarriageway(chainage) ? -oppositeAt(route, chainage, width).vergeOuterM + 6 : width / 2 + 10;
+}
+
+/** Points along a footprint's edges every few metres, corners included. */
+function edgePoints(ring: readonly { x: number; z: number }[], stepM: number) {
+  const out: { x: number; z: number }[] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / stepM));
+    for (let k = 0; k < n; k++) out.push({ x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n });
+  }
+  return out;
+}
+
+export interface TileBuildingOptions {
+  route: WorldRoute;
+  osm: OsmRoadside;
+  sampler: SurfaceSampler;
+  anchor: Readonly<Vec3>;
+  interval: readonly [number, number];
+  drops?: Partial<Record<BuildingDrop, number>>;
+}
+
+/** The buildings of one streamed tile (centroid chainage inside its interval) that pass the checks. */
+export function placeTileBuildings(options: TileBuildingOptions): PlacedBuilding[] {
+  const { route, osm, sampler, anchor, interval } = options, out: PlacedBuilding[] = [];
+  const drop = (rule: BuildingDrop) => { if (options.drops) options.drops[rule] = (options.drops[rule] ?? 0) + 1; };
+  for (const building of osm.buildingsIn(interval[0], interval[1])) {
+    const height = route.sample(building.chainage).height;
+    const ring = building.ring.map(p => { const q = route.frame.toLocal({ lat: p.lat, lon: p.lon, height }); return { x: q.x, z: q.z }; });
+    let low = Infinity, high = -Infinity, missing = false;
+    for (const p of ring) {
+      const hit = sampler.sample(p.x - anchor.x, p.z - anchor.z);
+      if (!hit) { missing = true; break; }
+      low = Math.min(low, hit.height); high = Math.max(high, hit.height);
+    }
+    if (missing) { drop('no-ground'); continue; }
+    if (high - low > MAX_FOOTPRINT_RELIEF_M) { drop('slope'); continue; }
+    let rule: BuildingDrop | null = null;
+    let cx = 0, cz = 0;
+    for (const p of ring) { cx += p.x; cz += p.z; }
+    cx /= ring.length; cz /= ring.length;
+    const radius = Math.max(...ring.map(p => Math.hypot(p.x - cx, p.z - cz)));
+    const centre = route.project(cx, cz, building.chainage, 400);
+    const far = centre.distance - radius > FAR_FROM_ROAD_M;
+    const nearInterchange = interchangePlans(route).some(plan => centre.chainage + radius + 20 > plan.fromM && centre.chainage - radius - 20 < plan.toM);
+    if (!far || nearInterchange) for (const p of edgePoints(ring, 4)) {
+      const nearest = route.project(p.x, p.z, centre.chainage, radius + 60), side = nearest.lateral < 0 ? -1 : 1;
+      if (far) { if (insideInterchangeArea(route, nearest.chainage, nearest.lateral, 8)) { rule = 'interchange'; break; } continue; }
+      const reach = vergeEdge(route, nearest.chainage, nearest.sample.width, side);
+      if (nearest.distance < reach + BUILDING_VERGE_CLEARANCE_M) { rule = 'pavement'; break; }
+      if (insideInterchangeArea(route, nearest.chainage, nearest.lateral, 8)) { rule = 'interchange'; break; }
+      if (nearest.sample.structure === 'bridge' && nearest.distance < reach + 30) { rule = 'deck'; break; }
+    }
+    if (rule) { drop(rule); continue; }
+    const xs = ring.map(p => p.x), zs = ring.map(p => p.z);
+    // Heights are measured from the lowest ground (NRCan LiDAR extrema, OSM height tags); on a
+    // slope the uphill wall is shorter, but never below MIN_UPHILL_WALL_M.
+    out.push({ id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + building.heightM, high + MIN_UPHILL_WALL_M) + anchor.y,
+      bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] });
+  }
+  return out;
+}
+
+function inside(ring: readonly { x: number; z: number }[], x: number, z: number) {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!, b = ring[j]!;
+    if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) hit = !hit;
+  }
+  return hit;
+}
+function edgeDistance(ring: readonly { x: number; z: number }[], x: number, z: number) {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
+    const t = d2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / d2)) : 0;
+    best = Math.min(best, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
+  }
+  return best;
+}
+
+const GRID_M = 32;
+const buildingGrids = new WeakMap<readonly PlacedBuilding[], Map<string, PlacedBuilding[]>>();
+/** Buildings by 32 m grid cell of their bounding box, built once per tile's list. */
+function gridOf(buildings: readonly PlacedBuilding[]) {
+  let grid = buildingGrids.get(buildings);
+  if (grid) return grid;
+  grid = new Map();
+  for (const b of buildings) {
+    const [x0, z0, x1, z1] = b.bbox;
+    for (let x = Math.floor(x0 / GRID_M); x <= Math.floor(x1 / GRID_M); x++) for (let z = Math.floor(z0 / GRID_M); z <= Math.floor(z1 / GRID_M); z++) {
+      const key = `${x},${z}`; let list = grid.get(key); if (!list) grid.set(key, list = []); list.push(b);
+    }
+  }
+  buildingGrids.set(buildings, grid);
+  return grid;
+}
+
+/** Whether a point is inside a building or within `marginM` (up to 32 m) of its walls (keeps trees out of houses). */
+export function nearBuilding(buildings: readonly PlacedBuilding[], x: number, z: number, marginM: number): boolean {
+  const grid = gridOf(buildings), seen = new Set<PlacedBuilding>();
+  for (let gx = Math.floor((x - marginM) / GRID_M); gx <= Math.floor((x + marginM) / GRID_M); gx++) for (let gz = Math.floor((z - marginM) / GRID_M); gz <= Math.floor((z + marginM) / GRID_M); gz++) {
+    for (const b of grid.get(`${gx},${gz}`) ?? []) {
+      if (seen.has(b)) continue; seen.add(b);
+      const [x0, z0, x1, z1] = b.bbox;
+      if (x < x0 - marginM || x > x1 + marginM || z < z0 - marginM || z > z1 + marginM) continue;
+      if (inside(b.ring, x, z) || edgeDistance(b.ring, x, z) < marginM) return true;
+    }
+  }
+  return false;
+}
+
+/** Triangles of a simple polygon by ear clipping (counter-clockwise input). Indices into the ring. */
+export function triangulateFootprint(ring: readonly { x: number; z: number }[]): number[] {
+  const n = ring.length, left = Array.from({ length: n }, (_, i) => i), out: number[] = [];
+  const cross = (a: number, b: number, c: number) => {
+    const p = ring[a]!, q = ring[b]!, r = ring[c]!;
+    return (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+  };
+  const inTriangle = (p: { x: number; z: number }, a: number, b: number, c: number) => {
+    const A = ring[a]!, B = ring[b]!, C = ring[c]!;
+    const d1 = (p.x - B.x) * (A.z - B.z) - (A.x - B.x) * (p.z - B.z), d2 = (p.x - C.x) * (B.z - C.z) - (B.x - C.x) * (p.z - C.z), d3 = (p.x - A.x) * (C.z - A.z) - (C.x - A.x) * (p.z - A.z);
+    return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+  };
+  let guard = n * n + 10;
+  while (left.length > 3 && guard-- > 0) {
+    let clipped = false;
+    for (let i = 0; i < left.length; i++) {
+      const a = left[(i + left.length - 1) % left.length]!, b = left[i]!, c = left[(i + 1) % left.length]!;
+      if (cross(a, b, c) <= 1e-9) continue;
+      if (left.some(k => k !== a && k !== b && k !== c && inTriangle(ring[k]!, a, b, c))) continue;
+      out.push(a, b, c); left.splice(i, 1); clipped = true; break;
+    }
+    if (!clipped) break;
+  }
+  if (left.length === 3) out.push(left[0]!, left[1]!, left[2]!);
+  else if (left.length > 3) for (let i = 1; i < left.length - 1; i++) out.push(left[0]!, left[i]!, left[i + 1]!); // degenerate rest: a fan
+  return out;
+}
+
+/** Wall and roof meshes of placed buildings, relative to `anchor`. */
+export function buildingMeshes(buildings: readonly PlacedBuilding[], anchor: Readonly<Vec3>): { walls: BuildingMesh; roofs: BuildingMesh } {
+  const wp: number[] = [], wi: number[] = [], wu: number[] = [], rp: number[] = [], ri: number[] = [], ru: number[] = [];
+  for (const b of buildings) {
+    const y0 = b.baseY - anchor.y, y1 = b.topY - anchor.y;
+    let u = 0;
+    for (let i = 0; i < b.ring.length; i++) {
+      const a = b.ring[i]!, c = b.ring[(i + 1) % b.ring.length]!, length = Math.hypot(c.x - a.x, c.z - a.z), base = wp.length / 3;
+      const ax = a.x - anchor.x, az = a.z - anchor.z, cx = c.x - anchor.x, cz = c.z - anchor.z;
+      wp.push(ax, y0, az, cx, y0, cz, cx, y1, cz, ax, y1, az);
+      wu.push(u / 3, y0 / 3, (u + length) / 3, y0 / 3, (u + length) / 3, y1 / 3, u / 3, y1 / 3);
+      wi.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      u += length;
+    }
+    const base = rp.length / 3;
+    for (const p of b.ring) { rp.push(p.x - anchor.x, y1, p.z - anchor.z); ru.push((p.x - anchor.x) / 4, (p.z - anchor.z) / 4); }
+    for (const k of triangulateFootprint(b.ring)) ri.push(base + k);
+  }
+  return {
+    walls: { positions: new Float32Array(wp), indices: new Uint32Array(wi), uvs: wu },
+    roofs: { positions: new Float32Array(rp), indices: new Uint32Array(ri), uvs: ru },
+  };
+}

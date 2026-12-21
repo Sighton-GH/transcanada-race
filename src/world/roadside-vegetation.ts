@@ -7,7 +7,7 @@
  * cell of chainage with a seed derived from the cell, so the same trees appear whichever
  * streamed tile asks for them.
  */
-import { TREE_SPECIES, type TreeSpecies, type VegetationLayer, type VegetationSpec, type VegetationStretch, type WaterSpan } from './vegetation-spec';
+import { TREE_SPECIES, type TreeSpecies, type VegetationLayer, type VegetationOverride, type VegetationSpec, type VegetationStretch, type WaterSpan } from './vegetation-spec';
 
 export const PLAN_CELL_M = 100;
 
@@ -56,6 +56,32 @@ export function stretchAt(spec: VegetationSpec, chainage: number): VegetationStr
   let lo = 0, hi = list.length - 1;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (list[mid]!.fromM <= chainage) lo = mid; else hi = mid - 1; }
   return list[lo]!;
+}
+
+const overridesBySide = new WeakMap<readonly VegetationOverride[], { left: VegetationOverride[]; right: VegetationOverride[] }>();
+/** The mapped-land-use override on one side at a chainage, if any (spec.overrides). */
+export function overrideAt(spec: VegetationSpec, chainage: number, side: -1 | 1): VegetationOverride | undefined {
+  if (!spec.overrides?.length) return undefined;
+  let split = overridesBySide.get(spec.overrides);
+  if (!split) {
+    const byFrom = (a: VegetationOverride, b: VegetationOverride) => a.fromM - b.fromM;
+    split = { left: spec.overrides.filter(o => o.side < 0).sort(byFrom), right: spec.overrides.filter(o => o.side > 0).sort(byFrom) };
+    overridesBySide.set(spec.overrides, split);
+  }
+  const list = side < 0 ? split.left : split.right;
+  let lo = 0, hi = list.length - 1;
+  if (hi < 0 || list[0]!.fromM > chainage) return undefined;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (list[mid]!.fromM <= chainage) lo = mid; else hi = mid - 1; }
+  const found = list[lo]!;
+  return chainage < found.toM ? found : undefined;
+}
+
+/** The profile planted on one side at a chainage: mapped land use where known, else the stretch. */
+export function profileKeyAt(spec: VegetationSpec, chainage: number, side: -1 | 1): string {
+  const override = overrideAt(spec, chainage, side);
+  if (override) return override.profile;
+  const stretch = stretchAt(spec, chainage);
+  return side < 0 ? stretch.left : stretch.right;
 }
 
 /** The water span that holds a point at `chainage`, `lateralM` from the centreline, if any. */
@@ -127,9 +153,8 @@ export function planRoadsideTrees(spec: VegetationSpec, fromM: number, toM: numb
   const first = Math.floor(fromM / PLAN_CELL_M) - 1, last = Math.floor(toM / PLAN_CELL_M) + 1;
   for (let cell = first; cell <= last; cell++) {
     if (cell < 0) continue;
-    const stretch = stretchAt(spec, (cell + .5) * PLAN_CELL_M);
     for (const side of [-1, 1] as const) {
-      const key = side < 0 ? stretch.left : stretch.right, profile = spec.profiles[key];
+      const key = profileKeyAt(spec, (cell + .5) * PLAN_CELL_M, side), profile = spec.profiles[key];
       if (!profile) continue;
       const cellTrees: PlannedTree[] = [];
       profile.layers.forEach((layer, i) => planLayerCell(spec, layer, i, cell, side, profileKeys.indexOf(key), cellTrees));

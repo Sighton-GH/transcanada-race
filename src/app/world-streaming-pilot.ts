@@ -19,6 +19,9 @@ import type { PhysicsWorld } from './physics-world';
 import { localTreeWater, placeTileTrees, trunkFor, vegetationForRoute } from '../render/roadside-trees';
 import { SurfaceSampler } from '../world/surface-sampler';
 import type { SolidTrunk } from './tree-colliders';
+import { loadOsmRoadside, type OsmRoadside } from '../world/osm-roadside';
+import { HOPE_HIGHWAY_1_OSM_ROADSIDE } from '../world/generated/hope-highway-1-osm-roadside';
+import { buildingMeshes, placeTileBuildings, type PlacedBuilding } from '../world/roadside-buildings';
 
 type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'prepareStreamedRoadMarkings'>>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
@@ -33,7 +36,7 @@ export interface PilotGrading {
   waterCrossings?: readonly WaterCrossing[];
 }
 /** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
-type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea';
+type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea' | 'building' | 'roof';
 interface PilotSurfaceLease {
   groundCoordinates?: number;
   tileId: string;
@@ -340,14 +343,47 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
 }
 
 /**
- * Places the roadside trees of a terrain tile once, on the final graded terrain. The renderer
- * draws `mesh.trees`; the solid ones become trunk colliders near the player.
+ * The OpenStreetMap roadside file of a route (water and buildings beside the Hope drive), or
+ * null when the route has none or it cannot be read. Scenery only: a failure leaves the
+ * modelled planting and no buildings, and is reported once.
  */
-function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading): SolidTrunk[] {
+export async function roadsideFor(route: WorldRoute, worldFetch: typeof fetch): Promise<OsmRoadside | null> {
+  if (route.id !== HOPE_HIGHWAY_1_OSM_ROADSIDE.routeId || !route.endsAtHope || !HOPE_HIGHWAY_1_OSM_ROADSIDE.available) return null;
+  try { return await loadOsmRoadside(HOPE_HIGHWAY_1_OSM_ROADSIDE, worldFetch); } catch (error) {
+    console.warn('OpenStreetMap roadside file unavailable; drawing the modelled planting without buildings', error);
+    return null;
+  }
+}
+
+/**
+ * Places the buildings of a terrain tile once, on the final graded terrain, as their own wall
+ * and roof surfaces (drawn and collided with). Returns them so the trees keep out of them.
+ */
+function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLease[], osm: OsmRoadside | null): PlacedBuilding[] {
+  const terrain = leases.find(lease => lease.kind === 'terrain');
+  if (!osm || !terrain?.mesh.interval || !vegetationForRoute(route)) return [];
+  const buildings = placeTileBuildings({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval });
+  if (!buildings.length) return buildings;
+  const { walls, roofs } = buildingMeshes(buildings, terrain.anchor);
+  for (const [kind, surface] of [['building', walls], ['roof', roofs]] as const) {
+    if (!surface.indices.length) continue;
+    if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error(`Roadside ${kind} exceeds the installed coordinate bounds`);
+    leases.push({ tileId: terrain.tileId, kind, mesh: { positions: surface.positions, indices: surface.indices }, anchor: terrain.anchor, uvs: surface.uvs, collision: null, visualDispose: null,
+      accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
+  }
+  return buildings;
+}
+
+/**
+ * Places the roadside trees of a terrain tile once, on the final graded terrain, out of mapped
+ * water and away from the tile's buildings. The renderer draws `mesh.trees`; the solid ones
+ * become trunk colliders near the player.
+ */
+function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading, osm?: OsmRoadside | null, buildings?: readonly PlacedBuilding[]): SolidTrunk[] {
   const spec = vegetationForRoute(route), terrain = leases.find(lease => lease.kind === 'terrain');
   if (!spec || !terrain?.mesh.interval) return [];
   const interval = terrain.mesh.interval;
-  const trees = placeTileTrees({ route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval,
+  const trees = placeTileTrees({ route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval, osm, buildings,
     inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) });
   terrain.mesh = { ...terrain.mesh, trees };
   return trees.flatMap(tree => trunkFor(tree) ?? []);
@@ -403,6 +439,7 @@ export class WorldStreamingPilot {
       const counts: InstallationCounts = { peakInstalledTiles: 0 };
       const meshOrigins = new Map<string, Geodetic>();
       const rendererRef: { current: PilotRenderer | null } = { current: renderer };
+      const roadside = roadsideFor(route, worldFetch);
       const installer: NationalInstaller = {
         prepare: async (tile, context) => {
           assertActive(signal);
@@ -439,7 +476,16 @@ export class WorldStreamingPilot {
               joinTerrain(ground,neighbour,ground.groundCoordinates,neighbour.groundCoordinates);
           }
           markPreparation?.('join:end');
-          const trunks = plantTerrainTrees(route, leases, grading);
+          const osm = await roadside;
+          assertActive(signal);
+          assertActive(context.signal);
+          const buildings = placeTerrainBuildings(route, leases, osm);
+          if (buildings.length && canYield) {
+            markPreparation?.('buildings:end');
+            await yieldForPresentation(context.signal);
+            assertActive(signal);
+          }
+          const trunks = plantTerrainTrees(route, leases, grading, osm, buildings);
           startupMark?.(`tile:${tile.id}:mesh:end`);
           let residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
           if (!Number.isSafeInteger(residentBytes) || residentBytes < 1 || residentBytes > context.maximumResidentBytes) throw new Error('Streaming pilot tile exceeds its installed byte accounting bound');
