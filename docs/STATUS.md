@@ -2,6 +2,17 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Driving sound and soundtrack rework on 21 December 2026
+
+G32/D36/D44. The owner found the game sounds awful, the sound while driving most of all, and asked for game music.
+
+- **Engine.** `src/audio/timbre.ts` replaces the raw sawtooth with band-limited firing-order spectra per cylinder count, crossfaded on and off load through an exhaust-tone low-pass, with intake grit, a quiet turbo whistle, blow-off, overrun pops and a torque dip on shifts. Nearby cars use the same spectrum.
+- **Tyres and road.** Tyres are silent in normal grip and squeal only past the grip peak; wind and road follow speed and are muffled in the cockpit.
+- **Music.** `src/audio/music.ts` is an original composition, "Coast Range", played by a lookahead sequencer with four intensity layers driven by speed and pursuit heat.
+- **Mix.** The compressor is now a gentle safety limiter.
+
+Evidence: offline Web Audio renders and spectrograms (see `docs/AUDIO.md`), `tests/audio-timbre-music.test.ts`, `tests/audio-engine.test.ts`, `npm run verify` passed in the cloud (1073 passed, 66 skipped). Not done: native browser capture and a listening review, so G32 stays open.
+
 ## Standing start with grid and countdown on 20 December 2026
 
 D03/D39/G09/G10/G12/G16/G17/G31. A player asked for a countdown, the

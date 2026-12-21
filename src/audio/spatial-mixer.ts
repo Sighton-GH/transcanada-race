@@ -1,9 +1,10 @@
 import { selectSpatialSources, SPATIAL_VOICE_LIMIT } from './spatial';
 import type { SpatialAudioScene, SpatialAudioSource, SpatialMix } from './spatial';
+import { engineCycleHz, engineSpectrum } from './timbre';
 interface Tone { source: OscillatorNode; gain: GainNode }
 interface Noise { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode }
 interface Slot {
-  id: string | null; releaseAt: number | null;
+  id: string | null; releaseAt: number | null; waveKey: string;
   engine: Tone; rolling: Noise; siren: Tone;
   vehicleFilter: BiquadFilterNode; sirenFilter: BiquadFilterNode;
   vehiclePan: StereoPannerNode; sirenPan: StereoPannerNode;
@@ -17,6 +18,7 @@ export class SpatialAudioMixer {
   private readonly slots: Slot[] = [];
   private disposed = false;
   private lastTime: number | null = null;
+  private readonly waves = new Map<number, PeriodicWave>();
   constructor(private readonly context: AudioContext, private readonly vehicleBus: GainNode, private readonly sirenBus: GainNode, private readonly noiseBuffer: AudioBuffer) {
     try{for (let i = 0; i < SPATIAL_VOICE_LIMIT; i++) this.slots.push(this.createSlot(i));}catch(error){this.dispose();throw error;}
   }
@@ -32,7 +34,7 @@ export class SpatialAudioMixer {
     const engine=this.tone(vehicleFilter,'sawtooth',90),siren=this.tone(sirenFilter,'sine',620);
     const source=this.source(c.createBufferSource()),filter=this.node(c.createBiquadFilter()),gain=this.node(c.createGain());source.buffer=this.noiseBuffer;source.loop=true;filter.type='bandpass';filter.frequency.value=1300;filter.Q.value=.6;gain.gain.value=0;source.connect(filter);filter.connect(gain);gain.connect(vehicleFilter);source.start(0,index*.173);
     const rotorModulator=this.source(c.createOscillator()),rotorDepth=this.node(c.createGain());rotorModulator.type='sine';rotorModulator.frequency.value=24;rotorDepth.gain.value=0;rotorModulator.connect(rotorDepth);rotorDepth.connect(gain.gain);rotorModulator.start();
-    return{id:null,releaseAt:null,engine,rolling:{source,filter,gain},siren,vehicleFilter,sirenFilter,vehiclePan,sirenPan,rotorModulator,rotorDepth};
+    return{id:null,releaseAt:null,waveKey:'',engine,rolling:{source,filter,gain},siren,vehicleFilter,sirenFilter,vehiclePan,sirenPan,rotorModulator,rotorDepth};
   }
   private parameter(parameter:AudioParam,value:number,smoothing=.045):void { parameter.setTargetAtTime(value,this.context.currentTime,smoothing); }
   private clear(slot:Slot,immediate=false):void {
@@ -61,17 +63,20 @@ export class SpatialAudioMixer {
   }
   private apply(slot:Slot,source:SpatialAudioSource,mix:SpatialMix,timeS:number,options:SpatialMixerOptions):void {
     const smooth=options.reducedEffects?.14:.045,attenuation=mix.attenuation;
-    this.parameter(slot.vehiclePan.pan,mix.pan,.08);this.parameter(slot.sirenPan.pan,mix.pan,.08);this.parameter(slot.vehicleFilter.frequency,mix.lowpassHz,.1);this.parameter(slot.sirenFilter.frequency,mix.lowpassHz,.1);
+    this.parameter(slot.vehiclePan.pan,mix.pan,.08);this.parameter(slot.sirenPan.pan,mix.pan,.08);this.parameter(slot.sirenFilter.frequency,mix.lowpassHz,.1);if(source.kind==='helicopter')this.parameter(slot.vehicleFilter.frequency,mix.lowpassHz,.1);
     if(source.kind==='helicopter'){
       const bladePass=Math.max(2,source.rotorSpeedRadS/(2*Math.PI)*4);
-      slot.engine.source.type='triangle';this.parameter(slot.engine.source.frequency,bladePass*2*mix.doppler,.08);this.parameter(slot.engine.gain.gain,.075*attenuation,smooth);
+      slot.engine.source.type='triangle';slot.waveKey='';this.parameter(slot.engine.source.frequency,bladePass*2*mix.doppler,.08);this.parameter(slot.engine.gain.gain,.075*attenuation,smooth);
       slot.rolling.filter.type='lowpass';this.parameter(slot.rolling.source.playbackRate,mix.doppler,.08);this.parameter(slot.rolling.filter.frequency,310*mix.doppler,.1);this.parameter(slot.rolling.gain.gain,.11*attenuation,smooth);
       this.parameter(slot.rotorModulator.frequency,bladePass*mix.doppler,.08);this.parameter(slot.rotorDepth.gain,.045*attenuation*(options.reducedEffects?.25:1),smooth);this.parameter(slot.siren.gain.gain,0,smooth);
     }else{
       const load=.22+source.load*.78;
-      slot.engine.source.type=source.electric?'sine':'sawtooth';
-      const pitch=source.electric?160+source.rpm*.055:Math.max(30,source.rpm/60*Math.max(2,source.cylinders/2));
-      this.parameter(slot.engine.source.frequency,Math.min(12000,pitch*mix.doppler),.035);this.parameter(slot.engine.gain.gain,(source.electric?.052:.074)*load*attenuation,smooth);
+      // Same band-limited engine spectrum as the player (src/audio/timbre.ts), never a raw sawtooth buzz.
+      const waveKey=source.electric?'motor':`engine-${Math.max(1,Math.min(16,source.cylinders||4))}`;
+      if(slot.waveKey!==waveKey){slot.waveKey=waveKey;if(source.electric)slot.engine.source.type='sine';else slot.engine.source.setPeriodicWave(this.engineWave(Math.max(1,Math.min(16,source.cylinders||4))));}
+      const pitch=source.electric?160+source.rpm*.055:engineCycleHz(source.rpm);
+      this.parameter(slot.vehicleFilter.frequency,Math.min(mix.lowpassHz,source.electric?6000:700+source.rpm*.45*(.6+.4*load)),.1);
+      this.parameter(slot.engine.source.frequency,Math.min(12000,pitch*mix.doppler),.035);this.parameter(slot.engine.gain.gain,(source.electric?.05:.11)*load*attenuation,smooth);
       slot.rolling.filter.type='bandpass';this.parameter(slot.rolling.filter.frequency,(550+Math.min(1,Math.abs(source.tyreSlip))*2200)*mix.doppler,.06);
       const speed=Math.hypot(source.velocity.x,source.velocity.z),slip=Math.min(1,Math.abs(source.tyreSlip));
       this.parameter(slot.rolling.gain.gain,attenuation*(Math.min(1,speed/35)*.022+slip*(options.reducedEffects?.04:.10)),smooth);this.parameter(slot.rolling.source.playbackRate,mix.doppler,.08);this.parameter(slot.rotorDepth.gain,0,smooth);
@@ -79,6 +84,9 @@ export class SpatialAudioMixer {
       this.parameter(slot.siren.source.frequency,(620+Math.sin(timeS*2.3+identityPhase)*170)*mix.doppler,.055);
       this.parameter(slot.siren.gain.gain,source.siren?.13*attenuation*(options.reducedEffects?.45:1):0,options.reducedEffects?.2:.08);
     }
+  }
+  private engineWave(cylinders:number):PeriodicWave {
+    let wave=this.waves.get(cylinders);if(!wave){const {real,imag}=engineSpectrum(cylinders,'on');wave=this.context.createPeriodicWave(real,imag);this.waves.set(cylinders,wave);}return wave;
   }
   silence():void { for(const slot of this.slots){this.clear(slot,true);slot.id=null;slot.releaseAt=null;}this.lastTime=null; }
   get nodeCount():number{return this.nodes.size;}
