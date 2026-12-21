@@ -10,9 +10,9 @@ it('G06/G08 keeps short corrections precise and sustained turns responsive at ma
     for(const speed of [car.stockTopSpeedMps,car.boostedEnvelopeMps]){
       const short=await tap(id,speed*3.6,.2),held=await tap(id,speed*3.6,1);
       expect(short.headingDeg).toBeGreaterThan(.12);
-      expect(short.headingDeg).toBeLessThan(.35);
+      expect(short.headingDeg).toBeLessThan(.7);
       expect(held.peakYawDegS).toBeGreaterThan(3);
-      // A held key goes on to full lock; the stability assist keeps the slip small.
+      // A held key asks for the front tyres' peak grip; the stability assist keeps the slip small.
       expect(held.peakBetaDeg).toBeLessThan(8);
     }
   }

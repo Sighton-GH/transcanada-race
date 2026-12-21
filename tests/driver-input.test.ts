@@ -2,6 +2,7 @@
 // DOM/controller unit integration only; this is not browser/gamepad hardware acceptance evidence.
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {InputController} from '../src/app/input';
+import {stickResponse} from '../src/app/keyboard-steering';
 import {defaultSettings} from '../src/app/settings';
 
 const originalGamepads=Object.getOwnPropertyDescriptor(navigator,'getGamepads');
@@ -68,7 +69,8 @@ describe('driver input device fallbacks',()=>{
  it('preserves legitimate gamepad deadzone, inversion and trigger values',()=>{
   const h=createController();
   setGamepads(()=>[pad(.5,0,.25)]);
-  const sample=h.input.sample(1),expected=(.5-h.settings.deadzone)/(1-h.settings.deadzone);
+  // After the deadzone the stick goes through the steering response curve (keyboard-steering.ts).
+  const sample=h.input.sample(1),expected=stickResponse((.5-h.settings.deadzone)/(1-h.settings.deadzone));
   expect(sample.steer).toBeCloseTo(expected,10);
   expect(sample.throttle).toBe(.25);expect(sample.brake).toBe(0);
   h.settings.invertSteering=true;
