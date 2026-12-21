@@ -12,19 +12,21 @@ class Param {
  setTargetAtTime(value:number,time:number,smoothing:number){this.value=value;this.events.push({kind:'target',value,time,smoothing});return this;}
 }
 class NodeDouble {
- gain=new Param();frequency=new Param();Q=new Param();pan=new Param();playbackRate=new Param();threshold=new Param();knee=new Param();ratio=new Param();attack=new Param();release=new Param();
+ gain=new Param();frequency=new Param();detune=new Param();delayTime=new Param();Q=new Param();pan=new Param();playbackRate=new Param();threshold=new Param();knee=new Param();ratio=new Param();attack=new Param();release=new Param();
  type='';buffer:unknown;loop=false;connections:unknown[]=[];started=0;stopped=0;disconnected=0;
  constructor(readonly kind:string){}
  connect(target:unknown){this.connections.push(target);return target;}
  disconnect(){this.disconnected++;this.connections=[];}
  start(){this.started++;}
+ setPeriodicWave(wave:unknown){this.type='custom';this.wave=wave;}
+ wave:unknown;
  stop(){this.stopped++;}
 }
 class ContextDouble {
  currentTime=0;sampleRate=1000;state:AudioContextState='suspended';nodes:NodeDouble[]=[];destination=new NodeDouble('destination');track={stop:vi.fn()};
  resume=vi.fn(async()=>{this.state='running';});suspend=vi.fn(async()=>{this.state='suspended';});close=vi.fn(async()=>{this.state='closed';});
  private create(kind:string){const node=new NodeDouble(kind);this.nodes.push(node);return node;}
- createGain(){return this.create('gain');}createOscillator(){return this.create('oscillator');}createBufferSource(){return this.create('buffer');}createBiquadFilter(){return this.create('filter');}createStereoPanner(){return this.create('pan');}createDynamicsCompressor(){return this.create('compressor');}
+ createGain(){return this.create('gain');}createDelay(){return this.create('delay');}createPeriodicWave(real:Float32Array,imag:Float32Array){return{real,imag};}createOscillator(){return this.create('oscillator');}createBufferSource(){return this.create('buffer');}createBiquadFilter(){return this.create('filter');}createStereoPanner(){return this.create('pan');}createDynamicsCompressor(){return this.create('compressor');}
  createBuffer(_channels:number,length:number){return{getChannelData:()=>new Float32Array(length)};}
  createMediaStreamDestination(){return Object.assign(this.create('capture'),{stream:{getTracks:()=>[this.track]}});}
  asContext(){return this as unknown as AudioContext;}
@@ -36,7 +38,7 @@ describe('bounded procedural audio scheduling and lifecycle (mock graph)',()=>{
  it('cannot autoplay from updates and creates one bounded graph only after explicit unlock',async()=>{
   const c=new ContextDouble(),factory=vi.fn(()=>c.asContext()),audio=new GameAudio(defaultSettings(),factory);
   audio.update(frame,scene(0,[actor('nearby')]));audio.playUI();expect(factory).not.toHaveBeenCalled();expect(audio.captureStream()).toBeNull();
-  await audio.unlock();const count=audio.nodeCount;expect(count).toBe(c.nodes.length);expect(count).toBeGreaterThan(100);expect(count).toBeLessThan(180);
+  await audio.unlock();const count=audio.nodeCount;expect(count).toBe(c.nodes.length);expect(count).toBeGreaterThan(100);expect(count).toBeLessThan(240);
   for(let i=0;i<300;i++){c.currentTime=i*.1;audio.update(frame,scene(i*.1,Array.from({length:20},(_,n)=>actor(`actor-${Math.floor(i/3)}-${n}`))));expect(audio.diagnostics().spatialIds.length).toBeLessThanOrEqual(8);}
   expect(audio.nodeCount).toBe(count);expect(c.nodes.length).toBe(count);await audio.unlock();expect(factory).toHaveBeenCalledOnce();
   await audio.dispose();expect(c.nodes.every(node=>node.disconnected===1)).toBe(true);expect(c.nodes.filter(node=>node.started>0).every(node=>node.stopped===1)).toBe(true);expect(audio.nodeCount).toBe(0);
