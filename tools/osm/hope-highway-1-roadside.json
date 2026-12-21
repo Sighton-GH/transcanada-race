@@ -1,0 +1,89 @@
+{
+  "schema": "tcr-osm-roadside-config/1",
+  "routeId": "nrn-bc-hope-offline-v1",
+  "routeFile": "assets/geodata/hope-drive/world/route-b49a78331277f987.json",
+  "rawDir": "assets/geodata/osm-roadside/hope-highway-1/raw",
+  "assetDir": "assets/geodata/hope-drive/world/osm-roadside",
+  "assetUrlPrefix": "/world/osm-roadside/",
+  "reportFile": "assets/geodata/osm-roadside/hope-highway-1/report.json",
+  "generatedModule": "src/world/generated/hope-highway-1-osm-roadside.ts",
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "licence": "ODbL-1.0. The derived roadside file under assetDir is a derived database of OpenStreetMap and is offered under the same licence; the raw Overpass responses under rawDir are kept beside it.",
+  "extraBuildings": [
+    {
+      "file": "assets/geodata/town-buildings/west-vancouver-source.geojson.gz",
+      "format": "nrcan-auto-building-geojson-4617",
+      "name": "NRCan automatically extracted building footprints, West Vancouver",
+      "attribution": "Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+      "minHeightM": 2.5,
+      "maxHeightM": 60,
+      "preferOverOsm": true
+    }
+  ],
+  "fetch": {
+    "endpoint": "https://overpass-api.de/api/interpreter",
+    "chunkM": 6000,
+    "corridorRadiusM": 450,
+    "polylineStepM": 60,
+    "pauseS": 8,
+    "timeoutS": 180
+  },
+  "sampling": {
+    "cellM": 100,
+    "rowStepM": 20,
+    "nearRightM": 22,
+    "nearLeftM": 40,
+    "bandM": 150,
+    "lateralStepM": 10,
+    "minMappedShare": 0.4,
+    "smoothCells": 3,
+    "waterRowStepM": 10,
+    "waterLateralStepM": 5,
+    "waterReachM": 260
+  },
+  "buildings": {
+    "reachM": 240,
+    "minCentroidM": 16,
+    "minAreaM2": 12,
+    "maxAreaM2": 40000,
+    "levelHeightM": 3.1,
+    "roofAllowanceM": 1.2,
+    "defaultHeightM": 6,
+    "smallHeightM": 3.2,
+    "smallAreaM2": 45,
+    "heightByType": {
+      "house": 7, "detached": 7, "semidetached_house": 7.5, "residential": 7.5, "terrace": 8,
+      "apartments": 13, "dormitory": 12, "hotel": 14,
+      "garage": 3, "garages": 3, "shed": 2.8, "carport": 2.8, "roof": 4.5, "hut": 3, "cabin": 4,
+      "commercial": 7.5, "retail": 6.5, "supermarket": 7, "office": 12, "kiosk": 3,
+      "industrial": 9, "warehouse": 9.5, "manufacture": 10, "service": 4,
+      "farm": 7, "farm_auxiliary": 6, "barn": 8, "greenhouse": 4, "stable": 5, "silo": 14,
+      "school": 8, "church": 11, "public": 8, "hospital": 18, "train_station": 7, "transportation": 6
+    }
+  },
+  "classes": {
+    "water": { "natural": ["water", "bay"], "waterway": ["riverbank", "dock"], "landuse": ["reservoir", "basin"] },
+    "wetland": { "natural": ["wetland"] },
+    "forest": { "landuse": ["forest"], "natural": ["wood"] },
+    "scrub": { "natural": ["scrub", "heath"] },
+    "farmland": { "landuse": ["farmland", "farmyard", "orchard", "vineyard", "plant_nursery", "allotments", "meadow", "greenhouse_horticulture", "animal_keeping"] },
+    "grass": { "landuse": ["grass", "recreation_ground", "cemetery", "village_green", "quarry", "brownfield", "greenfield", "construction", "landfill"], "natural": ["grassland", "bare_rock", "scree", "beach", "sand", "shingle"], "leisure": ["park", "golf_course", "pitch", "recreation_ground", "garden", "playground", "dog_park", "sports_centre"] },
+    "residential": { "landuse": ["residential"] },
+    "built": { "landuse": ["commercial", "retail", "industrial", "railway", "military", "institutional", "education", "religious"], "amenity": ["parking"] }
+  },
+  "priority": ["water", "wetland", "built", "residential", "farmland", "grass", "scrub", "forest"],
+  "regions": [
+    { "fromM": 0, "toM": 22900, "place": "Horseshoe Bay and the North Shore",
+      "profiles": { "water": "open-water", "wetland": "riparian-woodland", "forest": "coastal-conifer-forest", "scrub": "north-shore-belt", "farmland": "open-farmland", "grass": "open-grass", "residential": "built-up-belt", "built": "paved-lots" } },
+    { "fromM": 22900, "toM": 52000, "place": "Vancouver, Burnaby, Coquitlam and Surrey",
+      "profiles": { "water": "open-water", "wetland": "riparian-woodland", "forest": "riparian-woodland", "scrub": "urban-mixed-belt", "farmland": "open-farmland", "grass": "open-grass", "residential": "built-up-belt", "built": "paved-lots" } },
+    { "fromM": 52000, "toM": 100000, "place": "Langley and Abbotsford",
+      "profiles": { "water": "open-water", "wetland": "riparian-woodland", "forest": "valley-mixed-forest", "scrub": "rural-woodlot", "farmland": "open-farmland", "grass": "open-grass", "residential": "built-up-belt", "built": "paved-lots" } },
+    { "fromM": 100000, "toM": 108500, "place": "Sumas Prairie",
+      "profiles": { "water": "open-water", "wetland": "riparian-woodland", "forest": "valley-mixed-forest", "scrub": "rural-woodlot", "farmland": "open-prairie", "grass": "open-prairie", "residential": "built-up-belt", "built": "paved-lots" } },
+    { "fromM": 108500, "toM": 134000, "place": "Chilliwack and Rosedale",
+      "profiles": { "water": "open-water", "wetland": "riparian-woodland", "forest": "valley-mixed-forest", "scrub": "rural-woodlot", "farmland": "open-farmland", "grass": "open-grass", "residential": "built-up-belt", "built": "paved-lots" } },
+    { "fromM": 134000, "toM": 172000, "place": "Popkum to Hope",
+      "profiles": { "water": "open-water", "wetland": "riparian-woodland", "forest": "valley-mixed-forest", "scrub": "valley-clearings", "farmland": "open-farmland", "grass": "valley-clearings", "residential": "valley-clearings", "built": "paved-lots" } }
+  ]
+}
