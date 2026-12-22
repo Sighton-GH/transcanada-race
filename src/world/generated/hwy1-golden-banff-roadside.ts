@@ -4,15 +4,954 @@ import type { OsmRoadsideIndex } from '../osm-roadside';
 
 export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
  "routeId": "hwy1-golden-banff-dev-v1",
- "available": false,
- "osm": false,
+ "available": true,
+ "osm": true,
  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
- "osmBase": null,
- "asset": null,
- "counts": {
-  "overrides": 0,
-  "waterRows": 0,
-  "buildings": 0
+ "osmBase": [
+  "2026-12-22T23:13:38Z",
+  "2026-12-22T23:21:44Z"
+ ],
+ "asset": {
+  "url": "/world/osm-roadside/hwy1-golden-banff-e71a0537e83eb34a.json",
+  "sha256": "e71a0537e83eb34a9e89cafc614d3fb3b7954fbbc2b8217b95a45dd95eb564e5",
+  "bytes": 179038
  },
- "overrides": []
+ "counts": {
+  "overrides": 133,
+  "waterRows": 6834,
+  "buildings": 127
+ },
+ "overrides": [
+  {
+   "fromM": 0,
+   "toM": 1500,
+   "side": -1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 3000,
+   "toM": 4200,
+   "side": -1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 4900,
+   "toM": 5800,
+   "side": -1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 8100,
+   "toM": 8800,
+   "side": -1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 8800,
+   "toM": 8900,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 10800,
+   "toM": 17100,
+   "side": -1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 17300,
+   "toM": 21800,
+   "side": -1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 22000,
+   "toM": 22300,
+   "side": -1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 22500,
+   "toM": 23100,
+   "side": -1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 23100,
+   "toM": 28900,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 29100,
+   "toM": 29300,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 29400,
+   "toM": 29900,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 29900,
+   "toM": 30100,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 30300,
+   "toM": 31500,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 31500,
+   "toM": 32400,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 32400,
+   "toM": 32700,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 32700,
+   "toM": 33000,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 33000,
+   "toM": 33100,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 33100,
+   "toM": 33200,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 33200,
+   "toM": 33800,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 33800,
+   "toM": 33900,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 33900,
+   "toM": 34600,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 34600,
+   "toM": 34700,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 34700,
+   "toM": 36700,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 36700,
+   "toM": 37000,
+   "side": -1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 37000,
+   "toM": 37500,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 37500,
+   "toM": 37600,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 37600,
+   "toM": 37700,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 37700,
+   "toM": 39600,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 39600,
+   "toM": 39800,
+   "side": -1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 39800,
+   "toM": 40700,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 41000,
+   "toM": 42000,
+   "side": -1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 42000,
+   "toM": 48100,
+   "side": -1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 48100,
+   "toM": 54000,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 55400,
+   "toM": 56400,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 56600,
+   "toM": 66200,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 66900,
+   "toM": 69800,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 69800,
+   "toM": 70000,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 70000,
+   "toM": 71000,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 71000,
+   "toM": 74100,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 74100,
+   "toM": 74700,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 74700,
+   "toM": 75000,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 75000,
+   "toM": 75200,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 75200,
+   "toM": 75600,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 75600,
+   "toM": 76800,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 77200,
+   "toM": 77700,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 78300,
+   "toM": 85100,
+   "side": -1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 85100,
+   "toM": 87200,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 87500,
+   "toM": 89100,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 89100,
+   "toM": 89400,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 89400,
+   "toM": 91500,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 91500,
+   "toM": 91700,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 91700,
+   "toM": 100400,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 100400,
+   "toM": 100700,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 100700,
+   "toM": 103300,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 103600,
+   "toM": 105800,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 105800,
+   "toM": 106000,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 106000,
+   "toM": 113300,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 113800,
+   "toM": 116500,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 116800,
+   "toM": 122600,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 122600,
+   "toM": 123200,
+   "side": -1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 123200,
+   "toM": 123400,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 123400,
+   "toM": 123600,
+   "side": -1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 123600,
+   "toM": 126200,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 126500,
+   "toM": 127500,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 130800,
+   "toM": 131500,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 131800,
+   "toM": 133200,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 133200,
+   "toM": 133300,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 133500,
+   "toM": 136600,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 137300,
+   "toM": 137600,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 137600,
+   "toM": 137646,
+   "side": -1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 200,
+   "toM": 900,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 1100,
+   "toM": 1600,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 2100,
+   "toM": 2900,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 4600,
+   "toM": 4800,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 5000,
+   "toM": 6000,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 6300,
+   "toM": 11400,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 11800,
+   "toM": 13000,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 13300,
+   "toM": 16000,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 16000,
+   "toM": 16600,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 16600,
+   "toM": 22400,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 23000,
+   "toM": 23100,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 23100,
+   "toM": 26500,
+   "side": 1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 26700,
+   "toM": 28100,
+   "side": 1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 28100,
+   "toM": 28500,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 28500,
+   "toM": 28900,
+   "side": 1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 28900,
+   "toM": 29300,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 29300,
+   "toM": 48100,
+   "side": 1,
+   "profile": "yoho-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 48100,
+   "toM": 49600,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 49600,
+   "toM": 49700,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 49700,
+   "toM": 49900,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 49900,
+   "toM": 50200,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 50200,
+   "toM": 52200,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 52200,
+   "toM": 52300,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 52400,
+   "toM": 56600,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 56900,
+   "toM": 63300,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 63300,
+   "toM": 64200,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 64200,
+   "toM": 66700,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 66800,
+   "toM": 67000,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 67000,
+   "toM": 68900,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 68900,
+   "toM": 69300,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 69300,
+   "toM": 70100,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 70100,
+   "toM": 71100,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 71100,
+   "toM": 73200,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 73200,
+   "toM": 73400,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 73400,
+   "toM": 73600,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 73600,
+   "toM": 73700,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 73700,
+   "toM": 74500,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 74500,
+   "toM": 75300,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 75300,
+   "toM": 75500,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 75500,
+   "toM": 76700,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 76700,
+   "toM": 77000,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 77300,
+   "toM": 77400,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 77400,
+   "toM": 78200,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 78400,
+   "toM": 78800,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 78800,
+   "toM": 83600,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 83600,
+   "toM": 83800,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 83800,
+   "toM": 85100,
+   "side": 1,
+   "profile": "subalpine-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 85100,
+   "toM": 128500,
+   "side": 1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 128500,
+   "toM": 129000,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 129000,
+   "toM": 129300,
+   "side": 1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 129300,
+   "toM": 129700,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 129700,
+   "toM": 129900,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 129900,
+   "toM": 130600,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 131300,
+   "toM": 131600,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 131600,
+   "toM": 131700,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 131700,
+   "toM": 131800,
+   "side": 1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 132400,
+   "toM": 132500,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 132500,
+   "toM": 132800,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 132800,
+   "toM": 133200,
+   "side": 1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 133400,
+   "toM": 135600,
+   "side": 1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 136000,
+   "toM": 136400,
+   "side": 1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 137400,
+   "toM": 137646,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  }
+ ]
 };

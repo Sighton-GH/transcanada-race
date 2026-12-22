@@ -2,40 +2,322 @@
   "schema": "tcr-osm-roadside-report/1",
   "routeId": "hwy1-salmon-arm-revelstoke-dev-v1",
   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
-  "sources": [],
+  "sources": [
+    {
+      "name": "OpenStreetMap (Overpass API)",
+      "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+      "licence": "ODbL-1.0",
+      "osmBase": [
+        "2026-12-22T22:28:49Z",
+        "2026-12-22T22:50:08Z"
+      ]
+    }
+  ],
   "summary": {
-    "available": false,
-    "osm": false,
+    "available": true,
+    "osm": true,
     "extraBuildingSources": 0,
-    "chunks": 0,
-    "osmBase": null,
-    "elements": 0,
-    "landAreas": 0,
-    "cellsClassified": 0,
-    "cells": 0,
+    "chunks": 17,
+    "osmBase": [
+      "2026-12-22T22:28:49Z",
+      "2026-12-22T22:50:08Z"
+    ],
+    "elements": 1344,
+    "landAreas": 442,
+    "cellsClassified": 1619,
+    "cells": 1974,
     "cellsByClass": {
-      "water": 0,
-      "wetland": 0,
-      "built": 0,
-      "residential": 0,
-      "farmland": 0,
-      "grass": 0,
+      "water": 126,
+      "wetland": 16,
+      "built": 50,
+      "residential": 38,
+      "farmland": 45,
+      "grass": 32,
       "scrub": 0,
-      "forest": 0
+      "forest": 1312
     },
-    "overrides": 0,
-    "waterRows": 0,
-    "buildings": 0,
+    "overrides": 127,
+    "waterRows": 2805,
+    "buildings": 542,
     "buildingHeights": {
       "lidar": 0,
       "height": 0,
-      "levels": 0,
-      "type": 0,
-      "default": 0
+      "levels": 9,
+      "type": 111,
+      "default": 422
     }
   },
-  "rawChunks": [],
-  "fuelStations": [],
-  "motorwayJunctions": [],
+  "rawChunks": [
+    {
+      "file": "chunk-000.json.gz",
+      "fromM": 0,
+      "toM": 6000,
+      "requestedAt": "2026-12-22T22:28:37.455Z",
+      "osmBase": "2026-12-22T22:28:49Z",
+      "responseSha256": "8167dd64dee90f8c7daddf95138097f08872b6843adca3e0c49243e13ddc48e0",
+      "elements": 75
+    },
+    {
+      "file": "chunk-001.json.gz",
+      "fromM": 6000,
+      "toM": 12000,
+      "requestedAt": "2026-12-22T22:30:18.222Z",
+      "osmBase": "2026-12-22T22:28:49Z",
+      "responseSha256": "5c23edc69152c5bd9d66bf9881bbbb55a81013de23fecec991ce49b3ca4580a0",
+      "elements": 17
+    },
+    {
+      "file": "chunk-002.json.gz",
+      "fromM": 12000,
+      "toM": 18000,
+      "requestedAt": "2026-12-22T22:30:30.330Z",
+      "osmBase": "2026-12-22T22:29:50Z",
+      "responseSha256": "eae11b03f352706a43390640facb9823ba54182ac8ab82a668a3775929f114bc",
+      "elements": 6
+    },
+    {
+      "file": "chunk-003.json.gz",
+      "fromM": 18000,
+      "toM": 24000,
+      "requestedAt": "2026-12-22T22:31:14.319Z",
+      "osmBase": "2026-12-22T22:32:50Z",
+      "responseSha256": "1b858a90501e3d5af85032c1e55086d61bbeb5251445bbe2cfdd76d6363b0b5a",
+      "elements": 10
+    },
+    {
+      "file": "chunk-004.json.gz",
+      "fromM": 24000,
+      "toM": 30000,
+      "requestedAt": "2026-12-22T22:34:25.462Z",
+      "osmBase": "2026-12-22T22:32:50Z",
+      "responseSha256": "8094507bd2a8b94b9e9eff8df7cef818167a8fd8127ce3ffc646d66c913e138d",
+      "elements": 200
+    },
+    {
+      "file": "chunk-005.json.gz",
+      "fromM": 30000,
+      "toM": 36000,
+      "requestedAt": "2026-12-22T22:35:05.804Z",
+      "osmBase": "2026-12-22T22:33:55Z",
+      "responseSha256": "f0c98ca1bb377f39194393237efb2a271182607054bc9a121ffcc57c19f01b83",
+      "elements": 68
+    },
+    {
+      "file": "chunk-006.json.gz",
+      "fromM": 36000,
+      "toM": 42000,
+      "requestedAt": "2026-12-22T22:35:15.033Z",
+      "osmBase": "2026-12-22T22:33:55Z",
+      "responseSha256": "f51e3b288efcf3028638513a6b3f0a39a819df18f59384823b1e57ca43a2e8aa",
+      "elements": 58
+    },
+    {
+      "file": "chunk-007.json.gz",
+      "fromM": 42000,
+      "toM": 48000,
+      "requestedAt": "2026-12-22T22:35:55.012Z",
+      "osmBase": "2026-12-22T22:34:58Z",
+      "responseSha256": "1d3bec22da982eb0397bd208d3cef601eb61a72ec659f7c7157312483249592d",
+      "elements": 350
+    },
+    {
+      "file": "chunk-008.json.gz",
+      "fromM": 48000,
+      "toM": 54000,
+      "requestedAt": "2026-12-22T22:36:37.987Z",
+      "osmBase": "2026-12-22T22:34:58Z",
+      "responseSha256": "5673b4273cd0ce6f22b4a616da2b04bd5874f8012eba9ec618ae41e22e80519d",
+      "elements": 185
+    },
+    {
+      "file": "chunk-009.json.gz",
+      "fromM": 54000,
+      "toM": 60000,
+      "requestedAt": "2026-12-22T22:36:47.313Z",
+      "osmBase": "2026-12-22T22:34:58Z",
+      "responseSha256": "74fea0d4500133095cd33901e8d5e91051febd5a0ee1d7923c727fdddd90bb33",
+      "elements": 98
+    },
+    {
+      "file": "chunk-010.json.gz",
+      "fromM": 60000,
+      "toM": 66000,
+      "requestedAt": "2026-12-22T22:36:56.698Z",
+      "osmBase": "2026-12-22T22:35:58Z",
+      "responseSha256": "bcd278b8082bad9e6ca00285955e5a94618a39bf9a30f11a78412e7968342a65",
+      "elements": 28
+    },
+    {
+      "file": "chunk-011.json.gz",
+      "fromM": 66000,
+      "toM": 72000,
+      "requestedAt": "2026-12-22T22:37:43.679Z",
+      "osmBase": "2026-12-22T22:36:57Z",
+      "responseSha256": "8777ea1322b04a021e4ecfda4179a7d62d1c7762e96622be243c5e50a7cab671",
+      "elements": 26
+    },
+    {
+      "file": "chunk-012.json.gz",
+      "fromM": 72000,
+      "toM": 78000,
+      "requestedAt": "2026-12-22T22:39:08.194Z",
+      "osmBase": "2026-12-22T22:37:56Z",
+      "responseSha256": "6560943f6324d9dea15088216037c1bb2d851b4a585ebcf0c4757a1642737da6",
+      "elements": 34
+    },
+    {
+      "file": "chunk-013.json.gz",
+      "fromM": 78000,
+      "toM": 84000,
+      "requestedAt": "2026-12-22T22:39:17.586Z",
+      "osmBase": "2026-12-22T22:41:04Z",
+      "responseSha256": "d850b1a1defc5bc7cf54a7d040960cbfe7be17fc551805f9311d246ba7ea675d",
+      "elements": 36
+    },
+    {
+      "file": "chunk-014.json.gz",
+      "fromM": 84000,
+      "toM": 90000,
+      "requestedAt": "2026-12-22T22:42:28.971Z",
+      "osmBase": "2026-12-22T22:42:05Z",
+      "responseSha256": "b552767fe1c1ef281943bcc2ce9384c8fd1b6945e5efacd280f341f97c9b7659",
+      "elements": 10
+    },
+    {
+      "file": "chunk-015.json.gz",
+      "fromM": 90000,
+      "toM": 96000,
+      "requestedAt": "2026-12-22T22:49:18.442Z",
+      "osmBase": "2026-12-22T22:49:05Z",
+      "responseSha256": "f51b2cea92dc030ef4c7e9be60769c957e2a3a764dedc4ff5f91af4166638b7c",
+      "elements": 49
+    },
+    {
+      "file": "chunk-016.json.gz",
+      "fromM": 96000,
+      "toM": 98668.90245560353,
+      "requestedAt": "2026-12-22T22:50:22.286Z",
+      "osmBase": "2026-12-22T22:50:08Z",
+      "responseSha256": "1b357707aafa8546fb63caf79646df3ff66f47e608499d6e4e0077c18fcc5b55",
+      "elements": 308
+    }
+  ],
+  "fuelStations": [
+    {
+      "osm": "way/545331865",
+      "chainageM": 26449,
+      "lateralM": 116,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "node/5270698641",
+      "chainageM": 27052,
+      "lateralM": 55,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/14424544408",
+      "chainageM": 27268,
+      "lateralM": -42,
+      "name": "Yellow"
+    },
+    {
+      "osm": "way/1585570072",
+      "chainageM": 28276,
+      "lateralM": -107,
+      "name": "Sicamous Esso Travel Center",
+      "brand": "Esso"
+    },
+    {
+      "osm": "way/1495997468",
+      "chainageM": 43026,
+      "lateralM": -56,
+      "brand": "Centex"
+    },
+    {
+      "osm": "node/14417227466",
+      "chainageM": 45767,
+      "lateralM": 45,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "node/1886283596",
+      "chainageM": 97029,
+      "lateralM": 74,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/423441059",
+      "chainageM": 97080,
+      "lateralM": -74,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/423441061",
+      "chainageM": 97173,
+      "lateralM": 62,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "node/4742149823",
+      "chainageM": 97412,
+      "lateralM": -101,
+      "name": "Fas Gas",
+      "brand": "Fas Gas"
+    },
+    {
+      "osm": "way/423441376",
+      "chainageM": 97420,
+      "lateralM": -150,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/14093445497",
+      "chainageM": 97799,
+      "lateralM": 223,
+      "name": "Centex"
+    },
+    {
+      "osm": "node/4573967897",
+      "chainageM": 98162,
+      "lateralM": 186,
+      "name": "Esso",
+      "brand": "Esso"
+    }
+  ],
+  "motorwayJunctions": [
+    {
+      "osm": "node/1037544551",
+      "chainageM": 26327,
+      "lateralM": 7
+    },
+    {
+      "osm": "node/1037662434",
+      "chainageM": 51147,
+      "lateralM": -4
+    },
+    {
+      "osm": "node/258761623",
+      "chainageM": 96072,
+      "lateralM": 2
+    },
+    {
+      "osm": "node/2774487521",
+      "chainageM": 97046,
+      "lateralM": 0
+    },
+    {
+      "osm": "node/58445346",
+      "chainageM": 97179,
+      "lateralM": -14
+    }
+  ],
   "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them."
 }

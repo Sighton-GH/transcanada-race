@@ -1,8 +1,17 @@
 {
   "schema": "tcr-osm-roadside-report/1",
   "routeId": "nrn-bc-hope-offline-v1",
-  "attribution": "Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada. Buildings from North Vancouver to Hope: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada. Buildings from North Vancouver to Hope: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
   "sources": [
+    {
+      "name": "OpenStreetMap (Overpass API)",
+      "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+      "licence": "ODbL-1.0",
+      "osmBase": [
+        "2026-12-22T21:31:21Z",
+        "2026-12-22T21:45:23Z"
+      ]
+    },
     {
       "name": "NRCan automatically extracted building footprints, West Vancouver",
       "attribution": "Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
@@ -22,37 +31,1615 @@
   ],
   "summary": {
     "available": true,
-    "osm": false,
+    "osm": true,
     "extraBuildingSources": 2,
-    "chunks": 0,
-    "osmBase": null,
-    "elements": 0,
-    "landAreas": 0,
-    "cellsClassified": 0,
-    "cells": 0,
+    "chunks": 29,
+    "osmBase": [
+      "2026-12-22T21:31:21Z",
+      "2026-12-22T21:45:23Z"
+    ],
+    "elements": 31413,
+    "landAreas": 5762,
+    "cellsClassified": 2756,
+    "cells": 3428,
     "cellsByClass": {
-      "water": 0,
+      "water": 154,
       "wetland": 0,
-      "built": 0,
-      "residential": 0,
-      "farmland": 0,
-      "grass": 0,
-      "scrub": 0,
-      "forest": 0
+      "built": 375,
+      "residential": 585,
+      "farmland": 602,
+      "grass": 324,
+      "scrub": 129,
+      "forest": 587
     },
-    "overrides": 0,
-    "waterRows": 0,
-    "buildings": 13100,
+    "overrides": 468,
+    "waterRows": 3628,
+    "buildings": 14211,
     "buildingHeights": {
       "lidar": 13100,
-      "height": 0,
-      "levels": 0,
-      "type": 0,
-      "default": 0
+      "height": 4,
+      "levels": 107,
+      "type": 406,
+      "default": 594
     }
   },
-  "rawChunks": [],
-  "fuelStations": [],
-  "motorwayJunctions": [],
+  "rawChunks": [
+    {
+      "file": "chunk-000.json.gz",
+      "fromM": 0,
+      "toM": 6000,
+      "requestedAt": "2026-12-22T21:32:34.443Z",
+      "osmBase": "2026-12-22T21:31:21Z",
+      "responseSha256": "fc9615ce7adca73a75cc22d9aea7c220804995e467fe37f20da1523f0408f9ba",
+      "elements": 866
+    },
+    {
+      "file": "chunk-001.json.gz",
+      "fromM": 6000,
+      "toM": 12000,
+      "requestedAt": "2026-12-22T21:32:44.401Z",
+      "osmBase": "2026-12-22T21:31:21Z",
+      "responseSha256": "7aaab8338204cc31581e04d2934f5f908891208f2033c3b2b91d3fc1b55ebe69",
+      "elements": 1448
+    },
+    {
+      "file": "chunk-002.json.gz",
+      "fromM": 12000,
+      "toM": 18000,
+      "requestedAt": "2026-12-22T21:32:54.253Z",
+      "osmBase": "2026-12-22T21:32:21Z",
+      "responseSha256": "feb256b1836603e22af88940c6898597dc6b1adfe06d2d173e0d9dd5fa4d3b3c",
+      "elements": 2936
+    },
+    {
+      "file": "chunk-003.json.gz",
+      "fromM": 18000,
+      "toM": 24000,
+      "requestedAt": "2026-12-22T21:33:42.397Z",
+      "osmBase": "2026-12-22T21:32:21Z",
+      "responseSha256": "641a21e005e41eed71337ea5b7ee0d5c04626d7b11cc1ec5e2119777991ad19b",
+      "elements": 3422
+    },
+    {
+      "file": "chunk-004.json.gz",
+      "fromM": 24000,
+      "toM": 30000,
+      "requestedAt": "2026-12-22T21:34:11.185Z",
+      "osmBase": "2026-12-22T21:32:21Z",
+      "responseSha256": "571d38635117c3ec653ef3b76da01fbba2ff3639c51e111845e5f8f3fbfebbe0",
+      "elements": 4312
+    },
+    {
+      "file": "chunk-005.json.gz",
+      "fromM": 30000,
+      "toM": 36000,
+      "requestedAt": "2026-12-22T21:34:27.115Z",
+      "osmBase": "2026-12-22T21:34:21Z",
+      "responseSha256": "b1dc35749462f4e081bd4734d224a415098ccc3c85b721d3e53030a5b15dffe7",
+      "elements": 2257
+    },
+    {
+      "file": "chunk-006.json.gz",
+      "fromM": 36000,
+      "toM": 42000,
+      "requestedAt": "2026-12-22T21:36:12.286Z",
+      "osmBase": "2026-12-22T21:34:21Z",
+      "responseSha256": "a654b21506a6049ff62ad8bb3439b81de945686d619e631ae656711e1ffc51f4",
+      "elements": 1416
+    },
+    {
+      "file": "chunk-007.json.gz",
+      "fromM": 42000,
+      "toM": 48000,
+      "requestedAt": "2026-12-22T21:36:22.446Z",
+      "osmBase": "2026-12-22T21:35:20Z",
+      "responseSha256": "dc1314b4c41774684f86f908ac17aec1cd8fbd7f5a9517ae349274aa2ab49b80",
+      "elements": 1999
+    },
+    {
+      "file": "chunk-008.json.gz",
+      "fromM": 48000,
+      "toM": 54000,
+      "requestedAt": "2026-12-22T21:36:33.455Z",
+      "osmBase": "2026-12-22T21:36:19Z",
+      "responseSha256": "b7ce49f0031cbf88e6ce8e4be5b812a8b187d6a6dab2ba6484639d06c6d11055",
+      "elements": 2619
+    },
+    {
+      "file": "chunk-009.json.gz",
+      "fromM": 54000,
+      "toM": 60000,
+      "requestedAt": "2026-12-22T21:37:30.058Z",
+      "osmBase": "2026-12-22T21:36:19Z",
+      "responseSha256": "1599f5eedc4ed9b0749a6a3f6e62d6c4abd4a28ac37b83456fa9d2780893819b",
+      "elements": 2086
+    },
+    {
+      "file": "chunk-010.json.gz",
+      "fromM": 60000,
+      "toM": 66000,
+      "requestedAt": "2026-12-22T21:37:40.629Z",
+      "osmBase": "2026-12-22T21:36:19Z",
+      "responseSha256": "3981b3d4ed9a45f7bb226b2c7d8417321558769736c8d9ef84fc3ddfe7c0e939",
+      "elements": 1635
+    },
+    {
+      "file": "chunk-011.json.gz",
+      "fromM": 66000,
+      "toM": 72000,
+      "requestedAt": "2026-12-22T21:37:50.511Z",
+      "osmBase": "2026-12-22T21:36:19Z",
+      "responseSha256": "56006057cc83f7e0d490430e8f0171d59e397850c950452550c06f37df1b90ee",
+      "elements": 120
+    },
+    {
+      "file": "chunk-012.json.gz",
+      "fromM": 72000,
+      "toM": 78000,
+      "requestedAt": "2026-12-22T21:37:59.648Z",
+      "osmBase": "2026-12-22T21:36:19Z",
+      "responseSha256": "10052f0f20b7be775d59435177b84392ff6f5eb0c72b3b15637c2da8841ba94a",
+      "elements": 437
+    },
+    {
+      "file": "chunk-013.json.gz",
+      "fromM": 78000,
+      "toM": 84000,
+      "requestedAt": "2026-12-22T21:38:09.036Z",
+      "osmBase": "2026-12-22T21:36:19Z",
+      "responseSha256": "cd15b155b135e9a2fc68c1638536ad246bfd2da7388b23f2d895a2a6ccb68f00",
+      "elements": 1205
+    },
+    {
+      "file": "chunk-014.json.gz",
+      "fromM": 84000,
+      "toM": 90000,
+      "requestedAt": "2026-12-22T21:38:19.228Z",
+      "osmBase": "2026-12-22T21:36:19Z",
+      "responseSha256": "e1176a8d9f0d1f3ed2de6ce0e6f49c199bceefaea0a503187d3c5b0c46a091d1",
+      "elements": 3571
+    },
+    {
+      "file": "chunk-015.json.gz",
+      "fromM": 90000,
+      "toM": 96000,
+      "requestedAt": "2026-12-22T21:38:29.928Z",
+      "osmBase": "2026-12-22T21:37:20Z",
+      "responseSha256": "506b28a2338f4e715cbff2e307a59276df5a8fc09c3f88c922fca54d9615b4f8",
+      "elements": 1804
+    },
+    {
+      "file": "chunk-016.json.gz",
+      "fromM": 96000,
+      "toM": 102000,
+      "requestedAt": "2026-12-22T21:38:40.096Z",
+      "osmBase": "2026-12-22T21:37:20Z",
+      "responseSha256": "4e2c6bb2a34637f29d9b51021826e95719c81e468eb6b40029792725f2698fc3",
+      "elements": 314
+    },
+    {
+      "file": "chunk-017.json.gz",
+      "fromM": 102000,
+      "toM": 108000,
+      "requestedAt": "2026-12-22T21:38:49.504Z",
+      "osmBase": "2026-12-22T21:37:20Z",
+      "responseSha256": "b9f5657151297f9adc9d7f36db1f7233bdf86e655d1f71f541ffb8d428adf6b6",
+      "elements": 86
+    },
+    {
+      "file": "chunk-018.json.gz",
+      "fromM": 108000,
+      "toM": 114000,
+      "requestedAt": "2026-12-22T21:39:29.729Z",
+      "osmBase": "2026-12-22T21:38:21Z",
+      "responseSha256": "4dcf4996044ef67512a3127ea24fa3162a91d7864e43462ea914cb71e222d879",
+      "elements": 289
+    },
+    {
+      "file": "chunk-019.json.gz",
+      "fromM": 114000,
+      "toM": 120000,
+      "requestedAt": "2026-12-22T21:39:39.245Z",
+      "osmBase": "2026-12-22T21:38:21Z",
+      "responseSha256": "eac97deebe73025f30c961da60698b31080165ee3e2b1d744812915a4d5a24cc",
+      "elements": 841
+    },
+    {
+      "file": "chunk-020.json.gz",
+      "fromM": 120000,
+      "toM": 126000,
+      "requestedAt": "2026-12-22T21:39:49.374Z",
+      "osmBase": "2026-12-22T21:42:21Z",
+      "responseSha256": "41bc16f690f9ee68dbf803f9579ce92c4201d25d663afc1d3e1ba7ccdf943b52",
+      "elements": 256
+    },
+    {
+      "file": "chunk-021.json.gz",
+      "fromM": 126000,
+      "toM": 132000,
+      "requestedAt": "2026-12-22T21:43:23.114Z",
+      "osmBase": "2026-12-22T21:42:21Z",
+      "responseSha256": "fceea51be50c09a669a5fec1faf3a6bc51e4eec4e0db6db9a5ec17e6ce9d812b",
+      "elements": 441
+    },
+    {
+      "file": "chunk-022.json.gz",
+      "fromM": 132000,
+      "toM": 138000,
+      "requestedAt": "2026-12-22T21:44:03.360Z",
+      "osmBase": "2026-12-22T21:42:21Z",
+      "responseSha256": "02c0f2bf9b8d23ac31d5c001c6ea408c3614bbaa0eeee0ac9b8e5b9268475829",
+      "elements": 186
+    },
+    {
+      "file": "chunk-023.json.gz",
+      "fromM": 138000,
+      "toM": 144000,
+      "requestedAt": "2026-12-22T21:44:12.847Z",
+      "osmBase": "2026-12-22T21:43:25Z",
+      "responseSha256": "0084d6c65c57788fe805214eebb34e0d9f316a558bee3d3ed95d6ec1c67a329b",
+      "elements": 46
+    },
+    {
+      "file": "chunk-024.json.gz",
+      "fromM": 144000,
+      "toM": 150000,
+      "requestedAt": "2026-12-22T21:44:52.932Z",
+      "osmBase": "2026-12-22T21:43:25Z",
+      "responseSha256": "874e4a24b2ccac5dc2bda17be0f0c629029cf18845a4660ad9a840b17e35fbea",
+      "elements": 37
+    },
+    {
+      "file": "chunk-025.json.gz",
+      "fromM": 150000,
+      "toM": 156000,
+      "requestedAt": "2026-12-22T21:45:02.315Z",
+      "osmBase": "2026-12-22T21:44:28Z",
+      "responseSha256": "47be40f0b210037925fb6eb1bb904825e6647a136c5b5d7ddb824a5932be00ca",
+      "elements": 53
+    },
+    {
+      "file": "chunk-026.json.gz",
+      "fromM": 156000,
+      "toM": 162000,
+      "requestedAt": "2026-12-22T21:45:58.191Z",
+      "osmBase": "2026-12-22T21:44:28Z",
+      "responseSha256": "45bcb411a4c7afe748d7030cf073ef0e90b431f0cad6aa6403c829d4611be263",
+      "elements": 53
+    },
+    {
+      "file": "chunk-027.json.gz",
+      "fromM": 162000,
+      "toM": 168000,
+      "requestedAt": "2026-12-22T21:46:07.826Z",
+      "osmBase": "2026-12-22T21:44:28Z",
+      "responseSha256": "b3883a3b232bf516a0fc3ea0a24021133b4ac72deda9bb96be252c1f4bf0e61b",
+      "elements": 173
+    },
+    {
+      "file": "chunk-028.json.gz",
+      "fromM": 168000,
+      "toM": 171364.7337128037,
+      "requestedAt": "2026-12-22T21:46:17.662Z",
+      "osmBase": "2026-12-22T21:45:23Z",
+      "responseSha256": "f81d890db0836c70f3e3c0ac7b38a2a7c8a5a4a63617be475603686f3d9b071b",
+      "elements": 607
+    }
+  ],
+  "fuelStations": [
+    {
+      "osm": "node/11079136908",
+      "chainageM": 0,
+      "lateralM": 149,
+      "name": "Sewell's Marina Fuel"
+    },
+    {
+      "osm": "way/386213643",
+      "chainageM": 6589,
+      "lateralM": 46,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/736683859",
+      "chainageM": 14477,
+      "lateralM": -200,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/357124517",
+      "chainageM": 16449,
+      "lateralM": -75,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "way/165273980",
+      "chainageM": 17620,
+      "lateralM": 144,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/12182744337",
+      "chainageM": 22500,
+      "lateralM": 334,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/745987502",
+      "chainageM": 22553,
+      "lateralM": 332,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "node/5413453021",
+      "chainageM": 25449,
+      "lateralM": -264,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "node/9002098321",
+      "chainageM": 26576,
+      "lateralM": 447,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "node/9002098332",
+      "chainageM": 26681,
+      "lateralM": 404,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/1181212709",
+      "chainageM": 27760,
+      "lateralM": 431,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/746837397",
+      "chainageM": 28109,
+      "lateralM": 321,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/746837420",
+      "chainageM": 28325,
+      "lateralM": 392,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/342205970",
+      "chainageM": 29285,
+      "lateralM": 301,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/11071791059",
+      "chainageM": 29349,
+      "lateralM": 306,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/191165496",
+      "chainageM": 33193,
+      "lateralM": 288,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "node/1020606453",
+      "chainageM": 38583,
+      "lateralM": -331,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "node/4731543438",
+      "chainageM": 39620,
+      "lateralM": -364,
+      "name": "Husky",
+      "brand": "Husky"
+    },
+    {
+      "osm": "way/1467200010",
+      "chainageM": 39620,
+      "lateralM": -365
+    },
+    {
+      "osm": "way/140646437",
+      "chainageM": 40265,
+      "lateralM": -339,
+      "name": "Husky",
+      "brand": "Husky"
+    },
+    {
+      "osm": "way/83602374",
+      "chainageM": 40558,
+      "lateralM": -292,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/80682244",
+      "chainageM": 41787,
+      "lateralM": -225,
+      "name": "Mobil",
+      "brand": "Mobil"
+    },
+    {
+      "osm": "node/4439825021",
+      "chainageM": 44450,
+      "lateralM": -387,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/527165243",
+      "chainageM": 44581,
+      "lateralM": -401,
+      "name": "Petro-Pass",
+      "brand": "Petro"
+    },
+    {
+      "osm": "node/2265906457",
+      "chainageM": 51262,
+      "lateralM": -435,
+      "name": "Otter Co-op"
+    },
+    {
+      "osm": "way/180060060",
+      "chainageM": 58619,
+      "lateralM": 446,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/258436778",
+      "chainageM": 58633,
+      "lateralM": 448,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "node/4428459891",
+      "chainageM": 58980,
+      "lateralM": -61,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "node/4452645490",
+      "chainageM": 59398,
+      "lateralM": -205,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/278111421",
+      "chainageM": 65582,
+      "lateralM": 341,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/390340607",
+      "chainageM": 72995,
+      "lateralM": -254,
+      "name": "Otter Co-op Gas"
+    },
+    {
+      "osm": "way/362081501",
+      "chainageM": 82312,
+      "lateralM": -298,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/308519924",
+      "chainageM": 82547,
+      "lateralM": 251,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/390578242",
+      "chainageM": 82957,
+      "lateralM": 121,
+      "name": "Petro-Canada Commercial Cardlock",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/956477409",
+      "chainageM": 83143,
+      "lateralM": 254,
+      "name": "Key to the Highway Stop",
+      "brand": "Esso"
+    },
+    {
+      "osm": "way/956477408",
+      "chainageM": 83166,
+      "lateralM": 261,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "way/294687359",
+      "chainageM": 83253,
+      "lateralM": -171,
+      "name": "Co-op",
+      "brand": "Federated Co-operatives"
+    },
+    {
+      "osm": "way/294687355",
+      "chainageM": 83343,
+      "lateralM": -152,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/294713532",
+      "chainageM": 84553,
+      "lateralM": -41,
+      "ref": "353",
+      "name": "Fas Gas Plus",
+      "brand": "Fas Gas"
+    },
+    {
+      "osm": "way/330981426",
+      "chainageM": 86057,
+      "lateralM": -323,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/330550759",
+      "chainageM": 86163,
+      "lateralM": -196,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/311858972",
+      "chainageM": 86231,
+      "lateralM": -241,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/429675473",
+      "chainageM": 86537,
+      "lateralM": 315,
+      "ref": "3020290",
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "way/323005311",
+      "chainageM": 89581,
+      "lateralM": -244,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "way/380654617",
+      "chainageM": 89643,
+      "lateralM": 327,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/323006852",
+      "chainageM": 89644,
+      "lateralM": -243,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/204197714",
+      "chainageM": 91426,
+      "lateralM": -440,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/321231249",
+      "chainageM": 95106,
+      "lateralM": -165,
+      "ref": "C21938",
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/258552138",
+      "chainageM": 95189,
+      "lateralM": -356,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "way/372667523",
+      "chainageM": 95193,
+      "lateralM": -176,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/979720302",
+      "chainageM": 104212,
+      "lateralM": 321,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/4638971689",
+      "chainageM": 109809,
+      "lateralM": 294,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "node/8930995925",
+      "chainageM": 115687,
+      "lateralM": 414,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/1551553347",
+      "chainageM": 115692,
+      "lateralM": 415
+    },
+    {
+      "osm": "way/149509903",
+      "chainageM": 115759,
+      "lateralM": -215,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "node/5278583790",
+      "chainageM": 117707,
+      "lateralM": -81,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/491790887",
+      "chainageM": 118339,
+      "lateralM": 156,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "node/5278583788",
+      "chainageM": 118934,
+      "lateralM": 408,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/470887121",
+      "chainageM": 119115,
+      "lateralM": 228,
+      "name": "Mobil",
+      "brand": "Mobil"
+    },
+    {
+      "osm": "way/1219397714",
+      "chainageM": 120057,
+      "lateralM": -94,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/546337341",
+      "chainageM": 134881,
+      "lateralM": -381,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/360188627",
+      "chainageM": 135965,
+      "lateralM": 65,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/545884479",
+      "chainageM": 164383,
+      "lateralM": -256,
+      "name": "Husky",
+      "brand": "Husky"
+    },
+    {
+      "osm": "way/486119835",
+      "chainageM": 167089,
+      "lateralM": -67,
+      "name": "Flying J",
+      "brand": "Flying J"
+    },
+    {
+      "osm": "node/4087532829",
+      "chainageM": 167147,
+      "lateralM": -70,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "node/9107335215",
+      "chainageM": 167372,
+      "lateralM": 149,
+      "name": "Silver Creek Travel Centre",
+      "brand": "Esso"
+    },
+    {
+      "osm": "way/135497702",
+      "chainageM": 170461,
+      "lateralM": 120,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/135497627",
+      "chainageM": 170532,
+      "lateralM": 349,
+      "name": "Husky",
+      "brand": "Husky"
+    },
+    {
+      "osm": "way/135497625",
+      "chainageM": 170835,
+      "lateralM": 39,
+      "name": "Chevron",
+      "brand": "Chevron"
+    }
+  ],
+  "motorwayJunctions": [
+    {
+      "osm": "node/845579389",
+      "chainageM": 306,
+      "lateralM": 2,
+      "ref": "0"
+    },
+    {
+      "osm": "node/564118430",
+      "chainageM": 1442,
+      "lateralM": 1,
+      "ref": "2"
+    },
+    {
+      "osm": "node/480538062",
+      "chainageM": 1974,
+      "lateralM": -11,
+      "ref": "2"
+    },
+    {
+      "osm": "node/480537410",
+      "chainageM": 2293,
+      "lateralM": -10,
+      "ref": "3"
+    },
+    {
+      "osm": "node/480538505",
+      "chainageM": 3531,
+      "lateralM": 0,
+      "ref": "4"
+    },
+    {
+      "osm": "node/32926698",
+      "chainageM": 4749,
+      "lateralM": -10,
+      "ref": "4"
+    },
+    {
+      "osm": "node/259410454",
+      "chainageM": 6215,
+      "lateralM": -3,
+      "ref": "7"
+    },
+    {
+      "osm": "node/259410213",
+      "chainageM": 7364,
+      "lateralM": -27,
+      "ref": "7"
+    },
+    {
+      "osm": "node/259411174",
+      "chainageM": 7869,
+      "lateralM": -1,
+      "ref": "8"
+    },
+    {
+      "osm": "node/243952871",
+      "chainageM": 8630,
+      "lateralM": -12,
+      "ref": "8"
+    },
+    {
+      "osm": "node/257873866",
+      "chainageM": 9593,
+      "lateralM": -4,
+      "ref": "10"
+    },
+    {
+      "osm": "node/257848497",
+      "chainageM": 10716,
+      "lateralM": -1,
+      "ref": "11"
+    },
+    {
+      "osm": "node/259412851",
+      "chainageM": 10781,
+      "lateralM": -20,
+      "ref": "10"
+    },
+    {
+      "osm": "node/257848488",
+      "chainageM": 11069,
+      "lateralM": 26
+    },
+    {
+      "osm": "node/257848654",
+      "chainageM": 11377,
+      "lateralM": -39
+    },
+    {
+      "osm": "node/257848344",
+      "chainageM": 11642,
+      "lateralM": -14,
+      "ref": "11"
+    },
+    {
+      "osm": "node/257883895",
+      "chainageM": 12467,
+      "lateralM": 2,
+      "ref": "13"
+    },
+    {
+      "osm": "node/257883890",
+      "chainageM": 12830,
+      "lateralM": 36
+    },
+    {
+      "osm": "node/257848221",
+      "chainageM": 13654,
+      "lateralM": -13,
+      "ref": "13"
+    },
+    {
+      "osm": "node/257846042",
+      "chainageM": 14398,
+      "lateralM": -1,
+      "ref": "14"
+    },
+    {
+      "osm": "node/255500804",
+      "chainageM": 14710,
+      "lateralM": -11,
+      "ref": "14"
+    },
+    {
+      "osm": "node/257663921",
+      "chainageM": 15362,
+      "lateralM": -11,
+      "ref": "15"
+    },
+    {
+      "osm": "node/257847269",
+      "chainageM": 16111,
+      "lateralM": -1,
+      "ref": "17"
+    },
+    {
+      "osm": "node/257847414",
+      "chainageM": 16179,
+      "lateralM": -14,
+      "ref": "17"
+    },
+    {
+      "osm": "node/617332649",
+      "chainageM": 16413,
+      "lateralM": 24
+    },
+    {
+      "osm": "node/257845983",
+      "chainageM": 16801,
+      "lateralM": -3,
+      "ref": "17"
+    },
+    {
+      "osm": "node/255808222",
+      "chainageM": 16879,
+      "lateralM": -20,
+      "ref": "17"
+    },
+    {
+      "osm": "node/647368313",
+      "chainageM": 17113,
+      "lateralM": -6,
+      "ref": "18"
+    },
+    {
+      "osm": "node/3845900653",
+      "chainageM": 17595,
+      "lateralM": 17
+    },
+    {
+      "osm": "node/255805926",
+      "chainageM": 18229,
+      "lateralM": -25,
+      "ref": "18"
+    },
+    {
+      "osm": "node/257846265",
+      "chainageM": 19154,
+      "lateralM": 2,
+      "ref": "19"
+    },
+    {
+      "osm": "node/254375058",
+      "chainageM": 19563,
+      "lateralM": -9,
+      "ref": "19"
+    },
+    {
+      "osm": "node/7647580343",
+      "chainageM": 20539,
+      "lateralM": 3,
+      "ref": "21"
+    },
+    {
+      "osm": "node/7877420116",
+      "chainageM": 21112,
+      "lateralM": -45
+    },
+    {
+      "osm": "node/257839413",
+      "chainageM": 21370,
+      "lateralM": -24
+    },
+    {
+      "osm": "node/9038691455",
+      "chainageM": 21971,
+      "lateralM": -13,
+      "ref": "22A"
+    },
+    {
+      "osm": "node/3915655216",
+      "chainageM": 22126,
+      "lateralM": -9,
+      "ref": "22B"
+    },
+    {
+      "osm": "node/257845652",
+      "chainageM": 22228,
+      "lateralM": 0,
+      "ref": "23A"
+    },
+    {
+      "osm": "node/245669245",
+      "chainageM": 22608,
+      "lateralM": -8,
+      "ref": "23A"
+    },
+    {
+      "osm": "node/245669286",
+      "chainageM": 22799,
+      "lateralM": -11,
+      "ref": "23B"
+    },
+    {
+      "osm": "node/3726913730",
+      "chainageM": 24260,
+      "lateralM": -2,
+      "ref": "25"
+    },
+    {
+      "osm": "node/258397569",
+      "chainageM": 24597,
+      "lateralM": 17,
+      "ref": "26;25"
+    },
+    {
+      "osm": "node/427872372",
+      "chainageM": 25072,
+      "lateralM": 11,
+      "ref": "25"
+    },
+    {
+      "osm": "node/654558942",
+      "chainageM": 25432,
+      "lateralM": 40
+    },
+    {
+      "osm": "node/654558947",
+      "chainageM": 25464,
+      "lateralM": -9
+    },
+    {
+      "osm": "node/265684041",
+      "chainageM": 25587,
+      "lateralM": -10
+    },
+    {
+      "osm": "node/265684038",
+      "chainageM": 26067,
+      "lateralM": 2,
+      "ref": "26"
+    },
+    {
+      "osm": "node/257846500",
+      "chainageM": 26458,
+      "lateralM": 20,
+      "ref": "27"
+    },
+    {
+      "osm": "node/252436691",
+      "chainageM": 27112,
+      "lateralM": -2,
+      "ref": "27"
+    },
+    {
+      "osm": "node/257846495",
+      "chainageM": 27519,
+      "lateralM": 22,
+      "ref": "28"
+    },
+    {
+      "osm": "node/7295058950",
+      "chainageM": 28721,
+      "lateralM": 3,
+      "ref": "28B"
+    },
+    {
+      "osm": "node/2757726779",
+      "chainageM": 29098,
+      "lateralM": 1,
+      "ref": "28A"
+    },
+    {
+      "osm": "node/518289945",
+      "chainageM": 29173,
+      "lateralM": 30,
+      "ref": "29"
+    },
+    {
+      "osm": "node/252435812",
+      "chainageM": 29604,
+      "lateralM": 2,
+      "ref": "29"
+    },
+    {
+      "osm": "node/431380658",
+      "chainageM": 31560,
+      "lateralM": 21,
+      "ref": "32"
+    },
+    {
+      "osm": "node/416111310",
+      "chainageM": 32480,
+      "lateralM": 25,
+      "ref": "33"
+    },
+    {
+      "osm": "node/25251525",
+      "chainageM": 33227,
+      "lateralM": 1,
+      "ref": "33"
+    },
+    {
+      "osm": "node/257846582",
+      "chainageM": 36504,
+      "lateralM": 27,
+      "ref": "37"
+    },
+    {
+      "osm": "node/346727415",
+      "chainageM": 37365,
+      "lateralM": 0,
+      "ref": "37"
+    },
+    {
+      "osm": "node/25251543",
+      "chainageM": 38797,
+      "lateralM": 0,
+      "ref": "38"
+    },
+    {
+      "osm": "node/3894419786",
+      "chainageM": 39704,
+      "lateralM": 20,
+      "ref": "40"
+    },
+    {
+      "osm": "node/416105206",
+      "chainageM": 40150,
+      "lateralM": 47
+    },
+    {
+      "osm": "node/2049157765",
+      "chainageM": 40621,
+      "lateralM": -18,
+      "ref": "40"
+    },
+    {
+      "osm": "node/2049157761",
+      "chainageM": 41154,
+      "lateralM": 0,
+      "ref": "40"
+    },
+    {
+      "osm": "node/1700561105",
+      "chainageM": 42110,
+      "lateralM": 21,
+      "ref": "44"
+    },
+    {
+      "osm": "node/2396732764",
+      "chainageM": 42666,
+      "lateralM": 45
+    },
+    {
+      "osm": "node/416104987",
+      "chainageM": 42824,
+      "lateralM": -25
+    },
+    {
+      "osm": "node/2398813044",
+      "chainageM": 43475,
+      "lateralM": 45
+    },
+    {
+      "osm": "node/2757726782",
+      "chainageM": 43629,
+      "lateralM": 20,
+      "ref": "48"
+    },
+    {
+      "osm": "node/1473374003",
+      "chainageM": 43790,
+      "lateralM": -51
+    },
+    {
+      "osm": "node/1922796252",
+      "chainageM": 43917,
+      "lateralM": -58
+    },
+    {
+      "osm": "node/1934023025",
+      "chainageM": 44227,
+      "lateralM": -30
+    },
+    {
+      "osm": "node/1439873401",
+      "chainageM": 44250,
+      "lateralM": -14
+    },
+    {
+      "osm": "node/1734853311",
+      "chainageM": 47527,
+      "lateralM": 33,
+      "ref": "48"
+    },
+    {
+      "osm": "node/984960487",
+      "chainageM": 48381,
+      "lateralM": 28,
+      "ref": "49"
+    },
+    {
+      "osm": "node/984960482",
+      "chainageM": 48457,
+      "lateralM": 0,
+      "ref": "44"
+    },
+    {
+      "osm": "node/6313021488",
+      "chainageM": 49032,
+      "lateralM": 45,
+      "ref": "50"
+    },
+    {
+      "osm": "node/1955927627",
+      "chainageM": 49299,
+      "lateralM": 0,
+      "ref": "49"
+    },
+    {
+      "osm": "node/416163482",
+      "chainageM": 50199,
+      "lateralM": 42
+    },
+    {
+      "osm": "node/416804415",
+      "chainageM": 51111,
+      "lateralM": 2,
+      "ref": "50"
+    },
+    {
+      "osm": "node/1705320222",
+      "chainageM": 52485,
+      "lateralM": 39,
+      "ref": "53"
+    },
+    {
+      "osm": "node/3449809806",
+      "chainageM": 53130,
+      "lateralM": 29
+    },
+    {
+      "osm": "node/1843396935",
+      "chainageM": 53637,
+      "lateralM": 1,
+      "ref": "53"
+    },
+    {
+      "osm": "node/415850917",
+      "chainageM": 56031,
+      "lateralM": 46,
+      "ref": "57"
+    },
+    {
+      "osm": "node/269458786",
+      "chainageM": 57482,
+      "lateralM": 40,
+      "ref": "58"
+    },
+    {
+      "osm": "node/415854113",
+      "chainageM": 58405,
+      "lateralM": -36
+    },
+    {
+      "osm": "node/2393059195",
+      "chainageM": 58552,
+      "lateralM": 31,
+      "ref": "59"
+    },
+    {
+      "osm": "node/543682211",
+      "chainageM": 58809,
+      "lateralM": 1,
+      "ref": "58"
+    },
+    {
+      "osm": "node/1691255330",
+      "chainageM": 59535,
+      "lateralM": 4,
+      "ref": "59"
+    },
+    {
+      "osm": "node/4712448615",
+      "chainageM": 61475,
+      "lateralM": 47,
+      "ref": "61"
+    },
+    {
+      "osm": "node/4712448604",
+      "chainageM": 62281,
+      "lateralM": 12,
+      "ref": "61"
+    },
+    {
+      "osm": "node/543735324",
+      "chainageM": 64908,
+      "lateralM": 49,
+      "ref": "66"
+    },
+    {
+      "osm": "node/260424169",
+      "chainageM": 65726,
+      "lateralM": 12,
+      "ref": "66"
+    },
+    {
+      "osm": "node/1843392452",
+      "chainageM": 72576,
+      "lateralM": 46,
+      "ref": "73"
+    },
+    {
+      "osm": "node/3447784993",
+      "chainageM": 73181,
+      "lateralM": 5,
+      "ref": "73"
+    },
+    {
+      "osm": "node/1738831397",
+      "chainageM": 78256,
+      "lateralM": 24
+    },
+    {
+      "osm": "node/2845394265",
+      "chainageM": 81841,
+      "lateralM": 33,
+      "ref": "83"
+    },
+    {
+      "osm": "node/287126540",
+      "chainageM": 82280,
+      "lateralM": 43,
+      "ref": "83"
+    },
+    {
+      "osm": "node/554082951",
+      "chainageM": 82545,
+      "lateralM": 41
+    },
+    {
+      "osm": "node/287129962",
+      "chainageM": 83116,
+      "lateralM": -2,
+      "ref": "83"
+    },
+    {
+      "osm": "node/287129958",
+      "chainageM": 83296,
+      "lateralM": 19,
+      "ref": "83"
+    },
+    {
+      "osm": "node/278099530",
+      "chainageM": 86394,
+      "lateralM": 28,
+      "ref": "87"
+    },
+    {
+      "osm": "node/24657675",
+      "chainageM": 86525,
+      "lateralM": -8,
+      "ref": "87"
+    },
+    {
+      "osm": "node/1260437084",
+      "chainageM": 89122,
+      "lateralM": 50,
+      "ref": "90"
+    },
+    {
+      "osm": "node/278099427",
+      "chainageM": 90134,
+      "lateralM": 7,
+      "ref": "90"
+    },
+    {
+      "osm": "node/273648283",
+      "chainageM": 91605,
+      "lateralM": -60
+    },
+    {
+      "osm": "node/278099360",
+      "chainageM": 91675,
+      "lateralM": 17,
+      "ref": "92"
+    },
+    {
+      "osm": "node/278099319",
+      "chainageM": 92110,
+      "lateralM": 4,
+      "ref": "92"
+    },
+    {
+      "osm": "node/278099025",
+      "chainageM": 94617,
+      "lateralM": 26,
+      "ref": "95"
+    },
+    {
+      "osm": "node/278099011",
+      "chainageM": 95653,
+      "lateralM": 3,
+      "ref": "95"
+    },
+    {
+      "osm": "node/278099070",
+      "chainageM": 98152,
+      "lateralM": 47,
+      "ref": "99"
+    },
+    {
+      "osm": "node/1647477639",
+      "chainageM": 103909,
+      "lateralM": 51,
+      "ref": "104"
+    },
+    {
+      "osm": "node/1647477844",
+      "chainageM": 104360,
+      "lateralM": 0,
+      "ref": "104"
+    },
+    {
+      "osm": "node/282388786",
+      "chainageM": 109421,
+      "lateralM": 15,
+      "ref": "109"
+    },
+    {
+      "osm": "node/30448193",
+      "chainageM": 110057,
+      "lateralM": 1,
+      "ref": "109"
+    },
+    {
+      "osm": "node/30448260",
+      "chainageM": 115203,
+      "lateralM": 19,
+      "ref": "116"
+    },
+    {
+      "osm": "node/1624741840",
+      "chainageM": 115993,
+      "lateralM": -1,
+      "ref": "116"
+    },
+    {
+      "osm": "node/539125226",
+      "chainageM": 117354,
+      "lateralM": 15,
+      "ref": "118"
+    },
+    {
+      "osm": "node/1619593624",
+      "chainageM": 118411,
+      "lateralM": 23,
+      "ref": "119"
+    },
+    {
+      "osm": "node/282388766",
+      "chainageM": 118820,
+      "lateralM": 50
+    },
+    {
+      "osm": "node/1619593625",
+      "chainageM": 119329,
+      "lateralM": 2,
+      "ref": "119"
+    },
+    {
+      "osm": "node/282351432",
+      "chainageM": 120349,
+      "lateralM": -2,
+      "ref": "120"
+    },
+    {
+      "osm": "node/282351605",
+      "chainageM": 121980,
+      "lateralM": 16,
+      "ref": "123"
+    },
+    {
+      "osm": "node/282351637",
+      "chainageM": 122648,
+      "lateralM": 2,
+      "ref": "123"
+    },
+    {
+      "osm": "node/282813294",
+      "chainageM": 128390,
+      "lateralM": 16,
+      "ref": "129"
+    },
+    {
+      "osm": "node/30448179",
+      "chainageM": 129023,
+      "lateralM": 0,
+      "ref": "129"
+    },
+    {
+      "osm": "node/274098486",
+      "chainageM": 134384,
+      "lateralM": 16,
+      "ref": "135"
+    },
+    {
+      "osm": "node/274104024",
+      "chainageM": 134974,
+      "lateralM": 2,
+      "ref": "135"
+    },
+    {
+      "osm": "node/497358441",
+      "chainageM": 137559,
+      "lateralM": 51,
+      "ref": "138"
+    },
+    {
+      "osm": "node/497357483",
+      "chainageM": 138235,
+      "lateralM": 4,
+      "ref": "138"
+    },
+    {
+      "osm": "node/503838018",
+      "chainageM": 146310,
+      "lateralM": 7,
+      "ref": "146"
+    },
+    {
+      "osm": "node/503835190",
+      "chainageM": 150798,
+      "lateralM": 22,
+      "ref": "151"
+    },
+    {
+      "osm": "node/503837842",
+      "chainageM": 150903,
+      "lateralM": 5,
+      "ref": "151"
+    },
+    {
+      "osm": "node/503839352",
+      "chainageM": 152833,
+      "lateralM": 23,
+      "ref": "153"
+    },
+    {
+      "osm": "node/503834530",
+      "chainageM": 153458,
+      "lateralM": 4,
+      "ref": "153"
+    },
+    {
+      "osm": "node/503839004",
+      "chainageM": 159278,
+      "lateralM": 51,
+      "ref": "160"
+    },
+    {
+      "osm": "node/503839063",
+      "chainageM": 159894,
+      "lateralM": 5,
+      "ref": "160"
+    },
+    {
+      "osm": "node/24361781",
+      "chainageM": 163839,
+      "lateralM": 22,
+      "ref": "165"
+    },
+    {
+      "osm": "node/503835388",
+      "chainageM": 164500,
+      "lateralM": 0,
+      "ref": "165"
+    },
+    {
+      "osm": "node/24361799",
+      "chainageM": 167086,
+      "lateralM": 49,
+      "ref": "168"
+    },
+    {
+      "osm": "node/504439394",
+      "chainageM": 167620,
+      "lateralM": 1,
+      "ref": "168"
+    },
+    {
+      "osm": "node/24361825",
+      "chainageM": 169856,
+      "lateralM": 20,
+      "ref": "170"
+    },
+    {
+      "osm": "node/511969602",
+      "chainageM": 170433,
+      "lateralM": 6
+    }
+  ],
   "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them."
 }
