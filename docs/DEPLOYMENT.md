@@ -12,6 +12,30 @@ npm run audit:budget
 
 Output is `dist/`. `build-manifest.json` records the source SHA, dirty-worktree flag and SHA-256 of each asset. The project budget is at most **18,000 files**, **24 MiB per file** and a 4 GiB distribution target; these leave margin under the documented Pages free-plan limits of 20,000 files and 25 MiB per asset. No service worker, analytics collector, external runtime CDN, database, subscription or billing-enabled runtime dependency is configured.
 
+## Automatic deployment from `main`
+
+Connect the repository in the Cloudflare dashboard (Workers & Pages, Create
+application, import a Git repository). Workers and Pages are separate projects;
+either one is enough, and both can watch the same repository. `.node-version`
+pins the Node.js version used by CI for both build systems. No environment
+variables, secrets or bindings are needed.
+
+| Setting | Workers | Pages |
+| --- | --- | --- |
+| Project name | `transcanada-race` (must match `wrangler.jsonc`) | any free name |
+| Production branch | `main` | `main` |
+| Framework preset | not applicable | None |
+| Build command | `npm run build && npm run audit:budget` | `npm run build && npm run audit:budget` |
+| Deploy command | `npx wrangler deploy` | not applicable |
+| Build output directory | from `wrangler.jsonc` | `dist` |
+| Root directory | repository root | repository root |
+
+The budget audit stops a deployment whose files exceed the project limits.
+`wrangler.jsonc` is the Workers configuration. Do not add
+`pages_build_output_dir` to it: that key makes it a Pages configuration and
+conflicts with the Workers `assets` settings. Pages takes its output directory
+from the dashboard instead.
+
 ## Cloudflare Pages
 
 For an authorized Pages project, use build command `npm run build`, output directory `dist`, and Node.js 24. The `_headers` and `404.html` files are copied from `public`. Do not enable Functions or a paid plan. For a reviewed local distribution, the supported CLI command is:
