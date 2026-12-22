@@ -1,12 +1,25 @@
 # Roadside land use, water and buildings from open map data (Hope drive)
 
-Status: **pipeline built and tested; OpenStreetMap data not yet fetched.** The cloud session
-that wrote this could not reach any OpenStreetMap server (the Overpass API and Geofabrik
-were refused by its network). The fetch runs on a machine that can reach Overpass. Until it
-does, the only roadside data in the game is NRCan's building footprints from West Vancouver
-to Hope and on into the Fraser Canyon (below, and "NRCan footprints along the whole drive"),
-and the planting stays the modelled stretches of
-[ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md).
+Status: **OpenStreetMap data fetched for all seven sections on 22 December 2026**, from
+Horseshoe Bay to Banff (161 Overpass answers, database timestamps 21:31 to 23:21 UTC).
+Buildings now stand along the whole race, and mapped land use picks the planting where it is
+mapped; elsewhere the modelled stretches of [ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md)
+still apply.
+
+| Section | Queries | Buildings in the file | of which OpenStreetMap | 100 m cells with mapped land use |
+| --- | --- | --- | --- | --- |
+| Horseshoe Bay to Hope | 29 | 14,211 | 1,111 | 2,756 of 3,428 |
+| Hope to Cache Creek | 33 | 2,042 | 165 | 2,480 of 3,858 |
+| Cache Creek to Kamloops | 15 | 1,399 | 1,399 | 536 of 1,686 |
+| Kamloops to Salmon Arm | 19 | 2,493 | 2,493 | 1,398 of 2,214 |
+| Salmon Arm to Revelstoke | 17 | 542 | 542 | 1,619 of 1,974 |
+| Revelstoke to Golden | 25 | 142 | 142 | 2,662 of 2,974 |
+| Golden to Banff | 23 | 127 | 127 | 2,475 of 2,754 |
+| **Total** | **161** | **20,956** | **5,979** | **13,926 of 18,888** |
+
+The rest of the buildings are NRCan footprints. The clearance scans found no wall within 2 m
+of road, shoulder or structure surfaces on the Hope drive (0 to 171.4 km, 13,173 buildings
+drawn) or on the race route from 171 km to its end at Banff.
 
 What it changes beside the road, from km 0 to the Hope finish:
 
@@ -43,7 +56,7 @@ geometry from any imagery service enters the game, and no Google data is used (D
 ## Fetching and building (on a machine that can reach Overpass)
 
 ```sh
-npm run osm:fetch        # about 29 queries, roughly 5 to 10 minutes with pauses
+npm run osm:fetch        # 29 queries; 15 minutes on 22 December 2026, when the server was busy
 npm run osm:build        # writes the module, the roadside file and the report (Node only)
 npm run vegetation:check # profiles named by the overrides must exist
 npm test
@@ -109,7 +122,11 @@ wall within 2 m of road, shoulder or structure surfaces.
 
 ## Known limits
 
-- No OpenStreetMap data has been fetched yet; see the status line.
+- The public Overpass server is often at capacity (502 and 504 answers); the script waits and
+  retries, and a rerun continues after the last saved chunk. It is meant for light use, so
+  refetch only the chunks that need it.
+- Few interior buildings carry a height or a type: 2,942 of the 5,979 OpenStreetMap buildings
+  use the default 6 m (3.2 m when small).
 - OSM coverage varies. Unmapped land keeps the modelled planting; mapped land use is as
   current as the OSM database timestamp recorded per chunk.
 - Sea and inlet shores are mapped in OSM as coastlines, which this pipeline does not read.
@@ -117,7 +134,7 @@ wall within 2 m of road, shoulder or structure surfaces.
 - Buildings are boxes of their footprint with flat roofs and plain walls: no roof pitch,
   windows, doors or facade colour. Heights from type are modelled.
 - Fuel stations and junction positions are reported, not applied.
-- Every section of the one-stage race reads its own file (below); without fetched OpenStreetMap data, only the NRCan footprints are drawn, so there are no buildings past the Fraser Canyon yet.
+- Every section of the one-stage race reads its own file (below).
 
 ## The Highway 1 sections from Kamloops to Banff
 
@@ -132,7 +149,8 @@ open-grass, built-up-belt, paved-lots), added to each section's vegetation file.
 each section's data by route id (`src/world/osm-roadside-routes.ts`); buildings are placed and
 made solid exactly as on the Hope drive.
 
-No data is fetched yet. On a machine that can reach Overpass (about 19 to 25 queries per section):
+Fetched on 22 December 2026 (table at the top). To fetch again, on a machine that can reach
+Overpass (17 to 25 queries per section; saved chunks are skipped without `--force`):
 
 ```sh
 for s in kamloops-salmon-arm salmon-arm-revelstoke revelstoke-golden golden-banff; do
@@ -196,8 +214,7 @@ from 171 to 290 km (Hope to Cache Creek). The first scan found one building agai
 Westmount overpass's approach fill at 16.9 km, which is why overpasses, portals and towers are
 now kept clear (they were added after the building placement was written).
 
-Not drawn: buildings past the Fraser Canyon (no open footprints reachable from the cloud:
-the Overpass servers answered with errors on 22 December and Geofabrik was refused). BC's
+Buildings past the Fraser Canyon come from OpenStreetMap (table at the top). BC's
 TRIM Enhanced Base Map buildings (openmaps.gov.bc.ca) cover the interior, but their licence
 could not be confirmed (its catalogue record was not reachable), so they are not used; many
 of them are fixed-size symbols, not footprints.

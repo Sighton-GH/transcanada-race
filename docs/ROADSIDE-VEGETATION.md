@@ -105,9 +105,9 @@ route end, name every profile used, and give evidence for each stretch in words.
 ## Known limits
 
 - Stretch kinds and water spans are modelled from imagery viewed as reference, not from a
-  land-cover or tree data set. OpenStreetMap land use now overrides the stretch per 100 m and
-  side once saved Overpass answers are compiled (`npm run osm:fetch`, `npm run osm:build`;
-  [OSM-ROADSIDE.md](OSM-ROADSIDE.md)). Until then the stretches below apply unchanged.
+  land-cover or tree data set. OpenStreetMap land use, fetched on 22 December 2026, overrides the stretch per 100 m
+  and side where it is mapped ([OSM-ROADSIDE.md](OSM-ROADSIDE.md)); the modelled stretches
+  apply elsewhere.
 - Broadleaf trees keep summer foliage all year; there is no seasonal colour or leaf fall.
 - Trees are three crossed cards; seen from straight above they read as stars, and the
   crowns do not self-shadow.

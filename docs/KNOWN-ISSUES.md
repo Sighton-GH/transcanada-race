@@ -257,8 +257,8 @@ G02/G08/G19 · The race is one stage over seven joined packages (RACE-ROUTE.md).
 
 G19 · Four sections (495.6 km) extend the mapped road from Valleyview to Banff Avenue.
 Since 22 December 2026 they are part of the one race stage (RACE-ROUTE.md), with
-checkpoints and fuel stops; still no story chapter and no interchange ramps. Buildings and mapped land use come from OpenStreetMap once
-`npm run osm:fetch` has run for each section (docs/OSM-ROADSIDE.md); until then there are none past the Fraser Canyon (NRCan footprints cover Horseshoe Bay to Hope and into the canyon, and NRCan has none from Cache Creek to Banff). The NRN edition predates recent
+checkpoints and fuel stops; still no story chapter and no interchange ramps. Buildings and mapped land use
+come from OpenStreetMap (docs/OSM-ROADSIDE.md); coverage is thin past Salmon Arm (811 buildings to Banff), and about half of the OpenStreetMap buildings use a default height. The NRN edition predates recent
 four-laning (Chase, around Revelstoke, the Kicking Horse Canyon Phase 4 realignment), so
 those stretches follow the older single line with a mirrored opposite carriageway.
 Snowsheds at Rogers Pass are drawn as tunnels (closed on both sides), not as open-sided

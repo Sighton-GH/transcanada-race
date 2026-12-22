@@ -2,6 +2,10 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## OpenStreetMap buildings and land use to Banff on 22 December 2026
+
+D37/G15/G19/G23. The OpenStreetMap fetch that the cloud sessions could not run was run on a machine that can reach Overpass: 161 answers for the seven sections. It adds 5,979 buildings (1,111 on the Hope drive, 165 from Hope to Cache Creek, 1,399 to Kamloops, 2,493 to Salmon Arm, 542 to Revelstoke, 142 to Golden, 127 to Banff), so buildings now stand along the whole race. Mapped land use sets the planting in 13,926 of 18,888 roadside cells, and trees keep out of mapped water. The clearance scans over the whole race route found no wall within 2 m of road, shoulder or structure. Counts and limits: [OSM-ROADSIDE.md](OSM-ROADSIDE.md). Not checked: a real GPU, frame time with the new buildings, or a person driving it.
+
 ## Start screen, sharpness, pauses, signs and search listing on 22 December 2026
 
 The owner reported a glitchy start screen, low resolution, lag, repeated "Simulation interrupted" pauses and torn signs.
@@ -20,7 +24,7 @@ Checked in Chromium with software WebGL 2 only: menu, garage, settings, race sta
 
 ## Buildings along Highway 1 on 22 December 2026
 
-The owner asked for real buildings along the whole drive from Horseshoe Bay to Banff. NRCan's national automatically extracted building footprints (Open Government Licence – Canada) were read in full: about 13,100 buildings now stand beside the Hope drive (North Vancouver, Burnaby, Coquitlam, Surrey, Langley, Abbotsford, Chilliwack and Hope, where only West Vancouver had them) and about 1,900 from Hope into the Fraser Canyon (Yale, Spuzzum, Boston Bar, Lytton). They are boxes of their footprint at their LiDAR height, solid, kept off the road, interchanges and now also overpasses, tunnel portals and bridge towers; a tile's buildings are placed in 20 ms slices. Hope to Cache Creek and Cache Creek to Kamloops got roadside configs, so OpenStreetMap can fill every section with one loop ([OSM-ROADSIDE.md](OSM-ROADSIDE.md)). Evidence: `tests/corridor-buildings.test.ts`, `tests/osm-roadside.test.ts`, opt-in clearance scans over the whole Hope drive and 171 to 290 km of the race route (no wall within 2 m of pavement or a structure), `npm run verify`. Not done: buildings from Cache Creek to Banff (NRCan has none there and the OpenStreetMap servers were unreachable), a GPU browser look.
+The owner asked for real buildings along the whole drive from Horseshoe Bay to Banff. NRCan's national automatically extracted building footprints (Open Government Licence – Canada) were read in full: about 13,100 buildings now stand beside the Hope drive (North Vancouver, Burnaby, Coquitlam, Surrey, Langley, Abbotsford, Chilliwack and Hope, where only West Vancouver had them) and about 1,900 from Hope into the Fraser Canyon (Yale, Spuzzum, Boston Bar, Lytton). They are boxes of their footprint at their LiDAR height, solid, kept off the road, interchanges and now also overpasses, tunnel portals and bridge towers; a tile's buildings are placed in 20 ms slices. Hope to Cache Creek and Cache Creek to Kamloops got roadside configs, so OpenStreetMap can fill every section with one loop ([OSM-ROADSIDE.md](OSM-ROADSIDE.md)). Evidence: `tests/corridor-buildings.test.ts`, `tests/osm-roadside.test.ts`, opt-in clearance scans over the whole Hope drive and 171 to 290 km of the race route (no wall within 2 m of pavement or a structure), `npm run verify`. Not done: a GPU browser look. (Buildings from Cache Creek to Banff came later the same day, from OpenStreetMap; see above.)
 
 ## One stage from Horseshoe Bay to Banff, a checkpoint every 10 km, on 22 December 2026
 
