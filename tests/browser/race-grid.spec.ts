@@ -219,6 +219,8 @@ test('D03/G12/G17 a grid save restores to the whole grid, and a pause on the gri
  await page.getByRole('button',{name:/Continue driving/}).click();
  await expect(page.getByRole('dialog')).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().raceStart.started),{timeout:30_000}).toBe(true);
+ // The race starts in a physics step; the banner says so on the next drawn frame, which a software renderer can hold back.
+ await expect.poll(async()=>(await countdownCues(page)).includes('GO')).toBe(true);
  const cues=await countdownCues(page),afterPause=cues.slice(cues.indexOf('')+1);
  expect(cues.slice(0,cues.indexOf(''))).toContain('ready');
  expect(afterPause.filter(cue=>cue!=='')).toEqual(['3','2','1','GO']);

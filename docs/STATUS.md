@@ -16,7 +16,7 @@ The owner reported a glitchy start screen, low resolution, lag, repeated "Simula
 - **Garage.** "Use this car" was ignored while the chosen car's road loaded, and the garage then stayed open. Fixed.
 - **Search listing.** Page titles and descriptions, `/about`, robots.txt, structured data and a share image; canonical addresses and the sitemap need `SITE_URL` ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
-Checked in Chromium with software WebGL 2 only: menu, garage, settings, race start, driving, autopilot and the hills above. Two browser tests still fail on the software renderer (`autopilot-watch.spec.ts:74`, `race-grid.spec.ts:42`): at 1 to 2 frames a second the slow-motion countdown and launch miss their 30 s limits. Both race specs already failed in CI before this change. Not checked: WebGPU, a real GPU, or frame rate on a player's computer.
+Checked in Chromium with software WebGL 2 only: menu, garage, settings, race start, driving, autopilot and the hills above. In CI on `f89eeaa` the browser suite went from five failures to one, a test that read the countdown before "GO" was drawn; it now waits for it. On a slower machine (1 to 2 frames a second) `autopilot-watch.spec.ts:74` and `race-grid.spec.ts:42` can still miss their 30 s limits. Not checked: WebGPU, a real GPU, or frame rate on a player's computer.
 
 ## Buildings along Highway 1 on 22 December 2026
 
