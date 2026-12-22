@@ -228,6 +228,8 @@ describe('cockpit planar mirrors', () => {
     const sky = MeshBuilder.CreateBox('infinite-sky', { size: .2 }, scene);
     sky.position.set(100, 1.1, -5);
     sky.infiniteDistance = true;
+    // The driving loop updates the mirrors before every frame; that is when new meshes join the lists.
+    mirrors.update(eye, 64);
     const select = texture.getCustomRenderList!;
     const inActualPass = new Set<AbstractMesh>();
     texture.getCustomRenderList = (...args) => {

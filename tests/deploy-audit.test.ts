@@ -1,5 +1,4 @@
 import {describe,it,expect} from 'vitest';
-// @ts-expect-error The deploy verifier is a directly executable Node ESM module.
 import {externalRuntimeReferences} from '../scripts/runtime-references.mjs';
 describe('static runtime dependency audit',()=>{
  it('rejects remote scripts, styles, media and programmatic loads',()=>{

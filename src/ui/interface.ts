@@ -20,6 +20,8 @@ export interface MapTrafficActor {kind:string;status:string;vehicle:{position:{x
 /** The race the page drives: one stage over every mapped section (src/race/legs.ts). */
 export interface UIRace {sections:readonly RaceSection[]}
 export const esc=(text:unknown)=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+/** Towns named on the menu; the race passes many more. */
+const MENU_PLACES=['Hope','Kamloops','Revelstoke','Golden','Lake Louise'];
 export type UIAction=(action:string,value?:string)=>void;
 const iconArrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg>';
 function duration(seconds:number){return `${Math.floor(seconds/3600).toString().padStart(2,'0')}:${Math.floor(seconds/60%60).toString().padStart(2,'0')}:${Math.floor(seconds%60).toString().padStart(2,'0')}`;}
@@ -41,7 +43,7 @@ export class GameUI {
    <header class="topbar"><a class="wordmark" href="#" data-action="home" aria-label="TransCanada Race home"><span class="road-symbol" aria-hidden="true"><i></i></span><span>TransCanada <b>Race</b></span></a><div class="edition"><span class="status-dot"></span> DEVELOPMENT BUILD <span class="edition-divider">/</span> <span id="renderer-label">PREPARING WORLD</span></div></header>
    <main id="menu" class="main-menu"><div class="menu-copy"><p class="eyebrow"><span class="small-rule"></span> TRANS-CANADA HIGHWAY</p><h1>From the coast<br>to <em>Hope.</em></h1><p class="menu-description">The first public release will follow Highway 1 from Horseshoe Bay to Hope, British Columbia.</p><div class="menu-actions"><button class="primary" data-action="new">Start driving ${iconArrow}</button><button class="secondary" data-action="continue" id="continue-button" disabled>Continue journey <span>NO SAVED DRIVE</span></button></div><nav class="menu-links" aria-label="Game menu"><button data-action="garage">Garage <span>${VEHICLES.length} cars</span></button><button data-action="settings">Settings</button><button data-action="controls">Controls</button></nav></div>
     <aside class="location-card"><p class="eyebrow">PACIFIC LAUNCH</p><h2>Horseshoe Bay</h2><p>British Columbia, Canada</p><div class="location-line"></div><span id="coverage-label">Acquiring source-backed world</span><p class="development-note">This development build opens the Horseshoe Bay section. The route to Hope is under construction.</p></aside>
-    <footer class="menu-footer"><button data-action="credits">Credits &amp; geographic sources</button><span>16 RACERS <i>·</i> ONE CONTINENTAL JOURNEY</span><button data-action="fullscreen">Fullscreen <kbd>↗</kbd></button></footer>
+    <footer class="menu-footer"><button data-action="credits">Credits &amp; geographic sources</button><span>16 RACERS <i>·</i> ONE CONTINENTAL JOURNEY</span><a href="/about">About the game</a><button data-action="fullscreen">Fullscreen <kbd>↗</kbd></button></footer>
    </main>
    <section id="hud" class="hud" hidden aria-label="Driving instruments"><div class="hud-top"><div class="region"><p class="eyebrow">PACIFIC LAUNCH</p><h2>Horseshoe Bay</h2><span id="hud-clock">--:--</span><span class="weather" id="hud-weather">CLEAR</span></div><div class="race-position"><small>POSITION</small><b id="hud-place">16<span>/16</span></b><time id="hud-time">00:00:00</time></div></div>
     <div class="objective" id="hud-objective"><span class="objective-marker"></span><div><small>CURRENT OBJECTIVE</small><p id="objective-copy">Follow the mapped route east.</p></div></div>
@@ -80,12 +82,13 @@ export class GameUI {
  setRace(race:UIRace){this.race=race;this.applyRace();}
  private applyRace(){
   const race=this.race;if(!race)return;
-  const first=race.sections[0]!.leg,last=race.sections.at(-1)!.leg,finish=raceFinish(race.sections),places=racePlaces(race.sections);
-  this.app.classList.add('race-leg');
+  const first=race.sections[0]!.leg,last=race.sections.at(-1)!.leg,finish=raceFinish(race.sections),places=racePlaces(race.sections).map(p=>p.name),along=MENU_PLACES.filter(name=>places.includes(name));
+  // The joined race has its own route id, but its drive uses the same HUD layout as the Hope drive.
+  this.app.classList.add('race-leg','hope-drive');
   const set=(selector:string,text:string)=>{this.app.querySelector(selector)!.textContent=text;};
   set('.menu-copy .eyebrow','ONE STAGE · TRANS-CANADA HIGHWAY');
   this.app.querySelector('.menu-copy h1')!.innerHTML=`${esc(first.from)}<br>to <em>${esc(last.to)}.</em>`;
-  set('.menu-description',`Follow Highway 1 from ${first.from} to ${finish.name} in one drive, through ${places.map(p=>p.name).join(', ')}. A checkpoint every 10 km.`);
+  set('.menu-description',`Follow Highway 1 from ${first.from} to ${finish.name} in one drive${along.length?`, by way of ${along.length>1?along.slice(0,-1).join(', ')+' and '+along.at(-1):along[0]}`:''}. A checkpoint every 10 km.`);
   set('.location-card .eyebrow',first.region.toUpperCase());set('.location-card h2',first.from);
   set('#coverage-label',`${(finish.chainageM/1000).toFixed(2)} km to ${finish.name} · 1:1 scale`);
   set('.development-note','Driving preview · Divided coastal freeway, then the two-way canyon highway, with estimated grades, bridges and tunnels.');

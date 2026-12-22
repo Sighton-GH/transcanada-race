@@ -3,14 +3,17 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { airMass, daylight, horizonHaze, skyRadiance, sunLight, toDisplay } from '../src/render/sky-model';
-import { farClimate, farGroundColour, farHeightAt, heightOffset, occluderClearM, tilesNear, type FarGrid } from '../src/render/far-terrain';
+import { FarTerrain, farClimate, farGroundColour, farHeightAt, heightOffset, nearRoadIndex, occluderClearM, sampleLine, tilesNear, type FarGrid } from '../src/render/far-terrain';
 import { FAR_TERRAIN_TILES } from '../src/render/generated/far-terrain';
 import { Atmosphere, FAR_LAYER, NEAR_LAYERS } from '../src/render/atmosphere';
 import { QUALITY } from '../src/render/quality';
 import { LocalFrame } from '../src/world/geodesy';
 import type { WorldRoute } from '../src/world/route';
+import { registerJoinedRoute } from '../src/world/route-sections';
 
 const up = { x: 0, y: 1, z: 0 };
 const sunAt = (deg: number) => ({ x: Math.cos(deg * Math.PI / 180), y: Math.sin(deg * Math.PI / 180), z: 0 });
@@ -104,6 +107,52 @@ describe('far terrain', () => {
   });
 });
 
+describe('far land around the road', () => {
+  /** A steep valley: the road runs north along its floor, between grid lines that stand on the walls. */
+  function valley(id: string) {
+    const frame = new LocalFrame({ lat: 50.25, lon: -122.625, height: 0 }), columns = 126, rows = 126, dLon = 0.006, dLat = 0.004;
+    const heights = new Int16Array(columns * rows).fill(900), info = FAR_TERRAIN_TILES.tiles[0]!;
+    const at = { x: 217, z: 0 }, route = { id, length: 6000, frame, sample: (c: number) => ({ x: at.x, y: 100, z: c - 3000, heading: 0 }) } as unknown as WorldRoute;
+    const grid: FarGrid = { west: -123, south: 50, dLon, dLat, columns, rows, heights };
+    return { frame, route, grid, info, at };
+  }
+  function build(step: number, id = 'valley') {
+    const engine = new NullEngine(), context = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} };
+    engine.createCanvas = (width, height) => ({ width, height, getContext: () => context, remove() {} }) as unknown as ReturnType<NullEngine['createCanvas']>;
+    const scene = new Scene(engine), v = valley(id), far = new FarTerrain(scene, new TransformNode('world', scene), v.route, FAR_LAYER, NEAR_LAYERS);
+    const inner = far as unknown as { builtFrame: unknown; offset: number; buildTile(i: unknown, g: FarGrid, s: number, season: string): Generator };
+    inner.builtFrame = v.frame; inner.offset = 0; const job = inner.buildTile(v.info, v.grid, step, 'summer'); while (!job.next().done);
+    const mesh = far.meshes[0]!, positions = mesh.getVerticesData('position')!, indices = mesh.getIndices()!;
+    return { ...v, engine, far, positions, indices };
+  }
+  /** Height of the drawn surface over a place, or null where nothing is drawn. */
+  function surface(b: { positions: ArrayLike<number>; indices: ArrayLike<number> }, x: number, z: number) {
+    const p = b.positions, t = b.indices;
+    for (let i = 0; i < t.length; i += 3) {
+      const [a, c, d] = [t[i]! * 3, t[i + 1]! * 3, t[i + 2]! * 3] as [number, number, number], ax = p[a]!, az = p[a + 2]!, bx = p[c]! - ax, bz = p[c + 2]! - az, cx = p[d]! - ax, cz = p[d + 2]! - az, det = bx * cz - cx * bz;
+      const u = ((x - ax) * cz - cx * (z - az)) / det, w = (bx * (z - az) - (x - ax) * bz) / det;
+      if (u >= -1e-6 && w >= -1e-6 && u + w <= 1 + 1e-6) return p[a + 1]! + u * (p[c + 1]! - p[a + 1]!) + w * (p[d + 1]! - p[a + 1]!);
+    }
+    return null;
+  }
+  it('draws whole tiles to their last sample at every step, so neighbours meet', () => {
+    for (const step of [1, 2, 3]) { const line = sampleLine(126, step); expect(line[0]).toBe(0); expect(line.at(-1)).toBe(125); expect(new Set(line).size).toBe(line.length); }
+  });
+  for (const step of [2, 3]) it(`never passes over the road, and has no holes around it, at step ${step}`, () => {
+    const b = build(step);
+    for (let z = -2900; z <= 2900; z += 290) expect(surface(b, b.at.x, z)!).toBeLessThan(100);
+    for (let x = -3000; x <= 3000; x += 370) for (let z = -3900; z <= 3900; z += 610) expect(surface(b, x, z)).not.toBeNull();
+    expect(surface(b, b.at.x + 3000, 0)!).toBeGreaterThan(850);
+    b.far.dispose(); b.engine.dispose();
+  });
+  it('keeps the depth-only copy clear of the corridor each section of a joined race draws', () => {
+    registerJoinedRoute('far-test-joined', [{ routeId: 'hwy1-hope-cache-creek-dev-v1', startM: 0, endM: 3000, offsetM: 0 }, { routeId: 'hwy1-golden-banff-dev-v1', startM: 3000, endM: 40000, offsetM: 3000 }]);
+    const near = nearRoadIndex({ id: 'far-test-joined', length: 40000, sample: (c: number) => ({ x: 0, y: 0, z: c }) } as unknown as WorldRoute);
+    expect(near(4000, -500).corridor).toBe(false); expect(near(4000, 20000).corridor).toBe(true); expect(near(6000, 20000).corridor).toBe(false);
+    expect(near(500, 100)).toMatchObject({ corridor: true }); expect(near(4000, 20000).cap).toBe(Infinity);
+  });
+});
+
 describe('atmosphere on the renderer scene', () => {
   const fixtures: { scene: Scene; engine: NullEngine; atmosphere: Atmosphere }[] = [];
   afterEach(() => { for (const f of fixtures.splice(0)) { f.atmosphere.dispose(); f.scene.dispose(); f.engine.dispose(); } });
@@ -123,10 +172,21 @@ describe('atmosphere on the renderer scene', () => {
     expect(atmosphere.farEnabled).toBe(true);
     expect(scene.customRenderTargets).toHaveLength(1);
     for (const m of [atmosphere.sky, atmosphere.clouds, atmosphere.sun]) expect(m.layerMask).toBe(FAR_LAYER);
+    // A predicate would refill the list, and re-check every shader in the scene, on every frame.
+    expect(scene.customRenderTargets[0]!.renderListPredicate).toBeFalsy();
+    const listed = scene.customRenderTargets[0]!.renderList!.map(m => m.name); // names: a failed toEqual on meshes prints the whole scene
+    for (const m of [atmosphere.sky, atmosphere.clouds, atmosphere.sun]) expect(listed).toContain(m.name);
+    expect(listed).toHaveLength(new Set(scene.customRenderTargets[0]!.renderList).size);
     atmosphere.setQuality(QUALITY.Minimum);
     expect(atmosphere.farEnabled).toBe(false);
     expect(atmosphere.sky.layerMask).toBe(NEAR_LAYERS);
     expect(atmosphere.clouds.isEnabled()).toBe(false);
+  });
+  it('keeps the sky dome behind the world at Minimum, where it is drawn in the near view', () => {
+    const { scene, atmosphere } = fixture(), camera = new FreeCamera('near', new Vector3(5, 2, 1), scene);
+    camera.maxZ = QUALITY.Minimum.viewDistance * 1.25; scene.activeCamera = camera;
+    atmosphere.setQuality(QUALITY.Minimum); scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(atmosphere.sky.scaling.x).toBeGreaterThan(QUALITY.Minimum.viewDistance); expect(atmosphere.sky.scaling.x).toBeLessThan(camera.maxZ);
   });
   it('follows the sun and the weather', () => {
     const { atmosphere } = fixture();

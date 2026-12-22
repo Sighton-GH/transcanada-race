@@ -201,10 +201,10 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   expect(Array.from(meshes[1]!.getVerticesData(VertexBuffer.UVKind)!).sort()).toEqual(Array.from(mapped).sort());
   a();b();
   expect(scene.meshes.filter(mesh=>mesh.name.startsWith('streamed-sign-'))).toHaveLength(0);
-  // Sign backs and posts are drawn from both faces.
+  // A back plate is culled from the front, so it can never show through the lettering 3 cm before it.
   const removeMetal=world.installStreamedSurface('tile-a','sign-metal',face(0),uvs,anchor);
   const metal=scene.meshes.filter(mesh=>mesh.name.startsWith('streamed-sign-metal-'));
-  expect(metal.length).toBeGreaterThan(0);expect(metal[0]!.material?.backFaceCulling).toBe(false);
+  expect(metal.length).toBeGreaterThan(0);expect(metal[0]!.material?.backFaceCulling).toBe(true);
   removeMetal();
  });
 

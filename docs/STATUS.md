@@ -2,6 +2,22 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Start screen, sharpness, pauses, signs and search listing on 22 December 2026
+
+The owner reported a glitchy start screen, low resolution, lag, repeated "Simulation interrupted" pauses and torn signs.
+
+- **Torn road, signs and start screen.** The race frame's origin is about 290 km from the start, where 32-bit positions are 3 cm coarse, and the floating origin only moved once driving began. It is now centred on the car before the first frame and after a restore. Sign metal is one-sided, so a back plate cannot show through a sign face.
+- **Minimum quality showed no road or cars.** Without a far view the sky dome was never sized and hid the world. Fixed.
+- **Distant hills hung over the road or had gaps** (seen at km 330, 640 and 943). Far land now joins at tile edges, uses its full grid near the road and stays below the pavement.
+- **Resolution.** Rendering follows the display's pixel ratio up to 2, the automatic scale stays at 0.75 or above, and a step down that does not help is undone.
+- **Frame cost.** Two render targets marked every mesh as changed on every frame. Their lists are now kept. Small parts of far cars are not drawn, and far cars cast simpler or no shadows. At the start with 16 cars, draws fell from about 1,000 to 570 and script time per frame from 31-56 ms to about 12-20 ms (software renderer, 1280x720).
+- **Pauses.** A hitch up to 2 s continues in slow motion; only a longer stop, or a hidden tab, pauses the game.
+- **Layout.** Start-screen text no longer collides at any checked size. The joined race had lost the drive HUD layout, which put the story card over the speedometer and the autopilot banner over the gauges.
+- **Garage.** "Use this car" was ignored while the chosen car's road loaded, and the garage then stayed open. Fixed.
+- **Search listing.** Page titles and descriptions, `/about`, robots.txt, structured data and a share image; canonical addresses and the sitemap need `SITE_URL` ([DEPLOYMENT.md](DEPLOYMENT.md)).
+
+Checked in Chromium with software WebGL 2 only: menu, garage, settings, race start, driving, autopilot and the hills above. Two browser tests still fail on the software renderer (`autopilot-watch.spec.ts:74`, `race-grid.spec.ts:42`): at 1 to 2 frames a second the slow-motion countdown and launch miss their 30 s limits. Both race specs already failed in CI before this change. Not checked: WebGPU, a real GPU, or frame rate on a player's computer.
+
 ## Buildings along Highway 1 on 22 December 2026
 
 The owner asked for real buildings along the whole drive from Horseshoe Bay to Banff. NRCan's national automatically extracted building footprints (Open Government Licence – Canada) were read in full: about 13,100 buildings now stand beside the Hope drive (North Vancouver, Burnaby, Coquitlam, Surrey, Langley, Abbotsford, Chilliwack and Hope, where only West Vancouver had them) and about 1,900 from Hope into the Fraser Canyon (Yale, Spuzzum, Boston Bar, Lytton). They are boxes of their footprint at their LiDAR height, solid, kept off the road, interchanges and now also overpasses, tunnel portals and bridge towers; a tile's buildings are placed in 20 ms slices. Hope to Cache Creek and Cache Creek to Kamloops got roadside configs, so OpenStreetMap can fill every section with one loop ([OSM-ROADSIDE.md](OSM-ROADSIDE.md)). Evidence: `tests/corridor-buildings.test.ts`, `tests/osm-roadside.test.ts`, opt-in clearance scans over the whole Hope drive and 171 to 290 km of the race route (no wall within 2 m of pavement or a structure), `npm run verify`. Not done: buildings from Cache Creek to Banff (NRCan has none there and the OpenStreetMap servers were unreachable), a GPU browser look.

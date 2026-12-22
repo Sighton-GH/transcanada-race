@@ -50,7 +50,7 @@ function fixture() {
     weather: { update: weatherUpdate, dispose: vi.fn() }, sky,
     ...atmosphereStub(), aircraftLight: { intensity: 0 },
     supportTruck: new SupportTruckVisual(scene),
-    npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates, worldActors: { ground: new Map(), helicopter: null },
+    npc: new Map(), npcDetail: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates, worldActors: { ground: new Map(), helicopter: null },
     preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
     frameQueue: queue, preparationAbort, warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,
     captureRequested: false, replayFrame: null, drawTrace: [], lastLightTime: -Infinity, lastScale: 1,

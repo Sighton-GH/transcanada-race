@@ -1,4 +1,5 @@
 import {Engine} from '@babylonjs/core/Engines/engine';
+import {ActorDetail,shadowParts} from './actor-detail';
 import type {AbstractEngine} from '@babylonjs/core/Engines/abstractEngine';
 import {Scene} from '@babylonjs/core/scene';
 import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera';
@@ -22,7 +23,7 @@ import type {CarVisual} from './car';
 import {SupportTruckVisual} from './support-truck';
 import {buildWorld} from './world';
 import type {StreamedSurfaceKind,SurfaceMesh,WorldVisual} from './world';
-import {profileFor,AdaptiveQuality} from './quality';
+import {profileFor,AdaptiveQuality,hardwareScaling} from './quality';
 import {solarDirection} from './solar';
 import {WeatherVisual} from './weather';
 import {Atmosphere} from './atmosphere';
@@ -53,7 +54,7 @@ export class GameRenderer {
  readonly scene:Scene;readonly camera:FreeCamera;readonly orbit:ArcRotateCamera;readonly world:WorldVisual;
  readonly engine:AbstractEngine;readonly api:string;readonly fallbackReason:string;
  player:CarVisual;private shadow:ShadowGenerator|null=null;private sun:DirectionalLight;private hemi:HemisphericLight;/** Local east-up-north at the player in the route frame (src/world/race-vertical.ts), and its up axis; unset until setVertical (the frame's own axes). */private vertical?:Quaternion;private up?:Vector3;
- private mode:CameraMode='menu';private readonly watchRig=new WatchCameraRig();private readonly watchContextMenu=(event:Event)=>this.preventWatchContextMenu(event);private npc=new Map<string,CarVisual>();private settings:Settings;private adaptive=new AdaptiveQuality();private lastScale=1;
+ private mode:CameraMode='menu';private readonly watchRig=new WatchCameraRig();private readonly watchContextMenu=(event:Event)=>this.preventWatchContextMenu(event);private npc=new Map<string,CarVisual>();private readonly npcDetail=new Map<string,ActorDetail>();private settings:Settings;private adaptive=new AdaptiveQuality();private lastScale=1;
  private preparedActorRunId:string|null=null;
  private readonly preparedActorIds=new Set<string>();
  private preparedActorBudget:RestoredVisualBudget|null=null;
@@ -108,11 +109,11 @@ export class GameRenderer {
    dispose();
   };
  }
- setQuality(settings:Settings){this.settings=settings;const profile=profileFor(settings.quality);const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.engine.setHardwareScalingLevel(1/(Math.min(devicePixelRatio||1,1.5)*scale));this.camera.fov=settings.fov*Math.PI/180;this.scene.fogDensity=1/profile.viewDistance*.55;
+ setQuality(settings:Settings){this.settings=settings;const profile=profileFor(settings.quality);const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.engine.setHardwareScalingLevel(hardwareScaling(devicePixelRatio,scale));this.camera.fov=settings.fov*Math.PI/180;this.scene.fogDensity=1/profile.viewDistance*.55;
   this.world.setQuality(profile);this.weather.setQuality(profile);
   this.camera.maxZ=profile.viewDistance*1.25;this.orbit.maxZ=this.camera.maxZ;this.atmosphere.setQuality(profile);this.post.setLevel(profile.post);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
-  this.shadow?.dispose();this.shadow=null;if(profile.shadows){this.shadow=new ShadowGenerator(profile.shadows,this.sun);this.shadow.usePercentageCloserFiltering=true;this.shadow.filteringQuality=profile.shadows>=2048?ShadowGenerator.QUALITY_MEDIUM:ShadowGenerator.QUALITY_LOW;this.shadow.darkness=.18;this.shadow.bias=.0008;this.shadow.normalBias=.04;for(const mesh of this.player.meshes)this.shadow.addShadowCaster(mesh);for(const actor of this.npc.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
+  this.shadow?.dispose();this.shadow=null;for(const detail of this.npcDetail.values())detail.resetShadows();if(profile.shadows){this.shadow=new ShadowGenerator(profile.shadows,this.sun);this.shadow.usePercentageCloserFiltering=true;this.shadow.filteringQuality=profile.shadows>2048?ShadowGenerator.QUALITY_MEDIUM:ShadowGenerator.QUALITY_LOW;this.shadow.darkness=.18;this.shadow.bias=.0008;this.shadow.normalBias=.04;for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
  }
  setCar(def:VehicleDefinition){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.player=createCarVisual(this.scene,def,true);this.setQuality(this.settings);}
  setCamera(mode:CameraMode){
@@ -220,7 +221,7 @@ export class GameRenderer {
   this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={wetness:campaign.weather.wetness,wiperActive:(campaign.weather.kind==='rain'||campaign.weather.kind==='snow')&&campaign.weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);this.weatherRain=campaign.weather.kind==='rain'?campaign.weather.intensity:0;this.world.update(this.seaTime,campaign.weather.wetness,campaign.season,state.position);
   const profile=profileFor(this.settings.quality);if(this.atmosphere.farEnabled){this.scene.fogMode=Scene.FOGMODE_EXP;this.scene.fogDensity=this.atmosphere.hazeDensity;}else{this.scene.fogMode=Scene.FOGMODE_EXP2;this.scene.fogDensity=1.9/profile.viewDistance+campaign.weather.fog*.006+this.weatherRain*.00035;}this.weather.update(campaign.weather,this.seaTime,this.scene.activeCamera?.position??pos);
   const live=new Set<string>();
-  const draw=(id:string,carId:string,position:{x:number;y:number;z:number},heading:number,vehicle?:VehicleState,fromSave=false)=>{live.add(id);if(fromSave){this.preparedActorRunId=campaign.runId;this.preparedActorIds.add(id);}else this.preparedActorIds.delete(id);let visual=this.npc.get(id);if(visual&&visual.root.name!==carId+'-rig'){visual.dispose();this.npc.delete(id);visual=undefined;}if(!visual){const definition=getVehicleDefinition(carId);visual=definition.bodyStyle&&definition.bodyStyle!=='hypercar'?createRoadVehicleVisual(this.scene,definition):createCarVisual(this.scene,definition,false);this.npc.set(id,visual);for(const mesh of visual.meshes)this.shadow?.addShadowCaster(mesh);}visual.root.setEnabled(true);visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);const q=vehicle?.rotation;visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5);visual.setWeather?.(carWeather);return visual;};
+  const draw=(id:string,carId:string,position:{x:number;y:number;z:number},heading:number,vehicle?:VehicleState,fromSave=false)=>{live.add(id);if(fromSave){this.preparedActorRunId=campaign.runId;this.preparedActorIds.add(id);}else this.preparedActorIds.delete(id);let visual=this.npc.get(id);if(visual&&visual.root.name!==carId+'-rig'){this.dropNpc(id,visual);visual=undefined;}if(!visual){const definition=getVehicleDefinition(carId);visual=definition.bodyStyle&&definition.bodyStyle!=='hypercar'?createRoadVehicleVisual(this.scene,definition):createCarVisual(this.scene,definition,false);this.npc.set(id,visual);this.npcDetail.set(id,new ActorDetail(visual.meshes));}visual.root.setEnabled(true);visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);const q=vehicle?.rotation;visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5);visual.setWeather?.(carWeather);this.npcDetail.get(id)?.update(Vector3.Distance(visual.root.position,this.scene.activeCamera?.position??pos),Vector3.Distance(visual.root.position,pos),this.shadow);return visual;};
   if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
   else {
    for(const r of campaign.rivals){const physical=this.physicalStates.get(r.id),source=rivalVisualSource(r,campaign.progressM,physical?Math.hypot(physical.position.x-state.position.x,physical.position.z-state.position.z):null,!!restoredActorBudget&&!!eligible?.has(r.id));if(source==='body'&&physical)draw(r.id,r.carId,physical.position,physical.heading,physical);else if(source==='saved')draw(r.id,r.carId,r.vehicle.position,r.vehicle.heading,r.vehicle,true);}
@@ -232,12 +233,13 @@ export class GameRenderer {
   for(const flight of flying){airIds.add(flight.id);let visual=this.aircraft.get(flight.id);if(!visual){visual=new HelicopterVisual(this.scene,this.aircraftLight);this.aircraft.set(flight.id,visual);for(const mesh of visual.meshes)this.shadow?.addShadowCaster(mesh);}visual.update(flight,this.origin,state.position);}
   for(const [id,visual]of this.aircraft)if(!airIds.has(id)){visual.dispose();this.aircraft.delete(id);}
   // The first live frame can arrive before all saved bodies have been promoted.
-  for(const [id,visual]of this.npc)if(!live.has(id)){if(this.preparedActorIds.has(id)&&eligible?.has(id)||this.physicalStates.has(id)&&!this.replayFrame){visual.root.setEnabled(false);continue;}this.preparedActorIds.delete(id);visual.dispose();this.npc.delete(id);this.visualStates.delete(id);}
+  for(const [id,visual]of this.npc)if(!live.has(id)){if(this.preparedActorIds.has(id)&&eligible?.has(id)||this.physicalStates.has(id)&&!this.replayFrame){visual.root.setEnabled(false);continue;}this.preparedActorIds.delete(id);this.dropNpc(id,visual);this.visualStates.delete(id);}
   this.supportTruck.update(state,this.origin,this.seaTime,this.settings.reducedMotion);
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,Math.max(128,this.reflectionSize*2));}
  }
+ private dropNpc(id:string,visual:CarVisual){this.npcDetail.get(id)?.stopCasting(this.shadow);this.npcDetail.delete(id);visual.dispose();this.npc.delete(id);}
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
- render(frameMs:number){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){const scale=this.adaptive.sample(frameMs,performance.now()/1000,this.settings.targetFps);if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.engine.setHardwareScalingLevel(1/(Math.min(devicePixelRatio||1,1.5)*scale));}}
+ render(frameMs:number){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){const scale=this.adaptive.sample(frameMs,performance.now()/1000,this.settings.targetFps);if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.engine.setHardwareScalingLevel(hardwareScaling(devicePixelRatio,scale));}}
   this.applyVisualUpdates();this.drawFrame();this.frameQueue?.submittedFrame();if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob||this.disposed)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}return true;}
  capturePhoto(){this.captureRequested=true;}
  frameSubmissionDiagnostics(){return {frameQueue:this.frameQueue?.diagnostics(),drawTrace:[...this.drawTrace]};}

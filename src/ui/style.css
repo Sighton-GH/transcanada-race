@@ -167,3 +167,21 @@
 
 /* Mobile or station energy service under way: the service line stands out from the other systems. */
 .systems > #service-status.service-active { border-color: var(--accent); color: #fff }
+
+/* Start screen: the copy is centred between the title bar and the footer at any window height, so nothing overlaps. */
+.menu-footer a{font-size:.62rem;letter-spacing:0;color:#d2dcdb;text-decoration:none;padding:6px 0}
+.menu-footer a:hover{color:#fff;text-decoration:underline}
+@media(min-height:651px){
+  .main-menu .menu-copy{top:86px;bottom:92px;display:flex;flex-direction:column;justify-content:center}
+  .main-menu .menu-copy h1{font-size:clamp(2.6rem,min(5.8vw,10.5vh),6.3rem);margin-bottom:clamp(14px,2.6vh,27px)}
+  .main-menu .menu-description{margin-bottom:clamp(18px,3.4vh,35px)}
+}
+@media(min-height:651px) and (max-width:800px){.main-menu .menu-copy{bottom:130px}}
+.scene-shade{background:linear-gradient(90deg,rgba(5,16,23,.88) 0%,rgba(8,22,29,.7) 27%,rgba(10,22,27,.1) 62%,rgba(8,20,26,.5) 100%),linear-gradient(0deg,rgba(5,15,20,.76),transparent 35%),linear-gradient(180deg,rgba(5,15,20,.5),transparent 18%)}
+/* Watch mode's banner sits between the map and the gauges, or above them where there is no room between. */
+@media (min-height:651px) and (min-width:950px){.hope-drive .watch-banner{bottom:72px;max-width:calc(100vw - 2*(35px + min(29vw,320px) + 14px))}}
+@media (max-height:650px) and (min-width:700px){.hope-drive .watch-banner{bottom:48px;max-width:calc(100vw - 2*(18px + 232px + 12px))}}
+/* The story card stands above the map card at every height. */
+@media (min-height:651px) and (min-width:950px){.hope-drive .hud .story{left:35px;bottom:320px;transform:none}}
+@media (min-height:651px) and (max-height:750px) and (min-width:950px){.hope-drive .hud .story{bottom:274px}}
+@media (max-height:650px) and (min-width:700px){.hope-drive .hud .story{top:auto;left:18px;bottom:212px;transform:none}}

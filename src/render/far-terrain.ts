@@ -8,6 +8,7 @@ import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {Scene} from '@babylonjs/core/scene';
 import {FAR_TERRAIN_TILES} from './generated/far-terrain';
 import type {WorldRoute} from '../world/route';
+import {sectionChainage} from '../world/route-sections';
 
 /** One coarse real elevation tile of the land beyond the streamed corridor. */
 export interface FarGrid {west:number;south:number;dLon:number;dLat:number;columns:number;rows:number;heights:Int16Array}
@@ -23,6 +24,10 @@ type Frame=WorldRoute['frame'];
 export const FAR_OCCLUDER_CLEAR_M=600;
 const WIDE_CORRIDOR=/^hwy1-(kamloops-salmon-arm|salmon-arm-revelstoke|revelstoke-golden|golden-banff)/;
 export function occluderClearM(routeId:string):number{return WIDE_CORRIDOR.test(routeId)?5300:FAR_OCCLUDER_CLEAR_M;}
+/** The grid lines drawn at a step: every `step`-th sample and always the last one, which the next tile starts on. */
+export function sampleLine(count:number,step:number):number[]{
+ const at:number[]=[];for(let i=0;i<count-1;i+=step)at.push(i);at.push(count-1);return at;
+}
 /** Far tiles are drawn within this distance of the camera (the haze hides what lies beyond). */
 export const FAR_REACH_KM=110;
 /** Milliseconds of far-terrain building allowed per frame. */
@@ -73,13 +78,31 @@ export function heightOffset(grids:FarGrid|readonly FarGrid[],route:Pick<WorldRo
  diffs.sort((a,b)=>a-b);return Math.max(-45,Math.min(15,diffs[Math.floor(diffs.length/2)]!));
 }
 
-/** Nearest route point (distance and road height) through a coarse spatial hash. */
-function roadIndex(route:Pick<WorldRoute,'sample'|'length'>){
- const cell=1000,map=new Map<string,number[]>(),pts:number[]=[];
- for(let c=0;c<=route.length;c+=60){const s=route.sample(Math.min(c,route.length));const i=pts.length/3;pts.push(s.x,s.y,s.z);const k=`${Math.floor(s.x/cell)},${Math.floor(s.z/cell)}`;let a=map.get(k);if(!a)map.set(k,a=[]);a.push(i);}
- return (x:number,z:number)=>{let best=Infinity,y=0;const cx=Math.floor(x/cell),cz=Math.floor(z/cell);
-  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const p of map.get(`${cx+i},${cz+j}`)??[]){const d=Math.hypot(pts[p*3]!-x,pts[p*3+2]!-z);if(d<best){best=d;y=pts[p*3+1]!;}}
-  return {distance:best,roadY:y};};
+/** Grid points this close to the road shape the coarse ground directly over it (a cell is about 435 x 445 m). */
+const ROAD_CELL_M=700;
+/** The coarse ground is kept at least this far below the road where it passes over it. */
+const BELOW_ROAD_M=14;
+export interface NearRoad {
+ /** Inside the width the detailed corridor draws: the depth-only copy must stay out of the way. */
+ corridor:boolean;
+ /** Highest the coarse ground may stand here (Infinity away from the road). */
+ cap:number;
+}
+/**
+ * How a place lies to the road, through a coarse spatial hash. The corridor's width is looked up
+ * section by section: a joined race route has its own id, and its mountain sections draw far
+ * wider land than its coastal ones.
+ */
+export function nearRoadIndex(route:Pick<WorldRoute,'id'|'sample'|'length'>):(x:number,z:number)=>NearRoad{
+ const cell=5400,spacing=120,map=new Map<string,number[]>();
+ for(let c=0;c<route.length+spacing;c+=spacing){
+  const at=Math.min(c,route.length),s=route.sample(at),clear=Math.max(ROAD_CELL_M,occluderClearM(sectionChainage(route.id,at).routeId)),k=`${Math.floor(s.x/cell)},${Math.floor(s.z/cell)}`;
+  let a=map.get(k);if(!a)map.set(k,a=[]);a.push(s.x,s.z,clear*clear,s.y);
+ }
+ return (x,z)=>{const cx=Math.floor(x/cell),cz=Math.floor(z/cell);let corridor=false,cap=Infinity;
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const a=map.get(`${cx+i},${cz+j}`);if(!a)continue;
+   for(let p=0;p<a.length;p+=4){const dx=a[p]!-x,dz=a[p+1]!-z,d=dx*dx+dz*dz;if(d<a[p+2]!)corridor=true;if(d<ROAD_CELL_M*ROAD_CELL_M)cap=Math.min(cap,a[p+3]!-BELOW_ROAD_M);}}
+  return {corridor,cap};};
 }
 
 /** Hash noise in 0..1 for colour variation, stable per place. */
@@ -148,7 +171,7 @@ export class FarTerrain {
  readonly root:Mesh;private tiles=new Map<string,BuiltTile>();readonly material:StandardMaterial;readonly occluderMaterial:StandardMaterial;private readonly detail:DynamicTexture;
  private builtFrame:Frame|null=null;private builtStep=0;private builtSeason:FarSeason|null=null;private disposed=false;private enabled=true;
  private wanted:FarTileInfo[]=[];private loaded=new Map<string,FarGrid|null>();private lastPick:{x:number;z:number}|null=null;
- private job:Generator<void,void,void>|null=null;private offset:number|null=null;private road:((x:number,z:number)=>{distance:number;roadY:number})|null=null;
+ private job:Generator<void,void,void>|null=null;private offset:number|null=null;private road:((x:number,z:number)=>NearRoad)|null=null;
  constructor(private readonly scene:Scene,parent:TransformNode,private readonly route:WorldRoute,readonly farLayerMask:number,readonly nearLayerMask:number,private readonly fetcher:typeof fetch=(input,init)=>fetch(input,init)){
   this.root=new Mesh('far-terrain',scene);this.root.parent=parent;this.root.isPickable=false;
   const m=new StandardMaterial('far-terrain-ground',scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.ambientColor=new Color3(1,1,1);m.backFaceCulling=true;this.material=m;
@@ -158,6 +181,9 @@ export class FarTerrain {
   const o=new StandardMaterial('far-terrain-occluder',scene);o.disableColorWrite=true;o.disableLighting=true;o.zOffset=2;this.occluderMaterial=o;
  }
  get ready(){return this.tiles.size>0&&this.wanted.every(t=>this.tiles.has(t.url)||this.loaded.get(t.url)===null);}
+ /** The coloured tiles standing now; `revision` changes whenever the set does. */
+ get meshes():Mesh[]{return [...this.tiles.values()].map(t=>t.mesh);}
+ revision=0;
  get tileCount(){return this.tiles.size;}
  get vertexCount(){let n=0;for(const t of this.tiles.values())n+=t.mesh.getTotalVertices();return n;}
  /**
@@ -175,7 +201,7 @@ export class FarTerrain {
   if(!this.lastPick||Math.hypot(focus.x-this.lastPick.x,focus.z-this.lastPick.z)>4000){
    this.lastPick={x:focus.x,z:focus.z};const g=this.route.frame.toGlobal({x:focus.x,y:0,z:focus.z});
    this.wanted=tilesNear(g.lat,g.lon);const keep=new Set<string>(tilesNear(g.lat,g.lon,FAR_REACH_KM+25).map(t=>t.url));
-   for(const [url,t] of this.tiles)if(!keep.has(url)){t.mesh.dispose();t.occluder.dispose();this.tiles.delete(url);}
+   for(const [url,t] of this.tiles)if(!keep.has(url)){t.mesh.dispose();t.occluder.dispose();this.tiles.delete(url);this.revision++;}
    for(const t of this.wanted)if(!this.loaded.has(t.url))void loadFarTile(t,this.fetcher).then(grid=>{this.loaded.set(t.url,grid);});
   }
   // Build within a small time slice per frame, so crossing into new country never stalls a frame.
@@ -187,44 +213,63 @@ export class FarTerrain {
   }
  }
  private setEnabled(on:boolean){this.enabled=on;for(const t of this.tiles.values()){t.mesh.setEnabled(on);t.occluder.setEnabled(on);}}
- private clear(){this.job=null;for(const t of this.tiles.values()){t.mesh.dispose();t.occluder.dispose();}this.tiles.clear();}
+ private clear(){this.job=null;for(const t of this.tiles.values()){t.mesh.dispose();t.occluder.dispose();}this.tiles.clear();this.revision++;}
  private *buildTile(info:FarTileInfo,grid:FarGrid,step:number,season:FarSeason):Generator<void,void,void>{
   const frame=this.route.frame;
   if(this.offset===null)this.offset=heightOffset([...this.loaded.values()].filter((g):g is FarGrid=>!!g),this.route);
-  this.road??=roadIndex(this.route);
-  const offset=this.offset,road=this.road,clear=occluderClearM(this.route.id);
-  const cols=Math.floor((grid.columns-1)/step)+1,rows=Math.floor((grid.rows-1)/step)+1;
-  const pos=new Float32Array(cols*rows*3),hasl=new Float32Array(cols*rows),lons=new Float32Array(cols*rows),nearRoad=new Uint8Array(cols*rows);
-  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
-   const gi=(r*step)*grid.columns+c*step,h=grid.heights[gi]!,lat=grid.south+r*step*grid.dLat,lon=grid.west+c*step*grid.dLon;
-   const p=frame.toLocal({lat,lon,height:h+offset}),near=road(p.x,p.z),i=r*cols+c;
-   // The coloured land stays at its real height: it is drawn behind everything near, so the
-   // detailed corridor always covers it. Only the depth-only copy is lowered near the road.
-   pos[i*3]=p.x;pos[i*3+1]=p.y-2;pos[i*3+2]=p.z;hasl[i]=h;lons[i]=lon;nearRoad[i]=near.distance<clear?1:0;
-   if(c===cols-1&&r%12===11)yield;
+  this.road??=nearRoadIndex(this.route);
+  const offset=this.offset,road=this.road;
+  const columns=grid.columns,rows=grid.rows,count=columns*rows,columnAt=sampleLine(columns,step),rowAt=sampleLine(rows,step);
+  const pos=new Float32Array(count*3),lons=new Float32Array(columns),corridor=new Uint8Array(count),caps=new Float32Array(count).fill(Infinity);
+  for(let r=0;r<rows;r++){
+   const lat=grid.south+r*grid.dLat;
+   for(let c=0;c<columns;c++){
+    const i=r*columns+c,lon=grid.west+c*grid.dLon,p=frame.toLocal({lat,lon,height:grid.heights[i]!+offset}),near=road(p.x,p.z);
+    pos[i*3]=p.x;pos[i*3+1]=p.y-2;pos[i*3+2]=p.z;lons[c]=lon;corridor[i]=near.corridor?1:0;caps[i]=near.cap;
+   }
+   if(r%4===3)yield;
   }
   const normal=(c:number,r:number)=>{
-   const at=(cc:number,rr:number)=>{const i=Math.min(rows-1,Math.max(0,rr))*cols+Math.min(cols-1,Math.max(0,cc));return [pos[i*3]!,pos[i*3+1]!,pos[i*3+2]!];};
-   const l=at(c-1,r),rr=at(c+1,r),d=at(c,r-1),u=at(c,r+1),ax=rr[0]!-l[0]!,ay=rr[1]!-l[1]!,az=rr[2]!-l[2]!,bx=u[0]!-d[0]!,by=u[1]!-d[1]!,bz=u[2]!-d[2]!;
+   const at=(cc:number,rr:number)=>(Math.min(rows-1,Math.max(0,rr))*columns+Math.min(columns-1,Math.max(0,cc)))*3;
+   const l=at(c-step,r),e=at(c+step,r),d=at(c,r-step),u=at(c,r+step),ax=pos[e]!-pos[l]!,ay=pos[e+1]!-pos[l+1]!,az=pos[e+2]!-pos[l+2]!,bx=pos[u]!-pos[d]!,by=pos[u+1]!-pos[d+1]!,bz=pos[u+2]!-pos[d+2]!;
    let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const len=Math.hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;if(ny<0){nx=-nx;ny=-ny;nz=-nz;}return [nx,ny,nz];
   };
-  const positions:number[]=[],normals:number[]=[],colours:number[]=[],uvs:number[]=[],indices:number[]=[];
-  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
-   const i=r*cols+c,n=normal(c,r);positions.push(pos[i*3]!,pos[i*3+1]!,pos[i*3+2]!);uvs.push(pos[i*3]!/1500,pos[i*3+2]!/1500);normals.push(n[0]!,n[1]!,n[2]!);
-   const variation=noise(pos[i*3]!/900,pos[i*3+2]!/900)*0.65+noise(pos[i*3]!/170,pos[i*3+2]!/170)*0.35,col=farGroundColour(hasl[i]!,1-n[1]!,variation,season,lons[i]!);
+  // Around the road the grid is drawn at its full resolution and held below the pavement: a coarse
+  // cell that spans a valley would otherwise pass over the road, and a car under it looks out
+  // through the far land's open underside. Elsewhere every `step`-th sample is drawn. A sample on
+  // the line between two drawn ones lies on that line, so full and coarse blocks meet without gaps.
+  const onLine=(at:readonly number[],n:number)=>{const mark=new Int32Array(n);let k=0;for(let i=0;i<n;i++){if(k+1<at.length&&at[k+1]===i)k++;mark[i]=k;}return mark;};
+  const columnLine=onLine(columnAt,columns),rowLine=onLine(rowAt,rows);
+  const heightOf=(c:number,r:number)=>{
+   const i=r*columns+c,c0=columnAt[columnLine[c]!]!,r0=rowAt[rowLine[r]!]!;let y=pos[i*3+1]!;
+   if(r===r0&&c!==c0){const c1=columnAt[columnLine[c]!+1]!,t=(c-c0)/(c1-c0);y=pos[(r*columns+c0)*3+1]!*(1-t)+pos[(r*columns+c1)*3+1]!*t;}
+   else if(c===c0&&r!==r0){const r1=rowAt[rowLine[r]!+1]!,t=(r-r0)/(r1-r0);y=pos[(r0*columns+c)*3+1]!*(1-t)+pos[(r1*columns+c)*3+1]!*t;}
+   return Math.min(y,caps[i]!);
+  };
+  const positions:number[]=[],sunk:number[]=[],normals:number[]=[],colours:number[]=[],uvs:number[]=[],indices:number[]=[],ids=new Int32Array(count).fill(-1);
+  const vertex=(c:number,r:number)=>{
+   const i=r*columns+c;if(ids[i]!>=0)return ids[i]!;
+   const x=pos[i*3]!,z=pos[i*3+2]!,y=heightOf(c,r),n=normal(c,r),id=positions.length/3;ids[i]=id;
+   positions.push(x,y,z);sunk.push(x,corridor[i]?y-600:y,z);normals.push(n[0]!,n[1]!,n[2]!);uvs.push(x/1500,z/1500);
+   const variation=noise(x/900,z/900)*0.65+noise(x/170,z/170)*0.35,col=farGroundColour(grid.heights[i]!,1-n[1]!,variation,season,lons[c]!);
    // Vertex colours are stored as display values (the standard material lights them as such).
-   colours.push(Math.pow(col[0],1/2.2),Math.pow(col[1],1/2.2),Math.pow(col[2],1/2.2),1);
-   if(c===cols-1&&r%16===15)yield;
+   colours.push(Math.pow(col[0],1/2.2),Math.pow(col[1],1/2.2),Math.pow(col[2],1/2.2),1);return id;
+  };
+  const quad=(c0:number,r0:number,c1:number,r1:number)=>{const a=vertex(c0,r0),b=vertex(c1,r0),d=vertex(c0,r1),e=vertex(c1,r1);indices.push(a,b,d,b,e,d);};
+  for(let j=0;j<rowAt.length-1;j++){
+   for(let k=0;k<columnAt.length-1;k++){
+    const c0=columnAt[k]!,c1=columnAt[k+1]!,r0=rowAt[j]!,r1=rowAt[j+1]!;let byRoad=false;
+    for(let r=r0;r<=r1&&!byRoad;r++)for(let c=c0;c<=c1;c++)if(caps[r*columns+c]!<Infinity){byRoad=true;break;}
+    if(byRoad)for(let r=r0;r<r1;r++)for(let c=c0;c<c1;c++)quad(c,r,c+1,r+1);else quad(c0,r0,c1,r1);
+   }
+   if(j%4===3)yield;
   }
-  yield;
-  for(let r=0;r<rows-1;r++)for(let c=0;c<cols-1;c++){const a=r*cols+c,b=a+1,d=a+cols,e=d+1;indices.push(a,b,d,b,e,d);}
   if(this.builtFrame!==frame||this.disposed)return;
   const name=`far-terrain-${info.south}-${info.west}`,data=new VertexData();data.positions=positions;data.normals=normals;data.colors=colours;data.uvs=uvs;data.indices=indices;
   const mesh=new Mesh(name,this.scene);data.applyToMesh(mesh,false);mesh.parent=this.root;mesh.material=this.material;mesh.isPickable=false;mesh.layerMask=this.farLayerMask;mesh.hasVertexAlpha=false;mesh.receiveShadows=false;
-  const sunk=positions.slice();for(let i=0;i<nearRoad.length;i++)if(nearRoad[i])sunk[i*3+1]=sunk[i*3+1]!-600;
   const occluder=new Mesh(`${name}-depth`,this.scene),od=new VertexData();od.positions=sunk;od.indices=indices;od.applyToMesh(occluder,false);
   occluder.parent=this.root;occluder.material=this.occluderMaterial;occluder.metadata={farOccluder:true};occluder.layerMask=this.nearLayerMask;occluder.isPickable=false;
-  this.tiles.set(info.url,{url:info.url,mesh,occluder});
+  this.tiles.set(info.url,{url:info.url,mesh,occluder});this.revision++;
  }
  dispose(){this.disposed=true;this.clear();this.root.dispose();this.material.dispose();this.occluderMaterial.dispose();this.detail.dispose();}
 }

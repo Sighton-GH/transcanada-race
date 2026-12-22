@@ -24,6 +24,12 @@ export class DrivePresentation {
     if (this.poses.length > 6) this.poses.shift();
   }
 
+  /** Real time that was dropped rather than driven (a hitch): the recorded poses move up to now. */
+  drop(ms: number) {
+    this.time += ms;
+    for (const pose of this.poses) pose.time += ms;
+  }
+
   sample(now: number, stepSeconds: number, state: VehicleState): VehicleState {
     const time = now - 2000 * stepSeconds;
     const i = this.poses.findIndex(p => p.time >= time);

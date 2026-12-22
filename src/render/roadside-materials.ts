@@ -31,11 +31,13 @@ export function steelRailSurface(scene:Scene):ScannedSurface {
  return flatSurface(scene,'galvanised-steel-rail',GALVANISED_ALBEDO,.55);
 }
 
-/** Road sign backs, posts and cantilever poles: the same galvanised steel, drawn from both faces
- * (a sign back is a single plate). */
+/** Road sign backs, posts and cantilever poles: the same galvanised steel, drawn from
+ * outside only (a sign back is a single plate behind the lettered face). */
 export function galvanisedSignSurface(scene:Scene):ScannedSurface {
  const surface=flatSurface(scene,'road-sign-galvanised',GALVANISED_ALBEDO,.6);
- surface.material.backFaceCulling=false;surface.minimumMaterial.backFaceCulling=false;
+ // Closed posts and arms, and panel backs that face away from the lettering: culling the far side
+ // means a back can never show through its own sign face, whatever the depth buffer resolves.
+ surface.material.backFaceCulling=true;surface.minimumMaterial.backFaceCulling=true;
  return surface;
 }
 

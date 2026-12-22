@@ -120,6 +120,9 @@ export class CockpitMirrors {
   private scene: Scene | null;
   private playerRoot: TransformNode | null;
   private disposed = false;
+  private listsStale = true;
+  private listedCount = 0;
+  private meshObservers: Observer<AbstractMesh>[] = [];
 
   constructor(scene: Scene, surfaces: readonly CarMirrorSurface[], playerRoot: TransformNode) {
     this.scene = scene;
@@ -144,7 +147,7 @@ export class CockpitMirrors {
         try {
           const originalReflection = material.reflectionTexture ?? null;
           texture = new EyeMirrorTexture(`cockpit-mirror-${surface.mesh.name}-${surface.mesh.uniqueId}`, scene);
-          texture.renderListPredicate = mesh => this.canRender(mesh);
+          texture.renderList = [];
           texture.refreshRate = 1;
           material.reflectionTexture = texture;
           this.entries.push({ surface, material, texture, originalReflection });
@@ -154,6 +157,9 @@ export class CockpitMirrors {
         }
         this.mirrorMeshes.add(surface.mesh);
       }
+      const stale = () => { this.listsStale = true; };
+      this.meshObservers = [scene.onNewMeshAddedObservable.add(stale), scene.onMeshRemovedObservable.add(stale)];
+      this.refreshRenderLists();
       this.afterRenderObserver = scene.onAfterRenderObservable.add(() => {
         for (const entry of this.entries) entry.texture.clearAdmission();
       });
@@ -170,6 +176,19 @@ export class CockpitMirrors {
     return true;
   }
 
+  /**
+   * Meshes come and go as the road streams in. The lists are replaced only then: Babylon's
+   * renderListPredicate refills them every frame, which makes every mesh in the scene look its
+   * shader up again.
+   */
+  private refreshRenderLists(): void {
+    // (Babylon reports an added mesh one task later, so the count is compared as well.)
+    if (!this.scene || (!this.listsStale && this.scene.meshes.length === this.listedCount)) return;
+    this.listsStale = false; this.listedCount = this.scene.meshes.length;
+    const list = this.scene.meshes.filter(mesh => this.canRender(mesh));
+    for (const entry of this.entries) entry.texture.renderList = [...list];
+  }
+
   update(eye: Vector3, size: number): void {
     const playerRoot = this.playerRoot;
     if (this.disposed || !playerRoot) return;
@@ -179,6 +198,7 @@ export class CockpitMirrors {
     const rootWorld = playerRoot.computeWorldMatrix(true);
     this.inverseRoot.copyFrom(rootWorld).invert();
     this.inverseRoot.transposeToRef(this.rootNormalMatrix);
+    this.refreshRenderLists();
 
     for (const entry of this.entries) {
       const texture = entry.texture;
@@ -207,6 +227,7 @@ export class CockpitMirrors {
       scene.onAfterRenderObservable.remove(this.afterRenderObserver);
     }
     this.afterRenderObserver = null;
+    for (const observer of this.meshObservers.splice(0)) observer.remove();
     for (let index = this.entries.length - 1; index >= 0; index--) {
       const entry = this.entries.splice(index, 1)[0]!;
       entry.material.reflectionTexture = entry.originalReflection;

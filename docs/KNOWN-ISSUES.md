@@ -2,6 +2,16 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## PAUSE-1222 — The 250 ms safety pause is now 2 s (owner's request, awaiting hardware check)
+
+The owner reported that drives kept stopping with "Simulation interrupted". Any gap over 250 ms
+paused the drive; older entries in these documents say to keep that cutoff, and this one replaces
+them. A gap of 250 ms to 2 s now drops the lost time, keeps at most 100 ms of it and carries on in
+slow motion. Physics still advances only in its fixed steps, so no long step is ever taken. Gaps over
+2 s, clocks that run backward and hidden tabs still pause. `clock.hitches` and `clock.droppedMs`
+count what was dropped. Not checked: a real GPU or WebGPU, where the cause of the player's own
+hitches has not been observed.
+
 ## START-1220 — Standing start and countdown (awaiting hardware check)
 
 The grid, countdown and the rule that no car becomes physical in view are

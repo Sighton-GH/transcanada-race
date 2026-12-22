@@ -17,8 +17,8 @@ Output is `dist/`. `build-manifest.json` records the source SHA, dirty-worktree 
 Connect the repository in the Cloudflare dashboard (Workers & Pages, Create
 application, import a Git repository). Workers and Pages are separate projects;
 either one is enough, and both can watch the same repository. `.node-version`
-pins the Node.js version used by CI for both build systems. No environment
-variables, secrets or bindings are needed.
+pins the Node.js version used by CI for both build systems. No secrets or
+bindings are needed. One optional build variable, `SITE_URL`, is described below.
 
 | Setting | Workers | Pages |
 | --- | --- | --- |
@@ -35,6 +35,16 @@ The budget audit stops a deployment whose files exceed the project limits.
 `pages_build_output_dir` to it: that key makes it a Pages configuration and
 conflicts with the Workers `assets` settings. Pages takes its output directory
 from the dashboard instead.
+
+## Search engines
+
+Set the build variable `SITE_URL` to the site's public address, for example
+`https://race.example.ca` (https, no path). The build then adds canonical and
+share-image addresses to both pages and writes `sitemap.xml`. Without it the
+pages can still be indexed, but those parts are left out; a malformed value
+stops the build. After the first deployment, add the site in Google Search
+Console and submit `/sitemap.xml`. The tags are built in
+`scripts/site-metadata.mjs`.
 
 ## Cloudflare Pages
 

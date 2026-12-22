@@ -1,5 +1,6 @@
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
+import type {AbstractMesh} from '@babylonjs/core/Meshes/abstractMesh';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/renderTargetTexture';
@@ -74,6 +75,7 @@ export class Atmosphere {
  private beforeRender:Observer<Scene>|null=null;
  /** Local east-up-north at the player in the route frame: the sky, clouds and sun are drawn in it (src/world/race-vertical.ts). */
  private orientation=Quaternion.Identity();private up=Vector3.Up();
+ private farRevision=-1;
  private saved={mode:0,density:0,colour:new Color3()};
  haze:Rgb=[0.5,0.55,0.6];sunColour:Rgb=[1,1,1];sunIntensity=2.5;zenith:Rgb=[0.1,0.2,0.4];
  private fogDensity=1/70000;private cloudOffset=0;private cloudNoise:Float32Array;private cloudThreshold=-1;
@@ -105,14 +107,23 @@ export class Atmosphere {
   this.target?.dispose();this.target=null;this.layer?.dispose();this.layer=null;
   if(far){
    const rtt=new RenderTargetTexture('far-view',{ratio:profile.farView},this.scene,false,true);rtt.activeCamera=this.farCamera;
-   rtt.renderList=[];rtt.renderListPredicate=m=>(m.layerMask&FAR_LAYER)!==0&&m.isEnabled();rtt.clearColor=new Color4(0.5,0.55,0.6,1);
+   rtt.renderList=this.farMeshes();rtt.clearColor=new Color4(0.5,0.55,0.6,1);
    rtt.onBeforeRenderObservable.add(()=>this.useFarFog());rtt.onAfterRenderObservable.add(()=>this.restoreFog());
    this.scene.customRenderTargets.push(rtt);this.target=rtt;
    const layer=new Layer('far-view-background',null,this.scene,true);layer.texture=rtt;layer.layerMask=NEAR_LAYERS;this.layer=layer;
   }
  }
+ /**
+  * What the far view draws. The list is only replaced when a tile comes or goes: Babylon's own
+  * renderListPredicate empties and refills it every frame, which marks the lighting of every mesh
+  * in the scene as changed and makes each one look its shader up again.
+  */
+ private farMeshes():AbstractMesh[]{this.farRevision=this.farTerrain.revision;return [this.sky,this.clouds,this.sun,...this.farTerrain.meshes];}
  private syncFarCamera(){
-  const cam=this.scene.activeCamera;if(!cam||!this.target||cam===this.farCamera)return;
+  if(this.target&&this.farRevision!==this.farTerrain.revision)this.target.renderList=this.farMeshes();
+  const cam=this.scene.activeCamera;if(!cam||cam===this.farCamera)return;
+  // Without a far view the dome is drawn in the near view, and still has to be sized: left at 1 m it surrounds the camera and hides everything.
+  if(!this.target){this.place(cam.globalPosition);return;}
   const pos=cam.globalPosition,fwd=cam.getDirection(Vector3.Forward()),up=cam.getDirection(Vector3.Up());
   this.farCamera.position.copyFrom(pos);this.farCamera.upVector.copyFrom(up);this.farCamera.setTarget(pos.add(fwd));this.farCamera.fov=cam.fov;this.farCamera.fovMode=cam.fovMode;
   this.place(pos);

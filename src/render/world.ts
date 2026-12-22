@@ -257,7 +257,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   for(const mesh of initialRoadMeshes)removeMeshIdentity(roadMeshes,mesh);
   streamedSurfacesActive=true;
  };
- // Sign backs, posts and cantilevers: galvanised, drawn from both faces (thin plates).
+ // Sign backs, posts and cantilevers: galvanised, drawn from outside only (the lettered face is in front of the back plate).
  const signMetalSurface=galvanisedSignSurface(scene);scanned.push(signMetalSurface);
  const signAtlas=new SignAtlas(scene);
  const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea,building:buildingSurfaces.walls,roof:buildingSurfaces.roofs,sign:signMetalSurface,'sign-metal':signMetalSurface};
