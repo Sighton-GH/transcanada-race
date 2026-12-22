@@ -21,15 +21,44 @@ export function hardwareScaling(devicePixelRatio:number|undefined,scale:number):
 
 export const ADAPTIVE_MIN_SCALE=0.75;
 /**
- * Auto's resolution. It starts sharp (every pixel of the screen) and gives resolution up only while
+ * Auto's lowest resolution scale. On a high-density screen (drawn at up to MAX_PIXEL_RATIO device
+ * pixels per CSS pixel) it may go down to one device pixel per CSS pixel, which is still as sharp
+ * as an ordinary screen, rather than stopping at 0.75 of a 2x screen (2.25 times the pixels).
+ */
+export function adaptiveFloor(devicePixelRatio:number|undefined):number{
+ const ratio=Math.min(Math.max(1,devicePixelRatio||1),MAX_PIXEL_RATIO);return Math.round(Math.min(ADAPTIVE_MIN_SCALE,1/ratio)*100)/100;
+}
+/**
+ * Auto's feature steps, from the Medium profile down. A computer that is still too slow at the
+ * lowest resolution gives up, in order: the anti-aliasing and filmic pass (one full-screen pass and
+ * a half-float target less), then Low's shadows, trees and view distance, then Minimum's (no shadow
+ * map, no far view, plain lit ground). Resolution is given up first because it costs least to see.
+ */
+export const AUTO_TIERS:readonly QualityProfile[]=[
+ {...QUALITY.Medium,scale:1},
+ {...QUALITY.Medium,scale:1,post:0},
+ {...QUALITY.Low,scale:1},
+ {...QUALITY.Minimum,scale:1},
+];
+/** The profile Auto draws with at a feature step. */
+export function autoProfile(tier:number):QualityProfile{return {...AUTO_TIERS[Math.min(AUTO_TIERS.length-1,Math.max(0,Math.round(tier)||0))]!};}
+/**
+ * Auto's resolution and features. It starts sharp (every pixel of the screen) and gives resolution up only while
  * that buys frame time: when the processor is what limits the frame rate, a blurrier picture is no
  * faster, so the step is taken back. A step down is tried upward again later, less and less often
- * when it keeps failing. Changes cosmetic resolution only; simulation is never modified.
+ * when it keeps failing. Below its lowest resolution it steps features down (AUTO_TIERS) by the
+ * same rule, and tries them back up, resolution first, once frames have room to spare.
+ * Changes cosmetic resolution and features only; simulation is never modified.
  */
 export class AdaptiveQuality {
   private samples:number[]=[];private lastChange=0;scale=1;
+  /** Index into AUTO_TIERS: 0 is Medium. */
+  tier=0;
+  /** Lowest resolution scale (adaptiveFloor). */
+  floor=ADAPTIVE_MIN_SCALE;
   /** Typical frame time before the last step down, while it is being judged. */
   private before:number|null=null;private holdUntil=0;private retryAfter=20;private raised=false;
+  private tierBefore:number|null=null;private tierHoldUntil=0;private tierRetryAfter=45;private tierRaised=false;private lastTierChange=-Infinity;
   sample(frameMs:number,nowS:number,targetFps=60):number{
     // A slow rendered frame remains evidence that cosmetic work needs reducing.
     // Clock suspension is handled independently; do not discard the worst devices.
@@ -38,20 +67,36 @@ export class AdaptiveQuality {
     if(this.samples.length<60||nowS-this.lastChange<3)return this.scale;
     // The typical frame decides; a single hitch (a shader, a new road tile) is not a reason to blur the picture.
     const sorted=[...this.samples].sort((a,b)=>a-b),typical=sorted[Math.floor(sorted.length*0.6)]!;
-    const budget=1000/Math.max(30,targetFps||60);
+    const budget=1000/Math.max(30,targetFps||60),floor=Math.min(1,Math.max(.25,this.floor));
+    if(this.tierBefore!==null){
+      const helped=typical<this.tierBefore*0.94;this.tierBefore=null;
+      if(!helped){this.tierHoldUntil=nowS+90;return this.changeTier(this.tier-1,nowS);}
+    }
     if(this.before!==null){
       const helped=typical<this.before*0.94;this.before=null;
       if(!helped){this.holdUntil=nowS+60;return this.change(this.scale+0.1,nowS);}
     }
-    if(typical>budget*1.25&&this.scale>ADAPTIVE_MIN_SCALE&&nowS>=this.holdUntil){
-      if(this.raised){this.retryAfter=Math.min(300,this.retryAfter*2);this.raised=false;}
-      this.before=typical;return this.change(this.scale-0.1,nowS);
+    if(typical>budget*1.25){
+      // A feature step taken back up that made frames slow again goes straight back down.
+      if(this.tierRaised){this.tierRaised=false;this.tierRetryAfter=Math.min(600,this.tierRetryAfter*2);return this.changeTier(this.tier+1,nowS);}
+      if(this.scale>floor+1e-6&&nowS>=this.holdUntil){
+        if(this.raised){this.retryAfter=Math.min(300,this.retryAfter*2);this.raised=false;}
+        this.before=typical;return this.change(Math.max(floor,this.scale-0.1),nowS);
+      }
+      if(this.tier<AUTO_TIERS.length-1&&nowS>=this.tierHoldUntil&&nowS-this.lastTierChange>=10){this.tierBefore=typical;return this.changeTier(this.tier+1,nowS);}
     }
-    if(typical<budget*1.1&&this.scale<1&&nowS-this.lastChange>=this.retryAfter){this.raised=true;return this.change(this.scale+0.1,nowS);}
+    if(typical<budget*1.1){
+      if(this.scale<1&&nowS-this.lastChange>=this.retryAfter){this.raised=true;return this.change(this.scale+0.1,nowS);}
+      if(this.scale>=1&&this.tier>0&&nowS-this.lastTierChange>=this.tierRetryAfter){this.tierRaised=true;return this.changeTier(this.tier-1,nowS);}
+    }
+    else this.tierRaised=false;
     return this.scale;
   }
   private change(scale:number,nowS:number):number{
-    this.scale=Math.round(Math.min(1,Math.max(ADAPTIVE_MIN_SCALE,scale))*100)/100;this.lastChange=nowS;this.samples=[];return this.scale;
+    this.scale=Math.round(Math.min(1,Math.max(Math.min(1,Math.max(.25,this.floor)),scale))*100)/100;this.lastChange=nowS;this.samples=[];return this.scale;
+  }
+  private changeTier(tier:number,nowS:number):number{
+    this.tier=Math.min(AUTO_TIERS.length-1,Math.max(0,tier));this.lastTierChange=nowS;this.lastChange=nowS;this.samples=[];return this.scale;
   }
 }
 export function profileFor(name:QualityName):QualityProfile{return {...QUALITY[name==='Auto'||name==='Custom'?'Medium':name]};}

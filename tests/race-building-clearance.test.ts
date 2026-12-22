@@ -24,7 +24,7 @@ const MARGIN_M = 2;
 function pilotSections(race: RaceWorld): PilotSection[] {
   return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
     routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
-    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal } }));
+    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
 }
 
 it.skipIf(range.length !== 2 || !range.every(Number.isFinite))('no building stands on the road, shoulder or a structure on the joined route', { timeout: 6 * 3600_000 }, async () => {

@@ -2,6 +2,16 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## TERRAIN-1222 — Ground apron, frame pacing and Auto steps (awaiting hardware check)
+
+The apron closes the holes in each tile's terrain and carries the ground out to 820 m. Still open:
+151 slivers remain on the whole route, 200 to 800 m out, mostly where the road doubles back and a
+cell lies nearer a stretch of road whose tile is not loaded. Past Hope the apron's outer heights
+come from 500 m elevation grids, so canyon walls within 820 m are smoother than the real ones, and
+the far land still rises steeply just beyond. Auto's feature steps rebuild the shadow generator, so
+a step can cause one hitch; steps are at least 10 s apart and judged on 60 frames. None of this was
+seen on a real GPU.
+
 ## PAUSE-1222 — The 250 ms safety pause is now 2 s (owner's request, awaiting hardware check)
 
 The owner reported that drives kept stopping with "Simulation interrupted". Any gap over 250 ms

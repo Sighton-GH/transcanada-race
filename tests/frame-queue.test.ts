@@ -1,11 +1,11 @@
 // Explicit mock command stream: these are protocol checks, not GPU benchmarks.
 import { describe, expect, it, vi } from 'vitest';
-import { WebGLFrameQueue } from '../src/render/frame-queue';
-function fixture() {
+import { MAX_FRAMES_IN_FLIGHT, WebGLFrameQueue } from '../src/render/frame-queue';
+function fixture(depth = 1) {
   let now = 0;
   const sync = {}, gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, ALREADY_SIGNALED: 2, CONDITION_SATISFIED: 3, TIMEOUT_EXPIRED: 4, WAIT_FAILED: 5,
     isContextLost: vi.fn(() => false), fenceSync: vi.fn<() => object | null>(() => sync), flush: vi.fn(), deleteSync: vi.fn(), clientWaitSync: vi.fn(() => 4) };
-  return { gl, sync, queue: new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext, () => now), time: (value: number) => { now = value; } };
+  return { gl, sync, queue: new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext, () => now, depth), time: (value: number) => { now = value; } };
 }
 describe('bounded cosmetic frame submission', () => {
   it('defers obsolete draws without blocking, then permits a fresh frame after a signaled fence', () => {
@@ -29,6 +29,26 @@ describe('bounded cosmetic frame submission', () => {
     if (failure === 'unknown') f.gl.clientWaitSync.mockReturnValue(99);
     if (failure === 'timeout') f.time(10001);
     expect(() => f.queue.canSubmit()).toThrow(); expect(f.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(f.sync); expect(f.queue.diagnostics().inFlight).toBe(0);
+  });
+  it('keeps two frames in flight by default, so the next frame is prepared while the GPU draws the last', () => {
+    expect(MAX_FRAMES_IN_FLIGHT).toBe(2);
+    let now = 0; const syncs: object[] = [];
+    const gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, ALREADY_SIGNALED: 2, CONDITION_SATISFIED: 3, TIMEOUT_EXPIRED: 4, WAIT_FAILED: 5,
+      isContextLost: vi.fn(() => false), fenceSync: vi.fn(() => { const s = {}; syncs.push(s); return s; }), flush: vi.fn(), deleteSync: vi.fn(), clientWaitSync: vi.fn((_s: object) => 4) };
+    const queue = new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext, () => now);
+    expect(queue.canSubmit()).toBe(true); queue.submittedFrame();
+    now = 16; expect(queue.canSubmit()).toBe(true); queue.submittedFrame();
+    now = 32; expect(queue.canSubmit()).toBe(false); expect(() => queue.submittedFrame()).toThrow(/before completion/);
+    expect(queue.diagnostics()).toMatchObject({ inFlight: 2, depth: 2, submitted: 2, deferred: 1 });
+    // Only the oldest has finished: it is retired and one new frame may go.
+    gl.clientWaitSync.mockImplementation(s => s === syncs[0] ? 3 : 4);
+    now = 40; expect(queue.canSubmit()).toBe(true); expect(gl.deleteSync).toHaveBeenCalledExactlyOnceWith(syncs[0]);
+    expect(queue.diagnostics().completedMs).toEqual([40]); queue.submittedFrame();
+    expect(queue.canSubmit()).toBe(false);
+    // Both finish: both retire in order, and clearing afterwards releases nothing twice.
+    gl.clientWaitSync.mockReturnValue(2); now = 60; expect(queue.canSubmit()).toBe(true);
+    expect(queue.diagnostics()).toMatchObject({ inFlight: 0, completedMs: [40, 44, 20] });
+    queue.clear(); expect(gl.deleteSync).toHaveBeenCalledTimes(3);
   });
   it('does not pretend a missing fence completed and bounds retained timings', () => {
     const f = fixture(); f.gl.fenceSync.mockReturnValueOnce(null); expect(() => f.queue.submittedFrame()).toThrow(/track/);

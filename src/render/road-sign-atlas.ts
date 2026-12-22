@@ -1,8 +1,12 @@
 /**
- * Texture pages for road sign faces. Each page is a 2048 x 2048 canvas texture of 32 slots
- * (512 x 256 pixels); a face is drawn once into a slot at its panel's own aspect and shared by
- * every sign that looks the same. Slots are counted by use and freed when the last streamed
- * tile using them is removed; a page is added only when every slot is taken.
+ * Texture pages for road sign faces. Each page is a 1536 x 1536 canvas texture of 8 slots
+ * (768 x 384 pixels, 1.5 times the detail of the first pages, which drew a 4 m legend about 35
+ * pixels high and read as a blur close up); a face is drawn once into a slot at its panel's own
+ * aspect and shared by every sign that looks the same. Slots are counted by use and freed when
+ * the last streamed tile using them is removed; a page is added only when every slot is taken.
+ *
+ * The faces are sampled one level sharper than the GPU would pick (SignLodBias below), as games
+ * do for lettering: at a distance the mipmaps otherwise average the letters into the panel.
  *
  * Signs are retroreflective: the faces carry a small emissive share of their own colours so
  * they stay legible in low light and at night (modelled; there is no headlight-driven
@@ -11,12 +15,15 @@
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {Material} from '@babylonjs/core/Materials/material';
+import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import type {Scene} from '@babylonjs/core/scene';
 import type {SignArt} from '../world/road-signs';
 import {drawSignArt} from './road-sign-art';
 
-export const SIGN_PAGE_PX = 2048, SIGN_SLOT_W = 512, SIGN_SLOT_H = 256, SIGN_SLOT_MARGIN = 8;
+export const SIGN_PAGE_PX = 1536, SIGN_SLOT_W = 768, SIGN_SLOT_H = 384, SIGN_SLOT_MARGIN = 12;
+/** Mipmap level offset for the lettering: negative is sharper. */
+export const SIGN_LOD_BIAS = -0.75;
 const SLOTS_PER_PAGE = (SIGN_PAGE_PX / SIGN_SLOT_W) * (SIGN_PAGE_PX / SIGN_SLOT_H);
 /** Share of a face's own colour added as emission (sheeting seen in low light). */
 export const SIGN_RETROREFLECTION = .16;
@@ -39,6 +46,20 @@ export function slotUvRect(slot: number, widthM: number, heightM: number): SignU
   return { u0: b.x / SIGN_PAGE_PX, u1: (b.x + b.w) / SIGN_PAGE_PX, v0: 1 - (b.y + b.h) / SIGN_PAGE_PX, v1: 1 - b.y / SIGN_PAGE_PX };
 }
 
+/** Samples a sign face's colour SIGN_LOD_BIAS mipmap levels sharper (the alpha cut-out keeps the GPU's own level). */
+export class SignLodBias extends MaterialPluginBase {
+  constructor(material: StandardMaterial) { super(material, 'SignLodBias', 200, undefined, true, true); }
+  override getClassName(): string { return 'SignLodBias'; }
+  override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
+  override getCustomCode(shaderType: string, shaderLanguage = 0): {[pointName: string]: string} | null {
+    if (shaderType !== 'fragment') return null;
+    const bias = SIGN_LOD_BIAS.toFixed(2);
+    return shaderLanguage === 1
+      ? {CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\nbaseColor=vec4f(textureSampleBias(diffuseSampler,diffuseSamplerSampler,fragmentInputs.vDiffuseUV+uvOffset,${bias}).rgb*uniforms.vDiffuseInfos.y,baseColor.a);\n#endif\n`}
+      : {CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\nbaseColor.rgb=texture2D(diffuseSampler,vDiffuseUV+uvOffset,${bias}).rgb*vDiffuseInfos.y;\n#endif\n`};
+  }
+}
+
 export class SignAtlas {
   private readonly pages: Page[] = [];
   private readonly slots = new Map<string, Slot>();
@@ -50,13 +71,14 @@ export class SignAtlas {
   private addPage(): number {
     const index = this.pages.length;
     const texture = new DynamicTexture(`road-sign-page-${index}`, {width: SIGN_PAGE_PX, height: SIGN_PAGE_PX}, this.scene, true);
-    texture.hasAlpha = true; texture.anisotropicFilteringLevel = 8;
+    texture.hasAlpha = true; texture.anisotropicFilteringLevel = 16;
     const context = texture.getContext(); context.clearRect(0, 0, SIGN_PAGE_PX, SIGN_PAGE_PX);
     const material = new StandardMaterial(`road-sign-faces-${index}`, this.scene);
     material.diffuseTexture = texture; material.emissiveTexture = texture;
     material.emissiveColor = new Color3(SIGN_RETROREFLECTION, SIGN_RETROREFLECTION, SIGN_RETROREFLECTION);
     material.specularColor = new Color3(.06, .06, .06); material.specularPower = 32;
     material.transparencyMode = Material.MATERIAL_ALPHATEST; material.alphaCutOff = .5; material.backFaceCulling = true;
+    new SignLodBias(material);
     this.pages.push({texture, material, free: Array.from({length: SLOTS_PER_PAGE}, (_, i) => SLOTS_PER_PAGE - 1 - i), dirty: false});
     return index;
   }
