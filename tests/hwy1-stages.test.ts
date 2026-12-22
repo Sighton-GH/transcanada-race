@@ -6,6 +6,8 @@ import { mixedMarkingLines, runsBy } from '../src/render/road-markings';
 import { gradeCorridor, routeUndivided } from '../src/world/corridor-grading';
 import { geodesicDistance, LocalFrame } from '../src/world/geodesy';
 import { HWY1_LEG_VEGETATION } from '../src/world/hwy1-vegetation';
+import { sceneryFor } from '../src/world/canyon-scenery';
+import { groundMaterialAt } from '../src/world/ground-cover';
 import type { RoadMeshSample } from '../src/world/road-surface';
 import { validateRoute, WorldRoute, type RouteCoordinate, type RoutePackage } from '../src/world/route';
 // @ts-expect-error The builder is a plain ES module script without type declarations.
@@ -21,7 +23,7 @@ const packaged = (stage: string) => {
 describe('G19 Highway 1 stages beyond Hope', () => {
   it('describes every stage in a data file, each continuing the one before', () => {
     const stages = loadStages() as Stage[];
-    expect(stages.map(s => s.id)).toEqual(['hope-cache-creek', 'cache-creek-kamloops']);
+    expect(stages.map(s => s.id)).toEqual(['hope-cache-creek', 'cache-creek-kamloops', 'kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff']);
     for (let i = 1; i < stages.length; i++) {
       // A stage starts on the exact candidate knot where the built stage before it ends.
       expect(stages[i]!.continues).toBe(stages[i - 1]!.id);
@@ -139,6 +141,55 @@ describe('G19 Highway 1 stages beyond Hope', () => {
     // Double yellow on the two-way run; the divided run has its own yellow median-side line plus the mirrored carriageway's.
     expect(centre.filter(l => l.rows.at(-1)!.left[2] <= 36 + 1e-6)).toHaveLength(2);
     expect(centre.filter(l => l.rows[0]!.left[2] >= 36 - 1e-6).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('maps Highway 1 on from Kamloops to Banff in four contiguous sections', () => {
+    const ids = ['kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff'];
+    let total = 0;
+    for (const id of ids) {
+      const { route, report } = packaged(id);
+      total += report.lengthM;
+      expect(HWY1_LEG_VEGETATION[route.id]).toBeDefined();
+      expect(sceneryFor(route.id)).toBeDefined();
+      expect(() => validateRoute(route)).not.toThrow();
+      // Far terrain columns reach the valley walls (up to 5 km beyond the shoulder).
+      expect((report as unknown as { farTerrain: { offsetsM: number[] } }).farTerrain.offsetsM.at(-1)).toBe(5000);
+    }
+    expect(total).toBeGreaterThan(490000);
+    expect(total).toBeLessThan(500000);
+    // Ends 300 m past the Banff Avenue interchange (candidate 943665 m).
+    expect(packaged('golden-banff').report.candidateEndM).toBeGreaterThan(943665);
+    expect(packaged('golden-banff').report.candidateEndM).toBeLessThan(944000);
+    // Park Bridge (2007) is a bridge although the NRN does not code it.
+    const banff = packaged('golden-banff').route;
+    const onPark = banff.points.filter(p => p.chainage > 10650 && p.chainage < 10950);
+    expect(onPark.length).toBeGreaterThan(10);
+    expect(onPark.every(p => p.structure === 'bridge')).toBe(true);
+    // Rogers Pass snowsheds come through as tunnel-type structures; the pass is about 1,330 m up.
+    const rogers = packaged('revelstoke-golden').route;
+    expect(rogers.points.some(p => p.structure === 'tunnel')).toBe(true);
+    expect(Math.max(...rogers.points.map(p => p.height))).toBeGreaterThan(1250);
+    // Kicking Horse Pass, the highway's high point, is about 1,640 m.
+    expect(Math.max(...banff.points.map(p => p.height))).toBeGreaterThan(1550);
+    // Divided in Banff National Park, towards the end of the last section.
+    expect(new WorldRoute(banff).undividedAt(banff.points.at(-1)!.chainage - 2000)).toBe(false);
+  });
+
+  it('covers the high mountain ground with alpine meadow, rock and snow by height', () => {
+    const spec = sceneryFor(packaged('golden-banff').route.id)!;
+    const up = { x: 0, y: 1, z: 0 }, steep = { x: Math.sin(55 * Math.PI / 180), y: Math.cos(55 * Math.PI / 180), z: 0 };
+    const at = (elevationM: number) => ({ chainage: 60000, lateralM: 2000, aboveRoadM: 400, halfWidthM: 5, x: 10.3, z: 20.7, elevationM });
+    expect(groundMaterialAt(spec, at(1500), up)).toBe('mountain-forest');
+    expect(groundMaterialAt(spec, at(2400), up)).toBe('alpine-meadow');
+    expect(groundMaterialAt(spec, at(3100), up)).toBe('snow');
+    expect(groundMaterialAt(spec, at(3100), steep)).toBe('limestone');
+    // Without a height (older callers), the zone falls back to slope and aspect only.
+    expect(groundMaterialAt(spec, { ...at(3100), elevationM: undefined }, up)).toBe('mountain-forest');
+  });
+
+  it('has spruce, subalpine fir, lodgepole pine, aspen and birch cards for the mountains', () => {
+    for (const key of ['engelmann-spruce', 'subalpine-fir', 'lodgepole-pine', 'trembling-aspen', 'paper-birch']) expect(FOLIAGE_SPECIES.find(s => s.key === key)).toBeDefined();
+    expect(FOLIAGE_SPECIES.find(s => s.key === 'trembling-aspen')!.kind).toBe('broadleaf');
   });
 
   it('has a ponderosa pine card for the dry interior', () => {

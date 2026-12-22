@@ -15,7 +15,8 @@ export { CHAPTERS } from './story';
 export { PURSUIT_PRESETS } from '../ai/pursuit';
 
 const CALGARY_BOARDING_SETTLE_S = .5;
-const INTERVAL_CHECKPOINT_M = 25_000;
+import { INTERVAL_CHECKPOINT_M } from './checkpoints';
+export { INTERVAL_CHECKPOINT_M } from './checkpoints';
 // A reload or restored checkpoint must qualify again from live physics.
 const calgarySettledS = new WeakMap<CampaignState, number>();
 
@@ -119,6 +120,10 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
     return;
   }
   const due: Array<{ progressM: number; kind: CheckpointEvent['kind']; id: string }> = [];
+  // A run saved when checkpoints came every 25 km waits for the next 10 km mark instead.
+  const intervalOffsetM = route.canonicalChainageOffsetM ?? 0;
+  const nextMarkM = (Math.floor((state.validatedProgressM + intervalOffsetM) / INTERVAL_CHECKPOINT_M) + 1) * INTERVAL_CHECKPOINT_M - intervalOffsetM;
+  if (state.nextCheckpointM > nextMarkM + 1e-6) state.nextCheckpointM = nextMarkM;
   while (state.validatedProgressM >= state.nextCheckpointM) {
     const canonicalM = Math.round(state.nextCheckpointM + (route.canonicalChainageOffsetM ?? 0));
     due.push({ progressM: state.nextCheckpointM, kind: 'interval', id: `km-${canonicalM / 1000}` });

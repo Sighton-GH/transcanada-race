@@ -39,6 +39,8 @@ describe('corridor generator', () => {
     const hope = loadJson(spec.routeFile);
     expect(spec.interchanges.length).toBeGreaterThan(0);
     const broken = structuredClone(spec);
+    // Work on the full diamonds only, so the ramp-count rule below applies to each.
+    broken.interchanges = broken.interchanges.filter((i: { type: string }) => i.type === 'diamond');
     broken.interchanges[0].crossing = 'under';
     broken.interchanges[0].evidence = '';
     broken.interchanges[1].ramps[0].goreM = broken.interchanges[1].chainageM - 100;

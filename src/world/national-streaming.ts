@@ -73,6 +73,13 @@ export interface NationalStreamingOptions {
   maximumContentBytes?: number;
   retentionMetres?: number;
   allowDevelopmentPilot?: boolean;
+  /**
+   * Reads one tile in place of readNationalPackage (a joined race route reads each section's
+   * tile from its own package and returns it at joined chainage, see world-streaming-pilot.ts).
+   */
+  readTile?(descriptor: Readonly<NationalTileDescriptor>, manifest: Readonly<NationalManifest>, url: string, options: { fetcher?: typeof fetch; signal: AbortSignal; maximumCompressedBytes?: number; maximumContentBytes?: number }): Promise<Readonly<NationalTileData>>;
+  /** Chainages where two packages of a joined route meet: their tiles' edges need not match there. */
+  sectionJoins?: readonly number[];
 }
 export interface NationalReadiness {
   ready: boolean;
@@ -296,8 +303,9 @@ export class NationalStreamingCoordinator {
     const index = this.manifest.tiles.findIndex(t => t.id === tile.id);
     const before = this.manifest.tiles[index - 1], after = this.manifest.tiles[index + 1];
     const left = before && this.residents.get(before.id), right = after && this.residents.get(after.id);
-    if (left) assertNationalSeam(left.data, tile);
-    if (right) assertNationalSeam(tile, right.data);
+    const join = (at: number) => (this.options.sectionJoins ?? []).some(m => Math.abs(m - at) < 1e-4);
+    if (left && !join(tile.startChainage)) assertNationalSeam(left.data, tile);
+    if (right && !join(tile.endChainage)) assertNationalSeam(tile, right.data);
   }
   private async load(descriptor: Readonly<NationalTileDescriptor>, generation: number, signal: AbortSignal): Promise<Resident> {
     this.assertCurrent(generation, signal);
@@ -308,7 +316,7 @@ export class NationalStreamingCoordinator {
     const reservation = { sourceBytes, installationBytes: 0, tileCount: 1 };
     this.reservations.add(reservation);
     try {
-      const data = await readNationalPackage(descriptor, this.manifest, this.options.resolveUrl(descriptor), { fetcher: this.options.fetcher, signal, maximumCompressedBytes: this.options.maximumCompressedBytes, maximumContentBytes: this.options.maximumContentBytes });
+      const data = await (this.options.readTile ?? readNationalPackage)(descriptor, this.manifest, this.options.resolveUrl(descriptor), { fetcher: this.options.fetcher, signal, maximumCompressedBytes: this.options.maximumCompressedBytes, maximumContentBytes: this.options.maximumContentBytes });
       this.assertCurrent(generation, signal);
       this.checkSeams(data);
       const resident = { descriptor, data, accountedBytes: sourceBytes, touched: ++this.tick };

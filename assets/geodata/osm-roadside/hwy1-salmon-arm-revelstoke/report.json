@@ -1,0 +1,41 @@
+{
+  "schema": "tcr-osm-roadside-report/1",
+  "routeId": "hwy1-salmon-arm-revelstoke-dev-v1",
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "sources": [],
+  "summary": {
+    "available": false,
+    "osm": false,
+    "extraBuildingSources": 0,
+    "chunks": 0,
+    "osmBase": null,
+    "elements": 0,
+    "landAreas": 0,
+    "cellsClassified": 0,
+    "cells": 0,
+    "cellsByClass": {
+      "water": 0,
+      "wetland": 0,
+      "built": 0,
+      "residential": 0,
+      "farmland": 0,
+      "grass": 0,
+      "scrub": 0,
+      "forest": 0
+    },
+    "overrides": 0,
+    "waterRows": 0,
+    "buildings": 0,
+    "buildingHeights": {
+      "lidar": 0,
+      "height": 0,
+      "levels": 0,
+      "type": 0,
+      "default": 0
+    }
+  },
+  "rawChunks": [],
+  "fuelStations": [],
+  "motorwayJunctions": [],
+  "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them."
+}

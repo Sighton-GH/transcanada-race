@@ -168,10 +168,16 @@ describe('open building footprints beside the road', () => {
       expect(Math.abs(p.lat - north) * k.lat).toBeLessThan(1e-4);
     }
   });
-  it('reads the NRCan West Vancouver footprints and converts them to WGS 84', () => {
-    expect(extras).toHaveLength(1);
-    expect(extras[0].operation).toMatch(/^NAD83\(CSRS\) to WGS 84 \(2\)/);
+  it('reads the NRCan West Vancouver and corridor footprints and converts them to WGS 84', () => {
+    expect(extras).toHaveLength(2);
+    for (const extra of extras) expect(extra.operation).toMatch(/^NAD83\(CSRS\) to WGS 84 \(2\)/);
+    expect(extras[0].file).toMatch(/west-vancouver-source/);
     expect(extras[0].buildings.length).toBeGreaterThan(2000);
+    expect(extras[1].file).toMatch(/hope-highway-1-nrcan-corridor-source/);
+    expect(extras[1].buildings.length).toBeGreaterThan(12_000);
+    // The corridor file leaves out footprints already in the West Vancouver file.
+    const west = new Set(extras[0].buildings.map((b: { id: string }) => b.id));
+    expect(extras[1].buildings.some((b: { id: string }) => west.has(b.id))).toBe(false);
   });
   it('draws them at their LiDAR heights and credits the licence', () => {
     const out = compile(CONFIG, routeJson, [], extras), data = JSON.parse(out.assetText!) as OsmRoadsideData;
@@ -179,10 +185,13 @@ describe('open building footprints beside the road', () => {
     expect(data.attribution).toMatch(/Open Government Licence – Canada/);
     expect(data.attribution).not.toMatch(/OpenStreetMap/);
     expect(out.summary.osm).toBe(false);
-    expect(data.buildings.length).toBeGreaterThan(1500);
+    expect(data.buildings.length).toBeGreaterThan(12_000);
+    // From West Vancouver to Hope: the NRCan corridor footprints reach the end of the drive.
+    expect(Math.max(...data.buildings.map(b => b[1]))).toBeGreaterThan(160_000);
+    const length = routeJson.points.at(-1)!.chainage;
     for (const [id, chainage, height] of data.buildings) {
       expect(id).toMatch(/^n[0-9a-f]{12}$/);
-      expect(chainage).toBeLessThan(16_000);
+      expect(chainage).toBeLessThan(length);
       expect(height).toBeGreaterThanOrEqual(2.5);
       expect(height).toBeLessThanOrEqual(60);
     }

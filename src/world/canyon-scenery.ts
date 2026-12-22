@@ -10,12 +10,20 @@
  */
 import type { LocalFrame, Vec3 } from './geodesy';
 import { HWY1_HOPE_CACHE_CREEK_SCENERY } from './generated/hwy1-hope-cache-creek-scenery';
+import { HWY1_KAMLOOPS_SALMON_ARM_SCENERY } from './generated/hwy1-kamloops-salmon-arm-scenery';
+import { HWY1_SALMON_ARM_REVELSTOKE_SCENERY } from './generated/hwy1-salmon-arm-revelstoke-scenery';
+import { HWY1_REVELSTOKE_GOLDEN_SCENERY } from './generated/hwy1-revelstoke-golden-scenery';
+import { HWY1_GOLDEN_BANFF_SCENERY } from './generated/hwy1-golden-banff-scenery';
 import type { WorldRoute } from './route';
 import type { GroundZone, RiverRun, RiverTone, ScenerySpec } from './scenery-spec';
 
 /** Scenery of the Highway 1 legs beyond Hope, by route id. */
 export const ROUTE_SCENERY: Readonly<Record<string, ScenerySpec>> = {
   [HWY1_HOPE_CACHE_CREEK_SCENERY.routeId]: HWY1_HOPE_CACHE_CREEK_SCENERY,
+  [HWY1_KAMLOOPS_SALMON_ARM_SCENERY.routeId]: HWY1_KAMLOOPS_SALMON_ARM_SCENERY,
+  [HWY1_SALMON_ARM_REVELSTOKE_SCENERY.routeId]: HWY1_SALMON_ARM_REVELSTOKE_SCENERY,
+  [HWY1_REVELSTOKE_GOLDEN_SCENERY.routeId]: HWY1_REVELSTOKE_GOLDEN_SCENERY,
+  [HWY1_GOLDEN_BANFF_SCENERY.routeId]: HWY1_GOLDEN_BANFF_SCENERY,
 };
 export function sceneryFor(routeId: string): ScenerySpec | undefined { return ROUTE_SCENERY[routeId]; }
 
@@ -23,7 +31,7 @@ export function sceneryFor(routeId: string): ScenerySpec | undefined { return RO
 export const RIVER_ROW_M = 30;
 /** The ribbon starts this far beyond the half width of the road, metres. */
 export const RIVER_INNER_GAP_M = 4;
-/** Farthest reach of the ribbon from the centreline (the streamed terrain reaches about 740 m). */
+/** Farthest reach of the ribbon from the centreline (the near streamed terrain reaches about 740 m). */
 export const RIVER_OUTER_M = 760;
 /** The ribbon stops this far past the far bank of the channel, metres. */
 const BEYOND_CHANNEL_M = 220;

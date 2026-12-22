@@ -54,17 +54,24 @@ describe('campaign clock, checkpoints and completion', () => {
     expect(state.progressM).toBe(0); expect(state.validatedProgressM).toBe(0);
     expect(state.checkpointEvents).toHaveLength(0); expect(state.status).toBe('racing');
   });
-  it('emits the exact 25 km checkpoint once, plus a genuine supplied chapter marker', () => {
+  it('emits the exact 10 km checkpoint once, plus a genuine supplied chapter marker', () => {
     const state = createCampaign(options);
-    state.progressM = 24_999.9; state.validatedProgressM = 24_999.9;
-    stepCampaign(state, 1 / 120, telemetry(25_000.1, 30), { ...route, chapters: [{ id: 'pacific-launch', startM: 0 }, { id: 'canyon-run', startM: 25_000 }] });
+    state.progressM = 9_999.9; state.validatedProgressM = 9_999.9;
+    stepCampaign(state, 1 / 120, telemetry(10_000.1, 30), { ...route, chapters: [{ id: 'pacific-launch', startM: 0 }, { id: 'canyon-run', startM: 10_000 }] });
     const events = drainCheckpointEvents(state);
-    expect(events.map(e => [e.kind, e.progressM])).toEqual([['interval', 25_000], ['chapter', 25_000]]);
+    expect(events.map(e => [e.kind, e.progressM])).toEqual([['interval', 10_000], ['chapter', 10_000]]);
     drive(state, 1); expect(drainCheckpointEvents(state)).toHaveLength(0);
-    expect(state.nextCheckpointM).toBe(50_000);
+    expect(state.nextCheckpointM).toBe(20_000);
+  });
+  it('moves a run saved on the old 25 km checkpoints to the next 10 km mark', () => {
+    const state = createCampaign(options);
+    Object.assign(state, { progressM: 31_000, validatedProgressM: 31_000, checkpointM: 25_000, nextCheckpointM: 50_000 });
+    stepCampaign(state, 1 / 120, telemetry(31_000.2, 30), route);
+    expect(state.nextCheckpointM).toBe(40_000);
+    expect(drainCheckpointEvents(state)).toHaveLength(0);
   });
   it('labels an offset excerpt checkpoint by its canonical station without changing saved local progress', () => {
-    const offsetM = 73076.92307692308, seamM = 75000 - offsetM;
+    const offsetM = 68076.92307692308, seamM = 70000 - offsetM;
     const world = { ...route, complete: false, lengthM: 3846.15384615384, availableLengthM: 3846.15384615384, canonicalChainageOffsetM: offsetM };
     const state = createCampaign({ ...options, canonicalChainageOffsetM: offsetM });
     expect(state.nextCheckpointM).toBe(seamM);
@@ -75,12 +82,12 @@ describe('campaign clock, checkpoints and completion', () => {
     stepCampaign(state, 1 / 120, telemetry(seamM - .1, 30), nearWorld);
     expect(state.checkpointEvents).toEqual([]);
     expect(near.checkpointM).toBe(seamM);
-    expect(near.history.at(-1)).toMatchObject({ kind: 'checkpoint', detail: '75 km checkpoint.' });
+    expect(near.history.at(-1)).toMatchObject({ kind: 'checkpoint', detail: '70 km checkpoint.' });
     stepCampaign(state, 1 / 120, telemetry(seamM + .1, 30), nearWorld);
-    expect(drainCheckpointEvents(state)).toEqual([{ id: 'km-75', kind: 'interval', progressM: seamM, elapsedS: 2 / 120 }]);
+    expect(drainCheckpointEvents(state)).toEqual([{ id: 'km-70', kind: 'interval', progressM: seamM, elapsedS: 2 / 120 }]);
     const restored = restoreCheckpoint(state, 1);
     expect(restored.checkpointM).toBe(seamM);
-    expect(restored.nextCheckpointM).toBe(100000 - offsetM);
+    expect(restored.nextCheckpointM).toBe(80000 - offsetM);
     setPaused(restored, false);
     stepCampaign(restored, 1 / 120, telemetry(seamM - .1, -30), nearWorld);
     stepCampaign(restored, 1 / 120, telemetry(seamM + .1, 30), nearWorld);
@@ -227,11 +234,11 @@ describe('persistent rivals and fair pursuit', () => {
   });
   it('does not integrate a physically advanced near rival twice while retaining history updates', () => {
     const state=createCampaign(options),near=state.rivals[0]!,far=state.rivals[1]!;
-    near.status='racing';far.status='racing';near.progressM=25_000.2;near.vehicle.speedMps=20;near.vehicle.elapsedS=50;
+    near.status='racing';far.status='racing';near.progressM=10_000.2;near.vehicle.speedMps=20;near.vehicle.elapsedS=50;
     const physicsState=structuredClone(near.vehicle);
     stepCampaign(state,1/120,telemetry(),{...route,physicalRivalIds:new Set([near.id])});
     expect(near.vehicle).toEqual(physicsState);expect(near.elapsedS).toBeCloseTo(1/120);
-    expect(near.checkpointM).toBe(25_000);expect(near.history.at(-1)?.kind).toBe('checkpoint');
+    expect(near.checkpointM).toBe(10_000);expect(near.history.at(-1)?.kind).toBe('checkpoint');
     expect(far.vehicle.elapsedS).toBeGreaterThan(0);
   });
   it('a saved rival snapshot resumes deterministically with histories and energy', () => {

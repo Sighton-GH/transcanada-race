@@ -10,9 +10,17 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_VEGETATION: VegetationSpec = {
     "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia, Open Government Licence - Canada"
   ],
   "heightsM": {
+    "western-red-cedar": [
+      16,
+      32
+    ],
     "douglas-fir": [
       14,
       30
+    ],
+    "western-hemlock": [
+      16,
+      34
     ],
     "black-cottonwood": [
       14,
@@ -29,6 +37,22 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_VEGETATION: VegetationSpec = {
     "big-sagebrush": [
       3.5,
       6
+    ],
+    "engelmann-spruce": [
+      16,
+      36
+    ],
+    "lodgepole-pine": [
+      12,
+      26
+    ],
+    "trembling-aspen": [
+      8,
+      20
+    ],
+    "paper-birch": [
+      9,
+      20
     ]
   },
   "profiles": {
@@ -176,6 +200,167 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_VEGETATION: VegetationSpec = {
             6
           ],
           "clumpRadiusM": 14
+        }
+      ]
+    },
+    "open-water": {
+      "label": "OpenStreetMap water beside the road: no trees",
+      "layers": []
+    },
+    "riparian-woodland": {
+      "label": "Wetland and river-flat woodland: cottonwood, birch and spruce",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 200,
+          "offsetM": [
+            4,
+            105
+          ],
+          "species": {
+            "black-cottonwood": 40,
+            "paper-birch": 25,
+            "engelmann-spruce": 20,
+            "trembling-aspen": 15
+          },
+          "nearBias": 1.3
+        }
+      ]
+    },
+    "built-up-belt": {
+      "label": "OpenStreetMap residential land: an edge belt, then yard and street trees between houses",
+      "layers": [
+        {
+          "arrangement": "scatter",
+          "perKm": 70,
+          "offsetM": [
+            3,
+            24
+          ],
+          "species": {
+            "douglas-fir": 25,
+            "engelmann-spruce": 15,
+            "paper-birch": 20,
+            "trembling-aspen": 15,
+            "black-cottonwood": 15,
+            "lombardy-poplar": 10
+          },
+          "nearBias": 1.2
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 10,
+          "offsetM": [
+            24,
+            105
+          ],
+          "species": {
+            "paper-birch": 30,
+            "douglas-fir": 25,
+            "lombardy-poplar": 20,
+            "black-cottonwood": 25
+          },
+          "clumpSize": [
+            2,
+            5
+          ],
+          "clumpRadiusM": 10
+        }
+      ]
+    },
+    "paved-lots": {
+      "label": "OpenStreetMap commercial, retail or industrial land: a thin edge belt, then yards and parking with few trees",
+      "layers": [
+        {
+          "arrangement": "row-along",
+          "perKm": 30,
+          "offsetM": [
+            4,
+            12
+          ],
+          "species": {
+            "black-cottonwood": 35,
+            "trembling-aspen": 35,
+            "lombardy-poplar": 30
+          },
+          "heightScale": 0.85,
+          "rowSpacingM": 9,
+          "rowGaps": 0.5
+        },
+        {
+          "arrangement": "scatter",
+          "perKm": 8,
+          "offsetM": [
+            12,
+            105
+          ],
+          "species": {
+            "paper-birch": 50,
+            "douglas-fir": 50
+          },
+          "nearBias": 1
+        }
+      ]
+    },
+    "open-farmland": {
+      "label": "Open hay fields and pasture with fence-line trees and farmstead shelter clumps",
+      "layers": [
+        {
+          "arrangement": "rows-across",
+          "perKm": 25,
+          "offsetM": [
+            20,
+            105
+          ],
+          "species": {
+            "black-cottonwood": 35,
+            "trembling-aspen": 35,
+            "lombardy-poplar": 30
+          },
+          "rowSpacingM": 8,
+          "rowGaps": 0.4
+        },
+        {
+          "arrangement": "clumps",
+          "perKm": 15,
+          "offsetM": [
+            40,
+            105
+          ],
+          "species": {
+            "douglas-fir": 40,
+            "trembling-aspen": 30,
+            "paper-birch": 30
+          },
+          "clumpSize": [
+            4,
+            9
+          ],
+          "clumpRadiusM": 14
+        }
+      ]
+    },
+    "open-grass": {
+      "label": "OpenStreetMap parks, meadows, golf courses and bare ground: open grass with a few trees",
+      "layers": [
+        {
+          "arrangement": "clumps",
+          "perKm": 14,
+          "offsetM": [
+            10,
+            105
+          ],
+          "species": {
+            "trembling-aspen": 35,
+            "douglas-fir": 25,
+            "engelmann-spruce": 20,
+            "paper-birch": 20
+          },
+          "clumpSize": [
+            2,
+            5
+          ],
+          "clumpRadiusM": 9
         }
       ]
     }

@@ -1,12 +1,19 @@
 /**
- * Race stages (legs) along Highway 1. The source of truth is tools/legs/highway-1-legs.json;
- * scripts/race-legs.mjs validates it against each leg's world package and the corridor survey
- * and writes src/race/generated/highway-1-legs.ts. Edit the JSON, never the generated module.
+ * The race is one stage from Horseshoe Bay to the end of the mapped road. Its sections (legs)
+ * come from tools/legs/highway-1-legs.json; scripts/race-legs.mjs validates it against each
+ * leg's world package and the corridor survey and writes src/race/generated/highway-1-legs.ts.
+ * Edit the JSON, never the generated module.
  *
- * Each leg is one world package with its own frame (served under `servedAt`). A player who
- * finishes a leg continues on the next one: the race clock, the car and the result of every
- * finished leg carry over (see LegCarry). Checkpoints are real places along the leg.
+ * Each section is one world package with its own chainage from zero (served under `servedAt`).
+ * src/world/race-world.ts joins them, in road order, into one route in one shared frame
+ * (`frameOrigin`). A section starts at its `joinOffsetM`, where its first point lies on the road
+ * of the section before it, and ends where the next one starts: joined chainage is national
+ * chainage up to Kamloops and stays within about 20 m of it beyond (each package's own length
+ * drifts a little from the national chainage of its start). A new mapped section is a new
+ * leg at the end of the list, and it simply extends the stage: its finish becomes the race
+ * finish, and the finish of the section before it becomes a place checkpoint.
  */
+import type { Geodetic } from '../world/geodesy';
 import { HIGHWAY_1_LEGS } from './generated/highway-1-legs';
 
 export interface LegPlace {
@@ -29,33 +36,102 @@ export interface RaceLeg {
   /** divided: one carriageway each way (the Hope drive); two-way: one undivided road. */
   road: 'divided' | 'two-way';
   roadSpeedKmh: number;
-  /** Chainage of the start grid: the player and the field line up here, in from the start of the road mesh. */
+  /** Chainage of the start grid when this leg was raced on its own (only the first leg's grid is used now). */
   gridM: number;
   lengthM: number; nationalChainageOffsetM: number;
+  /** Joined race chainage of the leg's chainage zero (scripts/race-legs.mjs). */
+  joinOffsetM: number;
   places: readonly LegPlace[]; finish: LegFinish; next?: string;
 }
-export interface RaceLegList { checked: string; note: string; licences: readonly string[]; legs: readonly RaceLeg[] }
+export interface RaceLegList { checked: string; note: string; licences: readonly string[]; frameOrigin: Geodetic; legs: readonly RaceLeg[] }
 
 export const RACE_LEGS: readonly RaceLeg[] = HIGHWAY_1_LEGS.legs;
 export const FIRST_LEG_ID = RACE_LEGS[0]!.id;
+/** Origin of the one local frame the joined race route, its tiles and the physics live in. */
+export const RACE_FRAME_ORIGIN: Readonly<Geodetic> = Object.freeze({ ...HIGHWAY_1_LEGS.frameOrigin });
 
 export function legById(id: string): RaceLeg | undefined { return RACE_LEGS.find(leg => leg.id === id); }
 export function legForRoute(routeId: string): RaceLeg | undefined { return RACE_LEGS.find(leg => leg.routeId === routeId); }
 export function nextLeg(leg: RaceLeg): RaceLeg | undefined { return leg.next ? legById(leg.next) : undefined; }
-/** 1-based stage number in race order. */
-export function stageNumber(leg: RaceLeg): number { return RACE_LEGS.indexOf(leg) + 1; }
 
-/** The chainage at which this leg is scored, when it is a plain line finish. */
-export function finishChainage(leg: RaceLeg): number | null { return leg.finish.kind === 'line' ? leg.finish.chainageM : null; }
+/** Where a section lies on the joined race route (joined chainage). */
+export interface RaceSection { leg: RaceLeg; startM: number; endM: number; offsetM: number }
 
-/** Named checkpoints for the campaign: every place, in road order. */
-export function legCheckpoints(leg: RaceLeg): ReadonlyArray<{ id: string; name: string; startM: number }> {
-  return leg.places.map(place => ({ id: place.id, name: place.name, startM: place.chainageM }));
+/** The race's sections in road order, from the first leg along `next`. */
+export function raceSections(legs: readonly RaceLeg[] = RACE_LEGS): RaceSection[] {
+  const ordered: RaceLeg[] = [];
+  for (let leg: RaceLeg | undefined = legs[0]; leg; leg = leg.next ? legs.find(other => other.id === leg!.next) : undefined) {
+    if (ordered.includes(leg)) throw new Error('The race legs loop back on themselves');
+    ordered.push(leg);
+  }
+  return ordered.map((leg, i) => {
+    const following = ordered[i + 1], startM = leg.joinOffsetM;
+    const endM = following ? following.joinOffsetM : startM + leg.lengthM;
+    if (!(endM > startM) || endM > startM + leg.lengthM + .01) throw new Error(`The ${leg.title} section does not reach the next section`);
+    return { leg, startM, endM, offsetM: startM };
+  });
+}
+export const RACE_SECTIONS: readonly RaceSection[] = raceSections();
+
+/** The section of the joined route at a chainage (a section's end belongs to the next one). */
+export function raceSectionAt(chainageM: number, sections: readonly RaceSection[] = RACE_SECTIONS): RaceSection {
+  for (let i = sections.length - 1; i > 0; i--) if (chainageM >= sections[i]!.startM) return sections[i]!;
+  return sections[0]!;
+}
+
+/** A named checkpoint on the joined route. */
+export interface RacePlace { id: string; name: string; area: string; startM: number }
+/** The race finish on the joined route: the last section's line. */
+export interface RaceFinish { name: string; detail: string; chainageM: number; legId: string }
+
+/** Every named place, in road order: each section's places and the finish of every section but the last. */
+export function racePlaces(sections: readonly RaceSection[] = RACE_SECTIONS): RacePlace[] {
+  const places: RacePlace[] = [];
+  sections.forEach((section, i) => {
+    for (const place of section.leg.places) places.push({ id: place.id, name: place.name, area: place.area, startM: section.offsetM + place.chainageM });
+    if (i === sections.length - 1) return;
+    // Where this section's finish was: Hope's Douglas Street line is the next section's start.
+    const finish = section.leg.finish, at = finish.kind === 'line' ? section.offsetM + finish.chainageM : sections[i + 1]!.startM;
+    places.push({ id: slug(section.leg.to), name: finish.name, area: section.leg.region, startM: at });
+  });
+  for (let i = 1; i < places.length; i++) if (!(places[i]!.startM > places[i - 1]!.startM)) throw new Error('Race places must be in road order');
+  return places;
+}
+function slug(name: string): string { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
+export function raceFinish(sections: readonly RaceSection[] = RACE_SECTIONS): RaceFinish {
+  const last = sections.at(-1)!, finish = last.leg.finish;
+  if (finish.kind !== 'line') throw new Error('The last race section needs a line finish');
+  return { name: finish.name, detail: finish.detail, chainageM: last.offsetM + finish.chainageM, legId: last.leg.id };
+}
+
+/** What the HUD shows: where the car is, what is next, and the objective. */
+export interface LegHud { eyebrow: string; place: string; objective: string; checkpoint: string }
+/** `nextIntervalM`: the next 10 km checkpoint, shown when it comes before the next place. */
+export function raceHud(progressM: number, finished = false, sections: readonly RaceSection[] = RACE_SECTIONS, nextIntervalM?: number): LegHud {
+  const places = racePlaces(sections), finish = raceFinish(sections), section = raceSectionAt(progressM, sections);
+  const passed = places.filter(place => place.startM <= progressM).at(-1);
+  const ahead = places.find(place => place.startM > progressM);
+  const km = (m: number) => (Math.max(0, m) / 1000).toFixed(1);
+  const road = `Highway 1 ${section.leg.heading}`;
+  if (finished || progressM >= finish.chainageM) {
+    return { eyebrow: finish.detail.toUpperCase(), place: finish.name, objective: `${finish.name} · Slowing to a stop past the line.`, checkpoint: `FINISH · ${finish.name.toUpperCase()}` };
+  }
+  const first = sections[0]!.leg;
+  const eyebrow = (passed?.area ?? section.leg.region).toUpperCase();
+  const place = progressM < 1000 ? first.from : passed?.name ?? road;
+  const target = ahead ? `${km(ahead.startM - progressM)} km to ${ahead.name}` : `${km(finish.chainageM - progressM)} km to the finish at ${finish.name}`;
+  const interval = nextIntervalM !== undefined && nextIntervalM > progressM && nextIntervalM < finish.chainageM && (!ahead || nextIntervalM < ahead.startM) ? nextIntervalM : null;
+  return {
+    eyebrow, place, objective: `Follow ${road} · ${target}`,
+    checkpoint: interval !== null ? `NEXT · KM ${Math.round(interval / 1000)} ${km(interval - progressM)} KM`
+      : ahead ? `NEXT · ${ahead.name.toUpperCase()} ${km(ahead.startM - progressM)} KM` : `FINISH · ${finish.name.toUpperCase()} ${km(finish.chainageM - progressM)} KM`,
+  };
 }
 
 /**
  * Maps a same-origin `/world/...` request onto a leg's folder, so the unchanged world loader
- * and streaming pilot read the leg package. Only `/world/` paths are rewritten.
+ * reads the leg package. Only `/world/` paths are rewritten.
  */
 export function legWorldFetch(leg: RaceLeg, inner: typeof fetch = (input, init) => fetch(input, init)): typeof fetch {
   if (!/^\/world\/(legs\/[a-z0-9-]+\/)?$/.test(leg.servedAt)) throw new Error('Invalid leg world folder');
@@ -65,73 +141,4 @@ export function legWorldFetch(leg: RaceLeg, inner: typeof fetch = (input, init) 
     if (typeof input !== 'string' || !url.startsWith('/world/') || url.startsWith('/world/legs/')) return inner(input, init);
     return inner(leg.servedAt + url.slice('/world/'.length), init);
   };
-}
-
-/** What the HUD shows on a leg: where the car is, what is next, and the objective. */
-export interface LegHud { eyebrow: string; place: string; objective: string; checkpoint: string }
-export function legHud(leg: RaceLeg, progressM: number, finished = false): LegHud {
-  const passed = leg.places.filter(place => place.chainageM <= progressM).at(-1);
-  const ahead = leg.places.find(place => place.chainageM > progressM);
-  const finishM = finishChainage(leg) ?? leg.lengthM;
-  const km = (m: number) => (Math.max(0, m) / 1000).toFixed(1);
-  const road = `Highway 1 ${leg.heading}`;
-  if (finished || progressM >= finishM) {
-    return { eyebrow: leg.finish.detail.toUpperCase(), place: leg.finish.name, objective: `${leg.finish.name} · Slowing to a stop past the line.`, checkpoint: `FINISH · ${leg.finish.name.toUpperCase()}` };
-  }
-  const eyebrow = (passed?.area ?? `STAGE ${stageNumber(leg)} · ${leg.from}`).toUpperCase();
-  const place = progressM < 1000 ? leg.from : passed?.name ?? road;
-  const target = ahead ? `${km(ahead.chainageM - progressM)} km to ${ahead.name}` : `${km(finishM - progressM)} km to the finish at ${leg.finish.name}`;
-  return {
-    eyebrow, place, objective: `Follow ${road} · ${target}`,
-    checkpoint: ahead ? `NEXT · ${ahead.name.toUpperCase()} ${km(ahead.chainageM - progressM)} KM` : `FINISH · ${leg.finish.name.toUpperCase()} ${km(finishM - progressM)} KM`,
-  };
-}
-
-/** Result of a finished leg, kept for the following legs. `times` holds every racer's stage
- * time (null: did not finish the stage), so overall standings can be summed. */
-export interface LegResult { legId: string; timeS: number; rank: number; field: number; times: Record<string, number | null> }
-/**
- * What carries from one leg to the next: the field, the car and its setup, and the race
- * clock (world time continues from the moment the previous leg finished).
- */
-export interface LegCarry {
-  schemaVersion: 1; toLegId: string; carId: string; mode: 'campaign' | 'free-drive'; seed: number;
-  season: 'spring' | 'summer' | 'autumn' | 'winter'; difficulty: 'relaxed' | 'balanced' | 'relentless';
-  weather: 'clear' | 'rain' | 'fog' | 'snow';
-  /** World UTC time when the previous leg finished; the next leg's clock starts here. */
-  startUtcMs: number;
-  results: LegResult[];
-  tuning?: unknown; cosmetics?: unknown;
-  /** Race money carried to the next stage (round 6); absent in older carry-overs. */
-  credits?: number;
-}
-const SEASONS = ['spring', 'summer', 'autumn', 'winter'], DIFFICULTIES = ['relaxed', 'balanced', 'relentless'], WEATHER = ['clear', 'rain', 'fog', 'snow'];
-export function validateLegCarry(value: unknown): LegCarry {
-  const c = value as LegCarry;
-  if (!c || typeof c !== 'object' || c.schemaVersion !== 1 || !legById(c.toLegId) || typeof c.carId !== 'string' || !c.carId ||
-      !['campaign', 'free-drive'].includes(c.mode) || !Number.isSafeInteger(c.seed) || !SEASONS.includes(c.season) ||
-      !DIFFICULTIES.includes(c.difficulty) || !WEATHER.includes(c.weather) || !Number.isFinite(c.startUtcMs) || !Array.isArray(c.results) ||
-      (c.credits !== undefined && !(typeof c.credits === 'number' && Number.isFinite(c.credits) && c.credits >= 0 && c.credits <= 10_000_000)) ||
-      c.results.some(r => !r || !legById(r.legId) || !(r.timeS > 0) || !Number.isInteger(r.rank) || r.rank < 1 || !Number.isInteger(r.field) || r.rank > r.field ||
-        !r.times || typeof r.times !== 'object' || r.times.player !== r.timeS || Object.values(r.times).some(t => t !== null && !(Number.isFinite(t) && t > 0)))) {
-    throw new Error('Invalid stage carry-over');
-  }
-  return structuredClone(c);
-}
-/** Total race time over the finished legs plus the current leg's time. */
-export function cumulativeTimeS(results: readonly LegResult[], currentS = 0): number {
-  return results.reduce((sum, r) => sum + r.timeS, 0) + currentS;
-}
-/**
- * Overall standings after the finished legs plus the current one: each racer's summed time,
- * racers who missed a stage after every racer with a full set, ties by id.
- */
-export function overallStandings(results: readonly LegResult[], current: Record<string, number | null>): Array<{ id: string; timeS: number | null }> {
-  const stages = [...results.map(r => r.times), current];
-  const ids = new Set(stages.flatMap(times => Object.keys(times)));
-  const rows = [...ids].map(id => {
-    const times = stages.map(times => times[id]);
-    return { id, timeS: times.every(t => typeof t === 'number') ? times.reduce<number>((sum, t) => sum + (t as number), 0) : null };
-  });
-  return rows.sort((a, b) => (a.timeS === null ? 1 : 0) - (b.timeS === null ? 1 : 0) || (a.timeS ?? 0) - (b.timeS ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

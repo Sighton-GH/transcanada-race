@@ -63,7 +63,7 @@ export function validateScenery(spec, route) {
     if (!nonEmpty(m.label)) fail(`materials.${key}.label is required`);
     if (!GROUND_TEXTURES.includes(m.texture)) fail(`materials.${key}.texture must be one of ${GROUND_TEXTURES.join(', ')}`);
     if (!(m.repeatM >= .5 && m.repeatM <= 50)) fail(`materials.${key}.repeatM must be 0.5 to 50 m`);
-    if (!(Array.isArray(m.tint) && m.tint.length === 3 && m.tint.every(t => Number.isFinite(t) && t > 0 && t <= 1.5))) fail(`materials.${key}.tint must be three linear factors in (0, 1.5]`);
+    if (!(Array.isArray(m.tint) && m.tint.length === 3 && m.tint.every(t => Number.isFinite(t) && t > 0 && t <= 3))) fail(`materials.${key}.tint must be three linear factors in (0, 3]`);
   }
   const zones = isObject(spec.zones) ? spec.zones : {};
   const material = (label, key, optional = false) => { if (key === undefined && optional) return; if (!(key in materials)) fail(`${label} names unknown material ${key}`); };
@@ -75,6 +75,10 @@ export function validateScenery(spec, route) {
     if (!(z.rockSlopeDeg >= 20 && z.rockSlopeDeg <= 70)) fail(`${label}.rockSlopeDeg must be 20 to 70 degrees`);
     if (z.talus !== undefined && !(z.talusSlopeDeg >= 15 && z.talusSlopeDeg < z.rockSlopeDeg)) fail(`${label}.talusSlopeDeg must be 15 degrees up to rockSlopeDeg`);
     if (z.northFacing !== undefined && !(z.northFacingMinSlopeDeg >= 0 && z.northFacingMinSlopeDeg < z.rockSlopeDeg)) fail(`${label}.northFacingMinSlopeDeg must be 0 up to rockSlopeDeg`);
+    material(`${label}.alpine`, z.alpine, true); material(`${label}.snow`, z.snow, true);
+    if ((z.alpine === undefined) !== (z.alpineAboveM === undefined) || (z.alpineAboveM !== undefined && !(z.alpineAboveM >= 500 && z.alpineAboveM <= 4500))) fail(`${label}: alpine and alpineAboveM (500-4500 m) go together`);
+    if ((z.snow === undefined) !== (z.snowAboveM === undefined) || (z.snowAboveM !== undefined && !(z.snowAboveM >= 500 && z.snowAboveM <= 5000))) fail(`${label}: snow and snowAboveM (500-5000 m) go together`);
+    if (z.snowMaxSlopeDeg !== undefined && !(z.snowMaxSlopeDeg >= 15 && z.snowMaxSlopeDeg <= 70)) fail(`${label}.snowMaxSlopeDeg must be 15 to 70 degrees`);
   }
   if (!Array.isArray(spec.stretches) || !spec.stretches.length) fail('stretches must list at least one stretch');
   else spec.stretches.forEach((s, i) => {

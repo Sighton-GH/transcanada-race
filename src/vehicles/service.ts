@@ -1,5 +1,114 @@
 import { getVehicleDefinition } from './definitions';
-import type { ServiceState, VehicleEnvironment, VehicleState } from './types';
+import type { ServiceState, SupportTruckState, VehicleEnvironment, VehicleState } from './types';
+
+/**
+ * The fictional refuelling (or charging) truck of a mobile service, as the game plan asks (docs/prompt-pack
+ * 04-VEHICLE-PHYSICS, 09-UI-UX, 24 G28): the Support key calls it, it joins from behind and pulls up beside
+ * the car, the two hold the same speed while the hose boom reaches over and the transfer runs, and the link
+ * breaks if the car pulls away, brakes hard or the truck is held back. Game rules only, not operating
+ * procedures; the numbers are gameplay tuning.
+ */
+export const SUPPORT_TRUCK = {
+  /** It cannot go faster than this: above it the car has to slow down to be reached. */
+  topSpeedMps: 31,
+  /** Speed the HUD asks for while it closes in, and that the autopilot holds. */
+  adviseSpeedMps: 25,
+  accelerationMps2: 2.4, brakeMps2: 5,
+  /** Where it joins, behind the car; farther back it is on its way, out of sight. */
+  joinBehindM: 120,
+  /** How fast it closes the gap beside the car, and how hard it works at it per metre. */
+  closingMps: 7, closingGain: .35,
+  /** Centre to centre beside the car. */
+  besideM: 3.4,
+  lengthM: 8.4, widthM: 2.5,
+  /** Seconds for the hose boom to reach the car (the connecting phase lasts 2 s). */
+  boomS: 1.8,
+  /** Following distance it keeps behind another road user in its path. */
+  followGapM: 8,
+} as const;
+
+/** Road room and other road users for the truck, measured from the car (route frame, positive right). */
+export interface SupportTruckRoad {
+  carLateralM: number;
+  /** Lateral range its centre may use. */
+  leftLimitM: number; rightLimitM: number;
+  /** Other road users near the car: along-route gap from the car, lateral offset, speed and size. */
+  others?: readonly { gapM: number; lateralM: number; speedMps: number; lengthM: number; widthM: number }[];
+}
+
+const TRUCK_ON_ROAD = ['approaching', 'connecting', 'transferring'];
+
+/** Which side it pulls up on: the car's left (where the filler is) when there is room, else the right. */
+export function supportTruckSide(road: SupportTruckRoad, carWidthM: number): -1 | 1 {
+  const need = carWidthM / 2 + SUPPORT_TRUCK.widthM + .4;
+  const left = road.carLateralM - road.leftLimitM, right = road.rightLimitM - road.carLateralM;
+  return left >= need || left >= right ? -1 : 1;
+}
+
+function truckLateralTarget(truck: Pick<SupportTruckState, 'side'>, road: SupportTruckRoad, carWidthM: number): number {
+  const half = SUPPORT_TRUCK.widthM / 2, min = carWidthM / 2 + half + .3;
+  let lateral = road.carLateralM + truck.side * SUPPORT_TRUCK.besideM;
+  lateral = Math.min(road.rightLimitM - half, Math.max(road.leftLimitM + half, lateral));
+  // Never into the car, even where the road is narrow: then it runs with a wheel on the verge.
+  if (truck.side * (lateral - road.carLateralM) < min) lateral = road.carLateralM + truck.side * min;
+  return lateral;
+}
+
+/**
+ * Advance the truck one step from the car's service state: it joins when the mobile service is on its way,
+ * closes in beside the car, matches its speed while connected and drops back and leaves when the service
+ * ends. Leaves its along-route gap, speed, side and lateral offset in state.service.truck (the caller sets
+ * the drawn pose). Returns the partner the service state machine checks the link against.
+ */
+export function stepSupportTruck(state: VehicleState, road: SupportTruckRoad, dt: number): NonNullable<VehicleEnvironment['service']> | undefined {
+  const service = state.service, car = getVehicleDefinition(state.definitionId), carSpeed = Math.max(0, state.speedMps);
+  const onRoad = service.mode === 'mobile' && TRUCK_ON_ROAD.includes(service.phase);
+  if (!service.truck) {
+    if (!onRoad) return undefined;
+    const side = supportTruckSide(road, car.widthM);
+    service.truck = { gapM: -SUPPORT_TRUCK.joinBehindM, speedMps: Math.min(SUPPORT_TRUCK.topSpeedMps, carSpeed), side, lateralM: 0, x: 0, y: 0, z: 0, heading: 0, boom: 0 };
+    service.truck.lateralM = truckLateralTarget(service.truck, road, car.widthM);
+  }
+  const truck = service.truck;
+  const linked = onRoad && (service.phase === 'connecting' || service.phase === 'transferring');
+  // Beside the car while on its way or linked; otherwise it eases off and drops back out of sight.
+  let want = onRoad ? carSpeed + Math.max(-SUPPORT_TRUCK.closingMps, Math.min(SUPPORT_TRUCK.closingMps, -truck.gapM * SUPPORT_TRUCK.closingGain)) : Math.max(0, carSpeed - 8);
+  const laneHalf = SUPPORT_TRUCK.widthM / 2;
+  for (const other of road.others ?? []) {
+    if (Math.abs(other.lateralM - truck.lateralM) > laneHalf + other.widthM / 2 + .3) continue;
+    const room = other.gapM - truck.gapM - (SUPPORT_TRUCK.lengthM + other.lengthM) / 2;
+    if (room < -2 || room > 80) continue;
+    want = Math.min(want, Math.max(0, other.speedMps + .4 * (room - SUPPORT_TRUCK.followGapM)));
+  }
+  want = Math.min(SUPPORT_TRUCK.topSpeedMps, Math.max(0, want));
+  truck.speedMps += Math.max(-SUPPORT_TRUCK.brakeMps2 * dt, Math.min(SUPPORT_TRUCK.accelerationMps2 * dt, want - truck.speedMps));
+  truck.gapM += (truck.speedMps - carSpeed) * dt;
+  if (onRoad && truck.gapM < -SUPPORT_TRUCK.joinBehindM) { truck.gapM = -SUPPORT_TRUCK.joinBehindM; truck.speedMps = Math.min(SUPPORT_TRUCK.topSpeedMps, carSpeed); }
+  const lateral = truckLateralTarget(truck, road, car.widthM), shift = 2.2 * dt;
+  truck.lateralM += Math.max(-shift, Math.min(shift, lateral - truck.lateralM));
+  truck.boom = Math.max(0, Math.min(1, truck.boom + (linked ? 1 : -1) * dt / SUPPORT_TRUCK.boomS));
+  if (!onRoad) {
+    if (truck.gapM < -SUPPORT_TRUCK.joinBehindM || Math.abs(truck.gapM) > 400) delete service.truck;
+    return undefined;
+  }
+  return {
+    partnerPresent: truck.gapM > -SUPPORT_TRUCK.joinBehindM + 1, resource: service.resource,
+    relativeSpeedMps: truck.speedMps - carSpeed, distanceM: Math.hypot(truck.gapM, truck.lateralM - road.carLateralM), atStation: false,
+  };
+}
+
+/** True when the truck is out on the road and close enough to be drawn. */
+export function supportTruckVisible(service: Readonly<ServiceState>): boolean {
+  return !!service.truck && service.truck.gapM > -SUPPORT_TRUCK.joinBehindM + .5;
+}
+
+export function validSupportTruck(truck: unknown): truck is SupportTruckState {
+  if (!truck || typeof truck !== 'object') return false;
+  const t = truck as Record<string, unknown>;
+  if (t.side !== -1 && t.side !== 1) return false;
+  if (!['gapM', 'speedMps', 'lateralM', 'x', 'y', 'z', 'heading', 'boom'].every(key => typeof t[key] === 'number' && Number.isFinite(t[key]))) return false;
+  return Math.abs(t.gapM as number) <= 1000 && (t.speedMps as number) >= 0 && (t.speedMps as number) <= 200 && Math.abs(t.lateralM as number) <= 200 && (t.boom as number) >= 0 && (t.boom as number) <= 1;
+}
 
 export function createServiceState(): ServiceState {
   return { phase: 'idle', mode: 'mobile', resource: 'fuel', phaseTimeS: 0,
@@ -12,7 +121,9 @@ export function requestService(state: VehicleState, mode: 'mobile' | 'stationary
   if (state.destroyed || state.service.cooldownS > 0 || ['requested', 'approaching', 'connecting', 'transferring'].includes(state.service.phase)) return false;
   if (kind === 'electric' && def.batteryCapacityKwh <= 0 || kind === 'fuel' && def.fuelCapacityL <= 0) return false;
   if (kind === 'fuel' && state.fuelL >= def.fuelCapacityL - 0.001 || kind === 'electric' && state.batteryKwh >= def.batteryCapacityKwh - 0.001) return false;
-  state.service = { phase: 'requested', mode, resource: kind, phaseTimeS: 0, deliveredL: 0, deliveredKwh: 0, cooldownS: 0, reason: '' };
+  // A truck still dropping back from an earlier call turns round and comes again.
+  const truck = state.service.truck;
+  state.service = { phase: 'requested', mode, resource: kind, phaseTimeS: 0, deliveredL: 0, deliveredKwh: 0, cooldownS: 0, reason: '', ...(truck && mode === 'mobile' ? { truck } : {}) };
   state.cruiseActive = false;
   return true;
 }
@@ -32,7 +143,7 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
   const partner = environment.service;
   if (service.phase === 'requested') { service.phase = 'approaching'; service.phaseTimeS = 0; }
   if (service.phase === 'approaching') {
-    if (service.phaseTimeS > 90) { cancelService(state, 'Support unavailable. Stop at a service station or restore your checkpoint.'); return; }
+    if (service.phaseTimeS > 90) { cancelService(state, service.mode === 'mobile' ? `The service truck could not reach you. Slow below ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h and call it again, or stop at a station.` : 'Support unavailable. Stop at a service station or restore your checkpoint.'); return; }
     if (!partner?.partnerPresent) return;
     if (partner.resource !== service.resource) { cancelService(state, 'Incompatible energy service'); return; }
     if (service.mode === 'stationary' && (!partner.atStation || Math.abs(state.speedMps) > 0.5)) return;
@@ -41,17 +152,21 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
   }
   if (service.phase === 'connecting' || service.phase === 'transferring') {
     if (!partner?.partnerPresent || partner.resource !== service.resource || partner.distanceM > 10 || Math.abs(partner.relativeSpeedMps) > 3 || (service.mode === 'stationary' && (!partner.atStation || Math.abs(state.speedMps) > 0.5))) {
-      cancelService(state, 'Fictional service link interrupted'); return;
+      const truck = service.mode === 'mobile' && partner?.partnerPresent;
+      cancelService(state, truck && partner.relativeSpeedMps < -3 ? `The ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck could not keep up. Stay under ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h until it is done.`
+        : truck && partner.relativeSpeedMps > 3 ? `You slowed too sharply for the ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck. Call it again when ready.`
+          : service.mode === 'mobile' ? 'The service truck lost the link. Call it again when ready.' : 'Station service interrupted. Stop beside the pumps.');
+      return;
     }
     if (service.phase === 'connecting' && service.phaseTimeS >= 2) { service.phase = 'transferring'; service.phaseTimeS = 0; }
     if (service.phase !== 'transferring') return;
     const def = getVehicleDefinition(state.definitionId);
     if (service.resource === 'fuel') {
-      const amount = Math.min(def.fuelCapacityL - state.fuelL, dt * (service.mode === 'mobile' ? 1.6 : 3.2));
+      const amount = Math.min(def.fuelCapacityL - state.fuelL, dt * (service.mode === 'mobile' ? 2.4 : 3.2));
       state.fuelL += amount; service.deliveredL += amount;
       if (state.fuelL >= def.fuelCapacityL - 0.001) finish(state);
     } else {
-      const amount = Math.min(def.batteryCapacityKwh - state.batteryKwh, dt * (service.mode === 'mobile' ? 1.2 : 2.4));
+      const amount = Math.min(def.batteryCapacityKwh - state.batteryKwh, dt * (service.mode === 'mobile' ? 1.6 : 2.4));
       state.batteryKwh += amount; service.deliveredKwh += amount;
       if (state.batteryKwh >= def.batteryCapacityKwh - 0.001) finish(state);
     }

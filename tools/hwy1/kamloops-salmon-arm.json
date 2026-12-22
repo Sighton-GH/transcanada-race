@@ -1,0 +1,36 @@
+{
+  "schema": "tcr-hwy1-stage/1",
+  "id": "kamloops-salmon-arm",
+  "order": 3,
+  "continues": "cache-creek-kamloops",
+  "title": "Kamloops to Salmon Arm \u00b7 development drive",
+  "place": "South Thompson and Shuswap: Valleyview, Monte Creek, Pritchard, Chase, Sorrento, Tappen and Salmon Arm",
+  "candidate": {
+    "startM": 448378.5212100636,
+    "endNearM": 559026,
+    "note": "Starts on the last knot of the Cache Creek to Kamloops stage; ends on the knot about 300 m past the Highway 97B junction east of Salmon Arm (corridor survey junction, candidate 558726 m)."
+  },
+  "corridor": "tools/corridor/hope-calgary-highway-1.json",
+  "vegetation": "tools/vegetation/hwy1-kamloops-salmon-arm.json",
+  "dividedCarriageway": {
+    "note": "As on the Cache Creek to Kamloops stage: where the corridor survey says four-lane-divided, the stage follows the eastbound NRN carriageway and the other direction is drawn mirrored across a median barrier (modelled). Where the NRN shows only one centreline for a section the survey lists as four-lane-divided (the Chase four-laning, built after the NRN edition), the stage keeps the NRN line and the modelled opposite carriageway is mirrored on its left (keptOnSourceLine in report.json).",
+    "otherCarriagewayLateralM": [
+      6,
+      32
+    ],
+    "parallelWithinDeg": 30,
+    "taperM": 240,
+    "unmatched": "keep-line"
+  },
+  "farTerrainM": [
+    950,
+    1250,
+    1650,
+    2200,
+    2900,
+    3800,
+    5000
+  ],
+  "farTerrainNote": "Coarse far terrain columns out to 5 km beyond the shoulder (MRDEM 30 m) so the valley walls and peaks across the valley are drawn; they stop halfway to other parts of the road and inside curves (modelled reach).",
+  "tunnelPortals": "beside-road"
+}

@@ -36,6 +36,14 @@ export interface GroundZone {
   /** Material of scree and talus between `talusSlopeDeg` and `rockSlopeDeg`. */
   talus?: string;
   talusSlopeDeg?: number;
+  /** Ground above the tree line (alpine meadow and rock), from this height up, metres above the
+   * WGS84 ellipsoid (about 15 to 20 m above sea level in the interior; a few tens of metres of noise per face). */
+  alpine?: string;
+  alpineAboveM?: number;
+  /** Snow and ice from this height up on slopes gentler than `snowMaxSlopeDeg` (steeper faces stay rock). */
+  snow?: string;
+  snowAboveM?: number;
+  snowMaxSlopeDeg?: number;
 }
 
 /** A stretch of route with one kind of country on both sides. */

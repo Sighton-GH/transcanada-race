@@ -1,0 +1,202 @@
+{
+  "schema": "tcr-scenery/1",
+  "routeId": "hwy1-revelstoke-golden-dev-v1",
+  "routeFile": "assets/geodata/hwy1-revelstoke-golden/world/route-d32a8b38abcf79b6.json",
+  "world": "assets/geodata/hwy1-revelstoke-golden/world",
+  "status": "modelled",
+  "checked": "2026-12",
+  "licences": [
+    "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia / Government of Alberta, Open Government Licence - Canada",
+    "River levels: derived from the stage's streamed CanElevation MRDEM 30 m terrain (Natural Resources Canada, Open Government Licence - Canada)"
+  ],
+  "note": "Ground cover is modelled from the broad zones of the corridor survey and from slope, aspect and height of the 30 m terrain: rock on steep faces and road cuts, talus below them, alpine meadow above a typical tree line and snow and ice above a typical snow line for the range (Monashees and Selkirks lower than the Rockies). No land-cover polygons, imagery or glacier outlines were traced or copied. River sides come from the deepest ground of the stage terrain; levels are derived from it and widths are estimates. Lakes are drawn only where the road stands well above them.",
+  "blendM": 3000,
+  "materials": {
+    "wet-forest": {
+      "label": "Moss, ferns and needle litter under closed cedar-hemlock and spruce forest",
+      "texture": "forrest_ground_01",
+      "repeatM": 2,
+      "tint": [
+        0.3,
+        0.44,
+        0.31
+      ]
+    },
+    "mountain-forest": {
+      "label": "Needle litter and moss under spruce, fir and lodgepole pine",
+      "texture": "forrest_ground_01",
+      "repeatM": 2,
+      "tint": [
+        0.42,
+        0.52,
+        0.38
+      ]
+    },
+    "interior-rock": {
+      "label": "Weathered grey and brown rock",
+      "texture": "gravel_ground_01",
+      "repeatM": 14,
+      "tint": [
+        0.86,
+        0.82,
+        0.8
+      ]
+    },
+    "selkirk-rock": {
+      "label": "Dark grey quartzite and schist of the Selkirks and Monashees",
+      "texture": "gravel_ground_01",
+      "repeatM": 14,
+      "tint": [
+        0.72,
+        0.74,
+        0.78
+      ]
+    },
+    "talus": {
+      "label": "Talus and scree below the rock faces",
+      "texture": "gravel_ground_01",
+      "repeatM": 7,
+      "tint": [
+        0.92,
+        0.9,
+        0.88
+      ]
+    },
+    "alpine-meadow": {
+      "label": "Alpine meadow, heather and scree above the tree line",
+      "texture": "forrest_ground_01",
+      "repeatM": 4,
+      "tint": [
+        0.9,
+        0.92,
+        0.7
+      ]
+    },
+    "snow": {
+      "label": "Snowfields and glacier ice on the high peaks",
+      "texture": "gravel_ground_01",
+      "repeatM": 20,
+      "tint": [
+        2.5,
+        2.55,
+        2.7
+      ]
+    }
+  },
+  "zones": {
+    "wet-belt": {
+      "label": "Interior cedar-hemlock forest on steep Monashee and Selkirk slopes",
+      "base": "wet-forest",
+      "rock": "selkirk-rock",
+      "rockSlopeDeg": 42,
+      "talus": "talus",
+      "talusSlopeDeg": 36,
+      "alpine": "alpine-meadow",
+      "alpineAboveM": 2000,
+      "snow": "snow",
+      "snowAboveM": 2500,
+      "snowMaxSlopeDeg": 38
+    },
+    "selkirk-subalpine": {
+      "label": "Spruce and subalpine fir, avalanche paths, alpine meadows and glaciers of the Selkirks",
+      "base": "mountain-forest",
+      "rock": "selkirk-rock",
+      "rockSlopeDeg": 40,
+      "talus": "talus",
+      "talusSlopeDeg": 33,
+      "alpine": "alpine-meadow",
+      "alpineAboveM": 1950,
+      "snow": "snow",
+      "snowAboveM": 2350,
+      "snowMaxSlopeDeg": 42
+    },
+    "rocky-trench": {
+      "label": "Rocky Mountain Trench: spruce and pine forest, meadows on the floor",
+      "base": "mountain-forest",
+      "rock": "interior-rock",
+      "rockSlopeDeg": 40,
+      "talus": "talus",
+      "talusSlopeDeg": 34,
+      "alpine": "alpine-meadow",
+      "alpineAboveM": 2200,
+      "snow": "snow",
+      "snowAboveM": 2700,
+      "snowMaxSlopeDeg": 38
+    }
+  },
+  "stretches": [
+    {
+      "fromM": 0,
+      "toM": 43700,
+      "zone": "wet-belt",
+      "place": "Mount Revelstoke National Park, Albert Canyon and the Illecillewaet",
+      "evidence": "Corridor survey scenery zones (BC and Alberta biogeoclimatic zones as generally mapped), placed by km; tree line and snow line heights are typical values for the range, modelled"
+    },
+    {
+      "fromM": 43700,
+      "toM": 81700,
+      "zone": "selkirk-subalpine",
+      "place": "Rogers Pass and the Tupper snowsheds",
+      "evidence": "Corridor survey scenery zones (BC and Alberta biogeoclimatic zones as generally mapped), placed by km; tree line and snow line heights are typical values for the range, modelled"
+    },
+    {
+      "fromM": 81700,
+      "toM": 148627,
+      "zone": "rocky-trench",
+      "place": "Beaver valley, Donald, Blaeberry and Golden",
+      "evidence": "Corridor survey scenery zones (BC and Alberta biogeoclimatic zones as generally mapped), placed by km; tree line and snow line heights are typical values for the range, modelled"
+    }
+  ],
+  "roadCuts": {
+    "reachM": 45,
+    "minHeightAboveRoadM": 2,
+    "minSlopeDeg": 30
+  },
+  "rivers": [
+    {
+      "name": "Illecillewaet River",
+      "tone": "silty",
+      "fromM": 300,
+      "toM": 32000,
+      "side": 1,
+      "halfWidthM": 18,
+      "evidence": "Deepest ground of the stage terrain lies right of the road east of Revelstoke and through Albert Canyon; width estimated"
+    },
+    {
+      "name": "Illecillewaet River",
+      "tone": "silty",
+      "fromM": 36000,
+      "toM": 47000,
+      "side": 1,
+      "halfWidthM": 15,
+      "evidence": "Deepest ground right of the road up the Illecillewaet valley; width estimated"
+    },
+    {
+      "name": "Illecillewaet River",
+      "tone": "silty",
+      "fromM": 48000,
+      "toM": 60000,
+      "side": 1,
+      "halfWidthM": 10,
+      "evidence": "Deepest ground right of the road below Rogers Pass; width estimated"
+    },
+    {
+      "name": "Beaver River",
+      "tone": "silty",
+      "fromM": 80000,
+      "toM": 120000,
+      "side": -1,
+      "halfWidthM": 18,
+      "evidence": "Deepest ground left of the road on the descent through the Beaver valley; width estimated"
+    },
+    {
+      "name": "Columbia River",
+      "tone": "silty",
+      "fromM": 123000,
+      "toM": 148626,
+      "side": 1,
+      "halfWidthM": 60,
+      "evidence": "Deepest ground right of the road from Donald to Golden; width estimated"
+    }
+  ]
+}

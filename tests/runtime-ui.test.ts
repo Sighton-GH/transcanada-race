@@ -27,11 +27,11 @@ function routeFixture(){
  return new WorldRoute({schemaVersion:1,id:'synthetic-controller-fixture',title:'Synthetic controller fixture',fullRouteComplete:false,elevationStatus:'fixture',sourceIds:['fixture'],origin,points});
 }
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
-function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[]},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
+function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setVertical:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[]},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
  const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
- Object.assign(game,{audioScenes:{reset:vi.fn(),live:vi.fn(()=>({timeS:game.campaign.elapsedS,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]})),replay:vi.fn(()=>({timeS:0,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]}))},route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),counts:{},events:[],promoteGrid:vi.fn(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
+ Object.assign(game,{audioScenes:{reset:vi.fn(),live:vi.fn(()=>({timeS:game.campaign.elapsedS,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]})),replay:vi.fn(()=>({timeS:0,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]}))},route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),counts:{},events:[],promoteGrid:vi.fn(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),setGravityUp:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
  game.campaign=createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44});game.campaign.paused=true;
  game.ui.ready(route,manifestFor(route),'DOM unit fixture');game.ui.setMode('paused');
  const get=(key:string)=>Reflect.get(game,key) as unknown;
@@ -494,7 +494,23 @@ describe('menu DOM behavior',()=>{
   const ui=new GameUI(vi.fn()),route=routeFixture(),original=route.points[0]!;
   route.points=Array.from({length:140_000},(_,i)=>({...original,x:i,z:i*.5}));
   expect(()=>ui.ready(route,manifestFor(route),'DOM fixture')).not.toThrow();
-  expect((document.querySelector('#map-route')!.getAttribute('d')!.match(/L/g)??[]).length).toBeLessThanOrEqual(301);ui.dispose();
+  expect(document.querySelector('#route-map')).toBeInstanceOf(HTMLCanvasElement);ui.dispose();
+ });
+ it('shows an entering sign with the municipality name and kind, then hides it',()=>{
+  vi.useFakeTimers();
+  try{
+   const ui=new GameUI(vi.fn()),sign=document.querySelector<HTMLElement>('#place-sign')!;
+   expect(sign.hidden).toBe(true);
+   ui.placeSign({name:'Abbotsford',kind:'City'});
+   expect(sign.hidden).toBe(false);expect(sign.textContent).toBe('ENTERINGAbbotsfordCITY');expect(sign.getAttribute('aria-live')).toBe('polite');
+   vi.advanceTimersByTime(5000);expect(sign.hidden).toBe(true);
+   ui.placeSign({name:'West Vancouver',kind:'District Municipality'});expect(sign.textContent).toContain('DISTRICT');ui.dispose();
+  }finally{vi.useRealTimers();}
+ });
+ it('cycles the corner map between near, area and stage views',()=>{
+  const ui=new GameUI(vi.fn()),start=ui.minimapZoom;
+  ui.cycleMapZoom();ui.cycleMapZoom();ui.cycleMapZoom();expect(ui.minimapZoom).toBe(start);
+  ui.cycleMapZoom();expect(ui.minimapZoom).not.toBe(start);ui.dispose();
  });
  it('escapes imported paint values in garage markup instead of creating arbitrary elements',()=>{
   const ui=new GameUI(vi.fn()),vehicle=createVehicleState(VEHICLES[0]!);vehicle.cosmetics.paint='"/><img id="injected" src=x>';

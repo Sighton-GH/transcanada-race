@@ -1,0 +1,50 @@
+{
+  "schema": "tcr-osm-roadside-report/1",
+  "routeId": "hwy1-hope-cache-creek-dev-v1",
+  "attribution": "Buildings from Hope into the Fraser Canyon: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+  "sources": [
+    {
+      "name": "NRCan automatically extracted building footprints along Highway 1, Hope to Yale and the Fraser Canyon",
+      "attribution": "Buildings from Hope into the Fraser Canyon: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+      "licence": "OGL-Canada-2.0",
+      "file": "assets/geodata/town-buildings/hwy1-hope-cache-creek-nrcan-corridor-source.geojson.gz",
+      "sha256": "349412e3affc8a4b2123f8c4af1c219ab4fdd5f00734c48cbd5ada6d350829b4",
+      "datumOperation": "NAD83(CSRS) to WGS 84 (2), EPSG:1946, 1 m stated accuracy (scripts/osm/roadside-common.mjs)"
+    }
+  ],
+  "summary": {
+    "available": true,
+    "osm": false,
+    "extraBuildingSources": 1,
+    "chunks": 0,
+    "osmBase": null,
+    "elements": 0,
+    "landAreas": 0,
+    "cellsClassified": 0,
+    "cells": 0,
+    "cellsByClass": {
+      "water": 0,
+      "wetland": 0,
+      "built": 0,
+      "residential": 0,
+      "farmland": 0,
+      "grass": 0,
+      "scrub": 0,
+      "forest": 0
+    },
+    "overrides": 0,
+    "waterRows": 0,
+    "buildings": 1877,
+    "buildingHeights": {
+      "lidar": 1877,
+      "height": 0,
+      "levels": 0,
+      "type": 0,
+      "default": 0
+    }
+  },
+  "rawChunks": [],
+  "fuelStations": [],
+  "motorwayJunctions": [],
+  "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them."
+}

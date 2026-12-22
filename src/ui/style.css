@@ -152,3 +152,18 @@
   .dialog:has(#start-speed) .field select { min-width:0 }
 }
 .hope-drive .systems { bottom:calc(100% + 8px) }
+/* Corner map (src/ui/minimap.ts) and the sign shown on entering a municipality. */
+.map-card canvas.minimap{display:block;width:100%;height:auto;aspect-ratio:1;margin-bottom:10px;border-radius:4px;pointer-events:auto;cursor:pointer;background:#0d262d}
+@media(max-height:750px){.map-card canvas.minimap{aspect-ratio:4/3}}
+@media (max-height: 650px) and (min-width: 700px){.hope-drive .map-card canvas.minimap{aspect-ratio:3/2;margin-bottom:6px}}
+.place-sign{position:absolute;top:172px;left:50%;transform:translateX(-50%);z-index:22;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:230px;padding:10px 26px 11px;background:#0f6a3d;border:2px solid #f2f5ee;outline:3px solid #0f6a3d;border-radius:7px;color:#f8faf5;text-align:center;box-shadow:0 10px 34px #0007;pointer-events:none;animation:place-sign-in .45s ease-out both}
+.place-sign small{font-size:.55rem;font-weight:700;letter-spacing:.24em;opacity:.9}
+.place-sign strong{font-size:1.75rem;font-weight:650;letter-spacing:.01em;line-height:1.15}
+.place-sign span{font-size:.55rem;font-weight:600;letter-spacing:.2em;opacity:.85}
+.place-sign.leaving{animation:place-sign-out .6s ease-in both}
+@keyframes place-sign-in{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes place-sign-out{to{opacity:0;transform:translate(-50%,-8px)}}
+@media(max-height:650px){.place-sign{top:70px;padding:6px 18px 7px}.place-sign strong{font-size:1.3rem}}
+
+/* Mobile or station energy service under way: the service line stands out from the other systems. */
+.systems > #service-status.service-active { border-color: var(--accent); color: #fff }

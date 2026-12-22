@@ -1,3 +1,4 @@
+import { SupportTruckVisual } from '../src/render/support-truck';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -12,6 +13,7 @@ import { WebGLFrameQueue } from '../src/render/frame-queue';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import { createVehicleState, VEHICLES } from '../src/vehicles';
+import { atmosphereStub } from './support/atmosphere-stub';
 
 // Exercise the actual renderer orchestration and actual cameras, with explicit
 // upload sinks and a fake GL command stream. These are not GPU performance tests.
@@ -46,8 +48,8 @@ function fixture() {
     player: { root, cockpitEye: new Vector3(0, 0.7, 0), meshes: [], update: playerUpdate, setWeather: playerSetWeather, dispose: vi.fn() },
     world: { root: new TransformNode('world', scene), water, trees: [tree], update: worldUpdate, dispose: vi.fn() },
     weather: { update: weatherUpdate, dispose: vi.fn() }, sky,
-    sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0 }, hemi: { intensity: 0 }, aircraftLight: { intensity: 0 },
-    support: new TransformNode('support', scene), supportBeam: new Mesh('support-beam', scene),
+    ...atmosphereStub(), aircraftLight: { intensity: 0 },
+    supportTruck: new SupportTruckVisual(scene),
     npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates, worldActors: { ground: new Map(), helicopter: null },
     preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
     frameQueue: queue, preparationAbort, warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,

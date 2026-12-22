@@ -16,7 +16,7 @@ import {buildRoadGeometry} from '../world/road-surface';
 import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
-import {partitionStreamedSurface,partitionSurface,visualIndices,type RenderPartition} from './mesh-geometry';
+import {partitionSolidSurface,partitionStreamedSurface,partitionSurface,visualIndices,type RenderPartition} from './mesh-geometry';
 import {carriagewayMarkingLines,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines} from './road-markings';
 import {MarkingDrape} from './marking-drape';
 import {ROADSIDE_M} from '../world/carriageway';
@@ -29,19 +29,27 @@ import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
 import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-markings';
 import type {InterchangePaint} from '../world/interchanges';
 import {localTreeWater,plantTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
-import {bridgeConcreteSurface,concreteBarrierSurface,riverWaterSurfaces,roadsideBuildingSurfaces,steelRailSurface} from './roadside-materials';
+import {bridgeConcreteSurface,concreteBarrierSurface,galvanisedSignSurface,riverWaterSurfaces,roadsideBuildingSurfaces,steelRailSurface} from './roadside-materials';
 import {canyonGroundSurfaces} from './canyon-ground';
+import {GROUND_TINTS} from './ground-grade';
 import {sceneryFor} from '../world/canyon-scenery';
 import {groundCoverGroups} from '../world/ground-cover';
+import type {SignPanel} from '../world/road-sign-meshes';
+import {roadSignsFor} from '../world/road-signs';
+import {SignAtlas} from './road-sign-atlas';
 /** Extra visuals that ride on a streamed road tile: interchange ramp paint (see src/world/interchanges.ts), and the highway's own pavement to drape the main-line paint on. */
 export interface SurfaceOverlays {paintSurface?:SurfaceMesh;paint?:readonly InterchangePaint[];edgeBreaks?:readonly EdgeBreak[];}
 export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];overlays?:SurfaceOverlays;
  /** Terrain tiles: the roadside trees placed on this tile by the streaming installer, shared with their trunk colliders. */
- trees?:readonly PlacedTree[];}
+ trees?:readonly PlacedTree[];
+ /** Road sign faces (kind 'sign'): the panel each run of vertices shows, with 0..1 uvs mapped onto its texture slot at install. */
+ signPanels?:readonly SignPanel[];
+ /** Terrain tiles of a joined race route: ground cover by material, grouped by the installer in the section's own frame. */
+ groundCover?:Readonly<Record<string,readonly number[]>>;}
 import {buildFuelStations,type StaticSolid} from './fuel-stations';
 import {stationsForRoute} from '../world/fuel-stations';
 /** Streamed surface kinds: the package's three, plus the barriers, rails, bridge structure, water and roadside buildings (walls and roofs) graded at runtime. */
-export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea'|'building'|'roof';
+export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea'|'building'|'roof'|'sign'|'sign-metal';
 export interface PreparedRoadMarkings {center:readonly RenderPartition[];edges:readonly RenderPartition[];}
 export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
@@ -56,7 +64,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1);
   const barrierSurface=concreteBarrierSurface(scene),railSurface=steelRailSurface(scene),structureSurface=bridgeConcreteSurface(scene),waterSurfaces=riverWaterSurfaces(scene),buildingSurfaces=roadsideBuildingSurfaces(scene);
   // Canyon legs (tools/scenery): rock, talus, dry grass and forest floor by zone, slope and aspect.
-  const scenery=surfaceMode==='streamed'?sceneryFor(route.id):undefined,canyonGround=scenery?canyonGroundSurfaces(scene,scenery):{};
+  // A joined race route (route.sections) has the canyon materials of every section that has scenery.
+  const scenery=surfaceMode==='streamed'?sceneryFor(route.id):undefined;
+  const canyonGround:Record<string,ScannedSurface>=scenery?canyonGroundSurfaces(scene,scenery):{};
+  if(surfaceMode==='streamed')for(const section of route.sections){const own=sceneryFor(section.route.id);if(own)for(const [key,surface] of Object.entries(canyonGroundSurfaces(scene,own))){if(canyonGround[key])surface.dispose();else canyonGround[key]=surface;}}
   const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,structureSurface,buildingSurfaces.walls,buildingSurfaces.roofs,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
  const scannedMeshBindings:{mesh:Mesh;sourceMaterial:PBRMaterial;surface:ScannedSurface}[]=[];
  let minimumSurfaceActive=profile.shadows===0;
@@ -128,7 +139,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  }
  if(!tileMarkings)installMarkings(prepareMarkings(samples));
  const wm=new PBRMaterial('moving-coastal-water',scene);wm.albedoColor=new Color3(0.025,0.12,0.145);wm.metallic=0;wm.indexOfRefraction=1.333;wm.roughness=0.19;wm.alpha=1;materials.push(wm);
- const water=MeshBuilder.CreateGround('Howe-Sound',{width:24000,height:24000,subdivisions:64,updatable:true},scene);water.position.set(0,terrainGrid.waterLevelLocal,0);water.parent=root;water.material=wm;water.receiveShadows=true;
+ const water=MeshBuilder.CreateGround('Howe-Sound',{width:24000,height:24000,subdivisions:64,updatable:true},scene);water.position.set(0,terrainGrid.waterLevelLocal,0);
+ // A joined race route's frame is centred far from the first package's sea: put the water back where that package had it.
+ const waterPlane=(terrainGrid as TerrainGrid&{waterPlane?:{centre:Vec3;rotation:{x:number;y:number;z:number;w:number}}}).waterPlane;
+ if(waterPlane){water.position.set(waterPlane.centre.x,waterPlane.centre.y,waterPlane.centre.z);water.rotationQuaternion=new Quaternion(waterPlane.rotation.x,waterPlane.rotation.y,waterPlane.rotation.z,waterPlane.rotation.w);}water.parent=root;water.material=wm;water.receiveShadows=true;
  const waterPositions=water.getVerticesData('position')!,waterNormals=water.getVerticesData('normal')!;
  const ripple=new DynamicTexture('wind-driven-water-normal',{width:256,height:256},scene,true);textures.push(ripple);const rc=ripple.getContext() as CanvasRenderingContext2D,ri=rc.createImageData(256,256);
  for(let y=0;y<256;y++)for(let x=0;x<256;x++){const a=2*Math.PI*x/256,b=2*Math.PI*y/256,i=(y*256+x)*4;ri.data[i]=128+45*Math.cos(a*8+b*3)+18*Math.cos(a*21-b*5);ri.data[i+1]=128+38*Math.sin(b*11+a*2);ri.data[i+2]=240;ri.data[i+3]=255;}rc.putImageData(ri,0,0);ripple.update();ripple.uScale=500;ripple.vScale=500;wm.bumpTexture=ripple;
@@ -137,7 +151,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // estimated conifers to the actual resident triangles, with no effect on physics.
  // Highway 1 legs beyond Hope plant their own stretches the same way.
  const tileVegetation=vegetationForRoute(route);
- const streamTrees=surfaceMode==='streamed'&&!!tileVegetation;
+ const streamTrees=surfaceMode==='streamed'&&(!!tileVegetation||route.sections.length>0);
  function makeTrees(tile?:{mesh:SurfaceMesh;anchor:Readonly<Vec3>;interval:readonly [number,number]}):TreeInstance[]{
   // Hope tiles: per-stretch planting from tools/vegetation (see src/render/roadside-trees.ts).
   // The streaming installer places them once (they also get trunk colliders); draw exactly those.
@@ -211,7 +225,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const st=new DynamicTexture('highway-sign',{width:1024,height:512},scene,true);textures.push(st);const c=st.getContext();c.fillStyle='#155c46';c.fillRect(0,0,1024,512);c.strokeStyle='#e6ede5';c.lineWidth=12;c.strokeRect(15,15,994,482);c.fillStyle='#ffffff';c.font='bold 70px sans-serif';const parts=text.split('|');parts.forEach((line,i)=>c.fillText(line,65,135+i*110));st.update();const sm=new StandardMaterial('sign-text',scene);sm.diffuseTexture=st;sm.specularColor=Color3.Black();materials.push(sm);
   const board=MeshBuilder.CreatePlane('road-sign',{width:3.5,height:1.75},scene);board.position.set(x,y+2.75,z);board.rotation.y=p.heading;board.material=sm;board.parent=root;
   const back=MeshBuilder.CreatePlane('road-sign-back',{width:3.5,height:1.75},scene);back.position.set(x+fx*.03,y+2.75,z+fz*.03);back.rotation.y=p.heading+Math.PI;back.material=signMetal;back.parent=root;}
- sign(Math.min(130,route.length*.05),'TRANS-CANADA|EAST  →|West Vancouver');
+ // Routes with surveyed signage (src/world/road-signs.ts) draw it per streamed tile instead.
+ if(!roadSignsFor(route).length)sign(Math.min(130,route.length*.05),'TRANS-CANADA|EAST  →|West Vancouver');
  // Fictional gameplay energy points; these are not surveyed Canadian facilities.
  const stationShell=new PBRMaterial('energy-station-shell',scene);stationShell.albedoColor=new Color3(.79,.82,.76);stationShell.metallic=.3;stationShell.roughness=.32;materials.push(stationShell);
  const stationTrim=new PBRMaterial('energy-station-trim',scene);stationTrim.albedoColor=new Color3(.04,.12,.13);stationTrim.metallic=.5;stationTrim.roughness=.25;materials.push(stationTrim);
@@ -242,7 +257,24 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   for(const mesh of initialRoadMeshes)removeMeshIdentity(roadMeshes,mesh);
   streamedSurfacesActive=true;
  };
- const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea,building:buildingSurfaces.walls,roof:buildingSurfaces.roofs};
+ // Sign backs, posts and cantilevers: galvanised, drawn from both faces (thin plates).
+ const signMetalSurface=galvanisedSignSurface(scene);scanned.push(signMetalSurface);
+ const signAtlas=new SignAtlas(scene);
+ const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea,building:buildingSurfaces.walls,roof:buildingSurfaces.roofs,sign:signMetalSurface,'sign-metal':signMetalSurface};
+ /** Sign faces of a tile: each panel's uvs mapped onto its atlas slot, one mesh set per atlas page. */
+ const installSignFaces=(id:string,surface:SurfaceMesh,uvs:readonly number[],reclaim:Array<()=>void>):Mesh[]=>{
+  const mapped=uvs.slice(),byPage=new Map<number,number[]>(),vertexPage=new Int32Array(surface.positions.length/3).fill(-1);
+  for(const panel of surface.signPanels??[]){
+   const {page,rect}=signAtlas.acquire(panel.key,panel.art,panel.widthM,panel.heightM);
+   reclaim.push(()=>signAtlas.release(panel.key));
+   for(let v=panel.firstVertex;v<panel.firstVertex+panel.vertexCount;v++){
+    vertexPage[v]=page;mapped[v*2]=rect.u0+(rect.u1-rect.u0)*uvs[v*2]!;mapped[v*2+1]=rect.v0+(rect.v1-rect.v0)*uvs[v*2+1]!;
+   }
+  }
+  signAtlas.flush();
+  for(let i=0;i<surface.indices.length;i+=3){const page=vertexPage[surface.indices[i]!]!;if(page<0)continue;let list=byPage.get(page);if(!list)byPage.set(page,list=[]);list.push(surface.indices[i]!,surface.indices[i+1]!,surface.indices[i+2]!);}
+  return [...byPage].flatMap(([page,indices])=>installPartitions(`streamed-sign-${id}-p${page}`,partitionSolidSurface(surface.positions,indices,mapped,[]),signAtlas.material(page),undefined,reclaim));
+ };
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
  const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings)=>{
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
@@ -254,7 +286,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   try{
    // Barriers, rails and bridge structure keep their authored faces (a deck underside faces
    // down); ground kinds face up (mesh-geometry.ts partitionStreamedSurface).
-   if(kind==='terrain'&&scenery&&surface.interval&&anchor){
+   if(kind==='sign')installed=installSignFaces(id,surface,uvs,reclaim);
+   else if(kind==='terrain'&&surface.groundCover&&Object.keys(surface.groundCover).length&&Object.keys(surface.groundCover).every(key=>canyonGround[key])){
+    installed=Object.entries(surface.groundCover).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,canyonGround[key]!.material,[],canyonGround[key],reclaim));
+   }else if(kind==='terrain'&&scenery&&surface.interval&&anchor){
     const groups=groundCoverGroups(scenery,route,surface.positions,surface.indices,anchor,surface.interval);
     installed=Object.entries(groups).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,canyonGround[key]!.material,[],canyonGround[key],reclaim));
    }else installed=spatialSurface(`streamed-${kind}-${id}`,surface.positions,surface.indices,uvs,streamedScanned[kind].material,[],streamedScanned[kind],reclaim,partitions??partitionStreamedSurface(kind,surface.positions,surface.indices,uvs));
@@ -300,6 +335,6 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);
   const wetSpecular=.12*wetness;asphaltSurface.minimumMaterial.specularColor.setAll(wetSpecular);
-  if(season==='winter')ground.albedoColor.set(.85,.88,.9);else if(season==='autumn')ground.albedoColor.set(1,.93,.82);else ground.albedoColor.set(1,1,1);
- },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();disposeStations();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
+  const t=GROUND_TINTS['coastal-earth']!;if(season==='winter')ground.albedoColor.set(.85,.88,.9);else if(season==='autumn')ground.albedoColor.set(t[0]*1.25,t[1]*1.05,t[2]*.8);else ground.albedoColor.set(t[0],t[1],t[2]);
+ },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();disposeStations();signAtlas.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
 }

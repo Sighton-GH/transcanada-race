@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "sourceUrl": "https://ftp.maps.canada.ca/pub/nrcan_rncan/extraction/auto_building/auto_building_opti_2/auto_building_opti_2.parquet",
+  "sourceCatalogue": "https://open.canada.ca/data/en/dataset/7a5cda52-c7df-427f-9ced-26f19a8a64d6",
+  "sourceBytes": 2415243127,
+  "sourceSha256": "42c675fe0a47d595bf7ff59b1c7e20c274a27dbeb0463df5c489323bcc379ddc",
+  "sourceRows": 12393262,
+  "sourceRowGroups": 1242,
+  "sourceCRS": "EPSG:4617",
+  "license": "https://open.canada.ca/en/open-government-licence-canada",
+  "attribution": "Contains information licensed under the Open Government Licence \u2013 Canada.",
+  "selection": "Whole source footprints whose centroid is within 300 m of the route line (BC Albers); largest part of a MultiPolygon; footprints already in --exclude sources left out.",
+  "excludedSources": [
+    "assets/geodata/town-buildings/west-vancouver-source.geojson.gz"
+  ],
+  "excludedFootprints": 2993,
+  "rowGroupsRead": 118,
+  "candidates": 875554,
+  "routes": {
+    "hope-highway-1": {
+      "features": 14940,
+      "file": "assets/geodata/town-buildings/hope-highway-1-nrcan-corridor-source.geojson.gz",
+      "sha256": "5ab70050f96102a56008796ab6171a8560c0e4682caf92be051376cbde0affd9",
+      "acquisitions": [
+        "AUTO_BUILDING_20181213_BURNABY",
+        "AUTO_BUILDING_20181214_SURREY",
+        "AUTO_BUILDING_20181214_VANCOUVE",
+        "AUTO_BUILDING_20230516_Lower_Mainland_2016",
+        "AUTO_BUILDING_20241107_FHIMP_PICAI_BC_South_West_UTM10_2023"
+      ]
+    },
+    "hwy1-hope-cache-creek": {
+      "features": 2078,
+      "file": "assets/geodata/town-buildings/hwy1-hope-cache-creek-nrcan-corridor-source.geojson.gz",
+      "sha256": "349412e3affc8a4b2123f8c4af1c219ab4fdd5f00734c48cbd5ada6d350829b4",
+      "acquisitions": [
+        "AUTO_BUILDING_20230516_Lower_Mainland_2016",
+        "AUTO_BUILDING_20241107_FHIMP_PICAI_BC_South_West_UTM10_2023",
+        "AUTO_BUILDING_20260729_BCTS_Chinook_Kamloops_UTM10_2017"
+      ]
+    },
+    "hwy1-cache-creek-kamloops": {
+      "features": 0,
+      "file": null
+    },
+    "hwy1-kamloops-salmon-arm": {
+      "features": 0,
+      "file": null
+    },
+    "hwy1-salmon-arm-revelstoke": {
+      "features": 0,
+      "file": null
+    },
+    "hwy1-revelstoke-golden": {
+      "features": 0,
+      "file": null
+    },
+    "hwy1-golden-banff": {
+      "features": 0,
+      "file": null
+    }
+  }
+}

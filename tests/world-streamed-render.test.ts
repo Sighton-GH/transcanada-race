@@ -182,6 +182,32 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   }
  });
 
+ it('draws road sign faces from shared atlas slots and frees them with their tile',()=>{
+  const {scene,world}=worldFixture(QUALITY.High,'streamed');
+  const art={kind:'speed',kmh:100} as const,key=JSON.stringify(art);
+  const face=(x:number):SurfaceMesh=>({positions:new Float32Array([x,2,0,x+.9,2,0,x+.9,3.2,0,x,3.2,0]),indices:new Uint32Array([0,2,1,0,3,2]),
+   signPanels:[{id:`speed-${x}`,art,key,firstVertex:0,vertexCount:4,widthM:.9,heightM:1.2}]});
+  const uvs=[0,0,1,0,1,1,0,1],anchor={x:0,y:0,z:0};
+  const a=world.installStreamedSurface('tile-a','sign',face(0),uvs,anchor),b=world.installStreamedSurface('tile-b','sign',face(5),uvs,anchor);
+  const meshes=scene.meshes.filter(mesh=>mesh.name.startsWith('streamed-sign-'));
+  expect(meshes).toHaveLength(2);
+  // The same face shares one slot (one page, one material), cut out and culled from behind.
+  expect(new Set(meshes.map(mesh=>mesh.material))).toHaveProperty('size',1);
+  const material=meshes[0]!.material as StandardMaterial;
+  expect(material.name).toBe('road-sign-faces-0');expect(material.backFaceCulling).toBe(true);expect(material.needAlphaTesting()).toBe(true);
+  const mapped=meshes[0]!.getVerticesData(VertexBuffer.UVKind)!;
+  for(const value of mapped){expect(value).toBeGreaterThan(0);expect(value).toBeLessThan(1);}
+  // Both faces read the same slot.
+  expect(Array.from(meshes[1]!.getVerticesData(VertexBuffer.UVKind)!).sort()).toEqual(Array.from(mapped).sort());
+  a();b();
+  expect(scene.meshes.filter(mesh=>mesh.name.startsWith('streamed-sign-'))).toHaveLength(0);
+  // Sign backs and posts are drawn from both faces.
+  const removeMetal=world.installStreamedSurface('tile-a','sign-metal',face(0),uvs,anchor);
+  const metal=scene.meshes.filter(mesh=>mesh.name.startsWith('streamed-sign-metal-'));
+  expect(metal.length).toBeGreaterThan(0);expect(metal[0]!.material?.backFaceCulling).toBe(false);
+  removeMetal();
+ });
+
  it('prepares tile pavement markings before publishing an identical anchored mesh',()=>{
   const source=syntheticRoute([[0,0],[0,10],[0,20],[0,30]],0);
   const route=new WorldRoute({...source.data,meshStationSpacingM:12});

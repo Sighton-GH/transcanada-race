@@ -245,7 +245,7 @@ function rampQs(ramp: RampPlan, from: number, to: number, lo: number, hi: number
 }
 
 /** Mesh accumulator in tile-anchored coordinates. */
-class MeshBuilder {
+export class MeshBuilder {
   positions: number[] = []; indices: number[] = []; uvs: number[] = [];
   constructor(private anchor: Readonly<{ x: number; y: number; z: number }>) {}
   vertex(p: Vec, u = 0, v = 0): number { this.positions.push(p[0] - this.anchor.x, p[1] - this.anchor.y, p[2] - this.anchor.z); this.uvs.push(u, v); return this.positions.length / 3 - 1; }

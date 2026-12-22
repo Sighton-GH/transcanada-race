@@ -52,7 +52,7 @@ front hit used to be booked as rear).
 ## Money
 
 `src/race/wallet.ts`, saved in the campaign (`campaign.wallet`; older saves load with $0) and
-carried to the next stage.
+kept for the whole race (one stage from Horseshoe Bay).
 
 - $100 per km of new validated route progress, plus $50 per further clean km (no collision).
   A clean kilometre pays for about one second of paid repair work, so a light scrape is paid

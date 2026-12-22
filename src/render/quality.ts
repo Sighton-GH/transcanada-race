@@ -1,12 +1,19 @@
 import type {QualityName} from '../app/settings';
-export interface QualityProfile {scale:number;shadows:number;trees:number;viewDistance:number;reflectionSize:number;particles:number;}
+export interface QualityProfile {scale:number;shadows:number;trees:number;viewDistance:number;reflectionSize:number;particles:number;
+  /** Far view (sky, clouds and distant mountains) resolution as a share of the screen; 0 draws no distant land. */
+  farView:number;
+  /** Far terrain grid step (1 = every ~440 m sample, 2 = every other); unused while farView is 0. */
+  farTerrainStep:number;
+  clouds:boolean;
+  /** Post-processing: 0 none, 1 anti-aliasing and filmic grade, 2 plus bloom, 3 plus multisampling and finer bloom. */
+  post:number;}
 export const QUALITY:Record<Exclude<QualityName,'Auto'|'Custom'>,QualityProfile>={
-  Minimum:{scale:0.6,shadows:0,trees:150,viewDistance:1800,reflectionSize:32,particles:80},
-  Low:{scale:0.75,shadows:512,trees:300,viewDistance:2400,reflectionSize:64,particles:150},
-  Medium:{scale:0.9,shadows:1024,trees:600,viewDistance:3500,reflectionSize:64,particles:250},
-  High:{scale:1,shadows:2048,trees:1000,viewDistance:5000,reflectionSize:128,particles:450},
-  Ultra:{scale:1,shadows:2048,trees:1400,viewDistance:6500,reflectionSize:128,particles:650},
-  Extreme:{scale:1.2,shadows:4096,trees:1800,viewDistance:8000,reflectionSize:256,particles:850},
+  Minimum:{scale:0.6,shadows:0,trees:150,viewDistance:1800,reflectionSize:32,particles:80,farView:0,farTerrainStep:0,clouds:false,post:0},
+  Low:{scale:0.75,shadows:512,trees:300,viewDistance:2400,reflectionSize:64,particles:150,farView:0.5,farTerrainStep:3,clouds:true,post:0},
+  Medium:{scale:0.9,shadows:1024,trees:600,viewDistance:3500,reflectionSize:64,particles:250,farView:0.6,farTerrainStep:2,clouds:true,post:1},
+  High:{scale:1,shadows:2048,trees:1000,viewDistance:5000,reflectionSize:128,particles:450,farView:0.8,farTerrainStep:1,clouds:true,post:2},
+  Ultra:{scale:1,shadows:2048,trees:1400,viewDistance:6500,reflectionSize:128,particles:650,farView:1,farTerrainStep:1,clouds:true,post:3},
+  Extreme:{scale:1.2,shadows:4096,trees:1800,viewDistance:8000,reflectionSize:256,particles:850,farView:1,farTerrainStep:1,clouds:true,post:3},
 };
 /** Hysteresis changes cosmetic resolution only; simulation is never modified. */
 export class AdaptiveQuality {

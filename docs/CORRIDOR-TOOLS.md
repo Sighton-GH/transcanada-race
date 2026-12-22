@@ -13,7 +13,7 @@ Everything runs offline; nothing here fetches data at runtime.
 | `scripts/corridor-sections.mjs check` | Fails if the JSON is invalid or the generated module is stale (also a unit test) | `npm run corridor:check` |
 | `scripts/corridor-sections.mjs from-overpass` | Suggests lane sections from a saved OpenStreetMap Overpass result | `npm run corridor:from-overpass -- --overpass ways.json` |
 | `src/world/centreline-smoothing.ts` | Rounds the NRN polyline into arcs and repairs digitising jogs, keeping chainage | runs when the route loads |
-| `tools/legs/highway-1-legs.json`, `scripts/race-legs.mjs build` / `check` | Race stages in order, their worlds, place checkpoints and finish; writes `src/race/generated/highway-1-legs.ts` (checked by `tests/race-legs.test.ts`) | `npm run legs:build` |
+| `tools/legs/highway-1-legs.json`, `scripts/race-legs.mjs build` / `check` | Sections of the one race stage in road order (join offsets), their worlds, place checkpoints and finish; writes `src/race/generated/highway-1-legs.ts` (checked by `tests/race-legs.test.ts`) | `npm run legs:build` |
 | `tests/corridor-snapshots.test.ts` | Drives the real streamed tiles and renders PNG views in software | see below |
 
 ## Corridor file

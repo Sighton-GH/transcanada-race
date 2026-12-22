@@ -1,0 +1,35 @@
+{
+  "schema": "tcr-minimap/1",
+  "id": "highway-1-map",
+  "note": "The corner map: roads, municipal boundaries and place names for every race stage, from data already in the repository. Edit this file, then run `npm run map:build`. See docs/MINIMAP.md.",
+  "bbox": [-123.75, 48.95, -113.7, 51.95],
+  "legs": "tools/legs/highway-1-legs.json",
+  "streetBufferM": 3000,
+  "toleranceM": { "highway": 5, "street": 7, "boundary": 10 },
+  "assetDir": "public/map",
+  "assetUrlPrefix": "/map/",
+  "generatedModule": "src/ui/generated/highway-1-map.ts",
+  "sources": {
+    "highway": {
+      "file": "assets/geodata/national-tch-source.geojson.gz",
+      "attribution": "Roads: adapted from Statistics Canada, National Road Network (British Columbia, Alberta). Contains information licensed under the Open Government Licence – Canada."
+    },
+    "streets": {
+      "inventory": "assets/geodata/national-town-inventory.json",
+      "attribution": "Town streets: adapted from Statistics Canada, National Road Network, British Columbia. Contains information licensed under the Open Government Licence – Canada."
+    },
+    "bcMunicipalities": {
+      "file": "assets/geodata/bc-municipal-boundaries-source.geojson.gz",
+      "attribution": "Municipal boundaries in British Columbia: Municipalities – Legally Defined Administrative Areas of BC. Contains information licensed under the Open Government Licence – British Columbia."
+    },
+    "calgary": {
+      "file": "assets/geodata/calgary-city-boundary-source.geojson.gz",
+      "attribution": "City of Calgary boundary: Contains information licensed under the Open Government Licence – City of Calgary."
+    },
+    "places": {
+      "inventory": "assets/geodata/national-town-inventory.json",
+      "excludeNames": "County|I\\.D\\.|M\\.D\\.|No\\. \\d|#|\\bIR\\b",
+      "attribution": "Community names: Statistics Canada, National Road Network place names, and BC Geographical Names for the stage checkpoints."
+    }
+  }
+}

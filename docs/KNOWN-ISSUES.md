@@ -32,6 +32,27 @@ readable, the tones are audible, and the field leaves the grid cleanly.
   back. There is no qualifying, and a stage does not start in the order the
   previous one finished.
 
+## Highway structures (21 December, see HIGHWAY-STRUCTURES.md)
+
+The Cassiar Tunnel, 96 overpasses from the BC MoTI structure inventory, the
+Port Mann towers and stay cables and the Second Narrows deck truss are drawn
+and collide. Checked with vitest, Rapier and the software rasteriser, not in a
+GPU browser. Still open:
+
+- The Cassiar portals have one arched opening per bore; the real south portal
+  has four arches across both bores. The approach retaining walls are short.
+- Overpass decks are flat and level, at 5.3 m over the highest pavement under
+  them; real decks have a crown and follow the crossing road's grade. Their
+  approaches fall at 5 % until they meet the ground, where real roads may run
+  level on the ground of a highway cut.
+- In Vancouver and Burnaby the route follows the westbound line and the other
+  carriageway is mirrored to the left, while the real eastbound lanes lie
+  17 to 25 m to the right. Decks are long enough for the game's two
+  carriageways, not the real spacing.
+- Retaining walls (225 in the inventory near the route) are not drawn yet.
+- The Port Mann towers stand in a 1.1 m median, as the game's median is; the
+  real towers stand in a wider gap between the two decks.
+
 ## PLAYER-1220 — Bridge undersides and solid structures (fixes awaiting hardware check)
 
 A player could not see the deck from under a bridge and drove through the
@@ -40,18 +61,14 @@ are checked in vitest and Rapier, not in a GPU browser. Look under a Hope
 bridge (Port Mann, km 44.6 to 46.6) and an interchange overpass (km 65.3) on
 hardware, and drive into a pier and an abutment. Still open:
 
-- The Cassiar tunnel (m 25120 to 25836) and the m 64650 underpass are open
-  cuts on the divided Hope road, with no lining or portal. Linings are built
-  only on undivided legs.
-- Median cable rail bands have open ends. Port Mann towers and stay cables
-  are not drawn.
+- Median cable rail bands have open ends.
 - The other carriageway has a parapet on bridges but no guardrail on high
   fills, where ours has one.
 - Sign posts and pedestals are rigid. Nothing breaks away.
 - Fuel-station forecourts and pump islands are not solid. You drive over
   them on the terrain.
-- Light poles, sign gantries, snow sheds and buildings other than the
-  station shops are not modelled. There is nothing to see or hit.
+- Light poles, sign gantries and snow sheds are not modelled. Roadside
+  buildings stand from Horseshoe Bay into the Fraser Canyon only (docs/OSM-ROADSIDE.md).
 - The 7.9 km dev excerpt (legacy surfaces) has no bridge structure at all.
   The production build does not use it.
 
@@ -192,7 +209,23 @@ against a trunk at 60 km/h, writing the car off). Delta-v is now bounded by the 
 velocity change over the step. Still open: the legacy whole-route forest has no
 colliders; hit trees do not move.
 
-## Stage 2, Hope to Cache Creek, in the race (round 5)
+## One stage from Horseshoe Bay to Banff (22 December 2026)
+
+G02/G08/G19 · The race is one stage over seven joined packages (RACE-ROUTE.md).
+- Joined chainage is national chainage to Kamloops and drifts up to about 20 m from it beyond.
+- The first 240 m after each join is bent sideways by up to 8.2 m (Kamloops); seen only in
+  headless drives and tests, not in a browser.
+- The shared frame reaches 294 km from its origin. Gravity, the car's grade, the cameras, sky,
+  clouds and sun follow the true vertical at the car; kinematic traffic far from the car uses
+  the frame's grade for its pace (up to about 4% off at the far ends), and the watch and photo
+  cameras' height offsets still use the frame's y.
+- Saves of the old separate stages (Hope to Cache Creek, Cache Creek to Kamloops) are not
+  moved to the one stage; replays recorded on the old routes do not import.
+- A race of 944 km takes several hours; there is no story chapter past the Fraser Canyon.
+- The live race (rivals, traffic, police) was not run across the new joins; only the opt-in
+  through-drive (`TCR_RACE_DRIVE`) and unit tests checked them. Not checked in a GPU browser.
+
+## Stage 2, Hope to Cache Creek, in the race (round 5, superseded by the one stage)
 
 - The leg's world starts at the Hope scoring line: looking back from the stage-2
   grid shows the end of the world (sky below the road edge) about 15 m behind the
@@ -209,6 +242,21 @@ colliders; hit trees do not move.
   over the first 1.8 km, around Yale and the last 1.5 km, not over the whole canyon.
   The test driver holds close to the centre line through some bends.
 - Not checked in a GPU browser.
+
+## Kamloops to Banff development sections (21 December 2026)
+
+G19 · Four sections (495.6 km) extend the mapped road from Valleyview to Banff Avenue.
+Since 22 December 2026 they are part of the one race stage (RACE-ROUTE.md), with
+checkpoints and fuel stops; still no story chapter and no interchange ramps. Buildings and mapped land use come from OpenStreetMap once
+`npm run osm:fetch` has run for each section (docs/OSM-ROADSIDE.md); until then there are none past the Fraser Canyon (NRCan footprints cover Horseshoe Bay to Hope and into the canyon, and NRCan has none from Cache Creek to Banff). The NRN edition predates recent
+four-laning (Chase, around Revelstoke, the Kicking Horse Canyon Phase 4 realignment), so
+those stretches follow the older single line with a mirrored opposite carriageway.
+Snowsheds at Rogers Pass are drawn as tunnels (closed on both sides), not as open-sided
+sheds. Tree line, snow line, river widths and lake levels are modelled; lakes beside nearly
+level road (much of the Shuswap shore) have no water surface. The five new tree cards were
+not seen in a browser (no WebGL or canvas in the cloud session); only the headless drives
+and unit tests checked these sections. Far terrain makes each tile about 35% larger
+(66 MB of tiles for the four sections).
 
 ## Cache Creek to Kamloops development stage (round 5)
 
@@ -227,8 +275,8 @@ high-fill guardrails on the two-way legs (both stages beyond Hope); they are bac
 (left edge of undivided chainages, same rule as the right). Only software renders and
 the headless drives checked it.
 
-G04/G24/G28 · As race stage 3 it has no fuel stops (the corridor survey's Savona and
-Kamloops stations are not checked). The Kamloops line (Columbia Street, exit 369) is
+G04/G24/G28 · Fuel stops at Savona and Kamloops since 22 December 2026 (the corridor survey's
+communities, stations not checked). The Kamloops line (Columbia Street, exit 369) is
 close to the terrain gap at 79.3 km. The stage was checked by the unit tests and the
 end-to-end drive only: no live race run with rivals, traffic and police, no GPU check.
 The story chapter is not set for it.
@@ -977,6 +1025,8 @@ Actual: Resource state machines exist; support is a primitive visual follower an
 
 Required next action: Integrate finished support actor and encounter contact checks; test visible interaction, full/empty/cancel and restore for both powertrain types.
 
+21 December 2026 update: the mobile encounter now uses a simulated truck actor (`src/vehicles/service.ts`, `src/app/support-truck.ts`) whose distance and relative speed decide the link, drawn as a finished tanker or charging truck with a boom, hose and transfer glow (`src/render/support-truck.ts`); full, cancel, lost link, timeout and save validation are tested for fuel and electric (`tests/support-truck.test.ts`, opt-in `tests/live-service.test.ts`). Still open: GPU browser footage of the mobile and stationary encounters and a browser save/reload during an active transfer.
+
 ## TCR-014: Replay does not reconstruct the complete recorded scene
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
@@ -1419,3 +1469,16 @@ clean runs paused before the crossing after presentation gaps of 250.9,
 252.8 and 302.3 ms. Connect the missing approaches and verify the
 continuous browser drive.
 [Measured checkpoint fixture](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
+
+## Interchanges from NRN (22 December 2026)
+
+- Loops, collector-distributor lanes and flyover ramps are not drawn; every interchange is a diamond or
+  half-diamond with a perpendicular crossroad, so skewed crossroads (Willingdon, Gaglardi) lose their angle.
+- Not drawn yet: crossroads under the highway; exits 2 (Eagleridge) and 22 (Keith Road) where the highway
+  curves tighter than 900 m; Hastings/Wall Street (crossroad on a highway bridge); Grandview (lane section
+  change inside it); exits 83 (Mt Lehman/Fraser Highway) and 168 (Silverhope), whose ramps cross a
+  median-section taper.
+- Opt-in drive of every ramp (`TCR_RAMP_EXITS=all npx vitest run tests/interchange-ramp-drive.test.ts`):
+  all exits and most entries pass; four entry ramps fail the test driver's limits (Gaglardi westbound entry
+  2 wheels down; Clearbrook westbound and Whatcom both entries 2.5 m off the lane). The two Whatcom ones also
+  fail on the code before this change, so they come from the existing entry-ramp geometry or the test driver.

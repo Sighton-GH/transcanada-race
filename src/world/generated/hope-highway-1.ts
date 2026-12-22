@@ -216,6 +216,298 @@ export const HOPE_HIGHWAY_1_CORRIDOR: CorridorSpec = {
   },
   "interchanges": [
     {
+      "id": "exit-7-westmount-rd",
+      "exit": "7",
+      "name": "Westmount Road",
+      "chainageM": 6680,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 6437
+        },
+        {
+          "carriageway": "against",
+          "kind": "off",
+          "goreM": 7232
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-02347 (Westmount Rd U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-18-lonsdale-ave",
+      "exit": "18",
+      "name": "Lonsdale Avenue",
+      "chainageM": 17643,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "against",
+          "kind": "off",
+          "goreM": 18211
+        },
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 17182
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-02892-1 (Lonsdale Ave U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-29a-willingdon-ave",
+      "exit": "29A/29B",
+      "name": "Willingdon Avenue",
+      "chainageM": 29318,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "against",
+          "kind": "off",
+          "goreM": 29548
+        },
+        {
+          "carriageway": "with",
+          "kind": "on",
+          "goreM": 29747
+        },
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 29088
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01670-1 (Willingdon Ave U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline; gores closer than 230 m to the crossroad moved out to 230 m). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-32-sprott-street",
+      "exit": "32",
+      "name": "Sprott Street",
+      "chainageM": 32003,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 31580
+        },
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 31773
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01672 (Sprott Street U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline; gores closer than 230 m to the crossroad moved out to 230 m). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-33-kensington-ave",
+      "exit": "33",
+      "name": "Kensington Avenue",
+      "chainageM": 32797,
+      "type": "diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "against",
+          "kind": "off",
+          "goreM": 33188
+        },
+        {
+          "carriageway": "with",
+          "kind": "on",
+          "goreM": 33111
+        },
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 32567
+        },
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 32523
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01673-1 (Kensington Ave U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline; gores closer than 230 m to the crossroad moved out to 230 m). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-37-gaglardi-way",
+      "exit": "37",
+      "name": "Gaglardi Way",
+      "chainageM": 37047,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "with",
+          "kind": "on",
+          "goreM": 37277
+        },
+        {
+          "carriageway": "against",
+          "kind": "off",
+          "goreM": 37351
+        },
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 36805
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01675-1 (Gaglardi Way U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline; gores closer than 230 m to the crossroad moved out to 230 m). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-40a-brunette-st",
+      "exit": "40A/40B",
+      "name": "Brunette Street",
+      "chainageM": 40263,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 39827
+        },
+        {
+          "carriageway": "with",
+          "kind": "on",
+          "goreM": 40493
+        },
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 39742
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01680-2 (Brunette St I/C U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline; gores closer than 230 m to the crossroad moved out to 230 m). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-50-160th-st",
+      "exit": "50",
+      "name": "160th Street",
+      "chainageM": 49790,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "with",
+          "kind": "on",
+          "goreM": 50563
+        },
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 49164
+        },
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 49560
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01652 (160th St U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline; gores closer than 230 m to the crossroad moved out to 230 m). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-53-176th-st",
+      "exit": "53",
+      "name": "176th Street",
+      "chainageM": 53117,
+      "type": "diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "with",
+          "kind": "on",
+          "goreM": 53751
+        },
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 52623
+        },
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 52463
+        },
+        {
+          "carriageway": "against",
+          "kind": "off",
+          "goreM": 53609
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01651-2 (176th St Wb U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-57-latimer-road",
+      "exit": "57",
+      "name": "Latimer Road",
+      "chainageM": 56488,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 56219
+        },
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 56067
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01650 (Latimer Road U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-58-200th-street",
+      "exit": "58",
+      "name": "200th Street",
+      "chainageM": 58309,
+      "type": "diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 57923
+        },
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 57634
+        },
+        {
+          "carriageway": "against",
+          "kind": "off",
+          "goreM": 58807
+        },
+        {
+          "carriageway": "with",
+          "kind": "on",
+          "goreM": 58843
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-02027-2 (200th Street U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
       "id": "exit-66-232-street",
       "exit": "66",
       "name": "232 Street (Hwy 10 west), Langley",
@@ -279,6 +571,28 @@ export const HOPE_HIGHWAY_1_CORRIDOR: CorridorSpec = {
       ],
       "status": "modelled",
       "evidence": "Exit 73 at km 73.25 in the Wikipedia exit list (about 72950 m of route chainage). The NRN eastbound line splits into new segments at 72335 m and 73227 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-87-clearbrook",
+      "exit": "87",
+      "name": "Clearbrook",
+      "chainageM": 86356,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "with",
+          "kind": "on",
+          "goreM": 86586
+        },
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 86126
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01551 (Clearbrook U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline; gores closer than 230 m to the crossroad moved out to 230 m). Loops, collector lanes and the true crossroad skew are not drawn."
     },
     {
       "id": "exit-90-mccallum-road",
@@ -407,6 +721,60 @@ export const HOPE_HIGHWAY_1_CORRIDOR: CorridorSpec = {
       ],
       "status": "modelled",
       "evidence": "Exit 109 at km 110.16 in the Wikipedia exit list (about 109860 m of route chainage). The NRN eastbound line splits into new segments at 109175 m and 110125 m, taken as the eastbound ramp junctions; the crossroad is placed midway and the westbound ramps are mirrored about it. NRN marks no Highway 1 bridge here, so the crossroad is drawn over the highway. Ramp layout, skew and the westbound ramps are modelled, not surveyed."
+    },
+    {
+      "id": "exit-118-evans-rd",
+      "exit": "118",
+      "name": "Evans Road",
+      "chainageM": 117758,
+      "type": "half-diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 117494
+        },
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 117356
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-03300 (Evans Rd U/P (Hwy1)). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline). Loops, collector lanes and the true crossroad skew are not drawn."
+    },
+    {
+      "id": "exit-119a-vedder-road",
+      "exit": "119A/119AB/119B",
+      "name": "Vedder Road",
+      "chainageM": 118908,
+      "type": "diamond",
+      "crossing": "over",
+      "ramps": [
+        {
+          "carriageway": "with",
+          "kind": "on",
+          "goreM": 119469
+        },
+        {
+          "carriageway": "with",
+          "kind": "off",
+          "goreM": 118521
+        },
+        {
+          "carriageway": "against",
+          "kind": "on",
+          "goreM": 118553
+        },
+        {
+          "carriageway": "against",
+          "kind": "off",
+          "goreM": 119298
+        }
+      ],
+      "status": "modelled",
+      "evidence": "Crossroad: BC MoTI road structure mot-01531-1 (Vedder Road U/P). Ramps: NRN BC 14.0 Ramp segments meeting Highway 1 (gores where the ramp centreline joins the highway centreline). Loops, collector lanes and the true crossroad skew are not drawn."
     },
     {
       "id": "exit-129-annis-road",

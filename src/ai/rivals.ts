@@ -1,5 +1,6 @@
 import type { RivalState, RivalTraits, RouteMetadata } from '../race/types';
 import { clamp } from '../race/random';
+import { INTERVAL_CHECKPOINT_M } from '../race/checkpoints';
 import { createVehicleState, getVehicleDefinition, requestService, stepVehicle, VEHICLE_FIXED_DT } from '../vehicles';
 import type { TrafficAgent } from './traffic';
 import { rivalCornerLimitMps, rivalCruiseSpeedMps, rivalTrafficFactor } from './rival-pace';
@@ -102,7 +103,7 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
       rival.status = 'failed'; addRivalHistory(rival, 'retired', 'Energy depleted; recorded as a retirement.');
     }
     const offsetM = route.canonicalChainageOffsetM ?? 0;
-    const canonicalCheckpointM = Math.floor((rival.progressM + offsetM) / 25_000) * 25_000;
+    const canonicalCheckpointM = Math.floor((rival.progressM + offsetM) / INTERVAL_CHECKPOINT_M) * INTERVAL_CHECKPOINT_M;
     const checkpoint = canonicalCheckpointM - offsetM;
     if (checkpoint > rival.checkpointM) {
       rival.checkpointM = checkpoint; addRivalHistory(rival, 'checkpoint', `${canonicalCheckpointM / 1000} km checkpoint.`);

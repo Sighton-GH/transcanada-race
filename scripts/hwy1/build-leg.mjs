@@ -37,9 +37,13 @@ export function stageErrors(stage, fileName) {
   const c = stage?.candidate;
   if (!(Number.isFinite(c?.startM) && Number.isFinite(c?.endNearM) && c.endNearM - c.startM > 1000 && c.endNearM - c.startM < 230000)) at('candidate.startM < candidate.endNearM, 1 to 230 km apart');
   if (typeof stage?.corridor !== 'string' || typeof stage?.vegetation !== 'string') at('corridor and vegetation files are required');
+  if (stage?.corridorStructures !== undefined && !(Array.isArray(stage.corridorStructures) && stage.corridorStructures.every(n => typeof n === 'string' && n))) at('corridorStructures must be a list of corridor structure names');
+  const far = stage?.farTerrainM;
+  if (far !== undefined && !(Array.isArray(far) && far.length && far.every((o, i) => Number.isFinite(o) && o > (i ? far[i - 1] : TERRAIN_OFFSETS_M.at(-1)) && o <= 8000))) at('farTerrainM must be increasing offsets beyond 720 m, up to 8000 m');
+  if (![undefined, 'beside-road'].includes(stage?.tunnelPortals)) at('tunnelPortals must be beside-road when given');
   const d = stage?.dividedCarriageway;
   if (d !== undefined && !(Array.isArray(d.otherCarriagewayLateralM) && d.otherCarriagewayLateralM.length === 2 && d.otherCarriagewayLateralM[0] > 0
-    && d.otherCarriagewayLateralM[1] > d.otherCarriagewayLateralM[0] && d.parallelWithinDeg > 0 && d.parallelWithinDeg < 90 && d.taperM > 0)) at('dividedCarriageway needs otherCarriagewayLateralM [min, max], parallelWithinDeg and taperM');
+    && d.otherCarriagewayLateralM[1] > d.otherCarriagewayLateralM[0] && d.parallelWithinDeg > 0 && d.parallelWithinDeg < 90 && d.taperM > 0 && [undefined, 'error', 'keep-line'].includes(d.unmatched))) at('dividedCarriageway needs otherCarriagewayLateralM [min, max], parallelWithinDeg and taperM (unmatched: error or keep-line)');
   return errors;
 }
 /** Every stage data file, in driving order; each stage starts where the one before ends. */
@@ -67,6 +71,9 @@ const SHOULDER_EXTRA_M = 1.8, SHOULDER_DROP_M = .08, TERRAIN_BELOW_SHOULDER_M = 
 /** Lateral terrain columns, metres beyond the shoulder edge: the Hope build reaches 360 m;
  * the canyon legs reach 720 m so the far valley wall is drawn (modelled reach). */
 export const TERRAIN_OFFSETS_M = [0, 3, 8, 15, 25, 40, 60, 85, 115, 150, 195, 245, 300, 360, 450, 570, 720];
+/** Far columns a stage may add (tools/hwy1/<stage>.json farTerrainM) so the mountains across
+ * the valley are drawn: coarse, out to a few kilometres, beyond the 720 m near terrain. */
+const FAR_STEP_M = 50, FAR_GROWTH_PER_STATION_M = 60;
 const DIVIDED_LIMIT = 'Divided sections follow the eastbound NRN carriageway; the westbound carriageway is mirrored across a concrete median barrier (modelled median type and width); interchange ramps are not drawn.';
 const BASE_LIMITS = ['Estimated road profile, lane widths, shoulders and earthworks. Not surveyed pavement.',
   'Bridges use estimated straight decks; tunnel cross-sections and portals are modelled. No river surfaces yet.',
@@ -163,7 +170,7 @@ export function legAlignment(candidate, startM, endNearM) {
  * bypassed instead of averaged in. */
 export const MAX_GRADE = .085;
 const FIT_STEP_M = 12, FIT_MOVES = 4, TRUNCATE_M = 12;
-export function profileTables(profile, startM, endM) {
+export function profileTables(profile, startM, endM, extraStructures = []) {
   const near = p => p.endChainage >= startM - 500 && p.startChainage <= endM + 500;
   const rawAxis = [], rawRoad = [], geoidAxis = [], geoid = [];
   for (const p of profile.profiles) {
@@ -175,7 +182,7 @@ export function profileTables(profile, startM, endM) {
   }
   require(rawAxis[0] <= startM - 100 && rawAxis.at(-1) >= endM + 100, 'Road profile does not cover the leg');
   const structures = profile.profiles.filter(p => near(p) && (p.structure === 'Bridge' || p.structure === 'Tunnel' || p.structure === 'Snowshed'))
-    .map(p => [p.startChainage - 3, p.endChainage + 3]).sort((x, y) => x[0] - y[0]);
+    .map(p => [p.startChainage - 3, p.endChainage + 3]).concat(extraStructures.map(([a, b]) => [a - 3, b + 3])).sort((x, y) => x[0] - y[0]);
   const onStructure = m => structures.some(([s0, e0]) => m >= s0 && m <= e0);
   const n = Math.ceil((endM - startM + 200) / FIT_STEP_M) + 1;
   const axis = Array.from({ length: n }, (_, i) => startM - 100 + i * FIT_STEP_M);
@@ -313,8 +320,8 @@ function runningMedian(values, half) {
  * Returns the spans in the new chainage and the applied shifts.
  */
 const SHIFT_ROUND = 5;
-export function followEastbound(points, spans, lateral, { taperM, length }) {
-  const n = points.length, shift = new Float64Array(n), R = Math.PI / 180;
+export function followEastbound(points, spans, lateral, { taperM, length, unmatched = 'error' }) {
+  const n = points.length, shift = new Float64Array(n), R = Math.PI / 180, kept = [];
   const inSpan = points.map(p => spans.findIndex(([a, b]) => p.chainage >= a && p.chainage <= b));
   const raw = points.map((_, i) => inSpan[i] >= 0 ? lateral(i) : NaN);
   for (let k = 0; k < spans.length; k++) {
@@ -322,6 +329,7 @@ export function followEastbound(points, spans, lateral, { taperM, length }) {
     if (!idx.length) continue;
     const series = runningMedian(idx.map(i => raw[i]), 12);
     const known = series.flatMap((v, j) => Number.isFinite(v) ? [j] : []);
+    if (!known.length && unmatched === 'keep-line') { kept.push(spans[k].map(Math.round)); continue; }
     require(known.length, `No parallel carriageway found in divided span ${spans[k].map(Math.round).join('-')}`);
     const filled = series.map((v, j) => {
       if (Number.isFinite(v)) return v;
@@ -390,7 +398,7 @@ export function followEastbound(points, spans, lateral, { taperM, length }) {
     }
     points.splice(i, 0, ...extra);
   }
-  return { spans: mapped, shift };
+  return { spans: mapped, shift, kept };
 }
 
 /** Offset (right positive) of the nearest parallel NRN carriageway right of each station. */
@@ -459,7 +467,22 @@ export async function buildLeg({ leg: legId, output, cache }) {
   const { points, sections, endM } = legAlignment(candidate, start, leg.candidate.endNearM);
   // sourceM: candidate chainage relative to the start, for profile and geoid lookups.
   for (const p of points) p.sourceM = p.chainage;
-  const tables = profileTables(profile, start, endM);
+  // Structures the NRN does not code (built after its edition), named in the stage file and
+  // placed from the corridor survey's coordinates onto the candidate line.
+  const corridorStructures = (leg.corridorStructures ?? []).map(name => {
+    const item = corridor.structures.find(x => x.name === name);
+    require(item?.geo, `Corridor structure not found: ${name}`);
+    const at = g => {
+      let best = Infinity, m;
+      for (const p of points) { const d = geodesicDistance(p.lon, p.lat, g.lon, g.lat); if (d < best) { best = d; m = p.chainage; } }
+      require(best < 80, `Corridor structure ${name} is ${best.toFixed(0)} m off the stage line`);
+      return m;
+    };
+    const [from, to] = [at(item.geo.from), at(item.geo.to)].sort((x, y) => x - y);
+    for (const p of points) if (p.chainage >= from && p.chainage <= to && p.structure === 'road') p.structure = item.kind === 'snowshed' ? 'tunnel' : item.kind;
+    return { name, kind: item.kind, fromM: from, toM: to };
+  });
+  const tables = profileTables(profile, start, endM, corridorStructures.map(s => [s.fromM + start, s.toM + start]));
   const surface = points.map(p => interp(tables.axis, tables.road, p.sourceM + start));
   const curves = verticalCurves(points.map(p => p.chainage), surface);
   require(curves.maxCorrection <= 3 && curves.maxGrade <= .12001, `Excessive vertical adjustment ${JSON.stringify({ ...curves, heights: undefined })}`);
@@ -493,10 +516,11 @@ export async function buildLeg({ leg: legId, output, cache }) {
     require(leg.dividedCarriageway, `Stage ${legId} has divided sections but no dividedCarriageway settings`);
     const inside = i => divided.some(([a, b]) => points[i].chainage >= a && points[i].chainage <= b);
     const lateral = await otherCarriagewayLaterals(frame, local, leg.dividedCarriageway, inside);
-    const followed = followEastbound(points, divided, lateral, { taperM: leg.dividedCarriageway.taperM, length: sourceLength });
+    const followed = followEastbound(points, divided, lateral, { taperM: leg.dividedCarriageway.taperM, length: sourceLength, unmatched: leg.dividedCarriageway.unmatched });
     divided = followed.spans;
     const moved = [...followed.shift].filter(s => s > 0);
-    dividedShift = { stations: moved.length, meanM: moved.reduce((a, b) => a + b, 0) / Math.max(1, moved.length), maxM: Math.max(0, ...moved) };
+    dividedShift = { stations: moved.length, meanM: moved.reduce((a, b) => a + b, 0) / Math.max(1, moved.length), maxM: Math.max(0, ...moved),
+      ...(followed.kept.length ? { keptOnSourceLine: followed.kept } : {}) };
     local = points.map(p => frame.toLocal(p.lon, p.lat, p.height));
     length = points.at(-1).chainage;
   }
@@ -610,14 +634,97 @@ export async function buildLeg({ leg: legId, output, cache }) {
     }
   }
 
+  // Far terrain (opt-in per stage): its own reach, capped like the near reach (halfway to other
+  // parts of the road, 0.85 of the radius inside curves) but allowed to grow back faster. Far
+  // columns that do not fit collapse onto the last fitting column (the near reach where it is shorter).
+  const farOffsets = leg.farTerrainM ?? [];
+  const farReach = [new Float64Array(n), new Float64Array(n)];
+  let farFolds = 0;
+  if (farOffsets.length) {
+    const farMax = farOffsets.at(-1);
+    for (let i = 0; i < n; i++) {
+      const shoulder = points[i].width / 2 + SHOULDER_EXTRA_M;
+      const [rx, , rz] = frame.fromEcef(offset(i, 1)).map((v, k) => v - frame.fromEcef(centres[i])[k]);
+      for (const [side, sign] of [[0, -1], [1, 1]]) {
+        let cap = farMax;
+        for (let d = maxOffset + FAR_STEP_M; d <= farMax + 1e-9; d += FAR_STEP_M) {
+          const j = nearest(xz[i][0] + sign * rx * (shoulder + d), xz[i][1] + sign * rz * (shoulder + d));
+          if (j >= 0 && Math.abs(points[j].chainage - points[i].chainage) > 3 * (shoulder + d) + 60) { cap = Math.max(maxOffset, (d - FAR_STEP_M) / 2); break; }
+        }
+        farReach[side][i] = cap;
+      }
+    }
+    // Inside of curves, measured over 120 m so 12 m station noise does not cap it.
+    for (let i = 10; i < n - 10; i++) {
+      const turn = wrap(headingTo(i, i + 10) - headingTo(i - 10, i));
+      if (Math.abs(turn) < 1e-6) continue;
+      const radius = (points[i + 10].chainage - points[i - 10].chainage) / Math.abs(turn);
+      const side = turn > 0 ? 1 : 0, shoulder = points[i].width / 2 + SHOULDER_EXTRA_M;
+      const cap = Math.max(0, .85 * radius - shoulder);
+      for (let k = i - 10; k <= i + 10; k++) farReach[side][k] = Math.min(farReach[side][k], cap);
+    }
+    for (const r of farReach) {
+      for (let i = 1; i < n; i++) r[i] = Math.min(r[i], r[i - 1] + FAR_GROWTH_PER_STATION_M);
+      for (let i = n - 2; i >= 0; i--) r[i] = Math.min(r[i], r[i + 1] + FAR_GROWTH_PER_STATION_M);
+    }
+  }
+  if (process.env.TCR_DEBUG_FAR) { const st = r => { const a = [...r].sort((x, y) => x - y); return [.1, .25, .5, .75].map(q => Math.round(a[Math.floor(q * a.length)])); };
+    console.error('near reach q', st(reach[0]), st(reach[1]), 'far reach q', st(farReach[0]), st(farReach[1])); }
+  // Far rays leave along the right vector averaged over FAR_RAY_HALF_WINDOW stations either
+  // side (about 1.2 km), so neighbouring far rays stay nearly parallel; then rows whose far
+  // quads still fold (turn over against the near terrain) have their far reach cut back.
+  const FAR_RAY_HALF_WINDOW = 50;
+  const farRight = farOffsets.length ? points.map((_, i) => {
+    const sum = [0, 0, 0];
+    for (let k = Math.max(0, i - FAR_RAY_HALF_WINDOW); k <= Math.min(n - 1, i + FAR_RAY_HALF_WINDOW); k++) {
+      const len = Math.hypot(...right[k]);
+      for (let c = 0; c < 3; c++) sum[c] += right[k][c] / len;
+    }
+    // Keep it horizontal at this station: remove the local up component, then normalise.
+    const up = dot(sum, enu[i].u), h = sum.map((v, c) => v - up * enu[i].u[c]), len = Math.hypot(...h);
+    return h.map(v => v / len);
+  }) : [];
+  function farPoint(i, sign, d) { return centres[i].map((c, k) => c + farRight[i][k] * sign * d); }
+  if (farOffsets.length) {
+    const flat = (i, side, d) => { const [x, , z] = frame.fromEcef(farPoint(i, side ? 1 : -1, d)); return [x, z]; };
+    const distances = (i, side) => {
+      const shoulder = points[i].width / 2 + SHOULDER_EXTRA_M, last = maxOffset * Math.min(1, reach[side][i] / maxOffset);
+      return [last, ...farOffsets.map(o => Math.min(o, Math.max(last, farReach[side][i])))].map(d => shoulder + d);
+    };
+    let cut = 0;
+    for (let pass = 0; pass < 12; pass++) {
+      let folded = 0;
+      for (const side of [0, 1]) {
+        const want = side ? -1 : 1; // sign of along x outward for an unfolded quad on this side
+        for (let i = 0; i + 1 < n; i++) {
+          const a = distances(i, side), b = distances(i + 1, side);
+          let bad = false;
+          for (let j = 0; j + 1 < a.length && !bad; j++) {
+            if (a[j + 1] - a[j] < .5 && b[j + 1] - b[j] < .5) continue;
+            const p0 = flat(i, side, a[j]), p1 = flat(i + 1, side, b[j]), q0 = flat(i, side, a[j + 1]);
+            const cross = (p1[0] - p0[0]) * (q0[1] - p0[1]) - (p1[1] - p0[1]) * (q0[0] - p0[0]);
+            if (cross * want < 0 && Math.abs(cross) > 1e-3) bad = true;
+          }
+          if (bad) { folded++; for (const k of [i, i + 1]) farReach[side][k] = Math.max(0, farReach[side][k] * .7 - 30); }
+        }
+        for (let i = 1; i < n; i++) farReach[side][i] = Math.min(farReach[side][i], farReach[side][i - 1] + FAR_GROWTH_PER_STATION_M);
+        for (let i = n - 2; i >= 0; i--) farReach[side][i] = Math.min(farReach[side][i], farReach[side][i + 1] + FAR_GROWTH_PER_STATION_M);
+      }
+      cut += folded;
+      if (!folded) break;
+    }
+    farFolds = cut;
+  }
   // Ground: MRDEM (CGVD2013) plus the profile's geoid offset gives WGS84 ellipsoidal heights.
-  const columns = TERRAIN_OFFSETS_M.length;
+  const columns = TERRAIN_OFFSETS_M.length + farOffsets.length;
   const terrainGeo = [[], []];
   for (let i = 0; i < n; i++) {
     const shoulder = points[i].width / 2 + SHOULDER_EXTRA_M;
     for (const [side, sign] of [[0, -1], [1, 1]]) {
       const scale = Math.min(1, reach[side][i] / maxOffset);
       for (const o of TERRAIN_OFFSETS_M) terrainGeo[side].push(ecefToGeodetic(offset(i, sign * (shoulder + o * scale))));
+      const last = maxOffset * scale;
+      for (const o of farOffsets) terrainGeo[side].push(ecefToGeodetic(farPoint(i, sign, shoulder + Math.min(o, Math.max(last, farReach[side][i])))));
     }
   }
   const mrdem = await Mrdem.open(cache);
@@ -649,7 +756,12 @@ export async function buildLeg({ leg: legId, output, cache }) {
           // Over a tunnel the hillside stays closed: both sides meet above the centreline at
           // the ground there, at least TUNNEL_COVER_M above the pavement (src/world/tunnel-lining.ts).
           const roof = points[i].height + SURFACE_RISE_M + TUNNEL_COVER_M;
-          if (j === 0) { g.lon = points[i].lon; g.lat = points[i].lat; h = Math.max(roof, groundOrtho(points[i]) + N); } else h = Math.max(h, roof);
+          // With tunnelPortals 'beside-road' (stage file), the portal rows keep their shoulder-edge
+          // column, so the closed hillside starts one station inside: otherwise the faces between
+          // the last open row and the first tunnel row ramp up across the pavement in front of
+          // the portal (short snowsheds and wildlife-overpass underpasses).
+          const portalRow = leg.tunnelPortals === 'beside-road' && (points[i - 1]?.structure !== 'tunnel' || points[i + 1]?.structure !== 'tunnel');
+          if (j === 0 && !portalRow) { g.lon = points[i].lon; g.lat = points[i].lat; h = Math.max(roof, groundOrtho(points[i]) + N); } else h = Math.max(h, roof);
         }
         g.height = h;
       }
@@ -771,6 +883,8 @@ export async function buildLeg({ leg: legId, output, cache }) {
   await writeFile(join(output, 'route-manifest.json'), encode(world));
   const report = { leg: legId, place: leg.place, routeId: route.id, lengthM: length, candidateStartM: start, candidateEndM: endM,
     ...(divided.length ? { dividedSpans: route.dividedSpans, dividedShift } : {}),
+    ...(corridorStructures.length ? { corridorStructures } : {}),
+    ...(farOffsets.length ? { farTerrain: { offsetsM: farOffsets, rowsCutForFolds: farFolds } } : {}),
     stations: n, tiles: descriptors.length, tileBytes: pilotManifest.totalPackageBytes, routeBytes: routeRaw.length,
     verticalCurves: { maxCorrection: curves.maxCorrection, maxGrade: curves.maxGrade }, profileCleaning: tables.cleaning, smoothing,
     mrdemSourceTiles: [...mrdem.ledger.values()].sort((x, y) => x.row - y.row || x.column - y.column),

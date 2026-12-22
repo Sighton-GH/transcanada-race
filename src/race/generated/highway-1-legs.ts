@@ -4,11 +4,16 @@ import type { RaceLegList } from '../legs';
 
 export const HIGHWAY_1_LEGS: RaceLegList = {
   "checked": "2026-12",
-  "note": "The race is driven as stages along Highway 1. Each stage (leg) is one world package with its own frame; a player who finishes a stage continues on the next one: the world clock, the car and its setup, and every finished stage's times carry over, and the field starts the new stage from a fresh grid. Checkpoints are real places: a corridor-survey junction or fuel community (placed by its survey chainage, projected onto the leg by position) or a BC Geographical Names community (projected by its coordinates). Positions along the road are modelled to within a few hundred metres; see docs/DATA-PROVENANCE.md.",
+  "note": "The race is one stage from Horseshoe Bay to the end of the mapped road. Each section of it (a leg here) is one world package with its own chainage from zero; the game joins them in road order into one route in one shared frame (frameOrigin) and streams every package's tiles across the joins, so the drive never stops between sections. A new mapped section is a new leg at the end of this list (the previous last leg names it as next): it extends the one stage, and its finish becomes the race finish. Checkpoints come every 10 km of national chainage, plus real places: a corridor-survey junction or fuel community (placed by its survey chainage, projected onto the leg by position) or a BC Geographical Names community (projected by its coordinates); the finish of every section but the last is a place checkpoint too. Positions along the road are modelled to within a few hundred metres; see docs/DATA-PROVENANCE.md.",
   "licences": [
     "Places and junctions: tools/corridor/hope-calgary-highway-1.json (Wikipedia list of British Columbia Highway 1 intersections; National Road Network, Open Government Licence - Canada)",
     "Community positions: BC Geographical Names (Province of British Columbia), read 2026-12, Open Government Licence - British Columbia"
   ],
+  "frameOrigin": {
+    "lat": 50.3,
+    "lon": -119.45,
+    "height": 0
+  },
   "legs": [
     {
       "id": "hope",
@@ -24,6 +29,7 @@ export const HIGHWAY_1_LEGS: RaceLegList = {
       "gridM": 0,
       "lengthM": 171364.734,
       "nationalChainageOffsetM": 0,
+      "joinOffsetM": 0,
       "places": [],
       "finish": {
         "kind": "hope-water-avenue",
@@ -47,6 +53,7 @@ export const HIGHWAY_1_LEGS: RaceLegList = {
       "gridM": 15,
       "lengthM": 192854.742,
       "nationalChainageOffsetM": 171274.7337128037,
+      "joinOffsetM": 171274.7337128037,
       "places": [
         {
           "id": "yale",
@@ -109,6 +116,7 @@ export const HIGHWAY_1_LEGS: RaceLegList = {
       "gridM": 15,
       "lengthM": 84250.23,
       "nationalChainageOffsetM": 364129.47614723333,
+      "joinOffsetM": 364129.47614723333,
       "places": [
         {
           "id": "walhachin",
@@ -134,6 +142,240 @@ export const HIGHWAY_1_LEGS: RaceLegList = {
         "name": "Kamloops",
         "detail": "Columbia Street, exit 369",
         "chainageM": 79346,
+        "status": "checked",
+        "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+      },
+      "next": "kamloops-salmon-arm"
+    },
+    {
+      "id": "kamloops-salmon-arm",
+      "title": "Kamloops to Salmon Arm",
+      "routeId": "hwy1-kamloops-salmon-arm-dev-v1",
+      "servedAt": "/world/legs/kamloops-salmon-arm/",
+      "from": "Kamloops",
+      "to": "Salmon Arm",
+      "region": "Interior British Columbia",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 100,
+      "gridM": 15,
+      "lengthM": 110612.452,
+      "nationalChainageOffsetM": 448378.5212100636,
+      "joinOffsetM": 448378.5212100636,
+      "places": [
+        {
+          "id": "monte-creek",
+          "name": "Monte Creek",
+          "area": "South Thompson",
+          "chainageM": 25272,
+          "offsetM": 22,
+          "status": "modelled",
+          "evidence": "Corridor survey fuel community (modelled)"
+        },
+        {
+          "id": "pritchard",
+          "name": "Pritchard",
+          "area": "South Thompson",
+          "chainageM": 36391,
+          "offsetM": 22,
+          "status": "checked",
+          "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+        },
+        {
+          "id": "chase",
+          "name": "Chase",
+          "area": "Little Shuswap Lake",
+          "chainageM": 52991,
+          "offsetM": 0,
+          "status": "modelled",
+          "evidence": "Corridor survey fuel community (modelled)"
+        },
+        {
+          "id": "sorrento",
+          "name": "Sorrento",
+          "area": "Shuswap Lake",
+          "chainageM": 72889,
+          "offsetM": 0,
+          "status": "checked",
+          "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+        },
+        {
+          "id": "salmon-arm",
+          "name": "Salmon Arm",
+          "area": "Shuswap Lake",
+          "chainageM": 107969,
+          "offsetM": 11,
+          "status": "modelled",
+          "evidence": "Corridor survey fuel community (modelled)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Salmon Arm east",
+        "detail": "Highway 97B junction",
+        "chainageM": 110336,
+        "status": "checked",
+        "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+      },
+      "next": "salmon-arm-revelstoke"
+    },
+    {
+      "id": "salmon-arm-revelstoke",
+      "title": "Salmon Arm to Revelstoke",
+      "routeId": "hwy1-salmon-arm-revelstoke-dev-v1",
+      "servedAt": "/world/legs/salmon-arm-revelstoke/",
+      "from": "Salmon Arm",
+      "to": "Revelstoke",
+      "region": "Interior British Columbia",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 100,
+      "gridM": 15,
+      "lengthM": 98668.902,
+      "nationalChainageOffsetM": 559009.9292589951,
+      "joinOffsetM": 558990.9730922396,
+      "places": [
+        {
+          "id": "sicamous",
+          "name": "Sicamous",
+          "area": "Shuswap Lake",
+          "chainageM": 26512,
+          "offsetM": 0,
+          "status": "checked",
+          "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+        },
+        {
+          "id": "eagle-pass",
+          "name": "Eagle Pass",
+          "area": "Monashee Mountains",
+          "chainageM": 82234,
+          "offsetM": 0,
+          "status": "modelled",
+          "evidence": "Corridor survey pass (modelled: highest terrain sample, not a published summit)"
+        },
+        {
+          "id": "revelstoke",
+          "name": "Revelstoke",
+          "area": "Columbia River",
+          "chainageM": 96085,
+          "offsetM": 0,
+          "status": "checked",
+          "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Revelstoke east",
+        "detail": "Meadows-in-the-Sky Parkway",
+        "chainageM": 98433,
+        "status": "checked",
+        "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+      },
+      "next": "revelstoke-golden"
+    },
+    {
+      "id": "revelstoke-golden",
+      "title": "Revelstoke to Golden",
+      "routeId": "hwy1-revelstoke-golden-dev-v1",
+      "servedAt": "/world/legs/revelstoke-golden/",
+      "from": "Revelstoke",
+      "to": "Golden",
+      "region": "Columbia Mountains, British Columbia",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "gridM": 15,
+      "lengthM": 148626.589,
+      "nationalChainageOffsetM": 657658.5373718882,
+      "joinOffsetM": 657659.875547843,
+      "places": [
+        {
+          "id": "rogers-pass",
+          "name": "Rogers Pass",
+          "area": "Glacier National Park",
+          "chainageM": 66015,
+          "offsetM": 0,
+          "status": "checked",
+          "evidence": "Corridor survey pass (checked: 1,330 m at BC km 725.27)"
+        },
+        {
+          "id": "golden-west",
+          "name": "Golden",
+          "area": "Columbia valley",
+          "chainageM": 146903,
+          "offsetM": 13,
+          "status": "checked",
+          "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Golden east",
+        "detail": "Golden interchange, exit 780",
+        "chainageM": 148331,
+        "status": "checked",
+        "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+      },
+      "next": "golden-banff"
+    },
+    {
+      "id": "golden-banff",
+      "title": "Golden to Banff",
+      "routeId": "hwy1-golden-banff-dev-v1",
+      "servedAt": "/world/legs/golden-banff/",
+      "from": "Golden",
+      "to": "Banff",
+      "region": "Rocky Mountains",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "gridM": 15,
+      "lengthM": 137645.833,
+      "nationalChainageOffsetM": 806272.2702506687,
+      "joinOffsetM": 806286.1170111976,
+      "places": [
+        {
+          "id": "field",
+          "name": "Field",
+          "area": "Yoho National Park",
+          "chainageM": 52249,
+          "offsetM": 0,
+          "status": "checked",
+          "evidence": "Corridor survey fuel community (checked)"
+        },
+        {
+          "id": "kicking-horse-pass",
+          "name": "Kicking Horse Pass",
+          "area": "Continental Divide",
+          "chainageM": 67539,
+          "offsetM": 0,
+          "status": "checked",
+          "evidence": "Corridor survey pass (checked: highway high point 1,643 m)"
+        },
+        {
+          "id": "lake-louise",
+          "name": "Lake Louise",
+          "area": "Banff National Park",
+          "chainageM": 78077,
+          "offsetM": 6,
+          "status": "checked",
+          "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+        },
+        {
+          "id": "castle-junction",
+          "name": "Castle Junction",
+          "area": "Banff National Park",
+          "chainageM": 103458,
+          "offsetM": 51,
+          "status": "checked",
+          "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Banff",
+        "detail": "Banff Avenue, exit 69",
+        "chainageM": 137365,
         "status": "checked",
         "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
       }

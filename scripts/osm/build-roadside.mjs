@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Compiles saved OpenStreetMap Overpass responses (scripts/osm/fetch-roadside.mjs) into what the
- * game reads beside the Hope drive:
+ * game reads beside the Hope drive, or beside any route with its own config (tools/osm/*.json,
+ * with vegetationFile and assetPrefix for routes other than the Hope drive):
  *
  * - planting overrides per 100 m and side, from the land use mapped beside the road
  *   (forest, farmland, residential, parks, water...), written into a generated module;
@@ -33,6 +34,8 @@ export function validateConfig(config, route, vegetation) {
   if (!isObject(config)) return ['config is not an object'];
   if (config.schema !== CONFIG_SCHEMA) fail(`schema must be ${CONFIG_SCHEMA}`);
   if (route?.id !== config.routeId) fail(`routeId ${config.routeId} does not match the route file (${route?.id})`);
+  if (config.assetPrefix !== undefined && !/^[a-z0-9-]+$/.test(config.assetPrefix)) fail('assetPrefix must be lower-case words');
+  if (config.vegetationFile !== undefined && typeof config.vegetationFile !== 'string') fail('vegetationFile must name the route\'s tools/vegetation file');
   if (!Array.isArray(config.priority) || !config.priority.length) fail('priority must list the classes');
   for (const name of config.priority ?? []) if (!isObject(config.classes?.[name])) fail(`priority names unknown class ${name}`);
   for (const name of Object.keys(config.classes ?? {})) if (!(config.priority ?? []).includes(name)) fail(`class ${name} is missing from priority`);
@@ -339,6 +342,8 @@ function pointsOf(elements, test, projector, radius) {
   return out.sort((a, b) => a.chainageM - b.chainageM);
 }
 
+/** File name prefix of a route's roadside file (config.assetPrefix; the Hope drive's by default). */
+const assetPrefix = config => config.assetPrefix ?? 'hope-highway-1';
 const constant = path => path.replace(/^.*\//, '').replace(/\.ts$/, '').replace(/[^a-zA-Z0-9]+/g, '_').toUpperCase();
 
 /** Everything the build writes, computed in memory. */
@@ -364,7 +369,7 @@ export function compile(config, route, raw, extras = []) {
   } : null;
   const assetText = asset ? JSON.stringify(asset) : null;
   const assetSha = assetText ? createHash('sha256').update(assetText).digest('hex') : null;
-  const assetName = assetSha ? `hope-highway-1-${assetSha.slice(0, 16)}.json` : null;
+  const assetName = assetSha ? `${assetPrefix(config)}-${assetSha.slice(0, 16)}.json` : null;
   const counted = Object.fromEntries(config.priority.map(c => [c, 0]));
   for (const side of ['left', 'right']) for (const c of classes[side]) if (c) counted[c]++;
   const cells = classes.left.length * 2;
@@ -401,13 +406,13 @@ export function compile(config, route, raw, extras = []) {
 }
 
 function run(configPath, write) {
-  const config = loadJson(configPath), route = loadJson(config.routeFile), vegetation = loadJson('tools/vegetation/hope-highway-1.json');
+  const config = loadJson(configPath), route = loadJson(config.routeFile), vegetation = loadJson(config.vegetationFile ?? 'tools/vegetation/hope-highway-1.json');
   const errors = validateConfig(config, route, vegetation);
   if (errors.length) throw new Error(`${configPath} is not valid:\n- ${errors.join('\n- ')}`);
   const out = compile(config, route, readRaw(config), readExtraBuildings(config));
   const modulePath = resolve(ROOT, config.generatedModule), assetDir = resolve(ROOT, config.assetDir);
   const current = existsSync(modulePath) ? readFileSync(modulePath, 'utf8') : null;
-  const stale = existsSync(assetDir) ? readdirSync(assetDir).filter(n => n.startsWith('hope-highway-1-') && n !== out.assetName) : [];
+  const stale = existsSync(assetDir) ? readdirSync(assetDir).filter(n => n.startsWith(`${assetPrefix(config)}-`) && n !== out.assetName) : [];
   if (!write) {
     const problems = [];
     if (current !== out.moduleText) problems.push(`${config.generatedModule} is out of date`);

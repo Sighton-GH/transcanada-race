@@ -1,0 +1,46 @@
+{
+  "schema": "tcr-fuel-stations/1",
+  "routeId": "hwy1-kamloops-salmon-arm-dev-v1",
+  "routeFile": "assets/geodata/hwy1-kamloops-salmon-arm/world/route-9269d0047323933d.json",
+  "checked": "2026-12",
+  "maxGapM": 70000,
+  "note": "Fuel stops of the Kamloops to Salmon Arm section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn.",
+  "licences": [
+    "Fuel communities: corridor survey tools/corridor/hope-calgary-highway-1.json (fuel list; Revelstoke, Golden and Field checked, others not checked individually), read 2026-12"
+  ],
+  "stations": [
+    {
+      "id": "monte-creek",
+      "chainageM": 25272,
+      "exit": "",
+      "place": "Monte Creek",
+      "services": [
+        "fuel"
+      ],
+      "status": "modelled",
+      "evidence": "Corridor survey fuel community Monte Creek (modelled): station not checked"
+    },
+    {
+      "id": "chase",
+      "chainageM": 52991,
+      "exit": "",
+      "place": "Chase",
+      "services": [
+        "fuel"
+      ],
+      "status": "modelled",
+      "evidence": "Corridor survey fuel community Chase (modelled): station not checked"
+    },
+    {
+      "id": "salmon-arm",
+      "chainageM": 107969,
+      "exit": "",
+      "place": "Salmon Arm",
+      "services": [
+        "fuel"
+      ],
+      "status": "modelled",
+      "evidence": "Corridor survey fuel community Salmon Arm (modelled): station not checked"
+    }
+  ]
+}

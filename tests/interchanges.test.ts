@@ -45,16 +45,18 @@ function pavedBands(chainage: number): Array<[number, number]> {
 }
 
 describe('Hope interchanges (tools/corridor/hope-highway-1.json)', () => {
-  it('plans every interchange of the corridor file in exit order, each a full diamond with modelled evidence', () => {
+  it('plans every interchange of the corridor file in exit order, diamonds with four ramps, with modelled evidence', () => {
     const specs = HOPE_HIGHWAY_1_CORRIDOR.interchanges ?? [];
     expect(specs.length).toBeGreaterThanOrEqual(6);
     expect(plans.map(p => p.spec.id)).toEqual(specs.map(s => s.id));
-    const exits = plans.map(p => Number(p.spec.exit));
+    const exits = plans.map(p => parseInt(p.spec.exit, 10));
     expect([...exits].sort((a, b) => a - b)).toEqual(exits);
     for (const plan of plans) {
       expect(plan.spec.evidence.length, plan.spec.id).toBeGreaterThan(40);
       expect(plan.spec.status).toBe('modelled');
-      expect(plan.ramps.map(r => `${r.spec.carriageway}-${r.spec.kind}`).sort()).toEqual(['against-off', 'against-on', 'with-off', 'with-on']);
+      const kinds = plan.ramps.map(r => `${r.spec.carriageway}-${r.spec.kind}`).sort();
+      if (plan.spec.type === 'diamond') expect(kinds).toEqual(['against-off', 'against-on', 'with-off', 'with-on']);
+      else expect(new Set(kinds).size, plan.spec.id).toBe(kinds.length);
       // Exits come before the crossroad in each direction of travel, entries after it.
       for (const ramp of plan.ramps) {
         const before = ramp.spec.goreM < plan.crossroad.s;
@@ -139,7 +141,7 @@ describe('Hope interchanges (tools/corridor/hope-highway-1.json)', () => {
       expect(insideInterchangeArea(route, mid.s, lateral, 4)).toBe(true);
     }
     // Far from any interchange nothing is opened or kept clear.
-    const far = 30_000;
+    const far = 27_000;
     expect(plans.every(p => far < p.fromM - 500 || far > p.toM + 500)).toBe(true);
     expect(openings.some(o => o.fromM <= far && o.toM >= far)).toBe(false);
     expect(insideInterchangeArea(route, far, 25)).toBe(false);

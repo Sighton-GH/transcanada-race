@@ -1,7 +1,7 @@
 {
   "schema": "tcr-osm-roadside-report/1",
   "routeId": "nrn-bc-hope-offline-v1",
-  "attribution": "Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+  "attribution": "Buildings in West Vancouver: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada. Buildings from North Vancouver to Hope: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
   "sources": [
     {
       "name": "NRCan automatically extracted building footprints, West Vancouver",
@@ -10,12 +10,20 @@
       "file": "assets/geodata/town-buildings/west-vancouver-source.geojson.gz",
       "sha256": "76c4e96373cc1efba82c4e8c32e0a07f6bd73446017c1d3e42e35ac15a83b543",
       "datumOperation": "NAD83(CSRS) to WGS 84 (2), EPSG:1946, 1 m stated accuracy (scripts/osm/roadside-common.mjs)"
+    },
+    {
+      "name": "NRCan automatically extracted building footprints along Highway 1, North Vancouver to Hope",
+      "attribution": "Buildings from North Vancouver to Hope: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+      "licence": "OGL-Canada-2.0",
+      "file": "assets/geodata/town-buildings/hope-highway-1-nrcan-corridor-source.geojson.gz",
+      "sha256": "5ab70050f96102a56008796ab6171a8560c0e4682caf92be051376cbde0affd9",
+      "datumOperation": "NAD83(CSRS) to WGS 84 (2), EPSG:1946, 1 m stated accuracy (scripts/osm/roadside-common.mjs)"
     }
   ],
   "summary": {
     "available": true,
     "osm": false,
-    "extraBuildingSources": 1,
+    "extraBuildingSources": 2,
     "chunks": 0,
     "osmBase": null,
     "elements": 0,
@@ -34,9 +42,9 @@
     },
     "overrides": 0,
     "waterRows": 0,
-    "buildings": 2317,
+    "buildings": 13100,
     "buildingHeights": {
-      "lidar": 2317,
+      "lidar": 13100,
       "height": 0,
       "levels": 0,
       "type": 0,

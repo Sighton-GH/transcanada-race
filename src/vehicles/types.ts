@@ -154,6 +154,24 @@ export interface ServiceState {
   deliveredKwh: number;
   cooldownS: number;
   reason: string;
+  /**
+   * The fictional refuelling truck of a mobile service while it is on the road with the car
+   * (src/vehicles/support-truck.ts). Where it is relative to the car along the route, which side
+   * it runs on and its own speed; x, y, z and heading are its drawn pose in the route frame.
+   */
+  truck?: SupportTruckState;
+}
+export interface SupportTruckState {
+  /** Along the route from the car's chainage (negative: behind it). */
+  gapM: number;
+  speedMps: number;
+  /** -1 on the car's left (its filler side), 1 on its right. */
+  side: -1 | 1;
+  /** Lateral offset of its centre from the route centre line, positive right. */
+  lateralM: number;
+  x: number; y: number; z: number; heading: number;
+  /** Hose boom reach out of its side, 0 stowed to 1 at the car. */
+  boom: number;
 }
 export interface VehicleState {
   definitionId: string;

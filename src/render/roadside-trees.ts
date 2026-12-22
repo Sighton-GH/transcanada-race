@@ -15,6 +15,8 @@ import type {WorldRoute} from '../world/route';
 import type {Vec3} from '../world/geodesy';
 import {oppositeAt} from '../world/medians';
 import {insideInterchangeArea} from '../world/interchanges';
+import {nearHighwayStructure} from '../world/highway-structures';
+import {onStationGround} from '../world/fuel-stations';
 import type {SurfaceSampler} from '../world/surface-sampler';
 import type {TreeSpecies,VegetationSpec} from '../world/vegetation-spec';
 import {planRoadsideTrees,waterSpanAt,type PlannedTree} from '../world/roadside-vegetation';
@@ -24,12 +26,13 @@ import {inRiverWater,sceneryFor} from '../world/canyon-scenery';
 import {CARD_TREE_HEIGHT_M,FOLIAGE_SPECIES} from './coastal-foliage';
 import {HOPE_HIGHWAY_1_OSM_ROADSIDE} from '../world/generated/hope-highway-1-osm-roadside';
 import type {OsmRoadside} from '../world/osm-roadside';
+import {OSM_ROADSIDE_BY_ROUTE} from '../world/osm-roadside-routes';
 import {nearBuilding,type PlacedBuilding} from '../world/roadside-buildings';
 
 export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[]}
 /** A planned tree that passed every ground check: x, z and its ground height y, in the route frame. */
 export type PlacedTree=PlannedTree&{readonly x:number;readonly y:number;readonly z:number};
-export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck'|'interchange'|'building';
+export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck'|'interchange'|'building'|'structure'|'station';
 /** Trees keep this far from the walls of a mapped building, metres. */
 export const TREE_BUILDING_MARGIN_M=2.5;
 export interface TilePlanting {
@@ -58,7 +61,15 @@ const MIN_NORMAL_Y=.72;
 
 /** The roadside planting of a streamed route, if it has one (Hope route or a Highway 1 leg). */
 export function vegetationForRoute(route:WorldRoute):VegetationSpec|undefined{
- return route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope?HOPE_PLANTING:HWY1_LEG_VEGETATION[route.id];
+ return route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope?HOPE_PLANTING:legPlanting(route.id);
+}
+/** A Highway 1 leg's planting, with its OpenStreetMap land-use overrides once they are fetched. */
+const legPlantings=new Map<string,VegetationSpec|undefined>();
+function legPlanting(routeId:string):VegetationSpec|undefined{
+ if(legPlantings.has(routeId))return legPlantings.get(routeId);
+ const spec=HWY1_LEG_VEGETATION[routeId],osm=OSM_ROADSIDE_BY_ROUTE[routeId];
+ const planting=spec&&osm?.available&&osm.overrides.length?{...spec,overrides:osm.overrides}:spec;
+ legPlantings.set(routeId,planting);return planting;
 }
 /**
  * The Hope drive's planting: the modelled stretches, with the land use that OpenStreetMap maps
@@ -112,6 +123,7 @@ export const TRUNK_SCALE:Readonly<Record<TreeSpecies,number>>={
  'western-red-cedar':1.1,'douglas-fir':1,'veteran-red-cedar':1.25,'western-hemlock':.9,
  'bigleaf-maple':.95,'black-cottonwood':1,'red-alder':.8,'lombardy-poplar':.85,
  'ponderosa-pine':.95,'big-sagebrush':0,
+ 'engelmann-spruce':.95,'subalpine-fir':.75,'lodgepole-pine':.75,'trembling-aspen':.7,'paper-birch':.75,
 };
 /** Saplings and shrubs below this height bend under a car: no collider. */
 export const MIN_SOLID_TREE_HEIGHT_M=3;
@@ -143,7 +155,10 @@ function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,a
  const reach=vergeEdgeM(route,nearest.chainage,nearest.sample.width,side);
  if(nearest.distance<reach)return 'pavement';
  if(insideInterchangeArea(route,nearest.chainage,nearest.lateral,4))return 'interchange';
+ // Fuel stops: no tree through the canopy, the shop or the forecourt (crowns reach a few metres out).
+ if(onStationGround(route,nearest.chainage,nearest.lateral,3))return 'station';
  if(buildings?.length&&nearBuilding(buildings,x,z,TREE_BUILDING_MARGIN_M))return 'building';
+ if(nearHighwayStructure(route,x,z,4))return 'structure';
  if(nearest.sample.structure==='bridge'){
   const crown=FOLIAGE_SPECIES[tree.speciesIndex]!.cardWidthM*tree.heightM/CARD_TREE_HEIGHT_M*tree.widthScale/2;
   if(nearest.distance<reach+crown+2&&y+tree.heightM>nearest.sample.y-1)return 'deck';

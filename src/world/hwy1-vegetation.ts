@@ -1,5 +1,9 @@
 import { HWY1_CACHE_CREEK_KAMLOOPS_VEGETATION } from './generated/hwy1-cache-creek-kamloops-vegetation';
 import { HWY1_HOPE_CACHE_CREEK_VEGETATION } from './generated/hwy1-hope-cache-creek-vegetation';
+import { HWY1_KAMLOOPS_SALMON_ARM_VEGETATION } from './generated/hwy1-kamloops-salmon-arm-vegetation';
+import { HWY1_SALMON_ARM_REVELSTOKE_VEGETATION } from './generated/hwy1-salmon-arm-revelstoke-vegetation';
+import { HWY1_REVELSTOKE_GOLDEN_VEGETATION } from './generated/hwy1-revelstoke-golden-vegetation';
+import { HWY1_GOLDEN_BANFF_VEGETATION } from './generated/hwy1-golden-banff-vegetation';
 import type { VegetationSpec } from './vegetation-spec';
 
 /** Roadside planting of the Highway 1 development legs beyond Hope, by route id
@@ -7,4 +11,8 @@ import type { VegetationSpec } from './vegetation-spec';
 export const HWY1_LEG_VEGETATION: Readonly<Record<string, VegetationSpec>> = {
   [HWY1_HOPE_CACHE_CREEK_VEGETATION.routeId]: HWY1_HOPE_CACHE_CREEK_VEGETATION,
   [HWY1_CACHE_CREEK_KAMLOOPS_VEGETATION.routeId]: HWY1_CACHE_CREEK_KAMLOOPS_VEGETATION,
+  [HWY1_KAMLOOPS_SALMON_ARM_VEGETATION.routeId]: HWY1_KAMLOOPS_SALMON_ARM_VEGETATION,
+  [HWY1_SALMON_ARM_REVELSTOKE_VEGETATION.routeId]: HWY1_SALMON_ARM_REVELSTOKE_VEGETATION,
+  [HWY1_REVELSTOKE_GOLDEN_VEGETATION.routeId]: HWY1_REVELSTOKE_GOLDEN_VEGETATION,
+  [HWY1_GOLDEN_BANFF_VEGETATION.routeId]: HWY1_GOLDEN_BANFF_VEGETATION,
 };

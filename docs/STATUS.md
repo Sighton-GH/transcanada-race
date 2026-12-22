@@ -2,6 +2,76 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Buildings along Highway 1 on 22 December 2026
+
+The owner asked for real buildings along the whole drive from Horseshoe Bay to Banff. NRCan's national automatically extracted building footprints (Open Government Licence – Canada) were read in full: about 13,100 buildings now stand beside the Hope drive (North Vancouver, Burnaby, Coquitlam, Surrey, Langley, Abbotsford, Chilliwack and Hope, where only West Vancouver had them) and about 1,900 from Hope into the Fraser Canyon (Yale, Spuzzum, Boston Bar, Lytton). They are boxes of their footprint at their LiDAR height, solid, kept off the road, interchanges and now also overpasses, tunnel portals and bridge towers; a tile's buildings are placed in 20 ms slices. Hope to Cache Creek and Cache Creek to Kamloops got roadside configs, so OpenStreetMap can fill every section with one loop ([OSM-ROADSIDE.md](OSM-ROADSIDE.md)). Evidence: `tests/corridor-buildings.test.ts`, `tests/osm-roadside.test.ts`, opt-in clearance scans over the whole Hope drive and 171 to 290 km of the race route (no wall within 2 m of pavement or a structure), `npm run verify`. Not done: buildings from Cache Creek to Banff (NRCan has none there and the OpenStreetMap servers were unreachable), a GPU browser look.
+
+## One stage from Horseshoe Bay to Banff, a checkpoint every 10 km, on 22 December 2026
+
+G02/G03/G08/G14/G19. The owner found the stage system weird and asked for one stage from
+Horseshoe Bay to as far as the road is mapped, with more checkpoints, then every 10 km.
+
+- The race is one drive of 943.7 km, from Horseshoe Bay to Banff Avenue: the seven world
+  packages (Hope, Hope to Cache Creek, Cache Creek to Kamloops and the four sections to Banff)
+  are joined into one route in one frame and their tiles stream across the joins with no stop
+  or page load. See [RACE-ROUTE.md](RACE-ROUTE.md).
+- A checkpoint every 10 km (was 25), plus 26 places: the old stage ends and every survey
+  junction, pass and community in the leg list (Monte Creek, Chase, Sicamous, Rogers Pass,
+  Kicking Horse Pass, Lake Louise and more). The menu and HUD show one stage.
+- The 1 to 8 m sidesteps where packages meet are bent out over 240 m; gravity, the grade the
+  car feels, the cameras and the sky follow the true vertical at the car (the shared frame
+  reaches 294 km from its origin, where its vertical leans 2.6 degrees).
+- Fuel stops on the new road: Savona, Kamloops, Monte Creek, Chase, Salmon Arm, Sicamous,
+  Revelstoke, Golden, Field and Lake Louise (none over Rogers Pass, as on the real road).
+- Old Horseshoe Bay to Hope saves move onto the stage; saves of the old separate stages do not.
+- Checked headless: unit tests, and a through-drive of the whole route that streams every
+  package's tiles across all six joins with four wheels on the road at each and no impacts.
+  Not checked in a GPU browser.
+
+## Corner map with towns and "Entering" signs on 21 December 2026
+
+HUD work requested by the owner: the corner map was a route line and a dot. It is now a
+canvas map ([MINIMAP.md](MINIMAP.md)) with the highway network, town streets near the race
+road, official municipal boundaries and names, community names, the race road (driven part
+dimmed, finish marked), rivals, police and the car as a heading arrow, with near
+(heading-up, speed zoom), area and whole-stage zooms (click or M). Crossing into a
+municipality shows a green "Entering <name>" sign for about four seconds. All data is from
+sources already in the repository (`npm run map:build`). No water layer yet. Checked in unit
+tests and canvas renders; not yet in a browser drive.
+
+## Road signs on the Hope drive on 21 December 2026
+
+G15/D37 development work. The owner asked for proper road signage, using Street View and satellite imagery as a reference only. Highway 1 eastbound now has about 240 signs drawn for the game in the BC style ([ROAD-SIGNS.md](ROAD-SIGNS.md)): advance and direction signs for 56 exits from the BC exit list, EXIT gore signs at the surveyed interchanges, next-exit panels on overhead cantilevers through the metro, town distance signs, Trans-Canada route markers, speed limits, community boundaries, and curve and deer warnings. Each streamed tile places its own signs on its graded ground; posts and cantilevers are solid. Evidence: `tests/road-signs.test.ts`, `tests/road-sign-tiles.test.ts` (real Hope tiles), a case in `tests/world-streamed-render.test.ts`, `npm run verify`. Not done: a GPU browser look; westbound and services signs.
+
+## Refuelling truck and fuel stop fixes on 21 December 2026
+
+G07/G28/D16/D33/D40 (docs/prompt-pack 04, 09 and 24). The owner asked to refuel from the refuelling truck as the original plan says, for the autopilot to use the truck too, and reported visual glitches at the fuel stops.
+
+- **Truck.** The Support key (F) calls a fictional refuelling truck, or a charging truck for electric cars (`src/vehicles/service.ts`, `src/app/support-truck.ts`). It joins about 120 m behind, closes in up to its top speed of 112 km/h and pulls up on the car's left (its filler side), or on the right when the car leaves no room there; on a two-way road it keeps to its own side. It holds back behind traffic in its lane. Linked within 8 m and 2 m/s, a hose boom swings across and fuel flows at 2.4 L/s (charge 1.6 kWh/s) while both drive. The link breaks, with a reason on the HUD, if the car pulls away above the truck's top speed or brakes too hard; pressing F again cancels. It times out after 90 s if it can never reach the car. When done it drops back and leaves. Fuel is free, as at the stations. The HUD shows SLOW TO 90 KM/H, its distance, HOSE CONNECTING and the tank percentage. Its state is part of the vehicle state, so it survives save, restore and replay.
+- **Drawn truck.** `src/render/support-truck.ts`: an original, unbranded rigid tanker (a battery body for charging) with six wheels, flashing amber beacons, the boom and hose, and a glow running along the boom during the transfer. It replaces the grey box follower.
+- **Autopilot.** See Autopilot watch mode below: in the game it refuels from the truck on the move and stops at stations only as a fallback.
+- **Fuel stop glitches.** The forecourt was one flat 74 m box at the height of the stop's centre: on the Fraser Canyon stops (grades to 4.5%) one end floated up to 1.7 m above the shoulder as a grey wall and the other end sank under the road, and on the bend at Hope it cut into the shoulder. Roadside trees also grew through the canopy and shop at Hope, and the services sign 120 m back stood at the centre's height and heading (off the verge on a bend or grade). Now the forecourt is a strip along the road at the shoulder's height with a fill embankment, the parts stand at their own height (islands and canopy follow the grade, the shop's walls reach down into the low end), trees and roadside buildings keep off a stop's ground, the sign stands at its own place on the road, and chargers are drawn only where the stop sells a charge (not on the fuel-only canyon stops).
+
+Evidence: `tests/support-truck.test.ts` (truck kinematics and link, cancellation, traffic, sides, save validation, drawn boom; the autopilot on actual Rapier refuelling on the move for atlas-v16 and aurora-e; station on a 5% grade), and the opt-in `tests/live-service.test.ts` on the streamed Hope route with traffic: the player called the truck at 160 km/h, slowed, and took 88 L at 90 km/h with no impacts; the autopilot called it at 10% near km 70, refuelled at 89 km/h and was back at 316 km/h with no impacts. Station pictures were checked for every stop on the Hope and Hope to Cache Creek routes in the software rasteriser. `npm run verify` passed in the cloud (1140 passed, 69 skipped). Not done: footage in a GPU browser, so G28 stays open.
+
+## Distant mountains along the whole drive to Banff on 22 December 2026
+
+Follow-up to the sky and distant mountains entry below, for the sections from Kamloops to Banff. The single Horseshoe Bay to Hope grid is replaced by 100 tiles (0.75° x 0.5°, about 54 x 55 km, 3.2 MB in all) covering everything within 115 km of the drive from Horseshoe Bay to Banff (`npm run farterrain:fetch`, `farterrain:build`; the script reads the route of every leg present). The game fetches only the tiles within 110 km of the car (about 20) and builds them in the route frame within 3 ms per frame (24 ms until the nearest four stand), nearest first, dropping tiles left 135 km behind. Colours now follow the climate along the highway: rainforest on the coast, bunchgrass and open pine around Kamloops, the wet belt through the Shuswap and the Selkirks, paler limestone and a higher snow line in the Rockies. In the mountain sections, whose own terrain reaches 5 km, the far land's depth-only copy is cleared within 5.3 km of the road. Checked with GPU screenshots at Kamloops, Rogers Pass, Lake Louise and Banff; `npm run verify` passed. About 85 ms of building per tile on the cloud CPU, spread over frames.
+
+## Sky, distant mountains and picture grade on 21 December 2026
+
+G15/G16/G20. The owner asked for wowing, super-realistic graphics like the real Highway 1, and for mountains and other things visible in the distance so the world feels alive.
+
+- **Distant land.** `src/render/far-terrain.ts` draws real elevations beyond the 520 m streamed corridor: Howe Sound, the North Shore and Sea-to-Sky peaks, Garibaldi, Golden Ears, Cheam, the Fraser Valley ridges and Mount Baker, out to roughly 100 km. The grid (`public/art/far-terrain/`, 305 KB, 468 x 326 samples, ~440 m) is built by `npm run farterrain:build` from Terrain Tiles (CDEM and SRTM). Colours follow height and slope: sea and lakes, valley fields, temperate rainforest with canopy mottling, rock above the tree line and on cliffs, snow above about 1,950 m in summer (450 m in winter).
+- **Far view.** Sky, clouds, sun and the far land are drawn by a second camera (150 m to 170 km) into a background image, so mountains keep a sharp depth buffer; the near scene is drawn over it. A depth-only copy of the far land (sunk within 600 m of the road) still lets a far ridge hide the road behind it, and is drawn first so it also hides the sea plane over land.
+- **Sky.** `src/render/sky-model.ts` is an analytic single-scattering sky (Rayleigh and Mie, ozone tint at low sun): deep blue overhead, pale haze at the horizon, warm sunsets, twilight and night. The sun's colour and strength, the sky light, the horizon haze (fog colour) and the reflection cube all come from it, so they agree. Fair-weather clouds drift and thicken and darken with overcast and rain; a sun disc feeds the bloom.
+- **Haze.** Clear-day visibility is about 70 km (exponential haze), thicker in fog and rain; the near scene uses the same haze while the far view is on, so the corridor and the mountains fade alike.
+- **Grade.** ACES filmic tone mapping, a gentle colour grade and vignette at every level; FXAA from Medium, bloom from High, 4x multisampling on Ultra and Extreme (`src/render/post.ts`). Sharper shadow filtering from 2,048 px maps.
+- **Ground.** The scanned forest floor is tinted to moss and grass instead of pale sand (`src/render/ground-grade.ts`); autumn warms it as before, winter is unchanged.
+- **Quality levels.** Minimum: no far view or post-processing (as before, with the new sky colours). Low: far view at half resolution, every third far sample. Medium: 0.6 resolution, every other sample, FXAA. High: 0.8, every sample, bloom. Ultra/Extreme: full resolution, multisampling.
+- **Evidence.** GPU screenshots from a headless WebGL 1 renderer (development harness, not in the repository) before and after at km 1.2, 3.7, 45.5 and 150 and at sunset; `npm run verify` passed. Not yet run: Chromium browser specs and real-GPU frame times (the cloud has no browser). On the CPU rasteriser a frame took about 1.6 to 2x as long, mostly from full-screen passes that cost a fraction of a millisecond each on a GPU; the far land adds about 20 to 25 draw calls.
+- **Not covered.** The far grid covers Horseshoe Bay to just past Hope (48.68 to 49.98 N, 123.78 to 120.98 W). Extending the drive toward Banff needs the region added in `scripts/far-terrain.mjs`. WebGPU uses the same built-in materials and was not exercised.
+
 ## Driving sound and soundtrack rework on 21 December 2026
 
 G32/D36/D44. The owner found the game sounds awful, the sound while driving most of all, and asked for game music.
@@ -24,6 +94,21 @@ is unchanged. The West Vancouver NRCan footprints already in the repository are 
 2,317 within reach, about 2,230 placed from km 0 to 14. The opt-in clearance scan
 (`TCR_BUILDING_CLEARANCE=0-16000`) found no wall within 2 m of road, shoulder or structure.
 Checked in software renders only; no GPU frame time or browser drive with buildings yet.
+
+## 21 December 2026 · Highway 1 mapped on to Banff (Kamloops to Banff, four sections)
+
+G02/G03/G19. A player asked for the map to Banff, climbing into the Rockies with the
+scenery in view. Four new sections continue the Cache Creek to Kamloops package:
+kamloops-salmon-arm (110.6 km), salmon-arm-revelstoke (98.7 km), revelstoke-golden
+(148.6 km, Rogers Pass) and golden-banff (137.6 km, Kicking Horse Pass and Lake Louise),
+495.6 km from Valleyview to 300 m past the Banff Avenue interchange. Built with
+`node scripts/hwy1/build-leg.mjs --stage <id>` (about 30 to 60 s each, MRDEM range
+requests cached). New in the builder: far terrain columns to 5 km, `keep-line` for divided
+sections the NRN does not show twinned, and corridor-survey structures (Park Bridge).
+New ground cover by height (alpine meadow, snow), river and lake runs, five mountain tree
+cards. The player asked for one race from Horseshoe Bay, so these sections are not added as
+race stages; another change joins the packages into one route. See DATA-PROVENANCE.md
+("Kamloops to Banff") and KNOWN-ISSUES.md.
 
 ## Standing start with grid and countdown on 20 December 2026
 
@@ -141,6 +226,14 @@ the shared tyre and rigid-body model.
   in a lane: if traffic keeps it out of the slow lane, it drives on and
   plans the next station. It calls the mobile support vehicle only when
   nearly dry with no station in reach.
+- **Refuelling truck (21 December 2026).** In the game the autopilot now
+  refuels from the truck instead (`AutopilotContext.supportTruck`): when it
+  decides it needs energy, at a station's decision point or between stations
+  below 35% when what is left would not reach the next one, it calls the
+  truck, moves to the slow lane and holds 90 km/h without nitro until the
+  tank is full, then goes back to pace. After two truck calls that end short
+  it stops at stations again. Without `supportTruck` (tests, other callers)
+  it behaves as above. See the energy service section below.
 - **Road findings from live drives** on the Hope route:
   - **Km 2.3 and km 5.1 dips.** At km 5.1 a bridge falls at 6.6% straight
     into a 7.4% climb, a vertical curvature of about .005 per metre.
@@ -483,6 +576,7 @@ saved drive. Use `npm run build:horseshoe` for the older 7.914 km opening.
   needs a wider median side. Compiler integration and the abutment,
   seam and driving checks remain open.
   [Native transects and geometry bounds](../evidence/recovery-20261207/hope-third-bridge-native-transects.json).
+
 ## 13 December 2026 · Damage: limp on, one totalled rule, money and repairs (round 6)
 
 - G06/G07/G14 · A damaged car keeps driving with reduced power, grip, brakes and steering, never

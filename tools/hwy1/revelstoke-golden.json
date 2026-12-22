@@ -1,0 +1,36 @@
+{
+  "schema": "tcr-hwy1-stage/1",
+  "id": "revelstoke-golden",
+  "order": 5,
+  "continues": "salmon-arm-revelstoke",
+  "title": "Revelstoke to Golden \u00b7 development drive",
+  "place": "Selkirks and the Rocky Mountain Trench: Mount Revelstoke National Park, Albert Canyon, the Illecillewaet, Rogers Pass and its snowsheds, the Beaver valley, Donald and Golden",
+  "candidate": {
+    "startM": 657658.5373718882,
+    "endNearM": 806268,
+    "note": "Starts on the last knot of the Salmon Arm to Revelstoke stage; ends on the knot about 300 m past the Golden interchange, exit 780 (corridor survey junction, candidate 805968 m)."
+  },
+  "corridor": "tools/corridor/hope-calgary-highway-1.json",
+  "vegetation": "tools/vegetation/hwy1-revelstoke-golden.json",
+  "dividedCarriageway": {
+    "note": "As on the earlier stages: divided sections follow the eastbound NRN carriageway and the other direction is mirrored across a median barrier (modelled). Several four-laning projects east of Revelstoke were built after the NRN edition; where the NRN shows one centreline there, the stage keeps that line (keptOnSourceLine in report.json).",
+    "otherCarriagewayLateralM": [
+      6,
+      40
+    ],
+    "parallelWithinDeg": 30,
+    "taperM": 240,
+    "unmatched": "keep-line"
+  },
+  "farTerrainM": [
+    950,
+    1250,
+    1650,
+    2200,
+    2900,
+    3800,
+    5000
+  ],
+  "farTerrainNote": "Coarse far terrain columns out to 5 km beyond the shoulder (MRDEM 30 m) so the valley walls and peaks across the valley are drawn; they stop halfway to other parts of the road and inside curves (modelled reach).",
+  "tunnelPortals": "beside-road"
+}

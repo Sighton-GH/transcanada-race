@@ -113,16 +113,25 @@ it('G03/G19/G22 drives the exit and entry ramps of an interchange on the streame
   };
   vi.stubGlobal('fetch', fetcher);
   const { route, manifest, chapterIndex } = await loadWorld(fetcher, 'hope-preview');
-  const plan = interchangePlans(route).find(p => p.spec.exit === '66')!;
-  expect(plan).toBeDefined();
-  for (const name of ['with-off', 'with-on', 'against-off'] as const) {
-    const ramp = plan.ramps.find(r => `${r.spec.carriageway}-${r.spec.kind}` === name)!;
-    const result = await drive(plan, ramp, route, manifest.route.sha256, manifest.terrain!.sha256, chapterIndex);
-    expect(result.reached, name).toBe(true);
-    expect(result.worstOff, `${name} distance from the lane centre`).toBeLessThan(2.5);
-    // Riding on the pavement: suspension travel only, never sunk into it or airborne above it.
-    expect(result.worstHeight, `${name} height above the lane`).toBeLessThan(.8);
-    expect(result.minWheels, name).toBeGreaterThanOrEqual(3);
-    if (ramp.spec.kind === 'off') expect(Math.abs(result.endY - result.deckY), `${name} ends on the crossroad`).toBeLessThan(1.2);
+  // TCR_RAMP_EXITS=all (or a comma list of exit numbers) drives every ramp of those interchanges.
+  const wanted = process.env.TCR_RAMP_EXITS;
+  const plans = wanted === 'all' ? interchangePlans(route) : wanted ? interchangePlans(route).filter(p => wanted.split(',').includes(p.spec.exit)) : [interchangePlans(route).find(p => p.spec.exit === '66')!];
+  expect(plans.length).toBeGreaterThan(0);
+  const failures: string[] = [];
+  for (const plan of plans) for (const ramp of plan.ramps) {
+    const name = `${plan.spec.id} ${ramp.spec.carriageway}-${ramp.spec.kind}`;
+    if (!wanted && name.endsWith('against-on')) continue;
+    let result: Awaited<ReturnType<typeof drive>>;
+    try { result = await drive(plan, ramp, route, manifest.route.sha256, manifest.terrain!.sha256, chapterIndex); } catch (error) { failures.push(`${name}: ${(error as Error).message.split('\n')[0]}`); continue; }
+    const problems = [
+      !result.reached && 'did not reach the end',
+      result.worstOff >= 2.5 && `${result.worstOff.toFixed(2)} m from the lane centre`,
+      // Riding on the pavement: suspension travel only, never sunk into it or airborne above it.
+      result.worstHeight >= .8 && `${result.worstHeight.toFixed(2)} m above the lane`,
+      result.minWheels < 3 && `${result.minWheels} wheels down`,
+      ramp.spec.kind === 'off' && Math.abs(result.endY - result.deckY) >= 1.2 && `ends ${(result.endY - result.deckY).toFixed(2)} m off the crossroad`,
+    ].filter(Boolean);
+    if (problems.length) failures.push(`${name}: ${problems.join(', ')}`);
   }
-}, 180_000);
+  expect(failures).toEqual([]);
+}, process.env.TCR_RAMP_EXITS ? 3_600_000 : 180_000);

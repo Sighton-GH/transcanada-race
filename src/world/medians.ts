@@ -10,6 +10,7 @@
 import { BARRIER_MEDIAN_GAP_M, oppositeCarriageway, type OppositeCarriageway } from './carriageway';
 import type { MedianSection, MedianSectionKind, RoadsideSection } from './corridor-spec';
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
+import { sectionChainage, sectionRouteIds } from './route-sections';
 
 export interface MedianProfile {
   /** Inside paved edge to inside paved edge. */
@@ -61,14 +62,17 @@ export function roadsideOpen(corridor: Corridor, chainage: number): boolean {
 }
 
 /** Median of a route at a chainage (the default concrete barrier off the Hope drive). */
+// A joined race route (src/world/route-sections.ts) looks up the section under the chainage.
 export function medianAt(routeId: string, chainage: number): MedianProfile {
-  return routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, chainage) : DEFAULT;
+  const at = sectionChainage(routeId, chainage);
+  return at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, at.chainage) : DEFAULT;
 }
 export function maximumMedianGap(routeId: string): number {
-  return routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? HOPE_MAX_MEDIAN_GAP_M : BARRIER_MEDIAN_GAP_M;
+  return sectionRouteIds(routeId).includes(HOPE_HIGHWAY_1_CORRIDOR.routeId) ? HOPE_MAX_MEDIAN_GAP_M : BARRIER_MEDIAN_GAP_M;
 }
 export function outsideOpenAt(routeId: string, chainage: number): boolean {
-  return routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId && roadsideOpen(HOPE_HIGHWAY_1_CORRIDOR, chainage);
+  const at = sectionChainage(routeId, chainage);
+  return at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId && roadsideOpen(HOPE_HIGHWAY_1_CORRIDOR, at.chainage);
 }
 /** The other direction's carriageway of a route at a chainage, across that chainage's median. */
 export function oppositeAt(route: { readonly id: string }, chainage: number, widthM: number): OppositeCarriageway {

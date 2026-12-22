@@ -1,0 +1,222 @@
+/**
+ * Streaming the joined race route (src/world/race-world.ts): every section's package tiles in
+ * one coordinator, at joined chainage.
+ *
+ * Each tile is read and prepared exactly as its own package would prepare it, in its package's
+ * own frame and with its package's route (grading, medians, interchanges, trees and scenery all
+ * keep their per-package rules), then moved rigidly into the shared frame of the joined route.
+ * Where a package runs on past the start of the next section (the Horseshoe Bay to Hope run-out
+ * on Water Avenue), the overlapping pavement and ground are cut away at the join.
+ */
+import type { SurfaceMesh } from '../render/world';
+import type { RigidFrameTransform, Vec3 } from '../world/geodesy';
+import { parseNationalManifest, readNationalPackage, type NationalManifest, type NationalTileData, type NationalTileDescriptor } from '../world/national-data';
+import type { WorldRoute } from '../world/route';
+import type { SolidTrunk } from './tree-colliders';
+import { SurfaceSampler } from '../world/surface-sampler';
+import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
+import { JOIN_BLEND_M, joinBlendWeight } from '../world/route-sections';
+
+/** One section of the joined route, as the streaming pilot reads its package. */
+export interface PilotSection {
+  /** The section package's own route, in its own frame. */
+  route: WorldRoute;
+  /** Joined chainage where the section starts and ends, and of its chainage zero. */
+  startM: number; endM: number; offsetM: number;
+  routeSha256: string; terrainSha256: string;
+  /** Reads `/world/...` from the section's folder. */
+  fetch: typeof fetch;
+  /** The folder the section is served from: `/world/` or `/world/legs/<id>/`. */
+  servedAt: string;
+  /** Runtime grading inputs in the section's own frame (its package terrain's water level). */
+  grading?: { waterLevelLocal?: number };
+}
+/** Where a tile of the joined manifest comes from. */
+export interface SectionTile { section: PilotSection; descriptor: Readonly<NationalTileDescriptor>; manifest: Readonly<NationalManifest> }
+
+/**
+ * One manifest over every section's tiles, at joined chainage. A tile is kept while it covers
+ * part of its section; one that runs past the section's end is listed only up to it.
+ */
+export function joinedManifest(sections: readonly PilotSection[], manifests: readonly Readonly<NationalManifest>[], lengthM: number): { manifest: Readonly<NationalManifest>; tiles: Map<string, SectionTile> } {
+  const tiles: NationalTileDescriptor[] = [], origin = new Map<string, SectionTile>();
+  let bytes = 0, spacing = 0;
+  sections.forEach((section, i) => {
+    const local = manifests[i]!, last = i === sections.length - 1;
+    if (local.kind !== 'development-national-world-manifest' || local.chapter) throw new Error('A race route section must be a development package');
+    spacing = Math.max(spacing, local.maximumGeometrySpacingMetres);
+    const fromLocal = section.startM - section.offsetM, toLocal = section.endM - section.offsetM;
+    for (const tile of local.tiles) {
+      if (tile.endChainage <= fromLocal + 1e-6 || (!last && tile.startChainage >= toLocal - 1e-6)) continue;
+      if (!tile.path.startsWith('world/')) throw new Error('Unexpected section tile path');
+      const start = Math.max(section.startM, section.offsetM + tile.startChainage);
+      const end = last ? section.offsetM + tile.endChainage : Math.min(section.endM, section.offsetM + tile.endChainage);
+      tiles.push({ ...tile, startChainage: start, endChainage: end, path: section.servedAt.slice(1) + tile.path.slice('world/'.length) });
+      origin.set(tile.id, { section, descriptor: tile, manifest: local });
+      bytes += tile.bytes;
+    }
+  });
+  if (Math.abs(tiles.at(-1)!.endChainage - lengthM) > 1e-4) throw new Error('The race sections do not cover the joined route');
+  const manifest = parseNationalManifest({
+    schemaVersion: 1, kind: 'development-national-world-manifest', pilotMeshSchema: 2, fullRouteComplete: false, productionReady: false, publicRuntimeManifest: false,
+    canonicalLengthMetres: tiles.at(-1)!.endChainage, candidateContentSha256: manifests[0]!.candidateContentSha256,
+    maximumGeometrySpacingMetres: spacing, tileCount: tiles.length, totalPackageBytes: bytes, tiles,
+  });
+  return { manifest, tiles: origin };
+}
+
+/** A section tile at joined chainage: its samples and source sections shifted, and cut at the descriptor's ends. */
+export function shiftedTile(local: Readonly<NationalTileData>, descriptor: Readonly<NationalTileDescriptor>, offsetM: number): Readonly<NationalTileData> {
+  const from = descriptor.startChainage - offsetM - 1e-6, to = descriptor.endChainage - offsetM + 1e-6;
+  const samples = local.samples.filter(sample => sample[2] >= from && sample[2] <= to).map(sample => [sample[0], sample[1], sample[2] + offsetM, sample[3], sample[4], sample[5]] as typeof sample);
+  const sourceSections = local.sourceSections.filter(s => s.endChainage > from && s.startChainage < to)
+    .map(s => ({ ...s, startChainage: Math.max(descriptor.startChainage, s.startChainage + offsetM), endChainage: Math.min(descriptor.endChainage, s.endChainage + offsetM) }));
+  return { ...local, startChainage: descriptor.startChainage, endChainage: descriptor.endChainage, samples, sourceSections };
+}
+
+/** Reads a joined tile from its section's package (checked against that package's own manifest). */
+export function sectionTileReader(tiles: ReadonlyMap<string, SectionTile>, locals: WeakMap<object, { tile: Readonly<NationalTileData>; source: SectionTile }>) {
+  return async (descriptor: Readonly<NationalTileDescriptor>, _manifest: unknown, _url: string, options: { signal: AbortSignal; maximumCompressedBytes?: number; maximumContentBytes?: number }) => {
+    const source = tiles.get(descriptor.id);
+    if (!source) throw new Error(`Unknown race route tile ${descriptor.id}`);
+    const fetcher: typeof fetch = (url, init) => source.section.fetch(url, { ...init, redirect: 'error', mode: 'same-origin' });
+    const local = await readNationalPackage(source.descriptor, source.manifest, '/' + source.descriptor.path, { ...options, fetcher });
+    const joined = shiftedTile(local, descriptor, source.section.offsetM);
+    locals.set(joined, { tile: local, source });
+    return joined;
+  };
+}
+
+interface Lease { kind: string; mesh: SurfaceMesh; anchor: Vec3; uvs: readonly number[] }
+
+/**
+ * Removes the triangles of a tile's surfaces that lie beyond `endM` of `route` (own chainage):
+ * the run-out of a package past the start of the next section, which draws and collides there.
+ */
+export function cutPast<T extends Lease>(leases: T[], route: WorldRoute, endM: number, hintM: number): T[] {
+  return leases.flatMap(lease => {
+    const { positions, indices } = lease.mesh, a = lease.anchor, kept: number[] = [];
+    for (let t = 0; t + 2 < indices.length; t += 3) {
+      let x = 0, z = 0;
+      for (let k = 0; k < 3; k++) { const v = indices[t + k]! * 3; x += positions[v]!; z += positions[v + 2]!; }
+      const p = route.project(x / 3 + a.x, z / 3 + a.z, hintM, 1500);
+      if (p.chainage < endM) kept.push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
+    }
+    if (kept.length === indices.length) return [lease];
+    if (!kept.length && lease.kind !== 'road' && lease.kind !== 'terrain' && lease.kind !== 'shoulder') return [];
+    lease.mesh = { ...lease.mesh, indices: Uint32Array.from(kept) };
+    return [lease];
+  });
+}
+
+const SNAP_M = 256;
+/** Moves prepared surfaces, their trees and trunk colliders rigidly from a package frame into the joined frame. */
+export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: SolidTrunk[], transform: RigidFrameTransform, snap: (value: number) => number = v => Math.round(v / SNAP_M) * SNAP_M): SolidTrunk[] {
+  const m = transform.matrix, anchors = new Map<Vec3, { anchor: Vec3; d: Vec3 }>(), moved = new Set<object>();
+  const place = (from: Vec3) => {
+    let found = anchors.get(from);
+    if (!found) {
+      const at = transform.point(from), anchor = { x: snap(at.x), y: snap(at.y), z: snap(at.z) };
+      found = { anchor, d: { x: at.x - anchor.x, y: at.y - anchor.y, z: at.z - anchor.z } };
+      anchors.set(from, found);
+    }
+    return found;
+  };
+  const movePositions = (positions: Float32Array, d: Vec3) => {
+    if (moved.has(positions)) return;
+    moved.add(positions);
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i]!, y = positions[i + 1]!, z = positions[i + 2]!;
+      positions[i] = m[0] * x + m[1] * y + m[2] * z + d.x;
+      positions[i + 1] = m[3] * x + m[4] * y + m[5] * z + d.y;
+      positions[i + 2] = m[6] * x + m[7] * y + m[8] * z + d.z;
+    }
+  };
+  const movedTrees = new Map<object, SurfaceMesh['trees']>();
+  for (const lease of leases) {
+    const { anchor, d } = place(lease.anchor);
+    movePositions(lease.mesh.positions, d);
+    const overlays = lease.mesh.overlays;
+    if (overlays?.paintSurface) movePositions(overlays.paintSurface.positions, d);
+    if (overlays?.paint) for (const line of overlays.paint) for (const row of line.rows) for (const v of [row.left, row.right]) {
+      const x = v[0], y = v[1], z = v[2];
+      v[0] = m[0] * x + m[1] * y + m[2] * z + d.x; v[1] = m[3] * x + m[4] * y + m[5] * z + d.y; v[2] = m[6] * x + m[7] * y + m[8] * z + d.z;
+    }
+    if (lease.mesh.trees) {
+      let trees = movedTrees.get(lease.mesh.trees);
+      if (!trees) { trees = lease.mesh.trees.map(tree => ({ ...tree, ...transform.point(tree) })); movedTrees.set(lease.mesh.trees, trees); }
+      lease.mesh = { ...lease.mesh, trees };
+    }
+    lease.anchor = anchor;
+  }
+  return trunks.map(trunk => ({ ...trunk, ...transform.point(trunk) }));
+}
+
+/**
+ * Where two sections meet end to end, each package's road ends square to its own last bearing
+ * and width (Cache Creek: 9 m at 76 degrees meets 16.2 m at 90 degrees), which leaves a wedge
+ * open at one edge. An apron a few centimetres under both ends fills it, so a wheel crossing
+ * the join stays on pavement. Returned in the incoming tile's anchored coordinates.
+ */
+export function joinApron(before: { route: WorldRoute; atM: number; toFrame: RigidFrameTransform }, after: { route: WorldRoute; atM: number; toFrame: RigidFrameTransform; delta?: Vec3 },
+  anchor: Vec3, road: SurfaceMesh, marginM = 1): { positions: Float32Array; indices: Uint32Array; uvs: number[] } {
+  const sampler = new SurfaceSampler([road], 32);
+  // The incoming section's start is bent onto the end of the one before it by `delta` (its own frame; blendIntoJoin).
+  const toLocal = (toFrame: RigidFrameTransform, p: Vec3) => { const at = toFrame.point(p); return { x: at.x - anchor.x, y: at.y - anchor.y, z: at.z - anchor.z }; };
+  const ends = [{ ...before, delta: undefined }, after].map(({ route, atM, toFrame, delta }) => {
+    const p = route.sample(atM), d = delta ?? { x: 0, y: 0, z: 0 };
+    const at = (offset: number) => toLocal(toFrame, { x: p.x + d.x + Math.cos(p.heading) * offset, y: p.y + d.y, z: p.z + d.z - Math.sin(p.heading) * offset });
+    return { half: p.width / 2, at };
+  });
+  // Each corner just under the pavement at its own end, not one flat level: the pavement has
+  // crossfall, and far from the frame origin the frame's horizontal leans a degree or two from
+  // the road's, which over a 10 m apron is a step of several centimetres. The crossfall is read
+  // from the incoming tile's road edges and given to both ends.
+  const after_ = ends[1]!, slope = [-1, 1].map(side => {
+    const reach = after_.half * .9, edge = after_.at(side * reach), height = sampler.sampleHeight(edge.x, edge.z);
+    return height === undefined ? 0 : (height - (edge.y + ROAD_SURFACE_RISE_M)) / reach;
+  });
+  const [al, ar, bl, br] = ends.flatMap(end => [-1, 1].map((side, k) => {
+    const half = end.half + marginM, c = end.at(side * half);
+    return { x: c.x, y: Math.min(c.y + ROAD_SURFACE_RISE_M + slope[k]! * half, sampler.sampleHeight(c.x, c.z) ?? Infinity) - .04, z: c.z };
+  })) as [Vec3, Vec3, Vec3, Vec3];
+  const positions = Float32Array.from([al, ar, br, bl].flatMap(c => [c.x, c.y, c.z]));
+  return { positions, indices: Uint32Array.from([0, 1, 2, 0, 2, 3]), uvs: [al, ar, br, bl].flatMap(c => [c.x / 3, c.z / 3]) };
+}
+
+/**
+ * Bends the start of a section's prepared surfaces, trees and trunk colliders by `delta` (in the
+ * section's own frame), fading out along the section's chainage over JOIN_BLEND_M, so its start
+ * meets the end of the section before it. Call in the section frame, before moveIntoFrame.
+ */
+export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: SolidTrunk[], route: WorldRoute, delta: Vec3, blendM = JOIN_BLEND_M): SolidTrunk[] {
+  if (Math.hypot(delta.x, delta.y, delta.z) < 1e-3) return trunks;
+  const weightAt = (x: number, z: number) => joinBlendWeight(route.project(x, z, blendM / 2, blendM + 1500).chainage, blendM);
+  const done = new Set<object>();
+  const bend = (positions: Float32Array | number[], anchor: Vec3) => {
+    if (done.has(positions)) return;
+    done.add(positions);
+    for (let i = 0; i + 2 < positions.length; i += 3) {
+      const w = weightAt(positions[i]! + anchor.x, positions[i + 2]! + anchor.z);
+      if (!w) continue;
+      positions[i] = positions[i]! + delta.x * w; positions[i + 1] = positions[i + 1]! + delta.y * w; positions[i + 2] = positions[i + 2]! + delta.z * w;
+    }
+  };
+  const bentTrees = new Map<object, SurfaceMesh['trees']>();
+  for (const lease of leases) {
+    const a = lease.anchor;
+    bend(lease.mesh.positions, a);
+    const overlays = lease.mesh.overlays;
+    if (overlays?.paintSurface) bend(overlays.paintSurface.positions, a);
+    if (overlays?.paint) for (const line of overlays.paint) for (const row of line.rows) for (const v of [row.left, row.right]) bend(v, a);
+    if (lease.mesh.trees) {
+      let trees = bentTrees.get(lease.mesh.trees);
+      if (!trees) {
+        trees = lease.mesh.trees.map(tree => { const w = weightAt(tree.x, tree.z); return w ? { ...tree, x: tree.x + delta.x * w, y: tree.y + delta.y * w, z: tree.z + delta.z * w } : tree; });
+        bentTrees.set(lease.mesh.trees, trees);
+      }
+      lease.mesh = { ...lease.mesh, trees };
+    }
+  }
+  return trunks.map(trunk => { const w = weightAt(trunk.x, trunk.z); return w ? { ...trunk, x: trunk.x + delta.x * w, y: trunk.y + delta.y * w, z: trunk.z + delta.z * w } : trunk; });
+}

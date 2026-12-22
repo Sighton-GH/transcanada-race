@@ -6,16 +6,15 @@ import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { HOPE_COLLISION_CAP_M, HOPE_SCORING_CHAINAGE_M as line, validateRoute, type RouteProjection, type WorldRoute } from '../world/route';
 import { streamingDemand } from './swept-collision-span';
 import { formatRaceResult, summariseRace, type ResultVehicle } from '../race/results';
-import { finishChainage, stageNumber, type RaceLeg } from '../race/legs';
-
-const INTERVAL_M = 25_000;
+import { racePlaces, raceFinish, RACE_SECTIONS, type RaceSection } from '../race/legs';
+import { INTERVAL_CHECKPOINT_M as INTERVAL_M } from '../race/checkpoints';
 /** Where the car is brought to rest beyond the line, and the stopping zone around it. */
 const TARGET_PAST_M = 62, REST_FROM_M = 20, REST_TO_M = 72;
 
 /** One scored finish line: the Hope preview line at Douglas Street, or a race leg's line. */
 interface FinishLine {
   line: number;
-  /** Canonical station at local route zero (interval checkpoints are canonical multiples of 25 km). */
+  /** Canonical station at local route zero (interval checkpoints are canonical multiples of 10 km). */
   offsetM: number;
   /** Last named place checkpoint before the line, if any (local metres). */
   lastPlaceM: number;
@@ -85,17 +84,20 @@ export class HopePreviewFinish {
     return new HopePreviewFinish(route);
   }
 
-  /** The same timing, slowing and stopping rules at a race leg's finish line (src/race/legs.ts). */
-  static forLeg(route: WorldRoute, leg: RaceLeg): HopePreviewFinish | null {
-    const at = finishChainage(leg);
-    if (at === null || route.id !== leg.routeId || route.data.chapterFinish) return null;
-    if (!(at > 0 && route.length - at >= REST_TO_M + 20)) throw new Error(`The ${leg.finish.name} finish needs paved run-out on the route`);
-    const name = leg.finish.name, places = leg.places.filter(place => place.chainageM < at);
+  /**
+   * The same timing, slowing and stopping rules at the race finish: the line of the last section
+   * of the joined race route (src/race/legs.ts), whose chainage is national chainage.
+   */
+  static forRace(route: WorldRoute, sections: readonly RaceSection[] = RACE_SECTIONS): HopePreviewFinish {
+    const finish = raceFinish(sections), at = finish.chainageM, name = finish.name;
+    if (route.data.chapterFinish || !(at > 0 && route.length - at >= REST_TO_M + 20)) throw new Error(`The ${name} finish needs paved run-out on the route`);
+    const places = racePlaces(sections).filter(place => place.startM < at);
+    const from = sections[0]!.leg.from;
     return new HopePreviewFinish(route, {
-      line: at, offsetM: route.data.nationalChainageOffsetMetres ?? 0, lastPlaceM: places.at(-1)?.chainageM ?? 0,
+      line: at, offsetM: 0, lastPlaceM: places.at(-1)?.startM ?? 0,
       slowing: `${name} • Slowing to a stop past the line.`, arrived: `Arrived in ${name}.`, place: name,
-      resultLabel: `Stage ${stageNumber(leg)} complete at ${name} (${leg.finish.detail}), km ${(at / 1000).toFixed(3)}`,
-      rivalDetail: `Crossed the ${name} line (${leg.finish.detail}).`,
+      resultLabel: `${from} to ${name} complete at ${finish.detail}, km ${(at / 1000).toFixed(3)}`,
+      rivalDetail: `Crossed the ${name} line (${finish.detail}).`,
       interruption: `The ${name} finish requires a forward crossing on the road and room to stop. Restore your last checkpoint.`,
     });
   }
@@ -106,7 +108,7 @@ export class HopePreviewFinish {
     actors: ReadonlyMap<string, VehicleState>): VehicleInput {
     this.approachingRivals.clear();
     for (const rival of state.rivals) {
-      if (rival.progressM >= this.f.line - 3 && rival.progressM < line && rival.finishTimeS === null) this.approachingRivals.add(rival.id);
+      if (rival.progressM >= this.f.line - 3 && rival.progressM < this.f.line && rival.finishTimeS === null) this.approachingRivals.add(rival.id);
     }
     const demand = streamingDemand(vehicle, p, grip, 1);
     const a = demand.brakingDecelerationMps2;

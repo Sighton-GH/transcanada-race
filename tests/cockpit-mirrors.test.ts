@@ -1,3 +1,4 @@
+import { SupportTruckVisual } from '../src/render/support-truck';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -18,6 +19,7 @@ import { GameRenderer } from '../src/render/renderer';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import { createVehicleState, VEHICLES } from '../src/vehicles';
+import { atmosphereStub } from './support/atmosphere-stub';
 
 const fixtures: Array<{ scene: Scene; engine: NullEngine }> = [];
 
@@ -94,8 +96,8 @@ function rendererFixture() {
     player,
     world: { root: new TransformNode('world', scene), water: MeshBuilder.CreateBox('water-fixture', { size: .1 }, scene), trees: [], update: worldUpdate, dispose: vi.fn() },
     weather: { update: weatherUpdate, dispose: vi.fn(), count: 0 }, sky,
-    sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0 }, hemi: { intensity: 0 }, aircraftLight: { intensity: 0 },
-    support: new TransformNode('support', scene), supportBeam: MeshBuilder.CreateBox('support-beam', { size: .1 }, scene),
+    ...atmosphereStub(), aircraftLight: { intensity: 0 },
+    supportTruck: new SupportTruckVisual(scene),
     npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },
     preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
     frameQueue, preparationAbort: new AbortController(), warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,

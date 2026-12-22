@@ -237,8 +237,29 @@ const SHRUB_VARIANTS:readonly (BroadleafSpec&{readonly trunkShare:number})[]=[
  {key:'big-sagebrush',label:'Big sagebrush — low grey-green shrub',trunkShare:.1,seed:40961,width:12,cx:.5,cy:.85,rx:.4,ry:.12,clumps:80,clumpSize:.03,limbs:4,upright:.4,palette:{shadow:[64,72,60],deep:[86,94,78],mid:[124,132,108],lit:[172,178,146],olive:[146,142,100],bark:[96,86,70],barkLight:[132,122,102]}},
 ];
 
+/**
+ * Trees of the interior wet belt, the Selkirks and the Rockies (Highway 1 from Salmon Arm to
+ * Banff): spire-shaped spruce and fir, a slim lodgepole pine with its crown high on a bare
+ * stem, and the pale-barked aspen and birch of the valley floors. Procedural and original,
+ * painted with the same methods as the cards above; appended so earlier indices keep their order.
+ */
+const spruceBluePalette:FoliagePalette={shadow:[12,26,30],deep:[20,42,46],mid:[40,72,74],lit:[86,116,112],olive:[72,90,70],bark:[78,62,52],barkLight:[120,100,86]};
+const subalpineFirPalette:FoliagePalette={shadow:[10,27,24],deep:[17,44,36],mid:[34,74,56],lit:[78,114,84],olive:[68,92,56],bark:[96,96,92],barkLight:[146,146,140]};
+const MOUNTAIN_CONIFERS:readonly VariantSpec[]=[
+ {key:'engelmann-spruce',label:'Engelmann spruce — dense narrow spire',family:'fir',seed:70423,width:8,crownHalfWidth:.25,crownBottom:.83,tiers:17,lean:.004,phase:.4,leftBias:1,rightBias:.98,palette:spruceBluePalette},
+ {key:'subalpine-fir',label:'Subalpine fir — slender spire to the ground',family:'fir',seed:31891,width:6,crownHalfWidth:.18,crownBottom:.9,tiers:18,lean:-.003,phase:3.3,leftBias:.97,rightBias:1.02,palette:subalpineFirPalette},
+];
+const MOUNTAIN_PINES:readonly PineSpec[]=[
+ {key:'lodgepole-pine',label:'Lodgepole pine — tall straight stem, short high crown',trunkShare:.9,seed:15277,width:6.5,crownTop:.05,crownBottom:.42,halfWidth:.16,branches:26,tuftSize:.038,lean:.003,palette:{shadow:[20,34,22],deep:[32,54,32],mid:[60,88,50],lit:[112,136,80],olive:[104,112,60],bark:[92,74,58],barkLight:[140,118,94]}},
+];
+const MOUNTAIN_BROADLEAF:readonly BroadleafSpec[]=[
+ {key:'trembling-aspen',label:'Trembling aspen — narrow light crown, pale bark',seed:26641,width:8,cx:.5,cy:.36,rx:.27,ry:.3,clumps:100,clumpSize:.04,limbs:5,upright:1.05,palette:{shadow:[30,46,20],deep:[48,72,30],mid:[90,124,52],lit:[150,178,86],olive:[132,138,62],bark:[176,174,160],barkLight:[214,212,198]}},
+ {key:'paper-birch',label:'Paper birch — open oval crown, white bark',seed:58403,width:9,cx:.5,cy:.38,rx:.3,ry:.29,clumps:105,clumpSize:.042,limbs:6,upright:.95,palette:{shadow:[24,42,20],deep:[40,66,28],mid:[80,114,48],lit:[138,166,80],olive:[122,130,58],bark:[204,202,192],barkLight:[236,234,226]}},
+];
+
 /** Every roadside tree species with its own card; index = foliage mesh/variant index
- * (the first eight keep their order for the Hope route; the interior pine and sagebrush follow). */
+ * (the first eight keep their order for the Hope route; the interior pine and sagebrush follow,
+ * then the mountain spruce, fir, lodgepole pine, aspen and birch). */
 export interface FoliageSpecies {readonly key:string;readonly label:string;readonly kind:'conifer'|'broadleaf';readonly cardWidthM:number;readonly heightM:readonly [number,number];
  /** Share of the tree's height the 3D trunk reaches (default: conifers to the top, broadleaf crowns 0.62). */
  readonly trunkShare?:number}
@@ -247,12 +268,16 @@ const HEIGHTS:Record<string,readonly [number,number]>={
  'bigleaf-maple':[12,22],'black-cottonwood':[18,32],'red-alder':[10,20],'lombardy-poplar':[14,24],
  // Sagebrush: the card height; the painted shrub is the lowest third of it (about 1 to 2 m).
  'ponderosa-pine':[15,32],'big-sagebrush':[3.5,6],
+ 'engelmann-spruce':[16,36],'subalpine-fir':[10,24],'lodgepole-pine':[14,28],'trembling-aspen':[10,22],'paper-birch':[10,22],
 };
 export const FOLIAGE_SPECIES:readonly FoliageSpecies[]=[
  ...VARIANTS.map(v=>({key:v.key,label:v.label,kind:'conifer' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!})),
  ...BROADLEAF_VARIANTS.map(v=>({key:v.key,label:v.label,kind:'broadleaf' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!})),
  ...PINE_VARIANTS.map(v=>({key:v.key,label:v.label,kind:'conifer' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!,trunkShare:v.trunkShare})),
  ...SHRUB_VARIANTS.map(v=>({key:v.key,label:v.label,kind:'broadleaf' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!,trunkShare:v.trunkShare})),
+ ...MOUNTAIN_CONIFERS.map(v=>({key:v.key,label:v.label,kind:'conifer' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!})),
+ ...MOUNTAIN_PINES.map(v=>({key:v.key,label:v.label,kind:'conifer' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!,trunkShare:v.trunkShare})),
+ ...MOUNTAIN_BROADLEAF.map(v=>({key:v.key,label:v.label,kind:'broadleaf' as const,cardWidthM:v.width,heightM:HEIGHTS[v.key]!})),
 ];
 /** Height of the painted tree on a card of scale 1 (the card is 21 m; the foot sits 0.1 m below ground). */
 export const CARD_TREE_HEIGHT_M=20.3;
@@ -266,7 +291,13 @@ export function paintFoliageVariant(index:number,ctx:CanvasRenderingContext2D,si
  if(index<VARIANTS.length)paintConifer(ctx,VARIANTS[index]!);
  else if(index<VARIANTS.length+BROADLEAF_VARIANTS.length)paintBroadleaf(ctx,BROADLEAF_VARIANTS[index-VARIANTS.length]!);
  else if(index<VARIANTS.length+BROADLEAF_VARIANTS.length+PINE_VARIANTS.length)paintPine(ctx,PINE_VARIANTS[index-VARIANTS.length-BROADLEAF_VARIANTS.length]!);
- else paintBroadleaf(ctx,SHRUB_VARIANTS[index-VARIANTS.length-BROADLEAF_VARIANTS.length-PINE_VARIANTS.length]!);
+ else{
+  let i=index-VARIANTS.length-BROADLEAF_VARIANTS.length-PINE_VARIANTS.length;
+  if(i<SHRUB_VARIANTS.length)paintBroadleaf(ctx,SHRUB_VARIANTS[i]!);
+  else if((i-=SHRUB_VARIANTS.length)<MOUNTAIN_CONIFERS.length)paintConifer(ctx,MOUNTAIN_CONIFERS[i]!);
+  else if((i-=MOUNTAIN_CONIFERS.length)<MOUNTAIN_PINES.length)paintPine(ctx,MOUNTAIN_PINES[i]!);
+  else paintBroadleaf(ctx,MOUNTAIN_BROADLEAF[i-MOUNTAIN_PINES.length]!);
+ }
  ctx.restore();
 }
 function dynamicTextureFromPainted(scene:Scene,name:string,painted:HTMLCanvasElement){

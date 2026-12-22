@@ -9,8 +9,10 @@
  * places every checkpoint and finish on its leg (a survey junction or fuel community by its
  * survey chainage, a community by its coordinates, both projected onto the leg by position)
  * and writes src/race/generated/<name>.ts. `check` fails when the file is invalid or the
- * module is stale (the test suite runs it). A later leg (Kamloops, Revelstoke, Golden, Banff,
- * Calgary) plugs in by adding its world package and an entry here. See docs/CORRIDOR-TOOLS.md.
+ * module is stale (the test suite runs it). The legs are the sections of one race stage, joined
+ * in road order (src/world/race-world.ts). A later section (Salmon Arm, Revelstoke, Golden, Banff,
+ * Calgary) plugs in by adding its world package and an entry at the end, named as `next` by the
+ * leg before it. See docs/RACE-ROUTE.md and docs/CORRIDOR-TOOLS.md.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -30,12 +32,24 @@ export const MIN_RUNOUT_M = 150;
 /** Start grid of a later leg: in from the start of its road mesh by more than half a car. */
 export const MIN_LATER_GRID_M = 8;
 export const MAX_GRID_M = 50;
+/** Farthest a road point may lie from the shared frame origin of the joined race route. */
+export const MAX_FRAME_REACH_M = 320_000;
+/** A section starts on (or beside) the road of the one before it, within this distance of it. */
+export const MAX_JOIN_STEP_M = 10;
+/** ... and within this distance of that road's end (the Hope run-out is 90 m). */
+export const MAX_JOIN_RUNOUT_M = 200;
 const ROADS = ['divided', 'two-way'];
 const HEADINGS = ['north', 'south', 'east', 'west'];
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
 const constant = name => name.replace(/[^a-zA-Z0-9]+/g, '_').toUpperCase();
 const slug = value => typeof value === 'string' && /^[a-z0-9-]{2,60}$/.test(value);
 const text = value => typeof value === 'string' && value.trim().length > 0;
+/** Great-circle ground distance, metres (enough to bound the frame's reach). */
+function groundDistance(a, b) {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
 
 export function generatedLegsPath(specPath) { return join('src/race/generated', `${basename(specPath, '.json')}.ts`); }
 
@@ -61,6 +75,7 @@ function surveyItem(survey, ref) {
   if (!isObject(ref)) return null;
   if (ref.list === 'junctions') return survey.junctions?.find(j => j.name === ref.name) ?? null;
   if (ref.list === 'fuel') return survey.fuel?.find(f => f.community === ref.community) ?? null;
+  if (ref.list === 'passes') return survey.passes?.find(p => p.name === ref.name) ?? null;
   return null;
 }
 
@@ -95,8 +110,11 @@ export function resolveLegs(spec, worlds = leg => worldRoute(leg.world)) {
   if (!text(spec.note)) fail('note is required');
   if (!Array.isArray(spec.licences) || !spec.licences.length || spec.licences.some(l => !text(l))) fail('licences must list the data sources');
   if (!Array.isArray(spec.legs) || !spec.legs.length) { fail('legs must be a non-empty list'); return { errors, legs }; }
+  const origin = spec.frameOrigin;
+  if (!isObject(origin) || !(Math.abs(origin.lat) < 85) || !(Math.abs(origin.lon) <= 180) || !Number.isFinite(origin.height) || !text(origin.note)) fail('frameOrigin needs lat, lon, height and a note');
   const survey = loadJson(spec.survey), locate = surveyLocator(survey);
   const ids = new Set(spec.legs.map(leg => leg?.id)), served = new Set();
+  let previousJoinM = 0;
   for (const [i, leg] of spec.legs.entries()) {
     const label = `legs[${i}]`;
     if (!isObject(leg)) { fail(`${label} is not an object`); continue; }
@@ -118,6 +136,29 @@ export function resolveLegs(spec, worlds = leg => worldRoute(leg.world)) {
     if (route.id !== leg.routeId || world.manifest.route.id !== leg.routeId) fail(`${label}.routeId ${leg.routeId} does not match its world (${route.id})`);
     if (i > 0 && (route.nationalChainageOffsetMetres ?? 0) <= 0) fail(`${label}: a later leg needs a national chainage offset`);
     if (leg.road === 'two-way' && route.undivided !== true) fail(`${label}: a two-way leg needs an undivided route package`);
+    if (isObject(origin) && Number.isFinite(origin.lat) && Number.isFinite(origin.lon)) {
+      const far = Math.max(...route.points.map(p => groundDistance(origin, p)));
+      if (far > MAX_FRAME_REACH_M) fail(`${label} reaches ${Math.round(far / 1000)} km from frameOrigin (at most ${MAX_FRAME_REACH_M / 1000} km)`);
+    }
+    // Joined chainage of this leg's chainage zero. Packages give their start as a national
+    // chainage, but each package's own length drifts from it (its line is moved to the
+    // eastbound carriageway and smoothed), by up to about 20 m per section. So a section joins
+    // where its first point lies on the road of the one before it, found by position: the
+    // joined route has no gap or overlap there, and stays within metres of national chainage.
+    let joinOffsetM = route.nationalChainageOffsetMetres ?? 0;
+    if (i > 0) {
+      const before = worlds(spec.legs[i - 1]).route, beforeLength = before.points.at(-1).chainage;
+      const hit = routeProjector(before)(route.points[0]);
+      if (!hit || hit.distance > MAX_JOIN_STEP_M) fail(`${label} does not start on the road of the leg before it (${hit ? Math.round(hit.distance) + ' m off' : 'not near it'}; at most ${MAX_JOIN_STEP_M} m)`);
+      else if (beforeLength - hit.chainage > MAX_JOIN_RUNOUT_M) fail(`${label} starts ${Math.round(beforeLength - hit.chainage)} m before the end of the leg before it (at most ${MAX_JOIN_RUNOUT_M} m)`);
+      else {
+        const national = (route.nationalChainageOffsetMetres ?? 0) - (before.nationalChainageOffsetMetres ?? 0);
+        // Where the packages agree to within 2 m (a run-out joined at a knot beside the road),
+        // keep the national chainage exactly, so the earlier sections keep theirs.
+        joinOffsetM = previousJoinM + (Math.abs(hit.chainage - national) < 2 ? national : hit.chainage);
+      }
+    }
+    previousJoinM = joinOffsetM;
     let far = null;
     const project = routeProjector(route), projectFar = () => (far ??= routeProjector(route, MAX_COMMUNITY_OFFSET_M));
     const ctx = { survey, locate, project, projectFar, fail };
@@ -150,7 +191,7 @@ export function resolveLegs(spec, worlds = leg => worldRoute(leg.world)) {
     legs.push({
       id: leg.id, title: leg.title, routeId: leg.routeId, servedAt: leg.servedAt, from: leg.from, to: leg.to, region: leg.region,
       ...(leg.chapter ? { chapter: leg.chapter } : {}), heading: leg.heading, road: leg.road, roadSpeedKmh: leg.roadSpeedKmh, gridM: leg.gridM,
-      lengthM: Math.round(length * 1000) / 1000, nationalChainageOffsetM: route.nationalChainageOffsetMetres ?? 0,
+      lengthM: Math.round(length * 1000) / 1000, nationalChainageOffsetM: route.nationalChainageOffsetMetres ?? 0, joinOffsetM,
       places, finish: finishOut, ...(leg.next ? { next: leg.next } : {}),
     });
   }
@@ -158,7 +199,8 @@ export function resolveLegs(spec, worlds = leg => worldRoute(leg.world)) {
 }
 
 export function renderLegsModule(spec, legs, specPath) {
-  const body = { checked: spec.checked, note: spec.note, licences: spec.licences, legs };
+  const { lat, lon, height } = spec.frameOrigin;
+  const body = { checked: spec.checked, note: spec.note, licences: spec.licences, frameOrigin: { lat, lon, height }, legs };
   return [
     `// Generated by scripts/race-legs.mjs from ${specPath.replaceAll('\\', '/')}. Do not edit;`,
     '// change the JSON file and run `npm run legs:build`.',

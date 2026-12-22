@@ -3,8 +3,9 @@
 Status: **pipeline built and tested; OpenStreetMap data not yet fetched.** The cloud session
 that wrote this could not reach any OpenStreetMap server (the Overpass API and Geofabrik
 were refused by its network). The fetch runs on a machine that can reach Overpass. Until it
-does, the only roadside data in the game is the NRCan building footprints of West Vancouver
-(below), and the planting stays the modelled stretches of
+does, the only roadside data in the game is NRCan's building footprints from West Vancouver
+to Hope and on into the Fraser Canyon (below, and "NRCan footprints along the whole drive"),
+and the planting stays the modelled stretches of
 [ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md).
 
 What it changes beside the road, from km 0 to the Hope finish:
@@ -13,7 +14,7 @@ What it changes beside the road, from km 0 to the Hope finish:
 | --- | --- | --- |
 | Kind of planting per 100 m and side | OSM `landuse`, `natural`, `leisure` areas | Forest, farmland, residential, commercial/industrial, parks and grass, scrub, wetland or water choose the vegetation profile; unmapped stretches keep the modelled profile. |
 | Water beside the road | OSM water areas (`natural=water`, `waterway=riverbank`, reservoirs) | No tree stands in mapped water, every 10 m of chainage, 5 m across, out to 260 m each side. Water surfaces themselves are still only drawn under bridges and for the canyon rivers. |
-| Buildings | OSM `building=*` footprints within 240 m; NRCan LiDAR-extracted footprints in West Vancouver | Drawn as walls and a flat roof at the mapped height, solid to the car, never on the road, verge, an interchange or beside a bridge deck. Trees keep 2.5 m from walls. |
+| Buildings | OSM `building=*` footprints within 240 m; NRCan automatically extracted footprints from West Vancouver to Hope and into the Fraser Canyon | Drawn as walls and a flat roof at the mapped height, solid to the car, never on the road, verge, an interchange, an overpass or its approach fill, a tunnel portal or beside a bridge deck. Trees keep 2.5 m from walls. |
 | Fuel stations, motorway junctions | OSM `amenity=fuel`, `highway=motorway_junction` | Listed in the report for review against `tools/fuel` and `tools/corridor`. Not moved automatically. |
 
 Satellite imagery is not used by this pipeline. No tile, traced edge or derived
@@ -31,10 +32,13 @@ geometry from any imagery service enters the game, and no Google data is used (D
 | `assets/geodata/hope-drive/world/osm-roadside/hope-highway-1-<hash>.json` | Generated roadside file, served at `/world/osm-roadside/`: water rows and building footprints (WGS 84, 7 decimals), with its sources. Loaded once per drive and checked by SHA-256 and size. |
 | `assets/geodata/osm-roadside/hope-highway-1/report.json` | Counts per class, height sources, raw chunk hashes, and the fuel stations and junctions found. |
 | `assets/geodata/town-buildings/west-vancouver-source.geojson.gz` | NRCan footprints of West Vancouver, NAD83(CSRS) (already in the repository). The compiler converts them to WGS 84 with PROJ's `NAD83(CSRS) to WGS 84 (2)` operation (EPSG:1946, 1 m stated accuracy, the operation the road export uses), implemented in `scripts/osm/roadside-common.mjs` and checked against pyproj to under 0.1 mm. |
+| `assets/geodata/town-buildings/<route>-nrcan-corridor-source.geojson.gz`, `corridor-buildings-inventory.json` | NRCan footprints within 300 m of each route (Hope drive: 14,940, West Vancouver's left out; Hope to Cache Creek: 2,078), NAD83(CSRS), and the inventory of the selection (source version, hashes, counts). Written by `tools/geodata/acquire_corridor_buildings.py`. |
 | `src/world/osm-roadside.ts` | Runtime types, file checks and lookups (water by chainage and lateral offset, buildings by chainage). |
 | `src/world/roadside-buildings.ts` | Placement rules, wall and roof meshes, the tree exclusion test. |
 | `tests/osm-roadside.test.ts` | Compiler on a synthetic Overpass answer placed against the real route, runtime checks, overrides, building geometry and tree exclusion. |
 | `tests/building-clearance.test.ts` | Opt-in scan (`TCR_BUILDING_CLEARANCE=0-16000`): streams the real tiles and checks every wall foot, with a 2 m ring, against road, shoulder and structure surfaces. |
+| `tests/race-building-clearance.test.ts` | The same scan on the joined race route, any section (`TCR_RACE_BUILDING_CLEARANCE=171000-290000`). |
+| `tests/corridor-buildings.test.ts` | Corridor source files against their inventory, the two new section configs, and the footprints drawn per route. |
 
 ## Fetching and building (on a machine that can reach Overpass)
 
@@ -78,14 +82,17 @@ islands need no ring assembly. Big areas are indexed by 0.0005° latitude strips
 - In the game: walls from 0.5 m under the lowest corner to the building's height above it
   (at least 2.5 m above the highest corner); dropped on missing ground, more than 9 m of
   relief under the footprint, within the verge edge + 4 m, inside an interchange area
-  (+8 m) or within 30 m of a bridge deck's verge. Flat roofs, one wall and one roof colour
+  (+8 m), within 4 m of an overpass deck, approach fill or skirt, a covered span's portals and
+  wing walls or a bridge tower (src/world/highway-structures.ts), or within 30 m of a bridge
+  deck's verge. Flat roofs, one wall and one roof colour
   (modelled).
 - Collision: the wall and roof surfaces go to the physics world like barriers.
 - Cost (Node, 21 December 2026, tiles 00 to 06): placing a tile's 177 to 587 buildings takes
   7 to 20 ms. Buildings whose nearest wall is over 120 m from the centreline skip the
   per-point road and deck tests (only the interchange test still runs on them), which cut
   this from 18 to 60 ms with the same buildings placed. The installer yields to the frame
-  between buildings and trees. Their wall and roof colliders add 3 to 9 ms to a tile's
+  between buildings and trees, and since 22 December also every 20 ms within a tile's
+  buildings (a metro tile now holds up to about 750; placing them takes 45 to 75 ms in Node). Their wall and roof colliders add 3 to 9 ms to a tile's
   atomic install. Trees on those tiles take about 16 to 25 ms, against 11 to 14 ms before.
 
 Result on 21 December 2026 with only the NRCan source: 2,317 footprints in the file,
@@ -110,4 +117,87 @@ wall within 2 m of road, shoulder or structure surfaces.
 - Buildings are boxes of their footprint with flat roofs and plain walls: no roof pitch,
   windows, doors or facade colour. Heights from type are modelled.
 - Fuel stations and junction positions are reported, not applied.
-- Only the Hope drive reads this. The Highway 1 stages beyond Hope do not.
+- Every section of the one-stage race reads its own file (below); without fetched OpenStreetMap data, only the NRCan footprints are drawn, so there are no buildings past the Fraser Canyon yet.
+
+## The Highway 1 sections from Kamloops to Banff
+
+Each of the four sections has its own config, `tools/osm/hwy1-<section>-roadside.json`
+(kamloops-salmon-arm, salmon-arm-revelstoke, revelstoke-golden, golden-banff), with the same
+tag classes, sampling and building heights as the Hope drive, no extra building source, and
+`vegetationFile` and `assetPrefix` naming the section's own planting file and roadside file
+prefix. Land use picks the section's profiles: forest and scrub keep the section's modelled
+forest of that stretch; water, wetland, farmland, grass, residential and commercial land pick
+interior versions of the Hope profiles (open-water, riparian-woodland, open-farmland,
+open-grass, built-up-belt, paved-lots), added to each section's vegetation file. The game finds
+each section's data by route id (`src/world/osm-roadside-routes.ts`); buildings are placed and
+made solid exactly as on the Hope drive.
+
+No data is fetched yet. On a machine that can reach Overpass (about 19 to 25 queries per section):
+
+```sh
+for s in kamloops-salmon-arm salmon-arm-revelstoke revelstoke-golden golden-banff; do
+  npm run osm:fetch -- tools/osm/hwy1-$s-roadside.json && npm run osm:build -- tools/osm/hwy1-$s-roadside.json || break
+done
+npm test
+```
+
+Commit the raw chunks (`assets/geodata/osm-roadside/hwy1-<section>/raw`), the reports, the
+generated modules and the roadside files under each section's `world/osm-roadside/`.
+
+## NRCan footprints along the whole drive (22 December 2026)
+
+NRCan's optimized national building dataset (`auto_building_opti_2.parquet`, ETag
+`"8ff5af77-65a98e16fe700"`, the version TOWN-BUILDINGS.md used, Open Government Licence –
+Canada) was read in full for every Highway 1 route of the race. Its automatic extraction
+covers the Lower Mainland, the Fraser Valley and Hope, and some of the Fraser Canyon; it has
+no footprints near the highway from Cache Creek to Banff.
+
+| Route | Within 300 m (source file) | Drawn candidates (16–240 m, 12–40,000 m²) |
+| --- | --- | --- |
+| Hope drive (Horseshoe Bay to Hope) | 14,940 more than the West Vancouver file | 13,100 with West Vancouver |
+| Hope to Cache Creek | 2,078 (Hope, Yale, Spuzzum, Boston Bar, Lytton) | 1,877 |
+| Cache Creek to Kamloops, and the four sections to Banff | 0 | 0 |
+
+```sh
+python tools/geodata/acquire_corridor_buildings.py --parquet <local auto_building_opti_2.parquet> \
+  --out assets/geodata/town-buildings --reach 300 \
+  --exclude assets/geodata/town-buildings/west-vancouver-source.geojson.gz \
+  --route hope-highway-1=assets/geodata/hope-drive/world/route-b49a78331277f987.json \
+  --route hwy1-hope-cache-creek=assets/geodata/hwy1-hope-cache-creek/world/route-7a93ebd7e113db98.json \
+  --route hwy1-cache-creek-kamloops=assets/geodata/hwy1-cache-creek-kamloops/world/route-bf8d11f3dee88f0b.json \
+  --route hwy1-kamloops-salmon-arm=assets/geodata/hwy1-kamloops-salmon-arm/world/route-9269d0047323933d.json \
+  --route hwy1-salmon-arm-revelstoke=assets/geodata/hwy1-salmon-arm-revelstoke/world/route-b81f4a03be0ceee0.json \
+  --route hwy1-revelstoke-golden=assets/geodata/hwy1-revelstoke-golden/world/route-d32a8b38abcf79b6.json \
+  --route hwy1-golden-banff=assets/geodata/hwy1-golden-banff/world/route-dd9c25c9feb9eb19.json
+for c in hope-highway-1 hwy1-hope-cache-creek hwy1-cache-creek-kamloops; do npm run osm:build -- tools/osm/$c-roadside.json; done
+```
+
+The selection is a whole footprint whose centroid lies within 300 m of the route line (BC
+Albers); a MultiPolygon keeps its largest part; footprints already in the West Vancouver file
+are left out by `feature_id`. The script gives byte-identical files on a rerun.
+
+Hope to Cache Creek and Cache Creek to Kamloops had no roadside step; both now have a config
+(`tools/osm/hwy1-hope-cache-creek-roadside.json`, `tools/osm/hwy1-cache-creek-kamloops-roadside.json`)
+like the sections to Banff, with the interior land-use profiles added to their vegetation
+files, so OpenStreetMap can fill all seven sections with the same fetch loop:
+
+```sh
+for c in hope-highway-1 hwy1-hope-cache-creek hwy1-cache-creek-kamloops hwy1-kamloops-salmon-arm hwy1-salmon-arm-revelstoke hwy1-revelstoke-golden hwy1-golden-banff; do
+  npm run osm:fetch -- tools/osm/$c-roadside.json && npm run osm:build -- tools/osm/$c-roadside.json || break
+done
+npm test
+```
+
+Where NRCan and OpenStreetMap map the same building, the NRCan footprint is kept (`preferOverOsm`).
+
+Checked: the clearance scans found no wall within 2 m of road, shoulder or structure surfaces
+over the whole Hope drive (0 to 171.4 km, about 13,000 buildings) and on the joined race route
+from 171 to 290 km (Hope to Cache Creek). The first scan found one building against the
+Westmount overpass's approach fill at 16.9 km, which is why overpasses, portals and towers are
+now kept clear (they were added after the building placement was written).
+
+Not drawn: buildings past the Fraser Canyon (no open footprints reachable from the cloud:
+the Overpass servers answered with errors on 22 December and Geofabrik was refused). BC's
+TRIM Enhanced Base Map buildings (openmaps.gov.bc.ca) cover the interior, but their licence
+could not be confirmed (its catalogue record was not reachable), so they are not used; many
+of them are fixed-size symbols, not footprints.

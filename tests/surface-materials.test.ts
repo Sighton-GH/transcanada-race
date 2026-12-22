@@ -140,7 +140,8 @@ describe('source-preserving surface materials',()=>{
   const asphaltColor=asphaltMinimum.diffuseColor,terrainColor=terrainMinimum.diffuseColor;
   world.update(.1,0,'autumn');
   expect(asphaltMinimum.specularColor.r).toBe(0);expect(asphaltMinimum.diffuseColor).toBe(asphaltColor);expect(terrainMinimum.diffuseColor).toBe(terrainColor);
-  expect(terrainMinimum.diffuseColor.r).toBe(1);expect(terrainMinimum.diffuseColor.g).toBeCloseTo(.93);expect(terrainMinimum.diffuseColor.b).toBeCloseTo(.82);
+  // Autumn warms the coastal ground tint (src/render/ground-grade.ts).
+  expect(terrainMinimum.diffuseColor.r).toBeCloseTo(.5);expect(terrainMinimum.diffuseColor.g).toBeCloseTo(.5775);expect(terrainMinimum.diffuseColor.b).toBeCloseTo(.288);
   const meshOrder=[...scene.meshes],metrics={
    roadPositions:world.road.positions.length,roadIndices:world.road.indices.length,terrainPositions:world.terrain.positions.length,terrainIndices:world.terrain.indices.length,
    roadHash:typedHash(world.road.positions),terrainHash:typedHash(world.terrain.positions),roadIndexHash:typedHash(world.road.indices),terrainIndexHash:typedHash(world.terrain.indices),

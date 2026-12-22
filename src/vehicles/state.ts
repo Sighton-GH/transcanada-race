@@ -1,6 +1,6 @@
 import { getVehicleDefinition } from './definitions';
 import { createDamageState } from './damage';
-import { createServiceState } from './service';
+import { createServiceState, validSupportTruck } from './service';
 import { STOCK_TUNING, sanitizeTuning } from './tuning';
 import { WHEEL_IDS, type Vec3, type VehicleDefinition, type VehicleState, type WheelState } from './types';
 export const DEFAULT_ASSISTS = Object.freeze({ abs: true, traction: true, stability: true, automaticGearbox: true, steering: true });
@@ -55,6 +55,7 @@ export function validateVehicleState(value: unknown): value is VehicleState {
   const service = s.service;
   if (!['idle', 'requested', 'approaching', 'connecting', 'transferring', 'complete', 'cancelled'].includes(service.phase) || !['mobile', 'stationary'].includes(service.mode) || !['fuel', 'electric'].includes(service.resource)) return false;
   if (![service.phaseTimeS, service.deliveredL, service.deliveredKwh, service.cooldownS].every(n => Number.isFinite(n) && n >= 0) || typeof service.reason !== 'string' || service.reason.length > 500) return false;
+  if (service.truck !== undefined && !validSupportTruck(service.truck)) return false;
   if ([s.fuelUsedL, s.energyUsedKwh, s.energyRegeneratedKwh, s.distanceM, s.elapsedS, s.peakSpeedMps, s.limiterTargetMps, s.cruiseTargetMps].some(n => n < 0)) return false;
   if (s.rotation && (![s.rotation.x, s.rotation.y, s.rotation.z, s.rotation.w].every(Number.isFinite) || Math.abs(Math.hypot(s.rotation.x, s.rotation.y, s.rotation.z, s.rotation.w) - 1) > 0.01)) return false;
   if (s.verticalSpeedMps !== undefined && (!Number.isFinite(s.verticalSpeedMps) || Math.abs(s.verticalSpeedMps) > 300)) return false;

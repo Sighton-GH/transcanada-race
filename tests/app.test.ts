@@ -50,7 +50,7 @@ describe('independent settings',()=>{
   it('clamps bounded settings and preserves real options',()=>{const s=validateSettings({...defaultSettings(),master:20,fov:30,musicEnabled:false});expect(s.master).toBe(1);expect(s.fov).toBe(45);expect(s.musicEnabled).toBe(false);});
 });
 describe('graphics never modifies physics',()=>{
-  it('all six profiles only contain cosmetic fields',()=>{expect(Object.keys(QUALITY)).toHaveLength(6);for(const p of Object.values(QUALITY))expect(Object.keys(p).sort()).toEqual(['particles','reflectionSize','scale','shadows','trees','viewDistance']);});
+  it('all six profiles only contain cosmetic fields',()=>{expect(Object.keys(QUALITY)).toHaveLength(6);for(const p of Object.values(QUALITY))expect(Object.keys(p).sort()).toEqual(['clouds','farTerrainStep','farView','particles','post','reflectionSize','scale','shadows','trees','viewDistance']);});
   it('adapts conservatively and respects hard lower bound',()=>{const q=new AdaptiveQuality();for(let i=0;i<20000;i++)q.sample(45,i/60);expect(q.scale).toBeGreaterThanOrEqual(0.55);expect(q.scale).toBeLessThan(0.9);});
   it('retains slow rendered frames instead of excluding devices above the clock stall threshold',()=>{const q=new AdaptiveQuality();for(let i=0;i<120;i++)q.sample(350,i*.35);expect(q.scale).toBeCloseTo(.8);const before=q.scale;for(const time of [NaN,Infinity,-1,0,60000])q.sample(time,60);expect(q.scale).toBe(before);});
 });

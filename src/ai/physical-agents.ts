@@ -2,6 +2,7 @@ import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
 import type { RivalState, RouteMetadata } from '../race/types';
 import { addRivalHistory } from './rivals';
 import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VEHICLE_FIXED_DT } from '../vehicles';
+import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
@@ -81,6 +82,22 @@ export interface RouteFollowerPlan {
    * route's chainage. Off by default.
    */
   bendRoom?: { leftM: number; rightM: number; widePerGMps: number };
+  /**
+   * Follow a path of its own instead of one lane offset (watch mode's racing line, src/ai/racing-line.ts): the
+   * lateral offset it should hold at each chainage and that path's signed curvature. Bends are then planned from the
+   * path's curvature, it steers for the path's offset at the aim point (with corrections that shrink with speed and
+   * front slip kept inside the tyres' grip), and a car ahead only slows it where the path meets that car.
+   * laneOffsetM is ignored. For a car travelling with the chainage.
+   */
+  path?: RouteFollowerPath;
+}
+export interface RouteFollowerPath {
+  offsetAt(chainageM: number): number;
+  curvatureAt(chainageM: number): number;
+  /** Room in metres from the path to the road edge on the bend's outside, for the running-wide limit (optional). */
+  outsideRoomAt?(chainageM: number, rightHand: boolean): number;
+  /** Running wide of the path per g of lateral acceleration per m/s (as bendRoom.widePerGMps). */
+  widePerGMps?: number;
 }
 export interface RouteFollowerControl {
   input: VehicleInput; targetSpeedMps: number; curvaturePerM: number; laneErrorM: number; nearestGapM: number;
@@ -91,20 +108,36 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   const grip = clamp(plan.grip ?? 1, .15, 1.2), speed = Math.max(0, state.speedMps);
   const here = route.sample(plan.progressM), lookahead = clamp(9 + speed * .55, 9, Math.max(9, plan.lookaheadMaxM ?? 42));
   const next = route.sample(clamp(plan.progressM + direction * lookahead, 0, plan.endM));
-  const lane = plan.laneLimitsM ? clamp(plan.laneOffsetM, Math.min(...plan.laneLimitsM), Math.max(...plan.laneLimitsM))
-    : clamp(plan.laneOffsetM, -next.width / 2 + def.widthM / 2 + .25, next.width / 2 - def.widthM / 2 - .25);
+  const path = plan.path, pathOffset = (s: number) => path!.offsetAt(clamp(s, 0, plan.endM));
+  const laneAt = (offsetM: number, width: number) => plan.laneLimitsM ? clamp(offsetM, Math.min(...plan.laneLimitsM), Math.max(...plan.laneLimitsM))
+    : clamp(offsetM, -width / 2 + def.widthM / 2 + .25, width / 2 - def.widthM / 2 - .25);
+  const hereLateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
+  // On a path, aim past it by part of the car's own offset error, so pursuit's weak pull at a long aim point (and the
+  // body slip at speed) does not leave the car a metre or more beside its path through a long bend.
+  const pathAim = path ? pathOffset(plan.progressM + direction * lookahead) + clamp(pathOffset(plan.progressM) - hereLateral, -3, 3) * .3 : 0;
+  const lane = path ? clamp(pathAim, -next.width / 2 + def.widthM / 2 + .1, next.width / 2 - def.widthM / 2 - .1) : laneAt(plan.laneOffsetM, next.width);
   const dx = next.x + Math.cos(next.heading) * lane - state.position.x;
   const dz = next.z - Math.sin(next.heading) * lane - state.position.z;
   const right = dx * Math.cos(state.heading) - dz * Math.sin(state.heading);
   const distanceSquared = Math.max(4, dx * dx + dz * dz);
+  const lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
   const pursuitCurvature = 2 * right / distanceSquared;
   const desiredYaw = speed * pursuitCurvature;
-  const steerAngle = Math.atan(def.wheelbaseM * pursuitCurvature)
-    - clamp((state.yawRate - desiredYaw) * (plan.yawDampingGain ?? .055), -.08, .08)
-    - clamp(Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) * (plan.slipSteerGain ?? .2), -.06, .06);
+  // On a path at speed the damping corrections shrink with speed: their fixed limits are several times the whole
+  // speed-sensitive lock at 400 km/h, where one correction could swing the car into a slide.
+  const fast = path ? Math.min(1, 25 / Math.max(1, speed)) : 1;
+  let steerAngle = Math.atan(def.wheelbaseM * pursuitCurvature)
+    - clamp((state.yawRate - desiredYaw) * (plan.yawDampingGain ?? .055), -.08 * fast, .08 * fast)
+    - clamp(Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) * (plan.slipSteerGain ?? .2), -.06 * fast, .06 * fast);
+  if (path && speed > 15) {
+    // Never ask the front tyres for more than a share of their peak slip angle beyond the way the front axle is travelling.
+    const a = def.wheelbaseM * (1 - def.frontWeightFraction), travel = Math.atan2(state.lateralSpeedMps + a * state.yawRate, speed);
+    const load = Object.values(state.wheels).reduce((sum, wheel) => sum + wheel.normalLoadN, 0) || def.massKg * GRAVITY;
+    const peak = clamp(PEAK_SLIP_RATIO * def.tyreGrip * load / (2 * def.corneringStiffnessNPerRad), .02, .2) * .7;
+    steerAngle = clamp(steerAngle, travel - peak, travel + peak);
+  }
   const steerAssist = state.assists.steering ? steeringAssistFactor(state.speedMps) : 1;
   const steer = clamp(steerAngle / (def.maxSteerRad * steerAssist), -1, 1);
-  const lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
   const lateralBudget = GRAVITY * grip * Math.min(def.tyreGrip * (plan.cornerGripFraction ?? .43), plan.cornerLimitG ?? .55);
   /** Fastest speed for a curvature: the lateral budget, eased down by plan.cornerTaper between its two speeds. */
   const taper = plan.cornerTaper;
@@ -125,14 +158,19 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   for (let distance = 0; distance <= preview; distance += 6) {
     const s = clamp(plan.progressM + direction * distance, 0, plan.endM);
     const a = route.sample(clamp(s - 5, 0, plan.endM)), b = route.sample(clamp(s + 5, 0, plan.endM));
-    const curvature = Math.abs(angle(b.heading - a.heading)) / Math.max(.1, Math.abs(b.chainage - a.chainage));
+    const signed = path ? path.curvatureAt(s) : angle(b.heading - a.heading) / Math.max(.1, Math.abs(b.chainage - a.chainage));
+    const curvature = Math.abs(signed);
     maxCurvature = Math.max(maxCurvature, curvature);
     if (curvature > 1e-5) {
       let cornerSpeed = cornerSpeedFor(curvature);
       if (plan.bendRoom) {
         // An increasing heading turns right, so the bend's outside is on the left.
-        const room = Math.max(.3, angle(b.heading - a.heading) > 0 ? plan.bendRoom.leftM : plan.bendRoom.rightM);
+        const room = Math.max(.3, signed > 0 ? plan.bendRoom.leftM : plan.bendRoom.rightM);
         cornerSpeed = Math.min(cornerSpeed, Math.cbrt(room * GRAVITY / (Math.max(.005, plan.bendRoom.widePerGMps) * curvature)));
+      }
+      if (path?.outsideRoomAt && path.widePerGMps) {
+        const room = Math.max(.3, path.outsideRoomAt(s, signed > 0));
+        cornerSpeed = Math.min(cornerSpeed, Math.cbrt(room * GRAVITY / (Math.max(.002, path.widePerGMps) * curvature)));
       }
       target = Math.min(target, Math.sqrt(cornerSpeed * cornerSpeed + 2 * brakeAcceleration * Math.max(0, distance - 9)));
     }
@@ -152,8 +190,13 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   if (plan.stopM !== undefined) target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, (plan.stopM - plan.progressM) * direction - .1)));
   let nearestGap = Infinity;
   for (const other of plan.obstacles ?? []) {
-    if (Math.abs(other.laneOffsetM - lateral) > (def.widthM + other.widthM) / 2 + .25) continue;
     const distance = (other.progressM - plan.progressM) * direction;
+    const clearM = (def.widthM + other.widthM) / 2 + .25;
+    // On a path, a car ahead slows it only where the path reaches that car, or when the car is less than a second ahead in line.
+    const inPath = path ? Math.abs(other.laneOffsetM - pathOffset(other.progressM)) <= clearM
+      || distance < 4 + speed * .9 && Math.abs(other.laneOffsetM - lateral) <= clearM
+      : Math.abs(other.laneOffsetM - lateral) <= clearM;
+    if (!inPath) continue;
     if (distance <= 0) continue;
     const gap = distance - (def.lengthM + other.lengthM) / 2;
     nearestGap = Math.min(nearestGap, gap);
@@ -185,7 +228,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   const maximumBrake = clamp(brakeBudget / def.maxBrakeForceN, 0, 1);
   const throttle = state.destroyed ? 0 : clamp(error * .22 + feedForward, 0, maximumThrottle);
   const brake = target < .05 && speed < .5 ? 1 : clamp(-error * .24, 0, maximumBrake);
-  return { input: { throttle: brake > .02 ? 0 : throttle, brake, steer, performanceMode: true }, targetSpeedMps: target, curvaturePerM: maxCurvature, laneErrorM: lateral - lane, nearestGapM: nearestGap };
+  return { input: { throttle: brake > .02 ? 0 : throttle, brake, steer, performanceMode: true }, targetSpeedMps: target, curvaturePerM: maxCurvature, laneErrorM: lateral - (path ? pathOffset(plan.progressM) : lane), nearestGapM: nearestGap };
 }
 
 /** Generic hook for a persistent police/civilian actor with an actual supported vehicle definition.
@@ -293,7 +336,7 @@ export class PhysicalAgentCoordinator {
       if (ids.has(rival.id) || this.generic.has(rival.id)) throw new Error('Duplicate persistent actor ID');
       ids.add(rival.id); this.knownRivals.set(rival.id, rival);
       const sample = this.route.sample(rival.progressM), def = getVehicleDefinition(rival.carId);
-      const lanes = this.travelLanes(sample.width);
+      const lanes = this.travelLanes(sample.width, rival.progressM);
       const offset = lanes ? lanes[rival.lane % lanes.length]!
         : Math.max(0, Math.min(1.8, sample.width / 2 - def.widthM / 2 - .3)) * (rival.lane % 2 === 0 ? 1 : -1);
       if (!this.baselines.has(rival.id)) {
@@ -377,13 +420,13 @@ export class PhysicalAgentCoordinator {
    * direction's lanes right of the centre line on a two-way undivided road (a rival never uses the
    * opposing lane). Null on a generic two-way lane graph without an undivided route package.
    */
-  private travelLanes(widthM: number): number[] | null {
-    if (this.route.undivided) return twoWayLaneCentres(widthM).ours;
+  private travelLanes(widthM: number, chainageM: number): number[] | null {
+    if (this.route.twoWayAt(chainageM)) return twoWayLaneCentres(widthM).ours;
     return this.divided ? carriagewayLayout(widthM).laneCentresM : null;
   }
   /** Keep right; move left to pass a slower car when the passing lane is clear, and back once past. */
   private chooseRivalLane(binding: ActorBinding, state: VehicleState, targetSpeedMps: number, obstacles: readonly RouteFollowerObstacle[], elapsedS: number): number {
-    const centres = this.travelLanes(this.route.sample(binding.progressM).width)!, layout = { lanes: centres.length, laneCentresM: centres }, def = getVehicleDefinition(state.definitionId);
+    const centres = this.travelLanes(this.route.sample(binding.progressM).width, binding.progressM)!, layout = { lanes: centres.length, laneCentresM: centres }, def = getVehicleDefinition(state.definitionId);
     const speed = Math.max(0, state.speedMps);
     let lane = this.rivalLanes.get(binding.id);
     if (!lane) { lane = { index: binding.rival!.lane % layout.lanes, offsetM: binding.laneOffsetM, heldUntilS: 0 }; this.rivalLanes.set(binding.id, lane); }
@@ -457,9 +500,9 @@ export class PhysicalAgentCoordinator {
       // Pulling in for fuel: leave the lanes for the shoulder beside the pumps over the last 250 m.
       const pullIn = rival && rival.nextServiceM !== null && rival.nextServiceM - binding.progressM < 250 && rival.nextServiceM - binding.progressM > -30;
       const stopSample = pullIn ? this.route.sample(rival.nextServiceM!) : null;
-      const section = stationSection(this.route.undivided);
+      const section = stationSection(this.route.twoWayAt(binding.progressM));
       const laneOffsetM = stopSample ? stationStopOffsetM(stopSample, def.widthM, section)
-        : rival && (this.divided || this.route.undivided) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS) : binding.laneOffsetM;
+        : rival && (this.divided || this.route.twoWayAt(binding.progressM)) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS) : binding.laneOffsetM;
       const laneLimitsM = stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,

@@ -9,6 +9,9 @@
  *   slope are rock: the highway is blasted into the canyon wall there.
  * - Otherwise the zone's base ground, or its north-facing ground on cooler slopes that face
  *   north (in the dry interior those keep trees and needle litter; sunny slopes are grass).
+ * - In mountain zones, ground above `alpineAboveM` is alpine (above the tree line) and gentler
+ *   ground above `snowAboveM` is snow and ice; heights are the road's height at that chainage
+ *   plus the face's height above the road, with a little per-face noise so the lines are ragged.
  * The result is visual only: collision uses the tile's own terrain lease unchanged.
  */
 import type { Vec3 } from './geodesy';
@@ -23,11 +26,16 @@ const NORTH_SHARE = .35;
 export interface GroundGroups { [material: string]: number[] }
 
 /** The material of one face (centroid in local coordinates, unit upward normal). */
-export function groundMaterialAt(spec: ScenerySpec, at: { chainage: number; lateralM: number; aboveRoadM: number; halfWidthM: number; x: number; z: number }, normal: Readonly<Vec3>): string {
+export function groundMaterialAt(spec: ScenerySpec, at: { chainage: number; lateralM: number; aboveRoadM: number; halfWidthM: number; x: number; z: number; elevationM?: number }, normal: Readonly<Vec3>): string {
   const zone = zoneAt(spec, at.chainage, positionHash(at.x, at.z, 17));
   const slope = Math.acos(Math.min(1, Math.max(-1, normal.y))) * DEG, noise = (positionHash(at.x, at.z, 911) - .5) * 6;
   const cuts = spec.roadCuts;
   if (Math.abs(at.lateralM) < at.halfWidthM + cuts.reachM && at.aboveRoadM > cuts.minHeightAboveRoadM && slope > cuts.minSlopeDeg) return zone.rock;
+  if (at.elevationM !== undefined && (zone.snow || zone.alpine)) {
+    const lift = (positionHash(at.x, at.z, 4441) - .5) * 160;
+    if (zone.snow && zone.snowAboveM !== undefined && at.elevationM > zone.snowAboveM + lift && slope < (zone.snowMaxSlopeDeg ?? 38) + noise) return zone.snow;
+    if (zone.alpine && zone.alpineAboveM !== undefined && at.elevationM > zone.alpineAboveM + lift) return slope > zone.rockSlopeDeg - 8 + noise ? zone.rock : zone.alpine;
+  }
   if (slope > zone.rockSlopeDeg + noise) return zone.rock;
   if (zone.talus && zone.talusSlopeDeg !== undefined && slope > zone.talusSlopeDeg + noise) return zone.talus;
   if (zone.northFacing && slope > (zone.northFacingMinSlopeDeg ?? 0)) {
@@ -42,11 +50,11 @@ export function groundMaterialAt(spec: ScenerySpec, at: { chainage: number; late
  * material. `interval` is the tile's chainage range, used to bound the route search.
  */
 export function groundCoverGroups(spec: ScenerySpec, route: WorldRoute, positions: ArrayLike<number>, indices: ArrayLike<number>, anchor: Readonly<Vec3>, interval: readonly [number, number]): GroundGroups {
-  const count = positions.length / 3, chainage = new Float64Array(count), lateral = new Float64Array(count), roadY = new Float64Array(count), width = new Float64Array(count);
+  const count = positions.length / 3, chainage = new Float64Array(count), lateral = new Float64Array(count), roadY = new Float64Array(count), width = new Float64Array(count), roadH = new Float64Array(count);
   const middle = (interval[0] + interval[1]) / 2, radius = (interval[1] - interval[0]) / 2 + 900;
   for (let v = 0; v < count; v++) {
     const p = route.project(positions[v * 3]! + anchor.x, positions[v * 3 + 2]! + anchor.z, middle, radius);
-    chainage[v] = p.chainage; lateral[v] = p.lateral; roadY[v] = p.sample.y; width[v] = p.sample.width;
+    chainage[v] = p.chainage; lateral[v] = p.lateral; roadY[v] = p.sample.y; width[v] = p.sample.width; roadH[v] = p.sample.height;
   }
   const groups: GroundGroups = {};
   for (let t = 0; t + 2 < indices.length; t += 3) {
@@ -62,9 +70,11 @@ export function groundCoverGroups(spec: ScenerySpec, route: WorldRoute, position
       if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
       const x = (ax + positions[b * 3]! + positions[c * 3]!) / 3 + anchor.x, z = (az + positions[b * 3 + 2]! + positions[c * 3 + 2]!) / 3 + anchor.z;
       const y = (ay + positions[b * 3 + 1]! + positions[c * 3 + 1]!) / 3 + anchor.y;
+      const aboveRoadM = y - (roadY[a]! + roadY[b]! + roadY[c]!) / 3;
       key = groundMaterialAt(spec, {
         chainage: (chainage[a]! + chainage[b]! + chainage[c]!) / 3, lateralM: (lateral[a]! + lateral[b]! + lateral[c]!) / 3,
-        aboveRoadM: y - (roadY[a]! + roadY[b]! + roadY[c]!) / 3, halfWidthM: (width[a]! + width[b]! + width[c]!) / 6, x, z,
+        aboveRoadM, halfWidthM: (width[a]! + width[b]! + width[c]!) / 6, x, z,
+        elevationM: (roadH[a]! + roadH[b]! + roadH[c]!) / 3 + aboveRoadM,
       }, { x: nx / length, y: ny / length, z: nz / length });
     }
     (groups[key] ??= []).push(a, b, c);

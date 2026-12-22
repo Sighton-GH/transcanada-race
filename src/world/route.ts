@@ -3,6 +3,7 @@ import type { Geodetic, Vec3 } from './geodesy';
 import { readBoundedBytes } from './bounded-bytes';
 import { HOPE_ROUTE_ID, applyHopeLaneSections, hopeOppositeExcluded } from './highway-lanes';
 import { smoothCentreline, taperWidths, type SmoothingReport } from './centreline-smoothing';
+import { JOIN_BLEND_M } from './route-sections';
 export interface RouteCoordinate extends Geodetic {
   chainage: number;
   width: number;
@@ -40,6 +41,10 @@ export interface RoutePackage {
    * after all. There the centreline is the eastbound carriageway, and the westbound one is
    * mirrored across a median barrier as on the Hope route (scripts/hwy1/build-leg.mjs). */
   dividedSpans?: Array<[number, number]>;
+  /** A joined race route (src/world/race-world.ts): chainages where one section's road meets
+   * the next. The two packages' centrelines can step a metre or two sideways there, so the
+   * route scale check allows that one interval to differ from its chainage. */
+  sectionJoins?: number[];
 }
 export interface WorldAssetDescriptor { url: string; sha256: string; bytes: number }
 export interface PackageDescriptor extends WorldAssetDescriptor { id: string; startChainage: number; endChainage: number }
@@ -58,6 +63,10 @@ export interface WorldManifest {
 }
 export interface RouteProjection { chainage: number; lateral: number; distance: number; sample: RouteSample }
 export const MAX_WORLD_PACKAGE_BYTES = 25 * 1024 * 1024;
+/** Largest sideways step allowed where two sections of a joined race route meet. */
+export const MAX_SECTION_JOIN_STEP_M = 8;
+/** Scale tolerance over the first JOIN_BLEND_M of a section, where its line bends a few metres sideways onto the section before it (on a bend that changes its length by up to about 1%). */
+export const MAX_JOIN_BLEND_SCALE = .025;
 export const MAX_CHAPTER_INDEX_BYTES = 512 * 1024;
 export const HOPE_SCORING_CHAINAGE_M = 171274.7337128037;
 export const HOPE_COLLISION_CAP_M = HOPE_SCORING_CHAINAGE_M + 90;
@@ -111,7 +120,8 @@ export function validateRoute(data: RoutePackage): void {
       const measured = geodesicDistance(previous, p);
       if (d <= 0 || measured <= 0) throw new Error('Non-monotonic route chainage');
       if (d > 500) throw new Error('Unvalidated road sample gap exceeds 500 metres');
-      if (Math.abs(d - measured) / measured > 0.005) throw new Error('Route scale mismatch exceeds 0.5%');
+      const join = data.sectionJoins?.includes(p.chainage), blending = data.sectionJoins?.some(at => p.chainage > at && p.chainage - at <= JOIN_BLEND_M + 15);
+      if (join ? Math.abs(d - measured) > MAX_SECTION_JOIN_STEP_M : Math.abs(d - measured) / measured > (blending ? MAX_JOIN_BLEND_SCALE : 0.005)) throw new Error('Route scale mismatch exceeds 0.5%');
     }
     previous = p;
   }
@@ -123,6 +133,8 @@ export function validateRoute(data: RoutePackage): void {
       last = span[1];
     }
   }
+  if (data.sectionJoins !== undefined && (!Array.isArray(data.sectionJoins) || data.sectionJoins.some((m, i) => !Number.isFinite(m) || m <= 0 ||
+      (i > 0 && m <= data.sectionJoins![i - 1]!) || !data.points.some(point => point.chainage === m)))) throw new Error('Invalid section joins');
   if (data.chapterFinish !== undefined) {
     const finish = data.chapterFinish;
     const knotIndex = data.points.findIndex(point => point.chainage === HOPE_SCORING_CHAINAGE_M);
@@ -162,6 +174,16 @@ export function validateRoute(data: RoutePackage): void {
     if (endpoint.chainage !== 0 || geodesicDistance(endpoint, start) > .001 || Math.abs(endpoint.height - start.height) > .001 || Math.abs(endpoint.width - start.width) > .001) throw new Error('Starting approach does not meet canonical start');
   }
 }
+/** One section of a joined race route: a world package's own route, which stays in its own
+ * package frame (only its chainage-based corridor rules are asked of it here). */
+export interface WorldRouteSection {
+  readonly route: WorldRoute;
+  /** Joined chainage where the section starts and ends. */
+  readonly startM: number;
+  readonly endM: number;
+  /** Joined chainage of the section route's own chainage zero. */
+  readonly offsetM: number;
+}
 /** Canonical route remains geographic. Local coordinates may be rebuilt on rebasing. */
 export class WorldRoute {
   points: RoutePoint[];
@@ -181,8 +203,15 @@ export class WorldRoute {
    * is checked against it, then fitted to this route.
    */
   readonly source: WorldRoute;
-  constructor(data: RoutePackage, source?: WorldRoute) {
+  /**
+   * A joined race route (src/world/race-world.ts): its sections in road order, each one world
+   * package's own route in this route's frame. Empty for a single package. Corridor rules that
+   * belong to one package (the other carriageway, divided spans) are asked of its section.
+   */
+  readonly sections: readonly WorldRouteSection[];
+  constructor(data: RoutePackage, source?: WorldRoute, sections: readonly WorldRouteSection[] = []) {
     validateRoute(data);
+    this.sections = Object.freeze([...sections]);
     this.data = structuredClone(data);
     this.frame = new LocalFrame(data.origin);
     this.points = this.localPoints();
@@ -196,18 +225,38 @@ export class WorldRoute {
    * Whether the other direction's carriageway is drawn beside this one (modelled, see
    * docs/DATA-PROVENANCE.md). Highway 1 is divided from Horseshoe Bay to Hope; the NRN
    * package carries one centreline, so the other side is mirrored across the median
-   * barrier. Not drawn in tunnels, on the Water Avenue run-out past the finish, or where
+   * barrier. Drawn through the Hope route's tunnels (twin bores); not on the Water Avenue run-out past the finish, or where
    * tools/corridor/hope-highway-1.json excludes it. On the undivided Highway 1 legs beyond
    * Hope, only in their dividedSpans (outside tunnels).
    */
   hasOppositeCarriageway(chainage: number): boolean {
+    if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.hasOppositeCarriageway(chainage - s.offsetM); }
     if (this.undivided) return !this.undividedAt(chainage) && this.sample(chainage).structure !== 'tunnel';
-    if (this.id !== HOPE_ROUTE_ID || chainage > HOPE_SCORING_CHAINAGE_M || hopeOppositeExcluded(chainage)) return false;
-    return this.sample(chainage).structure !== 'tunnel';
+    // Divided Highway 1 keeps both directions through its tunnels: the Cassiar Tunnel is a twin
+    // box with a bore for each (src/world/highway-structures.ts), and the short NRN 'tunnel'
+    // near Langley is a railway bridge over both carriageways.
+    return this.id === HOPE_ROUTE_ID && chainage <= HOPE_SCORING_CHAINAGE_M && !hopeOppositeExcluded(chainage);
+  }
+  /**
+   * Whether this chainage lies on a two-way (undivided) package, as `undivided` says of a whole
+   * package: the Highway 1 legs beyond Hope, their divided spans included. On a joined race
+   * route, the package of the section under the chainage.
+   */
+  twoWayAt(chainage: number): boolean {
+    if (this.sections.length) return this.sectionAt(chainage).route.undivided;
+    return this.undivided;
   }
   /** Whether both directions share the one roadway here (RoutePackage.undivided, except its dividedSpans). */
   undividedAt(chainage: number): boolean {
+    if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.undividedAt(chainage - s.offsetM); }
     return this.undivided && !(this.data.dividedSpans ?? []).some(([from, to]) => chainage >= from && chainage <= to);
+  }
+  /** The section holding a joined chainage (a section's end belongs to the next one). A single
+   * package is its own only section. */
+  sectionAt(chainage: number): WorldRouteSection {
+    if (!this.sections.length) return { route: this, startM: 0, endM: this.length, offsetM: 0 };
+    for (let i = this.sections.length - 1; i > 0; i--) if (chainage >= this.sections[i]!.startM) return this.sections[i]!;
+    return this.sections[0]!;
   }
   private localPoints(): RoutePoint[] { return this.data.points.map(p => ({ ...p, ...this.frame.toLocal(p) })); }
   /** Caller must atomically rebase every scene/physics entity using oldFrame->global->newFrame. */

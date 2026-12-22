@@ -1,0 +1,24 @@
+{
+  "schema": "tcr-fuel-stations/1",
+  "routeId": "hwy1-revelstoke-golden-dev-v1",
+  "routeFile": "assets/geodata/hwy1-revelstoke-golden/world/route-d32a8b38abcf79b6.json",
+  "checked": "2026-12",
+  "maxGapM": 150000,
+  "note": "Fuel stops of the Revelstoke to Golden section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn. Rogers Pass has no fuel: the 148 km from Revelstoke to Golden is the longest gap on the route, as on the real highway (corridor survey fuelGaps).",
+  "licences": [
+    "Fuel communities: corridor survey tools/corridor/hope-calgary-highway-1.json (fuel list; Revelstoke, Golden and Field checked, others not checked individually), read 2026-12"
+  ],
+  "stations": [
+    {
+      "id": "golden",
+      "chainageM": 147635,
+      "exit": "",
+      "place": "Golden",
+      "services": [
+        "fuel"
+      ],
+      "status": "checked",
+      "evidence": "Corridor survey fuel community Golden (checked)"
+    }
+  ]
+}

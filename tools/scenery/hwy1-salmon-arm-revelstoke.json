@@ -1,0 +1,168 @@
+{
+  "schema": "tcr-scenery/1",
+  "routeId": "hwy1-salmon-arm-revelstoke-dev-v1",
+  "routeFile": "assets/geodata/hwy1-salmon-arm-revelstoke/world/route-b81f4a03be0ceee0.json",
+  "world": "assets/geodata/hwy1-salmon-arm-revelstoke/world",
+  "status": "modelled",
+  "checked": "2026-12",
+  "licences": [
+    "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia / Government of Alberta, Open Government Licence - Canada",
+    "River levels: derived from the stage's streamed CanElevation MRDEM 30 m terrain (Natural Resources Canada, Open Government Licence - Canada)"
+  ],
+  "note": "Ground cover is modelled from the broad zones of the corridor survey and from slope, aspect and height of the 30 m terrain: rock on steep faces and road cuts, talus below them, alpine meadow above a typical tree line and snow and ice above a typical snow line for the range (Monashees and Selkirks lower than the Rockies). No land-cover polygons, imagery or glacier outlines were traced or copied. River sides come from the deepest ground of the stage terrain; levels are derived from it and widths are estimates. Lakes are drawn only where the road stands well above them.",
+  "blendM": 3000,
+  "materials": {
+    "wet-forest": {
+      "label": "Moss, ferns and needle litter under closed cedar-hemlock and spruce forest",
+      "texture": "forrest_ground_01",
+      "repeatM": 2,
+      "tint": [
+        0.3,
+        0.44,
+        0.31
+      ]
+    },
+    "open-forest": {
+      "label": "Needle litter and grass under open Douglas-fir and pine",
+      "texture": "forrest_ground_01",
+      "repeatM": 2,
+      "tint": [
+        0.82,
+        0.86,
+        0.62
+      ]
+    },
+    "interior-rock": {
+      "label": "Weathered grey and brown rock",
+      "texture": "gravel_ground_01",
+      "repeatM": 14,
+      "tint": [
+        0.86,
+        0.82,
+        0.8
+      ]
+    },
+    "selkirk-rock": {
+      "label": "Dark grey quartzite and schist of the Selkirks and Monashees",
+      "texture": "gravel_ground_01",
+      "repeatM": 14,
+      "tint": [
+        0.72,
+        0.74,
+        0.78
+      ]
+    },
+    "talus": {
+      "label": "Talus and scree below the rock faces",
+      "texture": "gravel_ground_01",
+      "repeatM": 7,
+      "tint": [
+        0.92,
+        0.9,
+        0.88
+      ]
+    },
+    "alpine-meadow": {
+      "label": "Alpine meadow, heather and scree above the tree line",
+      "texture": "forrest_ground_01",
+      "repeatM": 4,
+      "tint": [
+        0.9,
+        0.92,
+        0.7
+      ]
+    },
+    "snow": {
+      "label": "Snowfields and glacier ice on the high peaks",
+      "texture": "gravel_ground_01",
+      "repeatM": 20,
+      "tint": [
+        2.5,
+        2.55,
+        2.7
+      ]
+    }
+  },
+  "zones": {
+    "shuswap-forest": {
+      "label": "Interior Douglas-fir and mixed forest with fields",
+      "base": "open-forest",
+      "rock": "interior-rock",
+      "rockSlopeDeg": 40,
+      "talus": "talus",
+      "talusSlopeDeg": 34
+    },
+    "wet-belt": {
+      "label": "Interior cedar-hemlock forest on steep Monashee and Selkirk slopes",
+      "base": "wet-forest",
+      "rock": "selkirk-rock",
+      "rockSlopeDeg": 42,
+      "talus": "talus",
+      "talusSlopeDeg": 36,
+      "alpine": "alpine-meadow",
+      "alpineAboveM": 2000,
+      "snow": "snow",
+      "snowAboveM": 2500,
+      "snowMaxSlopeDeg": 38
+    }
+  },
+  "stretches": [
+    {
+      "fromM": 0,
+      "toM": 28400,
+      "zone": "shuswap-forest",
+      "place": "Canoe and the Shuswap to Sicamous",
+      "evidence": "Corridor survey scenery zones (BC and Alberta biogeoclimatic zones as generally mapped), placed by km; tree line and snow line heights are typical values for the range, modelled"
+    },
+    {
+      "fromM": 28400,
+      "toM": 98669,
+      "zone": "wet-belt",
+      "place": "Malakwa, Eagle Pass, Three Valley Gap and Revelstoke",
+      "evidence": "Corridor survey scenery zones (BC and Alberta biogeoclimatic zones as generally mapped), placed by km; tree line and snow line heights are typical values for the range, modelled"
+    }
+  ],
+  "roadCuts": {
+    "reachM": 45,
+    "minHeightAboveRoadM": 2,
+    "minSlopeDeg": 30
+  },
+  "rivers": [
+    {
+      "name": "Shuswap Lake (Salmon Arm) at Canoe",
+      "tone": "clear",
+      "fromM": 6000,
+      "toM": 24000,
+      "side": -1,
+      "halfWidthM": 150,
+      "evidence": "Deepest ground left of the road between Canoe and Sicamous; width estimated"
+    },
+    {
+      "name": "Eagle River",
+      "tone": "clear",
+      "fromM": 35000,
+      "toM": 42000,
+      "side": -1,
+      "halfWidthM": 20,
+      "evidence": "Deepest ground left of the road at Malakwa; width estimated"
+    },
+    {
+      "name": "Eagle River",
+      "tone": "clear",
+      "fromM": 48000,
+      "toM": 62000,
+      "side": 1,
+      "halfWidthM": 20,
+      "evidence": "Deepest ground right of the road, Craigellachie to Eagle Pass; width estimated"
+    },
+    {
+      "name": "Eagle River and Three Valley Lake",
+      "tone": "clear",
+      "fromM": 66000,
+      "toM": 74000,
+      "side": 1,
+      "halfWidthM": 30,
+      "evidence": "Deepest ground right of the road at Three Valley Gap; width estimated"
+    }
+  ]
+}

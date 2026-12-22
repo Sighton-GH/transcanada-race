@@ -22,7 +22,7 @@ function setup(station: number, mode: 'campaign' | 'free-drive' = 'campaign') {
     y: point.y + ROAD_SURFACE_RISE_M + def.cogHeightM, z: point.z - offset * Math.sin(point.heading)});
   vehicle.heading = point.heading;
   const state = createCampaign({carId: def.id, mode, initialWeather: 'clear'});
-  Object.assign(state, {progressM: station, validatedProgressM: station, checkpointM: 150000, nextCheckpointM: 175000,
+  Object.assign(state, {progressM: station, validatedProgressM: station, checkpointM: 170000, nextCheckpointM: 180000,
     datasetId: metadata.id, routeHash: metadata.hash});
   const finish = HopePreviewFinish.create(route, true)!;
   const p = route.project(vehicle.position.x, vehicle.position.z, station, 100);
@@ -39,16 +39,16 @@ describe('G03/G06/G12/G16/G22/G24 Hope development finish', () => {
     expect(() => HopePreviewFinish.create(new WorldRoute(bad), true)).toThrow(/Hope/);
   });
 
-  it('retains six interval checkpoints and does not substitute the scoring line for the next one', () => {
+  it('retains seventeen 10 km interval checkpoints and does not substitute the scoring line for the next one', () => {
     const state = createCampaign({carId: def.id, mode: 'free-drive'});
     const events = [];
-    for (let m = 25000; m <= 150000; m += 25000) {
+    for (let m = 10000; m <= 170000; m += 10000) {
       state.progressM = state.validatedProgressM = m - .05;
       stepCampaign(state, dt, {progressM: m + .05, speedMps: 12, onRoad: true}, metadata);
       events.push(...drainCheckpointEvents(state));
     }
-    expect(events.map(e => e.progressM)).toEqual([25000, 50000, 75000, 100000, 125000, 150000]);
-    expect(state.nextCheckpointM).toBe(175000);
+    expect(events.map(e => e.progressM)).toEqual(Array.from({length: 17}, (_, i) => (i + 1) * 10000));
+    expect(state.nextCheckpointM).toBe(180000);
   });
 
   it.each(['airborne', 'backward', 'off-road', 'missed-checkpoint', 'jump', 'destroyed', 'unvalidated'])('rejects %s arrival', cause => {
@@ -56,7 +56,7 @@ describe('G03/G06/G12/G16/G22/G24 Hope development finish', () => {
     vehicle.speedMps = cause === 'backward' ? -6 : 6;
     if (cause === 'airborne') vehicle.wheels.frontLeft.grounded = false;
     if (cause === 'off-road') p.distance = p.sample.width / 2 - .1;
-    if (cause === 'missed-checkpoint') state.checkpointM = 125000;
+    if (cause === 'missed-checkpoint') state.checkpointM = 160000;
     if (cause === 'destroyed') state.status = 'restart-required';
     if (cause === 'unvalidated') state.validatedProgressM = line - .1;
     finish.afterStep(state, vehicle, {...p, chainage: line - (cause === 'jump' ? 3 : .02)}, p, emptyIds);
@@ -76,7 +76,7 @@ describe('G03/G06/G12/G16/G22/G24 Hope development finish', () => {
   it('records a rival once, preserves the line clock, and restarts the dwell on pause and loss of contact', () => {
     const {finish, vehicle, state, p} = setup(line + .02);
     const rival = state.rivals[0]!;
-    Object.assign(rival, {status: 'racing', progressM: line - .01, checkpointM: 150000, speedMps: 7});
+    Object.assign(rival, {status: 'racing', progressM: line - .01, checkpointM: 170000, speedMps: 7});
     vehicle.speedMps = 6;
     finish.beforeStep(state, vehicle, p, 1, {throttle: 0, steer: 0, brake: 0}, emptyActors);
     state.elapsedS = 1;
@@ -137,8 +137,8 @@ describe('G03/G06/G12/G16/G22/G24 Hope development finish', () => {
       expect(physics.impactCount).toBe(0);
       expect(physics.belowStreamedFloor(vehicle.position.y)).toBe(false);
       expect(physics.belowStreamedFloor(vehicle.position.y - 10)).toBe(true);
-      expect(state.checkpointM).toBe(150000);
-      expect(state.nextCheckpointM).toBe(175000);
+      expect(state.checkpointM).toBe(170000);
+      expect(state.nextCheckpointM).toBe(180000);
       expect(state.elapsedS - lineTime).toBeGreaterThan(1);
       expect(state.finishTimeS).toBe(mode === 'campaign' ? lineTime : null);
       expect(state.finishRank).toBe(mode === 'campaign' ? 1 : null);

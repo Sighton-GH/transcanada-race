@@ -1,0 +1,36 @@
+{
+  "schema": "tcr-hwy1-stage/1",
+  "id": "salmon-arm-revelstoke",
+  "order": 4,
+  "continues": "kamloops-salmon-arm",
+  "title": "Salmon Arm to Revelstoke \u00b7 development drive",
+  "place": "Shuswap and the Monashees: Canoe, Sicamous and the R.W. Bruhn Bridge, Malakwa, Craigellachie, Eagle Pass, Three Valley Gap and Revelstoke",
+  "candidate": {
+    "startM": 559009.9292589951,
+    "endNearM": 657714,
+    "note": "Starts on the last knot of the Kamloops to Salmon Arm stage; ends on the knot about 300 m past the Meadows-in-the-Sky Parkway junction in Revelstoke (corridor survey junction, candidate 657414 m)."
+  },
+  "corridor": "tools/corridor/hope-calgary-highway-1.json",
+  "vegetation": "tools/vegetation/hwy1-salmon-arm-revelstoke.json",
+  "dividedCarriageway": {
+    "note": "As on the earlier stages: divided sections follow the eastbound NRN carriageway and the other direction is mirrored across a median barrier (modelled). Where the NRN shows one centreline for a section the survey lists as four-lane-divided (four-laning built after the NRN edition), the stage keeps the NRN line (keptOnSourceLine in report.json).",
+    "otherCarriagewayLateralM": [
+      6,
+      32
+    ],
+    "parallelWithinDeg": 30,
+    "taperM": 240,
+    "unmatched": "keep-line"
+  },
+  "farTerrainM": [
+    950,
+    1250,
+    1650,
+    2200,
+    2900,
+    3800,
+    5000
+  ],
+  "farTerrainNote": "Coarse far terrain columns out to 5 km beyond the shoulder (MRDEM 30 m) so the valley walls and peaks across the valley are drawn; they stop halfway to other parts of the road and inside curves (modelled reach).",
+  "tunnelPortals": "beside-road"
+}

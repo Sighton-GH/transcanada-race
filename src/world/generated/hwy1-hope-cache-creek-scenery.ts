@@ -2967,5 +2967,5 @@ export const HWY1_HOPE_CACHE_CREEK_SCENERY: ScenerySpec = { ...{
     }
   ],
   "riverStationM": 60,
-  "derivedFrom": "af7cd94103f6a81c8c0d2bd6f3b349fbd639a15679eeeea5b1a92f74dc4e9982"
+  "derivedFrom": "e4f449d8cd63505036dbee1357ac45ce88148995d8406e783450364776c73219"
 }, riverLevels: RIVER_LEVELS };

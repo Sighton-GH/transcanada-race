@@ -5,8 +5,14 @@
  */
 import { HOPE_HIGHWAY_1_STATIONS } from './generated/hope-highway-1-stations';
 import { HWY1_HOPE_CACHE_CREEK_STATIONS } from './generated/hwy1-hope-cache-creek-stations';
+import { HWY1_CACHE_CREEK_KAMLOOPS_STATIONS } from './generated/hwy1-cache-creek-kamloops-stations';
+import { HWY1_KAMLOOPS_SALMON_ARM_STATIONS } from './generated/hwy1-kamloops-salmon-arm-stations';
+import { HWY1_SALMON_ARM_REVELSTOKE_STATIONS } from './generated/hwy1-salmon-arm-revelstoke-stations';
+import { HWY1_REVELSTOKE_GOLDEN_STATIONS } from './generated/hwy1-revelstoke-golden-stations';
+import { HWY1_GOLDEN_BANFF_STATIONS } from './generated/hwy1-golden-banff-stations';
 import { crossSection, undividedSection, type CrossSection } from './carriageway';
 import type { RouteSample } from './route';
+import { joinedSections } from './route-sections';
 
 export type StationService = 'fuel' | 'electric';
 export interface FuelStation {
@@ -22,7 +28,8 @@ export interface FuelStationSpec {
   licences: readonly string[]; stations: readonly FuelStation[];
 }
 
-const SPECS: readonly FuelStationSpec[] = [HOPE_HIGHWAY_1_STATIONS, HWY1_HOPE_CACHE_CREEK_STATIONS];
+const SPECS: readonly FuelStationSpec[] = [HOPE_HIGHWAY_1_STATIONS, HWY1_HOPE_CACHE_CREEK_STATIONS,
+  HWY1_CACHE_CREEK_KAMLOOPS_STATIONS, HWY1_KAMLOOPS_SALMON_ARM_STATIONS, HWY1_SALMON_ARM_REVELSTOKE_STATIONS, HWY1_REVELSTOKE_GOLDEN_STATIONS, HWY1_GOLDEN_BANFF_STATIONS];
 
 /** Cross-section the stop stands beside: a divided carriageway, or a two-way undivided road. */
 export type SectionOf = (widthM: number) => CrossSection;
@@ -32,13 +39,46 @@ export function stationLabel(station: Pick<FuelStation, 'exit' | 'place'>): stri
 
 /** Stations for a route id, in chainage order; empty when the route has no station file. */
 export function stationsForRoute(routeId: string): readonly FuelStation[] {
-  return SPECS.find(spec => spec.routeId === routeId)?.stations ?? [];
+  const sections = joinedSections(routeId);
+  if (!sections) return SPECS.find(spec => spec.routeId === routeId)?.stations ?? [];
+  // A joined race route: every section's stops at their joined chainage, each inside its section.
+  let joined = JOINED_STATIONS.get(routeId);
+  if (!joined || joined.sections !== sections) {
+    const stations = sections.flatMap(section => (SPECS.find(spec => spec.routeId === section.routeId)?.stations ?? [])
+      .map(station => ({ ...station, chainageM: station.chainageM + section.offsetM }))
+      .filter(station => station.chainageM >= section.startM && station.chainageM < section.endM));
+    joined = { sections, stations: Object.freeze(stations) };
+    JOINED_STATIONS.set(routeId, joined);
+  }
+  return joined.stations;
 }
+const JOINED_STATIONS = new Map<string, { sections: ReturnType<typeof joinedSections>; stations: readonly FuelStation[] }>();
 
 /** Half the length of the stop along the road; a car stopped within it is at the pumps. */
 export const STATION_HALF_LENGTH_M = 25;
 /** Paved apron beyond the outside verge that the forecourt stands on. */
 export const STATION_APRON_DEPTH_M = 14;
+/** Forecourt depth beyond the outside verge (pumps, canopy and shop), and its half length along the road. */
+export const STATION_FORECOURT_DEPTH_M = STATION_APRON_DEPTH_M + 12;
+export const STATION_FORECOURT_HALF_LENGTH_M = STATION_HALF_LENGTH_M + 12;
+/** The blue services sign stands this far before the stop, on the outside verge. */
+export const STATION_SIGN_BEFORE_M = 120;
+
+/**
+ * True when a road position (route chainage, lateral offset positive right) is on a station's forecourt, its
+ * embankment or at its sign, widened by marginM: roadside trees and buildings keep out of it.
+ */
+export function onStationGround(route: { id: string; undivided?: boolean; sample(chainage: number): Pick<RouteSample, 'width'> }, chainageM: number, lateralM: number, marginM = 0): boolean {
+  if (lateralM <= 0) return false;
+  for (const station of stationsForRoute(route.id)) {
+    const along = chainageM - station.chainageM;
+    if (along < -STATION_SIGN_BEFORE_M - 6 - marginM || along > STATION_FORECOURT_HALF_LENGTH_M + 5 + marginM) continue;
+    const c = stationSection(!!route.undivided)(route.sample(chainageM).width);
+    if (Math.abs(along + STATION_SIGN_BEFORE_M) <= 4 + marginM && lateralM <= c.vergeRightM + 4 + marginM) return true;
+    if (along >= -STATION_FORECOURT_HALF_LENGTH_M - 5 - marginM && lateralM <= c.vergeRightM + STATION_FORECOURT_DEPTH_M + 5 + marginM) return true;
+  }
+  return false;
+}
 
 /** True when a lateral offset (positive right of travel) is on the shoulder or apron beside a stop. */
 export function besideStation(sample: Pick<RouteSample, 'width'>, lateralM: number, section: SectionOf = crossSection): boolean {

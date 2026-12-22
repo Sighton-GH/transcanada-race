@@ -18,6 +18,15 @@
       "minHeightM": 2.5,
       "maxHeightM": 60,
       "preferOverOsm": true
+    },
+    {
+      "file": "assets/geodata/town-buildings/hope-highway-1-nrcan-corridor-source.geojson.gz",
+      "format": "nrcan-auto-building-geojson-4617",
+      "name": "NRCan automatically extracted building footprints along Highway 1, North Vancouver to Hope",
+      "attribution": "Buildings from North Vancouver to Hope: Natural Resources Canada automatically extracted building footprints. Contains information licensed under the Open Government Licence – Canada.",
+      "minHeightM": 2.5,
+      "maxHeightM": 60,
+      "preferOverOsm": true
     }
   ],
   "fetch": {

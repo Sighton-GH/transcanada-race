@@ -1,0 +1,40 @@
+{
+  "schema": "tcr-hwy1-stage/1",
+  "id": "golden-banff",
+  "order": 6,
+  "continues": "revelstoke-golden",
+  "title": "Golden to Banff \u00b7 development drive",
+  "place": "Kicking Horse Canyon, Yoho National Park (Field, Field Hill, Kicking Horse Pass), Lake Louise, Castle Junction and the Bow Valley to Banff",
+  "candidate": {
+    "startM": 806272.2702506687,
+    "endNearM": 943965,
+    "note": "Starts on the last knot of the Revelstoke to Golden stage; ends on the knot about 300 m past the Banff Avenue interchange (corridor survey junction, candidate 943665 m)."
+  },
+  "corridor": "tools/corridor/hope-calgary-highway-1.json",
+  "vegetation": "tools/vegetation/hwy1-golden-banff.json",
+  "dividedCarriageway": {
+    "note": "Divided sections follow the eastbound NRN carriageway and the other direction is mirrored on the left (modelled). In Banff National Park the corridor survey gives grassed medians of about 20 to 30 m, so the search for the other carriageway reaches 70 m. Where the NRN shows one centreline for a divided section, the stage keeps that line (keptOnSourceLine in report.json).",
+    "otherCarriagewayLateralM": [
+      6,
+      70
+    ],
+    "parallelWithinDeg": 30,
+    "taperM": 240,
+    "unmatched": "keep-line"
+  },
+  "corridorStructures": [
+    "Park Bridge over the Kicking Horse River (2007, 405 m, piers up to 90 m)"
+  ],
+  "corridorStructuresNote": "Park Bridge (2007) is not coded as a structure in the NRN edition the candidate uses, so its ground-following heights would put the road at the river; the corridor survey's checked position makes it a bridge (straight deck between the approaches).",
+  "farTerrainM": [
+    950,
+    1250,
+    1650,
+    2200,
+    2900,
+    3800,
+    5000
+  ],
+  "farTerrainNote": "Coarse far terrain columns out to 5 km beyond the shoulder (MRDEM 30 m) so the valley walls and peaks across the valley are drawn; they stop halfway to other parts of the road and inside curves (modelled reach).",
+  "tunnelPortals": "beside-road"
+}

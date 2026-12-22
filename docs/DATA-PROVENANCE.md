@@ -4,6 +4,10 @@
 
 The game contains no Google Maps, Google Earth, Street View or commercial game assets. It uses no paid APIs or runtime government-service proxy. Geographic downloads are offline preprocessing inputs. The browser uses checked, same-origin immutable packages.
 
+### Far terrain (distant mountains)
+
+`scripts/far-terrain.mjs fetch` downloads zoom-9 Terrain Tiles (terrarium PNG, AWS Open Data) around every leg of the drive present in `assets/geodata` (Horseshoe Bay to Banff) into `artifacts/temp/far-terrain/`; `build` resamples them bilinearly into 0.75° x 0.5° tiles of 0.006° x 0.004° Int16 samples (metres above sea level, sea and lakes clamped to -2 m), keeping each tile that comes within 115 km of the route, in `public/art/far-terrain/`, and writes their hashes and the attribution to `src/render/generated/far-terrain.ts`. In Canada these tiles come from the Canadian Digital Elevation Model (Natural Resources Canada): contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada); south of 49 N from USGS 3DEP; SRTM courtesy of NASA. The game converts sea-level heights to the route's ellipsoidal frame with the median difference along the route itself (about -17 m, the geoid). The tiles are only drawn beyond the streamed corridor and are not used for driving or collision.
+
 ### Offline Horseshoe Bay to Hope route
 
 The [route archive](../assets/geodata/hope-chapter/route.json.gz) and
@@ -533,6 +537,13 @@ hash changes, and the published package stays available as `route.source`.
   source's LiDAR `heightmax`, clamped to 2.5–60 m. Open Government Licence – Canada.
   Flat roofs, wall and roof colours, the 0.5 m sink and the placement clearances are
   **modelled**. The source's Poor/Fair quality classes and 2016–2019 dates apply.
+- **NRCan building footprints along Highway 1 (sourced, 22 December 2026).** The same
+  national dataset and version, read in full by `tools/geodata/acquire_corridor_buildings.py`:
+  whole footprints whose centroid is within 300 m of the Hope drive (14,940 beyond the West
+  Vancouver file) and of the Hope to Cache Creek section (2,078), converted and placed as above.
+  The dataset has none near the highway from Cache Creek to Banff.
+  `assets/geodata/town-buildings/corridor-buildings-inventory.json` records the source version,
+  hashes and counts. Open Government Licence – Canada.
 - No imagery of any kind is used for this; no geometry is traced.
 
 ## Highway 1 beyond Hope (development legs)
@@ -592,10 +603,66 @@ leg as a development world package (`report.json` beside it records every input)
   the stretch limits are placed by chainage, not mapped. The ponderosa pine and
   big sagebrush cards are the same procedural, original cards as on stage 1.
 
-### Race stages and their checkpoints
+- Kamloops to Banff, four sections built on 21 December 2026 with the same builder
+  (`tools/hwy1/<id>.json`, `node scripts/hwy1/build-leg.mjs --stage <id>`), each starting on
+  the exact candidate knot where the one before ends, 495.6 km in all:
+  kamloops-salmon-arm (448,378.52 to 559,009.93 m, 110.6 km, to 300 m past the Highway 97B
+  junction), salmon-arm-revelstoke (to 657,658.54 m, 98.7 km, past the Meadows-in-the-Sky
+  Parkway), revelstoke-golden (to 806,272.27 m, 148.6 km, past the Golden interchange, exit
+  780) and golden-banff (to 943,958.70 m, 137.6 km, 300 m past the Banff Avenue interchange).
+  Same sources as above (NRN alignment and structures, ottawa-v2 refined road profile,
+  MRDEM-30 ground, corridor survey lanes and divided sections), all under the Open
+  Government Licence - Canada; no OpenStreetMap, imagery or Google data.
+  - Divided sections the survey lists but the NRN edition still shows as one centreline
+    (four-laning built since: Chase; west of Revelstoke at Clanwilliam; several projects east
+    of Revelstoke) keep the NRN line, with the opposite carriageway mirrored on the left
+    (`dividedCarriageway.unmatched: keep-line`, listed as `keptOnSourceLine` in each
+    `report.json`). In Banff National Park the other carriageway is searched up to 70 m away
+    (grassed medians of about 20 to 30 m in the survey).
+  - Park Bridge over the Kicking Horse River (2007) is not coded in the NRN; the stage file
+    names it from the corridor survey (`corridorStructures`), so its stations are a bridge and
+    the profile fit spans it as a straight deck instead of following the gorge floor 90 m below.
+    The Kicking Horse Canyon Phase 4 realignment (2024) is not in the NRN edition either; the
+    stage follows the older alignment there.
+  - Far terrain (`farTerrainM`): beyond the 720 m near terrain, seven coarse columns out to
+    5 km from the shoulder (MRDEM-30), so the valley walls and peaks across the valley are
+    drawn. Far rays leave along a direction averaged over about 1.2 km of road; they stop
+    halfway to other parts of the road and short of the centre of curves, and rows whose far
+    terrain would fold over are cut back (counted in `report.json`). About half the rows
+    reach beyond 2.5 km. Modelled reach; the ground itself is MRDEM.
+  - Vegetation (`tools/vegetation/hwy1-<id>.json`) and ground cover
+    (`tools/scenery/hwy1-<id>.json`) are modelled from the corridor survey's scenery zones
+    (BC and Alberta biogeoclimatic zones as generally mapped), placed by survey kilometre.
+    New procedural, original tree cards: Engelmann spruce, subalpine fir, lodgepole pine,
+    trembling aspen and paper birch. Ground above a typical tree line is alpine meadow
+    (about 1,950 to 2,300 m by range) and gentler ground above a typical snow line is snow
+    and ice (about 2,350 m in the Selkirks to 2,750 m in the Bow Valley); steep faces stay
+    rock. These heights are typical values, not mapped glacier or tree-line outlines.
+    River and lake sides were read from the deepest ground of each section's terrain
+    (South Thompson, Shuswap Lake, Eagle River, Illecillewaet, Beaver, Columbia, Kicking
+    Horse, Bow); levels are derived as for stage 1 and widths are estimates.
+  - Buildings and land use: OpenStreetMap (ODbL 1.0) through `tools/osm/hwy1-<section>-roadside.json`,
+    not fetched yet (docs/OSM-ROADSIDE.md). NRCan's building dataset has no footprints here.
+  - Not in these sections yet: fuel stations,
+    interchange ramps, checkpoints and the race leg list (the game is moving to one stage
+    from Horseshoe Bay).
 
-`tools/legs/highway-1-legs.json` lists the stages; `scripts/race-legs.mjs` checks it
-against each leg's world and places its checkpoints.
+### Race sections and their checkpoints
+
+`tools/legs/highway-1-legs.json` lists the sections of the one race stage; `scripts/race-legs.mjs` checks it
+against each leg's world and places its checkpoints (see RACE-ROUTE.md).
+
+- Kamloops to Banff (22 December 2026): Pritchard, Sorrento, Sicamous, Revelstoke, Golden, Lake
+  Louise and Castle Junction and the section lines (Highway 97B east of Salmon Arm,
+  Meadows-in-the-Sky Parkway, Golden exit 780, Banff Avenue exit 69) are corridor survey
+  junctions (about +/-0.3 km); Monte Creek, Chase, Salmon Arm and Field are its fuel
+  communities; Eagle Pass (modelled: highest terrain sample), Rogers Pass and Kicking Horse
+  Pass (checked) are its passes. All projected onto the section by position.
+- Fuel stops from Savona to Lake Louise (`tools/fuel/hwy1-<section>-stations.json`): the
+  survey's fuel communities projected onto each section; stations not checked one by one
+  (Revelstoke, Golden and Field communities checked in the survey). Savona's stop is moved
+  150 m off the Deadman River bridge approach. No fuel between Revelstoke and Golden (survey
+  fuelGaps, Parks Canada).
 
 - Lytton (Highway 12 junction), Spences Bridge (Highway 8 junction) and the Cache
   Creek finish (Highway 97 junction): corridor survey junctions

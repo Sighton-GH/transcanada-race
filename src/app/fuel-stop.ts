@@ -14,13 +14,15 @@ const ACTIVE = ['requested', 'approaching', 'connecting', 'transferring'];
 export class FuelStop {
   private stoppedS = 0;
   private lastStationId: string | null = null;
-  /** `undivided`: the stops stand beside a two-way undivided road (Highway 1 beyond Hope). */
-  constructor(readonly stations: readonly FuelStation[], private readonly undivided = false) {}
+  /** `undivided`: the stops stand beside a two-way undivided road (Highway 1 beyond Hope); on a
+   * joined race route, whether the road at a chainage is. */
+  constructor(readonly stations: readonly FuelStation[], private readonly undivided: boolean | ((chainageM: number) => boolean) = false) {}
+  private twoWay(chainageM: number): boolean { return typeof this.undivided === 'function' ? this.undivided(chainageM) : this.undivided; }
   /** The station whose stop contains this position while the car is (nearly) stopped there. */
   station(vehicle: Readonly<VehicleState>, position: { chainage: number; lateral: number; sample: Pick<RouteSample, 'width'> }): FuelStation | null {
     if (Math.abs(vehicle.speedMps) >= .5) return null;
     const def = getVehicleDefinition(vehicle.definitionId);
-    return stationAt(this.stations, position.chainage, position.sample, position.lateral, def.propulsion === 'electric' ? 'electric' : 'fuel', stationSection(this.undivided));
+    return stationAt(this.stations, position.chainage, position.sample, position.lateral, def.propulsion === 'electric' ? 'electric' : 'fuel', stationSection(this.twoWay(position.chainage)));
   }
   /** Call once per fixed step. Returns a message for the driver when a transfer starts. */
   update(vehicle: VehicleState, position: { chainage: number; lateral: number; sample: Pick<RouteSample, 'width'> }, dt: number): string | null {

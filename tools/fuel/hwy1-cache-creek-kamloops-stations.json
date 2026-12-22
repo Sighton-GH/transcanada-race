@@ -1,0 +1,35 @@
+{
+  "schema": "tcr-fuel-stations/1",
+  "routeId": "hwy1-cache-creek-kamloops-dev-v1",
+  "routeFile": "assets/geodata/hwy1-cache-creek-kamloops/world/route-bf8d11f3dee88f0b.json",
+  "checked": "2026-12",
+  "maxGapM": 50000,
+  "note": "Fuel stops of the Cache Creek to Kamloops section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn. Cache Creek is at the start (the stop at the end of the Hope to Cache Creek stage is the Cache Creek finish); Savona is moved 150 m east off the Deadman River bridge approach.",
+  "licences": [
+    "Fuel communities: corridor survey tools/corridor/hope-calgary-highway-1.json (fuel list; Revelstoke, Golden and Field checked, others not checked individually), read 2026-12"
+  ],
+  "stations": [
+    {
+      "id": "savona",
+      "chainageM": 35900,
+      "exit": "",
+      "place": "Savona",
+      "services": [
+        "fuel"
+      ],
+      "status": "modelled",
+      "evidence": "Corridor survey fuel community Savona (modelled): station not checked"
+    },
+    {
+      "id": "kamloops",
+      "chainageM": 79251,
+      "exit": "",
+      "place": "Kamloops",
+      "services": [
+        "fuel"
+      ],
+      "status": "modelled",
+      "evidence": "Corridor survey fuel community Kamloops (modelled): station not checked"
+    }
+  ]
+}

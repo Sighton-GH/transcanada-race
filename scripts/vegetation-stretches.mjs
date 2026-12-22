@@ -21,6 +21,7 @@ export const TREE_SPECIES = [
   'western-red-cedar', 'douglas-fir', 'veteran-red-cedar', 'western-hemlock',
   'bigleaf-maple', 'black-cottonwood', 'red-alder', 'lombardy-poplar',
   'ponderosa-pine', 'big-sagebrush',
+  'engelmann-spruce', 'subalpine-fir', 'lodgepole-pine', 'trembling-aspen', 'paper-birch',
 ];
 export const ARRANGEMENTS = ['scatter', 'clumps', 'rows-across', 'row-along'];
 /** Trees may be planned no farther than this beyond the verge (the streamed tiles are narrower). */

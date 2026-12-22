@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { routeFollowingControl, type RouteFollowerObstacle } from '../src/ai/physical-agents';
-import { Autopilot, AUTOPILOT_PACE, autopilotLanes } from '../src/ai/autopilot';
+import { Autopilot, AUTOPILOT_PACE, autopilotLanes, FLAT_OUT } from '../src/ai/autopilot';
 import { PitPlanner } from '../src/ai/autopilot-pit';
 import { FuelStop } from '../src/app/fuel-stop';
 import { stationAt, type FuelStation } from '../src/world/fuel-stations';
@@ -69,57 +69,33 @@ describe('route follower pace options keep the rivals unchanged', () => {
   });
 });
 
-describe('autopilot lanes and passing', () => {
-  it('keeps right on a divided road, passes a slow car on the left and comes back', () => {
-    const route = straightRoute({ width: 11 }), lanes = autopilotLanes(route, 500, true);
-    expect(lanes.length).toBeGreaterThanOrEqual(2); expect(lanes.every(lane => !lane.oncoming)).toBe(true);
-    expect(lanes[0]!.offsetM).toBeGreaterThan(lanes[1]!.offsetM);
-    const pilot = new Autopilot(), state = carAt(route, 500, lanes[0]!.offsetM, 40);
-    const passing = hold(pilot, state, route, 500, [other('slow', 540, lanes[0]!.offsetM, 15)], 3, true);
-    expect(passing.laneOffsetM).toBeCloseTo(lanes[1]!.offsetM, 1); expect(passing.passing).toBe(false);
-    state.position = carAt(route, 500, lanes[1]!.offsetM, 40).position;
-    const back = hold(pilot, state, route, 500, [other('slow', 380, lanes[0]!.offsetM, 15)], 8, true);
-    expect(back.laneOffsetM).toBeCloseTo(lanes[0]!.offsetM, 1);
+describe('autopilot flat out: no lanes, the whole road', () => {
+  it('takes a bend on a racing line from the outside across the inside, inside the road edges', () => {
+    // A right-hand bend (heading increasing) from 1400 to 1600 m: its outside is on the left (negative offsets).
+    const route = straightRoute({ width: 11, bendAtM: 1400, bendRadPer10M: .015 }), def = getVehicleDefinition('northstar-rs');
+    const line = new Autopilot().racingLine(route, def), edge = 11 / 2 - def.widthM / 2 - FLAT_OUT.edgeMarginM;
+    expect(line.offsetAt(1280)).toBeLessThan(-2);
+    expect(line.offsetAt(1500)).toBeGreaterThan(2);
+    expect(line.offsetAt(1720)).toBeLessThan(-2);
+    let peak = 0;
+    for (let s = 1000; s <= 2000; s += 10) { expect(Math.abs(line.offsetAt(s))).toBeLessThanOrEqual(edge + 1e-6); peak = Math.max(peak, Math.abs(line.curvatureAt(s))); }
+    // The road turns .0015 rad per metre; the line much less.
+    expect(peak).toBeLessThan(.0015 * .8);
   });
-  it('passes on the right when a slow car holds the left lane and the right lane is moving', () => {
-    // Found in a live race drive: stuck at 95 km/h behind a patrol in the left lane for over a kilometre.
-    const route = straightRoute({ width: 11 }), lanes = autopilotLanes(route, 500, true), left = lanes.at(-1)!.offsetM;
-    const pilot = new Autopilot(), state = carAt(route, 500, left, 30);
-    const step = hold(pilot, state, route, 500, [other('patrol', 530, left, 26)], 3, true);
-    expect(step.laneOffsetM).toBeCloseTo(lanes.at(-2)!.offsetM, 1);
-    // Not when the right lane is no faster.
-    const boxed = new Autopilot(), stuck = hold(boxed, carAt(route, 500, left, 30), route, 500, [other('patrol', 530, left, 26), other('truck', 560, lanes.at(-2)!.offsetM, 25)], 3, true);
-    expect(stuck.laneOffsetM).toBeCloseTo(left, 1);
+  it('goes past a slow car in its path without slowing for it, on either side', () => {
+    const route = straightRoute({ width: 11 }), pilot = new Autopilot(), state = carAt(route, 500, 0, 60);
+    const step = hold(pilot, state, route, 500, [other('slow', 600, 0, 20)], 1, true);
+    expect(step.passing).toBe(true);
+    expect(step.targetSpeedMps).toBeGreaterThan(60);
   });
-  it('waits behind a slow car when the passing lane is taken', () => {
-    const route = straightRoute({ width: 11 }), lanes = autopilotLanes(route, 500, true);
-    const pilot = new Autopilot(), state = carAt(route, 500, lanes[0]!.offsetM, 40);
-    const step = hold(pilot, state, route, 500, [other('slow', 540, lanes[0]!.offsetM, 15), other('beside', 505, lanes[1]!.offsetM, 40)], 3, true);
-    expect(step.laneOffsetM).toBeCloseTo(lanes[0]!.offsetM, 1);
-    expect(step.input.throttle).toBe(0);
-  });
-  it('passes on a two-way road only with a clear oncoming lane and a straight road ahead', () => {
-    const route = straightRoute({ width: 7.4, undivided: true }), lanes = autopilotLanes(route, 500, false);
-    expect(lanes.map(lane => lane.oncoming)).toEqual([false, true]);
-    expect(lanes[0]!.offsetM).toBeGreaterThan(0); expect(lanes[1]!.offsetM).toBeLessThan(0);
-    const slow = other('slow', 540, lanes[0]!.offsetM, 15);
-    const clear = hold(new Autopilot(), carAt(route, 500, lanes[0]!.offsetM, 30), route, 500, [slow], 3);
-    expect(clear.passing).toBe(true); expect(clear.laneOffsetM).toBeCloseTo(lanes[1]!.offsetM, 1);
-    // An oncoming car 500 m away closes at 55 m/s: well inside the 9 s passing allowance.
-    const oncoming = hold(new Autopilot(), carAt(route, 500, lanes[0]!.offsetM, 30), route, 500, [slow, other('oncoming', 1000, lanes[1]!.offsetM, 25, -1)], 3);
-    expect(oncoming.passing).toBe(false); expect(oncoming.laneOffsetM).toBeCloseTo(lanes[0]!.offsetM, 1);
-    const bend = straightRoute({ width: 7.4, undivided: true, bendAtM: 650 });
-    const blind = hold(new Autopilot(), carAt(bend, 500, lanes[0]!.offsetM, 30), bend, 500, [other('slow', 540, lanes[0]!.offsetM, 15)], 3);
-    expect(blind.passing).toBe(false);
-  });
-  it('abandons a pass when an oncoming car appears', () => {
-    const route = straightRoute({ width: 7.4, undivided: true }), lanes = autopilotLanes(route, 500, false);
-    const pilot = new Autopilot(), state = carAt(route, 500, lanes[0]!.offsetM, 30), slow = other('slow', 540, lanes[0]!.offsetM, 15);
-    expect(hold(pilot, state, route, 500, [slow], 3).passing).toBe(true);
-    state.position = carAt(route, 500, lanes[1]!.offsetM, 30).position;
-    const abort = pilot.step(state, route, { progressM: 500, endM: route.length, elapsedS: 3.5, obstacles: [slow, other('oncoming', 650, lanes[1]!.offsetM, 25, -1)], divided: false });
-    expect(abort.passing).toBe(false);
-    expect(abort.laneOffsetM).toBeGreaterThan(lanes[1]!.offsetM);
+  it('dodges an oncoming car on a two-way road and brakes only when no gap is left', () => {
+    const route = straightRoute({ width: 7.4, undivided: true });
+    const clear = hold(new Autopilot(), carAt(route, 500, 0, 40), route, 500, [other('oncoming', 700, 0, 25, -1)], 1);
+    expect(clear.passing).toBe(true); expect(clear.targetSpeedMps).toBeGreaterThan(35);
+    // Cars across the whole road ahead: nowhere to go, so it brakes for them.
+    const wall = [-2.4, 0, 2.4].map((offset, i) => other(`wall-${i}`, 560, offset, 10));
+    const blocked = hold(new Autopilot(), carAt(route, 500, 0, 40), route, 500, wall, 1);
+    expect(blocked.targetSpeedMps).toBeLessThan(30); expect(blocked.input.throttle).toBe(0);
   });
 });
 
@@ -136,20 +112,28 @@ describe('autopilot pedals, nitro, recovery and support', () => {
     const braking = new Autopilot().step(late, bend, { progressM: 500, endM: bend.length, elapsedS: 0, obstacles: [], divided: false });
     expect(braking.targetSpeedMps).toBeLessThan(60); expect(braking.input.nitro).toBe(false);
   });
-  it('asks to be put back on the road after five seconds stuck or facing the wrong way', () => {
+  it('backs out and turns round before it asks to be put back on the road', () => {
     const route = straightRoute();
-    for (const make of [() => carAt(route, 400, 2.2, 0), () => { const s = carAt(route, 400, 2.2, 20); s.heading += Math.PI; return s; }]) {
-      const pilot = new Autopilot(), state = make();
-      let recoveredAt = -1;
-      for (let tick = 0; tick < 120 * 6 && recoveredAt < 0; tick++) if (pilot.step(state, route, { progressM: 400, endM: route.length, elapsedS: tick * VEHICLE_FIXED_DT, obstacles: [], divided: false }).recover) recoveredAt = tick * VEHICLE_FIXED_DT;
-      expect(recoveredAt).toBeGreaterThanOrEqual(AUTOPILOT_PACE.recoverAfterS - .02); expect(recoveredAt).toBeLessThan(AUTOPILOT_PACE.recoverAfterS + .05);
-    }
-    // Waiting behind a stopped car is not being stuck.
+    // Held fast (the pose never changes, as against a wall it cannot leave): it backs out within about a second, then
+    // asks for the reset once its manoeuvres run out, never later than recoverAfterS.
     const pilot = new Autopilot(), state = carAt(route, 400, 2.2, 0);
-    const ahead = [other('stopped', 410, 2.2, 0)];
-    let recover = false;
-    for (let tick = 0; tick < 120 * 7; tick++) recover ||= pilot.step(state, route, { progressM: 400, endM: route.length, elapsedS: tick * VEHICLE_FIXED_DT, obstacles: ahead, divided: false }).recover;
-    expect(recover).toBe(false);
+    let reversedAt = -1, recoveredAt = -1;
+    for (let tick = 0; tick < 120 * 12 && recoveredAt < 0; tick++) {
+      const step = pilot.step(state, route, { progressM: 400, endM: route.length, elapsedS: tick * VEHICLE_FIXED_DT, obstacles: [], divided: false });
+      if (step.input.reverse && reversedAt < 0) reversedAt = tick * VEHICLE_FIXED_DT;
+      if (step.recover) recoveredAt = tick * VEHICLE_FIXED_DT;
+    }
+    expect(reversedAt).toBeGreaterThan(.9); expect(reversedAt).toBeLessThan(1.6);
+    expect(recoveredAt).toBeGreaterThan(3); expect(recoveredAt).toBeLessThanOrEqual(AUTOPILOT_PACE.recoverAfterS + .02);
+    // Stopped facing the wrong way: a full-lock turn towards the road's direction first.
+    const turned = carAt(route, 400, 0, 0); turned.heading += Math.PI * .9;
+    const turn = new Autopilot().step(turned, route, { progressM: 400, endM: route.length, elapsedS: 0, obstacles: [], divided: false });
+    expect(Math.abs(turn.input.steer)).toBe(1); expect(turn.input.reverse).toBe(false); expect(turn.input.throttle).toBeGreaterThan(0);
+    // Waiting behind stopped cars across the whole road is not being stuck.
+    const wait = new Autopilot(), behind = carAt(route, 400, 0, 0), wall = [-3.6, 0, 3.6].map((offset, i) => other(`stopped-${i}`, 410, offset, 0));
+    let recover = false, reverse = false;
+    for (let tick = 0; tick < 120 * 12; tick++) { const step = wait.step(behind, route, { progressM: 400, endM: route.length, elapsedS: tick * VEHICLE_FIXED_DT, obstacles: wall, divided: false }); recover ||= step.recover; reverse ||= !!step.input.reverse; }
+    expect(recover).toBe(false); expect(reverse).toBe(false);
   });
   it('plans fuel and charging stops from the use it measures, and calls mobile support only when nearly dry', () => {
     const stations: FuelStation[] = [10_000, 40_000].map((chainageM, i) => ({ id: `s${i}`, chainageM, exit: '', place: `Stop ${i}`, services: ['fuel', 'electric'], status: 'modelled', evidence: 'test' }));
@@ -326,9 +310,9 @@ describe('autopilot slows for sharp dips and crests (actual Rapier, Hope road pr
   }, 120_000);
 });
 
-describe('autopilot holds its lane through a long fast bend (actual Rapier, synthetic flat road)', () => {
-  // The Hope road's km 9.5 bend: about 670 m radius, entered at near 300 km/h, with a car alongside in the right lane.
-  // With the 1 g bend plan the heavy cars ran over 2 m wide and spun into the left barrier at 266-290 km/h.
+describe('autopilot takes a long fast bend with a car alongside (actual Rapier, synthetic flat road)', () => {
+  // The Hope road's km 9.5 bend: about 670 m radius, entered at near 300 km/h, with a car held alongside on the inside.
+  // Lane driving with a 1 g plan once ran over 2 m wide here and spun the heavy cars into the barrier.
   const worlds: PhysicsWorld[] = [];
   afterEach(() => worlds.splice(0).forEach(world => world.dispose()));
   async function bend(id: string) {
@@ -337,23 +321,22 @@ describe('autopilot holds its lane through a long fast bend (actual Rapier, synt
     state.position.y += ROAD_SURFACE_RISE_M;
     const world = await PhysicsWorld.create(buildRoadSurface(route), null, state); worlds.push(world);
     const pilot = new Autopilot();
-    let progressM = 900, minEdgeM = Infinity, maxLaneErrorM = 0;
-    for (let tick = 0; tick < 120 * 14 && progressM < 1800 && !state.destroyed; tick++) {
-      // A car alongside in the right lane keeps the left lane chosen.
+    let progressM = 900, minEdgeM = Infinity, minGapM = Infinity;
+    for (let tick = 0; tick < 120 * 20 && progressM < 1800 && !state.destroyed; tick++) {
       const beside = other('beside', progressM - 2, lanes[0]!.offsetM, state.speedMps);
       const step = pilot.step(state, route, { progressM, endM: route.length, elapsedS: tick * VEHICLE_FIXED_DT, obstacles: [beside], divided: true });
       world.step(step.input, {});
       const projection = route.project(state.position.x, state.position.z, progressM, 50);
       progressM = projection.chainage;
       minEdgeM = Math.min(minEdgeM, projection.sample.width / 2 - Math.abs(projection.lateral) - def.widthM / 2);
-      if (progressM > 1300) maxLaneErrorM = Math.max(maxLaneErrorM, Math.abs(projection.lateral - left));
+      minGapM = Math.min(minGapM, Math.abs(projection.lateral - beside.laneOffsetM) - (def.widthM + beside.widthM) / 2);
     }
-    return { destroyed: state.destroyed, impacts: world.impactCount, minEdgeM, maxLaneErrorM, progressM };
+    return { destroyed: state.destroyed, impacts: world.impactCount, minEdgeM, minGapM, progressM };
   }
-  it.each(['aurora-e', 'atlas-v16'])('keeps %s inside the left lane at near 300 km/h', async id => {
+  it.each(['aurora-e', 'atlas-v16'])('keeps %s on the road and clear of the car beside it at near 300 km/h', async id => {
     const run = await bend(id);
     expect(run.destroyed, JSON.stringify(run)).toBe(false); expect(run.impacts).toBe(0);
-    expect(run.minEdgeM).toBeGreaterThan(.2); expect(run.progressM).toBeGreaterThan(1790);
+    expect(run.minEdgeM, JSON.stringify(run)).toBeGreaterThan(0); expect(run.minGapM, JSON.stringify(run)).toBeGreaterThan(.2); expect(run.progressM).toBeGreaterThan(1790);
   }, 60_000);
 });
 
@@ -401,7 +384,8 @@ describe('autopilot stops for energy as a driver would (actual Rapier, synthetic
     expect(Math.abs(run.stoppedAtM! - station.chainageM)).toBeLessThan(25);
     expect(run.stoppedLateralM).toBeGreaterThan(crossSection(9.2).rightEdgeM);
     expect(run.maxPhase).toBe('transferring'); expect(run.filledAtS).not.toBeNull(); expect(run.left).toBeGreaterThan(.95);
-    expect(run.mergedAtM).not.toBeNull(); expect(Math.abs(run.finalLateralM - run.slowLaneM)).toBeLessThan(.6); expect(run.progressM).toBeGreaterThan(3590);
+    // Back on the road and flat out again after the stop.
+    expect(run.mergedAtM).not.toBeNull(); expect(Math.abs(run.finalLateralM)).toBeLessThan(9.2 / 2 - 1); expect(run.progressM).toBeGreaterThan(3590);
   }, 90_000);
   it('drives on, never stopping in a lane, when traffic keeps it out of the slow lane', async () => {
     const run = await drive('atlas-v16', .12, true);
@@ -414,3 +398,100 @@ describe('autopilot stops for energy as a driver would (actual Rapier, synthetic
   }, 60_000);
 });
 
+
+describe('autopilot after the player hands back control or knocks it about (actual Rapier, road on open ground)', () => {
+  // A 9.2 m road strip on a flat field, so the car can be left off the road. G08: pressing O hands the car back, and the
+  // game resets the autopilot (clearTransientInput), as here.
+  const field = { positions: new Float32Array([-3000, 0, -3000, 3000, 0, -3000, -3000, 0, 7000, 3000, 0, 7000]), indices: new Uint32Array([0, 2, 1, 1, 2, 3]) };
+  const worlds: PhysicsWorld[] = [];
+  afterEach(() => worlds.splice(0).forEach(world => world.dispose()));
+  type Setup = (state: VehicleState) => void;
+  async function handBack(setup: Setup, id = 'northstar-rs', wall?: { aheadM: number; forS: number }) {
+    const route = straightRoute({ width: 9.2 }), def = getVehicleDefinition(id), state = carAt(route, 600, 0, 0, id);
+    state.position.y += ROAD_SURFACE_RISE_M; setup(state);
+    const world = await PhysicsWorld.create(buildRoadSurface(route), field, state); worlds.push(world);
+    const start = route.project(state.position.x, state.position.z, 600, 100);
+    let obstacle = wall ? world.addBoxObstacle({ x: state.position.x + Math.sin(state.heading) * wall.aheadM, y: state.position.y, z: state.position.z + Math.cos(state.heading) * wall.aheadM }, { x: 3, y: 1.5, z: .3 }) : null;
+    const pilot = new Autopilot(); pilot.reset();
+    let progressM = start.chainage, racingAtS: number | null = null, recovers = 0, ticks = 0, onRoadS = 0, impactsAfterStart = 0;
+    const impactsAtStart = world.impactCount;
+    for (; ticks < 120 * 45 && racingAtS === null && !state.destroyed; ticks++) {
+      const t = ticks * VEHICLE_FIXED_DT;
+      if (obstacle && wall && t >= wall.forS) { world.removeObstacle(obstacle); obstacle = null; }
+      const step = pilot.step(state, route, { progressM, endM: route.length, elapsedS: t, obstacles: [], divided: true });
+      if (step.recover) recovers++;
+      world.step(step.input, {});
+      const p = route.project(state.position.x, state.position.z, progressM, 120);
+      progressM = p.chainage;
+      const onRoad = Math.abs(p.lateral) < 9.2 / 2 - def.widthM / 2, facing = Math.abs(Math.atan2(Math.sin(p.sample.heading - state.heading), Math.cos(p.sample.heading - state.heading))) < .2;
+      onRoadS = onRoad && facing ? onRoadS + VEHICLE_FIXED_DT : 0;
+      if (onRoadS > 1 && state.speedMps > 40) racingAtS = t;
+    }
+    impactsAfterStart = world.impactCount - impactsAtStart;
+    return { racingAtS, recovers, impacts: impactsAfterStart, destroyed: state.destroyed, manoeuvres: pilot.manoeuvreCount, speedKmh: Math.round(state.speedMps * 3.6) };
+  }
+  const turn = (state: VehicleState, rad: number) => { state.heading += rad; state.rotation = { x: 0, y: Math.sin(state.heading / 2), z: 0, w: Math.cos(state.heading / 2) }; };
+  const shift = (state: VehicleState, lateralM: number) => { state.position.x += Math.cos(state.heading) * lateralM; state.position.z -= Math.sin(state.heading) * lateralM; };
+  it.each([
+    ['stopped on the road facing the wrong way', (s: VehicleState) => turn(s, Math.PI)],
+    ['stopped 20 m off the road, facing away from it', (s: VehicleState) => { shift(s, 20); turn(s, 1.1); }],
+    ['stopped across the road', (s: VehicleState) => turn(s, Math.PI / 2)],
+    ['at 250 km/h, 3 m off its line and heading for the edge', (s: VehicleState) => { shift(s, 3); turn(s, .05); s.speedMps = 250 / 3.6; }],
+    ['spun by a knock at 160 km/h', (s: VehicleState) => { s.speedMps = 45; turn(s, .9); s.yawRate = 1.2; s.lateralSpeedMps = 6; }],
+  ])('races again by itself, with no reset, when handed back %s', async (_name, setup) => {
+    const run = await handBack(setup as Setup);
+    expect(run.racingAtS, JSON.stringify(run)).not.toBeNull(); expect(run.racingAtS!).toBeLessThan(25);
+    expect(run.recovers).toBe(0); expect(run.destroyed).toBe(false); expect(run.impacts).toBe(0);
+  }, 60_000);
+  it('backs away from a car parked across its nose, then races on once it moves', async () => {
+    // The player parks in front of it (a box 3 m ahead for 4 s): it pushes, backs off, and goes once the way is clear.
+    const run = await handBack(() => undefined, 'atlas-v16', { aheadM: 3.4, forS: 4 });
+    expect(run.racingAtS, JSON.stringify(run)).not.toBeNull(); expect(run.racingAtS!).toBeLessThan(25);
+    expect(run.recovers).toBe(0); expect(run.destroyed).toBe(false); expect(run.manoeuvres).toBeGreaterThan(0);
+  }, 60_000);
+});
+
+describe('autopilot flat out through traffic with real car bodies (actual Rapier, synthetic roads)', () => {
+  const worlds: PhysicsWorld[] = [];
+  afterEach(() => worlds.splice(0).forEach(world => world.dispose()));
+  /** Traffic drives as rivals do (route follower, own lane); the autopilot sees them as the game's obstacle list. */
+  async function throughTraffic(undivided: boolean, id: string) {
+    const width = undivided ? 7.4 : 11, route = straightRoute({ width, undivided, bendAtM: 1800, bendRadPer10M: .01 });
+    const lanes = undivided ? [width / 4, -width / 4] : autopilotLanes(route, 0, true).map(l => l.offsetM);
+    const state = carAt(route, 60, 0, 30, id);
+    state.position.y += ROAD_SURFACE_RISE_M;
+    const world = await PhysicsWorld.create(buildRoadSurface(route), null, state); worlds.push(world);
+    const traffic: Array<{ id: string; lane: number; direction: 1 | -1; speed: number; progressM: number }> = [];
+    for (let k = 0; k < 9; k++) {
+      const oncoming = undivided && k % 3 === 2, lane = oncoming ? lanes[1]! : lanes[k % (undivided ? 1 : lanes.length)]!;
+      const progressM = oncoming ? 1500 + k * 250 : 400 + k * 260, speed = 16 + (k % 4) * 3;
+      const car = carAt(route, progressM, lane, speed, k % 2 ? 'aurora-e' : 'atlas-v16');
+      car.position.y += ROAD_SURFACE_RISE_M;
+      if (oncoming) turn180(car);
+      world.addAgent(`car-${k}`, car); traffic.push({ id: `car-${k}`, lane, direction: oncoming ? -1 : 1, speed, progressM });
+    }
+    const pilot = new Autopilot();
+    let progressM = 60, ticks = 0, passed = 0;
+    const ahead = new Set<string>();
+    while (ticks < 120 * 120 && progressM < 3800 && !state.destroyed) {
+      const obstacles: RouteFollowerObstacle[] = traffic.map(car => {
+        const agent = world.getAgent(car.id)!.state, p = route.project(agent.position.x, agent.position.z, car.progressM, 60);
+        car.progressM = p.chainage;
+        world.setAgentInput(car.id, routeFollowingControl(agent, route, { progressM: p.chainage, laneOffsetM: car.direction > 0 ? car.lane : -car.lane, direction: car.direction, targetSpeedMps: car.speed, endM: route.length }).input);
+        return { id: car.id, progressM: p.chainage, laneOffsetM: p.lateral, direction: car.direction, speedMps: Math.max(0, agent.speedMps), lengthM: getVehicleDefinition(agent.definitionId).lengthM, widthM: getVehicleDefinition(agent.definitionId).widthM };
+      });
+      const step = pilot.step(state, route, { progressM, endM: route.length, elapsedS: ticks * VEHICLE_FIXED_DT, obstacles, divided: !undivided });
+      world.step(step.input, {}); ticks++;
+      progressM = route.project(state.position.x, state.position.z, progressM, 60).chainage;
+      for (const car of traffic) if (car.direction > 0 && car.progressM < progressM - 10) ahead.add(car.id);
+    }
+    passed = ahead.size;
+    return { impacts: world.impactCount, destroyed: state.destroyed, progressM, timeS: ticks * VEHICLE_FIXED_DT, passed, sameWay: traffic.filter(car => car.direction > 0 && (ahead.has(car.id) || car.progressM < 3780)).length };
+  }
+  function turn180(state: VehicleState) { state.heading += Math.PI; state.rotation = { x: 0, y: Math.sin(state.heading / 2), z: 0, w: Math.cos(state.heading / 2) }; }
+  it.each([[false, 'northstar-rs'], [false, 'atlas-v16'], [true, 'northstar-rs'], [true, 'aurora-e']] as const)('undivided=%s: %s passes the traffic without touching anyone', async (undivided, id) => {
+    const run = await throughTraffic(undivided, id);
+    expect(run.impacts, JSON.stringify(run)).toBe(0); expect(run.destroyed).toBe(false);
+    expect(run.progressM).toBeGreaterThan(3790); expect(run.passed, JSON.stringify(run)).toBe(run.sameWay);
+  }, 120_000);
+});

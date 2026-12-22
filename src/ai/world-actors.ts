@@ -115,7 +115,7 @@ export class WorldActorManager {
       const centre = layout.laneCentresM[Math.min(layout.lanes - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
       return lane.carriageway === 'opposite' ? oppositeAt(this.route, progressM, width).centreM - centre : centre;
     }
-    if (this.route.undivided) {
+    if (this.route.twoWayAt(progressM)) {
       // Two-way undivided road: each direction keeps to its own side of the centre line.
       const two = twoWayLaneCentres(this.route.sample(progressM).width), side = lane.direction > 0 ? two.ours : two.theirs;
       return side[Math.min(side.length - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
@@ -128,7 +128,7 @@ export class WorldActorManager {
     const width = this.route.sample(progressM).width;
     if (lane?.carriageway === 'opposite') { const o = oppositeAt(this.route, progressM, width); return [o.pavedOuterM + widthM / 2 + .3, o.pavedInnerM - widthM / 2 - .3]; }
     if (!shoulder) return undefined;
-    if (this.route.undivided) {
+    if (this.route.twoWayAt(progressM)) {
       // This side of the centre line and its paved shoulder: a responding unit never takes the opposing lane.
       const two = twoWayLaneCentres(width);
       return [two.centreLineM + widthM / 2 + .2, undividedSection(width).pavedRightM - widthM / 2 - .3];
@@ -223,7 +223,7 @@ export class WorldActorManager {
       }
       const lane=this.lanes(context.routeMetadata).find(item=>item.id===actor.lane);
       if(!lane||lane.direction!==actor.direction){actor.targetSpeedMps=0;if(actor.status!=='disabled')record(state,actor,'disabled','Source lane no longer available; vehicle stopped without relocation.');actor.status='disabled';continue;}
-      if((divided||this.route.undivided)&&actor.kind==='civilian'){
+      if((divided||this.route.twoWayAt(actor.progressM))&&actor.kind==='civilian'){
         // Keep to the same lane through tapers, where the carriageway width (and the other carriageway's position) changes.
         const def=getVehicleDefinition(actor.vehicle.definitionId),ahead=clamp(actor.progressM+actor.direction*25,0,this.route.length);
         actor.laneOffsetM=this.laneOffset(lane,context.routeMetadata,ahead);
@@ -253,7 +253,7 @@ export class WorldActorManager {
    * No catch-up multiplier: a faster player pulls away, and units dispatched ahead are caught up with. */
   private pursue(actor:WorldGroundActor,context:PhysicalAgentContext,player:{progressM:number;lateralM:number;speedMps:number},boxing:boolean):void{
     const def=getVehicleDefinition(actor.vehicle.definitionId),top=def.stockTopSpeedMps,gap=(player.progressM-actor.progressM)*actor.direction;
-    const width=this.route.sample(actor.progressM).width,centres=this.route.undivided?twoWayLaneCentres(width).ours:carriagewayLayout(width).laneCentresM,layout={lanes:centres.length,laneCentresM:centres},speed=Math.max(0,player.speedMps);
+    const width=this.route.sample(actor.progressM).width,centres=this.route.twoWayAt(actor.progressM)?twoWayLaneCentres(width).ours:carriagewayLayout(width).laneCentresM,layout={lanes:centres.length,laneCentresM:centres},speed=Math.max(0,player.speedMps);
     actor.maxThrottle=1;actor.maxAccelerationMps2=6;actor.laneLimitsM=this.laneLimits(undefined,actor.progressM,def.widthM,true);
     if(gap>0){
       // Behind the player: close at full pace, then hold a short following distance in the player's lane.

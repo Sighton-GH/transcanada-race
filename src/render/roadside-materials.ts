@@ -31,6 +31,14 @@ export function steelRailSurface(scene:Scene):ScannedSurface {
  return flatSurface(scene,'galvanised-steel-rail',GALVANISED_ALBEDO,.55);
 }
 
+/** Road sign backs, posts and cantilever poles: the same galvanised steel, drawn from both faces
+ * (a sign back is a single plate). */
+export function galvanisedSignSurface(scene:Scene):ScannedSurface {
+ const surface=flatSurface(scene,'road-sign-galvanised',GALVANISED_ALBEDO,.6);
+ surface.material.backFaceCulling=false;surface.minimumMaterial.backFaceCulling=false;
+ return surface;
+}
+
 /** Bridge decks, pier caps and columns: the same concrete, a little darker for shade and age. */
 export function bridgeConcreteSurface(scene:Scene):ScannedSurface {
  return flatSurface(scene,'bridge-concrete',{r:CONCRETE_ALBEDO.r*.85,g:CONCRETE_ALBEDO.g*.85,b:CONCRETE_ALBEDO.b*.85});

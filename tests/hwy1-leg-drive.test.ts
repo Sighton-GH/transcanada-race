@@ -10,12 +10,16 @@ import { loadWorld } from '../src/world/load-world';
 import { parseNationalManifest } from '../src/world/national-data';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import type { WorldRoute } from '../src/world/route';
+import { ROADSIDE_M } from '../src/world/carriageway';
+import { tunnelSpanAt, tunnelSpans } from '../src/world/tunnel-lining';
 
 // Opt-in through-drive of one Highway 1 development leg beyond Hope (scripts/hwy1/build-leg.mjs),
 // e.g. TCR_HWY1_LEG_DRIVE=assets/geodata/hwy1-hope-cache-creek/world. Same rules as the Hope
 // drive: the real streaming coordinator owns every collider, the unmodified car only receives
 // steering, throttle and brake, and any impact, fall or departure from the pavement fails.
 const folder = process.env.TCR_HWY1_LEG_DRIVE;
+/** Optional debugging trace of the car's height over the road between two chainages (TCR_HWY1_LEG_TRACE=from,to). */
+const trace = process.env.TCR_HWY1_LEG_TRACE?.split(',').map(Number);
 const model = getVehicleDefinition('atlas-v16');
 
 /** Test driver: route following plus anticipation of abrupt grade changes in the estimated profile. */
@@ -73,6 +77,7 @@ it.skipIf(!folder)('G02/G03/G06/G19 streams a Highway 1 leg beyond Hope end to e
       },
     }, new AbortController().signal, undefined, 'handoff', undefined, {});
     let projected = route.project(vehicle.position.x, vehicle.position.z, 15, 350);
+    const tunnels = tunnelSpans(route);
     let required = '';
     const grip = 1;
     while (ticks < 120 * 8 * 3600) {
@@ -86,7 +91,9 @@ it.skipIf(!folder)('G02/G03/G06/G19 streams a Highway 1 leg beyond Hope end to e
       }
       pilot.setOccupiedCollisionSpans([stoppingCollisionSpan(route, vehicle, projected, grip, 1)]);
       const stepStart = performance.now();
-      physics.step(controls(vehicle, station, grip), { grip, gradeRad: Math.atan(projected.sample.grade), ambientTemperatureC: 15, windForwardMps: 0 });
+      // As the game does (src/app/game.ts): inside a lined tunnel the car is not lifted onto the hillside over it.
+      const inTunnel = projected.distance <= projected.sample.width / 2 + ROADSIDE_M && !!tunnelSpanAt(tunnels, projected.chainage);
+      physics.step(controls(vehicle, station, grip), { grip, gradeRad: Math.atan(projected.sample.grade), ambientTemperatureC: 15, windForwardMps: 0 }, dt, inTunnel);
       stepMs += performance.now() - stepStart;
       ticks++;
       const { x, y, z } = vehicle.position;
@@ -94,7 +101,9 @@ it.skipIf(!folder)('G02/G03/G06/G19 streams a Highway 1 leg beyond Hope end to e
       station = projected.chainage;
       peakDistance = Math.max(peakDistance, projected.distance);
       minFuelL = Math.min(minFuelL, vehicle.fuelL);
+      if (trace && station >= trace[0] && station <= trace[1] && ticks % 30 === 0) console.error(JSON.stringify({ c: +station.toFixed(1), dy: +(y - projected.sample.y).toFixed(2), lat: +projected.lateral.toFixed(2), v: +vehicle.speedMps.toFixed(1), s: projected.sample.structure }));
       if (vehicle.destroyed || physics.impactCount || physics.belowStreamedFloor(y) || projected.distance > projected.sample.width / 2) {
+        if (process.env.TCR_HWY1_LEG_DEBUG) console.error(JSON.stringify({ lastImpact: physics.lastImpact, distance: projected.distance, width: projected.sample.width, y, roadY: projected.sample.y, destroyed: vehicle.destroyed, below: physics.belowStreamedFloor(y) }));
         throw new Error('Drive lost pavement or impacted a collider');
       }
       const dx = x - physics.origin.x, dz = z - physics.origin.z;

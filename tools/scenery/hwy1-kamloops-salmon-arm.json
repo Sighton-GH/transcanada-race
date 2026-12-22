@@ -1,0 +1,135 @@
+{
+  "schema": "tcr-scenery/1",
+  "routeId": "hwy1-kamloops-salmon-arm-dev-v1",
+  "routeFile": "assets/geodata/hwy1-kamloops-salmon-arm/world/route-9269d0047323933d.json",
+  "world": "assets/geodata/hwy1-kamloops-salmon-arm/world",
+  "status": "modelled",
+  "checked": "2026-12",
+  "licences": [
+    "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia / Government of Alberta, Open Government Licence - Canada",
+    "River levels: derived from the stage's streamed CanElevation MRDEM 30 m terrain (Natural Resources Canada, Open Government Licence - Canada)"
+  ],
+  "note": "Ground cover is modelled from the broad zones of the corridor survey and from slope, aspect and height of the 30 m terrain: rock on steep faces and road cuts, talus below them, alpine meadow above a typical tree line and snow and ice above a typical snow line for the range (Monashees and Selkirks lower than the Rockies). No land-cover polygons, imagery or glacier outlines were traced or copied. River sides come from the deepest ground of the stage terrain; levels are derived from it and widths are estimates. Lakes are drawn only where the road stands well above them.",
+  "blendM": 3000,
+  "materials": {
+    "open-forest": {
+      "label": "Needle litter and grass under open Douglas-fir and pine",
+      "texture": "forrest_ground_01",
+      "repeatM": 2,
+      "tint": [
+        0.82,
+        0.86,
+        0.62
+      ]
+    },
+    "dry-grass": {
+      "label": "Bunchgrass, cured straw-brown in summer",
+      "texture": "forrest_ground_01",
+      "repeatM": 2.5,
+      "tint": [
+        1.32,
+        1.2,
+        1.12
+      ]
+    },
+    "interior-rock": {
+      "label": "Weathered grey and brown rock",
+      "texture": "gravel_ground_01",
+      "repeatM": 14,
+      "tint": [
+        0.86,
+        0.82,
+        0.8
+      ]
+    },
+    "talus": {
+      "label": "Talus and scree below the rock faces",
+      "texture": "gravel_ground_01",
+      "repeatM": 7,
+      "tint": [
+        0.92,
+        0.9,
+        0.88
+      ]
+    }
+  },
+  "zones": {
+    "thompson-grass": {
+      "label": "South Thompson grass hills, pine on the cooler slopes",
+      "base": "dry-grass",
+      "rock": "interior-rock",
+      "rockSlopeDeg": 36,
+      "talus": "talus",
+      "talusSlopeDeg": 31,
+      "northFacing": "open-forest",
+      "northFacingMinSlopeDeg": 12
+    },
+    "shuswap-forest": {
+      "label": "Interior Douglas-fir and mixed forest with fields",
+      "base": "open-forest",
+      "rock": "interior-rock",
+      "rockSlopeDeg": 40,
+      "talus": "talus",
+      "talusSlopeDeg": 34
+    }
+  },
+  "stretches": [
+    {
+      "fromM": 0,
+      "toM": 43000,
+      "zone": "thompson-grass",
+      "place": "Valleyview, Monte Creek and Pritchard to Hoffman's Bluff",
+      "evidence": "Corridor survey scenery zones (BC and Alberta biogeoclimatic zones as generally mapped), placed by km; tree line and snow line heights are typical values for the range, modelled"
+    },
+    {
+      "fromM": 43000,
+      "toM": 110613,
+      "zone": "shuswap-forest",
+      "place": "Chase, Sorrento, Tappen and Salmon Arm",
+      "evidence": "Corridor survey scenery zones (BC and Alberta biogeoclimatic zones as generally mapped), placed by km; tree line and snow line heights are typical values for the range, modelled"
+    }
+  ],
+  "roadCuts": {
+    "reachM": 45,
+    "minHeightAboveRoadM": 2,
+    "minSlopeDeg": 30
+  },
+  "rivers": [
+    {
+      "name": "South Thompson River",
+      "tone": "clear",
+      "fromM": 500,
+      "toM": 45000,
+      "side": -1,
+      "halfWidthM": 60,
+      "evidence": "Deepest ground of the stage terrain lies left (north) of the road from Valleyview to Chase; width estimated"
+    },
+    {
+      "name": "Little Shuswap Lake and the Shuswap at Squilax",
+      "tone": "clear",
+      "fromM": 50000,
+      "toM": 60000,
+      "side": -1,
+      "halfWidthM": 120,
+      "evidence": "Deepest ground left of the road east of Chase; width estimated"
+    },
+    {
+      "name": "Shuswap Lake (Sorrento and Blind Bay)",
+      "tone": "clear",
+      "fromM": 68000,
+      "toM": 80000,
+      "side": -1,
+      "halfWidthM": 150,
+      "evidence": "Deepest ground left of the road, Sorrento to White Lake Road; width estimated"
+    },
+    {
+      "name": "Shuswap Lake (Salmon Arm)",
+      "tone": "clear",
+      "fromM": 90000,
+      "toM": 102000,
+      "side": -1,
+      "halfWidthM": 150,
+      "evidence": "Deepest ground left of the road, Tappen to Salmon Arm; width estimated"
+    }
+  ]
+}

@@ -11,6 +11,7 @@ export const TREE_SPECIES = [
   'western-red-cedar', 'douglas-fir', 'veteran-red-cedar', 'western-hemlock',
   'bigleaf-maple', 'black-cottonwood', 'red-alder', 'lombardy-poplar',
   'ponderosa-pine', 'big-sagebrush',
+  'engelmann-spruce', 'subalpine-fir', 'lodgepole-pine', 'trembling-aspen', 'paper-birch',
 ] as const;
 export type TreeSpecies = typeof TREE_SPECIES[number];
 

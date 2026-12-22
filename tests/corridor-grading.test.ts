@@ -1,3 +1,4 @@
+import { nearHighwayStructure } from '../src/world/highway-structures';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -216,6 +217,8 @@ it('hangs a deck, pier caps, columns and abutments under bridges, below the pave
     let below = 0, total = 0, highest = -Infinity;
     for (const s of structures) for (let i = 0; i < s.positions.length; i += 3) {
       const x = s.positions[i]! + s.anchor.x, y = s.positions[i + 1]! + s.anchor.y, z = s.positions[i + 2]! + s.anchor.z;
+      // Overpasses, the covered tunnel and the Port Mann towers share the surface (tests/highway-structures.test.ts covers them).
+      if (nearHighwayStructure(route, x, z, 2)) continue;
       const p = route.project(x, z);
       total++; if (y < p.sample.y - .25) below++; highest = Math.max(highest, y - p.sample.y);
       expect(p.sample.structure === 'bridge' || p.distance > 1, 'structure only under bridges').toBe(true);

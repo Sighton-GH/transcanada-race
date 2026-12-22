@@ -84,6 +84,8 @@ export class PhysicsWorld {
   }
   state: VehicleState;
   readonly origin: Vec3 = { x: 0, y: 0, z: 0 };
+  /** True vertical at the player in the route frame (src/world/race-vertical.ts); gravity pulls against it. */
+  private gravityUp: Vec3 = { x: 0, y: 1, z: 0 };
   lastImpact: PhysicsImpact | null = null;
   impactCount = 0;
   peakImpactDeltaVMps = 0;
@@ -125,6 +127,18 @@ export class PhysicsWorld {
     this.world = createRapierWorld();
     this.events = new RAPIER.EventQueue(true);
     this.trees = new TreeColliderField(this.world, this.origin);
+  }
+
+  /**
+   * Points gravity down the true vertical. A local frame's y axis is the vertical at its origin
+   * only; 300 km away it leans 2.7 degrees, which would roll a parked car downhill on level road.
+   */
+  setGravityUp(up: Vec3): void {
+    this.assertLive();
+    const n = Math.hypot(up.x, up.y, up.z);
+    if (!Number.isFinite(n) || Math.abs(n - 1) > 1e-3 || up.y < .99) throw new Error('Invalid gravity direction');
+    this.gravityUp = { x: up.x / n, y: up.y / n, z: up.z / n };
+    this.world.gravity = { x: -this.gravityUp.x * GRAVITY, y: -this.gravityUp.y * GRAVITY, z: -this.gravityUp.z * GRAVITY };
   }
 
   /** The opening water plane is not at sea level in distant parts of the route frame. */
@@ -388,7 +402,7 @@ export class PhysicsWorld {
       } else wheelContacts[id] = { grounded: false, compressionM: 0, compressionVelocityMps: 0 };
     }
     const telemetry = stepVehicle(state, input, {
-      ...environment, gradeRad: Math.asin(Math.max(-1, Math.min(1, forward.y))), integrateMotion: false, wheelContacts,
+      ...environment, gradeRad: Math.asin(Math.max(-1, Math.min(1, dot(forward, this.gravityUp)))), integrateMotion: false, wheelContacts,
       externalMotion: { position: add(p, this.origin), heading: Math.atan2(forward.x, forward.z), speedMps: localVelocity.z, lateralSpeedMps: localVelocity.x, yawRate: localAngular.y },
     }, dt);
     body.resetForces(true); body.resetTorques(true);

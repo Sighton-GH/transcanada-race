@@ -16,8 +16,10 @@ import type { SurfaceSampler } from './surface-sampler';
 import type { OsmRoadside } from './osm-roadside';
 import { oppositeAt } from './medians';
 import { insideInterchangeArea, interchangePlans } from './interchanges';
+import { onStationGround, stationsForRoute } from './fuel-stations';
+import { footprintNearHighwayStructure } from './highway-structures';
 
-export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 'deck';
+export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 'deck' | 'station' | 'structure';
 
 /** A building that passed the ground checks, in the route frame (metres). */
 export interface PlacedBuilding {
@@ -45,6 +47,8 @@ const SINK_M = .5;
 const FAR_FROM_ROAD_M = 120;
 /** The uphill wall of a building on a slope stands at least this tall, metres. */
 export const MIN_UPHILL_WALL_M = 2.5;
+/** Clearance kept between any wall and an overpass, its approach fill, a tunnel portal or a bridge tower, metres. */
+export const BUILDING_STRUCTURE_CLEARANCE_M = 4;
 
 /** Lateral distance from the centreline to the verge edge on one side (as for trees). */
 function vergeEdge(route: WorldRoute, chainage: number, width: number, side: -1 | 1) {
@@ -72,9 +76,23 @@ export interface TileBuildingOptions {
 
 /** The buildings of one streamed tile (centroid chainage inside its interval) that pass the checks. */
 export function placeTileBuildings(options: TileBuildingOptions): PlacedBuilding[] {
+  const steps = tileBuildingSteps(options);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/**
+ * placeTileBuildings one footprint at a time: yields after each mapped footprint, so the
+ * streaming pilot can hand the frame back between them (a metro tile holds several hundred).
+ */
+export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void, PlacedBuilding[], void> {
   const { route, osm, sampler, anchor, interval } = options, out: PlacedBuilding[] = [];
   const drop = (rule: BuildingDrop) => { if (options.drops) options.drops[rule] = (options.drops[rule] ?? 0) + 1; };
+  let first = true;
   for (const building of osm.buildingsIn(interval[0], interval[1])) {
+    if (!first) yield;
+    first = false;
     const height = route.sample(building.chainage).height;
     const ring = building.ring.map(p => { const q = route.frame.toLocal({ lat: p.lat, lon: p.lon, height }); return { x: q.x, z: q.z }; });
     let low = Infinity, high = -Infinity, missing = false;
@@ -93,6 +111,9 @@ export function placeTileBuildings(options: TileBuildingOptions): PlacedBuilding
     const centre = route.project(cx, cz, building.chainage, 400);
     const far = centre.distance - radius > FAR_FROM_ROAD_M;
     const nearInterchange = interchangePlans(route).some(plan => centre.chainage + radius + 20 > plan.fromM && centre.chainage - radius - 20 < plan.toM);
+    // A modelled fuel stop's forecourt, canopy and shop keep their ground.
+    if (stationsForRoute(route.id).some(st => Math.abs(st.chainageM - centre.chainage) < radius + 170)
+      && [centre, ...edgePoints(ring, 4).map(p => route.project(p.x, p.z, centre.chainage, radius + 60))].some(p => onStationGround(route, p.chainage, p.lateral, 2))) { drop('station'); continue; }
     if (!far || nearInterchange) for (const p of edgePoints(ring, 4)) {
       const nearest = route.project(p.x, p.z, centre.chainage, radius + 60), side = nearest.lateral < 0 ? -1 : 1;
       if (far) { if (insideInterchangeArea(route, nearest.chainage, nearest.lateral, 8)) { rule = 'interchange'; break; } continue; }
@@ -102,6 +123,8 @@ export function placeTileBuildings(options: TileBuildingOptions): PlacedBuilding
       if (nearest.sample.structure === 'bridge' && nearest.distance < reach + 30) { rule = 'deck'; break; }
     }
     if (rule) { drop(rule); continue; }
+    // Overpasses and their approach fills, tunnel portals and bridge towers (src/world/highway-structures.ts).
+    if (footprintNearHighwayStructure(route, [{ x: cx, z: cz }, ...edgePoints(ring, 3)], { x: cx, z: cz, chainage: centre.chainage, distance: centre.distance }, radius, BUILDING_STRUCTURE_CLEARANCE_M)) { drop('structure'); continue; }
     const xs = ring.map(p => p.x), zs = ring.map(p => p.z);
     // Heights are measured from the lowest ground (NRCan LiDAR extrema, OSM height tags); on a
     // slope the uphill wall is shorter, but never below MIN_UPHILL_WALL_M.

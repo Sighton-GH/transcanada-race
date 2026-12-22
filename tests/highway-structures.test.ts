@@ -1,0 +1,148 @@
+/**
+ * Overpasses, the Cassiar Tunnel and the big bridges' superstructures (src/world/highway-structures.ts),
+ * built from the BC MoTI road structure inventory (scripts/highway-structures.mjs).
+ */
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { crossSection } from '../src/world/carriageway';
+import { loadWorld } from '../src/world/load-world';
+import { oppositeAt } from '../src/world/medians';
+import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
+import type { WorldRoute } from '../src/world/route';
+import { buildStructureTile, coveredSpans, nearHighwayStructure, OVERPASS_CLEARANCE_M, overpassPlans, signatureBridgesFor, TUNNEL_CEILING_M } from '../src/world/highway-structures';
+// @ts-expect-error JavaScript build script without types
+import { buildStructures, moduleSource, OUTPUT, ROUTE, SOURCE } from '../scripts/highway-structures.mjs';
+
+const folder = 'assets/geodata/hope-drive/world';
+afterEach(() => vi.unstubAllGlobals());
+let cached: WorldRoute | undefined;
+async function hope(): Promise<WorldRoute> {
+  if (cached) return cached;
+  const fetcher: typeof fetch = async input => new Response(Uint8Array.from(readFileSync(join(folder, String(input).slice('/world/'.length)))));
+  vi.stubGlobal('fetch', fetcher);
+  cached = (await loadWorld(fetcher, 'hope-preview')).route;
+  return cached;
+}
+
+describe('generated structure list', () => {
+  it('is up to date with the inventory source and the route', () => {
+    const source = JSON.parse(gunzipSync(readFileSync(SOURCE)).toString()), route = JSON.parse(readFileSync(ROUTE, 'utf8'));
+    expect(readFileSync(OUTPUT, 'utf8')).toBe(moduleSource(buildStructures(source, route)));
+  });
+  it('finds the overpasses and the Cassiar Tunnel on the Horseshoe Bay to Hope route', () => {
+    const source = JSON.parse(gunzipSync(readFileSync(SOURCE)).toString()), route = JSON.parse(readFileSync(ROUTE, 'utf8'));
+    const { overpasses, tunnels } = buildStructures(source, route);
+    expect(overpasses.length).toBeGreaterThan(80);
+    expect(tunnels).toHaveLength(1);
+    expect(tunnels[0].name).toBe('Cassiar Tun');
+    expect(tunnels[0].fromM).toBeGreaterThan(25100); expect(tunnels[0].toM).toBeLessThan(25860);
+    // Road, footbridge, rail and SkyTrain decks, every one with a name, skew and width.
+    for (const kind of ['road', 'pedestrian', 'rail', 'transit']) expect(overpasses.some((o: { kind: string }) => o.kind === kind)).toBe(true);
+    for (const o of overpasses) { expect(o.widthM).toBeGreaterThanOrEqual(3); expect(o.skewDeg).toBeGreaterThan(0); expect(o.skewDeg).toBeLessThan(180); }
+    // The highway's own bridges (creeks, rivers) are not overpasses.
+    expect(overpasses.some((o: { name: string }) => /Creek|River|Canal|Ironworkers|Port Mann/i.test(o.name))).toBe(false);
+  });
+});
+
+describe('overpasses', () => {
+  it('clear both carriageways by the modelled height and keep piers and abutments off the pavement', async () => {
+    const route = await hope();
+    const plans = overpassPlans(route);
+    // Decks at modelled interchange crossroads give way to the interchange's own bridge.
+    expect(plans.length).toBeGreaterThan(55);
+    for (const plan of plans) {
+      // Highest highway pavement under the deck, across both carriageways and the deck's width.
+      let highest = -Infinity;
+      for (let r = plan.r0; r <= plan.r1; r += 1) for (const w of [-plan.half, 0, plan.half]) {
+        const lateral = r * plan.sin, s = plan.spec.chainageM + r * plan.cos + w / plan.sin, f = route.sample(Math.max(0, Math.min(route.length, s)));
+        const c = crossSection(f.width), o = oppositeAt(route, f.chainage, f.width);
+        if (lateral > o.vergeOuterM && lateral < c.vergeRightM) highest = Math.max(highest, f.y + ROAD_SURFACE_RISE_M);
+      }
+      expect(plan.undersideY - highest, plan.spec.name).toBeGreaterThan(OVERPASS_CLEARANCE_M - .3);
+      // Piers stand on the median or beyond the verges; abutments beyond the verges.
+      const c = crossSection(route.sample(plan.spec.chainageM).width), o = oppositeAt(route, plan.spec.chainageM, route.sample(plan.spec.chainageM).width);
+      for (const r of plan.piers) {
+        const d = r * plan.sin, onMedian = d < c.pavedLeftM && d > o.pavedInnerM, outside = d > c.vergeRightM || d < o.vergeOuterM;
+        expect(onMedian || outside, `${plan.spec.name} pier at ${d.toFixed(1)}`).toBe(true);
+      }
+      expect(plan.r1 * plan.sin).toBeGreaterThan(c.vergeRightM + 5);
+      expect(plan.r0 * plan.sin).toBeLessThan(o.vergeOuterM - 5);
+    }
+  });
+
+  it('builds each deck in the tile that holds its crossing, with deck, parapets, abutments and fills', async () => {
+    const route = await hope();
+    const plan = overpassPlans(route).find(p => /Gilmore/.test(p.spec.name))!;
+    const tile = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [plan.spec.chainageM - 200, plan.spec.chainageM + 200] });
+    expect(tile.stats.overpasses).toBeGreaterThan(0);
+    expect(tile.structure.indices.length).toBeGreaterThan(600);
+    expect(tile.steel.indices.length).toBeGreaterThan(0);
+    // Nothing of a deck hangs into the clear height over the lanes.
+    const p = tile.structure.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      const at = route.project(p[i]!, p[i + 2]!, plan.spec.chainageM, 300);
+      const c = crossSection(at.sample.width);
+      if (at.lateral > c.pavedLeftM && at.lateral < c.pavedRightM && p[i + 1]! > at.sample.y + 1) expect(p[i + 1]! - at.sample.y).toBeGreaterThan(OVERPASS_CLEARANCE_M - .4);
+    }
+    // The next tile does not build it again.
+    const next = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [plan.spec.chainageM + 200, plan.spec.chainageM + 600] });
+    expect(next.stats.overpasses).toBe(overpassPlans(route).filter(o => o.spec.chainageM >= plan.spec.chainageM + 200 && o.spec.chainageM < plan.spec.chainageM + 600).length);
+    expect(nearHighwayStructure(route, plan.ox, plan.oz)).toBe(true);
+  });
+});
+
+describe('Cassiar Tunnel', () => {
+  it('is a covered twin box with both carriageways inside and portals at both ends', async () => {
+    const route = await hope();
+    const spans = coveredSpans(route);
+    expect(spans).toHaveLength(1);
+    const [from, to] = spans[0]!;
+    expect(to - from).toBeGreaterThan(700);
+    // The other direction keeps its carriageway through the tunnel.
+    for (let s = from + 10; s < to; s += 50) expect(route.hasOppositeCarriageway(s)).toBe(true);
+    const tile = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [from - 100, to + 100] });
+    expect(tile.stats.portals).toBe(2);
+    expect(tile.stats.tunnelRows).toBeGreaterThan(140);
+    // Ceiling over the lanes at the modelled height; earth cover over the roof.
+    const mid = route.sample((from + to) / 2);
+    let ceiling = Infinity, cover = -Infinity;
+    const p = tile.structure.positions;
+    for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i]! - mid.x, p[i + 2]! - mid.z) < 20 && p[i + 1]! > mid.y + 4.5) ceiling = Math.min(ceiling, p[i + 1]!);
+    const g = tile.ground.positions;
+    for (let i = 0; i < g.length; i += 3) if (Math.hypot(g[i]! - mid.x, g[i + 2]! - mid.z) < 25) cover = Math.max(cover, g[i + 1]!);
+    expect(ceiling - mid.y).toBeCloseTo(TUNNEL_CEILING_M + ROAD_SURFACE_RISE_M, 0);
+    expect(cover - mid.y).toBeGreaterThan(TUNNEL_CEILING_M + .5);
+  });
+});
+
+describe('Port Mann and Second Narrows', () => {
+  it('stands the Port Mann towers in the median and hangs the Second Narrows truss under the deck', async () => {
+    const route = await hope();
+    const [portMann, secondNarrows] = [...signatureBridgesFor(route)].sort((a, b) => b.fromM - a.fromM);
+    expect(portMann!.kind).toBe('cable-stayed');
+    for (const tower of portMann!.kind === 'cable-stayed' ? portMann!.towersM : []) {
+      expect(route.sample(tower).structure).toBe('bridge');
+      const tile = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [tower - 1, tower + 1] });
+      // 36 cables a fan, four fans a tower.
+      expect(tile.steel.indices.length / 3).toBeGreaterThanOrEqual(4 * 36 * 8);
+      // The tower through the deck stays within the inside shoulders.
+      const f = route.sample(tower), c = crossSection(f.width), o = oppositeAt(route, tower, f.width), p = tile.structure.positions;
+      for (let i = 0; i < p.length; i += 3) {
+        if (Math.abs(p[i + 1]! - f.y - 1) > 1.5) continue;
+        const at = route.project(p[i]!, p[i + 2]!, tower, 50);
+        expect(at.lateral).toBeLessThan(c.leftEdgeM); expect(at.lateral).toBeGreaterThan(o.pavedInnerM - (c.leftEdgeM - c.pavedLeftM) + .01);
+      }
+    }
+    expect(secondNarrows!.kind).toBe('deck-truss');
+    const mid = (secondNarrows!.fromM + secondNarrows!.toM) / 2;
+    const tile = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [secondNarrows!.fromM, secondNarrows!.toM] });
+    const s = tile.steel.positions;
+    expect(s.length).toBeGreaterThan(0);
+    for (let i = 0; i < s.length; i += 3) {
+      const at = route.project(s[i]!, s[i + 2]!, mid, 900);
+      expect(s[i + 1]!, 'truss below the deck').toBeLessThan(at.sample.y);
+    }
+  });
+});

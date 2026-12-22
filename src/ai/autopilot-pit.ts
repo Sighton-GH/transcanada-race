@@ -5,6 +5,11 @@
  * the finish, with a reserve. It then stops on the shoulder beside the pumps, waits for the fill as a
  * player has to, and merges back. Only if it runs nearly dry with no station in reach does it call the
  * mobile support vehicle.
+ *
+ * Where the game lets it (AutopilotContext.supportTruck), it calls the refuelling or charging truck instead
+ * when it decides it needs energy, as the game plan's moving service (docs/prompt-pack 04, 24 G28): it keeps
+ * driving at the truck's pace while the truck refuels it, and only falls back to a station stop when the truck
+ * cannot finish the job twice in a row.
  */
 import { stationAt, stationSection, stationStopOffsetM, STATION_HALF_LENGTH_M, type FuelStation, type StationService } from '../world/fuel-stations';
 import { getVehicleDefinition, type VehicleState } from '../vehicles';
@@ -36,6 +41,10 @@ export const PIT_PLAN = {
   shoulderMps: 18, mergeMps: 25,
   /** It calls the mobile support vehicle below this share when no station is within reach. */
   supportBelowFraction: .05,
+  /** With the truck: it calls it between stations below this share when the energy left would not reach the next one, or the finish, with the reserve. */
+  truckBelowFraction: .35,
+  /** Truck calls that ended without a full tank before it goes back to stopping at a station. */
+  truckTries: 2,
 } as const;
 
 const ACTIVE = ['requested', 'approaching', 'connecting', 'transferring'];
@@ -66,9 +75,43 @@ export class PitPlanner {
   private decidedThroughM = -Infinity;
   private stoppedS = 0;
   private askedS = -Infinity;
+  /** It has decided to refuel from the truck (mobile service) rather than stop. */
+  truckWanted = false;
+  private truckFailures = 0;
+  private lastServicePhase = 'idle';
 
   /** Forget the stop in progress (a restore or a hand-over), but keep what it has learnt about the car. */
-  reset(): void { this.station = null; this.phase = null; this.slice = null; this.decidedThroughM = -Infinity; this.stoppedS = 0; this.askedS = -Infinity; }
+  reset(): void { this.station = null; this.phase = null; this.slice = null; this.decidedThroughM = -Infinity; this.stoppedS = 0; this.askedS = -Infinity; this.truckWanted = false; this.truckFailures = 0; this.lastServicePhase = 'idle'; }
+
+  /** Whether the truck is still worth calling: it has not failed truckTries times running. */
+  truckUsable(): boolean { return this.truckFailures < PIT_PLAN.truckTries; }
+
+  /**
+   * Follow the truck service: a full tank ends the call, a call that ends short counts as a failure (after
+   * truckTries of them it plans a station stop again). Returns whether to call the truck now.
+   */
+  followTruck(state: Readonly<VehicleState>, stations: readonly FuelStation[], progressM: number, endM: number): boolean {
+    const service = state.service, phase = service.phase, was = this.lastServicePhase;
+    this.lastServicePhase = phase;
+    if (service.mode === 'mobile' && was !== phase) {
+      if (phase === 'complete') { this.truckWanted = false; this.truckFailures = 0; }
+      if (phase === 'cancelled' && ACTIVE.includes(was) && this.truckWanted) {
+        this.truckFailures++;
+        // Out of tries: back to the stations, deciding about the next one again.
+        if (!this.truckUsable()) { this.truckWanted = false; this.decidedThroughM = -Infinity; }
+      }
+    }
+    if (this.station || !this.truckUsable()) return false;
+    const energy = energyLeft(state);
+    if (energy.capacity <= 0 || state.destroyed) return false;
+    if (!this.truckWanted && energy.fraction < PIT_PLAN.truckBelowFraction) {
+      // Between stations: call it once what is left would not reach the next station, or the finish, with the reserve.
+      const service = energyService(state), next = stations.find(s => s.services.includes(service) && s.chainageM > progressM && s.chainageM < endM)?.chainageM ?? endM;
+      if (energy.left < this.usePerM(state) * PIT_PLAN.usageMargin * (next - progressM) + PIT_PLAN.reserveFraction * energy.capacity) this.truckWanted = true;
+    }
+    if (energy.fraction >= .98) this.truckWanted = false;
+    return this.truckWanted && !ACTIVE.includes(phase) && service.cooldownS === 0;
+  }
 
   /** Use per metre it plans with: measured, or the seed until it has measured enough. */
   usePerM(state: Readonly<VehicleState>): number {
@@ -92,8 +135,9 @@ export class PitPlanner {
    * The station to pull in at, deciding about the next one once it is decideBeforeM ahead: it stops there when the
    * energy left would not reach the station after it, or the finish, with the reserve.
    */
-  plan(state: Readonly<VehicleState>, stations: readonly FuelStation[], progressM: number, endM: number, stoppingM: number): FuelStation | null {
+  plan(state: Readonly<VehicleState>, stations: readonly FuelStation[], progressM: number, endM: number, stoppingM: number, truck = false): FuelStation | null {
     if (this.station) return this.station;
+    if (truck && this.truckWanted) return null;
     const service = energyService(state), energy = energyLeft(state);
     if (energy.capacity <= 0) return null;
     const ahead = stations.filter(s => s.services.includes(service) && s.chainageM > this.decidedThroughM && s.chainageM < endM && s.chainageM - progressM >= stoppingM + 60);
@@ -103,6 +147,8 @@ export class PitPlanner {
     const need = this.usePerM(state) * PIT_PLAN.usageMargin * (beyond - progressM) + PIT_PLAN.reserveFraction * energy.capacity;
     this.decidedThroughM = first.chainageM;
     if (energy.left >= need) return null;
+    // With the truck: refuel on the move rather than stop.
+    if (truck && this.truckUsable()) { this.truckWanted = true; return null; }
     this.station = first; this.phase = 'approach'; this.stoppedS = 0; this.askedS = -Infinity;
     return first;
   }
@@ -119,7 +165,7 @@ export class PitPlanner {
     if (!station) return false;
     if (this.phase === 'approach') {
       if (progressM - station.chainageM > STATION_HALF_LENGTH_M) { this.finish(); return false; }
-      const beside = stationAt([station], progressM, route.sample(progressM), lateralM, energyService(state), stationSection(route.undivided));
+      const beside = stationAt([station], progressM, route.sample(progressM), lateralM, energyService(state), stationSection(route.twoWayAt(progressM)));
       if (beside && Math.abs(state.speedMps) < .5) { this.phase = 'stopped'; this.stoppedS = 0; }
       return false;
     }
@@ -134,7 +180,7 @@ export class PitPlanner {
 
   /** Lateral offset of the stopping place beside the pumps. */
   stopOffsetM(route: WorldRoute, widthM: number): number {
-    return this.station ? stationStopOffsetM(route.sample(this.station.chainageM), widthM, stationSection(route.undivided)) : 0;
+    return this.station ? stationStopOffsetM(route.sample(this.station.chainageM), widthM, stationSection(route.twoWayAt(this.station.chainageM))) : 0;
   }
 
   /** Nearly dry with no station it can still reach: time for the mobile support vehicle. */
