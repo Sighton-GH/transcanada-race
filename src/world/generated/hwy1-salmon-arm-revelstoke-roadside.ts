@@ -4,15 +4,912 @@ import type { OsmRoadsideIndex } from '../osm-roadside';
 
 export const HWY1_SALMON_ARM_REVELSTOKE_ROADSIDE: OsmRoadsideIndex = {
  "routeId": "hwy1-salmon-arm-revelstoke-dev-v1",
- "available": false,
- "osm": false,
+ "available": true,
+ "osm": true,
  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
- "osmBase": null,
- "asset": null,
- "counts": {
-  "overrides": 0,
-  "waterRows": 0,
-  "buildings": 0
+ "osmBase": [
+  "2026-12-22T22:28:49Z",
+  "2026-12-22T22:50:08Z"
+ ],
+ "asset": {
+  "url": "/world/osm-roadside/hwy1-salmon-arm-revelstoke-c0318bc481e74f38.json",
+  "sha256": "c0318bc481e74f38bd383112f549b7f2970ed1064b45db3d558fc730b54115bb",
+  "bytes": 143257
  },
- "overrides": []
+ "counts": {
+  "overrides": 127,
+  "waterRows": 2805,
+  "buildings": 542
+ },
+ "overrides": [
+  {
+   "fromM": 0,
+   "toM": 400,
+   "side": -1,
+   "profile": "shuswap-mixed",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 600,
+   "toM": 1000,
+   "side": -1,
+   "profile": "shuswap-mixed",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 1800,
+   "toM": 2000,
+   "side": -1,
+   "profile": "shuswap-mixed",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 2700,
+   "toM": 2900,
+   "side": -1,
+   "profile": "shuswap-mixed",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 3100,
+   "toM": 3800,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 4100,
+   "toM": 4300,
+   "side": -1,
+   "profile": "shuswap-mixed",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 4300,
+   "toM": 4600,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 5000,
+   "toM": 5300,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 5300,
+   "toM": 5500,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 5500,
+   "toM": 6100,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 6100,
+   "toM": 10100,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 10100,
+   "toM": 22400,
+   "side": -1,
+   "profile": "shuswap-mixed",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 22400,
+   "toM": 24500,
+   "side": -1,
+   "profile": "town-planted",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 24500,
+   "toM": 25100,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 25100,
+   "toM": 25300,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 25300,
+   "toM": 25800,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 26800,
+   "toM": 27000,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 27000,
+   "toM": 27500,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 27500,
+   "toM": 27700,
+   "side": -1,
+   "profile": "town-planted",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 27700,
+   "toM": 27900,
+   "side": -1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 28300,
+   "toM": 28600,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 29000,
+   "toM": 29300,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 29800,
+   "toM": 30600,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 31400,
+   "toM": 32300,
+   "side": -1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 32300,
+   "toM": 32400,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 32700,
+   "toM": 32800,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 32800,
+   "toM": 33100,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 33100,
+   "toM": 33200,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 35300,
+   "toM": 35700,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 35900,
+   "toM": 36200,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 36200,
+   "toM": 36500,
+   "side": -1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 36500,
+   "toM": 36700,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 37100,
+   "toM": 38400,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 38700,
+   "toM": 43000,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 43300,
+   "toM": 43500,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 43600,
+   "toM": 43800,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 44000,
+   "toM": 44200,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 44600,
+   "toM": 44800,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 44900,
+   "toM": 45000,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 45000,
+   "toM": 45600,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 45600,
+   "toM": 46200,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 46200,
+   "toM": 46700,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 47300,
+   "toM": 48300,
+   "side": -1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 48300,
+   "toM": 49000,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 50300,
+   "toM": 50500,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 50700,
+   "toM": 53200,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 53400,
+   "toM": 53700,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 53900,
+   "toM": 54300,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 54700,
+   "toM": 55600,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 55600,
+   "toM": 55800,
+   "side": -1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 55800,
+   "toM": 63300,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 63300,
+   "toM": 63500,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 64000,
+   "toM": 64200,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 64200,
+   "toM": 73800,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 73800,
+   "toM": 74500,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 74500,
+   "toM": 75200,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 75200,
+   "toM": 77900,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 78200,
+   "toM": 82200,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 82200,
+   "toM": 83300,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 83300,
+   "toM": 84100,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 84100,
+   "toM": 84600,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 84600,
+   "toM": 89700,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 90100,
+   "toM": 93400,
+   "side": -1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 93400,
+   "toM": 94400,
+   "side": -1,
+   "profile": "town-planted",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 94700,
+   "toM": 95500,
+   "side": -1,
+   "profile": "town-planted",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 95500,
+   "toM": 95600,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 95800,
+   "toM": 96100,
+   "side": -1,
+   "profile": "town-planted",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 96400,
+   "toM": 96800,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 96800,
+   "toM": 97100,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 97200,
+   "toM": 97400,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 97400,
+   "toM": 97500,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 97500,
+   "toM": 98669,
+   "side": -1,
+   "profile": "town-planted",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 3900,
+   "toM": 4100,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 4100,
+   "toM": 6400,
+   "side": 1,
+   "profile": "shuswap-mixed",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 6600,
+   "toM": 22400,
+   "side": 1,
+   "profile": "shuswap-mixed",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 22400,
+   "toM": 25000,
+   "side": 1,
+   "profile": "town-planted",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 25000,
+   "toM": 25100,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 26600,
+   "toM": 27000,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 27400,
+   "toM": 28300,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 29300,
+   "toM": 30400,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 30600,
+   "toM": 31300,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 31400,
+   "toM": 31800,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 31800,
+   "toM": 33400,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 33700,
+   "toM": 38300,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 38300,
+   "toM": 38600,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 38900,
+   "toM": 39700,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 40300,
+   "toM": 42400,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 42600,
+   "toM": 42800,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 43500,
+   "toM": 44400,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 45500,
+   "toM": 45700,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 46000,
+   "toM": 46300,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 47300,
+   "toM": 47800,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 47900,
+   "toM": 48600,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 49300,
+   "toM": 50400,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 51000,
+   "toM": 52000,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 52200,
+   "toM": 53100,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 53400,
+   "toM": 54600,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 54800,
+   "toM": 58300,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 58800,
+   "toM": 59200,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 59200,
+   "toM": 59400,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 59400,
+   "toM": 60000,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 60500,
+   "toM": 65800,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 66800,
+   "toM": 69500,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 69600,
+   "toM": 70800,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 70800,
+   "toM": 71100,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 71100,
+   "toM": 71400,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 71400,
+   "toM": 82200,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 82200,
+   "toM": 82800,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 83300,
+   "toM": 85400,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 86100,
+   "toM": 87400,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 87400,
+   "toM": 87600,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 87600,
+   "toM": 87800,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 87800,
+   "toM": 88200,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 88200,
+   "toM": 89300,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 89700,
+   "toM": 90000,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 90000,
+   "toM": 90500,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 90500,
+   "toM": 90800,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 91000,
+   "toM": 93400,
+   "side": 1,
+   "profile": "wet-belt-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 93400,
+   "toM": 94300,
+   "side": 1,
+   "profile": "town-planted",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 94600,
+   "toM": 94900,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 95600,
+   "toM": 95800,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 95800,
+   "toM": 96000,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 96500,
+   "toM": 96800,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 96800,
+   "toM": 96900,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 96900,
+   "toM": 97000,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 97500,
+   "toM": 97800,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 98300,
+   "toM": 98669,
+   "side": 1,
+   "profile": "town-planted",
+   "osmClass": "forest"
+  }
+ ]
 };

@@ -519,16 +519,17 @@ hash changes, and the published package stays available as `route.source`.
   east Chilliwack-Rosedale farm stretches as open shoulder to ditch: no guardrail is drawn
   on fills there, only bridge parapets. Ditches and farm fences themselves are not drawn.
 
-## Roadside land use, water and buildings (Hope drive)
+## Roadside land use, water and buildings (Horseshoe Bay to Banff)
 
 [OSM-ROADSIDE.md](OSM-ROADSIDE.md) describes the pipeline in full.
 
-- **OpenStreetMap (sourced, not yet fetched).** `scripts/osm/fetch-roadside.mjs` saves Overpass
+- **OpenStreetMap (sourced, fetched 22 December 2026).** `scripts/osm/fetch-roadside.mjs` saves Overpass
   answers for a 450 m corridor around the packaged centreline; each file records its query,
   endpoint, request time, OSM database timestamp and response SHA-256. Land-use classes,
   water and building footprints compiled from them are © OpenStreetMap contributors, ODbL 1.0.
   The class-to-profile mapping, sampling bands, smoothing and heights by building type are
-  **modelled**. Overpass was not reachable from the session that built the pipeline.
+  **modelled**. All seven sections were fetched from overpass-api.de: 161 answers, database
+  timestamps 21:31 to 23:21 UTC, 5,979 buildings used. No contributor names or ids are in them.
 - **NRCan building footprints, West Vancouver (sourced).** The whole-town selection of
   [TOWN-BUILDINGS.md](TOWN-BUILDINGS.md) is converted from NAD83(CSRS), EPSG:4617, with
   PROJ's `NAD83(CSRS) to WGS 84 (2)` operation (EPSG:1946, 1 m stated accuracy; implemented

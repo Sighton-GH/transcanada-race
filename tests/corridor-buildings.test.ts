@@ -55,11 +55,20 @@ describe('NRCan building footprints along Highway 1', () => {
     const route = JSON.parse(readFileSync(config.routeFile, 'utf8')) as RoutePackage;
     const index = OSM_ROADSIDE_BY_ROUTE[route.id]!;
     expect(index.available).toBe(true);
-    expect(index.osm).toBe(false);
+    expect(index.osm).toBe(true);
     expect(index.counts.buildings).toBeGreaterThan(1500);
     expect(index.attribution).toMatch(/Open Government Licence – Canada/);
     const [extra] = readExtraBuildings(config);
     expect(extra.sha256).toBe(inventory.routes['hwy1-hope-cache-creek']!.sha256);
+  });
+
+  it('draws OpenStreetMap buildings on every section past the Fraser Canyon, where NRCan has none', () => {
+    for (const section of ['cache-creek-kamloops', 'kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff']) {
+      const index = OSM_ROADSIDE_BY_ROUTE[loadJson(`tools/osm/hwy1-${section}-roadside.json`).routeId]!;
+      expect(index.osm, section).toBe(true);
+      expect(index.counts.buildings, section).toBeGreaterThan(100);
+      expect(index.attribution, section).toMatch(/© OpenStreetMap contributors.*Open Database License/);
+    }
   });
 
   it('draws the corridor footprints along the Hope drive as well as West Vancouver', () => {

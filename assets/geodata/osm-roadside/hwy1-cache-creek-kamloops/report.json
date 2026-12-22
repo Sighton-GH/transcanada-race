@@ -2,40 +2,385 @@
   "schema": "tcr-osm-roadside-report/1",
   "routeId": "hwy1-cache-creek-kamloops-dev-v1",
   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
-  "sources": [],
+  "sources": [
+    {
+      "name": "OpenStreetMap (Overpass API)",
+      "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+      "licence": "ODbL-1.0",
+      "osmBase": [
+        "2026-12-22T22:09:39Z",
+        "2026-12-22T22:18:41Z"
+      ]
+    }
+  ],
   "summary": {
-    "available": false,
-    "osm": false,
+    "available": true,
+    "osm": true,
     "extraBuildingSources": 0,
-    "chunks": 0,
-    "osmBase": null,
-    "elements": 0,
-    "landAreas": 0,
-    "cellsClassified": 0,
-    "cells": 0,
+    "chunks": 15,
+    "osmBase": [
+      "2026-12-22T22:09:39Z",
+      "2026-12-22T22:18:41Z"
+    ],
+    "elements": 3836,
+    "landAreas": 696,
+    "cellsClassified": 536,
+    "cells": 1686,
     "cellsByClass": {
-      "water": 0,
-      "wetland": 0,
-      "built": 0,
-      "residential": 0,
-      "farmland": 0,
-      "grass": 0,
-      "scrub": 0,
-      "forest": 0
+      "water": 26,
+      "wetland": 4,
+      "built": 95,
+      "residential": 114,
+      "farmland": 55,
+      "grass": 79,
+      "scrub": 77,
+      "forest": 86
     },
-    "overrides": 0,
-    "waterRows": 0,
-    "buildings": 0,
+    "overrides": 72,
+    "waterRows": 783,
+    "buildings": 1399,
     "buildingHeights": {
       "lidar": 0,
-      "height": 0,
-      "levels": 0,
-      "type": 0,
-      "default": 0
+      "height": 516,
+      "levels": 4,
+      "type": 188,
+      "default": 691
     }
   },
-  "rawChunks": [],
-  "fuelStations": [],
-  "motorwayJunctions": [],
+  "rawChunks": [
+    {
+      "file": "chunk-000.json.gz",
+      "fromM": 0,
+      "toM": 6000,
+      "requestedAt": "2026-12-22T22:10:15.350Z",
+      "osmBase": "2026-12-22T22:09:39Z",
+      "responseSha256": "381f0ffec1676e287efb0a8b9b9a7628fbe6f849e77a736d41696febc09b74f4",
+      "elements": 117
+    },
+    {
+      "file": "chunk-001.json.gz",
+      "fromM": 6000,
+      "toM": 12000,
+      "requestedAt": "2026-12-22T22:10:54.999Z",
+      "osmBase": "2026-12-22T22:10:39Z",
+      "responseSha256": "91236d9ba3c4358768feecbb9dc86c6d0f0701e376f1179e97bf8ce80b032a8d",
+      "elements": 2
+    },
+    {
+      "file": "chunk-002.json.gz",
+      "fromM": 12000,
+      "toM": 18000,
+      "requestedAt": "2026-12-22T22:11:34.311Z",
+      "osmBase": "2026-12-22T22:10:39Z",
+      "responseSha256": "7064c7c0a9a7a31c29c0d26c9ab19a114d985e662c0bf00e1bf1fd387876acab",
+      "elements": 4
+    },
+    {
+      "file": "chunk-003.json.gz",
+      "fromM": 18000,
+      "toM": 24000,
+      "requestedAt": "2026-12-22T22:11:43.221Z",
+      "osmBase": "2026-12-22T22:11:39Z",
+      "responseSha256": "a6600050a041c5c4a38d152cc7af85296f7ec006c0abcbe4c631a27684d79911",
+      "elements": 9
+    },
+    {
+      "file": "chunk-004.json.gz",
+      "fromM": 24000,
+      "toM": 30000,
+      "requestedAt": "2026-12-22T22:12:49.413Z",
+      "osmBase": "2026-12-22T22:12:39Z",
+      "responseSha256": "9166a0fb3806781c9e7a7033e98f1e6e993f391c0892c99a2ab6c3763e667ed8",
+      "elements": 45
+    },
+    {
+      "file": "chunk-005.json.gz",
+      "fromM": 30000,
+      "toM": 36000,
+      "requestedAt": "2026-12-22T22:14:29.572Z",
+      "osmBase": "2026-12-22T22:13:28Z",
+      "responseSha256": "6d8dc2f78beba4a4c36b0069fd9b18bd08c5c5d32541c49d1ee2a4e220c12596",
+      "elements": 57
+    },
+    {
+      "file": "chunk-006.json.gz",
+      "fromM": 36000,
+      "toM": 42000,
+      "requestedAt": "2026-12-22T22:14:38.991Z",
+      "osmBase": "2026-12-22T22:13:28Z",
+      "responseSha256": "226b522f904d6093b461920b3b613522b7ad919a80dfb57454a93d443673fe02",
+      "elements": 340
+    },
+    {
+      "file": "chunk-007.json.gz",
+      "fromM": 42000,
+      "toM": 48000,
+      "requestedAt": "2026-12-22T22:15:38.293Z",
+      "osmBase": "2026-12-22T22:14:37Z",
+      "responseSha256": "5d489027b7ff53deafe79eb54b7485a1c6112b2055a3ee3b3348fe59b3b802d7",
+      "elements": 9
+    },
+    {
+      "file": "chunk-008.json.gz",
+      "fromM": 48000,
+      "toM": 54000,
+      "requestedAt": "2026-12-22T22:15:47.510Z",
+      "osmBase": "2026-12-22T22:14:37Z",
+      "responseSha256": "63321f143b300bcede1f9edea121f113e105fd8513dbd28c6ef479b2b1627591",
+      "elements": 216
+    },
+    {
+      "file": "chunk-009.json.gz",
+      "fromM": 54000,
+      "toM": 60000,
+      "requestedAt": "2026-12-22T22:15:56.803Z",
+      "osmBase": "2026-12-22T22:14:37Z",
+      "responseSha256": "8bc17a0a84ca30c9947d545c35851ef83265b3f8c142537cb19e08e01e641f4f",
+      "elements": 11
+    },
+    {
+      "file": "chunk-010.json.gz",
+      "fromM": 60000,
+      "toM": 66000,
+      "requestedAt": "2026-12-22T22:16:05.787Z",
+      "osmBase": "2026-12-22T22:15:38Z",
+      "responseSha256": "6a15c19e91fab2674cd50e95875e934128b22a3c5eb637f9fc955db8939e8329",
+      "elements": 29
+    },
+    {
+      "file": "chunk-011.json.gz",
+      "fromM": 66000,
+      "toM": 72000,
+      "requestedAt": "2026-12-22T22:16:45.495Z",
+      "osmBase": "2026-12-22T22:15:38Z",
+      "responseSha256": "bcac18e264e3f82e1500ea109e12cf60a0a08a7764fb08512eff1baa1af0dc6d",
+      "elements": 53
+    },
+    {
+      "file": "chunk-012.json.gz",
+      "fromM": 72000,
+      "toM": 78000,
+      "requestedAt": "2026-12-22T22:17:46.665Z",
+      "osmBase": "2026-12-22T22:16:40Z",
+      "responseSha256": "0936b8d7af1ceccf3193211600e532fe57032ff3a1497427a8a1a9f795c1ee45",
+      "elements": 879
+    },
+    {
+      "file": "chunk-013.json.gz",
+      "fromM": 78000,
+      "toM": 84000,
+      "requestedAt": "2026-12-22T22:17:56.465Z",
+      "osmBase": "2026-12-22T22:16:40Z",
+      "responseSha256": "a133b9e30422e89ebd743b8fa9e69ef449ffd0b66733fd81b4ff065f14055165",
+      "elements": 2219
+    },
+    {
+      "file": "chunk-014.json.gz",
+      "fromM": 84000,
+      "toM": 84250.22970896013,
+      "requestedAt": "2026-12-22T22:18:06.572Z",
+      "osmBase": "2026-12-22T22:18:41Z",
+      "responseSha256": "204a4d66c57791d8af948a23c3064eb6792cc4fdfadfd4d48c76c45bb7115501",
+      "elements": 239
+    }
+  ],
+  "fuelStations": [
+    {
+      "osm": "node/12069857778",
+      "chainageM": 28795,
+      "lateralM": 150,
+      "name": "Big Sky Cardlock"
+    },
+    {
+      "osm": "way/545492492",
+      "chainageM": 29215,
+      "lateralM": 58,
+      "name": "Husky",
+      "brand": "Husky"
+    },
+    {
+      "osm": "way/545492117",
+      "chainageM": 40169,
+      "lateralM": -45,
+      "name": "Super Save"
+    },
+    {
+      "osm": "node/1470603504",
+      "chainageM": 75475,
+      "lateralM": 135,
+      "ref": "519357",
+      "name": "Esso Cardlock",
+      "brand": "Esso"
+    },
+    {
+      "osm": "node/1470603502",
+      "chainageM": 75611,
+      "lateralM": 211,
+      "name": "Chevron Card-lock",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/125581976",
+      "chainageM": 75697,
+      "lateralM": 95,
+      "name": "Petro Canada Truck Stop",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/368323452",
+      "chainageM": 76688,
+      "lateralM": 141,
+      "name": "Costco Gasoline",
+      "brand": "Costco"
+    },
+    {
+      "osm": "way/125582270",
+      "chainageM": 77092,
+      "lateralM": 126,
+      "name": "Chevron",
+      "brand": "Chevron"
+    },
+    {
+      "osm": "way/125582559",
+      "chainageM": 77234,
+      "lateralM": 211,
+      "name": "Shell",
+      "brand": "Shell"
+    },
+    {
+      "osm": "way/125582434",
+      "chainageM": 78024,
+      "lateralM": 188,
+      "name": "Esso",
+      "brand": "Esso"
+    },
+    {
+      "osm": "way/125582672",
+      "chainageM": 78073,
+      "lateralM": 255,
+      "name": "Petro-Canada",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "way/125564301",
+      "chainageM": 79797,
+      "lateralM": -270,
+      "name": "Super Save Gas"
+    },
+    {
+      "osm": "node/1422283346",
+      "chainageM": 84071,
+      "lateralM": 62,
+      "name": "Petro PaSS",
+      "brand": "Petro-Canada"
+    },
+    {
+      "osm": "node/1422283645",
+      "chainageM": 84250,
+      "lateralM": 61,
+      "name": "Shell",
+      "brand": "Shell"
+    }
+  ],
+  "motorwayJunctions": [
+    {
+      "osm": "node/3119627909",
+      "chainageM": 40183,
+      "lateralM": 0
+    },
+    {
+      "osm": "node/13450797777",
+      "chainageM": 50414,
+      "lateralM": 5
+    },
+    {
+      "osm": "node/529516214",
+      "chainageM": 50651,
+      "lateralM": -5
+    },
+    {
+      "osm": "node/265696148",
+      "chainageM": 71726,
+      "lateralM": 30,
+      "ref": "362"
+    },
+    {
+      "osm": "node/265696092",
+      "chainageM": 71956,
+      "lateralM": -1,
+      "ref": "362"
+    },
+    {
+      "osm": "node/302315592",
+      "chainageM": 74133,
+      "lateralM": -17
+    },
+    {
+      "osm": "node/302455523",
+      "chainageM": 75176,
+      "lateralM": 1,
+      "ref": "366"
+    },
+    {
+      "osm": "node/302455507",
+      "chainageM": 75917,
+      "lateralM": -20,
+      "ref": "366"
+    },
+    {
+      "osm": "node/302319689",
+      "chainageM": 76765,
+      "lateralM": 1,
+      "ref": "367"
+    },
+    {
+      "osm": "node/291464600",
+      "chainageM": 77775,
+      "lateralM": -4,
+      "ref": "368"
+    },
+    {
+      "osm": "node/202304683",
+      "chainageM": 77947,
+      "lateralM": -21,
+      "ref": "367"
+    },
+    {
+      "osm": "node/30446430",
+      "chainageM": 78296,
+      "lateralM": -5,
+      "ref": "368"
+    },
+    {
+      "osm": "node/291464525",
+      "chainageM": 78932,
+      "lateralM": -5,
+      "ref": "369"
+    },
+    {
+      "osm": "node/302303910",
+      "chainageM": 80376,
+      "lateralM": -11,
+      "ref": "370"
+    },
+    {
+      "osm": "node/30446382",
+      "chainageM": 82951,
+      "lateralM": -2,
+      "ref": "374"
+    },
+    {
+      "osm": "node/302320205",
+      "chainageM": 83564,
+      "lateralM": -12,
+      "ref": "374"
+    },
+    {
+      "osm": "node/302316386",
+      "chainageM": 84250,
+      "lateralM": -11,
+      "ref": "375"
+    }
+  ],
   "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them."
 }

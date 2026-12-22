@@ -4,15 +4,527 @@ import type { OsmRoadsideIndex } from '../osm-roadside';
 
 export const HWY1_CACHE_CREEK_KAMLOOPS_ROADSIDE: OsmRoadsideIndex = {
  "routeId": "hwy1-cache-creek-kamloops-dev-v1",
- "available": false,
- "osm": false,
+ "available": true,
+ "osm": true,
  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
- "osmBase": null,
- "asset": null,
- "counts": {
-  "overrides": 0,
-  "waterRows": 0,
-  "buildings": 0
+ "osmBase": [
+  "2026-12-22T22:09:39Z",
+  "2026-12-22T22:18:41Z"
+ ],
+ "asset": {
+  "url": "/world/osm-roadside/hwy1-cache-creek-kamloops-bbc0d4d040b1660d.json",
+  "sha256": "bbc0d4d040b1660dd84b402819b2bb0ea88ad4e78555d115fb2f0b63ab45414b",
+  "bytes": 292236
  },
- "overrides": []
+ "counts": {
+  "overrides": 72,
+  "waterRows": 783,
+  "buildings": 1399
+ },
+ "overrides": [
+  {
+   "fromM": 1000,
+   "toM": 1700,
+   "side": -1,
+   "profile": "sagebrush-benches",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 28200,
+   "toM": 28400,
+   "side": -1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 31500,
+   "toM": 31700,
+   "side": -1,
+   "profile": "sagebrush-benches",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 35400,
+   "toM": 35600,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 36200,
+   "toM": 36500,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 36600,
+   "toM": 37200,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 38000,
+   "toM": 38200,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 38600,
+   "toM": 40100,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 40100,
+   "toM": 40700,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 41500,
+   "toM": 42000,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 43800,
+   "toM": 44000,
+   "side": -1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 45800,
+   "toM": 48300,
+   "side": -1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 49700,
+   "toM": 50800,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 51400,
+   "toM": 52000,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 52800,
+   "toM": 53800,
+   "side": -1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 54100,
+   "toM": 54500,
+   "side": -1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 59100,
+   "toM": 59400,
+   "side": -1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 68500,
+   "toM": 68700,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 74100,
+   "toM": 74300,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 74800,
+   "toM": 75300,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 75300,
+   "toM": 75500,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 75500,
+   "toM": 75600,
+   "side": -1,
+   "profile": "kamloops-grass-hills",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 75700,
+   "toM": 75800,
+   "side": -1,
+   "profile": "kamloops-grass-hills",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 75800,
+   "toM": 76200,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 76400,
+   "toM": 77000,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 77000,
+   "toM": 78000,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 79500,
+   "toM": 79900,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 79900,
+   "toM": 81400,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 81400,
+   "toM": 82400,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 82700,
+   "toM": 83400,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 83500,
+   "toM": 83700,
+   "side": -1,
+   "profile": "kamloops-grass-hills",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 83700,
+   "toM": 83900,
+   "side": -1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 83900,
+   "toM": 84251,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 500,
+   "toM": 1100,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 1100,
+   "toM": 1400,
+   "side": 1,
+   "profile": "sagebrush-benches",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 2000,
+   "toM": 2500,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 2700,
+   "toM": 3300,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 20200,
+   "toM": 22300,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 25300,
+   "toM": 27700,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 30700,
+   "toM": 31300,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 31300,
+   "toM": 34000,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 35400,
+   "toM": 35600,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 38500,
+   "toM": 38700,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 38700,
+   "toM": 40000,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 44100,
+   "toM": 44400,
+   "side": 1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 46100,
+   "toM": 48500,
+   "side": 1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 49300,
+   "toM": 49600,
+   "side": 1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 55100,
+   "toM": 55400,
+   "side": 1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 60300,
+   "toM": 60700,
+   "side": 1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 61000,
+   "toM": 61300,
+   "side": 1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 64900,
+   "toM": 66400,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 66400,
+   "toM": 67100,
+   "side": 1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 67100,
+   "toM": 67300,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 67300,
+   "toM": 67500,
+   "side": 1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 67500,
+   "toM": 67700,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 67700,
+   "toM": 68600,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 68600,
+   "toM": 69000,
+   "side": 1,
+   "profile": "ponderosa-parkland",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 69000,
+   "toM": 69300,
+   "side": 1,
+   "profile": "kamloops-grass-hills",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 69300,
+   "toM": 69600,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
+   "fromM": 69600,
+   "toM": 70500,
+   "side": 1,
+   "profile": "kamloops-grass-hills",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 70500,
+   "toM": 70800,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 70800,
+   "toM": 72800,
+   "side": 1,
+   "profile": "kamloops-grass-hills",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 72800,
+   "toM": 73200,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 73200,
+   "toM": 73500,
+   "side": 1,
+   "profile": "kamloops-grass-hills",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 73700,
+   "toM": 78200,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 78200,
+   "toM": 78500,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 78500,
+   "toM": 78700,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 78700,
+   "toM": 80000,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 80200,
+   "toM": 80500,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
+  },
+  {
+   "fromM": 80500,
+   "toM": 81300,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 81300,
+   "toM": 83900,
+   "side": 1,
+   "profile": "kamloops-grass-hills",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 84000,
+   "toM": 84251,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  }
+ ]
 };
