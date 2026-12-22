@@ -71,9 +71,11 @@ export async function driveAlongProductionRoad(page:Page,options?:DriveOptions){
  for(let target=initial.limiterTargetMps;target<limiterKph/3.6-.001;target+=10/3.6)await page.keyboard.press(DEFAULT_BINDINGS.targetUp);
  if(!initial.limiterEnabled)await page.keyboard.press(DEFAULT_BINDINGS.limiter);
  expect((await page.evaluate(()=>window.__tcr.driveTelemetry())).limiterEnabled).toBe(true);
- const start=performance.now();let braking=false;const direction=options?.direction??1;
- try{while(performance.now()-start<(options?.driveTimeoutMs??(options?20000:8500))){
+ // The short default drive is timed in simulated seconds: a renderer that cannot keep up plays in slow motion (src/app/timing.ts).
+ const start=performance.now();let braking=false,driven=0;const direction=options?.direction??1;
+ try{while(performance.now()-start<(options?.driveTimeoutMs??(options?20000:45000))&&driven<8.5){
   const elapsed=performance.now()-start,state=await page.evaluate(()=>window.__tcr.driveTelemetry());
+  if(!options)driven=state.elapsedS-initial.elapsedS;
   if(state.paused&&options?.stopOnPause)break;
   if(state.paused)throw new Error(`Unexpected pause while driving at wall-clock ${elapsed.toFixed(0)}ms, simulation ${state.elapsedS.toFixed(3)}s, position x=${state.x.toFixed(2)},z=${state.z.toFixed(2)}, progressM=${state.progressM.toFixed(2)}, mode=${state.mode}`);
   const v=state,p=route.project(v.x,v.z,v.progressM,150),lookahead=Math.max(8,Math.abs(v.speedMps)*.9),target=route.sample(Math.max(0,Math.min(route.length,p.chainage+direction*lookahead)));
@@ -81,7 +83,7 @@ export async function driveAlongProductionRoad(page:Page,options?:DriveOptions){
   const error=Math.atan2(Math.sin(Math.atan2(x-v.x,z-v.z)-v.heading),Math.cos(Math.atan2(x-v.x,z-v.z)-v.heading));
   const desired=Math.atan2(2*getVehicleDefinition(v.definitionId).wheelbaseM*Math.sin(error),lookahead),correction=desired-v.steeringAngleRad;
   const steer=correction>.025?'KeyD':correction<-.025?'KeyA':null;
-  braking=braking||(options?direction*(p.chainage-options.brakeAfterM)>=0:elapsed>=2200);
+  braking=braking||(options?direction*(p.chainage-options.brakeAfterM)>=0:driven>=2.2);
   await setKey('KeyA',steer==='KeyA');await setKey('KeyD',steer==='KeyD');await setKey('KeyW',!braking);await setKey('KeyS',braking);
   trace.push({timeMs:elapsed,chainageM:p.chainage,distanceFromCentreM:p.distance,headingErrorRad:error,speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,groundedWheels:v.groundedWheels,steer});
   // Stop as soon as the car is at rest after braking: holding the brake while stopped selects reverse (src/app/drive-direction.ts).
