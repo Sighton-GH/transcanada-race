@@ -53,9 +53,9 @@ export const SHOULDER_SURFACE_RISE_M = .04;
 /** Outward fall of the mirrored other carriageway (as corridor-grading.ts builds it). */
 const OPPOSITE_FALL = .02;
 const MARKING_LIFT_M = .02;
-const LINE_HALF_WIDTH_M = .075;
-/** Dotted lane-drop (continuity) line beside an auxiliary lane: dash, period and half width. */
-export const LANE_DROP_DASH_M = 1, LANE_DROP_PERIOD_M = 4, LANE_DROP_HALF_WIDTH_M = .1;
+const LINE_HALF_WIDTH_M = .05;
+/** Continuity line beside an auxiliary lane, as the BC pavement marking manual has it: 200 mm wide, 3 m line and 3 m gap. */
+export const LANE_DROP_DASH_M = 3, LANE_DROP_PERIOD_M = 6, LANE_DROP_HALF_WIDTH_M = .1;
 /** Width kept clear of scenery beside ramps and crossroads: the earthwork slopes. */
 const EARTHWORK_M = 20;
 /** The embankment behind a bridge's abutment stops this far behind its face; walls hold it at both sides. */
@@ -234,13 +234,13 @@ export function rampPoint(row: RampRow, w: number, lift = 0): Vec {
   return [row.frame.x + row.frame.nx * d, row.edge.height + row.climb - RAMP_CROSSFALL * (w - RAMP_PIN_M) + lift, row.frame.z + row.frame.nz * d];
 }
 
-/** q values of a ramp's rows inside [from, to] chainage, on a fixed 6 m grid plus its key points. */
+/** q values of a ramp's rows inside [from, to] chainage, on a fixed 3 m grid plus its key points. */
 function rampQs(ramp: RampPlan, from: number, to: number, lo: number, hi: number): number[] {
   const qa = ramp.toward * (from - ramp.spec.goreM), qb = ramp.toward * (to - ramp.spec.goreM);
   const a = Math.max(lo, Math.min(qa, qb)), b = Math.min(hi, Math.max(qa, qb));
   if (b - a < 1e-6) return [];
   const qs = [a, b];
-  for (let q = Math.ceil(a / 6) * 6; q < b; q += 6) qs.push(q);
+  for (let q = Math.ceil(a / 3) * 3; q < b; q += 3) qs.push(q);
   for (const q of [ramp.qParallel, 0, ramp.qNose, ramp.qEnd]) if (q > a && q < b) qs.push(q);
   return [...new Set(qs.map(q => Math.round(q * 1e6) / 1e6))].sort((x, y) => x - y).filter((q, i, all) => i === 0 || q - all[i - 1]! > .05);
 }
@@ -389,8 +389,8 @@ function paintRamp(route: WorldRoute, ramp: RampPlan, start: number, end: number
   line(0, ramp.qNose, row => row.laneIn, white, true);
   line(ramp.qNose, ramp.qEnd, row => row.laneIn, yellow);
   // Lane drop: along the full-width auxiliary lane the through lanes' solid edge line gives
-  // way (edgeLineBreaks) to a wide dotted continuity line, 1 m of paint every 4 m, phased from
-  // the gore (modelled on TAC practice for lane-drop / continuity lines; see docs/DATA-PROVENANCE.md).
+  // way (edgeLineBreaks) to a wide continuity line, 3 m of paint every 6 m, phased from the gore
+  // (where the auxiliary lanes are is modelled; see docs/DATA-PROVENANCE.md).
   {
     const qa = ramp.toward * (start - ramp.spec.goreM), qb = ramp.toward * (end - ramp.spec.goreM), lo = Math.min(qa, qb), hi = Math.max(qa, qb);
     for (let q = -LANE_DROP_PERIOD_M; q - LANE_DROP_DASH_M >= ramp.qParallel - 1e-6; q -= LANE_DROP_PERIOD_M) {

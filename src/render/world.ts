@@ -7,6 +7,7 @@ import {Color3} from '@babylonjs/core/Maths/math.color';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import type {Scene} from '@babylonjs/core/scene';
 import type {WorldRoute} from '../world/route';
 import type {Vec3} from '../world/geodesy';
@@ -17,8 +18,10 @@ import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {partitionSolidSurface,partitionStreamedSurface,partitionSurface,visualIndices,type RenderPartition} from './mesh-geometry';
-import {carriagewayMarkingLines,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines} from './road-markings';
+import {carriagewayMarkingLines,featherStrip,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines} from './road-markings';
 import {MarkingDrape} from './marking-drape';
+import {paintTexture} from './paint-texture';
+import {passingZones} from '../world/passing-zones';
 import {ROADSIDE_M} from '../world/carriageway';
 import {medianAt,oppositeAt} from '../world/medians';
 import {scannedSurface,groundUvMetres} from './surface-materials';
@@ -59,7 +62,7 @@ function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uv
 }
 function seedRandom(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,profile:QualityProfile,surfaceMode:'legacy'|'streamed'='legacy'):WorldVisual {
- const root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:DynamicTexture[]=[],trees:Mesh[]=[];
+ const root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:BaseTexture[]=[],trees:Mesh[]=[];
  const {dispose:disposeStations,solids:stationSolids,places}=buildFuelStations(scene,route,stationsForRoute(route.id),root),solids:StaticSolid[]=[...stationSolids];
  new DrawCandidates(scene,root,places);
  /** A box of a roadside object, from its centre and size in a frame turned to a heading. */
@@ -83,7 +86,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // Paint is 1.5 cm proud of the pavement. With the 6 cm near plane a 24-bit depth buffer
  // cannot separate that beyond ~100 m, so pull the paint forward in depth (polygon offset)
  // as decals are; it changes no geometry.
- for(const line of [white,yellow]){line.zOffset=-2;line.zOffsetUnits=-4;}
+ // The lines are feathered ribbons: coverage comes from the paint texture (paint-texture.ts).
+ const coverage=paintTexture(scene);textures.push(coverage);
+ for(const line of [white,yellow]){line.zOffset=-2;line.zOffsetUnits=-4;line.opacityTexture=coverage;}
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
  // Streamed surfaces supply their own checked shoulders. The Hope drive also streams tree placement.
  const groundGeometry=buildGroundGeometry(terrainGrid,samples,surfaceMode==='legacy'),{positions:spos,indices:sidx}=groundGeometry.shoulder;
@@ -123,9 +128,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // The other direction's carriageway is modelled, mirrored across the median barrier.
   // A leg that is undivided except in its divided spans paints each run its own way.
   const gap=(chainage:number)=>medianAt(route.id,chainage).gapM,opposite=(chainage:number)=>route.hasOppositeCarriageway(chainage);
-  const {center,edges}=markingStrips(route.undivided
-   ?(route.data.dividedSpans?.length?breakEdgeLines(mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,road,around,gap),edgeBreaks):twoWayMarkingLines(rows,road))
-   :breakEdgeLines(carriagewayMarkingLines(rows,opposite,road,around,gap),edgeBreaks));
+  const strips=markingStrips(route.undivided
+   ?(route.data.dividedSpans?.length?breakEdgeLines(mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,road,around,gap,c=>route.dividedShare(c),passingZones(route)),edgeBreaks):twoWayMarkingLines(rows,road,passingZones(route)))
+   :breakEdgeLines(carriagewayMarkingLines(rows,opposite,road,around,gap),edgeBreaks)),center=featherStrip(strips.center),edges=featherStrip(strips.edges);
   return {center:partitionSurface(center.positions,center.indices,center.uvs,[]),
    edges:partitionSurface(edges.positions,edges.indices,edges.uvs,[])};
  }
@@ -309,7 +314,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    }
    if(kind==='road'&&surface.overlays?.paint?.length){
     // Ramp, gore, lane-drop and crossroad paint, draped on the whole tile pavement (the highest surface wins: a crossroad deck over the highway).
-    const strips=interchangeStrips(surface.overlays.paint,new MarkingDrape([surface])),extra:Mesh[]=[];
+    const drawn=interchangeStrips(surface.overlays.paint,new MarkingDrape([surface])),strips={white:featherStrip(drawn.white),yellow:featherStrip(drawn.yellow)},extra:Mesh[]=[];
     if(strips.white.indices.length)extra.push(...spatialSurface('interchange-marking-white',strips.white.positions,strips.white.indices,strips.white.uvs,white,[],undefined,reclaim));
     if(strips.yellow.indices.length)extra.push(...spatialSurface('interchange-marking-yellow',strips.yellow.positions,strips.yellow.indices,strips.yellow.uvs,yellow,[],undefined,reclaim));
     for(const mesh of extra)if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
@@ -337,6 +342,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   if(focus)selectTrees(focus);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;setRoughness(wm,.19+Math.sin(time*.35)*.015);setRoughness(asphalt,1-wetness*.55);asphalt.albedoColor.setAll(1-wetness*.3);
+  // Road paint holds glass beads that send light back to the driver, so it stays readable at night (less so when wet).
+  const sunlight=scene.getLightByName('sun')?.intensity??1,glow=Math.max(0,1-sunlight/.8)*(1-.6*wetness);
+  white.emissiveColor.set(.04+.38*glow,.04+.38*glow,.035+.35*glow);yellow.emissiveColor.set(.42*glow,.3*glow,.06*glow);
   const wetSpecular=.12*wetness;asphaltSurface.minimumMaterial.specularColor.setAll(wetSpecular);
   const t=GROUND_TINTS['coastal-earth']!;if(season==='winter')ground.albedoColor.set(.85,.88,.9);else if(season==='autumn')ground.albedoColor.set(t[0]*1.25,t[1]*1.05,t[2]*.8);else ground.albedoColor.set(t[0],t[1],t[2]);
  },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();disposeStations();signAtlas.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};

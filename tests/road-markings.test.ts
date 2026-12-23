@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildRoadMarkings, carriagewayLayout, LANE_DASH_M, LANE_DASH_PERIOD_M, tileMarkingSamples } from '../src/render/road-markings';
+import { buildRoadMarkings, carriagewayLayout, FREEWAY_EDGE_WIDTH_M, LANE_DASH_M, LANE_DASH_PERIOD_M, tileMarkingSamples } from '../src/render/road-markings';
 import type { Strip } from '../src/render/road-markings';
 import { buildRoadGeometry, ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import { WorldRoute } from '../src/world/route';
@@ -49,8 +49,8 @@ describe('divided-carriageway road markings', () => {
     expect(markings.center.positions.length).toBe(samples.length * 2 * 3);
     for (let i = 0; i < samples.length; i++) {
       const layout = carriagewayLayout(samples[i]!.width);
-      expect(lateralOf(markings.center, i * 2, samples[i]!)).toBeCloseTo(layout.leftEdgeM - .075, 6);
-      expect(lateralOf(markings.edges, i * 2 + 1, samples[i]!)).toBeCloseTo(layout.rightEdgeM + .075, 6);
+      expect(lateralOf(markings.center, i * 2, samples[i]!)).toBeCloseTo(layout.leftEdgeM - FREEWAY_EDGE_WIDTH_M / 2, 6);
+      expect(lateralOf(markings.edges, i * 2 + 1, samples[i]!)).toBeCloseTo(layout.rightEdgeM + FREEWAY_EDGE_WIDTH_M / 2, 6);
       expect(markings.center.positions[i * 6 + 1]).toBeCloseTo(samples[i]!.y + ROAD_SURFACE_RISE_M + .015, 6);
     }
     // Dashes follow the solid outside line: 3 m of paint in every 12 m.

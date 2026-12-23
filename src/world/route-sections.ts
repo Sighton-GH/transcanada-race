@@ -64,3 +64,23 @@ export function joinBlendWeight(localM: number, blendM = JOIN_BLEND_M): number {
   const t = Math.min(1, Math.max(0, localM / blendM));
   return 1 - t * t * (3 - 2 * t);
 }
+
+/** The turn onto the last bearing of the section before is taken out again over this length. */
+export const JOIN_TURN_M = 120;
+/** Ground further than this beside the road moves as if it were this far out. */
+const JOIN_TURN_REACH_M = 60;
+/** How the start of a section is bent onto the end of the section before it (its own frame):
+ * moved by `delta`, turned by `turnRad` about its start so the two bearings agree, and pitched
+ * by `grade` so the two grades agree. Two packages meet at up to 14 degrees otherwise. */
+export interface JoinBend { delta: { x: number; y: number; z: number }; start: { x: number; z: number }; turnRad: number; grade: number }
+/** Move of a point of the section: `at` in the section's frame, `localM` its distance into the
+ * section, `lateral` and `heading` those of its projection on the route. The one function the
+ * route line and every tile surface are bent by. */
+export function joinOffset(bend: JoinBend, at: { x: number; z: number }, localM: number, lateral = 0, heading = 0): { x: number; y: number; z: number } {
+  const w = joinBlendWeight(localM), t = joinBlendWeight(localM, JOIN_TURN_M);
+  const far = lateral - Math.max(-JOIN_TURN_REACH_M, Math.min(JOIN_TURN_REACH_M, lateral));
+  const x = at.x - bend.start.x - Math.cos(heading) * far, z = at.z - bend.start.z + Math.sin(heading) * far;
+  // Headings turn clockwise from +z (north) to +x (east).
+  const c = Math.cos(bend.turnRad) - 1, s = Math.sin(bend.turnRad);
+  return { x: bend.delta.x * w + (c * x + s * z) * t, y: bend.delta.y * w + bend.grade * Math.max(0, localM) * t, z: bend.delta.z * w + (c * z - s * x) * t };
+}

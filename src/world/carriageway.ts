@@ -6,7 +6,9 @@
 export interface CarriagewayLayout {
   lanes: number; laneWidthM: number;
   /** Lateral offsets (positive is right of travel) of the lane block edges and centres. */
-  leftEdgeM: number; rightEdgeM: number; laneCentresM: number[]; dividersM: number[];
+  leftEdgeM: number; rightEdgeM: number; laneCentresM: number[];
+  /** Painted lane lines, from the right. */
+  dividersM: number[];
 }
 /** Port Mann Bridge carries five lanes each way. */
 export const MAX_DIVIDED_LANES = 5;
@@ -43,19 +45,23 @@ export function undividedSection(widthM: number): CrossSection {
  * line, then the opposing lanes. Offsets are lateral, positive right of travel. */
 export interface TwoWayLayout { lanes: number; laneWidthM: number; leftEdgeM: number; rightEdgeM: number; centreLineM: number; dividersM: number[] }
 export function twoWayLayout(widthM: number): TwoWayLayout {
-  if (!Number.isFinite(widthM) || widthM <= 0) throw new Error('Invalid carriageway width');
-  const lanes = Math.max(2, Math.min(6, Math.round((widthM - 1.8) / 3.6)));
-  const laneWidthM = Math.min(3.7, (widthM - .6) / lanes), rightEdgeM = lanes * laneWidthM / 2, leftEdgeM = -rightEdgeM;
-  const ours = Math.ceil(lanes / 2), centreLineM = rightEdgeM - ours * laneWidthM;
-  const dividersM = Array.from({ length: lanes - 1 }, (_, i) => rightEdgeM - laneWidthM * (i + 1)).filter(d => Math.abs(d - centreLineM) > 1e-6);
-  return { lanes, laneWidthM, leftEdgeM, rightEdgeM, centreLineM, dividersM };
+  const { count, from, to, t } = laneCount(widthM, 6), end = (lanes: number, width: number) => {
+    const lane = Math.min(3.7, (width - .6) / lanes), right = lanes * lane / 2;
+    return { lane, right, left: -right, centre: right - Math.ceil(lanes / 2) * lane };
+  };
+  const a = end(from.lanes, from.widthM), b = end(to.lanes, to.widthM), mix = (x: number, y: number) => x + (y - x) * t;
+  const lane = mix(a.lane, b.lane), rightEdgeM = mix(a.right, b.right), leftEdgeM = mix(a.left, b.left), centreLineM = mix(a.centre, b.centre), dividersM: number[] = [];
+  for (let k = 1; rightEdgeM - (centreLineM + lane * k) > NEW_LANE_LINE_M; k++) dividersM.unshift(centreLineM + lane * k);
+  for (let k = 1; centreLineM - lane * k - leftEdgeM > NEW_LANE_LINE_M; k++) dividersM.push(centreLineM - lane * k);
+  return { lanes: count, laneWidthM: (rightEdgeM - leftEdgeM) / count, leftEdgeM, rightEdgeM, centreLineM, dividersM };
 }
 /** Lane centres of a two-way undivided road: this direction's lanes from the right (slow) lane
  * in to the centre line, and the opposing lanes from their slow lane (our left edge) in. */
 export function twoWayLaneCentres(widthM: number): { ours: number[]; theirs: number[]; centreLineM: number; laneWidthM: number } {
-  const t = twoWayLayout(widthM), mine = Math.ceil(t.lanes / 2);
-  return { ours: Array.from({ length: mine }, (_, i) => t.rightEdgeM - t.laneWidthM * (i + .5)),
-    theirs: Array.from({ length: t.lanes - mine }, (_, i) => t.leftEdgeM + t.laneWidthM * (i + .5)), centreLineM: t.centreLineM, laneWidthM: t.laneWidthM };
+  const t = twoWayLayout(widthM), mine = Math.ceil(t.lanes / 2), other = t.lanes - mine;
+  const own = (t.rightEdgeM - t.centreLineM) / mine, opposing = (t.centreLineM - t.leftEdgeM) / other;
+  return { ours: Array.from({ length: mine }, (_, i) => t.rightEdgeM - own * (i + .5)),
+    theirs: Array.from({ length: other }, (_, i) => t.leftEdgeM + opposing * (i + .5)), centreLineM: t.centreLineM, laneWidthM: t.laneWidthM };
 }
 /** Concrete median barrier, standing on the median-side verge edge. */
 export const MEDIAN_BARRIER_WIDTH_M = .5;
@@ -81,14 +87,39 @@ export function oppositeCarriageway(widthM: number, medianGapM = BARRIER_MEDIAN_
 /** Distance beyond half the carriageway width that is still paved shoulder or verge (driving there is not leaving the road). */
 export const ROADSIDE_M = OUTSIDE_SHOULDER_M + OUTSIDE_VERGE_M;
 
-export function carriagewayLayout(widthM: number): CarriagewayLayout {
+/** A width counts as exactly `n` lanes within this share of a lane of its nominal width; the
+ * rest of the way to the next lane count is a taper. */
+const LANE_PLATEAU = .1;
+/** A new lane gets its dashed line once it is this wide: at the wide end of the taper, as painted. */
+const NEW_LANE_LINE_M = 2.9;
+/** The lane counts a width lies between, and how far along the taper from one to the other. */
+function laneCount(widthM: number, most: number): { count: number; from: { lanes: number; widthM: number }; to: { lanes: number; widthM: number }; t: number } {
   if (!Number.isFinite(widthM) || widthM <= 0) throw new Error('Invalid carriageway width');
-  const lanes = Math.max(2, Math.min(MAX_DIVIDED_LANES, Math.round((widthM - 1.8) / 3.6)));
-  const laneWidthM = Math.min(3.7, (widthM - .6) / lanes);
-  const spare = Math.max(0, widthM - lanes * laneWidthM);
+  const exact = (widthM - 1.8) / 3.6, count = Math.max(2, Math.min(most, Math.round(exact))), below = Math.floor(exact), over = exact - below;
+  if (exact <= 2 || exact >= most || over <= LANE_PLATEAU || over >= 1 - LANE_PLATEAU) return { count, from: { lanes: count, widthM }, to: { lanes: count, widthM }, t: 0 };
+  return { count, from: { lanes: below, widthM: carriagewayWidthForLanes(below + LANE_PLATEAU) }, to: { lanes: below + 1, widthM: carriagewayWidthForLanes(below + 1 - LANE_PLATEAU) }, t: (over - LANE_PLATEAU) / (1 - 2 * LANE_PLATEAU) };
+}
+
+/**
+ * Lines and lanes for a carriageway width. Where a lane is added or dropped the width changes
+ * gradually, and so do the edge lines and lane lines: the through lanes keep their lines and the
+ * outside lane opens beside them (its own dashed line starts when it is nearly full width).
+ */
+export function carriagewayLayout(widthM: number): CarriagewayLayout {
+  const { count: lanes, from, to, t } = laneCount(widthM, MAX_DIVIDED_LANES);
   // The outside shoulder is wider than the median shoulder.
-  const leftEdgeM = -widthM / 2 + spare * .35, rightEdgeM = leftEdgeM + lanes * laneWidthM;
-  const laneCentresM = Array.from({ length: lanes }, (_, i) => rightEdgeM - laneWidthM * (i + .5));
-  const dividersM = Array.from({ length: lanes - 1 }, (_, i) => rightEdgeM - laneWidthM * (i + 1));
+  const end = (n: number, width: number) => { const lane = Math.min(3.7, (width - .6) / n), left = -width / 2 + Math.max(0, width - n * lane) * .35; return { lane, left, right: left + n * lane }; };
+  const a = end(from.lanes, from.widthM), b = end(to.lanes, to.widthM), mix = (x: number, y: number) => x + (y - x) * t;
+  const leftEdgeM = mix(a.left, b.left), rightEdgeM = mix(a.right, b.right), laneWidthM = (rightEdgeM - leftEdgeM) / lanes, line = mix(a.lane, b.lane);
+  const laneCentresM = Array.from({ length: lanes }, (_, i) => rightEdgeM - laneWidthM * (i + .5)), dividersM: number[] = [];
+  for (let k = 1; rightEdgeM - (leftEdgeM + line * k) > NEW_LANE_LINE_M; k++) dividersM.unshift(leftEdgeM + line * k);
   return { lanes, laneWidthM, leftEdgeM, rightEdgeM, laneCentresM, dividersM };
+}
+
+/** Cross-section where a two-way road opens into a divided one: `share` 0 is the two-way road, 1 the divided carriageway. */
+export function openingSection(widthM: number, share: number): Pick<CrossSection, 'pavedLeftM' | 'pavedRightM' | 'vergeLeftM' | 'vergeRightM'> {
+  if (share >= 1) return crossSection(widthM);
+  if (share <= 0) return undividedSection(widthM);
+  const a = undividedSection(widthM), b = crossSection(widthM), mix = (x: number, y: number) => x + (y - x) * share;
+  return { pavedLeftM: mix(a.pavedLeftM, b.pavedLeftM), pavedRightM: mix(a.pavedRightM, b.pavedRightM), vergeLeftM: mix(a.vergeLeftM, b.vergeLeftM), vergeRightM: mix(a.vergeRightM, b.vergeRightM) };
 }

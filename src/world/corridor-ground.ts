@@ -19,9 +19,9 @@
  *   doubles back) are drawn by this tile too, a little lower than the other tile's own.
  * - Tunnel portals stand in the ground: it is cut out exactly along their box.
  */
-import { crossSection, UNDIVIDED_VERGE_M, undividedSection } from './carriageway';
+import { openingSection, UNDIVIDED_VERGE_M } from './carriageway';
 import { oppositeAt } from './medians';
-import { corridorRow, routeUndivided, undividedTest, type CorridorRow, type CorridorRowInput, DECK_DEPTH_M as BRIDGE_DECK_M } from './corridor-grading';
+import { corridorRow, routeUndivided, sectionShare, type CorridorRow, type CorridorRowInput, DECK_DEPTH_M as BRIDGE_DECK_M } from './corridor-grading';
 import { BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, GroundBodies, SUPPORT } from './ground-bodies';
 import { ABUTMENT_FILL_M, crossroadCentreY, CROSSROAD_CROWN, interchangePlans, rampPoint, rampRow, SHOULDER_SURFACE_RISE_M, type Vec } from './interchanges';
 import { approachSurface, coveredSpans, overpassApproaches, overpassPlans, OVERPASS_EDGE_M, type OverpassApproach, twinPortalBoxes, twinTunnelCover } from './highway-structures';
@@ -215,9 +215,9 @@ function addInterchanges(all: readonly GroundBodies[], route: WorldRoute, near: 
 
 /** The other section's road between two of its chainages, for `roadsAcross`; `move` is where a point of it ends up in its own frame. */
 export function roadAcross(route: WorldRoute, from: number, to: number, toOwn: { point(p: Vec3): { x: number; y: number; z: number } }, move: (p: Vec3, chainage: number) => Vec3 = p => p): EdgePair[] {
-  const rows: EdgePair[] = [], undivided = undividedTest(routeUndivided(route));
+  const rows: EdgePair[] = [], share = sectionShare(route, routeUndivided(route));
   for (let k = 0; k <= 10; k++) {
-    const s = from + (to - from) * k / 10, p = route.sample(s), c = undivided(s) ? undividedSection(p.width) : crossSection(p.width), left = route.hasOppositeCarriageway(s) ? oppositeAt(route, s, p.width).vergeOuterM : c.vergeLeftM;
+    const s = from + (to - from) * k / 10, p = route.sample(s), c = openingSection(p.width, share(s)), left = route.hasOppositeCarriageway(s) ? oppositeAt(route, s, p.width).vergeOuterM : c.vergeLeftM;
     const [l, r] = [left, c.vergeRightM].map(d => toOwn.point(move({ x: p.x + Math.cos(p.heading) * d, y: p.y, z: p.z - Math.sin(p.heading) * d }, s))) as [Vec3, Vec3];
     rows.push(pair([l.x, l.y, l.z], [r.x, r.y, r.z]));
   }
@@ -258,11 +258,11 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   yield;
   // Other stretches of the road near this tile, from the route itself.
   const near = GROUND_REACH_M + 200;
-  const undividedAt = typeof input.undivided === 'function' ? input.undivided : () => input.undivided === true;
+  const share = sectionShare(route, input.undivided);
   for (const [from, to] of new NearestRoad(stations, route.length, [x0 - near, x1 + near, z0 - near, z1 + near]).runs()) {
     for (let s = from - COARSE * STATION_M; s <= to + COARSE * STATION_M; s += STATION_M) {
       if (s < 0 || s > route.length) continue;
-      const p = route.sample(s), c = undividedAt(s) ? undividedSection(p.width) : crossSection(p.width), cos = Math.cos(p.heading), sin = Math.sin(p.heading), y = p.y + SHOULDER_SURFACE_RISE_M - anchor.y;
+      const p = route.sample(s), c = openingSection(p.width, share(s)), cos = Math.cos(p.heading), sin = Math.sin(p.heading), y = p.y + SHOULDER_SURFACE_RISE_M - anchor.y;
       const row = corridorRow(input, [p.x + cos * c.vergeLeftM - anchor.x, y, p.z - sin * c.vergeLeftM - anchor.z], [p.x + cos * c.vergeRightM - anchor.x, y, p.z - sin * c.vergeRightM - anchor.z], { chainage: s, sample: p });
       plain.push(row);
       if (s < start - 1e-3 || s > end + 1e-3) rows.push(row);
