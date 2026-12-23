@@ -23,7 +23,7 @@ import { crossSection, UNDIVIDED_VERGE_M, undividedSection } from './carriageway
 import { oppositeAt } from './medians';
 import { corridorRow, routeUndivided, undividedTest, type CorridorRow, type CorridorRowInput, DECK_DEPTH_M as BRIDGE_DECK_M } from './corridor-grading';
 import { BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, GroundBodies, SUPPORT } from './ground-bodies';
-import { ABUTMENT_FILL_M, crossroadCentreY, CROSSROAD_CROWN, frameAt, interchangePlans, rampPoint, rampRow, SHOULDER_SURFACE_RISE_M, type Vec } from './interchanges';
+import { ABUTMENT_FILL_M, crossroadCentreY, CROSSROAD_CROWN, interchangePlans, rampPoint, rampRow, SHOULDER_SURFACE_RISE_M, type Vec } from './interchanges';
 import { approachSurface, coveredSpans, overpassApproaches, overpassPlans, OVERPASS_EDGE_M, type OverpassApproach, twinPortalBoxes, twinTunnelCover } from './highway-structures';
 import { MeshHeights, NaturalGround, type NaturalMesh } from './natural-ground';
 import type { WorldRoute } from './route';
