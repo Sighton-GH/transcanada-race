@@ -80,7 +80,7 @@ export class GameRenderer {
   scene.clearColor=new Color4(.57,.7,.78,1);scene.ambientColor=new Color3(.24,.27,.3);scene.fogMode=Scene.FOGMODE_EXP2;scene.fogDensity=.00015;scene.fogColor=new Color3(.63,.73,.77);
   scene.imageProcessingConfiguration.toneMappingEnabled=true;scene.imageProcessingConfiguration.toneMappingType=1;scene.imageProcessingConfiguration.exposure=1.1;scene.imageProcessingConfiguration.contrast=1.12;
   this.camera=new FreeCamera('driving-camera',new Vector3(0,3,-8),scene);this.camera.minZ=.06;this.camera.maxZ=20000;this.camera.fov=settings.fov*Math.PI/180;
-  this.orbit=new ArcRotateCamera('showroom-photo-camera',-2.0,1.15,8,new Vector3(0,1,0),scene);this.orbit.minZ=.1;this.orbit.maxZ=20000;this.orbit.lowerRadiusLimit=2.8;this.orbit.upperRadiusLimit=60;this.orbit.lowerBetaLimit=.15;this.orbit.upperBetaLimit=1.5;this.orbit.wheelPrecision=30;
+  this.orbit=new ArcRotateCamera('showroom-photo-camera',-2.0,1.15,8,new Vector3(0,1,0),scene);this.orbit.minZ=.1;this.orbit.maxZ=20000;this.orbit.lowerRadiusLimit=2.8;this.orbit.upperRadiusLimit=60;this.orbit.lowerBetaLimit=.15;this.orbit.upperBetaLimit=1.5;this.orbit.wheelPrecision=30;this.orbit.useNaturalPinchZoom=true;
   this.hemi=new HemisphericLight('sky-light',new Vector3(0,1,0),scene);this.hemi.intensity=.9;this.hemi.groundColor=new Color3(.26,.29,.24);
   this.aircraftLight=new SpotLight('aircraft-searchlight',Vector3.Zero(),new Vector3(0,-1,0),Math.PI/7,4,scene);this.aircraftLight.intensity=0;
   this.sun=new DirectionalLight('sun',new Vector3(-.7,-.75,.2),scene);this.sun.position=new Vector3(100,160,-100);this.sun.intensity=2.8;this.sun.diffuse=new Color3(1,.91,.78);this.sun.shadowMinZ=1;this.sun.shadowMaxZ=600;

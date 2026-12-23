@@ -171,3 +171,10 @@ html.touch .crash-banner{max-width:min(420px,80vw);padding:12px 18px;font-size:1
 }
 /* Small phones upright. */
 @media (max-width:380px){html.touch{--pedal-w:76px}}
+@media (max-height:599px) and (min-aspect-ratio:1/1){
+  /* Story and notices keep to the right of the instruments, above the pedals. */
+  html.touch .hud .story{left:auto;right:var(--edge-r);transform:none;top:calc(var(--edge-t) + 86px);width:min(330px,48vw);padding:5px 4px 6px 11px}
+  html.touch .hud .story p{font-size:12px;line-height:1.3}
+  html.touch .in-drive>.toast{left:auto;right:calc(var(--edge-r) + 226px);transform:none;max-width:34vw}
+  html.touch .dialog-body>.toast{max-width:none}
+}
