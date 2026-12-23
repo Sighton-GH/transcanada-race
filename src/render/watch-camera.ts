@@ -8,8 +8,8 @@ export interface WatchOrbit { alpha: number; beta: number; radius: number; targe
 export interface WatchPoint { x: number; y: number; z: number }
 
 export const WATCH_CAMERA = {
-  /** Default pose: behind the car, a little above it. */
-  beta: 1.2, radius: 10.5,
+  /** Default pose: low behind the car, so about a third of the picture is sky and land, not road. */
+  beta: 1.4, radius: 10.5,
   /** The orbit centre sits this far above the car's origin. */
   targetHeightM: .9,
   /** How quickly the view turns after the car's heading (per second); smooths small yaw wobble. */

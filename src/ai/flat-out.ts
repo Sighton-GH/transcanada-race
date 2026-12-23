@@ -33,8 +33,11 @@ export const DRIVE = {
   planMaxM: 1400,
   /** Rejoining the line after a dodge or a hand-back takes about this long. */
   rejoinS: 1.1,
-  /** Metres wide of its path in a hard bend before it eases off, and by how much (m/s per metre). */
-  wideM: .2, wideEase: 14,
+  /**
+   * Metres wide of its path in a hard bend before it eases off, and by how much (m/s per metre): first only off the throttle, as
+   * braking takes from the grip the front tyres need to come back. Further out than wideBrakeM it brakes too.
+   */
+  wideM: .2, wideEase: 14, wideEaseMaxMps: .5, wideBrakeM: .5,
   /** Speed cap while off the pavement. */
   offRoadMps: 28,
   /** Path search round other cars: how far ahead in time, across-road step, fastest sideways move planned. */
@@ -114,7 +117,7 @@ export class FlatOutDriver {
     if (Math.abs(off) > 1.2) target = Math.min(target, Math.max(12, speed - (Math.abs(off) - 1.2) * 2));
     // Running wide in a hard bend: the tyres are past what was planned, so ease off until they pull it back.
     const bending = read(plan.curvature, at), wide = -off * Math.sign(bending) - DRIVE.wideM;
-    if (wide > 0 && speed * speed * Math.abs(bending) > .5 * car.mu * GRAVITY) target = Math.min(target, speed - wide * DRIVE.wideEase);
+    if (wide > 0 && speed * speed * Math.abs(bending) > .5 * car.mu * GRAVITY) target = Math.min(target, speed - Math.min(wide * DRIVE.wideEase, DRIVE.wideEaseMaxMps + Math.max(0, wide - DRIVE.wideBrakeM) * DRIVE.wideEase));
     if (Math.abs(turned) > 1.25) target = Math.min(target, 3);
     if (state.destroyed) target = 0;
 

@@ -9,7 +9,7 @@
  * - Load: the car on its springs run over the road's own heights at a set of speeds. Over a crest the tyres carry less
  *   and hold less; through a dip the springs can run out. Both limit the speed there.
  */
-import { crossSection, undividedSection } from '../world/carriageway';
+import { crossSection, twoWayLayout, undividedSection } from '../world/carriageway';
 import type { WorldRoute } from '../world/route';
 import { tunnelSpans } from '../world/tunnel-lining';
 import { GRAVITY, getVehicleDefinition } from '../vehicles';
@@ -27,6 +27,8 @@ export const ROAD_USE = {
   medianMarginM: .45, outsideMarginM: .5,
   /** The same on a two-way road (a strip of gravel lies beyond the pavement there). */
   twoWayMarginM: .3,
+  /** Between the car's side and the paint of its own side of a two-way road. */
+  lineMarginM: .15,
   /** Extra room beside tunnel walls and portals, from this far before them. */
   tunnelMarginM: .7, tunnelLeadM: 60,
   /** The usable width narrows and widens no faster than this (metres per metre of road). */
@@ -34,7 +36,7 @@ export const ROAD_USE = {
   /** Margin on a road without shoulders. */
   bareMarginM: .4,
   /** Pull towards the middle of the road where nothing else decides, relative to bending. */
-  centring: 2e-7,
+  centring: 1.5e-5,
   /** Over a crest the tyres may carry less than this share of the car's weight for no longer than crestS seconds. */
   crestLoad: .12, crestS: .012,
   /** The same with the autopilot's extra downforce, which has the wheels down again within a few metres. */
@@ -117,6 +119,13 @@ export class FlatOutLine {
     return left < right ? [left, right] : [(left + right) / 2, (left + right) / 2];
   }
 
+  /** Where the line itself may go: on a two-way road between the centre line and the edge line. The rest of the pavement is for going round others. */
+  private preferred(chainageM: number, [left, right]: readonly [number, number]): [number, number] {
+    const s = clamp(chainageM, 0, this.route.length); if (!this.route.sections.length || !this.route.undividedAt(s)) return [left, right];
+    const lanes = twoWayLayout(this.route.sample(s).width), half = this.def.widthM / 2 + ROAD_USE.lineMarginM, from = Math.max(left, lanes.centreLineM + half), to = Math.min(right, lanes.rightEdgeM - half);
+    return from < to ? [from, to] : [(from + to) / 2, (from + to) / 2];
+  }
+
   /** The chunk holding grid point i, and i's index in it. */
   at(i: number): { chunk: Chunk; k: number } {
     if (this.frame !== this.route.frame) { this.chunks.clear(); this.pending = null; this.frame = this.route.frame; }
@@ -149,24 +158,27 @@ export class FlatOutLine {
 
   private *build(c: number): Generator<undefined, Chunk> {
     const from = c * CHUNK, before = this.chunks.get(c - 1), lead = before ? 4 : Math.min(from, BEHIND), first = from - lead, n = Math.max(6, Math.min(this.count, from + CHUNK + AHEAD) - first);
-    const make = () => new Float64Array(n), x = make(), z = make(), nx = make(), nz = make(), low = make(), high = make(), offset = make(), bend = make(), target = make(), pull = make(), grade = make();
+    const make = () => new Float64Array(n), x = make(), z = make(), nx = make(), nz = make(), low = make(), high = make(), offset = make(), bend = make(), target = make(), pull = make(), grade = make(), least = make(), most = make();
     for (let i = 0; i < n; i++) {
       if (i % 80 === 79) yield;
-      const s = Math.min(this.route.length, (first + i) * GRID_M), p = this.route.sample(s), range = this.usable(s);
-      x[i] = p.x; z[i] = p.z; grade[i] = p.grade; low[i] = range[0]; high[i] = range[1];
+      const s = Math.min(this.route.length, (first + i) * GRID_M), p = this.route.sample(s), range = this.usable(s), own = this.preferred(s, range);
+      x[i] = p.x; z[i] = p.z; grade[i] = p.grade; low[i] = range[0]; high[i] = range[1]; least[i] = own[0]; most[i] = own[1];
     }
     // Narrow early and widen late, so the line never meets a sudden step in the width.
     const step = ROAD_USE.taper * GRID_M;
-    for (let i = 1; i < n; i++) { low[i] = Math.max(low[i]!, low[i - 1]! - step); high[i] = Math.min(high[i]!, high[i - 1]! + step); }
-    for (let i = n - 2; i >= 0; i--) { low[i] = Math.max(low[i]!, low[i + 1]! - step); high[i] = Math.min(high[i]!, high[i + 1]! + step); }
+    for (const [l, h] of [[low, high], [least, most]] as const) {
+      for (let i = 1; i < n; i++) { l[i] = Math.max(l[i]!, l[i - 1]! - step); h[i] = Math.min(h[i]!, h[i - 1]! + step); }
+      for (let i = n - 2; i >= 0; i--) { l[i] = Math.max(l[i]!, l[i + 1]! - step); h[i] = Math.min(h[i]!, h[i + 1]! + step); }
+      for (let i = 0; i < n; i++) if (l[i]! > h[i]!) l[i] = h[i] = (l[i]! + h[i]!) / 2;
+    }
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = x[b]! - x[a]!, dz = z[b]! - z[a]!, l = Math.hypot(dx, dz) || 1;
-      nx[i] = dz / l; nz[i] = -dx / l; target[i] = (low[i]! + high[i]!) / 2; pull[i] = ROAD_USE.centring;
+      nx[i] = dz / l; nz[i] = -dx / l; target[i] = (least[i]! + most[i]!) / 2; pull[i] = ROAD_USE.centring;
       if (i > 0 && i < n - 1) bend[i] = (x[a]! - 2 * x[i]! + x[b]!) * nx[i]! + (z[a]! - 2 * z[i]! + z[b]!) * nz[i]!;
     }
     yield;
     if (before) for (let i = 0; i < lead; i++) offset[i] = before.offset[CHUNK - lead + i]!;
-    smoothOffsets(n, bend, low, high, target, pull, offset, before ? lead : 0);
+    smoothOffsets(n, bend, least, most, target, pull, offset, before ? lead : 0);
     const core = (a: Float64Array) => a.slice(lead, lead + CHUNK), count = Math.min(CHUNK, n - lead);
     yield;
     const { load, room, crestMps } = yield* this.loads(from, count);
