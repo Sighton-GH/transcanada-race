@@ -2,6 +2,18 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Paid fuel, wear and paid parts on 23 December 2026
+
+G06/G07/G14/G17/G29/G31, D16. The owner asked: "fuel should cost money and the car should degrade over time so u need to repair it overtime".
+
+- **Fuel and charge cost money**, paid as they flow: $20 a litre or $5 a kWh at a fuel stop, half as much again from the truck. The overlay shows what a full tank costs before the fill and the bill during it. Without money the tank still fills to 15%, so nobody is stranded.
+- **The car wears.** Engine, tyres, brakes and suspension wear with every metre and faster with hard use (`src/vehicles/wear.ts`). Past 30% a part fades step by step; a part that is worn right through leaves a slower car that still drives, steers and stops. Wear is kept apart from crash damage and never totals a car. The overlay names the most worn part, and a message comes at half worn and at nearly worn out.
+- **The Repair key** now also replaces worn parts, a little at a time, for up to $16,000 at a fuel stop and $24,000 on the road. Crash damage is still repaired for free at a fuel stop.
+- **Autopilot** pays the same prices, keeps the price of a tank, has worn parts replaced, and stops at the cheaper station when it cannot pay the truck. Rivals wear by the same rules; their crew replaces worn parts during their fuel stops, and they have no money to pay with.
+- Earnings are unchanged. A whole drive earns $173,750 and spends 12% of it at a steady 100 km/h, 55% on autopilot (it now drives faster) and 52% flat out (DAMAGE.md has the table).
+- `VehicleState.wear` is optional: a car from an older save starts with new parts, and older builds ignore the field. Replays are unchanged.
+
+Checked: the new tests (`tests/car-upkeep.test.ts`, two in `tests/runtime-ui.test.ts`), three whole drives in actual Rapier without graphics, all ten cars over three stretches, and a petrol and an electric car started with nothing. The expected text of one test (`tests/race-legs.test.ts`) changed with the message, which now names the price. Nothing new is drawn but one gauge. A physics step of one car took 4.2 to 4.4 µs before and 4.2 to 4.8 µs after, so 40 cars need at most a quarter of a percent more of one core. Not checked: a browser, a real device, how the loss of grip and power feels, and whether a player finds the prices fair.
 ## Rivals, police, traffic and autodrive on 23 December 2026
 
 G05/G06/G08/G09/G11/G15/G17/G22/G28, D39. The owner asked for more competitive rivals, a better police response with motorcycles and helicopters, more traffic, autodrive past 400 km/h on straights, and refuelling at about a quarter tank with police near by taken into account. "Before" is 92bd351, measured the same way.

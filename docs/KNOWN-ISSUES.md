@@ -2,6 +2,16 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## UPKEEP-1223 — Paid fuel, wear and paid parts awaiting a player
+
+Prices and wear rates are game balance from simulated drives (DAMAGE.md); nobody has played them yet. To check by hand:
+the four gauges on the driving overlay on a desktop, phone and tablet, and whether the loss of grip and power is felt
+early enough. Known limits:
+
+- the paid repair works while driving, as it did for crash damage: no crew is drawn;
+- rivals have no money and pay nothing for fuel or parts;
+- worn tyres and brakes look like new ones.
+
 ## DRIVERS-1223 — Rivals, police, traffic and autodrive awaiting a real device
 
 Everything was measured in Node or drawn by a software renderer. Still open:
