@@ -29,7 +29,7 @@ import {setRoughness} from './material-uniforms';
 import type {ScannedSurface} from './surface-materials';
 import {VegetationSelection} from './vegetation-selection';
 import type {VegetationPosition} from './vegetation-selection';
-import {createCoastalFoliage,coastalTreeVariation} from './coastal-foliage';
+import {createCoastalFoliage,coastalTreeVariation,treeTint,FOLIAGE_BARK} from './coastal-foliage';
 import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-markings';
 import type {InterchangePaint} from '../world/interchanges';
 import {localTreeWater,plantTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
@@ -202,19 +202,20 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const selected=selection.update(treeFocus,treeBudget)??(reset?[]:null);
   if(selected===null)return;
   const grouped:number[][]=Array.from({length:coastal.variantCount},()=>[]);
-  const trunks=new Float32Array(selected.length*16);
+  const trunks=new Float32Array(selected.length*16),bark=new Float32Array(selected.length*4);
   selected.forEach((id,slot)=>{
    const tree=population[id]!;
    grouped[tree.variant]!.push(id);
    trunks.set(tree.trunk,slot*16);
+   const colour=FOLIAGE_BARK[tree.variant]!,tint=treeTint(tree.x,tree.z)[1];bark.set([colour[0]*tint,colour[1]*tint,colour[2]*tint,1],slot*4);
   });
   grouped.forEach((ids,variant)=>{
-   const mesh=coastal.foliage[variant]!,stride=16*coastal.cardsPerTree,leaves=new Float32Array(ids.length*stride);
-   ids.forEach((id,slot)=>leaves.set(population[id]!.leaves,slot*stride));
-   mesh.setEnabled(ids.length>0);mesh.thinInstanceSetBuffer('matrix',leaves,16);
+   const mesh=coastal.foliage[variant]!,stride=16*coastal.cardsPerTree,leaves=new Float32Array(ids.length*stride),tints=new Float32Array(ids.length*coastal.cardsPerTree*4);
+   ids.forEach((id,slot)=>{const tree=population[id]!;leaves.set(tree.leaves,slot*stride);for(let k=0;k<coastal.cardsPerTree;k++)tints.set([...treeTint(tree.x,tree.z),1],(slot*coastal.cardsPerTree+k)*4);});
+   mesh.setEnabled(ids.length>0);mesh.thinInstanceSetBuffer('matrix',leaves,16);mesh.thinInstanceSetBuffer('color',tints,4);
   });
   coastal.trunk.setEnabled(selected.length>0);
-  coastal.trunk.thinInstanceSetBuffer('matrix',trunks,16);
+  coastal.trunk.thinInstanceSetBuffer('matrix',trunks,16);coastal.trunk.thinInstanceSetBuffer('color',bark,4);
  };
  const refreshTileTrees=()=>{
   population=Array.from(tileTrees.values()).flat();
