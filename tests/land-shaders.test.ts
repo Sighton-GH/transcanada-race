@@ -1,0 +1,49 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import type { Material } from '@babylonjs/core/Materials/material';
+import type { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Scene } from '@babylonjs/core/scene';
+import { skyShare } from '../src/render/land-cards';
+import { LandGround } from '../src/render/land-ground';
+import { LandThingsMaterial } from '../src/render/land-things';
+
+/** Words that a WGSL shader may not use as a name (https://www.w3.org/TR/WGSL/#reserved-words), and its keywords. One slip and nothing with that material is drawn under WebGPU. */
+const RESERVED = new Set(`NULL Self abstract active alignas alignof as asm asm_fragment async attribute auto await become cast catch class co_await co_return co_yield coherent column_major common compile
+compile_fragment concept const_cast consteval constexpr constinit crate debugger decltype delete demote demote_to_helper do dynamic_cast enum explicit export extends extern external fallthrough filter final
+finally friend from fxgroup get goto groupshared highp impl implements import inline instanceof interface layout lowp macro macro_rules match mediump meta mod module move mut mutable namespace new nil
+noexcept noinline nointerpolation non_coherent noncoherent noperspective null nullptr of operator package packoffset partial pass patch pixelfragment precise precision premerge priv protected pub public
+readonly ref regardless register reinterpret_cast require resource restrict self set shared sizeof smooth snorm static static_assert static_cast std subroutine super target template this thread_local throw
+trait try type typedef typeid typename typeof union unless unorm unsafe unsized use using varying virtual volatile wgsl where with writeonly yield alias break case const const_assert continue continuing
+default diagnostic discard else enable false fn for if let loop override requires return struct switch true var while`.split(/\s+/));
+
+const engine = new NullEngine(), scene = new Scene(engine);
+afterAll(() => { scene.dispose(); engine.dispose(); });
+const pluginsOf = (material: Material) => (material as unknown as { pluginManager: { _plugins: MaterialPluginBase[] } }).pluginManager._plugins;
+
+describe('the shaders of the land', () => {
+  const full = new LandGround(scene, 'full'), small = new LandGround(scene, 'small'), things = new LandThingsMaterial(scene);
+  const pbr = new PBRMaterial('ground', scene), plain = new StandardMaterial('plain', scene), least = new StandardMaterial('least', scene), hill = new StandardMaterial('hill', scene);
+  full.on(pbr, plain); small.on(least); full.onHill(hill);
+  it.each([['detailed ground', pbr], ['plain ground', plain], ['lowest ground', least], ['hillside', hill], ['buildings, poles and trains', things.material]] as const)('names nothing with a word that WebGPU keeps for itself, on the %s', (_name, material) => {
+    for (const plugin of pluginsOf(material)) for (const stage of ['vertex', 'fragment']) {
+      const wgsl = Object.values(plugin.getCustomCode(stage, 1) ?? {}).join('\n'), glsl = Object.values(plugin.getCustomCode(stage, 0) ?? {}).join('\n');
+      for (const [, name] of wgsl.matchAll(/\b(?:let|var(?:<\w+>)?|fn)\s+(\w+)/g)) expect(RESERVED.has(name!), name).toBe(false);
+      for (const [code, others] of [[wgsl, /\bundefined\b|NaN|\bvec[234]\(|\b(?:float|highp)\s/], [glsl, /\bundefined\b|NaN|vec[234]f|uniforms\.|fragmentInputs|\blet\s/]] as const) {
+        expect(code).not.toMatch(others); expect(code.split('{').length, `${stage} braces`).toBe(code.split('}').length); expect(code.split('(').length, `${stage} brackets`).toBe(code.split(')').length);
+      }
+    }
+  });
+  it('reads one picture a pixel on the lowest ground and has no drawing of the higher levels in it', () => {
+    const code = pluginsOf(least).find(p => p.name === 'LandGround')!.getCustomCode('fragment', 0)!.CUSTOM_FRAGMENT_MAIN_BEGIN!, lite = /#ifndef LANDRICH([\s\S]*?)#else/.exec(code)![1]!;
+    expect(lite.match(/texture/g)).toHaveLength(1);
+  });
+  it('has a name for each form of the ground\'s code: compiled shaders are kept by it', () => {
+    const names = [plain, least, hill].map(material => pluginsOf(material).find(p => p.name === 'LandGround')!.getClassName()); expect(new Set(names).size).toBe(3);
+  });
+  it('leaves none of the sky\'s light on far trees and buildings after dark', () => {
+    expect(skyShare(-.05)).toBe(0); expect(skyShare(.6)).toBe(1); expect(skyShare(.04)).toBeLessThan(.2);
+    for (let y = -.1; y < .5; y += .02) expect(skyShare(y + .02)).toBeGreaterThanOrEqual(skyShare(y));
+  });
+});

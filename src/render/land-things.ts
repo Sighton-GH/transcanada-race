@@ -13,9 +13,10 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { LandThingPart } from '../world/land-things';
+import { skyShare } from './land-cards';
 
 export const THING_ATTRIBUTES = ['thingColour', 'thingCoords'] as const;
-interface ThingState { /** 0 by day to 1 after dark. */ night: number; rooms: number; pixel: number }
+interface ThingState { /** 0 by day to 1 after dark. */ night: number; rooms: number; pixel: number; /** Share of the open sky's light at noon. */ sky: number }
 
 const vertexCode = (wgsl: boolean) => {
   const inn = wgsl ? 'vertexInputs.' : '', out = wgsl ? 'vertexOutputs.' : '', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', f = wgsl ? 'let ' : 'float ', v3 = wgsl ? 'let ' : 'vec3 ', V3 = wgsl ? 'vec3f' : 'vec3', V4 = wgsl ? 'vec4f' : 'vec4', state = wgsl ? 'uniforms.thingState' : 'thingState';
@@ -71,7 +72,7 @@ class LandThingPlugin extends MaterialPluginBase {
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
   override getAttributes(attributes: string[]): void { attributes.push(...THING_ATTRIBUTES); }
   override getUniforms() { return { ubo: [{ name: 'thingState', size: 4, type: 'vec4' }], vertex: 'uniform vec4 thingState;\n', fragment: 'uniform vec4 thingState;\n' }; }
-  override bindForSubMesh(uniforms: UniformBuffer): void { uniforms.updateFloat4('thingState', this.state.night, this.state.rooms, this.state.pixel, 0); }
+  override bindForSubMesh(uniforms: UniformBuffer): void { uniforms.updateFloat4('thingState', this.state.night, this.state.rooms, this.state.pixel, this.state.sky); }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
     const wgsl = shaderLanguage === 1, varyings = wgsl ? 'varying vThing: vec4f;varying vThingColour: vec4f;\n' : 'varying vec4 vThing;varying vec4 vThingColour;\n';
     if (shaderType === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: (wgsl ? 'attribute thingColour: vec4f;attribute thingCoords: vec4f;\n' : 'attribute vec4 thingColour;attribute vec4 thingCoords;\n') + varyings, CUSTOM_VERTEX_UPDATE_WORLDPOS: vertexCode(wgsl) };
@@ -80,7 +81,7 @@ class LandThingPlugin extends MaterialPluginBase {
       CUSTOM_FRAGMENT_DEFINITIONS: varyings + helpers(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ? toWgsl(fragmentCode(true)) : fragmentCode(false),
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: wgsl ? '\nbaseColor=vec4f(thingColour_,baseColor.a);\n' : '\nbaseColor.rgb=thingColour_;\n',
       // Light from the open sky: without it the sides turned from the sun are nearly black beside the ground's full lighting.
-      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\ncolor=vec4f(color.rgb*.86+thingColour_*vec3f(.32,.31,.29)*(1.-uniforms.thingState.x)+thingGlow,color.a*select(1.,fragmentInputs.vThing.w,fragmentInputs.vThingColour.a>.0216&&fragmentInputs.vThingColour.a<.0254));\n' : '\ncolor.rgb=color.rgb*.86+thingColour_*vec3(.32,.31,.29)*(1.-thingState.x)+thingGlow;if(vThingColour.a>.0216&&vThingColour.a<.0254)color.a*=vThing.w;\n',
+      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\ncolor=vec4f(color.rgb*.86+thingColour_*vec3f(.32,.31,.29)*uniforms.thingState.w+thingGlow,color.a*select(1.,fragmentInputs.vThing.w,fragmentInputs.vThingColour.a>.0216&&fragmentInputs.vThingColour.a<.0254));\n' : '\ncolor.rgb=color.rgb*.86+thingColour_*vec3(.32,.31,.29)*thingState.w+thingGlow;if(vThingColour.a>.0216&&vThingColour.a<.0254)color.a*=vThing.w;\n',
     };
   }
 }
@@ -89,7 +90,7 @@ export class LandThingsMaterial {
   readonly material: StandardMaterial;
   /** For wires and thin steel: they are blended by how much of a pixel they fill. */
   private readonly fine: StandardMaterial;
-  private readonly state: ThingState = { night: 0, rooms: .1, pixel: .0006 };
+  private readonly state: ThingState = { night: 0, rooms: .1, pixel: .0006, sky: 1 };
   private smallM = 700;
   private farM = 5000;
   /** Every mesh of the land, with whether it holds small things. */
@@ -99,7 +100,7 @@ export class LandThingsMaterial {
     this.material = make('land-things'); this.fine = make('land-wires'); this.fine.transparencyMode = Material.MATERIAL_ALPHABLEND; this.fine.disableDepthWrite = true;
   }
   /** Sun height (sine of its elevation): windows and lamps come on at dusk. */
-  setAmbience(sunY: number): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.rooms = .08 + .44 * this.state.night; }
+  setAmbience(sunY: number): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.rooms = .08 + .44 * this.state.night; this.state.sky = skyShare(sunY); }
   /** How far the large things show, and the small ones (cars, bales, lamps, poles, fences); 0 for none. */
   setDistance(farM: number, smallM: number): void { this.farM = farM; this.smallM = smallM; for (const mesh of this.meshes.keys()) this.range(mesh); }
   private range(mesh: Mesh): void { const reach = this.meshes.get(mesh) ? this.smallM : this.farM; mesh.isVisible = reach > 0; mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach), null); }

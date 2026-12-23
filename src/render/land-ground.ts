@@ -77,9 +77,9 @@ landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}
 ${v}grain=landNoise(metres*1.7)*.6+landNoise(metres*.31)*.4;grain=mix(.5,grain,1.-smoothstep(.3,2.,perPixel));
 ${rows(wgsl)}
 // Spring flowers, in drifts: yellow balsamroot on the dry hills, dandelions, daisies and lupins in the green valleys. (The colours of the season itself are painted: land-seasons.ts.)
-if(${state}.x>.5&&code<.5&&perPixel<1.5){${f}drift=smoothstep(.5,.8,landNoise(metres*.055)*.7+landNoise(metres*.31)*.3)*clamp((landColour.g-landColour.b)*4.,0.,1.);${v2}spot=floor(metres*7.);${v2}from=fract(metres*7.)-.5;${f}own=landHash(spot);
+if(${state}.x>.5&&code<.5&&perPixel<1.5){${f}drift=smoothstep(.5,.8,landNoise(metres*.055)*.7+landNoise(metres*.31)*.3)*clamp((landColour.g-landColour.b)*4.,0.,1.);${v2}spot=floor(metres*7.);${v2}middle=fract(metres*7.)-.5;${f}own=landHash(spot);
 ${v}tint=landHash(spot+17.);${wgsl ? 'var ' : 'vec3 '}petal=${V3}(.9,.76,.14);if(${state}.y<.5&&tint>.7){petal=${V3}(.9,.9,.85);}if(${state}.y<.5&&tint>.9){petal=${V3}(.5,.42,.74);}
-${f}close=1.-smoothstep(.03,.1,perPixel);landColour=mix(landColour,petal,step(1.-.16*drift,own)*(1.-smoothstep(.13,.2,dot(from,from)))*close*.9);landColour=mix(landColour,mix(petal,${V3}(.86,.76,.24),.8),.075*drift*(1.-close));}
+${f}close=1.-smoothstep(.03,.1,perPixel);landColour=mix(landColour,petal,step(1.-.16*drift,own)*(1.-smoothstep(.13,.2,dot(middle,middle)))*close*.9);landColour=mix(landColour,mix(petal,${V3}(.86,.76,.24),.8),.075*drift*(1.-close));}
 ${f}inside=(edge.x*2.-1.)*${EDGE_RANGE_M}.*size;${f}soft=max(perPixel,.35*size);${f}paved=clamp(inside/soft+.5,0.,1.);
 ${f}tone=edge.z;${wgsl ? 'var ' : 'vec3 '}pavement=mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),tone)*(.9+.2*grain);
 ${f}rubble=smoothstep(.45,.62,tone)*(1.-smoothstep(.72,.9,tone));pavement=mix(pavement,${V3}(.4,.375,.35)*(.72+.56*grain),rubble);
@@ -104,11 +104,12 @@ const NOISE = (wgsl: boolean) => wgsl
 interface LandTextures { readonly colour: BaseTexture; readonly detail: BaseTexture; readonly table: BaseTexture }
 
 class LandPlugin extends MaterialPluginBase {
-  constructor(material: Material, private readonly maps: LandTextures, private readonly state: LandState, private readonly px: typeof MAP_PX[keyof typeof MAP_PX]) { super(material, 'LandGround', 190, { LANDRICH: true }, true, true); }
+  constructor(material: Material, private readonly maps: LandTextures, private readonly state: LandState, private readonly px: typeof MAP_PX[keyof typeof MAP_PX], private readonly hill = false) { super(material, 'LandGround', hill ? 207 : 190, { LANDRICH: true }, true, true); }
   /** Plain materials are the Minimum level's own: they never need the full drawing. The others follow the level. */
-  override prepareDefines(defines: MaterialDefines): void { (defines as unknown as { LANDRICH: boolean }).LANDRICH = this.state.rich > 0 && this._material instanceof PBRMaterial; }
+  override prepareDefines(defines: MaterialDefines): void { (defines as unknown as { LANDRICH: boolean }).LANDRICH = this.state.rich > 0 && (this.hill || this._material instanceof PBRMaterial); }
   redraw(): void { this.markAllDefinesAsDirty(); }
-  override getClassName(): string { return 'LandGroundPlugin'; }
+  /** Babylon keeps one compiled shader a name, so each form of the code has its own. */
+  override getClassName(): string { return `LandGround${this.hill ? 'Hill' : ''}${this.px?.baked ? 'Baked' : ''}Plugin`; }
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
   override getAttributes(attributes: string[]): void { attributes.push(LAND_ATTRIBUTE); }
   override getSamplers(samplers: string[]): void { samplers.push('landColour', 'landDetail', 'landTable'); }
@@ -143,6 +144,8 @@ class LandPlugin extends MaterialPluginBase {
     const ripple = `\n#ifdef LANDRICH\nif(landWater>.01){${num}calm=1.-smoothstep(.4,3.,landPixel);${wgsl ? 'let' : 'vec2'} flow=landMetres*.55+${V2}(${state}.z*.5,${state}.z*.21);${wgsl ? 'let' : 'vec2'} swell=landMetres*.13-${V2}(${state}.z*.09,${state}.z*.12);
 ${wgsl ? 'let' : 'vec2'} tilt=(${V2}(landNoise(flow),landNoise(flow+37.))-.5)*.07*calm+(${V2}(landNoise(swell),landNoise(swell+91.))-.5)*.05;normalW=normalize(mix(normalW,normalize(${V3}(tilt.x,1.,tilt.y)),landWater));}\n#endif\n`;
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main, CUSTOM_FRAGMENT_BEFORE_LIGHTS: ripple };
+    // The hillside beyond the graded ground paints its whole colour itself, so the map goes over it, and it lays its own snow.
+    if (this.hill) return { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main, CUSTOM_FRAGMENT_UPDATE_DIFFUSE: wgsl ? '\nbaseColor=vec4f(mix(baseColor.rgb,landTint,landCover),1.);\n' : '\nbaseColor.rgb=mix(baseColor.rgb,landTint,landCover);\n' };
     if (pbr) return { ...common,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `\n#ifdef ALBEDO\n{${sampled('albedoSampler', 'vAlbedoUV')}surfaceAlbedo=mix(surfaceAlbedo,${wgsl ? 'toLinearSpaceVec3' : 'toLinearSpace'}(clamp(landTint,${V3}(0.),${V3}(1.)))*landRough,landCover);}\n#endif\n${snow}`,
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.09,landWater);metallicRoughness.r=metallicRoughness.r*(1.-landCover);\n#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor,' + V3 + '(1.),max(landWater,landPaved*.7));\n#endif\n' };
@@ -212,6 +215,8 @@ export class LandGround {
   }
   /** Lays the land on these ground materials. Call it once for each, before they are first drawn. */
   on(...materials: readonly Material[]): void { for (const material of materials) this.plugins.push(new LandPlugin(material, this.maps, this.state, MAP_PX[this.px])); }
+  /** The same map on a hillside material that paints its own colour and lays its own snow (the interchanges' land-shader.ts). Its meshes need the land coordinates too. */
+  onHill(material: Material): void { this.plugins.push(new LandPlugin(material, this.maps, this.state, MAP_PX[this.px], true)); }
   /** Ground of a section is on screen: `place` says where in the section's plan a point of the race lies. */
   know(place: LandPlace): void { this.places.set(place.section, place); }
   setLook(look: SceneryLook, timeS: number, wetness: number, dryCountry = false): void {

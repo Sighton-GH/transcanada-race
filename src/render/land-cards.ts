@@ -59,6 +59,9 @@ cardColour*=${inn}vCardShade;}
 `;
 };
 
+/** How much of the open sky's light of noon is left, by the height of the sun: none is left once it is dark, or the far trees would glow. */
+export function skyShare(sunY: number): number { const up = Math.min(1, Math.max(0, (sunY + .02) / .24)); return up * up * (3 - 2 * up); }
+
 class LandCardPlugin extends MaterialPluginBase {
   constructor(material: Material, private readonly pictures: BaseTexture, private readonly state: CardState, private readonly px: number) { super(material, 'LandCards', 180, undefined, true, true); }
   override getClassName(): string { return 'LandCardPlugin'; }
@@ -177,7 +180,7 @@ export class LandCards {
   /** Where the detailed trees end, metres from the camera. */
   setTrees(nearM: number): void { this.state.near = Math.max(30, Math.min(nearM, 600)); }
   /** Sun height (sine of its elevation). */
-  setAmbience(sunY: number): void { this.state.day = 1 - Math.min(1, Math.max(0, (.12 - sunY) / .2)); }
+  setAmbience(sunY: number): void { const day = skyShare(sunY); if (day === this.state.day) return; this.state.day = day; this.material.emissiveColor.set(.018 * day, .032 * day, .021 * day); }
   /** Farthest card, and farthest crop row, metres. */
   setDistance(farM: number, rowsM: number): void { this.state.far = Math.max(1, farM); this.state.rows = Math.max(1, rowsM); this.shown = farM > 0; for (const mesh of this.meshes) this.range(mesh); }
   private shown = true;
