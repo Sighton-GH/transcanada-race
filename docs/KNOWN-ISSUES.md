@@ -6,14 +6,13 @@
 
 Everything was measured in Node or drawn by a software renderer. Still open:
 
-- **Frame rate** with 10 to 13 cars in view on a real graphics card and on a phone, in WebGL and WebGPU. The number of cars follows the device's core count, not its measured frame rate.
+- **Frame rate** with 16 to 20 cars in view on a real graphics card and on a phone, in WebGL and WebGPU. The number of cars follows the device's core count, not its measured frame rate.
 - **Sound** of the motorcycle, the helicopter and three sirens at once, by ear.
 - **Feel** of the chase with a wheel, a controller or touch.
 - **aurora-e, vector-h and kestrel-918 stay under 400 km/h** in autodrive. They lack the power for it, and autodrive adds none.
 - **Autodrive outruns every rival**, because it alone has the extra grip.
 - **A police motorcycle does not lean in the physics.** It stands on four contact points close together and the lean is drawn.
 - **Traffic queues** do not form by themselves at rush hour: the level is scaled down to what the physics carries (31 vehicles besides the player's).
-- **The first seconds of a drive are quiet**, since nobody may appear within view. The road fills in about half a minute at speed and one minute at the limit.
 
 ## SPEED-1223 — Picture, speed and bug pass awaiting a real device
 

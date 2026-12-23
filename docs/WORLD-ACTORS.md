@@ -38,6 +38,8 @@ The save validator checks finite values, known model/role pairs, supported vehic
 
 `src/ai/traffic-density.ts` gives vehicles per kilometre each way by place (7 to km 70, 4.8 on the rest of the Fraser Valley freeway, 1.5 in the canyon and the mountains, up to 4 within 9 km of the larger towns), times the share for the hour (1.15 and 1.25 in the two rush hours, .22 to .3 at night), times a share for the device (1 with twelve processor cores or more, .8 with fewer, .5 with four or fewer, .4 on a phone). Engineering estimates, not counts. `stepTraffic` brings in as many vehicles a second as the player's speed and that density ask for, so the road is as full at 400 km/h as at 100. Nobody appears within the view, right in front of a racer or beside one. Ordinary traffic leaves up to six physics bodies free for racers and police that are on their way.
 
+A new drive finds the road as full as that, within view too and on both sides (`fillRoad`), clear of the grid and the player by 60 m. After that nobody appears within view.
+
 No more vehicles come in than would find a body among the 31, after the racers and police round the player. When fewer than 8 are left, those driving away from the player give theirs up as soon as they are out of sight (700 m); one that has none by then leaves unseen. Oncoming cars on a divided road stand on the other carriageway's own surface, which the leaning race frame puts up to 1.1 m above or below ours (`levelAcross`).
 
 ## Closed lanes
