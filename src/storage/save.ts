@@ -86,6 +86,12 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   if (!['spring', 'summer', 'autumn', 'winter'].includes(value.season as string)) throw new SaveError('invalid', 'Invalid season');
   // Christmas scenery; optional so saves from before it load (they look like their season).
   if (value.scenery !== undefined && (value.scenery !== 'christmas' || value.season !== 'winter')) throw new SaveError('invalid', 'Invalid scenery');
+  // The look picked during a drive; optional for the same reason, and never tied to the season.
+  if (value.sceneryNow !== undefined && !['season', 'christmas'].includes(value.sceneryNow as string)) throw new SaveError('invalid', 'Invalid scenery');
+  if (value.timeOfDay !== undefined) {
+    if (!isRecord(value.timeOfDay) || !['cycle', 'day', 'night'].includes(value.timeOfDay.mode as string)) throw new SaveError('invalid', 'Invalid time of day');
+    requireNumber(value.timeOfDay.utcMs, 'time of day', -8.64e15, 8.64e15); requireNumber(value.timeOfDay.atS, 'time of day', 0);
+  }
   if (!['racing', 'coverage-end', 'restart-required', 'finale', 'cinematic', 'finished'].includes(value.status as string)) throw new SaveError('invalid', 'Invalid campaign status');
   requireNullableNumber(value.finishTimeS, 'finish time'); requireNullableNumber(value.finishRank, 'finish rank', 1);
   if (value.finishRank !== null && (!Number.isInteger(value.finishRank) || (value.finishRank as number) > 16)) throw new SaveError('invalid', 'Invalid finish rank');

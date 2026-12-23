@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { DAY_CYCLE_S, ReplayRecorder, createCampaign, drawnWeather, importReplay, isChristmas, sampleReplay, setScenery, setTimeOfDay, skyUtcMs, stepCampaign, weatherGrip } from '../src/race';
+import type { CampaignOptions, CampaignState, ReplayFrame, RouteMetadata } from '../src/race';
+import { sceneryLook } from '../src/render/scenery-look';
+import { solarDirection } from '../src/render/solar';
+import { decodeSave, encodeSave, validateSnapshot } from '../src/storage/save';
+import type { GameSnapshot } from '../src/storage/save';
+import { VEHICLES, createVehicleState } from '../src/vehicles';
+
+// D13/D37, G12/G13/G17/G29: scenery and time of day that are changed in the middle of a drive.
+const carId = VEHICLES[0]!.id, HOUR = 3600000;
+const drive = (options: Partial<CampaignOptions> = {}) => createCampaign({ carId, vehicleIds: VEHICLES.map(v => v.id), seed: 25, startUtcMs: Date.UTC(2026, 6, 15, 18), ...options });
+const route: RouteMetadata = { id: 'look-fixture', hash: 'fixture', lengthM: 200_000, availableLengthM: 200_000, complete: true };
+const step = (state: CampaignState, steps: number) => { for (let i = 0; i < steps; i++) stepCampaign(state, .1, { progressM: state.progressM + 4, speedMps: 40, distanceDeltaM: 4 }, route); };
+/** Everything but the look. */
+const underneath = ({ scenery, sceneryNow, timeOfDay, ...rest }: CampaignState) => { void scenery; void sceneryNow; void timeOfDay; return structuredClone(rest); };
+const sunUp = (utcMs: number, lon = -119.5) => solarDirection(utcMs, 50.5, lon).y;
+const snapshot = (campaign: CampaignState): GameSnapshot => ({ schemaVersion: 1, releaseId: 'look-fixture', datasetId: campaign.datasetId ?? 'synthetic', routeHash: campaign.routeHash ?? 'synthetic', campaign, vehicle: createVehicleState(carId), globalPosition: { lat: 49.37, lon: -123.27, height: 5 }, settingsRef: 'settings-v1' });
+
+describe('scenery changed during a drive', () => {
+  it.each(['spring', 'summer', 'autumn', 'winter'] as const)('puts Christmas over a drive in %s, and gives its own look back', season => {
+    const state = drive({ season }), begun = structuredClone(state);
+    setScenery(state, 'christmas'); expect(isChristmas(state)).toBe(true); expect(sceneryLook(state)).toBe('christmas'); expect(state.season).toBe(season);
+    setScenery(state, 'season'); expect(sceneryLook(state)).toBe(season); expect(state).toEqual(begun);
+  });
+  it('takes Christmas off a drive that began with it, which is a winter drive, and puts it back', () => {
+    const state = drive({ scenery: 'christmas', season: 'summer' }), begun = structuredClone(state);
+    setScenery(state, 'season'); expect(sceneryLook(state)).toBe('winter'); expect(isChristmas(state)).toBe(false);
+    setScenery(state, 'christmas'); expect(state).toEqual(begun);
+  });
+  it.each(['rain', 'snow'] as const)('changes nothing underneath in %s weather: race, fuel, clock, weather and grip go on alike', kind => {
+    const season = kind === 'snow' ? 'winter' : 'autumn', switched = drive({ season, initialWeather: kind }), plain = drive({ season, initialWeather: kind });
+    // Both ways, and past the first change of the seeded weather at 300 s.
+    for (const look of ['christmas', 'season', 'christmas'] as const) { setScenery(switched, look); setTimeOfDay(switched, look === 'season' ? 'night' : 'cycle'); step(switched, 1050); step(plain, 1050); expect(underneath(switched)).toEqual(underneath(plain)); expect(weatherGrip(switched.weather)).toBe(weatherGrip(plain.weather)); }
+  });
+  it('draws rain as snow while Christmas is on, and as rain again after', () => {
+    const state = drive({ season: 'autumn', initialWeather: 'rain' }), rain = structuredClone(state.weather);
+    expect(drawnWeather(state)).toBe(state.weather);
+    setScenery(state, 'christmas'); expect(drawnWeather(state)).toEqual({ ...rain, kind: 'snow' }); expect(state.weather).toEqual(rain);
+    setScenery(state, 'season'); expect(drawnWeather(state).kind).toBe('rain');
+    const snow = drive({ season: 'winter', initialWeather: 'snow' }); setScenery(snow, 'christmas'); expect(drawnWeather(snow)).toBe(snow.weather);
+  });
+});
+
+describe('time of day', () => {
+  it('follows the drive\'s own clock where nothing was chosen, as in every older save', () => {
+    const state = drive(); step(state, 50); expect('timeOfDay' in state).toBe(false); expect(skyUtcMs(state)).toBe(state.worldUtcMs);
+    // Why a cycle was needed: three hours on, a drive that began at eleven is still in full daylight.
+    expect(sunUp(state.startUtcMs + 3 * HOUR)).toBeGreaterThan(.8);
+  });
+  it.each([['summer', Date.UTC(2026, 6, 15, 18)], ['Christmas', Date.UTC(2026, 11, 24, 20)], ['spring', Date.UTC(2026, 3, 15, 18)]] as const)('goes through one day and one night in 40 minutes, in %s', (_, startUtcMs) => {
+    const state = drive({ startUtcMs, timeOfDay: 'cycle' }); expect(skyUtcMs(state)).toBe(startUtcMs); expect(DAY_CYCLE_S).toBe(2400);
+    const lit = Array.from({ length: 241 }, (_, i) => sunUp(skyUtcMs({ ...state, elapsedS: i * 10 })) > 0);
+    expect(lit[0]).toBe(true); expect(lit[240]).toBe(true); expect(lit.filter((up, i) => i > 0 && up !== lit[i - 1])).toEqual([false, true]);
+    expect(skyUtcMs({ ...state, elapsedS: DAY_CYCLE_S })).toBe(startUtcMs + 24 * HOUR);
+  });
+  it.each([0, 3, 6, 9, 11])('holds day in daylight and night in the dark in month %i, from one end of the road to the other', month => {
+    for (const hour of [0, 7.9, 8, 18, 23.9]) for (const lon of [-123.3, -115.5]) {
+      const state = drive({ startUtcMs: Date.UTC(2026, month, 15) + hour * HOUR, timeOfDay: 'day' }), day = skyUtcMs(state);
+      expect(sunUp(day, lon)).toBeGreaterThan(.2); setTimeOfDay(state, 'night'); expect(sunUp(skyUtcMs(state), lon)).toBeLessThan(-.2);
+      step(state, 20); const night = skyUtcMs(state); step(state, 20); expect(skyUtcMs(state)).toBe(night); expect(Math.abs(night - state.startUtcMs)).toBeLessThan(24 * HOUR);
+    }
+  });
+  it('lets the sun move on from where it stands when the cycle is turned on', () => {
+    const state = drive({ timeOfDay: 'night' }); step(state, 600); const night = skyUtcMs(state);
+    setTimeOfDay(state, 'cycle'); expect(skyUtcMs(state)).toBe(night); step(state, 100); expect(skyUtcMs(state) - night).toBeCloseTo(10 * 36 * 1000, 0);
+    // Choosing it again does not start it over.
+    const before = structuredClone(state.timeOfDay); setTimeOfDay(state, 'cycle'); expect(state.timeOfDay).toEqual(before);
+    const own = drive(); step(own, 100); setTimeOfDay(own, 'cycle'); expect(skyUtcMs(own)).toBe(own.worldUtcMs);
+  });
+});
+
+describe('saves and replays of a drive whose look was changed', () => {
+  it('keeps both choices in the save', async () => {
+    const state = drive({ timeOfDay: 'cycle' }); step(state, 100); setScenery(state, 'christmas');
+    const loaded = (await decodeSave(await encodeSave(snapshot(state)))).campaign; expect(loaded).toEqual(JSON.parse(JSON.stringify(state))); expect(sceneryLook(loaded)).toBe('christmas'); expect(skyUtcMs(loaded)).toBe(skyUtcMs(state));
+  });
+  it('loads saves from before the choices, and refuses broken ones', async () => {
+    const old = (await decodeSave(await encodeSave(snapshot(drive({ season: 'autumn' }))))).campaign; expect(sceneryLook(old)).toBe('autumn'); expect(skyUtcMs(old)).toBe(old.worldUtcMs);
+    expect(() => validateSnapshot(snapshot({ ...drive(), sceneryNow: 'easter' as 'christmas' }))).toThrow(/scenery/);
+    for (const bad of [{ mode: 'dusk', utcMs: 0, atS: 0 }, { mode: 'day', utcMs: NaN, atS: 0 }, { mode: 'day', utcMs: 0, atS: -1 }, 'day', null]) expect(() => validateSnapshot(snapshot({ ...drive(), timeOfDay: bad as CampaignState['timeOfDay'] }))).toThrow(/time of day|numeric/);
+  });
+  it('plays back each switch where it happened', () => {
+    const state = drive({ season: 'summer' }), recorder = new ReplayRecorder('world', 'hash', 10), shown: { timeS: number; christmas: boolean; sky: number }[] = [];
+    const record = () => { step(state, 1); const frame: ReplayFrame = { timeS: state.elapsedS, worldUtcMs: state.worldUtcMs, progressM: state.progressM, season: state.season, weather: state.weather, events: [], vehicles: [], ...(isChristmas(state) ? { scenery: 'christmas' as const } : {}), ...(state.timeOfDay ? { skyUtcMs: skyUtcMs(state) } : {}) }; if (recorder.record(frame)) shown.push({ timeS: frame.timeS, christmas: isChristmas(state), sky: skyUtcMs(state) }); };
+    for (const change of [() => undefined, () => setScenery(state, 'christmas'), () => setTimeOfDay(state, 'cycle'), () => setTimeOfDay(state, 'night'), () => setScenery(state, 'season')]) { change(); for (let i = 0; i < 20; i++) record(); }
+    const replay = importReplay(recorder.export(), 'world', 'hash'); expect(shown.length).toBeGreaterThan(80);
+    for (const at of shown) { const frame = sampleReplay(replay, at.timeS)!; expect(frame.scenery === 'christmas').toBe(at.christmas); expect(frame.skyUtcMs ?? frame.worldUtcMs).toBeCloseTo(at.sky, 0); }
+    // Between frames a moving sun moves; a jump stays a jump.
+    const moving = shown.findIndex((at, i) => i > 45 && i < 55 && shown[i + 1]!.sky > at.sky), a = shown[moving]!, b = shown[moving + 1]!; expect(sampleReplay(replay, (a.timeS + b.timeS) / 2)!.skyUtcMs).toBeCloseTo((a.sky + b.sky) / 2, 0);
+    const jump = shown.findIndex((at, i) => i > 50 && Math.abs(shown[i + 1]!.sky - at.sky) > HOUR), c = shown[jump]!, d = shown[jump + 1]!; expect(sampleReplay(replay, (c.timeS + d.timeS) / 2)!.skyUtcMs).toBe(c.sky);
+    expect(() => recorder.record({ ...sampleReplay(replay, 1e6)!, timeS: 1e6, skyUtcMs: NaN })).toThrow();
+  });
+});

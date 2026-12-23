@@ -6,6 +6,8 @@ import type { CalgaryArrival, CalgaryBoardingBay } from './calgary-boarding';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 /** A dressing of the scenery that is not a season. Christmas is always a winter; it changes what is drawn, never grip or collision. */
 export type SceneryMode = 'christmas';
+/** The sun and sky that are drawn: a day and night that pass quickly, or one of them held. */
+export type TimeOfDayMode = 'cycle' | 'day' | 'night';
 export type WeatherKind = 'clear' | 'rain' | 'fog' | 'snow';
 export type PursuitDifficulty = 'relaxed' | 'balanced' | 'relentless';
 export type CampaignStatus = 'racing' | 'coverage-end' | 'restart-required' | 'finale' | 'cinematic' | 'finished';
@@ -92,8 +94,12 @@ export interface CampaignState {
   wallet?: WalletState;
   /** Optional v1 extension: the standing start (src/race/race-start.ts). Absent means the race has started. */
   start?: RaceStartState;
-  /** Optional v1 extension: special scenery. Absent means the scenery of the season. */
+  /** Optional v1 extension: special scenery the drive began with. Absent means the scenery of the season. */
   scenery?: SceneryMode;
+  /** Optional v1 extension: scenery picked during the drive (src/race/drive-look.ts), over the one it began with. */
+  sceneryNow?: 'season' | SceneryMode;
+  /** Optional v1 extension: the time drawn at `atS` of the drive, and how it goes on. Absent means the drive's own clock. */
+  timeOfDay?: { mode: TimeOfDayMode; utcMs: number; atS: number };
 }
 /** Time the field has spent on the start grid; GO is given at `START_HOLD_S`. */
 export interface RaceStartState { heldS: number }
@@ -151,6 +157,8 @@ export interface CampaignOptions {
   initialWeather?: WeatherKind;
   /** Special scenery; Christmas sets the season to winter. */
   scenery?: SceneryMode;
+  /** Absent: the sun follows the drive's own clock. */
+  timeOfDay?: TimeOfDayMode;
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;
   /** Money carried over from the previous stage. */

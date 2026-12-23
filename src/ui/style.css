@@ -125,6 +125,7 @@ section>.secondary{margin-top:18px;width:max-content}
 .car-swatch svg{width:108px;height:36px;stroke:#ffffff52;stroke-width:1;fill:var(--paint)}
 .car-swatch circle{fill:var(--asphalt);stroke:#8d9799;stroke-width:3}
 .choice,.start-grid .speed-limit{display:flex;align-items:center;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);position:relative}
+.look{margin-top:10px}
 .choice-label,.start-grid .speed-limit>span{width:128px;flex:none;font-size:1.05rem}
 .segments{flex:1;display:flex;gap:4px;padding:3px;border-radius:8px;background:var(--asphalt)}
 .segments button{flex:1 1 auto;min-height:40px;padding:4px 10px;border-radius:5px;font-size:1.02rem;font-weight:600;color:#d5dadb;line-height:1.15}

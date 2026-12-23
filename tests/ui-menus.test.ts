@@ -152,3 +152,7 @@ it('draws the route with its towns in place', () => {
   expect(all('.strip-stop').map(stop => stop.style.left)).toEqual(['0.00%', '25.00%', '100.00%']); expect($('.strip-car').style.left).toBe('40.00%'); expect($('.strip-stop b').textContent).toBe('A & B');
 });
 it('shows a slider value the same way before and after it moves', () => { const s: Settings = defaultSettings(); expect(sliderText('master', s.master)).toBe('65%'); expect(sliderText('fov', 65)).toBe('65°'); });
+it('asks for the time of day in New drive, and holds the day until something else is chosen', () => {
+  document.body.innerHTML = '<div id="app"></div>'; ui = new GameUI(() => undefined); ui.startOptions(); expect(all('[data-for="start-time"]').map(b => b.textContent)).toEqual(['Day and night', 'Always day', 'Always night']);
+  const time = $('#start-time') as HTMLSelectElement; expect(time.value).toBe('day'); $('[data-for="start-time"][data-choose="night"]').click(); expect(time.value).toBe('night'); expect($('[data-for="start-time"][aria-pressed="true"]').textContent).toBe('Always night');
+});

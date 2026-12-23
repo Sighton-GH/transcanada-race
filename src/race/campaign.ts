@@ -4,6 +4,7 @@ import { createPursuit, createWanted, stepPursuit } from '../ai/pursuit';
 import { createDirector, stepDirector } from './director';
 import { assertFinite, assertStep, clamp } from './random';
 import { createStory, enterChapter, chapterById, stepStory, dismissStory } from './story';
+import { setTimeOfDay } from './drive-look';
 import { createWeather, stepWeather, weatherGrip } from './weather';
 import { canBoardCalgaryFlight, hasCalgaryRouteCoverage } from './calgary-boarding';
 import { awardCheckpoint, awardFinish, createWallet, stepWallet, type WalletState } from './wallet';
@@ -34,7 +35,7 @@ export function createCampaign(options: CampaignOptions): CampaignState {
   // Rain would fall on lying snow: at Christmas it falls as snow.
   const initialWeather = options.scenery === 'christmas' && options.initialWeather === 'rain' ? 'snow' : options.initialWeather;
   const mode = options.mode ?? 'campaign';
-  return {
+  const drive: CampaignState = {
     schemaVersion: 1, runId: `run-${seed.toString(16)}-${startUtcMs}-${options.carId}`,
     carId: options.carId, mode, seed, season, startUtcMs, elapsedS: 0, worldUtcMs: startUtcMs,
     paused: false, status: 'racing', progressM: 0, validatedProgressM: 0,
@@ -47,6 +48,8 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     wallet: createWallet(options.startingCredits ?? 0),
     ...(options.scenery ? { scenery: options.scenery } : {}),
   };
+  if (options.timeOfDay) setTimeOfDay(drive, options.timeOfDay);
+  return drive;
 }
 function validateRoute(route: RouteMetadata): void {
   for (const [name, value] of Object.entries({ lengthM: route.lengthM, availableLengthM: route.availableLengthM })) assertFinite(value, name);

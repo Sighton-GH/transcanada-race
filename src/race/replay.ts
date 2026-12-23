@@ -33,6 +33,8 @@ export interface ReplayFrame {
   season?: 'spring' | 'summer' | 'autumn' | 'winter';
   /** Christmas scenery; absent in replays from before it and in every other drive. */
   scenery?: 'christmas';
+  /** Time of day that was drawn, where it is not `worldUtcMs` (src/race/drive-look.ts). */
+  skyUtcMs?: number;
   vehicles: ReplayVehicle[]; aircraft?: ReplayAircraft[]; weather: WeatherState; events: string[];
 }
 export interface ReplayData {
@@ -111,6 +113,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (!within(frame.progressM, 0, REPLAY_NUMERIC_LIMITS.positionM)) throw new Error('Invalid replay route progress');
   if (frame.pursuitHeat !== undefined && (!Number.isFinite(frame.pursuitHeat) || frame.pursuitHeat < 0 || frame.pursuitHeat > 100)) throw new Error('Invalid replay pursuit intensity');
   if (frame.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(frame.season)) throw new Error('Invalid replay season');
+  if (frame.skyUtcMs !== undefined && !within(frame.skyUtcMs, -REPLAY_NUMERIC_LIMITS.utcMs, REPLAY_NUMERIC_LIMITS.utcMs)) throw new Error('Invalid replay time of day');
   if (frame.scenery !== undefined && frame.scenery !== 'christmas') throw new Error('Invalid replay scenery');
   if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !recordObject(frame.weather)) throw new Error('Invalid replay scene');
   for (const event of frame.events) if (typeof event !== 'string' || event.length > 1000) throw new Error('Invalid replay event');
@@ -242,6 +245,8 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
   while (high - low > 1) { const mid = (low + high) >> 1; if (frames[mid]!.timeS <= timeS) low = mid; else high = mid; }
   const a = frames[low]!; const b = frames[high]!; const t = (timeS - a.timeS) / (b.timeS - a.timeS);
   const frame = structuredClone(a); frame.timeS = timeS; frame.worldUtcMs = lerp(a.worldUtcMs, b.worldUtcMs, t); frame.progressM = lerp(a.progressM, b.progressM, t);
+  // A sun that moves on is drawn between frames; one that was set to another time in the pause menu jumps, as it did then.
+  if (a.skyUtcMs !== undefined && b.skyUtcMs !== undefined && Math.abs(b.skyUtcMs - a.skyUtcMs) < 600000) frame.skyUtcMs = lerp(a.skyUtcMs, b.skyUtcMs, t);
   if (a.pursuitHeat !== undefined && b.pursuitHeat !== undefined) frame.pursuitHeat=lerp(a.pursuitHeat,b.pursuitHeat,t);
   const lookup = new Map(b.vehicles.map(v => [v.id, v]));
   for (const vehicle of frame.vehicles) {

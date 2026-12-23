@@ -1002,3 +1002,36 @@ describe('ways into watch mode and the saved drive from the menus (G08/G24)',()=
   expect(document.querySelector('.binding.waiting')!.getAttribute('data-value')).toBe('camera');expect(document.querySelector('#toast')!.textContent).toContain('Change camera');
  });
 });
+
+describe('scenery and time of day from the pause menu (G12/G17/G24)',()=>{
+ const settle=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
+ async function driving(){const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');return h;}
+ const press=async(id:string,value:string)=>{document.querySelector<HTMLElement>(`[data-for="${id}"][data-choose="${value}"]`)!.click();await settle();};
+ it('changes the drive as it stands, its checkpoint and its saved copy, and moves neither of them',async()=>{
+  const h=await driving(),c=h.game.campaign;c.weather.kind='rain';h.set('checkpoint',h.call('snapshot'));await h.call('persist');c.elapsedS+=50;c.worldUtcMs+=50000;c.progressM+=700;
+  h.game.pause();const before=structuredClone(c),kept=h.get('saved') as GameSnapshot<VehicleState>,savedAt=kept.campaign.elapsedS;h.store.save.mockClear();
+  expect([...document.querySelectorAll('[data-for="pause-time"]')].map(b=>b.textContent)).toEqual(['Real time','Day and night','Always day','Always night']);
+  await press('pause-scenery','christmas');await press('pause-time','night');
+  expect(document.querySelector('[data-for="pause-scenery"][aria-pressed="true"]')!.textContent).toContain('Christmas');expect(document.querySelector('[data-for="pause-time"][aria-pressed="true"]')!.textContent).toBe('Always night');
+  const {sceneryNow,timeOfDay,...rest}=c;expect(sceneryNow).toBe('christmas');expect(timeOfDay!.mode).toBe('night');expect(rest).toEqual(before);
+  expect(h.store.save).toHaveBeenCalledTimes(2);const saved=await decodeSave<VehicleState>(await encodeSave(h.store.save.mock.calls.at(-1)![0]));
+  for(const copy of [saved.campaign,saved.recovery!.campaign,(h.get('checkpoint') as GameSnapshot).campaign])expect(copy).toMatchObject({sceneryNow:'christmas',timeOfDay:{mode:'night'},elapsedS:savedAt});
+  // Shown again as chosen, and given back.
+  await h.call('action','resume');h.call<void>('tick',1016);expect(document.querySelector('#hud-clock')!.textContent).toBe('NIGHT');expect(document.querySelector('#hud-weather')!.textContent).toBe('SNOW');
+  h.game.pause();expect(document.querySelectorAll('[data-for="pause-time"]')).toHaveLength(3);await press('pause-scenery','season');await press('pause-time','cycle');
+  expect(c.sceneryNow).toBeUndefined();await h.call('action','resume');h.call<void>('tick',2032);expect(document.querySelector('#hud-weather')!.textContent).toBe('RAIN');expect(document.querySelector('#hud-clock')!.textContent).toMatch(/^\d\d:\d\d PT$/);
+  await h.call('action','restart');await settle();expect(h.game.campaign.timeOfDay!.mode).toBe('cycle');
+ });
+ it('leaves another drive\'s save alone, and keeps the change when the browser cannot save',async()=>{
+  const h=await driving(),other=withRecovery(h.call<GameSnapshot<VehicleState>>('snapshot'),null);other.campaign.runId='another-drive';h.set('saved',other);h.set('checkpoint',null);h.game.pause();h.store.save.mockClear();
+  await press('pause-scenery','christmas');expect(h.store.save).not.toHaveBeenCalled();expect(other.campaign.sceneryNow).toBeUndefined();
+  h.set('saved',h.call('snapshot'));h.store.save.mockRejectedValueOnce(new Error('Storage is full'));await press('pause-time','day');
+  expect(h.game.campaign.timeOfDay!.mode).toBe('day');expect(document.querySelector('#toast')!.textContent).toContain('Storage is full');
+ });
+ it('records what was drawn, so a replay shows the change too',async()=>{
+  const h=await driving();h.game.campaign.elapsedS=1;h.call<void>('recordReplayFrame',{throttle:0});h.game.pause();await press('pause-scenery','christmas');await press('pause-time','night');
+  h.game.campaign.elapsedS=2;h.game.campaign.worldUtcMs+=1000;h.call<void>('recordReplayFrame',{throttle:0});
+  const [first,second]=(h.get('recorder') as {snapshot():{frames:{scenery?:string;skyUtcMs?:number}[]}}).snapshot().frames.slice(-2);
+  expect(first!.scenery).toBeUndefined();expect(first!.skyUtcMs).toBeUndefined();expect(second!.scenery).toBe('christmas');expect(second!.skyUtcMs).toBe(h.game.campaign.timeOfDay!.utcMs);
+ });
+});
