@@ -540,17 +540,19 @@ export class TransCanadaGame {
  }
  private lostFocus(){if(this.mode==='driving')this.pause('Paused when the game lost focus.');else if(this.mode==='replay'&&this.replayPlaying){this.lifecycle++;this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));this.ui.toast('Replay paused when the game lost focus.');}}
  private clearTransientInput(){this.resetRequested=false;this.command={};this.input.clear();this.direction.reset();this.autopilot.reset();}
- /** The view while driving: watch mode's orbit camera while the autopilot drives, otherwise the chosen chase or cockpit camera. */
- private drivingView():CameraMode{return this.autopilotOn?'watch':this.drivingCamera;}
+ /** Watch mode from the driver's seat instead of the orbit camera (the camera key switches). */
+ private autopilotSeat=false;
+ /** The view while driving: while the autopilot drives, watch mode's orbit camera or the driver's seat; otherwise the chosen chase or cockpit camera. */
+ private drivingView():CameraMode{return this.autopilotOn?(this.autopilotSeat?'cockpit':'watch'):this.drivingCamera;}
  /** Watch mode (G08): the autopilot drives the player's car at its fastest and the camera orbits it. */
  private async setAutopilot(on:boolean){
   if(on===this.autopilotOn)return;
-  this.autopilotOn=on;this.clearTransientInput();
+  this.autopilotOn=on;this.autopilotSeat=false;this.clearTransientInput();
   // As fast as the car goes: the speed limiter and cruise control are off while it drives, and the limiter comes back after.
   if(on){this.autopilotLimiter=this.vehicle.limiterEnabled;this.vehicle.limiterEnabled=false;this.vehicle.cruiseActive=false;}
   else if(this.autopilotLimiter!==null){this.vehicle.limiterEnabled=this.autopilotLimiter;this.autopilotLimiter=null;}
   this.syncAssists();this.ui.setAutopilot(on);
-  if(on){this.renderer.setCamera('watch');this.ui.toast(`Autopilot is driving. Drag to look around the car; press ${keyLabel(this.settings.bindings.autopilot)} to take back control.`);return;}
+  if(on){this.renderer.setCamera('watch');this.ui.toast(`Autopilot is driving. Drag to look around the car, press ${keyLabel(this.settings.bindings.camera)} for the driver's seat and ${keyLabel(this.settings.bindings.autopilot)} to take back control.`);return;}
   this.ui.toast('You have control.');
   if(this.drivingCamera==='cockpit'&&this.mode==='driving'&&!this.campaign.paused){
    this.cameraTransitionBusy=true;
@@ -715,14 +717,15 @@ export class TransCanadaGame {
    case 'close':this.remapping=null;if(this.mode==='replay'){await this.action('replay-exit');break;}if(this.mode==='photo'){await this.action('photo-exit');break;}if(this.ui.modal==='pause'){await this.resume(audioReady);break;}this.ui.closeModal();if(this.mode==='paused')this.pause(this.pauseReason);break;
    case 'camera':{
     this.audio.playUI();if(this.cameraTransitionBusy||(this.mode==='driving'&&this.campaign.paused))break;
-    // In watch mode the camera key puts the orbit view back behind the car.
-    if(this.autopilotOn&&this.mode==='driving'){this.renderer.resetWatchCamera();break;}
-    const nextCamera=this.drivingCamera==='cockpit'?'chase':'cockpit';this.drivingCamera=nextCamera;
+    // In watch mode the camera key switches between the driver's seat and the orbit view, which starts again behind the car.
+    const watching=this.autopilotOn&&this.mode==='driving';
+    if(watching)this.autopilotSeat=!this.autopilotSeat;else this.drivingCamera=this.drivingCamera==='cockpit'?'chase':'cockpit';
+    const nextCamera=watching?this.drivingView():this.drivingCamera;
     if(nextCamera==='cockpit'&&this.mode==='driving'&&!this.campaign.paused){
      this.cameraTransitionBusy=true;
      try{setPaused(this.campaign,true);await this.resume(Promise.resolve(true));}
      finally{this.cameraTransitionBusy=false;}
-    }else this.renderer.setCamera(this.drivingCamera);
+    }else this.renderer.setCamera(nextCamera);
     break;
    }
    case 'service':this.audio.playUI('service');if(['requested','approaching','connecting','transferring'].includes(this.vehicle.service.phase)){const truck=this.vehicle.service.mode==='mobile';cancelService(this.vehicle,'Cancelled by driver');this.ui.toast(truck?'Truck call cancelled. It drops back and leaves.':'Station service cancelled.');}else if(this.isAtStation(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350)))this.ui.toast(requestService(this.vehicle,'stationary')?'Station service started. Stay stopped until it is full.':'Your energy is already full.');else this.ui.toast(requestService(this.vehicle,'mobile')?`${this.vehicle.service.resource==='electric'?'Charging':'Refuelling'} truck called. Hold a steady speed under ${Math.round(SUPPORT_TRUCK.topSpeedMps*3.6)} km/h: it pulls up beside you and ${this.vehicle.service.resource==='electric'?'charges':'refuels'} you on the move. Press ${keyLabel(this.settings.bindings.service)} again to cancel.`:this.vehicle.service.cooldownS>0?'The service truck is turning round. Try again in a moment.':'Your energy is already full.');break;

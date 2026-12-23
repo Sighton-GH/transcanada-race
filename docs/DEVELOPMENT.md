@@ -31,7 +31,7 @@ The garage exposes all ten original cars, paint, bounded tuning and tyres before
 | + / − | Target speed adjustment |
 | E / Q | Gear up / down |
 | F | Request/cancel fictional mobile support |
-| V | Chase / cockpit camera (in watch mode: put the view back behind the car) |
+| V | Chase / cockpit camera (in watch mode: driver's seat / orbit view, which starts again behind the car) |
 | O | Autopilot watch mode: the car drives itself at full pace while you orbit, pan and zoom the camera |
 | P | Photo mode |
 | Escape | Pause / resume |
