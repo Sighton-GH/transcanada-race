@@ -243,16 +243,19 @@ export class FarTerrain {
   // the line between two drawn ones lies on that line, so full and coarse blocks meet without gaps.
   const onLine=(at:readonly number[],n:number)=>{const mark=new Int32Array(n);let k=0;for(let i=0;i<n;i++){if(k+1<at.length&&at[k+1]===i)k++;mark[i]=k;}return mark;};
   const columnLine=onLine(columnAt,columns),rowLine=onLine(rowAt,rows);
-  const heightOf=(c:number,r:number)=>{
-   const i=r*columns+c,c0=columnAt[columnLine[c]!]!,r0=rowAt[rowLine[r]!]!;let y=pos[i*3+1]!;
-   if(r===r0&&c!==c0){const c1=columnAt[columnLine[c]!+1]!,t=(c-c0)/(c1-c0);y=pos[(r*columns+c0)*3+1]!*(1-t)+pos[(r*columns+c1)*3+1]!*t;}
-   else if(c===c0&&r!==r0){const r1=rowAt[rowLine[r]!+1]!,t=(r-r0)/(r1-r0);y=pos[(r0*columns+c)*3+1]!*(1-t)+pos[(r1*columns+c)*3+1]!*t;}
-   return Math.min(y,caps[i]!);
+  // On that line in all three directions: far along the route up is not the frame's y axis, so a sample moved only
+  // in y stood metres beside the line, and the sky showed through the crack.
+  const placeOf=(c:number,r:number):[number,number,number]=>{
+   const i=r*columns+c,c0=columnAt[columnLine[c]!]!,r0=rowAt[rowLine[r]!]!;let from=i,to=i,t=0;
+   if(r===r0&&c!==c0){const c1=columnAt[columnLine[c]!+1]!;from=r*columns+c0;to=r*columns+c1;t=(c-c0)/(c1-c0);}
+   else if(c===c0&&r!==r0){const r1=rowAt[rowLine[r]!+1]!;from=r0*columns+c;to=r1*columns+c;t=(r-r0)/(r1-r0);}
+   const along=(k:number)=>t?pos[from*3+k]!*(1-t)+pos[to*3+k]!*t:pos[i*3+k]!;
+   return [along(0),Math.min(along(1),caps[i]!),along(2)];
   };
   const positions:number[]=[],sunk:number[]=[],normals:number[]=[],colours:number[]=[],uvs:number[]=[],indices:number[]=[],ids=new Int32Array(count).fill(-1);
   const vertex=(c:number,r:number)=>{
    const i=r*columns+c;if(ids[i]!>=0)return ids[i]!;
-   const x=pos[i*3]!,z=pos[i*3+2]!,y=heightOf(c,r),n=normal(c,r),id=positions.length/3;ids[i]=id;
+   const [x,y,z]=placeOf(c,r),n=normal(c,r),id=positions.length/3;ids[i]=id;
    positions.push(x,y,z);sunk.push(x,corridor[i]?y-600:y,z);normals.push(n[0]!,n[1]!,n[2]!);uvs.push(x/1500,z/1500);
    const variation=noise(x/900,z/900)*0.65+noise(x/170,z/170)*0.35,col=farGroundColour(grid.heights[i]!,1-n[1]!,variation,season,lons[c]!);
    // Vertex colours are stored as display values (the standard material lights them as such).

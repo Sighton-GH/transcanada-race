@@ -116,10 +116,15 @@ describe('far land around the road', () => {
     const grid: FarGrid = { west: -123, south: 50, dLon, dLat, columns, rows, heights };
     return { frame, route, grid, info, at };
   }
-  function build(step: number, id = 'valley') {
+  /** Rough ground far along the route from the frame's origin, where up is no longer the frame's y axis. */
+  function farAway() {
+    const v = valley('far-away'), frame = new LocalFrame({ lat: 47, lon: -127, height: 0 }), road = frame.toLocal({ lat: 50.25, lon: -122.625, height: 100 });
+    return { ...v, frame, grid: { ...v.grid, heights: v.grid.heights.map((_, i) => 200 + (i * 7919) % 1500) }, route: { ...v.route, frame, sample: (c: number) => ({ ...road, z: road.z + c - 3000, heading: 0 }) } as unknown as WorldRoute };
+  }
+  function build(step: number, id = 'valley', v = valley(id)) {
     const engine = new NullEngine(), context = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} };
     engine.createCanvas = (width, height) => ({ width, height, getContext: () => context, remove() {} }) as unknown as ReturnType<NullEngine['createCanvas']>;
-    const scene = new Scene(engine), v = valley(id), far = new FarTerrain(scene, new TransformNode('world', scene), v.route, FAR_LAYER, NEAR_LAYERS);
+    const scene = new Scene(engine), far = new FarTerrain(scene, new TransformNode('world', scene), v.route, FAR_LAYER, NEAR_LAYERS);
     const inner = far as unknown as { builtFrame: unknown; offset: number; buildTile(i: unknown, g: FarGrid, s: number, season: string): Generator };
     inner.builtFrame = v.frame; inner.offset = 0; const job = inner.buildTile(v.info, v.grid, step, 'summer'); while (!job.next().done);
     const mesh = far.meshes[0]!, positions = mesh.getVerticesData('position')!, indices = mesh.getIndices()!;
@@ -143,6 +148,22 @@ describe('far land around the road', () => {
     for (let z = -2900; z <= 2900; z += 290) expect(surface(b, b.at.x, z)!).toBeLessThan(100);
     for (let x = -3000; x <= 3000; x += 370) for (let z = -3900; z <= 3900; z += 610) expect(surface(b, x, z)).not.toBeNull();
     expect(surface(b, b.at.x + 3000, 0)!).toBeGreaterThan(850);
+    b.far.dispose(); b.engine.dispose();
+  });
+  for (const step of [2, 3]) it(`leaves no crack where the full grid by the road meets the coarse one, far from the frame's origin, at step ${step}`, () => {
+    const b = build(step, '', farAway()), uses = new Map<string, [number, number]>(), p = b.positions, once = new Set<string>();
+    for (let i = 0; i < b.indices.length; i += 3) for (const [s, t] of [[0, 1], [1, 2], [2, 0]] as const) {
+      const u = b.indices[i + s]!, w = b.indices[i + t]!, key = `${Math.min(u, w)},${Math.max(u, w)}`;
+      if (uses.has(key)) once.delete(key); else { uses.set(key, [u, w]); once.add(key); }
+    }
+    const at = (i: number) => [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!] as const, edges = [...once].map(key => uses.get(key)!), ends = [...new Set(edges.flat())];
+    let checked = 0, worst = 0;
+    for (const [u, w] of edges) {
+      const [ax, ay, az] = at(u), [bx, by, bz] = at(w), dx = bx - ax, dz = bz - az, flat = dx * dx + dz * dz;
+      if (flat < 600 ** 2) continue; // A coarse edge: every fine vertex along it has to lie on it.
+      for (const i of ends) { const [x, y, z] = at(i), t = ((x - ax) * dx + (z - az) * dz) / flat; if (t < .1 || t > .9 || Math.hypot(x - ax - dx * t, z - az - dz * t) > 150) continue; checked++; worst = Math.max(worst, Math.hypot(x - ax - dx * t, y - ay - (by - ay) * t, z - az - dz * t)); }
+    }
+    expect(checked).toBeGreaterThan(8); expect(worst).toBeLessThan(.5); // It was up to tens of metres of sky.
     b.far.dispose(); b.engine.dispose();
   });
   it('keeps the depth-only copy clear of the corridor each section of a joined race draws', () => {
