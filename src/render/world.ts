@@ -53,7 +53,7 @@ import {stationsForRoute} from '../world/fuel-stations';
 /** Streamed surface kinds: the package's three, plus the barriers, rails, bridge structure, water and roadside buildings (walls and roofs) graded at runtime. */
 export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea'|'building'|'roof'|'sign'|'sign-metal';
 export interface PreparedRoadMarkings {center:readonly RenderPartition[];edges:readonly RenderPartition[];}
-export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -278,10 +278,14 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   return [...byPage].flatMap(([page,indices])=>installPartitions(`streamed-sign-${id}-p${page}`,partitionSolidSurface(surface.positions,indices,mapped,[]),signAtlas.material(page),undefined,reclaim));
  };
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
+ // Tile meshes never move on their own: their matrices are worked out once, and again only when the origin moves.
+ const still=new Set<Mesh>();
+ const originMoved=()=>{root.computeWorldMatrix(true);for(const mesh of still)mesh.freezeWorldMatrix();};
  const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings)=>{
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
   if(streamedInstallations.has(key))throw new Error(`Streamed surface is already installed: ${key}`);
+  const first=scene.meshes.length;
   if(surface.positions.length%3!==0||surface.indices.length%3!==0||uvs.length!==(surface.positions.length/3)*2)throw new Error(`Streamed surface arrays are inconsistent: ${key}`);
   const reclaim:Array<()=>void>=[];
   let installed:Mesh[];
@@ -321,9 +325,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    for(const release of reclaim.splice(0))release();
    throw error;
   }
+  const fixed=scene.meshes.slice(first).filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&mesh.parent===root);
+  for(const mesh of fixed){mesh.freezeWorldMatrix();still.add(mesh);}
   let disposed=false;
   const dispose=()=>{
    if(disposed)return;disposed=true;streamedInstallations.delete(key);
+   for(const mesh of fixed)still.delete(mesh);
    if(kind==='road')for(const mesh of installed)removeMeshIdentity(roadMeshes,mesh);
    for(const release of reclaim.splice(0))release();
   };
@@ -338,10 +345,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   return {show:()=>{for(const mesh of made)if(!mesh.isDisposed())mesh.setEnabled(true);},dispose};
  };
  let lastWaterFrame=-1;
- return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
+ return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,update:(time,wetness,season,focus)=>{
   if(focus)selectTrees(focus);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
-  ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);
+  ripple.uOffset=time*.002;ripple.vOffset=time*.0011;const swell=.19+Math.round(Math.sin(time*.35)*15)*.001;if(wm.roughness!==swell)wm.roughness=swell;if(asphalt.roughness!==1-wetness*.55)asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);
   const wetSpecular=.12*wetness;asphaltSurface.minimumMaterial.specularColor.setAll(wetSpecular);
   const t=GROUND_TINTS['coastal-earth']!;if(season==='winter')ground.albedoColor.set(.85,.88,.9);else if(season==='autumn')ground.albedoColor.set(t[0]*1.25,t[1]*1.05,t[2]*.8);else ground.albedoColor.set(t[0],t[1],t[2]);
  },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();disposeStations();signAtlas.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};

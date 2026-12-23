@@ -19,7 +19,7 @@ function exportedNames(file: string): string[] {
 const workerWithoutDrawing: Plugin = {
   name: 'tile-worker-without-drawing', enforce: 'pre',
   load(id) {
-    if (!/@babylonjs\/core\/(?!Maths\/|Misc\/|types)[^?]+\.js$/.test(id)) return null;
+    if (!/@babylonjs\/core\/(?!Maths\/|Misc\/|types|tslib|Engines\/performanceConfigurator|Engines\/engineStore)[^?]+\.js$/.test(id)) return null;
     return exportedNames(id).map(name => `export class ${name} {}`).join('\n') || 'export {};';
   },
 };

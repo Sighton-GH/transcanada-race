@@ -25,26 +25,34 @@ export function upwardVisualIndices(positions:ArrayLike<number>,source:ArrayLike
  * duplicate boundary vertices; calculating normals by index leaves hard stripes.
  * Neither the source geometry nor the collider positions/indices are welded. */
 export function smoothSurfaceNormals(positions:ArrayLike<number>,indices:readonly number[]):number[] {
- const byVertex:Array<[number,number,number]>=[],sums=new Map<string,[number,number,number]>();
- for(let i=0;i<positions.length;i+=3){
-  const key=`${positions[i]!.toFixed(5)},${positions[i+1]!.toFixed(5)},${positions[i+2]!.toFixed(5)}`;
-  let sum=sums.get(key);
-  if(!sum){sum=[0,0,0];sums.set(key,sum);}
-  byVertex.push(sum);
- }
+ const weld=coincidentVertices(positions),sums=new Float64Array(positions.length);
  for(let i=0;i<indices.length;i+=3){const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!,ai=a*3,bi=b*3,ci=c*3;
   const ux=positions[bi]!-positions[ai]!,uy=positions[bi+1]!-positions[ai+1]!,uz=positions[bi+2]!-positions[ai+2]!,vx=positions[ci]!-positions[ai]!,vy=positions[ci+1]!-positions[ai+1]!,vz=positions[ci+2]!-positions[ai+2]!;
   const nx=uz*vy-uy*vz,ny=ux*vz-uz*vx,nz=uy*vx-ux*vy;
-  for(const vertex of [a,b,c]){const sum=byVertex[vertex]!;sum[0]+=nx;sum[1]+=ny;sum[2]+=nz;}
+  for(let k=0;k<3;k++){const at=weld[indices[i+k]!]!*3;sums[at]+=nx;sums[at+1]+=ny;sums[at+2]+=nz;}
  }
- for(const sum of sums.values()){
-  const length=Math.hypot(...sum);
-  if(length>1e-12){sum[0]/=length;sum[1]/=length;sum[2]/=length;}
-  else{sum[0]=0;sum[1]=1;sum[2]=0;}
+ const normals=new Array<number>(positions.length);
+ for(let v=0;v<weld.length;v++){
+  const at=weld[v]!*3,x=sums[at]!,y=sums[at+1]!,z=sums[at+2]!,length=Math.hypot(x,y,z),flat=!(length>1e-12);
+  normals[v*3]=flat?0:x/length;normals[v*3+1]=flat?1:y/length;normals[v*3+2]=flat?0:z/length;
  }
- const normals:number[]=[];
- for(const [x,y,z] of byVertex)normals.push(x,y,z);
  return normals;
+}
+/** For every vertex, the first one at the same place (to 0.01 mm). An open-addressed table of whole numbers: text keys took most of a tile's drawing preparation. */
+function coincidentVertices(positions:ArrayLike<number>):Int32Array {
+ const count=Math.floor(positions.length/3),size=1<<Math.max(4,Math.ceil(Math.log2(count*2+1))),table=new Int32Array(size).fill(-1),grid=new Float64Array(count*3),first=new Int32Array(count);
+ for(let i=0;i<grid.length;i++)grid[i]=Math.round(positions[i]!*1e5);
+ for(let v=0;v<count;v++){
+  const x=grid[v*3]!,y=grid[v*3+1]!,z=grid[v*3+2]!;
+  let slot=(Math.imul(x|0,73856093)^Math.imul(y|0,19349663)^Math.imul(z|0,83492791));slot=(slot^slot>>>15)&size-1;
+  for(;;){
+   const other=table[slot]!;
+   if(other<0){table[slot]=v;first[v]=v;break;}
+   if(grid[other*3]===x&&grid[other*3+1]===y&&grid[other*3+2]===z){first[v]=other;break;}
+   slot=slot+1&size-1;
+  }
+ }
+ return first;
 }
 /** Preserve every source triangle and its globally computed smooth normals while
  * giving the renderer small spatial bounds that it can actually cull. */

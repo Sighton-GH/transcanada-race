@@ -260,7 +260,7 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   const meshes=installed(scene,'far-tile','road'),mesh=meshes[0]!;
   expect(meshTriangleKeys(meshes)).toEqual(triangleKeys(tile.surface.positions,tile.surface.indices));
   for(const origin of [new Vector3(133120,0,4864),new Vector3(133152,0,4848)]){
-   world.root.position.copyFrom(origin.negate());
+   world.root.position.copyFrom(origin.negate());world.originMoved();
    const vertices=mesh.getVerticesData(VertexBuffer.PositionKind)!;
    const local=new Vector3(vertices[0]!,vertices[1]!,vertices[2]!);
    const point=Vector3.TransformCoordinates(local,mesh.computeWorldMatrix(true));

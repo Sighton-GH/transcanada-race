@@ -297,15 +297,18 @@ export class WorldRoute {
       }
       endSegment = low + 1;
     }
-    let distance = Infinity, best = 0, lateral = 0;
+    let nearest = Infinity, segment = 0, along = 0;
     for (let i = firstSegment; i < endSegment; i++) {
       const a = this.points[i - 1]!, b = this.points[i]!;
       const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / d2));
-      const qx = a.x + dx * t, qz = a.z + dz * t, d = Math.hypot(x - qx, z - qz);
-      if (d < distance) { distance = d; best = a.chainage + (b.chainage - a.chainage) * t; lateral = ((x - qx) * dz - (z - qz) * dx) / Math.sqrt(d2); }
+      const ox = x - (a.x + dx * t), oz = z - (a.z + dz * t), squared = ox * ox + oz * oz;
+      if (squared < nearest) { nearest = squared; segment = i; along = t; }
     }
-    if (!Number.isFinite(distance)) throw new Error('No nearby canonical route segment');
+    if (!Number.isFinite(nearest)) throw new Error('No nearby canonical route segment');
+    const a = this.points[segment - 1]!, b = this.points[segment]!, dx = b.x - a.x, dz = b.z - a.z, qx = a.x + dx * along, qz = a.z + dz * along;
+    const best = a.chainage + (b.chainage - a.chainage) * along, distance = Math.hypot(x - qx, z - qz);
+    const lateral = ((x - qx) * dz - (z - qz) * dx) / Math.sqrt(dx * dx + dz * dz);
     return { chainage: best, lateral, distance, sample: this.sample(best) };
   }
 }
