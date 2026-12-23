@@ -278,7 +278,7 @@ describe('bounded replay arithmetic and retained structure protection', () => {
     const state = createVehicleState('traffic-sedan'), pose = { id: 'traffic-1' } as never; expect(briefRecord(pose, state).hurt).toBeUndefined();
     state.damage.body = .2; state.damage.wheels.frontLeft = .1; const hurt = briefRecord(pose, state).hurt!; expect(hurt).toEqual(state.damage); expect(hurt).not.toBe(state.damage);
     const data = fixture(), recorder = new ReplayRecorder(data.datasetId, data.routeHash, data.sampleHz, data.capacity);
-    const car = { id: 'traffic-1', carId: 'traffic-sedan', actorKind: 'civilian' as const, model: 'sedan' as const, x: -229151.20434570312, y: 5.123456789, z: 1, heading: .123456789, speedMps: 29.4591143802065, steer: 0, wheelAngle: 1, damage: 0, paint: '#806f63', braking: true };
+    const car = { id: 'traffic-1', carId: 'traffic-sedan', actorKind: 'civilian' as const, model: 'sedan' as const, x: -229151.2043457, y: 5.123456789, z: 1, heading: .123456789, speedMps: 29.4591143802065, steer: 0, wheelAngle: 1, damage: 0, paint: '#806f63', braking: true };
     recorder.record({ ...data.frames[0]!, vehicles: [...data.frames[0]!.vehicles, car as never] });
     const text = recorder.export(), back = importReplay(text, data.datasetId, data.routeHash).frames[0]!, seen = back.vehicles.find(v => v.id === 'traffic-1')!;
     expect(back.timeS).toBe(data.frames[0]!.timeS); expect(seen.x).toBeCloseTo(car.x, 3); expect(text).not.toContain('29.4591143');

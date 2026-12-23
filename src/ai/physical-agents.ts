@@ -51,6 +51,8 @@ const PASS_BEND_G = .4;
 const PREVIEW_FROM_MPS = 25;
 /** Most body places ordinary traffic leaves free for racers and police on their way. */
 const CIVILIAN_RESERVE = 6;
+/** With no more bodies than this to spare, ordinary traffic driving away from the player gives its body up once out of sight. */
+const SPARE_BODIES = 8;
 const nearest = (centresM: readonly number[], at: number) => centresM.reduce((best, centre, i) => Math.abs(centre - at) < Math.abs(centresM[best]! - at) ? i : best, 0);
 /** Speed of a rival beside its lane that waits for room to come back in. Then: this far under the road and dropping this fast, a car has nothing left under it. */
 const STRAYED_MPS = 14, FALLEN_M = 30, FALLEN_MPS = 15;
@@ -439,7 +441,7 @@ export class PhysicalAgentCoordinator {
     const share = limit / state.speedMps; state.speedMps = limit; state.lateralSpeedMps *= share; for (const wheel of Object.values(state.wheels)) wheel.angularSpeedRad *= share;
   }
   private outOfTraffic(binding: ActorBinding, playerProgressM: number): boolean {
-    return binding.other?.kind === 'civilian' && drawingApart(binding.progressM - playerProgressM, binding.vehicle.speedMps * binding.direction - this.physics.state.speedMps);
+    return this.physical.size >= this.options.maxActors - SPARE_BODIES && binding.other?.kind === 'civilian' && drawingApart(binding.progressM - playerProgressM, binding.vehicle.speedMps * binding.direction - this.physics.state.speedMps);
   }
   private promote(bindings: readonly ActorBinding[], context: Pick<PhysicalAgentContext, 'elapsedS' | 'hasPromotionCoverage'> & { playerProgressM?: number }, limit: number): number {
     const player = this.physics.state.position, separation = (b: ActorBinding) => horizontalDistance(b.vehicle.position, player);

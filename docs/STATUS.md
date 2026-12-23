@@ -2,6 +2,38 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Rivals, police, traffic and autodrive on 23 December 2026
+
+G05/G06/G08/G09/G11/G15/G17/G22/G28, D39. The owner asked for more competitive rivals, a better police response with motorcycles and helicopters, more traffic, autodrive past 400 km/h on straights, and refuelling at about a quarter tank with police near by taken into account. "Before" is 92bd351, measured the same way.
+
+| | Before | After |
+|---|---|---|
+| Rivals' time over the whole route, out of sight, all 15 | 4.81 to 5.10 h | 3.70 to 4.14 h |
+| Rivals' average over the whole route | 185 to 196 km/h | 228 to 255 km/h |
+| Rivals' top speed near the player | 197 to 220 km/h | 259 km/h on the busy start, up to 405 on open freeway |
+| Rivals touching anything, four races of 70 s in traffic | not measured | 0 |
+| Autodrive (atlas-v16) alone, average and share at 400 km/h or more | 353 to 370, 0 to 1% | 392 to 401, 68 to 82% |
+| Autodrive with police and traffic, 15 runs of 50 to 60 s | not measured | 334 to 385 on average, peak 414 to 444, 0 contacts, 0 resets |
+| Autodrive's wheels on an edge line, whole route | 33.4% | 4.2% |
+| Chase of a fast car: called, and time with a unit within 150 m | 24.5 s, 40 of 213 s (19%) | 11.5 s, 52 of 139 s (37%) |
+| Chase at 250 km/h | 66 of 159 s (41%), 2 escapes | 74 of 118 s (63%), no escapes |
+| Cars in view near Vancouver at midday | 1 to 1.5 | 10 to 13 |
+| The whole game step (120 a second) near Vancouver, 3 then 22 cars | 1.3 ms | 2.2 to 2.6 ms |
+| Draw calls and triangles there, Minimum | 116, 235k | 123, 244k |
+| Draw calls and triangles there, Extreme | 425, 1.62M | 436, 1.63M |
+
+- **Rivals** (`rival-lanes.ts`, `rival-pace.ts`, `flat-out-steering.ts`) choose the lane that lets them go fastest for the next seconds, take a racing line with nobody near and use the oncoming lane only to pass with room. They have their car's own power, grip and fuel, as the player has. Nothing speeds them up when they are behind (D39).
+- **Autodrive** (`flat-out.ts`, `flat-out-line.ts`) plans round traffic with the grip its wings give it. Planning with tyre grip alone put it into a car in a fast bend. It keeps to its own side of a two-way road and to the lane's middle on a divided one. Its extra grip, downforce and springs (never power) stay autodrive's alone.
+- **Refuelling** (`autopilot-pit.ts`): autodrive calls the refuelling truck at about a quarter tank. In a chase it waits for a gap, a smaller one the emptier the tank, down to 8% or 6 km's worth, and breaks off with half a tank if the police come close. With the road quiet it takes the chance earlier: below 40% just after getting away, and below 50% to pass a patrol at a legal speed. In the runs measured it began between 12 and 23% and never went below 12%.
+- **Police** (`police-driving.ts`, `world-actors.ts`): units answer in turn with a driver's delay, those ahead come out in front and those behind follow. A fast interceptor and a motorcycle join the two cars. The rider follows and watches and never puts the machine in front of a car. "You lost the police" no longer shows while a chase goes on.
+- **Helicopter** (`helicopter.ts`) joins with the third unit, flies at up to 331 km/h, and while it sees the car the ground units know where it is. Its lamp is lit in the dark only.
+- **Traffic** (`traffic-density.ts`): 7 cars a kilometre each way across the Lower Mainland, 4.8 in the valley, 1.5 in the open and up to 4 near towns, with rush hours and quiet nights. Phones get 40% of that and processors with few cores 50 or 80%. No more cars come in than there are bodies for.
+- **Oncoming cars stood in the road.** The race frame leans by up to 2.6 degrees, so the other carriageway is up to 1.1 m higher or lower than ours. Cars were put down at our height, some of them inside their own road, and crashed or stopped there. They are now put down on it (`levelAcross` in `race-vertical.ts`).
+- **Motorcycles tipped over** in hard turns; a lower centre of mass and firmer springs keep them up in any turn the tyres hold.
+- **Replays** record traffic and police more briefly (pose, paint, lamps, speed and damage), so that a busy road does not shorten them. Old replays and saves load as before.
+
+Checked with the game's own physics and streamed road in Node, and in the real game drawn without a browser (WebGL 2, software) by day, night, rain, winter and Christmas. Times are from a slow machine without a graphics card, so only the difference counts. The profile is flat: no one part of the step stands out. What needs a real device is DRIVERS-1223 in KNOWN-ISSUES.md.
+
 ## Picture, speed and bugs on 23 December 2026
 
 G07/G11/G13/G15/G16/G17/G22/G23/G25/G28. The owner asked for a look at the whole route, more speed on every computer, graphics levels that really differ, a map that never stops to load, and a bug hunt. Numbers below are from Node with software WebGL 2 (SwiftShader); **no real graphics card, phone, sound card, controller or browser was used**, so times say how two versions compare, not what a player gets.
