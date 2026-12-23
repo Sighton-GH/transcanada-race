@@ -7,6 +7,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { ChaseFollow } from '../src/render/chase-camera';
 import { GameRenderer, type CameraMode } from '../src/render/renderer';
 import { behindAlpha, WATCH_CAMERA, WatchCameraRig, type WatchOrbit } from '../src/render/watch-camera';
 import { DEFAULT_BINDINGS, defaultSettings, validateSettings } from '../src/app/settings';
@@ -111,12 +112,13 @@ function rendererFixture() {
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   // The same field set as the menu camera fixture (tests/menu-camera.test.ts), plus the watch rig.
   Object.assign(renderer, {
+    chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase', watchRig: new WatchCameraRig(),
     route: { sample: (chainage: number) => ({ x: 0, y: 0, z: chainage, lat: 49.37, lon: -123.27, height: 0, chainage, width: 8, sourceId: 'watch-camera-fixture', structure: 'road' as const, heading: 0, grade: 0 }) },
     origin: Vector3.Zero(),
     player: { root, cockpitEye: new Vector3(0, .7, 0), meshes: [], update: vi.fn(), setWeather: vi.fn(), dispose: vi.fn() },
-    world: { root: new TransformNode('world', scene), water, trees: [tree], update: vi.fn(), dispose: vi.fn() },
-    weather: { update: vi.fn(), dispose: vi.fn() }, sky,
+    world: { root: new TransformNode('world', scene), water, trees: [tree], update: vi.fn(), setAmbience: vi.fn(), originMoved: vi.fn(), dispose: vi.fn() },
+    weather: { update: vi.fn(), setAmbience: vi.fn(), originMoved: vi.fn(), dispose: vi.fn() }, sky,
     sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0 }, hemi: { intensity: 0 }, aircraftLight: { intensity: 0 },
     support: new TransformNode('support', scene), supportBeam: new Mesh('support-beam', scene),
     npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },

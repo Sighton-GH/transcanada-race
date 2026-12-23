@@ -865,8 +865,8 @@ describe('controls and modes that belong together while driving',()=>{
  it('says why it stopped when paused during the totalled sequence, and leaves no banner on the menu',async()=>{
   const h=await driving();(h.get('crash') as {startTotalled(cause:string):void}).startTotalled('violent-crash');h.game.campaign.status='restart-required';h.game.vehicle.destroyed=true;
   h.call<void>('tick',1016);const banner=document.querySelector<HTMLElement>('#crash-banner')!;expect(banner.hidden).toBe(false);
-  press('Escape');await settle();expect(document.querySelector('.dialog-body .muted')!.textContent).toContain('totalled');expect(banner.hidden).toBe(true);
-  await h.call('action','photo');await h.call('action','photo-exit');expect(document.querySelector('.dialog-body .muted')!.textContent).toContain('totalled');
+  press('Escape');await settle();expect(document.querySelector('.pause-reason')!.textContent).toContain('totalled');expect(banner.hidden).toBe(true);
+  await h.call('action','photo');await h.call('action','photo-exit');expect(document.querySelector('.pause-reason')!.textContent).toContain('totalled');
  });
  it('closes the pause dialog with Escape while one of its fields has the focus',async()=>{
   const h=await driving();h.game.pause();const field=document.querySelector<HTMLInputElement>('#pause-speed')!;field.focus();

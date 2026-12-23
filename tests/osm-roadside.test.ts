@@ -245,8 +245,8 @@ describe('building geometry', () => {
     const placed = placeTileBuildings({ route, osm, sampler: flat(), anchor: { x: 0, y: 0, z: 0 }, interval: [3000, 4500], drops });
     expect(placed.map(b => b.id).sort()).toEqual(['w10', 'w11']);
     const tall = placed.find(b => b.id === 'w11')!;
-    // Height above the lowest corner, plus the 0.5 m sink.
-    expect(tall.topY - tall.baseY).toBeCloseTo(3 * 3.1 + 1.2 + .5, 6);
+    // Height above the lowest corner, plus the 0.5 m sink. Three storeys and a roof (10.5 m), kept to the tallest house (building-kinds.ts).
+    expect(tall.topY - tall.baseY).toBeCloseTo(10.2 + .5, 6);
     const { walls, roofs } = buildingMeshes(placed, { x: 0, y: 0, z: 0 });
     expect(walls.indices.length).toBe(2 * 4 * 6);
     expect(roofs.indices.length).toBe(2 * 2 * 3);

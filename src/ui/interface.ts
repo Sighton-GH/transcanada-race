@@ -1,4 +1,4 @@
-import {keyLabel,QUALITY_NAMES,DEFAULT_BINDINGS} from '../app/settings';
+import {keyLabel,QUALITY_NAMES} from '../app/settings';
 import type {Action,Settings} from '../app/settings';
 import {VEHICLES,getVehicleDefinition,TUNING_LIMITS,TUNING_PRESETS,durabilityPercent,inHeatLimp} from '../vehicles';
 import type {VehicleState,VehicleTuning} from '../vehicles';

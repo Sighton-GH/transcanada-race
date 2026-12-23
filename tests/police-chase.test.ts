@@ -88,8 +88,13 @@ describe('G11 fictional police pursue the player along the road', () => {
   }, 180_000);
 
   it('a unit dispatched a kilometre behind catches a player holding 140 km/h, follows in lane and then stops them', async () => {
-    const f = await setup(2000, 32), cruise = 140 / 3.6;
+    const f = await setup(2000, 0), cruise = 140 / 3.6;
     let caughtUpS: number | null = null;
+    // Already at speed when the call goes out: units are sent to where the player was seen, and how fast.
+    f.campaign.worldActors!.nextDispatchS = 1e9; f.campaign.pursuit.requestedGroundUnits = 0;
+    while (f.physics.state.speedMps < cruise * .97) tick(f, f.c.laneCentresM[0]!, cruise);
+    Object.assign(f.campaign.worldActors!, { called: true, nextDispatchS: f.campaign.elapsedS }); f.campaign.pursuit.heat = 40; f.campaign.pursuit.requestedGroundUnits = 1;
+    const calledS = f.campaign.elapsedS;
     for (let i = 0; i < 120 * 90 && f.campaign.status !== 'restart-required'; i++) {
       tick(f, f.c.laneCentresM[0]!, cruise);
       if (caughtUpS === null && gapBehind(f) < 90) caughtUpS = f.campaign.elapsedS;
@@ -98,7 +103,7 @@ describe('G11 fictional police pursue the player along the road', () => {
     expect(unit).toBeDefined();
     expect(unit.status).toBe('responding'); expect(unit.emergencyLights).toBe(true);
     // Dispatched out of sight behind, it closes on a player already well over the limit.
-    expect(caughtUpS).not.toBeNull(); expect(caughtUpS!).toBeLessThan(75);
+    expect(caughtUpS).not.toBeNull(); expect(caughtUpS! - calledS).toBeLessThan(80);
     expect(gapBehind(f)).toBeLessThan(90); expect(Math.abs(unit.vehicle.speedMps - f.physics.state.speedMps)).toBeLessThan(4);
     expect(f.physics.impactCount).toBe(0);
     // The player pulls onto the shoulder and stops; the unit stops behind and the run ends.

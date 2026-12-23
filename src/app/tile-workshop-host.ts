@@ -9,7 +9,7 @@ import { LocalFrame, type Vec3 } from '../world/geodesy';
 import { loadWorld } from '../world/load-world';
 import type { NationalTileData } from '../world/national-data';
 import type { NationalInstalledTile } from '../world/national-streaming';
-import { RACE_ROUTE_ID } from '../world/race-world';
+import { matchJoinWidths, RACE_ROUTE_ID } from '../world/race-world';
 import type { WorldRoute } from '../world/route';
 import type { PhysicsWorld } from './physics-world';
 import type { PilotSection } from './race-section-tiles';
@@ -29,6 +29,7 @@ async function loadSections(fetcher: typeof fetch): Promise<PilotSection[]> {
     sections.push({ route, startM: section.startM, endM: section.endM, offsetM: section.offsetM, routeSha256: manifest.route.sha256, terrainSha256: manifest.terrain!.sha256,
       fetch: read, servedAt: section.leg.servedAt, grading: { waterLevelLocal: terrain.waterLevelLocal, ground: (x: number, z: number) => terrain.sampleHeight(x, z) } } as PilotSection);
   }
+  matchJoinWidths(sections);
   return sections;
 }
 /** The buffers of a prepared tile that are handed over rather than copied, each once. */
@@ -56,7 +57,7 @@ export class TileWorkshopHost {
     if (request.type === 'open') {
       this.opened = this.open(request.lengthM);
       // Ready once the tiles that stand on the page are known here: the next one joins its ground to theirs.
-      this.opened.then(async () => { while (this.standing) await this.queue; this.post({ type: 'ready' }, []); }).catch( (error: unknown) => { this.post({ type: 'broken', message: String(error) }, []); });
+      this.opened.then(async () => { while (this.standing) await this.queue; this.post({ type: 'ready' }, []); }).catch((error: unknown) => { this.post({ type: 'broken', message: String(error) }, []); });
       return;
     }
     if (request.type === 'stand') {

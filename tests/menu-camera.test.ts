@@ -8,6 +8,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { ChaseFollow } from '../src/render/chase-camera';
 import { GameRenderer, type CameraMode } from '../src/render/renderer';
 import { MENU_CAMERA, menuCameraArcRadians, solveMenuCameraPose } from '../src/render/menu-camera';
 import { defaultSettings } from '../src/app/settings';
@@ -44,12 +45,13 @@ function rendererFixture(reducedMotion: boolean) {
   const canvas = { getContext: vi.fn(), toBlob: vi.fn(), width: 64, height: 64 } as unknown as HTMLCanvasElement;
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   Object.assign(renderer, {
+    chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase',
     route: { sample: (chainage: number) => ({ x: 0, y: 0, z: chainage, lat: 49.37, lon: -123.27, height: 0, chainage, width: 8, sourceId: 'menu-camera-fixture', structure: 'road' as const, heading: 0, grade: 0 }) },
     origin: Vector3.Zero(),
     player: { root, cockpitEye: new Vector3(0, .7, 0), meshes: [], update: vi.fn(), setWeather: vi.fn(), dispose: vi.fn() },
-    world: { root: new TransformNode('world', scene), water, trees: [tree], update: vi.fn(), dispose: vi.fn() },
-    weather: { update: vi.fn(), dispose: vi.fn() }, sky,
+    world: { root: new TransformNode('world', scene), water, trees: [tree], update: vi.fn(), setAmbience: vi.fn(), originMoved: vi.fn(), dispose: vi.fn() },
+    weather: { update: vi.fn(), setAmbience: vi.fn(), originMoved: vi.fn(), dispose: vi.fn() }, sky,
     ...atmosphereStub(), aircraftLight: { intensity: 0 },
     supportTruck: new SupportTruckVisual(scene),
     npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },

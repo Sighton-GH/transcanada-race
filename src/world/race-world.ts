@@ -149,16 +149,16 @@ export function terrainInFrame(terrain: TerrainGrid, frame: LocalFrame): RaceTer
 export const JOIN_WIDTH_TAPER_M = 160;
 /** The packages were compiled one by one, so their widths step at the joins (9 m to 16.2 m at Cache
  * Creek) and the divided road to Hope stops at a two-way one. Tapers both, in the sections' own routes. */
-function matchJoinWidths(sections: readonly RaceWorldSection[]): void {
+export function matchJoinWidths(sections: ReadonlyArray<{ route: WorldRoute } & Pick<RaceSection, 'startM' | 'endM' | 'offsetM'>>): void {
   for (let i = 1; i < sections.length; i++) {
     const before = sections[i - 1]!, after = sections[i]!, endM = before.endM - before.offsetM, startM = after.startM - after.offsetM;
-    const width = before.world.route.sample(endM).width;
-    for (const p of after.world.route.data.points) {
+    const width = before.route.sample(endM).width;
+    for (const p of after.route.data.points) {
       const t = (p.chainage - startM) / JOIN_WIDTH_TAPER_M;
       if (t >= 1) break;
       p.width = width + (p.width - width) * (t <= 0 ? 0 : t * t * (3 - 2 * t));
     }
-    if (before.world.route.dividedShare(endM) === 1 && after.world.route.dividedShare(startM) === 0) before.world.route.data.undividedFromM = endM;
+    if (before.route.dividedShare(endM) === 1 && after.route.dividedShare(startM) === 0) before.route.data.undividedFromM = endM;
   }
 }
 
@@ -176,7 +176,7 @@ export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fet
     if (world.route.length < section.endM - section.offsetM - .01) throw new Error(`The ${section.leg.title} section ends before the next one starts`);
     return { ...section, world, fetch: sectionFetch };
   });
-  matchJoinWidths(loaded);
+  matchJoinWidths(loaded.map(s => ({ route: s.world.route, startM: s.startM, endM: s.endM, offsetM: s.offsetM })));
   const first = loaded[0]!.world;
   const terrain = terrainInFrame(first.terrain, frame);
   const routeSections: WorldRouteSection[] = loaded.map(s => ({ route: s.world.route, startM: s.startM, endM: s.endM, offsetM: s.offsetM }));
