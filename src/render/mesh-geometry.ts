@@ -109,7 +109,31 @@ function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],n
    group.mesh.indices.push(local);
   }
  }
- return [...groups.values()].map(group=>group.mesh);
+ return joinSmallPartitions([...groups.values()].map(group=>group.mesh));
+}
+/** A part of fewer triangles than this costs more to send as a draw of its own than it saves by being left out when out of sight. */
+export const SMALL_PARTITION_TRIANGLES=700;
+/**
+ * Joins the small parts of a surface with the small ones beside them: a square of four cells becomes one part, then
+ * four of those. A tile's ground is split by cell and by cover, and most of the 300 pieces of three mountain tiles
+ * held a few dozen triangles: 200 draws a frame for less than one percent of the picture. Parts big enough to be
+ * worth leaving out when they are behind the camera stay as they are.
+ */
+function joinSmallPartitions(parts:PartitionLists[]):PartitionLists[] {
+ const place=(part:PartitionLists,step:number)=>part.key.split(',').map(at=>Math.floor(Number(at)/step)).join(',');
+ for(const step of [2,4]){
+  const kept:PartitionLists[]=[],small=new Map<string,PartitionLists>();
+  for(const part of parts){
+   if(part.indices.length/3>=SMALL_PARTITION_TRIANGLES){kept.push(part);continue;}
+   const at=place(part,step),into=small.get(at);if(!into){small.set(at,part);kept.push(part);continue;}
+   const first=into.positions.length/3;
+   for(const list of ['positions','normals','uvs','colors'] as const)for(const value of part[list])into[list].push(value);
+   for(const index of part.indices)into.indices.push(index+first);
+   if(into.indices.length/3>=SMALL_PARTITION_TRIANGLES)small.delete(at);
+  }
+  parts=kept;
+ }
+ return parts;
 }
 
 /** Batch material-compatible geometry inside a rig node. Wheels keep their own

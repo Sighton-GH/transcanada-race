@@ -89,6 +89,13 @@ function tileSurface(offsetX:number):{surface:SurfaceMesh;uvs:number[]}{
  const indices=new Uint32Array([0,1,2,1,3,2]);
  return {surface:{positions,indices},uvs:[offsetX,0,offsetX+12.5,0,offsetX,14,offsetX+12.5,14]};
 }
+/** A tile big enough in triangles for the parts on both sides of a 600 m cell line to stay apart. */
+function denseTileSurface(offsetX:number):{surface:SurfaceMesh;uvs:number[]}{
+ const n=48,positions:number[]=[],indices:number[]=[],uvs:number[]=[];
+ for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){const x=offsetX+c*.25,z=r*.25;positions.push(x,.25+.1*r+.02*c,z);uvs.push(x,z);}
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++){const a=r*(n+1)+c,b=a+n+1;indices.push(a,a+1,b,a+1,b+1,b);}
+ return {surface:{positions:new Float32Array(positions),indices:new Uint32Array(indices)},uvs};
+}
 function pointKey(positions:ArrayLike<number>,vertex:number):string{
  return `${positions[vertex*3]},${positions[vertex*3+1]},${positions[vertex*3+2]}`;
 }
@@ -119,7 +126,7 @@ function installed(scene:Scene,id:string,kind:'road'|'terrain'|'shoulder'|'rail'
 
 describe('G03/G15/G22 streamed surface render installer',()=>{
  it('installs and reclaims precomputed rail partitions with the same geometry as direct install',()=>{
-  const {scene,world}=worldFixture(QUALITY.High,'streamed'),{surface,uvs}=tileSurface(594);
+  const {scene,world}=worldFixture(QUALITY.High,'streamed'),{surface,uvs}=denseTileSurface(594);
   const parts=partitionStreamedSurface('rail',surface.positions,surface.indices,uvs);
   const disposeStaged=world.installStreamedSurface('staged-rail','rail',surface,uvs,undefined,parts);
   const disposeDirect=world.installStreamedSurface('direct-rail','rail',surface,uvs);
@@ -135,6 +142,16 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   disposeDirect();
   expect(installed(scene,'staged-rail','rail')).toHaveLength(0);
   expect(installed(scene,'direct-rail','rail')).toHaveLength(0);
+ });
+
+ it('G12 draws small neighbouring parts together, and keeps every triangle and big parts apart',()=>{
+  // Ground cover in scraps: one small quad in each of 16 cells, 600 m apart.
+  const positions:number[]=[],indices:number[]=[],uvs:number[]=[];
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++){const n=positions.length/3,x=c*600+50,z=r*600+50;positions.push(x,0,z,x+9,0,z,x,1,z+9,x+9,1,z+9);uvs.push(x,z,x+9,z,x,z+9,x+9,z+9);indices.push(n,n+1,n+2,n+1,n+3,n+2);}
+  const scraps=partitionStreamedSurface('terrain',positions,indices,uvs);
+  expect(scraps).toHaveLength(1);expect(scraps.flatMap(part=>triangleKeys(part.positions,part.indices)).sort()).toEqual(triangleKeys(positions,indices));
+  expect(scraps[0]!.normals).toHaveLength(scraps[0]!.positions.length);for(let v=0;v*3<scraps[0]!.positions.length;v++)expect([scraps[0]!.uvs[v*2],scraps[0]!.uvs[v*2+1]]).toEqual([scraps[0]!.positions[v*3],scraps[0]!.positions[v*3+2]]);
+  const dense=denseTileSurface(594);expect(partitionStreamedSurface('terrain',dense.surface.positions,dense.surface.indices,dense.uvs)).toHaveLength(2);
  });
 
  it('G03/G06 draws bridge concrete with its authored faces: a deck underside faces down, a fascia faces out',()=>{
@@ -316,7 +333,7 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
  it('installs exact typed triangles and UVs under a nonzero root, then removes only the owning tile',()=>{
   const {scene,world}=worldFixture();
   world.useStreamedSurfaces();world.root.position.set(120,15,-30);
-  const first=tileSurface(595),second=tileSurface(500);
+  const first=denseTileSurface(595),second=tileSurface(500);
   const firstPositions=Array.from(first.surface.positions),firstIndices=Array.from(first.surface.indices),firstUvs=Array.from(first.uvs);
   const disposeFirst=world.installStreamedSurface('tile-a','road',first.surface,first.uvs);
   world.installStreamedSurface('tile-b','road',second.surface,second.uvs);
