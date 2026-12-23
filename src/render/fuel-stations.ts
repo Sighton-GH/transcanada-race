@@ -18,6 +18,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import { STATION_FORECOURT_DEPTH_M, STATION_FORECOURT_HALF_LENGTH_M, STATION_SIGN_BEFORE_M, stationSection, type FuelStation } from '../world/fuel-stations';
 import type { WorldRoute } from '../world/route';
+import type { DrawPlace } from './draw-candidates';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 
 /** Forecourt depth beyond the outside verge (pumps, canopy and shop). */
@@ -40,7 +41,7 @@ export function forecourtSection(route: WorldRoute, undivided: boolean, chainage
 
 /** Draws the stations. Returns their disposal and the solids among the parts (pumps, canopy
  * columns, chargers, the shop and the sign posts) placed exactly where they are drawn. */
-export function buildFuelStations(scene: Scene, route: WorldRoute, stations: readonly FuelStation[], parent: TransformNode): { dispose: () => void; solids: StaticSolid[] } {
+export function buildFuelStations(scene: Scene, route: WorldRoute, stations: readonly FuelStation[], parent: TransformNode): { dispose: () => void; solids: StaticSolid[]; places: DrawPlace[] } {
   const colour = (name: string, r: number, g: number, b: number, emissive = 0) => {
     const m = new StandardMaterial(`fuel-station-${name}`, scene);
     m.diffuseColor = new Color3(r, g, b); m.specularColor = new Color3(.05, .05, .05);
@@ -54,13 +55,14 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     glass: colour('shop-glass', .1, .14, .17), roof: colour('shop-roof', .28, .28, .29), sign: colour('services-sign', .05, .27, .58, .15),
     signWhite: colour('services-sign-white', .92, .93, .92, .1), pole: colour('sign-pole', .45, .46, .47),
   };
-  const nodes: TransformNode[] = [], meshes: Mesh[] = [], solids: StaticSolid[] = [];
+  const nodes: TransformNode[] = [], meshes: Mesh[] = [], solids: StaticSolid[] = [], places: DrawPlace[] = [];
   for (const station of stations) {
     if (station.chainageM < 0 || station.chainageM > route.length) continue;
     const s = route.sample(station.chainageM), c = stationSection(route.twoWayAt(station.chainageM))(s.width);
     const node = new TransformNode(`fuel-station-${station.id}`, scene);
     node.parent = parent; node.position.set(s.x, s.y + ROAD_SURFACE_RISE_M, s.z); node.rotation.y = s.heading;
     nodes.push(node);
+    const own: Mesh[] = [];
     /** Height of the road (and forecourt) at a place along the stop relative to its centre. */
     const rise = (dz: number) => route.sample(Math.max(0, Math.min(route.length, station.chainageM + dz))).y - s.y;
     /** Grade between two places along the stop as a turn about the local x axis (Babylon: negative tips +z up). */
@@ -69,11 +71,12 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     const cos = Math.cos(s.heading), sin = Math.sin(s.heading);
     const box = (name: string, mat: StandardMaterial, x: number, y: number, z: number, w: number, h: number, d: number, solid = false, tilt = 0) => {
       const m = MeshBuilder.CreateBox(`fuel-station-${station.id}-${name}`, { width: w, height: h, depth: d }, scene);
-      m.material = mat; m.parent = node; m.position.set(x, y, z); m.rotation.x = tilt; m.receiveShadows = true; m.isPickable = false;
+      m.material = mat; m.parent = node; m.position.set(x, y, z); m.rotation.x = tilt; m.receiveShadows = true; m.isPickable = false; own.push(m);
       if (solid) solids.push({ name: m.name, center: { x: node.position.x + x * cos + z * sin, y: node.position.y + y, z: node.position.z - x * sin + z * cos }, halfExtents: { x: w / 2, y: h / 2, z: d / 2 }, headingRad: s.heading });
       return m;
     };
-    meshes.push(...forecourtMeshes(scene, route, station, parent, mats.slab, mats.fill));
+    const forecourt = forecourtMeshes(scene, route, station, parent, mats.slab, mats.fill);
+    meshes.push(...forecourt); own.push(...forecourt);
     const fuel = station.services.includes('fuel'), electric = station.services.includes('electric');
     const px = c.vergeRightM + 8;
     for (const dx of [-3.2, 3.2]) {
@@ -105,7 +108,7 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     const gcos = Math.cos(g.heading), gsin = Math.sin(g.heading), signX = gc.vergeRightM + 1.5;
     const signBox = (name: string, mat: StandardMaterial, x: number, y: number, z: number, w: number, h: number, d: number, solid = false) => {
       const m = MeshBuilder.CreateBox(`fuel-station-${station.id}-${name}`, { width: w, height: h, depth: d }, scene);
-      m.material = mat; m.parent = sign; m.position.set(x, y, z); m.receiveShadows = true; m.isPickable = false;
+      m.material = mat; m.parent = sign; m.position.set(x, y, z); m.receiveShadows = true; m.isPickable = false; own.push(m);
       if (solid) solids.push({ name: m.name, center: { x: sign.position.x + x * gcos + z * gsin, y: sign.position.y + y, z: sign.position.z - x * gsin + z * gcos }, halfExtents: { x: w / 2, y: h / 2, z: d / 2 }, headingRad: g.heading });
     };
     // Posts reach down past the verge, which falls away from the road edge.
@@ -114,8 +117,10 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     signBox('sign-band', mats.signWhite, signX, 4.55, -.07, 2.6, .35, .02);
     if (fuel) signBox('sign-pump', mats.signWhite, signX - (electric ? .5 : 0), 3.6, -.07, .5, .8, .02);
     if (electric) signBox('sign-plug', mats.signWhite, signX + (fuel ? .5 : 0), 3.6, -.07, .35, .6, .02);
+    // The stop, its forecourt and the sign before it.
+    places.push({ x: s.x, z: s.z, radiusM: STATION_SIGN_BEFORE_M + STATION_FORECOURT_HALF_LENGTH_M + STATION_FORECOURT_DEPTH_M + 40, meshes: own });
   }
-  return { dispose: () => { meshes.forEach(m => m.dispose()); nodes.forEach(node => node.dispose(false)); Object.values(mats).forEach(m => m.dispose()); }, solids };
+  return { places, dispose: () => { meshes.forEach(m => m.dispose()); nodes.forEach(node => node.dispose(false)); Object.values(mats).forEach(m => m.dispose()); }, solids };
 }
 
 /**
