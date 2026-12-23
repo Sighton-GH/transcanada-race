@@ -21,6 +21,7 @@ import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {drawOrder} from './draw-order';
 import {daylight,horizonHaze,skyRadiance,sunLight,type Rgb,type Vec3Like} from './sky-model';
 import {FarTerrain,type FarSeason} from './far-terrain';
+import {farForestShare} from './hill-forest';
 import type {QualityProfile} from './quality';
 import type {WorldRoute} from '../world/route';
 
@@ -107,7 +108,7 @@ export class Atmosphere {
  setQuality(profile:QualityProfile){
   this.profile=profile;const far=profile.farView>0;
   for(const m of [this.sky,this.clouds,this.sun])m.layerMask=far?FAR_LAYER:NEAR_LAYERS;
-  this.clouds.setEnabled(profile.clouds);
+  this.clouds.setEnabled(profile.clouds);this.farTerrain.forest.setShare(farForestShare(profile));
   this.target?.dispose();this.target=null;this.layer?.dispose();this.layer=null;
   if(far){
    const rtt=new RenderTargetTexture('far-view',{ratio:profile.farView*this.scale},this.scene,false,true);rtt.activeCamera=this.farCamera;

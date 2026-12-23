@@ -22,10 +22,10 @@ export const SNOW_LINE_M: Readonly<Record<Exclude<SnowSeason, 'christmas'>, Read
 /** Snow thins out over this many metres of height, half of it below the line and half above. */
 export const SNOW_FADE_M = 420;
 
-/** Height above sea level of the snow line at a longitude (it runs smoothly from region to region). */
-export function snowLineM(season: SnowSeason, lon: number): number {
+/** Height above sea level of the snow line at a place (it runs smoothly from region to region). */
+export function snowLineM(season: SnowSeason, lon: number, lat?: number): number {
   if (season === 'christmas') return -Infinity;
-  const line = SNOW_LINE_M[season], k = farClimate(lon);
+  const line = SNOW_LINE_M[season], k = farClimate(lon, lat);
   return line.coast * k.coast + line.dry * k.dry + line.wet * k.wet + line.rockies * k.rockies;
 }
 
@@ -33,7 +33,7 @@ export function snowLineM(season: SnowSeason, lon: number): number {
  * Share of level open ground under snow, 0 (bare) to 1 (white). `patch` is a stable noise of the
  * place in 0..1, which breaks the edge into patches; steep faces shed snow (`slope` = 1 - normal.y).
  */
-export function snowCover(season: SnowSeason, heightM: number, lon: number, patch = .5, slope = 0): number {
-  const over = season === 'christmas' ? 1 : (heightM - snowLineM(season, lon)) / SNOW_FADE_M + .5 + (patch - .5) * .7, t = Math.min(1, Math.max(0, over));
+export function snowCover(season: SnowSeason, heightM: number, lon: number, patch = .5, slope = 0, lat?: number): number {
+  const over = season === 'christmas' ? 1 : (heightM - snowLineM(season, lon, lat)) / SNOW_FADE_M + .5 + (patch - .5) * .7, t = Math.min(1, Math.max(0, over));
   return t * t * (3 - 2 * t) * (1 - Math.min(1, Math.max(0, (slope - .42) / .28)));
 }

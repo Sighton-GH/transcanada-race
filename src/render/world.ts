@@ -41,7 +41,9 @@ import type {FacadeMesh} from '../world/facade-mesh';
 import {canyonGroundSurfaces} from './canyon-ground';
 import {GROUND_TINTS} from './ground-grade';
 import {sceneryFor} from '../world/canyon-scenery';
-import {groundCoverGroups} from '../world/ground-cover';
+import {COAST_GROUND,groundCoverGroups,HILL,HILL_WIDE} from '../world/ground-cover';
+import {HillsideLand} from './hillside';
+import {hillForestShare} from './hill-forest';
 import type {SignPanel} from '../world/road-sign-meshes';
 import {carriesRoadSigns} from '../world/road-signs';
 import {sectionRouteIds} from '../world/route-sections';
@@ -87,7 +89,7 @@ import {stationsForRoute} from '../world/fuel-stations';
 /** Streamed surface kinds: the package's three, plus the barriers, rails, bridge structure, water and roadside buildings (walls and roofs) graded at runtime. */
 export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea'|'building'|'roof'|'sign'|'sign-metal';
 export interface PreparedRoadMarkings {center:readonly RenderPartition[];edges:readonly RenderPartition[];}
-export interface WorldVisual {root:TransformNode;/** Lets Christmas snow lie on materials made elsewhere. */snow:SnowCover;readonly land:LandGround|null;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;setQuality:(profile:QualityProfile)=>number;/** Sun height (sine) and look for the buildings' lit windows and snowy roofs. */setAmbience:(sunY:number,look:SceneryLook)=>void;update:(timeS:number,wetness:number,look:SceneryLook,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export interface WorldVisual {root:TransformNode;/** Lets Christmas snow lie on materials made elsewhere. */snow:SnowCover;readonly land:LandGround|null;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Finishes the hillside forest at once instead of a little each frame. */finishPlanting():void;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;setQuality:(profile:QualityProfile)=>number;/** Sun height (sine) and look for the buildings' lit windows and snowy roofs. */setAmbience:(sunY:number,look:SceneryLook)=>void;update:(timeS:number,wetness:number,look:SceneryLook,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -105,11 +107,15 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const scenery=surfaceMode==='streamed'?sceneryFor(route.id):undefined;
   const canyonGround:Record<string,ScannedSurface>=scenery?canyonGroundSurfaces(scene,scenery):{};
   if(surfaceMode==='streamed')for(const section of route.sections){const own=sceneryFor(section.route.id);if(own)for(const [key,surface] of Object.entries(canyonGroundSurfaces(scene,own))){if(canyonGround[key])surface.dispose();else canyonGround[key]=surface;}}
+  // Beyond the planted trees the ground is hillside, painted like the far land.
+  const hillside=surfaceMode==='streamed'?new HillsideLand(scene,route):null;
+  // Its outer part is left to the far mountains wherever those are drawn.
+  const wideHills=new Set<Mesh>();let farLand=profile.farView>0&&profile.farTerrainStep>0;
   const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,thinSteel,structureSurface,buildings,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
  // Christmas: one snow cover over everything that stands outside, and lights on houses, trees and fuel stops.
  // Fields, woods, streets and water of the mapped land, in the ground's own materials (joined race route only).
  const land=route.sections.length?new LandGround(scene,profile.shadows===0?'small':'full',undefined,section=>{const own=route.sections[section-1]!.route,out:number[]=[];for(let m=0;m<=own.length;m+=20){const p=own.sample(m);out.push(p.x,p.z);}return out;}):null;
- land?.on(...[groundSurface,...Object.values(canyonGround)].flatMap(s=>[s.material,s.minimumMaterial]));
+ land?.on(...[groundSurface,...Object.values(canyonGround)].flatMap(s=>[s.material,s.minimumMaterial]));if(hillside)land?.onHill(hillside.material);
  const snow=new SnowCover(),lights=new ChristmasLights(scene,root);
  const snowOn=(kind:Parameters<SnowCover['on']>[0],...surfaces:readonly ScannedSurface[])=>{for(const surface of surfaces)snow.on(kind,surface.material,surface.minimumMaterial);};
  snowOn('ground',groundSurface,shoulderSurface,...Object.values(canyonGround));snowOn('road',asphaltSurface);snowOn('object',barrierSurface,railSurface,structureSurface);
@@ -274,7 +280,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0)mesh.addLODLevel(detailRangeM,null);};
  trees.push(...coastal.meshes);for(const mesh of coastal.meshes)mesh.setEnabled(false);
  const setQuality=(next:QualityProfile)=>{
-  treeBudget=next.trees;if(streamTrees&&grownTrees!==next.detail>1){grownTrees=next.detail>1;refreshTileTrees();}else selectTrees(treeFocus);minimumSurfaceActive=next.shadows===0;
+  treeBudget=next.trees;if(streamTrees&&grownTrees!==next.detail>1){grownTrees=next.detail>1;refreshTileTrees();}else selectTrees(treeFocus);farLand=next.farView>0&&next.farTerrainStep>0;hillside?.forest.setShare(hillForestShare(next));for(const mesh of wideHills)if(mesh.isEnabled(false)===farLand)mesh.setEnabled(!farLand);minimumSurfaceActive=next.shadows===0;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
   ranges.setDetail(next.detail);detailRangeM=FACADE_DETAIL_RANGES_M[next.detail]!;for(const mesh of facadeDetails)rangeDetail(mesh);
   for(const surface of scanned)surface.setDetail(next.shadows>0,next.anisotropy);
@@ -347,7 +353,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
  // Tile meshes never move on their own: their matrices are worked out once, and again only when the origin moves.
  const still=new Set<Mesh>();
- const originMoved=()=>{snow.setRoot(root.position);root.computeWorldMatrix(true);for(const mesh of still)mesh.freezeWorldMatrix();};
+ const originMoved=()=>{snow.setRoot(root.position);hillside?.setRoot(root.position);root.computeWorldMatrix(true);for(const mesh of still)mesh.freezeWorldMatrix();};
  const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings)=>{
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
@@ -355,7 +361,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const first=scene.meshes.length;
   if(surface.positions.length%3!==0||surface.indices.length%3!==0||uvs.length!==(surface.positions.length/3)*2)throw new Error(`Streamed surface arrays are inconsistent: ${key}`);
   const reclaim:Array<()=>void>=[];
-  let installed:Mesh[];
+  let installed:Mesh[];const hills:Mesh[]=[];
   try{
    if(kind==='terrain'&&surface.land)land?.know(surface.land);
    // Barriers, rails and bridge structure keep their authored faces (a deck underside faces
@@ -368,11 +374,15 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     bindScannedMesh(mesh,buildings);if(part.detail){facadeDetails.add(mesh);rangeDetail(mesh);}else ranges.add(mesh,'building');
     return mesh;
    });
-   else if(kind==='terrain'&&surface.groundCover&&Object.keys(surface.groundCover).length&&Object.keys(surface.groundCover).every(key=>canyonGround[key])){
-    installed=Object.entries(surface.groundCover).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,canyonGround[key]!.material,[],canyonGround[key],reclaim,onLandMap(surface,anchor,surface.prepared?.cover?.[key]??partitionSurface(surface.positions,indices,uvs,[]))));
-   }else if(kind==='terrain'&&scenery&&surface.interval&&anchor){
-    const groups=groundCoverGroups(scenery,route,surface.positions,surface.indices,anchor,surface.interval);
-    installed=Object.entries(groups).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,canyonGround[key]!.material,[],canyonGround[key],reclaim));
+   else if(kind==='terrain'&&hillside&&(surface.groundCover&&Object.keys(surface.groundCover).length||scenery&&surface.interval&&anchor)){
+    const groups=surface.groundCover??groundCoverGroups(scenery,route,surface.positions,surface.indices,anchor!,surface.interval!);
+    installed=Object.entries(groups).flatMap(([key,indices])=>{
+     const hill=key===HILL||key===HILL_WIDE?hillside.material:null,cover=hill?undefined:key===COAST_GROUND?groundSurface:canyonGround[key];
+     if(!hill&&!cover)throw new Error(`Unknown ground cover: ${key}`);
+     const made=spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,hill??cover!.material,[],cover,reclaim,onLandMap(surface,anchor,surface.prepared?.cover?.[key]??partitionSurface(surface.positions,indices,uvs,[])));
+     if(hill)for(const mesh of made){hills.push(mesh);if(key===HILL_WIDE){wideHills.add(mesh);mesh.setEnabled(!farLand);reclaim.push(()=>{wideHills.delete(mesh);});}}
+     return made;
+    });
    }else installed=spatialSurface(`streamed-${kind}-${id}`,surface.positions,surface.indices,uvs,streamedScanned[kind].material,[],streamedScanned[kind],reclaim,onLandMap(surface,anchor,partitions??surface.prepared?.surface??partitionStreamedSurface(kind,surface.positions,surface.indices,uvs)));
    if(kind==='terrain'&&cards&&surface.cards)for(const part of surface.cards){const mesh=cards.mesh(`land-cards-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});}
    if(kind==='terrain'&&things&&surface.things)for(const part of surface.things.parts){const mesh=things.tilePart(`land-things-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});}
@@ -389,8 +399,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     for(const line of lines){line.position.set(anchor.x,anchor.y,anchor.z);ranges.add(line,'marking');reclaim.push(()=>ranges.delete(line));}
    }
    if(kind==='road'&&surface.overlays?.paint?.length){
-    // Ramp, gore, lane-drop and crossroad paint, draped on the whole tile pavement (the highest surface wins: a crossroad deck over the highway).
-    const drawn=interchangeStrips(surface.overlays.paint,new MarkingDrape([surface])),strips={white:featherStrip(drawn.white),yellow:featherStrip(drawn.yellow)},extra:Mesh[]=[];
+    // Ramp, gore, lane-drop and crossroad paint, draped on the tile's pavement at its own level (a ramp under the highway keeps its lines).
+    const drawn=interchangeStrips(surface.overlays.paint,new MarkingDrape([surface],16,1.2)),strips={white:featherStrip(drawn.white),yellow:featherStrip(drawn.yellow)},extra:Mesh[]=[];
     if(strips.white.indices.length)extra.push(...spatialSurface('interchange-marking-white',strips.white.positions,strips.white.indices,strips.white.uvs,white,[],undefined,reclaim));
     if(strips.yellow.indices.length)extra.push(...spatialSurface('interchange-marking-yellow',strips.yellow.positions,strips.yellow.indices,strips.yellow.uvs,yellow,[],undefined,reclaim));
     for(const mesh of extra){if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);ranges.add(mesh,'marking');reclaim.push(()=>ranges.delete(mesh));}
@@ -401,6 +411,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
     const ranged=kind==='building'?null:rangedKind(kind);if(ranged){ranges.add(mesh,ranged);reclaim.push(()=>ranges.delete(mesh));}
    }
+   if(hills.length)reclaim.push(hillside!.add(hills,surface.interval!,id,mesh=>!surface.land&&!wideHills.has(mesh)));
   }catch(error){
    for(const release of reclaim.splice(0))release();
    throw error;
@@ -424,20 +435,20 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   for(const mesh of made)mesh.setEnabled(false);
   return {show:()=>{for(const mesh of made)if(!mesh.isDisposed())mesh.setEnabled(true);},dispose};
  };
- let lastWaterFrame=-1,dryHere=false,snowLook:SceneryLook|null=null,snowAt:{x:number;z:number;lon:number;seaM:number}|null=null;
+ let lastWaterFrame=-1,dryHere=false,snowLook:SceneryLook|null=null,snowAt:{x:number;z:number;lon:number;lat:number;seaM:number}|null=null;
  /** Keeps the snow line of the mapped land where it lies here: looked up again every 400 m of road. */
  const placeSnow=(look:SceneryLook,focus?:VegetationPosition)=>{
   if(!land||!focus)return;
   if(!snowAt||Math.hypot(focus.x-snowAt.x,focus.z-snowAt.z)>400){
-   const at=route.project(focus.x,focus.z).chainage,p=route.sample(at),climate=farClimate(p.lon);
-   snowAt={x:focus.x,z:focus.z,lon:p.lon,seaM:p.height+SEA_ABOVE_ELLIPSOID_M-p.y};dryHere=climate.dry>.5;
-   buildings.setSnow(snowCover('winter',p.height+SEA_ABOVE_ELLIPSOID_M,p.lon));
+   const at=route.project(focus.x,focus.z).chainage,p=route.sample(at),climate=farClimate(p.lon,p.lat);
+   snowAt={x:focus.x,z:focus.z,lon:p.lon,lat:p.lat,seaM:p.height+SEA_ABOVE_ELLIPSOID_M-p.y};dryHere=climate.dry>.5;
+   buildings.setSnow(snowCover('winter',p.height+SEA_ABOVE_ELLIPSOID_M,p.lon,.5,0,p.lat));
   }else if(look===snowLook&&look!=='winter')return;
   // At Christmas the snow cover of the whole scenery lies on everything (snow-cover.ts).
-  snowLook=look;snow.setLine(look==='winter'?snowLineM('winter',snowAt.lon)-snowAt.seaM+root.position.y:undefined);
+  snowLook=look;snow.setLine(look==='winter'?snowLineM('winter',snowAt.lon,snowAt.lat)-snowAt.seaM+root.position.y:undefined);
  };
- return {root,snow,land,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look)=>{buildings.setAmbience(sunY,look);snow.setSun(sunY);things?.setAmbience(sunY);cards?.setAmbience(sunY);},update:(time,wetness,look,focus)=>{
-  snow.setLook(look);if(lights.setLook(look))lights.selectTrees(drawnTrees,treeFocus);
+ return {root,snow,land,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look)=>{buildings.setAmbience(sunY,look);snow.setSun(sunY);things?.setAmbience(sunY);cards?.setAmbience(sunY);},update:(time,wetness,look,focus)=>{
+  snow.setLook(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z});if(lights.setLook(look))lights.selectTrees(drawnTrees,treeFocus);
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame&&!minimumSurfaceActive){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;setRoughness(wm,.19+Math.round(Math.sin(time*.35)*15)*.001);setRoughness(asphalt,1-wetness*.55);asphalt.albedoColor.setAll(1-wetness*.3);
@@ -446,5 +457,5 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   white.emissiveColor.set(.04+.38*glow,.04+.38*glow,.035+.35*glow);yellow.emissiveColor.set(.42*glow,.3*glow,.06*glow);
   const wetSpecular=.12*wetness;asphaltSurface.minimumMaterial.specularColor.setAll(wetSpecular);
   const t=GROUND_TINTS['coastal-earth']!;if(look==='winter')ground.albedoColor.set(.85,.88,.9);else if(look==='autumn')ground.albedoColor.set(t[0]*1.25,t[1]*1.05,t[2]*.8);else ground.albedoColor.set(t[0],t[1],t[2]);
- },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();lights.dispose();land?.dispose();cards?.dispose();trains?.dispose();animals?.dispose();things?.dispose();disposeStations();signAtlas.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
+ },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();hillside?.dispose();lights.dispose();land?.dispose();cards?.dispose();trains?.dispose();animals?.dispose();things?.dispose();disposeStations();signAtlas.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
 }

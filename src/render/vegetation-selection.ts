@@ -1,4 +1,4 @@
-export interface VegetationPosition { readonly x:number; readonly z:number }
+export interface VegetationPosition { readonly x:number; readonly z:number; /** Height in the route's frame, where it is known. */ readonly y?:number }
 
 /** Select from one immutable population; a graphics budget never moves trees. */
 export class VegetationSelection {

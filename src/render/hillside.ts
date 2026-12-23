@@ -1,0 +1,53 @@
+import type {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
+import type {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
+import type {Mesh} from '@babylonjs/core/Meshes/mesh';
+import type {Scene} from '@babylonjs/core/scene';
+import type {WorldRoute} from '../world/route';
+import {GEOID_M} from '../world/ground-cover';
+import {farClimate} from '../world/climate';
+import {mountainColumn,mountainRow,mountainTileAt,MountainTiles} from '../world/mountain-tiles';
+import {localVerticalAt} from '../world/race-vertical';
+import {createLandMaterial,createLandNoise,LAND_COVER,LAND_PLACE,LandState} from './land-shader';
+import {HillForest} from './hill-forest';
+import type {SceneryLook} from './scenery-look';
+
+/** The slopes of the streamed ground away from the road, with the same look as the far mountains (land-shader.ts). */
+export class HillsideLand {
+ readonly material:StandardMaterial;readonly state=new LandState();readonly forest:HillForest;
+ private readonly noise:RawTexture;private readonly tiles=new MountainTiles(undefined,6);
+ constructor(private readonly scene:Scene,private readonly route:WorldRoute){
+  this.noise=createLandNoise(scene);this.material=createLandMaterial(scene,'hillside',this.state,this.noise);
+  // It lies on the near ground where the two meet.
+  this.material.zOffset=-1;this.material.zOffsetUnits=-2;this.forest=new HillForest(scene,this.state);
+ }
+ /** Tells the hillside meshes of a tile what stands where (the map's part follows when it is read) and plants them. Returns what lets go of it. */
+ add(meshes:readonly Mesh[],interval:readonly [number,number],key:string,planted:(mesh:Mesh)=>boolean=()=>true):()=>void{
+  let clear=()=>{},held=true;const parts=meshes.map(mesh=>this.describe(mesh,interval));
+  // Trees wait for the map, which knows woods from fields.
+  void Promise.all(parts.map(p=>p.ready)).then(()=>{if(held)clear=this.forest.add(meshes.filter(planted).map(mesh=>({mesh})),key);});
+  return ()=>{held=false;for(const p of parts)p.release();clear();};
+ }
+ private describe(mesh:Mesh,interval:readonly [number,number]):{ready:Promise<void>;release:()=>void}{
+  const positions=mesh.getVerticesData(VertexBuffer.PositionKind);if(!positions)return {ready:Promise.resolve(),release:()=>{}};
+  const count=positions.length/3,place=new Float32Array(count*4),cover=new Float32Array(count*4),lat=new Float64Array(count),lon=new Float64Array(count),at=mesh.position,frame=this.route.frame;
+  const road:number[]=[];for(let s=Math.max(0,interval[0]-150);s<=Math.min(this.route.length,interval[1]+150);s+=10){const p=this.route.sample(s);road.push(p.x,p.z,p.width/2);}
+  const beside=(x:number,z:number)=>{let best=Infinity,half=0;for(let i=0;i<road.length;i+=3){const d=(road[i]!-x)**2+(road[i+1]!-z)**2;if(d<best){best=d;half=road[i+2]!;}}return Math.sqrt(best)-half;};
+  const wanted=new Map<string,NonNullable<ReturnType<typeof mountainTileAt>>>();
+  for(let v=0;v<count;v++){
+   const x=positions[v*3]!+at.x,y=positions[v*3+1]!+at.y,z=positions[v*3+2]!+at.z,g=frame.toGlobal({x,y,z}),climate=farClimate(g.lon,g.lat);
+   place.set([Math.max(1,g.height-GEOID_M),climate.dry,climate.wet,climate.rockies],v*4);cover[v*4+3]=beside(x,z);lat[v]=g.lat;lon[v]=g.lon;
+   const tile=mountainTileAt(Math.floor(mountainColumn(g.lon))>>8,Math.floor(mountainRow(g.lat))>>8);if(tile)wanted.set(`${tile[0]}/${tile[1]}`,tile);
+  }
+  mesh.setVerticesData(LAND_PLACE,place,false,4);
+  const map=()=>{for(let v=0;v<count;v++){const s=this.tiles.coverAt(lat[v]!,lon[v]!);if(s)cover.set(s,v*4);}};
+  const missing=[...wanted.values()].filter(t=>!this.tiles.get(t[0],t[1]));let held=true;map();mesh.setVerticesData(LAND_COVER,cover,true,4);
+  const ready=missing.length?Promise.all(missing.map(t=>this.tiles.load(t))).then(()=>{if(held&&!mesh.isDisposed()){map();mesh.updateVerticesData(LAND_COVER,cover);}}):Promise.resolve();
+  return {ready,release:()=>{held=false;}};
+ }
+ setLook(look:SceneryLook,focus?:Readonly<{x:number;y:number;z:number}>){
+  this.state.look=look;const fog=this.scene.fogColor;this.state.sky=[fog.r,fog.g,fog.b];if(focus)this.state.up=localVerticalAt(this.route.frame,focus).up;this.forest.update();
+ }
+ setRoot(root:Readonly<{x:number;z:number}>){this.state.setRoot(root);}
+ dispose(){this.forest.dispose();this.material.dispose();this.noise.dispose();}
+}

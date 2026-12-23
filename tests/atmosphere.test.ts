@@ -7,7 +7,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { airMass, daylight, horizonHaze, skyRadiance, sunLight, toDisplay } from '../src/render/sky-model';
-import { FarTerrain, farClimate, farGroundColour, farHeightAt, heightOffset, nearRoadIndex, occluderClearM, sampleLine, tilesNear, type FarGrid } from '../src/render/far-terrain';
+import { FarTerrain, farClimate, farHeightAt, heightOffset, nearRoadIndex, occluderClearM, sampleLine, tilesNear, type FarGrid } from '../src/render/far-terrain';
 import { FAR_TERRAIN_TILES } from '../src/render/generated/far-terrain';
 import { Atmosphere, FAR_LAYER, NEAR_LAYERS } from '../src/render/atmosphere';
 import { QUALITY } from '../src/render/quality';
@@ -91,18 +91,10 @@ describe('far terrain', () => {
     const route = { length: 5000, frame, sample: (c: number) => frame.toLocal({ lat: 49.4 + c / 1e6, lon: -123.2, height: 100 - 17 }) } as unknown as WorldRoute;
     expect(heightOffset(grid, route)).toBeCloseTo(-17, 0);
   });
-  it('colours sea, valley fields, forest, rock and snow from height and slope', () => {
-    const sum = (c: number[]) => c[0]! + c[1]! + c[2]!;
-    const sea = farGroundColour(0, 0, 0.5), field = farGroundColour(20, 0.01, 0.5), forest = farGroundColour(700, 0.2, 0.3), rock = farGroundColour(1800, 0.3, 0.5), snow = farGroundColour(2800, 0.1, 0.5), winterHill = farGroundColour(900, 0.1, 0.5, 'winter');
-    expect(sea[2]).toBeGreaterThan(sea[0]); expect(forest[1]).toBeGreaterThan(forest[0]); expect(sum(rock)).toBeGreaterThan(sum(forest));
-    expect(sum(snow)).toBeGreaterThan(2); expect(sum(winterHill)).toBeGreaterThan(2); expect(sum(field)).toBeGreaterThan(sum(forest));
-    // Cliffs too steep to hold snow stay rock.
-    expect(sum(farGroundColour(2800, 0.9, 0.5))).toBeLessThan(1);
-    // The dry interior near Kamloops is tan grassland, not rainforest; snow sits higher in the Rockies.
-    const kamloops = farGroundColour(500, 0.03, 0.5, 'summer', -120.3), coastLow = farGroundColour(500, 0.03, 0.5, 'summer', -123);
-    expect(kamloops[0]).toBeGreaterThan(kamloops[1]! * 1.05); expect(coastLow[1]).toBeGreaterThan(coastLow[0]);
-    expect(sum(farGroundColour(2200, 0.1, 0.5, 'summer', -116.2))).toBeLessThan(1.5);
+  it('tells the climates of the route apart, and how wide its corridor draws', () => {
     expect(farClimate(-120.3).dry).toBeGreaterThan(0.9); expect(farClimate(-116.2).rockies).toBeGreaterThan(0.9); expect(farClimate(-123).coast).toBeGreaterThan(0.9); expect(farClimate(-118.5).wet).toBeGreaterThan(0.9);
+    // The canyon runs due north: wooded at Yale and Boston Bar, dry from Lytton on, all at one longitude.
+    expect(farClimate(-121.42, 49.56).coast).toBeGreaterThan(0.99); expect(farClimate(-121.45, 49.86).coast).toBeGreaterThan(0.9); expect(farClimate(-121.3, 50.42).dry).toBeGreaterThan(0.9);
     expect(occluderClearM('hwy1-golden-banff-dev-v1')).toBeGreaterThan(5000); expect(occluderClearM('horseshoe-hope')).toBe(600);
   });
 });
@@ -125,8 +117,8 @@ describe('far land around the road', () => {
     const engine = new NullEngine(), context = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} };
     engine.createCanvas = (width, height) => ({ width, height, getContext: () => context, remove() {} }) as unknown as ReturnType<NullEngine['createCanvas']>;
     const scene = new Scene(engine), far = new FarTerrain(scene, new TransformNode('world', scene), v.route, FAR_LAYER, NEAR_LAYERS);
-    const inner = far as unknown as { builtFrame: unknown; offset: number; buildTile(i: unknown, g: FarGrid, s: number, season: string): Generator };
-    inner.builtFrame = v.frame; inner.offset = 0; const job = inner.buildTile(v.info, v.grid, step, 'summer'); while (!job.next().done);
+    const inner = far as unknown as { builtFrame: unknown; offset: number; buildTile(i: unknown, g: FarGrid, s: number): Generator };
+    inner.builtFrame = v.frame; inner.offset = 0; const job = inner.buildTile(v.info, v.grid, step); while (!job.next().done);
     const mesh = far.meshes[0]!, positions = mesh.getVerticesData('position')!, indices = mesh.getIndices()!;
     return { ...v, engine, far, positions, indices };
   }

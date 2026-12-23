@@ -14,7 +14,8 @@ import { SNOW_PATTERN_M, SnowCover, snowPatternOffset, type SnowKind } from '../
 import { EAVE_STRING_M, LIT_TREES, LIT_TREE_REACH_M, garland, litTreeMatrices, litTrees, roofStrings } from '../src/render/christmas-lights';
 import { CONIFER_CROWNS, FOLIAGE_SPECIES } from '../src/render/coastal-foliage';
 import { treeInstances, type PlacedTree } from '../src/render/roadside-trees';
-import { farGroundColour } from '../src/render/far-terrain';
+import { snowCover } from '../src/world/snow-line';
+import { LandState, landLookUniforms } from '../src/render/land-shader';
 import { CHRISTMAS_FLURRIES, WeatherVisual } from '../src/render/weather';
 import { QUALITY } from '../src/render/quality';
 import { nullScene, nullWorld } from './support/null-scene';
@@ -91,14 +92,13 @@ describe('lying snow', () => {
     }
   });
   it('covers the far land from the shore up, and leaves water and cliffs', () => {
-    const sum = (c: number[]) => c[0]! + c[1]! + c[2]!;
     for (const lon of [-123, -120.3, -118.5, -116.2]) {
-      expect(sum(farGroundColour(20, .01, .5, 'christmas', lon))).toBeGreaterThan(2);
-      // Forested hillsides stay darker than open land, and far lighter than in a plain winter.
-      const hill = sum(farGroundColour(420, .12, .3, 'christmas', lon)); expect(hill).toBeGreaterThan(sum(farGroundColour(420, .12, .3, 'winter', lon)) * 2);
+      expect(snowCover('christmas', 20, lon, .5, .01)).toBe(1); expect(snowCover('winter', 20, lon, .5, .01)).toBeLessThan(.6);
+      expect(snowCover('christmas', 2800, lon, .5, .9)).toBe(0);
     }
-    expect(farGroundColour(0, 0, .5, 'christmas')).toEqual(farGroundColour(0, 0, .5, 'summer'));
-    expect(sum(farGroundColour(2800, .9, .5, 'christmas'))).toBeLessThan(1);
+    // The shader is given the same lines: at Christmas far under the sea, so that all land is above them.
+    const state = new LandState(), told = (look: LandState['look']) => { state.look = look; let line: number[] = []; landLookUniforms(state, (name, ...v) => { if (name === 'landSnow') line = v; }); return line; };
+    expect(Math.max(...told('christmas'))).toBeLessThan(-1000); expect(told('winter')).toEqual([850, 620, 330, 500]);
   });
   it('drifts down in clear weather at Christmas, and does not change the weather', () => {
     const visual = new WeatherVisual(emptyScene()), weather = drive({ scenery: 'christmas' }).weather, before = structuredClone(weather);

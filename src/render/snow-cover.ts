@@ -1,12 +1,12 @@
 /**
- * Lying snow for the Christmas scenery: a material plugin that whitens what faces the sky.
+ * Lying snow, for the Christmas scenery and above the snow line of the season: a material plugin that whitens what faces the sky.
  *
  * It is drawn by the material a surface already has, so it costs no texture, no mesh and no download,
  * and it follows the ground exactly. How it lies depends on the surface: ground and shoulders are
  * covered except where they are too steep to hold snow, a ploughed road keeps thin drifts, barriers,
  * bridges and signs carry it on top, and trees carry it on the lit upper side of their boughs.
  *
- * The amount is a number sent with each draw. At 0 (every other season) the surface is drawn as it
+ * The amount is a number sent with each draw. At 0 the surface is drawn as it
  * was, and changing it compiles no shader. The pattern is fixed to the route, not to the camera or the
  * floating origin. It changes the picture only: grip and collision never read it.
  */

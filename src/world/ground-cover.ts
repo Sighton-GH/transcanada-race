@@ -12,6 +12,10 @@
  * - In mountain zones, ground above `alpineAboveM` is alpine (above the tree line) and gentler
  *   ground above `snowAboveM` is snow and ice; heights are the road's height at that chainage
  *   plus the face's height above the road, with a little per-face noise so the lines are ragged.
+ * - Away from the road (from HILLSIDE_FROM_M) a face belongs to the hillside, whose look is worked out
+ *   pixel by pixel (src/render/land-shader.ts). Up to HILLSIDE_UNDER_M it is drawn on top of the near
+ *   ground, which shows where the hillside begins raggedly. Beyond HILL_WIDE_FROM_M the far mountains
+ *   (src/render/mountains.ts) stand in for it wherever they are drawn.
  * The result is visual only: collision uses the tile's own terrain lease unchanged.
  */
 import type { Vec3 } from './geodesy';
@@ -22,6 +26,13 @@ import { positionHash, zoneAt } from './canyon-scenery';
 const DEG = 180 / Math.PI;
 /** Aspect test: the face's downhill direction points north when its north share exceeds this. */
 const NORTH_SHARE = .35;
+
+/** Metres from the pavement at which the hillside begins, up to which the near ground is drawn under it, and beyond which the far mountains take its place. */
+export const HILLSIDE_FROM_M = 40, HILLSIDE_UNDER_M = 150, HILL_WIDE_FROM_M = 820;
+/** Ground groups drawn as hillside, and the coastal ground of a section without a scenery file. */
+export const HILL = 'hill', HILL_WIDE = 'hill-wide', COAST_GROUND = 'coast-ground';
+/** Height above the ellipsoid less height above the sea along Highway 1, near enough for a tree line. */
+export const GEOID_M = -16;
 
 export interface GroundGroups { [material: string]: number[] }
 
@@ -49,7 +60,7 @@ export function groundMaterialAt(spec: ScenerySpec, at: { chainage: number; late
  * Splits a tile's terrain triangles (tile-anchored positions) into index lists per ground
  * material. `interval` is the tile's chainage range, used to bound the route search.
  */
-export function groundCoverGroups(spec: ScenerySpec, route: WorldRoute, positions: ArrayLike<number>, indices: ArrayLike<number>, anchor: Readonly<Vec3>, interval: readonly [number, number]): GroundGroups {
+export function groundCoverGroups(spec: ScenerySpec | undefined, route: WorldRoute, positions: ArrayLike<number>, indices: ArrayLike<number>, anchor: Readonly<Vec3>, interval: readonly [number, number]): GroundGroups {
   const count = positions.length / 3, chainage = new Float64Array(count), lateral = new Float64Array(count), roadY = new Float64Array(count), width = new Float64Array(count), roadH = new Float64Array(count);
   const middle = (interval[0] + interval[1]) / 2, radius = (interval[1] - interval[0]) / 2 + 900;
   for (let v = 0; v < count; v++) {
@@ -65,13 +76,17 @@ export function groundCoverGroups(spec: ScenerySpec, route: WorldRoute, position
     let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
     const length = Math.hypot(nx, ny, nz);
     let key: string;
-    if (length < 1e-9) key = zoneAt(spec, chainage[a]!, 0).base;
+    if (length < 1e-9) key = spec ? zoneAt(spec, chainage[a]!, 0).base : COAST_GROUND;
     else {
       if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
       const x = (ax + positions[b * 3]! + positions[c * 3]!) / 3 + anchor.x, z = (az + positions[b * 3 + 2]! + positions[c * 3 + 2]!) / 3 + anchor.z;
       const y = (ay + positions[b * 3 + 1]! + positions[c * 3 + 1]!) / 3 + anchor.y;
       const aboveRoadM = y - (roadY[a]! + roadY[b]! + roadY[c]!) / 3;
-      key = groundMaterialAt(spec, {
+      const beside = Math.abs(lateral[a]! + lateral[b]! + lateral[c]!) / 3 - (width[a]! + width[b]! + width[c]!) / 6;
+      const outer = Math.max(...[a, b, c].map(v => Math.abs(lateral[v]!) - width[v]! / 2));
+      if (outer > HILLSIDE_FROM_M) (groups[beside > HILL_WIDE_FROM_M ? HILL_WIDE : HILL] ??= []).push(a, b, c);
+      if (beside > HILLSIDE_UNDER_M) continue;
+      key = !spec ? COAST_GROUND : groundMaterialAt(spec, {
         chainage: (chainage[a]! + chainage[b]! + chainage[c]!) / 3, lateralM: (lateral[a]! + lateral[b]! + lateral[c]!) / 3,
         aboveRoadM, halfWidthM: (width[a]! + width[b]! + width[c]!) / 6, x, z,
         elevationM: (roadH[a]! + roadH[b]! + roadH[c]!) / 3 + aboveRoadM,
