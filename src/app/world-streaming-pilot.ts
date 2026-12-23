@@ -532,7 +532,7 @@ interface InstallationCounts {
 export function roadMemory(device: { deviceMemory?: number; maxTouchPoints?: number } | undefined = typeof navigator === 'undefined' ? undefined : navigator,
   coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches): { tiles: number; installedBytes: number } {
   const small = (device?.deviceMemory !== undefined && device.deviceMemory <= 4) || (coarse && (device?.maxTouchPoints ?? 0) > 0);
-  return small ? { tiles: 4, installedBytes: 144 * 1024 ** 2 } : { tiles: 6, installedBytes: 256 * 1024 ** 2 };
+  return small ? { tiles: 4, installedBytes: 160 * 1024 ** 2 } : { tiles: 6, installedBytes: 256 * 1024 ** 2 };
 }
 type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[], startWorkshop?: () => TileWorkshop | null];
 /** What the tile worker needs of the installer (tile-workshop-host.ts). */

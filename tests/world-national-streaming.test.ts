@@ -1025,7 +1025,7 @@ describe('road memory on a live drive with the field spread out', () => {
     expect(manager.overBudgetBytes).toBe((2 * 27 + 48 - 96) * MB);
   });
 
-  it.each([['desktop', 6, 256], ['phone', 4, 144]] as const)('on a %s, a race over 30 km with the field spread over 3 km never runs out of room and never loses the player\'s road', { timeout: 60_000 }, async (_device, maximumResidentTiles, budget) => {
+  it.each([['desktop', 6, 256], ['phone', 4, 160]] as const)('on a %s, a race over 30 km with the field spread over 3 km never runs out of room and never loses the player\'s road', { timeout: 60_000 }, async (_device, maximumResidentTiles, budget) => {
     const { f, route, installer, gates, body } = straight(34, 27 * MB), manager = coordinator(f, { ...REAL, maximumResidentTiles, installer, installedBudgetBytes: budget * MB });
     const errors: string[] = [];
     let waits = 0, released = 0, peakTiles = 0;
