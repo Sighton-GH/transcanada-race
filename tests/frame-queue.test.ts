@@ -50,6 +50,18 @@ describe('bounded cosmetic frame submission', () => {
     expect(queue.diagnostics()).toMatchObject({ inFlight: 0, completedMs: [40, 44, 20] });
     queue.clear(); expect(gl.deleteSync).toHaveBeenCalledTimes(3);
   });
+  it('draws on after a fence that never signals, and reports the device lost only when nothing ever finishes', () => {
+    const f = fixture(2), draw = (at: number) => { f.time(at); if (!f.queue.canSubmit()) return false; f.queue.submittedFrame(); return true; };
+    expect(draw(0)).toBe(true); expect(draw(16)).toBe(true); expect(draw(900)).toBe(false);
+    // One second without a signal: those frames are given up, so the picture does not freeze.
+    f.time(1010); f.queue.canSubmit(); expect(draw(1020)).toBe(true); expect(draw(1036)).toBe(true);
+    expect(f.queue.diagnostics()).toMatchObject({ abandoned: 2, inFlight: 2 });
+    f.gl.clientWaitSync.mockReturnValue(3); expect(draw(1050)).toBe(true);
+    // Later silence starts its own count.
+    f.gl.clientWaitSync.mockReturnValue(4); let at = 1050;
+    expect(() => { while (at < 30_000) { at += 500; draw(at); } }).toThrow(/did not complete/);
+    expect(at).toBeGreaterThan(11_000); expect(at).toBeLessThan(12_100);
+  });
   it('does not pretend a missing fence completed and bounds retained timings', () => {
     const f = fixture(); f.gl.fenceSync.mockReturnValueOnce(null); expect(() => f.queue.submittedFrame()).toThrow(/track/);
     f.gl.clientWaitSync.mockReturnValue(2);

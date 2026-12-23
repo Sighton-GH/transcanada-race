@@ -336,6 +336,35 @@ describe('lifecycle and reachable interactions',()=>{
   expect(h.game.campaign.elapsedS).toBeCloseTo(clock.totalSteps/120,8);
   expect(clock.stalls).toBe(0);
  });
+ it('keeps real time at 40 ms of drawing and 3 ms a step (the old single 12 ms slice ran at two thirds speed), and says so when it cannot',async()=>{
+  const drive=async(drawMs:number,stepMs:number)=>{
+   const h=runtime();h.set('running',true);simulationTimerControl();const time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+   (h.get('physics') as {step:ReturnType<typeof vi.fn>}).step.mockImplementation(()=>time.advance(stepMs));
+   // The page is so busy that its timers never get a turn: only frames step the simulation.
+   h.renderer.render.mockImplementation(()=>{time.advance(drawMs);return true;});
+   await h.call('action','resume');const from=time.now;let longest=0;
+   for(let i=0;i<200;i++){const at=time.now;h.call<void>('tick',time.now);longest=Math.max(longest,time.now-at);time.advance(1);}
+   const rate=clock.totalSteps/120*1000/(time.now-from),said=(h.get('simulationRate') as {recent:number}).recent;vi.restoreAllMocks();
+   expect(clock.stalls).toBe(0);
+   return {rate,said,longest};
+  };
+  const slow=await drive(40,3);
+  expect(slow.rate).toBeGreaterThan(.97);expect(slow.said).toBeGreaterThan(.95);
+  // A fixed slice: 4 steps in each 53 ms frame.
+  expect(4*(1000/120)/(40+4*3+1)).toBeCloseTo(.63,2);
+  // Steps too dear for real time: the frame stays within twice its drawing time (plus one step) instead of spiralling, and the ratio shows the slow motion.
+  const hopeless=await drive(40,9);
+  expect(hopeless.longest).toBeLessThan(40*2+10);expect(hopeless.rate).toBeLessThan(.6);expect(hopeless.said).toBeCloseTo(hopeless.rate,1);
+ });
+ it('holds the car while the graphics device takes no frame, and drives on when it does',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  await h.call('action','resume');h.renderer.render.mockReturnValue(false);const pulse=[...timers.callbacks.values()][0]!;
+  const run=(ms:number)=>{for(let t=0;t<ms;t+=20){time.advance(20);pulse();h.call<void>('tick',time.now);}};
+  run(1000);const held=clock.totalSteps;run(5000);
+  expect(clock.totalSteps-held).toBeLessThan(5);expect(h.get('mode')).toBe('driving');
+  h.renderer.render.mockReturnValue(true);run(1000);
+  expect(clock.totalSteps-held).toBeGreaterThan(110);expect(clock.stalls).toBe(0);
+ });
  it('accepts an already queued first rAF timestamp before the post-warmup wall-clock anchor, then catches a backwards stamp',async()=>{
   const h=runtime();h.set('running',true);simulationTimerControl();const time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
   await h.call('action','resume');

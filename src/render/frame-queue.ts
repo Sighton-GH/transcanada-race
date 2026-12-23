@@ -9,7 +9,15 @@
  * with two for the same GPU work. A third frame bought nothing more.
  */
 export const MAX_FRAMES_IN_FLIGHT = 2;
+/** A finished frame whose fence never signals (seen on some drivers) is given up after this long, and drawing goes on. */
+export const FRAME_GIVE_UP_MS = 1000;
+/** With no frame known to finish for this long, the graphics device is lost. */
+export const DEVICE_SILENT_MS = 10000;
 export class WebGLFrameQueue {
+  private lastSignalMs = -Infinity;
+  private abandoned = 0;
+  /** When the frame was submitted that nothing has signalled since. */
+  private firstWaitMs: number | null = null;
   private pending: { sync: WebGLSync; submittedMs: number }[] = [];
   private completedMs: number[] = [];
   private submitted = 0;
@@ -24,11 +32,15 @@ export class WebGLFrameQueue {
     while (this.pending.length) {
       const oldest = this.pending[0]!, status = this.gl.clientWaitSync(oldest.sync, 0, 0);
       if (status === this.gl.TIMEOUT_EXPIRED) {
-        if (this.now() - oldest.submittedMs > 10000) { this.clear(); throw new Error('WebGL frame did not complete.'); }
+        const waited = this.now() - oldest.submittedMs, silent = this.now() - Math.max(this.lastSignalMs, this.firstWaitMs ?? oldest.submittedMs);
+        this.firstWaitMs ??= oldest.submittedMs;
+        if (waited > DEVICE_SILENT_MS || silent > DEVICE_SILENT_MS) { this.clear(); throw new Error('WebGL frame did not complete.'); }
+        if (waited > FRAME_GIVE_UP_MS && this.pending.length >= this.depth) { this.abandoned += this.pending.length; this.release(); }
         break;
       }
       this.gl.deleteSync(oldest.sync); this.pending.shift();
       if (status !== this.gl.ALREADY_SIGNALED && status !== this.gl.CONDITION_SATISFIED) { this.clear(); throw new Error('WebGL frame completion failed.'); }
+      this.lastSignalMs = this.now(); this.firstWaitMs = null;
       this.completedMs.push(Math.max(0, this.now() - oldest.submittedMs));
       if (this.completedMs.length > 120) this.completedMs.shift();
     }
@@ -47,9 +59,10 @@ export class WebGLFrameQueue {
   /** Releasing a sync does not cancel commands. Paused warmup separately drains
    * the complete stream before using this to reset its already-completed fences.
    */
-  clear(): void { for (const frame of this.pending) this.gl.deleteSync(frame.sync); this.pending = []; }
+  clear(): void { this.release(); this.firstWaitMs = null; }
+  private release(): void { for (const frame of this.pending) this.gl.deleteSync(frame.sync); this.pending = []; }
   diagnostics() {
-    return { inFlight: this.pending.length, depth: this.depth, submitted: this.submitted, deferred: this.deferred,
+    return { inFlight: this.pending.length, depth: this.depth, submitted: this.submitted, deferred: this.deferred, abandoned: this.abandoned,
       completedMs: [...this.completedMs], timingScope: 'submission-to-next-signaled-animation-task; includes scheduling, not isolated GPU time' };
   }
 }
