@@ -48,6 +48,7 @@ const ONCOMING_S = 5;
 const PASS_BEND_G = .4;
 /** Speed from which a rival steers by preview, blended in over the next 10 m/s. */
 const PREVIEW_FROM_MPS = 25;
+/** Most body places ordinary traffic leaves free for racers and police on their way. */
 const CIVILIAN_RESERVE = 6;
 const nearest = (centresM: readonly number[], at: number) => centresM.reduce((best, centre, i) => Math.abs(centre - at) < Math.abs(centresM[best]! - at) ? i : best, 0);
 /** Speed of a rival beside its lane that waits for room to come back in. Then: this far under the road and dropping this fast, a car has nothing left under it. */
@@ -441,13 +442,15 @@ export class PhysicalAgentCoordinator {
     let promotions = 0;
     const candidates = bindings.filter(b => b.active && !this.physical.has(b.id) && separation(b) <= this.options.promotionRadiusM)
       .sort((a, b) => separation(a) - separation(b) || a.id.localeCompare(b.id));
+    let expected = 0; if (candidates.length) for (const b of bindings) if (b.active && b.other?.kind !== 'civilian' && !this.physical.has(b.id) && separation(b) < this.options.promotionRadiusM * 2) expected++;
+    expected = Math.min(CIVILIAN_RESERVE, Math.floor(this.options.maxActors / 4), expected);
     for (const binding of candidates) {
       const distanceM = separation(binding);
       if (this.unseen.has(binding.id) && distanceM <= this.options.visibleRadiusM) {
         this.counts.deferredInView++; this.event(binding, 'view-blocked', context.elapsedS, distanceM); continue;
       }
-      // Ordinary traffic leaves the last places to racers and police, who have to be there.
-      if (promotions >= limit || this.physical.size >= this.options.maxActors - (binding.other?.kind === 'civilian' && this.options.maxActors > CIVILIAN_RESERVE * 3 ? CIVILIAN_RESERVE : 0) || this.physics.agentCount >= this.physics.maxAgents) {
+      // Ordinary traffic leaves the last places to racers and police on their way here, who have to be there.
+      if (promotions >= limit || this.physical.size >= this.options.maxActors - (binding.other?.kind === 'civilian' ? expected : 0) || this.physics.agentCount >= this.physics.maxAgents) {
         this.counts.deferredByBudget++; this.event(binding, 'budget-blocked', context.elapsedS); continue;
       }
       if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM)) {

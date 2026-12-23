@@ -8,6 +8,11 @@ export function captureVehiclePresentation(vehicle: VehicleState): ReplayVehicle
     fuelL: vehicle.fuelL, batteryKwh: vehicle.batteryKwh, nitro: vehicle.nitro, temperatureC: vehicle.temperatureC, brakeTemperatureC: vehicle.brakeTemperatureC });
 }
 
+/** Nothing on this car is broken, bent or being filled: its paint and pose say all there is to draw. */
+export function ordinary(vehicle: VehicleState): boolean {
+  const { wheels, ...parts } = vehicle.damage; return !vehicle.destroyed && vehicle.service.phase === 'idle' && Object.values(parts).every(share => share === 0) && Object.values(wheels).every(share => share === 0);
+}
+
 /** Recorded state or deterministic legacy defaults; never the live paused car. */
 export function replayVehicleState(record: ReplayVehicle): VehicleState {
   const vehicle = createVehicleState(record.carId, { x: record.x, y: record.y, z: record.z });
@@ -18,7 +23,7 @@ export function replayVehicleState(record: ReplayVehicle): VehicleState {
     vehicle.cosmetics = structuredClone(p.cosmetics); vehicle.damage = structuredClone(p.damage); vehicle.service = structuredClone(p.service);
     if (!validSupportTruck(vehicle.service.truck)) delete vehicle.service.truck;
     for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle[key] = p[key];
-  }
+  } else if (record.braking) vehicle.accelerationMps2 = -2;
   if (record.rotation) vehicle.rotation = { ...record.rotation }; else delete vehicle.rotation;
   if (record.sound) { vehicle.engineRpm = record.sound.rpm; vehicle.gear = record.sound.gear; vehicle.turboSpool = record.sound.turbo; vehicle.nitroActive = record.sound.nitro; }
   for (const key of Object.keys(vehicle.wheels) as WheelId[]) vehicle.wheels[key] = { ...vehicle.wheels[key], angleRad: record.wheelAngle, ...record.wheels?.[key] };

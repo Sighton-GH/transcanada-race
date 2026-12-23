@@ -21,6 +21,8 @@ export interface ReplayVehicle {
   rotation?: { x: number; y: number; z: number; w: number };
   paint?: string;
   presentation?: ReplayVehiclePresentation;
+  /** Brake lights on, for a car recorded without its presentation: ordinary traffic and police with nothing broken. */
+  braking?: boolean;
   velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
   wheels?: Partial<Record<WheelId, { angleRad: number; compressionM: number; angularSpeedRad: number }>>;
@@ -62,6 +64,8 @@ function sceneIdentities(frame: ReplayFrame): [string, string][] {
   return [...frame.vehicles.map(vehicle => [vehicle.id, `vehicle:${vehicle.carId}`] as [string, string]),
     ...(frame.aircraft ?? []).map(aircraft => [aircraft.id, 'aircraft:helicopter'] as [string, string])];
 }
+/** Clocks and progress keep every digit: frames are put in order by them. */
+const WHOLE_KEYS: ReadonlySet<string> = new Set(['timeS', 'worldUtcMs', 'skyUtcMs', 'progressM']);
 /** Bounded rolling scene snapshots; independent of all authoritative campaign objects. */
 export class ReplayRecorder {
   private data: ReplayData;
@@ -82,8 +86,9 @@ export class ReplayRecorder {
     if (last && frame.timeS === last.timeS) return false;
     const identities = sceneIdentities(frame);
     for (const [id, model] of identities) if (this.identities.has(id) && this.identities.get(id)!.model !== model) throw new Error(`Replay identity "${id}" changes model`);
-    const detached = structuredClone(frame);
-    const bytes = new TextEncoder().encode(JSON.stringify(detached)).byteLength + 1;
+    // A tenth of a millimetre is plenty for a picture, and the shorter numbers leave room for a longer replay.
+    const text = JSON.stringify(frame, (key, value: unknown) => typeof value !== 'number' || WHOLE_KEYS.has(key) ? value : Math.round(value * 1e4) / 1e4);
+    const detached = JSON.parse(text) as ReplayFrame, bytes = new TextEncoder().encode(text).byteLength + 1;
     if (bytes > MAX_REPLAY_BYTES - 2048) throw new Error('One replay frame exceeds the supported scene budget');
     this.data.frames.push(detached); this.frameBytes.push(bytes); this.bytes += bytes;
     for (const [id, model] of identities) this.identities.set(id, { model, frames: (this.identities.get(id)?.frames ?? 0) + 1 });
@@ -144,6 +149,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     }
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
+    if (vehicle.braking !== undefined && typeof vehicle.braking !== 'boolean') throw new Error('Invalid replay brake lights');
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
     if (vehicle.model !== undefined && !['sedan','estate','van','truck','police-sedan','police-electric','police-interceptor','police-motorcycle'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
     if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
