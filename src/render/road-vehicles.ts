@@ -10,6 +10,10 @@ import {WHEEL_IDS,type VehicleDefinition} from '../vehicles/types';
 import {batchRigMeshes,visualIndices} from './mesh-geometry';
 import type {CarVisual} from './car';
 
+/** Glow of a police car's blue and red lamps: they take turns, or both stay lit with reduced motion. */
+export function emergencyGlow(active:boolean,timeS:number,reducedMotion:boolean):{blue:[number,number,number];red:[number,number,number]}{
+ const blue=active&&(reducedMotion||Math.floor(timeS*5)%2===0),red=active&&(reducedMotion||!blue);return{blue:[0,blue?.8:0,blue?2.2:0],red:[red?2.2:0,red?.12:0,0]};
+}
 /** Original metre-scale ordinary transport. Each body class has its own silhouette;
  * a van or delivery truck never uses a player hypercar mesh. */
 export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition):CarVisual {
@@ -114,7 +118,7 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition):CarVi
    for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,ws=state.wheels[WHEEL_IDS[i]!],load=def.massKg*9.80665*(wheel.front?def.frontWeightFraction:1-def.frontWeightFraction)/2;
     wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-load/def.springRateNPerM;wheel.steer.rotation.y=wheel.front?state.steeringAngleRad:0;wheel.spin.rotation.x=ws.angleRad;}
   },
-  setEmergency(active,time,reducedMotion){const phase=reducedMotion?true:Math.floor(time*5)%2===0;blue.emissiveColor.set(0,active&&(phase||reducedMotion)?.8:0,active&&(phase||reducedMotion)?2.2:0);red.emissiveColor.set(active&&(!phase||reducedMotion)?2.2:0,active&&(!phase||reducedMotion)?.12:0,0);},
+  setEmergency(active,time,reducedMotion){const glow=emergencyGlow(active,time,reducedMotion);blue.emissiveColor.set(...glow.blue);red.emissiveColor.set(...glow.red);},
   dispose(){root.dispose(false);for(const material of materials)material.dispose();},
  };
 }

@@ -9,7 +9,8 @@ import {Color3} from '@babylonjs/core/Maths/math.color';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type {Scene} from '@babylonjs/core/scene';
-import {damageZones,deformBody,looseBumper,wheelTilt,MAX_CRUMPLE_M,type BodyFrame} from './damage-shape';
+import {dressCarGlass} from './car-palette';
+import {damageZones,deformBody,looseBumperPose,wheelTilt,type BodyFrame} from './damage-shape';
 import {batchRigMeshes} from './mesh-geometry';
 import {setRoughness} from './material-uniforms';
 import {carDesign,bodyWidthAt,deckAt,axlePositions,wheelArchRadius} from './car-design';
@@ -24,6 +25,15 @@ export interface CarVisual{
  update:(state:VehicleState,brake?:boolean)=>void;setWeather?:(weather:CarWeather)=>void;/** Opens the fuel or charging cover on the car's left (-1) or right (1) by 0 to 1; 0 closes both. */setFiller?:(side:-1|0|1,open:number)=>void;
  setEmergency?:(active:boolean,timeS:number,reducedMotion:boolean)=>void;dispose:()=>void;
 }
+/** Glow of the tail lamps, running and braking. */
+export const RUNNING_GLOW=[.7,.035,.012] as const,BRAKE_GLOW=[2,.035,.012] as const;
+export const paintRoughness=(metallic:number,wetness:number)=>.28-Math.max(0,metallic)*.10-wetness*.045,paintCoatRoughness=(wetness:number)=>.11-wetness*.05;
+/** Turns, steers and springs the wheels of a car as its state has them, leaning on bent suspension. */
+export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],state:VehicleState,bent=true):void{
+ for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,id=WHEEL_IDS[i]!,ws=state.wheels[id],share=wheel.front?def.frontWeightFraction:1-def.frontWeightFraction;
+  wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-def.massKg*9.80665*share/(2*def.springRateNPerM);
+  const tilt=bent?wheelTilt(id,state.damage.wheels[id]):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
+}
 const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
 /** Original dimensioned surfaces. No manufacturer meshes, logos or design replicas. */
 export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true):CarVisual{
@@ -32,8 +42,8 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
  const mat=(name:string,color:string,metallic=0,roughness=.5)=>{const m=new PBRMaterial(name+'-'+root.uniqueId,scene);m.albedoColor=Color3.FromHexString(color);m.metallic=metallic;m.roughness=roughness;materials.push(m);return m;};
  const paint=mat('paint',def.baseColor,.7,.21);paint.clearCoat.isEnabled=true;paint.clearCoat.intensity=.95;paint.clearCoat.roughness=.11;
  const carbon=mat('carbon','#151b20',.2,.39),rubber=mat('rubber','#131518',0,.88),alloy=mat('wheel-alloy','#929b9e',.9,.25),steel=mat('brake-steel','#697579',.95,.4),glass=mat('glass','#1c3038',0,.075),interior=mat('leather','#252b2e',0,.73),trim=mat('brushed-trim','#8b989b',.84,.35),caliper=mat('caliper',design.accent,.3,.4),lamps=mat('brake-light','#a81917',.1,.2),white=mat('led','#d8e5e7',.12,.17),stripeMat=mat('stripe','#e4e5dc',.2,.26),lens=mat('lamp-cover','#101922',.15,.11);lens.clearCoat.isEnabled=true;lens.clearCoat.intensity=1;lens.clearCoat.roughness=.055;
- glass.alpha=.29;glass.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;glass.backFaceCulling=false;glass.needDepthPrePass=true;glass.indexOfRefraction=1.48;glass.clearCoat.isEnabled=true;glass.clearCoat.intensity=1;glass.clearCoat.roughness=.055;
- lamps.emissiveColor.set(.7,.035,.012);white.emissiveColor.set(.7,.85,.92);
+ dressCarGlass(glass);
+ lamps.emissiveColor.set(...RUNNING_GLOW);white.emissiveColor.set(.7,.85,.92);
  const add=(mesh:Mesh,m:PBRMaterial,parent:TransformNode=root)=>{mesh.material=m;mesh.parent=parent;mesh.receiveShadows=true;meshes.push(mesh);return mesh;};
  const box=(name:string,width:number,height:number,depth:number,x:number,y:number,z:number,m:PBRMaterial,parent:TransformNode=root,relative=false)=>{const mesh=add(MeshBuilder.CreateBox(name,{width,height,depth},scene),m,parent);mesh.position.set(x,y-(relative?0:cog),z);return mesh;};
  // Small hardware/seat surfaces need smooth normals, not thousands of invisible pole triangles.
@@ -144,10 +154,10 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
  const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');if(key===previousShape)return;previousShape=key;deformBody(bodyData.positions,deformed,frame,zones);const normals:number[]=[];VertexData.ComputeNormals(deformed,bodyData.indices,normals);body.updateVerticesData(VertexBuffer.PositionKind,deformed,true);body.updateVerticesData(VertexBuffer.NormalKind,normals);
   for(const part of deformables){if(part.base){deformBody(part.base,part.out,frame,zones);if(part.updatable)part.mesh.updateVerticesData(VertexBuffer.PositionKind,part.out,false);else{part.mesh.setVerticesData(VertexBuffer.PositionKind,part.out,true);part.updatable=true;}}else{const p=deformBody([part.origin.x,part.origin.y,part.origin.z],part.out,frame,zones);part.mesh.position.set(p[0]!,p[1]!,p[2]!);}}
   for(const {side,seam,open} of fillers){const at=carFiller(def,side,damage).position;seam.position.copyFrom(at);open.position.copyFrom(at);}
-  for(const {sign,pivot} of bumpers){const amount=sign>0?zones.front:zones.rear,hang=looseBumper(amount);pivot.setEnabled(hang>0);if(hang<=0)continue;const endZ=sign>0?frame.maxZ-MAX_CRUMPLE_M*amount*.92:frame.minZ+MAX_CRUMPLE_M*amount*.92;pivot.position.set(w*.31,frame.minY+.14+.02*(1-hang),endZ+sign*.015);pivot.rotation.set(sign*.12*hang,0,.24*hang);}};
- const update=(state:VehicleState,brake=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;paint.roughness=.28-previousMetal*.10-wetness*.045;}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
-  for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,ws=state.wheels[WHEEL_IDS[i]!],compression=def.massKg*9.80665*(wheel.front?def.frontWeightFraction:1-def.frontWeightFraction)/(2*def.springRateNPerM);wheel.steer.position.y=def.wheelRadiusM-cog+ws.compressionM-compression;const tilt=wheelTilt(WHEEL_IDS[i]!,state.damage.wheels[WHEEL_IDS[i]!]);wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+tilt.toeRad;wheel.steer.rotation.z=tilt.camberRad;wheel.spin.rotation.x=ws.angleRad;}if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;lamps.emissiveColor.set(brake?2:.7,.035,.012);updateDamage(state.damage);updateScreen(state);};
- const setWeather=(weather:CarWeather)=>{wetness=clamp(weather.wetness,0,1);setRoughness(paint,.28-Math.max(0,previousMetal)*.10-wetness*.045);paint.clearCoat.roughness=.11-wetness*.05;const angle=weather.wiperActive?-.55+(Math.sin(weather.timeS*Math.PI*2*.68-Math.PI/2)+1)*.6:-.55;for(const arm of wipers)arm.rotation.z=angle;};
+  for(const {sign,pivot} of bumpers){looseBumperPose(pivot,sign,sign>0?zones.front:zones.rear,frame);}};
+ const update=(state:VehicleState,brake=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;paint.roughness=paintRoughness(previousMetal,wetness);}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
+  poseWheels(def,wheels,state);if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;{const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW;lamps.emissiveColor.set(r,g,b);}updateDamage(state.damage);updateScreen(state);};
+ const setWeather=(weather:CarWeather)=>{wetness=clamp(weather.wetness,0,1);setRoughness(paint,paintRoughness(previousMetal,wetness));paint.clearCoat.roughness=paintCoatRoughness(wetness);const angle=weather.wiperActive?-.55+(Math.sin(weather.timeS*Math.PI*2*.68-Math.PI/2)+1)*.6:-.55;for(const arm of wipers)arm.rotation.z=angle;};
  batchRigMeshes(meshes,protectedMeshes);
  for(const mesh of meshes){if(mesh===body||mesh.parent!==root||protectedMeshes.has(mesh))continue;const plain=mesh.position.lengthSquared()===0&&!mesh.rotationQuaternion&&mesh.rotation.lengthSquared()===0&&mesh.scaling.equalsToFloats(1,1,1),positions=plain?mesh.getVerticesData(VertexBuffer.PositionKind):null;deformables.push({mesh,base:positions?Array.from(positions):null,origin:mesh.position.clone(),out:[],updatable:false});}
  if(screen)updateScreen({speedMps:0,engineRpm:def.idleRpm,batteryKwh:def.batteryCapacityKwh,fuelL:def.fuelCapacityL,nitro:100,gear:1,elapsedS:0,limiterEnabled:false,cruiseActive:false} as VehicleState);

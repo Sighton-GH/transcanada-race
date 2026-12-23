@@ -1,3 +1,4 @@
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { DamageState, WheelId } from '../vehicles';
 
 /**
@@ -84,3 +85,11 @@ export function wheelTilt(id: WheelId, wheelDamage: number): WheelTilt {
 
 /** How far a torn bumper hangs down at the end that took the hits (0 = attached). */
 export function looseBumper(amount: number): number { return clamp01((amount - 0.45) / 0.4); }
+
+/** Hangs a torn bumper from its hinge at the crushed end (+1 nose, -1 tail), or puts it away when that end is sound. */
+export function looseBumperPose(pivot: TransformNode, sign: 1 | -1, amount: number, frame: BodyFrame): void {
+  const hang = looseBumper(amount); pivot.setEnabled(hang > 0);
+  if (hang <= 0) return;
+  const endZ = sign > 0 ? frame.maxZ - MAX_CRUMPLE_M * amount * .92 : frame.minZ + MAX_CRUMPLE_M * amount * .92;
+  pivot.position.set(frame.widthM * .31, frame.minY + .14 + .02 * (1 - hang), endZ + sign * .015); pivot.rotation.set(sign * .12 * hang, 0, .24 * hang);
+}
