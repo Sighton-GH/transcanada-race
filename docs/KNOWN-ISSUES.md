@@ -2,6 +2,18 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## MENUS-1223 — New menus and driving overlay awaiting a real browser
+
+Laid out and tested without a browser (STATUS.md, 23 December). To check by hand:
+
+- a real browser: every menu, the tabs, the choice buttons in New drive, and the overlay with a siren, a message and a chase at once;
+- a phone and a tablet, both ways up, with the notch: nothing under a thumb or off the edge;
+- a controller through every menu, the tabs and the choice buttons included;
+- text size at 140%: on a screen 700 pixels high the main menu then scrolls;
+- a screen reader, reduced motion, and the browser tests, whose selectors were kept but which were not run.
+
+Render distance appears in Settings only once the picture has that setting. `ui.viewDistanceM` must return the metres drawn now, or the row cannot say what Automatic picked.
+
 ## CHRISTMAS-1223 — Christmas scenery awaiting a real device
 
 Seen only in software rendering (STATUS.md, 23 December). To check by hand: frame rate on a phone and a mid-range card with

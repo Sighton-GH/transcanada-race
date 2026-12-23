@@ -2,6 +2,26 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Menus and driving overlay on 23 December 2026
+
+G08/G12/G24. The owner asked for a better looking overlay and menus where things are easy to find, and for the objective and sound boxes to stop covering each other and the road.
+
+| To do this | Before | After |
+|---|---|---|
+| Watch the autopilot drive | begin a drive, then know the O key | one button in New drive, or one in Pause |
+| Export or import a save | begin a drive, pause, scroll to the bottom | **Saved drive** in the main menu, or Pause |
+| Full screen | the main menu's footer only | main menu or Pause |
+| Change car from New drive | every other choice was lost | the choices are kept |
+| Find a setting | about 30 rows on one page | six tabs, at most 10 settings in each; keys have a tab of their own |
+
+- **Overlay.** Place, messages and sound captions share one column at the left, so they cannot cover each other. Race position, chase and warnings are at the right, the map and the dials in the bottom corners. The middle of the road stays clear. Key hints fade a few seconds after the drive starts and come back when the mouse moves. The autopilot's box is one line. In the driver's seat the corner panel leaves out the speed and gear the dashboard already shows.
+- **Menus** open at the left with the car and the road beside them. New drive shows every choice at once. Pause says where the drive stands and groups what can be done. Continue comes first when there is a saved drive, with its place, distance and car.
+- **Look.** Asphalt greys, a white edge line, the yellow of the centre line, and highway-sign green for towns. The lettering is Barlow Semi Condensed (OFL 1.1), served with the game. No picture or design is taken from another game.
+- **Work per frame** in Node with a test page, map drawing left out: 10 to 12.5 microseconds, from 23 to 42 before. Page changes: 38 a second, from 311 (some of those old ones changed nothing). No panel blurs the picture behind it any more; six did.
+- Every action, setting, key, controller and touch control is still there. Saves, settings and replays are read and written as before. New tests: `tests/ui-menus.test.ts` and three in `tests/runtime-ui.test.ts`.
+
+Checked by laying out the game's own page and style sheet, without a browser, at 1920x868, 1366x700, 1280x720, 3440x1440, 1024x768, 667x375 and 390x844, and with text at 140% at 1366x700 and 667x375. Not checked: a real browser, phone, tablet, controller or graphics card, and the browser tests.
+
 ## Frame rate limit on 23 December 2026
 
 G15/G16. The owner's computer (75 Hz screen, WebGPU, 1920 x 868) drew 37 frames a second with the default limit of 60 and 75 with no limit. The old rule waited until 14.0 ms had passed, just over that screen's 13.3 ms, so it skipped every second refresh. Screens of 72, 75, 90, 100 and 144 Hz all fell short of the limit.
