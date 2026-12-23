@@ -92,6 +92,15 @@ hardware, and drive into a pier and an abutment. Still open:
 - The 7.9 km dev excerpt (legacy surfaces) has no bridge structure at all.
   The production build does not use it.
 
+## ROAD-1223 — Ground standing on the road
+
+Terrain covers the paved road, 0.2 to 3 m high, at about 36 places on the
+race route, for example km 6.62, 21.95, 195.5, 548.6 and 833.1. About a
+third of them appear only once the next stretch loads, because its terrain
+reaches back over the road of the stretch before. A car at speed is wrecked
+there, whoever drives it. The autopilot cannot see terrain, so it does not
+avoid them.
+
 ## WATCH-1220 — Autopilot watch mode (headless checks only)
 
 The autopilot watch mode (STATUS.md, 20 December) was tested headless in

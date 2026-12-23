@@ -2,6 +2,19 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Faster autopilot and a driver's seat view on 23 December 2026
+
+G06/G08/G09. The owner asked for the autopilot to drive much faster, about 300 km/h or more all the time, with inhuman steering and reactions, and for a way to switch the camera into the car's seat while it drives.
+
+- **A new driver** (`src/ai/flat-out.ts`, `flat-out-line.ts`, `flat-out-steering.ts`) replaces the flat-out part of the autopilot. Its line uses the whole paved width, shoulders included. It runs the car's springs over the road's heights to find how fast each crest and dip can be taken, plans a way through the traffic about 30 times a second from where every car will be, and works out the steering from the bends ahead 120 times a second. It has the grip, power and nitro a player has. The settings' keyboard steering help, which limits the wheel at speed, is off while it drives.
+- **Measured** in actual Rapier on the streamed race route (`tests/autopilot-live.test.ts`, opt-in), old driver against new, on the same stretches: atlas-v16 alone over 223 km, 232 against 282 km/h on average and 13% against 40% of the time at 300 or more; all ten cars through 200 km of traffic (with the lane-changing traffic of 22 December), 201 against 279 km/h and 5% against 42% of the time at 300 or more, one contact against none, and a second 200 km without one; from the back of the full grid over 6.4 km, 156 against 219 km/h.
+- **What still slows it.** Crests and dips more than bends: the source elevation has about 2,000 places where a car above 300 km/h would leave the road or strike its floor. It takes those as fast as the springs allow.
+- **Race progress** stopped counting for good when a fast car passed a sharp vertex of the source line on an outside lane. The game now allows the step the road's geometry explains (`PlayerTelemetry.progressStepM`).
+- **Road loading** could ask for more road than fits in memory above about 430 km/h with cars behind, and pause the game on every try. The plan now knows the installed size of the stretches it has seen.
+- **Seat view.** In watch mode the camera key switches between the driver's seat and the orbit view.
+
+Not checked: the seat view and the new driver in a browser or on a real GPU.
+
 ## Smoothness, sign sharpness and gap-free ground on 22 December 2026
 
 The owner reported the game still laggy and stuttery, road signs too blurry to read, and gaps and holes in the terrain, and asked for much better browser performance and no terrain problems.
@@ -230,6 +243,8 @@ and new cases in `tests/world-streamed-render.test.ts`. No GPU browser
 check of the underside was made; see KNOWN-ISSUES.md (PLAYER-1220).
 
 ## Autopilot watch mode on 20 December 2026
+
+The flat-out driving described here was replaced on 23 December; fuel and charging stops still work this way.
 
 G08/G06/G07/G09. A mode for vetting the game without driving it. Press O
 (or the HUD Autopilot button) and the car drives itself as fast as it

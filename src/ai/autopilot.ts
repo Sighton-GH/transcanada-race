@@ -1,19 +1,18 @@
 /**
  * Watch mode's driver (G08 Controls, G06 Physics, G09 Opponents): it drives the player's own car
- * so the owner can vet the road, the physics and the rivals without driving. It uses the rivals'
- * route follower (physical-agents.ts) and feeds the same VehicleInput the keyboard does, so the
- * car still moves only through the shared tyre and rigid-body model; nothing is placed by script.
+ * so the owner can vet the road, the physics and the rivals without driving. It feeds the same VehicleInput the
+ * keyboard does, so the car still moves only through the shared tyre and rigid-body model, with the grip and power a
+ * player has; nothing is placed by script.
  *
- * It drives flat out and ignores lane rules: full throttle and nitro up to the car's top speed, a racing line over
- * the whole road width (racing-line.ts) so bends are taken from the outside across the inside, more of the tyre grip
- * than a rival spends, and slower or oncoming cars dodged on whichever side has room instead of waiting behind them.
- * It only brakes for a car when no gap is left. After a bump, a spin, a block or the player handing control back
- * anywhere (off the road, stopped, facing the wrong way) it blends back onto the line from where the car is, turns
- * round or backs out when it has to, and only as a last resort asks the game to put the car back on the road, as the
- * reset key does. It stops for fuel or a charge at the modelled stations when it has to, as a player would
- * (autopilot-pit.ts); that stop uses the lanes.
+ * It drives flat out and ignores lane rules (flat-out.ts): the whole paved width, as fast as the tyres, the springs
+ * over crests and dips, and the traffic allow, steered 120 times a second from the bends ahead. After a bump, a spin,
+ * a block or the player handing control back anywhere (off the road, stopped, facing the wrong way) it joins its line
+ * again from where the car is, turns round or backs out when it has to, and only as a last resort asks the game to put
+ * the car back on the road, as the reset key does. It stops for fuel or a charge at the modelled stations when it has
+ * to, as a player would (autopilot-pit.ts); that stop uses the lanes and the rivals' route follower.
  */
 import { routeFollowingControl, type RouteFollowerControl, type RouteFollowerObstacle } from './physical-agents';
+import { FlatOutDriver, type FlatOutStep } from './flat-out';
 import { RacingLine } from './racing-line';
 import { PitPlanner, energyLeft, energyService, PIT_PLAN, type PitPhase } from './autopilot-pit';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
@@ -88,41 +87,12 @@ export const AUTOPILOT_PACE = {
   recoverAfterS: 10,
 } as const;
 
-/** Flat-out driving on the racing line, with no lanes (everything but the fuel stop). */
+/** Around the flat-out driving itself, which has its own settings (flat-out.ts, flat-out-line.ts, flat-out-steering.ts). */
 export const FLAT_OUT = {
-  /** Metres the racing line keeps between the car's side and the road edge. */
-  edgeMarginM: .9,
-  /** More room to the edge per m/s of speed, as the car strays further from any line when it is faster. */
-  edgeMarginPerMps: .012,
-  /** Racing line solve spacing, metres. */
-  lineSpacingM: 12,
-  /**
-   * Lateral g planned on the line: min(tyreGrip * fraction, limit), easing to taper.limitG between its two speeds.
-   * Headless drives on the Hope road and the development road (tests/autopilot-measure.test.ts, Dec 21 2026): with
-   * .78 / 1 g and no taper the heavy cars slid off in fast S-bends; these values kept all four cars tested on the road.
-   */
-  cornerGripFraction: .66, cornerLimitG: .9,
-  cornerTaper: { fromMps: 45, toMps: 95, limitG: .75 },
-  /** Braking planned before a bend, per unit road grip: less than in a straight stop, as it brakes while turning in. */
-  brakeGripFraction: .4,
-  /** Running wide of the line per g per m/s (measured for pure pursuit, see AUTOPILOT_PACE.widePerGMps). */
-  widePerGMps: .05,
-  /** Steering damping on the line: per rad/s of yaw-rate error and per radian of body slip (lane driving: .055, .2). */
-  yawDampingGain: .1, slipSteerGain: .2,
-  /** Body slip, in m/s sideways, beyond which it eases off until the tyres hold again. */
-  slideFromMps: 3,
-  /** A wheel carrying less than this share of its static load at speed: ease off by this much. */
-  lightWheelShare: .5, lightWheelEaseMps: 6,
-  /** How far ahead, in seconds of closing speed, it plans a dodge round a car; and the ramp of a dodge in seconds. */
-  dodgeLookS: 6, dodgeRampS: 1.5,
-  /** Seconds before meeting a car after which its passing side no longer changes, and how long a side is remembered. */
-  dodgeSwapS: 1.5, sideMemoryS: 2.5,
-  /** Gap kept to the side of a car it passes, beyond the two half widths: same direction, oncoming. */
-  passClearM: 1.6, oncomingClearM: 1.4,
-  /** Angle at which it closes on the line after a hand-back or a knock (from wherever the car is), and the limits m/s. */
-  rejoinAngleRad: .2, rejoinMinMps: 1.5, rejoinMaxMps: 5,
-  /** Speed cap while more than a metre off the road, so a knock onto the verge is not driven at full pace. */
-  offRoadMps: 28,
+  /** The line shown to a player with corner help: metres between the car's side and the road edge, and its solve spacing. */
+  edgeMarginM: .9, lineSpacingM: 12,
+  /** The lane logic takes over for a fuel stop at this speed, this far before the place where the car pulls in. */
+  laneMps: 30, laneLeadM: 300,
   /** Facing more than this far from the way to the line while slow: turn round. */
   turnRoundRad: 1.75,
   /** Seconds not moving with the pedal down before backing out. */
@@ -133,8 +103,6 @@ export const FLAT_OUT = {
   maxManoeuvres: 8,
 } as const;
 
-/** Keep the path left of boundM (side -1) or right of it (side 1) from fromM to toM, easing in and out over rampM. */
-interface Dodge { fromM: number; toM: number; boundM: number; side: -1 | 1; rampM: number }
 type Manoeuvre = { phase: 'forward' | 'reverse'; timeS: number; stillS: number; x: number; z: number };
 
 export interface AutopilotLane { offsetM: number; oncoming: boolean }
@@ -199,22 +167,19 @@ export class Autopilot {
   private merging = false;
   /** The racing line for this route and car (kept across a reset: it depends only on the road). */
   private line: { route: WorldRoute; id: string; line: RacingLine } | null = null;
-  /** Offset from the line it is closing at the start (where the car was handed back or knocked to). */
-  private rejoinM = 0;
-  private rejoinFresh = true;
-  /** The side (-1 left, 1 right) chosen to pass each car, so a dodge does not flip from step to step. */
-  private readonly sides = new Map<string, { side: -1 | 1; seenS: number }>();
+  /** Drives everything but the fuel stop. */
+  private readonly driver = new FlatOutDriver();
   private dodging = false;
+  /** The lane logic is driving, for a fuel stop. */
+  private inLane = false;
   private manoeuvre: Manoeuvre | null = null;
   private manoeuvres = 0;
   private blockedS = 0;
-  /** Speed cap while the car is sliding; rises again at 4 m/s each second once it grips. */
-  private slipCapMps = Infinity;
   /** Manoeuvres since the last reset, for diagnostics and tests. */
   manoeuvreCount = 0;
   reset(): void {
     this.lane = null; this.nitro = false; this.stuckS = 0; this.lastTargetMps = Infinity; this.pit.reset(); this.toShoulder = false; this.merging = false;
-    this.rejoinFresh = true; this.rejoinM = 0; this.sides.clear(); this.dodging = false; this.manoeuvre = null; this.manoeuvres = 0; this.blockedS = 0; this.slipCapMps = Infinity;
+    this.driver.reset(); this.dodging = false; this.inLane = false; this.manoeuvre = null; this.manoeuvres = 0; this.blockedS = 0;
   }
   /** The racing line it drives on this route with this car. */
   racingLine(route: WorldRoute, def: VehicleDefinition): RacingLine {
@@ -284,17 +249,20 @@ export class Autopilot {
     const refuelling = truckOnRoad || !!context.supportTruck && this.pit.truckWanted;
     const askStation = this.pit.update(state, route, context.progressM, lateral, context.elapsedS, dt);
     const pitting = this.pit.station !== null;
-    // A station stop or the refuelling truck: the lane logic drives (slow lane, truck's pace); otherwise flat out.
-    const laneDriving = pitting || refuelling;
+    // A station stop or the refuelling truck: the flat-out driver slows down first, then the lane logic takes over (slow lane, truck's pace).
+    const stopping = pitting || refuelling, slowToMps = !stopping ? Infinity : Math.min(refuelling ? SUPPORT_TRUCK.adviseSpeedMps : Infinity,
+      this.pit.phase === 'approach' ? Math.sqrt(FLAT_OUT.laneMps ** 2 + 2 * brakeMps2 * Math.max(0, this.pit.station!.chainageM - context.progressM - PIT_PLAN.pullInFromM - FLAT_OUT.laneLeadM)) : pitting ? 0 : Infinity);
+    this.inLane = stopping && (this.inLane || speed <= FLAT_OUT.laneMps + 4 && slowToMps <= FLAT_OUT.laneMps + 4);
+    const laneDriving = this.inLane;
     if (!laneDriving) {
       this.toShoulder = false; this.merging = false;
       // Flat out the lanes are not used; keep the lane state on the car so a fuel stop starts from where it is.
       let index = 0;
       lanes.forEach((l, i) => { if (!l.oncoming && Math.abs(l.offsetM - lateral) < Math.abs(lanes[index]!.offsetM - lateral)) index = i; });
       lane.index = index; lane.offsetM = clamp(lateral, -here.width / 2, here.width / 2); lane.passing = false; lane.heldUntilS = Math.max(lane.heldUntilS, context.elapsedS + 1);
-    } else this.rejoinFresh = true;
+    } else this.driver.reset();
     let changeMps: number = pace.laneChangeMps;
-    if ((pitting || refuelling) && !lane.passing) {
+    if (laneDriving && !lane.passing) {
       // Pulling in: no passing, and over to the slow lane as soon as it is clear.
       if (lane.index > 0 && context.elapsedS >= lane.heldUntilS && clear(lane.index - 1, 30, 0)) { lane.index--; lane.heldUntilS = context.elapsedS + 2; }
     } else if (lane.passing) {
@@ -340,7 +308,7 @@ export class Autopilot {
     // Pulling in: braked to pullInMps in the slow lane by pullInFromM before the pumps, as a driver slows before the turn-off.
     const pullInMps = this.pit.phase === 'approach'
       ? Math.sqrt(PIT_PLAN.pullInMps ** 2 + 2 * brakeMps2 * Math.max(0, this.pit.station!.chainageM - context.progressM - PIT_PLAN.pullInFromM)) : Infinity;
-    const control = !laneDriving ? this.flatOut(state, route, context, def, lateral, others, dt) : routeFollowingControl(state, route, {
+    const control = !laneDriving ? this.flatOut(state, route, context, lateral, others, slowToMps) : routeFollowingControl(state, route, {
       progressM: context.progressM, laneOffsetM: lane.offsetM, laneLimitsM, stopM,
       targetSpeedMps: Math.min(waitingToMerge ? PIT_PLAN.shoulderMps : this.merging ? PIT_PLAN.mergeMps : Infinity, refuelling ? SUPPORT_TRUCK.adviseSpeedMps : Infinity, pullInMps, def.boostedEnvelopeMps), topSpeedMps: def.boostedEnvelopeMps,
       endM: context.endM, grip: context.grip, maxThrottle: pace.maxThrottle, headwayS: pace.headwayS,
@@ -364,7 +332,7 @@ export class Autopilot {
     const stuck = !state.destroyed && !servicing && (offRoad || headingError > 1.6 || control.targetSpeedMps > 4 && speed < 1.5);
     this.stuckS = stuck ? this.stuckS + dt : 0;
     const recover = this.stuckS >= pace.recoverAfterS || this.manoeuvres > FLAT_OUT.maxManoeuvres;
-    if (recover) { this.stuckS = 0; this.lane = null; this.nitro = false; this.manoeuvre = null; this.manoeuvres = 0; this.blockedS = 0; this.rejoinFresh = true; this.sides.clear(); }
+    if (recover) { this.stuckS = 0; this.lane = null; this.nitro = false; this.manoeuvre = null; this.manoeuvres = 0; this.blockedS = 0; this.driver.reset(); }
     if (manoeuvring) this.nitro = false;
     const held = this.pit.phase === 'stopped' ? { throttle: 0, brake: 1 } : {};
     const serviceRequest = askStation ? 'stationary' as const : callTruck || this.pit.wantsSupport(state, stations, context.progressM, context.endM) ? 'mobile' as const : null;
@@ -376,95 +344,11 @@ export class Autopilot {
       pit: this.pit.phase, pitStationId: this.pit.station?.id ?? null, serviceRequest, notice,
     };
   }
-  /** Flat out on the racing line: dodges round traffic and closes on the line from wherever the car is. */
-  private flatOut(state: VehicleState, route: WorldRoute, context: AutopilotContext, def: VehicleDefinition, lateral: number, others: readonly RouteFollowerObstacle[], dt: number): RouteFollowerControl {
-    const pace = AUTOPILOT_PACE, flat = FLAT_OUT, speed = Math.max(0, state.speedMps), progressM = context.progressM;
-    const line = this.racingLine(route, def);
-    // Solve the line well ahead of the car, so a chunk is never solved in the step that first needs it.
-    line.offsetAt(Math.min(route.length, progressM + 1800));
-    if (this.rejoinFresh) { this.rejoinM = clamp(lateral - line.offsetAt(progressM), -40, 40); this.rejoinFresh = false; }
-    else {
-      const rate = clamp(speed * Math.tan(flat.rejoinAngleRad), flat.rejoinMinMps, flat.rejoinMaxMps) * dt;
-      this.rejoinM -= clamp(this.rejoinM, -rate, rate);
-    }
-    // Sliding (body slip beyond what a clean line at speed needs): ease off until the tyres hold again.
-    const slipMps = Math.abs(state.lateralSpeedMps), slipFrom = flat.slideFromMps;
-    if (slipMps > slipFrom) this.slipCapMps = Math.min(this.slipCapMps, speed - (slipMps - slipFrom) * 3);
-    else this.slipCapMps = Math.min(def.boostedEnvelopeMps, Math.max(this.slipCapMps, speed) + 4 * dt);
-    // A wheel going light at speed (the body pitching over a ripple in the road): ease off before the car takes off.
-    const staticN = def.massKg * GRAVITY / 4, lightest = Math.min(...Object.values(state.wheels).map(wheel => wheel.normalLoadN));
-    if (speed > 50 && lightest < staticN * flat.lightWheelShare) this.slipCapMps = Math.min(this.slipCapMps, speed - flat.lightWheelEaseMps);
-    const dodges: Dodge[] = [];
-    const dodged = (s: number, offset: number) => {
-      let o = offset;
-      for (const d of dodges) {
-        const before = d.fromM - s, after = s - d.toM, t = before > 0 ? 1 - before / d.rampM : after > 0 ? 1 - after / (d.rampM * .8) : 1;
-        const w = t <= 0 ? 0 : t * t * (3 - 2 * t);
-        if (w > 0 && (d.side < 0 ? o > d.boundM : o < d.boundM)) o += (d.boundM - o) * w;
-      }
-      return o;
-    };
-    // At speed the car strays further from any line, so the line keeps more room to the edge as it goes faster.
-    const speedMarginM = speed * flat.edgeMarginPerMps;
-    const edgeAt = (s: number) => Math.max(0, route.sample(s).width / 2 - def.widthM / 2 - flat.edgeMarginM - speedMarginM);
-    const shaped = (s: number) => { const e = edgeAt(s); return clamp(dodged(s, line.offsetAt(s)), -e, e); };
-    const planned = (s: number) => shaped(s) + this.rejoinM;
-    /** Second derivative of an offset along the road, which adds to the path's curvature (positive turns right). */
-    const bend = (s: number, offset: (s: number) => number) => (offset(s + 20) - 2 * offset(s) + offset(s - 20)) / 400;
-    const halfLengths = (other: RouteFollowerObstacle) => (def.lengthM + other.lengthM) / 2;
-    // Cars it will reach within dodgeLookS, nearest meeting first: where it meets each, and whether the line hits it there.
-    const rampM = Math.max(25, speed * flat.dodgeRampS);
-    const meetings = others.flatMap(other => {
-      const gap = other.progressM - progressM, alongside = Math.abs(gap) <= halfLengths(other) + 1;
-      // Just passed a car it dodged: keep the dodge where that car is, so the path eases back over the ramp
-      // instead of snapping back to the line the moment the car falls behind.
-      if (gap < -halfLengths(other) - 1) return this.sides.has(other.id) && gap > -halfLengths(other) - 6 - rampM * .8 ? [{ other, timeS: 0, meetM: other.progressM }] : [];
-      const closing = speed - other.speedMps * other.direction;
-      if (!alongside && closing < .5) return [];
-      const timeS = alongside ? 0 : (gap - halfLengths(other)) / closing;
-      return timeS > flat.dodgeLookS ? [] : [{ other, timeS, meetM: Math.min(context.endM, progressM + speed * timeS) }];
-    }).sort((a, b) => a.timeS - b.timeS);
-    const near = new Set<string>();
-    // A gap is no use when another car would be in it as it gets there.
-    const filled = (other: RouteFollowerObstacle, goalM: number) => others.some(o => o.id !== other.id && Math.abs(o.progressM - other.progressM) < halfLengths(o) + 25
-      && Math.abs(o.laneOffsetM - goalM) < (def.widthM + o.widthM) / 2 + .3);
-    for (const { other, meetM, timeS } of meetings) {
-      near.add(other.id);
-      const clearM = (def.widthM + other.widthM) / 2 + (other.direction < 0 ? flat.oncomingClearM : flat.passClearM);
-      // Where it meets the car and where the car is now: the line must clear it over that whole stretch.
-      const span = [meetM, (meetM + other.progressM) / 2, other.progressM], at = planned(meetM), e = edgeAt(meetM), low = -e, high = e;
-      if (!this.sides.has(other.id) && span.every(m => Math.abs(planned(m) - other.laneOffsetM) >= clearM)) continue;
-      const left = other.laneOffsetM - clearM, right = other.laneOffsetM + clearM, leftOk = left >= low - .3, rightOk = right <= high + .3;
-      let side = this.sides.get(other.id)?.side;
-      // Once chosen, the side changes only with time to spare: a late swap across the road throws the car sideways.
-      if (side === undefined || (side < 0 ? !leftOk : !rightOk) && (leftOk || rightOk) && timeS > flat.dodgeSwapS) {
-        const leftFree = leftOk && !filled(other, left), rightFree = rightOk && !filled(other, right);
-        const nearer: -1 | 1 = Math.abs(left - at) <= Math.abs(right - at) ? -1 : 1;
-        side = leftFree && rightFree ? nearer : leftFree ? -1 : rightFree ? 1 : leftOk && rightOk ? nearer : leftOk ? -1 : rightOk ? 1 : (low - left < right - high ? -1 : 1);
-      }
-      this.sides.set(other.id, { side, seenS: context.elapsedS });
-      const goal = clamp(side < 0 ? left : right, low, high);
-      dodges.push({ fromM: Math.min(meetM, other.progressM) - halfLengths(other) - 4, toM: Math.max(meetM, other.progressM) + halfLengths(other) + 6, boundM: goal, side, rampM });
-    }
-    // Kept a little after a car drops out of reach (it matched speed for a moment), so the side does not flip back.
-    for (const [id, chosen] of this.sides) if (!near.has(id) && context.elapsedS - chosen.seenS > flat.sideMemoryS) this.sides.delete(id);
-    this.dodging = dodges.length > 0;
-    const roadHalf = (s: number) => route.sample(s).width / 2 - def.widthM / 2;
-    const offRoad = Math.abs(lateral) > route.sample(progressM).width / 2 + 1;
-    return routeFollowingControl(state, route, {
-      progressM, laneOffsetM: lateral, endM: context.endM, grip: context.grip, maxThrottle: pace.maxThrottle, headwayS: pace.headwayS,
-      targetSpeedMps: Math.min(offRoad ? flat.offRoadMps : def.boostedEnvelopeMps, this.slipCapMps), topSpeedMps: def.boostedEnvelopeMps,
-      cornerGripFraction: flat.cornerGripFraction, cornerLimitG: flat.cornerLimitG, cornerTaper: flat.cornerTaper, brakeGripFraction: flat.brakeGripFraction, previewMaxM: pace.previewMaxM,
-      sagLimitG: pace.sagLimitG, crestLimitG: pace.crestLimitG, lookaheadMaxM: pace.lookaheadMaxM,
-      yawDampingGain: flat.yawDampingGain, slipSteerGain: flat.slipSteerGain,
-      closingBrakeMps2: GRAVITY * clamp(context.grip ?? 1, .15, 1.2) * pace.closingBrakeG, obstacles: others,
-      path: {
-        // The line's curvature, corrected where a dodge or the edge margin bends the path away from the line.
-        offsetAt: planned, curvatureAt: s => line.curvatureAt(s) + bend(s, shaped) - bend(s, s => line.offsetAt(s)), widePerGMps: flat.widePerGMps,
-        // An increasing heading turns right, so the bend's outside is on the left.
-        outsideRoomAt: (s, rightHand) => { const o = planned(s), h = roadHalf(s); return rightHand ? o + h : h - o; },
-      },
-    });
+  /** Flat out: the fastest path and speed the tyres and the traffic allow (flat-out.ts). */
+  private flatOut(state: VehicleState, route: WorldRoute, context: AutopilotContext, lateral: number, others: readonly RouteFollowerObstacle[], maxMps: number): FlatOutStep {
+    const step = this.driver.step(state, route, { progressM: context.progressM, endM: context.endM, elapsedS: context.elapsedS, grip: context.grip, obstacles: others, maxMps }, lateral);
+    this.dodging = step.dodging;
+    return step;
   }
 
   /**
@@ -474,7 +358,7 @@ export class Autopilot {
    */
   private manoeuvreStep(state: VehicleState, route: WorldRoute, context: AutopilotContext, control: RouteFollowerControl, dt: number): VehicleInput | null {
     const flat = FLAT_OUT, speed = state.speedMps;
-    const aimM = Math.min(context.endM, context.progressM + 14), aim = route.sample(aimM), offset = this.line ? this.line.line.offsetAt(aimM) : 0;
+    const aimM = Math.min(context.endM, context.progressM + 14), aim = route.sample(aimM), offset = this.driver.roadLine(route, getVehicleDefinition(state.definitionId)).offsetAt(aimM);
     const ax = aim.x + Math.cos(aim.heading) * offset - state.position.x, az = aim.z - Math.sin(aim.heading) * offset - state.position.z;
     const turn = wrap(Math.atan2(ax, az) - state.heading), way = turn >= 0 ? 1 : -1;
     const wantsToMove = control.targetSpeedMps > 4;
@@ -491,7 +375,7 @@ export class Autopilot {
     const switchTo = (phase: Manoeuvre['phase']) => { this.manoeuvre = { phase, timeS: 0, stillS: 0, x: state.position.x, z: state.position.z }; this.manoeuvres++; this.manoeuvreCount++; };
     if (m.phase === 'forward') {
       // Done once it faces the line and is rolling: the line follower takes over from here.
-      if (Math.abs(turn) < .45 && speed > 1.5) { this.manoeuvre = null; this.rejoinFresh = true; return null; }
+      if (Math.abs(turn) < .45 && speed > 1.5) { this.manoeuvre = null; this.driver.reset(); return null; }
       if (m.timeS > .6 && m.stillS > .7) switchTo('reverse');
       else if (speed < -.5) return { throttle: 0, brake: 1, steer: way, reverse: false };
       else return { throttle: Math.abs(turn) > 1 ? .45 : .6, brake: 0, steer: way, reverse: false };
