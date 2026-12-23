@@ -88,6 +88,8 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   // Christmas scenery; optional so saves from before it load (they look like their season).
   if (value.scenery !== undefined && (value.scenery !== 'christmas' || value.season !== 'winter')) throw new SaveError('invalid', 'Invalid scenery');
   // The look picked during a drive; optional for the same reason, and never tied to the season.
+  // Weather by region; optional so drives from before it load and keep their own.
+  if (value.weatherModel !== undefined && value.weatherModel !== 'regional') throw new SaveError('invalid', 'Invalid weather model');
   if (value.sceneryNow !== undefined && !['season', 'christmas'].includes(value.sceneryNow as string)) throw new SaveError('invalid', 'Invalid scenery');
   if (value.timeOfDay !== undefined) {
     if (!isRecord(value.timeOfDay) || !['cycle', 'day', 'night'].includes(value.timeOfDay.mode as string)) throw new SaveError('invalid', 'Invalid time of day');

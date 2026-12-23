@@ -6,6 +6,7 @@ import { assertFinite, assertStep, clamp } from './random';
 import { createStory, enterChapter, chapterById, stepStory, dismissStory } from './story';
 import { setTimeOfDay } from './drive-look';
 import { createWeather, stepWeather, weatherGrip } from './weather';
+import { stepRegionalWeather } from './regional-weather';
 import { canBoardCalgaryFlight, hasCalgaryRouteCoverage } from './calgary-boarding';
 import { awardCheckpoint, awardFinish, createWallet, stepWallet, type WalletState } from './wallet';
 import { advanceRaceStart, raceStarted } from './race-start';
@@ -47,6 +48,7 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     finishRank: null, finishTimeS: null, cinematicS: 0, datasetId: null, routeHash: null,
     wallet: createWallet(options.startingCredits ?? 0),
     ...(options.scenery ? { scenery: options.scenery } : {}),
+    ...(options.weatherModel ? { weatherModel: options.weatherModel } : {}),
   };
   if (options.timeOfDay) setTimeOfDay(drive, options.timeOfDay);
   return drive;
@@ -123,7 +125,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   state.stats.energyUsed += Math.max(0, player.energyUsed ?? 0);
   if ((player.collisionSeverity ?? 0) > 0) state.stats.collisions++;
   stepWallet(campaignWallet(state), state.validatedProgressM - previousValidated, (player.collisionSeverity ?? 0) > 0);
-  stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
+  if (state.weatherModel === 'regional') stepRegionalWeather(state.weather, dt, state.elapsedS, state.season, state.progressM); else stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
   stepTraffic(state.traffic, dt, { ...trafficEnvironment(state, route, player.speedMps), obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign', route.roadSpeedMps);

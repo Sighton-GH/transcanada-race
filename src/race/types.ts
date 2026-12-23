@@ -105,6 +105,8 @@ export interface CampaignState {
   scenery?: SceneryMode;
   /** Optional v1 extension: scenery picked during the drive (src/race/drive-look.ts), over the one it began with. */
   sceneryNow?: 'season' | SceneryMode;
+  /** Optional v1 extension: the weather follows the region the car is in (src/race/regional-weather.ts). Absent in drives from before it, whose weather goes on as it did. */
+  weatherModel?: 'regional';
   /** Optional v1 extension: the time drawn at `atS` of the drive, and how it goes on. Absent means the drive's own clock. */
   timeOfDay?: { mode: TimeOfDayMode; utcMs: number; atS: number };
   /** Optional v1 extension: where the roadworks and crash scenes of this drive are (src/world/road-scenes.ts). Absent means none. */
@@ -171,6 +173,8 @@ export interface CampaignOptions {
   initialWeather?: WeatherKind;
   /** Special scenery; Christmas sets the season to winter. */
   scenery?: SceneryMode;
+  /** Weather that follows the region the car is in. */
+  weatherModel?: 'regional';
   /** Absent: the sun follows the drive's own clock. */
   timeOfDay?: TimeOfDayMode;
   /** Canonical station at local route zero. Saved progress still uses local metres. */
