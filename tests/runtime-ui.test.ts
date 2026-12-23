@@ -655,11 +655,11 @@ describe('runtime audio integration without browser sound acceptance',()=>{
 });
 describe('recorded finish and garage presentation',()=>{
  it('plays recorded cosmetics, component damage, service and season without borrowing paused live state',async()=>{
-  const h=runtime();h.game.vehicle.cosmetics={paint:'#234567',metallic:.6,wheelColor:'#aaaaaa',stripe:true};h.game.vehicle.damage.wheels.frontLeft=.4;h.game.vehicle.service.phase='transferring';h.game.vehicle.accelerationMps2=-3;h.game.campaign.season='winter';
+  const h=runtime();h.game.vehicle.cosmetics={paint:'#234567',metallic:.6,wheelColor:'#aaaaaa',stripe:true};h.game.vehicle.damage.wheels.frontLeft=.4;h.game.vehicle.service.phase='transferring';h.game.vehicle.accelerationMps2=-3;h.game.campaign.season='winter';h.game.campaign.scenery='christmas';
   h.call<void>('recordReplayFrame',{throttle:.2,brake:.4,steer:0});h.game.campaign.elapsedS=1;h.game.campaign.worldUtcMs+=1000;h.call<void>('recordReplayFrame',{throttle:.2,brake:.4,steer:0});
-  await h.call('action','replay');h.game.vehicle.cosmetics.paint='#ffffff';h.game.vehicle.damage.wheels.frontLeft=0;h.game.vehicle.service.phase='idle';h.game.vehicle.accelerationMps2=0;h.game.campaign.season='summer';const before=h.call<GameSnapshot<VehicleState>>('snapshot');
+  await h.call('action','replay');h.game.vehicle.cosmetics.paint='#ffffff';h.game.vehicle.damage.wheels.frontLeft=0;h.game.vehicle.service.phase='idle';h.game.vehicle.accelerationMps2=0;h.game.campaign.season='summer';delete h.game.campaign.scenery;const before=h.call<GameSnapshot<VehicleState>>('snapshot');
   h.call<void>('renderReplay',.016);const [vehicle,campaign]=h.renderer.update.mock.lastCall!;
-  expect(vehicle).toMatchObject({cosmetics:{paint:'#234567',metallic:.6,wheelColor:'#aaaaaa',stripe:true},damage:{wheels:{frontLeft:.4}},service:{phase:'transferring'},accelerationMps2:-3});expect(campaign).toMatchObject({season:'winter',elapsedS:0});expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);
+  expect(vehicle).toMatchObject({cosmetics:{paint:'#234567',metallic:.6,wheelColor:'#aaaaaa',stripe:true},damage:{wheels:{frontLeft:.4}},service:{phase:'transferring'},accelerationMps2:-3});expect(campaign).toMatchObject({season:'winter',scenery:'christmas',elapsedS:0});expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);
  });
  it('exposes all finish controls and persists them through the actual save codec',async()=>{
   const h=runtime();h.game.ui.garage(h.game.vehicle);
@@ -795,6 +795,18 @@ it('G07 shows a start speed cap and lets a paused driver set or remove it',async
  expect(h.game.vehicle.limiterTargetMps).toBeCloseTo(85/3.6);
  field.value='';field.dispatchEvent(new Event('change',{bubbles:true}));
  expect(h.game.vehicle.limiterEnabled).toBe(false);
+});
+
+it('G13 holds winter while Christmas scenery is chosen and starts that drive at noon on 24 December',async()=>{
+ const h=runtime(),select=(id:string)=>document.querySelector<HTMLSelectElement>(id)!,choose=(id:string,value:string)=>{const field=select(id);field.value=value;field.dispatchEvent(new Event('change',{bubbles:true}));};
+ h.game.ui.startOptions(h.game.vehicle);
+ expect(select('#start-scenery').value).toBe('season');choose('#start-season','autumn');choose('#start-weather','rain');choose('#start-scenery','christmas');
+ expect(select('#start-season').value).toBe('winter');expect(select('#start-season').disabled).toBe(true);expect(select('#start-weather').value).toBe('snow');expect(select('#start-weather').querySelector<HTMLOptionElement>('[value="rain"]')!.disabled).toBe(true);
+ choose('#start-scenery','season');expect(select('#start-season').value).toBe('autumn');expect(select('#start-season').disabled).toBe(false);expect(select('#start-weather').querySelector<HTMLOptionElement>('[value="rain"]')!.disabled).toBe(false);
+ choose('#start-scenery','christmas');choose('#start-weather','clear');h.set('mode','menu');h.set('metadataBase',h.get('routeMetadata'));await h.call('action','begin');
+ expect(h.game.campaign).toMatchObject({scenery:'christmas',season:'winter',weather:{kind:'clear'},startUtcMs:Date.UTC(2026,11,24,20)});
+ h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1e6);expect(document.querySelector('#hud-weather')!.textContent).toBe('FLURRIES');
+ h.game.ui.startOptions(h.game.vehicle);await h.call('action','begin');expect(h.game.campaign.scenery).toBeUndefined();expect(h.game.campaign.season).toBe('summer');
 });
 
 it('G03 allows off-road travel and restore beyond 250 metres without resetting',async()=>{

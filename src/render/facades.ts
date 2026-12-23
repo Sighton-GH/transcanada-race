@@ -105,7 +105,7 @@ class FacadePlugin extends MaterialPluginBase {
 }
 
 export interface FacadeSurface extends ScannedSurface {
-  /** Sun height (sine of its elevation) and season: rooms light up at dusk, roofs whiten in winter. */
+  /** Sun height (sine of its elevation) and season: rooms light up at dusk, roofs whiten in winter and at Christmas. */
   setAmbience(sunY: number, season: string): void;
 }
 
@@ -123,7 +123,7 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
   return {
     material, minimumMaterial, textures: [cladding, openings],
     setDetail: (_normalMaps, anisotropy) => { cladding.anisotropicFilteringLevel = anisotropy; openings.anisotropicFilteringLevel = anisotropy; },
-    setAmbience: (sunY, season) => { state.glow = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.rooms = .1 + .42 * state.glow; state.snow = season === 'winter' ? 1 : 0; },
+    setAmbience: (sunY, season) => { state.glow = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.rooms = .1 + .42 * state.glow; state.snow = season === 'winter' || season === 'christmas' ? 1 : 0; },
     dispose: () => { if (disposed) return; disposed = true; material.dispose(); minimumMaterial.dispose(); cladding.dispose(); openings.dispose(); },
   };
 }

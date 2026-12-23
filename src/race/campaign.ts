@@ -30,7 +30,9 @@ export function createCampaign(options: CampaignOptions): CampaignState {
   const seed = (options.seed ?? 0xaca2026) >>> 0;
   const startUtcMs = options.startUtcMs ?? Date.UTC(2026, 5, 21, 14, 30);
   assertFinite(startUtcMs, 'startUtcMs');
-  const season = options.season ?? 'summer';
+  const season = options.scenery === 'christmas' ? 'winter' : options.season ?? 'summer';
+  // Rain would fall on lying snow: at Christmas it falls as snow.
+  const initialWeather = options.scenery === 'christmas' && options.initialWeather === 'rain' ? 'snow' : options.initialWeather;
   const mode = options.mode ?? 'campaign';
   return {
     schemaVersion: 1, runId: `run-${seed.toString(16)}-${startUtcMs}-${options.carId}`,
@@ -38,11 +40,12 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     paused: false, status: 'racing', progressM: 0, validatedProgressM: 0,
     checkpointM: 0, nextCheckpointM: INTERVAL_CHECKPOINT_M - ((options.canonicalChainageOffsetM ?? 0) % INTERVAL_CHECKPOINT_M), checkpointEvents: [],
     rivals: mode === 'campaign' ? createRivals(options.vehicleIds ?? [options.carId]) : [],
-    traffic: createTraffic(seed), pursuit: createPursuit(options.difficulty ?? 'balanced'), weather: createWeather(seed, season, options.initialWeather),
+    traffic: createTraffic(seed), pursuit: createPursuit(options.difficulty ?? 'balanced'), weather: createWeather(seed, season, initialWeather),
     director: createDirector(seed), story: createStory(mode === 'campaign'),
     stats: { distanceM: 0, peakSpeedMps: 0, energyUsed: 0, energyUnit: 'MJ', collisions: 0, retries: 0, objectivesCompleted: 0 },
     finishRank: null, finishTimeS: null, cinematicS: 0, datasetId: null, routeHash: null,
     wallet: createWallet(options.startingCredits ?? 0),
+    ...(options.scenery ? { scenery: options.scenery } : {}),
   };
 }
 function validateRoute(route: RouteMetadata): void {

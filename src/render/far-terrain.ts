@@ -9,6 +9,7 @@ import type {Scene} from '@babylonjs/core/scene';
 import {FAR_TERRAIN_TILES} from './generated/far-terrain';
 import type {WorldRoute} from '../world/route';
 import {sectionChainage} from '../world/route-sections';
+import type {SceneryLook} from './scenery-look';
 
 /** One coarse real elevation tile of the land beyond the streamed corridor. */
 export interface FarGrid {west:number;south:number;dLon:number;dLat:number;columns:number;rows:number;heights:Int16Array}
@@ -122,7 +123,7 @@ function paintCanopy(texture:DynamicTexture,size:number){
  ctx.putImageData(img,0,0);texture.update(false);
 }
 
-export type FarSeason='spring'|'summer'|'autumn'|'winter';
+export type FarSeason=SceneryLook;
 const smooth=(e0:number,e1:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-e0)/(e1-e0)));return t*t*(3-2*t);};
 /**
  * Climate along Highway 1 by longitude: the wet coast (to Hope and the lower canyon), the dry
@@ -137,14 +138,14 @@ export function farClimate(lon:number){
  * Ground colour (linear RGB) from height above sea level, slope (1 - normal.y), a stable
  * variation and longitude: sea and lakes, valley fields, rainforest on the coast, grass and
  * open pine in the dry interior, rock above the tree line and on cliffs (paler limestone in the
- * Rockies), and snow on high ground (lower in winter, higher inland). Tuned on photos of the
+ * Rockies), and snow on high ground (lower in winter, higher inland; down to the sea at Christmas). Tuned on photos of the
  * Sea-to-Sky, the Fraser Valley, the Thompson near Kamloops, Rogers Pass and Lake Louise.
  */
 export function farGroundColour(heightM:number,slope:number,variation:number,season:FarSeason='summer',lon=-123):[number,number,number]{
  if(heightM<=1.5&&slope<0.02)return [0.018,0.04,0.052];
  const v=variation-0.5,k=farClimate(lon),lerp=(a:number[],b:number[],t:number)=>a.map((x,i)=>x+(b[i]!-x)*Math.min(1,Math.max(0,t))) as [number,number,number];
  const mix=(coast:number,dry:number,wet:number,rockies:number)=>coast*k.coast+dry*k.dry+wet*k.wet+rockies*k.rockies;
- const field:[number,number,number]=season==='winter'?[0.09,0.085,0.06]:season==='autumn'?[0.11,0.1,0.045]:lerp([0.07+v*0.03,0.1+v*0.03,0.035],[0.15+v*0.03,0.125+v*0.02,0.07],k.dry);
+ const field:[number,number,number]=season==='winter'||season==='christmas'?[0.09,0.085,0.06]:season==='autumn'?[0.11,0.1,0.045]:lerp([0.07+v*0.03,0.1+v*0.03,0.035],[0.15+v*0.03,0.125+v*0.02,0.07],k.dry);
  const forest:[number,number,number]=v>0.36?[0.07,0.08,0.042]:[0.032+v*0.014,0.055+v*0.018,0.034+v*0.008];
  // The dry interior: bunchgrass and sage on the benches, open ponderosa and Douglas-fir above.
  const dryLand=lerp([0.15+v*0.03,0.125+v*0.02,0.07],[0.05,0.06,0.035],smooth(700,1300,heightM)+v*0.4);
@@ -153,9 +154,11 @@ export function farGroundColour(heightM:number,slope:number,variation:number,sea
  // Valley floors are farmland and towns; slopes are forest (grass and open pine in the dry belt).
  let c=lerp(field,forest,Math.max((heightM-mix(90,400,450,1300))/180,slope/0.06));
  c=lerp(c,dryLand,k.dry*(1-smooth(1400,1800,heightM)));
- const treeLine=mix(1450,2000,1950,2200)+v*300,snowLine=(season==='winter'?mix(450,700,600,900):season==='spring'?mix(1300,1700,1500,1800):mix(1950,2500,2300,2450)+(season==='autumn'?-50:0))+v*350;
+ const treeLine=mix(1450,2000,1950,2200)+v*300,snowLine=(season==='winter'||season==='christmas'?mix(450,700,600,900):season==='spring'?mix(1300,1700,1500,1800):mix(1950,2500,2300,2450)+(season==='autumn'?-50:0))+v*350;
  c=lerp(c,rock,Math.max((heightM-treeLine)/250,(slope-0.34)/0.18));
  const snowHold=1-Math.min(1,Math.max(0,(slope-0.5)/0.25));
+ // Christmas: open land is white from the shore up, and forest shows dark between the snow on its crowns.
+ if(season==='christmas'){const forested=(1-smooth(treeLine-150,treeLine+100,heightM))*Math.min(1,Math.max((heightM-mix(90,400,450,1300))/180,slope/0.06,0))*(1-k.dry*0.6);c=lerp(c,snow,(0.94-(0.42+v*0.3)*forested)*snowHold);}
  c=lerp(c,snow,(heightM-snowLine)/220*snowHold);
  return c;
 }

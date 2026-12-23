@@ -4,6 +4,8 @@ import type { WorldActorsState } from '../ai/world-actors';
 import type { VehicleState } from '../vehicles/types';
 import type { CalgaryArrival, CalgaryBoardingBay } from './calgary-boarding';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+/** A dressing of the scenery that is not a season. Christmas is always a winter; it changes what is drawn, never grip or collision. */
+export type SceneryMode = 'christmas';
 export type WeatherKind = 'clear' | 'rain' | 'fog' | 'snow';
 export type PursuitDifficulty = 'relaxed' | 'balanced' | 'relentless';
 export type CampaignStatus = 'racing' | 'coverage-end' | 'restart-required' | 'finale' | 'cinematic' | 'finished';
@@ -90,6 +92,8 @@ export interface CampaignState {
   wallet?: WalletState;
   /** Optional v1 extension: the standing start (src/race/race-start.ts). Absent means the race has started. */
   start?: RaceStartState;
+  /** Optional v1 extension: special scenery. Absent means the scenery of the season. */
+  scenery?: SceneryMode;
 }
 /** Time the field has spent on the start grid; GO is given at `START_HOLD_S`. */
 export interface RaceStartState { heldS: number }
@@ -145,6 +149,8 @@ export interface CampaignOptions {
   carId: string; seed?: number; season?: Season; difficulty?: PursuitDifficulty;
   startUtcMs?: number; mode?: 'campaign' | 'free-drive'; vehicleIds?: readonly string[];
   initialWeather?: WeatherKind;
+  /** Special scenery; Christmas sets the season to winter. */
+  scenery?: SceneryMode;
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;
   /** Money carried over from the previous stage. */

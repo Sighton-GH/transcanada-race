@@ -29,7 +29,9 @@ import type {OsmRoadside} from '../world/osm-roadside';
 import {OSM_ROADSIDE_BY_ROUTE} from '../world/osm-roadside-routes';
 import {nearBuilding,type PlacedBuilding} from '../world/roadside-buildings';
 
-export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[]}
+export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[];
+ /** Planted trees: distance beyond the verge and height, metres. */
+ readonly roadsideM?:number;readonly heightM?:number}
 /** A planned tree that passed every ground check: x, z and its ground height y, in the route frame. */
 export type PlacedTree=PlannedTree&{readonly x:number;readonly y:number;readonly z:number};
 export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck'|'interchange'|'building'|'structure'|'station';
@@ -174,5 +176,5 @@ function instanceFor(tree:PlannedTree,at:{x:number;y:number;z:number},cardsPerTr
  // Broadleaf, pine and shrub crowns: the trunk stops inside the crown instead of running to the top.
  const species=FOLIAGE_SPECIES[tree.speciesIndex]!,trunkY=species.trunkShare??(species.kind==='broadleaf'?.62:1);
  const trunk=Matrix.Compose(new Vector3(size,size*trunkY,size),Quaternion.Identity(),new Vector3(at.x,at.y+10*size*trunkY,at.z)).asArray();
- return {x:at.x,z:at.z,variant:tree.speciesIndex,leaves,trunk};
+ return {x:at.x,z:at.z,variant:tree.speciesIndex,leaves,trunk,roadsideM:tree.offsetM,heightM:tree.heightM};
 }

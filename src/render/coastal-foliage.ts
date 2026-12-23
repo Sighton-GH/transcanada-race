@@ -45,7 +45,8 @@ function shade(palette:FoliagePalette,light:number,depth:number,rand:()=>number)
  const base=light<.5?mix(palette.shadow,palette.mid,light*2):mix(palette.mid,palette.lit,(light-.5)*2),toned=mix(base,palette.deep,depth);
  return rand()<.16?mix(toned,palette.olive,.32):toned;
 }
-function coordinateHash(x:number,z:number,salt:number){
+/** 0..1, fixed by a place. `salt` gives independent draws there. */
+export function coordinateHash(x:number,z:number,salt:number){
  let h=Math.imul(Math.round(x*8),374761393)^Math.imul(Math.round(z*8),668265263)^salt;
  h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296;
 }
@@ -323,6 +324,8 @@ export function crownGeometry(width:number,height:number):{positions:number[];no
 function crownMesh(scene:Scene,name:string,width:number,height:number):Mesh{
  const mesh=new Mesh(name,scene),data=new VertexData();Object.assign(data,crownGeometry(width,height));data.applyToMesh(mesh);return mesh;
 }
+/** Where the painted crown of each pointed conifer ends and how wide it is there, as shares of the card (by species index; the open-crowned pines have none). */
+export const CONIFER_CROWNS:Readonly<Record<number,{readonly bottom:number;readonly halfWidth:number}>>=Object.fromEntries([...VARIANTS,...MOUNTAIN_CONIFERS].map(spec=>[FOLIAGE_SPECIES.findIndex(s=>s.key===spec.key),{bottom:spec.crownBottom,halfWidth:spec.crownHalfWidth}]));
 /** Bark colour of each species (display RGB, 0..1), for the shared trunk mesh. */
 export const FOLIAGE_BARK:readonly Rgb[]=[...VARIANTS,...BROADLEAF_VARIANTS,...PINE_VARIANTS,...SHRUB_VARIANTS,...MOUNTAIN_CONIFERS,...MOUNTAIN_PINES,...MOUNTAIN_BROADLEAF]
  .map(spec=>mix(spec.palette.bark,spec.palette.barkLight,.3)).map(([r,g,b])=>[r/255,g/255,b/255] as const);

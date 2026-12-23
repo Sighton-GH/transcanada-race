@@ -75,7 +75,7 @@ export class Atmosphere {
  private beforeRender:Observer<Scene>|null=null;
  /** Local east-up-north at the player in the route frame: the sky, clouds and sun are drawn in it (src/world/race-vertical.ts). */
  private orientation=Quaternion.Identity();private up=Vector3.Up();
- private farRevision=-1;private scale=1;
+ private farRevision=-1;private scale=1;private snowy=false;
  private saved={mode:0,density:0,colour:new Color3()};
  haze:Rgb=[0.5,0.55,0.6];sunColour:Rgb=[1,1,1];sunIntensity=2.5;zenith:Rgb=[0.1,0.2,0.4];
  private fogDensity=1/70000;private cloudOffset=0;private cloudNoise:Float32Array;private cloudThreshold=-1;
@@ -145,6 +145,8 @@ export class Atmosphere {
  setOrientation(rotation:Quaternion){this.orientation.copyFrom(rotation);this.up=Vector3.Up().applyRotationQuaternion(rotation);this.sky.rotationQuaternion=rotation.clone();this.clouds.rotationQuaternion=rotation.clone();}
  update(state:AtmosphereState){
   const sun=state.sun;this.sunDir.set(sun.x,sun.y,sun.z);
+  // Snow all round is bright from below: the reflections have to be worked out again when it comes or goes.
+  const snowy=state.season==='christmas';if(snowy!==this.snowy){this.snowy=snowy;this.lastEnv.set(0,-2,0);}
   const overcast=Math.min(1,state.overcast),turbidity=1+state.fog*2+state.rain;
   this.haze=horizonHaze(sun,turbidity,overcast);const light=sunLight(sun,turbidity,overcast);this.sunColour=light.colour;this.sunIntensity=light.intensity;
   this.zenith=skyRadiance({x:0,y:1,z:0},sun,turbidity,overcast);
@@ -172,7 +174,7 @@ export class Atmosphere {
   const s=this.sunDir,moved=Math.abs(this.lastEnv.x-s.x)+Math.abs(this.lastEnv.y-s.y)+Math.abs(this.lastEnv.z-s.z);
   if(!force&&moved<0.02)return null;this.lastEnv.copyFrom(s);
   const faces:Uint8Array[]=[],dirs:((u:number,v:number)=>[number,number,number])[]=[(u,v)=>[1,-v,-u],(u,v)=>[-1,-v,u],(u,v)=>[u,1,v],(u,v)=>[u,-1,-v],(u,v)=>[u,-v,1],(u,v)=>[-u,-v,-1]];
-  const ground=[0.05,0.06,0.04];
+  const ground=this.snowy?[0.42,0.46,0.53]:[0.05,0.06,0.04];
   for(const dir of dirs){const bytes=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const d=dir((x+0.5)/size*2-1,(y+0.5)/size*2-1),len=Math.hypot(...d),v={x:d[0]/len,y:d[1]/len,z:d[2]/len};
    let c=skyRadiance(v,s,1,this.lastOvercast>0?this.lastOvercast:0);if(v.y<0){const t=Math.min(1,-v.y*4),g=ground.map((k,i)=>k*(0.3+this.sunIntensity*0.25)*(0.6+0.4*this.sunColour[i]!));c=c.map((k,i)=>k*(1-t)+g[i]!*t) as Rgb;}
    const i=(y*size+x)*4;for(let k=0;k<3;k++)bytes[i+k]=Math.round(Math.min(1,Math.pow(Math.min(1,c[k]!*1.15),1/2.2))*255);bytes[i+3]=255;}faces.push(bytes);}

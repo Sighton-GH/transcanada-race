@@ -84,6 +84,8 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   for (const key of ['runId', 'carId', 'season', 'status']) requireString(value[key], key);
   if (!['campaign', 'free-drive'].includes(value.mode as string)) throw new SaveError('invalid', 'Invalid game mode');
   if (!['spring', 'summer', 'autumn', 'winter'].includes(value.season as string)) throw new SaveError('invalid', 'Invalid season');
+  // Christmas scenery; optional so saves from before it load (they look like their season).
+  if (value.scenery !== undefined && (value.scenery !== 'christmas' || value.season !== 'winter')) throw new SaveError('invalid', 'Invalid scenery');
   if (!['racing', 'coverage-end', 'restart-required', 'finale', 'cinematic', 'finished'].includes(value.status as string)) throw new SaveError('invalid', 'Invalid campaign status');
   requireNullableNumber(value.finishTimeS, 'finish time'); requireNullableNumber(value.finishRank, 'finish rank', 1);
   if (value.finishRank !== null && (!Number.isInteger(value.finishRank) || (value.finishRank as number) > 16)) throw new SaveError('invalid', 'Invalid finish rank');
