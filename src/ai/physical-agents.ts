@@ -31,6 +31,8 @@ function yawRotation(q: Rotation, turn: number): Rotation {
   const s = Math.sin(turn / 2), c = Math.cos(turn / 2);
   return { x: c * q.x + s * q.z, y: c * q.y + s * q.w, z: c * q.z - s * q.x, w: c * q.w - s * q.y };
 }
+/** This far under the road and dropping this fast, a car has nothing left under it. */
+const FALLEN_M = 30, FALLEN_MPS = 15;
 function roadRotation(heading: number, grade: number): Rotation {
   const pitch = -Math.atan(grade), s = Math.sin(pitch / 2), c = Math.cos(pitch / 2);
   return { x: Math.cos(heading / 2) * s, y: Math.sin(heading / 2) * c, z: -Math.sin(heading / 2) * s, w: Math.cos(heading / 2) * c };
@@ -338,6 +340,14 @@ export class PhysicalAgentCoordinator {
   }
   getPhysicalActor(id: string): VehicleAgentHandle | undefined { return this.physical.has(id) ? this.physics.getAgent(id) : undefined; }
 
+  /** Stands a car that fell out of the world on the road where it was last seen, stopped; its damage and resources stay. */
+  private backOnRoad(state: VehicleState, progressM: number): void {
+    const road = this.route.sample(progressM), def = getVehicleDefinition(state.definitionId), limit = Math.max(0, road.width / 2 - def.widthM);
+    const lateral = clamp((state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading), -limit, limit);
+    state.position = { x: road.x + Math.cos(road.heading) * lateral, y: road.y + def.cogHeightM, z: road.z - Math.sin(road.heading) * lateral };
+    state.heading = road.heading; state.rotation = roadRotation(road.heading, road.grade); state.angularVelocity = { x: 0, y: 0, z: 0 };
+    state.speedMps = 0; state.lateralSpeedMps = 0; state.verticalSpeedMps = 0; state.yawRate = 0; state.accelerationMps2 = 0; state.lateralAccelerationMps2 = 0;
+  }
   private pose(vehicle: VehicleState, progressM: number): FarPose {
     return { progressM, position: { ...vehicle.position }, heading: vehicle.heading, rotation: vehicle.rotation ? { ...vehicle.rotation } : undefined, distanceM: vehicle.distanceM };
   }
@@ -503,8 +513,13 @@ export class PhysicalAgentCoordinator {
       // (the streamed window holds only a few tiles), rather than letting it fall through or holding the player up.
       const separation = horizontalDistance(handle.state.position, this.physics.state.position);
       const uncovered = separation > 250 && !!context.hasPromotionCoverage && !context.hasPromotionCoverage(handle.state, binding.progressM);
-      if ((separation > this.options.demotionRadiusM || uncovered) && settled) {
+      // A wreck on its roof or side never stands on its wheels again; one that lies still is handed back as it lies.
+      const away = separation > this.options.demotionRadiusM || uncovered, atRest = Math.abs(handle.state.speedMps) < .5 && Math.abs(handle.state.lateralSpeedMps) < .5 && Math.abs(handle.state.verticalSpeedMps ?? 0) < .5;
+      // The road under it was unloaded, or it left the mapped ground: it would fall for the rest of the drive.
+      const fallen = !settled && handle.state.position.y < this.route.sample(binding.progressM).y - FALLEN_M && (handle.state.verticalSpeedMps ?? 0) < -FALLEN_MPS;
+      if (away && (settled || handle.state.destroyed && atRest) || fallen) {
         const preserved = this.physics.removeAgent(id)!;
+        if (fallen) this.backOnRoad(preserved, binding.progressM);
         this.assign(binding, preserved); this.physical.delete(id); this.rivalIds.delete(id); this.unseen.add(id);
         this.baselines.set(id, this.pose(preserved, binding.progressM)); this.counts.demotions++;
         this.event(binding, 'demoted', context.elapsedS, separation);

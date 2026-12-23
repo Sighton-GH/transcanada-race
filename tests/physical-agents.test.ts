@@ -100,6 +100,20 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     expect(f.coordinator.counts.promotions).toBe(2); expect(f.coordinator.counts.demotions).toBe(1);
     expect(rival.vehicle.damage.body).toBe(before.damage.body);
   });
+  it('G09 a wreck whose road is unloaded goes back to the far state on the road instead of falling for ever', async () => {
+    const f = await setup(false, { visibleRadiusM: 50, promotionRadiusM: 150, demotionRadiusM: 250 }), rival = f.rivals[0]!;
+    for (let i = 0; i < 120; i++) tick(f);
+    const handle = f.coordinator.getPhysicalActor(rival.id)!, fuel = handle.state.batteryKwh;
+    rival.status = 'failed'; const progress = rival.progressM;
+    // Nothing under it: moved past the edge of the ground, as when its tile is dropped.
+    const agent = (f.physics as unknown as { agents: Map<string, { body: { translation(): { x: number; y: number; z: number }; setTranslation(p: object, wake: boolean): void } }> }).agents.get(rival.id)!;
+    agent.body.setTranslation({ ...agent.body.translation(), y: -1 }, true);
+    let lowest = 0;
+    for (let i = 0; i < 120 * 8; i++) { tick(f, false); lowest = Math.min(lowest, rival.vehicle.position.y); }
+    expect(lowest).toBeLessThan(-25); expect(lowest).toBeGreaterThan(-35); expect(f.coordinator.counts.demotions).toBe(1);
+    expect(rival.vehicle.position.y).toBeCloseTo(f.route.sample(rival.progressM).y + getVehicleDefinition(rival.carId).cogHeightM, 1);
+    expect(Math.abs(rival.vehicle.speedMps)).toBeLessThan(.5); expect(rival.vehicle.batteryKwh).toBeCloseTo(fuel, 0); expect(Math.abs(rival.progressM - progress)).toBeLessThan(40);
+  });
   it('G09 never turns a car that was out of sight into a body inside the view radius', async () => {
     const f = await setup(false, { visibleRadiusM: 50, promotionRadiusM: 150, demotionRadiusM: 250 });
     const rival = f.rivals[0]!;
