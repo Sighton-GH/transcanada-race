@@ -9,10 +9,33 @@ export interface RoadGeometry {
   uvs: number[];
 }
 
+const rowCache = new WeakMap<WorldRoute, { frame: WorldRoute['frame']; rows: readonly RoadMeshSample[] }>();
+/**
+ * The cross-section rows of a whole route, the one source of every road edge: streamed pavement
+ * and gravel shoulders (corridorStrips), paint (render/road-markings.ts) and, through the
+ * shoulder strip's vertex pairs, the earthworks beside the road (corridor-grading.ts). A row
+ * stands square to the bisector of its two neighbours, with `miterScale` for lateral offsets.
+ */
+export function roadRows(route: WorldRoute): readonly RoadMeshSample[] {
+  let entry = rowCache.get(route);
+  if (!entry || entry.frame !== route.frame) rowCache.set(route, entry = { frame: route.frame, rows: roadMeshSamples(route) });
+  return entry.rows;
+}
+/** The point of a row at a lateral offset (positive right of travel): the road edge function. */
+export function rowPoint(row: RoadMeshSample, lateral: number, height: number): [number, number, number] {
+  const d = lateral * (row.miterScale ?? 1);
+  return [row.x + Math.cos(row.heading) * d, height, row.z - Math.sin(row.heading) * d];
+}
+
 /** Exact road strip shared by visual construction and headless collision audits.
  * Width/elevation confidence remains that of the source route package.
  */
 export function buildRoadGeometry(route: WorldRoute): RoadGeometry {
+  const samples = [...roadRows(route)], strip = buildRoadStrip(samples);
+  if (route.data.meshVertexJoinsFromM !== undefined) assertJoinedStripWinding(strip, samples, 'road');
+  return { samples, ...strip };
+}
+function roadMeshSamples(route: WorldRoute): RoadMeshSample[] {
   const samples: RoadMeshSample[] = [];
   const approach = route.data.startApproach?.map(point => ({ ...point, ...route.frame.toLocal(point) })) ?? [];
   for (let i = 0; i < approach.length - 1; i++) {
@@ -47,9 +70,7 @@ export function buildRoadGeometry(route: WorldRoute): RoadGeometry {
     }
   }
   samples.push(route.sample(route.length));
-  const strip = buildRoadStrip(samples);
-  if (from !== undefined) assertJoinedStripWinding(strip, samples, 'road');
-  return { samples, ...strip };
+  return samples;
 }
 
 /** Mesh a validated centreline window. Positive crossfall raises the right edge. */

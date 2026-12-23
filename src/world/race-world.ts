@@ -22,7 +22,7 @@ import { RACE_FRAME_ORIGIN, RACE_SECTIONS, legWorldFetch } from '../race/legs';
 import { LocalFrame, type Geodetic, type Quaternion, type Vec3 } from './geodesy';
 import { loadWorld, type LoadedWorld } from './load-world';
 import { WorldRoute, type RouteCoordinate, type RoutePackage, type WorldManifest, type WorldRouteSection } from './route';
-import { joinBlendWeight, registerJoinedRoute } from './route-sections';
+import { JOIN_BLEND_M, joinOffset, registerJoinedRoute, type JoinBend } from './route-sections';
 import { TerrainGrid } from './terrain';
 
 /** Id of the joined race route (and of its saves and replays). */
@@ -71,6 +71,14 @@ export function sectionJoinDelta(before: WorldRoute, beforeM: number, route: Wor
   return { x: d.x - along * tx, y: d.y, z: d.z - along * tz };
 }
 
+/** The whole bend of a section's start onto the section before it: the offset above, the turn
+ * between the two bearings and the difference of the two grades (src/world/route-sections.ts). */
+export function sectionJoinBend(before: WorldRoute, beforeM: number, route: WorldRoute, atM: number): JoinBend {
+  const start = route.sample(atM), end = before.sample(Math.min(before.length, beforeM) - 1e-6);
+  const d = before.frame.transformTo(route.frame).direction({ x: Math.sin(end.heading), y: end.grade, z: Math.cos(end.heading) }), turn = Math.atan2(d.x, d.z) - start.heading;
+  return { delta: sectionJoinDelta(before, beforeM, route, atM), start: { x: start.x, z: start.z }, turnRad: Math.atan2(Math.sin(turn), Math.cos(turn)), grade: d.y / Math.hypot(d.x, d.z) - start.grade };
+}
+
 /** Joins section routes (each in its own frame) into one route package in the frame at `origin`. */
 export function joinRoutePackages(sections: ReadonlyArray<{ route: WorldRoute } & Pick<RaceSection, 'startM' | 'endM' | 'offsetM'>>, origin: Geodetic, title: string): RoutePackage {
   const points: RouteCoordinate[] = [], dividedSpans: Array<[number, number]> = [], sourceIds = new Set<string>(), status = new Set<string>();
@@ -83,13 +91,12 @@ export function joinRoutePackages(sections: ReadonlyArray<{ route: WorldRoute } 
     const fromLocal = section.startM - section.offsetM, toLocal = section.endM - section.offsetM;
     // The start of a section bends onto the end of the one before it, as its tiles do (route-sections.ts).
     const before = sections[i - 1], frame = section.route.frame;
-    const delta = before ? sectionJoinDelta(before.route, section.startM - before.offsetM, section.route, fromLocal) : null;
+    const bend = before ? sectionJoinBend(before.route, section.startM - before.offsetM, section.route, fromLocal) : null;
     for (const point of data.points) {
       if (point.chainage < fromLocal - 1e-9 || (!last && point.chainage >= toLocal - .01)) continue;
-      const w = delta ? joinBlendWeight(point.chainage - fromLocal) : 0;
       let moved: Partial<RouteCoordinate> = {};
-      if (w) {
-        const at = frame.toLocal(point), g = frame.toGlobal({ x: at.x + delta!.x * w, y: at.y + delta!.y * w, z: at.z + delta!.z * w });
+      if (bend && point.chainage - fromLocal < JOIN_BLEND_M) {
+        const at = frame.toLocal(point), d = joinOffset(bend, at, point.chainage - fromLocal), g = frame.toGlobal({ x: at.x + d.x, y: at.y + d.y, z: at.z + d.z });
         moved = { lat: g.lat, lon: g.lon, height: g.height };
       }
       points.push({ ...point, ...moved, chainage: section.offsetM + point.chainage });
@@ -108,7 +115,7 @@ export function joinRoutePackages(sections: ReadonlyArray<{ route: WorldRoute } 
   return {
     schemaVersion: 1, id: RACE_ROUTE_ID, title, fullRouteComplete: false,
     elevationStatus: [...status].join(' '), sourceIds: [...sourceIds], origin: { ...origin }, points,
-    meshVertexJoinsFromM: 0, meshStationSpacingM: 12,
+    meshVertexJoinsFromM: 0, meshStationSpacingM: 12, ...(sections.some(s => s.route.data.eased) ? { eased: true } : {}),
     ...(first.startApproach ? { startApproach: structuredClone(first.startApproach) } : {}),
     productionReady: false, collisionReady: false, roadSurfaceVerified: false,
     undivided: true, dividedSpans: dividedSpans.filter(([a, b]) => b > a),

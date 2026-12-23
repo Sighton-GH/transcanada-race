@@ -3,7 +3,8 @@ import type { Geodetic, Vec3 } from './geodesy';
 import { readBoundedBytes } from './bounded-bytes';
 import { HOPE_ROUTE_ID, applyHopeLaneSections, hopeOppositeExcluded } from './highway-lanes';
 import { smoothCentreline, taperWidths, type SmoothingReport } from './centreline-smoothing';
-import { JOIN_BLEND_M } from './route-sections';
+import { EASED_SCALE_TOLERANCE, easeCentreline, type EasingReport } from './centreline-easing';
+import { JOIN_BLEND_M, JOIN_TURN_M } from './route-sections';
 export interface RouteCoordinate extends Geodetic {
   chainage: number;
   width: number;
@@ -45,6 +46,9 @@ export interface RoutePackage {
    * the next. The two packages' centrelines can step a metre or two sideways there, so the
    * route scale check allows that one interval to differ from its chainage. */
   sectionJoins?: number[];
+  /** The centreline was eased into continuous curves at load (src/world/centreline-easing.ts): chainage stays the
+   * package's, so it may differ from the measured length of a tight bend by up to EASED_SCALE_TOLERANCE. */
+  eased?: boolean;
 }
 export interface WorldAssetDescriptor { url: string; sha256: string; bytes: number }
 export interface PackageDescriptor extends WorldAssetDescriptor { id: string; startChainage: number; endChainage: number }
@@ -65,8 +69,10 @@ export interface RouteProjection { chainage: number; lateral: number; distance: 
 export const MAX_WORLD_PACKAGE_BYTES = 25 * 1024 * 1024;
 /** Largest sideways step allowed where two sections of a joined race route meet. */
 export const MAX_SECTION_JOIN_STEP_M = 8;
-/** Scale tolerance over the first JOIN_BLEND_M of a section, where its line bends a few metres sideways onto the section before it (on a bend that changes its length by up to about 1%). */
-export const MAX_JOIN_BLEND_SCALE = .025;
+/** Scale tolerance over the first JOIN_BLEND_M of a section, where its line bends a few metres sideways onto the section before it and turns onto its last bearing (at Cache Creek 14 degrees and 8 m on a bend, which changes its length by up to 6%). */
+export const MAX_JOIN_BLEND_SCALE = .07;
+/** Length over which a two-way road's edges and centre line open into a divided carriageway's. */
+export const MEDIAN_OPENING_M = 100;
 export const MAX_CHAPTER_INDEX_BYTES = 512 * 1024;
 export const HOPE_SCORING_CHAINAGE_M = 171274.7337128037;
 export const HOPE_COLLISION_CAP_M = HOPE_SCORING_CHAINAGE_M + 90;
@@ -121,7 +127,7 @@ export function validateRoute(data: RoutePackage): void {
       if (d <= 0 || measured <= 0) throw new Error('Non-monotonic route chainage');
       if (d > 500) throw new Error('Unvalidated road sample gap exceeds 500 metres');
       const join = data.sectionJoins?.includes(p.chainage), blending = data.sectionJoins?.some(at => p.chainage > at && p.chainage - at <= JOIN_BLEND_M + 15);
-      if (join ? Math.abs(d - measured) > MAX_SECTION_JOIN_STEP_M : Math.abs(d - measured) / measured > (blending ? MAX_JOIN_BLEND_SCALE : 0.005)) throw new Error('Route scale mismatch exceeds 0.5%');
+      if (join ? Math.abs(d - measured) > MAX_SECTION_JOIN_STEP_M : Math.abs(d - measured) / measured > (blending ? MAX_JOIN_BLEND_SCALE : data.eased ? EASED_SCALE_TOLERANCE : 0.005)) throw new Error(`Route scale mismatch exceeds ${data.eased ? EASED_SCALE_TOLERANCE * 100 : .5}%`);
     }
     previous = p;
   }
@@ -249,7 +255,24 @@ export class WorldRoute {
   /** Whether both directions share the one roadway here (RoutePackage.undivided, except its dividedSpans). */
   undividedAt(chainage: number): boolean {
     if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.undividedAt(chainage - s.offsetM); }
-    return this.undivided && !(this.data.dividedSpans ?? []).some(([from, to]) => chainage >= from && chainage <= to);
+    return this.undivided && !this.dividedSpanAt(chainage);
+  }
+  /** The divided span at a chainage. A span that stops within a metre of the package's end includes the end row. */
+  private dividedSpanAt(chainage: number): [number, number] | undefined {
+    return this.data.dividedSpans?.find(([from, to]) => chainage >= from && (chainage <= to || to > this.length - 1));
+  }
+  /**
+   * How far the road has opened from a two-way road (0) into a divided carriageway (1): eased over
+   * MEDIAN_OPENING_M inside each end of a divided span, except where the span runs to the end of
+   * its package (the next one carries on divided).
+   */
+  dividedShare(chainage: number): number {
+    if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.dividedShare(chainage - s.offsetM); }
+    if (!this.undivided) return 1;
+    const span = this.dividedSpanAt(chainage);
+    if (!span) return 0;
+    const t = Math.min(1, (span[0] < 1 ? MEDIAN_OPENING_M : chainage - span[0]) / MEDIAN_OPENING_M, (span[1] > this.length - 1 ? MEDIAN_OPENING_M : span[1] - chainage) / MEDIAN_OPENING_M);
+    return t * t * (3 - 2 * t);
   }
   /** The section holding a joined chainage (a section's end belongs to the next one). A single
    * package is its own only section. */
@@ -348,12 +371,26 @@ export function prepareHopeCorridor(data: RoutePackage): SmoothingReport {
   });
 }
 
+/**
+ * The centreline every streamed Highway 1 package drives, draws and collides on: the package's
+ * own line eased into continuous curves, with extra stations only in bends
+ * (src/world/centreline-easing.ts). Ends and the scoring knot keep their exact positions.
+ */
+export function easeCorridor(data: RoutePackage): EasingReport {
+  const { points, report } = easeCentreline(data.points, data.origin, { denseStartM: data.id === HOPE_ROUTE_ID ? 0 : JOIN_TURN_M + 10, pinned: point => data.id === HOPE_ROUTE_ID && point.chainage === HOPE_SCORING_CHAINAGE_M });
+  data.points = points;
+  data.eased = true;
+  return report;
+}
+
 export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: WorldManifest, development?: DevelopmentWorld): Promise<WorldRoute> {
   const m = manifest ?? (await loadWorldManifest(fetcher, development));
   validateWorldManifest(m, development);
   const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
-  const source = data.id === HOPE_ROUTE_ID ? new WorldRoute(data) : undefined;
-  if (source) prepareHopeCorridor(data);
+  // Packages whose tiles carry one row per route station (all of Highway 1); the older opening package is left alone.
+  const streamed = data.meshStationSpacingM === 12, source = streamed ? new WorldRoute(data) : undefined;
+  if (data.id === HOPE_ROUTE_ID) prepareHopeCorridor(data);
+  if (streamed) easeCorridor(data);
   const route = new WorldRoute(data, source);
   if (!!data.chapterFinish !== !!m.chapterIndex) throw new Error('Hope chapter requires both a finish and a streaming index');
   if (data.chapterFinish && (data.productionReady !== true || data.collisionReady !== true || data.roadSurfaceVerified !== true)) {

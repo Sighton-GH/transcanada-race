@@ -7,7 +7,7 @@ import { LocalFrame, geodesicDistance } from '../world/geodesy';
 import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
-import { corridorGradingSteps, fitUv, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
+import { corridorGradingSteps, corridorStrips, fitUv, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
 import { buildTerrainApron } from '../world/terrain-apron';
 import { buildInterchangeTile, cutTerrainForInterchanges, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildStructureTile, clipTerrainUnderOverpasses } from '../world/highway-structures';
@@ -29,7 +29,7 @@ import { roadSignsIn } from '../world/road-signs';
 import { signTileMeshes } from '../world/road-sign-meshes';
 import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, sectionTileReader, type PilotSection, type SectionTile } from './race-section-tiles';
 import { JOIN_BLEND_M } from '../world/route-sections';
-import { sectionJoinDelta } from '../world/race-world';
+import { sectionJoinBend } from '../world/race-world';
 import { groundCoverGroups } from '../world/ground-cover';
 export type { PilotSection } from './race-section-tiles';
 
@@ -257,7 +257,15 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   clipTerrainUnderOverpasses(route, terrain.mesh.positions, anchor, interval);
   mark?.('interchange-cut:end');
   yield;
-  const shaped = reshapeCarriageway({ route, anchor, interval: [tile.startChainage, tile.endChainage], road: road.mesh.positions, shoulder: shoulder.mesh.positions, undivided: routeUndivided(route) });
+  const carriageway = { route, anchor, interval, road: road.mesh.positions, shoulder: shoulder.mesh.positions, undivided: routeUndivided(route) };
+  const strips = corridorStrips(carriageway);
+  if (strips) for (const [lease, strip] of [[road, strips.road], [shoulder, strips.shoulder]] as const) {
+    lease.mesh = { ...lease.mesh, positions: strip.positions, indices: strip.indices };
+    lease.uvs = strip.uvs;
+    lease.accountedBytes = surfaceAccounting(strip.positions.length, strip.indices.length, strip.uvs.length).totalBytes;
+  }
+  // A package without one row per source station keeps its own rows, moved to the cross-section.
+  const shaped = strips ? { road: strips.road.positions, shoulder: strips.shoulder.positions } : reshapeCarriageway(carriageway);
   if (![shaped.road, shaped.shoulder].every(p => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES))) throw new Error('Shaped carriageway exceeds the installed coordinate bounds');
   road.mesh = { ...road.mesh, positions: shaped.road };
   shoulder.mesh = { ...shoulder.mesh, positions: shaped.shoulder };
@@ -625,13 +633,13 @@ export class WorldStreamingPilot {
             const sectionGround = ground ? { positions: ground.mesh.positions.slice(), anchor: { ...ground.anchor }, tile } : undefined;
             const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');
             // The start of a section is bent onto the end of the one before it (src/world/route-sections.ts).
-            const joinDelta = before ? sectionJoinDelta(before.route, section.startM - before.offsetM, ownRoute, section.startM - section.offsetM) : undefined;
-            if (joinDelta && local.startChainage < section.startM - section.offsetM + JOIN_BLEND_M) trunks = blendIntoJoin(leases, trunks, ownRoute, joinDelta);
+            const joinBend = before ? sectionJoinBend(before.route, section.startM - before.offsetM, ownRoute, section.startM - section.offsetM) : undefined;
+            if (joinBend && local.startChainage < section.startM - section.offsetM + JOIN_BLEND_M) trunks = blendIntoJoin(leases, trunks, ownRoute, joinBend);
             trunks = moveIntoFrame(leases, trunks, ownFrame.transformTo(context.frame));
             if (before && road && local.startChainage <= section.startM - section.offsetM + 1e-6) {
               // The first tile of a section carries an apron under the join with the section before it.
               const apron = joinApron({ route: before.route, atM: Math.min(before.route.length, section.startM - before.offsetM), toFrame: before.route.frame.transformTo(context.frame) },
-                { route: ownRoute, atM: section.startM - section.offsetM, toFrame: ownFrame.transformTo(context.frame), delta: joinDelta }, road.anchor, road.mesh);
+                { route: ownRoute, atM: section.startM - section.offsetM, toFrame: ownFrame.transformTo(context.frame), bend: joinBend }, road.anchor, road.mesh);
               const base = road.mesh.positions.length / 3, positions = new Float32Array(road.mesh.positions.length + apron.positions.length);
               positions.set(road.mesh.positions); positions.set(apron.positions, road.mesh.positions.length);
               const indices = new Uint32Array(road.mesh.indices.length + apron.indices.length);

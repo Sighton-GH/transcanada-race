@@ -15,7 +15,7 @@ import type { WorldRoute } from '../world/route';
 import type { SolidTrunk } from './tree-colliders';
 import { SurfaceSampler } from '../world/surface-sampler';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
-import { JOIN_BLEND_M, joinBlendWeight } from '../world/route-sections';
+import { JOIN_BLEND_M, joinOffset, type JoinBend } from '../world/route-sections';
 
 /** One section of the joined route, as the streaming pilot reads its package. */
 export interface PilotSection {
@@ -158,14 +158,17 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
  * open at one edge. An apron a few centimetres under both ends fills it, so a wheel crossing
  * the join stays on pavement. Returned in the incoming tile's anchored coordinates.
  */
-export function joinApron(before: { route: WorldRoute; atM: number; toFrame: RigidFrameTransform }, after: { route: WorldRoute; atM: number; toFrame: RigidFrameTransform; delta?: Vec3 },
+export function joinApron(before: { route: WorldRoute; atM: number; toFrame: RigidFrameTransform }, after: { route: WorldRoute; atM: number; toFrame: RigidFrameTransform; bend?: JoinBend },
   anchor: Vec3, road: SurfaceMesh, marginM = 1): { positions: Float32Array; indices: Uint32Array; uvs: number[] } {
   const sampler = new SurfaceSampler([road], 32);
-  // The incoming section's start is bent onto the end of the one before it by `delta` (its own frame; blendIntoJoin).
+  // The incoming section's start is bent onto the end of the one before it by `bend` (its own frame; blendIntoJoin).
   const toLocal = (toFrame: RigidFrameTransform, p: Vec3) => { const at = toFrame.point(p); return { x: at.x - anchor.x, y: at.y - anchor.y, z: at.z - anchor.z }; };
-  const ends = [{ ...before, delta: undefined }, after].map(({ route, atM, toFrame, delta }) => {
-    const p = route.sample(atM), d = delta ?? { x: 0, y: 0, z: 0 };
-    const at = (offset: number) => toLocal(toFrame, { x: p.x + d.x + Math.cos(p.heading) * offset, y: p.y + d.y, z: p.z + d.z - Math.sin(p.heading) * offset });
+  const ends = [{ ...before, bend: undefined }, after].map(({ route, atM, toFrame, bend }) => {
+    const p = route.sample(atM);
+    const at = (offset: number) => {
+      const q = { x: p.x + Math.cos(p.heading) * offset, y: p.y, z: p.z - Math.sin(p.heading) * offset }, d = bend ? joinOffset(bend, q, 0) : { x: 0, y: 0, z: 0 };
+      return toLocal(toFrame, { x: q.x + d.x, y: q.y + d.y, z: q.z + d.z });
+    };
     return { half: p.width / 2, at };
   });
   // Each corner just under the pavement at its own end, not one flat level: the pavement has
@@ -185,21 +188,24 @@ export function joinApron(before: { route: WorldRoute; atM: number; toFrame: Rig
 }
 
 /**
- * Bends the start of a section's prepared surfaces, trees and trunk colliders by `delta` (in the
- * section's own frame), fading out along the section's chainage over JOIN_BLEND_M, so its start
+ * Bends the start of a section's prepared surfaces, trees and trunk colliders by `join` (in the
+ * section's own frame: moved, and turned onto the last bearing), fading out along the section's chainage over JOIN_BLEND_M, so its start
  * meets the end of the section before it. Call in the section frame, before moveIntoFrame.
  */
-export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: SolidTrunk[], route: WorldRoute, delta: Vec3, blendM = JOIN_BLEND_M): SolidTrunk[] {
-  if (Math.hypot(delta.x, delta.y, delta.z) < 1e-3) return trunks;
-  const weightAt = (x: number, z: number) => joinBlendWeight(route.project(x, z, blendM / 2, blendM + 1500).chainage, blendM);
+export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: SolidTrunk[], route: WorldRoute, join: JoinBend): SolidTrunk[] {
+  if (Math.hypot(join.delta.x, join.delta.y, join.delta.z) < 1e-3 && Math.abs(join.turnRad) < 1e-6) return trunks;
+  const offsetAt = (x: number, z: number) => {
+    const p = route.project(x, z, JOIN_BLEND_M / 2, JOIN_BLEND_M + 1500);
+    return p.chainage < JOIN_BLEND_M ? joinOffset(join, { x, z }, p.chainage, p.lateral, p.sample.heading) : undefined;
+  };
   const done = new Set<object>();
   const bend = (positions: Float32Array | number[], anchor: Vec3) => {
     if (done.has(positions)) return;
     done.add(positions);
     for (let i = 0; i + 2 < positions.length; i += 3) {
-      const w = weightAt(positions[i]! + anchor.x, positions[i + 2]! + anchor.z);
-      if (!w) continue;
-      positions[i] = positions[i]! + delta.x * w; positions[i + 1] = positions[i + 1]! + delta.y * w; positions[i + 2] = positions[i + 2]! + delta.z * w;
+      const d = offsetAt(positions[i]! + anchor.x, positions[i + 2]! + anchor.z);
+      if (!d) continue;
+      positions[i] = positions[i]! + d.x; positions[i + 1] = positions[i + 1]! + d.y; positions[i + 2] = positions[i + 2]! + d.z;
     }
   };
   const bentTrees = new Map<object, SurfaceMesh['trees']>();
@@ -212,11 +218,11 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
     if (lease.mesh.trees) {
       let trees = bentTrees.get(lease.mesh.trees);
       if (!trees) {
-        trees = lease.mesh.trees.map(tree => { const w = weightAt(tree.x, tree.z); return w ? { ...tree, x: tree.x + delta.x * w, y: tree.y + delta.y * w, z: tree.z + delta.z * w } : tree; });
+        trees = lease.mesh.trees.map(tree => { const d = offsetAt(tree.x, tree.z); return d ? { ...tree, x: tree.x + d.x, y: tree.y + d.y, z: tree.z + d.z } : tree; });
         bentTrees.set(lease.mesh.trees, trees);
       }
       lease.mesh = { ...lease.mesh, trees };
     }
   }
-  return trunks.map(trunk => { const w = weightAt(trunk.x, trunk.z); return w ? { ...trunk, x: trunk.x + delta.x * w, y: trunk.y + delta.y * w, z: trunk.z + delta.z * w } : trunk; });
+  return trunks.map(trunk => { const d = offsetAt(trunk.x, trunk.z); return d ? { ...trunk, x: trunk.x + d.x, y: trunk.y + d.y, z: trunk.z + d.z } : trunk; });
 }

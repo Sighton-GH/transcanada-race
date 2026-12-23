@@ -1,6 +1,7 @@
 import type { WorldRoute } from './route';
-import { crossSection, ROADSIDE_M, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M, undividedSection } from './carriageway';
+import { openingSection, ROADSIDE_M, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
 import { maximumMedianGap, medianAt, outsideOpenAt, type MedianProfile } from './medians';
+import { roadRows, rowPoint, type RoadMeshSample } from './road-surface';
 import { railRunSteps, type RailRow } from './median-rails';
 import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 
@@ -37,6 +38,9 @@ export function routeUndivided(route: Pick<WorldRoute, 'undivided' | 'data' | 'u
   return route.undivided && route.data.dividedSpans?.length ? chainage => route.undividedAt(chainage) : route.undivided;
 }
 const undividedTest = (undivided: Undivided | undefined) => typeof undivided === 'function' ? undivided : () => undivided === true;
+/** Share of the divided cross-section at a chainage (WorldRoute.dividedShare where the leg is divided in places). */
+const sectionShare = (route: WorldRoute, undivided: Undivided | undefined): ((chainage: number) => number) =>
+  typeof undivided !== 'function' ? () => undivided ? 0 : 1 : typeof route.dividedShare === 'function' ? chainage => undivided(chainage) ? 0 : route.dividedShare(chainage) : chainage => undivided(chainage) ? 0 : 1;
 export interface CorridorGradingResult {
   shoulder: GradedSurface;
   terrain: GradedSurface;
@@ -179,8 +183,7 @@ export function fitUv(positions: Float32Array, uvs: readonly number[]): (x: numb
  * shoulder edge and the gravel band only shows past it. Vertex order and indices are
  * unchanged, so collision, winding and tile seams stay as they were. */
 export function reshapeCarriageway(input: { route: WorldRoute; anchor: Readonly<{ x: number; y: number; z: number }>; interval: readonly [number, number]; road: Float32Array; shoulder: Float32Array; undivided?: Undivided }): { road: Float32Array; shoulder: Float32Array } {
-  const undividedAt = undividedTest(input.undivided);
-  const section = (width: number, chainage: number) => undividedAt(chainage) ? undividedSection(width) : crossSection(width);
+  const share = sectionShare(input.route, input.undivided), section = (width: number, chainage: number) => openingSection(width, share(chainage));
   const { route, anchor } = input, [start, end] = input.interval, middle = (start + end) / 2, radius = (end - start) / 2 + 400;
   const reshape = (source: Float32Array, edges: (width: number, chainage: number) => [number, number]) => {
     const out = new Float32Array(source);
@@ -208,6 +211,58 @@ export function reshapeCarriageway(input: { route: WorldRoute; anchor: Readonly<
   };
 }
 
+/**
+ * Pavement and gravel strips of a streamed tile, rebuilt on the route's own rows
+ * (road-surface.ts `roadRows`) instead of moving the package's vertices. A package carries one
+ * row per source station, 10-12 m apart, which draws every bend as a polygon; the route's rows
+ * are dense in bends and are the same rows the paint uses, and neighbouring tiles share their
+ * seam row exactly. The package's height above its own line and its crossfall are kept, looked
+ * up by station. Both strips are left/right vertex pairs in road order, so the earthworks
+ * (corridorGradingSteps) start from exactly the drawn and driven shoulder edge.
+ * Returns null when the package's rows are not one per source station.
+ */
+export function corridorStrips(input: { route: WorldRoute; anchor: Readonly<{ x: number; y: number; z: number }>; interval: readonly [number, number]; road: Float32Array; shoulder: Float32Array; undivided?: Undivided }): { road: GradedSurface; shoulder: GradedSurface } | null {
+  const { route, anchor } = input, [start, end] = input.interval, source = roadRows(route.source), all = roadRows(route);
+  const range = (rows: readonly RoadMeshSample[]) => {
+    const first = rows.findIndex(row => Math.abs(row.chainage - start) < 1e-6);
+    let last = first;
+    while (last >= 0 && last < rows.length && rows[last]!.chainage < end - 1e-6) last++;
+    return first < 0 || last >= rows.length || Math.abs(rows[last]!.chainage - end) > 1e-6 ? null : rows.slice(start === 0 ? 0 : first, last + 1);
+  };
+  const baked = range(source), rows = range(all);
+  if (!baked || !rows || input.road.length !== baked.length * 6 || input.shoulder.length !== baked.length * 6) return null;
+  const strip = (positions: Float32Array, edges: (row: RoadMeshSample) => readonly [number, number], uvM: number): GradedSurface => {
+    // Height above the line and crossfall (rise per metre to the right) of each package row.
+    const above = new Float64Array(baked.length), fall = new Float64Array(baked.length);
+    baked.forEach((row, i) => {
+      const [ax, ay, az, bx, by, bz] = positions.subarray(i * 6, i * 6 + 6) as unknown as [number, number, number, number, number, number];
+      const right = (bx - ax) * Math.cos(row.heading) - (bz - az) * Math.sin(row.heading);
+      above[i] = (ay + by) / 2 + anchor.y - row.y; fall[i] = (by - ay) / right;
+    });
+    const out = new Float32Array(rows.length * 6), uvs: number[] = [], indices = new Uint32Array((rows.length - 1) * 6);
+    // Texture coordinates count from near the tile's start: float32 cannot hold 1/60 of a metre at 600 km.
+    const from = Math.floor(start / 3) * 3;
+    let k = 0;
+    rows.forEach((row, i) => {
+      while (k + 2 < baked.length && baked[k + 1]!.chainage <= row.chainage) k++;
+      const a = baked[k]!, b = baked[k + 1]!, t = Math.max(0, Math.min(1, (row.chainage - a.chainage) / (b.chainage - a.chainage)));
+      const y = row.y + above[k]! + (above[k + 1]! - above[k]!) * t, slope = fall[k]! + (fall[k + 1]! - fall[k]!) * t, [left, right] = edges(row);
+      [left, right].forEach((lateral, side) => {
+        const p = rowPoint(row, lateral, y + slope * lateral);
+        out[i * 6 + side * 3] = p[0] - anchor.x; out[i * 6 + side * 3 + 1] = p[1] - anchor.y; out[i * 6 + side * 3 + 2] = p[2] - anchor.z;
+        uvs.push((lateral - left) / uvM, (row.chainage - from) / uvM);
+      });
+      if (i > 0) { const a = (i - 1) * 2; indices.set([a, a + 2, a + 1, a + 1, a + 2, a + 3], (i - 1) * 6); }
+    });
+    return { positions: out, indices, uvs };
+  };
+  const share = sectionShare(route, input.undivided), section = (row: RoadMeshSample) => openingSection(row.width, share(row.chainage));
+  return {
+    road: strip(input.road, row => { const c = section(row); return [c.pavedLeftM, c.pavedRightM]; }, 3),
+    shoulder: strip(input.shoulder, row => { const c = section(row); return [c.vergeLeftM, c.vergeRightM]; }, 1),
+  };
+}
+
 /** The source packages estimate earthworks: the road strip floats on a 30 m terrain grid,
  * so a car could leave the shoulder and drop under the deck, and terrain could cover the
  * road in cuts. This grades a corridor the way a highway is built: terrain near the road
@@ -229,7 +284,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const medianOf = input.median ?? ((chainage: number) => medianAt(route.id, chainage));
   const outsideOpen = input.outsideOpen ?? ((chainage: number) => outsideOpenAt(route.id, chainage));
   const undividedAt = undividedTest(input.undivided), lined = input.undivided !== undefined && input.undivided !== false;
-  const sectionOf = (width: number, chainage: number) => undividedAt(chainage) ? undividedSection(width) : crossSection(width);
+  const share = sectionShare(route, input.undivided), sectionOf = (width: number, chainage: number) => openingSection(width, share(chainage));
   const spans = lined ? tunnelSpans(route) : [], inTunnel = (chainage: number) => !!tunnelSpanAt(spans, chainage);
   const none: GradedSurface = { positions: new Float32Array(), indices: new Uint32Array(), uvs: [] };
   const copy = (s: Readonly<GradedSurface>): GradedSurface => ({ positions: new Float32Array(s.positions), indices: new Uint32Array(s.indices), uvs: [...s.uvs] });
@@ -253,7 +308,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     const row: Row = { chainage: projection.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: projection.sample.structure === 'bridge', tunnel: inTunnel(projection.chainage) };
     if (input.opposite?.(projection.chainage)) {
       const median = medianOf(projection.chainage);
-      const c = crossSection(projection.sample.width), o = oppositeCarriageway(projection.sample.width, median.gapM);
+      const c = sectionOf(projection.sample.width, projection.chainage), o = oppositeCarriageway(projection.sample.width, median.gapM);
       const inner = c.vergeLeftM - o.pavedInnerM, outer = c.vergeLeftM - o.pavedOuterM, edge = c.vergeLeftM - o.vergeOuterM;
       const innerY = a[1], outerY = a[1] - OPPOSITE_CROSSFALL * (outer - inner);
       // The other direction's inside verge starts this far out from ours (the barrier's width across a concrete median).
