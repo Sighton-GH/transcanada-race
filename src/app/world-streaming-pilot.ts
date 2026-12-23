@@ -1,4 +1,3 @@
-import { joinTerrain } from '../world/terrain-join';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
 import type { NationalDemand, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
 import { CHAPTER_SOURCE_BUDGET, HANDOFF_RETENTION_METRES, parseNationalManifest, type NationalManifest } from '../world/national-data';
@@ -8,9 +7,9 @@ import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
 import { corridorGradingSteps, fitUv, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
-import { buildTerrainApron } from '../world/terrain-apron';
-import { buildInterchangeTile, cutTerrainForInterchanges, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
-import { buildStructureTile, clipTerrainUnderOverpasses } from '../world/highway-structures';
+import { corridorGroundSteps, type GroundNeighbour } from '../world/corridor-ground';
+import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
+import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
 import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
 import type { WaterCrossing } from '../world/corridor-spec';
@@ -63,8 +62,8 @@ interface PilotSurfaceLease {
   collision: PhysicsSurface | null;
   visualDispose: (() => void) | null;
   accountedBytes: number;
-  /** A joined race route's terrain: the ground as prepared in its package's own frame, for joining the next tile there. */
-  sectionGround?: { positions: Float32Array; anchor: Vec3; tile: Readonly<NationalTileData> };
+  /** Terrain only: what the tiles beside this one need to meet its ground. */
+  groundNeighbour?: GroundNeighbour;
 }
 interface PilotSurfaceAccounting {
   sharedMeshBytes: number;
@@ -215,7 +214,13 @@ function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): 
   }
 }
 
-function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute, grading?: PilotGrading, mark?: (phase: string) => void): Generator<void, PilotSurfaceLease[]> {
+/** What a tile's ground is told about the tiles beside it. */
+interface GroundBeside {
+  neighbours?: readonly GroundNeighbour[];
+  /** Another section's package goes on before / after this tile; the ground stops at the join (own chainage). */
+  joins?: { before?: boolean; after?: boolean }; fromM?: number; toM?: number;
+}
+function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute, grading?: PilotGrading, mark?: (phase: string) => void, beside: GroundBeside = {}): Generator<void, PilotSurfaceLease[]> {
   const { pilotSurfaces: payloads, pilotMeshOrigin: origin } = tile;
   if (!payloads || !origin) throw new Error('Streaming pilot tile does not contain framed surfaces');
   const midpoint = route.source.sample((tile.startChainage + tile.endChainage) / 2);
@@ -244,7 +249,6 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
     const accounting = surfaceAccounting(mesh.positions.length, mesh.indices.length, payload.uvs.length);
     return { tileId: tile.id, kind: payload.kind, mesh, anchor, uvs: payload.uvs, collision: null, visualDispose: null, accountedBytes: accounting.totalBytes };
   });
-  for (const lease of leases) if (lease.kind === 'terrain') lease.groundCoordinates = lease.mesh.positions.length;
   mark?.('transform:end');
   if (!grading) return leases;
   yield;
@@ -253,24 +257,32 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   if (!terrain || !shoulder || !road) return leases;
   const interval: readonly [number, number] = [tile.startChainage, tile.endChainage];
   const plans = interchangePlans(route).filter(p => p.toM >= interval[0] - 1500 && p.fromM <= interval[1] + 1500);
-  if (plans.length) cutTerrainForInterchanges(route, terrain.mesh.positions, anchor, interval, plans);
-  clipTerrainUnderOverpasses(route, terrain.mesh.positions, anchor, interval);
-  mark?.('interchange-cut:end');
-  yield;
   const shaped = reshapeCarriageway({ route, anchor, interval: [tile.startChainage, tile.endChainage], road: road.mesh.positions, shoulder: shoulder.mesh.positions, undivided: routeUndivided(route) });
   if (![shaped.road, shaped.shoulder].every(p => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES))) throw new Error('Shaped carriageway exceeds the installed coordinate bounds');
   road.mesh = { ...road.mesh, positions: shaped.road };
   shoulder.mesh = { ...shoulder.mesh, positions: shaped.shoulder };
   mark?.('reshape:end');
   const crossings = grading.waterCrossings ?? waterCrossingsFor(route.id);
-  const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], waterLevelLocal: grading.waterLevelLocal, clearSpans: clearSpans(crossings), undivided: routeUndivided(route),
-    opposite: grading.opposite ?? (chainage => route.hasOppositeCarriageway(chainage)),
+  const opposite = grading.opposite ?? ((chainage: number) => route.hasOppositeCarriageway(chainage)), undivided = routeUndivided(route);
+  // One closed surface under and around everything (corridor-ground.ts), in place of the package's strip.
+  const groundInterval: readonly [number, number] = [Math.max(interval[0], beside.fromM ?? -Infinity), Math.min(interval[1], beside.toM ?? Infinity)];
+  const made = yield* corridorGroundSteps({ route, anchor, interval: groundInterval, opposite, undivided, shoulder: shoulder.mesh.positions, natural: terrain.mesh, coarse: grading.ground,
+    waterLevelLocal: grading.waterLevelLocal, neighbours: beside.neighbours, joins: beside.joins,
+    carve: positions => { carveRiverbeds(positions, anchor, crossings, route, frame, interval); } });
+  const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
+  for (let i = 0; i < made.positions.length; i += 3) groundUvs.push(...uvAt(made.positions[i]!, made.positions[i + 2]!));
+  terrain.mesh = { ...terrain.mesh, positions: made.positions, indices: made.indices };
+  terrain.uvs = groundUvs;
+  terrain.groundCoordinates = made.positions.length;
+  terrain.groundNeighbour = { route, interval: groundInterval, heights: made.heights, border: made.border };
+  mark?.('ground:end');
+  yield;
+  const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings), undivided, opposite,
     openings: plans.length ? rampOpeningAt(route, plans) : undefined,
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
     shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });
   mark?.('grade:end');
   yield;
-  carveRiverbeds(graded.terrain.positions, anchor, crossings, route, frame, [tile.startChainage, tile.endChainage]);
   for (const [lease, surface] of [[terrain, graded.terrain], [shoulder, graded.shoulder]] as const) {
     if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error('Graded corridor exceeds the installed coordinate bounds');
     lease.mesh = { ...lease.mesh, positions: surface.positions, indices: surface.indices };
@@ -295,7 +307,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   yield;
   // Overpasses and the covered tunnel (highway-structures.ts): deck pavement joins the road,
   // earth cover and approach fills the terrain, concrete the structure and steel the rails.
-  const extra = addHighwayStructures(route, anchor, interval, road, terrain);
+  const extra = addHighwayStructures(route, anchor, interval, road, terrain, made.approaches);
   mark?.('highway-structures:end');
   yield;
   // Bridge concrete (main-line decks, piers and abutments; interchange decks, piers and
@@ -313,27 +325,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
     leases.push({ tileId: tile.id, kind, visualOnly, mesh: { positions: surface.positions, indices: surface.indices }, anchor, uvs: surface.uvs, collision: null, visualDispose: null,
       accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
   }
-  yield;
-  addTerrainApron(tile, route, anchor, terrain, leases, grading.ground);
-  mark?.('apron:end');
   return leases;
-}
-
-/** Kinds that already draw ground, which the apron stays under. */
-const APRON_COVERS: readonly string[] = ['terrain', 'road', 'shoulder', 'structure', 'water-silty', 'water-clear', 'water-sea'];
-/** Fills the terrain's holes and carries it out past the far land's hold-down (terrain-apron.ts); joins the terrain surface. */
-function addTerrainApron(tile: Readonly<NationalTileData>, route: WorldRoute, anchor: Vec3, terrain: PilotSurfaceLease, leases: readonly PilotSurfaceLease[], ground?: (x: number, z: number) => number | undefined): void {
-  const covers = leases.filter(lease => APRON_COVERS.includes(lease.kind)).map(lease => ({ positions: lease.mesh.positions, indices: lease.mesh.indices }));
-  const parity = Number(/(\d+)$/.exec(tile.id)?.[1] ?? Math.round(tile.startChainage / 1000));
-  const apron = buildTerrainApron({ route, anchor, interval: [tile.startChainage, tile.endChainage], terrain: terrain.mesh, covers, ground, parity });
-  if (!apron.indices.length) return;
-  if (!apron.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error('Terrain apron exceeds the installed coordinate bounds');
-  const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), uvs: number[] = [];
-  for (let i = 0; i < apron.positions.length; i += 3) uvs.push(...uvAt(apron.positions[i]!, apron.positions[i + 2]!));
-  const joined = joinSurfaces({ positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: terrain.uvs }, { positions: apron.positions, indices: apron.indices, uvs });
-  terrain.mesh = { ...terrain.mesh, positions: joined.positions, indices: joined.indices };
-  terrain.uvs = joined.uvs;
-  terrain.accountedBytes = surfaceAccounting(joined.positions.length, joined.indices.length, joined.uvs.length).totalBytes;
 }
 
 /** Water under bridges (water-crossings.ts) and rivers beside the road (canyon-scenery.ts), one surface per tone. */
@@ -390,8 +382,8 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
  * Overpass and tunnel pieces of a tile (src/world/highway-structures.ts): deck pavement is
  * appended to the road surface and earth to the terrain; returns the concrete and steel.
  */
-function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], road: PilotSurfaceLease, terrain: PilotSurfaceLease): { structure: { positions: Float32Array; indices: Uint32Array; uvs: number[] }; steel: { positions: Float32Array; indices: Uint32Array; uvs: number[] } } | null {
-  const pieces = buildStructureTile({ route, anchor, interval, terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
+function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], road: PilotSurfaceLease, terrain: PilotSurfaceLease, approaches?: ReadonlyMap<string, OverpassApproach>): { structure: { positions: Float32Array; indices: Uint32Array; uvs: number[] }; steel: { positions: Float32Array; indices: Uint32Array; uvs: number[] } } | null {
+  const pieces = buildStructureTile({ route, anchor, interval, approaches, terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
   if (!pieces.structure.indices.length && !pieces.ground.indices.length && !pieces.road.indices.length && !pieces.steel.indices.length) return null;
   const finite = (p: Float32Array) => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES);
   if (![pieces.road, pieces.ground, pieces.structure, pieces.steel].every(piece => finite(piece.positions))) throw new Error('Highway structure geometry exceeds the installed coordinate bounds');
@@ -554,6 +546,8 @@ export class WorldStreamingPilot {
       startupMark?.('pilot-manifest-ready');
       const descriptors = new Map(manifest.tiles.map(tile => [tile.id, tile]));
       const committedSurfaces: PilotSurfaceLease[] = [];
+      /** Ground of the tiles prepared so far and not yet released, for the tiles beside them. */
+      const groundOfTiles = new Map<string, GroundNeighbour>();
       const committedTileIds = new Set<string>();
       const counts: InstallationCounts = { peakInstalledTiles: 0 };
       const meshOrigins = new Map<string, Geodetic>();
@@ -575,7 +569,11 @@ export class WorldStreamingPilot {
           if (sectionTiles && !own) throw new Error(`Race route tile was not read from its section: ${tile.id}`);
           const ownRoute = own?.source.section.route ?? route, ownFrame = own ? ownRoute.frame : context.frame;
           const ownGrading = own ? (own.source.section.grading ?? grading) : grading;
-          const steps = prepareSurfaces(own?.tile ?? tile, ownFrame, ownRoute, ownGrading, markPreparation);
+          const section_ = own?.source.section, sectionAt = section_ ? sections!.indexOf(section_) : 0;
+          const steps = prepareSurfaces(own?.tile ?? tile, ownFrame, ownRoute, ownGrading, markPreparation, {
+            neighbours: [...groundOfTiles.values()],
+            ...(section_ ? { fromM: section_.startM - section_.offsetM, toM: sectionAt < sections!.length - 1 ? section_.endM - section_.offsetM : undefined,
+              joins: { before: sectionAt > 0 && tile.startChainage <= section_.startM + 1e-6, after: sectionAt < sections!.length - 1 && tile.endChainage >= section_.endM - 1e-6 } } : {}) });
           const canYield = !!grading && typeof window !== 'undefined';
           let sliceStart = canYield ? performance.now() : 0;
           let step = steps.next();
@@ -590,6 +588,7 @@ export class WorldStreamingPilot {
             step = steps.next();
           }
           let leases = step.value;
+          const madeGround = leases.find(lease => lease.kind === 'terrain')?.groundNeighbour;
           markPreparation?.('surfaces:end');
           if (canYield && performance.now() - sliceStart >= PREPARATION_SLICE_MS) await yieldForPresentation(context.signal);
           assertActive(signal);
@@ -602,13 +601,6 @@ export class WorldStreamingPilot {
               // Keep half a mesh row past the join, so the two packages' pavements overlap there instead of leaving a gap.
               leases = cutPast(leases, ownRoute, section.endM - section.offsetM + JOIN_OVERLAP_M, local.endChainage);
             const ground = leases.find(l => l.kind === 'terrain');
-            if (ground?.groundCoordinates) for (const neighbour of committedSurfaces) {
-              const other = neighbour.sectionGround;
-              if (!other || !neighbour.groundCoordinates || localTiles.get(other.tile)?.source.section !== section) continue;
-              if (other.tile.endChainage === tile.startChainage || other.tile.startChainage === tile.endChainage)
-                joinTerrain(ground, { mesh: { positions: other.positions }, anchor: other.anchor }, ground.groundCoordinates, neighbour.groundCoordinates);
-            }
-            markPreparation?.('join:end');
             const scenery = sceneryFor(ownRoute.id);
             if (scenery && ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage]) };
             const osm = await (sectionRoadside.get(section) ?? Promise.resolve(null));
@@ -622,7 +614,6 @@ export class WorldStreamingPilot {
             }
             placeTerrainSigns(ownRoute, leases);
             trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildings, true);
-            const sectionGround = ground ? { positions: ground.mesh.positions.slice(), anchor: { ...ground.anchor }, tile } : undefined;
             const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');
             // The start of a section is bent onto the end of the one before it (src/world/route-sections.ts).
             const joinDelta = before ? sectionJoinDelta(before.route, section.startM - before.offsetM, ownRoute, section.startM - section.offsetM) : undefined;
@@ -645,16 +636,7 @@ export class WorldStreamingPilot {
               if (breaks?.length) lease.mesh = { ...lease.mesh, overlays: { ...lease.mesh.overlays, edgeBreaks: breaks.map(b => ({ ...b, fromM: b.fromM + section.offsetM, toM: b.toM + section.offsetM })) } };
               lease.accountedBytes = surfaceAccounting(lease.mesh.positions.length, lease.mesh.indices.length, lease.uvs.length).totalBytes;
             }
-            if (ground && sectionGround) ground.sectionGround = sectionGround;
           } else {
-            const ground = leases.find(l => l.kind === 'terrain');
-            if (ground?.groundCoordinates) for (const neighbour of committedSurfaces) {
-              if (!neighbour.groundCoordinates || !neighbour.mesh.interval) continue;
-              const [start,end] = neighbour.mesh.interval;
-              if (end === tile.startChainage || start === tile.endChainage)
-                joinTerrain(ground,neighbour,ground.groundCoordinates,neighbour.groundCoordinates);
-            }
-            markPreparation?.('join:end');
             const osm = await roadside;
             assertActive(signal);
             assertActive(context.signal);
@@ -706,7 +688,9 @@ export class WorldStreamingPilot {
           assertActive(context.signal);
           const cleanups: Array<(() => void) | undefined> = [];
           let published = false;
+          if (madeGround) groundOfTiles.set(tile.id, madeGround);
           const release = () => {
+            if (madeGround && groundOfTiles.get(tile.id) === madeGround) groundOfTiles.delete(tile.id);
             railPartitions = undefined;
             roadMarkings = undefined;
             const errors: unknown[] = [];

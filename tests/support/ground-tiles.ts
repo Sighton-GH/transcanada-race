@@ -1,0 +1,54 @@
+/** Streams race-route tiles through the real installer, as the game does, and keeps every surface a tile draws. */
+import { WorldStreamingPilot, type PilotSection } from '../../src/app/world-streaming-pilot';
+import type { SurfaceMesh } from '../../src/render/world';
+import type { Vec3 } from '../../src/world/geodesy';
+import { loadRaceWorld, type RaceWorld } from '../../src/world/race-world';
+import { raceWorldFetch } from './race-world-fetch';
+
+export interface DrawnSurface { kind: string; positions: Float32Array; indices: Uint32Array }
+export interface DrawnTile { id: string; interval: readonly [number, number]; anchor: Vec3; surfaces: DrawnSurface[]; prepareMs: number }
+
+export function pilotSections(race: RaceWorld): PilotSection[] {
+  return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
+    routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
+    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
+}
+
+let world: Promise<RaceWorld> | undefined;
+export const raceWorld = (): Promise<RaceWorld> => world ??= loadRaceWorld(raceWorldFetch());
+
+/** Every tile that touches one of the chainage ranges, with the tiles beside it, in road order. */
+export async function drawnTiles(ranges: ReadonlyArray<readonly [number, number]>, collided?: (surface: { positions: Float32Array; indices: Uint32Array }, terrain: boolean) => void): Promise<{ race: RaceWorld; tiles: DrawnTile[] }> {
+  const race = await raceWorld(), { route, manifest } = race, tiles = new Map<string, DrawnTile>(), began = new Map<string, number>(), took = new Map<string, number>();
+  const physics = { addSurface: (mesh: SurfaceMesh, _anchor: Vec3, terrain: boolean) => { collided?.(mesh, terrain); return {}; }, removeSurface: () => {}, trees: { addTile: () => {}, removeTile: () => {} } } as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
+  const renderer = {
+    useStreamedSurfaces() {},
+    installStreamedSurface(id: string, kind: string, mesh: SurfaceMesh, _uvs: readonly number[], anchor?: Readonly<Vec3>) {
+      let tile = tiles.get(id);
+      if (!tile) tiles.set(id, tile = { id, interval: [0, 0], anchor: { x: 0, y: 0, z: 0 }, surfaces: [], prepareMs: 0 });
+      if (!tile.surfaces.some(s => s.kind === kind)) tile.surfaces.push({ kind, positions: mesh.positions, indices: Uint32Array.from(mesh.indices) });
+      if (mesh.interval) tile.interval = mesh.interval;
+      if (anchor) tile.anchor = { ...anchor };
+      return () => {};
+    },
+  };
+  const mark = (phase: string) => {
+    const m = /^tile:(.*):mesh:(.*)$/.exec(phase); if (!m) return;
+    if (m[2] === 'begin') began.set(m[1]!, performance.now());
+    if (m[2] === 'end') took.set(m[1]!, performance.now() - began.get(m[1]!)!);
+  };
+  const pilot = await WorldStreamingPilot.install(route, manifest.route.sha256, manifest.terrain!.sha256, physics, renderer, new AbortController().signal, mark, 'handoff', undefined, { waterLevelLocal: race.terrain.waterLevelLocal }, undefined, pilotSections(race));
+  try {
+    for (const [from, to] of ranges) {
+      pilot.resetCoverage();
+      for (let c = Math.max(0, from), last = Math.min(route.length, to); ; c = Math.min(last, c + 1000)) {
+        const ready = await pilot.prepareCoverage({ chainage: c, velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 6 });
+        if (!ready.ready) throw new Error(`Tiles at ${c} m were not ready`);
+        if (c >= last) break;
+      }
+    }
+  } finally { pilot.dispose(); }
+  for (const tile of tiles.values()) tile.prepareMs = took.get(tile.id) ?? 0;
+  const wanted = [...tiles.values()].filter(t => ranges.some(([a, b]) => t.interval[1] >= a - 1100 && t.interval[0] <= b + 1100));
+  return { race, tiles: wanted.sort((a, b) => a.interval[0] - b.interval[0]) };
+}
