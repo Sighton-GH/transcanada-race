@@ -15,6 +15,14 @@ it('draws a far rival as one mesh and its lamps, in the same place, and puts eve
  const near=drawn(),box=bounds();expect(near.length).toBeGreaterThan(8);
  detail.update(WHOLE_CAR_M*1.2,WHOLE_CAR_M*1.2,null);
  expect(drawn().length).toBeLessThanOrEqual(3);
+ // Every face looks the way it is lit, the mirrored wheels' too: otherwise they would be drawn inside out.
+ const far=drawn().find(mesh=>mesh.name==='distant-car')!,p=far.getVerticesData('position')!,n=far.getVerticesData('normal')!,order=far.getIndices()!;let agree=0,faces=0;
+ for(let i=0;i<order.length;i+=3){
+  const at=(k:number,d:number)=>p[order[i+k]!*3+d]!,u=[0,1,2].map(d=>at(1,d)-at(0,d)),v=[0,1,2].map(d=>at(2,d)-at(0,d));
+  const face=[u[1]!*v[2]!-u[2]!*v[1]!,u[2]!*v[0]!-u[0]!*v[2]!,u[0]!*v[1]!-u[1]!*v[0]!],dot=face.reduce((sum,value,d)=>sum+value*n[order[i]!*3+d]!,0);
+  if(Math.hypot(...face)>1e-7){faces++;if(dot<0)agree++;}
+ }
+ expect(faces).toBeGreaterThan(500);expect(Math.max(agree,faces-agree)/faces).toBeGreaterThan(.97);
  // Rotated boxes are looser per part than per car, so the far car may only be a little different.
  bounds().forEach((value,i)=>expect(Math.abs(value-box[i]!)).toBeLessThan(.6));
  // Just inside the limit and out again within the margin: nothing changes back and forth.

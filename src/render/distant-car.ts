@@ -46,7 +46,9 @@ export class DistantCar {
     Vector3.TransformNormalFromFloatsToRef(n[i]!,n[i+1]!,n[i+2]!,local,at);at.normalize();normals.push(at.x,at.y,at.z);
     colors.push(r,g,b,1);
    }
-   for(const i of order)indices.push(first+i);
+   // A mirrored part (the other side's wheel) turns its triangles over: turned back, or they would be drawn from inside.
+   const mirrored=local.determinant()<0;
+   for(let i=0;i<order.length;i+=3)indices.push(first+order[i]!,first+order[i+(mirrored?2:1)]!,first+order[i+(mirrored?1:2)]!);
   }
   const mesh=new Mesh('distant-car',this.root.getScene()),data=new VertexData();
   data.positions=positions;data.normals=normals;data.colors=colors;data.indices=indices;data.applyToMesh(mesh);
