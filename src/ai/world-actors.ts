@@ -4,11 +4,13 @@ import type { ReplayAircraft, ReplayVehicle } from '../race/replay';
 import type { Vec3, VehicleState } from '../vehicles';
 import { createVehicleState, getVehicleDefinition, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT } from '../vehicles';
 import type { WorldRoute } from '../world/route';
+import { levelAcross } from '../world/race-vertical';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { clamp, nextRandom } from '../race/random';
 import { PhysicalAgentCoordinator, plausibleProgressStep, routeFollowingControl } from './physical-agents';
 import type { PhysicalAgentContext, PhysicalRouteActor, RouteFollowerObstacle } from './physical-agents';
-import { DEFAULT_TRAFFIC_LANES, isDividedLaneGraph, retireTrafficAgent } from './traffic';
+import { OPPOSITE_CROSSFALL } from '../world/corridor-grading';
+import { DEFAULT_TRAFFIC_LANES, isDividedLaneGraph, drawingApart, retireTrafficAgent } from './traffic';
 import { carriagewayLayout, crossSection, twoWayLaneCentres, undividedSection } from '../world/carriageway';
 import { oppositeAt } from '../world/medians';
 import type { TrafficAgent, TrafficLane } from './traffic';
@@ -188,11 +190,15 @@ export class WorldActorManager {
   private laneAvailable(lane: TrafficLane, progressM: number): boolean {
     return lane.carriageway !== 'opposite' || [0, 60, 120].every(d => this.route.hasOppositeCarriageway(clamp(progressM + d * lane.direction, 0, this.route.length)));
   }
+  /** Height of the paved surface at an offset, over the middle of our own road. */
+  private levelAt(progressM: number, offsetM: number, heading: number, widthM: number): number {
+    return offsetM * levelAcross(this.route, progressM, heading) - (this.route.twoWayAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(this.route, progressM, widthM).pavedInnerM - offsetM));
+  }
   private createGround(state: WorldActorsState, model: WorldActorModel, id: string, lane: TrafficLane, progressM: number, metadata: RouteMetadata, speedMps: number, traffic?: TrafficAgent, parkedOffsetM?: number): WorldGroundActor | null {
     const def = getVehicleDefinition(MODEL_IDS[model]), sample = this.route.sample(progressM), offset = parkedOffsetM ?? this.laneOffset(lane,metadata,progressM);
     const fits = parkedOffsetM !== undefined ? true : lane.carriageway === 'opposite' ? this.laneAvailable(lane, progressM) : Math.abs(offset) + def.widthM * .5 + .1 <= sample.width * .5;
     if (!fits || progressM < def.lengthM || progressM > this.route.length - def.lengthM || state.ground.length >= MAX_GROUND) return null;
-    const vehicle = createVehicleState(def, { x: sample.x + Math.cos(sample.heading) * offset, y: sample.y + ROAD_SURFACE_RISE_M + def.cogHeightM, z: sample.z - Math.sin(sample.heading) * offset });
+    const vehicle = createVehicleState(def, { x: sample.x + Math.cos(sample.heading) * offset, y: sample.y + ROAD_SURFACE_RISE_M + def.cogHeightM + this.levelAt(progressM, offset, sample.heading, sample.width), z: sample.z - Math.sin(sample.heading) * offset });
     vehicle.heading = angle(sample.heading + (lane.direction < 0 ? Math.PI : 0));vehicle.rotation = roadRotation(vehicle.heading, sample.grade * lane.direction);
     vehicle.speedMps = Math.max(0,Math.min(speedMps,def.stockTopSpeedMps));
     const idealGear = def.gearRatios.findIndex(ratio => vehicle.speedMps / def.wheelRadiusM * ratio * def.finalDrive * 60 / (2 * Math.PI) < def.redlineRpm * .8);
@@ -288,6 +294,8 @@ export class WorldActorManager {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
       const noSource=actor.kind==='civilian'&&!trafficIds.has(actor.id);
       if((noSource||actor.kind==='police'||actor.status==='withdrawing'||actor.status==='disabled')&&separation>(actor.kind==='police'&&actor.status==='withdrawing'?1500:this.options.retirementRadiusM)){this.retire(state,actor);continue;}
+      // It waited for a body as long as it was out of sight; the player is nearly there now, and it can no longer turn up.
+      if(actor.kind==='civilian'&&separation<this.options.visibleRadiusM-40&&this.coordinator.isUnseen(actor.id)){this.retire(state,actor,'No place for this unseen vehicle before it would have come into view.');retireTrafficAgent(campaign.traffic,actor.id);continue;}
       if(actor.vehicle.destroyed||(actor.vehicle.fuelL<=0&&actor.vehicle.batteryKwh<=0&&Math.abs(actor.vehicle.speedMps)<.3)){
         if(actor.status!=='disabled')record(state,actor,'disabled','Vehicle remains in place after damage or depleted energy.');actor.status='disabled';actor.targetSpeedMps=0;actor.emergencyLights=false;
       } else if(actor.kind==='police'){
@@ -486,7 +494,7 @@ export class WorldActorManager {
       if(!this.coordinator.states.has(actor.id)) {
         const vehicle=actor.vehicle,oldHeading=vehicle.heading,oldRoad=this.route.sample(actor.progressM),oldHeight=vehicle.position.y;
         const oldRotation=vehicle.rotation?{...vehicle.rotation}:roadRotation(vehicle.heading,oldRoad.grade*actor.direction);
-        const unpromotedNear=distance(vehicle.position,this.coordinator.physics.state.position)<this.coordinator.options.promotionRadiusM;
+        const unpromotedNear=distance(vehicle.position,this.coordinator.physics.state.position)<this.coordinator.options.promotionRadiusM&&!(actor.kind==='civilian'&&drawingApart(actor.progressM-context.playerProgressM,vehicle.speedMps*actor.direction-this.coordinator.physics.state.speedMps));
         const control=routeFollowingControl(vehicle,this.route,{progressM:actor.progressM,laneOffsetM:actor.laneOffsetM,direction:actor.direction,targetSpeedMps:actor.status==='disabled'||(unpromotedNear&&!(actor.kind==='police'&&actor.status==='responding'))?0:actor.targetSpeedMps,endM:Math.min(this.route.length,context.routeMetadata.availableLengthM),headwayS:actor.headwayS,maxAccelerationMps2:actor.maxAccelerationMps2,maxThrottle:actor.maxThrottle,laneLimitsM:actor.laneLimitsM,cornerGripFraction:actor.cornerGripFraction,cornerLimitG:actor.cornerLimitG,brakeGripFraction:actor.brakeGripFraction,previewMaxM:actor.previewMaxM,grip:context.environment?.grip,obstacles:obstacles.filter(other=>other.id!==actor.id)});
         stepVehicle(vehicle,{...control.input,nitro:false},{...context.environment,gradeRad:Math.atan(oldRoad.grade*actor.direction)},dt);
         const projected=this.route.project(vehicle.position.x,vehicle.position.z,actor.progressM,Math.max(60,Math.abs(vehicle.speedMps))).chainage;
@@ -496,7 +504,8 @@ export class WorldActorManager {
         // Far motion is constrained to the continuous source road profile. Move
         // by the actual road-height delta, retaining the exact migrated clearance
         // offset; do not snap to a stock chassis height or alter an unseen X/Z pose.
-        if(actor.progressM===projected)vehicle.position.y=oldHeight+newRoad.y-oldRoad.y;
+        // Level ground beside the road rises or falls with the road's direction, as the frame leans.
+        if(actor.progressM===projected)vehicle.position.y=oldHeight+newRoad.y-oldRoad.y+actor.laneOffsetM*(levelAcross(this.route,actor.progressM,newRoad.heading)-levelAcross(this.route,actor.progressM,oldRoad.heading));
         vehicle.rotation=gradeRotation(turnRotation(oldRotation,angle(vehicle.heading-oldHeading)),vehicle.heading,gradeChange);
         const q=vehicle.rotation,up={x:2*(q.x*q.y-q.w*q.z),y:1-2*(q.x*q.x+q.z*q.z),z:2*(q.y*q.z+q.w*q.x)},angular=vehicle.angularVelocity??{x:0,y:0,z:0},oldYaw=angular.x*up.x+angular.y*up.y+angular.z*up.z;
         vehicle.angularVelocity={x:angular.x+up.x*(vehicle.yawRate-oldYaw),y:angular.y+up.y*(vehicle.yawRate-oldYaw),z:angular.z+up.z*(vehicle.yawRate-oldYaw)};

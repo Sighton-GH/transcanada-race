@@ -6,6 +6,7 @@ import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VE
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
+import { drawingApart } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
 import { stationSection, stationStopOffsetM } from '../world/fuel-stations';
@@ -345,6 +346,8 @@ export class PhysicalAgentCoordinator {
   get states(): ReadonlyMap<string, VehicleState> { return this.physical; }
   /** Every active actor (and the player, id 'player') as the last prepare() saw them, for another route follower. */
   get obstacles(): readonly RouteFollowerObstacle[] { return this.preparedObstacles; }
+  /** Without a body since it was last out of sight: not drawn, and it can only turn up out of sight. */
+  isUnseen(id: string): boolean { return this.unseen.has(id); }
   getPhysicalProgress(id: string): number {
     const progressM = this.knownRivals.get(id)?.progressM ?? this.generic.get(id)?.progressM;
     if (!this.physical.has(id) || progressM === undefined) throw new Error(`Missing physical actor progress: ${id}`);
@@ -435,12 +438,15 @@ export class PhysicalAgentCoordinator {
     if (state.speedMps <= limit) return;
     const share = limit / state.speedMps; state.speedMps = limit; state.lateralSpeedMps *= share; for (const wheel of Object.values(state.wheels)) wheel.angularSpeedRad *= share;
   }
-  private promote(bindings: readonly ActorBinding[], context: Pick<PhysicalAgentContext, 'elapsedS' | 'hasPromotionCoverage'>, limit: number): number {
+  private outOfTraffic(binding: ActorBinding, playerProgressM: number): boolean {
+    return binding.other?.kind === 'civilian' && drawingApart(binding.progressM - playerProgressM, binding.vehicle.speedMps * binding.direction - this.physics.state.speedMps);
+  }
+  private promote(bindings: readonly ActorBinding[], context: Pick<PhysicalAgentContext, 'elapsedS' | 'hasPromotionCoverage'> & { playerProgressM?: number }, limit: number): number {
     const player = this.physics.state.position, separation = (b: ActorBinding) => horizontalDistance(b.vehicle.position, player);
     // Not drawn: far beyond the view, or not yet in the race (an old save's start queue).
     for (const b of bindings) if (!this.physical.has(b.id) && (!b.active || separation(b) > this.options.visibleRadiusM)) this.unseen.add(b.id);
     let promotions = 0;
-    const candidates = bindings.filter(b => b.active && !this.physical.has(b.id) && separation(b) <= this.options.promotionRadiusM)
+    const candidates = bindings.filter(b => b.active && !this.physical.has(b.id) && separation(b) <= this.options.promotionRadiusM && !(context.playerProgressM !== undefined && this.outOfTraffic(b, context.playerProgressM)))
       .sort((a, b) => separation(a) - separation(b) || a.id.localeCompare(b.id));
     let expected = 0; if (candidates.length) for (const b of bindings) if (b.active && b.other?.kind !== 'civilian' && !this.physical.has(b.id) && separation(b) < this.options.promotionRadiusM * 2) expected++;
     expected = Math.min(CIVILIAN_RESERVE, Math.floor(this.options.maxActors / 4), expected);
@@ -585,7 +591,8 @@ export class PhysicalAgentCoordinator {
       const separation = horizontalDistance(handle.state.position, this.physics.state.position);
       const uncovered = separation > 250 && !!context.hasPromotionCoverage && !context.hasPromotionCoverage(handle.state, binding.progressM);
       // A wreck on its roof or side never stands on its wheels again; one that lies still is handed back as it lies.
-      const away = separation > this.options.demotionRadiusM || uncovered, atRest = Math.abs(handle.state.speedMps) < .5 && Math.abs(handle.state.lateralSpeedMps) < .5 && Math.abs(handle.state.verticalSpeedMps ?? 0) < .5;
+      // Ordinary traffic the player has left behind makes room for what is coming, as soon as it is out of sight.
+      const away = separation > this.options.demotionRadiusM || separation > this.options.visibleRadiusM + 40 && this.outOfTraffic(binding, context.playerProgressM) || uncovered, atRest = Math.abs(handle.state.speedMps) < .5 && Math.abs(handle.state.lateralSpeedMps) < .5 && Math.abs(handle.state.verticalSpeedMps ?? 0) < .5;
       // The road under it was unloaded, or it left the mapped ground: it would fall for the rest of the drive.
       const fallen = !settled && handle.state.position.y < this.route.sample(binding.progressM).y - FALLEN_M && (handle.state.verticalSpeedMps ?? 0) < -FALLEN_MPS;
       if (away && (settled || handle.state.destroyed && atRest) || fallen) {

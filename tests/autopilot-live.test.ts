@@ -25,7 +25,7 @@ import { createWorldActors, WorldActorManager } from '../src/ai/world-actors';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { raceMetadata } from '../src/app/race-route';
 import { advanceSupportTruck } from '../src/app/support-truck';
-import { driveCoverage, keepsHandoffCoverage, limitPrefetchToPlayer, stoppingCollisionSpan, streamingDemand, sweptCollisionSpan } from '../src/app/swept-collision-span';
+import { driveCoverage, hopePreviewPrefetch, viewPrefetch, keepsHandoffCoverage, limitPrefetchToPlayer, stoppingCollisionSpan, streamingDemand, sweptCollisionSpan } from '../src/app/swept-collision-span';
 import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
 import { createCampaign, stepCampaign, weatherGrip } from '../src/race';
 import type { CampaignState, RouteMetadata } from '../src/race/types';
@@ -122,7 +122,8 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
       loadStops++; hits.push(`LOAD STOP ${p.chainage.toFixed(0)} m`);
       await pilot.prepareCoverage({ ...safe, velocityMps: 0, actorSpans: bodies.map(b => { const f = sweptCollisionSpan(route, b.state, b.projection); return { startChainage: f.startChainage, endChainage: Math.min(route.length, f.endChainage + 300) }; }) }, { ...safe, velocityMps: 0, actorSpans: [] });
     } required = ''; }
-    const ahead = limitPrefetchToPlayer(route, driveCoverage(route, bodies, grip, 4, d => pilot.fitsOccupied(d)), bodies, grip, span => pilot.hasInstalledCollision(span));
+    // As the game: with the road that is in view, at the shortest render distance. Without it traffic ahead waits, unseen, for road to stand on.
+    const ahead = viewPrefetch(route, hopePreviewPrefetch(route, limitPrefetchToPlayer(route, driveCoverage(route, bodies, grip, 4, d => pilot.fitsOccupied(d)), bodies, grip, span => pilot.hasInstalledCollision(span))), 2000, d => pilot.fitsOccupied(d));
     if (pilot.fitsOccupied(ahead)) {
       const readiness = pilot.readiness(ahead), key = readiness.requiredTileIds.join(':');
       if (!readiness.ready && key !== required) { loads++; try { await pilot.prepareCoverage(ahead, safe); } catch (error) { if (!/budget/.test(String(error))) throw error; } required = key; }

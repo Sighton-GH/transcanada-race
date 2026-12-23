@@ -129,6 +129,20 @@ export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progress
 export function trafficDensity(density: number, environment: Pick<TrafficEnvironment, 'perKm' | 'region' | 'hour'>): number {
   return density / .45 * (environment.perKm ?? (/urban|town|quebec/i.test(environment.region ?? '') ? 4 : 2)) * hourShare(environment.hour ?? 12);
 }
+/** Bodies the physics has for everyone but the player, less two for oncoming police and the like. */
+const BODIES = 29;
+/**
+ * Whether one more vehicle would still find a body on coming into view, after the racers and police round the player. One that
+ * found none could only wait out of sight, with the traffic behind it queueing up.
+ */
+function placesLeft(state: TrafficState, environment: TrafficEnvironment, visible: number): boolean {
+  const at = environment.playerProgressM, reach = visible + 400;
+  const racers = (environment.keepClearOf?.() ?? []).reduce((n, car) => n + (Math.abs(car.progressM - at) < reach ? 1 : 0), 0);
+  return state.agents.reduce((n, v) => n + (drawingApart(v.progressM - at, v.speedMps * v.direction - (environment.playerSpeedMps ?? 0)) ? 0 : 1), 0) < BODIES - racers;
+}
+/** Drawing apart from the player on either side: nobody will see it again unless the player turns round. */
+export function drawingApart(gapM: number, relativeMps: number): boolean { return relativeMps * Math.sign(gapM) > 3; }
+
 /** SI car-following model with conservative headway, bounded acceleration and contacts.
  * Source lane direction wins. Spawn/retire occurs beyond the supplied visible extent.
  */
@@ -150,7 +164,7 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
       const pick = random(state) * total, direction = pick < oncoming ? -1 : 1, ahead = pick < oncoming + caught;
       const own = lanes.filter(l => l.direction === direction), lane = own[Math.floor(random(state) * own.length)]!;
       // Outside the view on both sides: never pop in beside the player. With the near places taken by racers it looks further out.
-      const spawned = trySpawnTraffic(state, lane, environment.playerProgressM + (ahead ? 1 : -1) * (visible + 120 + random(state) * (250 + Math.min(1, Math.max(0, state.owed - 1) * 4) * 1100)), environment);
+      const spawned = placesLeft(state, environment, visible) && trySpawnTraffic(state, lane, environment.playerProgressM + (ahead ? 1 : -1) * (visible + 120 + random(state) * (250 + Math.min(1, Math.max(0, state.owed - 1) * 4) * 1100)), environment);
       // Uneven gaps, as traffic has; a place already taken is tried again shortly.
       if (spawned) state.owed -= .6 + random(state) * .8;
       state.nextSpawnS = state.elapsedS + .25;
