@@ -35,8 +35,11 @@ export const ROAD_USE = {
   taper: .035,
   /** Margin on a road without shoulders. */
   bareMarginM: .4,
-  /** Pull towards the middle of the road where nothing else decides, relative to bending. */
-  centring: 1.5e-5,
+  /**
+   * Pull towards its lane (the second one of a divided road, for a car that passes everyone), relative to bending. Strong
+   * enough that it leaves the lane only for a bend that asks for more road: at 2e-7 it rode on the edge lines for half of the way.
+   */
+  centring: 4e-5,
   /** Over a crest the tyres may carry less than this share of the car's weight for no longer than crestS seconds. */
   crestLoad: .12, crestS: .012,
   /** The same with the autopilot's extra downforce, which has the wheels down again within a few metres. */
@@ -158,11 +161,11 @@ export class FlatOutLine {
 
   private *build(c: number): Generator<undefined, Chunk> {
     const from = c * CHUNK, before = this.chunks.get(c - 1), lead = before ? 4 : Math.min(from, BEHIND), first = from - lead, n = Math.max(6, Math.min(this.count, from + CHUNK + AHEAD) - first);
-    const make = () => new Float64Array(n), x = make(), z = make(), nx = make(), nz = make(), low = make(), high = make(), offset = make(), bend = make(), target = make(), pull = make(), grade = make(), least = make(), most = make();
+    const make = () => new Float64Array(n), x = make(), z = make(), nx = make(), nz = make(), low = make(), high = make(), offset = make(), bend = make(), target = make(), pull = make(), grade = make(), least = make(), most = make(), wish = make();
     for (let i = 0; i < n; i++) {
       if (i % 80 === 79) yield;
       const s = Math.min(this.route.length, (first + i) * GRID_M), p = this.route.sample(s), range = this.usable(s), own = this.preferred(s, range);
-      x[i] = p.x; z[i] = p.z; grade[i] = p.grade; low[i] = range[0]; high[i] = range[1]; least[i] = own[0]; most[i] = own[1];
+      x[i] = p.x; z[i] = p.z; grade[i] = p.grade; low[i] = range[0]; high[i] = range[1]; least[i] = own[0]; most[i] = own[1]; wish[i] = this.route.sections.length && !this.route.undividedAt(s) ? crossSection(p.width).laneCentresM[1]! : (own[0] + own[1]) / 2;
     }
     // Narrow early and widen late, so the line never meets a sudden step in the width.
     const step = ROAD_USE.taper * GRID_M;
@@ -173,7 +176,7 @@ export class FlatOutLine {
     }
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = x[b]! - x[a]!, dz = z[b]! - z[a]!, l = Math.hypot(dx, dz) || 1;
-      nx[i] = dz / l; nz[i] = -dx / l; target[i] = (least[i]! + most[i]!) / 2; pull[i] = ROAD_USE.centring;
+      nx[i] = dz / l; nz[i] = -dx / l; target[i] = clamp(wish[i]!, least[i]!, most[i]!); pull[i] = ROAD_USE.centring;
       if (i > 0 && i < n - 1) bend[i] = (x[a]! - 2 * x[i]! + x[b]!) * nx[i]! + (z[a]! - 2 * z[i]! + z[b]!) * nz[i]!;
     }
     yield;
