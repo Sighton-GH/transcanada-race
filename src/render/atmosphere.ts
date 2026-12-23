@@ -26,6 +26,8 @@ export const FAR_LAYER=0x10000000;
 export const NEAR_LAYERS=0x0fffffff;
 /** Sky radiance to display brightness for the sky dome (the scene grade then applies to it like everything else). */
 const SKY_GAIN=1.6;
+/** Cloud cover is painted again in steps this fine (1/n): with 1/40 whole banks of cloud came and went at once as the weather turned. */
+const CLOUD_STEPS=400;
 
 export interface AtmosphereState {sun:Vec3Like;overcast:number;fog:number;rain:number;timeS:number;season:FarSeason;
  /** Where the camera's far land is centred, in route-frame metres (the player car). */
@@ -79,7 +81,7 @@ export class Atmosphere {
  private saved={mode:0,density:0,colour:new Color3()};
  haze:Rgb=[0.5,0.55,0.6];sunColour:Rgb=[1,1,1];sunIntensity=2.5;zenith:Rgb=[0.1,0.2,0.4];
  private fogDensity=1/70000;private cloudOffset=0;private cloudNoise:Float32Array;private cloudThreshold=-1;
- constructor(private readonly scene:Scene,parent:TransformNode,route:WorldRoute){
+ constructor(private readonly scene:Scene,private readonly parent:TransformNode,route:WorldRoute){
   this.sky=MeshBuilder.CreateSphere('atmospheric-sky',{diameter:2,segments:40,sideOrientation:1},scene);
   const sm=new StandardMaterial('sky-gradient',scene);sm.disableLighting=true;sm.emissiveColor=Color3.White();sm.backFaceCulling=false;this.skyMaterial=sm;
   this.sky.material=sm;this.sky.isPickable=false;this.sky.infiniteDistance=true;this.sky.applyFog=false;this.sky.hasVertexAlpha=false;
@@ -134,7 +136,8 @@ export class Atmosphere {
  private place(pos:Vector3){
   const r=this.target?150000:(this.scene.activeCamera?.maxZ??6000)*0.92;this.sky.scaling.setAll(r);
   this.clouds.position.set(pos.x+this.up.x*2600,pos.y+this.up.y*2600,pos.z+this.up.z*2600);
-  const period=90000/7;this.cloudTexture.uOffset=(pos.x/period+this.cloudOffset)%1;this.cloudTexture.vOffset=(pos.z/period+this.cloudOffset*0.4)%1;
+  // The clouds stand over the route, not over the camera's scene position: that one jumps back whenever the floating origin moves (every 2 km or so).
+  const period=90000/7,x=pos.x-this.parent.position.x,z=pos.z-this.parent.position.z;this.cloudTexture.uOffset=(x/period+this.cloudOffset)%1;this.cloudTexture.vOffset=(z/period+this.cloudOffset*0.4)%1;
   const d=this.target?120000:r*0.9,s=this.sunDir.applyRotationQuaternion(this.orientation);this.sun.position.set(pos.x+s.x*d,pos.y+s.y*d,pos.z+s.z*d);this.sun.scaling.setAll(d*0.075);
  }
  private useFarFog(){const s=this.scene;this.saved.mode=s.fogMode;this.saved.density=s.fogDensity;this.saved.colour.copyFrom(s.fogColor);s.fogMode=Scene.FOGMODE_EXP;s.fogDensity=this.fogDensity;}
@@ -155,7 +158,7 @@ export class Atmosphere {
   const moved=Math.abs(this.lastSky.x-sun.x)+Math.abs(this.lastSky.y-sun.y)+Math.abs(this.lastSky.z-sun.z);
   if(moved>0.003||Math.abs(this.lastOvercast-overcast)>0.02){this.lastSky.set(sun.x,sun.y,sun.z);this.lastOvercast=overcast;this.paintSky(sun,turbidity,overcast);}
   // Clouds: lit by the sun's colour above a sky-tinted base; more and darker in bad weather.
-  const threshold=Math.round((0.58-overcast*0.22)*40)/40;if(threshold!==this.cloudThreshold){this.cloudThreshold=threshold;paintClouds(this.cloudTexture,this.cloudNoise,256,threshold);}
+  const threshold=Math.round((0.58-overcast*0.22)*CLOUD_STEPS)/CLOUD_STEPS;if(threshold!==this.cloudThreshold){this.cloudThreshold=threshold;paintClouds(this.cloudTexture,this.cloudNoise,256,threshold);}
   const day=daylight(sun.y),lit=[0,1,2].map(i=>Math.pow(Math.min(1,(this.sunColour[i]!*Math.min(1,this.sunIntensity/2.4)*0.85+this.haze[i]!*0.35)*(1-overcast*0.4)*(0.2+0.8*day)+0.01),1/2.2));
   this.cloudMaterial.emissiveColor.set(lit[0]!,lit[1]!,lit[2]!);this.cloudMaterial.alpha=Math.min(1,0.85+overcast*0.15)*(0.3+0.7*Math.min(1,day*1.5+0.2));
   this.sunMaterial.emissiveColor.set(this.sunColour[0]*3,this.sunColour[1]*3,this.sunColour[2]*3);this.sun.setEnabled(sun.y>-0.03&&overcast<0.85);

@@ -182,6 +182,20 @@ describe('atmosphere on the renderer scene', () => {
     expect(atmosphere.sky.layerMask).toBe(NEAR_LAYERS);
     expect(atmosphere.clouds.isEnabled()).toBe(false);
   });
+  it('leaves the clouds where they are when the floating origin moves, and drifts them evenly past it', () => {
+    const { scene, atmosphere } = fixture(), world = scene.getTransformNodeByName('world')!, camera = new FreeCamera('near', Vector3.Zero(), scene);
+    scene.activeCamera = camera; atmosphere.setQuality(QUALITY.High);
+    const texture = (atmosphere.clouds.material as unknown as { emissiveTexture: { uOffset: number; vOffset: number } }).emissiveTexture, places: number[][] = [];
+    // 6 km east at 100 m a step; every 2 km the origin moves by a whole number of 256 m, as TransCanadaGame.step does.
+    let origin = 0;
+    for (let x = 0; x <= 6000; x += 100) {
+      if (x - origin > 2048) { origin += Math.round((x - origin) / 256) * 256; world.position.x = -origin; }
+      camera.position.x = x - origin; camera.computeWorldMatrix(); scene.onBeforeRenderObservable.notifyObservers(scene);
+      places.push([texture.uOffset, texture.vOffset]);
+    }
+    expect(origin).toBeGreaterThan(4000);
+    for (let i = 1; i < places.length; i++) { expect(places[i]![0]! - places[i - 1]![0]!, `step ${i}`).toBeCloseTo(100 / (90000 / 7), 6); expect(places[i]![1]).toBeCloseTo(places[0]![1]!, 6); }
+  });
   it('keeps the sky dome behind the world at Minimum, where it is drawn in the near view', () => {
     const { scene, atmosphere } = fixture(), camera = new FreeCamera('near', new Vector3(5, 2, 1), scene);
     camera.maxZ = QUALITY.Minimum.viewDistance * 1.25; scene.activeCamera = camera;
