@@ -1,0 +1,56 @@
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector';
+import {Color3} from '@babylonjs/core/Maths/math.color';
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
+import {Mesh} from '@babylonjs/core/Meshes/mesh';
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
+import type {Scene} from '@babylonjs/core/scene';
+
+/**
+ * A car far away: its body, glass, wheels and trim merged into one mesh with the parts' colours, so it takes one draw
+ * instead of about twenty and none of its thirty-odd parts is posed. Lamps stay their own meshes: they glow and change.
+ */
+const LAMPS=/^(brake-light|led)-/;
+const materials=new WeakMap<Scene,PBRMaterial>();
+function sharedMaterial(scene:Scene):PBRMaterial{
+ let material=materials.get(scene);
+ if(!material){material=new PBRMaterial('distant-car',scene);material.albedoColor=Color3.White();material.metallic=.35;material.roughness=.32;materials.set(scene,material);}
+ return material;
+}
+export class DistantCar {
+ private merged:Mesh|null=null;private shape=NaN;private hidden:TransformNode[]=[];
+ constructor(private readonly root:TransformNode,private readonly parts:readonly Mesh[]){}
+ get shown():boolean{return this.hidden.length>0;}
+ show():void{
+  if(this.shown)return;
+  // A crash bends the body's own vertices; the merged copy follows the next time it is needed.
+  const shape=this.parts.reduce((sum,part)=>{const p=part.getVerticesData(VertexBuffer.PositionKind);if(p)for(let i=0;i<p.length;i+=7)sum+=p[i]!*(i%13+1);return sum;},0);
+  if(!this.merged||shape!==this.shape){this.merged?.dispose(false,false);this.merged=this.merge();this.shape=shape;}
+  this.merged.setEnabled(true);
+  for(const node of this.root.getChildTransformNodes(true)){
+   if(node===this.merged||!node.isEnabled(false)||node instanceof Mesh&&LAMPS.test(node.material?.name??''))continue;
+   node.setEnabled(false);this.hidden.push(node);
+  }
+ }
+ hide():void{if(!this.shown)return;for(const node of this.hidden)node.setEnabled(true);this.hidden=[];this.merged?.setEnabled(false);}
+ private merge():Mesh{
+  this.root.computeWorldMatrix(true);
+  const back=Matrix.Invert(this.root.getWorldMatrix()),positions:number[]=[],normals:number[]=[],colors:number[]=[],indices:number[]=[],at=new Vector3();
+  for(const part of this.parts){
+   const p=part.getVerticesData(VertexBuffer.PositionKind),n=part.getVerticesData(VertexBuffer.NormalKind),order=part.getIndices(),material=part.material;
+   if(!p||!n||!order||!part.isEnabled(true)||!(material instanceof PBRMaterial)||LAMPS.test(material.name))continue;
+   const local=part.computeWorldMatrix(true).multiply(back),first=positions.length/3,{r,g,b}=material.albedoColor;
+   for(let i=0;i<p.length;i+=3){
+    Vector3.TransformCoordinatesFromFloatsToRef(p[i]!,p[i+1]!,p[i+2]!,local,at);positions.push(at.x,at.y,at.z);
+    Vector3.TransformNormalFromFloatsToRef(n[i]!,n[i+1]!,n[i+2]!,local,at);at.normalize();normals.push(at.x,at.y,at.z);
+    colors.push(r,g,b,1);
+   }
+   for(const i of order)indices.push(first+i);
+  }
+  const mesh=new Mesh('distant-car',this.root.getScene()),data=new VertexData();
+  data.positions=positions;data.normals=normals;data.colors=colors;data.indices=indices;data.applyToMesh(mesh);
+  mesh.material=sharedMaterial(this.root.getScene());mesh.receiveShadows=false;mesh.isPickable=false;mesh.parent=this.root;
+  return mesh;
+ }
+}

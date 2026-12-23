@@ -1,0 +1,21 @@
+import type { SurfaceMesh } from '../render/world';
+
+/** Triangles in one collision piece: building one holds the page for a few milliseconds at most. */
+export const SURFACE_PIECE_TRIANGLES = 5000;
+/** A large surface as pieces with their own vertices, in triangle order (every triangle once), so no piece takes long to build. */
+export function* surfacePieces(surface: SurfaceMesh, triangles = SURFACE_PIECE_TRIANGLES): Generator<SurfaceMesh> {
+  if (surface.indices.length <= triangles * 3) { yield surface; return; }
+  const local = new Int32Array(surface.positions.length / 3);
+  for (let from = 0; from < surface.indices.length; from += triangles * 3) {
+    const part = surface.indices.subarray(from, from + triangles * 3), indices = new Uint32Array(part.length), used: number[] = [];
+    local.fill(-1);
+    for (let i = 0; i < part.length; i++) {
+      const v = part[i]!;
+      if (local[v]! < 0) { local[v] = used.length; used.push(v); }
+      indices[i] = local[v]!;
+    }
+    const positions = new Float32Array(used.length * 3);
+    used.forEach((v, i) => { for (let k = 0; k < 3; k++) positions[i * 3 + k] = surface.positions[v * 3 + k]!; });
+    yield { positions, indices };
+  }
+}

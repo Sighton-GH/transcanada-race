@@ -28,7 +28,7 @@ function routeFixture(){
  return new WorldRoute({schemaVersion:1,id:'synthetic-controller-fixture',title:'Synthetic controller fixture',fullRouteComplete:false,elevationStatus:'fixture',sourceIds:['fixture'],origin,points});
 }
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
-function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setVertical:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[]},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
+function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),setPresenter:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setVertical:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[]},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
  const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
@@ -248,6 +248,27 @@ describe('lifecycle and reachable interactions',()=>{
   if(outcome==='failed')expect(h.get('pauseReason')).toContain('Tile missing (404)');
   if(outcome==='paused')expect(h.get('pauseReason')).toBe('User pause');
  });
+ it('gets past road that could not be loaded: Continue asks again, and the drive can be saved meanwhile',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl();h.set('movingHandoff',true);
+  let ready=true,attempts=0;
+  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),diagnostics:()=>({ids:[]}),
+   readiness:()=>({ready,requiredTileIds:['next']}),
+   prepareCoverage:vi.fn(async()=>{if(++attempts===1)throw new TypeError('Failed to fetch');ready=true;return {ready};})};
+  h.set('streamingPilot',pilot);await h.call('action','resume');ready=false;
+  const at=h.route.project(0,0,0,100);h.game.campaign.status='racing';
+  expect(h.call<boolean>('handoffCanStep',at,1)).toBe(false);
+  await vi.waitFor(()=>expect(h.get('mode')).toBe('paused'));
+  expect(h.get('pauseReason')).toContain('Check your connection');expect(timers.callbacks.size).toBe(0);
+  const wheels=Object.values(h.game.vehicle.wheels);for(const wheel of wheels)wheel.grounded=true;
+  h.set('race',null);expect(h.call<boolean>('canSave')).toBe(true);
+  // A hop over a crest at the moment of the pause does not take the save away; a car falling or on its roof does.
+  for(const wheel of wheels)wheel.grounded=false;h.game.vehicle.position={...h.game.vehicle.position,y:at.sample.y+.9};
+  expect(h.call<boolean>('canSave')).toBe(true);
+  h.game.vehicle.rotation={x:0,y:0,z:1,w:0};expect(h.call<boolean>('canSave')).toBe(false);h.game.vehicle.rotation={x:0,y:0,z:0,w:1};
+  h.game.vehicle.verticalSpeedMps=-20;expect(h.call<boolean>('canSave')).toBe(false);
+  await h.call('action','resume');
+  expect(attempts).toBe(2);expect(h.get('mode')).toBe('driving');expect(timers.callbacks.size).toBe(1);h.set('movingHandoff',false);
+ });
  it('G03/G16 keeps a pending prefetch through a ready optional shrink and still requests missing safety coverage',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();
   await h.call('action','resume');
@@ -294,7 +315,8 @@ describe('lifecycle and reachable interactions',()=>{
   }
   expect(clock.totalSteps).toBe(36);expect(clock.stalls).toBe(0);expect(h.game.campaign.paused).toBe(false);
   const stepsAfterPulses=clock.totalSteps;time.advance(100);h.call<void>('tick',time.now);
-  expect(clock.totalSteps).toBe(stepsAfterPulses);expect(clock.stalls).toBe(0);
+  // A frame steps the simulation up to its own time before it is drawn (it no longer waits for the next timer pulse).
+  expect(clock.totalSteps).toBe(stepsAfterPulses+12);expect(clock.stalls).toBe(0);
  });
  it('yields timed catch-up to presentation and advances all deferred driving steps',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
@@ -313,6 +335,35 @@ describe('lifecycle and reachable interactions',()=>{
   expect(clock.totalSteps).toBe(Math.floor((lastPulseMs-1000)*.12));
   expect(h.game.campaign.elapsedS).toBeCloseTo(clock.totalSteps/120,8);
   expect(clock.stalls).toBe(0);
+ });
+ it('keeps real time at 40 ms of drawing and 3 ms a step (the old single 12 ms slice ran at two thirds speed), and says so when it cannot',async()=>{
+  const drive=async(drawMs:number,stepMs:number)=>{
+   const h=runtime();h.set('running',true);simulationTimerControl();const time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+   (h.get('physics') as {step:ReturnType<typeof vi.fn>}).step.mockImplementation(()=>time.advance(stepMs));
+   // The page is so busy that its timers never get a turn: only frames step the simulation.
+   h.renderer.render.mockImplementation(()=>{time.advance(drawMs);return true;});
+   await h.call('action','resume');const from=time.now;let longest=0;
+   for(let i=0;i<200;i++){const at=time.now;h.call<void>('tick',time.now);longest=Math.max(longest,time.now-at);time.advance(1);}
+   const rate=clock.totalSteps/120*1000/(time.now-from),said=(h.get('simulationRate') as {recent:number}).recent;vi.restoreAllMocks();
+   expect(clock.stalls).toBe(0);
+   return {rate,said,longest};
+  };
+  const slow=await drive(40,3);
+  expect(slow.rate).toBeGreaterThan(.97);expect(slow.said).toBeGreaterThan(.95);
+  // A fixed slice: 4 steps in each 53 ms frame.
+  expect(4*(1000/120)/(40+4*3+1)).toBeCloseTo(.63,2);
+  // Steps too dear for real time: the frame stays within twice its drawing time (plus one step) instead of spiralling, and the ratio shows the slow motion.
+  const hopeless=await drive(40,9);
+  expect(hopeless.longest).toBeLessThan(40*2+10);expect(hopeless.rate).toBeLessThan(.6);expect(hopeless.said).toBeCloseTo(hopeless.rate,1);
+ });
+ it('holds the car while the graphics device takes no frame, and drives on when it does',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  await h.call('action','resume');h.renderer.render.mockReturnValue(false);const pulse=[...timers.callbacks.values()][0]!;
+  const run=(ms:number)=>{for(let t=0;t<ms;t+=20){time.advance(20);pulse();h.call<void>('tick',time.now);}};
+  run(1000);const held=clock.totalSteps;run(5000);
+  expect(clock.totalSteps-held).toBeLessThan(5);expect(h.get('mode')).toBe('driving');
+  h.renderer.render.mockReturnValue(true);run(1000);
+  expect(clock.totalSteps-held).toBeGreaterThan(110);expect(clock.stalls).toBe(0);
  });
  it('accepts an already queued first rAF timestamp before the post-warmup wall-clock anchor, then catches a backwards stamp',async()=>{
   const h=runtime();h.set('running',true);simulationTimerControl();const time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
@@ -367,10 +418,18 @@ describe('lifecycle and reachable interactions',()=>{
   for(let i=0;i<3;i++){time.advance(20);pulse();}
   expect(clock.totalSteps).toBe(28);
  });
- it('preserves a two-second simulation-timer stall independently of fresh presentation',async()=>{
-  const h=runtime();h.set('running',true);h.set('diagnosticEnabled',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+ it('keeps driving on its frames when the simulation timer itself is starved',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
   await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
   time.advance(10);pulse();for(let i=0;i<10;i++){time.advance(200);h.call<void>('tick',time.now);}time.advance(1);pulse();
+  expect(clock.stalls).toBe(0);expect(clock.totalSteps).toBe(241);expect(h.game.campaign.paused).toBe(false);
+ });
+ it('preserves a two-second simulation stall and its timing evidence',async()=>{
+  const h=runtime();h.set('running',true);h.set('diagnosticEnabled',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
+  await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
+  time.advance(10);pulse();
+  // Presentation reports as fresh although no frame stepped the clock.
+  time.advance(2001);h.set('lastPresentationSeenMs',time.now);pulse();
   expect(clock).toMatchObject({stalls:1,paused:true,lastStall:{elapsedMs:2001,previousMs:1010,nowMs:3011,source:'simulation-clock'}});
   expect(h.game.diagnostics().stallContext?.recentCallbacks).toEqual([{startedMs:1010,finishedMs:1010,steps:1}]);
   expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');expect(timers.callbacks.size).toBe(0);
