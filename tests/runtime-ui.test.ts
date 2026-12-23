@@ -979,3 +979,26 @@ describe('controls and modes that belong together while driving',()=>{
   expect((h.get('audio') as {update:{mock:{calls:{throttle:number}[][]}}}).update.mock.calls.at(-1)![0]!.throttle).toBeCloseTo(.8,6);
  });
 });
+
+describe('ways into watch mode and the saved drive from the menus (G08/G24)',()=>{
+ it('starts a drive with the autopilot at the wheel, and hands over and back from the pause menu',async()=>{
+  const h=runtime();h.set('mode','menu');h.set('metadataBase',h.get('routeMetadata'));h.game.ui.startOptions(h.game.vehicle);
+  await h.call('action','begin-autopilot');expect(h.get('mode')).toBe('driving');expect(h.get('autopilotOn')).toBe(true);expect(document.querySelector<HTMLElement>('#watch-banner')!.hidden).toBe(false);
+  h.game.pause();expect(document.querySelector('[data-action="resume-autopilot"]')!.textContent).toBe('Take back control');
+  await h.call('action','resume-autopilot');expect(h.get('mode')).toBe('driving');expect(h.get('autopilotOn')).toBe(false);
+  h.game.pause();expect(document.querySelector('[data-action="resume-autopilot"]')!.textContent).toBe('Let the autopilot drive');
+  await h.call('action','resume-autopilot');expect(h.get('autopilotOn')).toBe(true);
+  // Only from a pause: a stray press while driving changes nothing.
+  await h.call('action','resume-autopilot');expect(h.get('autopilotOn')).toBe(true);
+ });
+ it('exports the saved drive from the main menu, not the car waiting behind it',async()=>{
+  const h=runtime(),saved=withRecovery(h.call<GameSnapshot<VehicleState>>('snapshot'),null);saved.campaign.runId='the-saved-run';h.set('saved',saved);h.set('mode','menu');
+  const files:Blob[]=[];vi.spyOn(URL,'createObjectURL').mockImplementation(blob=>{files.push(blob as Blob);return 'blob:fixture';});
+  await h.call('action','export');expect((await decodeSave<VehicleState>(await files[0]!.text())).campaign.runId).toBe('the-saved-run');
+  h.set('mode','paused');await h.call('action','export');expect((await decodeSave<VehicleState>(await files[1]!.text())).campaign.runId).toBe(h.game.campaign.runId);
+ });
+ it('names the key being changed in words and marks its button until the new key is pressed',async()=>{
+  const h=runtime();h.game.ui.controls(h.game.settings);await h.call('action','remap','camera');
+  expect(document.querySelector('.binding.waiting')!.getAttribute('data-value')).toBe('camera');expect(document.querySelector('#toast')!.textContent).toContain('Change camera');
+ });
+});

@@ -1,1 +1,10 @@
-:root{--white:#eef3ed;--muted:#a7beb9;--accent:#ddc5a1;--text-scale:1;color-scheme:dark}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:500;font-display:swap;src:url("/art/fonts/barlow-semi-condensed-500.woff2") format("woff2")}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:600;font-display:swap;src:url("/art/fonts/barlow-semi-condensed-600.woff2") format("woff2")}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;font-display:swap;src:url("/art/fonts/barlow-semi-condensed-700.woff2") format("woff2")}
+/* The road's own colours: asphalt, white edge line, yellow centre line and the green of a guide sign. */
+:root{
+  --asphalt:#111416;--panel:#171b1e;--raised:#22282c;--line:#ffffff1f;--line-strong:#ffffff47;
+  --white:#f5f6f3;--muted:#b3bbbe;--accent:#f4b942;--on-accent:#1a1508;--sign:#0a6b45;
+  --good:#7ad9a7;--bad:#ff7a66;--glass:#0f1214b8;
+  --text-scale:1;--radius:6px;color-scheme:dark;
+}

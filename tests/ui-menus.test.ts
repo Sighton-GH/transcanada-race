@@ -1,0 +1,144 @@
+// @vitest-environment happy-dom
+// Structure and behaviour of the menus and the driving overlay (G12/G24); not evidence of how a browser draws them.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GameUI, sliderText } from '../src/ui/interface';
+import { choiceField, choose, syncChoices } from '../src/ui/choices';
+import { routeStrip } from '../src/ui/route-strip';
+import { addTouchSettings } from '../src/ui/touch-settings';
+import { defaultSettings, type Settings } from '../src/app/settings';
+import { createCampaign } from '../src/race/campaign';
+import { RACE_SECTIONS } from '../src/race/legs';
+import { VEHICLES, createVehicleState } from '../src/vehicles';
+
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+let ui: GameUI, actions: string[];
+const vehicle = () => createVehicleState(VEHICLES[0]!);
+const campaign = () => createCampaign({ carId: VEHICLES[0]!.id, vehicleIds: VEHICLES.map(v => v.id), seed: 44 });
+beforeEach(() => {
+  document.body.innerHTML = '<div id="app"></div>'; localStorage.clear(); actions = [];
+  ui = new GameUI((action, value) => { actions.push(value === undefined ? action : `${action}:${value}`); });
+});
+afterEach(() => { ui.dispose(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+describe('finding things', () => {
+  it('keeps every setting, each in one section with a plain name', () => {
+    const settings = defaultSettings(); ui.settings(settings); addTouchSettings(settings);
+    const shown = all('[data-setting]').map(field => field.dataset.setting!);
+    const expected = Object.keys(settings).filter(key => !['version', 'bindings'].includes(key));
+    expect([...shown].sort()).toEqual(expected.sort());
+    for (const field of all('[data-setting]')) {
+      expect(field.closest('[data-panel]')).not.toBeNull();
+      expect(field.closest('label')!.querySelector('span')!.textContent!.length).toBeGreaterThan(3);
+    }
+  });
+  it('shows one section at a time, comes back to the last one, and never lists more than ten things in it', () => {
+    const open = () => all('[data-panel]').filter(panel => !panel.hidden).map(panel => panel.dataset.panel);
+    ui.settings(defaultSettings()); addTouchSettings(defaultSettings()); expect(open()).toEqual(['graphics']);
+    for (const tab of ['sound', 'driving', 'comfort']) {
+      $(`[data-tab="${tab}"]`).click(); expect(open()).toEqual([tab]);
+      expect(all('.tabs [aria-current]').map(button => button.dataset.tab)).toEqual([tab]);
+    }
+    $('[data-tab="pad"]').click(); expect(open()).toEqual(['pad', 'pad']); // The controller's and the touch screen's.
+    for (const tab of ['graphics', 'sound', 'driving', 'comfort', 'pad']) expect(all(`[data-panel="${tab}"] [data-setting]`).length).toBeLessThanOrEqual(10);
+    ui.settings(defaultSettings()); addTouchSettings(defaultSettings()); expect(open()).toEqual(['pad', 'pad']);
+  });
+  it('puts the keyboard behind the same tabs', () => {
+    ui.settings(defaultSettings()); $('[data-tab="keys"]').click(); expect(actions).toEqual(['controls']);
+    ui.controls(defaultSettings()); expect($('.tabs [aria-current]').dataset.tab).toBe('keys');
+    $('[data-tab="sound"]').click(); expect(actions).toEqual(['controls', 'settings']);
+    ui.settings(defaultSettings()); expect($('.tabs [aria-current]').dataset.tab).toBe('sound');
+  });
+  it('gives the pause menu every way on, by name', () => {
+    ui.pause();
+    for (const action of ['resume', 'resume-autopilot', 'save', 'restart', 'station-service', 'photo', 'replay', 'settings', 'controls', 'fullscreen', 'home', 'export']) expect(all(`#overlay [data-action="${action}"]`), action).toHaveLength(1);
+    expect($('#import-save')).not.toBeNull(); expect($('#import-replay')).not.toBeNull(); expect($('#pause-speed')).not.toBeNull();
+  });
+  it('reaches the saved drive from the main menu, where nothing can be exported before there is one', () => {
+    $('[data-action="saves"]').click(); expect(actions).toEqual([]); expect(ui.modal).toBe('saves');
+    expect($<HTMLButtonElement>('#overlay [data-action="export"]').disabled).toBe(true); expect($('#import-save')).not.toBeNull();
+    ui.setContinue(true); ui.saves(); expect($<HTMLButtonElement>('#overlay [data-action="export"]').disabled).toBe(false);
+  });
+  it('puts Continue first once there is a drive, and says where it stands', () => {
+    ui.setRace({ sections: RACE_SECTIONS }); const names = () => all('.menu-actions button').map(button => button.dataset.action);
+    expect(names()).toEqual(['new', 'continue']); expect($('.menu-actions .primary').dataset.action).toBe('new');
+    const saved = campaign(); saved.progressM = 172_000; ui.savedGame = () => ({ campaign: saved, vehicle: vehicle() }); ui.setContinue(true);
+    expect(names()).toEqual(['continue', 'new']); expect($('.menu-actions .primary').dataset.action).toBe('continue');
+    expect($('#continue-detail').textContent).toBe(`Hope · km 172 · ${VEHICLES[0]!.name}`); expect($('.strip-car')).not.toBeNull();
+    ui.setContinue(false); expect(names()).toEqual(['new', 'continue']); expect($('.strip-car')).toBeNull();
+  });
+});
+
+describe('New drive', () => {
+  it('shows every answer as a button that sets the field behind it', () => {
+    ui.startOptions(vehicle());
+    const change = vi.fn(); document.addEventListener('change', change);
+    $('[data-for="start-weather"][data-choose="fog"]').click();
+    expect($<HTMLSelectElement>('#start-weather').value).toBe('fog'); expect(change).toHaveBeenCalledOnce();
+    expect(all('[data-for="start-weather"][aria-pressed="true"]').map(button => button.dataset.choose)).toEqual(['fog']);
+    document.removeEventListener('change', change);
+  });
+  it('holds what Christmas and free drive decide, on the buttons too', () => {
+    ui.startOptions(vehicle()); const button = (id: string, value: string) => $<HTMLButtonElement>(`[data-for="${id}"][data-choose="${value}"]`);
+    button('start-scenery', 'christmas').click();
+    expect(button('start-season', 'winter').getAttribute('aria-pressed')).toBe('true'); expect(button('start-season', 'summer').disabled).toBe(true); expect(button('start-weather', 'rain').disabled).toBe(true);
+    button('start-scenery', 'season').click(); expect(button('start-season', 'summer').disabled).toBe(false); expect(button('start-season', 'summer').getAttribute('aria-pressed')).toBe('true');
+    button('start-mode', 'free-drive').click(); expect(button('start-difficulty', 'balanced').disabled).toBe(true);
+  });
+  it('keeps the answers while the player changes the car, and comes back to them', () => {
+    ui.startOptions(vehicle()); $('[data-for="start-weather"][data-choose="snow"]').click(); $('[data-for="start-scenery"][data-choose="christmas"]').click(); $<HTMLInputElement>('#start-speed').value = '180';
+    ui.garage(vehicle()); ui.garage(vehicle()); ui.closeModal(); expect(actions).toEqual(['new']);
+    ui.startOptions(vehicle());
+    expect($<HTMLSelectElement>('#start-scenery').value).toBe('christmas'); expect($<HTMLSelectElement>('#start-weather').value).toBe('snow'); expect($<HTMLSelectElement>('#start-season').value).toBe('winter'); expect($<HTMLInputElement>('#start-speed').value).toBe('180');
+    // The season chosen before Christmas is still remembered, and a later New drive starts afresh.
+    $('[data-for="start-scenery"][data-choose="season"]').click(); expect($<HTMLSelectElement>('#start-season').value).toBe('summer');
+    ui.closeModal(); ui.startOptions(vehicle()); expect($<HTMLSelectElement>('#start-weather').value).toBe('clear');
+    // The garage opened from the menu goes back to the menu.
+    ui.closeModal(); ui.garage(vehicle()); ui.closeModal(); expect(actions).toEqual(['new']);
+  });
+  it('leaves the hidden fields out of the way of keys, controllers and screen readers', () => {
+    document.body.innerHTML = choiceField('x', 'X', [['a', 'A'], ['b', 'B']], 'b'); const select = $<HTMLSelectElement>('#x');
+    expect(select.value).toBe('b'); expect(select.tabIndex).toBe(-1); expect(select.getAttribute('aria-hidden')).toBe('true');
+    select.disabled = true; syncChoices(document); choose(document, $('[data-choose="a"]')); expect(select.value).toBe('b');
+  });
+});
+
+describe('driving overlay', () => {
+  const drive = () => { const v = vehicle(), c = campaign(); ui.setRace({ sections: RACE_SECTIONS }); ui.setMode('driving'); return { v, c, draw: (now: number) => ui.hudUpdate(v, c, false, now) }; };
+  it('gives sounds a line of their own, so a siren never takes a message away', () => {
+    vi.useFakeTimers(); drive();
+    ui.toast('Refuelling truck called.'); ui.toast('[Sound] Fictional siren nearby');
+    expect($('#toast').textContent).toBe('Refuelling truck called.'); expect($('#sound-caption-text').textContent).toBe('Siren nearby'); expect($('#sound-caption').hidden).toBe(false);
+    expect($('.hud-left').contains($('#toast'))).toBe(true); expect($('.hud-left').contains($('#sound-caption'))).toBe(true);
+    vi.advanceTimersByTime(4100); expect($('#sound-caption').hidden).toBe(true); expect($('#toast').hidden).toBe(false);
+  });
+  it('takes the message out of the overlay with the drive, so it can still be read', () => {
+    drive(); ui.setMode('paused'); expect($('#toast').parentElement!.id).toBe('app');
+    ui.toast('[Sound] Impact ahead'); expect($('#toast').textContent).toBe('[Sound] Impact ahead');
+  });
+  it('steps the keys back when the drive is under way and the mouse rests, and brings them up when it moves', () => {
+    const { c, draw } = drive(); let now = 100_000; vi.spyOn(performance, 'now').mockImplementation(() => now); const hud = $('#hud');
+    ui.setMode('driving'); c.elapsedS = 5; draw(now); expect(hud.classList.contains('settled')).toBe(false); expect(hud.classList.contains('awake')).toBe(true);
+    now += 10_000; c.elapsedS = 40; draw(now); expect(hud.classList.contains('settled')).toBe(true); expect(hud.classList.contains('awake')).toBe(false);
+    $('#app').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' })); expect(hud.classList.contains('awake')).toBe(true);
+    now += 3000; draw(now); expect(hud.classList.contains('awake')).toBe(true); now += 2000; draw(now); expect(hud.classList.contains('awake')).toBe(false);
+  });
+  it('says the next stop in words, hides the support line when it has no news, and leaves the speed to the dash in the seat view', () => {
+    const { c, draw } = drive(); c.progressM = 98_070; c.validatedProgressM = 98_070; c.nextCheckpointM = 100_000; draw(1e5);
+    expect($('#hud-checkpoint').textContent).toBe('Checkpoint in 1.9 km'); expect($('#hud-distance').textContent).toBe('98.1 km'); expect($('#objective-copy').textContent).toMatch(/^73\.\d km to Hope$/);
+    expect($('#service-status').hidden).toBe(true); ui.stationHint = 'FUEL 18 KM · EXIT 116'; draw(2e5); expect($('#service-status').hidden).toBe(false);
+    ui.cameraMode = () => 'cockpit'; draw(3e5); expect($('#hud').classList.contains('seat')).toBe(true); ui.cameraMode = () => 'chase'; draw(4e5); expect($('#hud').classList.contains('seat')).toBe(false);
+  });
+  it('writes nothing to the page while nothing on it changes', async () => {
+    const { draw } = drive(); draw(1e5); draw(2e5); const seen: MutationRecord[] = [], watch = new MutationObserver(list => { seen.push(...list); });
+    watch.observe($('#app'), { subtree: true, childList: true, attributes: true, characterData: true });
+    for (let i = 0; i < 20; i++) draw(3e5 + i * 100); await new Promise(resolve => setTimeout(resolve, 0)); watch.disconnect();
+    expect(seen).toEqual([]);
+  });
+});
+
+it('draws the route with its towns in place', () => {
+  document.body.innerHTML = routeStrip([{ name: 'A & B', atM: 0 }, { name: 'C', atM: 250 }, { name: 'D', atM: 1000 }], 1000, 400);
+  expect(all('.strip-stop').map(stop => stop.style.left)).toEqual(['0.00%', '25.00%', '100.00%']); expect($('.strip-car').style.left).toBe('40.00%'); expect($('.strip-stop b').textContent).toBe('A & B');
+});
+it('shows a slider value the same way before and after it moves', () => { const s: Settings = defaultSettings(); expect(sliderText('master', s.master)).toBe('65%'); expect(sliderText('fov', 65)).toBe('65°'); });

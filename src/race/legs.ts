@@ -106,7 +106,11 @@ export function raceFinish(sections: readonly RaceSection[] = RACE_SECTIONS): Ra
 }
 
 /** What the HUD shows: where the car is, what is next, and the objective. */
-export interface LegHud { eyebrow: string; place: string; objective: string; checkpoint: string }
+export interface LegHud {
+  eyebrow: string; place: string; objective: string; checkpoint: string;
+  /** The same in short, for the overlay: how far to the next town, and what comes next on the way. */
+  target?: string; next?: { name: string; km: string };
+}
 /** `nextIntervalM`: the next 10 km checkpoint, shown when it comes before the next place. */
 export function raceHud(progressM: number, finished = false, sections: readonly RaceSection[] = RACE_SECTIONS, nextIntervalM?: number): LegHud {
   const places = racePlaces(sections), finish = raceFinish(sections), section = raceSectionAt(progressM, sections);
@@ -123,7 +127,8 @@ export function raceHud(progressM: number, finished = false, sections: readonly 
   const target = ahead ? `${km(ahead.startM - progressM)} km to ${ahead.name}` : `${km(finish.chainageM - progressM)} km to the finish at ${finish.name}`;
   const interval = nextIntervalM !== undefined && nextIntervalM > progressM && nextIntervalM < finish.chainageM && (!ahead || nextIntervalM < ahead.startM) ? nextIntervalM : null;
   return {
-    eyebrow, place, objective: `Follow ${road} · ${target}`,
+    eyebrow, place, objective: `Follow ${road} · ${target}`, target,
+    next: interval !== null ? { name: 'Checkpoint', km: km(interval - progressM) } : ahead ? { name: ahead.name, km: km(ahead.startM - progressM) } : { name: 'Finish', km: km(finish.chainageM - progressM) },
     checkpoint: interval !== null ? `NEXT · KM ${Math.round(interval / 1000)} ${km(interval - progressM)} KM`
       : ahead ? `NEXT · ${ahead.name.toUpperCase()} ${km(ahead.startM - progressM)} KM` : `FINISH · ${finish.name.toUpperCase()} ${km(finish.chainageM - progressM)} KM`,
   };
