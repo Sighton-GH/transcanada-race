@@ -43,6 +43,15 @@ function onPavement(vehicle: VehicleState, p: RouteProjection): boolean {
     Object.values(vehicle.wheels).every(wheel => wheel.grounded);
 }
 
+/**
+ * Over the race's line on the road: the middle of the car is on the pavement and it is on or just above it. A wheel over the
+ * edge line or a hop on a crest at speed still counts, as on any race track; only coming to rest needs the whole car on the road.
+ * The Hope preview, driven through at town speed, keeps the stricter rule.
+ */
+function acrossRoad(vehicle: VehicleState, p: RouteProjection, f: FinishLine): boolean {
+  return !f.runOut ? onPavement(vehicle, p) : !vehicle.destroyed && p.distance <= p.sample.width / 2 && Math.abs(vehicle.position.y - p.sample.y - ROAD_SURFACE_RISE_M - getVehicleDefinition(vehicle.definitionId).cogHeightM) < 1.5;
+}
+
 function atRest(vehicle: VehicleState, p: RouteProjection, f: FinishLine): boolean {
   return p.chainage >= f.line + REST_FROM_M && p.chainage <= f.line + f.restToM &&
     Math.hypot(vehicle.speedMps, vehicle.lateralSpeedMps, vehicle.verticalSpeedMps ?? 0) < .15 &&
@@ -158,7 +167,7 @@ export class HopePreviewFinish {
       if (!this.approachingRivals.has(rival.id) || !near(rival.checkpointM, intervalsAround(this.f).last) || rival.speedMps <= 0) continue;
       if (physicalRivalIds.has(rival.id)) {
         const p = this.route.project(rival.vehicle.position.x, rival.vehicle.position.z, rival.progressM, 10);
-        if (!onPavement(rival.vehicle, p) || Math.cos(rival.vehicle.heading - p.sample.heading) <= 0) continue;
+        if (!acrossRoad(rival.vehicle, p, this.f) || Math.cos(rival.vehicle.heading - p.sample.heading) <= 0) continue;
       }
       rival.finishTimeS = state.elapsedS;
       addRivalHistory(rival, 'finish', this.f.rivalDetail);
@@ -170,7 +179,7 @@ export class HopePreviewFinish {
     }
     if (state.status === 'racing' && before.chainage < this.f.line && after.chainage >= this.f.line) {
       const forward = streamingDemand(vehicle, after, 1, 0).velocityMps;
-      if (!onPavement(vehicle, after) || vehicle.speedMps <= 0 || forward <= 0 ||
+      if (!acrossRoad(vehicle, after, this.f) || vehicle.speedMps <= 0 || forward <= 0 ||
           after.chainage - before.chainage > forward * VEHICLE_FIXED_DT * 1.75 + .05 ||
           Math.abs(state.progressM - after.chainage) > .1 ||
           (state.mode === 'campaign' && (!checkpoints(state, this.f) || state.validatedProgressM < this.f.line))) return interrupted(state, this.f);
@@ -215,7 +224,7 @@ export class HopePreviewFinish {
     }
     const p = this.route.project(vehicle.position.x, vehicle.position.z, state.progressM, 100);
     const scored = state.mode === 'campaign';
-    if (p.chainage < this.f.line || p.chainage > this.f.line + this.f.restToM || Math.abs(state.progressM - p.chainage) > .1 || !onPavement(vehicle, p) ||
+    if (p.chainage < this.f.line || p.chainage > this.f.line + this.f.restToM || Math.abs(state.progressM - p.chainage) > .1 || !(state.status === 'finale' ? acrossRoad(vehicle, p, this.f) : onPavement(vehicle, p)) ||
         (scored ? !checkpoints(state, this.f) || state.finishTimeS === null || state.finishTimeS <= 0 || state.finishTimeS > state.elapsedS ||
           state.validatedProgressM < this.f.line : state.finishTimeS !== null) ||
         (state.status === 'finished' ? !scored || state.elapsedS - state.finishTimeS! < 1 - 1e-8 || !atRest(vehicle, p, this.f) ||
