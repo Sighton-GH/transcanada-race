@@ -234,7 +234,7 @@ export function corridorStrips(input: { route: WorldRoute; anchor: Readonly<{ x:
   };
   const baked = range(source), rows = range(all);
   if (!baked || !rows || input.road.length !== baked.length * 6 || input.shoulder.length !== baked.length * 6) return null;
-  const strip = (positions: Float32Array, edges: (row: RoadMeshSample) => readonly [number, number], uvM: number): GradedSurface => {
+  const strip = (positions: Float32Array, edges: (row: RoadMeshSample) => readonly [number, number], uvAt: (lateral: number, station: number, p: readonly [number, number, number]) => readonly [number, number]): GradedSurface => {
     // Height above the line and crossfall (rise per metre to the right) of each package row.
     const above = new Float64Array(baked.length), fall = new Float64Array(baked.length);
     baked.forEach((row, i) => {
@@ -253,7 +253,7 @@ export function corridorStrips(input: { route: WorldRoute; anchor: Readonly<{ x:
       [left, right].forEach((lateral, side) => {
         const p = rowPoint(row, lateral, y + slope * lateral);
         out[i * 6 + side * 3] = p[0] - anchor.x; out[i * 6 + side * 3 + 1] = p[1] - anchor.y; out[i * 6 + side * 3 + 2] = p[2] - anchor.z;
-        uvs.push((lateral - left) / uvM, (row.chainage - from) / uvM);
+        uvs.push(...uvAt(lateral - left, row.chainage - from, p));
       });
       if (i > 0) { const a = (i - 1) * 2; indices.set([a, a + 2, a + 1, a + 1, a + 2, a + 3], (i - 1) * 6); }
     });
@@ -261,8 +261,9 @@ export function corridorStrips(input: { route: WorldRoute; anchor: Readonly<{ x:
   };
   const share = sectionShare(route, input.undivided), section = (row: RoadMeshSample) => openingSection(row.width, share(row.chainage));
   return {
-    road: strip(input.road, row => { const c = section(row); return [c.pavedLeftM, c.pavedRightM]; }, 3),
-    shoulder: strip(input.shoulder, row => { const c = section(row); return [c.vergeLeftM, c.vergeRightM]; }, 1),
+    road: strip(input.road, row => { const c = section(row); return [c.pavedLeftM, c.pavedRightM]; }, (across, along) => [across / 3, along / 3]),
+    // Gravel is laid in ground coordinates: along the road, a narrow verge would show one streak of the texture for ever.
+    shoulder: strip(input.shoulder, row => { const c = section(row); return [c.vergeLeftM, c.vergeRightM]; }, (_, __, p) => [p[0], p[2]]),
   };
 }
 
