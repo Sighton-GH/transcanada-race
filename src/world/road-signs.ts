@@ -15,6 +15,7 @@
  * sign in a gore stands in the painted nose of the ramp the game draws. Everything here is a pure
  * function of the route, so neighbouring streamed tiles agree on every sign.
  */
+import { FINISH_LINE_M, ROAD_BEYOND_ROUTE_ID } from './road-beyond';
 import type { WorldRoute } from './route';
 import { crossSection, twoWayLaneCentres, undividedSection } from './carriageway';
 import { HOPE_ROUTE_ID } from './highway-lanes';
@@ -386,6 +387,8 @@ function modelledSigns(route: WorldRoute, surveyed: readonly Candidate[]): Candi
     add({ tag: `exit-${exit}-gore`, faces: [{ kind: 'exit-gore', exit }], status: 'sourced', chainage: row.s, moveM: 0, fixed: { lateral: row.edge.line + (pin + row.inside) / 2 } });
   }
   for (const [exit, at, lateral, against] of linkNoses(route)) add({ tag: `exit-${exit}-gore-${Math.round(at)}`, faces: [{ kind: 'exit-gore', exit }], status: 'sourced', chainage: at, moveM: 0, fixed: { lateral: lateral }, ...(against ? { against: true } : {}) });
+  // The race's own sign over its finish line: a message board, as the road's own ones.
+  if (route.id === ROAD_BEYOND_ROUTE_ID) add({ tag: 'race-finish', faces: [{ kind: 'vms', lines: ['FINISH', 'BANFF'] }], chainage: FINISH_LINE_M + 1, mount: 'overhead', moveM: 12 });
   // Speed limits: where a zone of the Hope drive starts without a surveyed sign, and again after 6 km without one.
   if (route.id === HOPE_ROUTE_ID) for (const [from, kmh, status] of HOPE_SPEED_ZONES) if (!near(from - 400, from + 400, f => f.kind === 'speed' && f.kmh === kmh)) add({ tag: `speed-${from}`, faces: [{ kind: 'speed', kmh }], status, chainage: from, moveM: 300 });
   const limits = [...surveyed, ...out].filter(c => c.faces[0]!.kind === 'speed' && !c.against).map(c => c.chainage).sort((a, b) => a - b);

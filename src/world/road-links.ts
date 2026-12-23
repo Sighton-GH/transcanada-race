@@ -24,6 +24,7 @@ import { roadLinkData } from './road-link-data';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import type { WorldRoute } from './route';
 import { TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
+import { roadBeyond } from './road-beyond';
 
 export type LinkCarriageway = 'with' | 'against';
 export type LinkKind = 'ramp' | 'road' | 'path' | 'rail';
@@ -137,6 +138,7 @@ export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): G
     if (!plan) made.set(group, plan = planGroup(route, group));
     if (plan.toM >= from && plan.fromM <= to) out.push(plan);
   }
+  const beyond = to >= route.length - 1 ? roadBeyond(route) : null; if (beyond) out.push(beyond);
   return out;
 }
 
@@ -427,7 +429,9 @@ function onHighway(route: WorldRoute, row: LinkRow, inside = .05, edge: 'paved' 
 }
 /** Rows of a link whose pavement stands in the highway's lanes: over or under its surface with less than a vehicle's room. */
 export function rowsInTheWay(route: WorldRoute, link: LinkPlan): LinkRow[] {
-  return link.rows.filter(row => { if (row.beside || row.right - row.left < .05) return false;
+  // A ramp that begins or ends in the highway's lanes without being an exit or an entry has no place there.
+  const last = link.rows.length - 1, stray = (row: LinkRow, i: number) => link.spec.kind === 'ramp' && (i === 0 && !link.leaves || i === last && !link.joins) && !!onHighway(route, row, 2.5) && Math.abs(row.y - onHighway(route, row, 2.5)!.height) < 2;
+  return link.rows.filter((row, i) => { if (stray(row, i)) return true; if (row.beside || row.right - row.left < .05) return false;
     // A road beside a tunnel, lower than its roof, may not reach into its walls.
     const roof = tunnelTopAt(route, row.s); if (roof !== undefined) { const wall = onHighway(route, row, -2, 'verge'); return !!wall && row.y - wall.height < roof - .3; }
     const on = onHighway(route, row, .3); if (!on) return false; const h = row.y - on.height; return h > .2 && h < 4.3 || h < -.4 && h > -4.3; });

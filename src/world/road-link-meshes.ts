@@ -6,6 +6,7 @@
 import { VERGE_FOOT_M, vergeEnd, vergeProfile, VERGE_M, WALL_VERGE_M } from './corridor-grading';
 import type { EdgePair } from './ground-bodies';
 import { MeshBuilder, frameAt, type InterchangePaint, type InterchangeTile, type InterchangeTileInput } from './interchanges';
+import { barrierBeyond, finishLine } from './road-beyond';
 import { highwaySide, linkPavementAt, lowerRoadBeside, WALL_DROP_M, LINK_CLEARANCE_M, LINK_DECK_M, LINK_LANE_M, linkPlans, linkPoint, tunnelTopAt, type GroupPlan, type LinkPlan, type LinkRow, type P3 } from './road-links';
 import type { WorldRoute } from './route';
 import { SurfaceSampler } from './surface-sampler';
@@ -52,6 +53,8 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
     stats.rampRows += rows.length;
   }
   highwayWalls(route, input.interval, structure);
+  if (end >= route.length - 1) barrierBeyond(route, structure);
+  paint.push(...finishLine(route, input.interval, anchor, PAINT_LIFT_M));
   return { road: road.surface(), skirts: settled ? clearOf(route, settled, skirts.surface(), anchor, (start + end) / 2) : skirts.surface(), structure: structure.surface(), paint, stats };
 }
 
@@ -186,11 +189,16 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   }
   for (const side of [-1, 1] as const) {
     const low = (row: LinkRow) => row.bridge || row.hideAll || row.right - row.left < .05 || (row.beside && side < 0) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
-    let last: number | undefined;
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i]!, on = i > 0 && mine(i) || i + 1 < rows.length && mine(i + 1), below = on ? low(row) : undefined;
-      if (last !== undefined && below !== undefined && mine(i) && !roadBeyond(route, link, rows[i - 1]!, side) && !roadBeyond(route, link, row, side)) { const a = rows[i - 1]!; wall(structure, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], [last, below]); }
-      last = below;
+    const on = (i: number) => i > 0 && mine(i) || i + 1 < rows.length && mine(i + 1), below = rows.map((row, i) => on(i) ? low(row) : undefined);
+    // One wall instead of a row of stumps: short gaps close, single rows go.
+    for (let i = 1; i < rows.length; i++) if (below[i] === undefined && below[i - 1] !== undefined) {
+      let j = i; while (j < rows.length && j - i < 4 && below[j] === undefined && on(j)) j++;
+      if (j < rows.length && below[j] !== undefined) for (let k = i; k < j; k++) { const row = rows[k]!; if (!row.bridge && !row.hideAll && !(row.beside && side < 0)) below[k] = below[i - 1]! + (below[j]! - below[i - 1]!) * (k - i + 1) / (j - i + 1); }
+    }
+    for (let i = 1; i < rows.length; i++) {
+      const from = below[i - 1], to = below[i], a = rows[i - 1]!, row = rows[i]!;
+      if (from === undefined || to === undefined || !mine(i) || roadBeyond(route, link, a, side) || roadBeyond(route, link, row, side)) continue;
+      wall(structure, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], [from, to]);
     }
   }
   // The verge runs round a road's open end.
@@ -231,6 +239,12 @@ function plain(a: LinkRow, b: LinkRow, c: LinkRow): boolean {
   return (['left', 'right'] as const).every(side => { const p = linkPoint(a, a[side]), q = linkPoint(b, b[side]), r = linkPoint(c, c[side]); return Math.hypot(...q.map((v, k) => v - p[k]! - (r[k]! - p[k]!) * t)) < .02; });
 }
 
+/** Whether a point of a row lies almost at the highway's verge. */
+function besideHighway(route: WorldRoute, row: LinkRow, o: number): boolean {
+  const f = frameAt(route, row.s), lateral = (row.x + row.nx * o - f.x) * f.nx + (row.z + row.nz * o - f.z) * f.nz;
+  return lateral < highwaySide(route, row.s, 1).verge + 2 && lateral > highwaySide(route, row.s, -1).verge - 2;
+}
+
 /** Free ground beside a pavement edge before the next pavement, up to a verge's width, and the height of that pavement, or of the ground, where it lies lower than a slope could reach. */
 function roomBeside(route: WorldRoute, link: LinkPlan, row: LinkRow, o: number, side: 1 | -1, groundAt: GroundAt): { room: number; below?: number } {
   const f = frameAt(route, row.s), r = highwaySide(route, row.s, 1), l = highwaySide(route, row.s, -1), y = row.y + row.tilt * o, onBridge = route.sample(row.s).structure === 'bridge';
@@ -238,14 +252,14 @@ function roomBeside(route: WorldRoute, link: LinkPlan, row: LinkRow, o: number, 
   for (const d of [0, .15, .6, 1.2, 1.9, VERGE_M]) {
     const x = row.x + row.nx * (o + side * d), z = row.z + row.nz * (o + side * d), lateral = (x - f.x) * f.nx + (z - f.z) * f.nz;
     const beside = linkPavementAt(route, x, z, row.s).filter(h => h.plan !== link && !h.row.bridge).map(h => h.y);
-    if (!onBridge && lateral < r.verge - .01 && lateral > l.verge + .01) beside.push((lateral > 0 ? r : l).height);
+    if (!onBridge && lateral < r.verge - .01 && lateral > l.verge + .01 && Math.abs((x - f.x) * f.tx + (z - f.z) * f.tz) < 8) beside.push((lateral > 0 ? r : l).height);
     if (beside.some(h => Math.abs(h - y) < WALL_DROP_M || h > y && h - y < 2)) break;
     const low = beside.filter(h => h < y && h > y - 16);
     if (low.length) return { room: free, below: Math.max(...low) };
     free = d;
   }
   // Where a road below keeps the ground from sloping up to this one, a wall stands too.
-  if (free > 2 && !row.bridge) { const at = (d: number) => groundAt(row.x + row.nx * (o + side * d), row.z + row.nz * (o + side * d)), near = at(1.5), foot = at(3.5); if (near !== undefined && foot !== undefined && y - near > 1.9 && y - foot > 3) return { room: free, below: Math.min(near, foot) }; }
+  if (free > 2 && !row.bridge) { const at = (d: number) => groundAt(row.x + row.nx * (o + side * d), row.z + row.nz * (o + side * d)), near = at(1.5), foot = at(3.5); if (near !== undefined && foot !== undefined && (y - near > 1.9 && y - foot > 3 || y - near > .9 && y - foot > 2.1 && besideHighway(route, row, o + side * 3.5))) return { room: free, below: Math.min(near, foot) }; }
   return { room: free };
 }
 
@@ -267,7 +281,7 @@ function highwayWalls(route: WorldRoute, interval: readonly [number, number], st
     let last: { p: P3; low: number } | null = null;
     for (let s = Math.ceil(interval[0] / STEP_M) * STEP_M; s <= interval[1]; s += STEP_M) {
       const low = lowerRoadBeside(route, s, side); if (low === undefined) { last = null; continue; }
-      const f = frameAt(route, s), e = highwaySide(route, s, side), open = [-.3, .25, .9].some(d => linkPavementAt(route, f.x + f.nx * (e.verge + side * d), f.z + f.nz * (e.verge + side * d), s).some(h => Math.abs(h.y - e.height) < 1.5)); if (open) { last = null; continue; }
+      const f = frameAt(route, s), e = highwaySide(route, s, side), open = [-.3, .25, .9].some(d => linkPavementAt(route, f.x + f.nx * (e.verge + side * d), f.z + f.nz * (e.verge + side * d), s).some(h => Math.abs(h.y - e.height) < 1.5 || d < .5 && h.y < e.height - 3)); if (open) { last = null; continue; }
       const p: P3 = [f.x + f.nx * e.verge, e.height - .05, f.z + f.nz * e.verge];
       if (last) wall(structure, last.p, p, [f.nx * side, f.nz * side], [last.low, low]);
       last = { p, low };
