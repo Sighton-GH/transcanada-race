@@ -93,6 +93,8 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
   const maxTicks = Number(process.env.TCR_MAX_S ?? 3600) / dt;
   while (campaign.progressM < toM && ticks < maxTicks) {
     if (process.env.TCR_PROGRESS && ticks % 1200 === 0) appendFileSync(process.env.TCR_PROGRESS, `${(ticks * dt).toFixed(0)} s, km ${(campaign.progressM / 1000).toFixed(2)}, ${(vehicle.speedMps * 3.6).toFixed(0)} km/h, ${coordinator.states.size} cars, ${loads} loads, real ${(performance.now() / 1000).toFixed(0)} s\n`);
+    // As TransCanadaGame.syncRouteMetadata: traffic on lanes the new section does not have leaves.
+    { const lanes = raceMetadata(base, campaign.progressM).trafficLanes!; if (campaign.traffic.agents.length) campaign.traffic.agents = campaign.traffic.agents.filter(agent => lanes.some(lane => lane.id === agent.lane && lane.direction === agent.direction)); }
     const metadata = raceMetadata(base, campaign.progressM), grip = (process.env.TCR_GRIP ? Number(process.env.TCR_GRIP) : weatherGrip(campaign.weather)), p = route.project(vehicle.position.x, vehicle.position.z, campaign.progressM, 350);
     if (ticks % 120 === 0) physics.setGravityUp(localVerticalAt(route.frame, vehicle.position).up);
     const all = [{ state: vehicle as Readonly<VehicleState>, projection: p }, ...[...coordinator.states].map(([key, state]) => ({ state: state as Readonly<VehicleState>, projection: project(state, coordinator.getPhysicalProgress(key)) }))];

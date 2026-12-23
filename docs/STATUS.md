@@ -2,6 +2,31 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Phones, ground, road lines, buildings, police, menus and loading on 23 December 2026
+
+G02/G03/G05/G06/G08/G09/G11/G12/G15/G19/G22. The owner asked for a game that runs on phones and tablets, no stutter or freezes, smooth road lines, no holes or grass on the road, believable buildings, a better police response, a UI that works, and an end to "The road could not fit in memory". Nine branches of work and two bug hunts, merged and tested together.
+
+- **Ground.** Each tile has one closed ground surface that is cut to the road's own edge (`src/world/corridor-ground.ts`), so no hillside lies over the pavement and tiles meet without a step. A probe of the joined route every 5 m found ground over the road in 0 places (about 40 before, up to 3 m high) and no hole within 14 m of the road.
+- **Road.** The centre line is eased, strips are dense in bends, and widths taper where two sections join (`centreline-easing.ts`, `road-surface.ts`, `road-markings.ts`).
+- **Loading.** Tiles are made in a worker, the player's own road comes first in memory and a live drive never stops for lack of it: it holds 6 stretches in 256 MiB, or 4 in 160 MiB on a phone. The largest 6 in a row take 221 MiB, the largest 4 take 145 MiB. Cars move on one time base between physics steps.
+- **Drawing.** A smaller picture is sharpened up with FSR 1. Far cars are one mesh. Only meshes the camera could see are checked. Trees are one mesh of three crossed planes with rounded light. Buildings have kinds, roofs, facades and lit windows at night.
+- **Phones and tablets.** On-screen steering, pedals and buttons, a layout around them, lighter graphics, and recovery when the browser takes the graphics away (`touch-controls.ts`, `device.ts`).
+- **Menus.** A controller or the arrow keys work every menu. HUD text on a desktop screen is larger. The right controller is found among several devices, and a worn trigger no longer brakes the car.
+- **Police** see offences rather than know of them, drive in roles (behind, beside, in front), slow for bends, search where the player was last seen, and other traffic gives way. In 12 measured chases (`tests/police-report.test.ts`) units hit the player 0 times (4 before), never jumped lanes, and ended 11 of 12 chases by stopping the player.
+- **Corner assist** no longer costs speed or nitro for passing or changing lanes, and lifts off before a wide slide out of a bend takes a wheel off the pavement.
+- **Race.** A car crossing the Banff line at speed with a wheel over the edge line now finishes. The race can be finished at all (a false vertical speed prevented it), rivals reach fuel, progress does not freeze after a moment on the shoulder, and a wreck whose road is unloaded no longer falls for ever.
+
+Measured in actual Rapier without graphics: a car drove the whole 943.9 km at road speed with no impact, no fall and four wheels down at every join; the autopilot results are in the table below.
+
+| Autopilot, atlas-v16 with extra grip | Average | Time at 300 km/h or more | Contacts, resets, memory stops |
+|---|---|---|---|
+| km 0 to 60, full grid of 15 rivals, traffic, real fuel | 376 km/h | 98.6% | 0 |
+| km 160 to 350, traffic | 374 km/h | 99.0% | 0 |
+| km 350 to 650, traffic | 374 km/h | 99.1% | 0 |
+| km 650 to 943.9, traffic | 372 km/h | 98.8% | 0 |
+
+Not checked: any real phone, tablet or GPU, frame rate, sound, a real controller, and how any of it looks. The browser specs were not run on the merged code.
+
 ## Faster autopilot and a driver's seat view on 23 December 2026
 
 G06/G08/G09. The owner asked for the autopilot to drive much faster, about 300 km/h or more all the time, with inhuman steering and reactions, and for a way to switch the camera into the car's seat while it drives.

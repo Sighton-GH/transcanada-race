@@ -134,7 +134,7 @@ it('builds collision ahead in pieces that nothing touches until it is switched o
 });
 
 it('keeps less road in memory on phones and small devices', () => {
-  const small = { tiles: 4, installedBytes: 144 * 1024 ** 2 }, large = { tiles: 6, installedBytes: 256 * 1024 ** 2 };
+  const small = { tiles: 4, installedBytes: 160 * 1024 ** 2 }, large = { tiles: 6, installedBytes: 256 * 1024 ** 2 };
   expect(roadMemory({ maxTouchPoints: 5 }, true)).toEqual(small);
   expect(roadMemory({ deviceMemory: 4, maxTouchPoints: 0 }, false)).toEqual(small);
   expect(roadMemory({ deviceMemory: 8, maxTouchPoints: 10 }, false)).toEqual(large);

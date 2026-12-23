@@ -2,6 +2,18 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## MERGE-1223 — Merged work awaiting a real device
+
+The work of 23 December (STATUS.md) was tested without graphics. To check by hand:
+
+- phone and tablet: touch steering, both orientations, a call or a switch to another app in the middle of a drive;
+- a mid-range graphics card: frame rate, the FSR picture, no hitch when a new stretch of road loads;
+- the look of trees, building fronts, night windows, tunnel mouths and the wider ground;
+- a controller in the menus and while driving, and a wheel plugged in beside it.
+
+Still open: two tabs of the game share one save, and the last to save wins. The run-out after the Banff line is 280 m,
+so a car faster than about 210 km/h is slowed just before it (1.7 s lost at 400 km/h; rivals are not slowed).
+
 ## TERRAIN-1222 — Ground apron, frame pacing and Auto steps (awaiting hardware check)
 
 The apron closes the holes in each tile's terrain and carries the ground out to 820 m. Still open:
