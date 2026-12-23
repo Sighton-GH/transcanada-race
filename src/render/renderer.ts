@@ -23,7 +23,8 @@ import type {CarVisual} from './car';
 import {SupportTruckVisual} from './support-truck';
 import {buildWorld} from './world';
 import type {StreamedSurfaceKind,SurfaceMesh,WorldVisual} from './world';
-import {profileFor,autoProfile,adaptiveFloor,AdaptiveQuality,hardwareScaling} from './quality';
+import {profileFor,autoProfile,adaptiveFloor,AdaptiveQuality,hardwareScaling,verticalFov,MAX_PIXEL_RATIO,MOBILE_AUTO,MOBILE_PIXEL_RATIO} from './quality';
+import {isMobileDevice} from '../app/device';
 import {solarDirection} from './solar';
 import {WeatherVisual} from './weather';
 import {Atmosphere} from './atmosphere';
@@ -71,6 +72,8 @@ export class GameRenderer {
  private readonly preparationAbort=new AbortController();
  private mirrors:CockpitMirrors|null=null;
  private warmupTask:Promise<void>|null=null;private warming=false;private profiling=false;private resizePending=false;private drawTrace:{mode:CameraMode;cpuMs:number;atMs:number}[]=[];
+ /** Phones and tablets: fewer pixels and a lighter Auto start (quality.ts). */
+ private readonly mobile=isMobileDevice();private readonly maxPixelRatio=this.mobile?MOBILE_PIXEL_RATIO:MAX_PIXEL_RATIO;
  private menuMotionS=0;private menuOrbitRelease:OrbitPose|null=null;
  private constructor(engine:AbstractEngine,api:string,reason:string,readonly canvas:HTMLCanvasElement,readonly route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'){
   this.engine=engine;this.api=api;this.fallbackReason=reason;this.settings=settings;this.scene=new Scene(engine);const scene=this.scene;
@@ -78,21 +81,22 @@ export class GameRenderer {
   scene.clearColor=new Color4(.57,.7,.78,1);scene.ambientColor=new Color3(.24,.27,.3);scene.fogMode=Scene.FOGMODE_EXP2;scene.fogDensity=.00015;scene.fogColor=new Color3(.63,.73,.77);
   scene.imageProcessingConfiguration.toneMappingEnabled=true;scene.imageProcessingConfiguration.toneMappingType=1;scene.imageProcessingConfiguration.exposure=1.1;scene.imageProcessingConfiguration.contrast=1.12;
   this.camera=new FreeCamera('driving-camera',new Vector3(0,3,-8),scene);this.camera.minZ=.06;this.camera.maxZ=20000;this.camera.fov=settings.fov*Math.PI/180;
-  this.orbit=new ArcRotateCamera('showroom-photo-camera',-2.0,1.15,8,new Vector3(0,1,0),scene);this.orbit.minZ=.1;this.orbit.maxZ=20000;this.orbit.lowerRadiusLimit=2.8;this.orbit.upperRadiusLimit=60;this.orbit.lowerBetaLimit=.15;this.orbit.upperBetaLimit=1.5;this.orbit.wheelPrecision=30;
+  this.orbit=new ArcRotateCamera('showroom-photo-camera',-2.0,1.15,8,new Vector3(0,1,0),scene);this.orbit.minZ=.1;this.orbit.maxZ=20000;this.orbit.lowerRadiusLimit=2.8;this.orbit.upperRadiusLimit=60;this.orbit.lowerBetaLimit=.15;this.orbit.upperBetaLimit=1.5;this.orbit.wheelPrecision=30;this.orbit.useNaturalPinchZoom=true;
   this.hemi=new HemisphericLight('sky-light',new Vector3(0,1,0),scene);this.hemi.intensity=.9;this.hemi.groundColor=new Color3(.26,.29,.24);
   this.aircraftLight=new SpotLight('aircraft-searchlight',Vector3.Zero(),new Vector3(0,-1,0),Math.PI/7,4,scene);this.aircraftLight.intensity=0;
   this.sun=new DirectionalLight('sun',new Vector3(-.7,-.75,.2),scene);this.sun.position=new Vector3(100,160,-100);this.sun.intensity=2.8;this.sun.diffuse=new Color3(1,.91,.78);this.sun.shadowMinZ=1;this.sun.shadowMaxZ=600;
   this.post=new PostEffects(scene,()=>[this.camera,this.orbit],api==='WebGL 2'||api==='WebGPU');scene.environmentIntensity=.85;
-  this.adaptive.floor=this.autoFloor();const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.weather=new WeatherVisual(scene);this.player=createCarVisual(scene,def,true);this.crashEffects=new CrashEffects(scene);
+  if(this.mobile)this.adaptive.startAt(MOBILE_AUTO);this.adaptive.floor=this.autoFloor();const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.weather=new WeatherVisual(scene);this.player=createCarVisual(scene,def,true);this.crashEffects=new CrashEffects(scene);
   this.supportTruck=new SupportTruckVisual(scene);
-  this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
+  this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();this.applyFov();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy'):Promise<GameRenderer>{
   let engine:AbstractEngine|undefined,api='WebGL 2',reason='';
-  if(settings.api!=='webgl2'&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance'});try{await gpu.initAsync();
+  // On phones and tablets Auto takes WebGL 2, the path every check of this game has run on; WebGPU stays a choice.
+  if(settings.api!=='webgl2'&&!(settings.api==='auto'&&isMobileDevice())&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance'});try{await gpu.initAsync();
    // Keep each draw's recorded commands and send them again while its mesh, buffers, material and pipeline are the same. Babylon checks all of them before it does.
    gpu.compatibilityMode=false;engine=gpu;api='WebGPU';}catch(e){gpu.dispose();throw e;}}else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
-  if(!engine){const antialias=settings.quality!=='Minimum';const gl=new Engine(canvas,antialias,{preserveDrawingBuffer:false,stencil:true,powerPreference:'high-performance',antialias,failIfMajorPerformanceCaveat:false},false);if(gl.webGLVersion<2){gl.dispose();throw new Error('WebGL 2 is unavailable. Enable hardware acceleration in a current desktop browser.');}engine=gl;}
+  if(!engine){const antialias=settings.quality!=='Minimum';const gl=new Engine(canvas,antialias,{preserveDrawingBuffer:false,stencil:true,powerPreference:'high-performance',antialias,failIfMajorPerformanceCaveat:false},false);if(gl.webGLVersion<2){gl.dispose();throw new Error('WebGL 2 is unavailable. Update your browser, or turn on hardware acceleration in its settings.');}engine=gl;}
   return new GameRenderer(engine,api,reason,canvas,route,terrain,settings,def,onLost,surfaceMode);
  }
  useStreamedSurfaces(){this.world.useStreamedSurfaces();}
@@ -114,16 +118,18 @@ export class GameRenderer {
  }
  /** The profile drawn now: Auto's current feature step, or the chosen preset. */
  private activeProfile(settings:Settings=this.settings){return settings.quality==='Auto'?autoProfile(this.adaptive.tier):profileFor(settings.quality);}
- setQuality(settings:Settings){this.settings=settings;const profile=this.activeProfile(settings);this.autoTier=this.adaptive.tier;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.camera.fov=settings.fov*Math.PI/180;this.scene.fogDensity=1/profile.viewDistance*.55;
+ setQuality(settings:Settings){this.settings=settings;const profile=this.activeProfile(settings);this.autoTier=this.adaptive.tier;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();this.scene.fogDensity=1/profile.viewDistance*.55;
   this.world.setQuality(profile);this.weather.setQuality(profile);
   this.camera.maxZ=profile.viewDistance*1.25;this.orbit.maxZ=this.camera.maxZ;this.atmosphere.setQuality(profile);this.post.setLevel(profile.post);this.applyScale(scale);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
   this.shadow?.dispose();this.shadow=null;for(const detail of this.npcDetail.values())detail.resetShadows();if(profile.shadows){this.shadow=new ShadowGenerator(profile.shadows,this.sun);this.shadow.usePercentageCloserFiltering=true;this.shadow.filteringQuality=profile.shadows>2048?ShadowGenerator.QUALITY_MEDIUM:ShadowGenerator.QUALITY_LOW;this.shadow.darkness=.18;this.shadow.bias=.0008;this.shadow.normalBias=.04;for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
  }
  /** Below full resolution the picture is upscaled (post.ts) instead of stretched by the browser, except on Minimum, which has no anti-aliasing for it to work on. */
- private applyScale(scale:number){const upscale=scale<1&&this.activeProfile().shadows>0?scale:1;this.engine.setHardwareScalingLevel(hardwareScaling(devicePixelRatio,scale/upscale));this.post.setScale(upscale);this.atmosphere.setScale(upscale);}
+ private applyScale(scale:number){const upscale=scale<1&&this.activeProfile().shadows>0?scale:1;this.engine.setHardwareScalingLevel(hardwareScaling(devicePixelRatio,scale/upscale,this.maxPixelRatio));this.post.setScale(upscale);this.atmosphere.setScale(upscale);}
  /** Auto's lowest resolution: AMD's "quality" setting of FSR (two thirds each way, 56% fewer pixels) where the picture is upscaled. */
- private autoFloor(){const floor=adaptiveFloor(devicePixelRatio);return this.activeProfile().shadows>0?Math.min(floor,UPSCALED_FLOOR):floor;}
+ private autoFloor(){const floor=adaptiveFloor(devicePixelRatio,this.maxPixelRatio);return this.activeProfile().shadows>0?Math.min(floor,UPSCALED_FLOOR):floor;}
+ /** The chosen field of view, opened up on a screen taller than wide (quality.ts). */
+ private applyFov(){const {clientWidth,clientHeight}=this.canvas;this.camera.fov=verticalFov(this.settings.fov,clientHeight>0?clientWidth/clientHeight:1);}
  setCar(def:VehicleDefinition){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.player=createCarVisual(this.scene,def,true);this.setQuality(this.settings);}
  setCamera(mode:CameraMode){
   if(mode!=='cockpit'&&this.mirrors){this.mirrors.dispose();this.mirrors=null;}

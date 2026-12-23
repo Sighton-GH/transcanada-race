@@ -3,6 +3,7 @@ export type Action = 'throttle' | 'brake' | 'left' | 'right' | 'nitro' | 'perfor
 export const DEFAULT_BINDINGS: Record<Action, string> = { throttle:'KeyW', brake:'KeyS', left:'KeyA', right:'KeyD', nitro:'ShiftLeft', performance:'KeyT', cruise:'KeyC', targetUp:'Equal', targetDown:'Minus', service:'KeyF', gearUp:'KeyE', gearDown:'KeyQ', camera:'KeyV', pause:'Escape', photo:'KeyP', limiter:'KeyL', reset:'KeyR', handbrake:'Space', repair:'KeyG', brakeOnly:'KeyB', autopilot:'KeyO' };
 const SPARE_KEYS=['KeyH','KeyB','KeyG','KeyX','KeyZ','KeyN','KeyM','KeyJ','KeyK','KeyU','KeyI','KeyO','KeyY'];
 export const QUALITY_NAMES: QualityName[] = ['Minimum','Low','Medium','High','Ultra','Extreme','Auto','Custom'];
+export type TouchSteering = 'pad'|'buttons';
 export interface Settings {
   version: 1; quality: QualityName; api: 'auto'|'webgl2'|'webgpu'; renderScale: number; fov: number; cameraShake: boolean;
   reducedMotion: boolean; textScale: number; targetFps: number; master: number; engine: number; environment: number;
@@ -10,11 +11,13 @@ export interface Settings {
   abs: boolean; traction: boolean; stability: boolean; automatic: boolean; steeringHelp: boolean;
   /** Flat-out corner assist (src/ai/corner-assist.ts): with the gas held, the car eases off just enough for the bend ahead. */
   cornerAssist: boolean;
+  /** On-screen steering (touch-controls.ts): a pad the thumb slides on, or left and right buttons. */
+  touchSteering: TouchSteering; touchSensitivity: number;
   bindings: Record<Action,string>;
 }
 export function defaultSettings(): Settings {
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return {version:1,quality:'Auto',api:'auto',renderScale:1,fov:65,cameraShake:!reduced,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,cornerAssist:true,bindings:{...DEFAULT_BINDINGS}};
+  return {version:1,quality:'Auto',api:'auto',renderScale:1,fov:65,cameraShake:!reduced,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,cornerAssist:true,touchSteering:'pad',touchSensitivity:1,bindings:{...DEFAULT_BINDINGS}};
 }
 export function validateSettings(input: unknown): Settings {
   const out=defaultSettings();
@@ -23,7 +26,8 @@ export function validateSettings(input: unknown): Settings {
   if(v.version!==1) return out;
   if(QUALITY_NAMES.includes(v.quality as QualityName)) out.quality=v.quality as QualityName;
   if(['auto','webgl2','webgpu'].includes(v.api as string)) out.api=v.api as Settings['api'];
-  const bounds: Record<string,[number,number]>={renderScale:[0.5,1.5],fov:[45,95],textScale:[0.85,1.4],targetFps:[0,144],master:[0,1],engine:[0,1],environment:[0,1],music:[0,1],siren:[0,1],vehicles:[0,1],ui:[0,1],deadzone:[0,0.4]};
+  if(['pad','buttons'].includes(v.touchSteering as string)) out.touchSteering=v.touchSteering as TouchSteering;
+  const bounds: Record<string,[number,number]>={renderScale:[0.5,1.5],fov:[45,95],textScale:[0.85,1.4],targetFps:[0,144],master:[0,1],engine:[0,1],environment:[0,1],music:[0,1],siren:[0,1],vehicles:[0,1],ui:[0,1],deadzone:[0,0.4],touchSensitivity:[0.5,2]};
   for(const [key,[min,max]] of Object.entries(bounds)) if(typeof v[key]==='number'&&Number.isFinite(v[key])) (out as unknown as Record<string,unknown>)[key]=Math.min(max,Math.max(min,v[key] as number));
   for(const key of ['cameraShake','reducedMotion','muted','reducedAudio','audioCaptions','musicEnabled','invertSteering','abs','traction','stability','automatic','steeringHelp','cornerAssist'] as const) if(typeof v[key]==='boolean') out[key]=v[key];
   if(v.bindings && typeof v.bindings==='object'){

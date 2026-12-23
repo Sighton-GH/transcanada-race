@@ -123,8 +123,10 @@ describe('no stuck or lost keys',()=>{
  });
  it('clears held keys when a context menu opens or the page is hidden',()=>{
   const h=create();holdAll();window.dispatchEvent(new Event('contextmenu'));expect(h.input.sample(DT)).toEqual(cleared);
-  holdAll();window.dispatchEvent(new Event('pagehide'));expect(h.input.sample(DT)).toEqual(cleared);
   expect(h.lostFocus).not.toHaveBeenCalled();
+   holdAll();window.dispatchEvent(new Event('pagehide'));expect(h.input.sample(DT)).toEqual(cleared);
+  // A page being put away pauses the drive too (phones do not always send visibilitychange first).
+   expect(h.lostFocus).toHaveBeenCalledOnce();
  });
  it('clears held keys when focus moves into a form control, and ignores typing there',()=>{
   const h=create(),field=document.createElement('input');document.body.append(field);

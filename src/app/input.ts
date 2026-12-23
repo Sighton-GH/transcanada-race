@@ -1,4 +1,5 @@
 import type { Action, Settings } from './settings';
+import type { TouchDrive } from './touch-controls';
 import { KEYBOARD_RETURN_SECONDS, OVER_LIMIT_AFTER_S, OVER_LIMIT_BLEND_S, STICK_TRAVEL_SECONDS, TURN_YAW_SMOOTHING_S, keyboardRampSeconds, keyboardShape, steeringCommand, stickResponse, type SteeringMotion } from './keyboard-steering';
 export interface DriveInput {brakeOnly?:boolean;throttle:number;brake:number;steer:number;nitro:boolean;handbrake:boolean;}
 const DRIVING_ACTIONS:readonly Action[]=['throttle','brake','left','right','nitro','handbrake','brakeOnly'];
@@ -33,6 +34,8 @@ export class InputController {
   private heldOver=false;
   private keys=new Set<string>(); private steering=0; private fullHeldS=0; private turnYawRate=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
   private readonly abort=new AbortController();
+  /** The on-screen controls (touch-controls.ts): read by sample(), and told when a key or gamepad drives instead. */
+  touch:{readonly active:boolean;readonly drive:TouchDrive;show(on:boolean):void}|null=null;
   constructor(private settings:Settings,private readonly action:(action:Action)=>void,private readonly lostFocus:()=>void){
     const opts={signal:this.abort.signal};
     const button=document.querySelector<HTMLButtonElement>('#hold-brake');
@@ -56,7 +59,7 @@ export class InputController {
       const binding=this.bindingFor(e.code);
       if(!this.enabled&&this.heldOver&&((binding&&DRIVING_ACTIONS.includes(binding))||ARROWS.includes(e.code))){e.preventDefault();this.keys.add(e.code);return;}
       if(!this.enabled && binding!=='pause') return;
-      if(binding||ARROWS.includes(e.code)){e.preventDefault();this.keys.add(e.code);}
+      if(binding||ARROWS.includes(e.code)){e.preventDefault();this.keys.add(e.code);if(this.enabled)this.touch?.show(false);}
       if(binding && !e.repeat && !DRIVING_ACTIONS.includes(binding)) this.action(binding);
     },opts);
     window.addEventListener('keyup',e=>{
@@ -64,8 +67,10 @@ export class InputController {
       // macOS does not send keyup for keys released while Command is held.
       if(e.code==='MetaLeft'||e.code==='MetaRight')this.keys.clear();
     },opts);
-    window.addEventListener('blur',()=>{this.clear();this.lostFocus();},opts);
-    window.addEventListener('pagehide',()=>this.clear(),opts);
+    // On a phone the window loses focus to a keyboard, a permission sheet or full screen while the game stays
+    // in view and the fingers keep driving; only a hidden page pauses there.
+    window.addEventListener('blur',()=>{this.clear();if(!this.touch?.active||document.hidden)this.lostFocus();},opts);
+    window.addEventListener('pagehide',()=>{this.clear();this.lostFocus();},opts);
     // A context menu or a focused form control swallows the matching keyup.
     window.addEventListener('contextmenu',()=>this.clear(),opts);
     document.addEventListener('focusin',e=>{if(inputTarget(e.target)||editableTarget(e.target))this.clear();},opts);
@@ -114,6 +119,15 @@ export class InputController {
       const analog=Math.abs(raw)<=dz?0:Math.sign(raw)*(Math.abs(raw)-dz)/(1-dz);
       if(Math.abs(analog)>Math.abs(axis)){axis=stickResponse(analog)*(this.settings.invertSteering?-1:1);analogSteer=true;}
       throttle=Math.max(throttle,analogValue(pad.buttons?.[7]?.value,0,1));brake=Math.max(brake,analogValue(pad.buttons?.[6]?.value,0,1));nitro ||= !!pad.buttons?.[0]?.pressed;handbrake ||= !!pad.buttons?.[1]?.pressed;
+      if(this.touch?.active&&(Math.abs(analog)>.3||pad.buttons?.some(b=>b?.pressed)))this.touch.show(false);
+    }
+    // Fingers: the steering pad answers as a thumbstick does, the arrow buttons as keys do.
+    let hold=false;
+    if(this.touch?.active){
+      const t=this.touch.drive;hold=t.hold;
+      if(axis===0)axis=(t.right?1:0)-(t.left?1:0);
+      if(Math.abs(t.steer)>Math.abs(axis)){axis=stickResponse(t.steer);analogSteer=true;}
+      throttle=Math.max(throttle,t.throttle);brake=Math.max(brake,t.brake);nitro ||= t.nitro;handbrake ||= t.handbrake;
     }
     // Steering input: a stick follows the thumb through a light filter. A key builds up in a short,
     // steady ramp (a little gentler at speed), returns quickly when let go, and pressing the other
@@ -133,7 +147,7 @@ export class InputController {
     if(motion)this.turnYawRate+=(motion.yawRate-this.turnYawRate)*Math.min(1,step/TURN_YAW_SMOOTHING_S);
     const shaped=analogSteer?this.steering:keyboardShape(this.steering,this.speedMps);
     const steer=helped?steeringCommand(shaped,motion,overLimit,this.turnYawRate):this.steering;
-    if(this.brakePointer||this.held('brakeOnly'))return {throttle:0,brake:1,steer,nitro:false,handbrake:false,brakeOnly:true};
+    if(this.brakePointer||hold||this.held('brakeOnly'))return {throttle:0,brake:1,steer,nitro:false,handbrake:false,brakeOnly:true};
     return {throttle,brake,steer,nitro,handbrake};
   }
   dispose(){this.abort.abort();this.clear();}
