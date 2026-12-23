@@ -8,7 +8,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { WeatherVisual } from '../src/render/weather';
 import { solarDirection } from '../src/render/solar';
-import { captureVehiclePresentation, replayVehicleState } from '../src/render/replay-vehicle';
+import { captureVehiclePresentation, ordinary, replayVehicleState } from '../src/render/replay-vehicle';
 import { createVehicleState } from '../src/vehicles/state';
 import { NPC_VEHICLES, VEHICLES } from '../src/vehicles/definitions';
 import { createWeather } from '../src/race/weather';
@@ -273,5 +273,16 @@ describe('bounded replay arithmetic and retained structure protection', () => {
   it('rejects a nonfinite playback cursor before mutating playback', () => {
     const playback = { timeS: NaN, playing: true, speed: 1, camera: 'chase' as const };
     expect(() => stepPlayback(playback, fixture(), .1)).toThrow(/cursor/); expect(Number.isNaN(playback.timeS)).toBe(true);
+  });
+  it('records ordinary traffic briefly, brake lights included, and keeps the paint', () => {
+    const state = createVehicleState('traffic-sedan'); state.cosmetics.paint = '#806f63'; expect(ordinary(state)).toBe(true);
+    state.damage.wheels.frontLeft = .1; expect(ordinary(state)).toBe(false); state.damage.wheels.frontLeft = 0; state.damage.body = .2; expect(ordinary(state)).toBe(false);
+    const data = fixture(), recorder = new ReplayRecorder(data.datasetId, data.routeHash, data.sampleHz, data.capacity);
+    const car = { id: 'traffic-1', carId: 'traffic-sedan', actorKind: 'civilian' as const, model: 'sedan' as const, x: -229151.20434570312, y: 5.123456789, z: 1, heading: .123456789, speedMps: 29.4591143802065, steer: 0, wheelAngle: 1, damage: 0, paint: '#806f63', braking: true };
+    recorder.record({ ...data.frames[0]!, vehicles: [...data.frames[0]!.vehicles, car as never] });
+    const text = recorder.export(), back = importReplay(text, data.datasetId, data.routeHash).frames[0]!, seen = back.vehicles.find(v => v.id === 'traffic-1')!;
+    expect(back.timeS).toBe(data.frames[0]!.timeS); expect(seen.x).toBeCloseTo(car.x, 3); expect(text).not.toContain('29.4591143');
+    const drawn = replayVehicleState(seen); expect(drawn.cosmetics.paint).toBe('#806f63'); expect(drawn.accelerationMps2).toBeLessThan(-.8);
+    expect(() => importReplay(text.replace('"braking":true', '"braking":"yes"'), data.datasetId, data.routeHash)).toThrow(/brake lights/);
   });
 });

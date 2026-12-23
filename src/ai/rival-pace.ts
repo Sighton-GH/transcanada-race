@@ -124,7 +124,7 @@ export function rivalRoadLimitMps(rival: { traits: RivalTraits; carId: string },
  * the use, so a little speed saves a lot.
  */
 export function rivalFuelPace(energy: number, energyPerM: number, distanceM: number): number {
-  const need = energyPerM * distanceM * 1.12 + .02; return need <= energy ? 1 : clamp(Math.sqrt(energy / need), .5, 1);
+  const need = energyPerM * distanceM * 1.15 + .04; return need <= energy ? 1 : clamp(Math.sqrt(energy / need), .5, 1);
 }
 
 /**
