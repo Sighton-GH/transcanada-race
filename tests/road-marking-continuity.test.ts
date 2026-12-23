@@ -177,7 +177,9 @@ describe('Hope route road markings, every streamed tile', () => {
         expect(step, `${k} join at ${a.to.toFixed(1)} m`).toBeLessThan(.01);
       }
       if (!k.startsWith('opposite')) {
-        expect(list[0]!.from).toBe(0);
+        // An entry lane may already run beside the first metres: its dashed line stands in for the edge there.
+        const first = list[0]!.from, entry = k.endsWith('edge') && breaks.some(x => !x.mirrored && x.fromM <= .01 && Math.abs(x.toM - first) < .01);
+        expect(entry ? 0 : first).toBe(0); if (entry) brokenAt.add(`${k} 0`);
         expect(list.at(-1)!.to).toBeCloseTo(route.length, 3);
       }
     }

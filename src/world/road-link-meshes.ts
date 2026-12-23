@@ -60,11 +60,13 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
 
 /** Pavement of the ramps and crossroads near a tile, and the highway's beside them: points about every metre with their height. */
 interface Paved { x: Float64Array; y: Float64Array; z: Float64Array; count: number }
+/** A verge starts this far under its pavement's edge, so that it stays below another pavement of the same height. */
+const VERGE_TUCK_M = .012;
 /** The ground stays this far below a pavement it would otherwise cover: its grid is coarser than the gap between two roads. */
 const SETTLE_M = .2, SETTLE_REACH_M = 4.6;
 /** Presses the ground down wherever it would still show over a road's pavement, in place. Returns the pavement it looked at. */
 function settle(route: WorldRoute, interval: readonly [number, number], anchor: InterchangeTileInput['anchor'], positions: Float32Array, indices: ArrayLike<number>, groundCoordinates: number): Paved {
-  const list: number[] = [], seen = new Set<number>(), STEP_M = .6;
+  const list: number[] = [], seen = new Set<number>(), STEP_M = .4;
   const across = (x: number, z: number, y: number, nx: number, nz: number, from: number, to: number, tilt: number) => { const n = Math.max(1, Math.ceil((to - from) / STEP_M)); for (let k = 0; k <= n; k++) { const o = from + .02 + (to - from - .04) * k / n; list.push(x + nx * o - anchor.x, y + tilt * o - anchor.y, z + nz * o - anchor.z); } };
   for (const plan of linkPlans(route, interval[0] - 60, interval[1] + 60)) for (const link of plan.links) for (let i = 1; i < link.rows.length; i++) {
     const a = link.rows[i - 1]!, b = link.rows[i]!, parts = Math.max(1, Math.ceil((b.u - a.u) / STEP_M));
@@ -116,7 +118,7 @@ function dropOver(paved: Paved, positions: Float32Array, indices: Uint32Array, f
     for (let i = Math.floor(Math.min(...x) / CELL_M); !over && i <= Math.floor(Math.max(...x) / CELL_M); i++) for (let j = Math.floor(Math.min(...z) / CELL_M); !over && j <= Math.floor(Math.max(...z) / CELL_M); j++) for (const p of cells.get(key(i * CELL_M, j * CELL_M)) ?? []) {
       const u = ((z[1]! - z[2]!) * (paved.x[p]! - x[2]!) + (x[2]! - x[1]!) * (paved.z[p]! - z[2]!)) / det, v = ((z[2]! - z[0]!) * (paved.x[p]! - x[2]!) + (x[0]! - x[2]!) * (paved.z[p]! - z[2]!)) / det;
       const w = 1 - u - v, inside = Math.min(u, v, w); if (inside < 0) continue;
-      const h = u * y[0]! + v * y[1]! + w * y[2]! - paved.y[p]!; if (h > .01 && h < SETTLE_REACH_M) { over = true; break; }
+      const h = u * y[0]! + v * y[1]! + w * y[2]! - paved.y[p]!; if (h > .003 && h < SETTLE_REACH_M) { over = true; break; }
     }
     if (over) fold(positions, indices, t, from);
   }
@@ -140,12 +142,14 @@ function dropSlivers(route: WorldRoute, paved: Paved, positions: Float32Array, i
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const [a, b, c] = [indices[t]! * 3, indices[t + 1]! * 3, indices[t + 2]! * 3]; if (a === b || a < from && b < from && c < from) continue;
     const top = Math.max(positions[a + 1]!, positions[b + 1]!, positions[c + 1]!), below = low.get(key((positions[a]! + positions[b]! + positions[c]!) / 3, (positions[a + 2]! + positions[b + 2]! + positions[c + 2]!) / 3));
-    if (below === undefined || below > top - .4) continue;
+    if (below === undefined) continue;
+    // Beside a pavement of about its own height only the narrow ones slip through.
+    const level = below > top - .4; if (level) { const abx = positions[b]! - positions[a]!, abz = positions[b + 2]! - positions[a + 2]!, acx = positions[c]! - positions[a]!, acz = positions[c + 2]! - positions[a + 2]!, longest = Math.max(Math.hypot(abx, abz), Math.hypot(acx, acz), Math.hypot(abx - acx, abz - acz)); if (from > 0 || below > top + .1 || longest < .5 || Math.abs(abx * acz - abz * acx) / longest > 1.3) continue; }
     const at = route.project((positions[a]! + anchor.x), (positions[a + 2]! + anchor.z), near, 2400).chainage, side = Math.max(Math.hypot(positions[b]! - positions[a]!, positions[b + 2]! - positions[a + 2]!), Math.hypot(positions[c]! - positions[a]!, positions[c + 2]! - positions[a + 2]!)), n = Math.max(2, Math.ceil(side / .35));
     let over = false;
     for (let i = 0; i <= n && !over; i++) for (let j = 0; j <= n - i && !over; j++) {
       const u = i / n, v = j / n, w = 1 - u - v, x = positions[a]! * w + positions[b]! * u + positions[c]! * v, y = positions[a + 1]! * w + positions[b + 1]! * u + positions[c + 1]! * v + anchor.y, z = positions[a + 2]! * w + positions[b + 2]! * u + positions[c + 2]! * v;
-      over = linkPavementAt(route, x + anchor.x, z + anchor.z, at).some(h => y > h.y + .05 && y < h.y + SETTLE_REACH_M);
+      const under = linkPavementAt(route, x + anchor.x, z + anchor.z, at); over = under.some(h => y > h.y + (level ? .004 : .05) && y < h.y + SETTLE_REACH_M) && !(level && under.some(h => h.y >= y - .004));
     }
     if (over) fold(positions, indices, t, from);
   }
@@ -167,7 +171,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     if (row.bridge || row.hideAll || (row.beside && side < 0)) return null;
     const o = side > 0 ? row.right : row.left, edge = linkPoint(row, o), out: [number, number] = [row.nx * side, row.nz * side], { room, below } = roomBeside(route, link, row, o, side, groundAt);
     if (room < .1 && below === undefined) return null;
-    return vergeProfile(edge, out, groundAt, below === undefined ? Math.min(VERGE_M, room) : WALL_VERGE_M).points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600));
+    return vergeProfile(edge, out, groundAt, below === undefined ? Math.min(VERGE_M, room) : WALL_VERGE_M).points.map((p, k) => skirts.vertex(k ? p : [p[0], p[1] - VERGE_TUCK_M, p[2]], p[0] / 600, p[2] / 600));
   };
   const join = (a: number[] | null, b: number[] | null) => { if (a && b) for (let k = 1; k < a.length; k++) { skirts.up(a[k - 1]!, b[k - 1]!, a[k]!); skirts.up(a[k]!, b[k - 1]!, b[k]!); } };
   /** Where a verge stops against another pavement it narrows to nothing over the next row, so its end never stands open. */
