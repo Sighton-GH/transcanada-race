@@ -105,9 +105,12 @@ html.touch .hud .gear b{font-size:23px}
 html.touch .hud .speed{font-size:38px}
 html.touch .hud .speed-unit{font-size:13px;padding-bottom:4px}
 html.touch .hud .rpm-track{height:5px;margin:3px 0 6px}
-html.touch .hud .resources{gap:9px}
-html.touch .hud .resources label{height:21px;font-size:12px;line-height:14px}
-html.touch .hud .resources label>span{padding-right:0}
+html.touch .hud .speed-row{margin-top:0}
+/* Three short columns: fingers have the sides of the screen, so the dials get its narrow middle. */
+html.touch .hud .resources{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+html.touch .hud .resources label{height:21px;padding:0;font-size:12px;line-height:14px}
+html.touch .hud .resources label>span{position:static;display:block;width:auto;font-size:inherit}
+html.touch .hud .resources i{top:0;height:5px;margin-top:2px}
 html.touch .hud .resources b{display:none}
 html.touch .hud .speed-controls{font-size:12.5px;gap:9px;white-space:nowrap}
 /* On a phone the limiter and cruise show while their buttons are open; the car needs the room otherwise. */
@@ -145,7 +148,11 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .systems{font-size:14px}
   html.touch .hud .hud-right{top:calc(var(--edge-t) + 62px)}
   html.touch .hud .speed{font-size:50px}
-  html.touch .hud .resources label{height:24px;font-size:13.5px;line-height:16px}
+  html.touch .hud .telemetry{max-width:390px;padding:8px 16px 13px}
+  html.touch .hud .rpm-track{height:7px;margin:6px 0 10px}
+  html.touch .hud .resources{gap:16px}
+  html.touch .hud .resources label{height:28px;font-size:15px;line-height:18px}
+  html.touch .hud .resources i{height:6px;margin-top:4px}
   .touch-top button{width:52px;height:52px}.touch-sheet{top:calc(var(--edge-t) + 62px)}
 }
 

@@ -162,6 +162,9 @@ export class Minimap {
     ctx.restore();
   }
 
+  /** The map's lettering grows with the map: a phone's is 98 px wide, a desktop's 200 and more. */
+  private lettering(W: number) { const k = Math.min(1.7, Math.max(1, W / 150)); return { k, font: (px: number, weight = 500) => `${weight} ${(px * k).toFixed(1)}px "Barlow Semi Condensed", "Liberation Sans", sans-serif` }; }
+
   private drawLabels(ctx: CanvasRenderingContext2D, data: MinimapData, view: Box, toScreen: (x: number, y: number) => [number, number], W: number, H: number, zoom: MinimapZoom, current: MapArea | null) {
     type Label = { text: string; x: number; y: number; rank: number; major: boolean };
     const labels: Label[] = [];
@@ -174,11 +177,11 @@ export class Minimap {
     if (zoom !== 'stage') for (const place of data.places) { const [x, y] = toScreen(place.x, place.y); labels.push({ text: place.name, x, y, rank: 3, major: false }); }
     labels.sort((m, n) => m.rank - n.rank);
     // Keep clear of the place badge (top left), the north pointer and the scale bar.
-    const taken: Box[] = [[0, 0, current ? 90 : 0, 20], [W - 24, 0, W, 24], [0, H - 18, W, H]];
+    const { k, font } = this.lettering(W), taken: Box[] = [[0, 0, current ? 90 * k : 0, 20 * k], [W - 24 * k, 0, W, 24 * k], [0, H - 18 * k, W, H]];
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     for (const label of labels) {
-      ctx.font = label.major ? '600 8.5px Inter, "Liberation Sans", sans-serif' : '8px Inter, "Liberation Sans", sans-serif';
-      const text = label.major ? label.text.toUpperCase() : label.text, w = ctx.measureText(text).width + 4, h = label.major ? 12 : 11;
+      ctx.font = label.major ? font(9, 600) : font(8.8);
+      const text = label.major ? label.text.toUpperCase() : label.text, w = ctx.measureText(text).width + 4, h = (label.major ? 12 : 11) * k;
       const box: Box = [label.x - w / 2, label.y - h / 2, label.x + w / 2, label.y + h / 2];
       if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - 2 || taken.some(t => overlapsBox(t, box))) continue;
       taken.push(box);
@@ -188,25 +191,25 @@ export class Minimap {
   }
 
   private drawFurniture(ctx: CanvasRenderingContext2D, W: number, H: number, s: number, kx: number, rot: number, zoom: MinimapZoom, current: MapArea | null) {
-    void kx;
+    void kx; const { k, font } = this.lettering(W);
     // North pointer.
-    ctx.save(); ctx.translate(W - 12, 12); ctx.rotate(-rot);
+    ctx.save(); ctx.translate(W - 12 * k, 12 * k); ctx.scale(k, k); ctx.rotate(-rot);
     ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fillStyle = '#0c0f11cc'; ctx.fill();
     ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(3, 0); ctx.lineTo(-3, 0); ctx.closePath(); ctx.fillStyle = '#ff5a48'; ctx.fill();
-    ctx.rotate(rot); ctx.fillStyle = '#f5f6f3'; ctx.font = '600 7px Inter, "Liberation Sans", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.rotate(rot); ctx.fillStyle = '#f5f6f3'; ctx.font = this.lettering(0).font(8, 700); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('N', 0, 3.5); ctx.restore();
     // Scale bar: the largest 1-2-5 distance that fits in a third of the width.
     const metres = niceDistance(W / 3 / s), bar = metres * s;
-    ctx.fillStyle = '#0c0f11b3'; ctx.fillRect(4, H - 15, bar + 8, 11);
+    ctx.fillStyle = '#0c0f11b3'; ctx.fillRect(4, H - 7 - 9 * k, bar + 8, 3 + 9 * k);
     ctx.strokeStyle = '#f5f6f3'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(8, H - 8); ctx.lineTo(8, H - 6); ctx.lineTo(8 + bar, H - 6); ctx.lineTo(8 + bar, H - 8); ctx.stroke();
-    ctx.fillStyle = '#f5f6f3'; ctx.font = '7px Inter, "Liberation Sans", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#f5f6f3'; ctx.font = font(8.2, 600); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText(metres >= 1000 ? `${metres / 1000} km` : `${metres} m`, 10, H - 9);
     // Zoom and the municipality the car is in.
     ctx.textAlign = 'right'; ctx.fillStyle = '#b3bbbe'; ctx.fillText(zoom === 'near' ? 'NEAR' : zoom === 'area' ? 'AREA' : 'STAGE', W - 5, H - 6);
     if (current) {
-      ctx.font = '600 8px Inter, "Liberation Sans", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = font(8.8, 700); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       const text = current.name.toUpperCase(), w = ctx.measureText(text).width;
-      ctx.fillStyle = '#0c0f11cc'; ctx.fillRect(4, 4, w + 8, 13); ctx.fillStyle = '#f4b942'; ctx.fillText(text, 8, 10.5);
+      ctx.fillStyle = '#0c0f11cc'; ctx.fillRect(4, 4, w + 8, 13 * k); ctx.fillStyle = '#f4b942'; ctx.fillText(text, 8, 4 + 6.8 * k);
     }
   }
 
