@@ -393,7 +393,8 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
     lease.mesh = { ...lease.mesh, positions, indices };
     lease.uvs = [...lease.uvs, ...uvs];
   };
-  const paint = road.mesh;
+  // Its own object: with no ramp pavement to append, `road.mesh` stays the same one and would end up holding itself.
+  const paint = { ...road.mesh };
   append(road, pieces.road, pieces.road.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));

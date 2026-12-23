@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { surfacePieces } from '../src/app/surface-pieces';
 import { TileWorkshop, type WorkshopPort, type WorkshopReply, type WorkshopRequest } from '../src/app/tile-workshop';
-import { TileWorkshopHost } from '../src/app/tile-workshop-host';
+import { TileWorkshopHost, buffersOf } from '../src/app/tile-workshop-host';
 import { WorldStreamingPilot, roadMemory, type PilotSection } from '../src/app/world-streaming-pilot';
 import { partitionStreamedSurface } from '../src/render/mesh-geometry';
 import type { SurfaceMesh } from '../src/render/world';
@@ -78,6 +78,22 @@ it('makes every surface, tree and render buffer of a tile exactly as the page do
     expect((await worker.pilot.prepareCoverage(at(join + 3000, 300))).ready).toBe(true);
     expect(worker.pilot.diagnostics(join).workshop).toMatchObject({ state: 'broken', waiting: 0 });
   } finally { page.pilot.dispose(); worker.pilot.dispose(); }
+});
+
+it('keeps the worker alive on a stretch with a crossing but no ramp pavement (km 9 on, once the end of it for the whole drive)', { timeout: 120_000 }, async () => {
+  vi.stubGlobal('fetch', raceWorldFetch());
+  const race = await loadRaceWorld(raceWorldFetch()), port = localWorker(), workshop = new TileWorkshop(port, race.route.length), worker = await install(race, () => workshop);
+  try {
+    await vi.waitFor(() => { expect(workshop.ready).toBe(true); }, 60_000);
+    for (const chainage of [9500, 21000]) expect((await worker.pilot.prepareCoverage(at(chainage))).ready).toBe(true);
+    expect(workshop.counts).toMatchObject({ here: 0 }); expect(workshop.ready).toBe(true);
+    const roads = [...worker.drawn.values()].filter(d => d.kind === 'road'); expect(roads.some(d => d.mesh.overlays)).toBe(true);
+    for (const road of roads) expect(road.mesh.overlays?.paintSurface).not.toBe(road.mesh);
+  } finally { worker.pilot.dispose(); }
+});
+it('finds the buffers of a tile that refers to itself', () => {
+  const tile: Record<string, unknown> = { positions: new Float32Array(4), list: [{ uvs: new Uint8Array(2) }] }; tile.self = tile;
+  expect(buffersOf(tile).size).toBe(2);
 });
 
 it('stops waiting for a tile nobody needs, passes a lost connection on, and does the work here while the worker is silent', async () => {

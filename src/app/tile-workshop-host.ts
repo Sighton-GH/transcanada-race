@@ -33,11 +33,13 @@ async function loadSections(fetcher: typeof fetch): Promise<PilotSection[]> {
   return sections;
 }
 /** The buffers of a prepared tile that are handed over rather than copied, each once. */
-function buffersOf(value: unknown, found = new Set<ArrayBuffer>()): Set<ArrayBuffer> {
+export function buffersOf(value: unknown, found = new Set<ArrayBuffer>(), seen = new Set<object>()): Set<ArrayBuffer> {
+  if (!value || typeof value !== 'object' || seen.has(value)) return found;
+  seen.add(value);
   if (ArrayBuffer.isView(value)) { if (value.buffer instanceof ArrayBuffer) found.add(value.buffer); } else if (Array.isArray(value)) {
     // Long plain lists are numbers.
-    if (value.length && typeof value[0] === 'object') for (const item of value) buffersOf(item, found);
-  } else if (value && typeof value === 'object') for (const item of Object.values(value)) buffersOf(item, found);
+    if (value.length && typeof value[0] === 'object') for (const item of value) buffersOf(item, found, seen);
+  } else for (const item of Object.values(value)) buffersOf(item, found, seen);
   return found;
 }
 
