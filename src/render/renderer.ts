@@ -89,7 +89,9 @@ export class GameRenderer {
  }
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy'):Promise<GameRenderer>{
   let engine:AbstractEngine|undefined,api='WebGL 2',reason='';
-  if(settings.api!=='webgl2'&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance'});try{await gpu.initAsync();engine=gpu;api='WebGPU';}catch(e){gpu.dispose();throw e;}}else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
+  if(settings.api!=='webgl2'&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance'});try{await gpu.initAsync();
+   // Keep each draw's recorded commands and send them again while its mesh, buffers, material and pipeline are the same. Babylon checks all of them before it does.
+   gpu.compatibilityMode=false;engine=gpu;api='WebGPU';}catch(e){gpu.dispose();throw e;}}else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
   if(!engine){const antialias=settings.quality!=='Minimum';const gl=new Engine(canvas,antialias,{preserveDrawingBuffer:false,stencil:true,powerPreference:'high-performance',antialias,failIfMajorPerformanceCaveat:false},false);if(gl.webGLVersion<2){gl.dispose();throw new Error('WebGL 2 is unavailable. Enable hardware acceleration in a current desktop browser.');}engine=gl;}
   return new GameRenderer(engine,api,reason,canvas,route,terrain,settings,def,onLost,surfaceMode);
  }
