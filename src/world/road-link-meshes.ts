@@ -3,10 +3,10 @@
  * streamed tile: pavement, verges, bridge concrete and paint. A stretch between two rows belongs
  * to the tile that holds its chainage. The ground itself is shaped by corridor-ground.ts.
  */
-import { vergeEnd, vergeProfile, VERGE_M } from './corridor-grading';
+import { VERGE_FOOT_M, vergeEnd, vergeProfile, VERGE_M, WALL_VERGE_M } from './corridor-grading';
 import type { EdgePair } from './ground-bodies';
 import { MeshBuilder, frameAt, type InterchangePaint, type InterchangeTile, type InterchangeTileInput } from './interchanges';
-import { groupIndex, highwaySide, LINK_CLEARANCE_M, LINK_DECK_M, LINK_LANE_M, linkPlans, linkPoint, type GroupPlan, type LinkPlan, type LinkRow, type P3 } from './road-links';
+import { groupIndex, highwaySide, linkPavementAt, lowerRoadBeside, WALL_DROP_M, LINK_CLEARANCE_M, LINK_DECK_M, LINK_LANE_M, linkPlans, linkPoint, tunnelTopAt, type GroupPlan, type LinkPlan, type LinkRow, type P3 } from './road-links';
 import type { WorldRoute } from './route';
 import { SurfaceSampler } from './surface-sampler';
 
@@ -38,6 +38,7 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
   const plans = linkPlans(route, start, end);
   const road = new MeshBuilder(anchor), skirts = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), paint: InterchangePaint[] = [];
   const stats = { ramps: 0, crossroads: 0, rampRows: 0 };
+  const settled = input.terrain?.positions instanceof Float32Array && input.groundCoordinates ? settle(route, input.interval, anchor, input.terrain.positions, input.terrain.indices, input.groundCoordinates) : null;
   const ground = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
   const sample = (x: number, z: number) => ground?.sampleHeight(x - anchor.x, z - anchor.z);
   const groundAt = (x: number, z: number) => { const h = sample(x, z) ?? sample(x + 2, z) ?? sample(x - 2, z) ?? sample(x, z + 2) ?? sample(x, z - 2); return h === undefined ? undefined : h + anchor.y; };
@@ -45,69 +46,226 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
     const rows = link.rows, mine = (i: number) => { const s = (rows[i - 1]!.s + rows[i]!.s) / 2; return s >= start && s < end; };
     if (!rows.some((_, i) => i > 0 && mine(i))) continue;
     if (link.spec.kind === 'ramp') stats.ramps++; else stats.crossroads++;
-    pavement(route, plan, link, mine, road, skirts, groundAt);
+    pavement(route, link, mine, road, skirts, structure, groundAt);
     bridge(route, plan, link, mine, structure, groundAt);
     paintLink(link, mine, anchor, paint);
     stats.rampRows += rows.length;
   }
-  return { road: road.surface(), skirts: skirts.surface(), structure: structure.surface(), paint, stats };
+  highwayWalls(route, input.interval, structure);
+  return { road: road.surface(), skirts: settled ? clearOf(route, settled, skirts.surface(), anchor, (start + end) / 2) : skirts.surface(), structure: structure.surface(), paint, stats };
+}
+
+/** Pavement of the ramps and crossroads near a tile, and the highway's beside them: points about every metre with their height. */
+interface Paved { x: Float64Array; y: Float64Array; z: Float64Array; count: number }
+/** The ground stays this far below a pavement it would otherwise cover: its grid is coarser than the gap between two roads. */
+const SETTLE_M = .2, SETTLE_REACH_M = 4.6;
+/** Presses the ground down wherever it would still show over a road's pavement, in place. Returns the pavement it looked at. */
+function settle(route: WorldRoute, interval: readonly [number, number], anchor: InterchangeTileInput['anchor'], positions: Float32Array, indices: ArrayLike<number>, groundCoordinates: number): Paved {
+  const list: number[] = [], seen = new Set<number>(), STEP_M = .6;
+  const across = (x: number, z: number, y: number, nx: number, nz: number, from: number, to: number, tilt: number) => { const n = Math.max(1, Math.ceil((to - from) / STEP_M)); for (let k = 0; k <= n; k++) { const o = from + .02 + (to - from - .04) * k / n; list.push(x + nx * o - anchor.x, y + tilt * o - anchor.y, z + nz * o - anchor.z); } };
+  for (const plan of linkPlans(route, interval[0] - 60, interval[1] + 60)) for (const link of plan.links) for (let i = 1; i < link.rows.length; i++) {
+    const a = link.rows[i - 1]!, b = link.rows[i]!, parts = Math.max(1, Math.ceil((b.u - a.u) / STEP_M));
+    if (a.s < interval[0] - 60 || a.s > interval[1] + 60) continue;
+    for (let k = 0; k < parts; k++) { const t = (k + .5) / parts, m = (p: number, q: number) => p + (q - p) * t; if (m(a.right, b.right) - m(a.left, b.left) > .1) across(m(a.x, b.x), m(a.z, b.z), m(a.y, b.y), m(a.nx, b.nx), m(a.nz, b.nz), m(a.left, b.left), m(a.right, b.right), m(a.tilt, b.tilt)); }
+    // The highway beside a road that stands above or below it.
+    const f = frameAt(route, a.s), lateral = (a.x - f.x) * f.nx + (a.z - f.z) * f.nz, right = highwaySide(route, a.s, 1), left = highwaySide(route, a.s, -1);
+    if (a.beside || lateral > right.verge + 14 || lateral < left.verge - 14 || tunnelTopAt(route, a.s, 0) !== undefined) continue;
+    for (let s = Math.floor(a.s); s < a.s + 5; s++) { if (seen.has(s)) continue; seen.add(s); const g = frameAt(route, s); const mid = (left.verge + right.verge) / 2; across(g.x, g.z, left.height - .3, g.nx, g.nz, left.verge, mid, 0); across(g.x, g.z, right.height - .1, g.nx, g.nz, mid, right.verge, 0); }
+  }
+  const count = list.length / 3, paved: Paved = { x: new Float64Array(count), y: new Float64Array(count), z: new Float64Array(count), count };
+  for (let i = 0; i < count; i++) { paved.x[i] = list[i * 3]!; paved.y[i] = list[i * 3 + 1]!; paved.z[i] = list[i * 3 + 2]!; }
+  if (!count) return paved;
+  const own: number[] = []; for (let t = 0; t + 2 < indices.length; t += 3) if (indices[t]! * 3 < groundCoordinates && indices[t + 1]! * 3 < groundCoordinates && indices[t + 2]! * 3 < groundCoordinates) own.push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
+  const ground = new SurfaceSampler([{ positions, indices: own }], 8);
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = 0;
+    for (let i = 0; i < count; i++) {
+      const hit = ground.sample(paved.x[i]!, paved.z[i]!, paved.y[i]! - .02, paved.y[i]! + SETTLE_REACH_M); if (!hit) continue;
+      const want = paved.y[i]! - SETTLE_M;
+      for (let k = 0; k < 3; k++) { const v = own[hit.triangleIndex * 3 + k]! * 3; if (positions[v + 1]! > want) { positions[v + 1] = want; moved++; } }
+    }
+    if (!moved) break;
+  }
+  // Slopes joined to the ground that hang over a road are left out: a wall stands there.
+  const drawn = indices as Uint32Array, middle = (interval[0] + interval[1]) / 2;
+  for (let pass = 0; pass < 2; pass++) { dropOver(paved, positions, drawn, groundCoordinates); dropSlivers(route, paved, positions, drawn, groundCoordinates, anchor, middle); }
+  // The feet of the slopes follow whatever lies under them down, ground or another road's slope, also halfway to the next foot.
+  const under = new SurfaceSampler([{ positions, indices: [...drawn] }], 8), sloped = (e: number) => { const r = Math.hypot(positions[e + 6]! - positions[e]!, positions[e + 8]! - positions[e + 2]!); return r > .02 && r < VERGE_M + .1 && positions[e + 7]! <= positions[e + 1]!; };
+  for (let e = groundCoordinates; e + 8 < positions.length; e += 9) {
+    if (!sloped(e)) continue;
+    for (const [t, n] of [[0, e], [.5, e + 9], [.5, e - 9]] as const) {
+      if (t && (n < groundCoordinates || n + 8 >= positions.length || !sloped(n) || Math.hypot(positions[n]! - positions[e]!, positions[n + 2]! - positions[e + 2]!) > 16)) continue;
+      const at = (k: number) => positions[e + k]! + (positions[n + k]! - positions[e + k]!) * t, dx = at(6) - at(0), dz = at(8) - at(2), reach = Math.hypot(dx, dz); if (reach < .02) continue;
+      for (const d of [.08, .3]) { const y = under.sample(at(6) + dx / reach * d, at(8) + dz / reach * d, -Infinity, at(7) + .5)?.height; if (y !== undefined && y - VERGE_FOOT_M < at(7)) positions[e + 7] = positions[e + 7]! + (y - VERGE_FOOT_M - at(7)); }
+    }
+  }
+  return paved;
+}
+/** Takes the slopes past `from` coordinates off any pavement they cover. */
+function dropOver(paved: Paved, positions: Float32Array, indices: Uint32Array, from: number): void {
+  const CELL_M = 4, cells = new Map<number, number[]>(), key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
+  for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!), list = cells.get(k); if (list) list.push(i); else cells.set(k, [i]); }
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const [a, b, c] = [indices[t]! * 3, indices[t + 1]! * 3, indices[t + 2]! * 3]; if (a < from && b < from && c < from) continue;
+    const x = [positions[a]!, positions[b]!, positions[c]!], y = [positions[a + 1]!, positions[b + 1]!, positions[c + 1]!], z = [positions[a + 2]!, positions[b + 2]!, positions[c + 2]!];
+    const det = (z[1]! - z[2]!) * (x[0]! - x[2]!) + (x[2]! - x[1]!) * (z[0]! - z[2]!); if (Math.abs(det) < 1e-9) continue;
+    let over = false;
+    for (let i = Math.floor(Math.min(...x) / CELL_M); !over && i <= Math.floor(Math.max(...x) / CELL_M); i++) for (let j = Math.floor(Math.min(...z) / CELL_M); !over && j <= Math.floor(Math.max(...z) / CELL_M); j++) for (const p of cells.get(key(i * CELL_M, j * CELL_M)) ?? []) {
+      const u = ((z[1]! - z[2]!) * (paved.x[p]! - x[2]!) + (x[2]! - x[1]!) * (paved.z[p]! - z[2]!)) / det, v = ((z[2]! - z[0]!) * (paved.x[p]! - x[2]!) + (x[0]! - x[2]!) * (paved.z[p]! - z[2]!)) / det;
+      const w = 1 - u - v, inside = Math.min(u, v, w); if (inside < 0) continue;
+      const h = u * y[0]! + v * y[1]! + w * y[2]! - paved.y[p]!; if (h > .01 && h < SETTLE_REACH_M) { over = true; break; }
+    }
+    if (over) fold(positions, indices, t, from);
+  }
+}
+/** Stands the slope a triangle belongs to upright under its pavement's edge; the triangle goes if it is no slope. Slopes are three points from the edge outwards (vergeProfile). */
+function fold(positions: Float32Array, indices: Uint32Array, t: number, from: number): void {
+  let moved = false;
+  for (let k = 0; k < 3; k++) {
+    const v = indices[t + k]! * 3; if (v < from) continue;
+    const e = from + Math.floor((v - from) / 9) * 9; if (e === v || e + 8 >= positions.length) continue;
+    const reach = Math.hypot(positions[v]! - positions[e]!, positions[v + 2]! - positions[e + 2]!); if (reach < .05 || reach > 4 || positions[v + 1]! > positions[e + 1]!) continue;
+    for (const w of [e + 3, e + 6]) { positions[w] = positions[e]! + (positions[w]! - positions[e]!) * .01; positions[w + 2] = positions[e + 2]! + (positions[w + 2]! - positions[e + 2]!) * .01; }
+    moved = true;
+  }
+  if (!moved) indices[t + 1] = indices[t + 2] = indices[t]!;
+}
+/** The same for slivers thinner than the points are apart: looked at closely where a lower road is near. */
+function dropSlivers(route: WorldRoute, paved: Paved, positions: Float32Array, indices: Uint32Array, from: number, anchor: InterchangeTileInput['anchor'], near: number): void {
+  const CELL_M = 6, low = new Map<number, number>(), key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
+  for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!), y = low.get(k); if (y === undefined || paved.y[i]! < y) low.set(k, paved.y[i]!); }
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const [a, b, c] = [indices[t]! * 3, indices[t + 1]! * 3, indices[t + 2]! * 3]; if (a === b || a < from && b < from && c < from) continue;
+    const top = Math.max(positions[a + 1]!, positions[b + 1]!, positions[c + 1]!), below = low.get(key((positions[a]! + positions[b]! + positions[c]!) / 3, (positions[a + 2]! + positions[b + 2]! + positions[c + 2]!) / 3));
+    if (below === undefined || below > top - .4) continue;
+    const at = route.project((positions[a]! + anchor.x), (positions[a + 2]! + anchor.z), near, 2400).chainage, side = Math.max(Math.hypot(positions[b]! - positions[a]!, positions[b + 2]! - positions[a + 2]!), Math.hypot(positions[c]! - positions[a]!, positions[c + 2]! - positions[a + 2]!)), n = Math.max(2, Math.ceil(side / .35));
+    let over = false;
+    for (let i = 0; i <= n && !over; i++) for (let j = 0; j <= n - i && !over; j++) {
+      const u = i / n, v = j / n, w = 1 - u - v, x = positions[a]! * w + positions[b]! * u + positions[c]! * v, y = positions[a + 1]! * w + positions[b + 1]! * u + positions[c + 1]! * v + anchor.y, z = positions[a + 2]! * w + positions[b + 2]! * u + positions[c + 2]! * v;
+      over = linkPavementAt(route, x + anchor.x, z + anchor.z, at).some(h => y > h.y + .05 && y < h.y + SETTLE_REACH_M);
+    }
+    if (over) fold(positions, indices, t, from);
+  }
+}
+/** The verges without the parts that hang over a pavement. */
+function clearOf(route: WorldRoute, paved: Paved, surface: { positions: Float32Array; indices: Uint32Array; uvs: number[] }, anchor: InterchangeTileInput['anchor'], near: number): typeof surface {
+  const { positions, indices } = surface; for (let pass = 0; pass < 2; pass++) { dropOver(paved, positions, indices, 0); dropSlivers(route, paved, positions, indices, 0, anchor, near); }
+  const kept: number[] = []; for (let t = 0; t + 2 < surface.indices.length; t += 3) if (surface.indices[t] !== surface.indices[t + 1]) kept.push(surface.indices[t]!, surface.indices[t + 1]!, surface.indices[t + 2]!);
+  return { ...surface, indices: Uint32Array.from(kept) };
 }
 
 type GroundAt = (x: number, z: number) => number | undefined;
 
-function pavement(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, groundAt: GroundAt): void {
-  const rows = link.rows, index = groupIndex(plan), kind = link.spec.kind, concrete = kind === 'rail' || kind === 'path';
+function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt): void {
+  const rows = link.rows;
   let prev: { l: number; r: number; left: number[] | null; right: number[] | null } | null = null;
   /** A verge beside a pavement edge, unless another road or the highway is there. */
   const verge = (row: LinkRow, side: 1 | -1): number[] | null => {
     if (row.bridge || row.hideAll || (row.beside && side < 0)) return null;
-    const o = side > 0 ? row.right : row.left, edge = linkPoint(row, o), out: [number, number] = [row.nx * side, row.nz * side], room = roomBeside(route, index, link, row, o, side);
-    if (room < .1) return null;
-    return vergeProfile(edge, out, groundAt, Math.min(VERGE_M, room)).points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600));
+    const o = side > 0 ? row.right : row.left, edge = linkPoint(row, o), out: [number, number] = [row.nx * side, row.nz * side], { room, below } = roomBeside(route, link, row, o, side, groundAt);
+    if (room < .1 && below === undefined) return null;
+    return vergeProfile(edge, out, groundAt, below === undefined ? Math.min(VERGE_M, room) : WALL_VERGE_M).points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600));
   };
   const join = (a: number[] | null, b: number[] | null) => { if (a && b) for (let k = 1; k < a.length; k++) { skirts.up(a[k - 1]!, b[k - 1]!, a[k]!); skirts.up(a[k]!, b[k - 1]!, b[k]!); } };
+  /** Where a verge stops against another pavement it narrows to nothing over the next row, so its end never stands open. */
+  const thin = (row: LinkRow, side: 1 | -1): number[] | null => row.bridge || (row.beside && side < 0) ? null
+    : vergeProfile(linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], groundAt, .06).points.map(p => skirts.vertex([p[0], p[1] - .14, p[2]], p[0] / 600, p[2] / 600));
+  let last = -1;
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!, needed = (i > 0 && mine(i)) || (i + 1 < rows.length && mine(i + 1));
     if (!needed || row.right - row.left < .05) { prev = null; continue; }
+    // A row goes where the road between its neighbours is as good as straight.
+    if (prev && i - last < 2 && i + 1 < rows.length && mine(i) && mine(i + 1) && rows.slice(last + 1, i + 1).every(r => plain(rows[last]!, r, rows[i + 1]!))) continue;
     const now = { l: road.vertex(linkPoint(row, row.left), row.left / 3, row.u / 3), r: road.vertex(linkPoint(row, row.right), row.right / 3, row.u / 3), left: verge(row, -1), right: verge(row, 1) };
     if (prev && mine(i)) {
       road.up(prev.l, prev.r, now.r); road.up(prev.l, now.r, now.l);
-      join(prev.left, now.left); join(prev.right, now.right);
+      for (const [side, a, b] of [[-1, prev.left, now.left], [1, prev.right, now.right]] as const) if (a || b) join(a ?? thin(rows[last]!, side), b ?? thin(row, side));
     }
-    prev = now;
+    prev = now; last = i;
   }
-  void concrete;
+  for (const side of [-1, 1] as const) {
+    const low = (row: LinkRow) => row.bridge || row.hideAll || row.right - row.left < .05 || (row.beside && side < 0) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
+    let last: number | undefined;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!, on = i > 0 && mine(i) || i + 1 < rows.length && mine(i + 1), below = on ? low(row) : undefined;
+      if (last !== undefined && below !== undefined && mine(i)) { const a = rows[i - 1]!; wall(structure, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], [last, below]); }
+      last = below;
+    }
+  }
   // The verge runs round a road's open end.
   for (const [i, on, highway] of [[0, link.spec.startsOn, link.spec.leaves], [rows.length - 1, link.spec.endsOn, link.spec.joins]] as const) {
     const row = rows[i]!;
-    if (on || highway || row.bridge || row.hideAll || !(i === 0 ? mine(1) : mine(i))) continue;
-    const back = i === 0 ? 1 : -1, tx = -row.nz, tz = row.nx, out: [number, number] = [-tx * back, -tz * back];
-    let last: number[] | null = null;
+    if (row.bridge || row.hideAll || !(i === 0 ? mine(1) : mine(i))) continue;
+    const back = i === 0 ? 1 : -1, tx = -row.nz, tz = row.nx;
+    if (on || highway) {
+      // Where it meets another road its verges run out along that road's edge.
+      for (const side of [-1, 1] as const) { const ring = verge(row, side); if (ring) join(ring, vergeEnd(vergeProfile(linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], groundAt).points, [-tx * back, -tz * back], groundAt).map(p => skirts.vertex(p, p[0] / 600, p[2] / 600))); }
+      continue;
+    }
+    const out: [number, number] = [-tx * back, -tz * back];
+    const tip = (row.left + row.right) / 2, [ex, , ez] = linkPoint(row, tip);
+    if (linkPavementAt(route, ex + out[0] * VERGE_M, ez + out[1] * VERGE_M, row.s).some(h => h.plan !== link)) continue;
+    // From one side's verge round both corners to the other's.
+    let last: number[] | null = verge(row, -1);
     for (const o of [row.left, (row.left + row.right) / 2, row.right]) { const c: number[] = vergeProfile(linkPoint(row, o), out, groundAt).points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)); join(last, c); last = c; }
+    join(last, verge(row, 1));
   }
   // At a bridge the verge ends in the ground beside the abutment.
   for (let i = 1; i < rows.length; i++) if (mine(i) && rows[i]!.bridge !== rows[i - 1]!.bridge) {
     const row = rows[i]!.bridge ? rows[i - 1]! : rows[i]!, sign = rows[i]!.bridge ? 1 : -1;
     for (const side of [-1, 1] as const) {
-      const o = side > 0 ? row.right : row.left; if (roomBeside(route, index, link, row, o, side) < .1) continue;
+      const o = side > 0 ? row.right : row.left; const beside = roomBeside(route, link, row, o, side, groundAt); if (beside.room < .1 || beside.below !== undefined) continue;
       const points = vergeProfile(linkPoint(row, o), [row.nx * side, row.nz * side], groundAt).points;
-      join(points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)), vergeEnd(points, [-row.nz * sign, row.nx * sign], groundAt).map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)));
+      const end = vergeEnd(points, [-row.nz * sign, row.nx * sign], groundAt);
+      if (linkPavementAt(route, end[2]![0], end[2]![2], row.s).some(h => h.y < row.y - WALL_DROP_M && !h.row.bridge)) continue;
+      join(points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)), end.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)));
     }
   }
 }
 
-/** Free ground beside a pavement edge before the next pavement, up to a verge's width. */
-function roomBeside(route: WorldRoute, index: ReturnType<typeof groupIndex>, link: LinkPlan, row: LinkRow, o: number, side: 1 | -1): number {
-  const f = frameAt(route, row.s), right = highwaySide(route, row.s, 1).verge, left = highwaySide(route, row.s, -1).verge, level = Math.abs(row.y - f.y) < 2.5;
+/** Whether the middle row of three says nothing the other two do not: both edges within 2 cm of straight, and the same kind of road. */
+function plain(a: LinkRow, b: LinkRow, c: LinkRow): boolean {
+  if ([a, c].some(r => r.bridge !== b.bridge || r.beside !== b.beside || r.hideAll !== b.hideAll || r.hideLeft !== b.hideLeft || r.hideRight !== b.hideRight || r.right - r.left < .05)) return false;
+  const t = (b.u - a.u) / (c.u - a.u);
+  return (['left', 'right'] as const).every(side => { const p = linkPoint(a, a[side]), q = linkPoint(b, b[side]), r = linkPoint(c, c[side]); return Math.hypot(...q.map((v, k) => v - p[k]! - (r[k]! - p[k]!) * t)) < .02; });
+}
+
+/** Free ground beside a pavement edge before the next pavement, up to a verge's width, and the height of that pavement, or of the ground, where it lies lower than a slope could reach. */
+function roomBeside(route: WorldRoute, link: LinkPlan, row: LinkRow, o: number, side: 1 | -1, groundAt: GroundAt): { room: number; below?: number } {
+  const f = frameAt(route, row.s), r = highwaySide(route, row.s, 1), l = highwaySide(route, row.s, -1), y = row.y + row.tilt * o, onBridge = route.sample(row.s).structure === 'bridge';
   let free = 0;
-  for (const d of [.15, .6, 1.2, 1.9, VERGE_M]) {
-    const x = row.x + row.nx * (o + side * d), z = row.z + row.nz * (o + side * d);
-    if (index.at(x, z, 0, link).some(h => Math.abs(h.y - row.y) < 2)) break;
-    const lateral = (x - f.x) * f.nx + (z - f.z) * f.nz;
-    if (level && lateral < right && lateral > left) break;
+  for (const d of [0, .15, .6, 1.2, 1.9, VERGE_M]) {
+    const x = row.x + row.nx * (o + side * d), z = row.z + row.nz * (o + side * d), lateral = (x - f.x) * f.nx + (z - f.z) * f.nz;
+    const beside = linkPavementAt(route, x, z, row.s).filter(h => h.plan !== link && !h.row.bridge).map(h => h.y);
+    if (!onBridge && lateral < r.verge - .01 && lateral > l.verge + .01) beside.push((lateral > 0 ? r : l).height);
+    if (beside.some(h => Math.abs(h - y) < WALL_DROP_M || h > y && h - y < 2)) break;
+    const low = beside.filter(h => h < y && h > y - 16);
+    if (low.length) return { room: free, below: Math.max(...low) };
     free = d;
   }
-  return free;
+  // Where a road below keeps the ground from sloping up to this one, a wall stands too.
+  if (free > 2 && !row.bridge) { const at = (d: number) => groundAt(row.x + row.nx * (o + side * d), row.z + row.nz * (o + side * d)), near = at(1.5), foot = at(3.5); if (near !== undefined && foot !== undefined && y - near > 1.9 && y - foot > 3) return { room: free, below: Math.min(near, foot) }; }
+  return { room: free };
+}
+
+/** A concrete wall along a pavement edge above a lower road, with a low parapet where the drop is more than a car could take. */
+function wall(structure: MeshBuilder, a: P3, b: P3, out: readonly [number, number], foot: readonly [number, number]): void {
+  const at = (p: P3, d: number, y: number): P3 => [p[0] + out[0] * d, y, p[2] + out[1] * d], drop = Math.max(a[1] - foot[0], b[1] - foot[1]), top = drop > 1.4 ? PARAPET_M : .12, c: P3[] = [];
+  for (const y of [(k: 0 | 1) => foot[k] - .7, (k: 0 | 1) => (k ? b : a)[1] + top]) c.push(at(a, 0, y(0)), at(b, 0, y(1)), at(b, PARAPET_WIDTH_M, y(1)), at(a, PARAPET_WIDTH_M, y(0)));
+  structure.box(c, { bottom: true });
+}
+/** Walls where the highway's own edge stands above a lower road. */
+function highwayWalls(route: WorldRoute, interval: readonly [number, number], structure: MeshBuilder): void {
+  const STEP_M = 5;
+  for (const side of [1, -1] as const) {
+    let last: { p: P3; low: number } | null = null;
+    for (let s = Math.ceil(interval[0] / STEP_M) * STEP_M; s <= interval[1]; s += STEP_M) {
+      const low = lowerRoadBeside(route, s, side); if (low === undefined) { last = null; continue; }
+      const f = frameAt(route, s), e = highwaySide(route, s, side), p: P3 = [f.x + f.nx * e.verge, e.height - .05, f.z + f.nz * e.verge];
+      if (last) wall(structure, last.p, p, [f.nx * side, f.nz * side], [last.low, low]);
+      last = { p, low };
+    }
+  }
 }
 
 /** Deck, parapets, abutments with their return walls and piers of a link's bridges. */
@@ -201,11 +359,13 @@ function paintLink(link: LinkPlan, mine: (i: number) => boolean, anchor: Readonl
   // Outside edge, on the right of travel.
   line('white', r => r.laneRight, r => seen(r) && !r.hideRight);
   if (oneway) {
-    // Beside the through lanes the inside line is the highway's: dotted along the full-width lane,
-    // then solid white from the gore, and the ramp's own yellow left edge from the nose.
+    // Beside the through lanes the inside line is the highway's: dotted along the taper and the
+    // lane, then an exit's solid gore, and the ramp's own yellow left edge from the nose. A merge
+    // is dotted all the way, from the nose to the end of its taper, with nothing solid.
     for (const end of [link.leaves, link.joins]) if (end) {
       const away = Math.sign(end.goreM - end.taperM) || 1, past = (r: LinkRow, m: number) => (r.s - m) * away;
-      line('white', () => 0, r => r.beside && past(r, end.parallelM) >= 0 && past(r, end.goreM) <= 0, .1, [DASH_M, DOTTED_PERIOD_M]);
+      line('white', () => 0, r => r.beside && past(r, end.taperM) >= 0 && past(r, end === link.joins ? end.noseM : end.goreM) <= 0, .1, [DASH_M, DOTTED_PERIOD_M]);
+      if (end === link.joins) continue;
       line('white', r => r.laneLeft, r => r.beside && past(r, end.goreM) >= -.1, .1);
       gore(link, end, mine, anchor, out);
     }

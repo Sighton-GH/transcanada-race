@@ -12,6 +12,12 @@ import {
   RAMP_LANE_M, buildInterchangeTile, crossroadCentreY, edgeLineBreaks, frameAt, insideInterchangeArea, interchangePlans,
   onInterchangePavement, rampOpenings, rampPoint, rampRow, type InterchangePlan,
 } from '../src/world/interchanges';
+import { HOPE_ROUTE_ID } from '../src/world/highway-lanes';
+import { registerRoadLinks } from '../src/world/road-link-data';
+
+// The game draws the mapped ramps and crossroads here (tests/road-links*.test.ts, tests/mapped-ramp-drive.test.ts);
+// this file holds the modelled ones to their rules, which a route without mapped roads still gets.
+registerRoadLinks({ routeId: HOPE_ROUTE_ID, groups: null });
 
 const folder = 'assets/geodata/hope-drive/world';
 afterEach(() => vi.unstubAllGlobals());

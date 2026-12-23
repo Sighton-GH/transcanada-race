@@ -331,12 +331,13 @@ function spotFor(route: WorldRoute, s: number, c: Candidate, width: number): Spo
     if (x.median.gap > width + 3) return { lateral: x.median.centre + x.median.gap / 2 - 1.2 - width / 2, onPavement: true, overhead: false };
   }
   const right = c.against ? x.left : x.right, lanes: readonly [number, number] = c.against ? [x.theirLeft, x.theirRight] : [x.laneLeft, x.laneRight];
-  const arm = right + k * (SIGN_EDGE_CLEARANCE_M - .5);
+  // The post stands past any lane or ramp beside the road, and its arm reaches back over them.
+  const arm = [0, 2, 4, 6, 8, 10, 12, 14].map(extra => right + k * (SIGN_EDGE_CLEARANCE_M - .5 + extra)).find(d => ![-1, 0, 1].some(e => onInterchangePavement(route, s, d + e)));
   if (c.side === 'M') {
     const pole = x.median ? x.median.centre : x.left - SIGN_EDGE_CLEARANCE_M;
     return { lateral: x.laneLeft + Math.max(width / 2 - .4, 1.8), poles: [pole], overhead: true };
   }
-  if (!free(arm)) return null;
+  if (arm === undefined) return null;
   // Panels line up with the outside edge line; a wide row of them may reach back over the shoulder.
   const lateral = c.against ? lanes[0] + width / 2 - .6 : lanes[1] - width / 2 + .6;
   if (c.mount === 'overhead' && width < 9) return { lateral, poles: [arm], overhead: true };
@@ -384,7 +385,7 @@ function modelledSigns(route: WorldRoute, surveyed: readonly Candidate[]): Candi
     while (row.inside - pin < width + 1.2 && q < ramp.qEnd - 20) { q += 2; row = rampRow(route, ramp, q, false); }
     add({ tag: `exit-${exit}-gore`, faces: [{ kind: 'exit-gore', exit }], status: 'sourced', chainage: row.s, moveM: 0, fixed: { lateral: row.edge.line + (pin + row.inside) / 2 } });
   }
-  for (const nose of linkNoses(route, signSize({ kind: 'exit-gore', exit: '100' }).width + 1.2)) add({ tag: `exit-${nose.exit}-gore-${Math.round(nose.s)}`, faces: [{ kind: 'exit-gore', exit: nose.exit }], status: 'sourced', chainage: nose.s, moveM: 0, fixed: { lateral: nose.lateral }, ...(nose.against ? { against: true } : {}) });
+  for (const [exit, at, lateral, against] of linkNoses(route)) add({ tag: `exit-${exit}-gore-${Math.round(at)}`, faces: [{ kind: 'exit-gore', exit }], status: 'sourced', chainage: at, moveM: 0, fixed: { lateral: lateral }, ...(against ? { against: true } : {}) });
   // Speed limits: where a zone of the Hope drive starts without a surveyed sign, and again after 6 km without one.
   if (route.id === HOPE_ROUTE_ID) for (const [from, kmh, status] of HOPE_SPEED_ZONES) if (!near(from - 400, from + 400, f => f.kind === 'speed' && f.kmh === kmh)) add({ tag: `speed-${from}`, faces: [{ kind: 'speed', kmh }], status, chainage: from, moveM: 300 });
   const limits = [...surveyed, ...out].filter(c => c.faces[0]!.kind === 'speed' && !c.against).map(c => c.chainage).sort((a, b) => a - b);
@@ -459,7 +460,7 @@ export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
       return [{ ...base, side: sign.side === 'L' ? 'M' : sign.side === 'A' ? 'R' : sign.side, mount: sign.side === 'A' ? 'bridge' : sign.mount }];
     }).filter(c => c.faces[0]!.kind !== 'exit-gore'); // the gore's own sign is placed on the ramp the game draws
     const taken: Array<{ s: number; against: boolean; median: boolean; space: keyof typeof SPACING_M }> = [], decks = deckSpans(route);
-    const place = (c: Candidate) => {
+    const place = (c: Candidate): boolean => {
       const space = spacingClass(c), sizes = c.faces.map(art => {
         const { width, height } = signSize(art), scale = route.undividedAt(clamp(c.chainage, 0, route.length)) && c.mount === 'ground' && GUIDES.has(art.kind) && !(art.kind === 'panel' && art.size) ? TWO_WAY_GUIDE_SCALE : 1;
         return { art, width: width * scale, height: height * scale };
@@ -469,7 +470,7 @@ export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
       for (const d of tries) {
         const s = c.chainage + d;
         if (s < 40 || s > route.length - 40 || (c.window && (s < c.window[0] || s > c.window[1]))) continue;
-        if (taken.some(t => t.against === !!c.against && t.median === (c.side === 'M') && Math.abs(t.s - s) < (t.space === space ? SPACING_M[space] : SPACING_M.small))) continue;
+        if (taken.some(t => t.against === !!c.against && (t.median === (c.side === 'M') || t.space === 'overhead' && space === 'overhead') && Math.abs(t.s - s) < (t.space === space ? SPACING_M[space] : SPACING_M.small))) continue;
         if (!c.fixed && (!isOpen(route, s, c.mount === 'bridge') || decks.some(([a, b]) => s > a && s < b))) continue;
         const spot = c.fixed ? { ...c.fixed, overhead: false, onPavement: true } : spotFor(route, s, c, width);
         if (!spot) continue;
@@ -487,12 +488,16 @@ export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
             clearanceM: plate ? under : foot + plateM, diamond: art.kind === 'warning', art, status: c.status, ...(c.against ? { against: true } : {}), ...(spot.onPavement ? { onPavement: true } : {}) });
           if (!plate) along += face.width + PANEL_GAP_M;
         });
-        return;
+        return true;
       }
+      return false;
     };
     // Gore signs first: they cannot move. Then the surveyed signs, then the game's own additions.
     const added = modelledSigns(route, surveyed);
-    for (const c of [...added.filter(a => a.fixed), ...surveyed, ...added.filter(a => !a.fixed)]) place(c);
+    for (const c of [...added.filter(a => a.fixed), ...surveyed, ...added.filter(a => !a.fixed)]) {
+      // Where ramps leave no verge to stand on, a guide sign hangs over the lanes instead.
+      if (!place(c) && c.mount === 'ground' && c.side !== 'M' && GUIDES.has(c.faces[0]!.kind)) place({ ...c, mount: 'overhead' });
+    }
     out.sort((a, b) => a.chainage - b.chainage || (a.id < b.id ? -1 : 1));
   }
   plansCache.set(route, out);

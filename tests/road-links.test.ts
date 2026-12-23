@@ -79,9 +79,9 @@ describe('mapped ramps and crossroads', () => {
       expect(breaks.some(b => !b.mirrored && b.toM >= s - 1 && b.fromM <= s + 1), String(s)).toBe(true);
     }
     expect(open.some(o => o.side === 0)).toBe(true);
-    const noses = linkNoses(route, 3);
-    expect(noses.map(n => n.exit)).toContain('66');
-    for (const n of noses) expect(onLinkPavement(route, n.s, n.lateral), String(n.s)).toBe(false);
+    const noses = linkNoses(route);
+    expect(noses.map(n => n[0])).toContain('66');
+    for (const [, s, lateral] of noses) expect(onLinkPavement(route, s, lateral), String(s)).toBe(false);
     expect(insideInterchangeArea(route, 65400, 40, 1)).toBe(true);
   });
 

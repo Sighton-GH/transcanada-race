@@ -22,7 +22,7 @@
 import { openingSection, UNDIVIDED_VERGE_M } from './carriageway';
 import { oppositeAt } from './medians';
 import { corridorRow, routeUndivided, sectionShare, type CorridorRow, type CorridorRowInput, DECK_DEPTH_M as BRIDGE_DECK_M } from './corridor-grading';
-import { BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, GRADING_REACH_M, GroundBodies, SUPPORT } from './ground-bodies';
+import { BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, GroundBodies, SUPPORT } from './ground-bodies';
 import { ABUTMENT_FILL_M, crossroadCentreY, CROSSROAD_CROWN, interchangePlans, rampPoint, rampRow, SHOULDER_SURFACE_RISE_M, type Vec } from './interchanges';
 import { approachSurface, coveredSpans, overpassApproaches, overpassPlans, OVERPASS_EDGE_M, type OverpassApproach, twinPortalBoxes, twinTunnelCover } from './highway-structures';
 import { linkGroundChains } from './road-link-meshes';
@@ -279,7 +279,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   addInterchanges([bodies, layout], route, nearTile);
   // Real ramps and roads: every one that comes near this tile's ground, whichever tile draws it.
   for (const plan of linkPlans(route, start - 1500, end + 1500)) for (const chain of linkGroundChains(plan)) {
-    if (!chain.rows.some(r => nearTile(r.lx, r.lz, GRADING_REACH_M))) continue;
+    if (!chain.rows.some(r => nearTile(r.lx, r.lz, GROUND_REACH_M))) continue;
     for (const set of [bodies, layout]) set.chain(chain.rows, chain.deck ? DECK | FLAT_START | FLAT_END : SUPPORT | CAP, chain.drop);
   }
   const naturalAt = (x: number, z: number) => natural.at(x, z)?.height;
@@ -439,13 +439,14 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, r = bodies.at(x, z), survey = natural.at(x, z)?.height, land = survey ?? (r.foot < Infinity ? r.foot : road.find(x, z).y - 2);
     // Far up a valley side, past everything surveyed, the ground stops.
     if (survey === undefined && road.find(x, z).distance > GROUND_REACH_M) unknown[v] = 1;
-    if (r.foot < Infinity) { height[v] = Math.min(r.foot, r.hardCap); firm[v] = 1; continue; }
+    if (r.foot < Infinity) { height[v] = Math.max(Math.min(r.foot, r.hardCap, r.low), Math.min(r.cover, r.hardCap)); firm[v] = 1; continue; }
     // Toes and tops of slopes are rounded, more so away from the pavement.
     const round = Math.min(3, Math.max(0, r.edge - 4) * .3);
     let h = roundedMax(land, r.support, round);
     if (h > land) stats.raised++;
     if (h > r.cap - round) { h = -roundedMax(-h, -r.cap, round); stats.lowered++; }
-    height[v] = h; cap[v] = r.cap;
+    h = Math.max(h, Math.min(r.cover, r.hardCap));
+    height[v] = h; cap[v] = Math.max(r.cap, Math.min(r.cover, r.hardCap));
   }
   const positions = new Float32Array(count * 3);
   for (let v = 0; v < count; v++) { positions[v * 3] = vi[v]! * UNIT_M - anchor.x; positions[v * 3 + 1] = height[v]! - anchor.y; positions[v * 3 + 2] = vj[v]! * UNIT_M - anchor.z; }

@@ -128,8 +128,8 @@ describe('road sign meshes', () => {
     for (const panel of faces.panels) {
       const sign = tile.find(s => s.id === panel.id)!, f = route.sample(sign.chainage);
       const tx = Math.sin(f.heading), tz = Math.cos(f.heading), v = panel.firstVertex * 3;
-      // Front points back down the road (rendered winding, as the solid streamed kinds draw it).
-      expect(normals[v]! * -tx + normals[v + 2]! * -tz, panel.id).toBeGreaterThan(.95);
+      // Front points back down the road, or up it for the other direction's signs (rendered winding, as the solid streamed kinds draw it).
+      expect((normals[v]! * -tx + normals[v + 2]! * -tz) * (sign.against ? -1 : 1), panel.id).toBeGreaterThan(.95);
       // Bottom edge above the road by the sign's clearance.
       const bottom = Math.min(faces.positions[v + 1]!, faces.positions[v + 4]!) + anchor.y;
       expect(bottom - f.y, panel.id).toBeGreaterThan(sign.clearanceM - .5);

@@ -16,6 +16,12 @@ import { THIN_LINE_U } from '../src/world/thin-members';
 import { buildStructureTile, coveredSpans, nearHighwayStructure, OVERPASS_CLEARANCE_M, overpassPlans, signatureBridgesFor, TUNNEL_CEILING_M, twinPortalBoxes, twinTunnelCover } from '../src/world/highway-structures';
 // @ts-expect-error JavaScript build script without types
 import { buildStructures, moduleSource, OUTPUT, ROUTE, SOURCE } from '../scripts/highway-structures.mjs';
+import { HOPE_ROUTE_ID } from '../src/world/highway-lanes';
+import { registerRoadLinks } from '../src/world/road-link-data';
+
+// The game draws the mapped ramps and crossroads here (tests/road-links*.test.ts, tests/mapped-ramp-drive.test.ts);
+// this file holds the modelled ones to their rules, which a route without mapped roads still gets.
+registerRoadLinks({ routeId: HOPE_ROUTE_ID, groups: null });
 
 const folder = 'assets/geodata/hope-drive/world';
 afterEach(() => vi.unstubAllGlobals());

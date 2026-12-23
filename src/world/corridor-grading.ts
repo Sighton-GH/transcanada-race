@@ -18,6 +18,8 @@ export interface CorridorGradingInput {
   opposite?: (chainage: number) => boolean;
   /** Where a ramp leaves or joins (side 1: right of travel, 0: left): no outside skirt or guardrail there. */
   openings?: (chainage: number, side: 0 | 1) => boolean;
+  /** Where a lower road runs right beside the edge: a wall holds the edge there, not a slope. */
+  walled?: (chainage: number, side: 0 | 1) => boolean;
   /** Bridge spans kept free of piers (main navigation spans), as chainage ranges. */
   clearSpans?: ReadonlyArray<readonly [number, number]>;
   /** Two-way undivided road (RoutePackage.undivided): symmetric shoulders, no median
@@ -66,6 +68,8 @@ export interface CorridorGradingResult {
 
 /** Width of the verge that slopes from a pavement or shoulder edge down into the ground. */
 export const VERGE_M = 2.6;
+/** What is left of it behind a retaining wall. */
+export const WALL_VERGE_M = .1;
 /** How far a verge's foot is buried. */
 export const VERGE_FOOT_M = .18;
 /** Distance beyond the shoulder edge where the fall of the ground decides on a guardrail. */
@@ -335,7 +339,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     const row = rows[i]!;
     const leftEdge: [number, number, number] = row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
     for (const [side, edge, out] of [[0, leftEdge, row.outLeft], [1, row.right, row.outRight]] as const) {
-      for (const [x, y, z] of vergeProfile(edge, out, (x, z) => beside(x, z, out)).points) { skirtPositions.push(x, y, z); const [u, w] = uvAt(x, z); skirtUvs.push(u, w); }
+      for (const [x, y, z] of vergeProfile(edge, out, (x, z) => beside(x, z, out), input.walled?.(row.chainage, side) ? WALL_VERGE_M : VERGE_M).points) { skirtPositions.push(x, y, z); const [u, w] = uvAt(x, z); skirtUvs.push(u, w); }
       const beyond = ground.height(edge[0] + out[0] * GUARDRAIL_PROBE_M, edge[2] + out[1] * GUARDRAIL_PROBE_M);
       dropBeside[side]!.push(row.bridge || row.tunnel ? Infinity : beyond === null ? 0 : edge[1] - beyond);
     }

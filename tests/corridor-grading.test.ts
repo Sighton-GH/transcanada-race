@@ -1,4 +1,5 @@
 import { nearHighwayStructure } from '../src/world/highway-structures';
+import { linkPavementAt, lowerRoadBeside } from '../src/world/road-links';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -121,7 +122,8 @@ it('keeps streamed Hope terrain below the road and closes the gap beside it', as
       for (const offset of [-s.width / 2, 0, s.width / 2]) {
         for (const y of sample(offset)) { expect(y).toBeLessThan(s.y - FORMATION_M + .05); checked++; }
       }
-      // Just past the shoulder there is ground to drive back up on, both sides.
+      // Just past the shoulder there is ground to drive back up on, both sides (not where a real road runs through under a bridge).
+      if (s.structure === 'bridge' && linkPavementAt(route, s.x, s.z, chainage, 24).length) continue;
       for (const side of [-1, 1]) {
         const ys = sample(side * (s.width / 2 + 4));
         if (ys.length) { beside++; expect(Math.abs(Math.max(...ys) - s.y)).toBeLessThan(6); }
@@ -158,11 +160,15 @@ it('builds the other direction\'s carriageway beyond the median barrier, with gr
     for (let chainage = 40; chainage < 2400; chainage += 53) {
       if (!route.hasOppositeCarriageway(chainage)) continue;
       const s = route.sample(chainage), o = oppositeAt(route, chainage, s.width), nx = Math.cos(s.heading), nz = -Math.sin(s.heading);
-      checked++;
       // Mid-lane of the oncoming carriageway: paved, at about our road's height.
       const lane = o.centreM, x = s.x + nx * lane, z = s.z + nz * lane;
       const ys = roads.map(r => heightAt(r, x, z)).filter((y): y is number => y !== null);
-      if (ys.length) { paved++; expect(Math.abs(Math.max(...ys) - s.y)).toBeLessThan(1.5); }
+      // (Real ramps and roads pass well over or under it.)
+      const level = ys.filter(y => Math.abs(y - s.y) < 4.5);
+      // From above, a road that crosses over hides the pavement under it.
+      if (ys.length && !level.length) continue;
+      checked++;
+      if (level.length) { paved++; expect(Math.abs(Math.max(...level) - s.y)).toBeLessThan(1.5); }
       for (const t of terrain) { const y = heightAt(t, x, z); if (y !== null) expect(y).toBeLessThan(s.y - FORMATION_M + .05); }
       expect(o.centreM).toBeLessThan(crossSection(s.width).vergeLeftM);
       expect(o.vergeOuterM).toBeLessThan(o.pavedOuterM);
@@ -223,6 +229,10 @@ it('hangs a deck, pier caps, columns and abutments under bridges, below the pave
       // Overpasses, the covered tunnel and the Port Mann towers share the surface (tests/highway-structures.test.ts covers them).
       if (nearHighwayStructure(route, x, z, 2)) continue;
       const p = route.project(x, z);
+      // So do the bridges and walls of the mapped ramps and crossroads (tests/road-links.test.ts).
+      if (linkPavementAt(route, x, z, p.chainage, 4).length) continue;
+      // A wall down to a ramp right beside the highway has a parapet on it.
+      if ([-10, -5, 0, 5, 10].some(d => lowerRoadBeside(route, Math.max(0, Math.round(p.chainage / 5) * 5 + d), p.lateral > 0 ? 1 : -1) !== undefined)) continue;
       total++; if (y < p.sample.y - .25) below++; highest = Math.max(highest, y - p.sample.y);
       expect(p.sample.structure === 'bridge' || p.distance > 1, 'structure only under bridges').toBe(true);
     }

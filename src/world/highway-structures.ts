@@ -19,7 +19,7 @@ import { thinLineU } from './thin-members';
 import type { EdgePair } from './ground-bodies';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
-import { linkCrossingsOver } from './road-links';
+import { linkPavementAt, linkCrossingsOver } from './road-links';
 import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
 
 export type OverpassKind = 'road' | 'pedestrian' | 'rail' | 'transit';
@@ -55,7 +55,7 @@ const PORTAL_PARAPET_M = 1.6, PORTAL_SPRING_M = 4.4, WING_LENGTH_M = 28;
 /** An existing modelled interchange crossroad within this distance replaces the inventory deck. */
 const INTERCHANGE_CLEAR_M = 260;
 /** The same for a mapped crossing: the two places of one bridge differ by less than this. */
-const LINK_CLEAR_M = 35;
+const LINK_CLEAR_M = 70;
 
 export function structuresFor(route: Pick<WorldRoute, 'id'>): HighwayStructureData | null {
   return route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId ? HOPE_HIGHWAY_1_STRUCTURES : null;
@@ -82,9 +82,16 @@ export function overpassPlans(route: WorldRoute): OverpassPlan[] {
   const data = structuresFor(route), crossroads = interchangePlans(route).map(p => p.crossroad.s), mapped = linkCrossingsOver(route);
   const plans = (data?.overpasses ?? []).filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
     && !crossroads.some(s => Math.abs(s - o.chainageM) < INTERCHANGE_CLEAR_M)
-    && !mapped.some(s => Math.abs(s - o.chainageM) < LINK_CLEAR_M)).map(o => planOverpass(route, o));
+    && !mapped.some(s => Math.abs(s - o.chainageM) < LINK_CLEAR_M)).map(o => planOverpass(route, o)).filter(p => !onMappedRoads(route, p));
   planCache.set(route, plans);
   return plans;
+}
+
+/** Whether mapped ramps or roads already lie where an overpass and its approaches would. */
+function onMappedRoads(route: WorldRoute, p: OverpassPlan): boolean {
+  let hits = 0;
+  for (let q = p.r0 - 60; q < p.r1 + 60; q += 3) for (const w of [-p.half, 0, p.half]) if (linkPavementAt(route, p.ox + p.ux * q + p.vx * w, p.oz + p.uz * q + p.vz * w, p.spec.chainageM).length) hits++;
+  return hits > 8;
 }
 
 /** Outside edges (d), inside edges and pavement heights of interchange ramps between two chainages, every 2 m. */
@@ -352,7 +359,8 @@ function twinSection(route: WorldRoute, s: number): TwinSection {
     outerL: o.vergeOuterM - .2, innerL: o.pavedInnerM + .1, innerR: c.pavedLeftM - .1, outerR: c.vergeRightM + .2 };
 }
 /** The twin tunnel's portal stands in the hillside as a box: how far its wall reaches beside the bores, its depth, and its top over the pavement. */
-const TWIN_PORTAL_SIDE_M = 2.2, TWIN_PORTAL_DEPTH_M = 6, TWIN_PORTAL_TOP_M = TUNNEL_CEILING_M + TUNNEL_ROOF_M + .5;
+const TWIN_PORTAL_SIDE_M = 2.2, TWIN_PORTAL_DEPTH_M = 6;
+export const TWIN_PORTAL_TOP_M = TUNNEL_CEILING_M + TUNNEL_ROOF_M + .5;
 /** Boxes of the covered spans' portals, for the ground to be cut round. */
 export function twinPortalBoxes(route: WorldRoute): Array<{ x: number; z: number; ix: number; iz: number; rx: number; rz: number; left: number; right: number; depth: number; roadY: number; topY: number }> {
   return coveredSpans(route).flatMap(([from, to]) => ([[from, 1], [to, -1]] as const).map(([s, into]) => {

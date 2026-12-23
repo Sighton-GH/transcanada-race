@@ -21,11 +21,15 @@ import { medianAt } from '../src/world/medians';
 import { loadWorld } from '../src/world/load-world';
 import { buildRoadGeometry } from '../src/world/road-surface';
 import type { WorldRoute } from '../src/world/route';
+import { linkEdgeBreaks } from '../src/world/road-links';
 import { SurfaceSampler } from '../src/world/surface-sampler';
 
 const folder = 'assets/geodata/hope-drive/world';
 type Vec = { x: number; y: number; z: number };
 interface Tile { id: string; interval: readonly [number, number]; anchor: Vec; pavement: SurfaceSampler; lines: MarkingLine[] }
+
+/** Stretches that overlap or meet read as one break in the line. */
+const joined = (list: ReturnType<typeof edgeLineBreaks>) => [...list].sort((a, b) => +a.mirrored - +b.mirrored || a.fromM - b.fromM).reduce<ReturnType<typeof edgeLineBreaks>>((out, b) => { const last = out.at(-1); if (last && last.mirrored === b.mirrored && b.fromM <= last.toM + 1e-3) last.toM = Math.max(last.toM, b.toM); else out.push({ ...b }); return out; }, []);
 
 let route: WorldRoute;
 let breaks: ReturnType<typeof edgeLineBreaks> = [];
@@ -41,7 +45,7 @@ beforeAll(async () => {
   vi.stubGlobal('fetch', fetcher);
   const world = await loadWorld(fetcher, 'hope-preview');
   route = world.route;
-  breaks = edgeLineBreaks(route);
+  breaks = joined([...edgeLineBreaks(route), ...linkEdgeBreaks(route, 0, route.length)]);
   const samples = buildRoadGeometry(route).samples;
   const seen = new Set<string>();
   const noCollision = { addSurface: () => ({}), removeSurface: () => {} } as unknown as Parameters<typeof WorldStreamingPilot.install>[3];

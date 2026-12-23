@@ -1,3 +1,4 @@
+import { addedBridges } from './road-link-data';
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
 import { readBoundedBytes } from './bounded-bytes';
@@ -219,6 +220,8 @@ export class WorldRoute {
    * belong to one package (the other carriageway, divided spans) are asked of its section.
    */
   readonly sections: readonly WorldRouteSection[];
+  /** Stretches on a bridge over a mapped road that the package's own data lacks (scripts/road-links.mjs). */
+  addedBridges: ReadonlyArray<readonly [number, number]>;
   constructor(data: RoutePackage, source?: WorldRoute, sections: readonly WorldRouteSection[] = []) {
     validateRoute(data);
     this.sections = Object.freeze([...sections]);
@@ -230,6 +233,7 @@ export class WorldRoute {
     this.endsAtHope = end.sourceId === HOPE_WATER_AVENUE_RUNOUT && geodesicDistance(end, HOPE_DOUGLAS_KNOT) < 100;
     this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.undivided = data.undivided === true; this.elevationStatus = data.elevationStatus;
     this.source = source ?? this;
+    this.addedBridges = this.sections.length ? this.sections.flatMap(q => q.route.addedBridges.map(([a, b]) => [a + q.offsetM, b + q.offsetM] as const)) : addedBridges(data.id);
   }
   /**
    * Whether the other direction's carriageway is drawn beside this one (modelled, see
@@ -301,7 +305,7 @@ export class WorldRoute {
     const a = this.points[low]!, b = this.points[high]!, t = (s - a.chainage) / (b.chainage - a.chainage);
     const lerp = (x: number, y: number) => x + (y - x) * t;
     const dx = b.x - a.x, dz = b.z - a.z;
-    return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), lat: lerp(a.lat, b.lat), lon: lerp(a.lon, b.lon), height: lerp(a.height, b.height), chainage: s, width: lerp(a.width, b.width), sourceId: a.sourceId, structure: a.structure ?? 'unknown', heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.max(0.001, Math.hypot(dx, dz)) };
+    return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), lat: lerp(a.lat, b.lat), lon: lerp(a.lon, b.lon), height: lerp(a.height, b.height), chainage: s, width: lerp(a.width, b.width), sourceId: a.sourceId, structure: a.structure !== 'tunnel' && this.addedBridges.some(([from, to]) => s >= from && s <= to) ? 'bridge' : a.structure ?? 'unknown', heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
   private blockBounds: { points: readonly RoutePoint[]; bounds: Float64Array } | null = null;
   /** In order, the blocks of PROJECT_BLOCK segments that can hold the road's nearest point to x, z. */

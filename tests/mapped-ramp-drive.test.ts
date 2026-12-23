@@ -1,0 +1,102 @@
+/**
+ * G03/G19/G22: a car on the race road's real streamed tiles drives the mapped ramps and crossroads
+ * (src/world/road-links.ts), each from end to end. No collider is hit, the car never loses the
+ * pavement or falls through it.
+ *
+ * The normal run drives a few of the hardest. All of them take about an hour on one core; run
+ * them after changing the road links, the ground or structures, in parts side by side:
+ *
+ *   TCR_RAMP_DRIVE=0-60000 [TCR_RAMP_DRIVE_OUT=artifacts/temp/ramps.json] npx vitest run tests/mapped-ramp-drive.test.ts
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { expect, it, vi } from 'vitest';
+import { PhysicsWorld } from '../src/app/physics-world';
+import { stoppingCollisionSpan, streamingDemand } from '../src/app/swept-collision-span';
+import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
+import { createVehicleState } from '../src/vehicles';
+import { localVerticalAt } from '../src/world/race-vertical';
+import { loadRaceWorld, type RaceWorld } from '../src/world/race-world';
+import { linkPlans, type LinkPlan, type P3 } from '../src/world/road-links';
+import { linkPath, model, nearest, pursue } from './support/link-driver';
+import { raceWorldFetch } from './support/race-world-fetch';
+
+const range = (process.env.TCR_RAMP_DRIVE ?? '').split('-').map(Number), whole = range.length === 2 && range.every(Number.isFinite), out = process.env.TCR_RAMP_DRIVE_OUT;
+/** Joined chainages whose nearest interchange is driven in the normal run: Willingdon's loops, 264 Street's crossover, Kamloops, Golden. */
+const SAMPLE = [29800, 73100];
+const SPEED_MPS = 13;
+
+function pilotSections(race: RaceWorld): PilotSection[] {
+  return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
+    routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
+    grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
+}
+
+async function drive(race: RaceWorld, path: readonly P3[], around: number) {
+  const { route, manifest } = race, start = path[0]!, next = path[4]!;
+  const vehicle = createVehicleState(model, { x: start[0], y: start[1] + model.cogHeightM + .05, z: start[2] });
+  vehicle.heading = Math.atan2(next[0] - start[0], next[2] - start[2]);
+  const physics = await PhysicsWorld.create(null, null, vehicle);
+  const pilot = await WorldStreamingPilot.install(route, manifest.route.sha256, manifest.terrain!.sha256, physics, { useStreamedSurfaces() {}, installStreamedSurface() { return () => {}; } }, new AbortController().signal, undefined, 'handoff', undefined,
+    { waterLevelLocal: race.terrain.waterLevelLocal }, undefined, pilotSections(race));
+  pilot.resetCoverage();
+  try {
+    let projected = route.project(start[0], start[2], around, 900), at = 0, required = '', worstOff = 0, worstHeight = 0, minWheels = 4, where = '';
+    const demanded = () => ({ ...streamingDemand(vehicle, projected, 1, 4), actorSpans: [stoppingCollisionSpan(route, vehicle, projected, 1, 5)] });
+    if (!(await pilot.prepareCoverage(demanded())).ready) return 'no road under the start';
+    physics.setVehicle(vehicle);
+    const o = physics.origin; physics.rebase({ x: Math.round((vehicle.position.x - o.x) / 256) * 256, y: 0, z: Math.round((vehicle.position.z - o.z) / 256) * 256 });
+    for (let tick = 0; at < path.length - 9; tick++) {
+      const place = () => `at ${at} of ${path.length} m, km ${(projected.chainage / 1000).toFixed(3)}`;
+      if (tick > 120 * (20 + path.length / 5)) return `stuck ${place()}`;
+      const demand = demanded(), readiness = pilot.readiness(demand), key = readiness.requiredTileIds.join(':');
+      if (!readiness.ready || key !== required) { if (!(await pilot.prepareCoverage(demand)).ready) return `no road ${place()}`; required = key; }
+      pilot.setOccupiedCollisionSpans([stoppingCollisionSpan(route, vehicle, projected, 1, 1)]);
+      if (tick % 120 === 0) physics.setGravityUp(localVerticalAt(route.frame, vehicle.position).up);
+      physics.step(pursue(vehicle, path, at, SPEED_MPS), { grip: 1, gradeRad: Math.atan(projected.sample.grade), ambientTemperatureC: 15, windForwardMps: 0 });
+      vehicle.fuelL = Math.max(vehicle.fuelL, 20);
+      const { x, y, z } = vehicle.position;
+      projected = route.project(x, z, projected.chainage, 900); at = nearest(path, x, z, at);
+      if (physics.impactCount || vehicle.destroyed) return `hit something ${place()}`;
+      if (physics.belowStreamedFloor(y)) return `fell ${place()}`;
+      if (tick > 120 && at > 15) {
+        const p = path[at]!, off = Math.hypot(p[0] - x, p[2] - z), height = Math.abs(y - model.cogHeightM - p[1]), wheels = Object.values(vehicle.wheels).filter(w => w.grounded).length;
+        if (off > worstOff) worstOff = off;
+        if (off > 2.6) return `${off.toFixed(1)} m off the lane ${place()}`;
+        if (height > worstHeight) worstHeight = height;
+        if (height > 1) return `${height.toFixed(1)} m from the planned height ${place()}`;
+        if (wheels < minWheels) { minWheels = wheels; where = place(); }
+        if (wheels < 2) return `${wheels} wheels down ${place()}`;
+      }
+      const dx = x - physics.origin.x, dz = z - physics.origin.z;
+      if (Math.hypot(dx, dz) > 2048) physics.rebase({ x: Math.round(dx / 256) * 256, y: 0, z: Math.round(dz / 256) * 256 });
+    }
+    void where;
+    return null;
+  } finally { pilot.dispose(); physics.dispose(); }
+}
+
+it('G03/G19/G22 drives mapped ramps and crossroads of the race road without leaving the pavement', { timeout: 4 * 3600_000 }, async () => {
+  vi.stubGlobal('fetch', raceWorldFetch());
+  const race = await loadRaceWorld(raceWorldFetch()), jobs: Array<{ name: string; path: P3[]; around: number }> = [];
+  for (const section of race.sections) {
+    const route = section.world.route, move = route.frame.transformTo(race.route.frame);
+    const add = (link: LinkPlan) => {
+      const middle = (link.fromM + link.toM) / 2 + section.offsetM;
+      if (link.spec.kind === 'path' || link.spec.kind === 'rail' || link.fromM + section.offsetM < section.startM + 120 || link.toM + section.offsetM > section.endM - 120) return;
+      const path = linkPath(route, link).map(([x, y, z]): P3 => { const p = move.point({ x, y, z }); return [p.x, p.y, p.z]; });
+      if (path.length > 40) jobs.push({ name: `${section.world.route.id} ${link.spec.id} ${link.spec.name ?? link.spec.kind} km ${(middle / 1000).toFixed(1)}`, path, around: middle });
+    };
+    if (whole) { for (const plan of linkPlans(route, range[0]! - section.offsetM, range[1]! - section.offsetM)) for (const link of plan.links) { const m = (link.fromM + link.toM) / 2 + section.offsetM; if (m >= range[0]! && m < range[1]!) add(link); } }
+    else for (const at of SAMPLE) if (at >= section.startM && at < section.endM) for (const link of linkPlans(route, at - section.offsetM - 50, at - section.offsetM + 50).flatMap(p => p.links)) add(link);
+  }
+  const failures: string[] = [];
+  for (const job of jobs) {
+    let problem: string | null;
+    try { problem = await drive(race, job.path, job.around); } catch (error) { problem = (error as Error).message.split('\n')[0]!; }
+    if (problem) failures.push(`${job.name}: ${problem}`);
+    if (out) { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, JSON.stringify({ range: whole ? range : 'sample', links: jobs.length, driven: jobs.indexOf(job) + 1, failures }, null, 1)); }
+  }
+  expect(jobs.length).toBeGreaterThan(0);
+  expect(failures).toEqual([]);
+});

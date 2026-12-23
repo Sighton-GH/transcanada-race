@@ -18,7 +18,8 @@ export class MarkingDrape {
   private readonly edges: number[] = [];
   private readonly cells = new Map<string, number[]>();
 
-  constructor(surfaces: readonly IndexedSurface[], private readonly cellSizeM = 16) {
+  /** `withinM`: paint only lands on pavement this close to its own height, so a ramp's lines under a bridge stay on the ramp. */
+  constructor(surfaces: readonly IndexedSurface[], private readonly cellSizeM = 16, private readonly withinM = Infinity) {
     this.sampler = new SurfaceSampler(surfaces, 64);
     const seen = new Set<string>();
     surfaces.forEach((surface, s) => {
@@ -72,15 +73,15 @@ export class MarkingDrape {
    * rounding, so then look for the nearest pavement within 25 cm, first towards
    * (towardX, towardZ) and then all round, and extend the plane of that triangle back to
    * the vertex. Undefined when no pavement is that close. */
-  height(x: number, z: number, towardX = x, towardZ = z): number | undefined {
-    const exact = this.sampler.sampleHeight(x, z);
+  height(x: number, z: number, towardX = x, towardZ = z, near = 0): number | undefined {
+    const low = near - this.withinM, high = near + this.withinM, exact = this.sampler.sample(x, z, low, high)?.height;
     if (exact !== undefined) return exact;
     const length = Math.hypot(towardX - x, towardZ - z);
     const directions: Array<[number, number]> = length > 0 ? [[(towardX - x) / length, (towardZ - z) / length]] : [];
     for (let k = 0; k < 8; k++) directions.push([Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
     for (const step of [.002, .005, .01, .03, .1, .25]) {
       for (const [dx, dz] of directions) {
-        const px = x + dx * step, pz = z + dz * step, hit = this.sampler.sample(px, pz);
+        const px = x + dx * step, pz = z + dz * step, hit = this.sampler.sample(px, pz, low, high);
         if (!hit || !(Math.abs(hit.normal.y) > .2)) continue;
         return hit.height - (hit.normal.x * (x - px) + hit.normal.z * (z - pz)) / hit.normal.y;
       }

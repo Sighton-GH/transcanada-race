@@ -80,7 +80,7 @@ export function drapeRibbon(rows: readonly RibbonRow[], drape: MarkingDrape): Ri
     // Look for the pavement towards the neighbouring row if the vertex itself misses it.
     const toward = out[i === 0 ? 1 : i - 1] ?? row;
     for (const [point, other] of [[row.left, toward.left], [row.right, toward.right]] as const) {
-      const y = drape.height(point[0], point[2], other[0], other[2]);
+      const y = drape.height(point[0], point[2], other[0], other[2], point[1]);
       if (y !== undefined) point[1] = y + MARKING_LIFT_M;
     }
   });

@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+/**
+ * Real ramps, crossroads and overpasses of Highway 1, from OpenStreetMap to the game.
+ *
+ *   node scripts/road-links.mjs import tcr-highway-data.bin   keeps the roads near the highway in tools/road-links/highway-1-roads.json.gz
+ *   node scripts/road-links.mjs build                         writes src/world/generated/road-links/*.ts
+ *   node scripts/road-links.mjs check                         fails when those are out of date
+ *
+ * The compiler is scripts/road-links/compile.ts; the runtime is src/world/road-links.ts.
+ * Data: © OpenStreetMap contributors, ODbL 1.0 (docs/DATA-PROVENANCE.md).
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { build as esbuild } from 'esbuild';
+import { readHighwayData } from './highway-data.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), EXTRACT = join(ROOT, 'tools/road-links/highway-1-roads.json.gz'), OUT = join(ROOT, 'src/world/generated/road-links');
+const LICENCE = 'Open Database License 1.0, © OpenStreetMap contributors';
+const TAGS = ['highway', 'ref', 'name', 'oneway', 'lanes', 'lanes:forward', 'lanes:backward', 'bridge', 'tunnel', 'layer', 'junction', 'railway', 'hov', 'hov:lanes', 'access', 'maxspeed', 'man_made', 'destination', 'destination:ref', 'construction', 'surface'];
+
+async function game() {
+  const result = await esbuild({
+    stdin: { contents: `export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts';`, resolveDir: ROOT, loader: 'ts' },
+    absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
+  });
+  return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+}
+/** The seven sections as the game loads them. */
+async function sections(m) {
+  const legs = JSON.parse(readFileSync(join(ROOT, 'tools/legs/highway-1-legs.json'), 'utf8')).legs.map(l => ({ prefix: l.servedAt, folder: join(ROOT, l.world) })).sort((a, b) => b.prefix.length - a.prefix.length);
+  const fetcher = async input => { const path = String(input), leg = legs.find(l => path.startsWith(l.prefix)); return new globalThis.Response(Uint8Array.from(readFileSync(join(leg.folder, path.slice(leg.prefix.length))))); };
+  globalThis.fetch = fetcher;
+  return (await m.loadRaceWorld(fetcher)).sections;
+}
+
+async function importData(file) {
+  const data = readHighwayData(file), m = await game(), near = [];
+  for (const section of await sections(m)) { const r = section.world.route; for (let s = 0; s <= r.length; s += 150) { const p = r.sample(s), g = r.frame.toGlobal(p); near.push([g.lat, g.lon]); } }
+  const cells = new Map(), key = (a, b) => `${Math.floor(a / .01)},${Math.floor(b / .016)}`; for (const p of near) { const k = key(...p); cells.set(k, [...(cells.get(k) ?? []), p]); }
+  const distance = (lat, lon) => { let best = Infinity; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of cells.get(key(lat + i * .01, lon + j * .016)) ?? []) best = Math.min(best, Math.hypot((p[0] - lat) * 111200, (p[1] - lon) * 111320 * Math.cos(lat * Math.PI / 180))); return best; };
+  const ways = [], nodes = [], seen = new Set(), missing = { height: 0 };
+  for (const e of data.elements('roads')) {
+    const k = `${e.type}${e.id}`; if (seen.has(k)) continue; seen.add(k);
+    const tags = Object.fromEntries(TAGS.filter(t => e.tags?.[t] !== undefined).map(t => [t, String(e.tags[t])]));
+    if (e.type === 'node') { if (['motorway_junction', 'stop', 'traffic_signals', 'give_way'].includes(e.tags?.highway) && distance(e.lat, e.lon) < 800) nodes.push({ id: e.id, tags, at: [r6(e.lat), r6(e.lon)] }); continue; }
+    if (e.type !== 'way' || !(tags.highway || tags.railway) || !e.geometry?.length || !e.geometry.some(g => distance(g.lat, g.lon) < 800)) continue;
+    const points = [], ids = [];
+    e.geometry.forEach((g, i) => {
+      const a = e.geometry[i - 1], n = a ? Math.ceil(Math.hypot((g.lat - a.lat) * 111200, (g.lon - a.lon) * 71000) / 40) : 1;
+      for (let j = a ? 1 : n; j <= n; j++) { const t = j / n, lat = a ? a.lat + (g.lat - a.lat) * t : g.lat, lon = a ? a.lon + (g.lon - a.lon) * t : g.lon, h = data.sample(lat, lon); if (h === undefined) missing.height++; points.push([r6(lat), r6(lon), h === undefined ? 0 : Math.round(h * 10) / 10]); ids.push(j === n ? e.nodes[i] : -1); }
+    });
+    ways.push({ id: e.id, tags, nodes: ids, points });
+  }
+  /** Height of the land at the road itself, every 200 m of each section, to tie the two height systems together. */
+  const land = {};
+  for (const section of await sections(m)) { const r = section.world.route, list = []; for (let s = 0; s <= r.length; s += 200) { const g = r.frame.toGlobal(r.sample(s)), h = data.sample(g.lat, g.lon); list.push(h === undefined ? null : Math.round(h * 10) / 10); } land[r.id] = list; }
+  ways.sort((a, b) => a.id - b.id); nodes.sort((a, b) => a.id - b.id);
+  mkdirSync(dirname(EXTRACT), { recursive: true });
+  const text = JSON.stringify({ schema: 1, licence: LICENCE, attribution: '© OpenStreetMap contributors', made: data.made, source: data.osm.find(o => o.osm3s?.source)?.osm3s.source ?? 'Overpass API', heights: 'Terrain Tiles on AWS Open Data', land, nodes, ways });
+  const bytes = gzipSync(text, { level: 9 }); writeFileSync(EXTRACT, bytes);
+  console.log(`${ways.length} roads and ${nodes.length} nodes kept, ${(bytes.length / 1e6).toFixed(2)} MB; ${missing.height} points without a height`);
+}
+/** A string in single quotes, so the JSON's own quotes need no escapes. */
+const literal = text => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+const r6 = v => Math.round(v * 1e6) / 1e6;
+const middle = v => { const s = v.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[s.length >> 1] : 0; };
+
+async function compileAll(log = () => {}) {
+  const data = JSON.parse(gunzipSync(readFileSync(EXTRACT))), m = await game(), files = new Map(), reports = [];
+  for (const [i, section] of (await sections(m)).entries()) {
+    const route = section.world.route, land = data.land[route.id];
+    // The route's own heights less the land's, taken over 1 km and kept near the section's usual difference.
+    const diff = land.map((h, k) => h === null || route.sample(k * 200).structure !== 'road' ? NaN : route.frame.toGlobal(route.sample(k * 200)).height - h), usual = middle(diff);
+    const at = diff.map((_, k) => Math.max(usual - 12, Math.min(usual + 12, middle(diff.slice(Math.max(0, k - 2), k + 3)) || usual)));
+    const box = { a: Infinity, b: -Infinity, c: Infinity, d: -Infinity }; for (let s = 0; s <= route.length; s += 500) { const g = route.frame.toGlobal(route.sample(s)); box.a = Math.min(box.a, g.lat); box.b = Math.max(box.b, g.lat); box.c = Math.min(box.c, g.lon); box.d = Math.max(box.d, g.lon); }
+    const ways = data.ways.filter(w => w.points.some(p => p[0] > box.a - .02 && p[0] < box.b + .02 && p[1] > box.c - .03 && p[1] < box.d + .03));
+    route.addedBridges = []; // the package as it came
+    const { groups, report } = m.compileLinks(route, { ways, nodes: data.nodes });
+    route.addedBridges = report.bridges;
+    for (const g of groups) { const k = Math.max(0, Math.min(at.length - 1, Math.round((g.fromM + g.toM) / 400))); for (const l of g.links) l.points = l.points.map(p => [p[0], p[1], Math.round((p[2] + at[k]) * 10) / 10]); }
+    // Drawn once here: a short ramp that would have to be a ramp of stairs goes, and what the signs and structures ask of the whole route is kept with the data.
+    for (const g of groups) {
+      let plan = m.planGroup(route, g);
+      const steep = plan.links.filter(l => l.spec.kind === 'ramp' && l.grade > .2 && l.rows.filter(row => !row.beside).length * 5 < 160).map(l => l.spec.id);
+      if (steep.length) { g.links = g.links.filter(l => !steep.includes(l.id)); report.notes.push(`${steep.length} short ramps at km ${(g.fromM / 1000).toFixed(1)} are left out: too steep at the drawn heights`); plan = m.planGroup(route, g); }
+      for (let k = 0; k < 6; k++) {
+        const bad = plan.links.filter(l => m.rowsInTheWay(route, l).length).map(l => l.spec.id); if (!bad.length) break;
+        g.links = g.links.filter(l => !bad.includes(l.id)); for (const l of g.links) for (const end of ['startsOn', 'endsOn']) if (bad.includes(l[end])) delete l[end];
+        report.notes.push(`${bad.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: no room over or under the highway as drawn`); plan = m.planGroup(route, g);
+      }
+      g.over = m.crossingsOver(route, plan).map(v => Math.round(v)); g.noses = m.gorePlaces(route, plan).map(([exit, s, lateral, against]) => [exit, Math.round(s * 10) / 10, Math.round(lateral * 100) / 100, against]);
+    }
+    const name = ['hope-drive', 'hope-cache-creek', 'cache-creek-kamloops', 'kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff'][i];
+    files.set(`${name}.ts`, `// Generated by scripts/road-links.mjs from tools/road-links/highway-1-roads.json.gz. Do not edit.\n// © OpenStreetMap contributors, Open Database License 1.0.\n/** Read when the section is first asked for (src/world/road-link-data.ts). */\nexport const LINKS = { routeId: '${route.id}', bridges: ${JSON.stringify(report.bridges)} as Array<[number, number]>, json: ${literal(JSON.stringify({ routeId: route.id, licence: LICENCE, source: 'OpenStreetMap', groups }))} };\n`);
+    reports.push({ name, route: route.id, groups, report, usual });
+    log(`${name}: ${groups.length} places, ${report.ramps} ramps, ${report.links} links; heights ${usual.toFixed(1)} m apart`); for (const n of report.notes) log(`  ${n}`);
+    if (process.env.TCR_CROSSINGS) for (const c of report.crossings) log(`X ${name} ${(c.s / 1000).toFixed(2)} ${c.over ? 'over' : 'under'} ${c.mainBridge ? 'main-bridge' : ''} ${route.sample(c.s).structure} ${c.kind} ${c.name}`);
+  }
+  return { files, reports };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const [, , command, file] = process.argv;
+  if (command === 'import' && file) await importData(file);
+  else if (command === 'build') { const { files } = await compileAll(console.log); mkdirSync(OUT, { recursive: true }); for (const [name, text] of files) { writeFileSync(join(OUT, name), text); console.log(name, `${(text.length / 1024).toFixed(0)} KB, ${(gzipSync(text).length / 1024).toFixed(0)} KB zipped`); } }
+  else if (command === 'check') {
+    if (!existsSync(EXTRACT)) { console.log('No mapped roads yet'); process.exit(0); }
+    const { files } = await compileAll(), have = existsSync(OUT) ? readdirSync(OUT) : [];
+    const stale = [...files].filter(([name, text]) => !have.includes(name) || readFileSync(join(OUT, name), 'utf8') !== text).map(([name]) => name);
+    if (stale.length) { console.error(`Out of date: ${stale.join(', ')}. Run node scripts/road-links.mjs build`); process.exit(1); } console.log('Mapped roads are up to date');
+  } else { console.error('Use: node scripts/road-links.mjs import <tcr-highway-data.bin> | build | check'); process.exit(2); }
+}

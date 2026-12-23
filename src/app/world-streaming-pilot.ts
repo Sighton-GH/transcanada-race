@@ -10,7 +10,7 @@ import { corridorGradingSteps, corridorStrips, fitUv, reshapeCarriageway, routeU
 import { corridorGroundSteps, groundAcross, roadAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
 import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildLinkTile } from '../world/road-link-meshes';
-import { linkEdgeBreaks, linkOpenings, linkPlans } from '../world/road-links';
+import { linkEdgeBreaks, linkOpenings, linkPlans, lowerRoadBeside } from '../world/road-links';
 import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
 import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
@@ -202,6 +202,8 @@ function surfaceAccounting(positionsLength: number, indicesLength: number, uvLen
   if (!Number.isSafeInteger(totalBytes)) throw new Error('Streaming pilot surface accounting overflow');
   return { sharedMeshBytes, collisionBytes, renderConversionBytes, renderResidentBytes, renderIntermediateBytes, objectOverheadBytes: ACCOUNTING_OBJECT_BYTES_PER_SURFACE, totalBytes };
 }
+/** A painted row in memory: an object with two short number arrays. */
+const ACCOUNTING_PAINT_ROW_BYTES = 240;
 /** A building surface is solid as given and drawn from its facades' own buffers (kept in memory and on the GPU). */
 function buildingAccounting(surface: Pick<SurfaceMesh, 'positions' | 'indices'>, facades: Parameters<typeof facadeBytes>[0]): number {
   const { sharedMeshBytes, collisionBytes, objectOverheadBytes } = surfaceAccounting(surface.positions.length, surface.indices.length, 0);
@@ -313,7 +315,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   mark?.('ground:end');
   yield;
   const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings), undivided, opposite,
-    openings: roadsideOpenings(route, plans, interval),
+    openings: roadsideOpenings(route, plans, interval), walled: (chainage, side) => lowerRoadBeside(route, chainage, side ? 1 : -1) !== undefined,
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
     shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });
   mark?.('grade:end');
@@ -394,7 +396,7 @@ function roadsideOpenings(route: WorldRoute, plans: ReturnType<typeof interchang
  */
 function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease): { positions: Float32Array; indices: Uint32Array; uvs: number[] } | null {
   // Real ramps and roads where they are mapped (road-links.ts), the modelled diamonds elsewhere.
-  const pieces = (plans?.length ? buildInterchangeTile : buildLinkTile)({ route, anchor, interval, plans, terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
+  const pieces = (plans?.length ? buildInterchangeTile : buildLinkTile)({ route, anchor, interval, plans, ...(terrain.groundCoordinates ? { groundCoordinates: terrain.groundCoordinates } : {}), terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
   const finite = (p: Float32Array) => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES);
   if (![pieces.road, pieces.skirts, pieces.structure].every(piece => finite(piece.positions)) || !pieces.paint.every(line => line.rows.every(r => [...r.left, ...r.right].every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)))) throw new Error('Interchange geometry exceeds the installed coordinate bounds');
   const append = (lease: PilotSurfaceLease, extra: { positions: Float32Array; indices: Uint32Array }, uvs: readonly number[]) => {
@@ -406,6 +408,8 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
     lease.mesh = { ...lease.mesh, positions, indices };
     lease.uvs = [...lease.uvs, ...uvs];
   };
+  // Slopes that hung over a ramp were collapsed.
+  if (terrain.mesh.indices.some((v, i, all) => i % 3 === 0 && v === all[i + 1])) { const kept: number[] = [], own = terrain.mesh.indices; for (let i = 0; i + 2 < own.length; i += 3) if (own[i] !== own[i + 1]) kept.push(own[i]!, own[i + 1]!, own[i + 2]!); terrain.mesh = { ...terrain.mesh, indices: Uint32Array.from(kept) }; }
   // Its own object: with no ramp pavement to append, `road.mesh` stays the same one and would end up holding itself.
   const paint = { ...road.mesh };
   append(road, pieces.road, pieces.road.uvs);
@@ -413,9 +417,10 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
   append(terrain, pieces.skirts, skirtUvs);
   road.mesh.overlays = { ...(paint !== road.mesh ? { paintSurface: paint } : {}), paint: pieces.paint, edgeBreaks: plans?.length ? edgeLineBreaks(route, plans) : linkEdgeBreaks(route, interval[0], interval[1]) };
-  // Draped paint: about four vertices a source row once cut at the pavement's triangle edges.
-  const paintRows = pieces.paint.reduce((sum, line) => sum + line.rows.length, 0);
-  const overlayBytes = surfaceAccounting(paintRows * 8 * 3, paintRows * 4 * 6, paintRows * 8 * 2).totalBytes;
+  // Draped paint, at most three vertices a source row (interchange-markings.ts; measured 1.8 to 2.1): its rows as
+  // objects, the strips built from them and the buffers drawn. Paint is not solid, so it has no collision copy.
+  const paintRows = pieces.paint.reduce((sum, line) => sum + line.rows.length, 0), strips = surfaceAccounting(paintRows * 3 * 3, paintRows * 6, paintRows * 3 * 2);
+  const overlayBytes = paintRows * ACCOUNTING_PAINT_ROW_BYTES + strips.renderConversionBytes + strips.renderResidentBytes + strips.renderIntermediateBytes;
   road.accountedBytes = surfaceAccounting(road.mesh.positions.length, road.mesh.indices.length, road.uvs.length).totalBytes + overlayBytes;
   terrain.accountedBytes = surfaceAccounting(terrain.mesh.positions.length, terrain.mesh.indices.length, terrain.uvs.length).totalBytes;
   return pieces.structure.indices.length ? pieces.structure : null;
@@ -848,7 +853,7 @@ export class WorldStreamingPilot {
               leases = cutPast(leases, ownRoute, section.endM - section.offsetM + JOIN_OVERLAP_M, local.endChainage);
             const ground = leases.find(l => l.kind === 'terrain');
             const scenery = sceneryFor(ownRoute.id);
-            if (scenery && ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage]) };
+            if (ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage]) };
             const osm = await (sectionRoadside.get(section) ?? Promise.resolve(null));
             assertActive(signal);
             assertActive(context.signal);
@@ -979,7 +984,8 @@ export class WorldStreamingPilot {
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
         installedBudgetBytes: roadMemory().installedBytes,
         // Room for four installed tiles while a fifth is staged under its per-tile bound.
-        maximumInstalledBytesPerTile: 48 * 1024 ** 2,
+        // The densest stretch (the ramps at the Cassiar tunnel) takes 49.9 MB.
+        maximumInstalledBytesPerTile: 52 * 1024 ** 2,
         // A dropped connection repairs itself while the car still has road ahead.
         retryDelaysMs: [250, 1000, 3000],
         readTimeoutMs: 12_000,

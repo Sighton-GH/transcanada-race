@@ -324,6 +324,8 @@ export interface InterchangeTileInput {
   interval: readonly [number, number];
   /** The tile's ground (tile-anchored, corridor-ground.ts), used for verges and abutment footings. */
   terrain?: { positions: ArrayLike<number>; indices: ArrayLike<number> };
+  /** Leading coordinates of `terrain.positions` that are the ground itself, not the verges and slopes joined to it. */
+  groundCoordinates?: number;
   plans?: readonly InterchangePlan[];
 }
 
@@ -389,21 +391,24 @@ function paintRamp(route: WorldRoute, ramp: RampPlan, start: number, end: number
   };
   // Outside edge line of the auxiliary lane and ramp, from the start of the taper to the crossroad.
   line(ramp.qStart, ramp.qEnd, row => row.laneOut, white, true);
-  // Inside lane line: white across the gore, then the ramp's yellow left edge line.
-  line(0, ramp.qNose, row => row.laneIn, white, true);
+  // Inside lane line: white across an exit's gore, then the ramp's yellow left edge line. Beside a
+  // merge there is nothing solid from the nose on: only the dashed line between the two lanes.
+  const entry = ramp.spec.kind === 'on';
+  if (!entry) line(0, ramp.qNose, row => row.laneIn, white, true);
   line(ramp.qNose, ramp.qEnd, row => row.laneIn, yellow);
-  // Lane drop: along the full-width auxiliary lane the through lanes' solid edge line gives
-  // way (edgeLineBreaks) to a wide continuity line, 3 m of paint every 6 m, phased from the gore
+  // Along the auxiliary lane and its taper the through lanes' solid edge line gives way
+  // (edgeLineBreaks) to a wide continuity line, 3 m of paint every 6 m, phased from the gore
   // (where the auxiliary lanes are is modelled; see docs/DATA-PROVENANCE.md).
   {
     const qa = ramp.toward * (start - ramp.spec.goreM), qb = ramp.toward * (end - ramp.spec.goreM), lo = Math.min(qa, qb), hi = Math.max(qa, qb);
-    for (let q = -LANE_DROP_PERIOD_M; q - LANE_DROP_DASH_M >= ramp.qParallel - 1e-6; q -= LANE_DROP_PERIOD_M) {
+    for (let q = entry ? Math.floor(ramp.qNose / LANE_DROP_PERIOD_M) * LANE_DROP_PERIOD_M : -LANE_DROP_PERIOD_M; q - LANE_DROP_DASH_M >= ramp.qStart - 1e-6; q -= LANE_DROP_PERIOD_M) {
       const mid = q - LANE_DROP_DASH_M / 2;
       if (mid < lo || mid >= hi) continue;
       paintLine(white, [q - LANE_DROP_DASH_M, mid, q].map(qq => rampPoint(rampRow(route, ramp, qq, true), 0, MARKING_LIFT_M)), LANE_DROP_HALF_WIDTH_M);
     }
   }
-  // Gore: diagonal white stripes between the through lanes' edge line and the ramp lane, every 9 m.
+  if (entry) return;
+  // An exit's gore: diagonal white stripes between the through lanes' edge line and the ramp lane, every 9 m.
   const qa = ramp.toward * (start - ramp.spec.goreM), qb = ramp.toward * (end - ramp.spec.goreM), lo = Math.min(qa, qb), hi = Math.max(qa, qb);
   for (let q = 9; q < ramp.qNose - 4; q += 9) {
     if (q < lo || q >= hi) continue;
@@ -499,12 +504,13 @@ function buildCrossroad(plan: InterchangePlan, road: MeshBuilder, skirts: MeshBu
 
 /**
  * Chainage spans where a carriageway's own solid edge line gives way to the dotted lane-drop
- * line beside a full-width auxiliary lane (from the end of the taper to the gore).
+ * line beside an auxiliary lane: an exit's from the start of its taper to the gore, a merge's
+ * from the nose, where the two pavements meet, to the end of its taper.
  * `mirrored` names the modelled other carriageway's edge line.
  */
 export function edgeLineBreaks(route: WorldRoute, plans: readonly InterchangePlan[] = interchangePlans(route)): Array<{ mirrored: boolean; fromM: number; toM: number }> {
   return plans.flatMap(p => p.ramps.map(r => {
-    const a = r.spec.goreM + r.toward * r.qParallel, b = r.spec.goreM;
+    const a = r.spec.goreM + r.toward * r.qStart, b = r.spec.goreM + (r.spec.kind === 'on' ? r.toward * r.qNose : 0);
     return { mirrored: r.spec.carriageway === 'against', fromM: Math.min(a, b), toM: Math.max(a, b) };
   }));
 }
