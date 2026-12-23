@@ -256,11 +256,12 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
   // ---- Edges -----------------------------------------------------------------------------------
   const dpx = px.detail, dstep = side / dpx, range = EDGE_RANGE_M * size, code = (inside: number) => Math.max(0, Math.min(255, Math.round((inside / range + 1) * 127.5)));
   for (let r = 0; r < dpx; r++) for (let q = 0; q < dpx; q++) { const s = (Math.floor(r * cpx / dpx) * cpx + Math.floor(q * cpx / dpx)) * 2, o = (r * dpx + q) * 4; detail[o + 2] = rows[s]!; detail[o + 3] = rows[s + 1]!; }
+  const ballast = new Uint8Array(dpx * dpx);
   // Streets, then rails over them: the surface with the point deepest inside it decides the tone.
   for (const cell of near) for (const list of [cell.streets, cell.rails]) for (const line of list) {
     if (size > 1 && line.half < 3.2) continue; // lost at the coarse squares' distance
     const tone = Math.round(line.tone * 255);
-    alongLine(line, x0, z0, dstep, dpx, line.half + range, (at, d) => { const o = at * 4, v = code(line.half - d); if (v > detail[o]!) { detail[o] = v; if (v > 72) { detail[o + 2] = tone; detail[o + 3] = 0; } } });
+    alongLine(line, x0, z0, dstep, dpx, line.half + range, (at, d) => { const o = at * 4, v = code(line.half - d); if (v > detail[o]!) { detail[o] = v; if (v > 72) { detail[o + 2] = tone; detail[o + 3] = 0; } } if (list === cell.rails) ballast[at] = 1; });
   }
   // Water: which side of its outlines each point lies on, and how near them it is.
   const wet = new Uint8Array(dpx * dpx), away = new Float32Array(dpx * dpx).fill(range); let any = false;
@@ -276,6 +277,8 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       segment(e[k]!, e[k + 1]!, e[k + 2]!, e[k + 3]!, x0, z0, dstep, dpx, range, (at, d) => { if (d < away[at]!) away[at] = d; });
     }
   }
+  // A railway crosses water on its own bridge (land-rails.ts), not on a bed of stones.
+  if (any) for (let k = 0; k < wet.length; k++) if (wet[k] && ballast[k]) detail[k * 4] = 0;
   if (any) for (let k = 0; k < wet.length; k++) detail[k * 4 + 1] = code(wet[k] ? away[k]! : -away[k]!);
   if (size === 1) for (const cell of near) for (const line of cell.brooks) alongLine(line, x0, z0, dstep, dpx, line.half + range, (at, d) => { const v = code(line.half - d); if (v > detail[at * 4 + 1]!) detail[at * 4 + 1] = v; });
   // Under brooks and the first metres of a shore the colour layer still holds the land: give it the water's.
