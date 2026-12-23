@@ -130,7 +130,8 @@ export class TransCanadaGame {
  private handoffRequest:HandoffRequest|null=null;
  /** Cars whose far road tile was given up for the player's this tick; the far integrator takes them over. */
  private readonly handoffReleased=new Set<string>();
- private handoffResumeBusy=false;
+ /** The resume() under way; a later one waits for it to give up. */
+ private resuming:Promise<void>|null=null;
  private store=new BrowserSaveStore<VehicleState>(this.movingHandoff?RACE_SAVE_STORE:this.useStreamingPilot?'transcanada-race-stream-pilot-saves':undefined);
  /** Keeps the player's car on the ground beside the road (map-edge.ts); `nearEdge` shows the warning. */
  private mapEdge:MapEdge|null=null;private nearEdge=false;
@@ -744,13 +745,13 @@ export class TransCanadaGame {
   // Fingers left on the screen from before the pause do not drive.
   if(this.mode!=='driving')this.touch.release();
   if(this.rendererNeedsRecovery)await this.rebuildRenderer();
-  if(this.movingHandoff){
-   if(this.handoffResumeBusy)return;
-   this.handoffResumeBusy=true;
-  }
+  const soundReady=audioReady??this.unlockAudioGesture(),generation=++this.lifecycle;
+  // One at a time: an earlier one (Continue, then Escape, then Continue again) sees that it is over at its next step.
+  while(this.resuming)await this.resuming;
+  if(generation!==this.lifecycle)return;
+  let ended=()=>{};this.resuming=new Promise(resolve=>{ended=()=>{this.resuming=null;resolve();};});
   try{
-   const soundReady=audioReady??this.unlockAudioGesture();
-   const generation=++this.lifecycle;this.clearTransientInput(keepHeld);this.stopSimulation();this.input.setEnabled(false,keepHeld);setPaused(this.campaign,true);
+   this.clearTransientInput(keepHeld);this.stopSimulation();this.input.setEnabled(false,keepHeld);setPaused(this.campaign,true);
    // Interrupted before GO: the count starts again from 3 (shown while the drive warms up). Switching the view is no interruption.
    if(!keepHeld)restartCount(this.campaign);
    if(this.movingHandoff){
@@ -798,8 +799,12 @@ export class TransCanadaGame {
    this.driveTab.set(true);this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true,keepHeld);setPaused(this.campaign,false);void this.wakeLock.set(true);
    if(this.touch.active&&(history.state as {tcr?:string}|null)?.tcr!=='drive')history.pushState({tcr:'drive'},'');
    if(this.diagnosticEnabled)performance.mark('tcr-drive:active');
-   const audible=await soundReady;if(generation!==this.lifecycle||this.mode!=='driving')await this.audio.pause();else if(!audible)this.ui.toast('Audio is unavailable. Driving continues; check your browser sound permission.');
-  }finally{if(this.movingHandoff)this.handoffResumeBusy=false;}
+   // The drive never waits for the sound: some browsers do not answer until they may play it.
+   void soundReady.then(async audible=>{
+    if(this.mode!=='driving'&&!this.replayPlaying)await this.audio.pause();
+    else if(!audible&&generation===this.lifecycle)this.ui.toast('Audio is unavailable. Driving continues; check your browser sound permission.');
+   }).catch(error=>console.warn('Audio could not start',error));
+  }finally{ended();}
  }
  driveTelemetry(){const vehicle=this.vehicle,campaign=this.campaign;return {definitionId:vehicle.definitionId,x:vehicle.position.x,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,lateralSpeedMps:vehicle.lateralSpeedMps,steeringAngleRad:vehicle.steeringAngleRad,groundedWheels:Object.values(vehicle.wheels).filter(wheel=>wheel.grounded).length,limiterTargetMps:vehicle.limiterTargetMps,limiterEnabled:vehicle.limiterEnabled,progressM:campaign.progressM,elapsedS:campaign.elapsedS,mode:this.mode,paused:campaign.paused,autopilot:this.autopilotOn,cameraMode:this.renderer.cameraMode,nitroActive:vehicle.nitroActive,watchView:this.renderer.watchView,autopilotStep:this.autopilotOn&&this.autopilotLast?{targetSpeedMps:this.autopilotLast.targetSpeedMps,laneOffsetM:this.autopilotLast.laneOffsetM,passing:this.autopilotLast.passing,nearestGapM:this.autopilotLast.nearestGapM,curvaturePerM:this.autopilotLast.curvaturePerM,pit:this.autopilotLast.pit,pitStationId:this.autopilotLast.pitStationId}:null,energy:{fuelL:vehicle.fuelL,batteryKwh:vehicle.batteryKwh,service:vehicle.service.phase},raceStart:raceStartView(campaign)};}
  /** What the speed readout measures against: the wanted frame rate, and whether the frame rate limit sets it. */
