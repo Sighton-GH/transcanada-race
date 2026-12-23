@@ -14,7 +14,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import { STATION_FORECOURT_DEPTH_M, STATION_FORECOURT_HALF_LENGTH_M, STATION_SIGN_BEFORE_M, stationSection, type FuelStation } from '../world/fuel-stations';
 import type { WorldRoute } from '../world/route';
@@ -42,10 +42,12 @@ export function forecourtSection(route: WorldRoute, undivided: boolean, chainage
 /** Draws the stations. Returns their disposal and the solids among the parts (pumps, canopy
  * columns, chargers, the shop and the sign posts) placed exactly where they are drawn. */
 export function buildFuelStations(scene: Scene, route: WorldRoute, stations: readonly FuelStation[], parent: TransformNode): { dispose: () => void; solids: StaticSolid[]; places: DrawPlace[] } {
+  // The same kind of material as the road and the ground: under the sun that lights those, a plain material came out
+  // about three times too bright, and grey concrete was pure white.
   const colour = (name: string, r: number, g: number, b: number, emissive = 0) => {
-    const m = new StandardMaterial(`fuel-station-${name}`, scene);
-    m.diffuseColor = new Color3(r, g, b); m.specularColor = new Color3(.05, .05, .05);
-    if (emissive) m.emissiveColor = new Color3(r * emissive, g * emissive, b * emissive);
+    const m = new PBRMaterial(`fuel-station-${name}`, scene);
+    m.albedoColor = new Color3(r, g, b).toLinearSpace(); m.metallic = 0; m.roughness = .85;
+    if (emissive) m.emissiveColor = new Color3(r * emissive, g * emissive, b * emissive).toLinearSpace();
     return m;
   };
   const mats = {
@@ -69,7 +71,7 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     const pitch = (from: number, to: number) => -Math.atan2(rise(to) - rise(from), to - from);
     // Local frame: +x to the right of travel, +z along the road, y up from the road surface at the centre.
     const cos = Math.cos(s.heading), sin = Math.sin(s.heading);
-    const box = (name: string, mat: StandardMaterial, x: number, y: number, z: number, w: number, h: number, d: number, solid = false, tilt = 0) => {
+    const box = (name: string, mat: PBRMaterial, x: number, y: number, z: number, w: number, h: number, d: number, solid = false, tilt = 0) => {
       const m = MeshBuilder.CreateBox(`fuel-station-${station.id}-${name}`, { width: w, height: h, depth: d }, scene);
       m.material = mat; m.parent = node; m.position.set(x, y, z); m.rotation.x = tilt; m.receiveShadows = true; m.isPickable = false; own.push(m);
       if (solid) solids.push({ name: m.name, center: { x: node.position.x + x * cos + z * sin, y: node.position.y + y, z: node.position.z - x * sin + z * cos }, halfExtents: { x: w / 2, y: h / 2, z: d / 2 }, headingRad: s.heading });
@@ -106,7 +108,7 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     const sign = new TransformNode(`fuel-station-${station.id}-services-sign`, scene);
     sign.parent = parent; sign.position.set(g.x, g.y + ROAD_SURFACE_RISE_M, g.z); sign.rotation.y = g.heading; nodes.push(sign);
     const gcos = Math.cos(g.heading), gsin = Math.sin(g.heading), signX = gc.vergeRightM + 1.5;
-    const signBox = (name: string, mat: StandardMaterial, x: number, y: number, z: number, w: number, h: number, d: number, solid = false) => {
+    const signBox = (name: string, mat: PBRMaterial, x: number, y: number, z: number, w: number, h: number, d: number, solid = false) => {
       const m = MeshBuilder.CreateBox(`fuel-station-${station.id}-${name}`, { width: w, height: h, depth: d }, scene);
       m.material = mat; m.parent = sign; m.position.set(x, y, z); m.receiveShadows = true; m.isPickable = false; own.push(m);
       if (solid) solids.push({ name: m.name, center: { x: sign.position.x + x * gcos + z * gsin, y: sign.position.y + y, z: sign.position.z - x * gsin + z * gcos }, halfExtents: { x: w / 2, y: h / 2, z: d / 2 }, headingRad: g.heading });
@@ -128,11 +130,11 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
  * edge and both ends, so that on a grade or a bend it keeps to the shoulder instead of floating above or sinking
  * below it.
  */
-function forecourtMeshes(scene: Scene, route: WorldRoute, station: FuelStation, parent: TransformNode, slab: StandardMaterial, fill: StandardMaterial): Mesh[] {
+function forecourtMeshes(scene: Scene, route: WorldRoute, station: FuelStation, parent: TransformNode, slab: PBRMaterial, fill: PBRMaterial): Mesh[] {
   const half = STATION_FORECOURT_HALF_LENGTH_M, steps = Math.ceil(2 * half / FORECOURT_STEP_M);
   const rows = Array.from({ length: steps + 1 }, (_, i) => forecourtSection(route, route.undivided, Math.max(0, Math.min(route.length, station.chainageM - half + i * 2 * half / steps))));
   type P = { x: number; y: number; z: number };
-  const strip = (name: string, material: StandardMaterial, a: P[], b: P[]) => {
+  const strip = (name: string, material: PBRMaterial, a: P[], b: P[]) => {
     const positions: number[] = [], indices: number[] = [];
     for (let i = 0; i < a.length; i++) positions.push(a[i]!.x, a[i]!.y, a[i]!.z, b[i]!.x, b[i]!.y, b[i]!.z);
     for (let i = 0; i + 1 < a.length; i++) { const k = i * 2; indices.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
