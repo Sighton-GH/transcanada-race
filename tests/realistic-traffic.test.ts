@@ -93,4 +93,24 @@ describe('realistic civilian traffic', () => {
     const first = passes(5000); expect(first).toBeGreaterThanOrEqual(0);
     expect(passes(0)).toBeCloseTo(first, 0);
   });
+  it('keeps every car driving when the player comes off the divided highway onto a two-way road', async () => {
+    const r = route(), s = r.sample(1900), player = createVehicleState('atlas-v16', { x: s.x + carriagewayLayout(11).laneCentresM[0]!, y: s.y + .51, z: s.z });
+    r.twoWayAt = chainage => chainage > 2000;
+    const flat = { positions: new Float32Array([-1000, 0, -1000, 1000, 0, -1000, -1000, 0, 7000, 1000, 0, 7000]), indices: new Uint32Array([0, 2, 1, 1, 2, 3]) };
+    const physics = await PhysicsWorld.create(flat, null, player); owned.push(physics);
+    const coordinator = new PhysicalAgentCoordinator(physics, r, { maxActors: 8, maxPromotionsPerTick: 2 }), manager = new WorldActorManager(coordinator, r, { terrainHeightAt: () => 0 });
+    const campaign = createCampaign({ carId: player.definitionId, vehicleIds: VEHICLES.map(v => v.id), seed: 3, mode: 'free-drive' }); campaign.traffic.density = 0;
+    const context: PhysicalAgentContext = { playerProgressM: 1900, elapsedS: 0, environment: { grip: 1 },
+      routeMetadata: { id: r.id, hash: 'fixture', lengthM: r.length, availableLengthM: r.length, complete: false, progressIsContinuous: true, roadSpeedMps: 25,
+        trafficLanes: [{ id: 0, direction: 1, speedLimitMps: 25, widthM: 3.6 }, { id: 1, direction: -1, speedLimitMps: 25, widthM: 3.6 }] } };
+    campaign.worldActors = createWorldActors(3);
+    const ahead = civilian(r, 'traffic-90', 'sedan', 2200, 1, 28), behind = civilian(r, 'traffic-91', 'sedan', 1700, 1, 28); campaign.worldActors.ground.push(ahead, behind);
+    for (let tick = 0; tick < 120 * 4; tick++) {
+      campaign.elapsedS = context.elapsedS = tick * VEHICLE_FIXED_DT;
+      manager.beforePhysics(campaign, context); coordinator.prepare([], context); physics.step({ throttle: 0, brake: 1, steer: 0 }); coordinator.finish([], context); manager.afterPhysics(campaign, context, VEHICLE_FIXED_DT);
+    }
+    // The left lane of the old road is the oncoming one here: the car ahead goes on in its own direction's lane.
+    expect(ahead).toMatchObject({ status: 'cruising', lane: 0 }); expect(ahead.vehicle.speedMps).toBeGreaterThan(20);
+    expect(behind.status).toBe('cruising'); expect(behind.vehicle.speedMps).toBeGreaterThan(15);
+  });
 });

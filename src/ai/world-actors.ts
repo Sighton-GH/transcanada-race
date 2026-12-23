@@ -294,7 +294,13 @@ export class WorldActorManager {
         if(campaign.pursuit.stage==='caught')actor.targetSpeedMps=0;
       }
       let lane=this.lanes(context.routeMetadata).find(item=>item.id===actor.lane);
-      if(!lane||lane.direction!==actor.direction){actor.targetSpeedMps=0;if(actor.status!=='disabled')record(state,actor,'disabled','Source lane no longer available; vehicle stopped without relocation.');actor.status='disabled';continue;}
+      if(!lane||lane.direction!==actor.direction){
+        // The player has come from a divided highway onto a two-way road, or back: the lanes are other ones now. A car on
+        // the new kind of road takes its direction's lane there; one still on the old kind drives on as it was.
+        lane=this.lanes(context.routeMetadata).find(item=>item.direction===actor.direction&&item.carriageway!=='opposite');
+        if(!lane||divided===this.route.twoWayAt(actor.progressM))continue;
+        actor.lane=lane.id;
+      }
       if((divided||this.route.twoWayAt(actor.progressM))&&actor.kind==='civilian'){
         // Keep to the same lane through tapers, where the carriageway width (and the other carriageway's position) changes.
         const def=getVehicleDefinition(actor.vehicle.definitionId),ahead=clamp(actor.progressM+actor.direction*25,0,this.route.length);
