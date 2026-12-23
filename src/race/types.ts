@@ -113,6 +113,8 @@ export interface RouteMetadata {
 }
 export interface PlayerTelemetry {
   progressM: number; speedMps: number; distanceDeltaM?: number;
+  /** Largest honest change of progress this step (plausibleProgressStep): away from the centre line a sharp road vertex moves it further than the distance driven. */
+  progressStepM?: number;
   /** Structural damage share, 0 to 1. Informational: a damaged car keeps racing (limp-on). */
   damage?: number;
   /** The car is totalled (src/vehicles/totalled.ts): the only damage outcome that stops the run. */

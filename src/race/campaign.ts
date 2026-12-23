@@ -96,7 +96,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   const previousProgress = state.progressM, previousValidated = state.validatedProgressM;
   const candidate = clamp(player.progressM, 0, route.availableLengthM);
   // Reject jumps, including a town-road projection snapping far ahead on the highway.
-  const plausibleAdvance = Math.max(.5, Math.abs(player.speedMps) * dt * 1.75 + .25);
+  const plausibleAdvance = Math.max(.5, Math.abs(player.speedMps) * dt * 1.75 + .25, Math.min(8, player.progressStepM ?? 0));
   const delta = candidate - previousProgress;
   if (Math.abs(delta) <= plausibleAdvance) {
     state.progressM = candidate;
