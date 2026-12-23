@@ -191,6 +191,10 @@ describe('atmosphere on the renderer scene', () => {
     const { scene, atmosphere } = fixture();
     atmosphere.setQuality(QUALITY.High);
     expect(atmosphere.farEnabled).toBe(true);
+    // Drawn smaller than the screen, so its ridges are smoothed where the graphics card can.
+    atmosphere.setQuality(QUALITY.Low); expect(scene.customRenderTargets.at(-1)!.samples).toBe(1);
+    scene.getEngine().getCaps().maxMSAASamples = 8; atmosphere.setQuality(QUALITY.Low); expect(scene.customRenderTargets.at(-1)!.samples).toBe(4);
+    scene.getEngine().getCaps().maxMSAASamples = 1; atmosphere.setQuality(QUALITY.High);
     expect(scene.customRenderTargets).toHaveLength(1);
     for (const m of [atmosphere.sky, atmosphere.clouds, atmosphere.sun]) expect(m.layerMask).toBe(FAR_LAYER);
     // A predicate would refill the list, and re-check every shader in the scene, on every frame.

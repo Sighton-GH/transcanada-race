@@ -1,3 +1,4 @@
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -377,6 +378,8 @@ describe('G03/G28 fuel stops sit on their road', () => {
       }
       const slab = scene.getMeshByName('fuel-station-slope-forecourt')!;
       slab.computeWorldMatrix(true);
+      // Lit as the road beside it is, and mid grey: as a plain material under the same sun it was pure white.
+      const concrete = slab.material as PBRMaterial; expect(concrete).toBeInstanceOf(PBRMaterial); expect(concrete.albedoColor.g).toBeLessThan(.2); expect(concrete.albedoColor.g).toBeGreaterThan(.1);
       const box = slab.getBoundingInfo().boundingBox;
       expect(box.maximumWorld.y - box.minimumWorld.y).toBeGreaterThan(3.5);
       // An island's far end is higher than its near end by the grade over its 16 m.
