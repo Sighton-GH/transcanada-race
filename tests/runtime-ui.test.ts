@@ -59,7 +59,7 @@ afterEach(async()=>{for(const game of fixtures.splice(0))await game.dispose();vi
 it('puts the floating origin beside the car before the first frame, on a whole-metre step',()=>{
  const {game,renderer,get,set,call}=runtime(),before=get('physics'),origin={x:0,y:0,z:0},rebase=vi.fn((d:{x:number;y:number;z:number})=>{origin.x+=d.x;origin.y+=d.y;origin.z+=d.z;});
  set('physics',{origin,rebase});game.vehicle.position={x:-277366.1,y:-6749.7,z:-95944.6};call('centreOrigin');
- expect(origin).toEqual({x:-277248,y:0,z:-96000});expect(Math.abs(origin.x-game.vehicle.position.x)).toBeLessThanOrEqual(128);expect(renderer.setOrigin).toHaveBeenLastCalledWith(origin);
+ expect(origin).toEqual({x:-277248,y:-6656,z:-96000});expect(Math.abs(origin.y-game.vehicle.position.y)).toBeLessThanOrEqual(128);expect(Math.abs(origin.x-game.vehicle.position.x)).toBeLessThanOrEqual(128);expect(renderer.setOrigin).toHaveBeenLastCalledWith(origin);
  call('centreOrigin');expect(origin.x).toBe(-277248);
  set('physics',before);
 });

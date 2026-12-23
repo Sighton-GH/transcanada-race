@@ -343,10 +343,11 @@ export class TransCanadaGame {
   if(!this.pinHandoffBodies(pilot,this.handoffBodies(projected),grip))throw new Error('Restored road collision is unavailable.');
   this.ready=true;
  }
- /** Put the floating origin beside the car. The race route's own origin is about 290 km from its start, where 32-bit floats only resolve 3 cm. */
+ /** Put the floating origin beside the car. The race route's own origin is about 290 km from its start, where 32-bit floats only resolve 3 cm.
+  * Height counts too: the earth's curve puts Banff 5.4 km below the origin, where a stopped car kept a false fall of 0.2 m/s and was never at rest. */
  private centreOrigin(){
   const at=this.vehicle.position,o=this.physics.origin;
-  this.physics.rebase({x:Math.round((at.x-o.x)/256)*256,y:0,z:Math.round((at.z-o.z)/256)*256});
+  this.physics.rebase({x:Math.round((at.x-o.x)/256)*256,y:Math.round((at.y-o.y)/256)*256,z:Math.round((at.z-o.z)/256)*256});
   this.renderer.setOrigin(this.physics.origin);
  }
  private step(dt:number){if(this.mode!=='driving'||!this.ready)return;
@@ -402,11 +403,11 @@ export class TransCanadaGame {
    if(this.streamingSeamShiftRunId!==this.campaign.runId){this.streamingSeamShiftRunId=this.campaign.runId;this.streamingSeamShifted=false;}
    if(!this.streamingSeamShifted&&projected.chainage>=this.streamingPilot.seamM+8){
     this.streamingSeamShifted=true;
-    const delta={x:Math.round(ox/16)*16,y:0,z:Math.round(oz/16)*16};
+    const delta={x:Math.round(ox/16)*16,y:Math.round((this.vehicle.position.y-this.physics.origin.y)/16)*16,z:Math.round(oz/16)*16};
     if(delta.x||delta.y||delta.z){this.physics.rebase(delta);this.renderer.setOrigin(this.physics.origin);this.streamingOriginShifts++;ox-=delta.x;oz-=delta.z;}
    }
   }
-  if(Math.hypot(ox,oz)>2048){this.physics.rebase({x:Math.round(ox/256)*256,y:0,z:Math.round(oz/256)*256});this.renderer.setOrigin(this.physics.origin);}
+  if(Math.hypot(ox,oz)>2048){this.physics.rebase({x:Math.round(ox/256)*256,y:Math.round((this.vehicle.position.y-this.physics.origin.y)/256)*256,z:Math.round(oz/256)*256});this.renderer.setOrigin(this.physics.origin);}
   const belowFloor=this.movingHandoff ? this.physics.belowStreamedFloor(this.vehicle.position.y)
    : this.vehicle.position.y<this.terrain.waterLevelLocal-3;
   const energy=consumedEnergyMj(this.vehicle);

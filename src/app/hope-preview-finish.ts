@@ -1,7 +1,7 @@
 import { routeFollowingControl, type RouteFollowerObstacle } from '../ai/physical-agents';
 import { addRivalHistory } from '../ai/rivals';
 import { awardFinish, campaignWallet, getStandings, type CampaignState } from '../race';
-import { getVehicleDefinition, VEHICLE_FIXED_DT, type VehicleInput, type VehicleState } from '../vehicles';
+import { getVehicleDefinition, limpFactors, VEHICLE_FIXED_DT, type VehicleInput, type VehicleState } from '../vehicles';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { HOPE_COLLISION_CAP_M, HOPE_SCORING_CHAINAGE_M as line, validateRoute, type RouteProjection, type WorldRoute } from '../world/route';
 import { streamingDemand } from './swept-collision-span';
@@ -10,6 +10,8 @@ import { racePlaces, raceFinish, RACE_SECTIONS, type RaceSection } from '../race
 import { INTERVAL_CHECKPOINT_M as INTERVAL_M } from '../race/checkpoints';
 /** Where the car is brought to rest beyond the line, and the stopping zone around it. */
 const TARGET_PAST_M = 62, REST_FROM_M = 20, REST_TO_M = 72;
+/** The race finish: paved road kept free at the end of the run-out, and the braking (m/s² on dry road) that has to fit in it. */
+const RUN_OUT_RESERVE_M = 20, RUN_OUT_BRAKING_MPS2 = 7;
 
 /** One scored finish line: the Hope preview line at Douglas Street, or a race leg's line. */
 interface FinishLine {
@@ -18,6 +20,10 @@ interface FinishLine {
   offsetM: number;
   /** Last named place checkpoint before the line, if any (local metres). */
   lastPlaceM: number;
+  /** Farthest past the line the car may come to rest. */
+  restToM: number;
+  /** The run-out is long enough to race to the line and brake after it: slow before it only as much as the run-out needs. */
+  runOut: boolean;
   /** Objective while slowing past the line, on arrival, and the place named in results. */
   slowing: string; arrived: string; place: string; resultLabel: string; rivalDetail: string; interruption: string;
 }
@@ -37,8 +43,8 @@ function onPavement(vehicle: VehicleState, p: RouteProjection): boolean {
     Object.values(vehicle.wheels).every(wheel => wheel.grounded);
 }
 
-function atRest(vehicle: VehicleState, p: RouteProjection, at = line): boolean {
-  return p.chainage >= at + REST_FROM_M && p.chainage <= at + REST_TO_M &&
+function atRest(vehicle: VehicleState, p: RouteProjection, f: FinishLine): boolean {
+  return p.chainage >= f.line + REST_FROM_M && p.chainage <= f.line + f.restToM &&
     Math.hypot(vehicle.speedMps, vehicle.lateralSpeedMps, vehicle.verticalSpeedMps ?? 0) < .15 &&
     onPavement(vehicle, p);
 }
@@ -58,7 +64,7 @@ function interrupted(state: CampaignState, f: FinishLine): false {
 }
 
 const HOPE_FINISH: FinishLine = {
-  line, offsetM: 0, lastPlaceM: 0, slowing: 'Hope • Slowing to a stop on Water Avenue.', arrived: 'Arrived in Hope.', place: 'Hope',
+  line, offsetM: 0, lastPlaceM: 0, restToM: REST_TO_M, runOut: false, slowing: 'Hope • Slowing to a stop on Water Avenue.', arrived: 'Arrived in Hope.', place: 'Hope',
   resultLabel: `Hope preview complete at Douglas Street, km ${(line / 1000).toFixed(3)}`, rivalDetail: 'Crossed the Hope preview line at Douglas Street.',
   interruption: 'The Hope finish requires a forward crossing on the road and room to stop. Restore your last checkpoint.',
 };
@@ -94,7 +100,7 @@ export class HopePreviewFinish {
     const places = racePlaces(sections).filter(place => place.startM < at);
     const from = sections[0]!.leg.from;
     return new HopePreviewFinish(route, {
-      line: at, offsetM: 0, lastPlaceM: places.at(-1)?.startM ?? 0,
+      line: at, offsetM: 0, lastPlaceM: places.at(-1)?.startM ?? 0, restToM: route.length - at - RUN_OUT_RESERVE_M, runOut: true,
       slowing: `${name} • Slowing to a stop past the line.`, arrived: `Arrived in ${name}.`, place: name,
       resultLabel: `${from} to ${name} complete at ${finish.detail}, km ${(at / 1000).toFixed(3)}`,
       rivalDetail: `Crossed the ${name} line (${finish.detail}).`,
@@ -113,7 +119,12 @@ export class HopePreviewFinish {
     const demand = streamingDemand(vehicle, p, grip, 1);
     const a = demand.brakingDecelerationMps2;
     // Leave a second of reserve. Do not use a span clipped at the package cap.
-    const envelope = Math.sqrt(a * a + 2 * a * Math.max(0, this.target - p.chainage)) - a;
+    let envelope = Math.sqrt(a * a + 2 * a * Math.max(0, this.target - p.chainage)) - a;
+    if (this.f.runOut) {
+      // The race is timed at the line, so the car keeps its speed until real braking has to start to stop inside the run-out.
+      const def = getVehicleDefinition(vehicle.definitionId), braking = Math.min(RUN_OUT_BRAKING_MPS2 * Math.min(1, grip), .6 * def.maxBrakeForceN * limpFactors(vehicle.damage).brakes / def.massKg);
+      envelope = Math.sqrt(2 * braking * Math.max(0, this.f.line + this.f.restToM - TARGET_PAST_M / 4 - p.chainage));
+    }
     if (state.status !== 'finale') {
       if (demand.velocityMps <= envelope) return input;
       return {...input, throttle: 0, nitro: false, cruiseToggle: false,
@@ -131,7 +142,7 @@ export class HopePreviewFinish {
         speedMps: Math.max(0, actor.speedMps), lengthM: def.lengthM, widthM: def.widthM});
     }
     return routeFollowingControl(vehicle, this.route, {progressM: p.chainage, laneOffsetM: 1.55,
-      targetSpeedMps: Math.min(12, envelope), endM: this.route.length, stopM: this.target, grip, obstacles}).input;
+      targetSpeedMps: Math.min(12, envelope), endM: this.route.length, stopM: this.target, ...(this.f.runOut ? { brakeGripFraction: .7 } : {}), grip, obstacles}).input;
   }
 
   /** After shared physics, validated campaign progress, damage and checkpoint processing. */
@@ -173,8 +184,8 @@ export class HopePreviewFinish {
       this.resetDwell();
       return false;
     }
-    if (after.chainage < this.f.line || after.chainage > this.f.line + REST_TO_M) return interrupted(state, this.f);
-    if (!atRest(vehicle, after, this.f.line)) {
+    if (after.chainage < this.f.line || after.chainage > this.f.line + this.f.restToM) return interrupted(state, this.f);
+    if (!atRest(vehicle, after, this.f)) {
       this.settledTicks = 0;
       // A blocked lane, depleted car or zero speed limiter cannot leave the player
       // waiting forever under the automatic controller. Retain the actual recovery.
@@ -204,10 +215,10 @@ export class HopePreviewFinish {
     }
     const p = this.route.project(vehicle.position.x, vehicle.position.z, state.progressM, 100);
     const scored = state.mode === 'campaign';
-    if (p.chainage < this.f.line || p.chainage > this.f.line + REST_TO_M || Math.abs(state.progressM - p.chainage) > .1 || !onPavement(vehicle, p) ||
+    if (p.chainage < this.f.line || p.chainage > this.f.line + this.f.restToM || Math.abs(state.progressM - p.chainage) > .1 || !onPavement(vehicle, p) ||
         (scored ? !checkpoints(state, this.f) || state.finishTimeS === null || state.finishTimeS <= 0 || state.finishTimeS > state.elapsedS ||
           state.validatedProgressM < this.f.line : state.finishTimeS !== null) ||
-        (state.status === 'finished' ? !scored || state.elapsedS - state.finishTimeS! < 1 - 1e-8 || !atRest(vehicle, p, this.f.line) ||
+        (state.status === 'finished' ? !scored || state.elapsedS - state.finishTimeS! < 1 - 1e-8 || !atRest(vehicle, p, this.f) ||
           state.finishRank !== getStandings(state).findIndex(row => row.id === 'player') + 1 : state.finishRank !== null)) {
       throw new Error(`The saved ${this.f.place} finish is inconsistent. Restore a recovery checkpoint.`);
     }
@@ -218,7 +229,7 @@ export class HopePreviewFinish {
       // G14.06: rank, time, distance, peak speed, energy, damage and retries from the campaign ledger.
       return `${this.f.resultLabel} • ${formatRaceResult(summariseRace(state, vehicle))}.`;
     }
-    if (state.status === 'coverage-end' && state.mode === 'free-drive' && state.progressM >= this.f.line + REST_FROM_M && state.progressM <= this.f.line + REST_TO_M) {
+    if (state.status === 'coverage-end' && state.mode === 'free-drive' && state.progressM >= this.f.line + REST_FROM_M && state.progressM <= this.f.line + this.f.restToM) {
       return this.f === HOPE_FINISH ? 'You reached Hope and stopped safely on Water Avenue. Free drive has no race result.' : `You reached ${this.f.place} and stopped safely past the line. Free drive has no race result.`;
     }
   }
