@@ -1,3 +1,4 @@
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
@@ -49,16 +50,17 @@ export class HelicopterVisual {
   for(let i=0;i<3;i++){const blade=box('tail-rotor-blade',.035,.87,.12,0,0,0,rubber,this.tailRotor);blade.rotation.x=i*Math.PI/3;}
   const sensor=ellipsoid('observation-gimbal',0,-.89,1.55,.34,.33,.34,trim);sensor.receiveShadows=false;
   batchRigMeshes(this.meshes);
-  const beamMaterial=new StandardMaterial('aircraft-searchlight-haze',scene);beamMaterial.disableLighting=true;beamMaterial.emissiveColor=new Color3(.78,.83,.66);beamMaterial.alpha=.027;beamMaterial.backFaceCulling=false;this.materials.push(beamMaterial);
-  this.beam=MeshBuilder.CreateCylinder('searchlight-volume',{height:1,diameterTop:12,diameterBottom:.05,tessellation:20},scene);this.beam.material=beamMaterial;this.beam.isPickable=false;this.beam.setEnabled(false);
+  const beamMaterial=new StandardMaterial('aircraft-searchlight-haze',scene);beamMaterial.disableLighting=true;beamMaterial.emissiveColor=new Color3(.78,.83,.66);beamMaterial.alpha=.05;beamMaterial.backFaceCulling=false;this.materials.push(beamMaterial);
+  this.beam=MeshBuilder.CreateCylinder('searchlight-volume',{height:1,diameterTop:12,diameterBottom:.05,tessellation:20,cap:Mesh.NO_CAP},scene);fadeAlong(this.beam);this.beam.material=beamMaterial;this.beam.isPickable=false;this.beam.setEnabled(false);
   this.ownsLight=!sharedLight;this.light=sharedLight??new SpotLight('waypoint-searchlight',Vector3.Zero(),new Vector3(0,-1,0),Math.PI/7,4,scene);this.light.diffuse=new Color3(1,.98,.83);this.light.intensity=0;this.light.range=180;
  }
- update(state:ReplayAircraft,origin:Vec3,target:Vec3){
+ /** `darkness` (0 day to 1 night): by day the lamp hardly shows, and its beam in the air not at all. */
+ update(state:ReplayAircraft,origin:Vec3,target:Vec3,darkness=1){
   this.root.position.set(state.position.x-origin.x,state.position.y-origin.y,state.position.z-origin.z);
   this.root.rotationQuaternion=Quaternion.FromEulerAngles(0,state.heading,state.bankRad);
   this.rotor.rotation.y=state.rotorAngleRad;this.tailRotor.rotation.x=state.rotorAngleRad*4.6;
   const active=state.searchlight&&state.lineOfSight&&state.phase!=='disabled';
-  this.beam.setEnabled(active);this.light.intensity=active?6:0;
+  this.beam.setEnabled(active&&darkness>.15);this.beam.visibility=Math.min(1,darkness);this.light.intensity=active?6*darkness:0;
   if(active){
    const start=this.root.position.add(new Vector3(0,-.8,0)),end=new Vector3(target.x-origin.x,target.y-origin.y,target.z-origin.z),direction=end.subtract(start),length=direction.length();
    if(length<1){this.beam.setEnabled(false);this.light.intensity=0;return;}
@@ -68,4 +70,10 @@ export class HelicopterVisual {
   }
  }
  dispose(){if(this.ownsLight)this.light.dispose();this.beam.dispose();this.root.dispose(false);for(const material of this.materials)material.dispose();}
+}
+/** The beam thins out towards the ground: it ends round the car, where the camera is, and an edge there would cut across the picture. */
+function fadeAlong(beam:Mesh):void{
+ const p=beam.getVerticesData(VertexBuffer.PositionKind)!,colors=new Float32Array(p.length/3*4);
+ for(let i=0;i<p.length/3;i++)colors.set([1,1,1,Math.max(0,.5-p[i*3+1]!)**1.5],i*4);
+ beam.setVerticesData(VertexBuffer.ColorKind,colors);beam.hasVertexAlpha=true;
 }
