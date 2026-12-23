@@ -233,7 +233,7 @@ describe('atmosphere on the renderer scene', () => {
   });
   it('keeps the sky dome behind the world at Minimum, where it is drawn in the near view', () => {
     const { scene, atmosphere } = fixture(), camera = new FreeCamera('near', new Vector3(5, 2, 1), scene);
-    camera.maxZ = QUALITY.Minimum.viewDistance * 1.25; scene.activeCamera = camera;
+    camera.maxZ = QUALITY.Minimum.viewDistance * 1.1; scene.activeCamera = camera;
     atmosphere.setQuality(QUALITY.Minimum); scene.onBeforeRenderObservable.notifyObservers(scene);
     expect(atmosphere.sky.scaling.x).toBeGreaterThan(QUALITY.Minimum.viewDistance); expect(atmosphere.sky.scaling.x).toBeLessThan(camera.maxZ);
   });

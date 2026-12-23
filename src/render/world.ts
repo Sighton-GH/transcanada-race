@@ -34,6 +34,7 @@ import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-mar
 import type {InterchangePaint} from '../world/interchanges';
 import {localTreeWater,plantTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
 import {bridgeConcreteSurface,concreteBarrierSurface,galvanisedSignSurface,riverWaterSurfaces,steelRailSurface,thinSteelSurface} from './roadside-materials';
+import {DrawRanges,rangedKind} from './draw-range';
 import {FACADE_DETAIL_RANGES_M,FACADE_LAYER_PX,FACADE_LAYER_PX_MINIMUM,facadeMesh,facadeSurface} from './facades';
 import type {FacadeMesh} from '../world/facade-mesh';
 import {canyonGroundSurfaces} from './canyon-ground';
@@ -91,7 +92,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  snow.on('object',...scene.materials.filter(m=>m.name.startsWith('fuel-station-')));
  for(const mesh of scene.meshes.slice())if(mesh instanceof Mesh&&mesh.name.endsWith('-canopy-fascia'))lights.addCanopy(mesh);
  const scannedMeshBindings:{mesh:Mesh;sourceMaterial:PBRMaterial;surface:ScannedSurface}[]=[];
- let minimumSurfaceActive=profile.shadows===0;
+ let minimumSurfaceActive=profile.shadows===0;const ranges=new DrawRanges(profile.detail);
  const bindScannedMesh=(mesh:Mesh,surface:ScannedSurface)=>{
   scannedMeshBindings.push({mesh,sourceMaterial:surface.material,surface});
   mesh.material=minimumSurfaceActive?surface.minimumMaterial:surface.material;
@@ -162,7 +163,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  }
  if(!tileMarkings)installMarkings(prepareMarkings(samples));
  const wm=new PBRMaterial('moving-coastal-water',scene);wm.albedoColor=new Color3(0.025,0.12,0.145);wm.metallic=0;wm.indexOfRefraction=1.333;wm.roughness=0.19;wm.alpha=1;materials.push(wm);
- const water=MeshBuilder.CreateGround('Howe-Sound',{width:24000,height:24000,subdivisions:64,updatable:true},scene);water.position.set(0,terrainGrid.waterLevelLocal,0);
+ const water=MeshBuilder.CreateGround('Howe-Sound',{width:24000,height:24000,subdivisions:32,updatable:true},scene);water.position.set(0,terrainGrid.waterLevelLocal,0);
  // A joined race route's frame is centred far from the first package's sea: put the water back where that package had it.
  const waterPlane=(terrainGrid as TerrainGrid&{waterPlane?:{centre:Vec3;rotation:{x:number;y:number;z:number;w:number}}}).waterPlane;
  if(waterPlane){water.position.set(waterPlane.centre.x,waterPlane.centre.y,waterPlane.centre.z);water.rotationQuaternion=new Quaternion(waterPlane.rotation.x,waterPlane.rotation.y,waterPlane.rotation.z,waterPlane.rotation.w);}water.parent=root;water.material=wm;water.receiveShadows=true;
@@ -243,7 +244,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const setQuality=(next:QualityProfile)=>{
   treeBudget=next.trees;selectTrees(treeFocus);minimumSurfaceActive=next.shadows===0;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
-  detailRangeM=FACADE_DETAIL_RANGES_M[next.detail]!;for(const mesh of facadeDetails)rangeDetail(mesh);
+  ranges.setDetail(next.detail);detailRangeM=FACADE_DETAIL_RANGES_M[next.detail]!;for(const mesh of facadeDetails)rangeDetail(mesh);
   for(const surface of scanned)surface.setDetail(next.shadows>0,next.anisotropy);return selection.count;
  };setQuality(profile);
  // Road signs are authored placement estimates, clearly separate from surveyed geometry.
@@ -325,8 +326,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    else if(kind==='roof')installed=[]; // solid only: the walls' facades draw the roofs
    else if(kind==='building')installed=(surface.facades??[]).map(part=>{
     const mesh=facadeMesh(scene,`streamed-building${part.detail?'-detail':''}-${id}-${part.key}`,part);mesh.parent=root;
-    reclaim.push(()=>{facadeDetails.delete(mesh);unbindScannedMesh(mesh);mesh.dispose(false,false);});
-    bindScannedMesh(mesh,buildings);if(part.detail){facadeDetails.add(mesh);rangeDetail(mesh);}
+    reclaim.push(()=>{facadeDetails.delete(mesh);ranges.delete(mesh);unbindScannedMesh(mesh);mesh.dispose(false,false);});
+    bindScannedMesh(mesh,buildings);if(part.detail){facadeDetails.add(mesh);rangeDetail(mesh);}else ranges.add(mesh,'building');
     return mesh;
    });
    else if(kind==='terrain'&&surface.groundCover&&Object.keys(surface.groundCover).length&&Object.keys(surface.groundCover).every(key=>canyonGround[key])){
@@ -344,19 +345,20 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    if(kind==='road'&&tileMarkings){
     if(!surface.interval||!anchor)throw new Error('Missing marking interval or anchor');
     const lines=installMarkings(markings??prepareStreamedRoadMarkings(surface,anchor)!,reclaim);
-    for(const line of lines)line.position.set(anchor.x,anchor.y,anchor.z);
+    for(const line of lines){line.position.set(anchor.x,anchor.y,anchor.z);ranges.add(line,'marking');reclaim.push(()=>ranges.delete(line));}
    }
    if(kind==='road'&&surface.overlays?.paint?.length){
     // Ramp, gore, lane-drop and crossroad paint, draped on the whole tile pavement (the highest surface wins: a crossroad deck over the highway).
     const drawn=interchangeStrips(surface.overlays.paint,new MarkingDrape([surface])),strips={white:featherStrip(drawn.white),yellow:featherStrip(drawn.yellow)},extra:Mesh[]=[];
     if(strips.white.indices.length)extra.push(...spatialSurface('interchange-marking-white',strips.white.positions,strips.white.indices,strips.white.uvs,white,[],undefined,reclaim));
     if(strips.yellow.indices.length)extra.push(...spatialSurface('interchange-marking-yellow',strips.yellow.positions,strips.yellow.indices,strips.yellow.uvs,yellow,[],undefined,reclaim));
-    for(const mesh of extra)if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
+    for(const mesh of extra){if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);ranges.add(mesh,'marking');reclaim.push(()=>ranges.delete(mesh));}
    }
    if(kind==='building'&&surface.facades?.length)reclaim.push(lights.addBuildings(id,surface.facades,anchor??{x:0,y:0,z:0}));
    for(const mesh of installed){
     mesh.useVertexColors=false;
     if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
+    const ranged=kind==='building'?null:rangedKind(kind);if(ranged){ranges.add(mesh,ranged);reclaim.push(()=>ranges.delete(mesh));}
    }
   }catch(error){
    for(const release of reclaim.splice(0))release();

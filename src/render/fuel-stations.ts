@@ -14,6 +14,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { limitRange } from './draw-range';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import { STATION_FORECOURT_DEPTH_M, STATION_FORECOURT_HALF_LENGTH_M, STATION_SIGN_BEFORE_M, stationSection, type FuelStation } from '../world/fuel-stations';
@@ -119,6 +120,8 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     signBox('sign-band', mats.signWhite, signX, 4.55, -.07, 2.6, .35, .02);
     if (fuel) signBox('sign-pump', mats.signWhite, signX - (electric ? .5 : 0), 3.6, -.07, .5, .8, .02);
     if (electric) signBox('sign-plug', mats.signWhite, signX + (fuel ? .5 : 0), 3.6, -.07, .35, .6, .02);
+    // From far off a stop is its canopy, shop and yard: the pumps and posts are left out where they are under a pixel wide.
+    for (const mesh of own) limitRange(mesh, /-(canopy|canopy-fascia|shop|shop-roof|forecourt|fill-\w+)$/.test(mesh.name) ? 3500 : 700);
     // The stop, its forecourt and the sign before it.
     places.push({ x: s.x, z: s.z, radiusM: STATION_SIGN_BEFORE_M + STATION_FORECOURT_HALF_LENGTH_M + STATION_FORECOURT_DEPTH_M + 40, meshes: own });
   }

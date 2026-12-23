@@ -145,7 +145,8 @@ export class GameRenderer {
  get viewDistanceM():number{return this.activeProfile().viewDistance;}
  setQuality(settings:Settings){this.settings=settings;const profile=this.activeProfile(settings);this.autoTier=this.adaptive.tier;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();this.scene.fogDensity=1/profile.viewDistance*.55;
   this.world.setQuality(profile);this.weather.setQuality(profile);
-  this.camera.maxZ=profile.viewDistance*1.25;this.orbit.maxZ=this.camera.maxZ;this.atmosphere.setQuality(profile);this.post.setLevel(profile.post,profile.samples);this.applyScale(scale);
+  // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
+  this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.atmosphere.setQuality(profile);this.post.setLevel(profile.post,profile.samples);this.applyScale(scale);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
   this.shadow?.dispose();this.shadow=null;for(const detail of this.npcDetail.values())detail.resetShadows();if(profile.shadows){this.shadow=new ShadowGenerator(profile.shadows,this.sun);this.shadow.usePercentageCloserFiltering=true;this.shadow.filteringQuality=profile.shadows>2048?ShadowGenerator.QUALITY_MEDIUM:ShadowGenerator.QUALITY_LOW;this.shadow.darkness=.18;this.shadow.bias=.0008;this.shadow.normalBias=.04;for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
  }

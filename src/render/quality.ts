@@ -18,7 +18,7 @@ export interface QualityProfile {scale:number;shadows:number;trees:number;
   /** Extra detail for its own sake, 0 (Minimum) to 5 (Extreme): 0 and 1 draw nothing extra, 2 what a mid-range laptop can hold, 3 suits a dedicated graphics card, 4 and 5 the strongest. */
   detail:number;}
 export const QUALITY:Record<Exclude<QualityName,'Auto'|'Custom'>,QualityProfile>={
-  Minimum:{scale:0.7,shadows:0,trees:150,viewDistance:1800,reflectionSize:32,particles:80,farView:0,farTerrainStep:0,clouds:false,post:0,samples:1,anisotropy:2,mirrorSize:128,detail:0},
+  Minimum:{scale:0.7,shadows:0,trees:150,viewDistance:1500,reflectionSize:32,particles:80,farView:0,farTerrainStep:0,clouds:false,post:0,samples:1,anisotropy:2,mirrorSize:128,detail:0},
   Low:{scale:0.85,shadows:1024,trees:400,viewDistance:2400,reflectionSize:64,particles:150,farView:0.5,farTerrainStep:3,clouds:true,post:0,samples:1,anisotropy:4,mirrorSize:192,detail:1},
   Medium:{scale:1,shadows:2048,trees:1000,viewDistance:3500,reflectionSize:64,particles:250,farView:0.6,farTerrainStep:2,clouds:true,post:1,samples:1,anisotropy:8,mirrorSize:256,detail:2},
   High:{scale:1,shadows:2048,trees:2500,viewDistance:5000,reflectionSize:128,particles:450,farView:1,farTerrainStep:1,clouds:true,post:2,samples:4,anisotropy:8,mirrorSize:384,detail:3},
