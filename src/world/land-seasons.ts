@@ -26,15 +26,15 @@ const { furrows, swaths, bushes, trees } = ROWS;
 const BARE = look([118, 96, 72], [100, 80, 60], furrows), STUBBLE = look([164, 144, 98], [122, 102, 74], furrows);
 export const CROP_LOOKS: Readonly<Record<LandSeason, Readonly<Record<Crop, CropLook>>>> = {
   summer: {
-    hay: look([104, 132, 58], [112, 136, 66]), 'cut-hay': look([158, 158, 92], [126, 138, 72], swaths), corn: look([66, 104, 40], [92, 104, 54], furrows),
+    hay: look([104, 122, 64], [112, 126, 70]), 'cut-hay': look([158, 158, 92], [126, 138, 72], swaths), corn: look([70, 100, 46], [92, 104, 54], furrows),
     blueberry: look([66, 98, 52], [140, 122, 88], bushes), raspberry: look([78, 112, 54], [124, 122, 78], bushes), vegetables: look([86, 122, 56], [112, 92, 68], furrows),
-    soil: BARE, alfalfa: look([84, 122, 50], [90, 126, 56]), grain: look([186, 166, 104], [170, 150, 94], furrows),
+    soil: BARE, alfalfa: look([88, 114, 58], [94, 118, 62]), grain: look([186, 166, 104], [170, 150, 94], furrows),
     nursery: look([76, 104, 58], [128, 118, 94], bushes), orchard: look([84, 110, 52], [112, 130, 68], trees), vineyard: look([92, 114, 56], [140, 128, 88], trees), cranberry: look([112, 78, 60], [104, 84, 62]),
   },
   spring: {
-    hay: look([94, 138, 52], [106, 144, 60]), 'cut-hay': look([102, 142, 58], [112, 146, 66]), corn: look([124, 101, 76], [104, 83, 62], furrows),
+    hay: look([98, 128, 60], [108, 134, 66]), 'cut-hay': look([104, 130, 64], [112, 134, 70]), corn: look([124, 101, 76], [104, 83, 62], furrows),
     blueberry: look([124, 104, 70], [106, 134, 66], bushes), raspberry: look([112, 118, 66], [108, 128, 68], bushes), vegetables: look([120, 98, 72], [102, 82, 60], furrows),
-    soil: BARE, alfalfa: look([88, 134, 54], [94, 138, 58]), grain: look([98, 136, 58], [116, 112, 72], furrows),
+    soil: BARE, alfalfa: look([92, 124, 60], [98, 128, 64]), grain: look([98, 136, 58], [116, 112, 72], furrows),
     nursery: look([84, 116, 58], [130, 118, 92], bushes), orchard: look([196, 178, 168], [106, 140, 66], trees), vineyard: look([124, 116, 82], [112, 134, 72], trees), cranberry: look([116, 74, 58], [104, 84, 62]),
   },
   autumn: {

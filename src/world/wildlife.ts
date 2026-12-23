@@ -76,7 +76,7 @@ const WILD: Readonly<Record<Region, readonly Herd[]>> = {
   columbia: [{ kind: 'elk', size: [3, 8], share: 2, on: 'open' }, { kind: 'deer', size: [2, 4], share: 3, on: 'wild' }], rockies: [{ kind: ['elk', 'elk', 'elk-bull'], size: [3, 9], share: 4, on: 'wild' }, { kind: 'bighorn', size: [3, 8], share: 2, on: 'wild' }, { kind: 'deer', size: [1, 3], share: 2, on: 'wild' }, { kind: 'grizzly', size: [1, 1], share: .5, on: 'wild' }, { kind: 'goat', size: [2, 4], share: .6, on: 'wild' }],
 };
 /** Shares of pasture squares with stock on them. */
-const STOCKED = .2, WILD_SHARE = .05, STEP_M = 115;
+const STOCKED = .2, WILD_SHARE = .08, STEP_M = 115;
 
 /** Herds of one tile, as ANIMAL_STRIDE numbers an animal, relative to the tile's anchor. */
 export function placeAnimals({ use, bounds, beyondVerge, toRoad, taken, region: home, anchor }: ThingsInput, ground: Ground): Float32Array {

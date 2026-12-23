@@ -2,6 +2,31 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## The land beside the highway on 23 December 2026
+
+D37, G13/G15/G16/G24/G29. The owner asked for surroundings that are accurate and realistic from Horseshoe Bay to Banff: farms, towns, water under the bridges, moving trains, wildlife, power lines, regional weather and seasons. [SURROUNDINGS.md](SURROUNDINGS.md) says what is mapped and what is modelled.
+
+| Beside the road | Before | After |
+|---|---|---|
+| Land | one bare green or tan surface past the first trees | mapped fields with crops, woods, lawns, lots, streets, ballast, rock and beaches |
+| Water | under some bridges only, following the road, over the town at Golden | 133 of the 157 bridges cross the mapped river, track or street; lakes, rivers and creeks lie below their banks |
+| Buildings | the first row | about 63,000 more, up to 1 km off, lit at night; on slopes the ground is levelled for them |
+| Lines | none | pylons, wooden poles and wires, street lamps, noise walls, fences, the game fence of Banff |
+| Life | none | trains on the main lines, twelve kinds of animals, parked cars, hay bales |
+| Dry country | dark green up to Kamloops | tan grass and sagebrush from Lytton to Chase |
+| Seasons | a tint | crops, flowers, bare trees, and snow above one snow line |
+| Weather | the same everywhere | by region; drives from before keep theirs |
+
+**Speed**, measured in Node with the software renderer, before (the speed and menu work alone) and after, script time a frame in the middle and draws, traffic on:
+
+SPEEDTABLE
+
+Minimum and Low draw only the painted ground, in a light version (two texture reads a pixel). Everything that stands on it starts at Medium.
+
+**Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street, that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new, and that old drives keep their weather.
+
+Seen in the real game drawn without a browser (WebGL 2, software) at some eighty places by day, and at a few at night, in rain, in each season and at Christmas. Not checked: a real browser, phone, graphics card or controller. The frame rate on a graphics card is an estimate.
+
 ## Roadworks and crash scenes on 23 December 2026
 
 D37/D42, G09/G12/G13/G15/G17/G25/G29. The owner asked to "add construction in some parts and add accident scenes".

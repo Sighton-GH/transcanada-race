@@ -2,6 +2,17 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## LAND-1223 — Mapped land beside the highway awaiting a real device
+
+Drawn in software only (STATUS.md, 23 December). To check by hand: frame rate at each graphics level, a long drive on Ultra (memory), WebGPU, and wires and fences in motion. Known limits:
+
+- which side of the two-lane road the wooden poles follow is a guess, apart from four stretches (SURROUNDINGS.md);
+- the map is thinner in the mountains, so some farms and sheds are missing there;
+- the crop of a field is a guess by region unless the map names it;
+- trains and animals are pictures: a car passes through them, and trains do not stop at level crossings;
+- woods that the map shows are filled with trees that are drawn but not solid, ten metres and more beyond the verge;
+- after a change of scenery the ground turns to the new season square by square, over a few seconds.
+
 ## SCENES-1223 — Roadworks and crash scenes awaiting a real device
 
 Tested and drawn without a browser (STATUS.md, 23 December). To check by hand: frame rate beside a large work zone on a phone and a mid-range card, the flashing lights at night (the skid marks and lit vehicles were only seen in a software renderer), and a pass at full speed through a zone with the player's own steering. Known limits:
