@@ -866,6 +866,13 @@ describe('two tabs and one saved drive',()=>{
   expect(h.get('mode')).toBe('driving');expect(h.game.campaign.elapsedS).toBe(500);
   h.game.pause();expect(document.querySelector('[data-action="save-other"]')).toBeNull();drive(h,510);await h.call('action','save');expect(box.current!.campaign.elapsedS).toBe(510);
  });
+ it('says in New drive when another tab is driving, without holding the dialog up',async()=>{
+  const h=runtime();shared(h);let answer:(yes:boolean)=>void=()=>undefined;h.set('mode','menu');h.set('driveTab',{set:vi.fn(),another:()=>new Promise<boolean>(resolve=>{answer=resolve;})});
+  const opened=h.call('action','new');expect(h.game.ui.modal).toBe('start');const notice=document.querySelector<HTMLElement>('#other-tab')!;expect(notice.hidden).toBe(true);
+  await vi.waitFor(()=>{answer(true);expect(notice.hidden).toBe(false);});await opened;
+  // Closed before the browser answered: it stays closed.
+  h.game.ui.closeModal();const again=h.call('action','new');await h.call('action','close');await Promise.resolve();answer(true);await vi.waitFor(()=>answer(true));await again;expect(h.game.ui.modal).toBe('');
+ });
  it('continues from the menu with what another tab has saved since',async()=>{
   const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');h.set('mode','menu');
   const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
