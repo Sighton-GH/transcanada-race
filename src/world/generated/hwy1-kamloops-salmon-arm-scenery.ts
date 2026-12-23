@@ -1390,9 +1390,9 @@ export const HWY1_KAMLOOPS_SALMON_ARM_SCENERY: ScenerySpec = { ...{
       "label": "Interior Douglas-fir and mixed forest with fields",
       "base": "open-forest",
       "rock": "interior-rock",
-      "rockSlopeDeg": 40,
+      "rockSlopeDeg": 43,
       "talus": "talus",
-      "talusSlopeDeg": 34
+      "talusSlopeDeg": 38
     }
   },
   "stretches": [
