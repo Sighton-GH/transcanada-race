@@ -217,6 +217,16 @@ describe('atmosphere on the renderer scene', () => {
     expect(origin).toBeGreaterThan(4000);
     for (let i = 1; i < places.length; i++) { expect(places[i]![0]! - places[i - 1]![0]!, `step ${i}`).toBeCloseTo(100 / (90000 / 7), 6); expect(places[i]![1]).toBeCloseTo(places[0]![1]!, 6); }
   });
+  it('moves the reflections with the sun in the texture already in use, a slice a frame', () => {
+    // NullEngine has no raw cube textures: this one stands in for the texture made when the quality level was set.
+    const { atmosphere } = fixture(), sky = { overcast: 0, fog: 0, rain: 0, timeS: 0, season: 'summer' as const }; let faces: Uint8Array[][] = [];
+    Reflect.set(atmosphere, 'environmentTexture', { getInternalTexture: () => ({}), getSize: () => ({ width: 32, height: 32 }), update: (data: Uint8Array[]) => { faces = [...faces, data]; } });
+    const moveTo = (x: number, y: number) => { atmosphere.update({ sun: { x, y, z: .3 }, ...sky }); const had = faces.length; let frames = 0; while (faces.length === had && frames < 100) { expect(atmosphere.environment(32)).toBeNull(); frames++; } return frames; };
+    expect(moveTo(.3, .9)).toBeGreaterThan(6); expect(moveTo(.95, -.1)).toBeGreaterThan(6); expect(faces).toHaveLength(2);
+    const light = (data: Uint8Array[]) => data[2]!.reduce((sum, value) => sum + value, 0); expect(light(faces[0]!)).toBeGreaterThan(light(faces[1]!));
+    // The sun stands still: nothing more to do.
+    for (let i = 0; i < 40; i++) expect(atmosphere.environment(32)).toBeNull(); expect(faces).toHaveLength(2);
+  });
   it('keeps the sky dome behind the world at Minimum, where it is drawn in the near view', () => {
     const { scene, atmosphere } = fixture(), camera = new FreeCamera('near', new Vector3(5, 2, 1), scene);
     camera.maxZ = QUALITY.Minimum.viewDistance * 1.25; scene.activeCamera = camera;

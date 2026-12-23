@@ -1,3 +1,5 @@
+import '@babylonjs/core/Materials/Textures/baseTexture.polynomial';
+import {CubeMapToSphericalPolynomialTools} from '@babylonjs/core/Misc/HighDynamicRange/cubemapToSphericalPolynomial';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {AbstractMesh} from '@babylonjs/core/Meshes/abstractMesh';
@@ -73,7 +75,7 @@ export class Atmosphere {
  private readonly skyMaterial:StandardMaterial;private readonly cloudMaterial:StandardMaterial;private readonly sunMaterial:StandardMaterial;
  private readonly farCamera:FreeCamera;private target:RenderTargetTexture|null=null;private layer:Layer|null=null;
  private readonly cloudTexture:DynamicTexture;private readonly sunTexture:DynamicTexture;
- private profile:QualityProfile|null=null;private sunDir=new Vector3(0,1,0);private lastSky=new Vector3(0,-2,0);private lastOvercast=-1;private lastEnv=new Vector3(0,-2,0);
+ private profile:QualityProfile|null=null;private sunDir=new Vector3(0,1,0);private lastSky=new Vector3(0,-2,0);private lastOvercast=-1;private lastEnv=new Vector3(0,-2,0);private environmentJob:Generator<void,RawCubeTexture|null,void>|null=null;private environmentTexture:RawCubeTexture|null=null;
  private beforeRender:Observer<Scene>|null=null;
  /** Local east-up-north at the player in the route frame: the sky, clouds and sun are drawn in it (src/world/race-vertical.ts). */
  private orientation=Quaternion.Identity();private up=Vector3.Up();
@@ -174,16 +176,27 @@ export class Atmosphere {
   for(let i=0,j=0;i<pos.length;i+=3,j+=4){const len=Math.hypot(pos[i]!,pos[i+1]!,pos[i+2]!)||1,c=skyRadiance({x:pos[i]!/len,y:pos[i+1]!/len,z:pos[i+2]!/len},sun,turbidity,overcast);colours[j]=Math.pow(Math.min(1,c[0]*SKY_GAIN),1/2.2);colours[j+1]=Math.pow(Math.min(1,c[1]*SKY_GAIN),1/2.2);colours[j+2]=Math.pow(Math.min(1,c[2]*SKY_GAIN),1/2.2);colours[j+3]=1;}
   this.sky.setVerticesData(VertexBuffer.ColorKind,colours,true);
  }
- /** A reflection cube that matches the sky (lit sky above, dim haze below), rebuilt when the sun moves. */
+ /** A reflection cube that matches the sky (lit sky above, dim haze below), rebuilt when the sun moves: every few
+  * seconds in the day and night cycle. So it is worked out a slice at a time and written into the texture already in
+  * use; a new texture, which makes every material look its shader up again, is made and returned only when asked for. */
  environment(size:number,force=false):RawCubeTexture|null{
   const s=this.sunDir,moved=Math.abs(this.lastEnv.x-s.x)+Math.abs(this.lastEnv.y-s.y)+Math.abs(this.lastEnv.z-s.z);
-  if(!force&&moved<0.02)return null;this.lastEnv.copyFrom(s);
+  if(force||!this.environmentJob){if(!force&&moved<0.02)return null;this.lastEnv.copyFrom(s);this.environmentJob=this.buildEnvironment(size,s.clone(),force?null:this.environmentTexture);}
+  let step=this.environmentJob.next();while(force&&!step.done)step=this.environmentJob.next();
+  if(!step.done)return null;this.environmentJob=null;return step.value;
+ }
+ private *buildEnvironment(size:number,s:Vector3,used:RawCubeTexture|null):Generator<void,RawCubeTexture|null,void>{
   const faces:Uint8Array[]=[],dirs:((u:number,v:number)=>[number,number,number])[]=[(u,v)=>[1,-v,-u],(u,v)=>[-1,-v,u],(u,v)=>[u,1,v],(u,v)=>[u,-1,-v],(u,v)=>[u,-v,1],(u,v)=>[-u,-v,-1]];
   const ground=this.snowy?[0.42,0.46,0.53]:[0.05,0.06,0.04];
-  for(const dir of dirs){const bytes=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const d=dir((x+0.5)/size*2-1,(y+0.5)/size*2-1),len=Math.hypot(...d),v={x:d[0]/len,y:d[1]/len,z:d[2]/len};
+  for(const dir of dirs){const bytes=new Uint8Array(size*size*4);for(let y=0;y<size;y++){if(y&&y%16===0)yield;for(let x=0;x<size;x++){const d=dir((x+0.5)/size*2-1,(y+0.5)/size*2-1),len=Math.hypot(...d),v={x:d[0]/len,y:d[1]/len,z:d[2]/len};
    let c=skyRadiance(v,s,1,this.lastOvercast>0?this.lastOvercast:0);if(v.y<0){const t=Math.min(1,-v.y*4),g=ground.map((k,i)=>k*(0.3+this.sunIntensity*0.25)*(0.6+0.4*this.sunColour[i]!));c=c.map((k,i)=>k*(1-t)+g[i]!*t) as Rgb;}
-   const i=(y*size+x)*4;for(let k=0;k<3;k++)bytes[i+k]=Math.round(Math.min(1,Math.pow(Math.min(1,c[k]!*1.15),1/2.2))*255);bytes[i+3]=255;}faces.push(bytes);}
-  const env=new RawCubeTexture(this.scene,faces,size,Engine.TEXTUREFORMAT_RGBA,Engine.TEXTURETYPE_UNSIGNED_BYTE,true,false,Texture.TRILINEAR_SAMPLINGMODE);env.coordinatesMode=Texture.CUBIC_MODE;env.gammaSpace=true;return env;
+   const i=(y*size+x)*4;for(let k=0;k<3;k++)bytes[i+k]=Math.round(Math.min(1,Math.pow(Math.min(1,c[k]!*1.15),1/2.2))*255);bytes[i+3]=255;}}faces.push(bytes);yield;}
+  if(used?.getInternalTexture()&&used.getSize().width===size){
+   const [right,left,up,down,front,back]=faces as [Uint8Array,Uint8Array,Uint8Array,Uint8Array,Uint8Array,Uint8Array],format=Engine.TEXTUREFORMAT_RGBA,type=Engine.TEXTURETYPE_UNSIGNED_BYTE;
+   const irradiance=CubeMapToSphericalPolynomialTools.ConvertCubeMapToSphericalPolynomial({size,right,left,up,down,front,back,format,type,gammaSpace:true},16);yield;
+   used.update(faces,format,type,false);used.sphericalPolynomial=irradiance;return null;
+  }
+  const env=new RawCubeTexture(this.scene,faces,size,Engine.TEXTUREFORMAT_RGBA,Engine.TEXTURETYPE_UNSIGNED_BYTE,true,false,Texture.TRILINEAR_SAMPLINGMODE);env.coordinatesMode=Texture.CUBIC_MODE;env.gammaSpace=true;this.environmentTexture=env;return env;
  }
  dispose(){if(this.beforeRender)this.scene.onBeforeRenderObservable.remove(this.beforeRender);this.target?.dispose();this.layer?.dispose();this.farTerrain.dispose();this.farCamera.dispose();for(const m of [this.sky,this.clouds,this.sun])m.dispose();for(const m of [this.skyMaterial,this.cloudMaterial,this.sunMaterial])m.dispose();this.cloudTexture.dispose();this.sunTexture.dispose();}
 }
