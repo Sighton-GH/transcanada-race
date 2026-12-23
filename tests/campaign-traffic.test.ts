@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createTraffic, trySpawnTraffic, stepTraffic, DEFAULT_TRAFFIC_LANES } from '../src/ai/traffic';
+import { createTraffic, trySpawnTraffic, stepTraffic, DEFAULT_TRAFFIC_LANES, TRAFFIC_OVER_LIMIT } from '../src/ai/traffic';
 import type { TrafficEnvironment, TrafficState } from '../src/ai/traffic';
 const environment: TrafficEnvironment = { playerProgressM: 1000, routeLengthM: 100_000, availableLengthM: 100_000, visibleDistanceM: 600, region: 'synthetic highway fixture', hour: 12, lanes: DEFAULT_TRAFFIC_LANES };
 function run(state: TrafficState, seconds: number, env = environment): void {
@@ -15,13 +15,14 @@ describe('deterministic lane-directed civilian traffic', () => {
     expect(trySpawnTraffic(state, lane, car.progressM + 1, environment)).toBeNull();
     expect(trySpawnTraffic(state, lane, 5000, { ...environment, obstacles: [{ progressM: 5000, lane: lane.id, direction: lane.direction, speedMps: 0, lengthM: 5 }] })).toBeNull();
   });
-  it('travels with the lane direction and consumes resources without exceeding the source lane limit', () => {
+  it('travels with the lane direction and consumes resources, at most 15% over the source lane limit', () => {
     const state = createTraffic(4, { density: 0 });
     const forward = trySpawnTraffic(state, DEFAULT_TRAFFIC_LANES[0]!, 1200, environment)!;
     const reverse = trySpawnTraffic(state, DEFAULT_TRAFFIC_LANES[1]!, 2000, environment)!;
     run(state, 10);
     expect(forward.progressM).toBeGreaterThan(1200); expect(reverse.progressM).toBeLessThan(2000);
-    expect(forward.speedMps).toBeLessThanOrEqual(DEFAULT_TRAFFIC_LANES[0]!.speedLimitMps);
+    // Free-flowing highway drivers run a little over the posted limit (src/ai/traffic.ts), never more than 15% over.
+    expect(forward.speedMps).toBeLessThanOrEqual(DEFAULT_TRAFFIC_LANES[0]!.speedLimitMps * TRAFFIC_OVER_LIMIT);
     expect(forward.fuelUsedL).toBeGreaterThan(0); expect(reverse.fuelUsedL).toBeGreaterThan(0);
     expect(forward.brakeLights).toBe(false);
   });
