@@ -10,7 +10,7 @@ import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type {Scene} from '@babylonjs/core/scene';
 import {dressCarGlass} from './car-palette';
-import {damageZones,deformBody,looseBumperPose,wheelTilt,type BodyFrame} from './damage-shape';
+import {damageZones,deformBody,looseBumperPose,wheelTilt,type BodyFrame,type DamageZones} from './damage-shape';
 import {batchRigMeshes} from './mesh-geometry';
 import {setRoughness} from './material-uniforms';
 import {carDesign,bodyWidthAt,deckAt,axlePositions,wheelArchRadius} from './car-design';
@@ -23,6 +23,7 @@ export interface CarVisual{
  root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean}[];paint:PBRMaterial;lamps:PBRMaterial;
  cockpitEye:Vector3;meshes:Mesh[];steeringWheel?:TransformNode;mirrorSurfaces?:CarMirrorSurface[];
  update:(state:VehicleState,brake?:boolean)=>void;setWeather?:(weather:CarWeather)=>void;/** Opens the fuel or charging cover on the car's left (-1) or right (1) by 0 to 1; 0 closes both. */setFiller?:(side:-1|0|1,open:number)=>void;
+ /** From now on another copy of the bodywork (actor-visual.ts) is bent to the damage, not the parts made here. */handOverBody?:(bend:(zones:DamageZones)=>void)=>void;
  setEmergency?:(active:boolean,timeS:number,reducedMotion:boolean)=>void;dispose:()=>void;
 }
 /** Glow of the tail lamps, running and braking. */
@@ -151,8 +152,9 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
  let previousShape='';const deformed:number[]=[];
  // Every other static body part (grille, lamps, arches, trim) follows the same crumple so nothing floats off a crushed nose.
  const deformables:Array<{mesh:Mesh;base:Float32Array|number[]|null;origin:Vector3;out:number[];updatable:boolean}>=[];
- const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');if(key===previousShape)return;previousShape=key;deformBody(bodyData.positions,deformed,frame,zones);const normals:number[]=[];VertexData.ComputeNormals(deformed,bodyData.indices,normals);body.updateVerticesData(VertexBuffer.PositionKind,deformed,true);body.updateVerticesData(VertexBuffer.NormalKind,normals);
-  for(const part of deformables){if(part.base){deformBody(part.base,part.out,frame,zones);if(part.updatable)part.mesh.updateVerticesData(VertexBuffer.PositionKind,part.out,false);else{part.mesh.setVerticesData(VertexBuffer.PositionKind,part.out,true);part.updatable=true;}}else{const p=deformBody([part.origin.x,part.origin.y,part.origin.z],part.out,frame,zones);part.mesh.position.set(p[0]!,p[1]!,p[2]!);}}
+ let bend:((zones:DamageZones)=>void)|null=null;
+ const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');if(key===previousShape)return;previousShape=key;if(bend)bend(zones);else{deformBody(bodyData.positions,deformed,frame,zones);const normals:number[]=[];VertexData.ComputeNormals(deformed,bodyData.indices,normals);body.updateVerticesData(VertexBuffer.PositionKind,deformed,true);body.updateVerticesData(VertexBuffer.NormalKind,normals);
+  for(const part of deformables){if(part.base){deformBody(part.base,part.out,frame,zones);if(part.updatable)part.mesh.updateVerticesData(VertexBuffer.PositionKind,part.out,false);else{part.mesh.setVerticesData(VertexBuffer.PositionKind,part.out,true);part.updatable=true;}}else{const p=deformBody([part.origin.x,part.origin.y,part.origin.z],part.out,frame,zones);part.mesh.position.set(p[0]!,p[1]!,p[2]!);}}}
   for(const {side,seam,open} of fillers){const at=carFiller(def,side,damage).position;seam.position.copyFrom(at);open.position.copyFrom(at);}
   for(const {sign,pivot} of bumpers){looseBumperPose(pivot,sign,sign>0?zones.front:zones.rear,frame);}};
  const update=(state:VehicleState,brake=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;paint.roughness=paintRoughness(previousMetal,wetness);}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
@@ -161,6 +163,6 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
  batchRigMeshes(meshes,protectedMeshes);
  for(const mesh of meshes){if(mesh===body||mesh.parent!==root||protectedMeshes.has(mesh))continue;const plain=mesh.position.lengthSquared()===0&&!mesh.rotationQuaternion&&mesh.rotation.lengthSquared()===0&&mesh.scaling.equalsToFloats(1,1,1),positions=plain?mesh.getVerticesData(VertexBuffer.PositionKind):null;deformables.push({mesh,base:positions?Array.from(positions):null,origin:mesh.position.clone(),out:[],updatable:false});}
  if(screen)updateScreen({speedMps:0,engineRpm:def.idleRpm,batteryKwh:def.batteryCapacityKwh,fuelL:def.fuelCapacityL,nitro:100,gear:1,elapsedS:0,limiterEnabled:false,cruiseActive:false} as VehicleState);
- let disposed=false;return{root,wheels,paint,lamps,cockpitEye,meshes,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
+ let disposed=false;return{root,wheels,paint,lamps,cockpitEye,meshes,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 

@@ -1,4 +1,4 @@
-import {afterEach,describe,expect,it} from 'vitest';
+import {afterEach,describe,expect,it,vi} from 'vitest';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine';
 import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
@@ -7,7 +7,7 @@ import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {Scene} from '@babylonjs/core/scene';
 import {ActorDetail,SMALL_PARTS_M,TRIM_PARTS_M,WHOLE_CAR_M} from '../src/render/actor-detail';
-import {createActorVisual,type ActorVisual} from '../src/render/actor-visual';
+import {createActorVisual,createPlayerVisual,type ActorVisual} from '../src/render/actor-visual';
 import {CarPalette,PALETTE_COLUMNS,PALETTE_ROWS} from '../src/render/car-palette';
 import {createCarVisual} from '../src/render/car';
 import {DistantCar} from '../src/render/distant-car';
@@ -71,6 +71,19 @@ describe('one mesh for each rival and traffic car',()=>{
    expect(torn(visual.meshes)).toEqual(torn(parts.meshes));if(crashed&&!road(id))expect(torn(visual.meshes).length).toBeGreaterThan(0);
   }
   scene.dispose();
+ });
+ it.each(VEHICLES.map(def=>def.id))('draws the player\'s %s with its cockpit the same, wipers, steering wheel and filler included',id=>{
+  const context=new Proxy({},{get:()=>()=>undefined,set:()=>true});vi.stubGlobal('OffscreenCanvas',class{constructor(readonly width:number,readonly height:number){}getContext(){return context;}});
+  const scene=makeScene(),def=getVehicleDefinition(id),visual=createPlayerVisual(scene,def),parts=createCarVisual(scene,def,true);
+  for(const root of [visual.root,parts.root]){root.position.set(30,2,-12);root.rotationQuaternion=Quaternion.RotationYawPitchRoll(.8,.05,-.03);}
+  expect(visual.meshes.length).toBeLessThan(18);expect(visual.meshes.filter(m=>m.isEnabled(true)).length).toBeLessThan(8);expect(visual.mirrorSurfaces!.every(m=>!m.mesh.isDisposed())).toBe(true);
+  for(const crashed of [false,true]){
+   const state=busy(id,crashed);for(const drawn of [visual,parts]){drawn.update(state,crashed);drawn.setWeather!({wetness:.6,wiperActive:true,timeS:1.3});drawn.setFiller!(1,.6);}
+   const mine:Summary=new Map(),skins=visual.meshes.filter(m=>m.skeleton);expect(skins.length).toBe(2);
+   for(const [key,sums] of [...skins.flatMap(mesh=>[...together(scene,{skin:{mesh}} as unknown as ActorVisual,true)]),...separate({root:null,meshes:visual.meshes.filter(m=>!m.skeleton)},true)]){const at=mine.get(key);mine.set(key,at?at.map((v,i)=>v+sums[i]!):sums);}
+   alike(separate(parts,true),mine,`${id} ${crashed}`);
+  }
+  parts.dispose();visual.dispose();expect([scene.meshes.length,scene.skeletons.length,scene.transformNodes.length]).toEqual([0,0,0]);scene.dispose();vi.unstubAllGlobals();
  });
  it('shares one material between all of them, and leaves the others alone when one goes',()=>{
   const scene=makeScene(),cars=['atlas-v16','northstar-rs','atlas-v16','traffic-van','police-sedan'].map(id=>createActorVisual(scene,getVehicleDefinition(id)));

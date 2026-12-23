@@ -13,12 +13,11 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
-import {createCarVisual} from './car';
 import {DistantCar} from './distant-car';
 import {CrashEffects,bonnetLocal} from './crash-effects';
 import type {CrashBurst,CrashView} from '../app/crash-sequence';
 import {CockpitMirrors} from './cockpit-mirrors';
-import {createActorVisual} from './actor-visual';
+import {createActorVisual,createPlayerVisual} from './actor-visual';
 import type {ActorVisual} from './actor-visual';
 import {HelicopterVisual} from './helicopter';
 import type {CarVisual} from './car';
@@ -93,7 +92,7 @@ export class GameRenderer {
   this.aircraftLight=new SpotLight('aircraft-searchlight',Vector3.Zero(),new Vector3(0,-1,0),Math.PI/7,4,scene);this.aircraftLight.intensity=0;
   this.sun=new DirectionalLight('sun',new Vector3(-.7,-.75,.2),scene);this.sun.position=new Vector3(100,160,-100);this.sun.intensity=2.8;this.sun.diffuse=new Color3(1,.91,.78);this.sun.shadowMinZ=1;this.sun.shadowMaxZ=600;
   this.post=new PostEffects(scene,()=>[this.camera,this.orbit],api==='WebGL 2'||api==='WebGPU');scene.environmentIntensity=.85;
-  if(this.mobile)this.adaptive.startAt(MOBILE_AUTO);this.adaptive.floor=this.autoFloor();const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.weather=new WeatherVisual(scene);this.player=createCarVisual(scene,def,true);this.crashEffects=new CrashEffects(scene);
+  if(this.mobile)this.adaptive.startAt(MOBILE_AUTO);this.adaptive.floor=this.autoFloor();const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.weather=new WeatherVisual(scene);this.player=createPlayerVisual(scene,def);this.crashEffects=new CrashEffects(scene);
   this.supportTruck=new SupportTruckVisual(scene);
   this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();this.applyFov();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
@@ -144,7 +143,7 @@ export class GameRenderer {
  private autoFloor(){const floor=adaptiveFloor(devicePixelRatio,this.maxPixelRatio);return this.activeProfile().shadows>0?Math.min(floor,UPSCALED_FLOOR):floor;}
  /** The chosen field of view, opened up on a screen taller than wide (quality.ts). */
  private applyFov(){const {clientWidth,clientHeight}=this.canvas;this.camera.fov=verticalFov(this.settings.fov,clientHeight>0?clientWidth/clientHeight:1);}
- setCar(def:VehicleDefinition){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.player=createCarVisual(this.scene,def,true);this.setQuality(this.settings);}
+ setCar(def:VehicleDefinition){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.player=createPlayerVisual(this.scene,def);this.setQuality(this.settings);}
  setCamera(mode:CameraMode){
   if(mode!=='cockpit'&&this.mirrors){this.mirrors.dispose();this.mirrors=null;}
   if(this.mode==='menu'&&mode!=='menu'&&this.menuOrbitRelease){applyOrbitPose(this.orbit,this.menuOrbitRelease);this.menuOrbitRelease=null;this.menuMotionS=0;}

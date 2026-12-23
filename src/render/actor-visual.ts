@@ -26,10 +26,10 @@ interface Node{name:string;parent:number;position:Vector3;}
 interface Part{name:string;column:number;node:number;start:number;count:number;/** 0 lamps, 1 always drawn, 2 trim, 3 small. */size:0|1|2|3;indices:Uint32Array;
  /** Body stripes are drawn only on cars that have them. */stripe:boolean;
  /** Bends with the bodywork: vertex by vertex, or (when it has a place of its own) as a whole. */bends:'skin'|'vertices'|'whole'|null;origin:Vector3;}
-interface Template{coated:boolean;nodes:Node[];wheelNodes:{steer:number;spin:number;front:boolean}[];coach:number;parts:Part[];finishes:Finish[];columns:Map<string,number>;
- positions:Float32Array;normals:Float32Array;nodeOf:Float32Array;min:Vector3;max:Vector3;frame:BodyFrame|null;glass:VertexData|null;bumper:VertexData|null;}
+interface Template{coated:boolean;nodes:Node[];parts:Part[];finishes:Finish[];columns:Map<string,number>;positions:Float32Array;normals:Float32Array;nodeOf:Float32Array;min:Vector3;max:Vector3;frame:BodyFrame|null;}
+interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;front:boolean}[];coach:number;glass:VertexData|null;bumper:VertexData|null;}
 /** Built once for each kind of car: making its surfaces takes tens of milliseconds, which used to fall on the frame a car appeared in. */
-const templates=new Map<string,Template>();
+const templates=new Map<string,ActorTemplate>();
 const isRoadVehicle=(def:VehicleDefinition)=>!!def.bodyStyle&&def.bodyStyle!=='hypercar';
 const LAMPS=/^(brake-light|led)$/,plainName=(name:string)=>name.replace(/-\d+$/,'');
 
@@ -37,24 +37,17 @@ function finishOf(material:PBRMaterial):Finish{
  const {albedoColor:a,emissiveColor:e,clearCoat:c}=material;
  return{albedo:[a.r,a.g,a.b],metallic:material.metallic??0,roughness:material.roughness??1,glow:[e.r,e.g,e.b],coat:c.isEnabled?[c.intensity,c.roughness]:[0,0]};
 }
-function template(scene:Scene,def:VehicleDefinition):Template{
- const known=templates.get(def.id);if(known)return known;
- const road=isRoadVehicle(def),rig=road?createRoadVehicleVisual(scene,def):createCarVisual(scene,def,false);
- rig.root.computeWorldMatrix(true);
- const nodes:TransformNode[]=[],coachNode=rig.root.getChildTransformNodes(true).find(node=>node.name==='coachwork');
- if(coachNode)nodes.push(coachNode);for(const wheel of rig.wheels)nodes.push(wheel.steer,wheel.spin);
- const result:Template={coated:!road,nodes:nodes.map(node=>({name:node.name,parent:nodes.indexOf(node.parent as TransformNode)+1,position:node.position.clone()})),
-  wheelNodes:rig.wheels.map(wheel=>({steer:nodes.indexOf(wheel.steer)+1,spin:nodes.indexOf(wheel.spin)+1,front:wheel.front})),coach:coachNode?1:0,
-  parts:[],finishes:[],columns:new Map(),positions:new Float32Array(0),normals:new Float32Array(0),nodeOf:new Float32Array(0),min:new Vector3(Infinity,Infinity,Infinity),max:new Vector3(-Infinity,-Infinity,-Infinity),frame:null,glass:null,bumper:null};
- const positions:number[]=[],normals:number[]=[],nodeOf:number[]=[],at=new Vector3();
- for(const mesh of rig.meshes){
+/** Gathers the parts of a car that was built separately: `nodes` are what they move with, each after its parent; anything else hangs on `root`. */
+function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readonly TransformNode[],coated:boolean,def:VehicleDefinition):Template{
+ const result:Template={coated,nodes:nodes.map(node=>({name:node.name,parent:nodes.indexOf(node.parent as TransformNode)+1,position:node.position.clone()})),
+  parts:[],finishes:[],columns:new Map(),positions:new Float32Array(0),normals:new Float32Array(0),nodeOf:new Float32Array(0),min:new Vector3(Infinity,Infinity,Infinity),max:new Vector3(-Infinity,-Infinity,-Infinity),frame:null};
+ root.computeWorldMatrix(true);const toRoot=Matrix.Invert(root.getWorldMatrix()),positions:number[]=[],normals:number[]=[],nodeOf:number[]=[],at=new Vector3();
+ for(const mesh of meshes){
   const material=mesh.material as PBRMaterial,name=plainName(material.name),p=mesh.getVerticesData(VertexBuffer.PositionKind)!,n=mesh.getVerticesData(VertexBuffer.NormalKind)!,order=mesh.getIndices()!;
-  if(material.needAlphaBlending()){result.glass=VertexData.ExtractFromMesh(mesh,true,true);continue;}
-  if(mesh.name.startsWith('torn-')){result.bumper??=VertexData.ExtractFromMesh(mesh,true,true);continue;}
   let column=result.columns.get(name);
-  if(column===undefined){column=result.finishes.length;if(column>=PALETTE_COLUMNS)throw new Error(`Too many finishes on ${def.id}`);result.finishes.push(finishOf(material));result.columns.set(name,column);}
-  const parent=mesh.parent as TransformNode,node=parent===rig.root?0:nodes.indexOf(parent)+1;if(parent!==rig.root&&!node)throw new Error(`Unexpected part ${mesh.name}`);
-  const own=mesh.computeWorldMatrix(true).multiply(Matrix.Invert(parent.computeWorldMatrix(true))),world=mesh.getWorldMatrix(),start=positions.length/3,sides=material.backFaceCulling?1:2,turned=own.determinant()<0;
+  if(column===undefined){column=result.finishes.length;if(column>=PALETTE_COLUMNS)throw new Error(`Too many finishes on ${id}`);result.finishes.push(finishOf(material));result.columns.set(name,column);}
+  const parent=mesh.parent as TransformNode,node=parent===root?0:nodes.indexOf(parent)+1;if(parent!==root&&!node)throw new Error(`Unexpected part ${mesh.name}`);
+  const world=mesh.computeWorldMatrix(true).multiply(toRoot),own=mesh.getWorldMatrix().multiply(Matrix.Invert(parent.computeWorldMatrix(true))),start=positions.length/3,sides=material.backFaceCulling?1:2,turned=own.determinant()<0;
   for(let side=0;side<sides;side++)for(let i=0;i<p.length;i+=3){
    Vector3.TransformCoordinatesFromFloatsToRef(p[i]!,p[i+1]!,p[i+2]!,own,at);positions.push(at.x,at.y,at.z);
    Vector3.TransformCoordinatesFromFloatsToRef(p[i]!,p[i+1]!,p[i+2]!,world,at);result.min.minimizeInPlace(at);result.max.maximizeInPlace(at);
@@ -65,11 +58,25 @@ function template(scene:Scene,def:VehicleDefinition):Template{
   for(let side=0;side<sides;side++)for(let i=0;i<order.length;i+=3){const flip=turned!==side>0,first=start+side*count;indices.push(first+order[i]!,first+order[i+(flip?2:1)]!,first+order[i+(flip?1:2)]!);}
   const size=partSize(mesh),stripe=name==='stripe',body=mesh.name==='sculpted-body',still=mesh.position.lengthSquared()===0&&!mesh.rotationQuaternion&&mesh.rotation.lengthSquared()===0&&mesh.scaling.equalsToFloats(1,1,1);
   result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:size==='large'?1:size==='trim'?2:3,indices:Uint32Array.from(indices),stripe,
-   bends:road||node||stripe||mesh.name==='side-mirror-surface'?null:body?'skin':still?'vertices':'whole',origin:mesh.position.clone()});
-  if(body){const f:BodyFrame=result.frame={lengthM:def.lengthM,widthM:def.widthM,minY:Infinity,maxY:-Infinity,minZ:Infinity,maxZ:-Infinity};for(let i=0;i<p.length;i+=3){f.minY=Math.min(f.minY,p[i+1]!);f.maxY=Math.max(f.maxY,p[i+1]!);f.minZ=Math.min(f.minZ,p[i+2]!);f.maxZ=Math.max(f.maxZ,p[i+2]!);}}
+   bends:isRoadVehicle(def)||node||stripe||mesh.name==='side-mirror-surface'?null:body?'skin':still?'vertices':'whole',origin:mesh.position.clone()});
  }
  result.parts.sort((a,b)=>a.size-b.size);
- result.positions=Float32Array.from(positions);result.normals=Float32Array.from(normals);result.nodeOf=Float32Array.from(nodeOf);
+ result.positions=Float32Array.from(positions);result.normals=Float32Array.from(normals);result.nodeOf=Float32Array.from(nodeOf);return result;
+}
+function bodyFrame(def:VehicleDefinition,body:Mesh):BodyFrame{
+ const p=body.getVerticesData(VertexBuffer.PositionKind)!,f:BodyFrame={lengthM:def.lengthM,widthM:def.widthM,minY:Infinity,maxY:-Infinity,minZ:Infinity,maxZ:-Infinity};
+ for(let i=0;i<p.length;i+=3){f.minY=Math.min(f.minY,p[i+1]!);f.maxY=Math.max(f.maxY,p[i+1]!);f.minZ=Math.min(f.minZ,p[i+2]!);f.maxZ=Math.max(f.maxZ,p[i+2]!);}return f;
+}
+function template(scene:Scene,def:VehicleDefinition):ActorTemplate{
+ const known=templates.get(def.id);if(known)return known;
+ const road=isRoadVehicle(def),rig=road?createRoadVehicleVisual(scene,def):createCarVisual(scene,def,false),nodes:TransformNode[]=[];
+ const coach=rig.root.getChildTransformNodes(true).find(node=>node.name==='coachwork');
+ if(coach)nodes.push(coach);for(const wheel of rig.wheels)nodes.push(wheel.steer,wheel.spin);
+ const glass=rig.meshes.find(mesh=>mesh.material!.needAlphaBlending()),bumper=rig.meshes.find(mesh=>mesh.name.startsWith('torn-')),body=rig.meshes.find(mesh=>mesh.name==='sculpted-body');
+ const result:ActorTemplate={...gather(def.id,rig.root,rig.meshes.filter(mesh=>mesh!==glass&&!mesh.name.startsWith('torn-')),nodes,!road,def),
+  wheelNodes:rig.wheels.map(wheel=>({steer:nodes.indexOf(wheel.steer)+1,spin:nodes.indexOf(wheel.spin)+1,front:wheel.front})),coach:coach?1:0,
+  glass:glass?VertexData.ExtractFromMesh(glass,true,true):null,bumper:bumper?VertexData.ExtractFromMesh(bumper,true,true):null};
+ if(body)result.frame=bodyFrame(def,body);
  rig.dispose();templates.set(def.id,result);return result;
 }
 
@@ -109,6 +116,8 @@ export class CarSkin implements FarSource{
  colour(column:number,hex:string):void{const c=Color3.FromHexString(hex);this.palette.colour(this.row,column,c.r,c.g,c.b);}
  surface(column:number,metallic:number,roughness:number):void{this.palette.surface(this.row,column,metallic,roughness);}
  coat(column:number,strength:number,roughness:number):void{this.palette.coat(this.row,column,strength,roughness);}
+ /** The finish a material has now, for a car whose materials are still changed by themselves. */
+ copy(column:number,material:PBRMaterial):void{this.palette.set(this.row,column,finishOf(material));}
  glow(column:number,r:number,g:number,b:number):void{this.palette.glow(this.row,column,r,g,b);}
  /** Bends the bodywork, and everything fixed to it, to the damage. */
  bend(zones:ReturnType<typeof damageZones>):void{
@@ -180,3 +189,22 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition):ActorVisual
  };
 }
 const CAR_LAMPS=[RUNNING_GLOW,BRAKE_GLOW] as const,ROAD_LAMPS=[[.65,.018,.008],[2,.018,.008]] as const;
+
+/** Parts that stay as they are: see-through, reflecting or lit by a picture of their own, or only there when the filler is open or a bumper hangs off. */
+const APART=/^(swept-glazing|side-mirror-surface|rear-view-mirror|live-display|torn-(front|rear)-bumper|energy-service-(opening|collar|cover))$/;
+/** The player's own car, with its cockpit: createCarVisual with its solid parts in two meshes, one under clear coat and one not, in place of about thirty. */
+export function createPlayerVisual(scene:Scene,def:VehicleDefinition):CarVisual{
+ const rig=createCarVisual(scene,def,true),solid=rig.meshes.filter(mesh=>!APART.test(mesh.name));
+ /** What these parts move with, each after what carries it. */
+ const carriers=(meshes:readonly Mesh[])=>{const nodes:TransformNode[]=[],follow=(node:TransformNode)=>{if(node===rig.root||nodes.includes(node))return;follow(node.parent as TransformNode);nodes.push(node);};for(const mesh of meshes)follow(mesh.parent as TransformNode);return nodes;};
+ const frame=bodyFrame(def,solid.find(mesh=>mesh.name==='sculpted-body')!),coated=(mesh:Mesh)=>(mesh.material as PBRMaterial).clearCoat.isEnabled;
+ const skins=[true,false].map(coat=>{const parts=solid.filter(mesh=>coated(mesh)===coat),nodes=carriers(parts),shape=gather(def.id,rig.root,parts,nodes,coat,def);shape.frame=frame;return new CarSkin(scene,shape,rig.root,nodes,`${def.id}-${coat?'painted':'fitted'}-skin`);}) as [CarSkin,CarSkin];
+ // The lights, paint and wheels keep the materials that rig.update changes, and their finishes are copied from there.
+ const kept=new Map<string,PBRMaterial>();for(const mesh of solid)kept.set(plainName(mesh.material!.name),mesh.material as PBRMaterial);
+ const [painted,fitted]=skins,follows=([[painted,'paint'],[fitted,'wheel-alloy'],[fitted,'brake-light']] as const).map(([skin,name])=>({skin,column:skin.column(name),material:kept.get(name)!}));
+ const copy=()=>{for(const {skin,column,material} of follows)skin.copy(column,material);};
+ rig.handOverBody!(zones=>{for(const skin of skins)skin.bend(zones);});
+ for(const mesh of solid)mesh.dispose();
+ const meshes=[...skins.map(skin=>skin.mesh),...rig.meshes.filter(mesh=>!solid.includes(mesh))];copy();
+ return{...rig,meshes,update(state,brake){rig.update(state,brake);fitted.stripes(state.cosmetics.stripe);copy();},setWeather(weather){rig.setWeather!(weather);copy();},dispose(){for(const skin of skins)skin.dispose();rig.dispose();}};
+}
