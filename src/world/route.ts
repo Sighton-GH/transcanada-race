@@ -62,6 +62,8 @@ export interface WorldManifest {
   knownLimitations: string[];
 }
 export interface RouteProjection { chainage: number; lateral: number; distance: number; sample: RouteSample }
+/** Road segments per block that an unhinted projection rules in or out together. */
+const PROJECT_BLOCK = 64;
 export const MAX_WORLD_PACKAGE_BYTES = 25 * 1024 * 1024;
 /** Largest sideways step allowed where two sections of a joined race route meet. */
 export const MAX_SECTION_JOIN_STEP_M = 8;
@@ -276,6 +278,35 @@ export class WorldRoute {
     const dx = b.x - a.x, dz = b.z - a.z;
     return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), lat: lerp(a.lat, b.lat), lon: lerp(a.lon, b.lon), height: lerp(a.height, b.height), chainage: s, width: lerp(a.width, b.width), sourceId: a.sourceId, structure: a.structure ?? 'unknown', heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
+  private blockBounds: { points: readonly RoutePoint[]; bounds: Float64Array } | null = null;
+  /** In order, the blocks of PROJECT_BLOCK segments that can hold the road's nearest point to x, z. */
+  private nearBlocks(x: number, z: number): number[] | null {
+    const points = this.points, count = Math.ceil((points.length - 1) / PROJECT_BLOCK);
+    if (count < 3) return null;
+    if (this.blockBounds?.points !== points) {
+      const bounds = new Float64Array(count * 4);
+      for (let b = 0; b < count; b++) {
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (let i = b * PROJECT_BLOCK, last = Math.min(points.length - 1, i + PROJECT_BLOCK); i <= last; i++) {
+          const p = points[i]!; minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+        }
+        bounds.set([minX, maxX, minZ, maxZ], b * 4);
+      }
+      this.blockBounds = { points, bounds };
+    }
+    const { bounds } = this.blockBounds!, away = (b: number, far: boolean) => {
+      // Nearest and furthest that a point inside the box can be.
+      const x0 = bounds[b * 4]! - x, x1 = x - bounds[b * 4 + 1]!, z0 = bounds[b * 4 + 2]! - z, z1 = z - bounds[b * 4 + 3]!;
+      return far ? Math.hypot(Math.max(Math.abs(x0), Math.abs(x1)), Math.max(Math.abs(z0), Math.abs(z1))) : Math.hypot(Math.max(0, x0, x1), Math.max(0, z0, z1));
+    };
+    // Some road is at least as near as the furthest corner of the best box; a millimetre over, so rounding never drops a tie.
+    let limit = Infinity;
+    for (let b = 0; b < count; b++) limit = Math.min(limit, away(b, true));
+    limit += .001;
+    const near: number[] = [];
+    for (let b = 0; b < count; b++) if (away(b, false) <= limit) near.push(b);
+    return near;
+  }
   /** Projection is not sufficient for race validation: caller must limit progress to traversed adjacent segments. */
   project(x: number, z: number, previousChainage?: number, searchRadius = 250): RouteProjection {
     if (![x, z].every(Number.isFinite)) throw new Error('Invalid local point');
@@ -297,8 +328,16 @@ export class WorldRoute {
       }
       endSegment = low + 1;
     }
-    let distance = Infinity, best = 0, lateral = 0;
+    // With no hint, only the blocks of road that can hold the nearest point are searched.
+    const blocks = previousChainage === undefined ? this.nearBlocks(x, z) : null;
+    let distance = Infinity, best = 0, lateral = 0, block = 0;
     for (let i = firstSegment; i < endSegment; i++) {
+      if (blocks) {
+        // Segment i belongs to block (i - 1) / PROJECT_BLOCK: leap to the start of the next one worth searching.
+        while (block < blocks.length && blocks[block]! < Math.floor((i - 1) / PROJECT_BLOCK)) block++;
+        if (block === blocks.length) break;
+        i = Math.max(i, blocks[block]! * PROJECT_BLOCK + 1);
+      }
       const a = this.points[i - 1]!, b = this.points[i]!;
       const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / d2));
