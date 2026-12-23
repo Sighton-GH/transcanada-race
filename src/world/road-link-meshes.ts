@@ -198,6 +198,8 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     for (let i = 1; i < rows.length; i++) {
       const from = below[i - 1], to = below[i], a = rows[i - 1]!, row = rows[i]!;
       if (from === undefined || to === undefined || !mine(i) || roadBeyond(route, link, a, side) || roadBeyond(route, link, row, side)) continue;
+      const p = linkPoint(a, side > 0 ? a.right + .25 : a.left - .25), q = linkPoint(row, side > 0 ? row.right + .25 : row.left - .25);
+      if ([0, .5, 1].some(t => linkPavementAt(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row.s, .3).some(h => h.plan !== link && h.y < p[1] - 2))) continue; // It would stand in the road below.
       wall(structure, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], [from, to]);
     }
   }
@@ -310,7 +312,8 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       if (blocked) continue;
       const span = (r: LinkRow): [number, number] => side > 0 ? [r.right, r.right + PARAPET_WIDTH_M] : [r.left - PARAPET_WIDTH_M, r.left];
       slab(a, b, span(a), span(b), (r, o) => top(r, o) - .1, (r, o) => top(r, o) + wall, { bottom: true });
-      if (!on) slab(a, b, span(a), span(b), r => Math.min(groundAt(r.x + r.nx * e(r), r.z + r.nz * e(r)) ?? r.y - 4, r.y - .2) - .7, (r, o) => top(r, o) - .1);
+      const standsIn = [a, b, null].some(q => { const o = .25 * side, x = q ? q.x + q.nx * (e(q) + o) : (a.x + b.x + a.nx * (e(a) + o) + b.nx * (e(b) + o)) / 2, z = q ? q.z + q.nz * (e(q) + o) : (a.z + b.z + a.nz * (e(a) + o) + b.nz * (e(b) + o)) / 2; return others(x, z, .4, a.s).some(h => h.y < a.y - 2); });
+      if (!on && !standsIn) slab(a, b, span(a), span(b), r => Math.min(groundAt(r.x + r.nx * e(r), r.z + r.nz * e(r)) ?? r.y - 4, r.y - .2) - .7, (r, o) => top(r, o) - .1);
     }
   }
   // Abutments at each end of a bridge, piers between.
