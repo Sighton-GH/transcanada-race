@@ -128,7 +128,7 @@ export class TransCanadaGame {
   this.audio=new GameAudio(this.settings);this.savedApi=this.settings.api;
   this.clock=new FixedClock(dt=>{
    const result=this.step(dt);
-   if(result!==false&&!this.clock.paused)this.drivePresentation.record(this.vehicle,dt);
+   if(result!==false&&!this.clock.paused)this.recordPresentation(dt);
    return result;
   },()=>this.simulationInterrupted(),ms=>this.drivePresentation.drop(ms));
   this.input=new InputController(this.settings,a=>void this.keyAction(a).catch(error=>this.fail(error)),()=>this.lostFocus());
@@ -449,10 +449,13 @@ export class TransCanadaGame {
  private tick(now:number){if(!this.running)return;this.frame=requestAnimationFrame(t=>this.tick(t));const frameMs=this.lastFrame?now-this.lastFrame:16.67;this.lastFrame=now;if(!this.ready||this.profileBusy)return;
   const trace:FrameTrace|undefined=this.diagnosticEnabled?{atMs:performance.now(),rafIntervalMs:frameMs,mode:this.mode,clockMs:0,updateMs:0,audioMs:0,drawMs:0,hudMs:0,totalMs:0}:undefined;let measuredAt=trace?.atMs??0;
   const measure=(phase:'updateMs'|'audioMs'|'drawMs'|'hudMs')=>{if(trace){const time=performance.now();trace[phase]=time-measuredAt;measuredAt=time;}};
-  try{this.presentationObserved(now);if(trace){trace.clockMs=this.pendingSimulationCpuMs;this.pendingSimulationCpuMs=0;}const dt=Math.min(.1,frameMs/1000);if(this.mode==='replay'&&this.replay){if(this.replayPlaying){this.replayTime=Math.min(this.replay.frames.at(-1)!.timeS,this.replayTime+dt);if(this.replayTime>=this.replay.frames.at(-1)!.timeS){this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));}}this.renderReplay(dt);}else{if(this.mode==='driving'){const view=this.crash.view(this.campaign.paused?0:dt);this.renderer.setCrash(view,this.crash.drainBursts());this.ui.crashBanner(view.message);}
-    const visual=this.presentationLive()?this.drivePresentation.sample(now,this.clock.stepSeconds,this.vehicle):this.vehicle;
+  try{this.presentationObserved(now);if(trace){trace.clockMs=this.pendingSimulationCpuMs;this.pendingSimulationCpuMs=0;}const dt=Math.min(.1,frameMs/1000);
+   // Step up to the present before drawing it: a timer alone runs out of phase with the display, so some frames had no new step to show.
+   if(this.presentationLive()){const at=performance.now();this.clock.advance(at,()=>performance.now()-at>=SIMULATION_SLICE_MS);}
+   if(this.mode==='replay'&&this.replay){if(this.replayPlaying){this.replayTime=Math.min(this.replay.frames.at(-1)!.timeS,this.replayTime+dt);if(this.replayTime>=this.replay.frames.at(-1)!.timeS){this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));}}this.renderReplay(dt);}else{if(this.mode==='driving'){const view=this.crash.view(this.campaign.paused?0:dt);this.renderer.setCrash(view,this.crash.drainBursts());this.ui.crashBanner(view.message);}
+    const live=this.presentationLive(),visual=live?this.drivePresentation.sample(now,this.clock.stepSeconds,this.vehicle):this.vehicle;this.renderer.setPresenter(live?this.drivePresentation:null);
     if(this.mode!=='driving')this.syncVertical();
-    this.renderer.update(visual,this.campaign,dt,visual.rotation??this.physics.body.rotation());
+    this.renderer.update(visual,this.campaign,live?Math.min(.1,this.drivePresentation.frameSeconds):dt,visual.rotation??this.physics.body.rotation());
    }measure('updateMs');
    if(this.mode==='driving'&&!this.campaign.paused){const def=getVehicleDefinition(this.vehicle.definitionId),pedals=this.input.sample(0),sound=vehicleSound(this.vehicle,this.direction.reverse?pedals.brake:pedals.throttle),scene=this.audioScenes.live(this.campaign.elapsedS,this.audioListener(),this.physicalAgents.states,this.worldActors.scene);this.audio.update({speedMps:this.vehicle.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:this.campaign.weather.kind==='rain'?this.campaign.weather.intensity:0,pursuit:this.campaign.pursuit.heat/100,cockpit:this.renderer.cameraMode==='cockpit',tunnel:this.route.sample(this.campaign.progressM).structure==='tunnel',timeS:this.campaign.elapsedS},scene);this.audioCaptions(scene);}
    measure('audioMs');const fps=this.settings.targetFps;if(!fps||now-this.lastRender>=1000/fps-1){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs)!==false){this.lastRender=now;if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}}measure('drawMs');
@@ -500,6 +503,12 @@ export class TransCanadaGame {
   this.replayTime=data.frames[0]!.timeS;this.ui.replay(this.replayTime,data.frames.at(-1)!.timeS,this.replayTime);this.renderReplay(0);return true;
  }
  private simulationInterrupted(){this.stallFrameTrace=this.frameTrace.slice(-32);if(this.diagnosticEnabled)this.stallContext={lastRafMs:this.lastPresentationRafMs,lastSeenMs:this.lastPresentationSeenMs,simulationCallbackMs:this.pendingSimulationCpuMs,recentCallbacks:[...this.simulationTrace],submission:this.renderer.frameSubmissionDiagnostics()};this.pause('The simulation was interrupted. Your car and the race clock are paused.');}
+ /** The poses of this step, for frames drawn between steps (drive-presentation.ts). */
+ private recordPresentation(dt:number){
+  const view=this.drivePresentation;view.record(this.vehicle,dt,this.physicalAgents?.states);
+  const truck=this.vehicle.service.truck;if(truck)view.recordPose('support-truck',truck);
+  const air=this.worldActors?.scene.helicopter;if(air)view.recordPose('air:'+air.id,{...air.position,heading:air.heading});
+ }
  private startSimulation(){
   this.stopSimulation();this.stallFrameTrace=null;this.stallContext=null;this.simulationTrace.length=0;this.clock.resume();const started=performance.now();this.drivePresentation.reset(started,this.vehicle);this.clock.advance(started);this.lastPresentationRafMs=null;this.lastPresentationSeenMs=started;if(this.diagnosticEnabled)this.pendingSimulationCpuMs+=performance.now()-started;
   this.simulationTimer=window.setInterval(()=>{
