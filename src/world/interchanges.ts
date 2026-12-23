@@ -21,6 +21,7 @@ import { medianAt, oppositeAt } from './medians';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import { SurfaceSampler } from './surface-sampler';
 import type { InterchangeDefaults, InterchangeSpec, RampCarriageway, RampSpec } from './corridor-spec';
+import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
 
 export const RAMP_LANE_M = 3.6;
@@ -55,12 +56,12 @@ const MARKING_LIFT_M = .02;
 const LINE_HALF_WIDTH_M = .075;
 /** Dotted lane-drop (continuity) line beside an auxiliary lane: dash, period and half width. */
 export const LANE_DROP_DASH_M = 1, LANE_DROP_PERIOD_M = 4, LANE_DROP_HALF_WIDTH_M = .1;
-/** Terrain within this distance of ramp or crossroad pavement is cut below it. */
-export const INTERCHANGE_BENCH_M = 20;
-const CLEARANCE_BELOW_PAVEMENT_M = .35;
-const SKIRT_FRACTIONS = [0, .1, .25, .45, .7, 1] as const;
-const SKIRT_WIDTH_M = 20;
-const FILL_SLOPE = 1 / 2, CUT_SLOPE = 1 / 2;
+/** Width kept clear of scenery beside ramps and crossroads: the earthwork slopes. */
+const EARTHWORK_M = 20;
+/** The embankment behind a bridge's abutment stops this far behind its face; walls hold it at both sides. */
+export const ABUTMENT_FILL_M = 3.5;
+/** Length of the walls that run back from an abutment along both edges of the approach. */
+export const RETURN_WALL_M = 13;
 
 export type Vec = [number, number, number];
 /** A mesh in tile-anchored coordinates (local position = vertex + anchor). */
@@ -304,7 +305,7 @@ function paintLine(pen: Pen, points: readonly Vec[], halfWidth = LINE_HALF_WIDTH
 export interface InterchangeTile {
   /** Ramp, gore and crossroad pavement, appended to the tile's road surface. */
   road: TileSurface;
-  /** Earthwork slopes beside ramps and crossroad approaches, appended to the terrain. */
+  /** Verges from the edges of ramps and crossroad approaches down into the ground, appended to the terrain. */
   skirts: TileSurface;
   /** Concrete: bridge deck, parapets, median pier, abutments. Collides. */
   structure: TileSurface;
@@ -317,7 +318,7 @@ export interface InterchangeTileInput {
   route: WorldRoute;
   anchor: Readonly<{ x: number; y: number; z: number }>;
   interval: readonly [number, number];
-  /** Graded terrain of the tile (tile-anchored), used for slope toes and abutment footings. */
+  /** The tile's ground (tile-anchored, corridor-ground.ts), used for verges and abutment footings. */
   terrain?: { positions: ArrayLike<number>; indices: ArrayLike<number> };
   plans?: readonly InterchangePlan[];
 }
@@ -329,25 +330,11 @@ export function buildInterchangeTile(input: InterchangeTileInput): InterchangeTi
   const road = new MeshBuilder(anchor), skirts = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), paint: InterchangePaint[] = [], white = new Pen(anchor, 'white', paint), yellow = new Pen(anchor, 'yellow', paint);
   const stats = { ramps: 0, crossroads: 0, rampRows: 0 };
   const ground = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
-  const groundAt = (x: number, z: number) => { const h = ground?.sampleHeight(x - anchor.x, z - anchor.z); return h === undefined ? undefined : h + anchor.y; };
-  const skirt = (edge: Vec, out: [number, number], width: number, last: boolean[]) => {
-    // One skirt column: from a pavement edge out and down (fill) or up (cut) to the ground.
-    const column: number[] = [];
-    let previous = edge[1];
-    for (let k = 0; k < SKIRT_FRACTIONS.length; k++) {
-      const dist = SKIRT_FRACTIONS[k]! * width, x = edge[0] + out[0] * dist, z = edge[2] + out[1] * dist;
-      const g = groundAt(x, z) ?? previous;
-      let y = edge[1];
-      if (k > 0) {
-        y = g < edge[1] ? Math.max(g - .15, edge[1] - FILL_SLOPE * dist) : Math.min(g - .15, edge[1] + CUT_SLOPE * dist);
-        if (k === SKIRT_FRACTIONS.length - 1) y = Math.min(y, g - .4);
-      }
-      previous = g;
-      column.push(skirts.vertex([x, y, z], x / 600, z / 600));
-    }
-    last.push(true);
-    return column;
-  };
+  const sample = (x: number, z: number) => ground?.sampleHeight(x - anchor.x, z - anchor.z);
+  // A foot at the tile's own end can lie just past its last cell: look a little to each side.
+  const groundAt = (x: number, z: number) => { const h = sample(x, z) ?? sample(x + 2, z) ?? sample(x - 2, z) ?? sample(x, z + 2) ?? sample(x, z - 2); return h === undefined ? undefined : h + anchor.y; };
+  /** One column of a verge: from a pavement edge out and down into the ground. */
+  const skirt: Skirt = (edge, out, width = VERGE_M) => vergeProfile(edge, out, groundAt, width).points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600));
   const joinColumns = (a: number[] | null, b: number[] | null) => {
     if (!a || !b) return;
     for (let k = 1; k < a.length; k++) { skirts.up(a[k - 1]!, b[k - 1]!, a[k]!); skirts.up(a[k]!, b[k - 1]!, b[k]!); }
@@ -369,10 +356,10 @@ export function buildInterchangeTile(input: InterchangeTileInput): InterchangeTi
           // At the gore the inside edge is the carriageway's own paved edge; keep it at that height.
           const i = road.vertex(pi, row.inside / 3, row.s / 3), o = road.vertex(po, row.outside / 3, row.s / 3);
           const out = flat(pi, po), back: [number, number] = [-out[0], -out[1]];
-          const outer = q >= ramp.qEnd - .01 ? null : skirt(po, out, SKIRT_WIDTH_M, []);
+          const outer = q > ramp.qEnd + .01 || row.outside < Math.abs(row.edge.verge - row.edge.line) ? null : skirt(po, out);
           // Inside slope only once the ramp has left the carriageway, and only as wide as the gap.
           const room = row.inside - (row.edge.verge - row.edge.line) * row.edge.sign * row.edge.sign - .3;
-          const inner = !before && q < ramp.qEnd - .01 && room > 1 ? skirt(pi, back, Math.min(SKIRT_WIDTH_M, room), []) : null;
+          const inner = !before && q <= ramp.qEnd + .01 && room > .05 ? skirt(pi, back, Math.min(VERGE_M, room)) : null;
           if (prev) {
             road.up(prev.i, prev.o, o); road.up(prev.i, o, i);
             joinColumns(prev.outer, outer); joinColumns(prev.inner, inner);
@@ -424,27 +411,40 @@ function paintRamp(route: WorldRoute, ramp: RampPlan, start: number, end: number
 }
 
 type GroundAt = (x: number, z: number) => number | undefined;
-type Skirt = (edge: Vec, out: [number, number], width: number, last: boolean[]) => number[];
+type Skirt = (edge: Vec, out: [number, number], width?: number) => number[];
 function buildCrossroad(plan: InterchangePlan, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, white: Pen, yellow: Pen, groundAt: GroundAt, skirt: Skirt, joinColumns: (a: number[] | null, b: number[] | null) => void): void {
   const x = plan.crossroad, h = x.halfPavedM;
   const at = (r: number, o: number, y: number): Vec => [x.ox + x.nx * r + x.tx * o, y, x.oz + x.nz * r + x.tz * o];
   const surfaceY = (r: number, o: number) => crossroadCentreY(plan, r) - CROSSROAD_CROWN * Math.abs(o);
-  const onBridge = (r: number) => r >= x.abutmentLeft - .01 && r <= x.abutmentRight + .01;
   const rs: number[] = [];
   for (let r = Math.ceil(x.endLeft / 4) * 4; r < x.endRight; r += 4) rs.push(r);
-  rs.push(x.endLeft, x.endRight, x.abutmentLeft, x.abutmentRight, x.levelLeft, x.levelRight);
+  rs.push(x.endLeft, x.endRight, x.abutmentLeft, x.abutmentRight, x.abutmentLeft - RETURN_WALL_M, x.abutmentRight + RETURN_WALL_M, x.levelLeft, x.levelRight);
+  for (const m of x.mouths) rs.push(m.r - RAMP_LANE_M / 2 - RAMP_OUTSIDE_SHOULDER_M - .3, m.r + RAMP_LANE_M / 2 + RAMP_OUTSIDE_SHOULDER_M + .3);
   const rows = [...new Set(rs.map(r => Math.round(r * 1000) / 1000))].sort((a, b) => a - b);
+  /** Where a ramp comes in at this side: its pavement goes on under the crossroad's edge. */
+  const mouthHalf = RAMP_LANE_M / 2 + RAMP_OUTSIDE_SHOULDER_M + .3, mouth = (r: number, side: 1 | -1) => x.mouths.some(m => m.side === side && Math.abs(r - m.r) < mouthHalf);
   // Pavement with a crown: three vertices a row.
   let prev: number[] | null = null, prevSkirts: [number[] | null, number[] | null] = [null, null];
   for (const r of rows) {
     const ids = [-h, 0, h].map(o => road.vertex(at(r, o, surfaceY(r, o)), o / 3, r / 3));
     if (prev) for (let k = 0; k < 2; k++) { road.up(prev[k]!, prev[k + 1]!, ids[k + 1]!); road.up(prev[k]!, ids[k + 1]!, ids[k]!); }
     prev = ids;
-    // Approach fills: earth slopes from both edges (the bridge has parapets and open space below instead).
-    const columns: [number[] | null, number[] | null] = onBridge(r) && r > x.abutmentLeft + .01 && r < x.abutmentRight - .01 ? [null, null]
-      : [skirt(at(r, -h, surfaceY(r, -h)), [-x.tx, -x.tz], SKIRT_WIDTH_M, []), skirt(at(r, h, surfaceY(r, h)), [x.tx, x.tz], SKIRT_WIDTH_M, [])];
+    // Verges beside the approaches; the bridge and the walls behind it have parapets instead.
+    const columns: [number[] | null, number[] | null] = r > x.abutmentLeft - RETURN_WALL_M + .01 && r < x.abutmentRight + RETURN_WALL_M - .01 ? [null, null]
+      : [mouth(r, -1) ? null : skirt(at(r, -h, surfaceY(r, -h)), [-x.tx, -x.tz]), mouth(r, 1) ? null : skirt(at(r, h, surfaceY(r, h)), [x.tx, x.tz])];
     joinColumns(prevSkirts[0], columns[0]); joinColumns(prevSkirts[1], columns[1]);
     prevSkirts = columns;
+    // The verge ends at the abutment's walls: sink its end into the ground.
+    for (const [wall, toward] of [[x.abutmentLeft - RETURN_WALL_M, 1], [x.abutmentRight + RETURN_WALL_M, -1]] as const) if (Math.abs(r - wall) < .01) for (const side of [-1, 1] as const) {
+      const points = vergeProfile(at(r, side * h, surfaceY(r, h)), [x.tx * side, x.tz * side], groundAt).points;
+      joinColumns(columns[side < 0 ? 0 : 1], vergeEnd(points, [x.nx * toward, x.nz * toward], groundAt).map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)));
+    }
+  }
+  // The verge runs round both ends of the road too.
+  for (const [r, out] of [[x.endLeft, -1], [x.endRight, 1]] as const) {
+    let last: number[] | null = null;
+    for (const o of [-h, 0, h]) { const c = skirt(at(r, o, surfaceY(r, o)), [x.nx * out, x.nz * out]); joinColumns(last, c); last = c; }
+    for (const o of [-h, h]) { const e = at(r, o, surfaceY(r, o)), side = Math.sign(o); joinColumns(skirt(e, [x.tx * side, x.tz * side]), skirt(e, [x.nx * out, x.nz * out])); }
   }
   // Markings: yellow double centre line, white edge lines broken at the ramp mouths.
   const along = (from: number, to: number, o: number) => {
@@ -476,15 +476,14 @@ function buildCrossroad(plan: InterchangePlan, road: MeshBuilder, skirts: MeshBu
   for (const [r0, r1] of [[x.abutmentLeft - 1.2, x.abutmentLeft], [x.abutmentRight, x.abutmentRight + 1.2]] as const) {
     const foot = Math.min(...[-half - 2, 0, half + 2].map(o => { const p = at((r0 + r1) / 2, o, 0); return groundAt(p[0], p[2]) ?? x.highwayY; })) - .6;
     box(r0, r1, -half - 2, half + 2, () => foot, () => yu);
-    // Wing walls: close the ends of the approach fill beside the deck, so the fill is not seen
-    // open end-on from the highway. Each wall's top follows the fill slope down from the
-    // pavement edge until it meets the ground.
-    const [w0, w1] = r0 < 0 ? [r1 - .6, r1 + .03] : [r0 - .03, r0 + .6];
-    const reach = Math.min(SKIRT_WIDTH_M, Math.max(0, lip - foot) / FILL_SLOPE);
-    const top = (_r: number, o: number) => Math.max(foot + .3, lip + .1 - FILL_SLOPE * Math.max(0, Math.abs(o) - h));
-    if (reach > 2) for (const side of [-1, 1] as const) {
-      const o0 = side * h, o1 = side * (h + reach);
-      box(w0, w1, Math.min(o0, o1), Math.max(o0, o1), () => foot, top);
+    // Walls back along both edges of the approach hold the embankment behind the abutment, and
+    // carry the parapet on.
+    const out = r0 < 0 ? -1 : 1, face = out < 0 ? x.abutmentLeft : x.abutmentRight, steps = 4;
+    for (const side of [-1, 1] as const) for (let k = 0; k < steps; k++) {
+      const ra = face + out * RETURN_WALL_M * k / steps, rb = face + out * RETURN_WALL_M * (k + 1) / steps, o0 = side * (h - .02), o1 = side * half;
+      const low = Math.min(...[ra, rb].flatMap(r => [half, half + 1.5].map(o => { const p = at(r, side * o, 0); return groundAt(p[0], p[2]) ?? x.highwayY; }))) - .7;
+      box(Math.min(ra, rb), Math.max(ra, rb), Math.min(o0, o1), Math.max(o0, o1), () => low, r => surfaceY(r, h) - .05);
+      box(Math.min(ra, rb), Math.max(ra, rb), Math.min(side * h, o1), Math.max(side * h, o1), r => surfaceY(r, h) - .05, r => surfaceY(r, h) + PARAPET_HEIGHT_M, { bottom: true });
     }
   }
   // Median pier: three columns on the barrier carry the girders over both carriageways.
@@ -511,12 +510,12 @@ export function insideInterchangeArea(route: WorldRoute, chainage: number, later
   for (const plan of interchangePlans(route)) {
     if (chainage < plan.fromM - margin || chainage > plan.toM + margin) continue;
     const x = plan.crossroad;
-    if (Math.abs(chainage - x.s) < x.halfPavedM + SKIRT_WIDTH_M + margin && lateral > x.endLeft - margin && lateral < x.endRight + margin) return true;
+    if (Math.abs(chainage - x.s) < x.halfPavedM + EARTHWORK_M + margin && lateral > x.endLeft - margin && lateral < x.endRight + margin) return true;
     for (const ramp of plan.ramps) {
       if (chainage < ramp.fromM - margin || chainage > ramp.toM + margin) continue;
       const q = Math.max(ramp.qStart, Math.min(ramp.qLast, ramp.toward * (chainage - ramp.spec.goreM)));
       const row = rampRow(route, ramp, q, q < ramp.qNose), w = (lateral - row.edge.line) * row.edge.sign;
-      if (w > -1 && w < row.outside + SKIRT_WIDTH_M + margin) return true;
+      if (w > -1 && w < row.outside + EARTHWORK_M + margin) return true;
     }
   }
   return false;
@@ -538,75 +537,11 @@ export function onInterchangePavement(route: WorldRoute, chainage: number, later
   return false;
 }
 
-/** Ramp and crossroad pavement as line segments with heights, for cutting terrain below them. */
-interface Footprint { ax: number; az: number; bx: number; bz: number; ay: number; by: number; half: number }
-function footprints(route: WorldRoute, plans: readonly InterchangePlan[]): Footprint[] {
-  const list: Footprint[] = [];
-  for (const plan of plans) {
-    for (const ramp of plan.ramps) {
-      let prev: { x: number; z: number; y: number; half: number } | null = null;
-      for (let q = Math.max(0, ramp.qNose - 30); q <= ramp.qLast; q += 6) {
-        const row = rampRow(route, ramp, q, false), mid = (row.inside + row.outside) / 2, p = rampPoint(row, mid);
-        const cur = { x: p[0], z: p[2], y: Math.min(rampPoint(row, row.inside)[1], rampPoint(row, row.outside)[1]), half: (row.outside - row.inside) / 2 };
-        if (prev) list.push({ ax: prev.x, az: prev.z, bx: cur.x, bz: cur.z, ay: prev.y, by: cur.y, half: Math.min(prev.half, cur.half) });
-        prev = cur;
-      }
-    }
-    const x = plan.crossroad;
-    let prev: { x: number; z: number; y: number } | null = null;
-    for (let r = x.endLeft; r <= x.endRight + 1e-6; r += 6) {
-      const cur = { x: x.ox + x.nx * r, z: x.oz + x.nz * r, y: crossroadCentreY(plan, r) - CROSSROAD_CROWN * x.halfPavedM };
-      if (prev) list.push({ ax: prev.x, az: prev.z, bx: cur.x, bz: cur.z, ay: prev.y, by: cur.y, half: x.halfPavedM });
-      prev = cur;
-    }
-  }
-  return list;
-}
-
-/**
- * Lowers tile terrain (tile-anchored, in place) below ramp and crossroad pavement: under
- * the pavement, across a bench beside it, then at a cut slope, as the highway grading
- * does. Ground under the highway's own pavement and verges is left alone. Returns the
- * number of vertices lowered.
- */
-export function cutTerrainForInterchanges(route: WorldRoute, positions: Float32Array, anchor: Readonly<{ x: number; y: number; z: number }>, interval: readonly [number, number], plans: readonly InterchangePlan[] = interchangePlans(route)): number {
-  const [start, end] = interval;
-  const near = plans.filter(p => p.toM >= start - 1500 && p.fromM <= end + 1500);
-  if (!near.length) return 0;
-  const segments = footprints(route, near);
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  const reach = INTERCHANGE_BENCH_M + 40;
-  for (const s of segments) { minX = Math.min(minX, s.ax, s.bx); maxX = Math.max(maxX, s.ax, s.bx); minZ = Math.min(minZ, s.az, s.bz); maxZ = Math.max(maxZ, s.az, s.bz); }
-  let lowered = 0;
-  const middle = (start + end) / 2, radius = (end - start) / 2 + 400;
-  for (let v = 0; v < positions.length; v += 3) {
-    const px = positions[v]! + anchor.x, pz = positions[v + 2]! + anchor.z, py = positions[v + 1]! + anchor.y;
-    if (px < minX - reach || px > maxX + reach || pz < minZ - reach || pz > maxZ + reach) continue;
-    let cap = Infinity;
-    for (const s of segments) {
-      const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz || 1e-9;
-      const t = Math.max(0, Math.min(1, ((px - s.ax) * dx + (pz - s.az) * dz) / l2));
-      const dist = Math.hypot(px - (s.ax + dx * t), pz - (s.az + dz * t)) - s.half;
-      if (dist > reach) continue;
-      const y = s.ay + (s.by - s.ay) * t - CLEARANCE_BELOW_PAVEMENT_M + Math.max(0, dist - INTERCHANGE_BENCH_M) * CUT_SLOPE;
-      cap = Math.min(cap, y);
-    }
-    if (py <= cap) continue;
-    // The highway's own pavement, verges and skirt toes are graded by corridor-grading.ts.
-    const projection = route.project(px, pz, middle, radius), c = crossSection(projection.sample.width);
-    const left = route.hasOppositeCarriageway(projection.chainage) ? oppositeAt(route, projection.chainage, projection.sample.width).vergeOuterM : c.vergeLeftM;
-    if (projection.lateral > left - .3 && projection.lateral < c.vergeRightM + .3) continue;
-    positions[v + 1] = cap - anchor.y;
-    lowered++;
-  }
-  return lowered;
-}
-
 /**
  * Chainage spans where a carriageway's own outside earthwork skirt and guardrail give way
  * to a ramp, for corridor-grading.ts: side 1 is the route's right (the 'with' carriageway),
  * side 0 the left, where the mirrored other carriageway's outside edge is. The ramp's own
- * skirts, the terrain cut and the crossroad fills take their place.
+ * verge and the ground made for it take their place.
  */
 export function rampOpenings(route: WorldRoute, plans: readonly InterchangePlan[] = interchangePlans(route)): Array<{ side: 0 | 1; fromM: number; toM: number }> {
   return plans.flatMap(p => p.ramps.map(r => ({ side: (r.spec.carriageway === 'with' ? 1 : 0) as 0 | 1, fromM: r.fromM - 6, toM: r.toM + 6 })));

@@ -49,11 +49,14 @@ types, portal shape, where the towers and trusses are). No geometry was traced f
   is long, abutments, and approaches that fall at 5 % to the ground with earth fills.
   Clearance is 5.3 m over the highest highway pavement under the deck (BC's minimum is
   5.0 m). Skewed decks are built in sheared coordinates, so their ends, abutments and piers
-  run parallel to the highway as built. Terrain above the underside between the abutments is
-  lowered. Rail decks carry ballast and rails; SkyTrain decks two plinths with rails.
+  run parallel to the highway as built. The ground under and beside them is
+  part of the tile's one closed ground surface (`src/world/corridor-ground.ts`): kept clear of
+  the deck between the abutments, raised to the approaches behind them, and held there by
+  return walls. Rail decks carry ballast and rails; SkyTrain decks two plinths with rails.
 - **Cassiar Tunnel**: a twin box over both carriageways (the other direction now continues
   through the tunnel), a centre wall on the median, flat ceilings 5.8 m over the pavement,
-  a 0.9 m roof slab with earth on top falling to the ground beside it, a portal wall with an
+  a 0.9 m roof slab with earth on top (that same ground surface, raised to
+  `twinTunnelCover`) falling to the ground beside it, a portal wall with an
   arched opening over each bore at both ends, and wing walls along the open approach cut.
 - **Port Mann**: two towers in the median, tapering, through the deck, and 288 stay cables
   in two planes beside each tower.

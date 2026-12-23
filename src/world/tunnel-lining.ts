@@ -7,12 +7,17 @@
  * the terrain over the tunnel at least TUNNEL_COVER_M above the pavement, so the lining sits
  * inside the hillside. Lining faces have both windings, so they collide from either side.
  */
+import { UNDIVIDED_SHOULDER_M } from './carriageway';
+
 export const TUNNEL_WALL_M = 4.6;
 export const TUNNEL_CROWN_M = 7.2;
 /** Lowest terrain over a tunnel, metres above the pavement (scripts/hwy1/build-leg.mjs). */
 export const TUNNEL_COVER_M = 8.7;
 /** Portal frame: margin around the opening, metres. */
 export const PORTAL_MARGIN_M = 2.6;
+/** The portal stands in the hillside as a concrete box this deep, its walls this high above the pavement. */
+export const PORTAL_BOX_M = 6;
+export const PORTAL_TOP_M = TUNNEL_CROWN_M + PORTAL_MARGIN_M + .4;
 const ARCH_SEGMENTS = 8;
 
 /** Lined stretches of a route: from its first to its last station marked tunnel (the
@@ -52,6 +57,9 @@ function portalOutline(halfSpanM: number, profile: ReadonlyArray<[number, number
   return profile.map(([l, h]) => [l * outer / halfSpanM, h <= TUNNEL_WALL_M ? h : TUNNEL_WALL_M + (h - TUNNEL_WALL_M) * rise / (TUNNEL_CROWN_M - TUNNEL_WALL_M)]);
 }
 
+/** Half the width of the portal's box, from the pavement centre of a road of this width. */
+export function portalHalfWidth(roadWidthM: number): number { return roadWidthM / 2 + UNDIVIDED_SHOULDER_M + PORTAL_MARGIN_M; }
+
 export interface LiningRow {
   chainage: number;
   /** Pavement centre (tile-anchored), right-of-travel unit vector, half the lined span. */
@@ -89,7 +97,28 @@ export function appendTunnelLining(rows: readonly LiningRow[], positions: number
       const before = tunnelProfile(previous.halfSpanM);
       strip(before.map(p => point(previous, p)), profile.map(p => point(row, p)), previous.chainage / 3, row.chainage / 3, along(profile).map(u => u / 3));
     }
-    if (row.portal) strip(profile.map(p => point(row, p)), portalOutline(row.halfSpanM, profile).map(p => point(row, p)), 0, PORTAL_MARGIN_M / 3, along(profile).map(u => u / 3));
+    if (!row.portal) continue;
+    const outline = portalOutline(row.halfSpanM, profile);
+    strip(profile.map(p => point(row, p)), outline.map(p => point(row, p)), 0, PORTAL_MARGIN_M / 3, along(profile).map(u => u / 3));
+    // The headwall from the frame out to the box's corners, and the box's sides and top back into the hillside.
+    const outer = row.halfSpanM + PORTAL_MARGIN_M, corner = (l: number, h: number): [number, number] => {
+      const top = h - TUNNEL_WALL_M, scale = Math.min(outer / Math.max(1e-6, Math.abs(l)), top > 0 ? (PORTAL_TOP_M - TUNNEL_WALL_M) / top : Infinity);
+      return h <= TUNNEL_WALL_M ? [Math.sign(l) * outer, h] : [l * scale, TUNNEL_WALL_M + top * scale];
+    };
+    const rim: Array<[number, number]> = [], inner: Array<[number, number]> = [];
+    outline.forEach(([l, h], k) => {
+      const at = corner(l, h), before = rim.at(-1);
+      // Keep the box's own corner where the rim turns from a side to the top.
+      if (before && (Math.abs(before[0]) > outer - 1e-6) !== (Math.abs(at[0]) > outer - 1e-6)) { const side = Math.abs(before[0]) > outer - 1e-6 ? before[0] : at[0]; rim.push([Math.sign(side) * outer, PORTAL_TOP_M]); inner.push(outline[k]!); }
+      rim.push(at); inner.push([l, h]);
+    });
+    strip(inner.map(p => point(row, p)), rim.map(p => point(row, p)), 0, 1, along(rim).map(u => u / 3));
+    const into = [row.right[1] * row.portal, -row.right[0] * row.portal] as const, back = (p: number[]) => [p[0]! + into[0] * (PORTAL_BOX_M + .15), p[1]!, p[2]! + into[1] * (PORTAL_BOX_M + .15)];
+    const walls: Array<[number, number]> = [[-outer, -1], [-outer, PORTAL_TOP_M], [outer, PORTAL_TOP_M], [outer, -1]];
+    strip(walls.map(p => point(row, p)), walls.map(p => back(point(row, p))), 0, PORTAL_BOX_M / 3, along(walls).map(u => u / 3));
+    // Its back, round the lining, where the ground is cut away.
+    strip(profile.map(p => back(point(row, p))), outline.map(p => back(point(row, p))), 0, PORTAL_MARGIN_M / 3, along(profile).map(u => u / 3));
+    strip(inner.map(p => back(point(row, p))), rim.map(p => back(point(row, p))), 0, 1, along(rim).map(u => u / 3));
   }
   return faces;
 }

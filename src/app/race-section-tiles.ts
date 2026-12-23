@@ -87,20 +87,23 @@ export function sectionTileReader(tiles: ReadonlyMap<string, SectionTile>, local
   };
 }
 
-interface Lease { kind: string; mesh: SurfaceMesh; anchor: Vec3; uvs: readonly number[] }
+interface Lease { groundCoordinates?: number; kind: string; mesh: SurfaceMesh; anchor: Vec3; uvs: readonly number[] }
 
 /**
  * Removes the triangles of a tile's surfaces that lie beyond `endM` of `route` (own chainage):
  * the run-out of a package past the start of the next section, which draws and collides there.
+ * Ground made only up to the join (`groundCoordinates` of its vertices) is left as it is.
  */
 export function cutPast<T extends Lease>(leases: T[], route: WorldRoute, endM: number, hintM: number): T[] {
   return leases.flatMap(lease => {
     const { positions, indices } = lease.mesh, a = lease.anchor, kept: number[] = [];
+    const bounded = (lease.groundCoordinates ?? 0) / 3;
     for (let t = 0; t + 2 < indices.length; t += 3) {
+      if (indices[t]! < bounded) { kept.push(indices[t]!, indices[t + 1]!, indices[t + 2]!); continue; }
       let x = 0, z = 0;
       for (let k = 0; k < 3; k++) { const v = indices[t + k]! * 3; x += positions[v]!; z += positions[v + 2]!; }
       const p = route.project(x / 3 + a.x, z / 3 + a.z, hintM, 1500);
-      if (p.chainage < endM) kept.push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
+      if (p.chainage < (bounded ? endM - 8 : endM)) kept.push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
     }
     if (kept.length === indices.length) return [lease];
     if (!kept.length && lease.kind !== 'road' && lease.kind !== 'terrain' && lease.kind !== 'shoulder') return [];

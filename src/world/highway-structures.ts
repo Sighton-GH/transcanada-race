@@ -15,7 +15,9 @@ import { crossSection } from './carriageway';
 import { oppositeAt } from './medians';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import { SurfaceSampler } from './surface-sampler';
-import { frameAt, interchangePlans, MeshBuilder, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
+import type { EdgePair } from './ground-bodies';
+import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
+import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
 import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
 
 export type OverpassKind = 'road' | 'pedestrian' | 'rail' | 'transit';
@@ -39,6 +41,8 @@ export interface HighwayStructureData { routeId: string; licence: string; overpa
 export const OVERPASS_CLEARANCE_M = 5.3;
 export const DECK_DEPTH_M: Record<OverpassKind, number> = { road: 1.3, pedestrian: .9, rail: 1.8, transit: 1.6 };
 const PARAPET_M = .85, PARAPET_WIDTH_M = .45;
+/** Width of an overpass's edge beside its pavement. */
+export const OVERPASS_EDGE_M = PARAPET_WIDTH_M;
 /** Ground beyond the carriageways' verges kept clear for each abutment's slope. */
 const ABUTMENT_SETBACK_M = 7;
 const APPROACH_GRADE = .05, MAX_APPROACH_M = 140, SKIRT_M = 18;
@@ -157,7 +161,7 @@ function findCoveredSpans(route: WorldRoute): Array<readonly [number, number]> {
 export interface StructureTile {
   /** Deck pavement of road overpasses (asphalt). */
   road: TileSurface;
-  /** Tunnel roof cover and approach fills, appended to the terrain. */
+  /** Verges of overpass approaches, appended to the terrain. */
   ground: TileSurface;
   /** Concrete: decks, parapets, piers, abutments, tunnel walls, ceilings and portals. Collides. */
   structure: TileSurface;
@@ -170,8 +174,10 @@ export interface StructureTileInput {
   route: WorldRoute;
   anchor: Readonly<{ x: number; y: number; z: number }>;
   interval: readonly [number, number];
-  /** Graded terrain of the tile (tile-anchored), for footings, approaches and slope toes. */
+  /** The tile's ground (tile-anchored, corridor-ground.ts), for footings and verges. */
   terrain?: { positions: ArrayLike<number>; indices: ArrayLike<number> };
+  /** Approach lengths the ground was shaped for, by overpass id. */
+  approaches?: ReadonlyMap<string, OverpassApproach>;
 }
 
 export function buildStructureTile(input: StructureTileInput): StructureTile {
@@ -183,11 +189,11 @@ export function buildStructureTile(input: StructureTileInput): StructureTile {
   for (const plan of overpassPlans(route)) {
     if (plan.spec.chainageM < start || plan.spec.chainageM >= end) continue;
     stats.overpasses++;
-    buildOverpass(plan, road, ground, structure, steel, groundAt);
+    buildOverpass(plan, ground, structure, steel, groundAt, input.approaches?.get(plan.spec.id) ?? overpassApproaches(plan, groundAt));
   }
   for (const [from, to] of coveredSpans(route)) {
     if (to + WING_LENGTH_M < start || from - WING_LENGTH_M > end) continue;
-    buildTwinTunnel(route, from, to, start, end, ground, structure, groundAt, stats);
+    buildTwinTunnel(route, from, to, start, end, structure, stats);
   }
   for (const bridge of signatureBridgesFor(route)) {
     if (bridge.toM < start || bridge.fromM > end) continue;
@@ -199,26 +205,21 @@ export function buildStructureTile(input: StructureTileInput): StructureTile {
 
 type GroundAt = (x: number, z: number) => number | undefined;
 
-/** Earth slope from a pavement edge out to the ground: down at 1:2 (fill) or up at 1:2 (cut). */
-function slopeColumn(mesh: MeshBuilder, edge: Vec, out: readonly [number, number], width: number, groundAt: GroundAt): number[] {
-  const ids: number[] = [];
-  let previous = edge[1];
-  for (const f of [0, .15, .35, .6, 1]) {
-    const dist = f * width, x = edge[0] + out[0] * dist, z = edge[2] + out[1] * dist, g = groundAt(x, z) ?? previous;
-    let y = edge[1];
-    if (f > 0) y = g < edge[1] ? Math.max(g - .15, edge[1] - dist / 2) : Math.min(g - .15, edge[1] + dist / 2);
-    if (f === 1) y = Math.min(y, g - .4);
-    previous = g;
-    ids.push(mesh.vertex([x, y, z], x / 600, z / 600));
-  }
-  return ids;
+/** Length of an overpass's approach before its first and after its last abutment. */
+export interface OverpassApproach { before: number; after: number }
+/** How far each approach runs, at a steady grade, until it meets the land. */
+export function overpassApproaches(plan: OverpassPlan, groundAt: GroundAt): OverpassApproach {
+  const h = plan.half, shear = plan.cos / plan.sin;
+  const along = (r: number) => Math.min(...[-h, 0, h].map(w => { const q = r + w * shear; return groundAt(plan.ox + plan.ux * q + plan.vx * w, plan.oz + plan.uz * q + plan.vz * w) ?? plan.undersideY - 6; }));
+  const run = (r: number, side: number) => { let t = 0; while (t < MAX_APPROACH_M && along(r + side * t) < plan.topY - APPROACH_GRADE * t - .3) t += 4; return t; };
+  return { before: run(plan.r0, -1), after: run(plan.r1, 1) };
 }
-function joinSlopes(mesh: MeshBuilder, a: number[] | null, b: number[] | null): void {
-  if (!a || !b) return;
-  for (let k = 1; k < a.length; k++) { mesh.up(a[k - 1]!, b[k - 1]!, a[k]!); mesh.up(a[k]!, b[k - 1]!, b[k]!); }
+/** Pavement height along an overpass and its approaches. */
+export function approachSurface(plan: OverpassPlan, r: number): number {
+  return plan.topY - APPROACH_GRADE * Math.max(0, plan.r0 - r, r - plan.r1);
 }
 
-function buildOverpass(plan: OverpassPlan, road: MeshBuilder, ground: MeshBuilder, structure: MeshBuilder, steel: MeshBuilder, groundAt: GroundAt): void {
+function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshBuilder, steel: MeshBuilder, groundAt: GroundAt, approach: OverpassApproach): void {
   // Sheared deck coordinates: rows of constant r run parallel to the highway (lateral r sin), so a
   // skewed deck's ends, abutments and piers line up with the highway as built, and none reaches
   // further into the roadside at one corner than at the other.
@@ -226,36 +227,31 @@ function buildOverpass(plan: OverpassPlan, road: MeshBuilder, ground: MeshBuilde
   const at = (r: number, w: number, y: number): Vec => { const rr = r + w * shear; return [plan.ox + plan.ux * rr + plan.vx * w, y, plan.oz + plan.uz * rr + plan.vz * w]; };
   const h = plan.half, top = plan.topY, under = plan.undersideY, kind = plan.kind;
   const groundAlong = (r: number) => Math.min(...[-h, 0, h].map(w => { const p = at(r, w, 0); return groundAt(p[0], p[2]) ?? plan.undersideY - 6; }));
-  // Approaches: from each deck end, down at a steady grade until the deck meets the ground.
-  const ends = [-1, 1].map(side => {
-    const r = side < 0 ? plan.r0 : plan.r1;
-    let length = 0;
-    for (let t = 0; t <= MAX_APPROACH_M; t += 4) { length = t; if (groundAlong(r + side * t) >= top - APPROACH_GRADE * t - .3) break; }
-    return { side, r, length };
-  });
-  const surface = (r: number) => {
-    if (r < plan.r0) return top - APPROACH_GRADE * (plan.r0 - r);
-    if (r > plan.r1) return top - APPROACH_GRADE * (r - plan.r1);
-    return top;
-  };
-  const a0 = plan.r0 - ends[0]!.length, a1 = plan.r1 + ends[1]!.length;
+  const surface = (r: number) => approachSurface(plan, r), a0 = plan.r0 - approach.before, a1 = plan.r1 + approach.after;
   const rows: number[] = [];
   for (let r = a0; r < a1; r += 4) rows.push(r);
   rows.push(a1, plan.r0, plan.r1);
+  const wall0 = Math.max(a0, plan.r0 - RETURN_WALL_M), wall1 = Math.min(a1, plan.r1 + RETURN_WALL_M);
+  rows.push(wall0, wall1);
   const sorted = [...new Set(rows.map(r => Math.round(r * 100) / 100))].sort((a, b) => a - b);
   // The deck and approach tops are concrete, not part of the road surface: the highway's paint is draped on that.
   const deckTop = structure;
-  let prev: [number, number] | null = null, prevSlopes: [number[] | null, number[] | null] = [null, null];
+  const verge = (edge: Vec, out: [number, number]) => vergeProfile(edge, out, groundAt, VERGE_M).points.map(p => ground.vertex(p, p[0] / 600, p[2] / 600));
+  const join = (a: number[] | null, b: number[] | null) => { if (a && b) for (let k = 1; k < a.length; k++) { ground.up(a[k - 1]!, b[k - 1]!, a[k]!); ground.up(a[k]!, b[k - 1]!, b[k]!); } };
+  let prev: [number, number] | null = null, prevVerges: [number[] | null, number[] | null] = [null, null];
   for (const r of sorted) {
     const y = surface(r), ids: [number, number] = [deckTop.vertex(at(r, -h, y), -h / 3, r / 3), deckTop.vertex(at(r, h, y), h / 3, r / 3)];
     if (prev) { deckTop.up(prev[0], prev[1], ids[1]); deckTop.up(prev[0], ids[1], ids[0]); }
     prev = ids;
-    // Approach fill beyond the abutments; open space under the deck.
-    const onDeck = r > plan.r0 + .01 && r < plan.r1 - .01;
-    const slopes: [number[] | null, number[] | null] = onDeck ? [null, null]
-      : [slopeColumn(ground, at(r, -h - PARAPET_WIDTH_M, y - .05), [-plan.vx, -plan.vz], SKIRT_M, groundAt), slopeColumn(ground, at(r, h + PARAPET_WIDTH_M, y - .05), [plan.vx, plan.vz], SKIRT_M, groundAt)];
-    joinSlopes(ground, prevSlopes[0], slopes[0]); joinSlopes(ground, prevSlopes[1], slopes[1]);
-    prevSlopes = slopes;
+    // Verges beside the approaches beyond the walls that hold the embankment at each abutment.
+    const walled = r > wall0 + .01 && r < wall1 - .01;
+    const verges: [number[] | null, number[] | null] = walled ? [null, null] : [verge(at(r, -h - PARAPET_WIDTH_M, y - .05), [-plan.vx, -plan.vz]), verge(at(r, h + PARAPET_WIDTH_M, y - .05), [plan.vx, plan.vz])];
+    join(prevVerges[0], verges[0]); join(prevVerges[1], verges[1]);
+    prevVerges = verges;
+    for (const [wall, toward] of [[wall0, 1], [wall1, -1], [a0, -1], [a1, 1]] as const) if (Math.abs(r - wall) < .01) for (const side of [-1, 1] as const) {
+      const points = vergeProfile(at(r, side * (h + PARAPET_WIDTH_M), y - .05), [plan.vx * side, plan.vz * side], groundAt).points;
+      join(verges[side < 0 ? 0 : 1], vergeEnd(points, [plan.ux * toward, plan.uz * toward], groundAt).map(p => ground.vertex(p, p[0] / 600, p[2] / 600)));
+    }
   }
   const box = (r0: number, r1: number, w0: number, w1: number, y0: (r: number) => number, y1: (r: number) => number, mesh = structure, skip: { top?: boolean; bottom?: boolean } = {}) => {
     const corners: Vec[] = [];
@@ -280,6 +276,17 @@ function buildOverpass(plan: OverpassPlan, road: MeshBuilder, ground: MeshBuilde
   for (const [r0, r1] of [[plan.r0 - 1.4, plan.r0], [plan.r1, plan.r1 + 1.4]] as const) {
     const foot = groundAlong((r0 + r1) / 2) - .8;
     if (under - foot > .5) box(r0, r1, -outer - 1.5, outer + 1.5, () => foot, () => under);
+  }
+  for (const [face, far] of [[plan.r0, wall0], [plan.r1, wall1]] as const) for (const side of [-1, 1] as const) for (let k = 0; k < 4; k++) {
+    if (Math.abs(far - face) < .5) continue;
+    const ra = face + (far - face) * k / 4, rb = face + (far - face) * (k + 1) / 4, w0 = side * (h - .02), w1 = side * outer;
+    const low = Math.min(...[ra, rb].flatMap(r => [outer, outer + 1.5].map(w => { const p = at(r, side * w, 0); return groundAt(p[0], p[2]) ?? under - 6; }))) - .7;
+    box(Math.min(ra, rb), Math.max(ra, rb), Math.min(w0, w1), Math.max(w0, w1), () => low, r => surface(r) - .29);
+  }
+  // A kerb across each end of the approach, down into the ground.
+  for (const [r, into] of [[a0, 1], [a1, -1]] as const) {
+    const low = groundAlong(r - into * .5) - .6;
+    if (low < surface(r) - .1) box(Math.min(r, r + into * .4), Math.max(r, r + into * .4), -outer, outer, () => low, q => surface(q) - .02);
   }
   for (const r of plan.piers) {
     if (r < plan.r0 + 2 || r > plan.r1 - 2) continue;
@@ -329,16 +336,35 @@ function fence(steel: MeshBuilder, at: (r: number, w: number, y: number) => Vec,
 /**
  * Cut-and-cover twin tunnel over both carriageways (the Cassiar Tunnel): a box with a centre
  * wall between the two directions, a flat ceiling TUNNEL_CEILING_M over the pavement, a roof
- * slab with earth on top, and a portal wall with an arched opening over each bore at both
+ * slab (the ground lies over it, corridor-ground.ts), and a portal wall with an arched opening over each bore at both
  * ends, with wing walls along the open approach cut.
  */
-function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: number, end: number, ground: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt, stats: StructureTile['stats']): void {
-  interface Section { s: number; y: number; x: number; z: number; nx: number; nz: number; tx: number; tz: number; outerL: number; innerL: number; innerR: number; outerR: number }
-  const section = (s: number): Section => {
-    const f = frameAt(route, s), c = crossSection(f.width), o = oppositeAt(route, s, f.width);
-    return { s, y: f.y + ROAD_SURFACE_RISE_M, x: f.x, z: f.z, nx: f.nx, nz: f.nz, tx: f.tx, tz: f.tz,
-      outerL: o.vergeOuterM - .2, innerL: o.pavedInnerM + .1, innerR: c.pavedLeftM - .1, outerR: c.vergeRightM + .2 };
-  };
+interface TwinSection { s: number; y: number; x: number; z: number; nx: number; nz: number; tx: number; tz: number; outerL: number; innerL: number; innerR: number; outerR: number }
+function twinSection(route: WorldRoute, s: number): TwinSection {
+  const f = frameAt(route, s), c = crossSection(f.width), o = oppositeAt(route, s, f.width);
+  return { s, y: f.y + ROAD_SURFACE_RISE_M, x: f.x, z: f.z, nx: f.nx, nz: f.nz, tx: f.tx, tz: f.tz,
+    outerL: o.vergeOuterM - .2, innerL: o.pavedInnerM + .1, innerR: c.pavedLeftM - .1, outerR: c.vergeRightM + .2 };
+}
+/** The twin tunnel's portal stands in the hillside as a box: how far its wall reaches beside the bores, its depth, and its top over the pavement. */
+const TWIN_PORTAL_SIDE_M = 2.2, TWIN_PORTAL_DEPTH_M = 6, TWIN_PORTAL_TOP_M = TUNNEL_CEILING_M + TUNNEL_ROOF_M + .5;
+/** Boxes of the covered spans' portals, for the ground to be cut round. */
+export function twinPortalBoxes(route: WorldRoute): Array<{ x: number; z: number; ix: number; iz: number; rx: number; rz: number; left: number; right: number; depth: number; roadY: number; topY: number }> {
+  return coveredSpans(route).flatMap(([from, to]) => ([[from, 1], [to, -1]] as const).map(([s, into]) => {
+    const q = twinSection(route, s);
+    return { x: q.x, z: q.z, ix: q.tx * into, iz: q.tz * into, rx: q.nx, rz: q.nz, left: q.outerL - TWIN_PORTAL_SIDE_M, right: q.outerR + TWIN_PORTAL_SIDE_M, depth: TWIN_PORTAL_DEPTH_M, roadY: q.y, topY: q.y + TWIN_PORTAL_TOP_M };
+  }));
+}
+/** Top of the earth over a covered span's roof between two chainages. */
+export function twinTunnelCover(route: WorldRoute, from: number, to: number): EdgePair[] {
+  const steps = Math.max(1, Math.ceil((to - from) / 10));
+  return Array.from({ length: steps + 1 }, (_, k) => {
+    const q = twinSection(route, from + (to - from) * k / steps), y = q.y + TWIN_PORTAL_TOP_M, l = q.outerL - 1.5, r = q.outerR + 1.5;
+    return { lx: q.x + q.nx * l, ly: y, lz: q.z + q.nz * l, rx: q.x + q.nx * r, ry: y, rz: q.z + q.nz * r };
+  });
+}
+function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: number, end: number, structure: MeshBuilder, stats: StructureTile['stats']): void {
+  type Section = TwinSection;
+  const section = (s: number) => twinSection(route, s);
   const at = (q: Section, d: number, y: number, along = 0): Vec => [q.x + q.nx * d + q.tx * along, y, q.z + q.nz * d + q.tz * along];
   // Rows of this tile inside the tunnel.
   const a = Math.max(from, start), b = Math.min(to, end);
@@ -346,7 +372,6 @@ function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: num
   if (b > a) { for (let s = Math.ceil(a / 5) * 5; s < b; s += 5) ss.push(s); ss.push(a, b); }
   const rows = [...new Set(ss.map(s => Math.round(s * 1000) / 1000))].sort((x, y) => x - y).map(section);
   const ceiling = (q: Section) => q.y + TUNNEL_CEILING_M, roof = (q: Section) => q.y + TUNNEL_CEILING_M + TUNNEL_ROOF_M;
-  let prevCover: [number[] | null, number[] | null] = [null, null], prevTop: number[] | null = null;
   for (let i = 0; i < rows.length; i++) {
     const q = rows[i]!, p = rows[i - 1];
     stats.tunnelRows++;
@@ -359,20 +384,12 @@ function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: num
         structure.face([at(p, l(p), ceiling(p)), at(p, r(p), ceiling(p)), at(q, r(q), ceiling(q)), at(q, l(q), ceiling(q))], at(q, (l(q) + r(q)) / 2, ceiling(q) + 3));
       }
     }
-    // Earth over the roof: a level top across the box, falling or rising to the ground beside it.
-    const l = at(q, q.outerL - 1.5, roof(q) + .3), r = at(q, q.outerR + 1.5, roof(q) + .3);
-    const topIds = [ground.vertex(l, l[0] / 600, l[2] / 600), ground.vertex(r, r[0] / 600, r[2] / 600)];
-    if (prevTop) { ground.up(prevTop[0]!, prevTop[1]!, topIds[1]!); ground.up(prevTop[0]!, topIds[1]!, topIds[0]!); }
-    prevTop = topIds;
-    const cover: [number[], number[]] = [slopeColumn(ground, l, [-q.nx, -q.nz], 22, groundAt), slopeColumn(ground, r, [q.nx, q.nz], 22, groundAt)];
-    joinSlopes(ground, prevCover[0], cover[0]); joinSlopes(ground, prevCover[1], cover[1]);
-    prevCover = cover;
   }
   // Portals: built by the tile holding each end.
   for (const [s, outward] of [[from, -1], [to, 1]] as const) {
     if (s < start || s >= end) continue;
     stats.portals++;
-    const q = section(s), topY = roof(q) + PORTAL_PARAPET_M, left = q.outerL - 2.2, right = q.outerR + 2.2;
+    const q = section(s), topY = roof(q) + PORTAL_PARAPET_M, left = q.outerL - TWIN_PORTAL_SIDE_M, right = q.outerR + TWIN_PORTAL_SIDE_M;
     const bores = [[q.innerR, q.outerR], [q.outerL, q.innerL]] as const;
     // Opening: vertical jambs to the springing, then a segmental arch to just under the ceiling.
     const opening = (d: number): number | null => {
@@ -404,6 +421,11 @@ function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: num
     const c: Vec[] = [];
     for (const y of [roof(q), topY]) for (const [d, al] of [[left, 0], [right, 0], [right, -outward * .8], [left, -outward * .8]] as const) c.push(at(q, d, y, al));
     structure.box(c, { bottom: true });
+    // Sides, top and back of the box the portal stands in, where the ground is cut round it.
+    const into = -outward * (TWIN_PORTAL_DEPTH_M + .15), cap = q.y + TWIN_PORTAL_TOP_M, inside = at(q, (left + right) / 2, q.y + 2, into / 2);
+    for (const d of [left, right]) structure.face([at(q, d, q.y - 1), at(q, d, q.y - 1, into), at(q, d, cap, into), at(q, d, cap)], inside);
+    structure.face([at(q, left, cap), at(q, right, cap), at(q, right, cap, into), at(q, left, cap, into)], inside);
+    structure.face([at(q, left, ceiling(q), into), at(q, right, ceiling(q), into), at(q, right, cap, into), at(q, left, cap, into)], inside);
     // Wing walls along the open cut, falling from the portal's top to 1.2 m over the pavement.
     for (const d of [left, right]) {
       const n = 8;
@@ -462,30 +484,6 @@ export function footprintNearHighwayStructure(route: WorldRoute, points: readonl
   }
   return false;
 }
-
-/**
- * Lowers tile terrain (tile-anchored, in place) that stands above an overpass's underside
- * between its abutments, so the ground slopes away under the deck instead of passing through it.
- */
-export function clipTerrainUnderOverpasses(route: WorldRoute, positions: Float32Array, anchor: Readonly<{ x: number; y: number; z: number }>, interval: readonly [number, number]): number {
-  const [start, end] = interval;
-  const near = overpassPlans(route).filter(p => p.spec.chainageM > start - 400 && p.spec.chainageM < end + 400);
-  let lowered = 0;
-  for (const plan of near) {
-    const reach = Math.max(Math.abs(plan.r0), Math.abs(plan.r1)) + 30;
-    for (let v = 0; v < positions.length; v += 3) {
-      const x = positions[v]! + anchor.x - plan.ox, z = positions[v + 2]! + anchor.z - plan.oz;
-      if (Math.abs(x) > reach || Math.abs(z) > reach) continue;
-      const w = x * plan.vx + z * plan.vz, r = x * plan.ux + z * plan.uz - w * plan.cos / plan.sin;
-      if (r < plan.r0 || r > plan.r1 || Math.abs(w) > plan.half + 4) continue;
-      // Under the deck, then down at 1:2 toward each side.
-      const cap = plan.undersideY - .8 - Math.max(0, Math.abs(w) - plan.half - 1) * 0;
-      if (positions[v + 1]! + anchor.y > cap) { positions[v + 1] = cap - anchor.y; lowered++; }
-    }
-  }
-  return lowered;
-}
-
 
 /**
  * The two big crossings' superstructures, which the route's bridge decks do not draw. Sizes are
