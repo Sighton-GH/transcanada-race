@@ -13,6 +13,7 @@
  */
 import { CROPS, LAND, REGION_CROPS, type Crop, type Region } from './land-classes';
 import { reliefNoise } from './natural-ground';
+import { CROP_LOOKS, RIPE_CORN, cornStands, turnSeason, type LandSeason, type Rgb } from './land-seasons';
 
 /** Side of a fine square, metres. The ground's largest cells divide it, so no triangle lies in two. */
 export const SQUARE_M = 1024;
@@ -59,7 +60,6 @@ export interface LandSquare {
 export const MAP_PX = { full: { colour: 256, detail: 384 }, small: { colour: 128, detail: 256 } } as const;
 export type MapPx = { readonly colour: number; readonly detail: number };
 
-type Rgb = readonly [number, number, number];
 /** Display colours by class, from what the land is (June to August); `cover` is how much of the plain ground's own colour they replace. */
 interface Paint { readonly rgb: Rgb; readonly cover: number; /** How strongly the colour varies over tens of metres. */ readonly mottle: number }
 const p = (r: number, g: number, b: number, cover = 1, mottle = .16): Paint => ({ rgb: [r, g, b], cover, mottle });
@@ -73,23 +73,13 @@ const PAINT: Readonly<Record<number, Paint>> = {
 /** Water by region: the silty Fraser and Thompson, dark lakes, and the pale green meltwater of the Rockies. */
 const WATER: Readonly<Record<Region, Rgb>> = {
   'north-shore': [38, 62, 62], metro: [66, 72, 58], valley: [74, 78, 60], 'valley-east': [92, 92, 70], canyon: [96, 94, 72], 'thompson-canyon': [54, 84, 82], 'dry-thompson': [46, 78, 84],
-  shuswap: [34, 62, 70], monashee: [32, 58, 62], selkirk: [70, 98, 96], columbia: [88, 108, 100], rockies: [78, 134, 136],
+  shuswap: [34, 62, 70], monashee: [32, 58, 62], selkirk: [66, 86, 82], columbia: [84, 98, 88], rockies: [74, 108, 106],
 };
 /** Grassland, scrub and unirrigated pasture take the region's own summer colour. */
 const DRY: Partial<Record<Region, number>> = { 'thompson-canyon': .75, 'dry-thompson': .9, shuswap: .3 };
 /** Verges, ditches and idle land in the farming and town regions. */
 const ROUGH: Partial<Record<Region, Rgb>> = { metro: [108, 116, 68], valley: [108, 118, 66], 'valley-east': [102, 114, 62], shuswap: [122, 122, 76], columbia: [116, 122, 74], 'thompson-canyon': [152, 138, 96], 'dry-thompson': [158, 144, 98] };
 const STRAW: Rgb = [176, 158, 108], SAGE: Rgb = [138, 136, 106];
-
-interface CropLook { readonly rgb: Rgb; readonly between: Rgb; /** Code of the rows in the detail layer (ROWS), 0 for none. */ readonly rows: number }
-/** Row patterns the ground material knows, as the code in the detail layer's last byte. */
-export const ROWS = { none: 0, furrows: 60, swaths: 120, bushes: 180, trees: 240 } as const;
-export const CROP_LOOK: Readonly<Record<Crop, CropLook>> = {
-  hay: { rgb: [104, 132, 58], between: [112, 136, 66], rows: ROWS.none }, 'cut-hay': { rgb: [158, 158, 92], between: [126, 138, 72], rows: ROWS.swaths }, corn: { rgb: [66, 104, 40], between: [92, 104, 54], rows: ROWS.furrows },
-  blueberry: { rgb: [66, 98, 52], between: [140, 122, 88], rows: ROWS.bushes }, raspberry: { rgb: [78, 112, 54], between: [124, 122, 78], rows: ROWS.bushes }, vegetables: { rgb: [86, 122, 56], between: [112, 92, 68], rows: ROWS.furrows },
-  soil: { rgb: [118, 96, 72], between: [102, 82, 62], rows: ROWS.furrows }, alfalfa: { rgb: [84, 122, 50], between: [90, 126, 56], rows: ROWS.none }, grain: { rgb: [186, 166, 104], between: [170, 150, 94], rows: ROWS.furrows },
-  nursery: { rgb: [76, 104, 58], between: [128, 118, 94], rows: ROWS.bushes }, orchard: { rgb: [84, 110, 52], between: [112, 130, 68], rows: ROWS.trees }, vineyard: { rgb: [92, 114, 56], between: [140, 128, 88], rows: ROWS.trees }, cranberry: { rgb: [112, 78, 60], between: [104, 84, 62], rows: ROWS.none },
-};
 
 const hash = (a: number, b: number, c = 0): number => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 /** 0..1, fixed by two whole numbers and a salt. */
@@ -217,7 +207,8 @@ export function useOfSquare(cells: readonly OpenCell[], i: number, j: number): L
 }
 
 /** Paints one square from the land cells that reach into it. */
-export function paintSquare(cells: readonly OpenCell[], size: number, i: number, j: number, px: MapPx = MAP_PX.full): LandSquare {
+export function paintSquare(cells: readonly OpenCell[], size: number, i: number, j: number, px: MapPx = MAP_PX.full, season: LandSeason = 'summer'): LandSquare {
+  const crops = CROP_LOOKS[season];
   const side = SQUARE_M * size, x0 = i * side, z0 = j * side, near = cellsUnder(cells, x0, z0, side), { classes, owner, areas } = classify(near, x0, z0, side);
 
   // ---- Colour ----------------------------------------------------------------------------------
@@ -230,23 +221,26 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       // Land the map leaves blank between farms and towns is rough grass and brush; elsewhere the plain ground shows.
       const rough = ROUGH[home]; if (!rough) continue;
       const shade = 1 + ((reliefNoise(x, z, 92) - .5) * .5 + (reliefNoise(x + 900, z + 300, 17) - .5) * .5) * .4;
-      for (let k = 0; k < 3; k++) colour[o + k] = Math.min(255, rough[k]! * shade); colour[o + 3] = 190; continue;
+      rgb[0] = rough[0]; rgb[1] = rough[1]; rgb[2] = rough[2]; turnSeason(rgb, DRY[home] ? 'dryGrass' : 'grass', season, home);
+      for (let k = 0; k < 3; k++) colour[o + k] = Math.min(255, rgb[k]! * shade); colour[o + 3] = 190; continue;
     }
     const { area, region } = areas[owner[at]!]!;
     if (kind === LAND.water) { const w = WATER[region]; colour[o] = w[0]; colour[o + 1] = w[1]; colour[o + 2] = w[2]; colour[o + 3] = 255; continue; }
     const paint = PAINT[kind]!; rgb[0] = paint.rgb[0]; rgb[1] = paint.rgb[1]; rgb[2] = paint.rgb[2];
     const broad = reliefNoise(x, z, 92), fine = reliefNoise(x + 900, z + 300, 17), dry = DRY[region] ?? 0;
     if (kind === LAND.field || kind === LAND.pasture || kind === LAND.orchard || kind === LAND.vineyard || kind === LAND.nursery) {
-      const field = fieldAt(area, region, x, z), look = CROP_LOOK[field.crop], tone = hash(field.id, 3);
+      const field = fieldAt(area, region, x, z), look = field.crop === 'corn' && season === 'autumn' && cornStands(season, hash(field.id, 13)) ? RIPE_CORN : crops[field.crop], tone = hash(field.id, 3);
       rgb[0] = look.rgb[0]; rgb[1] = look.rgb[1]; rgb[2] = look.rgb[2];
       // Seen from afar the rows and the ground between them are one colour; near by the material draws them apart.
       mixTo(rgb, look.between, look.rows ? .42 : .3 * fine);
-      if (kind === LAND.pasture) mixTo(rgb, STRAW, dry * .7);
+      if (kind === LAND.pasture) mixTo(rgb, STRAW, dry * (season === 'spring' ? .3 : .7));
+      if (region !== 'metro' && region !== 'valley' && region !== 'valley-east' && season === 'winter') mixTo(rgb, [150, 134, 96], .5);
       for (let k = 0; k < 3; k++) rgb[k] = rgb[k]! * (.88 + .24 * tone);
-      if (field.edgeM < 5) mixTo(rgb, [92, 104, 56], 1 - field.edgeM / 5 * .6); // rough grass and a ditch along the field's edge
+      if (field.edgeM < 5) mixTo(rgb, season === 'winter' || season === 'autumn' ? [116, 108, 68] : [92, 104, 56], 1 - field.edgeM / 5 * .6); // rough grass and a ditch along the field's edge
       else if (look.rows && size === 1) { rows[(r * cpx + q) * 2] = Math.round(((field.bearing % Math.PI + Math.PI) % Math.PI) / Math.PI * 255); rows[(r * cpx + q) * 2 + 1] = look.rows; }
-    } else if (kind === LAND.grassland || kind === LAND.scrub) mixTo(rgb, kind === LAND.scrub ? SAGE : STRAW, dry);
-    else if (kind === LAND.residential) { if (fine > .72) mixTo(rgb, [118, 112, 104], .5); else if (fine < .24) mixTo(rgb, [62, 82, 42], .6); mixTo(rgb, STRAW, dry * .3); } else if (kind === LAND.industrial || kind === LAND.commercial) { if (broad > .62) mixTo(rgb, [92, 92, 92], .8); else if (fine < .2) mixTo(rgb, [104, 116, 66], .7); } else if (kind === LAND.wetland) mixTo(rgb, [70, 78, 52], Math.max(0, .8 - broad) * .9);
+    } else if (kind === LAND.grassland || kind === LAND.scrub) { mixTo(rgb, kind === LAND.scrub ? SAGE : STRAW, dry); turnSeason(rgb, dry > .5 ? 'dryGrass' : 'grass', season, region); }
+    else if (kind === LAND.residential) { if (fine > .72) mixTo(rgb, [118, 112, 104], .5); else if (fine < .24) mixTo(rgb, [62, 82, 42], .6); mixTo(rgb, STRAW, dry * .3); turnSeason(rgb, 'grass', season, region); } else if (kind === LAND.industrial || kind === LAND.commercial) { if (broad > .62) mixTo(rgb, [92, 92, 92], .8); else if (fine < .2) mixTo(rgb, [104, 116, 66], .7); } else if (kind === LAND.wetland) { mixTo(rgb, [70, 78, 52], Math.max(0, .8 - broad) * .9); turnSeason(rgb, 'marsh', season, region); } else if (kind === LAND.broadleafWood) turnSeason(rgb, 'leafyWood', season, region); else if (kind === LAND.wood) turnSeason(rgb, 'wood', season, region);
+    else if (kind === LAND.lawn || kind === LAND.civic || kind === LAND.pitch || kind === LAND.airfield) turnSeason(rgb, 'grass', season, region);
     const shade = 1 + ((broad - .5) * .9 + (fine - .5) * .7) * paint.mottle * 1.6;
     colour[o] = Math.min(255, Math.max(0, rgb[0]! * shade)); colour[o + 1] = Math.min(255, Math.max(0, rgb[1]! * shade)); colour[o + 2] = Math.min(255, Math.max(0, rgb[2]! * shade)); colour[o + 3] = Math.round(paint.cover * 255);
   }

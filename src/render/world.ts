@@ -48,6 +48,9 @@ import {SignAtlas} from './road-sign-atlas';
 import {SnowCover} from './snow-cover';
 import {ChristmasLights} from './christmas-lights';
 import type {SceneryLook} from './scenery-look';
+import {SEA_ABOVE_ELLIPSOID_M} from '../world/land-seasons';
+import {farClimate} from '../world/climate';
+import {snowCover,snowLineM} from '../world/snow-line';
 import {LandGround,LAND_ATTRIBUTE} from './land-ground';
 import {LandCards,CARD_LAYER_PX,CARD_LAYER_PX_SMALL} from './land-cards';
 import type {LandCardPart} from '../world/land-scatter';
@@ -417,10 +420,21 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   for(const mesh of made)mesh.setEnabled(false);
   return {show:()=>{for(const mesh of made)if(!mesh.isDisposed())mesh.setEnabled(true);},dispose};
  };
- let lastWaterFrame=-1;
+ let lastWaterFrame=-1,dryHere=false,snowLook:SceneryLook|null=null,snowAt:{x:number;z:number;lon:number;seaM:number}|null=null;
+ /** Keeps the snow line of the mapped land where it lies here: looked up again every 400 m of road. */
+ const placeSnow=(look:SceneryLook,focus?:VegetationPosition)=>{
+  if(!things||!cards||!focus)return;
+  if(!snowAt||Math.hypot(focus.x-snowAt.x,focus.z-snowAt.z)>400){
+   const at=route.project(focus.x,focus.z).chainage,p=route.sample(at),climate=farClimate(p.lon);
+   snowAt={x:focus.x,z:focus.z,lon:p.lon,seaM:p.height+SEA_ABOVE_ELLIPSOID_M-p.y};dryHere=climate.dry>.5;
+   buildings.setSnow(snowCover('winter',p.height+SEA_ABOVE_ELLIPSOID_M,p.lon));
+  }else if(look===snowLook&&look!=='winter')return;
+  // At Christmas the snow cover of the whole scenery lies on everything (snow-cover.ts).
+  snowLook=look;const y=look==='christmas'?1e6:snowLineM(look,snowAt.lon)-snowAt.seaM+root.position.y;things.setSnow(y);cards.setSnow(y);
+ };
  return {root,snow,land,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look)=>{buildings.setAmbience(sunY,look);snow.setSun(sunY);things?.setAmbience(sunY);cards?.setAmbience(sunY);},update:(time,wetness,look,focus)=>{
   snow.setLook(look);if(lights.setLook(look))lights.selectTrees(drawnTrees,treeFocus);
-  if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}land?.setLook(look,time,wetness);cards?.setLook(look,time);
+  if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame&&!minimumSurfaceActive){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;setRoughness(wm,.19+Math.round(Math.sin(time*.35)*15)*.001);setRoughness(asphalt,1-wetness*.55);asphalt.albedoColor.setAll(1-wetness*.3);
   // Road paint holds glass beads that send light back to the driver, so it stays readable at night (less so when wet).

@@ -12,17 +12,18 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
+import { SNOW_FADE_M } from '../world/snow-line';
 import type { LandThingPart } from '../world/land-things';
 
 export const THING_ATTRIBUTES = ['thingColour', 'thingCoords'] as const;
-interface ThingState { /** 0 by day to 1 after dark. */ night: number; rooms: number; pixel: number }
+interface ThingState { /** 0 by day to 1 after dark. */ night: number; rooms: number; pixel: number; /** Height in the scene at which half the ground is white. */ snowY: number }
 
 const vertexCode = (wgsl: boolean) => {
   const inn = wgsl ? 'vertexInputs.' : '', out = wgsl ? 'vertexOutputs.' : '', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', f = wgsl ? 'let ' : 'float ', v3 = wgsl ? 'let ' : 'vec3 ', V3 = wgsl ? 'vec3f' : 'vec3', V4 = wgsl ? 'vec4f' : 'vec4', state = wgsl ? 'uniforms.thingState' : 'thingState';
   return `
 {${wgsl ? 'var ' : 'float '}seen=1.;${f}kind=floor(${inn}thingColour.a*255.+.5);if(kind>5.5&&kind<6.5){${v3}toEye=${eye}-worldPos.xyz;${v3}side=normalize(cross(${out}vNormalW,toEye)+${V3}(.00001,0.,0.));
 ${f}half_=max(${inn}thingCoords.y,length(toEye)*${state}.z);worldPos=${V4}(worldPos.xyz+side*${inn}thingCoords.x*half_,worldPos.w);${out}vNormalW=normalize(toEye*.6/max(length(toEye),.01)+${V3}(0.,.55,0.));seen=clamp(${inn}thingCoords.y/half_*2.4,0.,1.);}
-${out}vThing=${inn}thingCoords;if(kind>5.5&&kind<6.5){${out}vThing.w=seen;}${out}vThingColour=${inn}thingColour;}
+${out}vThing=${inn}thingCoords;if(kind>5.5&&kind<6.5){${out}vThing.w=seen;}${out}vThingColour=${inn}thingColour;${out}vThingSnow=clamp((worldPos.y-${state}.w)/${SNOW_FADE_M}.+.5,0.,1.);}
 `;
 };
 const fragmentCode = (wgsl: boolean) => {
@@ -41,10 +42,14 @@ thingGlow=lamp*${state}.x*mix(${state}.y*size.x*size.y*.9,there*lit*(.55+.6*frac
 thingColour_*=.94+.06*step(.5,fract(at.y*1.6+.2)+blur);
 }else if(kind>3.5&&kind<4.5){thingGlow=${V3}(1.6,1.28,.86)*${state}.x;}
 else if(kind>4.5&&kind<5.5){${f}bar=smoothstep(.46,.49,abs(fract(at.x/2.4)-.5))*(1.-smoothstep(.2,.9,blur));thingColour_=mix(thingColour_,${V3}(.93),bar*.7);thingGlow=${V3}(.9,.62,.42)*${state}.x*.32*step(.55,seed);}
+else if(kind>7.5){${f}rib=.5+.5*cos(at.x*18.5);${f}clear=1.-smoothstep(.05,.22,blur);${f}panel=thingHash(${V2}(floor(at.x/2.44),seed*7.));${f}streak=thingHash(${V2}(floor(at.x*2.7),seed*31.))*.6+thingHash(${V2}(floor(at.x*9.),seed*13.))*.4*clear+.2*(1.-clear);
+${f}foot=1.-clamp(at.y/max(high,1.),0.,1.);thingColour_*=(1.-.3*rib*rib*clear-.1*(1.-clear))*(.9+.16*panel);thingColour_=mix(thingColour_,thingColour_*.55+${V3}(.05,.038,.028),clamp(streak*streak*.75*(.35+.65*foot)+foot*foot*.28,0.,.8));}
 else if(kind>6.5){${f}across=abs(at.x);${f}near=1.-smoothstep(.12,.7,blur);
 ${f}stone=thingHash(floor(at*24.))*.6+thingHash(floor(at*11.))*.4;thingColour_*=mix(1.,.78+.44*stone,1.-smoothstep(.02,.12,blur));
 ${f}tie=step(across,1.3)*smoothstep(.3,.24,abs(fract(at.y/.6)-.5));thingColour_=mix(thingColour_,${V3}(.36,.325,.29),tie*.72*near+.24*step(across,1.3)*(1.-near));
 ${f}rail=smoothstep(.075+blur*.6,.045,abs(across-.7175));thingColour_=mix(thingColour_,${V3}(.62,.62,.64),clamp(rail,0.,1.)*mix(.35,1.,near));}
+// Snow lies on what faces the sky.
+if(kind<5.5||kind>6.5){thingColour_=mix(thingColour_,${V3}(.88,.91,.95),${inn}vThingSnow*smoothstep(.45,.75,${inn}vNormalW.y)*select_(kind>6.5&&kind<7.5,.75,.96));}
 }
 `;
 };
@@ -69,9 +74,9 @@ class LandThingPlugin extends MaterialPluginBase {
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
   override getAttributes(attributes: string[]): void { attributes.push(...THING_ATTRIBUTES); }
   override getUniforms() { return { ubo: [{ name: 'thingState', size: 4, type: 'vec4' }], vertex: 'uniform vec4 thingState;\n', fragment: 'uniform vec4 thingState;\n' }; }
-  override bindForSubMesh(uniforms: UniformBuffer): void { uniforms.updateFloat4('thingState', this.state.night, this.state.rooms, this.state.pixel, 0); }
+  override bindForSubMesh(uniforms: UniformBuffer): void { uniforms.updateFloat4('thingState', this.state.night, this.state.rooms, this.state.pixel, this.state.snowY); }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
-    const wgsl = shaderLanguage === 1, varyings = wgsl ? 'varying vThing: vec4f;varying vThingColour: vec4f;\n' : 'varying vec4 vThing;varying vec4 vThingColour;\n';
+    const wgsl = shaderLanguage === 1, varyings = wgsl ? 'varying vThing: vec4f;varying vThingColour: vec4f;varying vThingSnow: f32;\n' : 'varying vec4 vThing;varying vec4 vThingColour;varying float vThingSnow;\n';
     if (shaderType === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: (wgsl ? 'attribute thingColour: vec4f;attribute thingCoords: vec4f;\n' : 'attribute vec4 thingColour;attribute vec4 thingCoords;\n') + varyings, CUSTOM_VERTEX_UPDATE_WORLDPOS: vertexCode(wgsl) };
     if (shaderType !== 'fragment') return null;
     return {
@@ -87,7 +92,7 @@ export class LandThingsMaterial {
   readonly material: StandardMaterial;
   /** For wires and thin steel: they are blended by how much of a pixel they fill. */
   private readonly fine: StandardMaterial;
-  private readonly state: ThingState = { night: 0, rooms: .1, pixel: .0006 };
+  private readonly state: ThingState = { night: 0, rooms: .1, pixel: .0006, snowY: 1e6 };
   private smallM = 700;
   private farM = 5000;
   /** Every mesh of the land, with whether it holds small things. */
@@ -98,6 +103,8 @@ export class LandThingsMaterial {
   }
   /** Sun height (sine of its elevation): windows and lamps come on at dusk. */
   setAmbience(sunY: number): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.rooms = .08 + .44 * this.state.night; }
+  /** Height in the scene at which half the ground is white (src/world/snow-line.ts): roofs, cars and tracks above it are. */
+  setSnow(snowY: number): void { this.state.snowY = snowY; }
   /** How far the large things show, and the small ones (cars, bales, lamps, poles, fences); 0 for none. */
   setDistance(farM: number, smallM: number): void { this.farM = farM; this.smallM = smallM; for (const mesh of this.meshes.keys()) this.range(mesh); }
   private range(mesh: Mesh): void { const reach = this.meshes.get(mesh) ? this.smallM : this.farM; mesh.isVisible = reach > 0; mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach), null); }

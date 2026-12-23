@@ -1,5 +1,5 @@
 /** Fences and walls beside the road, where the map shows them: chain-link, rail and board fences, noise walls, retaining and garden walls and hedges. */
-import { BARRIERS } from './land-classes';
+import { BARRIERS, LAND } from './land-classes';
 import { LAND_STEP_M } from './land-map';
 import { FACE, type Rgb, type ThingBuilder, type ThingsInput } from './land-things';
 import type { Ground } from './land-wires';
@@ -22,6 +22,32 @@ export function barriers({ cells, bounds, anchor, beyondVerge, taken }: ThingsIn
         const here = { x: x - anchor.x, y, z: z - anchor.z }; if (last) panel(out, kind, last, here, high); last = here;
       }
     }
+  }
+}
+
+/** A place on the line of a fence beside the highway; `out` points away from the road. The first of a run starts anew. */
+export interface RoadFencePoint { readonly x: number; readonly z: number; readonly outX: number; readonly outZ: number; readonly game: boolean; readonly first: boolean }
+const WEATHERED: Rgb = [128, 116, 98], WIRE: Rgb = [132, 134, 134], FARMED: ReadonlySet<number> = new Set([LAND.field, LAND.pasture, LAND.orchard, LAND.vineyard, LAND.nursery, LAND.farmyard, LAND.grassland]), TOWN: ReadonlySet<number> = new Set([LAND.residential, LAND.commercial, LAND.industrial, LAND.parking, LAND.railyard, LAND.civic]);
+/** Beside the highway: the 2.4 m game fence of Banff, four strands of wire along farms and ranges, chain link along towns. */
+export function roadFences({ roadFence, use, anchor, taken }: ThingsInput, out: ThingBuilder, ground: Ground): void {
+  let last: { x: number; y: number; z: number } | null = null, wires: { x: number; y: number; z: number } | null = null, was = -1, n = 0;
+  for (const p of roadFence) {
+    if (p.first) { last = wires = null; was = -1; }
+    const here = use.at(p.x, p.z), beyond = use.at(p.x + p.outX * 9, p.z + p.outZ * 9), y = ground(p.x, p.z), kind = p.game ? 0 : FARMED.has(beyond) ? 1 : TOWN.has(beyond) ? 2 : -1;
+    if (kind < 0 || y === undefined || here === LAND.water || here === LAND.street || here === LAND.rail || taken(p.x, p.z)) { last = wires = null; was = -1; continue; }
+    if (kind !== was) { last = wires = null; was = kind; }
+    const q = { x: p.x - anchor.x, y, z: p.z - anchor.z }; if (last && Math.abs(last.y - q.y) > 4.5) last = wires = null;
+    out.begin(q.x, q.z, true); n++;
+    const up = (h: number) => ({ x: q.x, y: q.y + h, z: q.z }), post = (h: number, half: number, rgb: Rgb) => out.line(up(-.2), up(h), half, rgb, true);
+    if (kind === 0) post(n % 6 ? 2.45 : 2.75, .055, WEATHERED); else if (kind === 1) post(1.25, .05, WEATHERED); else if (n % 2) post(1.85, .03, POST);
+    // Wires run over two posts, unless the ground bends between them.
+    if (!wires) wires = q;
+    else if (n % 2 === 0 || Math.abs((wires.y + q.y) / 2 - (last?.y ?? q.y)) > .25) {
+      const from = wires, strand = (h: number, half: number, rgb: Rgb) => out.line({ x: from.x, y: from.y + h, z: from.z }, up(h), half, rgb, true);
+      if (kind === 0) for (const h of [.12, .45, .8, 1.2, 1.65, 2.05, 2.4]) strand(h, .008, WIRE); else if (kind === 1) for (const h of [.35, .62, .9, 1.17]) strand(h, .005, WIRE); else { strand(1.83, .022, POST); for (const h of [.1, .45, .8, 1.15, 1.5]) strand(h, .008, MESH); }
+      wires = q;
+    }
+    last = q;
   }
 }
 

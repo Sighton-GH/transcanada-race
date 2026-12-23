@@ -16,37 +16,49 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import { CARD, type LandCardPart } from '../world/land-scatter';
+import { SNOW_FADE_M } from '../world/snow-line';
 import type { SceneryLook } from './scenery-look';
 
 export const CARD_ATTRIBUTES = ['cardShape', 'cardKind'] as const;
 /** A layer is twice as wide as it is high. */
 export const CARD_LAYER_PX = 256, CARD_LAYER_PX_SMALL = 128;
 
-interface CardState { near: number; far: number; rows: number; crop: number; autumn: number; winter: number; time: number; /** 1 by day to 0 after dark. */ day: number }
+interface CardState { near: number; far: number; rows: number; crop: number; autumn: number; winter: number; spring: number; /** Height in the scene at which half the ground is white. */ snowY: number; time: number; /** 1 by day to 0 after dark. */ day: number }
 const vertexCode = (wgsl: boolean) => {
-  const shape = wgsl ? 'vertexInputs.cardShape' : 'cardShape', kind = wgsl ? 'vertexInputs.cardKind' : 'cardKind', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', state = wgsl ? 'uniforms.cardState' : 'cardState', season = wgsl ? 'uniforms.cardSeason' : 'cardSeason', out = wgsl ? 'vertexOutputs.' : '';
+  const shape = wgsl ? 'vertexInputs.cardShape' : 'cardShape', kind = wgsl ? 'vertexInputs.cardKind' : 'cardKind', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', state = wgsl ? 'uniforms.cardState' : 'cardState', season = wgsl ? 'uniforms.cardSeason' : 'cardSeason', more = wgsl ? 'uniforms.cardMore' : 'cardMore', out = wgsl ? 'vertexOutputs.' : '';
   const f = wgsl ? 'let ' : 'float ', v = wgsl ? 'var ' : 'float ', V3 = wgsl ? 'vec3f' : 'vec3', V4 = wgsl ? 'vec4f' : 'vec4', v3 = wgsl ? 'let ' : 'vec3 ', v4 = wgsl ? 'let ' : 'vec4 ';
   return `
 {${v4}codes=floor(${kind}*255.+.5);${v3}toEye=${eye}-worldPos.xyz;${f}away=length(toEye);${v3}flatEye=normalize(${V3}(toEye.x,0.,toEye.z)+${V3}(.0001,0.,0.));${v3}right=${V3}(-flatEye.z,0.,flatEye.x);
 ${v}keep=1.-smoothstep(${state}.y*.88,${state}.y,away);
 if(codes.y>.5&&codes.y<1.5){keep=keep*smoothstep(${state}.x*.86,${state}.x,away);}
-if(codes.y>1.5&&codes.y<2.5){keep=keep*(1.-smoothstep(${state}.z*.7,${state}.z,away))*${state}.w;}
+if(codes.y>1.5&&codes.y<2.5){keep=keep*(1.-smoothstep(${state}.z*.7,${state}.z,away));if(codes.x<${CARD.corn}.5){keep=keep*${state}.w;}}
 if(codes.y>2.5){keep=keep*(1.-smoothstep(${state}.z*1.3,${state}.z*1.8,away));}
 ${f}sway=sin(${season}.z*1.3+worldPos.x*.07+worldPos.z*.05)*.006*${shape}.y;
 worldPos=${V4}(worldPos.xyz-right*(${shape}.x*keep+sway)+${V3}(0.,${shape}.y*keep,0.),worldPos.w);
-${out}vCard=${V4}(${shape}.zw,codes.x,codes.w);${out}vNormalW=normalize(flatEye*.42+${V3}(0.,.55+.5*${shape}.w,0.)-right*sign(${shape}.x)*.45);${out}vCardShade=(.55+.45*codes.z/255.)*mix(.72,1.,${shape}.w);}
+${out}vCard=${V4}(${shape}.zw,codes.x,codes.w);${out}vNormalW=normalize(flatEye*.42+${V3}(0.,.55+.5*${shape}.w,0.)-right*sign(${shape}.x)*.45);${out}vCardSnow=clamp((worldPos.y-${more}.z)/${SNOW_FADE_M}.+.5,0.,1.);${out}vCardShade=(.55+.45*codes.z/255.)*mix(.72,1.,${shape}.w);}
 `;
 };
 const fragmentCode = (wgsl: boolean) => {
-  const card = wgsl ? 'fragmentInputs.vCard' : 'vCard', f = wgsl ? 'let ' : 'float ', V3 = wgsl ? 'vec3f' : 'vec3', season = wgsl ? 'uniforms.cardSeason' : 'cardSeason';
+  const card = wgsl ? 'fragmentInputs.vCard' : 'vCard', f = wgsl ? 'let ' : 'float ', V3 = wgsl ? 'vec3f' : 'vec3', season = wgsl ? 'uniforms.cardSeason' : 'cardSeason', more = wgsl ? 'uniforms.cardMore' : 'cardMore', V2 = wgsl ? 'vec2f' : 'vec2', inn = wgsl ? 'fragmentInputs.' : '';
   return `
 {${wgsl ? 'let dx=dpdx(' : 'vec2 dx=dFdx('}${card}.xy);${wgsl ? 'let dy=dpdy(' : 'vec2 dy=dFdy('}${card}.xy);${wgsl ? `let leaf=textureSampleGrad(landCards,landCardsSampler,${card}.xy,i32(${card}.z+.5),dx,dy);` : `vec4 leaf=textureGrad(landCards,vec3(${card}.xy,floor(${card}.z+.5)),dx,dy);`}
-${f}level=max(0.,log2(max(length(dx)*2.,length(dy))*${wgsl ? 'uniforms.' : ''}cardPx));${f}cover=leaf.a*(1.+level*.28);
+${f}level=max(0.,log2(max(length(dx)*2.,length(dy))*${more}.x));${wgsl ? 'var ' : 'float '}cover=leaf.a*(1.+level*.28);
+${f}layer=floor(${card}.z+.5);${f}broad=step(.5,${card}.w)*(1.-step(1.5,${card}.w));${f}larch=step(1.5,${card}.w)*(1.-step(2.5,${card}.w));${f}crop=step(2.5,${card}.w);${f}own=fract(${inn}vCardShade*37.);
+// Bare in winter: twigs with gaps between them near by, a grey-brown haze of them far off.
+${f}twig=cardHash(floor(${V2}(${card}.x*300.,${card}.y*190.)));${f}rib=cardHash(floor(${V2}(${card}.x*120.,${card}.y*36.)+3.));${f}sparse=${season}.y*max(broad,crop)*(1.-smoothstep(.4,2.2,level))*smoothstep(.06,.3,${card}.y);
+cover*=1.-sparse*step(.2,twig*.62+rib*.38)*step(twig*.62+rib*.38,.62);
 if(cover<.42){discard;}
-cardColour=leaf.rgb/max(leaf.a,.01);${f}grey=dot(cardColour,${V3}(.3,.59,.11));${f}broad=step(.5,${card}.w)*(1.-step(1.5,${card}.w));${f}larch=step(1.5,${card}.w)*(1.-step(2.5,${card}.w));${f}crop=step(2.5,${card}.w);
-cardColour=mix(cardColour,grey*mix(${V3}(1.75,1.2,.34),${V3}(1.6,.86,.36),fract(${wgsl ? 'fragmentInputs.' : ''}vCardShade*37.)),${season}.x*(broad*.72+larch*.9+crop*.6));
-cardColour=mix(cardColour,grey*${V3}(1.1,.98,.88),${season}.y*(broad+larch)*.9);
-cardColour*=${wgsl ? 'fragmentInputs.' : ''}vCardShade;}
+cardColour=leaf.rgb/max(leaf.a,.01);${f}grey=dot(cardColour,${V3}(.3,.59,.11));${f}light=clamp(grey*2.4,0.,1.);
+// Autumn: gold and orange woods, ripe corn, crimson blueberry fields, yellow vines and orchards.
+cardColour=mix(cardColour,grey*mix(${V3}(1.95,1.32,.3),${V3}(1.75,.86,.3),own),${season}.x*(broad*step(.18,own)*(.85-.4*step(abs(layer-${CARD.hedge}.),.5))+larch*.92));
+if(crop>.5){${wgsl ? 'var ' : 'vec3 '}ripe=${V3}(1.75,1.5,.92);if(layer>${CARD.corn}.5){ripe=${V3}(2.3,.62,.44);}if(layer>${CARD.bushes}.5){ripe=${V3}(1.9,1.35,.42);}cardColour=mix(cardColour,grey*ripe,${season}.x*.85);}
+// Spring: new leaves are light and yellow-green, and the orchards are in blossom.
+cardColour=mix(cardColour,cardColour*${V3}(1.28,1.3,.86)+${V3}(.02,.03,0.),${more}.y*max(broad,larch));
+if(layer>${CARD.orchard - 1}.5&&layer<${CARD.orchard}.5&&crop>.5){cardColour=mix(cardColour,mix(${V3}(.86,.7,.74),${V3}(.95,.93,.92),own)*(.55+.5*light),${more}.y*smoothstep(.3,.36,${card}.y)*step(.24,twig));}
+cardColour=mix(cardColour,grey*${V3}(1.22,1.06,.94)+${V3}(.04,.035,.03),${season}.y*(broad+larch+crop)*.94);
+cardColour*=${inn}vCardShade;
+// Snow, above the line, on the lit upper side of the boughs.
+cardColour=mix(cardColour,${V3}(.85,.89,.95),${inn}vCardSnow*mix(smoothstep(.05,.3,grey)*(.3+.6*${card}.y),smoothstep(.12,.42,grey)*.55,min(1.,broad+larch+crop)));}
 `;
 };
 
@@ -60,20 +72,20 @@ class LandCardPlugin extends MaterialPluginBase {
   override hasTexture(texture: BaseTexture): boolean { return texture === this.pictures; }
   override isReadyForSubMesh(): boolean { return this.pictures.isReady(); }
   override getUniforms() {
-    const declared = 'uniform vec4 cardState;uniform vec4 cardSeason;uniform float cardPx;\n';
-    return { ubo: [{ name: 'cardState', size: 4, type: 'vec4' }, { name: 'cardSeason', size: 4, type: 'vec4' }, { name: 'cardPx', size: 1, type: 'float' }], vertex: declared, fragment: declared };
+    const declared = 'uniform vec4 cardState;uniform vec4 cardSeason;uniform vec4 cardMore;\n';
+    return { ubo: [{ name: 'cardState', size: 4, type: 'vec4' }, { name: 'cardSeason', size: 4, type: 'vec4' }, { name: 'cardMore', size: 4, type: 'vec4' }], vertex: declared, fragment: declared };
   }
   override bindForSubMesh(uniforms: UniformBuffer): void {
-    const { near, far, rows, crop, autumn, winter, time, day } = this.state;
-    uniforms.updateFloat4('cardState', near, far, rows, crop); uniforms.updateFloat4('cardSeason', autumn, winter, time, day); uniforms.updateFloat('cardPx', this.px); uniforms.setTexture('landCards', this.pictures);
+    const { near, far, rows, crop, autumn, winter, spring, snowY, time, day } = this.state;
+    uniforms.updateFloat4('cardState', near, far, rows, crop); uniforms.updateFloat4('cardSeason', autumn, winter, time, day); uniforms.updateFloat4('cardMore', this.px, spring, snowY, 0); uniforms.setTexture('landCards', this.pictures);
   }
   /** The cards have no normals of their own, so the base material declares none: `vNormalW` is this plugin's. */
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
-    const wgsl = shaderLanguage === 1, varyings = wgsl ? 'varying vCard: vec4f;varying vCardShade: f32;varying vNormalW: vec3f;\n' : 'varying vec4 vCard;varying float vCardShade;varying vec3 vNormalW;\n';
+    const wgsl = shaderLanguage === 1, varyings = wgsl ? 'varying vCard: vec4f;varying vCardShade: f32;varying vCardSnow: f32;varying vNormalW: vec3f;\n' : 'varying vec4 vCard;varying float vCardShade;varying float vCardSnow;varying vec3 vNormalW;\n';
     if (shaderType === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: (wgsl ? 'attribute cardShape: vec4f;attribute cardKind: vec4f;\n' : 'attribute vec4 cardShape;attribute vec4 cardKind;\n') + varyings, CUSTOM_VERTEX_UPDATE_WORLDPOS: vertexCode(wgsl) };
     if (shaderType !== 'fragment') return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: varyings + (wgsl ? 'var landCardsSampler: sampler;var landCards: texture_2d_array<f32>;\nvar<private> cardColour: vec3f;\n' : 'uniform highp sampler2DArray landCards;\nvec3 cardColour;\n'),
+      CUSTOM_FRAGMENT_DEFINITIONS: varyings + (wgsl ? 'var landCardsSampler: sampler;var landCards: texture_2d_array<f32>;\nvar<private> cardColour: vec3f;\nfn cardHash(p: vec2f)->f32 {var q=fract(vec3f(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\n' : 'uniform highp sampler2DArray landCards;\nvec3 cardColour;\nfloat cardHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\n'),
       CUSTOM_FRAGMENT_MAIN_BEGIN: fragmentCode(wgsl),
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: wgsl ? '\nbaseColor=vec4f(cardColour,1.);\n' : '\nbaseColor.rgb=cardColour;\n',
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `\nnormalW=normalize(${wgsl ? 'fragmentInputs.' : ''}vNormalW);\n`,
@@ -119,7 +131,12 @@ function growth(ctx: CanvasRenderingContext2D, layer: number, w: number, h: numb
       ctx.strokeStyle = 'rgb(196,176,110)'; ctx.lineWidth = w / 400; ctx.beginPath(); ctx.moveTo(x, h - high); ctx.lineTo(x + w * .003 * (next() - .5), h - high - h * .035); ctx.stroke();
     }
   } else if (layer === CARD.bushes) leafage(2300, x => .16 + .16 * Math.abs(Math.sin(x * 29)) + .06 * Math.sin(x * 71), 1, .022, [28, 44, 22], [104, 140, 66]);
-  else if (layer === CARD.hedge) leafage(3000, x => 1 - Math.sqrt(Math.max(0, 1 - (2 * x - 1) ** 4)) * (.62 + .22 * Math.abs(Math.sin(x * 11 + 1)) + .1 * Math.sin(x * 37)), 1, .028, [38, 52, 26], [122, 146, 70]);
+  else if (layer === CARD.hedge) {
+    // Four bushes in a row, none like another: stems at the foot, ragged round the top.
+    const tall = [.93, .74, .85, .66], lean = [.06, -.08, .02, .1];
+    for (let n = 0; n < 4; n++) { ctx.strokeStyle = 'rgb(70,58,42)'; ctx.lineWidth = w / 330; for (let k = 0; k < 9; k++) { const x = w * (n + .5) / 4; ctx.beginPath(); ctx.moveTo(x + (next() - .5) * w * .05, h); ctx.lineTo(x + (next() - .5) * w * .2, h * (1 - .7 * tall[n]! * next())); ctx.stroke(); } }
+    leafage(4200, x => { const n = Math.min(3, Math.floor(x * 4)), t = (x * 4 - n - .5) * 2.12 + lean[n]!, round = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.3)); return 1 - round * tall[n]! * (.8 + .13 * Math.sin(x * 47 + n) + .08 * Math.sin(x * 131)); }, 1, .024, [34, 46, 24], [112, 134, 64]);
+  }
   else if (layer === CARD.sage) leafage(1700, x => 1 - Math.sqrt(Math.max(0, 1 - (2 * x - 1) ** 6)) * (.25 + .5 * (.5 + .5 * Math.sin(x * 41)) * (.5 + .5 * Math.sin(x * 17 + 2)) + .2 * (.5 + .5 * Math.sin(x * 63))), 1, .03, [98, 102, 78], [192, 194, 162]);
   else if (layer === CARD.orchard) { for (let n = 0; n < 3; n++) { ctx.fillStyle = 'rgb(74,60,46)'; ctx.fillRect(w * ((n + .5) / 3 - .006), h * .55, w * .012, h * .45); } leafage(2600, x => { const t = Math.abs((x * 3) % 1 - .5) * 2; return .06 + .75 * t ** 4; }, .74, .026, [30, 48, 22], [112, 142, 62]); } else { ctx.fillStyle = 'rgb(116,100,82)'; for (let n = 0; n < 4; n++) ctx.fillRect(w * ((n + .5) / 4 - .003), h * .05, w * .006, h * .95); leafage(1700, x => .1 + .12 * Math.abs(Math.sin(x * 23)), .78, .026, [36, 56, 24], [118, 146, 66]); }
 }
@@ -145,7 +162,7 @@ export function paintCardLayers(pictures: readonly Picture[], px: number, canvas
 export class LandCards {
   readonly material: StandardMaterial;
   private readonly pictures: RawTexture2DArray;
-  private readonly state: CardState = { near: 150, far: 3000, rows: 230, crop: 1, autumn: 0, winter: 0, time: 0, day: 1 };
+  private readonly state: CardState = { near: 150, far: 3000, rows: 230, crop: 1, autumn: 0, winter: 0, spring: 0, snowY: 1e6, time: 0, day: 1 };
   constructor(private readonly scene: Scene, species: readonly Picture[], px: number) {
     const { data, layers, width, height } = paintCardLayers(species, px);
     this.pictures = new RawTexture2DArray(data, width, height, layers, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
@@ -157,6 +174,8 @@ export class LandCards {
   setTrees(nearM: number): void { this.state.near = Math.max(30, Math.min(nearM, 600)); }
   /** Sun height (sine of its elevation). */
   setAmbience(sunY: number): void { this.state.day = 1 - Math.min(1, Math.max(0, (.12 - sunY) / .2)); }
+  /** Height in the scene at which half the ground is white (src/world/snow-line.ts). */
+  setSnow(snowY: number): void { this.state.snowY = snowY; }
   /** Farthest card, and farthest crop row, metres. */
   setDistance(farM: number, rowsM: number): void { this.state.far = Math.max(1, farM); this.state.rows = Math.max(1, rowsM); this.shown = farM > 0; for (const mesh of this.meshes) this.range(mesh); }
   private shown = true;
@@ -164,7 +183,9 @@ export class LandCards {
   private range(mesh: Mesh): void { mesh.isVisible = this.shown; mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(this.state.far + 800, null); }
   setLook(look: SceneryLook, timeS: number): void {
     const { state } = this; state.time = timeS % 4096; state.autumn = look === 'autumn' ? 1 : 0; state.winter = look === 'winter' || look === 'christmas' ? 1 : 0;
-    state.crop = look === 'spring' ? .4 : state.winter ? 0 : 1;
+    state.spring = look === 'spring' ? 1 : 0;
+    // Corn is sown in May; by winter it is cut. Bushes, vines and fruit trees stand all year.
+    state.crop = look === 'summer' || look === 'autumn' ? 1 : 0;
   }
   mesh(name: string, part: LandCardPart): Mesh {
     const mesh = new Mesh(name, this.scene), engine = this.scene.getEngine();

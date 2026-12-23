@@ -10,13 +10,13 @@ import { LAND, STREETS, THINGS, type Region } from './land-classes';
 import { landHash as hash, LAND_STEP_M, type OpenCell } from './land-map';
 import type { LandUse } from './land-use';
 import { poleLines, powerLine, walk, type HighwayPole } from './land-wires';
-import { barriers } from './land-barriers';
+import { barriers, roadFences, type RoadFencePoint } from './land-barriers';
 import { layTracks, type RailPiece } from './land-rails';
 import { placeAnimals } from './wildlife';
 import type { SurfaceSampler } from './surface-sampler';
 
 /** What the material draws on a face. */
-export const FACE = { plain: 0, /** Windows of a house. */ house: 1, /** A shop or a shed: few windows, a door. */ works: 2, /** Flats and offices: rows of windows. */ flats: 3, /** The light of a street lamp. */ lamp: 4, glass: 5, /** A line drawn at least a pixel wide: wires and poles. */ line: 6, /** Rails and sleepers, across and along. */ track: 7 } as const;
+export const FACE = { plain: 0, /** Windows of a house. */ house: 1, /** A shop or a shed: few windows, a door. */ works: 2, /** Flats and offices: rows of windows. */ flats: 3, /** The light of a street lamp. */ lamp: 4, glass: 5, /** A line drawn at least a pixel wide: wires and poles. */ line: 6, /** Rails and sleepers, across and along. */ track: 7, /** Pressed steel with upright ribs, streaked by weather: containers, freight cars, sheds. */ ribbed: 8 } as const;
 
 /** One part of a tile, ready for the graphics card. */
 export interface LandThingPart {
@@ -134,6 +134,8 @@ export interface ThingsInput {
   highwayLamps: readonly { x: number; z: number; toRoadX: number; toRoadZ: number }[];
   /** Poles of the lines that follow the highway, in order; the first and last may belong to the tiles beside this one. */
   highwayPoles: readonly HighwayPole[];
+  /** Where a fence along the highway would stand, every few metres on each side. */
+  roadFence: readonly RoadFencePoint[];
 }
 const HOUSE_WALLS: readonly Rgb[] = [[214, 208, 196], [196, 186, 168], [170, 178, 184], [226, 224, 218], [156, 142, 122], [182, 166, 146], [140, 152, 160], [204, 196, 172]], HOUSE_ROOFS: readonly Rgb[] = [[78, 74, 72], [96, 86, 76], [64, 66, 72], [110, 92, 78], [88, 90, 94], [122, 72, 58]];
 const BARN_WALLS: readonly Rgb[] = [[146, 52, 44], [206, 206, 200], [150, 156, 158], [122, 86, 62], [92, 116, 98]], BARN_ROOFS: readonly Rgb[] = [[168, 172, 174], [120, 126, 128], [98, 60, 52], [142, 150, 156]];
@@ -166,7 +168,7 @@ export function buildThings(input: ThingsInput): LandThings {
       const farm = kind === 2 || (kind === 0 && (at === LAND.farmyard || at === LAND.field || at === LAND.pasture) && l > 11), works = kind === 6 || (kind === 0 && (at === LAND.industrial || at === LAND.commercial || at === LAND.railyard)) || l * w > 900;
       if (kind === 3) out.box(X, y, Z, l, w, given || 3, angle, [206, 218, 220], [214, 226, 228], FACE.glass, seed, Math.min(2, w * .12), 1.5);
       else if (kind === 4) out.drum(X, y, Z, Math.max(1.5, w / 2), given || Math.min(18, 5 + w), pick(BARN_ROOFS, colour), [176, 180, 182], w * .12);
-      else if (farm) out.box(X, y, Z, l, w, Math.min(given || 4 + 1.6 * seed, 9), angle, pick(BARN_WALLS, colour), pick(BARN_ROOFS, roof), FACE.plain, seed, Math.min(5, w * .24), 2, .4);
+      else if (farm) out.box(X, y, Z, l, w, Math.min(given || 4 + 1.6 * seed, 9), angle, pick(BARN_WALLS, colour), pick(BARN_ROOFS, roof), roof > .35 ? FACE.ribbed : FACE.plain, seed, Math.min(5, w * .24), 2, .4);
       else if (kind === 5) out.box(X, y, Z, l, w, given || 9 + 6 * seed, angle, pick(HOUSE_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.flats, seed, 0, 3);
       else if (works) out.box(X, y, Z, l, w, given || (l * w > 900 ? 7.5 + 2 * seed : 5 + 1.5 * seed), angle, pick(WORKS_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.works, seed, 0, 3);
       else out.box(X, y, Z, l, w, Math.min(given || (l * w < 45 ? 2.5 : seed < .55 ? 3 : 5.6), 12), angle, pick(HOUSE_WALLS, colour), pick(HOUSE_ROOFS, roof), l * w < 45 ? FACE.plain : FACE.house, seed, Math.min(3.4, w * .24), 2.2, .5);
@@ -196,7 +198,7 @@ export function buildThings(input: ThingsInput): LandThings {
   for (const { x, z, toRoadX, toRoadZ } of input.highwayLamps) { let given = false; for (let k = 0; k < mappedLamps.length && !given; k += 2) given = Math.hypot(mappedLamps[k]! - x, mappedLamps[k + 1]! - z) < 75; if (given) continue; const y = ground(x, z); if (y !== undefined && !input.taken(x, z)) lamp(x, y, z, 12, toRoadX, toRoadZ, 2.6, true); }
   streetLamps(input, ground, lamp);
   poleLines(input, out, ground);
-  barriers(input, out, ground);
+  barriers(input, out, ground); roadFences(input, out, ground);
   layTracks(input, out, ground, rails);
   parkAndStack(input, out, ground, pick);
   return { parts: out.finish(), lamps: Float32Array.from(lamps), rails, animals: placeAnimals(input, ground) };

@@ -10,7 +10,7 @@ import { FACE, ThingBuilder, type LandThingPart, type Rgb } from './land-things'
 export const STOCK = ['engine-red', 'engine-dark', 'hopper', 'gondola', 'tank', 'boxcar', 'autorack', 'stack-a', 'stack-b', 'stack-c', 'flat', 'coach', 'dome'] as const;
 export type Stock = typeof STOCK[number];
 /** Length over the couplers, metres. */
-export const STOCK_LENGTH_M: Readonly<Record<Stock, number>> = { 'engine-red': 22.6, 'engine-dark': 22.6, hopper: 18, gondola: 16.2, tank: 17.4, boxcar: 18.6, autorack: 28, 'stack-a': 19.5, 'stack-b': 19.5, 'stack-c': 19.5, flat: 22.5, coach: 26, dome: 26 };
+export const STOCK_LENGTH_M: Readonly<Record<Stock, number>> = { 'engine-red': 22.6, 'engine-dark': 22.6, hopper: 18, gondola: 16.2, tank: 17.4, boxcar: 18.6, autorack: 28, 'stack-a': 18.4, 'stack-b': 18.4, 'stack-c': 18.4, flat: 22.5, coach: 26, dome: 26 };
 const UNDER: Rgb = [38, 38, 40];
 
 /** The shape of one car: along +x, its foot on the top of the rails, its middle at the origin. */
@@ -32,19 +32,19 @@ export function buildStock(kind: Stock): LandThingPart {
   } else if (kind === 'hopper') {
     trucks(); const o = (w: number, low: number, high: number): (readonly [number, number])[] => [[-w * .35, low], [w * .35, low], [w, low + 1.3], [w, high], [w * .6, high + .35], [-w * .6, high + .35], [-w, high], [-w, low + 1.3]];
     loft([[-L / 2 + .3, o(1.5, 2.2, 4.1)], [-L / 2 + 1.9, o(1.55, .75, 4.1)], [L / 2 - 1.9, o(1.55, .75, 4.1)], [L / 2 - .3, o(1.5, 2.2, 4.1)]], k => k === 4 ? [150, 146, 136] : [172, 166, 152]);
-  } else if (kind === 'gondola') { trucks(); box(0, .85, 0, L - .4, 3.1, 2.75, [122, 118, 114], [30, 30, 32]); box(-.4, 3.5, 0, L - 2.4, 2.2, .06, [34, 34, 36], [34, 34, 36], FACE.plain, .55); }
+  } else if (kind === 'gondola') { trucks(); box(0, .85, 0, L - .4, 3.1, 2.75, [122, 118, 114], [30, 30, 32], FACE.ribbed); box(-.4, 3.5, 0, L - 2.4, 2.2, .06, [34, 34, 36], [34, 34, 36], FACE.plain, .55); }
   else if (kind === 'tank') {
     trucks(); const ring = (r: number): (readonly [number, number])[] => Array.from({ length: 10 }, (_, k) => [-Math.sin(k / 10 * Math.PI * 2) * r, 2.55 - Math.cos(k / 10 * Math.PI * 2) * r] as const);
     loft([[-L / 2 + .6, ring(.95)], [-L / 2 + 1.2, ring(1.5)], [L / 2 - 1.2, ring(1.5)], [L / 2 - .6, ring(.95)]], () => [46, 47, 50]); box(0, 4, 0, 1.5, 1.2, .5, [66, 68, 70]); box(0, .8, 0, L, .9, .4, UNDER);
-  } else if (kind === 'boxcar') { trucks(); box(0, 1.05, 0, L - .3, 3.1, 3.35, [124, 62, 44], [146, 146, 144], FACE.plain, 0); for (const side of [-1, 1]) box(0, 1.15, side * 1.57, 3.2, .06, 3, [104, 52, 38]); }
-  else if (kind === 'autorack') { trucks(L / 2 - 4); box(0, 1, 0, L - .3, 3.1, 4.6, [176, 176, 168], [150, 152, 152]); for (const y of [1.2, 2.7, 4.2]) for (const side of [-1, 1]) box(0, y, side * 1.57, L - 2, .05, 1.15, [142, 144, 140]); }
+  } else if (kind === 'boxcar') { trucks(); box(0, 1.05, 0, L - .3, 3.1, 3.35, [116, 64, 48], [146, 146, 144], FACE.ribbed, 0); for (const side of [-1, 1]) box(0, 1.15, side * 1.57, 3.2, .06, 3, [104, 52, 38]); }
+  else if (kind === 'autorack') { trucks(L / 2 - 4); box(0, 1, 0, L - .3, 3.1, 4.6, [170, 168, 158], [150, 152, 152], FACE.ribbed); for (const y of [1.2, 2.7, 4.2]) for (const side of [-1, 1]) box(0, y, side * 1.57, L - 2, .05, 1.15, [142, 144, 140]); }
   else if (kind === 'flat') { trucks(); box(0, 1, 0, L, 2.8, .3, [84, 74, 66]); for (const x of [-7.2, -2.4, 2.4, 7.2]) box(x, 1.3, 0, 4.7, 2.6, 2.5, [196, 160, 112], [206, 176, 130]); }
   else if (kind === 'coach' || kind === 'dome') {
     trucks(L / 2 - 4.2); const paint: Rgb = kind === 'dome' ? [30, 58, 96] : [176, 178, 180]; box(0, .75, 0, L - .2, 3, 3.1, paint, [150, 152, 154]); box(0, 2.1, 0, L - 3, 3.06, .95, [30, 36, 42], [30, 36, 42]);
     if (kind === 'dome') box(0, 3.85, 0, L - 5, 2.9, 1.15, [58, 76, 88], [92, 108, 118]); else box(0, 1.6, 0, L - .15, 3.05, .28, [206, 176, 84]);
   } else {
-    trucks(L / 2 - 2.2); box(0, .5, 0, L - 3, 2.9, .9, [96, 82, 72]); const colours: readonly (readonly [Rgb, Rgb])[] = [[[146, 48, 40], [42, 84, 128]], [[204, 204, 200], [120, 62, 44]], [[44, 104, 84], [198, 128, 46]]], [low, high] = colours[kind === 'stack-a' ? 0 : kind === 'stack-b' ? 1 : 2]!;
-    box(0, .62, 0, 12.2, 2.45, 2.75, low); box(kind === 'stack-b' ? .5 : 0, 3.42, 0, kind === 'stack-b' ? 14.6 : 12.2, 2.45, 2.75, high);
+    trucks(L / 2 - 2.2); box(0, .5, 0, L - 3, 2.9, .9, [96, 82, 72]); const colours: readonly (readonly [Rgb, Rgb])[] = [[[122, 56, 48], [54, 80, 106]], [[176, 176, 170], [112, 68, 52]], [[58, 90, 80], [162, 116, 66]]], [low, high] = colours[kind === 'stack-a' ? 0 : kind === 'stack-b' ? 1 : 2]!;
+    box(0, .62, 0, 12.2, 2.45, 2.75, low, low, FACE.ribbed); box(0, 3.42, 0, kind === 'stack-c' ? 12.2 : 16.15, 2.55, 2.85, high, high, FACE.ribbed);
   }
   return out.finish()[0]!;
 }

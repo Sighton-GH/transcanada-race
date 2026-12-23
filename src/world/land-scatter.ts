@@ -72,14 +72,18 @@ export interface ScatterInput {
   beyondVerge(x: number, z: number): number | null;
   /** Something stands here already: a building, a ramp, a station, a bridge. */
   taken(x: number, z: number): boolean;
+  /** The same for bushes, which also grow on the banks between ramps. */
+  bushTaken(x: number, z: number): boolean;
   trees: readonly PlantedTree[]; cardWidthM(speciesIndex: number): number; broadleaf(speciesIndex: number): boolean;
 }
 /** The roadside planting ends this far beyond the verge (src/world/generated/*vegetation*). */
 export const PLANTED_BAND_M = 105;
+/** Woods nearer than this to the verge are grown as single trees (growWoods in src/app/tile-land.ts). */
+const GROWN_BAND_M = 74;
 const WOOD_STEP_M = 24, ROW_REACH_M = 170, REACH_M = 980;
 
 interface Forest { conifer: readonly number[]; leafy: readonly number[]; heightM: readonly [number, number]; /** Share of the unmapped land that is wooded. */ wild: number }
-const FOREST: Readonly<Record<Region, Forest>> = {
+export const FOREST: Readonly<Record<Region, Forest>> = {
   'north-shore': { conifer: [CARD.coastDense, CARD.coast], leafy: [CARD.mixed], heightM: [26, 38], wild: .8 }, metro: { conifer: [CARD.coast], leafy: [CARD.mixed, CARD.riverside], heightM: [20, 30], wild: .05 },
   valley: { conifer: [CARD.coast], leafy: [CARD.mixed, CARD.riverside], heightM: [18, 28], wild: .05 }, 'valley-east': { conifer: [CARD.coastDense, CARD.coast], leafy: [CARD.mixed, CARD.riverside], heightM: [22, 34], wild: .35 },
   canyon: { conifer: [CARD.coast, CARD.interior], leafy: [CARD.mixed], heightM: [20, 32], wild: .7 }, 'thompson-canyon': { conifer: [CARD.pine], leafy: [CARD.riverside], heightM: [15, 24], wild: .1 },
@@ -133,7 +137,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
     const at = ground(x, z); if (!at || at.normal.y < (clump >= 0 ? .62 : .8) || input.taken(x, z)) continue;
     if (clump >= 0) {
       const [low, high] = forest.heightM, size = (low + (high - low) * hash(a, b, 8)) * (leafy ? .82 : 1), broad = size * 1.75 * narrow;
-      cards.turning(x - anchor.x, at.height - (1 - at.normal.y) * 18 - .6, z - anchor.z, broad, size, clump, away < PLANTED_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(x, z), clump === CARD.aspen || clump === CARD.riverside ? CARD_LEAF.broadleaf : clump === CARD.mixed ? CARD_LEAF.broadleaf : region === 'rockies' && clump === CARD.mountain && hash(a, b, 9) < .2 ? CARD_LEAF.larch : CARD_LEAF.evergreen, hash(a, b, 10) < .5 ? 0 : 1, hash(a, b, 10) < .5 ? 1 : 0);
+      cards.turning(x - anchor.x, at.height - (1 - at.normal.y) * 18 - .6, z - anchor.z, broad, size, clump, away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(x, z), clump === CARD.aspen || clump === CARD.riverside ? CARD_LEAF.broadleaf : clump === CARD.mixed ? CARD_LEAF.broadleaf : region === 'rockies' && clump === CARD.mountain && hash(a, b, 9) < .2 ? CARD_LEAF.larch : CARD_LEAF.evergreen, hash(a, b, 10) < .5 ? 0 : 1, hash(a, b, 10) < .5 ? 1 : 0);
     } else if (away > PLANTED_BAND_M || kind === LAND.residential) {
       const list = treeKinds(region).lone, species = list[Math.floor(hash(a, b, 11) * list.length)]!;
       single(x - anchor.x, at.height, z - anchor.z, species, (dry ? 9 : 10) + 9 * hash(a, b, 12), CARD_MODE.always, shadeAt(x, z));
@@ -145,25 +149,31 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
 }
 const shadeAt = (x: number, z: number) => Math.round(255 * (.62 + .38 * hash(Math.round(x), Math.round(z), 17)));
 
+const TOWNS: ReadonlySet<Region> = new Set(['north-shore', 'metro', 'valley', 'valley-east']);
 const LOW_STEP_M = 8.5, LOW_REACH_M = 92;
 /** What the land beside the road is thick with: sagebrush in the dry country, brush and ferns under the trees, and willows along the brooks. */
 function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number, z: number) => { height: number } | undefined): void {
   const { use, anchor, bounds } = input;
-  const put = (x: number, z: number, width: number, height: number, layer: number, mode: number, leaf: number) => { const at = ground(x, z); if (at && !input.taken(x, z)) cards.turning(x - anchor.x, at.height - .12 * height, z - anchor.z, width, height, layer, mode, shadeAt(x, z), leaf, x % 2 < 1 ? 0 : 1, x % 2 < 1 ? 1 : 0); };
+  // Each bush shows one of the four on its picture, or two side by side, either way round.
+  const put = (x: number, z: number, width: number, height: number, layer: number, mode: number, leaf: number) => {
+    const at = ground(x, z); if (!at || input.bushTaken(x, z)) return;
+    const u = hash(Math.round(x * 3), Math.round(z * 3), 59), from = Math.floor(u * 4) / 4, a = layer === CARD.hedge ? from : u < .5 ? 0 : .5, b = a + (layer === CARD.hedge ? .25 : .5), turn = u * 16 % 2 < 1;
+    cards.turning(x - anchor.x, at.height - .1 * height, z - anchor.z, width, height, layer, mode, shadeAt(x, z), leaf, turn ? a : b, turn ? b : a);
+  };
   for (let a = Math.floor(bounds.x0 / LOW_STEP_M); a <= bounds.x1 / LOW_STEP_M; a++) for (let b = Math.floor(bounds.z0 / LOW_STEP_M); b <= bounds.z1 / LOW_STEP_M; b++) {
     const x = (a + hash(a, b, 51)) * LOW_STEP_M, z = (b + hash(a, b, 52)) * LOW_STEP_M, kind = use.at(x, z), wood = kind === LAND.wood || kind === LAND.coniferWood || kind === LAND.broadleafWood;
     if (!wood && kind !== LAND.none && kind !== LAND.scrub && kind !== LAND.grassland) continue;
     const away = input.beyondVerge(x, z); if (away === null || away < 3 || away > LOW_REACH_M) continue;
     const region = use.region(x, z) ?? input.region, dry = region === 'thompson-canyon' || region === 'dry-thompson', u = hash(a, b, 53), patch = hash(Math.floor(a / 6), Math.floor(b / 6), 54);
-    if (dry) { if (u < (wood ? .2 : .3 + .5 * patch)) put(x, z, 4.6 + 2.6 * patch, 1.35 + .6 * patch, CARD.sage, CARD_MODE.low, CARD_LEAF.evergreen); } else if (wood || FOREST[region].wild > .4) { if (u < .16 + .34 * patch) put(x, z, 3.4 + 2 * patch, 1.1 + 1.3 * patch * hash(a, b, 55), CARD.hedge, CARD_MODE.low, CARD_LEAF.broadleaf); }
+    if (dry) { if (u < (wood ? .2 : .3 + .5 * patch)) put(x, z, 4.6 + 2.6 * patch, 1.35 + .6 * patch, CARD.sage, CARD_MODE.low, CARD_LEAF.evergreen); } else if (wood || FOREST[region].wild > .3 || (TOWNS.has(region) && patch > .3)) { const size = .7 + 1.9 * patch * hash(a, b, 55) + .5 * hash(a, b, 56); if (u < .2 + .5 * patch) put(x, z, size * (1.15 + .5 * hash(a, b, 58)), size, CARD.hedge, CARD_MODE.low, hash(a, b, 60) < .55 ? CARD_LEAF.broadleaf : CARD_LEAF.evergreen); }
   }
   for (const cell of use.cells) for (const brook of cell.brooks) {
     if (brook.x1 < bounds.x0 || brook.x0 > bounds.x1 || brook.z1 < bounds.z0 || brook.z0 > bounds.z1) continue;
     for (const p of walk(brook, 8, 4)) {
       const u = hash(Math.round(p.x), Math.round(p.z), 57), side = p.n & 1 ? 1 : -1, off = brook.half + .8 + 1.6 * u, x = p.x + p.dz * side * off, z = p.z - p.dx * side * off; if (u < .25 || x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096) continue;
-      const kind = use.at(x, z); if (kind === LAND.street || kind === LAND.rail || kind === LAND.parking) continue;
+      const kind = use.at(x, z); if (kind === LAND.street || kind === LAND.rail || kind === LAND.parking || use.at(x + p.dz * side * 4, z - p.dx * side * 4) === LAND.water) continue;
       const away = input.beyondVerge(x, z); if (away === null || away < 5 || away > 380) continue;
-      put(x, z, 4.5 + 3 * u, 1.4 + 2.2 * u, CARD.hedge, CARD_MODE.always, CARD_LEAF.broadleaf);
+      put(x, z, 2 + 2.6 * u, 1.4 + 2.2 * u, CARD.hedge, CARD_MODE.always, CARD_LEAF.broadleaf);
     }
   }
 }

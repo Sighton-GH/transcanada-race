@@ -23,6 +23,7 @@ import { onLand, type LandPlace } from '../world/land-place';
 import { LAND_CELLS } from '../world/generated/land-cells';
 import { RACE_SECTIONS } from '../race/legs';
 import { LAND_CELL_M } from '../world/land-map';
+import { landSeason, type LandSeason } from '../world/land-seasons';
 import type { SceneryLook } from './scenery-look';
 
 export const LAND_ATTRIBUTE = 'landCoords';
@@ -35,7 +36,7 @@ const SLOTS = 34;
 /** Squares asked for and not yet painted at one time. */
 const WAITING = 3;
 
-interface LandState { autumn: number; winter: number; time: number; wet: number }
+interface LandState { /** 1 in spring: flowers in the grass. */ spring: number; /** Dry country: balsamroot; elsewhere dandelions, daisies and lupins. */ dry: number; time: number; wet: number }
 
 const rows = (wgsl: boolean) => {
   const f = wgsl ? 'let ' : 'float ', v2 = wgsl ? 'vec2f' : 'vec2';
@@ -62,8 +63,10 @@ ${v2}metres=uv*size*${SQUARE_M}.;${f}perPixel=max(length(dx),length(dy))*size*${
 landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*1.22;landCover=paint.a;
 ${v}grain=landNoise(metres*1.7)*.6+landNoise(metres*.31)*.4;grain=mix(.5,grain,1.-smoothstep(.3,2.,perPixel));
 ${rows(wgsl)}
-${f}green=clamp((landColour.g-max(landColour.r,landColour.b))*5.,0.,1.);${f}grey=dot(landColour,${V3}(.3,.59,.11));
-landColour=mix(landColour,grey*${V3}(1.24,1.04,.56),green*${state}.x*.55);landColour=mix(landColour,grey*${V3}(1.12,1.,.74),green*${state}.y*.75);
+// Spring flowers, in drifts: yellow balsamroot on the dry hills, dandelions, daisies and lupins in the green valleys. (The colours of the season itself are painted: land-seasons.ts.)
+if(${state}.x>.5&&code<.5&&perPixel<1.5){${f}drift=smoothstep(.5,.8,landNoise(metres*.055)*.7+landNoise(metres*.31)*.3)*clamp((landColour.g-landColour.b)*4.,0.,1.);${v2}spot=floor(metres*7.);${v2}from=fract(metres*7.)-.5;${f}own=landHash(spot);
+${v}tint=landHash(spot+17.);${wgsl ? 'var ' : 'vec3 '}petal=${V3}(.9,.76,.14);if(${state}.y<.5&&tint>.7){petal=${V3}(.9,.9,.85);}if(${state}.y<.5&&tint>.9){petal=${V3}(.5,.42,.74);}
+${f}close=1.-smoothstep(.03,.1,perPixel);landColour=mix(landColour,petal,step(1.-.16*drift,own)*(1.-smoothstep(.13,.2,dot(from,from)))*close*.9);landColour=mix(landColour,mix(petal,${V3}(.86,.76,.24),.8),.075*drift*(1.-close));}
 ${f}inside=(edge.x*2.-1.)*${EDGE_RANGE_M}.*size;${f}soft=max(perPixel,.35*size);${f}paved=clamp(inside/soft+.5,0.,1.);
 ${f}tone=edge.z;${wgsl ? 'var ' : 'vec3 '}pavement=mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),tone)*(.9+.2*grain);
 ${f}rubble=smoothstep(.45,.62,tone)*(1.-smoothstep(.72,.9,tone));pavement=mix(pavement,${V3}(.4,.375,.35)*(.72+.56*grain),rubble);
@@ -72,7 +75,7 @@ ${f}depth=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;landWater=clamp(depth/max(perPixe
 ${f}bank=clamp(1.-abs(depth+1.2)/2.4,0.,1.)*(1.-landWater)*(1.-paved)*step(size,1.5);landColour=mix(landColour,landColour*.62+${V3}(.1,.09,.06),bank*.8);landCover=max(landCover,max(landWater,bank*.8));
 landColour=mix(landColour,landColour*mix(.92,.72,smoothstep(0.,6.,depth)),landWater);
 // The lower one looks across open water, the more of the sky it shows (a brook lies between its banks and stays dark); the light of the hour shades it with the ground.
-${f}glance=pow(1.-clamp(abs(normalize(${wgsl ? 'scene.vEyePosition.xyz-fragmentInputs.vPositionW' : 'vEyePosition.xyz-vPositionW'}).y),0.,1.),3.);landColour=mix(landColour,${V3}(.5,.6,.68),landWater*(.04+.68*glance*smoothstep(1.4,6.,depth)));
+${f}glance=pow(1.-clamp(abs(normalize(${wgsl ? 'scene.vEyePosition.xyz-fragmentInputs.vPositionW' : 'vEyePosition.xyz-vPositionW'}).y),0.,1.),3.);landColour=mix(landColour,${V3}(.4,.5,.58),landWater*(.04+.58*glance*smoothstep(1.4,6.,depth)));
 // Only open water shines: a brook runs over stones between its banks.
 landWater*=mix(.2,1.,smoothstep(1.3,5.,depth));
 landMetres=metres;landPixel=perPixel;
@@ -97,7 +100,7 @@ class LandPlugin extends MaterialPluginBase {
   override isReadyForSubMesh(): boolean { return this.maps.colour.isReady() && this.maps.detail.isReady() && this.maps.table.isReady(); }
   override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }], fragment: 'uniform vec4 landState;uniform float landPx;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
-    uniforms.updateFloat4('landState', this.state.autumn, this.state.winter, this.state.time, this.state.wet); uniforms.updateFloat('landPx', this.detailPx);
+    uniforms.updateFloat4('landState', this.state.spring, this.state.dry, this.state.time, this.state.wet); uniforms.updateFloat('landPx', this.detailPx);
     uniforms.setTexture('landColour', this.maps.colour); uniforms.setTexture('landDetail', this.maps.detail); uniforms.setTexture('landTable', this.maps.table);
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
@@ -170,8 +173,10 @@ function startPainter(): LandPainter {
 }
 
 export class LandGround {
-  private readonly state: LandState = { autumn: 0, winter: 0, time: 0, wet: 0 };
+  private readonly state: LandState = { spring: 0, dry: 0, time: 0, wet: 0 };
   private readonly squares = new Map<string, Square>();
+  private readonly stale = new Set<string>();
+  private season: LandSeason = 'summer';
   private readonly free = Array.from({ length: SLOTS }, (_, slot) => SLOTS - 1 - slot);
   private readonly table = new Uint8Array(TABLE * TABLE * SECTIONS * 4);
   private readonly maps: { colour: RawTexture2DArray; detail: RawTexture2DArray; table: RawTexture };
@@ -192,7 +197,11 @@ export class LandGround {
   on(...materials: readonly Material[]): void { for (const material of materials) new LandPlugin(material, this.maps, this.state, MAP_PX[this.px].detail); }
   /** Ground of a section is on screen: `place` says where in the section's plan a point of the race lies. */
   know(place: LandPlace): void { this.places.set(place.section, place); }
-  setLook(look: SceneryLook, timeS: number, wetness: number): void { this.state.autumn = look === 'autumn' ? 1 : 0; this.state.winter = look === 'winter' || look === 'christmas' ? 1 : 0; this.state.time = timeS % 4096; this.state.wet = wetness; }
+  setLook(look: SceneryLook, timeS: number, wetness: number, dryCountry = false): void {
+    const season = landSeason(look); this.state.spring = season === 'spring' ? 1 : 0; this.state.dry = dryCountry ? 1 : 0; this.state.time = timeS % 4096; this.state.wet = wetness;
+    // The old season stays on the ground until each square is painted anew.
+    if (season !== this.season) { this.season = season; for (const [key, square] of this.squares) if (square.slot >= 0) this.stale.add(key); this.missing = true; }
+  }
   setAnisotropy(level: number): void { this.maps.colour.anisotropicFilteringLevel = level; this.maps.detail.anisotropicFilteringLevel = Math.min(4, level); }
   get diagnostics() { return { squares: this.squares.size, ready: [...this.squares.values()].filter(s => s.state === 'ready').length, asked: this.asked }; }
 
@@ -224,8 +233,10 @@ export class LandGround {
     const keep = new Set(wanted.map(w => w.square.key));
     this.missing = false;
     for (const { square } of wanted) {
-      if (this.squares.has(square.key)) continue;
+      const again = this.stale.has(square.key) && square.state === 'ready';
+      if (this.squares.has(square.key) && !again) continue;
       if (this.asked >= WAITING) { this.missing = true; break; }
+      if (again) { this.stale.delete(square.key); this.request(square); continue; }
       if (!this.free.length) this.makeRoom(keep);
       if (!this.free.length) break;
       square.slot = this.free.pop()!; this.squares.set(square.key, square); this.request(square);
@@ -239,12 +250,14 @@ export class LandGround {
   }
   private request(square: Square): void {
     this.painter ??= this.start(); this.asked++;
-    const { section, size, i, j } = square;
-    this.painter.ask({ id: this.nextId++, section, size, i, j, px: this.px }, made => {
+    const { section, size, i, j } = square, { season } = this;
+    this.painter.ask({ id: this.nextId++, section, size, i, j, px: this.px, season }, made => {
       this.asked--; this.missing = true;
       if (this.disposed || this.squares.get(square.key) !== square) return;
+      // The season was changed while this was being painted.
+      if (season !== this.season) this.stale.add(square.key);
       if (made.levels) this.painted.push({ square, levels: made.levels });
-      else { square.state = 'blank'; this.free.push(square.slot); square.slot = -1; }
+      else if (square.state === 'asked') { square.state = 'blank'; this.free.push(square.slot); square.slot = -1; }
     });
   }
   /** Gives up the square that has been out of reach for longest. */
@@ -252,7 +265,7 @@ export class LandGround {
     let oldest: Square | null = null;
     for (const square of this.squares.values()) if (square.slot >= 0 && square.state === 'ready' && !keep.has(square.key) && (!oldest || square.wanted < oldest.wanted)) oldest = square;
     if (!oldest) return;
-    this.squares.delete(oldest.key); this.free.push(oldest.slot); this.write(oldest, 0);
+    this.squares.delete(oldest.key); this.stale.delete(oldest.key); this.free.push(oldest.slot); this.write(oldest, 0);
     for (const [key, square] of this.squares) if (square.state === 'blank' && !keep.has(key)) this.squares.delete(key);
   }
   private show(square: Square, levels: NonNullable<PaintedSquare['levels']>): void {
