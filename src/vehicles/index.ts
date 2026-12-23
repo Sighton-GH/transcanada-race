@@ -9,3 +9,4 @@ export * from './service';
 export * from './tuning';
 export * from './calibration';
 export * from './stability';
+export * from './autodrive-help';

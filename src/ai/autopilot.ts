@@ -17,7 +17,7 @@ import { RacingLine } from './racing-line';
 import { PitPlanner, energyLeft, energyService, PIT_PLAN, type PitPhase } from './autopilot-pit';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
 import { stationLabel, stationSection, type FuelStation } from '../world/fuel-stations';
-import { getVehicleDefinition, GRAVITY, SUPPORT_TRUCK, VEHICLE_FIXED_DT } from '../vehicles';
+import { getVehicleDefinition, GRAVITY, helpedDefinition, SUPPORT_TRUCK, VEHICLE_FIXED_DT } from '../vehicles';
 import type { VehicleDefinition, VehicleInput, VehicleState } from '../vehicles';
 import type { WorldRoute } from '../world/route';
 
@@ -137,6 +137,8 @@ export interface AutopilotContext {
    * fallback. Without it, stations only.
    */
   supportTruck?: boolean;
+  /** Share of the autopilot's extra grip in the physics now (autodrive-help.ts); it plans with it once it has all of it. */
+  autodriveHelp?: number;
 }
 export interface AutopilotStep {
   input: VehicleInput;
@@ -346,7 +348,7 @@ export class Autopilot {
   }
   /** Flat out: the fastest path and speed the tyres and the traffic allow (flat-out.ts). */
   private flatOut(state: VehicleState, route: WorldRoute, context: AutopilotContext, lateral: number, others: readonly RouteFollowerObstacle[], maxMps: number): FlatOutStep {
-    const step = this.driver.step(state, route, { progressM: context.progressM, endM: context.endM, elapsedS: context.elapsedS, grip: context.grip, obstacles: others, maxMps }, lateral);
+    const step = this.driver.step(state, route, { progressM: context.progressM, endM: context.endM, elapsedS: context.elapsedS, grip: context.grip, obstacles: others, maxMps, helped: (context.autodriveHelp ?? 0) >= 1 }, lateral);
     this.dodging = step.dodging;
     return step;
   }
@@ -358,7 +360,7 @@ export class Autopilot {
    */
   private manoeuvreStep(state: VehicleState, route: WorldRoute, context: AutopilotContext, control: RouteFollowerControl, dt: number): VehicleInput | null {
     const flat = FLAT_OUT, speed = state.speedMps;
-    const aimM = Math.min(context.endM, context.progressM + 14), aim = route.sample(aimM), offset = this.driver.roadLine(route, getVehicleDefinition(state.definitionId)).offsetAt(aimM);
+    const aimM = Math.min(context.endM, context.progressM + 14), aim = route.sample(aimM), offset = this.driver.roadLine(route, helpedDefinition(getVehicleDefinition(state.definitionId), (context.autodriveHelp ?? 0) >= 1 ? 1 : 0)).offsetAt(aimM);
     const ax = aim.x + Math.cos(aim.heading) * offset - state.position.x, az = aim.z - Math.sin(aim.heading) * offset - state.position.z;
     const turn = wrap(Math.atan2(ax, az) - state.heading), way = turn >= 0 ? 1 : -1;
     const wantsToMove = control.targetSpeedMps > 4;

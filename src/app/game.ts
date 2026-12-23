@@ -48,7 +48,7 @@ import {stationsForRoute} from '../world/fuel-stations';
 import {loadWorld} from '../world/load-world';
 import type {WorldRoute,WorldManifest} from '../world/route';
 import type {TerrainGrid} from '../world/terrain';
-import {VEHICLES,getVehicleDefinition,createVehicleState,requestService,cancelService,validateVehicleState,TUNING_PRESETS,STOCK_TUNING,SUPPORT_TRUCK} from '../vehicles';
+import {VEHICLES,getVehicleDefinition,createVehicleState,requestService,cancelService,validateVehicleState,TUNING_PRESETS,STOCK_TUNING,SUPPORT_TRUCK,nextAutodriveHelp} from '../vehicles';
 import {advanceSupportTruck} from './support-truck';
 import type {VehicleState,VehicleInput,VehicleTuning} from '../vehicles';
 import {createCampaign,stepCampaign,setPaused,skipStory,drainCheckpointEvents,restoreCheckpoint,ReplayRecorder,sampleReplay,weatherGrip,campaignWallet} from '../race';
@@ -224,7 +224,7 @@ export class TransCanadaGame {
   const lanes=this.routeMetadata.trafficLanes??[];
   this.campaign.traffic.agents=this.campaign.traffic.agents.filter(agent=>lanes.some(lane=>lane.id===agent.lane&&lane.direction===agent.direction));
  }
- private spawnVehicle(id:string){const prior=this.vehicle,def=getVehicleDefinition(id),p=this.route.sample(0),offset=Math.min(2.2,p.width*.23);this.vehicle=createVehicleState(def,{x:p.x+Math.cos(p.heading)*offset,y:p.y+.12+def.cogHeightM,z:p.z-Math.sin(p.heading)*offset});this.vehicle.heading=p.heading;if(prior.definitionId===id){this.vehicle.tuning=structuredClone(prior.tuning);this.vehicle.cosmetics=structuredClone(prior.cosmetics);}this.syncAssists();}
+ private spawnVehicle(id:string){this.autodriveHelp=0;const prior=this.vehicle,def=getVehicleDefinition(id),p=this.route.sample(0),offset=Math.min(2.2,p.width*.23);this.vehicle=createVehicleState(def,{x:p.x+Math.cos(p.heading)*offset,y:p.y+.12+def.cogHeightM,z:p.z-Math.sin(p.heading)*offset});this.vehicle.heading=p.heading;if(prior.definitionId===id){this.vehicle.tuning=structuredClone(prior.tuning);this.vehicle.cosmetics=structuredClone(prior.cosmetics);}this.syncAssists();}
  private syncAssists(){this.vehicle.assists={abs:this.settings.abs,traction:this.settings.traction,stability:this.settings.stability,automaticGearbox:this.settings.automatic||this.autopilotOn,steering:this.settings.steeringHelp&&!this.autopilotOn};}
  private requestedHandoff(pilot:WorldStreamingPilot,demand:NationalDemand,coverage:NationalReadiness,retainIfInstalled:NationalDemand,reason?:'required'|'retry'){
   const tileIds=coverage.requiredTileIds,key=tileIds.join(':')+(reason?`:${reason}`:'');
@@ -373,7 +373,7 @@ export class TransCanadaGame {
   if(this.autopilotOn&&agentContext.startHold)this.autopilot.reset();
   else if(this.autopilotOn){
    // Watch mode: the autopilot's pedals and steering go through the same physics step as the keys'.
-   const drive=this.autopilot.step(this.vehicle,this.route,{progressM:this.campaign.progressM,endM:Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length),elapsedS:this.campaign.elapsedS,grip,obstacles:this.physicalAgents.obstacles,divided:isDividedLaneGraph(this.routeMetadata.trafficLanes),stations:this.fuelStop.stations,supportTruck:true},dt);
+   const drive=this.autopilot.step(this.vehicle,this.route,{progressM:this.campaign.progressM,endM:Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length),elapsedS:this.campaign.elapsedS,grip,obstacles:this.physicalAgents.obstacles,divided:isDividedLaneGraph(this.routeMetadata.trafficLanes),stations:this.fuelStop.stations,supportTruck:true,autodriveHelp:this.autodriveHelp},dt);
    input=drive.input;this.autopilotLast=drive;if(drive.recover)this.resetRequested=true;
    if(drive.notice)this.ui.toast(drive.notice);
    // As the Support key does: at the pumps if the station has not started the fill, or the mobile support vehicle when nearly dry with no station in reach.
@@ -389,7 +389,8 @@ export class TransCanadaGame {
    if(message){this.repairing=null;this.ui.toast(message);}
   }
   const inTunnel=p.distance<=p.sample.width/2+ROADSIDE_M&&!!tunnelSpanAt(tunnelSpans(this.route),p.chainage);
-  const telemetry=this.physics.step(input,{...agentContext.environment,grip:agentContext.environment.grip*(p.distance>p.sample.width/2+ROADSIDE_M?.8:1),gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
+  this.autodriveHelp=nextAutodriveHelp(this.autodriveHelp,this.autopilotOn,dt);
+  const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip*(p.distance>p.sample.width/2+ROADSIDE_M?.8:1),gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
   // HUD: smoothed so a single slipping step does not flash GRIP LIMIT.
   this.driveGripLimited+=((telemetry?.driveGripLimited?1:0)-this.driveGripLimited)*Math.min(1,dt*3);
@@ -575,6 +576,8 @@ export class TransCanadaGame {
  private clearTransientInput(keepHeld=false){this.resetRequested=false;this.command={};this.input.clear(keepHeld);this.direction.reset();this.autopilot.reset();}
  /** Watch mode from the driver's seat instead of the orbit camera (the camera key switches). */
  private autopilotSeat=false;
+ /** Share of the autopilot's extra grip on the car now: in while it drives, fading out after the player takes over (autodrive-help.ts). */
+ private autodriveHelp=0;
  /** The view while driving: while the autopilot drives, watch mode's orbit camera or the driver's seat; otherwise the chosen chase or cockpit camera. */
  private drivingView():CameraMode{return this.autopilotOn?(this.autopilotSeat?'cockpit':'watch'):this.drivingCamera;}
  /** While the autopilot drives, the player's speed limiter is kept aside: snapshots store the player's choice and a restored car drives without it. */
@@ -710,7 +713,7 @@ export class TransCanadaGame {
   this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);
   this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;this.crash.reset();this.ui.crashBanner(null);
   this.worldActors.reset();this.physicalAgents.clear(this.campaign.rivals);
-  this.vehicle=structuredClone(snapshot.vehicle);this.campaign=retry?restoreCheckpoint(snapshot.campaign,this.campaign.stats.retries+1):structuredClone(snapshot.campaign);
+  this.autodriveHelp=0;this.vehicle=structuredClone(snapshot.vehicle);this.campaign=retry?restoreCheckpoint(snapshot.campaign,this.campaign.stats.retries+1):structuredClone(snapshot.campaign);
   // A save on the start grid restores to the whole grid and countdown; one mid-route resumes at once.
   migrateQueuedStart(this.campaign,this.route);restartCount(this.campaign,true);
   if(this.race)this.routeMetadata=this.raceRouteMetadata(this.campaign.progressM);

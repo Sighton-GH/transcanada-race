@@ -9,12 +9,13 @@
  *   allow. The limits come from the car's own grip, downforce, weight and springs, as the physics computes them.
  * - Steering: flat-out-steering.ts.
  *
- * It only produces throttle, brake, steer and nitro. The car has no more grip or power than the player's.
+ * It only produces throttle, brake, steer and nitro. The car has the player's power; the extra grip and downforce it has in
+ * watch mode come with the physics step (autodrive-help.ts), and it plans with them once they are all there.
  */
 import type { RouteFollowerControl, RouteFollowerObstacle } from './physical-agents';
 import { FlatOutLine, GRID_M, LOAD_SPEEDS, ROAD_USE, smoothOffsets } from './flat-out-line';
 import { PreviewSteering } from './flat-out-steering';
-import { GRAVITY, getVehicleDefinition, steeringAssistFactor } from '../vehicles';
+import { GRAVITY, getVehicleDefinition, helpedDefinition, steeringAssistFactor } from '../vehicles';
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import { limpFactors } from '../vehicles/limp';
 import type { VehicleDefinition, VehicleState } from '../vehicles';
@@ -68,7 +69,9 @@ function travel({ other, gainMps2 }: Mover, t: number): number {
   return v * held + gainMps2 * held * held / 2 + Math.max(0, v + gainMps2 * held) * (t - held);
 }
 
-export interface FlatOutContext { progressM: number; endM: number; elapsedS: number; grip?: number; obstacles: readonly RouteFollowerObstacle[]; /** Speed to stay under, slowing now if above it (before a fuel stop). */ maxMps?: number }
+export interface FlatOutContext { progressM: number; endM: number; elapsedS: number; grip?: number; obstacles: readonly RouteFollowerObstacle[]; /** Speed to stay under, slowing now if above it (before a fuel stop). */ maxMps?: number;
+  /** The car has all of the autopilot's extra grip, downforce and spring rate (autodrive-help.ts). */
+  helped?: boolean }
 export interface FlatOutStep extends RouteFollowerControl { dodging: boolean; pathOffsetM: number }
 
 export class FlatOutDriver {
@@ -84,12 +87,12 @@ export class FlatOutDriver {
 
   reset(): void { this.plan = null; this.sincePlan = 0; this.capMps = Infinity; this.dodging = false; this.seen.clear(); this.sides.clear(); }
   roadLine(route: WorldRoute, def: VehicleDefinition): FlatOutLine {
-    if (!this.line || this.line.route !== route || this.line.def.id !== def.id) { this.line = new FlatOutLine(route, def); this.plan = null; }
+    if (!this.line || this.line.route !== route || this.line.def !== def) { this.line = new FlatOutLine(route, def); this.plan = null; }
     return this.line;
   }
 
   step(state: VehicleState, route: WorldRoute, context: FlatOutContext, lateralM: number): FlatOutStep {
-    const def = getVehicleDefinition(state.definitionId), line = this.roadLine(route, def), speed = Math.max(0, state.speedMps);
+    const def = helpedDefinition(getVehicleDefinition(state.definitionId), context.helped ? 1 : 0), line = this.roadLine(route, def), speed = Math.max(0, state.speedMps);
     const car = carLimits(state, def, context.grip ?? 1);
     const halfRoad = route.sample(context.progressM).width / 2;
     if (!this.plan || ++this.sincePlan >= DRIVE.planTicks || context.progressM > (this.plan.first + this.plan.n - 12) * GRID_M) {

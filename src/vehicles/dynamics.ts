@@ -1,3 +1,4 @@
+import { helpedDefinition } from './autodrive-help';
 import { getVehicleDefinition } from './definitions';
 import { redlineTorqueFactor, torqueRatioAtRpm } from './powertrain';
 import { stepService } from './service';
@@ -26,7 +27,7 @@ export const IDLE_INPUT: Readonly<VehicleInput> = Object.freeze({ throttle: 0, b
  */
 export function stepVehicle(state: VehicleState, input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT): VehicleTelemetry {
   if (!Number.isFinite(dt) || dt <= 0 || dt > 1 / 30) throw new Error('Vehicle step must be positive and no larger than 1/30 second; runtime uses 1/120.');
-  const def = getVehicleDefinition(state.definitionId);
+  const own = getVehicleDefinition(state.definitionId), def = helpedDefinition(own, environment.autodriveHelp);
   if (environment.externalMotion) {
     const motion = environment.externalMotion;
     if (![motion.position.x, motion.position.y, motion.position.z, motion.heading, motion.speedMps, motion.lateralSpeedMps, motion.yawRate].every(Number.isFinite)) throw new Error('Nonfinite external vehicle motion');
@@ -163,8 +164,10 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     const alignment = normalAlignments[index]!;
     const grounded = (contact?.grounded ?? (environment.grounded !== false)) && Number.isFinite(alignment) && alignment > 0.2;
     const compression = contact ? clamp(contact.compressionM, 0, def.suspensionTravelM) : clamp(estimate / springK, 0, def.suspensionTravelM);
-    const load = grounded ? (contact ? clamp(compression * springK + contact.compressionVelocityMps * def.dampingNsPerM, 0, weight * 1.5) : estimate) : 0;
+    const load = grounded ? (contact ? clamp(compression * springK + contact.compressionVelocityMps * def.dampingNsPerM, 0, weight * (def.wheelLoadLimit ?? 1.5)) : estimate) : 0;
     const wheel = state.wheels[id]; wheel.grounded = grounded; wheel.compressionM = compression;
+    // Drawn against the car's own springs: stiffer ones sit less compressed at the same ride height.
+    if (def !== own) wheel.compressionM += own.massKg * GRAVITY * (front ? own.frontWeightFraction : 1 - own.frontWeightFraction) / 2 * (1 / own.springRateNPerM - 1 / def.springRateNPerM);
     return load;
   });
   // Anti-roll potential transfers equal/opposite axial suspension forces. The

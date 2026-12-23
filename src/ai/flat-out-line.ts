@@ -12,7 +12,7 @@
 import { crossSection, undividedSection } from '../world/carriageway';
 import type { WorldRoute } from '../world/route';
 import { tunnelSpans } from '../world/tunnel-lining';
-import { GRAVITY } from '../vehicles';
+import { GRAVITY, getVehicleDefinition } from '../vehicles';
 import type { VehicleDefinition } from '../vehicles';
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
@@ -37,6 +37,8 @@ export const ROAD_USE = {
   centring: 2e-7,
   /** Over a crest the tyres may carry less than this share of the car's weight for no longer than crestS seconds. */
   crestLoad: .12, crestS: .012,
+  /** The same with the autopilot's extra downforce, which has the wheels down again within a few metres. */
+  helpedCrestS: .12,
   /** Least room kept between the car's floor and the road through a dip or on landing, after leaning in a bend. */
   floorClearM: .045,
 } as const;
@@ -178,8 +180,9 @@ export class FlatOutLine {
     const ys = new Float64Array(metres + 2 * pad + 2);
     for (let i = 0; i < ys.length; i++) { if (i % 250 === 249) yield; ys[i] = this.route.sample(clamp(startM + i - pad, 0, this.route.length)).y; }
     const height = (m: number) => { const f = m + pad, i = Math.floor(f); return ys[i]! + (ys[i + 1]! - ys[i]!) * (f - i); };
-    const a = def.wheelbaseM * (1 - def.frontWeightFraction), b = def.wheelbaseM - a, k = 2 * def.springRateNPerM, c = 2 * def.dampingNsPerM, m = def.massKg, weight = m * GRAVITY, travel = def.suspensionTravelM;
+    const a = def.wheelbaseM * (1 - def.frontWeightFraction), b = def.wheelbaseM - a, k = 2 * def.springRateNPerM, c = 2 * def.dampingNsPerM, m = def.massKg, weight = m * GRAVITY, travel = def.suspensionTravelM, most = 2 * weight * (def.wheelLoadLimit ?? 1.5);
     const stillFront = weight * def.frontWeightFraction / k, stillRear = weight * (1 - def.frontWeightFraction) / k, inertia = m * (def.lengthM ** 2 + def.heightM ** 2) / 12, end = def.lengthM * .46, floor = def.heightM * .2;
+    const hopS = def === getVehicleDefinition(def.id) ? ROAD_USE.crestS : ROAD_USE.helpedCrestS;
     for (let l = 0; l < L; l++) {
       const v = LOAD_SPEEDS[l]!, down = .5 * 1.225 * def.downforceAreaM2 * v * v, steps = Math.max(1, Math.round(100 / v)), dt = 1 / v / steps;
       // Under full power the push at the road presses the tail down.
@@ -193,7 +196,7 @@ export class FlatOutLine {
           const at = s + j / steps, nextFront = height(at + a), nextRear = height(at - b);
           z += up * dt; tilt += turn * dt;
           const squeezeFront = stillFront + nextFront - z - a * tilt, squeezeRear = stillRear + nextRear - z + b * tilt;
-          const pushFront = squeezeFront > 0 ? Math.max(0, k * Math.min(squeezeFront, travel) + c * ((nextFront - front) / dt - up - a * turn)) : 0, pushRear = squeezeRear > 0 ? Math.max(0, k * Math.min(squeezeRear, travel) + c * ((nextRear - rear) / dt - up + b * turn)) : 0;
+          const pushFront = squeezeFront > 0 ? Math.min(most, Math.max(0, k * Math.min(squeezeFront, travel) + c * ((nextFront - front) / dt - up - a * turn))) : 0, pushRear = squeezeRear > 0 ? Math.min(most, Math.max(0, k * Math.min(squeezeRear, travel) + c * ((nextRear - rear) / dt - up + b * turn))) : 0;
           up += ((pushFront + pushRear - down) / m - GRAVITY) * dt; turn += (a * pushFront - b * pushRear + squat) / inertia * dt; front = nextFront; rear = nextRear;
           carried += (pushFront + pushRear) / steps;
         }
@@ -204,7 +207,7 @@ export class FlatOutLine {
         // Room under the nose and the tail: a floor that touches the road at speed digs in and stops the car dead.
         const nose = floor + z + end * tilt - height(s + 1 + end), tail = floor + z - end * tilt - height(s + 1 - end);
         room[index] = Math.min(room[index]!, nose, tail);
-        if (light > ROAD_USE.crestS) crestMps[cell] = Math.min(crestMps[cell]!, l > 0 ? (LOAD_SPEEDS[l - 1]! + v) / 2 : 24);
+        if (light > hopS) crestMps[cell] = Math.min(crestMps[cell]!, l > 0 ? (LOAD_SPEEDS[l - 1]! + v) / 2 : 24);
       }
     }
     return { load, room, crestMps };

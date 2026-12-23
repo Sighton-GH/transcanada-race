@@ -7,7 +7,8 @@
  *   npx vitest run tests/autopilot-live.test.ts
  *
  * TCR_TRAFFIC=1 adds civilian traffic and police, 2 the 15 rivals as well (from the grid when the span starts at 0).
- * TCR_FUEL=1 uses the real tank and the refuelling truck; otherwise the tank is kept full. TCR_WEATHER names the first weather; TCR_GRIP holds the road's grip (1 dry, .65 soaked, .3 snow).
+ * TCR_FUEL=1 uses the real tank and the refuelling truck; otherwise the tank is kept full. TCR_WEATHER names the first weather; TCR_HELP=0 leaves out the autopilot's extra grip; TCR_HANDBACK=same or slow
+ * hands the car to a player every 20 s. TCR_GRIP holds the road's grip (1 dry, .65 soaked, .3 snow).
  */
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { it, vi } from 'vitest';
@@ -15,7 +16,7 @@ import { DRIVE } from '../src/ai/flat-out';
 import { ROAD_USE } from '../src/ai/flat-out-line';
 import { STEERING } from '../src/ai/flat-out-steering';
 import { Autopilot } from '../src/ai/autopilot';
-import { PhysicalAgentCoordinator, plausibleProgressStep, type PhysicalAgentContext } from '../src/ai/physical-agents';
+import { PhysicalAgentCoordinator, plausibleProgressStep, routeFollowingControl, type PhysicalAgentContext } from '../src/ai/physical-agents';
 import { isDividedLaneGraph } from '../src/ai/traffic';
 import { createWorldActors, WorldActorManager } from '../src/ai/world-actors';
 import { PhysicsWorld } from '../src/app/physics-world';
@@ -25,7 +26,7 @@ import { driveCoverage, keepsHandoffCoverage, limitPrefetchToPlayer, stoppingCol
 import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
 import { createCampaign, stepCampaign, weatherGrip } from '../src/race';
 import type { CampaignState, RouteMetadata } from '../src/race/types';
-import { createVehicleState, getVehicleDefinition, requestService, restoreCondition, VEHICLE_FIXED_DT as dt, VEHICLES, type VehicleState } from '../src/vehicles';
+import { AUTODRIVE_HELP, createVehicleState, nextAutodriveHelp, getVehicleDefinition, requestService, restoreCondition, VEHICLE_FIXED_DT as dt, VEHICLES, type VehicleState } from '../src/vehicles';
 import { ROADSIDE_M } from '../src/world/carriageway';
 import { stationsForRoute } from '../src/world/fuel-stations';
 import { localVerticalAt } from '../src/world/race-vertical';
@@ -36,7 +37,7 @@ import { tunnelSpanAt, tunnelSpans } from '../src/world/tunnel-lining';
 import { raceWorldFetch } from './support/race-world-fetch';
 
 // TCR_SET='{"DRIVE":{...},"ROAD_USE":{...}}' tries other driver settings.
-const set = JSON.parse(process.env.TCR_SET ?? '{}'); Object.assign(DRIVE, set.DRIVE); Object.assign(ROAD_USE, set.ROAD_USE); Object.assign(STEERING, set.STEERING);
+const set = JSON.parse(process.env.TCR_SET ?? '{}'); Object.assign(DRIVE, set.DRIVE); Object.assign(ROAD_USE, set.ROAD_USE); Object.assign(STEERING, set.STEERING); Object.assign(AUTODRIVE_HELP, set.HELP);
 
 const out = process.env.TCR_AUTOPILOT_LIVE, trafficLevel = Number(process.env.TCR_TRAFFIC ?? 0);
 
@@ -87,6 +88,7 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
   physics.setVehicle(vehicle); rebase();
   const bins = new Array<number>(12).fill(0), slow: string[] = [], hits: string[] = [], trace: number[][] = [], slowest = new Map<number, [number, number]>();
   let required = '', lastDistance = 0, ticks = 0, recovers = 0, totalled = 0, impacts = 0, impactsSeen = 0, carHits = 0, slides = 0, sliding = false, atOver300 = 0, stepMs = 0, offRoadS = 0, over200 = 0, driverMs = 0, driverWorstMs = 0, waits = 0, loadStops = 0, loads = 0, airS = 0, offLineM = 0, progressStops = 0;
+  const player = new Autopilot(), handBackMps: number[] = []; let help = process.env.TCR_HANDBACK ? 0 : 1, wasWatching = true, handBacks = 0, playerLaneM = 0, reached = false; const below = { start: 0, traffic: 0, road: 0, regaining: 0 };
   const gaps = new Map<string, number>(); let passed = 0, closestM = Infinity;
   const maxTicks = Number(process.env.TCR_MAX_S ?? 3600) / dt;
   while (campaign.progressM < toM && ticks < maxTicks) {
@@ -116,16 +118,21 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
     manager?.beforePhysics(campaign, context); coordinator.prepare(campaign.rivals, context); pilot.setOccupiedCollisionSpans(spans());
     if (!process.env.TCR_FUEL) { vehicle.fuelL = def.fuelCapacityL; vehicle.batteryKwh = def.batteryCapacityKwh; }
     const began = performance.now();
-    const step = autopilot.step(vehicle, route, { progressM: campaign.progressM, endM: route.length, elapsedS: campaign.elapsedS, grip, obstacles: coordinator.obstacles, divided: isDividedLaneGraph(metadata.trafficLanes), stations: process.env.TCR_FUEL ? stations : [], supportTruck: true }, dt);
+    // TCR_HANDBACK: every 20 s someone takes the wheel for 7 s: the same driver in the player's own car, or one who only slows down in the lane.
+    const handBack = process.env.TCR_HANDBACK, watching = !handBack || ticks * dt % 27 < 20;
+    if (watching !== wasWatching) { if (!watching) { handBacks++; handBackMps.push(Math.round(vehicle.speedMps * 3.6)); playerLaneM = Math.max(-p.sample.width / 2 + 1.2, Math.min(p.sample.width / 2 - 1.2, p.lateral)); } (watching ? autopilot : player).reset(); vehicle.assists.steering = !watching && handBack === 'slow'; wasWatching = watching; }
+    help = process.env.TCR_HELP === '0' ? 0 : handBack ? nextAutodriveHelp(help, watching, dt) : 1;
+    let step = (watching ? autopilot : player).step(vehicle, route, { progressM: campaign.progressM, endM: route.length, elapsedS: campaign.elapsedS, grip, obstacles: coordinator.obstacles, autodriveHelp: help, divided: isDividedLaneGraph(metadata.trafficLanes), stations: process.env.TCR_FUEL ? stations : [], supportTruck: true }, dt);
+    if (!watching && handBack === 'slow') step = { ...step, input: routeFollowingControl(vehicle, route, { progressM: campaign.progressM, laneOffsetM: playerLaneM, targetSpeedMps: 100 / 3.6, endM: route.length, grip }).input };
     const took = performance.now() - began; driverMs += took; if (ticks > 1200) driverWorstMs = Math.max(driverWorstMs, took);
     if (step.serviceRequest) requestService(vehicle, step.serviceRequest);
     const t0 = performance.now();
-    physics.step(step.input, { grip: grip * (p.distance > p.sample.width / 2 + ROADSIDE_M ? .8 : 1), gradeRad: Math.atan(p.sample.grade), ambientTemperatureC: campaign.weather.temperatureC, windForwardMps: campaign.weather.windMps * .3, service: service ? truck : undefined }, dt, p.distance <= p.sample.width / 2 + ROADSIDE_M && !!tunnelSpanAt(tunnels, p.chainage));
+    physics.step(step.input, { autodriveHelp: help, grip: grip * (p.distance > p.sample.width / 2 + ROADSIDE_M ? .8 : 1), gradeRad: Math.atan(p.sample.grade), ambientTemperatureC: campaign.weather.temperatureC, windForwardMps: campaign.weather.windMps * .3, service: service ? truck : undefined }, dt, p.distance <= p.sample.width / 2 + ROADSIDE_M && !!tunnelSpanAt(tunnels, p.chainage));
     stepMs += performance.now() - t0; ticks++;
     coordinator.finish(campaign.rivals, context); manager?.afterPhysics(campaign, context, dt);
     const q = route.project(vehicle.position.x, vehicle.position.z, campaign.progressM, 350), kmh = vehicle.speedMps * 3.6;
     if (Math.hypot(vehicle.position.x - physics.origin.x, vehicle.position.z - physics.origin.z) > 2048) rebase();
-    bins[Math.min(11, Math.max(0, Math.floor(kmh / 40)))]!++; if (kmh >= 300) atOver300++; if (kmh >= 200) over200++;
+    bins[Math.min(11, Math.max(0, Math.floor(kmh / 40)))]!++; if (kmh >= 300) { atOver300++; reached = true; } else below[!reached ? 'start' : step.targetSpeedMps * 3.6 >= 300 ? 'regaining' : step.passing ? 'traffic' : 'road'] += dt; if (kmh >= 200) over200++;
     if (q.distance > q.sample.width / 2 + ROADSIDE_M) offRoadS += dt;
     for (const o of coordinator.obstacles) { if (o.id === 'player') continue; const gap = o.progressM - q.chainage; if (gap < 0 && gaps.get(o.id)! > 0) passed++; gaps.set(o.id, gap); if (Math.abs(gap) < (o.lengthM + def.lengthM) / 2) closestM = Math.min(closestM, Math.abs(o.laneOffsetM - q.lateral) - (o.widthM + def.widthM) / 2); }
     if (Object.values(vehicle.wheels).filter(w => w.grounded).length < 2) airS += dt; offLineM = Math.max(offLineM, vehicle.speedMps > 20 ? Math.abs(q.lateral - step.laneOffsetM) : 0);
@@ -152,7 +159,7 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
   }
   const timeS = ticks * dt, km = (campaign.progressM - fromM) / 1000;
   const report = { id, traffic: trafficLevel, fromKm: fromM / 1000, km: +km.toFixed(1), avgKmh: +(km / timeS * 3600).toFixed(1), over300Pct: +(atOver300 / ticks * 100).toFixed(1), over200Pct: +(over200 / ticks * 100).toFixed(1), peakKmh: Math.round(vehicle.peakSpeedMps * 3.6), impacts, carHits, totalled, recovers, slides, manoeuvres: autopilot.manoeuvreCount, offRoadS: +offRoadS.toFixed(1), damage: +vehicle.damage.structure.toFixed(3),
-    bins40Kmh: bins.map(n => Math.round(n / ticks * 100)), physicsMs: +(stepMs / ticks).toFixed(3), driverMs: +(driverMs / ticks).toFixed(3), driverWorstMs: +driverWorstMs.toFixed(1), waits, passed, closestM: Number.isFinite(closestM) ? +closestM.toFixed(2) : null, loadStops, progressStops, airS: +airS.toFixed(2), offLineM: +offLineM.toFixed(2), hits: hits.slice(0, 40), slow: slow.slice(0, 20), slowest: [...slowest.values()].map(([v, s]) => [Math.round(s), Math.round(v)]) };
+    bins40Kmh: bins.map(n => Math.round(n / ticks * 100)), physicsMs: +(stepMs / ticks).toFixed(3), driverMs: +(driverMs / ticks).toFixed(3), driverWorstMs: +driverWorstMs.toFixed(1), waits, below300S: Object.fromEntries(Object.entries(below).map(([k, v]) => [k, +v.toFixed(1)])), handBacks, handBackKmh: handBackMps, passed, closestM: Number.isFinite(closestM) ? +closestM.toFixed(2) : null, loadStops, progressStops, airS: +airS.toFixed(2), offLineM: +offLineM.toFixed(2), hits: hits.slice(0, 40), slow: slow.slice(0, 20), slowest: [...slowest.values()].map(([v, s]) => [Math.round(s), Math.round(v)]) };
   try { manager?.reset(); coordinator.clear(campaign.rivals); pilot.dispose(); } finally { physics.dispose(); }
   if (process.env.TCR_TRACE) writeFileSync(`${process.env.TCR_TRACE}-${id}-${fromM}.json`, JSON.stringify(trace));
   return report;

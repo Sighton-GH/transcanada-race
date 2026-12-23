@@ -59,10 +59,10 @@ export function steeringGains(def: VehicleDefinition, speedMps: number, stabilit
 
 export class PreviewSteering {
   private readonly gains = new Map<number, SteeringGains>();
-  private key = '';
+  private def: VehicleDefinition | null = null; private stability = false;
   /** Steering angle (rad, positive right) for the car's errors from its path and the path's curvature ahead of it. */
   angle(def: VehicleDefinition, stability: boolean, speedMps: number, offM: number, slipMps: number, headingErrorRad: number, yawRate: number, curvatureAhead: (metres: number) => number): number {
-    const key = `${def.id}:${stability}`; if (key !== this.key) { this.gains.clear(); this.key = key; }
+    if (def !== this.def || stability !== this.stability) { this.gains.clear(); this.def = def; this.stability = stability; }
     const v = Math.max(STEERING.lowestMps, Math.min(STEERING.highestMps, speedMps)), f = v / STEERING.speedStepMps, i = Math.floor(f), t = f - i;
     const low = this.at(def, stability, i), high = this.at(def, stability, i + 1), mix = (a: number, b: number) => a + (b - a) * t;
     let angle = -(mix(low.off, high.off) * offM + mix(low.slip, high.slip) * slipMps + mix(low.turn, high.turn) * headingErrorRad + mix(low.yaw, high.yaw) * yawRate);

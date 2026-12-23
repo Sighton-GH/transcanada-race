@@ -2,7 +2,7 @@ import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rap
 import type { SurfaceMesh } from '../render/world';
 import { suspensionCompressionVelocity } from '../vehicles/suspension';
 import { RolloverWatch } from './rollover-watch';
-import { applyCollision, getVehicleDefinition, GRAVITY, IDLE_INPUT, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT, WHEEL_IDS } from '../vehicles';
+import { applyCollision, getVehicleDefinition, GRAVITY, helpedDefinition, IDLE_INPUT, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT, WHEEL_IDS } from '../vehicles';
 import type { CollisionEvent, TotalledCause, Vec3, VehicleEnvironment, VehicleInput, VehicleState, VehicleTelemetry, WheelContact, WheelId } from '../vehicles';
 import { TreeColliderField, WHEEL_RAY_GROUPS } from './tree-colliders';
 
@@ -370,7 +370,7 @@ export class PhysicsWorld {
   }
 
   private applyVehicleForces(state: VehicleState, body: RigidBody, input: VehicleInput, environment: VehicleEnvironment, dt: number): VehicleTelemetry {
-    const def = getVehicleDefinition(state.definitionId);
+    const def = helpedDefinition(getVehicleDefinition(state.definitionId), environment.autodriveHelp);
     const p = body.translation(), q = body.rotation(), inv = inverse(q);
     const up = rotate(q, { x: 0, y: 1, z: 0 });
     const forward = rotate(q, { x: 0, y: 0, z: 1 });
