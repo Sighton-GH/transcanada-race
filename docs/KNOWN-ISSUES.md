@@ -358,7 +358,8 @@ visual result. This development retest is not a release-candidate closure.
   fade (instances share one material), so up close they can read as grey balls. The software
   pictures draw them opaque.
 - Crumple and dents are a stylised vertex warp of the authored body; interior parts near the
-  ends warp with it, and glass, mirrors and the wheels do not. A torn bumper is a plain bar.
+  ends warp with it, and glass, mirrors and the wheels do not. Only the racing cars
+  tear a bumper; traffic and police cars crumple without one.
 - Money rates and repair prices are first-guess game balance; no playtest has tuned them.
 - Abstract (non-physical) traffic still stops at damage 1. AI cars left upside down are still
   not righted; they now limp only if they land on their wheels.

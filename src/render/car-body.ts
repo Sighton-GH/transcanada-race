@@ -67,7 +67,7 @@ export class CarShape{
   return q<1e-9?[0,n[1]/length,n[2]/length]:[n[0]/length,n[1]/length,n[2]/length];
  }
  /** Where on a section the skin comes down to a height, from the shoulder on. */
- private downTo(y:number,z:number):number{let low=2,high=4;for(let i=0;i<26;i++){const mid=(low+high)/2;if(this.at(mid,z)[1]>y)low=mid;else high=mid;}return(low+high)/2;}
+ downTo(y:number,z:number):number{let low=2,high=4;for(let i=0;i<26;i++){const mid=(low+high)/2;if(this.at(mid,z)[1]>y)low=mid;else high=mid;}return(low+high)/2;}
  /** The solid body: skin, turned-in wheel arch lips, nose and tail faces and flat underside, open under the glass. */
  build(detail:BodyDetail):SurfaceData&{normals:number[]}{
   const {def,length}=this,cog=def.cogHeightM,canopy=this.design.canopy,glassFront=canopy.front*length,glassEnd=(this.design.openRoof?canopy.end:canopy.end)*length;

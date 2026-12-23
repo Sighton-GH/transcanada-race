@@ -31,7 +31,15 @@ export const MAX_CRUMPLE_M = 0.38;
 /** Largest inward door/side-panel dent, metres. */
 export const MAX_SIDE_DENT_M = 0.12;
 
-export interface BodyFrame { lengthM: number; widthM: number; minY: number; maxY: number; minZ: number; maxZ: number }
+export interface BodyFrame { lengthM: number; widthM: number; minY: number; maxY: number; minZ: number; maxZ: number; /** Where the tyres begin, seen from each end: the wings stop there when that end is crushed. */tyres?: { front: number; rear: number } }
+
+/** How far a place `x`, `z` of a crushed end (+1 nose, -1 tail) is pushed in, metres: most at the very end. */
+function pushedIn(x: number, z: number, sign: 1 | -1, amount: number, frame: BodyFrame): number {
+  const t = Math.max(0, (sign * z / frame.lengthM - 0.22) / 0.28), push = MAX_CRUMPLE_M * amount * t ** 3;
+  if (!frame.tyres) return push;
+  const room = Math.max(0, sign * z - (sign > 0 ? frame.tyres.front : -frame.tyres.rear)), aside = clamp01((Math.abs(x) / (frame.widthM * 0.5) - 0.46) / 0.22);
+  return push + (Math.min(push, room * 0.85) - push) * aside;
+}
 
 /**
  * Writes the deformed body into out (same layout as base: x, y, z triples; +z is the nose,
@@ -54,12 +62,15 @@ export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFr
       const t = Math.max(0, (sign * zr - 0.22) / 0.28);
       if (t <= 0) continue;
       const k = amount * t ** 1.5;
-      z -= sign * MAX_CRUMPLE_M * k;
+      z -= sign * pushedIn(bx, bz, sign, amount, frame);
       // Folded sheet metal: a few ridges across the panel, bonnet/boot lid buckles upward.
-      const ridge = Math.sin(bx * 13 + bz * 9) * 0.5 + Math.sin(bz * 17) * 0.5;
+      // Pressed steel folds along edges, so the waves are drawn with corners.
+      const crease = (a: number) => Math.asin(Math.sin(a) * 0.98) / (Math.PI / 2), ridge = crease(bx * 13 + bz * 9) * 0.6 + crease(bz * 17 - bx * 5) * 0.6;
       // The lid folds upward along a line across its middle, sharpest halfway between the wings.
-      const fold = Math.max(0, 1 - Math.abs(t - 0.45) / 0.45);
-      y += k * (0.035 * ridge + (up > 0.55 ? 0.07 * Math.sin(t * Math.PI) : -0.02)) + (up > 0.5 && sign > 0 ? amount * amount * 0.15 * fold * (1 - 0.55 * Math.min(1, Math.abs(xr)) ** 2) * Math.min(1, (up - 0.5) / 0.08) * (Math.abs(zr) < 0.5 ? 1 : 0) : 0);
+      // The lid lies lower in the middle than over the wings.
+      const lid = 0.36 + 0.16 * Math.min(1, Math.abs(xr)) ** 2;
+      const fold = Math.max(0, 1 - Math.abs(t - 0.40 - 0.09 * xr) / 0.21);
+      y += k * (0.035 * ridge + (up > 0.55 ? 0.07 * Math.sin(t * Math.PI) : -0.02)) + (up > lid && sign > 0 ? amount * amount * (0.31 + 0.05 * crease(bx * 8)) * fold * (1 - 0.85 * Math.min(1, Math.abs(xr)) ** 2) * Math.min(1, (up - lid) / 0.08) * (Math.abs(zr) < 0.5 ? 1 : 0) : 0);
       x *= 1 - 0.07 * k;
     }
     // Door and side-panel dents, deepest around the middle of the car at mid height.
@@ -101,6 +112,6 @@ export function looseBumper(amount: number): number { return clamp01((amount - 0
 export function looseBumperPose(pivot: TransformNode, sign: 1 | -1, amount: number, frame: BodyFrame): void {
   const hang = looseBumper(amount); pivot.setEnabled(hang > 0);
   if (hang <= 0) return;
-  const endZ = sign > 0 ? frame.maxZ - MAX_CRUMPLE_M * amount * .92 : frame.minZ + MAX_CRUMPLE_M * amount * .92;
+  const tip = sign > 0 ? frame.maxZ : frame.minZ, endZ = tip - sign * pushedIn(frame.widthM * .31, tip, sign, amount, frame) * .92;
   pivot.position.set(frame.widthM * .31, frame.minY + .14 + .02 * (1 - hang), endZ + sign * .015); pivot.rotation.set(sign * .12 * hang, 0, .24 * hang);
 }

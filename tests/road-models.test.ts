@@ -125,4 +125,28 @@ describe('lamps', () => {
   });
 });
 
+describe('a crushed end', () => {
+  const wreck = (id: string) => { const state = createVehicleState(id); state.damage.body = .85; state.damage.wheels.frontLeft = state.damage.wheels.frontRight = .85; return state; };
+  it('hangs a bent bumper, its scrapes and the bare place behind it only on the end that was hit', () => {
+    const scene = makeScene();
+    for (const def of VEHICLES) for (const visual of [createCarVisual(scene, def, false), createActorVisual(scene, def)]) {
+      const torn = () => visual.meshes.filter(mesh => mesh.name.startsWith('torn-') && mesh.isEnabled(true)).map(mesh => mesh.name).sort();
+      visual.update(createVehicleState(def.id)); expect(torn()).toEqual([]);
+      visual.update(wreck(def.id)); expect(torn(), def.id).toEqual(['torn-front-bumper', 'torn-front-gap', 'torn-front-scrape']);
+      // Bent, not a straight bar: along its middle it swings well forward and back, beyond the car's own curve on the other side.
+      const at = visual.meshes.find(mesh => mesh.name === 'torn-front-bumper')!.getVerticesData('position')!, row = at.length / 3 / 5, z = (i: number) => at[(row * 2 + i) * 3 + 2]!;
+      expect(Math.max(...Array.from({ length: Math.floor(row / 2) }, (_, i) => Math.abs(z(i) - z(row - 1 - i)))), def.id).toBeGreaterThan(.04);
+      visual.update(createVehicleState(def.id)); expect(torn()).toEqual([]); visual.dispose();
+    }
+  });
+  it('keeps the front tyres behind the wings, however hard the hit', () => {
+    for (const def of VEHICLES) {
+      const scene = makeScene(), visual = createCarVisual(scene, def, false), state = wreck(def.id); state.damage.body = 1; state.damage.wheels.frontLeft = state.damage.wheels.frontRight = 1; visual.update(state);
+      const body = visual.meshes.find(mesh => mesh.name === 'sculpted-body')!.getVerticesData('position')!, axle = def.wheelbaseM * (1 - def.frontWeightFraction), wheel = visual.wheels.find(w => w.front)!.steer.position;
+      let nose = -Infinity; for (let i = 0; i < body.length; i += 3) if (Math.abs(Math.abs(body[i]!) - def.trackM / 2) < .08 && Math.abs(body[i + 1]! - wheel.y) < .12) nose = Math.max(nose, body[i + 2]!);
+      expect(nose, def.id).toBeGreaterThan(axle + def.wheelRadiusM); visual.dispose();
+    }
+  });
+});
+
 it('writes plates and names with letters of its own', () => { for (const word of ['WAYPOINT', 'ATLAS 16', 'BIRCH AND SONS']) { const { quads, width } = lettering(word, .1); expect(quads.length).toBeGreaterThan(word.length); expect(width).toBeGreaterThan(.3); for (const quad of quads) for (const [x, y] of quad) { expect(x).toBeGreaterThan(-.03); expect(x).toBeLessThan(width + .05); expect(y).toBeGreaterThan(-.02); expect(y).toBeLessThan(.12); } } });

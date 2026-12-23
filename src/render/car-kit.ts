@@ -12,7 +12,7 @@ import {lettering} from './line-letters';
 import {visualIndices} from './mesh-geometry';
 
 export type Place=readonly [number,number];
-const smoothNormals=(data:SurfaceData)=>{const normals:number[]=[];VertexData.ComputeNormals(data.positions,data.indices,normals);return normals;};
+export const smoothNormals=(data:SurfaceData)=>{const normals:number[]=[];VertexData.ComputeNormals(data.positions,data.indices,normals);return normals;};
 /** Rounded box: the edges catch the light as a real part's do. */
 export function softBox(width:number,height:number,depth:number,round:number,steps=2):SurfaceData&{normals:number[]}{
  const half=[width/2,height/2,depth/2],r=Math.min(round,...half),positions:number[]=[],normals:number[]=[],uvs:number[]=[],indices:number[]=[];
@@ -87,9 +87,12 @@ export class CarKit{
  seam(name:string,m:PBRMaterial,side:Side,path:readonly Place[],width:number,lift=.0036,steps=[2,4,8][this.grade]!):void{
   for(let i=0;i<path.length-1;i++){const a=path[i]!,b=path[i+1]!,length=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/length*width/2,ny=(b[0]-a[0])/length*width/2;this.patch(name,m,side,steps,1,(u,v)=>[a[0]+(b[0]-a[0])*u+nx*(2*v-1),a[1]+(b[1]-a[1])*u+ny*(2*v-1)],lift);}
  }
+ /** Where a number plate stands at each end, by its lowest and highest corners in the car's own frame. */
+ readonly plates=new Map<'front'|'rear',{from:Vector3;to:Vector3}>();
  /** A number plate: a flat panel that stands just off the skin behind it, with its letters. */
  numberPlate(side:'front'|'rear',word:string,centre:Place,m:{plate:PBRMaterial;ink:PBRMaterial;frame:PBRMaterial},width=.31,height=.085):void{
   const sign=side==='front'?1:-1;let z=-Infinity;for(const x of [-1,-.5,0,.5,1])for(const y of [-1,1]){const p=this.on(side,centre[0]+x*width/2,centre[1]+y*height/2);if(p)z=Math.max(z,p.z*sign);}if(!Number.isFinite(z))return;
+  this.plates.set(side,{from:this.local(centre[0]-width/2,centre[1]-height/2,sign*z),to:this.local(centre[0]+width/2,centre[1]+height/2,sign*(z+.017))});
   this.box('plate-frame',[width+.014,height+.014,.012],[centre[0],centre[1],sign*(z+.0065)],m.frame);this.box('number-plate',[width,height,.004],[centre[0],centre[1],sign*(z+.014)],m.plate);
   this.plateLetters(side,word,[centre[0],centre[1],sign*(z+.017)],width,height,m.ink);
  }

@@ -140,7 +140,8 @@ climbs an 8% grade at 43 km/h or more in the heaviest snow, and stops from 100 k
   damaged, cooling over 45%, the engine over 118 °C, or the car is totalled.
 - Body deformation from the saved damage (`src/render/damage-shape.ts`): the end or side that
   took the blows crumples (up to 0.38 m nose/tail, 0.12 m doors), the bonnet buckles, a torn
-  bumper hangs once an end is badly hit, and a corner hit over 55% leaves that wheel leaning
+  bumper hangs, bent and scraped, once an end is badly hit (`src/render/loose-bumper.ts`; its
+  number plate goes with it), the wings stop at the tyres, and a corner hit over 55% leaves that wheel leaning
   and toed. The grille, lamps and trim move with the body. Stylised, not a crash simulation.
 
 Pictures (software rasteriser, not GPU output):

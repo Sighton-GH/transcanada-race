@@ -14,7 +14,9 @@ import {partSize,type DetailLevel} from './actor-detail';
 import {BRAKE_GLOW,createCarVisual,daylightGlow,DRIVER_FINISH,ROAD_DAYLIGHT,headlampGlow,signalGlow,paintRoughness,paintCoatRoughness,poseWheels,RUNNING_GLOW,type CarLights,type CarVisual,type CarWeather} from './car';
 import {crackLines,CRACKS_FROM,lampsLeft,scuffed} from './broken-parts';
 import {CarPalette,PALETTE_COLUMNS,type Finish} from './car-palette';
-import {damageZones,deformBody,looseBumper,looseBumperPose,raiseParts,type BodyFrame} from './damage-shape';
+import {frameOf} from './body-bend';
+import {damageZones,deformBody,looseBumper,raiseParts,type BodyFrame} from './damage-shape';
+import {LooseBumper,type TornShapes} from './loose-bumper';
 import type {FarSource} from './distant-car';
 import {keepGlassDepthPass} from './glass-prepass';
 import {emergencyGlow} from './emergency-glow';
@@ -31,7 +33,7 @@ interface Part{name:string;column:number;node:number;start:number;count:number;/
  /** Drawn only from some way off: 1 solid dark glass in place of the see-through glass and who sits behind it, 2 the whole vehicle in simpler shapes. */far:0|1|2;/** Body stripes are drawn only on cars that have them. */stripe:boolean;/** The driver, whom the driver's own eyes do not see. */crew:boolean;
  /** Bends with the bodywork: vertex by vertex, or (when it has a place of its own) as a whole. */bends:'skin'|'vertices'|'whole'|null;origin:Vector3;}
 interface Template{coated:boolean;nodes:Node[];parts:Part[];finishes:Finish[];columns:Map<string,number>;positions:Float32Array;normals:Float32Array;nodeOf:Float32Array;min:Vector3;max:Vector3;frame:BodyFrame|null;}
-interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;front:boolean;as?:number}[];glass:VertexData|null;bumper:VertexData|null;/** The cracked screens, made when one first breaks. */cracks:Partial<Record<'front'|'rear',VertexData|null>>;}
+interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;front:boolean;as?:number}[];glass:VertexData|null;/** What shows where a bumper hangs off, at each end. */torn:TornShapes|null;/** The cracked screens, made when one first breaks. */cracks:Partial<Record<'front'|'rear',VertexData|null>>;}
 /** Built once for each kind of car: making its surfaces takes tens of milliseconds, which used to fall on the frame a car appeared in. */
 const templates=new Map<string,ActorTemplate>();
 const isRoadVehicle=(def:VehicleDefinition)=>!!def.bodyStyle&&def.bodyStyle!=='hypercar';
@@ -70,22 +72,19 @@ function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readon
  result.parts.sort((a,b)=>a.size-b.size);
  result.positions=Float32Array.from(positions);result.normals=Float32Array.from(normals);result.nodeOf=Float32Array.from(nodeOf);return result;
 }
-function bodyFrame(def:VehicleDefinition,body:Mesh):BodyFrame{
- const p=body.getVerticesData(VertexBuffer.PositionKind)!,f:BodyFrame={lengthM:def.lengthM,widthM:def.widthM,minY:Infinity,maxY:-Infinity,minZ:Infinity,maxZ:-Infinity};
- for(let i=0;i<p.length;i+=3){f.minY=Math.min(f.minY,p[i+1]!);f.maxY=Math.max(f.maxY,p[i+1]!);f.minZ=Math.min(f.minZ,p[i+2]!);f.maxZ=Math.max(f.maxZ,p[i+2]!);}return f;
-}
+const bodyFrame=(def:VehicleDefinition,body:Mesh):BodyFrame=>frameOf([body.getVerticesData(VertexBuffer.PositionKind)!],def);
 function template(scene:Scene,def:VehicleDefinition,level:number,model:number):ActorTemplate{
  const key=`${def.id}:${level<2?0:1}:${model}`,known=templates.get(key);if(known)return known;
  const road=isRoadVehicle(def),rig=road?createRoadVehicleVisual(scene,def,model,level):createCarVisual(scene,def,false,level),nodes:TransformNode[]=[...rig.carriers??[]];
  for(const wheel of rig.wheels)nodes.push(wheel.steer,wheel.spin);
- const glass=rig.meshes.find(mesh=>mesh.material!.needAlphaBlending()),bumper=rig.meshes.find(mesh=>mesh.name.startsWith('torn-')),body=rig.meshes.find(mesh=>mesh.name==='sculpted-body'),solid=rig.meshes.filter(mesh=>mesh!==glass&&!mesh.name.startsWith('torn-'));
+ const glass=rig.meshes.find(mesh=>mesh.material!.needAlphaBlending()),body=rig.meshes.find(mesh=>mesh.name==='sculpted-body'),solid=rig.meshes.filter(mesh=>mesh!==glass);
  let dark:PBRMaterial|null=null;const plain=road&&glass?createRoadVehicleVisual(scene,def,model,0):null;
  if(glass&&plain){
   const farGlass=new Mesh('far-glazing',scene);VertexData.ExtractFromMesh(glass,true,true).applyToMesh(farGlass);dark=new PBRMaterial('glass',scene);dark.albedoColor=Color3.FromHexString('#06090b');dark.metallic=0;dark.roughness=.07;farGlass.material=dark;farGlass.parent=rig.root;solid.push(farGlass,...plain.meshes);
  }
  const result:ActorTemplate={...gather(def.id,rig.root,solid,nodes,def.bodyStyle!=='motorcycle'&&(!road||level>=2),def,plain),
   wheelNodes:rig.wheels.map(wheel=>({steer:nodes.indexOf(wheel.steer)+1,spin:nodes.indexOf(wheel.spin)+1,front:wheel.front,...(wheel.as===undefined?{}:{as:wheel.as})})),
-  glass:glass?VertexData.ExtractFromMesh(glass,true,true):null,bumper:bumper?VertexData.ExtractFromMesh(bumper,true,true):null,cracks:{}};
+  glass:glass?VertexData.ExtractFromMesh(glass,true,true):null,torn:rig.torn??null,cracks:{}};
  if(body)result.frame=rig.frame??bodyFrame(def,body);
  rig.dispose();plain?.dispose();dark?.dispose();templates.set(key,result);return result;
 }
@@ -195,9 +194,9 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  if(shape.glass&&(level>2||!isRoadVehicle(def))){const glass=new Mesh('swept-glazing',scene);shape.glass.applyToMesh(glass);glass.material=CarPalette.of(scene).glass;glass.parent=root;glass.receiveShadows=true;glass.isPickable=false;keepGlassDepthPass(glass);meshes.push(glass);if(isRoadVehicle(def)){skin.glass=glass;skin.refresh();}}
  let paint='',wheelColour='',metallic=-1,brakes:boolean|null=null,wetness=0,crumple='';
  const road=isRoadVehicle(def),rider=def.bodyStyle==='motorcycle',painted=skin.column(rider?'road-paint':'paint'),lamps=skin.column(rider?'road-tail-lights':'brake-light'),alloy=road?-1:skin.column('wheel-alloy');
- const bumpers:{sign:1|-1;pivot:TransformNode}[]=[];
+ const bumpers:LooseBumper[]=[];
  /** Only a badly hit car has one hanging off. */
- const tearBumpers=()=>{if(bumpers.length||!shape.bumper)return;for(const sign of [1,-1] as const){const pivot=new TransformNode(sign>0?'torn-front-bumper-hinge':'torn-rear-bumper-hinge',scene),piece=new Mesh(sign>0?'torn-front-bumper':'torn-rear-bumper',scene);pivot.parent=root;shape.bumper.applyToMesh(piece);skin.dress(piece,painted);piece.position.x=-def.widthM*.31;piece.parent=pivot;piece.receiveShadows=true;piece.isPickable=false;meshes.push(piece);bumpers.push({sign,pivot});}};
+ const tearBumpers=()=>{if(bumpers.length||!shape.torn)return;for(const end of ['front','rear'] as const)bumpers.push(new LooseBumper(scene,root,end,shape.torn[end],(mesh,part)=>{skin.dress(mesh,part==='bumper'?painted:skin.column('dark-opening'));meshes.push(mesh);}));};
  /** Cracks in the screen at an end that was hit hard. */
  const crack=(end:'front'|'rear')=>{
   const name=`cracked-${end}-screen`;if(!shape.glass||meshes.some(mesh=>mesh.name===name))return;
@@ -223,7 +222,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
    if(key===crumple||crumple===''&&key==='0:0:0:0:0')return;crumple=key;skin.bend(zones);
    worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();tailLamps();headLamps();if(front>CRACKS_FROM)crack('front');if(rear>CRACKS_FROM)crack('rear');
    if(looseBumper(zones.front)>0||looseBumper(zones.rear)>0)tearBumpers();
-   for(const {sign,pivot} of bumpers)looseBumperPose(pivot,sign,sign>0?zones.front:zones.rear,shape.frame!);
+   for(const bumper of bumpers)bumper.pose(zones,shape.frame!);
   },
   ...(rider?{setLights(lights:CarLights){skin.glow(skin.column('headlight'),...headlampGlow(.55+.45*lights.beam));}}:{setWeather(weather:CarWeather){const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
    setLights(lights:CarLights){
@@ -237,8 +236,8 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
 }
 const CAR_LAMPS=[RUNNING_GLOW,BRAKE_GLOW] as const,RIDER_LAMPS=[[.65,.018,.008],[2,.018,.008]] as const;
 
-/** Parts that stay as they are: see-through, reflecting or lit by a picture of their own, or only there when the filler is open or a bumper hangs off. */
-const APART=/^(swept-glazing|side-mirror-surface|rear-view-mirror|live-display|torn-(front|rear)-bumper|energy-service-(opening|collar|cover))$/;
+/** Parts that stay as they are: see-through, reflecting or lit by a picture of their own, or only there when the filler is open. */
+const APART=/^(swept-glazing|side-mirror-surface|rear-view-mirror|live-display|energy-service-(opening|collar|cover))$/;
 /** The player's own car, with its cockpit: createCarVisual with its solid parts in two meshes, one under clear coat and one not, in place of about thirty. */
 export function createPlayerVisual(scene:Scene,def:VehicleDefinition,level=5):CarVisual{
  const rig=createCarVisual(scene,def,true,level),solid=rig.meshes.filter(mesh=>!APART.test(mesh.name));
@@ -253,5 +252,5 @@ export function createPlayerVisual(scene:Scene,def:VehicleDefinition,level=5):Ca
  rig.handOverBody!(zones=>{for(const skin of skins)skin.bend(zones);});
  for(const mesh of solid)mesh.dispose();
  const meshes=[...skins.map(skin=>skin.mesh),...rig.meshes.filter(mesh=>!solid.includes(mesh))];copy();
- return{...rig,meshes,update(state,brake){rig.update(state,brake);fitted.stripes(state.cosmetics.stripe);copy();for(const mesh of rig.meshes)if(mesh.name.startsWith('cracked-')&&!meshes.includes(mesh))meshes.push(mesh);},setWeather(weather){rig.setWeather!(weather);copy();},setLights(lights){rig.setLights!(lights);copy();},setInside(inside){rig.setInside!(inside);for(const skin of skins)skin.crew(!inside);},dispose(){for(const skin of skins)skin.dispose();rig.dispose();}};
+ return{...rig,meshes,update(state,brake){rig.update(state,brake);fitted.stripes(state.cosmetics.stripe);copy();for(const mesh of rig.meshes)if(/^(cracked|torn)-/.test(mesh.name)&&!meshes.includes(mesh))meshes.push(mesh);},setWeather(weather){rig.setWeather!(weather);copy();},setLights(lights){rig.setLights!(lights);copy();},setInside(inside){rig.setInside!(inside);for(const skin of skins)skin.crew(!inside);},dispose(){for(const skin of skins)skin.dispose();rig.dispose();}};
 }

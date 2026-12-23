@@ -2,6 +2,7 @@ import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {DamageState,VehicleDefinition} from '../vehicles/types';
 import {axlePositions,bodyWidthAt,carDesign} from './car-design';
 import {BODY_FINE,carShape} from './car-body';
+import {frameOf} from './body-bend';
 import {damageZones,deformBody,type BodyFrame} from './damage-shape';
 
 /** Where fuel or charge goes in: on top of the haunch over a rear wheel, one on each side of every car. In the car's own frame (its root). */
@@ -14,8 +15,7 @@ const cache=new Map<string,Fillers>();
 function fillers(def:VehicleDefinition):Fillers{
  const known=cache.get(def.id);if(known)return known;
  const design=carDesign(def),{positions:p,indices}=carShape(def,design).build(BODY_FINE),z=axlePositions(def)[1]!;
- const frame:BodyFrame={lengthM:def.lengthM,widthM:def.widthM,minY:Infinity,maxY:-Infinity,minZ:Infinity,maxZ:-Infinity};
- for(let i=0;i<p.length;i+=3){frame.minY=Math.min(frame.minY,p[i+1]!);frame.maxY=Math.max(frame.maxY,p[i+1]!);frame.minZ=Math.min(frame.minZ,p[i+2]!);frame.maxZ=Math.max(frame.maxZ,p[i+2]!);}
+ const frame=frameOf([p],def);
  /** The highest skin at a place, from the body's own triangles. */
  const skin=(x:number,at:number)=>{
   let top=-Infinity;

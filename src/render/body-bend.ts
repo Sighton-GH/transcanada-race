@@ -2,11 +2,13 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
+import type {VehicleDefinition} from '../vehicles';
+import {axlePositions} from './car-design';
 import {deformBody,raiseParts,type BodyFrame,type DamageZones} from './damage-shape';
 
 /** Room the parts take up along and over the car, in its own frame. */
-export function frameOf(positions:Iterable<ArrayLike<number>>,size:{lengthM:number;widthM:number}):BodyFrame{
- const f:BodyFrame={lengthM:size.lengthM,widthM:size.widthM,minY:Infinity,maxY:-Infinity,minZ:Infinity,maxZ:-Infinity};
+export function frameOf(positions:Iterable<ArrayLike<number>>,def:VehicleDefinition):BodyFrame{
+ const [front,rear]=axlePositions(def),f:BodyFrame={lengthM:def.lengthM,widthM:def.widthM,tyres:{front:front+def.wheelRadiusM+.03,rear:rear-def.wheelRadiusM-.03},minY:Infinity,maxY:-Infinity,minZ:Infinity,maxZ:-Infinity};
  for(const p of positions)for(let i=0;i<p.length;i+=3){f.minY=Math.min(f.minY,p[i+1]!);f.maxY=Math.max(f.maxY,p[i+1]!);f.minZ=Math.min(f.minZ,p[i+2]!);f.maxZ=Math.max(f.maxZ,p[i+2]!);}return f;
 }
 /** Bends a body and every part fixed to it to the damage, so that nothing floats off a crushed nose. Call it once the parts are joined. */

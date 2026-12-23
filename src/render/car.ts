@@ -10,7 +10,7 @@ import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import type {Scene} from '@babylonjs/core/scene';
 import {dressCarGlass,GLASS_FROM_INSIDE,GLASS_FROM_OUTSIDE} from './car-palette';
 import {bodyBender,frameOf} from './body-bend';
-import {damageZones,looseBumperPose,wheelTilt,type BodyFrame,type DamageZones} from './damage-shape';
+import {damageZones,wheelTilt,type BodyFrame,type DamageZones} from './damage-shape';
 import {batchRigMeshes} from './mesh-geometry';
 import {setRoughness} from './material-uniforms';
 import {carDesign,wheelArchRadius} from './car-design';
@@ -22,6 +22,7 @@ import {buildMirrors,dressFront,dressRear,dressSides,dressTop} from './car-dress
 import {crackLines,CRACKS_FROM,lampsLeft,scuffed} from './broken-parts';
 import {CarKit} from './car-kit';
 import {surfaceMesh} from './car-surfaces';
+import {LooseBumper,tornShapes,type TornShapes} from './loose-bumper';
 import {buildWheels} from './car-wheels';
 import {carFiller,FILLER_RADIUS_M} from './car-filler';
 import {WHEEL_IDS,type VehicleDefinition,type VehicleState} from '../vehicles/types';
@@ -32,7 +33,7 @@ export interface CarLights{beam:number;left:boolean;right:boolean;}
 export const LIGHTS_BY_DAY:CarLights={beam:0,left:false,right:false};
 export interface CarVisual{
  root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean;/** Which of the four sprung corners it follows, when that is not its own place in the list. */as?:number}[];paint:PBRMaterial;lamps:PBRMaterial;
- cockpitEye:Vector3;meshes:Mesh[];/** Room its bodywork takes up, for traffic that is bent to its damage. */frame?:BodyFrame;/** What parts move with besides the wheels, each after what carries it: a motorcycle's lean. */carriers?:TransformNode[];steeringWheel?:TransformNode;mirrorSurfaces?:CarMirrorSurface[];
+ cockpitEye:Vector3;meshes:Mesh[];/** Shapes of what shows where a bumper hangs off. */torn?:TornShapes;/** Room its bodywork takes up, for traffic that is bent to its damage. */frame?:BodyFrame;/** What parts move with besides the wheels, each after what carries it: a motorcycle's lean. */carriers?:TransformNode[];steeringWheel?:TransformNode;mirrorSurfaces?:CarMirrorSurface[];
  update:(state:VehicleState,brake?:boolean)=>void;setWeather?:(weather:CarWeather)=>void;/** Headlamps and signals (docs: the light they throw is the road shader's). */setLights?:(lights:CarLights)=>void;/** The camera is at the driver's eyes: clear glass, and no driver in the way. */setInside?:(inside:boolean)=>void;/** Opens the fuel or charging cover on the car's left (-1) or right (1) by 0 to 1; 0 closes both. */setFiller?:(side:-1|0|1,open:number)=>void;
  /** From now on another copy of the bodywork (actor-visual.ts) is bent to the damage, not the parts made here. */handOverBody?:(bend:(zones:DamageZones)=>void)=>void;
  setEmergency?:(active:boolean,timeS:number,reducedMotion:boolean)=>void;dispose:()=>void;
@@ -135,7 +136,8 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
   const ctx=screen.getContext();ctx.fillStyle='#081216';ctx.fillRect(0,0,512,256);ctx.fillStyle='#e4f2ef';ctx.font='bold 104px sans-serif';ctx.fillText(String(speed).padStart(3,'0'),20,137);ctx.font='24px sans-serif';ctx.fillStyle='#9aaeb4';ctx.fillText('km/h',215,137);ctx.fillStyle=design.accent;ctx.font='bold 68px sans-serif';ctx.fillText(state.gear===0?'N':String(state.gear),405,112);ctx.font='19px sans-serif';ctx.fillText((def.propulsion==='electric'?'MOTOR':'RPM')+' '+Math.round(rpm),24,179);ctx.fillStyle='#25383e';ctx.fillRect(24,193,462,12);ctx.fillStyle=rpm/def.redlineRpm>.88?'#ed8d60':design.accent;ctx.fillRect(24,193,clamp(rpm/def.redlineRpm,0,1)*462,12);ctx.font='18px sans-serif';ctx.fillStyle='#bdcdcf';ctx.fillText((def.propulsion==='electric'?'CHARGE':'FUEL')+' '+energy+'%',24,236);ctx.fillText('N2O '+nitro+'%',208,236);ctx.fillText(state.cruiseActive?'CRUISE':state.limiterEnabled?'LIMIT':'',381,236);screen.update();};
  // Damage shape (damage-shape.ts): directional crumple, side dents, torn bumpers, bent wheels.
  const frame=frameOf([bodyData.positions],def);
- const bumpers=([1,-1] as const).map(sign=>{const pivot=new TransformNode(sign>0?'torn-front-bumper-hinge':'torn-rear-bumper-hinge',scene);pivot.parent=root;const piece=kit.box(sign>0?'torn-front-bumper':'torn-rear-bumper',[w*.62,.10,.05],[-w*.31,0,0],paint,{parent:pivot,round:.02});protectedMeshes.add(piece);pivot.setEnabled(false);return{sign,pivot};});
+ const torn:TornShapes={front:tornShapes(kit,shape,'front',frame),rear:tornShapes(kit,shape,'rear',frame)};
+ const bumpers=(['front','rear'] as const).map(end=>new LooseBumper(scene,root,end,torn[end],(mesh,part)=>{mesh.material=part==='bumper'?paint:dark;meshes.push(mesh);}));
  let previousShape='';/** Bends the parts made here; until another copy takes over. */
  let bend:((zones:DamageZones)=>void)|null=null;
  let hit:DamageZones={front:0,rear:0,left:0,right:0,body:0},worn=0,lit=0;
@@ -144,7 +146,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const crack=(end:'front'|'rear')=>{const name=`cracked-${end}-screen`;if(meshes.some(mesh=>mesh.name===name))return;const lines=crackLines({positions:glazing.getVerticesData(VertexBuffer.PositionKind)!,indices:glazing.getIndices()!},end,def.id.length*7919+def.id.charCodeAt(0));if(lines)kit.surface(name,lines,plate);};
  const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');if(key===previousShape)return;previousShape=key;bend?.(zones);hit=zones;worn=scuffed(zones);dull();if(zones.front>CRACKS_FROM)crack('front');if(zones.rear>CRACKS_FROM)crack('rear');
   for(const {side,seam,open} of fillers){const at=carFiller(def,side,damage).position;seam.position.copyFrom(at);open.position.copyFrom(at);}
-  for(const {sign,pivot} of bumpers){looseBumperPose(pivot,sign,sign>0?zones.front:zones.rear,frame);}};
+  for(const bumper of bumpers)bumper.pose(zones,frame);};
  const update=(state:VehicleState,brake=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
   poseWheels(def,wheels,state);if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;{updateDamage(state.damage);const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(hit.rear);lamps.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));white.emissiveColor.set(...daylightGlow(lampsLeft(hit.front)));}updateScreen(state);};
  const setWeather=(weather:CarWeather)=>{wetness=clamp(weather.wetness,0,1);dull();const angle=weather.wiperActive?WIPER_REST+(Math.sin(weather.timeS*Math.PI*2*.68-Math.PI/2)+1)*.72:WIPER_REST;for(const arm of wipers)arm.rotation.z=angle;};
@@ -154,6 +156,6 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const crew=meshes.filter(mesh=>DRIVER_FINISH.test(mesh.material!.name));
  const setInside=(inside:boolean)=>{for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
  const setLights=(lights:CarLights)=>{lit=lights.beam;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
- let disposed=false;return{root,wheels,paint,lamps,cockpitEye,meshes,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
+ let disposed=false;return{root,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 

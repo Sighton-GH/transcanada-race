@@ -23,16 +23,16 @@ export function dressPolice(kit:CarKit,def:VehicleDefinition,model:RoadCar,built
   const line=(z:number,lift=0):Place=>[z,belt-.235+lift+Math.max(0,-z-.6)*.045],band=(low:number,high:number,mat:PBRMaterial,name:string)=>kit.patch(name,mat,side,simple?5:18,1,(u,v)=>{const z=-L*.455+(axle-.30+L*.455)*u;return line(z,low+(high-low)*v);},.009);
   band(0,.052,m.stripe??m.blue,'police-stripe');band(-.022,-.010,m.trim,'police-stripe');
   if(!simple){
-   const middle=(front+model.doors[0]!*L)/2+.02;
-   kit.word('police-name',m.dark,side,'WAYPOINT',[middle-.42,belt-.115],.085,.0125,.17);kit.word('police-name',m.dark,side,'PATROL',[middle-.42,belt-.345],.062,.0125,.16);
+   // The name in one bold line over both doors, under the stripe, where no handle cuts it: to be read from another lane.
+   kit.word('police-name',m.dark,side,'WAYPOINT PATROL',[(front+rear)/2-.01,belt-.352],.118,.0125,.25);
    kit.word('police-number',ink,side,number,[-L*.385,belt-.12],.10,.0125,.17);
    // An invented sign: a waypoint, an arrowhead in a ring.
-   const at:Place=[middle+.26,belt-.33];kit.patch('police-sign',m.dark,side,16,1,(u,v)=>{const a=u*Math.PI*2,r=.105*(.80+.20*v);return[at[0]+Math.sin(a)*r,at[1]+Math.cos(a)*r];},.0125);
-   kit.patch('police-sign',m.stripe??m.blue,side,2,3,(u,v)=>[at[0]+(u-.5)*.115*v,at[1]+.062-.125*v+(1-Math.abs(2*u-1))*.040*v],.0125);
+   const at:Place=[front-.17,belt-.115],k=.72;kit.patch('police-sign',m.dark,side,16,1,(u,v)=>{const a=u*Math.PI*2,r=.105*k*(.80+.20*v);return[at[0]+Math.sin(a)*r,at[1]+Math.cos(a)*r];},.0125);
+   kit.patch('police-sign',m.stripe??m.blue,side,2,3,(u,v)=>[at[0]+(u-.5)*.115*k*v,at[1]+k*(.062-.125*v+(1-Math.abs(2*u-1))*.040*v)],.0125);
   }
  }
  if(!simple){
-  kit.word('police-name',ink,'rear','WAYPOINT PATROL',[0,belt-.395],.060,.010,.17);
+  kit.word('police-name',ink,'rear','WAYPOINT PATROL',[0,belt-.395],.072,.010,.24);
   // The number on the roof, for the helicopter.
   kit.word('police-roof-number',ink,'top',number,[0,roof.z-.95],.42,.006,.17);
  }
