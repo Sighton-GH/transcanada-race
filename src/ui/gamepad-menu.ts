@@ -1,0 +1,87 @@
+/**
+ * Menus and dialogs from a controller: D-pad or left stick moves the focus, A presses, B goes back,
+ * Start pauses and resumes. Driving itself stays in src/app/input.ts. Runs only while a controller
+ * is connected.
+ */
+export type FocusDirection = 'up' | 'down' | 'left' | 'right';
+export interface FocusBox { left: number; right: number; top: number; bottom: number }
+
+/** Index of the nearest box in a direction, or -1. Boxes level with the current one win over closer diagonal ones. */
+export function nextFocus(from: FocusBox, boxes: readonly FocusBox[], direction: FocusDirection): number {
+  const cx = (from.left + from.right) / 2, cy = (from.top + from.bottom) / 2, vertical = direction === 'up' || direction === 'down', sign = direction === 'up' || direction === 'left' ? -1 : 1;
+  let best = -1, bestCost = Infinity;
+  boxes.forEach((box, i) => {
+    const along = sign * (vertical ? (box.top + box.bottom) / 2 - cy : (box.left + box.right) / 2 - cx);
+    if (along < 4) return;
+    // Distance across the direction of travel: none when the boxes overlap on that axis.
+    const across = vertical ? Math.max(0, box.left - from.right, from.left - box.right) : Math.max(0, box.top - from.bottom, from.top - box.bottom);
+    const offset = vertical ? Math.abs((box.left + box.right) / 2 - cx) : Math.abs((box.top + box.bottom) / 2 - cy);
+    const cost = along + across * 3 + offset * .15;
+    if (cost < bestCost) { best = i; bestCost = cost; }
+  });
+  return best;
+}
+
+export const FOCUSABLE = 'button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href]';
+const visible = (element: HTMLElement) => element.getClientRects().length > 0;
+
+/** Moves the focus inside `root`; the first control when nothing there has it. */
+export function moveFocus(root: HTMLElement, direction: FocusDirection): boolean {
+  const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible); if (!items.length) return false;
+  const active = document.activeElement as HTMLElement | null;
+  if (!active || !root.contains(active)) { items[0]!.focus(); return true; }
+  const others = items.filter(item => item !== active), found = nextFocus(active.getBoundingClientRect(), others.map(item => item.getBoundingClientRect()), direction);
+  if (found < 0) return false;
+  others[found]!.focus(); others[found]!.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  return true;
+}
+/** Left and right on a slider or a list change its value, as the arrow keys do. */
+export function adjustControl(element: Element | null, step: -1 | 1): boolean {
+  if (element instanceof HTMLSelectElement) {
+    const next = element.selectedIndex + step; if (next < 0 || next >= element.options.length) return true;
+    element.selectedIndex = next;
+  } else if (element instanceof HTMLInputElement && element.type === 'range') {
+    if (step > 0) element.stepUp(); else element.stepDown();
+  } else return false;
+  if (element instanceof HTMLInputElement) element.dispatchEvent(new Event('input', { bubbles: true }));
+  element.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+}
+
+export interface GamepadMenuHost {
+  /** The menu or dialog on screen, or null while driving. */
+  root(): HTMLElement | null;
+  back(): void;
+  /** Start: pause while driving, resume from the pause menu. */
+  start(): void;
+}
+const REPEAT_FIRST_MS = 380, REPEAT_MS = 130, POLL_MS = 50;
+
+export class GamepadMenu {
+  private timer = 0; private held = new Set<string>(); private repeatAt = 0; private readonly abort = new AbortController();
+  constructor(private readonly host: GamepadMenuHost) {
+    window.addEventListener('gamepadconnected', () => { if (!this.timer) this.timer = window.setInterval(() => this.poll(performance.now()), POLL_MS); }, { signal: this.abort.signal });
+    window.addEventListener('gamepaddisconnected', () => { if (!this.pad()) this.stop(); }, { signal: this.abort.signal });
+  }
+  private pad(): Gamepad | null { try { return [...navigator.getGamepads?.() ?? []].find(pad => pad?.connected) ?? null; } catch { return null; } }
+  private stop() { clearInterval(this.timer); this.timer = 0; this.held.clear(); }
+  /** Reads the controller once; public for tests. */
+  poll(now: number): void {
+    const pad = this.pad(); if (!pad) return;
+    const pressed = (i: number) => !!pad.buttons[i]?.pressed, x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0, down = new Set<string>();
+    if (pressed(0)) down.add('press'); if (pressed(1)) down.add('back'); if (pressed(9)) down.add('start');
+    if (pressed(12) || y < -.6) down.add('up'); else if (pressed(13) || y > .6) down.add('down'); else if (pressed(14) || x < -.6) down.add('left'); else if (pressed(15) || x > .6) down.add('right');
+    const fresh = (name: string) => down.has(name) && !this.held.has(name), root = this.host.root();
+    const direction = (['up', 'down', 'left', 'right'] as const).find(name => down.has(name));
+    const move = direction && (fresh(direction) || now >= this.repeatAt) ? direction : null;
+    if (move) this.repeatAt = now + (fresh(move) ? REPEAT_FIRST_MS : REPEAT_MS);
+    const start = fresh('start'), press = fresh('press'), back = fresh('back');
+    this.held = down;
+    if (start) { this.host.start(); return; }
+    if (!root) return;
+    if (move && !((move === 'left' || move === 'right') && adjustControl(document.activeElement, move === 'left' ? -1 : 1))) moveFocus(root, move);
+    if (press) { const active = document.activeElement; if (active instanceof HTMLElement && root.contains(active)) active.click(); else moveFocus(root, 'down'); }
+    if (back) this.host.back();
+  }
+  dispose() { this.stop(); this.abort.abort(); }
+}
