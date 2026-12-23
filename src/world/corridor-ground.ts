@@ -19,14 +19,15 @@
  *   doubles back) are drawn by this tile too, a little lower than the other tile's own.
  * - Tunnel portals stand in the ground: it is cut out exactly along their box.
  */
-import { crossSection, undividedSection } from './carriageway';
-import { corridorRow, type CorridorRow, type CorridorRowInput, DECK_DEPTH_M as BRIDGE_DECK_M } from './corridor-grading';
+import { crossSection, UNDIVIDED_VERGE_M, undividedSection } from './carriageway';
+import { oppositeAt } from './medians';
+import { corridorRow, routeUndivided, undividedTest, type CorridorRow, type CorridorRowInput, DECK_DEPTH_M as BRIDGE_DECK_M } from './corridor-grading';
 import { BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, GroundBodies, SUPPORT } from './ground-bodies';
 import { ABUTMENT_FILL_M, crossroadCentreY, CROSSROAD_CROWN, frameAt, interchangePlans, rampPoint, rampRow, SHOULDER_SURFACE_RISE_M, type Vec } from './interchanges';
 import { approachSurface, coveredSpans, overpassApproaches, overpassPlans, OVERPASS_EDGE_M, type OverpassApproach, twinPortalBoxes, twinTunnelCover } from './highway-structures';
 import { MeshHeights, NaturalGround, type NaturalMesh } from './natural-ground';
 import type { WorldRoute } from './route';
-import { portalHalfWidth, PORTAL_BOX_M, PORTAL_TOP_M, TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
+import { portalHalfWidth, PORTAL_BOX_M, PORTAL_MARGIN_M, PORTAL_TOP_M, TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
 
 /** How far out from the road the ground reaches on sections with narrow packages (past the far land's 700 m hold-down). */
 export const GROUND_REACH_M = 820;
@@ -63,6 +64,8 @@ export interface CorridorGroundInput extends Omit<CorridorRowInput, 'shoulder'> 
   carve?: (positions: Float32Array) => void;
   /** Final height of another section's ground beyond the join (section frame), where that is already there. */
   across?: { before?: (x: number, z: number) => number | undefined; after?: (x: number, z: number) => number | undefined };
+  /** Pavement of the section beyond a join, in this section's frame: the ground keeps under it too. */
+  roadsAcross?: ReadonlyArray<readonly EdgePair[]>;
   /** The section goes on under another package before / after this tile: overlap it a little. */
   joins?: { before?: boolean; after?: boolean };
 }
@@ -173,10 +176,10 @@ type Vec3 = Readonly<{ x: number; y: number; z: number }>;
 export interface PortalBox { x: number; z: number; ix: number; iz: number; rx: number; rz: number; left: number; right: number; depth: number; roadY: number; topY: number }
 
 /** Portal boxes of the lined two-way tunnels. */
-export function linedPortalBoxes(route: WorldRoute): PortalBox[] {
+export function linedPortalBoxes(route: WorldRoute): Array<PortalBox & { chainage: number }> {
   return tunnelSpans(route).flatMap(([from, to]) => [[from, 1], [to, -1]].map(([s, into]) => {
     const p = route.sample(s!), half = portalHalfWidth(p.width), sin = Math.sin(p.heading) * into!, cos = Math.cos(p.heading) * into!;
-    return { x: p.x, z: p.z, ix: sin, iz: cos, rx: Math.cos(p.heading), rz: -Math.sin(p.heading), left: .05 - half, right: half - .05, depth: PORTAL_BOX_M, roadY: p.y + SHOULDER_SURFACE_RISE_M, topY: p.y + SHOULDER_SURFACE_RISE_M + PORTAL_TOP_M };
+    return { chainage: s!, x: p.x, z: p.z, ix: sin, iz: cos, rx: Math.cos(p.heading), rz: -Math.sin(p.heading), left: .05 - half, right: half - .05, depth: PORTAL_BOX_M, roadY: p.y + SHOULDER_SURFACE_RISE_M, topY: p.y + SHOULDER_SURFACE_RISE_M + PORTAL_TOP_M };
   }));
 }
 
@@ -208,16 +211,28 @@ function addInterchanges(all: readonly GroundBodies[], route: WorldRoute, near: 
   }
 }
 
+/** The other section's road between two of its chainages, for `roadsAcross`; `move` is where a point of it ends up in its own frame. */
+export function roadAcross(route: WorldRoute, from: number, to: number, toOwn: { point(p: Vec3): { x: number; y: number; z: number } }, move: (p: Vec3, chainage: number) => Vec3 = p => p): EdgePair[] {
+  const rows: EdgePair[] = [], undivided = undividedTest(routeUndivided(route));
+  for (let k = 0; k <= 10; k++) {
+    const s = from + (to - from) * k / 10, p = route.sample(s), c = undivided(s) ? undividedSection(p.width) : crossSection(p.width), left = route.hasOppositeCarriageway(s) ? oppositeAt(route, s, p.width).vergeOuterM : c.vergeLeftM;
+    const [l, r] = [left, c.vergeRightM].map(d => toOwn.point(move({ x: p.x + Math.cos(p.heading) * d, y: p.y, z: p.z - Math.sin(p.heading) * d }, s))) as [Vec3, Vec3];
+    rows.push(pair([l.x, l.y, l.z], [r.x, r.y, r.z]));
+  }
+  return rows;
+}
+
 /**
  * Heights of another section's ground in this section's frame, for `across`. `bend` is the move
  * this tile's own surfaces get after they are made (the start of a section is bent onto the end
- * of the one before it), so the heights are those the ground has to have before it.
+ * of the one before it), so the heights are those the ground has to have before it. `within`
+ * leaves out what the other section draws past its own end.
  */
-export function groundAcross(placed: NonNullable<GroundNeighbour['placed']>, toOwn: { point(p: Vec3): { x: number; y: number; z: number } }, bend: (x: number, z: number) => Vec3 | undefined = () => undefined): (x: number, z: number) => number | undefined {
+export function groundAcross(placed: NonNullable<GroundNeighbour['placed']>, toOwn: { point(p: Vec3): { x: number; y: number; z: number } }, within: (x: number, z: number) => boolean, bend: (x: number, z: number) => Vec3 | undefined = () => undefined): (x: number, z: number) => number | undefined {
   const positions = new Float64Array(placed.positions.length), a = placed.anchor, origin = toOwn.point(a);
   for (let i = 0; i < positions.length; i += 3) { const p = toOwn.point({ x: placed.positions[i]! + a.x, y: placed.positions[i + 1]! + a.y, z: placed.positions[i + 2]! + a.z }); positions[i] = p.x - origin.x; positions[i + 1] = p.y - origin.y; positions[i + 2] = p.z - origin.z; }
   const heights = new MeshHeights({ positions, indices: placed.indices, anchor: origin });
-  return (x, z) => { const d = bend(x, z), y = heights.at(x + (d?.x ?? 0), z + (d?.z ?? 0)); return y === undefined ? undefined : y - (d?.y ?? 0); };
+  return (x, z) => { const d = bend(x, z), px = x + (d?.x ?? 0), pz = z + (d?.z ?? 0), y = heights.at(px, pz); return y === undefined || !within(px, pz) ? undefined : y - (d?.y ?? 0); };
 }
 
 /** The ground surface of a tile. A generator, so the browser can draw frames while it is built. */
@@ -254,6 +269,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   rows.sort((a, b) => a.chainage - b.chainage);
   addHighway(bodies, rows, anchor, openTunnels);
   addHighway(layout, plain, anchor, openTunnels);
+  for (const road of input.roadsAcross ?? []) for (const set of [bodies, layout]) set.chain(road, SUPPORT | CAP);
   yield;
   const nearTile = (x: number, z: number, d: number) => x > x0 - d && x < x1 + d && z > z0 - d && z < z1 + d;
   addInterchanges([bodies, layout], route, nearTile);
@@ -289,7 +305,16 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       }
       bodies.chain(cover, COVER | FLAT_START | FLAT_END);
     }
-    boxes.push(...linedPortalBoxes(route).filter(b => nearTile(b.x, b.z, near)));
+    for (const box of linedPortalBoxes(route)) {
+      if (!nearTile(box.x, box.z, near)) continue;
+      // This tile's own portals stand on its road as drawn.
+      const row = rows.find(r => r.chainage >= start && r.chainage <= end && Math.abs(r.chainage - box.chainage) < .5);
+      if (row) {
+        const half = Math.hypot(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 - UNDIVIDED_VERGE_M + PORTAL_MARGIN_M - .05, sign = Math.sign(box.ix * -row.outRight[1] + box.iz * row.outRight[0]) || 1;
+        Object.assign(box, { x: (row.left[0] + row.right[0]) / 2 + anchor.x, z: (row.left[2] + row.right[2]) / 2 + anchor.z, rx: row.outRight[0], rz: row.outRight[1], ix: -row.outRight[1] * sign, iz: row.outRight[0] * sign, left: -half, right: half });
+      }
+      boxes.push(box);
+    }
   }
   for (const b of boxes) {
     const at = (d: number): EdgePair => ({ lx: b.x + b.ix * d + b.rx * b.left, lz: b.z + b.iz * d + b.rz * b.left, rx: b.x + b.ix * d + b.rx * b.right, rz: b.z + b.iz * d + b.rz * b.right, ly: b.topY - .3, ry: b.topY - .3 });
@@ -396,11 +421,13 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     if (points.length > 4 && s > 1) { const c = vertex(i + s / 2, j + s / 2); if (mine) touchesOwn[c] = true; centres.push(c); } else centres.push(-1);
   }
   yield;
-  const count = vi.length, height = new Float64Array(count), cap = new Float64Array(count), firm = new Uint8Array(count);
+  const count = vi.length, height = new Float64Array(count), cap = new Float64Array(count), firm = new Uint8Array(count), unknown = new Uint8Array(count);
   const stats = { cells: polygons.length, shared, raised: 0, lowered: 0, joined: 0 };
   for (let v = 0; v < count; v++) {
     if (v % 1024 === 0) yield;
-    const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, r = bodies.at(x, z), land = natural.at(x, z)?.height ?? (r.foot < Infinity ? r.foot : road.find(x, z).y - 2);
+    const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, r = bodies.at(x, z), survey = natural.at(x, z)?.height, land = survey ?? (r.foot < Infinity ? r.foot : road.find(x, z).y - 2);
+    // Far up a valley side, past everything surveyed, the ground stops.
+    if (survey === undefined && road.find(x, z).distance > GROUND_REACH_M) unknown[v] = 1;
     if (r.foot < Infinity) { height[v] = Math.min(r.foot, r.hardCap); firm[v] = 1; continue; }
     let h = Math.max(land, r.support);
     if (h > land) stats.raised++;
@@ -441,13 +468,18 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     for (let v = 0; v < count; v++) {
       if (v % 1024 === 0) yield;
       const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, into = (road.find(x, z).chainage - edge) * sign;
-      if (into > SECTION_JOIN_M || road.distance > reach) continue;
-      // On the edge between the two and a little inside, both have ground; further in, take the difference from there.
-      const y = across(x, z) ?? nearestAcross(across, x, z, into);
-      if (y === undefined) continue;
-      const target = y - anchor.y - (into < 0 ? .12 : 0), w = smooth(1 - Math.max(0, into) / SECTION_JOIN_M), h = positions[v * 3 + 1]! + (target - positions[v * 3 + 1]!) * w;
+      if (into > 260 || road.distance > reach) continue;
+      // Where both have ground (the inside of a bend), at its height just below it; from there out, easing.
+      const over = across(x, z), near = over === undefined ? nearestAcross(across, x, z) : { y: over - .1, distance: 0 };
+      if (!near) continue;
+      const h = positions[v * 3 + 1]! + (near.y - anchor.y - positions[v * 3 + 1]!) * smooth(1 - near.distance / SECTION_JOIN_M);
       positions[v * 3 + 1] = firm[v] ? Math.min(positions[v * 3 + 1]!, h) : Math.min(h, cap[v]! - anchor.y);
     }
+  }
+  // Past the join the ground sinks under the other section's, whichever is made first.
+  for (const [joined, edge, sign] of [[joins.before, start, 1], [joins.after, end, -1]] as const) if (joined) for (let v = 0; v < count; v++) {
+    const past = (edge - road.find(vi[v]! * UNIT_M, vj[v]! * UNIT_M).chainage) * sign;
+    if (past > 0 && past < 200) positions[v * 3 + 1]! -= .05 + past * .12 + (road.distance < 40 ? .4 * smooth(past / 8) : 0);
   }
   for (let v = 0; v < count; v++) if (!touchesOwn[v]) positions[v * 3 + 1]! -= SHARED_DROP_M;
   const border = new Map<number, number>();
@@ -456,6 +488,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // ---- Triangles (facing up) -------------------------------------------------------------------
   const y = (v: number) => positions[v * 3 + 1]!;
   polygons.forEach((p, k) => {
+    if (p.some(v => unknown[v])) return;
     const c = centres[k]!;
     if (c >= 0) { for (let n = 0; n < p.length; n++) indices.push(c, p[n]!, p[(n + 1) % p.length]!); return; }
     const [a, b, d, e] = p as [number, number, number, number];
@@ -466,12 +499,12 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   return { ...cut, border, heights: own, approaches, stats };
 }
 
-/** Height of the other section's ground at its nearest place to a point it does not reach, looking out in eight directions. */
-function nearestAcross(across: (x: number, z: number) => number | undefined, x: number, z: number, into: number): number | undefined {
-  for (let d = Math.max(4, Math.abs(into) * .5); d < SECTION_JOIN_M * 1.6; d += 8) {
+/** The other section's ground nearest to a point it does not reach, looking out in eight directions. */
+function nearestAcross(across: (x: number, z: number) => number | undefined, x: number, z: number): { y: number; distance: number } | undefined {
+  for (let d = 4; d < SECTION_JOIN_M; d += d < 24 ? 4 : 8) {
     let sum = 0, found = 0;
     for (let k = 0; k < 8; k++) { const y = across(x + Math.cos(k * Math.PI / 4) * d, z + Math.sin(k * Math.PI / 4) * d); if (y !== undefined) { sum += y; found++; } }
-    if (found) return sum / found;
+    if (found) return { y: sum / found, distance: d };
   }
   return undefined;
 }

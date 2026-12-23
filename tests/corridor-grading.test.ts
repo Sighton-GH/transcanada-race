@@ -8,7 +8,8 @@ import { createVehicleState, getVehicleDefinition, steeringAssistFactor, VEHICLE
 import { crossSection } from '../src/world/carriageway';
 import { oppositeAt } from '../src/world/medians';
 import { loadWorld } from '../src/world/load-world';
-import { BARRIER_HEIGHT_M, CUT_SLOPE, GRADED_BENCH_M, ROAD_CLEARANCE_M, gradeCorridor } from '../src/world/corridor-grading';
+import { BARRIER_HEIGHT_M, gradeCorridor, VERGE_FOOT_M } from '../src/world/corridor-grading';
+import { FORMATION_M } from '../src/world/ground-bodies';
 import { LocalFrame } from '../src/world/geodesy';
 import { WorldRoute } from '../src/world/route';
 
@@ -58,7 +59,7 @@ function heightAt(surface: Captured, x: number, z: number): number | null {
   return best;
 }
 
-it('G03/G16 skips distant terrain projections and preserves the graded corridor', () => {
+it('G03/G16 skips distant terrain projections and joins the road to its ground with a verge', () => {
   const origin = {lon: -123.27, lat: 49.37, height: 20}, frame = new LocalFrame(origin);
   const width = 19.8;
   const route = new WorldRoute({
@@ -88,18 +89,19 @@ it('G03/G16 skips distant terrain projections and preserves the graded corridor'
   };
   const project = vi.spyOn(route, 'project');
   const graded = gradeCorridor({route, anchor, interval: [0, 100], terrain, shoulder});
-  const road = crossSection(width), half = Math.max(road.vergeRightM, -road.vergeLeftM);
-  expect(project.mock.calls.map(([x, z]) => [x, z])).toEqual([[0, 0], [100, 0], [20, -124], [40, -124], [20, 0], [40, 0]]);
-  expect(graded.stats.loweredTerrainVertices).toBe(4);
+  // The ground given is finished (corridor-ground.ts shapes it), so it is kept as it is and
+  // only the shoulder rows are looked up on the route.
+  expect(project.mock.calls.map(([x, z]) => [x, z])).toEqual([[0, 0], [100, 0]]);
   expect(graded.terrain.indices.slice(0, terrain.indices.length)).toEqual(terrain.indices);
-  for (const [row, z] of zs.entries()) {
-    for (const [col, x] of xs.entries()) {
-      const output = graded.terrain.positions[(row * xs.length + col) * 3 + 1]! + anchor.y;
-      const expected = (x === 20 || x === 40) && (z === 0 || z === -124)
-        ? -ROAD_CLEARANCE_M + Math.max(0, Math.abs(z) - half - GRADED_BENCH_M) * CUT_SLOPE
-        : 80;
-      expect(output).toBeCloseTo(expected, 4);
-    }
+  expect(graded.terrain.positions.slice(0, terrain.positions.length)).toEqual(terrain.positions);
+  // A verge runs from each shoulder edge down into the ground: never above the road, even in a cut.
+  const verge = graded.terrain.positions.slice(terrain.positions.length);
+  expect(verge.length).toBe(2 * 2 * 3 * 3);
+  for (let i = 0; i < verge.length; i += 9) {
+    const y = [verge[i + 1]!, verge[i + 4]!, verge[i + 7]!].map(v => v + anchor.y);
+    expect(y[0]).toBeCloseTo(0, 4);
+    expect(y[2]).toBeLessThan(-VERGE_FOOT_M);
+    expect(y[1]).toBeLessThan(y[0]!);
   }
 });
 
@@ -117,7 +119,7 @@ it('keeps streamed Hope terrain below the road and closes the gap beside it', as
         return terrain.map(t => heightAt(t, x, z)).filter((y): y is number => y !== null);
       };
       for (const offset of [-s.width / 2, 0, s.width / 2]) {
-        for (const y of sample(offset)) { expect(y).toBeLessThan(s.y - ROAD_CLEARANCE_M + .05); checked++; }
+        for (const y of sample(offset)) { expect(y).toBeLessThan(s.y - FORMATION_M + .05); checked++; }
       }
       // Just past the shoulder there is ground to drive back up on, both sides.
       for (const side of [-1, 1]) {
@@ -161,7 +163,7 @@ it('builds the other direction\'s carriageway beyond the median barrier, with gr
       const lane = o.centreM, x = s.x + nx * lane, z = s.z + nz * lane;
       const ys = roads.map(r => heightAt(r, x, z)).filter((y): y is number => y !== null);
       if (ys.length) { paved++; expect(Math.abs(Math.max(...ys) - s.y)).toBeLessThan(1.5); }
-      for (const t of terrain) { const y = heightAt(t, x, z); if (y !== null) expect(y).toBeLessThan(s.y - ROAD_CLEARANCE_M + .05); }
+      for (const t of terrain) { const y = heightAt(t, x, z); if (y !== null) expect(y).toBeLessThan(s.y - FORMATION_M + .05); }
       expect(o.centreM).toBeLessThan(crossSection(s.width).vergeLeftM);
       expect(o.vergeOuterM).toBeLessThan(o.pavedOuterM);
     }

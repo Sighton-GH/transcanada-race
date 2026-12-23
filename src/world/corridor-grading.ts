@@ -35,7 +35,7 @@ export type Undivided = boolean | ((chainage: number) => boolean);
 export function routeUndivided(route: Pick<WorldRoute, 'undivided' | 'data' | 'undividedAt'>): Undivided {
   return route.undivided && route.data.dividedSpans?.length ? chainage => route.undividedAt(chainage) : route.undivided;
 }
-const undividedTest = (undivided: Undivided | undefined) => typeof undivided === 'function' ? undivided : () => undivided === true;
+export const undividedTest = (undivided: Undivided | undefined) => typeof undivided === 'function' ? undivided : () => undivided === true;
 export interface CorridorGradingResult {
   shoulder: GradedSurface;
   /** The ground given, with the verges and the grass median. */
@@ -68,7 +68,7 @@ export const BARRIER_WIDTH_M = MEDIAN_BARRIER_WIDTH_M;
 /** Outward crossfall of the opposite carriageway's pavement. */
 export const OPPOSITE_CROSSFALL = .02;
 /** An outside guardrail is placed where the ground drops more than this beside the shoulder. */
-export const GUARDRAIL_DROP_M = 3;
+export const GUARDRAIL_DROP_M = 4.2;
 /** Depth of a bridge deck (slab and girders) below the pavement edge. */
 export const DECK_DEPTH_M = 1.8;
 /** Shortest pier spacing along a bridge (taller bridges space them further, up to 110 m),

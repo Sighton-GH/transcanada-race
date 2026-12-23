@@ -7,7 +7,7 @@ import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
 import { corridorGradingSteps, fitUv, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
-import { corridorGroundSteps, groundAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
+import { corridorGroundSteps, groundAcross, roadAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
 import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
@@ -221,6 +221,7 @@ interface GroundBeside {
   joins?: { before?: boolean; after?: boolean }; fromM?: number; toM?: number;
   /** Height of that section's ground, in this tile's own frame, where it is already installed. */
   across?: CorridorGroundInput['across'];
+  roadsAcross?: CorridorGroundInput['roadsAcross'];
 }
 function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute, grading?: PilotGrading, mark?: (phase: string) => void, beside: GroundBeside = {}): Generator<void, PilotSurfaceLease[]> {
   const { pilotSurfaces: payloads, pilotMeshOrigin: origin } = tile;
@@ -269,7 +270,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   // One closed surface under and around everything (corridor-ground.ts), in place of the package's strip.
   const groundInterval: readonly [number, number] = [Math.max(interval[0], beside.fromM ?? -Infinity), Math.min(interval[1], beside.toM ?? Infinity)];
   const made = yield* corridorGroundSteps({ route, anchor, interval: groundInterval, opposite, undivided, shoulder: shoulder.mesh.positions, natural: terrain.mesh, coarse: grading.ground,
-    neighbours: beside.neighbours, joins: beside.joins, across: beside.across,
+    neighbours: beside.neighbours, joins: beside.joins, across: beside.across, roadsAcross: beside.roadsAcross,
     carve: positions => { carveRiverbeds(positions, anchor, crossings, route, frame, interval); } });
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
   for (let i = 0; i < made.positions.length; i += 3) groundUvs.push(...uvAt(made.positions[i]!, made.positions[i + 2]!));
@@ -579,11 +580,23 @@ export class WorldStreamingPilot {
             beside.fromM = section_.startM - section_.offsetM;
             if (next) beside.toM = section_.endM - section_.offsetM;
             beside.joins = { before: !!previous && tile.startChainage <= section_.startM + 1e-6, after: !!next && tile.endChainage >= section_.endM - 1e-6 };
+            // The start of a section is bent onto the end of the one before it (blendIntoJoin).
+            const bend = (from: PilotSection, to: PilotSection) => { const delta = sectionJoinDelta(from.route, to.startM - from.offsetM, to.route, to.startM - to.offsetM); return (chainage: number) => { const w = joinBlendWeight(chainage); return { x: delta.x * w, y: delta.y * w, z: delta.z * w }; }; };
+            const moved = (p: Vec3, d: Vec3): Vec3 => ({ x: p.x + d.x, y: p.y + d.y, z: p.z + d.z });
+            beside.roadsAcross = [
+              ...(beside.joins.before ? [roadAcross(previous!.route, section_.startM - previous!.offsetM - 80, section_.startM - previous!.offsetM, previous!.route.frame.transformTo(ownFrame))] : []),
+              ...(beside.joins.after ? [roadAcross(next!.route, section_.endM - next!.offsetM, section_.endM - next!.offsetM + 80, next!.route.frame.transformTo(ownFrame), (p, s) => moved(p, bend(section_, next!)(s)))] : []),
+            ];
             const back = beside.joins.before ? placedAt(previous, section_.startM) : undefined, on = beside.joins.after ? placedAt(next, section_.endM) : undefined;
+            /** On the other section's side of the join. */
+            const beyond = (of: PilotSection, atM: number, sign: 1 | -1) => {
+              const own = ownRoute.sample(atM - section_.offsetM), to = ownFrame.transformTo(of.route.frame), at = atM - of.offsetM;
+              return (x: number, z: number) => { const p = to.point({ x, y: own.y, z }); return (of.route.project(p.x, p.z, at, 1200).chainage - at) * sign > .5; };
+            };
             if (back) {
-              const delta = sectionJoinDelta(previous!.route, section_.startM - previous!.offsetM, ownRoute, beside.fromM);
-              beside.across = { before: groundAcross(back, toOwn, (x, z) => { const w = joinBlendWeight(ownRoute.project(x, z, JOIN_BLEND_M / 2, JOIN_BLEND_M + 1500).chainage); return { x: delta.x * w, y: delta.y * w, z: delta.z * w }; }) };
-            } else if (on) beside.across = { after: groundAcross(on, toOwn) };
+              const at = bend(previous!, section_);
+              beside.across = { before: groundAcross(back, toOwn, beyond(previous!, section_.startM, -1), (x, z) => at(ownRoute.project(x, z, JOIN_BLEND_M / 2, JOIN_BLEND_M + 1500).chainage)) };
+            } else if (on) beside.across = { after: groundAcross(on, toOwn, beyond(next!, section_.endM, 1)) };
           }
           const steps = prepareSurfaces(own?.tile ?? tile, ownFrame, ownRoute, ownGrading, markPreparation, beside);
           const canYield = !!grading && typeof window !== 'undefined';
@@ -701,7 +714,11 @@ export class WorldStreamingPilot {
           assertActive(context.signal);
           const cleanups: Array<(() => void) | undefined> = [];
           let published = false;
-          if (madeGround) groundOfTiles.set(tile.id, madeGround);
+          if (madeGround) {
+            groundOfTiles.delete(tile.id); groundOfTiles.set(tile.id, madeGround);
+            // Never more than the tiles that can be resident, whoever releases them.
+            for (const id of groundOfTiles.keys()) { if (groundOfTiles.size <= 8) break; groundOfTiles.delete(id); }
+          }
           const release = () => {
             if (madeGround && groundOfTiles.get(tile.id) === madeGround) groundOfTiles.delete(tile.id);
             railPartitions = undefined;
@@ -793,7 +810,7 @@ export class WorldStreamingPilot {
         maximumResidentTiles: coverageMode === 'handoff' ? 6 : 2,
         retentionMetres: coverageMode === 'handoff' ? HANDOFF_RETENTION_METRES : route.length,
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
-        installedBudgetBytes: 96 * 1024 ** 2,
+        installedBudgetBytes: 256 * 1024 ** 2,
         // Preserve room for a second installed tile while staging its resources.
         maximumInstalledBytesPerTile: 48 * 1024 ** 2,
       };

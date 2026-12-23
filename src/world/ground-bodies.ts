@@ -63,7 +63,9 @@ export class GroundBodies {
     if (rows.length < 2) return;
     // Beyond a flat end nothing of the chain counts, its earlier segments included.
     const plane = (at: EdgePair, inner: EdgePair): number => {
-      const x = (at.lx + at.rx) / 2, z = (at.lz + at.rz) / 2, dx = x - (inner.lx + inner.rx) / 2, dz = z - (inner.lz + inner.rz) / 2, l = Math.hypot(dx, dz) || 1;
+      const x = (at.lx + at.rx) / 2, z = (at.lz + at.rz) / 2, ax = at.rx - at.lx, az = at.rz - at.lz;
+      // Square to the cross-section itself.
+      const out = (x - (inner.lx + inner.rx) / 2) * az - (z - (inner.lz + inner.rz) / 2) * ax < 0 ? -1 : 1, dx = az * out, dz = -ax * out, l = Math.hypot(dx, dz) || 1;
       return this.planes.push(x, z, dx / l, dz / l) - 4;
     };
     const first = rows[0]!, last = rows[rows.length - 1]!;

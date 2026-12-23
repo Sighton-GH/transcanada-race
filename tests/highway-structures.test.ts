@@ -11,7 +11,7 @@ import { loadWorld } from '../src/world/load-world';
 import { oppositeAt } from '../src/world/medians';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import type { WorldRoute } from '../src/world/route';
-import { buildStructureTile, coveredSpans, nearHighwayStructure, OVERPASS_CLEARANCE_M, overpassPlans, signatureBridgesFor, TUNNEL_CEILING_M } from '../src/world/highway-structures';
+import { buildStructureTile, coveredSpans, nearHighwayStructure, OVERPASS_CLEARANCE_M, overpassPlans, signatureBridgesFor, TUNNEL_CEILING_M, twinPortalBoxes, twinTunnelCover } from '../src/world/highway-structures';
 // @ts-expect-error JavaScript build script without types
 import { buildStructures, moduleSource, OUTPUT, ROUTE, SOURCE } from '../scripts/highway-structures.mjs';
 
@@ -107,13 +107,15 @@ describe('Cassiar Tunnel', () => {
     expect(tile.stats.tunnelRows).toBeGreaterThan(140);
     // Ceiling over the lanes at the modelled height; earth cover over the roof.
     const mid = route.sample((from + to) / 2);
-    let ceiling = Infinity, cover = -Infinity;
+    let ceiling = Infinity;
     const p = tile.structure.positions;
     for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i]! - mid.x, p[i + 2]! - mid.z) < 20 && p[i + 1]! > mid.y + 4.5) ceiling = Math.min(ceiling, p[i + 1]!);
-    const g = tile.ground.positions;
-    for (let i = 0; i < g.length; i += 3) if (Math.hypot(g[i]! - mid.x, g[i + 2]! - mid.z) < 25) cover = Math.max(cover, g[i + 1]!);
     expect(ceiling - mid.y).toBeCloseTo(TUNNEL_CEILING_M + ROAD_SURFACE_RISE_M, 0);
-    expect(cover - mid.y).toBeGreaterThan(TUNNEL_CEILING_M + .5);
+    // The earth over it is part of the tile's one ground surface (corridor-ground.ts), made to this height.
+    const cover = twinTunnelCover(route, from + 3, to - 3).filter(r => Math.hypot((r.lx + r.rx) / 2 - mid.x, (r.lz + r.rz) / 2 - mid.z) < 25);
+    expect(cover.length).toBeGreaterThan(1);
+    for (const r of cover) expect(Math.min(r.ly, r.ry) - mid.y).toBeGreaterThan(TUNNEL_CEILING_M + .5);
+    expect(twinPortalBoxes(route)).toHaveLength(2);
   });
 });
 

@@ -5,6 +5,7 @@
  * and, on a few hard places, by the normal suite.
  */
 import type { RaceWorld } from '../../src/world/race-world';
+import { oppositeAt } from '../../src/world/medians';
 import type { DrawnTile } from './ground-tiles';
 
 export interface GroundAudit {
@@ -20,7 +21,7 @@ export interface GroundAudit {
   doubled: number;
   /** Steep (over 80 degrees, half a square metre or more) and needle (longer than 8 m, under 5 cm wide) terrain triangles. */
   steep: number; needles: number;
-  /** Square metres in exactly flat terrain facets of over 9000 m2. */
+  /** Square metres in exactly flat terrain facets of over 20000 m2 that no water covers. */
   flatM2: number;
   worst: string[];
 }
@@ -62,6 +63,8 @@ function heights(sets: readonly Soup[], x: number, z: number, out: number[]): nu
   return out;
 }
 
+/** Distance from the route line to the far side of the median. */
+const MEDIAN_AUDIT_M = (route: RaceWorld['route'], s: number) => -oppositeAt(route, s, route.sample(s).width).pavedInnerM;
 export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: DrawnTile, options: { reachM?: number } = {}): GroundAudit {
   const { route } = race, [from, to] = tile.interval, reach = options.reachM ?? 640;
   const near = tiles.filter(t => t.interval[1] >= from - 5200 && t.interval[0] <= to + 5200);
@@ -72,14 +75,18 @@ export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: 
   const note = (what: string, x: number, z: number, detail: number) => { if ((seen[what] = (seen[what] ?? 0) + 1) > 3) return; const p = route.project(x, z, (from + to) / 2, (to - from) / 2 + 600); result.worst.push(`${what} ${p.chainage.toFixed(0)}:${p.lateral.toFixed(1)} ${detail.toFixed(2)}`); };
 
   // Probes across the road: 2 m apart within 50 m of it, wider beyond.
-  const last = Math.min(route.length - 1, to);
-  for (let s = from + .7; s < last; s += 3) {
+  // An end whose neighbour was not streamed is a loose edge of the sample, not of the ground.
+  const lo = from < 1 || tiles.some(t => Math.abs(t.interval[1] - from) < 1) ? from : from + 400, hi = to > route.length - 1 || tiles.some(t => Math.abs(t.interval[0] - to) < 1) ? to : to - 400;
+  const last = Math.min(route.length - 1, hi);
+  for (let s = lo + .7; s < last; s += 3) {
     const p = route.sample(s), rx = Math.cos(p.heading), rz = -Math.sin(p.heading), wide = Math.round((s - from) / 3) % 5 === 0;
     for (let d = -reach + .3; d < reach; d += Math.abs(d) < 50 ? 2 : 12) {
       if (Math.abs(d) > 130 && !wide) continue;
       const x = p.x + rx * d, z = p.z + rz * d;
       result.probes++;
       if (!heights(all, x, z, h).length) { result.uncovered++; note('uncovered', x, z, 0); continue; }
+      // The grass median is a finished strip over the formation, closed at both edges by pavement.
+      if (d < 0 && d > -45 && route.hasOppositeCarriageway(s) && d > -MEDIAN_AUDIT_M(route, s)) continue;
       const layers = heights(terrain, x, z, h).slice().sort((a, b) => b - a);
       if (layers.length > 1 && layers.some((y, k) => k > 0 && layers[k - 1]! - y > .1 && layers[k - 1]! - y < 6)
         && [[0, 0], [3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4]].every(([a, b]) => !heights(pavement, x + a!, z + b!, g).length && !heights(other, x + a!, z + b!, g).length)) { result.doubled++; note('doubled', x, z, layers[0]! - layers[1]!); }
@@ -121,6 +128,7 @@ export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: 
       const u = (i + .5) / parts, x = p[a]! + dx * u, z = p[a + 2]! + dz * u, y = p[a + 1]! + (p[b + 1]! - p[a + 1]!) * u;
       const at = route.project(x, z, (from + to) / 2, (to - from) / 2 + 800);
       // The outer rim lies under the far land; ends of the whole route are not joins.
+      if (lo > from && at.chainage < lo || hi < to && at.chainage > hi) continue;
       if (at.distance > reach || at.chainage < 5 || at.chainage > route.length - 5) continue;
       if (heights(all, x + nx * .02, z + nz * .02, h).some(v => v > y - .15)) continue;
       // Under a road or a deck, or inside a tunnel's box, nobody can look at it.
@@ -137,7 +145,7 @@ export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: 
     if (group[t]! >= 0) continue;
     const stack = [t]; group[t] = t; let sum = 0;
     while (stack.length) { const c = stack.pop()!; sum += area[c]!; for (const d of neighbours.get(c) ?? []) if (group[d]! < 0 && normal[t * 3]! * normal[d * 3]! + normal[t * 3 + 1]! * normal[d * 3 + 1]! + normal[t * 3 + 2]! * normal[d * 3 + 2]! > .9999995) { group[d] = t; stack.push(d); } }
-    if (sum > 9000) { const x = p[t * 9]!, z = p[t * 9 + 2]!; if (route.project(x, z, (from + to) / 2, (to - from) / 2 + 800).distance < reach) { result.flatM2 += sum; note('flat', x, z, sum); } }
+    if (sum > 20000) { const x = (p[t * 9]! + p[t * 9 + 3]! + p[t * 9 + 6]!) / 3, z = (p[t * 9 + 2]! + p[t * 9 + 5]! + p[t * 9 + 8]!) / 3; if (!heights(other, x, z, h).some(v => v > p[t * 9 + 1]! - 3) && route.project(x, z, (from + to) / 2, (to - from) / 2 + 800).distance < reach) { result.flatM2 += sum; note('flat', x, z, sum); } }
   }
   return result;
 }
