@@ -1,0 +1,264 @@
+/**
+ * What is built on the land beyond the first row: the farther buildings of towns and farms, silos and
+ * tanks, power lines, street lamps, parked cars, bales and railway track. Built in the tile worker as
+ * plain shapes on the tile's own ground; src/render/land-things.ts draws them with one material.
+ * Places come from OpenStreetMap; the shapes, colours and what is parked where are the game's own.
+ * Pictures only: nothing collides with them. All of them stand well off the highway.
+ */
+import type { Vec3 } from './geodesy';
+import { LAND, STREETS, THINGS, type Region } from './land-classes';
+import { landHash as hash, LAND_STEP_M, type OpenCell } from './land-map';
+import type { LandUse } from './land-use';
+import { poleLines, powerLine, walk, type HighwayPole } from './land-wires';
+import { barriers } from './land-barriers';
+import { layTracks, type RailPiece } from './land-rails';
+import { placeAnimals } from './wildlife';
+import type { SurfaceSampler } from './surface-sampler';
+
+/** What the material draws on a face. */
+export const FACE = { plain: 0, /** Windows of a house. */ house: 1, /** A shop or a shed: few windows, a door. */ works: 2, /** Flats and offices: rows of windows. */ flats: 3, /** The light of a street lamp. */ lamp: 4, glass: 5, /** A line drawn at least a pixel wide: wires and poles. */ line: 6, /** Rails and sleepers, across and along. */ track: 7 } as const;
+
+/** One part of a tile, ready for the graphics card. */
+export interface LandThingPart {
+  readonly key: string;
+  /** Large things show to the end of the ground, small ones (cars, bales, lamps) only nearer. */
+  readonly small: boolean;
+  /** Wires and thin steel, which fade with distance as they do to the eye. */
+  readonly fine: boolean;
+  readonly positions: Float32Array;
+  /** Outward normals; for FACE.line, the direction of the line. */
+  readonly normals: Int8Array;
+  /** Display colour, and the kind of face (FACE) in the last byte. */
+  readonly colours: Uint8Array;
+  /** Metres along the wall and up it, a number of the building's own, and its height; for lines -1 or 1, then half the width. */
+  readonly coords: Float32Array;
+  readonly indices: Uint16Array | Uint32Array;
+}
+export interface LandThings {
+  readonly parts: readonly LandThingPart[];
+  /** Heads of the street lamps, relative to the tile's anchor: x, y, z of each, then 1 for the highway's own, 0 for a street's. For whoever lights them. */
+  readonly lamps: Float32Array;
+  /** Railway tracks on this tile, for the trains (src/render/land-trains.ts). */
+  readonly rails: readonly RailPiece[];
+  /** Animals that live here, ANIMAL_STRIDE numbers each (src/world/wildlife.ts). */
+  readonly animals: Float32Array;
+}
+export type Rgb = readonly [number, number, number];
+const LARGE_PART_M = 1000, SMALL_PART_M = 400;
+interface Growing { positions: number[]; normals: number[]; colours: number[]; coords: number[]; indices: number[] }
+
+type Corner3 = readonly [number, number, number];
+export class ThingBuilder {
+  private readonly parts = new Map<string, Growing>();
+  /** The part that the next shapes go into, by the place of the thing they belong to. */
+  private at: Growing = { positions: [], normals: [], colours: [], coords: [], indices: [] };
+  private fine: Growing = this.at;
+  begin(x: number, z: number, small: boolean): void {
+    this.at = this.part(small ? 's' : 'l', x, z, small ? SMALL_PART_M : LARGE_PART_M); this.fine = this.part('f', x, z, LARGE_PART_M);
+  }
+  private part(kind: string, x: number, z: number, size: number): Growing {
+    const key = `${kind}${Math.floor(x / size)},${Math.floor(z / size)}`; let part = this.parts.get(key);
+    if (!part) this.parts.set(key, part = { positions: [], normals: [], colours: [], coords: [], indices: [] }); return part;
+  }
+  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, rgb: Rgb, face: number, u = 0, v = 0, seed = 0, size = 0): number {
+    const { positions, normals, colours, coords } = this.at, n = positions.length / 3;
+    positions.push(x, y, z); normals.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127), 0); colours.push(rgb[0], rgb[1], rgb[2], face); coords.push(u, v, seed, size); return n;
+  }
+  /** Corners in order round the face as seen from outside, anticlockwise. */
+  face(corners: readonly (readonly [number, number, number])[], rgb: Rgb, kind: number = FACE.plain, uv: readonly (readonly [number, number])[] | null = null, seed = 0, size = 0): void {
+    const [a, b, c] = corners as readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const n = Math.hypot(nx, ny, nz) || 1; nx /= n; ny /= n; nz /= n;
+    const first = corners.map((p, k) => this.vertex(p[0], p[1], p[2], nx, ny, nz, rgb, kind, uv?.[k]?.[0] ?? 0, uv?.[k]?.[1] ?? 0, seed, size))[0]!;
+    for (let k = 2; k < corners.length; k++) this.at.indices.push(first, first + k - 1, first + k);
+  }
+  /** A smooth skin over rings of as many points each, closed round each ring and at both ends. */
+  skin(rings: readonly (readonly Corner3[])[], colour: (ring: number, side: number) => Rgb): void {
+    const middle = rings.map(ring => { const m = [0, 0, 0] as [number, number, number]; for (const p of ring) for (let k = 0; k < 3; k++) m[k]! += p[k]! / ring.length; return m; }), sides = rings[0]!.length, outward = (r: number, k: number) => { const p = rings[r]![k]!, m = middle[r]!, x = p[0] - m[0], y = p[1] - m[1], z = p[2] - m[2], n = Math.hypot(x, y, z) || 1; return [x / n, y / n, z / n] as const; };
+    for (let r = 1; r < rings.length; r++) for (let k = 0; k < sides; k++) {
+      const m = (k + 1) % sides, rgb = colour(r - 1, k), first = ([[r - 1, k], [r, k], [r, m], [r - 1, m]] as const).map(([a, b]) => { const p = rings[a]![b]!, n = outward(a, b); return this.vertex(p[0], p[1], p[2], n[0], n[1], n[2], rgb, FACE.plain); })[0]!;
+      this.at.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    }
+    this.face([...rings[0]!].reverse(), colour(0, 0)); this.face(rings.at(-1)!, colour(rings.length - 2, 0));
+  }
+  /** A box standing on the ground, its long side along `angle`, sunk `sink` into a slope; walls of a kind and a roof. */
+  box(x: number, y: number, z: number, long: number, wide: number, high: number, angle: number, wall: Rgb, roof: Rgb, kind: number, seed: number, gable = 0, sink = 2, overhang = 0): void {
+    const c = Math.cos(angle), s = Math.sin(angle), l = long / 2, w = wide / 2, at = (a: number, b: number, h: number) => [x + a * c - b * s, y + h, z + a * s + b * c] as const, rings = [[l, -w], [l, w], [-l, w], [-l, -w]] as const;
+    let along = 0;
+    for (let k = 0; k < 4; k++) {
+      const [a0, b0] = rings[k]!, [a1, b1] = rings[(k + 1) % 4]!, length = Math.hypot(a1 - a0, b1 - b0), end = k === 0 || k === 2;
+      // Seen from outside, right to left is the way round.
+      this.face([at(a1, b1, -sink), at(a0, b0, -sink), at(a0, b0, high), at(a1, b1, high)], wall, kind, [[along + length, -sink], [along, -sink], [along, high], [along + length, high]], seed, high);
+      if (gable && end) this.face([at(a1, b1, high), at(a0, b0, high), at((a0 + a1) / 2, 0, high + gable)], wall);
+      along += length;
+    }
+    if (!gable) { this.face([at(l, w, high), at(l, -w, high), at(-l, -w, high), at(-l, w, high)], roof); return; }
+    const o = overhang, drop = gable * o / w, L = l + o;
+    this.face([at(L, 0, high + gable), at(L, -w - o, high - drop), at(-L, -w - o, high - drop), at(-L, 0, high + gable)], roof);
+    this.face([at(-L, 0, high + gable), at(-L, w + o, high - drop), at(L, w + o, high - drop), at(L, 0, high + gable)], roof);
+  }
+  /** A standing cylinder with a low cone or a flat top. */
+  drum(x: number, y: number, z: number, radius: number, high: number, wall: Rgb, top: Rgb, cap: number, sides = 10, foot = -1.5): void {
+    for (let k = 0; k < sides; k++) {
+      const a = k / sides * Math.PI * 2, b = (k + 1) / sides * Math.PI * 2, ax = Math.cos(a) * radius, az = Math.sin(a) * radius, bx = Math.cos(b) * radius, bz = Math.sin(b) * radius;
+      const p = this.vertex(x + ax, y + foot, z + az, ax / radius, 0, az / radius, wall, 0); this.vertex(x + ax, y + high, z + az, ax / radius, 0, az / radius, wall, 0); this.vertex(x + bx, y + high, z + bz, bx / radius, 0, bz / radius, wall, 0); this.vertex(x + bx, y + foot, z + bz, bx / radius, 0, bz / radius, wall, 0);
+      this.at.indices.push(p, p + 1, p + 2, p, p + 2, p + 3);
+      this.face([[x + bx, y + high, z + bz], [x + ax, y + high, z + az], [x, y + high + cap, z]], top);
+    }
+  }
+  /** A line from a to b, drawn as wide as it is or a little under a pixel, whichever is more. Fine ones then fade by as much as they were widened. */
+  line(a: Vec3, b: Vec3, half: number, rgb: Rgb, fine = false): void {
+    const solid = this.at; if (fine) this.at = this.fine;
+    const n = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1, dx = (b.x - a.x) / n, dy = (b.y - a.y) / n, dz = (b.z - a.z) / n;
+    const p = this.vertex(a.x, a.y, a.z, dx, dy, dz, rgb, FACE.line, -1, half); this.vertex(a.x, a.y, a.z, dx, dy, dz, rgb, FACE.line, 1, half); this.vertex(b.x, b.y, b.z, dx, dy, dz, rgb, FACE.line, 1, half); this.vertex(b.x, b.y, b.z, dx, dy, dz, rgb, FACE.line, -1, half);
+    this.at.indices.push(p, p + 1, p + 2, p, p + 2, p + 3); this.at = solid;
+  }
+  strip(rows: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[], rgb: Rgb, kind: number, us: readonly [number, number], along: readonly number[]): void {
+    let last = -1;
+    rows.forEach(([l, r], k) => { const n = this.vertex(l[0], l[1], l[2], 0, 1, 0, rgb, kind, us[0], along[k]!); this.vertex(r[0], r[1], r[2], 0, 1, 0, rgb, kind, us[1], along[k]!); if (last >= 0) this.at.indices.push(last, n, last + 1, last + 1, n, n + 1); last = n; });
+  }
+  finish(): LandThingPart[] {
+    return [...this.parts].filter(([, p]) => p.indices.length).map(([key, p]) => ({ key, small: key.startsWith('s'), fine: key.startsWith('f'), positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from(p.indices) : Uint32Array.from(p.indices) }));
+  }
+}
+
+export interface ThingsInput {
+  cells: readonly OpenCell[]; use: LandUse; region: Region; sampler: SurfaceSampler; anchor: Readonly<Vec3>;
+  bounds: { x0: number; z0: number; x1: number; z1: number };
+  /** Distance beyond the verge of the nearest road. */
+  beyondVerge(x: number, z: number): number;
+  /** The way to the nearest road, as a unit vector. */
+  toRoad(x: number, z: number): { x: number; z: number };
+  /** On a ramp, a station or a mapped building of the first row. */
+  taken(x: number, z: number): boolean;
+  /** Places of the highway's own lamps: x and z in plan, and the way to the road. */
+  highwayLamps: readonly { x: number; z: number; toRoadX: number; toRoadZ: number }[];
+  /** Poles of the lines that follow the highway, in order; the first and last may belong to the tiles beside this one. */
+  highwayPoles: readonly HighwayPole[];
+}
+const HOUSE_WALLS: readonly Rgb[] = [[214, 208, 196], [196, 186, 168], [170, 178, 184], [226, 224, 218], [156, 142, 122], [182, 166, 146], [140, 152, 160], [204, 196, 172]], HOUSE_ROOFS: readonly Rgb[] = [[78, 74, 72], [96, 86, 76], [64, 66, 72], [110, 92, 78], [88, 90, 94], [122, 72, 58]];
+const BARN_WALLS: readonly Rgb[] = [[146, 52, 44], [206, 206, 200], [150, 156, 158], [122, 86, 62], [92, 116, 98]], BARN_ROOFS: readonly Rgb[] = [[168, 172, 174], [120, 126, 128], [98, 60, 52], [142, 150, 156]];
+const WORKS_WALLS: readonly Rgb[] = [[206, 204, 198], [184, 188, 190], [168, 158, 142], [150, 160, 168], [220, 216, 204]], FLAT_ROOFS: readonly Rgb[] = [[128, 126, 122], [104, 104, 106], [156, 154, 148]], CAR_PAINTS: readonly Rgb[] = [[216, 218, 220], [44, 46, 50], [120, 124, 130], [150, 32, 34], [40, 66, 112], [186, 188, 192], [70, 76, 72], [232, 232, 230]];
+const STEEL: Rgb = [138, 142, 146], POLE: Rgb = [150, 154, 156];
+/** Small things are left out beyond this distance from the verge. */
+const SMALL_REACH_M = 330;
+export const STREET_LAMP_STEP_M = 48;
+
+export function buildThings(input: ThingsInput): LandThings {
+  const { cells, use, sampler, anchor, bounds } = input, out = new ThingBuilder(), lamps: number[] = [], mappedLamps: number[] = [], rails: RailPiece[] = [];
+  const pick = <T>(list: readonly T[], u: number): T => list[Math.min(list.length - 1, Math.floor(u * list.length))]!;
+  const inside = (x: number, z: number) => x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1;
+  /** Height above the anchor, only where this tile has ground: a thing stands on one tile. */
+  const ground = (x: number, z: number) => sampler.sampleHeight(x - anchor.x, z - anchor.z);
+  const lamp = (x: number, y: number, z: number, high: number, tx: number, tz: number, reach: number, highway: boolean) => {
+    const X = x - anchor.x, Z = z - anchor.z, top = y + high, hx = X + tx * reach, hz = Z + tz * reach; out.begin(X, Z, true);
+    out.line({ x: X, y: y - .3, z: Z }, { x: X, y: top - .5, z: Z }, highway ? .11 : .08, POLE); out.line({ x: X, y: top - .5, z: Z }, { x: hx, y: top, z: hz }, .05, POLE);
+    out.box(hx, top - .12, hz, .75, .32, .14, Math.atan2(tz, tx), [96, 98, 100], [96, 98, 100], FACE.plain, 0, 0, 0); out.box(hx, top - .2, hz, .5, .24, .08, Math.atan2(tz, tx), [255, 236, 200], [255, 236, 200], FACE.lamp, 0, 0, 0);
+    lamps.push(hx, top - .2, hz, highway ? 1 : 0);
+  };
+
+  for (const cell of cells) {
+    const ox = cell.x, oz = cell.z;
+    // ---- Buildings ----------------------------------------------------------------------------
+    for (const [u, v, long, wide, turn, tall, kind] of cell.data.buildings) {
+      const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
+      const y = ground(x, z); if (y === undefined) continue;
+      const seed = hash(u, v, 71), l = long * LAND_STEP_M, w = Math.max(2.5, wide * LAND_STEP_M), angle = turn / 100, X = x - anchor.x, Z = z - anchor.z, given = tall / 10, colour = hash(u, v, 73), roof = hash(u, v, 79), at = use.at(x, z); out.begin(X, Z, false);
+      const farm = kind === 2 || (kind === 0 && (at === LAND.farmyard || at === LAND.field || at === LAND.pasture) && l > 11), works = kind === 6 || (kind === 0 && (at === LAND.industrial || at === LAND.commercial || at === LAND.railyard)) || l * w > 900;
+      if (kind === 3) out.box(X, y, Z, l, w, given || 3, angle, [206, 218, 220], [214, 226, 228], FACE.glass, seed, Math.min(2, w * .12), 1.5);
+      else if (kind === 4) out.drum(X, y, Z, Math.max(1.5, w / 2), given || Math.min(18, 5 + w), pick(BARN_ROOFS, colour), [176, 180, 182], w * .12);
+      else if (farm) out.box(X, y, Z, l, w, Math.min(given || 4 + 1.6 * seed, 9), angle, pick(BARN_WALLS, colour), pick(BARN_ROOFS, roof), FACE.plain, seed, Math.min(5, w * .24), 2, .4);
+      else if (kind === 5) out.box(X, y, Z, l, w, given || 9 + 6 * seed, angle, pick(HOUSE_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.flats, seed, 0, 3);
+      else if (works) out.box(X, y, Z, l, w, given || (l * w > 900 ? 7.5 + 2 * seed : 5 + 1.5 * seed), angle, pick(WORKS_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.works, seed, 0, 3);
+      else out.box(X, y, Z, l, w, Math.min(given || (l * w < 45 ? 2.5 : seed < .55 ? 3 : 5.6), 12), angle, pick(HOUSE_WALLS, colour), pick(HOUSE_ROOFS, roof), l * w < 45 ? FACE.plain : FACE.house, seed, Math.min(3.4, w * .24), 2.2, .5);
+    }
+    // ---- Single things ------------------------------------------------------------------------
+    for (const [kind, u, v, tall, across] of cell.data.things) {
+      const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
+      const away = input.beyondVerge(x, z), y = ground(x, z); if (y === undefined || away < (kind === THINGS.lamp ? -9 : 6) || (kind !== THINGS.lamp && input.taken(x, z))) continue;
+      const X = x - anchor.x, Z = z - anchor.z, high = tall / 10, size = across / 10, seed = hash(u, v, 83);
+      if (kind === THINGS.lamp && away < 7) { mappedLamps.push(x, z); const to = input.toRoad(x, z); lamp(x, y, z, high || 12, to.x, to.z, 2.6, true); continue; }
+      if (kind === THINGS.lamp) { if (away < SMALL_REACH_M) { const a = seed * Math.PI * 2; lamp(x, y, z, high || 8, Math.cos(a), Math.sin(a), 1.4, false); } continue; }
+      out.begin(X, Z, false);
+      if (kind === THINGS.silo) out.drum(X, y, Z, Math.max(1.6, Math.min(4.5, size / 2 || 2.6)), high || 11 + 8 * seed, seed < .5 ? [176, 180, 184] : [58, 84, 118], [206, 208, 210], 1.8);
+      else if (kind === THINGS.tank) out.drum(X, y, Z, Math.max(2, size / 2 || 6), high || Math.min(14, 5 + size * .3), [214, 214, 208], [196, 196, 190], .6, 14);
+      else if (kind === THINGS.waterTower) { out.drum(X, y, Z, 1.6, 22, STEEL, STEEL, 0, 8); out.drum(X, y + 22, Z, 6, 8, [206, 214, 218], [190, 198, 202], 3, 14, 0); } else if (kind === THINGS.chimney) out.drum(X, y, Z, Math.max(1, size / 2 || 1.6), high || 38, [168, 158, 148], [120, 112, 104], .2, 9);
+      else if (kind === THINGS.mast) { const top = high || 34 + 26 * seed; for (const [a, b] of [[0, 1], [.87, -.5], [-.87, -.5]] as const) out.line({ x: X + a * 1.1, y, z: Z + b * 1.1 }, { x: X + a * .3, y: y + top, z: Z + b * .3 }, .06, seed < .4 ? [168, 60, 52] : POLE); out.box(X, y + top - 4, Z, 1.6, 1.6, 2.4, 0, [206, 206, 204], [206, 206, 204], FACE.plain, 0, 0, 0); }
+    }
+    // ---- Power lines --------------------------------------------------------------------------
+    for (const [kilovolts, flat] of cell.data.power) {
+      const points: { x: number; z: number; y: number | undefined }[] = []; let a = 0, b = 0;
+      for (let k = 0; k < flat.length; k += 2) { a += flat[k]!; b += flat[k + 1]!; const x = ox + a * LAND_STEP_M, z = oz + b * LAND_STEP_M; points.push({ x, z, y: ground(x, z) }); }
+      powerLine(out, points, kilovolts, anchor, ground, (x, z) => x >= ox && x < ox + 4096 && z >= oz && z < oz + 4096 && input.beyondVerge(x, z) > 3);
+    }
+  }
+  fillStreets(input, out, ground, pick);
+  // Where the map gives the highway's lamps, the game adds none of its own between them.
+  for (const { x, z, toRoadX, toRoadZ } of input.highwayLamps) { let given = false; for (let k = 0; k < mappedLamps.length && !given; k += 2) given = Math.hypot(mappedLamps[k]! - x, mappedLamps[k + 1]! - z) < 75; if (given) continue; const y = ground(x, z); if (y !== undefined && !input.taken(x, z)) lamp(x, y, z, 12, toRoadX, toRoadZ, 2.6, true); }
+  streetLamps(input, ground, lamp);
+  poleLines(input, out, ground);
+  barriers(input, out, ground);
+  layTracks(input, out, ground, rails);
+  parkAndStack(input, out, ground, pick);
+  return { parts: out.finish(), lamps: Float32Array.from(lamps), rails, animals: placeAnimals(input, ground) };
+}
+
+/** Houses that the map does not give stand this far apart along the streets of its residential land. */
+const FILL_STEP_M = 21, FILL_FROM_M = 60;
+/** In some towns the map has the streets and marks the land residential, but nobody has drawn the houses: these are the game's own. */
+function fillStreets({ cells, use, bounds, beyondVerge, taken, anchor }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined, pick: <T>(list: readonly T[], u: number) => T): void {
+  const G = 18, held = new Set<string>(), key = (x: number, z: number) => `${Math.floor(x / G)},${Math.floor(z / G)}`;
+  const free = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (held.has(key(x + a * G, z + b * G))) return false; return true; };
+  for (const cell of cells) for (const [u, v, long, wide] of cell.data.buildings) { const x = cell.x + u * LAND_STEP_M, z = cell.z + v * LAND_STEP_M; if (long * wide < 220) { if (long * wide > 100) held.add(key(x, z)); continue; } const r = long * LAND_STEP_M / 2; for (let a = -r; a <= r; a += G / 2) for (let b = -r; b <= r; b += G / 2) held.add(key(x + a, z + b)); }
+  for (const cell of cells) cell.streets.forEach((street, s) => {
+    if (cell.data.streets[s]![0] !== STREETS.minor || street.x1 < bounds.x0 || street.x0 > bounds.x1 || street.z1 < bounds.z0 || street.z0 > bounds.z1) return;
+    for (const p of walk(street, FILL_STEP_M, 12)) for (const side of [-1, 1]) {
+      const seed = hash(Math.round(p.x), Math.round(p.z), 211 + side), off = street.half + 13 + 3 * seed, x = p.x + p.dz * side * off, z = p.z - p.dx * side * off;
+      if (x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096 || seed < .08 || use.at(x, z) !== LAND.residential || !free(x, z)) continue;
+      if (beyondVerge(x, z) < FILL_FROM_M || taken(x, z)) continue; const y = ground(x, z); if (y === undefined) continue;
+      held.add(key(x, z)); const X = x - anchor.x, Z = z - anchor.z; out.begin(X, Z, false);
+      out.box(X, y, Z, 11 + 5 * hash(Math.round(x), Math.round(z), 221), 8.5 + 2.5 * seed, seed < .5 ? 3 : 5.7, Math.atan2(p.dz, p.dx), pick(HOUSE_WALLS, hash(Math.round(x), Math.round(z), 223)), pick(HOUSE_ROOFS, hash(Math.round(x), Math.round(z), 227)), FACE.house, seed, 2.3, 2.5, .5);
+    }
+  });
+}
+
+/**
+ * Lamps along streets: where the map marks a street lit, and, where it says nothing, along the main
+ * streets of built-up land (docs/SURROUNDINGS.md). They take turns on both sides.
+ */
+function streetLamps({ cells, use, bounds, beyondVerge, taken }: ThingsInput, ground: (x: number, z: number) => number | undefined, lamp: (x: number, y: number, z: number, high: number, tx: number, tz: number, reach: number, highway: boolean) => void): void {
+  for (const cell of cells) cell.streets.forEach((street, s) => {
+    const [kind, , , , lit] = cell.data.streets[s]!; if (!lit && kind !== STREETS.major && kind !== STREETS.minor) return;
+    if (street.x1 < bounds.x0 || street.x0 > bounds.x1 || street.z1 < bounds.z0 || street.z0 > bounds.z1) return;
+    for (const p of walk(street, STREET_LAMP_STEP_M * (kind === STREETS.minor ? 1.3 : 1), 14)) {
+      const side = p.n & 1 ? 1 : -1, off = street.half + 1.1, x = p.x + p.dz * side * off, z = p.z - p.dx * side * off;
+      if (x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096) continue;
+      const away = beyondVerge(x, z); if (away < 3 || away > SMALL_REACH_M) continue;
+      if (!lit) { const beside = use.at(p.x + p.dz * side * (street.half + 14), p.z - p.dx * side * (street.half + 14)); if (beside !== LAND.residential && beside !== LAND.commercial && beside !== LAND.industrial && beside !== LAND.civic && beside !== LAND.parking) continue; }
+      if (use.at(x + p.dz * side, z - p.dx * side) === LAND.water || taken(x, z)) continue;
+      const y = ground(x, z); if (y !== undefined) lamp(x, y, z, kind === STREETS.major ? 9.5 : 7.5, -p.dz * side, p.dx * side, 1.8, false);
+    }
+  });
+}
+
+const CAR_STEP_M = 2.9, LANE_M = 8.6, MOST_CARS = 260, BALE_STEP_M = 19, MOST_BALES = 140;
+/** Cars on the parking lots, and bales on the mown hay fields, near the road only. */
+function parkAndStack({ use, bounds, beyondVerge, taken, anchor }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined, pick: <T>(list: readonly T[], u: number) => T): void {
+  let cars = 0, bales = 0;
+  for (let a = Math.floor(bounds.x0 / LANE_M); a <= bounds.x1 / LANE_M && cars < MOST_CARS; a++) for (let b = Math.floor(bounds.z0 / CAR_STEP_M); b <= bounds.z1 / CAR_STEP_M && cars < MOST_CARS; b++) {
+    const x = (a + .5) * LANE_M, z = (b + .5) * CAR_STEP_M; if (use.at(x, z) !== LAND.parking || hash(a, b, 91) > .5) continue;
+    const away = beyondVerge(x, z); if (away < 9 || away > SMALL_REACH_M || taken(x, z)) continue; const y = ground(x, z); if (y === undefined) continue;
+    const X = x - anchor.x, Z = z - anchor.z, paint = pick(CAR_PAINTS, hash(a, b, 93)), tall = hash(a, b, 95) < .4, angle = (a & 1 ? 0 : Math.PI) + (hash(a, b, 97) - .5) * .06, long = tall ? 4.8 : 4.4; cars++; out.begin(X, Z, true);
+    out.box(X, y + .32, Z, long, 1.82, tall ? .78 : .56, angle, paint, paint, FACE.plain, 0, 0, .1); out.box(X - Math.cos(angle) * .25, y + (tall ? 1.1 : .88), Z - Math.sin(angle) * .25, long * (tall ? .66 : .52), 1.6, tall ? .62 : .5, angle, [34, 40, 46], paint, FACE.plain, 0, 0, 0);
+  }
+  for (let a = Math.floor(bounds.x0 / BALE_STEP_M); a <= bounds.x1 / BALE_STEP_M && bales < MOST_BALES; a++) for (let b = Math.floor(bounds.z0 / BALE_STEP_M); b <= bounds.z1 / BALE_STEP_M && bales < MOST_BALES; b++) {
+    const x = (a + .2 + .6 * hash(a, b, 101)) * BALE_STEP_M, z = (b + .2 + .6 * hash(a, b, 103)) * BALE_STEP_M, field = use.field(x, z); if (field?.crop !== 'cut-hay' || field.edgeM < 9 || hash(field.id, 105) < .4 || hash(a, b, 107) > .55) continue;
+    const away = beyondVerge(x, z); if (away < 12 || away > SMALL_REACH_M) continue; const y = ground(x, z); if (y === undefined) continue;
+    bales++; out.begin(x - anchor.x, z - anchor.z, true); bale(out, x - anchor.x, y, z - anchor.z, field.bearing + (hash(a, b, 109) - .5) * .5, hash(field.id, 111) < .5 ? [232, 234, 230] : [178, 158, 104]);
+  }
+}
+/** A round bale lying on its side. */
+function bale(out: ThingBuilder, x: number, y: number, z: number, angle: number, rgb: Rgb): void {
+  const c = Math.cos(angle), s = Math.sin(angle), R = .72, W = .62, sides = 8, at = (t: number, w: number): [number, number, number] => [x + c * Math.cos(t) * R - s * w, y + R * .94 + Math.sin(t) * R, z + s * Math.cos(t) * R + c * w], end: [number, number, number][] = [], other: [number, number, number][] = [], face: Rgb = [rgb[0] * .88, rgb[1] * .86, rgb[2] * .8];
+  for (let k = 0; k < sides; k++) { const a = k / sides * Math.PI * 2, b = (k + 1) / sides * Math.PI * 2; out.face([at(a, -W), at(a, W), at(b, W), at(b, -W)], rgb); end.push(at(-a, W)); other.push(at(a, -W)); }
+  out.face(end, face); out.face(other, face);
+}

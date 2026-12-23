@@ -1,0 +1,114 @@
+/**
+ * Draws what is built on the land beyond the first row (src/world/land-things.ts): every house, shed,
+ * pylon, wire, lamp, car and rail of a tile part is one mesh, all with one material. The faces carry
+ * their own colour; a material plugin draws windows and doors, lights them at night, keeps wires and
+ * poles about a pixel wide in the distance so that they do not shimmer, and draws rails on their ballast.
+ */
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Material } from '@babylonjs/core/Materials/material';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import type { Scene } from '@babylonjs/core/scene';
+import type { LandThingPart } from '../world/land-things';
+
+export const THING_ATTRIBUTES = ['thingColour', 'thingCoords'] as const;
+interface ThingState { /** 0 by day to 1 after dark. */ night: number; rooms: number; pixel: number }
+
+const vertexCode = (wgsl: boolean) => {
+  const inn = wgsl ? 'vertexInputs.' : '', out = wgsl ? 'vertexOutputs.' : '', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', f = wgsl ? 'let ' : 'float ', v3 = wgsl ? 'let ' : 'vec3 ', V3 = wgsl ? 'vec3f' : 'vec3', V4 = wgsl ? 'vec4f' : 'vec4', state = wgsl ? 'uniforms.thingState' : 'thingState';
+  return `
+{${wgsl ? 'var ' : 'float '}seen=1.;${f}kind=floor(${inn}thingColour.a*255.+.5);if(kind>5.5&&kind<6.5){${v3}toEye=${eye}-worldPos.xyz;${v3}side=normalize(cross(${out}vNormalW,toEye)+${V3}(.00001,0.,0.));
+${f}half_=max(${inn}thingCoords.y,length(toEye)*${state}.z);worldPos=${V4}(worldPos.xyz+side*${inn}thingCoords.x*half_,worldPos.w);${out}vNormalW=normalize(toEye*.6/max(length(toEye),.01)+${V3}(0.,.55,0.));seen=clamp(${inn}thingCoords.y/half_*2.4,0.,1.);}
+${out}vThing=${inn}thingCoords;if(kind>5.5&&kind<6.5){${out}vThing.w=seen;}${out}vThingColour=${inn}thingColour;}
+`;
+};
+const fragmentCode = (wgsl: boolean) => {
+  const inn = wgsl ? 'fragmentInputs.' : '', f = wgsl ? 'let ' : 'float ', V2 = wgsl ? 'vec2f' : 'vec2', V3 = wgsl ? 'vec3f' : 'vec3', v2 = wgsl ? 'let ' : 'vec2 ', v3 = wgsl ? 'let ' : 'vec3 ', state = wgsl ? 'uniforms.thingState' : 'thingState', dx = wgsl ? 'dpdx' : 'dFdx', dy = wgsl ? 'dpdy' : 'dFdy';
+  return `
+{thingColour_=${inn}vThingColour.rgb;thingGlow=${V3}(0.);${f}kind=floor(${inn}vThingColour.a*255.+.5);${v2}at=${inn}vThing.xy;${f}blur=max(length(${dx}(at)),length(${dy}(at)));${f}seed=${inn}vThing.z;${f}high=${inn}vThing.w;
+if(kind>.5&&kind<3.5){
+${v2}cell=select_(kind<1.5,${V2}(3.4,2.8),select_(kind<2.5,${V2}(6.,4.),${V2}(2.9,3.05)));${v2}size=select_(kind<1.5,${V2}(.42,.42),select_(kind<2.5,${V2}(.34,.3),${V2}(.62,.5)));
+${v2}grid=${V2}(at.x+seed*3.,at.y)/cell;${v2}id=floor(grid);${v2}q=abs(fract(grid)-${V2}(.5,.52));${v2}soft=${V2}(blur)/cell+${V2}(.012);
+${v2}edge=clamp((size*.5-q)/soft+${V2}(.5),${V2}(0.),${V2}(1.));${f}pick=thingHash(id+${V2}(seed*91.,seed*37.));
+${f}there=step(.5,at.y)*step(at.y+cell.y*.35,high+.4)*step(select_(kind<2.5&&kind>1.5,.45,.16),pick)*edge.x*edge.y;
+${f}far=1.-smoothstep(.5,1.6,blur/cell.x*1.6);${f}pane=mix(size.x*size.y*.8*step(.5,at.y),there,far);
+thingColour_=mix(thingColour_,mix(${V3}(.2,.24,.28),${V3}(.42,.5,.58),fract(pick*7.)),pane*.9);
+${f}lit=step(fract(pick*13.3),${state}.y);${v3}lamp=mix(${V3}(1.,.72,.42),${V3}(1.,.9,.74),fract(pick*5.7));
+thingGlow=lamp*${state}.x*mix(${state}.y*size.x*size.y*.9,there*lit*(.55+.6*fract(pick*3.1)),far);
+thingColour_*=.94+.06*step(.5,fract(at.y*1.6+.2)+blur);
+}else if(kind>3.5&&kind<4.5){thingGlow=${V3}(1.6,1.28,.86)*${state}.x;}
+else if(kind>4.5&&kind<5.5){${f}bar=smoothstep(.46,.49,abs(fract(at.x/2.4)-.5))*(1.-smoothstep(.2,.9,blur));thingColour_=mix(thingColour_,${V3}(.93),bar*.7);thingGlow=${V3}(.9,.62,.42)*${state}.x*.32*step(.55,seed);}
+else if(kind>6.5){${f}across=abs(at.x);${f}near=1.-smoothstep(.12,.7,blur);
+${f}stone=thingHash(floor(at*24.))*.6+thingHash(floor(at*11.))*.4;thingColour_*=mix(1.,.78+.44*stone,1.-smoothstep(.02,.12,blur));
+${f}tie=step(across,1.3)*smoothstep(.3,.24,abs(fract(at.y/.6)-.5));thingColour_=mix(thingColour_,${V3}(.36,.325,.29),tie*.72*near+.24*step(across,1.3)*(1.-near));
+${f}rail=smoothstep(.075+blur*.6,.045,abs(across-.7175));thingColour_=mix(thingColour_,${V3}(.62,.62,.64),clamp(rail,0.,1.)*mix(.35,1.,near));}
+}
+`;
+};
+const helpers = (wgsl: boolean) => wgsl
+  ? 'fn thingHash(p: vec2f)->f32 {var q=fract(vec3f(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nvar<private> thingColour_: vec3f;var<private> thingGlow: vec3f;\n'
+  : 'float thingHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nvec2 select_(bool c,vec2 a,vec2 b){return c?a:b;}float select_(bool c,float a,float b){return c?a:b;}\nvec3 thingColour_;vec3 thingGlow;\n';
+/** WGSL has `select(if false, if true, condition)` in place of the helper. */
+function toWgsl(code: string): string {
+  const swap = (text: string): string => {
+    const start = text.indexOf('select_('); if (start < 0) return text;
+    const parts: string[] = []; let depth = 0, from = start + 8, i = from;
+    for (; i < text.length; i++) { const c = text[i]; if (c === '(') depth++; else if (c === ')') { if (!depth) break; depth--; } else if (c === ',' && !depth) { parts.push(text.slice(from, i)); from = i + 1; } }
+    parts.push(text.slice(from, i)); const [when, yes, no] = parts.map(swap) as [string, string, string];
+    return `${text.slice(0, start)}select(${no},${yes},${when})${swap(text.slice(i + 1))}`;
+  };
+  return swap(code);
+}
+
+class LandThingPlugin extends MaterialPluginBase {
+  constructor(material: Material, private readonly state: ThingState) { super(material, 'LandThings', 180, undefined, true, true); }
+  override getClassName(): string { return 'LandThingPlugin'; }
+  override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
+  override getAttributes(attributes: string[]): void { attributes.push(...THING_ATTRIBUTES); }
+  override getUniforms() { return { ubo: [{ name: 'thingState', size: 4, type: 'vec4' }], vertex: 'uniform vec4 thingState;\n', fragment: 'uniform vec4 thingState;\n' }; }
+  override bindForSubMesh(uniforms: UniformBuffer): void { uniforms.updateFloat4('thingState', this.state.night, this.state.rooms, this.state.pixel, 0); }
+  override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
+    const wgsl = shaderLanguage === 1, varyings = wgsl ? 'varying vThing: vec4f;varying vThingColour: vec4f;\n' : 'varying vec4 vThing;varying vec4 vThingColour;\n';
+    if (shaderType === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: (wgsl ? 'attribute thingColour: vec4f;attribute thingCoords: vec4f;\n' : 'attribute vec4 thingColour;attribute vec4 thingCoords;\n') + varyings, CUSTOM_VERTEX_UPDATE_WORLDPOS: vertexCode(wgsl) };
+    if (shaderType !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: varyings + helpers(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ? toWgsl(fragmentCode(true)) : fragmentCode(false),
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: wgsl ? '\nbaseColor=vec4f(thingColour_,baseColor.a);\n' : '\nbaseColor.rgb=thingColour_;\n',
+      // Light from the open sky: without it the sides turned from the sun are nearly black beside the ground's full lighting.
+      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\ncolor=vec4f(color.rgb*.86+thingColour_*vec3f(.32,.31,.29)*(1.-uniforms.thingState.x)+thingGlow,color.a*select(1.,fragmentInputs.vThing.w,fragmentInputs.vThingColour.a>.0216&&fragmentInputs.vThingColour.a<.0254));\n' : '\ncolor.rgb=color.rgb*.86+thingColour_*vec3(.32,.31,.29)*(1.-thingState.x)+thingGlow;if(vThingColour.a>.0216&&vThingColour.a<.0254)color.a*=vThing.w;\n',
+    };
+  }
+}
+
+export class LandThingsMaterial {
+  readonly material: StandardMaterial;
+  /** For wires and thin steel: they are blended by how much of a pixel they fill. */
+  private readonly fine: StandardMaterial;
+  private readonly state: ThingState = { night: 0, rooms: .1, pixel: .0006 };
+  private smallM = 700;
+  private readonly small = new Set<Mesh>();
+  constructor(private readonly scene: Scene) {
+    const make = (name: string) => { const material = new StandardMaterial(name, scene); material.diffuseColor = Color3.White(); material.specularColor = new Color3(.05, .05, .05); material.specularPower = 40; material.backFaceCulling = false; material.twoSidedLighting = false; new LandThingPlugin(material, this.state); return material; };
+    this.material = make('land-things'); this.fine = make('land-wires'); this.fine.transparencyMode = Material.MATERIAL_ALPHABLEND; this.fine.disableDepthWrite = true;
+  }
+  /** Sun height (sine of its elevation): windows and lamps come on at dusk. */
+  setAmbience(sunY: number): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.rooms = .08 + .44 * this.state.night; }
+  /** How far cars, bales and lamps show, metres. */
+  setDistance(smallM: number): void { this.smallM = smallM; for (const mesh of this.small) this.range(mesh); }
+  private range(mesh: Mesh): void { mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(this.smallM, null); }
+  mesh(name: string, part: LandThingPart): Mesh {
+    const mesh = new Mesh(name, this.scene), engine = this.scene.getEngine();
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.colours, 'thingColour', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'thingCoords', { updatable: false, size: 4 }));
+    mesh.setIndices(part.indices, part.positions.length / 3);
+    mesh.material = part.fine ? this.fine : this.material; mesh.isPickable = false; mesh.receiveShadows = false; mesh.useVertexColors = false;
+    if (part.small) { this.small.add(mesh); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.small.delete(mesh); }); }
+    return mesh;
+  }
+  dispose(): void { this.material.dispose(); this.fine.dispose(); }
+}
