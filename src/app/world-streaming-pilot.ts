@@ -796,7 +796,7 @@ export class WorldStreamingPilot {
         maximumResidentTiles: coverageMode === 'handoff' ? 6 : 2,
         retentionMetres: coverageMode === 'handoff' ? HANDOFF_RETENTION_METRES : route.length,
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
-        installedBudgetBytes: 96 * 1024 ** 2,
+        installedBudgetBytes: 256 * 1024 ** 2,
         // Preserve room for a second installed tile while staging its resources.
         maximumInstalledBytesPerTile: 48 * 1024 ** 2,
       };
