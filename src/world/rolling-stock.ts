@@ -27,8 +27,8 @@ export function buildStock(kind: Stock): LandThingPart {
     const body: Rgb = kind === 'engine-red' ? [158, 34, 32] : [44, 46, 50], trim: Rgb = kind === 'engine-red' ? [58, 34, 34] : [196, 84, 40];
     trucks(L / 2 - 3.4); box(-L / 2 + 3.4, .1, 0, 4.3, 2.4, .95, UNDER); box(L / 2 - 3.4, .1, 0, 4.3, 2.4, .95, UNDER); box(0, .45, 0, 6, 2.6, .85, [52, 54, 56]);
     box(0, 1.15, 0, L, 3.05, .38, trim); box(-1.9, 1.53, 0, L - 6.4, 2.05, 2.75, body, [64, 64, 66]); box(-L / 2 + 3.4, 3.7, 0, 5.2, 3, .85, [70, 72, 74]);
-    box(L / 2 - 4.3, 1.53, 0, 2.7, 3.05, 3.1, body, body); box(L / 2 - 2.93, 3.35, 0, .06, 2.7, .75, [26, 32, 38]); for (const side of [-1, 1]) box(L / 2 - 4.3, 3.35, side * 1.54, 1.7, .05, .75, [26, 32, 38]);
-    box(L / 2 - 1.75, 1.53, 0, 2.4, 1.9, 1.55, body); box(L / 2 - .1, .3, 0, .4, 2.9, .95, trim); for (const side of [-1, 1]) { box(L / 2 - .52, 2.35, side * .28, .06, .3, .26, [255, 246, 222], [255, 246, 222], FACE.lamp); box(L / 2 - .52, 1.05, side * 1.05, .06, .22, .2, [255, 246, 222], [255, 246, 222], FACE.lamp); }
+    box(L / 2 - 4.3, 1.53, 0, 2.7, 3.05, 3.1, body, body); box(L / 2 - 2.98, 3.35, 0, .16, 2.7, .75, [26, 32, 38]); for (const side of [-1, 1]) box(L / 2 - 4.3, 3.35, side * 1.49, 1.7, .16, .75, [26, 32, 38]);
+    box(L / 2 - 1.75, 1.53, 0, 2.4, 1.9, 1.55, body); box(L / 2 - .1, .3, 0, .4, 2.9, .95, trim); for (const side of [-1, 1]) { box(L / 2 - .57, 2.35, side * .28, .16, .3, .26, [255, 246, 222], [255, 246, 222], FACE.lamp); box(L / 2 - .57, 1.05, side * 1.05, .16, .22, .2, [255, 246, 222], [255, 246, 222], FACE.lamp); }
   } else if (kind === 'hopper') {
     trucks(); const o = (w: number, low: number, high: number): (readonly [number, number])[] => [[-w * .35, low], [w * .35, low], [w, low + 1.3], [w, high], [w * .6, high + .35], [-w * .6, high + .35], [-w, high], [-w, low + 1.3]];
     loft([[-L / 2 + .3, o(1.5, 2.2, 4.1)], [-L / 2 + 1.9, o(1.55, .75, 4.1)], [L / 2 - 1.9, o(1.55, .75, 4.1)], [L / 2 - .3, o(1.5, 2.2, 4.1)]], k => k === 4 ? [150, 146, 136] : [172, 166, 152]);
@@ -36,8 +36,8 @@ export function buildStock(kind: Stock): LandThingPart {
   else if (kind === 'tank') {
     trucks(); const ring = (r: number): (readonly [number, number])[] => Array.from({ length: 10 }, (_, k) => [-Math.sin(k / 10 * Math.PI * 2) * r, 2.55 - Math.cos(k / 10 * Math.PI * 2) * r] as const);
     loft([[-L / 2 + .6, ring(.95)], [-L / 2 + 1.2, ring(1.5)], [L / 2 - 1.2, ring(1.5)], [L / 2 - .6, ring(.95)]], () => [46, 47, 50]); box(0, 4, 0, 1.5, 1.2, .5, [66, 68, 70]); box(0, .8, 0, L, .9, .4, UNDER);
-  } else if (kind === 'boxcar') { trucks(); box(0, 1.05, 0, L - .3, 3.1, 3.35, [116, 64, 48], [146, 146, 144], FACE.ribbed, 0); for (const side of [-1, 1]) box(0, 1.15, side * 1.57, 3.2, .06, 3, [104, 52, 38]); }
-  else if (kind === 'autorack') { trucks(L / 2 - 4); box(0, 1, 0, L - .3, 3.1, 4.6, [170, 168, 158], [150, 152, 152], FACE.ribbed); for (const y of [1.2, 2.7, 4.2]) for (const side of [-1, 1]) box(0, y, side * 1.57, L - 2, .05, 1.15, [142, 144, 140]); }
+  } else if (kind === 'boxcar') { trucks(); box(0, 1.05, 0, L - .3, 3.1, 3.35, [116, 64, 48], [146, 146, 144], FACE.ribbed, 0); for (const side of [-1, 1]) box(0, 1.15, side * 1.54, 3.2, .16, 3, [104, 52, 38]); }
+  else if (kind === 'autorack') { trucks(L / 2 - 4); box(0, 1, 0, L - .3, 3.1, 4.6, [170, 168, 158], [150, 152, 152], FACE.ribbed); for (const y of [1.2, 2.7, 4.2]) for (const side of [-1, 1]) box(0, y, side * 1.53, L - 2, .16, 1.15, [142, 144, 140]); }
   else if (kind === 'flat') { trucks(); box(0, 1, 0, L, 2.8, .3, [84, 74, 66]); for (const x of [-7.2, -2.4, 2.4, 7.2]) box(x, 1.3, 0, 4.7, 2.6, 2.5, x < 0 ? [164, 146, 118] : [186, 188, 182], [190, 186, 174]); }
   else if (kind === 'coach' || kind === 'dome') {
     trucks(L / 2 - 4.2); const paint: Rgb = kind === 'dome' ? [30, 58, 96] : [176, 178, 180]; box(0, .75, 0, L - .2, 3, 3.1, paint, [150, 152, 154]); box(0, 2.1, 0, L - 3, 3.06, .95, [30, 36, 42], [30, 36, 42]);

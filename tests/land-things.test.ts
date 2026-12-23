@@ -4,9 +4,10 @@ import { RAIL_LINES } from '../src/world/generated/land-cells';
 import { BARRIERS, LAND, STREETS } from '../src/world/land-classes';
 import { LAND_STEP_M, OpenCell, useOfSquare, type LandCell } from '../src/world/land-map';
 import { CARD, CARD_MODE, scatterLand, type LandCardPart } from '../src/world/land-scatter';
-import { buildThings, ThingBuilder, type ThingsInput } from '../src/world/land-things';
+import { buildThings, FACE, ThingBuilder, type LandThingPart, type ThingsInput } from '../src/world/land-things';
 import { LandUse } from '../src/world/land-use';
 import { parkedCars, STOCK, STOCK_LENGTH_M, TRAIN_SPACING_M, buildStock, trainOf, trainsBetween } from '../src/world/rolling-stock';
+import { fightingFaces, type Face } from './support/fighting-faces';
 import { SurfaceSampler } from '../src/world/surface-sampler';
 import { ANIMALS, ANIMAL_STRIDE, buildAnimal, POSES } from '../src/world/wildlife';
 
@@ -83,5 +84,21 @@ describe('animals (D37, G29)', () => {
     const wide = new OpenCell({ ...data, land: [[LAND.pasture, box(0, 0, 1000, 1000), '', 0, 9, 100]], streets: [], rails: [], power: [], barriers: [] }), { animals } = buildThings(input({ cells: [wide], use: new LandUse(new Map([['0,0', useOfSquare([wide], 0, 0)]]), [wide]) }));
     expect(animals.length % ANIMAL_STRIDE).toBe(0); expect(animals.length).toBeGreaterThan(0);
     for (let k = 0; k < animals.length; k += ANIMAL_STRIDE) { const x0 = animals[k + 2]!, x4 = animals[k + ANIMAL_STRIDE - 3]!; expect(beyondVerge(x0)).toBeGreaterThanOrEqual(9); expect(Math.abs(x4 - 500)).toBeGreaterThanOrEqual(Math.abs(x0 - 500) - .01); }
+  });
+});
+
+/** The triangles of parts, each with its colour and kind. Lines turn to the camera, so they lie in no plane of their own. */
+function* facesOf(parts: readonly LandThingPart[], name: string): Generator<Face> {
+  for (const p of parts) for (let k = 0; k < p.indices.length; k += 3) {
+    const v = [p.indices[k]!, p.indices[k + 1]!, p.indices[k + 2]!]; if (p.colours[v[0]! * 4 + 3] === FACE.line) continue;
+    yield { corners: v.map(i => [p.positions[i * 3]!, p.positions[i * 3 + 1]!, p.positions[i * 3 + 2]!] as const), look: [...p.colours.slice(v[0]! * 4, v[0]! * 4 + 4)].join(), name: `${name}:${k / 3}`, bothSides: true };
+  }
+}
+describe('no two faces lie in one plane, so nothing flickers (G15)', () => {
+  it.each(STOCK.map(kind => [kind]))('on a %s', kind => { expect(fightingFaces(facesOf([buildStock(kind)], kind), { nearM: .02, leastM2: .01, cellM: 2 })).toEqual([]); });
+  it('on any animal', () => { for (const kind of ANIMALS) expect(fightingFaces(facesOf([buildAnimal(kind, 'stand')], kind), { nearM: .001, leastM2: .002, cellM: .5 })).toEqual([]); });
+  it('among buildings, pylons, lamps, fences, parked cars and tracks', () => {
+    const kinds = [0, 1, 2, 3, 4, 5, 6], town = new OpenCell({ ...data, buildings: kinds.flatMap(kind => [0, 1, 2].map(n => [Math.round((60 + kind * 38) / LAND_STEP_M), Math.round((80 + n * 60) / LAND_STEP_M), 40 + n * 12, 24, kind * 23 + n * 40, n ? 0 : 75, kind] as const)), things: [[0, 1300, 300, 0, 60], [1, 1340, 380, 0, 90], [2, 1380, 460, 0, 0], [3, 1420, 540, 0, 0], [4, 1460, 620, 0, 0], [8, 1500, 700, 0, 0]], power: [[230, steps([30, 10], [30, 300], [30, 600])]] });
+    const { parts } = buildThings(input({ cells: [town] })); expect(fightingFaces(facesOf(parts, 'land'), { nearM: .02, leastM2: .02, cellM: 16 }).slice(0, 5)).toEqual([]);
   });
 });
