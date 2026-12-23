@@ -396,6 +396,20 @@ describe('lifecycle and reachable interactions',()=>{
   await h.call('action','resume');expect(timers.callbacks.size).toBe(1);
   await h.game.dispose();expect(timers.callbacks.size).toBe(0);expect((h.get('clock') as FixedClock).paused).toBe(true);
  });
+ it('treats a lost graphics device as a pause and rebuilds it on a new canvas when the player continues',async()=>{
+  const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');
+  // The frame being drawn can fail before the browser's own event arrives.
+  h.call('fail',new Error('WebGL context lost while presenting.'));h.call('graphicsLost');
+  expect(h.get('fatal')).toBe(false);expect(h.get('mode')).toBe('paused');expect(document.querySelector('.dialog-body')!.textContent).toContain('Your drive is safe');
+  const old=h.game.ui.canvas,next=rendererStub();mocks.createRenderer.mockReset();mocks.createRenderer.mockRejectedValueOnce(new Error('not yet')).mockResolvedValueOnce(next);
+  await h.call('action','resume');
+  expect(mocks.createRenderer).toHaveBeenCalledTimes(2);expect(h.game.ui.canvas).not.toBe(old);expect(old.isConnected).toBe(false);expect(h.game.renderer).toBe(next);
+  expect(h.renderer.dispose).toHaveBeenCalledOnce();expect(next.setVertical).toHaveBeenCalled();expect(h.get('mode')).toBe('driving');expect(h.game.campaign.paused).toBe(false);
+  h.call('fail',new Error('Something else'));expect(h.get('fatal')).toBe(true);
+ });
+ it('keeps the scene draggable behind the replay controls only',()=>{
+  const ui=new GameUI(vi.fn());ui.replay(0,5,0);expect(ui.canvas.inert).toBeFalsy();ui.closeModal();ui.credits(manifestFor(routeFixture()));expect(ui.canvas.inert).toBe(true);
+ });
  it('prewarms a live cockpit transition with the race paused and input disabled, then resumes once',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();controlPerformanceNow(1000);const clock=h.get('clock') as FixedClock,input=h.get('input') as object;
   await h.call('action','resume');expect(Reflect.get(input,'enabled')).toBe(true);
