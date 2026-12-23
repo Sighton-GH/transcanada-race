@@ -380,6 +380,12 @@ export class PhysicsWorld {
     this.queryNeedsRefresh=true;
   }
 
+  /** Sets the horizontal part of the player's speed along a direction; called between steps, so it is no impact. */
+  limitSpeedAlong(direction: Readonly<{ x: number; z: number }>, limit: (speedMps: number) => number): void {
+    const v = this.body.linvel(), along = v.x * direction.x + v.z * direction.z, change = limit(along) - along;
+    if (change) this.body.setLinvel({ x: v.x + direction.x * change, y: v.y, z: v.z + direction.z * change }, true);
+  }
+
   step(input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT, inTunnel = false): VehicleTelemetry {
     this.assertLive();
     if (Math.abs(dt - VEHICLE_FIXED_DT) > 1e-10) throw new Error('PhysicsWorld requires a fixed 120 Hz step');

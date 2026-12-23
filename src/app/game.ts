@@ -47,6 +47,7 @@ import {lineUpField,migrateQueuedStart} from '../ai/start-grid';
 import {raceStarted,raceStartView,restartCount} from '../race/race-start';
 import {StartCountdown,heldAtStart} from './start-countdown';
 import {FuelStop} from './fuel-stop';
+import {MapEdge,outwardSpeedAtEdge} from './map-edge';
 import {CrashSequence} from './crash-sequence';
 import {requestRepair,repairTick} from './repair';
 import {stationsForRoute} from '../world/fuel-stations';
@@ -131,6 +132,8 @@ export class TransCanadaGame {
  private readonly handoffReleased=new Set<string>();
  private handoffResumeBusy=false;
  private store=new BrowserSaveStore<VehicleState>(this.movingHandoff?RACE_SAVE_STORE:this.useStreamingPilot?'transcanada-race-stream-pilot-saves':undefined);
+ /** Keeps the player's car on the ground beside the road (map-edge.ts); `nearEdge` shows the warning. */
+ private mapEdge:MapEdge|null=null;private nearEdge=false;
  private mode:Mode='menu';private frame=0;private lastFrame=0;private lastRender=0;private ready=false;private running=false;private performanceMode=false;private command:Partial<VehicleInput>={};
  /** Throttle that drove the car in the last step, whoever pressed it (the player, cruise control or the autopilot), for the engine sound. */
  private drivenThrottle:number|null=null;
@@ -193,6 +196,7 @@ export class TransCanadaGame {
   for(const solid of this.renderer.world.solids)this.physics.addFixture(solid.center,solid.halfExtents,solid.headingRad);
   startupMark?.('physics-created');
   if(this.useStreamingPilot){this.ui.loading('Preparing streamed collision and road surfaces…');this.streamingPilot=await WorldStreamingPilot.install(this.route,this.manifest.route.sha256,this.manifest.terrain!.sha256,this.physics,this.renderer,this.abort.signal,startupMark,this.movingHandoff?'handoff':'fixed',world.chapterIndex,{waterLevelLocal:this.terrain.waterLevelLocal},undefined,this.race?.sections.map(section=>({route:section.world.route,startM:section.startM,endM:section.endM,offsetM:section.offsetM,routeSha256:section.world.manifest.route.sha256,terrainSha256:section.world.manifest.terrain!.sha256,fetch:section.fetch,servedAt:section.leg.servedAt,grading:{waterLevelLocal:section.world.terrain.waterLevelLocal,ground:(x:number,z:number)=>section.world.terrain.sampleHeight(x,z)}})),this.race?()=>TileWorkshop.start(this.route.length):undefined);}
+  this.mapEdge=new MapEdge(this.route,this.race?.sections);
   this.hopeFinish=this.race?HopePreviewFinish.forRace(this.route):HopePreviewFinish.create(this.route,this.handoffBuild&&this.movingHandoff&&!world.chapterIndex);
   this.routeMetadata=this.raceRouteMetadata(0,{canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,id:this.route.id,hash:this.manifest.route.sha256,lengthM:this.route.length,availableLengthM:this.route.length,complete:this.route.fullRouteComplete,region:'Coastal British Columbia',progressIsContinuous:true,roadSpeedMps:27.8,curvatureAt:routeCurvatureSampler(chainage=>this.route.sample(chainage),this.route.length),servicePointsM:this.serviceChainages(),...(this.route.endsAtHope?{trafficLanes:DIVIDED_FREEWAY_LANES}:{})});
   this.physicalAgents=new PhysicalAgentCoordinator(this.physics,this.route);this.renderer.setPhysicalStates(this.physicalAgents.states);this.centreOrigin();
@@ -396,7 +400,7 @@ export class TransCanadaGame {
  private step(dt:number){if(this.mode!=='driving'||!this.ready)return;
   this.syncRouteMetadata();this.syncVertical();
   // A totalled car plays its crash sequence (slow motion, then a frozen moment), then goes back to the last checkpoint.
-  if(this.crash.totalledActive){if(this.crash.advanceTotalled(dt))this.physics.step({throttle:0,brake:1,steer:0},{},dt);return;}
+  if(this.crash.totalledActive){if(this.crash.advanceTotalled(dt)){this.holdOnMap(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350).distance,dt);this.physics.step({throttle:0,brake:1,steer:0},{},dt);}return;}
   if(this.crash.totalledFinished){this.finishTotalled();return false;}
   const p=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),activeService=['requested','approaching','connecting','transferring'].includes(this.vehicle.service.phase);const atStation=this.isAtStation(p);
   // The mobile service's refuelling truck: joins from behind, pulls up beside the car and holds its speed (fictional).
@@ -442,6 +446,7 @@ export class TransCanadaGame {
   const pulledIn=this.fuelStop.update(this.vehicle,projected,dt);if(pulledIn){this.audio.playUI('service');this.ui.toast(pulledIn);}this.ui.stationHint=this.fuelStop.hint(this.vehicle,projected.chainage);
   if(impact&&this.physics.lastImpact){const hit=this.physics.lastImpact;this.impactSound(hit);this.crash.impact(hit.deltaVMps,hit.side,hit.position,this.vehicle.heading);}
   // Keep GPU/physics floats local without changing global saved metre coordinates.
+  this.holdOnMap(p.distance,dt);
   let ox=this.vehicle.position.x-this.physics.origin.x,oz=this.vehicle.position.z-this.physics.origin.z;
   if(this.useStreamingPilot&&this.streamingPilot){
    if(this.streamingSeamShiftRunId!==this.campaign.runId){this.streamingSeamShiftRunId=this.campaign.runId;this.streamingSeamShifted=false;}
@@ -495,6 +500,10 @@ export class TransCanadaGame {
   const trace:FrameTrace|undefined=this.diagnosticEnabled?{atMs:performance.now(),rafIntervalMs:frameMs,mode:this.mode,clockMs:0,updateMs:0,audioMs:0,drawMs:0,hudMs:0,totalMs:0}:undefined;let measuredAt=trace?.atMs??0;
   const measure=(phase:'updateMs'|'audioMs'|'drawMs'|'hudMs')=>{if(trace){const time=performance.now();trace[phase]=time-measuredAt;measuredAt=time;}};
   try{this.presentationObserved(now);if(trace){trace.clockMs=this.pendingSimulationCpuMs;this.pendingSimulationCpuMs=0;}const dt=Math.min(.1,frameMs/1000);
+ private holdOnMap(roadDistanceM:number,dt:number){
+  const edge=this.mapEdge?.at(this.vehicle.position,roadDistanceM)??null;this.nearEdge=edge!==null;
+  if(edge)this.physics.limitSpeedAlong({x:-edge.toward.x,z:-edge.toward.z},speed=>outwardSpeedAtEdge(speed,edge.roomM,dt));
+ }
    // Step up to the present before drawing it: a timer alone runs out of phase with the display, so some frames had no new step to show.
    // The graphics device has taken no frame for a while: the car waits for the picture rather than driving unseen.
    if(this.presentationLive()&&performance.now()-this.lastDrawnMs>MAX_UNSEEN_MS)this.clock.hold(performance.now());
@@ -518,6 +527,7 @@ export class TransCanadaGame {
  private impactSound(impact:{deltaVMps:number;side:ImpactSide}){
   if(this.audio.playImpact(impact.deltaVMps,impact.side,this.renderer.cameraMode==='cockpit')&&this.settings.audioCaptions&&impact.deltaVMps>=4&&this.campaign.elapsedS>=this.nextAudioCaptionS){this.ui.toast(`[Sound] ${impactCaption(impact.side)}`);this.nextAudioCaptionS=this.campaign.elapsedS+3;}
  }
+   this.ui.edgeWarning(this.mode==='driving'&&this.nearEdge?`Edge of the map. Turn back, or ${this.touch.active?'tap ↻':`press ${keyLabel(this.settings.bindings.reset)}`} to return to the road.`:null);
  private audioCaptions(scene:SpatialAudioScene){
   if(!this.settings.audioCaptions)return;
   const messages=selectSpatialSources(scene,new Set()).filter(item=>(item.source.siren||item.source.kind==='helicopter')&&item.mix.attenuation>.003).slice(0,2).map(item=>`${item.source.siren?'Fictional siren':'Aircraft'} ${item.mix.pan<-.25?'to the left':item.mix.pan>.25?'to the right':'nearby'}`),caption=messages.join(' · ');
