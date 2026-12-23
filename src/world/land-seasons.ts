@@ -39,7 +39,7 @@ export const CROP_LOOKS: Readonly<Record<LandSeason, Readonly<Record<Crop, CropL
   },
   autumn: {
     hay: look([112, 130, 62], [122, 134, 72]), 'cut-hay': look([130, 134, 74], [138, 134, 82]), corn: STUBBLE,
-    blueberry: look([146, 56, 40], [124, 120, 70], bushes), raspberry: look([132, 112, 58], [122, 122, 76], bushes), vegetables: look([98, 108, 60], [112, 92, 68], furrows),
+    blueberry: look([128, 62, 50], [124, 120, 70], bushes), raspberry: look([132, 112, 58], [122, 122, 76], bushes), vegetables: look([98, 108, 60], [112, 92, 68], furrows),
     soil: BARE, alfalfa: look([100, 122, 58], [112, 126, 66]), grain: look([178, 158, 106], [140, 120, 86], furrows),
     nursery: look([112, 104, 58], [128, 118, 92], bushes), orchard: look([152, 126, 58], [116, 126, 68], trees), vineyard: look([170, 134, 56], [140, 126, 84], trees), cranberry: look([136, 44, 38], [122, 56, 44]),
   },

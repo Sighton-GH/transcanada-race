@@ -50,7 +50,7 @@ if(cover<.42){discard;}
 cardColour=leaf.rgb/max(leaf.a,.01);${f}grey=dot(cardColour,${V3}(.3,.59,.11));${f}light=clamp(grey*2.4,0.,1.);
 // Autumn: gold and orange woods, ripe corn, crimson blueberry fields, yellow vines and orchards.
 cardColour=mix(cardColour,grey*mix(${V3}(1.95,1.32,.3),${V3}(1.75,.86,.3),own),${season}.x*(broad*step(.18,own)*(.85-.4*step(abs(layer-${CARD.hedge}.),.5))+larch*.92));
-if(crop>.5){${wgsl ? 'var ' : 'vec3 '}ripe=${V3}(1.75,1.5,.92);if(layer>${CARD.corn}.5){ripe=${V3}(2.3,.62,.44);}if(layer>${CARD.bushes}.5){ripe=${V3}(1.9,1.35,.42);}cardColour=mix(cardColour,grey*ripe,${season}.x*.85);}
+if(crop>.5){${wgsl ? 'var ' : 'vec3 '}ripe=${V3}(1.75,1.5,.92);if(layer>${CARD.corn}.5){ripe=${V3}(1.5,.58,.45);}if(layer>${CARD.bushes}.5){ripe=${V3}(1.9,1.35,.42);}cardColour=mix(cardColour,grey*ripe,${season}.x*.85);}
 // Spring: new leaves are light and yellow-green, and the orchards are in blossom.
 cardColour=mix(cardColour,cardColour*${V3}(1.28,1.3,.86)+${V3}(.02,.03,0.),${more}.y*max(broad,larch));
 if(layer>${CARD.orchard - 1}.5&&layer<${CARD.orchard}.5&&crop>.5){cardColour=mix(cardColour,mix(${V3}(.86,.7,.74),${V3}(.95,.93,.92),own)*(.55+.5*light),${more}.y*smoothstep(.3,.36,${card}.y)*step(.24,twig));}

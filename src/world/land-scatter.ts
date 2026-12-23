@@ -141,7 +141,17 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
     if (share > 0 && pick < share) clump = leafy ? forest.leafy[Math.floor(hash(a, b, 6) * forest.leafy.length)]! : forest.conifer[Math.floor(hash(a, b, 6) * forest.conifer.length)]!;
     if (clump < 0 && !(lone && hash(a, b, 7) < lone)) continue;
     const at = ground(x, z); if (!at || at.normal.y < (clump >= 0 ? .62 : .8) || input.taken(x, z)) continue;
-    if (clump >= 0) {
+    if (clump >= 0 && (dry || share < .75 || at.normal.y < .86)) {
+      // Thin woods and steep slopes show each tree and its foot: trees one by one, a few to a step, none like the next.
+      if (away < TREES_BY_LOOK_M) continue;
+      const kinds = treeKinds(region), [low, high] = forest.heightM;
+      for (let k = 0, n = dry ? 2 + Math.floor(2.4 * hash(a, b, 22)) : away > 450 ? 3 : 4 + Math.floor(2 * hash(a, b, 22)); k < n; k++) {
+        const tx = x + (hash(a, b, 23 + k) - .5) * WOOD_STEP_M * 1.5, tz = z + (hash(a, b, 63 + k) - .5) * WOOD_STEP_M * 1.5, foot = ground(tx, tz), broad = leafy || hash(a, b, 71 + k) < kinds.leafyShare * .6, list = broad ? kinds.leafy : kinds.conifer;
+        if (!foot || !list.length || use.waterWithin(tx, tz, 3) || input.taken(tx, tz) || (input.beyondVerge(tx, tz) ?? 0) < 10) continue;
+        const under = use.at(tx, tz); if (under !== kind) continue;
+        single(tx - anchor.x, foot.height - (1 - foot.normal.y) * 3, tz - anchor.z, list[Math.floor(hash(a, b, 79 + k) * list.length)]!, (low + (high - low) * hash(a, b, 87 + k)) * (.55 + .45 * hash(a, b, 95 + k)) * (dry ? .85 : 1), away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(tx, tz));
+      }
+    } else if (clump >= 0) {
       const [low, high] = forest.heightM, size = (low + (high - low) * hash(a, b, 8)) * (leafy ? .82 : 1), full = size * 1.75 * narrow;
       // A clump is a picture of several trees: beside water it narrows, or stays away, so that none stands in the river.
       const broad = use.waterWithin(x, z, full * .48) ? full * .5 : full; if (broad < full && use.waterWithin(x, z, broad * .48)) continue;
