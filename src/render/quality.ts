@@ -17,7 +17,19 @@ export const QUALITY:Record<Exclude<QualityName,'Auto'|'Custom'>,QualityProfile>
 };
 /** Device pixels drawn per CSS pixel at scale 1: high-density screens get their own pixels up to this ratio. */
 export const MAX_PIXEL_RATIO=2;
-export function hardwareScaling(devicePixelRatio:number|undefined,scale:number):number{return 1/(Math.min(devicePixelRatio||1,MAX_PIXEL_RATIO)*scale);}
+/** The cap on phones and tablets: a 3x phone screen drawn at 2x is four times the pixels of its CSS size, on a small GPU that also shares memory with the page. */
+export const MOBILE_PIXEL_RATIO=1.5;
+export function hardwareScaling(devicePixelRatio:number|undefined,scale:number,maxRatio=MAX_PIXEL_RATIO):number{return 1/(Math.min(devicePixelRatio||1,maxRatio)*scale);}
+/**
+ * Vertical field of view (radians) for a chosen one. The camera's angle is vertical, so a phone held
+ * upright would see a slot 30 degrees wide and no bend until it was in it: a tall screen opens the
+ * angle until the view is at least this wide. Screens wider than tall are unchanged.
+ */
+export const PORTRAIT_MIN_WIDTH_DEG=46;
+export function verticalFov(fovDegrees:number,aspect:number):number{
+ const chosen=fovDegrees*Math.PI/180;if(!(aspect>0)||aspect>=1)return chosen;
+ return Math.max(chosen,Math.min(100*Math.PI/180,2*Math.atan(Math.tan(PORTRAIT_MIN_WIDTH_DEG*Math.PI/360)/aspect)));
+}
 
 export const ADAPTIVE_MIN_SCALE=0.75;
 /**
@@ -25,8 +37,8 @@ export const ADAPTIVE_MIN_SCALE=0.75;
  * pixels per CSS pixel) it may go down to one device pixel per CSS pixel, which is still as sharp
  * as an ordinary screen, rather than stopping at 0.75 of a 2x screen (2.25 times the pixels).
  */
-export function adaptiveFloor(devicePixelRatio:number|undefined):number{
- const ratio=Math.min(Math.max(1,devicePixelRatio||1),MAX_PIXEL_RATIO);return Math.round(Math.min(ADAPTIVE_MIN_SCALE,1/ratio)*100)/100;
+export function adaptiveFloor(devicePixelRatio:number|undefined,maxRatio=MAX_PIXEL_RATIO):number{
+ const ratio=Math.min(Math.max(1,devicePixelRatio||1),maxRatio);return Math.round(Math.min(ADAPTIVE_MIN_SCALE,1/ratio)*100)/100;
 }
 /**
  * Auto's feature steps, from the Medium profile down. A computer that is still too slow at the
@@ -40,6 +52,8 @@ export const AUTO_TIERS:readonly QualityProfile[]=[
  {...QUALITY.Low,scale:1},
  {...QUALITY.Minimum,scale:1},
 ];
+/** On phones and tablets Auto starts with Low's shadows, trees and view distance, and climbs no further than Medium without its full-screen pass. */
+export const MOBILE_AUTO={startTier:2,bestTier:1} as const;
 /** The profile Auto draws with at a feature step. */
 export function autoProfile(tier:number):QualityProfile{return {...AUTO_TIERS[Math.min(AUTO_TIERS.length-1,Math.max(0,Math.round(tier)||0))]!};}
 /**
@@ -54,6 +68,9 @@ export class AdaptiveQuality {
   private samples:number[]=[];private lastChange=0;scale=1;
   /** Index into AUTO_TIERS: 0 is Medium. */
   tier=0;
+  /** The richest step Auto may climb to (startAt). */
+  bestTier=0;
+  startAt(limits:{startTier:number;bestTier:number}):void{this.bestTier=limits.bestTier;this.tier=Math.max(limits.bestTier,limits.startTier);}
   /** Lowest resolution scale (adaptiveFloor). */
   floor=ADAPTIVE_MIN_SCALE;
   /** Typical frame time before the last step down, while it is being judged. */
@@ -87,7 +104,7 @@ export class AdaptiveQuality {
     }
     if(typical<budget*1.1){
       if(this.scale<1&&nowS-this.lastChange>=this.retryAfter){this.raised=true;return this.change(this.scale+0.1,nowS);}
-      if(this.scale>=1&&this.tier>0&&nowS-this.lastTierChange>=this.tierRetryAfter){this.tierRaised=true;return this.changeTier(this.tier-1,nowS);}
+      if(this.scale>=1&&this.tier>this.bestTier&&nowS-this.lastTierChange>=this.tierRetryAfter){this.tierRaised=true;return this.changeTier(this.tier-1,nowS);}
     }
     else this.tierRaised=false;
     return this.scale;
@@ -96,7 +113,7 @@ export class AdaptiveQuality {
     this.scale=Math.round(Math.min(1,Math.max(Math.min(1,Math.max(.25,this.floor)),scale))*100)/100;this.lastChange=nowS;this.samples=[];return this.scale;
   }
   private changeTier(tier:number,nowS:number):number{
-    this.tier=Math.min(AUTO_TIERS.length-1,Math.max(0,tier));this.lastTierChange=nowS;this.lastChange=nowS;this.samples=[];return this.scale;
+    this.tier=Math.min(AUTO_TIERS.length-1,Math.max(this.bestTier,tier));this.lastTierChange=nowS;this.lastChange=nowS;this.samples=[];return this.scale;
   }
 }
 export function profileFor(name:QualityName):QualityProfile{return {...QUALITY[name==='Auto'||name==='Custom'?'Medium':name]};}
