@@ -56,6 +56,7 @@ async function drive(route: WorldRoute, land: { positions: Float32Array; indices
       });
     }
     const step = pilot.step(state, route, { progressM, endM: route.length, elapsedS: ticks * VEHICLE_FIXED_DT, grip: 1, obstacles, divided: true });
+    if (process.env.TCR_OBS && progressM > Number(process.env.TCR_OBS) && progressM < Number(process.env.TCR_OBS) + 200 && ticks % 15 === 0) process.stderr.write(`O s=${progressM.toFixed(0)} path=${step.laneOffsetM.toFixed(2)} v=${state.speedMps.toFixed(1)} tgt=${step.targetSpeedMps.toFixed(1)} ` + obstacles.filter(o => Math.abs(o.progressM - progressM) < 120).map(o => `${o.id}@${(o.progressM - progressM).toFixed(0)}/${o.laneOffsetM.toFixed(1)}/${o.speedMps.toFixed(0)}`).join(' ') + '\n');
     if (step.recover) recovers++;
     if (process.env.TCR_DEBUG && ticks % 30 === 0) { const pp = route.project(state.position.x, state.position.z, progressM, 100); process.stderr.write(`D ${(ticks/120).toFixed(2)} s=${progressM.toFixed(0)} lat=${pp.lateral.toFixed(2)} path=${step.laneOffsetM.toFixed(2)} w=${pp.sample.width.toFixed(1)} v=${state.speedMps.toFixed(1)} tgt=${step.targetSpeedMps.toFixed(1)} steer=${step.input.steer.toFixed(3)} k=${(step.curvaturePerM*1000).toFixed(2)} yaw=${state.yawRate.toFixed(3)} latv=${state.lateralSpeedMps.toFixed(2)}\n`); }
     world.step(step.input, { grip: 1 }); ticks++;

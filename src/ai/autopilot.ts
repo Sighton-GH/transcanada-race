@@ -115,6 +115,8 @@ export const FLAT_OUT = {
   lightWheelShare: .5, lightWheelEaseMps: 6,
   /** How far ahead, in seconds of closing speed, it plans a dodge round a car; and the ramp of a dodge in seconds. */
   dodgeLookS: 6, dodgeRampS: 1.5,
+  /** Seconds before meeting a car after which its passing side no longer changes, and how long a side is remembered. */
+  dodgeSwapS: 1.5, sideMemoryS: 2.5,
   /** Gap kept to the side of a car it passes, beyond the two half widths: same direction, oncoming. */
   passClearM: 1.6, oncomingClearM: 1.4,
   /** Angle at which it closes on the line after a hand-back or a knock (from wherever the car is), and the limits m/s. */
@@ -201,7 +203,7 @@ export class Autopilot {
   private rejoinM = 0;
   private rejoinFresh = true;
   /** The side (-1 left, 1 right) chosen to pass each car, so a dodge does not flip from step to step. */
-  private readonly sides = new Map<string, -1 | 1>();
+  private readonly sides = new Map<string, { side: -1 | 1; seenS: number }>();
   private dodging = false;
   private manoeuvre: Manoeuvre | null = null;
   private manoeuvres = 0;
@@ -411,31 +413,41 @@ export class Autopilot {
     const bend = (s: number, offset: (s: number) => number) => (offset(s + 20) - 2 * offset(s) + offset(s - 20)) / 400;
     const halfLengths = (other: RouteFollowerObstacle) => (def.lengthM + other.lengthM) / 2;
     // Cars it will reach within dodgeLookS, nearest meeting first: where it meets each, and whether the line hits it there.
+    const rampM = Math.max(25, speed * flat.dodgeRampS);
     const meetings = others.flatMap(other => {
       const gap = other.progressM - progressM, alongside = Math.abs(gap) <= halfLengths(other) + 1;
-      if (gap < -halfLengths(other) - 1) return [];
+      // Just passed a car it dodged: keep the dodge where that car is, so the path eases back over the ramp
+      // instead of snapping back to the line the moment the car falls behind.
+      if (gap < -halfLengths(other) - 1) return this.sides.has(other.id) && gap > -halfLengths(other) - 6 - rampM * .8 ? [{ other, timeS: 0, meetM: other.progressM }] : [];
       const closing = speed - other.speedMps * other.direction;
       if (!alongside && closing < .5) return [];
       const timeS = alongside ? 0 : (gap - halfLengths(other)) / closing;
       return timeS > flat.dodgeLookS ? [] : [{ other, timeS, meetM: Math.min(context.endM, progressM + speed * timeS) }];
     }).sort((a, b) => a.timeS - b.timeS);
     const near = new Set<string>();
-    for (const { other, meetM } of meetings) {
+    // A gap is no use when another car would be in it as it gets there.
+    const filled = (other: RouteFollowerObstacle, goalM: number) => others.some(o => o.id !== other.id && Math.abs(o.progressM - other.progressM) < halfLengths(o) + 25
+      && Math.abs(o.laneOffsetM - goalM) < (def.widthM + o.widthM) / 2 + .3);
+    for (const { other, meetM, timeS } of meetings) {
       near.add(other.id);
       const clearM = (def.widthM + other.widthM) / 2 + (other.direction < 0 ? flat.oncomingClearM : flat.passClearM);
       // Where it meets the car and where the car is now: the line must clear it over that whole stretch.
       const span = [meetM, (meetM + other.progressM) / 2, other.progressM], at = planned(meetM), e = edgeAt(meetM), low = -e, high = e;
       if (!this.sides.has(other.id) && span.every(m => Math.abs(planned(m) - other.laneOffsetM) >= clearM)) continue;
       const left = other.laneOffsetM - clearM, right = other.laneOffsetM + clearM, leftOk = left >= low - .3, rightOk = right <= high + .3;
-      let side = this.sides.get(other.id) as -1 | 1 | undefined;
-      if (side === undefined || (side < 0 ? !leftOk : !rightOk) && (leftOk || rightOk)) {
-        side = leftOk && rightOk ? (Math.abs(left - at) <= Math.abs(right - at) ? -1 : 1) : leftOk ? -1 : rightOk ? 1 : (low - left < right - high ? -1 : 1);
+      let side = this.sides.get(other.id)?.side;
+      // Once chosen, the side changes only with time to spare: a late swap across the road throws the car sideways.
+      if (side === undefined || (side < 0 ? !leftOk : !rightOk) && (leftOk || rightOk) && timeS > flat.dodgeSwapS) {
+        const leftFree = leftOk && !filled(other, left), rightFree = rightOk && !filled(other, right);
+        const nearer: -1 | 1 = Math.abs(left - at) <= Math.abs(right - at) ? -1 : 1;
+        side = leftFree && rightFree ? nearer : leftFree ? -1 : rightFree ? 1 : leftOk && rightOk ? nearer : leftOk ? -1 : rightOk ? 1 : (low - left < right - high ? -1 : 1);
       }
-      this.sides.set(other.id, side);
+      this.sides.set(other.id, { side, seenS: context.elapsedS });
       const goal = clamp(side < 0 ? left : right, low, high);
-      dodges.push({ fromM: Math.min(meetM, other.progressM) - halfLengths(other) - 4, toM: Math.max(meetM, other.progressM) + halfLengths(other) + 6, boundM: goal, side, rampM: Math.max(25, speed * flat.dodgeRampS) });
+      dodges.push({ fromM: Math.min(meetM, other.progressM) - halfLengths(other) - 4, toM: Math.max(meetM, other.progressM) + halfLengths(other) + 6, boundM: goal, side, rampM });
     }
-    for (const id of this.sides.keys()) if (!near.has(id)) this.sides.delete(id);
+    // Kept a little after a car drops out of reach (it matched speed for a moment), so the side does not flip back.
+    for (const [id, chosen] of this.sides) if (!near.has(id) && context.elapsedS - chosen.seenS > flat.sideMemoryS) this.sides.delete(id);
     this.dodging = dodges.length > 0;
     const roadHalf = (s: number) => route.sample(s).width / 2 - def.widthM / 2;
     const offRoad = Math.abs(lateral) > route.sample(progressM).width / 2 + 1;

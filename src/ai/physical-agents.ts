@@ -188,13 +188,17 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   const edgeGap = direction > 0 ? plan.endM - plan.progressM - .05 : plan.progressM - .05;
   target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, edgeGap)));
   if (plan.stopM !== undefined) target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, (plan.stopM - plan.progressM) * direction - .1)));
+  // The car's sideways speed across the road (positive right), from its direction of travel against the road's.
+  const lateralRate = speed * Math.sin(angle(state.heading + Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) - here.heading));
   let nearestGap = Infinity;
   for (const other of plan.obstacles ?? []) {
     const distance = (other.progressM - plan.progressM) * direction;
     const clearM = (def.widthM + other.widthM) / 2 + .25;
-    // On a path, a car ahead slows it only where the path reaches that car, or when the car is less than a second ahead in line.
+    // On a path, a car ahead slows it only where the path reaches that car, or where the car itself is heading when it
+    // gets there (it can stray from its path in a tight bend), within about a second and a half.
+    const reachS = clamp((distance - (def.lengthM + other.lengthM) / 2) / Math.max(1, speed - other.speedMps * other.direction * direction), 0, 1.5);
     const inPath = path ? Math.abs(other.laneOffsetM - pathOffset(other.progressM)) <= clearM
-      || distance < 4 + speed * .9 && Math.abs(other.laneOffsetM - lateral) <= clearM
+      || distance < 4 + speed * 1.5 && (Math.abs(other.laneOffsetM - lateral) <= clearM || Math.abs(other.laneOffsetM - (lateral + lateralRate * reachS)) <= clearM)
       : Math.abs(other.laneOffsetM - lateral) <= clearM;
     if (!inPath) continue;
     if (distance <= 0) continue;

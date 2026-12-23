@@ -77,9 +77,30 @@ function validateEnvironment(environment: TrafficEnvironment): void {
     ids.add(lane.id);
   }
 }
+/**
+ * Highway mix (engineering estimate for the Trans-Canada corridor, not a count): mostly cars, a fifth heavy trucks.
+ * Desired speeds: cars mostly a little over the posted limit (96-112%, as free-flowing highway traffic runs), vans
+ * near it, trucks at 90-98% of the limit and never over 105 km/h (heavy trucks in BC are commonly governed near there).
+ */
+const MIX = [.42, .26, .12, .2] as const;
+const TRUCK_MAX_MPS = 105 / 3.6;
+export function desiredTrafficSpeedMps(kind: TrafficAgent['kind'], limitMps: number, r: number): number {
+  if (kind === 'truck') return Math.min(limitMps, TRUCK_MAX_MPS) * (.9 + r * .08);
+  if (kind === 'van') return limitMps * (.93 + r * .1);
+  return limitMps * (.96 + r * .16);
+}
+/** The most a driver goes over the posted limit. */
+export const TRAFFIC_OVER_LIMIT = 1.15;
 export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progressM: number, environment: TrafficEnvironment): TrafficAgent | null {
   if (state.agents.length >= state.maxAgents || progressM < 0 || progressM > environment.availableLengthM || !Number.isFinite(progressM)) return null;
-  const template = CLASSES[Math.floor(random(state) * CLASSES.length)]!;
+  let pick = random(state), index = 0;
+  while (index < MIX.length - 1 && pick >= MIX[index]!) { pick -= MIX[index]!; index++; }
+  const template = CLASSES[index]!;
+  // Trucks and vans keep right: on a carriageway of several lanes they enter in its slow (right) lane.
+  if (template.kind === 'truck' || template.kind === 'van') {
+    const slowest = (environment.lanes ?? DEFAULT_TRAFFIC_LANES).filter(l => l.direction === lane.direction && l.carriageway === lane.carriageway).sort((a, b) => a.id - b.id)[0];
+    if (slowest) lane = slowest;
+  }
   const clearDistance = Math.max(35, lane.speedLimitMps * 2.4) + template.lengthM;
   const blocked = state.agents.some(other => other.lane === lane.id && Math.abs(other.progressM - progressM) < clearDistance + other.lengthM)
     || (environment.obstacles ?? []).some(other => other.lane === lane.id && Math.abs(other.progressM - progressM) < clearDistance + other.lengthM);
@@ -88,9 +109,9 @@ export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progress
   state.serial++;
   const vehicle: TrafficAgent = {
     id: `traffic-${state.serial}`, kind: template.kind, progressM, lane: lane.id, direction: lane.direction,
-    speedMps: lane.speedLimitMps * (.82 + random(state) * .16), accelerationMps2: 0,
+    speedMps: desiredTrafficSpeedMps(template.kind, lane.speedLimitMps, random(state)) * .95, accelerationMps2: 0,
     lengthM: template.lengthM, widthM: template.widthM, heightM: template.heightM, massKg: template.massKg,
-    colour: PALETTE[Math.floor(random(state) * PALETTE.length)]!, desiredSpeedMps: lane.speedLimitMps * (.86 + random(state) * .12),
+    colour: PALETTE[Math.floor(random(state) * PALETTE.length)]!, desiredSpeedMps: desiredTrafficSpeedMps(template.kind, lane.speedLimitMps, random(state)),
     maxAccelerationMps2: template.acceleration, comfortableBrakeMps2: 2.5,
     brakeLights: false, indicator: 'none', fuelL: template.tankL, fuelUsedL: 0, damage: 0, distanceM: 0, stoppedS: 0, history: [event],
   };
@@ -136,7 +157,7 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     const edgeGap = (vehicle.direction > 0 ? environment.availableLengthM - vehicle.progressM : vehicle.progressM) - vehicle.lengthM * .5;
     if (edgeGap < nearestGap) { nearestGap = edgeGap; leadSpeed = 0; }
     const speed = vehicle.speedMps;
-    const desired = Math.max(.1, Math.min(vehicle.desiredSpeedMps, lane.speedLimitMps) * Math.sqrt(grip) * (1 - vehicle.damage * .6));
+    const desired = Math.max(.1, Math.min(vehicle.desiredSpeedMps, lane.speedLimitMps * TRAFFIC_OVER_LIMIT) * Math.sqrt(grip) * (1 - vehicle.damage * .6));
     const headway = 2.1 + speed * 1.65 + speed * (speed - leadSpeed) / (2 * Math.sqrt(vehicle.maxAccelerationMps2 * vehicle.comfortableBrakeMps2));
     let acceleration = vehicle.maxAccelerationMps2 * (1 - (speed / desired) ** 4 - (Math.max(2.1, headway) / Math.max(.1, nearestGap)) ** 2);
     acceleration = clamp(acceleration, -8.5 * grip, vehicle.maxAccelerationMps2);
