@@ -8,6 +8,7 @@ import { addTouchSettings } from '../src/ui/touch-settings';
 import { defaultSettings, type Settings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import { RACE_SECTIONS } from '../src/race/legs';
+import { CAR_OUTLINES } from '../src/ui/car-outlines';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -176,5 +177,18 @@ describe('before the road is ready', () => {
     ui.error('National package unavailable (404): tile-2');
     expect($('#dialog-title').textContent).toBe('The road is temporarily unavailable.');
     expect($('.dialog-body').textContent).toContain('Check your connection'); expect($('[data-action="retry"]')).not.toBeNull();
+  });
+});
+
+describe('cars in the garage', () => {
+  it('shows each car in its own shape, all to one scale and inside the frame', () => {
+    expect(new Set(VEHICLES.map(v => CAR_OUTLINES[v.id]?.body)).size).toBe(VEHICLES.length);
+    for (const { id, wheelbaseM } of VEHICLES) {
+      const { body, wheels } = CAR_OUTLINES[id]!, numbers = body.match(/-?[\d.]+/g)!.map(Number);
+      expect(Math.min(...numbers), id).toBeGreaterThanOrEqual(0); expect(Math.max(...numbers.filter((_, i) => i % 2 === 0)), id).toBeLessThanOrEqual(150); expect(Math.max(...numbers.filter((_, i) => i % 2)), id).toBeLessThanOrEqual(50);
+      expect(wheels).toHaveLength(2); expect((wheels[1]![0] - wheels[0]![0]) / 28, id).toBeCloseTo(wheelbaseM, 1);
+    }
+    ui.garage(vehicle()); const drawn = all('.car-card').map(card => card.querySelector('path')!.getAttribute('d'));
+    expect(new Set(drawn).size).toBe(VEHICLES.length);
   });
 });
