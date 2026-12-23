@@ -75,7 +75,7 @@ export class Atmosphere {
  private beforeRender:Observer<Scene>|null=null;
  /** Local east-up-north at the player in the route frame: the sky, clouds and sun are drawn in it (src/world/race-vertical.ts). */
  private orientation=Quaternion.Identity();private up=Vector3.Up();
- private farRevision=-1;
+ private farRevision=-1;private scale=1;
  private saved={mode:0,density:0,colour:new Color3()};
  haze:Rgb=[0.5,0.55,0.6];sunColour:Rgb=[1,1,1];sunIntensity=2.5;zenith:Rgb=[0.1,0.2,0.4];
  private fogDensity=1/70000;private cloudOffset=0;private cloudNoise:Float32Array;private cloudThreshold=-1;
@@ -100,13 +100,15 @@ export class Atmosphere {
   scene.setRenderingOrder(0,(a,b)=>first(a)-first(b));
  }
  get farEnabled(){return !!this.target;}
+ /** The share of the screen's resolution the near scene is drawn at when it is upscaled (post.ts); the far view stays in step. */
+ setScale(scale:number){if(scale===this.scale)return;this.scale=scale;if(this.target&&this.profile)this.target.resize({ratio:this.profile.farView*scale});}
  setQuality(profile:QualityProfile){
   this.profile=profile;const far=profile.farView>0;
   for(const m of [this.sky,this.clouds,this.sun])m.layerMask=far?FAR_LAYER:NEAR_LAYERS;
   this.clouds.setEnabled(profile.clouds);
   this.target?.dispose();this.target=null;this.layer?.dispose();this.layer=null;
   if(far){
-   const rtt=new RenderTargetTexture('far-view',{ratio:profile.farView},this.scene,false,true);rtt.activeCamera=this.farCamera;
+   const rtt=new RenderTargetTexture('far-view',{ratio:profile.farView*this.scale},this.scene,false,true);rtt.activeCamera=this.farCamera;
    rtt.renderList=this.farMeshes();rtt.clearColor=new Color4(0.5,0.55,0.6,1);
    rtt.onBeforeRenderObservable.add(()=>this.useFarFog());rtt.onAfterRenderObservable.add(()=>this.restoreFog());
    this.scene.customRenderTargets.push(rtt);this.target=rtt;

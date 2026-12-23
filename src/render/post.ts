@@ -1,9 +1,14 @@
 import {DefaultRenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import '@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent';
+import {FSR1RenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/fsr1RenderingPipeline';
+import type {PostProcess} from '@babylonjs/core/PostProcesses/postProcess';
 import {ImageProcessingConfiguration} from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import {ColorCurves} from '@babylonjs/core/Materials/colorCurves';
 import type {Camera} from '@babylonjs/core/Cameras/camera';
 import type {Scene} from '@babylonjs/core/scene';
+
+/** How far short of full strength the upscaler sharpens, in halvings (0 is the strongest). */
+const UPSCALE_SHARPNESS_STOPS=.3;
 
 /** The film look every quality level shares: filmic (ACES) tone mapping and a gentle grade. */
 export function applyGrade(scene:Scene){
@@ -20,16 +25,45 @@ export function applyGrade(scene:Scene){
  */
 export class PostEffects {
  private pipeline:DefaultRenderingPipeline|null=null;private level=-1;
+ private upscaler:FSR1RenderingPipeline|null=null;private scale=1;
  constructor(private readonly scene:Scene,private readonly cameras:()=>Camera[],private readonly webgl2:boolean){applyGrade(scene);}
  setLevel(level:number){
-  if(level===this.level)return;this.level=level;this.pipeline?.dispose();this.pipeline=null;
-  if(level<=0){applyGrade(this.scene);return;}
+  if(level===this.level)return;this.level=level;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;
+  if(level<=0){applyGrade(this.scene);this.applyScale();return;}
   const p=new DefaultRenderingPipeline('tcr-post',true,this.scene,this.cameras());
   p.imageProcessingEnabled=true;p.fxaaEnabled=level<3||!this.webgl2;
   if(level>=3&&this.webgl2)p.samples=4;
   p.bloomEnabled=level>=2;p.bloomThreshold=0.82;p.bloomWeight=level>=3?0.32:0.25;p.bloomKernel=level>=3?96:64;p.bloomScale=level>=3?0.5:0.35;
-  this.pipeline=p;applyGrade(this.scene);
+  this.pipeline=p;applyGrade(this.scene);this.applyScale();
+ }
+ /**
+  * Draws the scene at a share of the screen's resolution and brings it back to full resolution with
+  * FSR 1 (edge-aware upscaling, then sharpening), which keeps edges the browser's own stretching blurs.
+  * 1 draws every pixel and takes the upscaler off.
+  */
+ setScale(scale:number){
+  if(!(scale>0&&scale<=1))throw new Error('Invalid upscaling');
+  if(scale===this.scale)return;this.scale=scale;this.applyScale();
+ }
+ private applyScale(){
+  if(this.scale===1){this.upscaler?.dispose();this.upscaler=null;}
+  else if(this.upscaler)this.upscaler.scaleFactor=1/this.scale;
+  else{
+   // It comes last, because it needs the finished, tone-mapped and anti-aliased picture. With no other
+   // pass the scene is drawn straight into it, so it does the multisampling the canvas did.
+   const u=new FSR1RenderingPipeline('tcr-upscale',this.scene,this.cameras());
+   u.samples=this.pipeline?1:4;u.sharpnessStops=UPSCALE_SHARPNESS_STOPS;u.scaleFactor=1/this.scale;this.upscaler=u;
+  }
+  const p=this.pipeline;if(!p)return;
+  // Everything before the upscaler works on the small picture. Babylon sizes these passes as a share of the screen.
+  const resize=(pass:PostProcess|undefined,share:number)=>{if(pass)(pass as unknown as {_options:number})._options=share*this.scale;};
+  resize(p.imageProcessing,1);resize(p.fxaa,1);
+  const bloom=p.bloomEnabled?(p as unknown as {bloom:{_effects:PostProcess[]}}).bloom._effects:[];
+  bloom.forEach((pass,i)=>resize(pass,i===0?1:p.bloomScale));
+  if(bloom.length)p.bloomKernel=(this.level>=3?96:64)*this.scale;
  }
  get enabled(){return !!this.pipeline;}
- dispose(){this.pipeline?.dispose();this.pipeline=null;}
+ /** Whether the picture is being upscaled. */
+ get upscaling(){return !!this.upscaler;}
+ dispose(){this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;}
 }
