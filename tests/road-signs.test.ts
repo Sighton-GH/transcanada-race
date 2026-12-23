@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { WorldRoute, prepareHopeCorridor, type RoutePackage } from '../src/world/route';
-import { HOPE_EASTBOUND_EXITS, chainageOfKm, exitListNumber, postedSpeedKmh, roadSignsFor, roadSignsIn, signSize } from '../src/world/road-signs';
+import { HIGHWAY_1_SIGNS } from '../src/world/generated/highway-1-signs';
+import { HOPE_EASTBOUND_EXITS, HOPE_SPEED_ZONES, chainageOfKm, exitListNumber, postedSpeedKmh, roadSignsFor, roadSignsIn, signSize } from '../src/world/road-signs';
 import { interchangePlans, rampRow } from '../src/world/interchanges';
 import { crossSection } from '../src/world/carriageway';
 
@@ -27,12 +28,13 @@ describe('Hope Highway 1 road signs', () => {
   });
 
   it('signs every eastbound exit ahead of its gore, with an EXIT sign in each surveyed gore', () => {
+    // "25-26" and "23A" sign exits 25, 26 and 23.
+    const names = (label: string) => label.split('-').map(exitListNumber);
     for (const exit of HOPE_EASTBOUND_EXITS) {
-      const advance = signs.filter(s => s.art.kind === 'exit-advance' && s.art.exit === exit.exit);
-      const direction = signs.find(s => s.art.kind === 'exit-direction' && s.art.exit === exit.exit);
+      const mine = (kind: string) => signs.filter(s => s.art.kind === kind && names((s.art as { exit: string }).exit).includes(exit.exit)), advance = mine('exit-advance'), direction = mine('exit-direction');
       expect(advance.length, `exit ${exit.exit} advance`).toBeGreaterThan(0);
-      expect(direction, `exit ${exit.exit} direction`).toBeDefined();
-      for (const a of advance) expect(a.chainage).toBeLessThan(direction!.chainage);
+      expect(direction.length, `exit ${exit.exit} direction`).toBeGreaterThan(0);
+      for (const a of advance) expect(a.chainage, `exit ${exit.exit}`).toBeLessThan(Math.max(...direction.map(d => d.chainage)));
     }
     for (const plan of interchangePlans(route)) {
       // Interchanges whose only exits are westbound (or that have no off-ramp) get no eastbound gore sign.
@@ -48,25 +50,49 @@ describe('Hope Highway 1 road signs', () => {
   });
 
   it('keeps ground signs off the pavement, overhead signs above it, and signs apart and off bridges', () => {
-    let last = -Infinity;
+    const last = new Map<string, number>();
     for (const s of signs) {
-      const c = crossSection(route.sample(s.chainage).width);
-      if (s.mount === 'ground' && s.art.kind !== 'exit-gore') expect(s.lateral - s.widthM / 2, s.id).toBeGreaterThan(c.pavedRightM + 2);
-      if (s.mount === 'overhead') { expect(s.clearanceM).toBeGreaterThanOrEqual(5.4); expect(s.poleLateral!).toBeGreaterThan(c.pavedRightM); }
-      if (s.art.kind !== 'exit-gore') {
-        expect(route.sample(s.chainage).structure, s.id).toBe('road');
-        expect(s.chainage - last, s.id).toBeGreaterThanOrEqual(25);
-      }
-      last = s.chainage;
+      const c = crossSection(route.sample(s.chainage).width), gore = s.art.kind === 'exit-gore';
+      if (s.mount === 'ground' && !gore && !s.onPavement) expect(s.lateral - s.widthM / 2, s.id).toBeGreaterThan(c.pavedRightM + 2);
+      if (s.mount === 'overhead') { expect(s.clearanceM).toBeGreaterThanOrEqual(5.4); if (!s.shared) expect(s.poles!.length, s.id).toBeGreaterThan(0); }
+      // A pole never stands on the lanes or the outside shoulder.
+      for (const pole of s.poles ?? []) expect(pole > c.pavedRightM || pole < c.pavedLeftM, s.id).toBe(true);
+      if (gore || s.shared) continue;
+      // Only a gantry across the lanes stands on a bridge, as the Ironworkers bridge has two.
+      expect(['road', ...(s.poles?.length === 2 ? ['bridge'] : [])], s.id).toContain(route.sample(s.chainage).structure);
+      const row = `${s.mount}${s.onPavement ? '-median' : ''}${s.art.kind === 'km-post' ? '-km' : ''}`;
+      expect(s.chainage - (last.get(row) ?? -Infinity), s.id).toBeGreaterThanOrEqual(18);
+      last.set(row, s.chainage);
     }
   });
 
+  it('keeps the inventory\'s signs where BC has them, on every section', () => {
+    for (const [id, data] of Object.entries(HIGHWAY_1_SIGNS)) expect(data.signs.every((s, i) => s.faces.length > 0 && (!i || s.s >= data.signs[i - 1]!.s)), id).toBe(true);
+    const wanted = HIGHWAY_1_SIGNS[route.id]!.signs.filter(s => s.faces[0]!.kind !== 'exit-gore'), sourced = signs.filter(s => s.id.startsWith('sign-') && !s.shared);
+    // One may find no room between a bridge and a ramp; none moves further than 420 m.
+    expect(new Set(sourced.map(s => s.id.replace(/-[mw]$/, ''))).size).toBeGreaterThanOrEqual(wanted.length - 1);
+    for (const s of sourced) expect(Math.abs(s.chainage - Number(s.id.split('-')[1])), s.id).toBeLessThanOrEqual(421);
+    const near = sourced.filter(s => Math.abs(s.chainage - Number(s.id.split('-')[1])) <= 60).length;
+    expect(near / sourced.length).toBeGreaterThan(.9);
+  });
+
   it('posts the sourced limits and starts each zone with a speed sign', () => {
+    expect(postedSpeedKmh(3000)).toBe(80);
+    expect(postedSpeedKmh(8000)).toBe(90);
     expect(postedSpeedKmh(18000)).toBe(80);
     expect(postedSpeedKmh(140000)).toBe(100);
     const speeds = signs.filter(s => s.art.kind === 'speed');
-    for (const s of speeds) expect(s.art.kind === 'speed' && s.art.kmh).toBe(postedSpeedKmh(s.chainage));
+    // A sign stands within its own zone, or up to 300 m from where the zone starts.
+    for (const s of speeds) expect([-300, 0, 300].map(d => postedSpeedKmh(s.chainage + d)), s.id).toContain((s.art as { kmh: number }).kmh);
+    for (const [from, kmh] of HOPE_SPEED_ZONES) expect(speeds.some(s => Math.abs(s.chainage - from) <= 400 && (s.art as { kmh: number }).kmh === kmh), String(from)).toBe(true);
     expect(speeds.length).toBeGreaterThan(20);
+  });
+
+  it('marks the HOV lane from the median', () => {
+    const hov = signs.filter(s => s.art.kind === 'hov' || s.art.kind === 'hov-exit');
+    expect(hov.length).toBeGreaterThan(25);
+    for (const s of hov) expect(s.lateral, s.id).toBeLessThan(crossSection(route.sample(s.chainage).width).laneCentresM.at(-1)! + 2);
+    expect(hov.map(s => (s.art as { exit?: string }).exit).filter(Boolean)).toEqual(expect.arrayContaining(['49', '59']));
   });
 
   it('gives each streamed tile interval its own signs once', () => {

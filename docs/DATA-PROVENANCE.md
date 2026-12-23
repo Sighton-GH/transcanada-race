@@ -733,3 +733,20 @@ longitude (D12, G13; 08-GRAPHICS asks for time-zone labels).
 - **Real projects.** Four stretches in `src/world/road-scenes.ts` (`REAL_WORKS`) follow public notices of the Province of British Columbia, read on 23 December 2026: the Fraser Valley Highway 1 Corridor Improvement Program, spring 2026 update (264 Street to Mt. Lehman Road; west of Clearbrook Road to east of McCallum Road), and the Highway 1 Kamloops to Alberta travel delays page, updated 16 November 2026 (R.W. Bruhn Bridge and approaches; Selkirk). Only the place and the kind of work are used, to about 1 km. No text, drawing or picture is copied, and the layouts are modelled.
 - **Junctions.** `src/world/junction-spans.ts` lists where exits, ramps and side roads are, worked out once from data already in this repository: OpenStreetMap `highway=motorway_junction` nodes (ODbL 1.0, as attributed above), the exit list of `src/world/road-signs.ts` and the corridor surveys in `tools/corridor`.
 - **Everything else** (crashes, machines, vehicles, signs) is invented and drawn by the game's own code. No real company, police force or ambulance service is shown.
+
+## Highway 1 road signs
+
+`tools/signs/highway-1-signs.json` holds facts about the eastbound road signs of
+Highway 1 in British Columbia: kilometre, side, and what each tells drivers.
+
+- **Source.** BC Ministry of Transportation and Transit, *Landmark Kilometre
+  Inventory*, edition 202607 (`lki_bc_202607.pdf`, www2.gov.bc.ca). The owner
+  supplied its text on 23 December 2026; the SHA-256 of that text is in the file.
+  The document itself is not in the repository.
+- **Licence: open question for the owner.** No licence statement was found in the
+  document. The Province publishes much of its data under the Open Government
+  Licence – British Columbia, but that was not confirmed for this one. Only facts were
+  taken, rewritten in the game's own terms.
+- **Place on the road — derived.** Kilometres are shared out between bridges and
+  junctions both the inventory and the game have (`highway-1-anchors.json`).
+- **Alberta — modelled.** See `docs/ROAD-SIGNS.md`.

@@ -30,6 +30,8 @@
     "osm:check": "node scripts/osm/build-roadside.mjs check",
     "surroundings:build": "node scripts/surroundings/build-surroundings.mjs",
     "scenery:build": "node scripts/canyon-scenery.mjs build",
+    "signs:build": "node scripts/highway-signs.mjs build",
+    "signs:check": "node scripts/highway-signs.mjs check",
     "structures:fetch": "node scripts/highway-structures.mjs fetch",
     "structures:build": "node scripts/highway-structures.mjs build",
     "interchanges:propose": "node scripts/nrn-interchanges.mjs",

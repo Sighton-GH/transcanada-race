@@ -43,7 +43,8 @@ import {GROUND_TINTS} from './ground-grade';
 import {sceneryFor} from '../world/canyon-scenery';
 import {groundCoverGroups} from '../world/ground-cover';
 import type {SignPanel} from '../world/road-sign-meshes';
-import {roadSignsFor} from '../world/road-signs';
+import {carriesRoadSigns} from '../world/road-signs';
+import {sectionRouteIds} from '../world/route-sections';
 import {hovLineAt} from '../world/hov-lanes';
 import {SignAtlas} from './road-sign-atlas';
 import {SnowCover} from './snow-cover';
@@ -292,7 +293,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const board=MeshBuilder.CreatePlane('road-sign',{width:3.5,height:1.75},scene);board.position.set(x,y+2.75,z);board.rotation.y=p.heading;board.material=sm;board.parent=root;
   const back=MeshBuilder.CreatePlane('road-sign-back',{width:3.5,height:1.75},scene);back.position.set(x+fx*.03,y+2.75,z+fz*.03);back.rotation.y=p.heading+Math.PI;back.material=signMetal;back.parent=root;}
  // Routes with surveyed signage (src/world/road-signs.ts) draw it per streamed tile instead.
- if(!roadSignsFor(route).length)sign(Math.min(130,route.length*.05),'TRANS-CANADA|EAST  →|West Vancouver');
+ if(!carriesRoadSigns(sectionRouteIds(route.id)))sign(Math.min(130,route.length*.05),'TRANS-CANADA|EAST  →|West Vancouver');
  // Fictional gameplay energy points; these are not surveyed Canadian facilities.
  const stationShell=new PBRMaterial('energy-station-shell',scene);stationShell.albedoColor=new Color3(.79,.82,.76);stationShell.metallic=.3;stationShell.roughness=.32;materials.push(stationShell);
  const stationTrim=new PBRMaterial('energy-station-trim',scene);stationTrim.albedoColor=new Color3(.04,.12,.13);stationTrim.metallic=.5;stationTrim.roughness=.25;materials.push(stationTrim);

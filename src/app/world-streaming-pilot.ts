@@ -28,7 +28,7 @@ import { OSM_ROADSIDE_BY_ROUTE } from '../world/osm-roadside-routes';
 import { buildingMeshes, tileBuildingSteps, type PlacedBuilding } from '../world/roadside-buildings';
 import { facadeSteps } from '../world/building-shapes';
 import { facadeBytes } from '../world/facade-mesh';
-import { roadSignsIn } from '../world/road-signs';
+import { roadSignsIn, signScreen } from '../world/road-signs';
 import { signTileMeshes } from '../world/road-sign-meshes';
 import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, sectionTileReader, type PilotSection, type SectionTile } from './race-section-tiles';
 import { JOIN_BLEND_M, joinOffset } from '../world/route-sections';
@@ -528,8 +528,14 @@ function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease
   if (!spec && joined && terrain) terrain.mesh = { ...terrain.mesh, trees: [] };
   if (!spec || !terrain?.mesh.interval) return [];
   const interval = terrain.mesh.interval;
+  // No tree stands between a driver and a road sign.
+  const hidesSign = signScreen(route, interval[0], interval[1]);
   const trees = placeTileTrees({ route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval, osm, buildings,
-    inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) }).filter(tree => standsOnLand(use, tree));
+    inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) }).filter(tree => {
+    if (!standsOnLand(use, tree)) return false;
+    const at = route.sample(tree.station);
+    return !hidesSign(tree.station, (tree.x - at.x) * Math.cos(at.heading) - (tree.z - at.z) * Math.sin(at.heading), Math.min(4, tree.heightM * .2));
+  });
   terrain.mesh = { ...terrain.mesh, trees };
   return trees.flatMap(tree => trunkFor(tree) ?? []);
 }

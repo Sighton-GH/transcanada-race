@@ -1,9 +1,10 @@
 /**
- * Texture pages for road sign faces. Each page is a 1536 x 1536 canvas texture of 8 slots
- * (768 x 384 pixels, 1.5 times the detail of the first pages, which drew a 4 m legend about 35
- * pixels high and read as a blur close up); a face is drawn once into a slot at its panel's own
+ * Texture pages for road sign faces. Each page is a 1536 x 1536 canvas texture, of 8 slots for
+ * guide signs (768 x 384 pixels, 1.5 times the detail of the first pages, which drew a 4 m legend
+ * about 35 pixels high and read as a blur close up) or of 36 slots for the small signs (speed
+ * limits, warnings, plates, kilometre posts: 256 x 256); a face is drawn once into a slot at its panel's own
  * aspect and shared by every sign that looks the same. Slots are counted by use and freed when
- * the last streamed tile using them is removed; a page is added only when every slot is taken.
+ * the last streamed tile using them is removed; a page is added only when every slot of its kind is taken.
  *
  * The faces are sampled one level sharper than the GPU would pick (SignLodBias below), as games
  * do for lettering: at a distance the mipmaps otherwise average the letters into the panel.
@@ -21,23 +22,28 @@ import type {Scene} from '@babylonjs/core/scene';
 import type {SignArt} from '../world/road-signs';
 import {drawSignArt} from './road-sign-art';
 
-export const SIGN_PAGE_PX = 1536, SIGN_SLOT_W = 768, SIGN_SLOT_H = 384, SIGN_SLOT_MARGIN = 12;
+export const SIGN_PAGE_PX = 1536;
+export interface SlotFormat { readonly w: number; readonly h: number; readonly margin: number }
+export const GUIDE_SLOTS: SlotFormat = Object.freeze({ w: 768, h: 384, margin: 12 }), SMALL_SLOTS: SlotFormat = Object.freeze({ w: 256, h: 256, margin: 6 });
+/** Panels up to this wide and high take a small slot. */
+const SMALL_SIGN_M = 1.9;
+export function slotFormat(widthM: number, heightM: number): SlotFormat { return widthM <= SMALL_SIGN_M && heightM <= SMALL_SIGN_M ? SMALL_SLOTS : GUIDE_SLOTS; }
 /** Mipmap level offset for the lettering: negative is sharper. */
 export const SIGN_LOD_BIAS = -0.75;
-const SLOTS_PER_PAGE = (SIGN_PAGE_PX / SIGN_SLOT_W) * (SIGN_PAGE_PX / SIGN_SLOT_H);
+const slotsPerPage = (format: SlotFormat) => (SIGN_PAGE_PX / format.w) * (SIGN_PAGE_PX / format.h);
 /** Share of a face's own colour added as emission (sheeting seen in low light). */
 export const SIGN_RETROREFLECTION = .16;
 
 /** Where a face lies on its page, in texture coordinates (v up). */
 export interface SignUvRect { u0: number; v0: number; u1: number; v1: number }
-interface Page { texture: DynamicTexture; material: StandardMaterial; free: number[]; dirty: boolean }
+interface Page { format: SlotFormat; texture: DynamicTexture; material: StandardMaterial; free: number[]; dirty: boolean }
 interface Slot { page: number; slot: number; refs: number; rect: SignUvRect }
 
 /** The face box inside a slot: centred, at the panel's aspect, inside the margin. */
-export function slotBox(slot: number, widthM: number, heightM: number) {
-  const cols = SIGN_PAGE_PX / SIGN_SLOT_W, sx = (slot % cols) * SIGN_SLOT_W, sy = Math.floor(slot / cols) * SIGN_SLOT_H;
-  const aw = SIGN_SLOT_W - 2 * SIGN_SLOT_MARGIN, ah = SIGN_SLOT_H - 2 * SIGN_SLOT_MARGIN, ppm = Math.min(aw / widthM, ah / heightM);
-  const w = widthM * ppm, h = heightM * ppm, x = sx + (SIGN_SLOT_W - w) / 2, y = sy + (SIGN_SLOT_H - h) / 2;
+export function slotBox(slot: number, widthM: number, heightM: number, format = slotFormat(widthM, heightM)) {
+  const cols = SIGN_PAGE_PX / format.w, sx = (slot % cols) * format.w, sy = Math.floor(slot / cols) * format.h;
+  const aw = format.w - 2 * format.margin, ah = format.h - 2 * format.margin, ppm = Math.min(aw / widthM, ah / heightM);
+  const w = widthM * ppm, h = heightM * ppm, x = sx + (format.w - w) / 2, y = sy + (format.h - h) / 2;
   return { x, y, w, h, ppm, slotX: sx, slotY: sy };
 }
 /** Canvas rows run down and texture v runs up (the page is uploaded with invertY). */
@@ -68,7 +74,7 @@ export class SignAtlas {
   get usedSlots(): number { return this.slots.size; }
   material(page: number): StandardMaterial { return this.pages[page]!.material; }
 
-  private addPage(): number {
+  private addPage(format: SlotFormat): number {
     const index = this.pages.length;
     const texture = new DynamicTexture(`road-sign-page-${index}`, {width: SIGN_PAGE_PX, height: SIGN_PAGE_PX}, this.scene, true);
     texture.hasAlpha = true; texture.anisotropicFilteringLevel = 16;
@@ -79,7 +85,7 @@ export class SignAtlas {
     material.specularColor = new Color3(.06, .06, .06); material.specularPower = 32;
     material.transparencyMode = Material.MATERIAL_ALPHATEST; material.alphaCutOff = .5; material.backFaceCulling = true;
     new SignLodBias(material);
-    this.pages.push({texture, material, free: Array.from({length: SLOTS_PER_PAGE}, (_, i) => SLOTS_PER_PAGE - 1 - i), dirty: false});
+    this.pages.push({format, texture, material, free: Array.from({length: slotsPerPage(format)}, (_, i) => slotsPerPage(format) - 1 - i), dirty: false});
     return index;
   }
 
@@ -87,10 +93,11 @@ export class SignAtlas {
   acquire(key: string, art: SignArt, widthM: number, heightM: number): {page: number; rect: SignUvRect} {
     const existing = this.slots.get(key);
     if (existing) { existing.refs++; return {page: existing.page, rect: existing.rect}; }
-    let page = this.pages.findIndex(p => p.free.length > 0);
-    if (page < 0) page = this.addPage();
+    const format = slotFormat(widthM, heightM);
+    let page = this.pages.findIndex(p => p.format === format && p.free.length > 0);
+    if (page < 0) page = this.addPage(format);
     const p = this.pages[page]!, slot = p.free.pop()!, box = slotBox(slot, widthM, heightM), context = p.texture.getContext();
-    context.clearRect(box.slotX, box.slotY, SIGN_SLOT_W, SIGN_SLOT_H);
+    context.clearRect(box.slotX, box.slotY, format.w, format.h);
     drawSignArt(context as unknown as CanvasRenderingContext2D, art, box.x, box.y, box.w, box.h, box.ppm);
     p.dirty = true;
     const rect = slotUvRect(slot, widthM, heightM);
