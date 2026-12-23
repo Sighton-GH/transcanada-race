@@ -7,6 +7,7 @@ import { DIVIDED_FREEWAY_LANES } from '../src/ai/traffic';
 import { createCampaign, stepCampaign } from '../src/race/campaign';
 import { createPursuit, stepPursuit } from '../src/ai/pursuit';
 import { createVehicleState, getVehicleDefinition, VEHICLE_FIXED_DT, VEHICLES } from '../src/vehicles';
+import { chaseSpeedMps } from '../src/ai/police-driving';
 import { crossSection } from '../src/world/carriageway';
 import { LocalFrame, geodesicDistance } from '../src/world/geodesy';
 import { WorldRoute } from '../src/world/route';
@@ -138,4 +139,26 @@ describe('G11 fictional police pursue the player along the road', () => {
     expect(f.coordinator.states.has(unit.id)).toBe(false);
     expect(f.campaign.worldActors!.ground.some(a => a.id === unit.id)).toBe(true);
   });
+
+  it('a unit waiting ahead lets the player come up to it and stops when they do', () => {
+    const ahead = (quarryMps: number, gapM = -240) => chaseSpeedMps({ gapM, quarryMps, speedMps: 25, topMps: 68, patrolMps: 25, inSight: true, role: 'hold', rank: 0, bumpersM: 4.8 });
+    for (const quarry of [10, 20, 25, 40]) expect(ahead(quarry), `${quarry} m/s`).toBeLessThan(quarry);
+    expect(ahead(0)).toBe(0); expect(ahead(40)).toBeGreaterThan(25);
+  });
+  it('reaches a player who slowed to 90 km/h behind the units sent out ahead, and one who stopped there', async () => {
+    for (const slow of [25, 0]) {
+      const f = await setup(2000, 0), cruise = 140 / 3.6;
+      Object.assign(f.campaign.worldActors!, { nextDispatchS: 1e9 });
+      while (f.physics.state.speedMps < cruise * .97) tick(f, f.c.laneCentresM[0]!, cruise);
+      // Last seen a while ago: this unit comes in from further along the road.
+      Object.assign(f.campaign.worldActors!, { called: true, nextDispatchS: f.campaign.elapsedS + 3 }); f.campaign.pursuit.heat = 45; f.campaign.pursuit.requestedGroundUnits = 1;
+      let met = false, reached = false;
+      for (let i = 0; i < 120 * 170 && !reached && f.campaign.status !== 'restart-required'; i++) {
+        const nearest = Math.min(...police(f).map(a => Math.abs(a.progressM - f.campaign.progressM)), Infinity);
+        met ||= nearest < 280; reached = nearest < 60;
+        tick(f, f.c.laneCentresM[0]!, met ? slow : cruise);
+      }
+      expect(met, `${slow} m/s`).toBe(true); expect(reached || f.campaign.pursuit.stage === 'caught', `${slow} m/s`).toBe(true);
+    }
+  }, 180_000);
 });

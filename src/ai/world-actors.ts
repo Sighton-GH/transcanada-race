@@ -226,14 +226,16 @@ export class WorldActorManager {
     if(state.elapsedS<state.nextDispatchS||campaign.pursuit.stage==='caught')return;
     const police=state.ground.filter(actor=>actor.kind==='police'&&actor.status!=='disabled'&&(actor.status!=='withdrawing'||actor.reactS!==undefined));
     const requested=Math.min(PURSUIT_PRESETS[campaign.pursuit.difficulty].maximumUnits,Math.max(1,campaign.pursuit.requestedGroundUnits));
-    if(police.length>=requested)return;
-    const lost=called&&!!state.contact&&!contactEstimate(state.contact).fresh;
+    const lost=called&&!!state.contact&&!contactEstimate(state.contact).fresh,speed=Math.abs(this.coordinator.physics.state.speedMps);
+    const behind=police.filter(actor=>(context.playerProgressM-actor.progressM)*actor.direction>0).length;
+    // A slow or stopped player with every unit in front: one more comes up from behind, or nobody would reach them.
+    const strayed=called&&!lost&&police.length>0&&behind===0&&speed<15;
+    if(police.length>=(strayed?PURSUIT_PRESETS[campaign.pursuit.difficulty].maximumUnits+1:requested))return;
     state.nextDispatchS=state.elapsedS+(called?timing.nextS:90);
     const model:WorldActorModel=random(state)<.45?'police-electric':'police-sedan',park=random(state)<.5;
     // On a divided highway every unit uses this carriageway. Ambient patrols, and responses to a
     // player faster than a patrol car, enter ahead and are caught up with; others close from behind.
-    const lanes=this.lanes(context.routeMetadata),divided=isDividedLaneGraph(lanes),def=getVehicleDefinition(MODEL_IDS[model]),speed=Math.abs(this.coordinator.physics.state.speedMps);
-    const behind=police.filter(actor=>(context.playerProgressM-actor.progressM)*actor.direction>0).length;
+    const lanes=this.lanes(context.routeMetadata),divided=isDividedLaneGraph(lanes),def=getVehicleDefinition(MODEL_IDS[model]);
     // Nobody can see the player: more units only help further along the road, where the player was heading.
     const aheadFirst=divided&&(!called||lost||speed>def.stockTopSpeedMps*.8||behind>0);
     // A patrol behind a player who is already faster than it would never be met.

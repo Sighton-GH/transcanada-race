@@ -80,8 +80,9 @@ export function chaseSpeedMps(i: ChaseSpeedInput): number {
   if (!i.inSight) return Math.min(top, i.patrolMps);
   // In front with a unit on the tail: ease off gently, down to a stop only once the car has slowed too.
   if (i.role === 'pace') return clamp(ahead > 150 ? quarry * .7 : quarry - 3, ahead < 60 ? 0 : 9, top);
-  // Waiting ahead: pick up speed as the car comes near, so the chase does not start from a standstill once it has gone by.
-  return ahead < 450 ? clamp(quarry * .8, Math.min(top, i.patrolMps), top) : Math.min(top, i.patrolMps);
+  // Waiting ahead: slower than the car, so it comes up to the unit; down to a stop when it stops. Holding patrol speed
+  // here kept the unit out of reach of a player doing 90, and left one who had pulled over behind.
+  return ahead < 450 ? clamp(quarry * .8, 0, top) : Math.min(top, i.patrolMps);
 }
 /** Whether the unit in front may move into the car's lane: never closer than a clear four seconds from contact. */
 export function mayPaceLane(aheadM: number, quarryMps: number, unitMps: number): boolean {
