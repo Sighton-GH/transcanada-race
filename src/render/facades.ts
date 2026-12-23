@@ -1,0 +1,145 @@
+/**
+ * The one material every building is drawn with, and its meshes. Walls, roofs, windows, doors and
+ * signs are layers of two texture arrays (facade-textures.ts); the geometry says which
+ * (src/world/facade-mesh.ts), so a street of different buildings is one draw call and no layer can
+ * bleed into another. A material plugin does the mixing for both the full PBR material and the
+ * Minimum preset's plain lit one, in WebGL 2 and WebGPU.
+ */
+import { Constants } from '@babylonjs/core/Engines/constants';
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { Material } from '@babylonjs/core/Materials/material';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
+import { RawTexture2DArray } from '@babylonjs/core/Materials/Textures/rawTexture2DArray';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import type { Scene } from '@babylonjs/core/scene';
+import type { FacadeMesh } from '../world/facade-mesh';
+import { CLAD } from '../world/facade-layers';
+import type { ScannedSurface } from './surface-materials';
+import { paintCladding, paintOpenings, type LayerArray } from './facade-textures';
+
+/** Edge length of a layer: 1.2 cm a texel on a wall, half that detail when the drive starts on Minimum. */
+export const FACADE_LAYER_PX = 256, FACADE_LAYER_PX_MINIMUM = 128;
+export const FACADE_ATTRIBUTES = ['facadeCoords', 'facadeCodes', 'facadeTint'] as const;
+
+const GLSL_DEFINITIONS = `
+varying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;
+uniform highp sampler2DArray facadeCladding;uniform highp sampler2DArray facadeOpenings;
+vec3 facadeAlbedo;float facadeGlass;vec3 facadeGlow;
+float facadeHash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+`;
+const GLSL_MAIN = `
+{vec4 codes=floor(vFacadeCodes*255.+.5);vec4 clad=texture(facadeCladding,vec3(vFacadeCoords.xy,codes.x));
+float grime=texture(facadeCladding,vec3(vFacadeCoords.xy*.37,${CLAD.grime}.)).r-.5;
+float litClass=floor(codes.w/16.),variants=codes.w-16.*litClass;vec3 cell=vec3(floor(vFacadeCoords.zw)+1.,codes.z+1.);
+float pick=facadeHash(cell),first=codes.y+floor(pick*variants*.999);vec4 part=texture(facadeOpenings,vec3(vFacadeCoords.zw,first));
+float cover=min(1.,part.a*1.99),glass=clamp(part.a*2.-1.,0.,1.);
+float darkFrames=codes.y<7.&&codes.z>178.?.34:1.;part.rgb*=mix(darkFrames,1.,glass);
+vec3 wall=clad.rgb*mix(vec3(.9),vFacadeTint.rgb,clad.a)*(1.+grime*.34);
+facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*vFacadeTint.a;
+float snow=facadeState.z*smoothstep(.35,.7,vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3(.9,.92,.95),snow*.92);
+facadeGlass=glass*(1.-snow);
+float on=facadeHash(cell+7.),lit=litClass<.5?step(on,facadeState.y):litClass<1.5?step(on,.82):0.;
+vec3 lamp=mix(vec3(1.,.74,.44),vec3(1.,.9,.74),fract(on*7.3));if(fract(on*13.7)>.9)lamp=vec3(.62,.76,1.);
+facadeGlow=facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+(abs(litClass-2.)<.5?cover*part.rgb*part.rgb*mix(.75,1.5,glass):vec3(0.)));}
+`;
+const WGSL_DEFINITIONS = `
+varying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;
+var facadeCladdingSampler: sampler;var facadeCladding: texture_2d_array<f32>;var facadeOpeningsSampler: sampler;var facadeOpenings: texture_2d_array<f32>;
+var<private> facadeAlbedo: vec3f;var<private> facadeGlass: f32;var<private> facadeGlow: vec3f;
+fn facadeHash(q: vec3f)->f32 {var p=fract(q*vec3f(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+`;
+const WGSL_MAIN = `
+{let codes=floor(fragmentInputs.vFacadeCodes*255.+.5);let coords=fragmentInputs.vFacadeCoords;let wallTint=fragmentInputs.vFacadeTint;
+let clad=textureSample(facadeCladding,facadeCladdingSampler,coords.xy,i32(codes.x));
+let grime=textureSample(facadeCladding,facadeCladdingSampler,coords.xy*.37,${CLAD.grime}).r-.5;
+let litClass=floor(codes.w/16.);let variants=codes.w-16.*litClass;let cell=vec3f(floor(coords.zw)+1.,codes.z+1.);
+let first=codes.y+floor(facadeHash(cell)*variants*.999);var part=textureSample(facadeOpenings,facadeOpeningsSampler,coords.zw,i32(first));
+let cover=min(1.,part.a*1.99);let glass=clamp(part.a*2.-1.,0.,1.);
+let darkFrames=select(1.,.34,codes.y<7.&&codes.z>178.);part=vec4f(part.rgb*mix(darkFrames,1.,glass),part.a);
+let wall=clad.rgb*mix(vec3f(.9),wallTint.rgb,clad.a)*(1.+grime*.34);
+facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*wallTint.a;
+let snow=uniforms.facadeState.z*smoothstep(.35,.7,fragmentInputs.vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3f(.9,.92,.95),snow*.92);
+facadeGlass=glass*(1.-snow);
+let on=facadeHash(cell+7.);let lit=select(select(0.,step(on,.82),litClass<1.5),step(on,uniforms.facadeState.y),litClass<.5);
+let lamp=select(mix(vec3f(1.,.74,.44),vec3f(1.,.9,.74),fract(on*7.3)),vec3f(.62,.76,1.),fract(on*13.7)>.9);
+facadeGlow=uniforms.facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+select(vec3f(0.),cover*part.rgb*part.rgb*mix(.75,1.5,glass),abs(litClass-2.)<.5));}
+`;
+
+/** Shared state of both materials: how dark it is, how many rooms are lit, snow on the roofs. */
+interface FacadeState { glow: number; rooms: number; snow: number }
+
+class FacadePlugin extends MaterialPluginBase {
+  constructor(material: Material, private readonly cladding: BaseTexture, private readonly openings: BaseTexture, private readonly state: FacadeState) { super(material, 'BuildingFacade', 200, undefined, true, true); }
+  override getClassName(): string { return 'BuildingFacadePlugin'; }
+  override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
+  override getAttributes(attributes: string[]): void { attributes.push(...FACADE_ATTRIBUTES); }
+  override getSamplers(samplers: string[]): void { samplers.push('facadeCladding', 'facadeOpenings'); }
+  override getActiveTextures(textures: BaseTexture[]): void { textures.push(this.cladding, this.openings); }
+  override hasTexture(texture: BaseTexture): boolean { return texture === this.cladding || texture === this.openings; }
+  override isReadyForSubMesh(): boolean { return this.cladding.isReady() && this.openings.isReady(); }
+  override getUniforms() { return { ubo: [{ name: 'facadeState', size: 4, type: 'vec4' }], fragment: 'uniform vec4 facadeState;\n' }; }
+  override bindForSubMesh(uniforms: UniformBuffer): void {
+    uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, 0);
+    uniforms.setTexture('facadeCladding', this.cladding); uniforms.setTexture('facadeOpenings', this.openings);
+  }
+  override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
+    const wgsl = shaderLanguage === 1, pbr = this._material instanceof PBRMaterial;
+    if (shaderType === 'vertex') return wgsl
+      ? { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute ${a}: vec4f;`).join('') + '\nvarying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;\n', CUSTOM_VERTEX_MAIN_END: '\nvertexOutputs.vFacadeCoords=vertexInputs.facadeCoords;vertexOutputs.vFacadeCodes=vertexInputs.facadeCodes;vertexOutputs.vFacadeTint=vertexInputs.facadeTint;\n' }
+      : { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute vec4 ${a};`).join('') + '\nvarying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;\n', CUSTOM_VERTEX_MAIN_END: '\nvFacadeCoords=facadeCoords;vFacadeCodes=facadeCodes;vFacadeTint=facadeTint;\n' };
+    if (shaderType !== 'fragment') return null;
+    const common = { CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? WGSL_DEFINITIONS : GLSL_DEFINITIONS, CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ? WGSL_MAIN : GLSL_MAIN };
+    if (pbr) return { ...common,
+      CUSTOM_FRAGMENT_UPDATE_ALBEDO: wgsl ? '\nsurfaceAlbedo=toLinearSpaceVec3(facadeAlbedo);\n' : '\nsurfaceAlbedo=toLinearSpace(facadeAlbedo);\n',
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.1,facadeGlass);\n',
+      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\nfinalColor=vec4f(finalColor.rgb+facadeGlow,finalColor.a);\n' : '\nfinalColor.rgb+=facadeGlow;\n' };
+    return { ...common,
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: wgsl ? '\nbaseColor=vec4f(facadeAlbedo,baseColor.a);\n' : '\nbaseColor.rgb=facadeAlbedo;\n',
+      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\ncolor=vec4f(color.rgb+pow(facadeGlow,vec3f(.4545)),color.a);\n' : '\ncolor.rgb+=pow(facadeGlow,vec3(.4545));\n' };
+  }
+}
+
+export interface FacadeSurface extends ScannedSurface {
+  /** Sun height (sine of its elevation) and season: rooms light up at dusk, roofs whiten in winter. */
+  setAmbience(sunY: number, season: string): void;
+}
+
+export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSurface {
+  const array = (name: string, layers: LayerArray, mode: number) => {
+    const t = new RawTexture2DArray(layers.data, layers.size, layers.size, layers.layers, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
+    t.name = name; t.wrapU = t.wrapV = mode; t.anisotropicFilteringLevel = 8; return t;
+  };
+  const cladding = array('building-cladding', paintCladding(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE), openings = array('building-openings', paintOpenings(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE);
+  const state: FacadeState = { glow: 0, rooms: 0, snow: 0 }, material = new PBRMaterial('building-facades', scene), minimumMaterial = new StandardMaterial('building-facades-minimum-lit-diffuse', scene);
+  material.albedoColor = Color3.White(); material.metallic = 0; material.roughness = .9; material.enableSpecularAntiAliasing = false;
+  minimumMaterial.diffuseColor = Color3.White(); minimumMaterial.specularColor = Color3.Black();
+  for (const m of [material, minimumMaterial]) new FacadePlugin(m, cladding, openings, state);
+  let disposed = false;
+  return {
+    material, minimumMaterial, textures: [cladding, openings],
+    setDetail: (_normalMaps, anisotropy) => { cladding.anisotropicFilteringLevel = anisotropy; openings.anisotropicFilteringLevel = anisotropy; },
+    setAmbience: (sunY, season) => { state.glow = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.rooms = .1 + .42 * state.glow; state.snow = season === 'winter' ? 1 : 0; },
+    dispose: () => { if (disposed) return; disposed = true; material.dispose(); minimumMaterial.dispose(); cladding.dispose(); openings.dispose(); },
+  };
+}
+
+/** Distance from the camera to a cell's centre beyond which its small parts are not drawn. */
+export const FACADE_DETAIL_RANGE_M = 700, FACADE_DETAIL_RANGE_LOW_M = 420;
+
+/** Uploads one cell's buffers as they are. */
+export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
+  const mesh = new Mesh(name, scene), engine = scene.getEngine();
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'facadeCoords', { updatable: false, size: 4 }));
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.codes, 'facadeCodes', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.tints, 'facadeTint', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
+  mesh.setIndices(part.indices, part.positions.length / 3);
+  mesh.receiveShadows = true; mesh.isPickable = false; mesh.useVertexColors = false;
+  return mesh;
+}

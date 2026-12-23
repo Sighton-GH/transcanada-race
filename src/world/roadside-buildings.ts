@@ -2,13 +2,14 @@
  * Buildings beside the Hope drive from mapped footprints (src/world/osm-roadside.ts):
  * OpenStreetMap, and NRCan's LiDAR-extracted footprints in West Vancouver.
  *
- * Each footprint is drawn as its own walls and a flat roof: the walls start 0.5 m under the
- * lowest ground at its corners and the roof stands the building's height above that lowest
- * ground (and at least 2.5 m above the highest). A building is left out, and counted, when it
+ * Each footprint keeps its own walls: they start 0.5 m under the lowest ground at its corners
+ * and the roof top stands the building's height above that lowest ground (and at least 2.5 m
+ * above the highest; 4 m for a house). What it looks like is src/world/building-shapes.ts; the
+ * walls and flat top made here are the solid part. A building is left out, and counted, when it
  * would stand on the road or its verge, an interchange, next to a bridge deck, on steep or
  * missing ground. Roof shapes,
  * wall colours and heights without OSM height tags are modelled (docs/OSM-ROADSIDE.md).
- * What is drawn is also what the physics world collides with.
+ * Cars collide with these walls to the full height; an open canopy's posts and slab only.
  */
 import type { Vec3 } from './geodesy';
 import type { WorldRoute } from './route';
@@ -18,6 +19,7 @@ import { oppositeAt } from './medians';
 import { insideInterchangeArea, interchangePlans } from './interchanges';
 import { onStationGround, stationsForRoute } from './fuel-stations';
 import { footprintNearHighwayStructure } from './highway-structures';
+import { buildingKind, CANOPY_POST_M, canopyPosts, footprintShape, insideRing, plausibleHeightM, type BuildingKind, type FootprintShape } from './building-kinds';
 
 export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 'deck' | 'station' | 'structure';
 
@@ -29,6 +31,13 @@ export interface PlacedBuilding {
   readonly baseY: number;
   readonly topY: number;
   readonly bbox: readonly [number, number, number, number];
+  /** What it is drawn as (building-kinds.ts). */
+  readonly kind?: BuildingKind;
+  readonly shape?: FootprintShape;
+  /** Ground floor, just above the highest ground under the footprint. */
+  readonly floorY?: number;
+  /** Unit direction from the building to the highway. */
+  readonly facing?: { readonly x: number; readonly z: number };
 }
 
 export interface BuildingMesh { positions: Float32Array; indices: Uint32Array; uvs: number[] }
@@ -47,6 +56,9 @@ const SINK_M = .5;
 const FAR_FROM_ROAD_M = 120;
 /** The uphill wall of a building on a slope stands at least this tall, metres. */
 export const MIN_UPHILL_WALL_M = 2.5;
+/** The same for kinds with a pitched roof over a full storey. */
+const MIN_UPHILL_HOUSE_M = 4;
+const FLOOR_ABOVE_GROUND_M = .15;
 /** Clearance kept between any wall and an overpass, its approach fill, a tunnel portal or a bridge tower, metres. */
 export const BUILDING_STRUCTURE_CLEARANCE_M = 4;
 
@@ -125,23 +137,17 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     if (rule) { drop(rule); continue; }
     // Overpasses and their approach fills, tunnel portals and bridge towers (src/world/highway-structures.ts).
     if (footprintNearHighwayStructure(route, [{ x: cx, z: cz }, ...edgePoints(ring, 3)], { x: cx, z: cz, chainage: centre.chainage, distance: centre.distance }, radius, BUILDING_STRUCTURE_CLEARANCE_M)) { drop('structure'); continue; }
-    const xs = ring.map(p => p.x), zs = ring.map(p => p.z);
+    const xs = ring.map(p => p.x), zs = ring.map(p => p.z), shape = footprintShape(ring), kind = buildingKind(building, shape);
     // Heights are measured from the lowest ground (NRCan LiDAR extrema, OSM height tags); on a
     // slope the uphill wall is shorter, but never below MIN_UPHILL_WALL_M.
-    out.push({ id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + building.heightM, high + MIN_UPHILL_WALL_M) + anchor.y,
-      bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] });
+    const uphill = kind === 'house' || kind === 'townhouse' || kind === 'apartment' ? MIN_UPHILL_HOUSE_M : MIN_UPHILL_WALL_M;
+    const road = route.sample(centre.chainage), dx = road.x - cx, dz = road.z - cz, distance = Math.hypot(dx, dz) || 1;
+    out.push({ id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
+      bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], kind, shape, floorY: high + FLOOR_ABOVE_GROUND_M + anchor.y, facing: { x: dx / distance, z: dz / distance } });
   }
   return out;
 }
 
-function inside(ring: readonly { x: number; z: number }[], x: number, z: number) {
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]!, b = ring[j]!;
-    if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) hit = !hit;
-  }
-  return hit;
-}
 function edgeDistance(ring: readonly { x: number; z: number }[], x: number, z: number) {
   let best = Infinity;
   for (let i = 0; i < ring.length; i++) {
@@ -177,7 +183,7 @@ export function nearBuilding(buildings: readonly PlacedBuilding[], x: number, z:
       if (seen.has(b)) continue; seen.add(b);
       const [x0, z0, x1, z1] = b.bbox;
       if (x < x0 - marginM || x > x1 + marginM || z < z0 - marginM || z > z1 + marginM) continue;
-      if (inside(b.ring, x, z) || edgeDistance(b.ring, x, z) < marginM) return true;
+      if (insideRing(b.ring, x, z) || edgeDistance(b.ring, x, z) < marginM) return true;
     }
   }
   return false;
@@ -211,26 +217,29 @@ export function triangulateFootprint(ring: readonly { x: number; z: number }[]):
   return out;
 }
 
-/** Wall and roof meshes of placed buildings, relative to `anchor`. */
+/** The solid walls and flat tops of placed buildings, relative to `anchor`. */
 export function buildingMeshes(buildings: readonly PlacedBuilding[], anchor: Readonly<Vec3>): { walls: BuildingMesh; roofs: BuildingMesh } {
-  const wp: number[] = [], wi: number[] = [], wu: number[] = [], rp: number[] = [], ri: number[] = [], ru: number[] = [];
-  for (const b of buildings) {
-    const y0 = b.baseY - anchor.y, y1 = b.topY - anchor.y;
-    let u = 0;
-    for (let i = 0; i < b.ring.length; i++) {
-      const a = b.ring[i]!, c = b.ring[(i + 1) % b.ring.length]!, length = Math.hypot(c.x - a.x, c.z - a.z), base = wp.length / 3;
+  const wp: number[] = [], wi: number[] = [], rp: number[] = [], ri: number[] = [];
+  const walls = (ring: readonly { x: number; z: number }[], y0: number, y1: number) => {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, c = ring[(i + 1) % ring.length]!, base = wp.length / 3;
       const ax = a.x - anchor.x, az = a.z - anchor.z, cx = c.x - anchor.x, cz = c.z - anchor.z;
       wp.push(ax, y0, az, cx, y0, cz, cx, y1, cz, ax, y1, az);
-      wu.push(u / 3, y0 / 3, (u + length) / 3, y0 / 3, (u + length) / 3, y1 / 3, u / 3, y1 / 3);
       wi.push(base, base + 2, base + 1, base, base + 3, base + 2);
-      u += length;
     }
+  };
+  for (const b of buildings) {
+    const y0 = b.baseY - anchor.y, y1 = b.topY - anchor.y;
+    if (b.kind === 'canopy') {
+      const s = b.shape ?? footprintShape(b.ring), r = CANOPY_POST_M;
+      for (const p of canopyPosts(b.ring, s)) walls([[-r, -r], [r, -r], [r, r], [-r, r]].map(([l, q]) => ({ x: p.x + s.ux * l! - s.uz * q!, z: p.z + s.uz * l! + s.ux * q! })), y0, y1);
+    } else walls(b.ring, y0, y1);
     const base = rp.length / 3;
-    for (const p of b.ring) { rp.push(p.x - anchor.x, y1, p.z - anchor.z); ru.push((p.x - anchor.x) / 4, (p.z - anchor.z) / 4); }
+    for (const p of b.ring) rp.push(p.x - anchor.x, y1, p.z - anchor.z);
     for (const k of triangulateFootprint(b.ring)) ri.push(base + k);
   }
   return {
-    walls: { positions: new Float32Array(wp), indices: new Uint32Array(wi), uvs: wu },
-    roofs: { positions: new Float32Array(rp), indices: new Uint32Array(ri), uvs: ru },
+    walls: { positions: new Float32Array(wp), indices: new Uint32Array(wi), uvs: new Array<number>(wp.length / 3 * 2).fill(0) },
+    roofs: { positions: new Float32Array(rp), indices: new Uint32Array(ri), uvs: new Array<number>(rp.length / 3 * 2).fill(0) },
   };
 }

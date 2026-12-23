@@ -12,9 +12,9 @@ export const HWY1_SALMON_ARM_REVELSTOKE_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T22:50:08Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-salmon-arm-revelstoke-c0318bc481e74f38.json",
-  "sha256": "c0318bc481e74f38bd383112f549b7f2970ed1064b45db3d558fc730b54115bb",
-  "bytes": 143257
+  "url": "/world/osm-roadside/hwy1-salmon-arm-revelstoke-23fe51d089b34c9e.json",
+  "sha256": "23fe51d089b34c9e59b4ee1a1df1f9717b55e4b4b8558d867f9d357ac784267c",
+  "bytes": 150091
  },
  "counts": {
   "overrides": 127,

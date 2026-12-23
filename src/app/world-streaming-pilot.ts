@@ -25,6 +25,8 @@ import { loadOsmRoadside, type OsmRoadside } from '../world/osm-roadside';
 import { HOPE_HIGHWAY_1_OSM_ROADSIDE } from '../world/generated/hope-highway-1-osm-roadside';
 import { OSM_ROADSIDE_BY_ROUTE } from '../world/osm-roadside-routes';
 import { buildingMeshes, tileBuildingSteps, type PlacedBuilding } from '../world/roadside-buildings';
+import { facadeSteps } from '../world/building-shapes';
+import { facadeBytes } from '../world/facade-mesh';
 import { roadSignsIn } from '../world/road-signs';
 import { signTileMeshes } from '../world/road-sign-meshes';
 import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, sectionTileReader, type PilotSection, type SectionTile } from './race-section-tiles';
@@ -190,6 +192,11 @@ function surfaceAccounting(positionsLength: number, indicesLength: number, uvLen
   const totalBytes = sharedMeshBytes + collisionBytes + renderConversionBytes + renderResidentBytes + renderIntermediateBytes + ACCOUNTING_OBJECT_BYTES_PER_SURFACE;
   if (!Number.isSafeInteger(totalBytes)) throw new Error('Streaming pilot surface accounting overflow');
   return { sharedMeshBytes, collisionBytes, renderConversionBytes, renderResidentBytes, renderIntermediateBytes, objectOverheadBytes: ACCOUNTING_OBJECT_BYTES_PER_SURFACE, totalBytes };
+}
+/** A building surface is solid as given and drawn from its facades' own buffers (kept in memory and on the GPU). */
+function buildingAccounting(surface: Pick<SurfaceMesh, 'positions' | 'indices'>, facades: Parameters<typeof facadeBytes>[0]): number {
+  const { sharedMeshBytes, collisionBytes, objectOverheadBytes } = surfaceAccounting(surface.positions.length, surface.indices.length, 0);
+  return sharedMeshBytes + collisionBytes + 2 * facadeBytes(facades) + objectOverheadBytes * (1 + facades.length);
 }
 function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): void {
   // Baked tiles follow the published package; corridor corrections are applied afterwards.
@@ -427,32 +434,36 @@ export async function roadsideFor(route: WorldRoute, worldFetch: typeof fetch): 
 }
 
 /**
- * Places the buildings of a terrain tile once, on the final graded terrain, as their own wall
- * and roof surfaces (drawn and collided with). Returns them so the trees keep out of them.
+ * Places the buildings of a terrain tile once, on the final graded terrain, as solid wall and
+ * roof surfaces; the walls carry what is drawn (`facades`). Returns them so the trees keep out.
  */
 async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLease[], osm: OsmRoadside | null, slice?: { signal: AbortSignal; tileSignal: AbortSignal }): Promise<PlacedBuilding[]> {
   const terrain = leases.find(lease => lease.kind === 'terrain');
   if (!osm || !terrain?.mesh.interval || !vegetationForRoute(route)) return [];
   // A metro tile holds several hundred footprints: hand the frame back every PREPARATION_SLICE_MS.
-  const steps = tileBuildingSteps({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval });
-  let sliceStart = slice ? performance.now() : 0, step = steps.next();
-  while (!step.done) {
-    if (slice && performance.now() - sliceStart >= PREPARATION_SLICE_MS) {
-      await yieldForPresentation(slice.tileSignal);
-      assertActive(slice.signal);
-      assertActive(slice.tileSignal);
-      sliceStart = performance.now();
+  let sliceStart = slice ? performance.now() : 0;
+  const run = async <T>(steps: Generator<void, T, void>): Promise<T> => {
+    let step = steps.next();
+    while (!step.done) {
+      if (slice && performance.now() - sliceStart >= PREPARATION_SLICE_MS) {
+        await yieldForPresentation(slice.tileSignal);
+        assertActive(slice.signal);
+        assertActive(slice.tileSignal);
+        sliceStart = performance.now();
+      }
+      step = steps.next();
     }
-    step = steps.next();
-  }
-  const buildings = step.value;
+    return step.value;
+  };
+  const buildings = await run(tileBuildingSteps({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval }));
   if (!buildings.length) return buildings;
+  const facades = await run(facadeSteps(buildings, terrain.anchor));
   const { walls, roofs } = buildingMeshes(buildings, terrain.anchor);
   for (const [kind, surface] of [['building', walls], ['roof', roofs]] as const) {
     if (!surface.indices.length) continue;
     if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error(`Roadside ${kind} exceeds the installed coordinate bounds`);
-    leases.push({ tileId: terrain.tileId, kind, mesh: { positions: surface.positions, indices: surface.indices }, anchor: terrain.anchor, uvs: surface.uvs, collision: null, visualDispose: null,
-      accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
+    leases.push({ tileId: terrain.tileId, kind, mesh: { positions: surface.positions, indices: surface.indices, ...(kind === 'building' ? { facades } : {}) }, anchor: terrain.anchor, uvs: surface.uvs, collision: null, visualDispose: null,
+      accountedBytes: buildingAccounting(surface, kind === 'building' ? facades : []) });
   }
   return buildings;
 }
@@ -643,7 +654,7 @@ export class WorldStreamingPilot {
               if (lease.mesh.interval) lease.mesh = { ...lease.mesh, interval: [tile.startChainage, tile.endChainage] };
               const breaks = lease.mesh.overlays?.edgeBreaks;
               if (breaks?.length) lease.mesh = { ...lease.mesh, overlays: { ...lease.mesh.overlays, edgeBreaks: breaks.map(b => ({ ...b, fromM: b.fromM + section.offsetM, toM: b.toM + section.offsetM })) } };
-              lease.accountedBytes = surfaceAccounting(lease.mesh.positions.length, lease.mesh.indices.length, lease.uvs.length).totalBytes;
+              lease.accountedBytes = lease.kind === 'building' || lease.kind === 'roof' ? buildingAccounting(lease.mesh, lease.mesh.facades ?? []) : surfaceAccounting(lease.mesh.positions.length, lease.mesh.indices.length, lease.uvs.length).totalBytes;
             }
             if (ground && sectionGround) ground.sectionGround = sectionGround;
           } else {

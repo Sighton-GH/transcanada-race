@@ -213,7 +213,7 @@ export class GameRenderer {
   const budget=restoredActorBudget??(this.preparedActorIds.size?this.preparedActorBudget:null);
   const eligible=budget?selectRestoredVisuals(campaign,state.position,budget):null;
   const player=this.player,pos=player.root.position;player.update(state,state.accelerationMps2<-.8);
-  const now=campaign.worldUtcMs;if(Math.abs(now-this.lastLightTime)>1000){this.lastLightTime=now;const p=this.route.sample(campaign.progressM),local=solarDirection(now,p.lat,p.lon),sun=this.vertical?new Vector3(local.x,local.y,local.z).applyRotationQuaternion(this.vertical):new Vector3(local.x,local.y,local.z);this.sun.direction.set(-sun.x,-sun.y,-sun.z);this.sun.position.copyFrom(pos.add(sun.scale(180)));this.lightSun=local;}
+  const now=campaign.worldUtcMs;if(Math.abs(now-this.lastLightTime)>1000){this.lastLightTime=now;const p=this.route.sample(campaign.progressM),local=solarDirection(now,p.lat,p.lon),sun=this.vertical?new Vector3(local.x,local.y,local.z).applyRotationQuaternion(this.vertical):new Vector3(local.x,local.y,local.z);this.sun.direction.set(-sun.x,-sun.y,-sun.z);this.sun.position.copyFrom(pos.add(sun.scale(180)));this.lightSun=local;this.world.setAmbience(local.y,campaign.season);}
   {const w=campaign.weather,overcast=w.kind==='clear'?Math.min(.35,w.intensity*.35):Math.min(1,.45+w.intensity*.55);const a=this.atmosphere;
    a.update({sun:this.lightSun,overcast,fog:w.fog,rain:w.kind==='rain'?w.intensity:0,timeS:campaign.elapsedS,season:campaign.season,focus:{x:state.position.x,z:state.position.z}});
    this.sun.intensity=Math.max(.02,a.sunIntensity*1.35);this.sun.diffuse.set(a.sunColour[0],a.sunColour[1],a.sunColour[2]);this.sun.specular.copyFrom(this.sun.diffuse);

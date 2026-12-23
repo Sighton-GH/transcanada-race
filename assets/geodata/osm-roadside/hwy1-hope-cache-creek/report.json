@@ -47,6 +47,22 @@
     "overrides": 193,
     "waterRows": 10510,
     "buildings": 2042,
+    "buildingUses": {
+      "canopy": 4,
+      "church": 6,
+      "civic": 13,
+      "commercial": 7,
+      "garage": 1,
+      "hotel": 3,
+      "house": 391,
+      "industrial": 4,
+      "mobile": 1,
+      "motel": 16,
+      "office": 2,
+      "retail": 20,
+      "shed": 6,
+      "unknown": 1568
+    },
     "buildingHeights": {
       "lidar": 1877,
       "height": 0,
