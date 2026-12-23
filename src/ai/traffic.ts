@@ -1,3 +1,4 @@
+import { hourShare } from './traffic-density';
 import { assertStep, clamp, nextRandom } from '../race/random';
 export interface TrafficLane {
   id: number; direction: 1 | -1; speedLimitMps: number; widthM: number;
@@ -19,12 +20,18 @@ export interface TrafficState {
   schemaVersion: 1; rng: number; elapsedS: number; nextSpawnS: number; serial: number;
   density: number; maxAgents: number; agents: TrafficAgent[]; retired: number; rejectedSpawns: number;
   history: TrafficHistory[];
+  /** Vehicles due to come into the area, built up from the road covered; one enters at 1. */
+  owed?: number;
 }
 export interface TrafficEnvironment {
   playerProgressM: number; routeLengthM: number; availableLengthM: number;
   lanes?: readonly TrafficLane[]; region?: string; hour?: number; grip?: number;
   visibleDistanceM?: number; obstacles?: readonly TrafficObstacle[];
   managedIds?: ReadonlySet<string>;
+  /** The player's speed along the road, and vehicles per km each way here at midday (src/ai/traffic-density.ts). */
+  playerSpeedMps?: number; perKm?: number;
+  /** Racers and police: nobody turns up right in front of one, nor beside it. Asked only when a vehicle is about to come in. */
+  keepClearOf?: () => readonly { progressM: number; speedMps: number }[];
   stops?: ReadonlyArray<{ lane: number; progressM: number; active: boolean }>;
 }
 /** Engineering estimates for ordinary fictional civilian vehicles; no real model claims. */
@@ -103,7 +110,8 @@ export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progress
   }
   const clearDistance = Math.max(35, lane.speedLimitMps * 2.4) + template.lengthM;
   const blocked = state.agents.some(other => other.lane === lane.id && Math.abs(other.progressM - progressM) < clearDistance + other.lengthM)
-    || (environment.obstacles ?? []).some(other => other.lane === lane.id && Math.abs(other.progressM - progressM) < clearDistance + other.lengthM);
+    || (environment.obstacles ?? []).some(other => other.lane === lane.id && Math.abs(other.progressM - progressM) < clearDistance + other.lengthM)
+    || (environment.keepClearOf?.() ?? []).some(car => { const gap = progressM - car.progressM; return gap > -60 && gap < 80 + car.speedMps * 6; });
   if (blocked) { state.rejectedSpawns++; return null; }
   const event: TrafficHistory = { timeS: state.elapsedS, kind: 'spawn', progressM };
   state.serial++;
@@ -117,6 +125,10 @@ export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progress
   };
   state.agents.push(vehicle); history(state, event); return vehicle;
 }
+/** `density` .45 is the usual setting: the road as busy as the place and hour make it. */
+export function trafficDensity(density: number, environment: Pick<TrafficEnvironment, 'perKm' | 'region' | 'hour'>): number {
+  return density / .45 * (environment.perKm ?? (/urban|town|quebec/i.test(environment.region ?? '') ? 4 : 2)) * hourShare(environment.hour ?? 12);
+}
 /** SI car-following model with conservative headway, bounded acceleration and contacts.
  * Source lane direction wins. Spawn/retire occurs beyond the supplied visible extent.
  */
@@ -125,16 +137,24 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
   state.elapsedS += dt;
   const lanes = environment.lanes ?? DEFAULT_TRAFFIC_LANES;
   const visible = Math.max(100, environment.visibleDistanceM ?? 700);
-  if (state.density > 0 && state.elapsedS >= state.nextSpawnS && lanes.length > 0) {
-    const lane = lanes[Math.floor(random(state) * lanes.length)]!;
-    // Both oncoming and overtaken traffic originate outside the view; never pop in beside the player.
-    const ahead = lane.direction < 0 || random(state) > .4;
-    const position = environment.playerProgressM + (ahead ? 1 : -1) * (visible + 120 + random(state) * 250);
-    trySpawnTraffic(state, lane, position, environment);
-    const localHour = environment.hour ?? 12;
-    const nightFactor = localHour < 6 || localHour > 21 ? .55 : 1;
-    const regionalFactor = /urban|town|quebec/i.test(environment.region ?? '') ? 1.4 : .9;
-    state.nextSpawnS = state.elapsedS + (3 + random(state) * 5) / Math.max(.08, state.density * nightFactor * regionalFactor);
+  if (state.density > 0 && lanes.length > 0) {
+    // Enough vehicles come in to keep the road as full as the place and hour ask, however fast the player goes through:
+    // from ahead, oncoming ones and those the player is catching; from behind, those faster than the player.
+    const perM = trafficDensity(state.density, environment) / 1000, speed = environment.playerSpeedMps ?? 0;
+    const flow = (direction: 1 | -1) => { const own = lanes.filter(l => l.direction === direction); return own.length ? own.reduce((sum, l) => sum + l.speedLimitMps, 0) / own.length : 0; };
+    const along = flow(1), against = flow(-1);
+    const oncoming = against ? perM * Math.max(0, against + speed) : 0, caught = along ? perM * Math.max(0, speed - along) : 0, catching = along ? perM * Math.max(0, along - speed) : 0;
+    const total = oncoming + caught + catching;
+    state.owed = Math.min(2, (state.owed ?? 1) + total * dt);
+    if (state.owed >= 1 && state.elapsedS >= state.nextSpawnS && total > 0) {
+      const pick = random(state) * total, direction = pick < oncoming ? -1 : 1, ahead = pick < oncoming + caught;
+      const own = lanes.filter(l => l.direction === direction), lane = own[Math.floor(random(state) * own.length)]!;
+      // Outside the view on both sides: never pop in beside the player. With the near places taken by racers it looks further out.
+      const spawned = trySpawnTraffic(state, lane, environment.playerProgressM + (ahead ? 1 : -1) * (visible + 120 + random(state) * (250 + Math.min(1, Math.max(0, state.owed - 1) * 4) * 1100)), environment);
+      // Uneven gaps, as traffic has; a place already taken is tried again shortly.
+      if (spawned) state.owed -= .6 + random(state) * .8;
+      state.nextSpawnS = state.elapsedS + .25;
+    }
   }
   const grip = clamp(environment.grip ?? 1, .15, 1.2);
   const snapshots: TrafficObstacle[] = [...state.agents.map(v => ({ progressM: v.progressM, lane: v.lane, direction: v.direction, speedMps: v.speedMps, lengthM: v.lengthM })), ...(environment.obstacles ?? [])];
@@ -185,7 +205,9 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     vehicle.fuelL -= fuel; vehicle.fuelUsedL += fuel;
   }
   state.agents = state.agents.filter(vehicle => {
-    const far = Math.abs(vehicle.progressM - environment.playerProgressM) > visible + 2600;
+    const gap = vehicle.progressM - environment.playerProgressM, apart = (vehicle.speedMps * vehicle.direction - (environment.playerSpeedMps ?? 0)) * Math.sign(gap);
+    // Left behind or driven away, and drawing further apart: nobody will see it again.
+    const far = Math.abs(gap) > visible + (apart > 8 ? 500 : 2600);
     const outside = vehicle.progressM < 0 || vehicle.progressM > environment.availableLengthM;
     if (!far && !outside) return true;
     recordRetirement(state, vehicle); return false;

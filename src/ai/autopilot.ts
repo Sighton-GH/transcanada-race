@@ -14,7 +14,7 @@
 import { routeFollowingControl, type RouteFollowerControl, type RouteFollowerObstacle } from './physical-agents';
 import { FlatOutDriver, standing, type FlatOutStep } from './flat-out';
 import { RacingLine } from './racing-line';
-import { PitPlanner, energyLeft, energyService, PIT_PLAN, type PitPhase } from './autopilot-pit';
+import { PitPlanner, energyLeft, energyService, PIT_PLAN, type PitPhase, type PoliceView } from './autopilot-pit';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
 import { stationLabel, stationSection, type FuelStation } from '../world/fuel-stations';
 import { getVehicleDefinition, GRAVITY, helpedDefinition, SUPPORT_TRUCK, VEHICLE_FIXED_DT } from '../vehicles';
@@ -73,6 +73,8 @@ export const AUTOPILOT_PACE = {
   nitroStartMarginMps: 5,
   /** ...with at least this much nitro, below this engine temperature (heat limp starts at 110 C)... */
   nitroMinimum: 25,
+  /** ...and stops with this much left: run dry it neither works nor refills for four seconds. */
+  nitroKeep: 1,
   nitroMaxTemperatureC: 100,
   /** ...and the wheel nearly straight. */
   nitroMaxSteer: .12,
@@ -139,6 +141,8 @@ export interface AutopilotContext {
    * fallback. Without it, stations only.
    */
   supportTruck?: boolean;
+  /** What it can tell about the police, for when to refuel; without it, it refuels whenever it is low. */
+  police?: PoliceView;
   /** Share of the autopilot's extra grip in the physics now (autodrive-help.ts); it plans with it once it has all of it. */
   autodriveHelp?: number;
 }
@@ -155,6 +159,10 @@ export interface AutopilotStep {
   pit: PitPhase | null; pitStationId: string | null;
   /** Ask for energy now, as the Support key does: at the pumps, or from the mobile support vehicle when nearly dry. */
   serviceRequest: 'stationary' | 'mobile' | null;
+  /** End the truck's call: the police are too close and there is enough on board. */
+  cancelService: boolean;
+  /** Why it is not refuelling yet though it is low, for the HUD; null otherwise. */
+  energyNote: string | null;
   /** A line for the driver when it decides to pull in. */
   notice: string | null;
 }
@@ -243,14 +251,18 @@ export class Autopilot {
     const brakeMps2 = Math.max(1.1, GRAVITY * clamp(context.grip ?? 1, .15, 1.2) * pace.brakeGripFraction), stations = context.stations ?? [];
     this.pit.observe(state, context.progressM);
     const wasPitting = this.pit.station !== null;
-    const wantedTruck = this.pit.truckWanted;
-    const station = this.pit.plan(state, stations, context.progressM, context.endM, speed * speed / (2 * brakeMps2), !!context.supportTruck);
-    const callTruck = !!context.supportTruck && this.pit.followTruck(state, stations, context.progressM, context.endM);
-    const notice = station && !wasPitting
-      ? `Autopilot: pulling in at ${stationLabel(station)} for ${energyService(state) === 'electric' ? 'a charge' : 'fuel'} (${Math.round(energyLeft(state).fraction * 100)}% left).`
-      : this.pit.truckWanted && !wantedTruck ? `Autopilot: low on ${energyService(state) === 'electric' ? 'charge' : 'fuel'} (${Math.round(energyLeft(state).fraction * 100)}% left), so it calls the ${energyService(state) === 'electric' ? 'charging' : 'refuelling'} truck.` : null;
+    const wantedTruck = this.pit.truckWanted, waited = this.pit.waiting;
+    const station = this.pit.plan(state, stations, context.progressM, context.endM, speed * speed / (2 * brakeMps2), !!context.supportTruck, !!context.police?.pursued);
+    const callTruck = !!context.supportTruck && this.pit.followTruck(state, context.progressM, context.endM, context.police);
+    const electric = energyService(state) === 'electric', energy = electric ? 'charge' : 'fuel', left = `${Math.round(energyLeft(state).fraction * 100)}%`, truck = electric ? 'charging truck' : 'refuelling truck';
+    const why = { low: `low on ${energy} (${left} left), so it calls the ${truck}`, gap: `a gap in the police, so it calls the ${truck} now (${left} left)`, floor: `only ${left} ${energy} left, so it calls the ${truck}, police or not`,
+      quiet: `it is quiet, so it takes on ${energy} before the police are back (${left} left)`, patrol: `a patrol ahead, so it slows down and takes on ${energy} while it goes by (${left} left)` };
+    const notice = station && !wasPitting ? `Autopilot: pulling in at ${stationLabel(station)} for ${electric ? 'a charge' : 'fuel'} (${left} left).`
+      : this.pit.breakOff ? `Autopilot: the police are close, so it breaks off with ${left} ${energy} on board.`
+      : this.pit.truckWanted && !wantedTruck ? `Autopilot: ${why[this.pit.reason]}.`
+      : this.pit.waiting && !waited ? `Autopilot: ${left} ${energy} left, but the police are too close to slow down. It waits for a gap.` : null;
     // Refuelling from the truck: in the slow lane at the truck's pace until it is done.
-    const truckOnRoad = state.service.mode === 'mobile' && ['requested', 'approaching', 'connecting', 'transferring'].includes(state.service.phase);
+    const truckOnRoad = !this.pit.breakOff && state.service.mode === 'mobile' && ['requested', 'approaching', 'connecting', 'transferring'].includes(state.service.phase);
     const refuelling = truckOnRoad || !!context.supportTruck && this.pit.truckWanted;
     const askStation = this.pit.update(state, route, context.progressM, lateral, context.elapsedS, dt);
     const pitting = this.pit.station !== null;
@@ -325,7 +337,7 @@ export class Autopilot {
     this.lastTargetMps = control.targetSpeedMps;
     const room = control.targetSpeedMps - speed;
     const pedalDown = control.input.throttle > .5 && control.input.brake < .02 && Math.abs(control.input.steer) < pace.nitroMaxSteer && state.temperatureC < pace.nitroMaxTemperatureC && !state.destroyed;
-    this.nitro = pedalDown && !pitting && !refuelling && (this.nitro ? room > 1 && state.nitro > 0 : room > pace.nitroStartMarginMps && state.nitro >= pace.nitroMinimum && state.nitroCooldownS === 0);
+    this.nitro = pedalDown && !pitting && !refuelling && (this.nitro ? room > 1 && state.nitro > pace.nitroKeep : room > pace.nitroStartMarginMps && state.nitro >= pace.nitroMinimum && state.nitroCooldownS === 0);
 
     const headingError = Math.abs(wrap(here.heading - state.heading));
     const offRoad = Math.abs(lateral) > here.width / 2 + 4;
@@ -346,7 +358,8 @@ export class Autopilot {
       input: { ...input, ...held, nitro: this.nitro, reverse: input.reverse ?? false, handbrake: false, performanceMode: true },
       targetSpeedMps: control.targetSpeedMps, laneOffsetM: flatOffsetM, passing: laneDriving ? lane.passing : this.dodging, recover,
       nearestGapM: control.nearestGapM, curvaturePerM: control.curvaturePerM,
-      pit: this.pit.phase, pitStationId: this.pit.station?.id ?? null, serviceRequest, notice,
+      pit: this.pit.phase, pitStationId: this.pit.station?.id ?? null, serviceRequest, notice, cancelService: this.pit.breakOff,
+      energyNote: this.pit.waiting ? `${electric ? 'CHARGE' : 'FUEL'} ${left} · WAITING FOR A GAP IN THE POLICE` : null,
     };
   }
   /** Flat out: the fastest path and speed the tyres and the traffic allow (flat-out.ts). */

@@ -1,6 +1,7 @@
 import type { WalletState } from './wallet';
 import type { TrafficState, TrafficLane } from '../ai/traffic';
 import type { WorldActorsState } from '../ai/world-actors';
+import type { RoadShape } from '../ai/rival-pace';
 import type { VehicleState } from '../vehicles/types';
 import type { CalgaryArrival, CalgaryBoardingBay } from './calgary-boarding';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -39,7 +40,7 @@ export interface WantedState {
   total: number;
   /** Bumped on each offence or escape, so the HUD can announce it once. */
   serial: number;
-  lastEvent: OffenceKind | 'escaped' | 'cleared' | null;
+  lastEvent: OffenceKind | 'chase' | 'escaped' | 'cleared' | null;
   /** Seconds the player has been in each ongoing offence (negative while waiting for a repeat). */
   speedingS: number; wrongWayS: number; evadingS: number;
   /** Seconds before another collision can count, so one crash is one offence. */
@@ -48,6 +49,8 @@ export interface WantedState {
   fadeS: number; unseenS: number;
   /** Police have seen the player since this chase began, so losing them can end it. */
   spotted: boolean;
+  /** Seconds left after an escape in which a passing patrol does not start a new chase on sight. */
+  graceS?: number;
 }
 export interface WeatherState {
   kind: WeatherKind; target: WeatherKind; intensity: number; wetness: number; fog: number;
@@ -111,13 +114,16 @@ export interface RouteMetadata {
   placeCheckpoints?: ReadonlyArray<{ id: string; name: string; startM: number }>;
   /** Longitude of the section, for its local time of day. */
   longitudeDeg?: number;
-  region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number; servicePointsM?: readonly number[];
+  region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number;
+  /** Vehicles per km each way at midday here, and the share of them this device is given (src/ai/traffic-density.ts). */
+  trafficPerKm?: number; trafficScale?: number;
+  servicePointsM?: readonly number[];
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;
   /** True only when ALL intervening route packages and collision surfaces are validated. */
   progressIsContinuous?: boolean;
   /** Centreline curvature (1/m) at a local chainage, so far-off rivals slow for bends (src/ai/rival-pace.ts). */
-  curvatureAt?: (progressM: number) => number;
+  curvatureAt?: RoadShape;
   /** Near rivals already advanced by Rapier this tick; never integrate them twice. */
   physicalRivalIds?: ReadonlySet<string>;
   /** Actors advanced once by the world manager/shared physics, excluded from coarse traffic integration. */

@@ -9,6 +9,8 @@
  * TCR_TRAFFIC=1 adds civilian traffic and police, 2 the 15 rivals as well (from the grid when the span starts at 0).
  * TCR_FUEL=1 uses the real tank and the refuelling truck; otherwise the tank is kept full. TCR_WEATHER names the first weather; TCR_HELP=0 leaves out the autopilot's extra grip; TCR_HANDBACK=same or slow
  * hands the car to a player every 20 s. TCR_GRIP holds the road's grip (1 dry, .65 soaked, .3 snow).
+ * TCR_LIMIT=250 holds the car to that many km/h with its own speed limiter, to stay among the rivals. TCR_POLICE=1 lets the
+ * police see and stop it (TCR_STOP_S: it pulls up after so many seconds). TCR_RIVALS=1 starts the rivals round the car where the span starts past the grid.
  */
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { it, vi } from 'vitest';
@@ -17,6 +19,7 @@ import { ROAD_USE } from '../src/ai/flat-out-line';
 import { STEERING } from '../src/ai/flat-out-steering';
 import { Autopilot } from '../src/ai/autopilot';
 import { PhysicalAgentCoordinator, plausibleProgressStep, routeFollowingControl, type PhysicalAgentContext } from '../src/ai/physical-agents';
+import { rivalRoadShape } from '../src/ai/rival-road';
 import { isDividedLaneGraph } from '../src/ai/traffic';
 import { createWorldActors, WorldActorManager } from '../src/ai/world-actors';
 import { PhysicsWorld } from '../src/app/physics-world';
@@ -26,7 +29,8 @@ import { driveCoverage, keepsHandoffCoverage, limitPrefetchToPlayer, stoppingCol
 import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
 import { createCampaign, stepCampaign, weatherGrip } from '../src/race';
 import type { CampaignState, RouteMetadata } from '../src/race/types';
-import { AUTODRIVE_HELP, createVehicleState, nextAutodriveHelp, getVehicleDefinition, requestService, restoreCondition, VEHICLE_FIXED_DT as dt, VEHICLES, type VehicleState } from '../src/vehicles';
+import { AUTODRIVE_HELP, cancelService, createVehicleState, nextAutodriveHelp, getVehicleDefinition, requestService, restoreCondition, VEHICLE_FIXED_DT as dt, VEHICLES, type VehicleState } from '../src/vehicles';
+import { energyLeft } from '../src/ai/autopilot-pit';
 import { ROADSIDE_M } from '../src/world/carriageway';
 import { stationsForRoute } from '../src/world/fuel-stations';
 import { localVerticalAt } from '../src/world/race-vertical';
@@ -58,8 +62,15 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
   const campaign: CampaignState = createCampaign({ carId: id, vehicleIds: VEHICLES.map(v => v.id), seed: Number(process.env.TCR_SEED ?? 0x51e2026), mode: trafficLevel ? 'campaign' : 'free-drive', initialWeather: (process.env.TCR_WEATHER ?? 'clear') as 'clear', startUtcMs: Date.UTC(2026, 6, 15, 18) });
   campaign.progressM = campaign.validatedProgressM = fromM;
   if (trafficLevel) campaign.worldActors = createWorldActors(campaign.seed);
-  if (trafficLevel < 2 || fromM > 200) for (const rival of campaign.rivals) rival.releaseS = 1e9;
-  const base: RouteMetadata = { id: route.id, hash: manifest.route.sha256, lengthM: route.length, availableLengthM: route.length, complete: false, progressIsContinuous: true, region: '', roadSpeedMps: 27.8, servicePointsM: [] };
+  const among = trafficLevel >= 2 && fromM > 200 && !!process.env.TCR_RIVALS;
+  if (trafficLevel < 2 || fromM > 200 && !among) for (const rival of campaign.rivals) rival.releaseS = 1e9;
+  if (among) campaign.rivals.forEach((rival, i) => {
+    const atM = fromM + (i - 7) * 90 + (i > 6 ? 60 : -30), s = route.sample(atM), v = rival.vehicle, d = getVehicleDefinition(rival.carId), lane = Math.min(2.2, s.width * .23);
+    v.position = { x: s.x + Math.cos(s.heading) * lane, y: s.y + ROAD_SURFACE_RISE_M + d.cogHeightM, z: s.z - Math.sin(s.heading) * lane }; v.heading = s.heading; v.rotation = { x: 0, y: Math.sin(s.heading / 2), z: 0, w: Math.cos(s.heading / 2) };
+    rival.progressM = atM; rival.lane = 0; rival.releaseS = 0; rival.status = 'racing';
+  });
+  if (process.env.TCR_LIMIT) { vehicle.limiterEnabled = true; vehicle.limiterTargetMps = Number(process.env.TCR_LIMIT) / 3.6; }
+  const base: RouteMetadata = { id: route.id, hash: manifest.route.sha256, lengthM: route.length, availableLengthM: route.length, complete: false, progressIsContinuous: true, region: '', roadSpeedMps: 27.8, servicePointsM: [], curvatureAt: rivalRoadShape(route) };
   const stations = stationsForRoute(route.id), tunnels = tunnelSpans(route), coordinator = new PhysicalAgentCoordinator(physics, route);
   const manager = trafficLevel ? new WorldActorManager(coordinator, route, { terrainHeightAt: () => undefined as unknown as number }) : null, autopilot = new Autopilot();
   const project = (state: Readonly<VehicleState>, near: number) => route.project(state.position.x, state.position.z, near, 100);
@@ -90,6 +101,9 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
   let required = '', lastDistance = 0, ticks = 0, recovers = 0, totalled = 0, impacts = 0, impactsSeen = 0, carHits = 0, slides = 0, sliding = false, atOver300 = 0, stepMs = 0, offRoadS = 0, over200 = 0, driverMs = 0, driverWorstMs = 0, waits = 0, loadStops = 0, loads = 0, airS = 0, offLineM = 0, progressStops = 0;
   const player = new Autopilot(), handBackMps: number[] = []; let help = process.env.TCR_HANDBACK ? 0 : 1, wasWatching = true, handBacks = 0, playerLaneM = 0, reached = false; const below = { start: 0, traffic: 0, road: 0, regaining: 0 };
   const gaps = new Map<string, number>(); let passed = 0, closestM = Infinity;
+  const rivalRows = new Map(campaign.rivals.map(rival => [rival.id, { fromM: 0, startS: -1, nearS: 0, nearM: 0, farS: 0, farM: 0, topMps: 0, lastM: rival.progressM, hits: 0, damage: 0, offS: 0 }]));
+  let aiMs = 0, seenCars = 0, seenSamples = 0, cars = 0, bodiesMax = 0, orderChanges = 0, order = ''; let lowestEnergy = 1; const police = { firstOffenceS: null as number | null, calledS: null as number | null, lightsS: null as number | null, within150S: 0, chasedS: 0, unitsMax: 0, unitsSeen: new Set<string>(), hits: 0, caughtS: null as number | null, escapes: 0, topMps: 0, aheadS: 0, airS: 0, airSeesS: 0, bikes: 0, slowestMps: 999, log: [] as string[] };
+  const rivalLog = new Map<string, string[]>(), rivalNear = new Set<string>(), rivalTrack = new Map<string, string[]>(), rivalOut = new Set<string>(); let policeImpacts = 0, wantedSerial = 0;
   const maxTicks = Number(process.env.TCR_MAX_S ?? 3600) / dt;
   while (campaign.progressM < toM && ticks < maxTicks) {
     if (process.env.TCR_PROGRESS && ticks % 1200 === 0) appendFileSync(process.env.TCR_PROGRESS, `${(ticks * dt).toFixed(0)} s, km ${(campaign.progressM / 1000).toFixed(2)}, ${(vehicle.speedMps * 3.6).toFixed(0)} km/h, ${coordinator.states.size} cars, ${loads} loads, real ${(performance.now() / 1000).toFixed(0)} s\n`);
@@ -117,21 +131,24 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
       hasPromotionCoverage: (state, progressM) => pilot.hasInstalledCollision(stoppingCollisionSpan(route, state, project(state, progressM), grip, 1)) };
     const service = ['requested', 'approaching', 'connecting', 'transferring'].includes(vehicle.service.phase);
     const truck = advanceSupportTruck(vehicle, route, p.chainage, p.lateral, coordinator.obstacles, dt);
-    manager?.beforePhysics(campaign, context); coordinator.prepare(campaign.rivals, context); pilot.setOccupiedCollisionSpans(spans());
+    const t1 = performance.now(); manager?.beforePhysics(campaign, context); coordinator.prepare(campaign.rivals, context); aiMs += performance.now() - t1; pilot.setOccupiedCollisionSpans(spans());
+    if (process.env.TCR_START_FUEL && ticks === 0) { vehicle.fuelL = def.fuelCapacityL * Number(process.env.TCR_START_FUEL); vehicle.batteryKwh = def.batteryCapacityKwh * (def.propulsion === 'electric' ? Number(process.env.TCR_START_FUEL) : 1); }
     if (!process.env.TCR_FUEL) { vehicle.fuelL = def.fuelCapacityL; vehicle.batteryKwh = def.batteryCapacityKwh; }
     const began = performance.now();
     // TCR_HANDBACK: every 20 s someone takes the wheel for 7 s: the same driver in the player's own car, or one who only slows down in the lane.
     const handBack = process.env.TCR_HANDBACK, watching = !handBack || ticks * dt % 27 < 20;
     if (watching !== wasWatching) { if (!watching) { handBacks++; handBackMps.push(Math.round(vehicle.speedMps * 3.6)); playerLaneM = Math.max(-p.sample.width / 2 + 1.2, Math.min(p.sample.width / 2 - 1.2, p.lateral)); } (watching ? autopilot : player).reset(); vehicle.assists.steering = !watching && handBack === 'slow'; wasWatching = watching; }
     help = process.env.TCR_HELP === '0' ? 0 : handBack ? nextAutodriveHelp(help, watching, dt) : 1;
-    let step = (watching ? autopilot : player).step(vehicle, route, { progressM: campaign.progressM, endM: route.length, elapsedS: campaign.elapsedS, grip, obstacles: coordinator.obstacles, autodriveHelp: help, divided: isDividedLaneGraph(metadata.trafficLanes), stations: process.env.TCR_FUEL ? stations : [], supportTruck: true }, dt);
+    let step = (watching ? autopilot : player).step(vehicle, route, { progressM: campaign.progressM, endM: route.length, elapsedS: campaign.elapsedS, grip, obstacles: coordinator.obstacles, autodriveHelp: help, divided: isDividedLaneGraph(metadata.trafficLanes), stations: process.env.TCR_FUEL ? stations : [], supportTruck: true, ...(process.env.TCR_POLICE && manager ? { police: manager.policeView(campaign) } : {}) }, dt);
+    if (step.cancelService) cancelService(vehicle, 'broke off'); if (step.notice) police.log.push(`   ${campaign.elapsedS.toFixed(0)}s ${step.notice}`); lowestEnergy = Math.min(lowestEnergy, energyLeft(vehicle).fraction);
     if (!watching && handBack === 'slow') step = { ...step, input: routeFollowingControl(vehicle, route, { progressM: campaign.progressM, laneOffsetM: playerLaneM, targetSpeedMps: 100 / 3.6, endM: route.length, grip }).input };
     const took = performance.now() - began; driverMs += took; if (ticks > 1200) driverWorstMs = Math.max(driverWorstMs, took);
+    if (process.env.TCR_STOP_S && ticks * dt > Number(process.env.TCR_STOP_S)) step = { ...step, input: { throttle: 0, brake: .7, steer: step.input.steer } };
     if (step.serviceRequest) requestService(vehicle, step.serviceRequest);
     const t0 = performance.now();
     physics.step(step.input, { autodriveHelp: help, grip: grip * (p.distance > p.sample.width / 2 + ROADSIDE_M ? .8 : 1), gradeRad: Math.atan(p.sample.grade), ambientTemperatureC: campaign.weather.temperatureC, windForwardMps: campaign.weather.windMps * .3, service: service ? truck : undefined }, dt, p.distance <= p.sample.width / 2 + ROADSIDE_M && !!tunnelSpanAt(tunnels, p.chainage));
     stepMs += performance.now() - t0; ticks++;
-    coordinator.finish(campaign.rivals, context); manager?.afterPhysics(campaign, context, dt);
+    const t2 = performance.now(); coordinator.finish(campaign.rivals, context); manager?.afterPhysics(campaign, context, dt); aiMs += performance.now() - t2;
     const q = route.project(vehicle.position.x, vehicle.position.z, campaign.progressM, 350), kmh = vehicle.speedMps * 3.6;
     if (Math.hypot(vehicle.position.x - physics.origin.x, vehicle.position.z - physics.origin.z) > 2048) rebase();
     bins[Math.min(11, Math.max(0, Math.floor(kmh / 40)))]!++; if (kmh >= 300) { atOver300++; reached = true; } else below[!reached ? 'start' : step.targetSpeedMps * 3.6 >= 300 ? 'regaining' : step.passing ? 'traffic' : 'road'] += dt; if (kmh >= 200) over200++;
@@ -151,9 +168,45 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
       totalled++; hits.push(`TOTALLED ${q.chainage.toFixed(0)} m`);
       vehicle.destroyed = false; restoreCondition(vehicle); progressM = Math.min(toM, Math.max(campaign.progressM, q.chainage) + 80); await place(progressM, vehicle); campaign.progressM = progressM;
     } else if (step.recover || physics.playerRolledOver) { recovers++; hits.push(`RESET ${q.chainage.toFixed(0)} m`); progressM = Math.min(q.chainage, campaign.progressM); await place(progressM, vehicle); }
-    if (trafficLevel) stepCampaign(campaign, dt, { progressM, progressStepM: plausibleProgressStep(route, campaign.progressM, q.lateral, vehicle.speedMps), speedMps: vehicle.speedMps, distanceDeltaM: Math.max(0, vehicle.distanceM - lastDistance), damage: 0, energyFraction: 1, onRoad: true, serviceActive: service, nearbyPursuers: 0, raceIncident: false, failingToStop: false },
+    const t3 = performance.now(), watched = !!process.env.TCR_POLICE && !!manager, hitNow = physics.impactCount !== policeImpacts; policeImpacts = physics.impactCount;
+    if (trafficLevel) stepCampaign(campaign, dt, { progressM, progressStepM: plausibleProgressStep(route, campaign.progressM, q.lateral, vehicle.speedMps), speedMps: vehicle.speedMps, distanceDeltaM: Math.max(0, vehicle.distanceM - lastDistance), damage: 0, energyFraction: 1, onRoad: true, serviceActive: service, ...(watched ? { nearbyPursuers: manager!.nearbyPursuers, raceIncident: manager!.observedRaceIncident, failingToStop: manager!.failingToStop, seenByPolice: manager!.seenByPolice, witness: manager!.witness, ...(hitNow ? { collisionSeverity: Math.min(1, (physics.lastImpact?.deltaVMps ?? 0) / 25), collisionWith: !physics.lastImpact?.otherActorId ? 'object' as const : physics.lastImpact.otherActorId.startsWith('police-') ? 'police' as const : 'vehicle' as const } : {}) } : { nearbyPursuers: 0, raceIncident: false, failingToStop: false }) },
       { ...metadata, physicalRivalIds: coordinator.physicalRivalIds, managedTrafficIds: manager!.managedTrafficIds });
     else { campaign.elapsedS += dt; if (Math.abs(progressM - campaign.progressM) <= plausibleProgressStep(route, campaign.progressM, q.lateral, vehicle.speedMps)) campaign.progressM = progressM; }
+    aiMs += performance.now() - t3;
+    for (const rival of campaign.rivals) {
+      const row = rivalRows.get(rival.id)!; if (rival.status !== 'racing' && rival.status !== 'servicing') continue;
+      if (row.startS < 0) { row.startS = campaign.elapsedS; row.fromM = rival.progressM; row.lastM = rival.progressM; row.damage = rival.vehicle.damage.structure; }
+      if (process.env.TCR_RIVAL_LOG && coordinator.physicalRivalIds.has(rival.id) !== rivalNear.has(rival.id)) { if (rivalNear.has(rival.id)) rivalNear.delete(rival.id); else { rivalNear.add(rival.id); rivalLog.set(rival.id, ['BECAME A BODY']); } }
+      const moved = rival.progressM - row.lastM; row.lastM = rival.progressM; row.topMps = Math.max(row.topMps, rival.speedMps);
+      if (coordinator.physicalRivalIds.has(rival.id)) { row.nearS += dt; row.nearM += moved; const body = rival.vehicle, at = coordinator.obstacles.find(o => o.id === rival.id); if (at && Math.abs(at.laneOffsetM) > route.sample(rival.progressM).width / 2 + 1.5 && body.speedMps > 5) row.offS += dt; } else { row.farS += dt; row.farM += moved; }
+      if (process.env.TCR_RIVAL_LOG && coordinator.physicalRivalIds.has(rival.id)) {
+        const track = rivalTrack.get(rival.id) ?? []; if (ticks % 18 === 0) { const v = rival.vehicle, o = coordinator.obstacles.find(x => x.id === rival.id), at = route.sample(rival.progressM), lead = coordinator.obstacles.filter(x => x.id !== rival.id && x.progressM > rival.progressM && x.progressM - rival.progressM < 80 && Math.abs(x.laneOffsetM) < 8).sort((a, b) => a.progressM - b.progressM)[0];
+          track.push(`   ${rival.progressM.toFixed(0)} m, ${(rival.speedMps * 3.6).toFixed(0)} km/h, lateral ${o?.laneOffsetM.toFixed(1)}, slip ${(Math.atan2(v.lateralSpeedMps, Math.max(5, v.speedMps)) * 57.3).toFixed(1)}, steer ${(v.steeringAngleRad * 57.3).toFixed(1)}, ax ${v.accelerationMps2.toFixed(1)}, ay ${v.lateralAccelerationMps2.toFixed(1)}, load ${(Object.values(v.wheels).reduce((a, w) => a + w.normalLoadN, 0) / getVehicleDefinition(v.definitionId).massKg / 9.8).toFixed(2)}, nitro ${v.nitroActive}, bend ${(1 / Math.max(1e-4, base.curvatureAt!(rival.progressM))).toFixed(0)} m, grade ${(at.grade * 100).toFixed(1)}${lead ? `, ahead ${lead.id} ${(lead.progressM - rival.progressM).toFixed(0)} m lateral ${lead.laneOffsetM.toFixed(1)} ${(lead.speedMps * lead.direction * 3.6).toFixed(0)} km/h` : ''}`); if (track.length > 34) track.shift(); rivalTrack.set(rival.id, track); }
+        const o = coordinator.obstacles.find(x => x.id === rival.id), out = !!o && Math.abs(o.laneOffsetM) > route.sample(rival.progressM).width / 2 + 1.2; if (out && !rivalOut.has(rival.id)) appendFileSync(process.env.TCR_RIVAL_LOG, `OFF ${rival.id} ${rival.carId} t${campaign.elapsedS.toFixed(1)}\n${track.slice(-18).join('\n')}\n`); if (out) rivalOut.add(rival.id); else if (o && Math.abs(o.laneOffsetM) < 4) rivalOut.delete(rival.id);
+      } else rivalTrack.delete(rival.id);
+      if (process.env.TCR_RIVAL_LOG && ticks % 6 === 0) { const last = rivalLog.get(rival.id) ?? []; const L = (coordinator as any).rivalLanes.get(rival.id); last.push(`${rival.progressM.toFixed(0)}m L${L?.index}/${L?.offsetM.toFixed(1)}/${(L?.line ?? 0).toFixed(1)}${L?.alone ? 'a' : ''}${L?.strayed ? 'S' : ''} ${(rival.speedMps * 3.6).toFixed(0)}km/h lat ${coordinator.obstacles.find(o => o.id === rival.id)?.laneOffsetM.toFixed(1)} h ${(rival.vehicle.position.y - route.sample(rival.progressM).y).toFixed(2)} wheels ${Object.values(rival.vehicle.wheels).map(w => w.compressionM.toFixed(2)).join('/')}`); if (last.length > 16) last.shift(); rivalLog.set(rival.id, last); }
+      if (rival.vehicle.damage.structure > row.damage + .002) {
+        row.hits++;
+        if (process.env.TCR_RIVAL_LOG) appendFileSync(process.env.TCR_RIVAL_LOG, `${rival.id} ${rival.carId} t${campaign.elapsedS.toFixed(1)} damage ${row.damage.toFixed(2)} to ${rival.vehicle.damage.structure.toFixed(2)} road ${route.sample(rival.progressM).width.toFixed(1)} two-way ${route.twoWayAt(rival.progressM)}\n   ${(rivalLog.get(rival.id) ?? []).join(', ')}\n   near: ${coordinator.obstacles.filter(o => o.id !== rival.id && Math.abs(o.progressM - rival.progressM) < 60).map(o => `${o.id} ${(o.progressM - rival.progressM).toFixed(0)}m lat ${o.laneOffsetM.toFixed(1)} ${(o.speedMps * o.direction * 3.6).toFixed(0)}km/h`).join('; ')}\n`);
+      } row.damage = Math.max(row.damage, rival.vehicle.damage.structure);
+    }
+    if (ticks % 60 === 0) {
+      const near = [...coordinator.states].filter(([key]) => key.startsWith('traffic-')); seenCars += near.filter(([, v]) => Math.hypot(v.position.x - vehicle.position.x, v.position.z - vehicle.position.z) < 700).length; cars += campaign.traffic.agents.length; seenSamples++; bodiesMax = Math.max(bodiesMax, coordinator.states.size);
+      const now = [...campaign.rivals].filter(rival => rival.status === 'racing').sort((a, b) => b.progressM - a.progressM).map(rival => rival.id).join(); if (order && now !== order) orderChanges++; order = now;
+      if (watched) {
+        const w = campaign.pursuit.wanted, units = campaign.worldActors!.ground.filter(a => a.kind === 'police' && a.status === 'responding' && a.quarryId === undefined); if (w?.total) police.firstOffenceS ??= campaign.elapsedS;
+        if (campaign.pursuit.requestedGroundUnits > 0) { police.calledS ??= campaign.elapsedS; police.chasedS += .5; }
+        const air = campaign.worldActors!.helicopter; if (air) { police.airS += .5; if (manager!.airGuidance) police.airSeesS += .5; } if (police.lightsS !== null && campaign.elapsedS > 20) police.slowestMps = Math.min(police.slowestMps, vehicle.speedMps);
+        if (Math.round(campaign.elapsedS * 2) % 10 === 0) police.log.push(`${campaign.elapsedS.toFixed(0)}s ${(vehicle.speedMps * 3.6).toFixed(0)} heat ${campaign.pursuit.heat.toFixed(0)}/${campaign.pursuit.requestedGroundUnits} ${campaign.worldActors!.ground.filter(a => a.kind === 'police').map(a => `${a.id.slice(7)}${a.model.slice(7, 9)}${a.status[0]}${coordinator.states.has(a.id) ? '*' : ''}:${(a.progressM - campaign.progressM).toFixed(0)}@${(a.vehicle.speedMps * 3.6).toFixed(0)}`).join(' ')}${air ? ` AIR ${air.phase[0]}${manager!.airGuidance ? '+' : ''} ${Math.hypot(air.position.x - vehicle.position.x, air.position.z - vehicle.position.z).toFixed(0)}m@${(Math.hypot(air.velocity.x, air.velocity.z) * 3.6).toFixed(0)}` : ''}`);
+        if (units.length) police.lightsS ??= campaign.elapsedS; police.unitsMax = Math.max(police.unitsMax, units.length); for (const u of units) { police.unitsSeen.add(u.id); police.topMps = Math.max(police.topMps, u.vehicle.speedMps); }
+        const close = units.filter(u => coordinator.states.has(u.id) && Math.abs(u.progressM - campaign.progressM) < 150); if (close.length) police.within150S += .5; if (close.some(u => u.progressM > campaign.progressM)) police.aheadS += .5;
+      }
+    }
+    if (process.env.TCR_POLICE_LOG && ticks % 24 === 0) for (const a of campaign.worldActors!.ground) if (a.kind === 'police' && coordinator.states.has(a.id)) { const v = a.vehicle, o = coordinator.obstacles.find(x => x.id === a.id), near = coordinator.obstacles.filter(x => x.id !== a.id && Math.abs(x.progressM - a.progressM) < 15).map(x => `${x.id}:${(x.progressM - a.progressM).toFixed(0)},${x.laneOffsetM.toFixed(1)}`).join(' '); appendFileSync(process.env.TCR_POLICE_LOG, `${a.id} ${a.model.slice(7, 12)} t${campaign.elapsedS.toFixed(1)} ${a.progressM.toFixed(0)}m ${(v.speedMps * 3.6).toFixed(0)}/${(a.targetSpeedMps * 3.6).toFixed(0)} lat ${o?.laneOffsetM.toFixed(1)}>${a.laneOffsetM.toFixed(1)} slip ${(Math.atan2(v.lateralSpeedMps, Math.max(5, v.speedMps)) * 57.3).toFixed(0)} ay ${v.lateralAccelerationMps2.toFixed(1)} R ${(1 / Math.max(1e-4, base.curvatureAt!(a.progressM))).toFixed(0)} dmg ${v.damage.structure.toFixed(2)} ${near}\n`); }
+    if (hitNow && physics.lastImpact?.otherActorId?.startsWith('police-')) police.hits++;
+    if (campaign.pursuit.wanted && campaign.pursuit.wanted.serial !== wantedSerial) { wantedSerial = campaign.pursuit.wanted.serial; if (campaign.pursuit.wanted.lastEvent === 'escaped') police.escapes++; }
+    if (campaign.pursuit.stage === 'caught') police.caughtS ??= campaign.elapsedS;
+    if (campaign.pursuit.stage === 'caught' && watched) break;
     // The campaign refuses a jump in progress, for good: the game would then never see the car move on.
     if (Math.abs(progressM - campaign.progressM) > 3) { progressStops++; hits.push(`PROGRESS STOPPED ${campaign.progressM.toFixed(0)} m at ${q.lateral.toFixed(1)}`); campaign.progressM = progressM; }
     if (campaign.status !== 'racing') { hits.push(`campaign ${campaign.status}: ${campaign.pursuit.stage}`); campaign.status = 'racing'; campaign.pursuit.stage = 'clear' as never; campaign.pursuit.heat = 0; }
@@ -161,7 +214,9 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
   }
   const timeS = ticks * dt, km = (campaign.progressM - fromM) / 1000;
   const report = { id, traffic: trafficLevel, fromKm: fromM / 1000, km: +km.toFixed(1), avgKmh: +(km / timeS * 3600).toFixed(1), over300Pct: +(atOver300 / ticks * 100).toFixed(1), over200Pct: +(over200 / ticks * 100).toFixed(1), peakKmh: Math.round(vehicle.peakSpeedMps * 3.6), impacts, carHits, totalled, recovers, slides, manoeuvres: autopilot.manoeuvreCount, offRoadS: +offRoadS.toFixed(1), damage: +vehicle.damage.structure.toFixed(3),
-    bins40Kmh: bins.map(n => Math.round(n / ticks * 100)), physicsMs: +(stepMs / ticks).toFixed(3), driverMs: +(driverMs / ticks).toFixed(3), driverWorstMs: +driverWorstMs.toFixed(1), waits, below300S: Object.fromEntries(Object.entries(below).map(([k, v]) => [k, +v.toFixed(1)])), handBacks, handBackKmh: handBackMps, passed, closestM: Number.isFinite(closestM) ? +closestM.toFixed(2) : null, loadStops, progressStops, airS: +airS.toFixed(2), offLineM: +offLineM.toFixed(2), hits: hits.slice(0, 40), slow: slow.slice(0, 20), slowest: [...slowest.values()].map(([v, s]) => [Math.round(s), Math.round(v)]) };
+    bins40Kmh: bins.map(n => Math.round(n / ticks * 100)), physicsMs: +(stepMs / ticks).toFixed(3), aiMs: +(aiMs / ticks).toFixed(3), timeS: Math.round(timeS), carsInView: +(seenCars / Math.max(1, seenSamples)).toFixed(1), carsTotal: +(cars / Math.max(1, seenSamples)).toFixed(1), bodiesMax, rivalOrderChanges: orderChanges,
+    ...(process.env.TCR_POLICE ? { police: { ...police, lowestEnergy: +lowestEnergy.toFixed(3), endEnergy: +energyLeft(vehicle).fraction.toFixed(3), unitsSeen: police.unitsSeen.size, topKmh: Math.round(police.topMps * 3.6), topMps: undefined } } : {}),
+    ...(trafficLevel >= 2 ? { rivals: campaign.rivals.map(rival => { const row = rivalRows.get(rival.id)!, kmh = (m: number, t: number) => t > 5 ? Math.round(m / t * 3.6) : null; return { id: rival.id, car: rival.carId, km: +((rival.progressM - row.fromM) / 1000).toFixed(2), nearKmh: kmh(row.nearM, row.nearS), farKmh: kmh(row.farM, row.farS), topKmh: Math.round(row.topMps * 3.6), hits: row.hits, damage: +row.damage.toFixed(2), offS: +row.offS.toFixed(1), status: rival.status, ...(rival.status === 'failed' ? { why: `${rival.history.at(-1)?.detail} ${JSON.stringify(rival.vehicle.damage)} ${(rival.progressM / 1000).toFixed(2)}` } : {}) }; }) } : {}), driverMs: +(driverMs / ticks).toFixed(3), driverWorstMs: +driverWorstMs.toFixed(1), waits, below300S: Object.fromEntries(Object.entries(below).map(([k, v]) => [k, +v.toFixed(1)])), handBacks, handBackKmh: handBackMps, passed, closestM: Number.isFinite(closestM) ? +closestM.toFixed(2) : null, loadStops, progressStops, airS: +airS.toFixed(2), offLineM: +offLineM.toFixed(2), hits: hits.slice(0, 40), slow: slow.slice(0, 20), slowest: [...slowest.values()].map(([v, s]) => [Math.round(s), Math.round(v)]) };
   try { manager?.reset(); coordinator.clear(campaign.rivals); pilot.dispose(); } finally { physics.dispose(); }
   if (process.env.TCR_TRACE) writeFileSync(`${process.env.TCR_TRACE}-${id}-${fromM}.json`, JSON.stringify(trace));
   return report;

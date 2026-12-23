@@ -144,7 +144,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
-    if (vehicle.model !== undefined && !['sedan','estate','van','truck','police-sedan','police-electric'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
+    if (vehicle.model !== undefined && !['sedan','estate','van','truck','police-sedan','police-electric','police-interceptor','police-motorcycle'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
     if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
     if (vehicle.wheels !== undefined) {
       if (!recordObject(vehicle.wheels)) throw new Error('Invalid replay wheels');

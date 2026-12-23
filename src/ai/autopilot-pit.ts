@@ -9,7 +9,10 @@
  * Where the game lets it (AutopilotContext.supportTruck), it calls the refuelling or charging truck instead
  * when it decides it needs energy, as the game plan's moving service (docs/prompt-pack 04, 24 G28): it keeps
  * driving at the truck's pace while the truck refuels it, and only falls back to a station stop when the truck
- * cannot finish the job twice in a row.
+ * cannot finish the job twice in a row. It calls the truck at about a quarter tank, and picks the moment when the
+ * police are about: refuelling holds the car at 90 km/h for a minute, so during a chase it waits for a gap, the
+ * emptier the tank the smaller a gap it takes, down to a floor where it refuels whatever happens. With the road
+ * quiet it takes the chance earlier: right after getting away, or to pass a patrol at a legal speed.
  */
 import { stationAt, stationSection, stationStopOffsetM, STATION_HALF_LENGTH_M, type FuelStation, type StationService } from '../world/fuel-stations';
 import { getVehicleDefinition, type VehicleState } from '../vehicles';
@@ -41,11 +44,40 @@ export const PIT_PLAN = {
   shoulderMps: 18, mergeMps: 25,
   /** It calls the mobile support vehicle below this share when no station is within reach. */
   supportBelowFraction: .05,
-  /** With the truck: it calls it between stations below this share when the energy left would not reach the next one, or the finish, with the reserve. */
-  truckBelowFraction: .35,
+  /** With the truck: it calls it below this share, unless what is left reaches the finish with the reserve. */
+  truckBelowFraction: .25,
+  /** With the road quiet but the police not long behind it, and with a patrol ahead to pass at a legal speed, it takes the chance below these shares. */
+  afterChaseFraction: .4, patrolFraction: .5,
+  /** In a chase it waits for a gap down to this share, or enough for this distance at its own pace (slowing down and two tries of the truck), whichever is more. */
+  floorFraction: .08, floorM: 6000,
+  /** Seconds of quiet that are worth waiting for at truckBelowFraction: slowing down, the truck closing in, and half a tank. */
+  quietS: 45,
+  /** In a chase it breaks off with this much on board once the police are this many seconds away; before the truck has reached it, with more than truckBelowFraction. */
+  breakOffFraction: .5, breakOffS: 8,
+  /** Reserve on arrival it settles for in a chase before it stops at a station, where standing still means being caught. */
+  chaseReserveFraction: .03,
   /** Truck calls that ended without a full tank before it goes back to stopping at a station. */
   truckTries: 2,
 } as const;
+
+/** What the driver can tell about the police from the road and the corner map (metres along the road, positive behind the car). */
+export interface PoliceView {
+  /** Units have been called: a chase is on. */
+  pursued: boolean;
+  /** The helicopter has the car in view, so more units come sooner. */
+  airborne: boolean;
+  /** Not long ago there was a chase, or offences are still on record. */
+  recent: boolean;
+  /** Units after the car, and patrols that are not. */
+  units: readonly { gapM: number; topMps: number }[]; patrols: readonly { gapM: number }[];
+}
+/** Seconds before the nearest unit would be beside the car if it slowed to the truck's pace now. */
+export function policeArrivalS(police: PoliceView, paceMps = 25): number {
+  // Nobody on the map in a chase still means somebody is on the way.
+  let soonest = !police.pursued ? Infinity : police.airborne ? 25 : 40;
+  for (const unit of police.units) soonest = Math.min(soonest, unit.gapM > 0 ? unit.gapM / Math.max(4, unit.topMps * .9 - paceMps) : -unit.gapM / 20);
+  return soonest;
+}
 
 const ACTIVE = ['requested', 'approaching', 'connecting', 'transferring'];
 export type PitPhase = 'approach' | 'stopped' | 'leaving';
@@ -79,9 +111,14 @@ export class PitPlanner {
   truckWanted = false;
   private truckFailures = 0;
   private lastServicePhase = 'idle';
+  /** Low enough to refuel but holding off because of the police; and why it called the truck when it did. */
+  waiting = false;
+  reason: 'low' | 'gap' | 'floor' | 'quiet' | 'patrol' = 'low';
+  /** The police came too close: end the truck's call now. */
+  breakOff = false;
 
   /** Forget the stop in progress (a restore or a hand-over), but keep what it has learnt about the car. */
-  reset(): void { this.station = null; this.phase = null; this.slice = null; this.decidedThroughM = -Infinity; this.stoppedS = 0; this.askedS = -Infinity; this.truckWanted = false; this.truckFailures = 0; this.lastServicePhase = 'idle'; }
+  reset(): void { this.station = null; this.phase = null; this.slice = null; this.decidedThroughM = -Infinity; this.stoppedS = 0; this.askedS = -Infinity; this.truckWanted = false; this.truckFailures = 0; this.lastServicePhase = 'idle'; this.waiting = false; this.breakOff = false; }
 
   /** Whether the truck is still worth calling: it has not failed truckTries times running. */
   truckUsable(): boolean { return this.truckFailures < PIT_PLAN.truckTries; }
@@ -90,7 +127,7 @@ export class PitPlanner {
    * Follow the truck service: a full tank ends the call, a call that ends short counts as a failure (after
    * truckTries of them it plans a station stop again). Returns whether to call the truck now.
    */
-  followTruck(state: Readonly<VehicleState>, stations: readonly FuelStation[], progressM: number, endM: number): boolean {
+  followTruck(state: Readonly<VehicleState>, progressM: number, endM: number, police?: PoliceView): boolean {
     const service = state.service, phase = service.phase, was = this.lastServicePhase;
     this.lastServicePhase = phase;
     if (service.mode === 'mobile' && was !== phase) {
@@ -101,16 +138,32 @@ export class PitPlanner {
         if (!this.truckUsable()) { this.truckWanted = false; this.decidedThroughM = -Infinity; }
       }
     }
+    this.waiting = false; this.breakOff = false;
     if (this.station || !this.truckUsable()) return false;
     const energy = energyLeft(state);
     if (energy.capacity <= 0 || state.destroyed) return false;
-    if (!this.truckWanted && energy.fraction < PIT_PLAN.truckBelowFraction) {
-      // Between stations: call it once what is left would not reach the next station, or the finish, with the reserve.
-      const service = energyService(state), next = stations.find(s => s.services.includes(service) && s.chainageM > progressM && s.chainageM < endM)?.chainageM ?? endM;
-      if (energy.left < this.usePerM(state) * PIT_PLAN.usageMargin * (next - progressM) + PIT_PLAN.reserveFraction * energy.capacity) this.truckWanted = true;
-    }
+    const arrivalS = police ? policeArrivalS(police) : Infinity, active = ACTIVE.includes(phase) && service.mode === 'mobile';
+    if (active) {
+      const enough = phase === 'transferring' || phase === 'connecting' ? PIT_PLAN.breakOffFraction : PIT_PLAN.truckBelowFraction;
+      if (police?.pursued && energy.fraction > enough && arrivalS < PIT_PLAN.breakOffS) { this.breakOff = true; this.truckWanted = false; }
+    } else if (!this.truckWanted) this.truckWanted = this.goodMoment(state, energy, progressM, endM, police, arrivalS);
     if (energy.fraction >= .98) this.truckWanted = false;
     return this.truckWanted && !ACTIVE.includes(phase) && service.cooldownS === 0;
+  }
+
+  /** Whether to call the truck now: how low the tank is against how much peace there is to fill it. */
+  private goodMoment(state: Readonly<VehicleState>, energy: ReturnType<typeof energyLeft>, progressM: number, endM: number, police: PoliceView | undefined, arrivalS: number): boolean {
+    const P = PIT_PLAN, share = energy.fraction, perM = this.usePerM(state) * P.usageMargin;
+    if (energy.left >= perM * (endM - progressM) + P.reserveFraction * energy.capacity) return false;
+    if (!police?.pursued) {
+      this.reason = share < P.truckBelowFraction ? 'low' : police?.recent && share < P.afterChaseFraction ? 'quiet' : 'patrol';
+      return share < P.truckBelowFraction || !!police?.recent && share < P.afterChaseFraction || share < P.patrolFraction && !!police?.patrols.some(p => p.gapM < -500 && p.gapM > -1100);
+    }
+    if (share >= P.truckBelowFraction) return false;
+    const floor = Math.min(P.truckBelowFraction * .9, Math.max(P.floorFraction, perM * P.floorM / energy.capacity));
+    const worthS = P.quietS * Math.max(0, (share - floor) / (P.truckBelowFraction - floor));
+    this.waiting = arrivalS < worthS; this.reason = share <= floor ? 'floor' : 'gap';
+    return !this.waiting;
   }
 
   /** Use per metre it plans with: measured, or the seed until it has measured enough. */
@@ -135,20 +188,19 @@ export class PitPlanner {
    * The station to pull in at, deciding about the next one once it is decideBeforeM ahead: it stops there when the
    * energy left would not reach the station after it, or the finish, with the reserve.
    */
-  plan(state: Readonly<VehicleState>, stations: readonly FuelStation[], progressM: number, endM: number, stoppingM: number, truck = false): FuelStation | null {
+  plan(state: Readonly<VehicleState>, stations: readonly FuelStation[], progressM: number, endM: number, stoppingM: number, truck = false, pursued = false): FuelStation | null {
     if (this.station) return this.station;
-    if (truck && this.truckWanted) return null;
+    // With the truck it refuels on the move (followTruck) rather than stop.
+    if (truck && this.truckUsable()) return null;
     const service = energyService(state), energy = energyLeft(state);
     if (energy.capacity <= 0) return null;
     const ahead = stations.filter(s => s.services.includes(service) && s.chainageM > this.decidedThroughM && s.chainageM < endM && s.chainageM - progressM >= stoppingM + 60);
     const first = ahead[0];
     if (!first || first.chainageM - progressM > PIT_PLAN.decideBeforeM) return null;
     const beyond = ahead[1]?.chainageM ?? endM;
-    const need = this.usePerM(state) * PIT_PLAN.usageMargin * (beyond - progressM) + PIT_PLAN.reserveFraction * energy.capacity;
+    const need = this.usePerM(state) * PIT_PLAN.usageMargin * (beyond - progressM) + (pursued ? PIT_PLAN.chaseReserveFraction : PIT_PLAN.reserveFraction) * energy.capacity;
     this.decidedThroughM = first.chainageM;
     if (energy.left >= need) return null;
-    // With the truck: refuel on the move rather than stop.
-    if (truck && this.truckUsable()) { this.truckWanted = true; return null; }
     this.station = first; this.phase = 'approach'; this.stoppedS = 0; this.askedS = -Infinity;
     return first;
   }

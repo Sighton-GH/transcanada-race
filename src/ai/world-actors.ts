@@ -1,4 +1,4 @@
-import { Ray } from '@dimforge/rapier3d-compat';
+import { QueryFilterFlags, Ray } from '@dimforge/rapier3d-compat';
 import type { CampaignState, RouteMetadata } from '../race/types';
 import type { ReplayAircraft, ReplayVehicle } from '../race/replay';
 import type { Vec3, VehicleState } from '../vehicles';
@@ -12,13 +12,15 @@ import { DEFAULT_TRAFFIC_LANES, isDividedLaneGraph, retireTrafficAgent } from '.
 import { carriagewayLayout, crossSection, twoWayLaneCentres, undividedSection } from '../world/carriageway';
 import { oppositeAt } from '../world/medians';
 import type { TrafficAgent, TrafficLane } from './traffic';
-import { createHelicopter, stepHelicopter } from './helicopter';
+import { createHelicopter, HELICOPTER_LIMITS, stepHelicopter } from './helicopter';
 import type { HelicopterState } from './helicopter';
 import { PURSUIT_PRESETS } from './pursuit';
-import { assignRoles, chaseSpeedMps, contactEstimate, easeLateral, mayPaceLane, pickLane, reactionS, sightRangeM, unitHash, yieldNoticeM, yieldOffsetM } from './police-driving';
+import { AIR_GUIDED_TIMING, RESPONSE_TIMING, assignRoles, chaseSpeedMps, contactEstimate, easeLateral, mayPaceLane, pickLane, reactionS, leftBehind, responseModel, sightRangeM, unitHash, yieldNoticeM, yieldOffsetM } from './police-driving';
 import type { PoliceContact, PoliceRole } from './police-driving';
+import { moveSpare } from './rival-pace';
+import type { PoliceView } from './autopilot-pit';
 export type { HelicopterState } from './helicopter';
-export type WorldActorModel = 'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric';
+export type WorldActorModel = 'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
 export interface WorldActorHistory {
   timeS: number; id: string; kind: 'spawn' | 'dispatch' | 'withdrawing' | 'disabled' | 'impact' | 'retired' | 'spawn-blocked' | 'aircraft'; detail: string;
 }
@@ -54,7 +56,7 @@ export interface WorldActorOptions {
   visibleRadiusM?: number; spawnRadiusM?: number; retirementRadiusM?: number;
   terrainHeightAt?: (x: number, z: number) => number | undefined;
 }
-const MODEL_IDS: Record<WorldActorModel, string> = { sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric' };
+const MODEL_IDS: Record<WorldActorModel, string> = { sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric', 'police-interceptor': 'police-interceptor', 'police-motorcycle': 'police-motorcycle' };
 const MAX_GROUND = 102;
 /** Sideways speed of a civilian's lane change: about three seconds across a 3.6 m lane. */
 const TRAFFIC_LANE_CHANGE_MPS = 1.2;
@@ -87,10 +89,12 @@ function record(state: WorldActorsState, actor: WorldGroundActor | null, kind: W
   if (actor) { actor.history.push({ ...entry });if (actor.history.length > 8) actor.history.shift(); }
 }
 function random(state: WorldActorsState): number { let value: number;[state.rng, value] = nextRandom(state.rng);return value; }
-/** Seconds after a call before the first extra unit joins from out of view, and between later ones. */
-const RESPONSE_TIMING = { relaxed: { firstS: 14, nextS: 16 }, balanced: { firstS: 10, nextS: 12 }, relentless: { firstS: 7, nextS: 8 } } as const;
 /** A unit follows a speeding racer for this long at most, then goes back to its patrol. */
 const RIVAL_CHASE_S = 45, RIVAL_NOTICE_S = 2;
+/** A helicopter this far from the player has lost the chase and goes home; another may come 45 s later. */
+const AIRCRAFT_LOST_M = 2600, GROUND_CELL_M = 24;
+/** Lane centres and the lines between them: a motorcycle fits there. */
+const withGaps=(centres:readonly number[])=>centres.flatMap((centre,i)=>i?[(centre+centres[i-1]!)/2,centre]:[centre]);
 /** What a responding unit plans with in bends and on the brakes; the tyres themselves are everyone's. */
 const PURSUIT_GRIP = { cornerGripFraction: .62, cornerLimitG: .68, brakeGripFraction: .5, previewMaxM: 340 } as const;
 interface Quarry { id: string; progressM: number; lateralM: number; speedMps: number; inSight: boolean }
@@ -112,6 +116,8 @@ export class WorldActorManager {
   private readonly nextLaneDecisionS = new Map<string, number>();
   private readonly signalling = new Map<string, { side: 'left' | 'right'; untilS: number }>();
   nearbyPursuers = 0;
+  /** The helicopter has the player in view: units then know where the player is, are sent sooner and work together ahead. */
+  airGuidance = false;
   observedRaceIncident = false;
   /** A responding unit with its lights on is close to a player who is still driving on. */
   failingToStop = false;
@@ -126,6 +132,8 @@ export class WorldActorManager {
   private publicWitness = false;
   private playerPlace = { progressM: 0, lateralM: 0 };
   private lastLookAt = -1;
+  /** Ground heights the aircraft has looked up, by cell. */
+  private readonly groundCells = new Map<string, number>();
   constructor(readonly coordinator: PhysicalAgentCoordinator, readonly route: WorldRoute, options: WorldActorOptions = {}) {
     this.options = { visibleRadiusM: options.visibleRadiusM ?? 700, spawnRadiusM: options.spawnRadiusM ?? 1000, retirementRadiusM: options.retirementRadiusM ?? 3300, terrainHeightAt: options.terrainHeightAt };
     const o = this.options;
@@ -219,7 +227,7 @@ export class WorldActorManager {
   }
   private spawnPolice(campaign:CampaignState,state:WorldActorsState,context:PhysicalAgentContext):void {
     if(campaign.mode!=='campaign')return;
-    const called=campaign.pursuit.requestedGroundUnits>0,timing=RESPONSE_TIMING[campaign.pursuit.difficulty];
+    const called=campaign.pursuit.requestedGroundUnits>0,timing=RESPONSE_TIMING[campaign.pursuit.difficulty],guided=this.airGuidance?AIR_GUIDED_TIMING:1;
     // A new call is answered after a while, neither at once nor when the next routine patrol would have come by.
     if(called&&state.called===false)state.nextDispatchS=state.elapsedS+timing.firstS;
     state.called=called;
@@ -231,13 +239,14 @@ export class WorldActorManager {
     // A slow or stopped player with every unit in front: one more comes up from behind, or nobody would reach them.
     const strayed=called&&!lost&&police.length>0&&behind===0&&speed<15;
     if(police.length>=(strayed?PURSUIT_PRESETS[campaign.pursuit.difficulty].maximumUnits+1:requested))return;
-    state.nextDispatchS=state.elapsedS+(called?timing.nextS:90);
-    const model:WorldActorModel=random(state)<.45?'police-electric':'police-sedan',park=random(state)<.5;
+    state.nextDispatchS=state.elapsedS+(called?timing.nextS*guided:90);
+    const pick=random(state),park=random(state)<.5,responders=police.filter(actor=>actor.status==='responding');
+    const model=responseModel({called,quarryMps:speed,heat:campaign.pursuit.heat,roadGrip:context.environment?.grip??1,riders:responders.filter(actor=>actor.model==='police-motorcycle').length,units:requested,pick,kind:called?random(state):1});
     // On a divided highway every unit uses this carriageway. Ambient patrols, and responses to a
     // player faster than a patrol car, enter ahead and are caught up with; others close from behind.
     const lanes=this.lanes(context.routeMetadata),divided=isDividedLaneGraph(lanes),def=getVehicleDefinition(MODEL_IDS[model]);
     // Nobody can see the player: more units only help further along the road, where the player was heading.
-    const aheadFirst=divided&&(!called||lost||speed>def.stockTopSpeedMps*.8||behind>0);
+    const quick=speed>Math.min(def.stockTopSpeedMps*.8,58),aheadFirst=divided?!called||lost||quick||behind>0:called&&quick;
     // A patrol behind a player who is already faster than it would never be met.
     const signs=aheadFirst?(lost||!called&&speed>25?[1,1,1,1]:[1,-1,1,-1]):[-1,1,-1,1];
     const offsets=signs.map((sign,index)=>sign*(this.options.spawnRadiusM+index*85));
@@ -247,10 +256,15 @@ export class WorldActorManager {
       const lane=divided?lanes.filter(item=>item.direction===1).sort((a,b)=>a.id-b.id)[0]:lanes.find(item=>item.direction===(offset<0||called&&this.route.twoWayAt(progress)?1:-1));if(!lane)continue;
       const point=this.route.sample(progress);if(distance(point,this.coordinator.physics.state.position)<this.options.visibleRadiusM+100)continue;
       const spot=park&&!called&&divided&&offset>0?this.shoulderSpot(progress,def.widthM):undefined;
-      const actor=this.createGround(state,model,`police-${state.serial+1}`,lane,progress,context.routeMetadata,spot===undefined?lane.speedLimitMps:0,undefined,spot);
+      const actor=this.createGround(state,model,`police-${state.serial+1}`,lane,progress,context.routeMetadata,spot!==undefined?0:called?this.arrivalMps(progress,offset,speed,lane.speedLimitMps,def.stockTopSpeedMps):lane.speedLimitMps,undefined,spot);
       if(actor){state.serial++;if(spot===undefined)actor.targetSpeedMps=actor.initialTargetSpeedMps;actor.status=called?'responding':'patrolling';actor.emergencyLights=called;return;}
     }
     state.rejectedSpawns++;record(state,null,'spawn-blocked','No unobstructed out-of-view source road position was available.','police-dispatch');
+  }
+  /** A unit called in is already on its way when it comes into the area: at the speed its own car and the next bends allow. */
+  private arrivalMps(progressM:number,offsetM:number,quarryMps:number,limitMps:number,topMps:number):number{
+    let bend=1e-5;for(let d=0;d<200;d+=20){const a=this.route.sample(clamp(progressM+d,0,this.route.length)),b=this.route.sample(clamp(progressM+d+10,0,this.route.length));bend=Math.max(bend,Math.abs(angle(b.heading-a.heading))/10);}
+    return Math.max(limitMps,Math.min(offsetM<0?quarryMps+8:quarryMps*.7,topMps*.8,Math.sqrt(4/bend)));
   }
   beforePhysics(campaign:CampaignState,context:PhysicalAgentContext):void {
     if(this.preparedAt!==null)throw new Error('World actors already prepared');
@@ -264,29 +278,30 @@ export class WorldActorManager {
     // While somebody has eyes on the player the position is current; afterwards it is the last one carried forward.
     const player:Quarry=estimate&&!estimate.fresh?{id:'player',progressM:clamp(estimate.progressM,0,this.route.length),lateralM:estimate.lateralM,speedMps:estimate.speedMps,inSight:false}
       :{id:'player',progressM:projection.chainage,lateralM:projection.lateral,speedMps:Math.max(0,body.speedMps),inSight:true};
-    const roles=assignRoles(state.ground.filter(actor=>actor.kind==='police'&&actor.status==='responding'&&actor.direction>0&&actor.quarryId===undefined&&!actor.vehicle.destroyed).map(actor=>({id:actor.id,gapM:player.progressM-actor.progressM})),player.inSight&&campaign.pursuit.heat>=50);
+    const roles=assignRoles(state.ground.filter(actor=>actor.kind==='police'&&actor.status==='responding'&&actor.direction>0&&actor.quarryId===undefined&&!actor.vehicle.destroyed).map(actor=>({id:actor.id,gapM:player.progressM-actor.progressM,rider:actor.model==='police-motorcycle'})),player.inSight&&campaign.pursuit.heat>=50,player.inSight&&(this.airGuidance||campaign.pursuit.heat>=75));
     const sirens=state.ground.filter(actor=>actor.kind==='police'&&actor.emergencyLights&&actor.status==='responding'&&this.coordinator.states.has(actor.id));
     // Other road users as the route followers see them, for civilians deciding whether a lane is clear.
     const snapshot=divided?this.obstacleSnapshot(campaign,context):[];
     for(const actor of [...state.ground]) {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
       const noSource=actor.kind==='civilian'&&!trafficIds.has(actor.id);
-      if((noSource||actor.kind==='police'||actor.status==='withdrawing'||actor.status==='disabled')&&separation>this.options.retirementRadiusM){this.retire(state,actor);continue;}
+      if((noSource||actor.kind==='police'||actor.status==='withdrawing'||actor.status==='disabled')&&separation>(actor.kind==='police'&&actor.status==='withdrawing'?1500:this.options.retirementRadiusM)){this.retire(state,actor);continue;}
       if(actor.vehicle.destroyed||(actor.vehicle.fuelL<=0&&actor.vehicle.batteryKwh<=0&&Math.abs(actor.vehicle.speedMps)<.3)){
         if(actor.status!=='disabled')record(state,actor,'disabled','Vehicle remains in place after damage or depleted energy.');actor.status='disabled';actor.targetSpeedMps=0;actor.emergencyLights=false;
       } else if(actor.kind==='police'){
         const old=actor.status;
         if(actor.quarryId!==undefined)this.stepRivalChase(campaign,state,actor,called,separation);
         const mine=actor.quarryId===undefined;
+        const lost=mine&&actor.direction>0&&called&&leftBehind(player.progressM-actor.progressM,player.speedMps,actor.vehicle.speedMps,getVehicleDefinition(actor.vehicle.definitionId).stockTopSpeedMps);
         // An oncoming unit on an undivided road that has passed the player turns away; a unit on the
         // player's own carriageway keeps pursuing whether it is ahead or behind.
-        if(campaign.mode!=='campaign'||(actor.status==='responding'&&mine&&!called)||(actor.status==='responding'&&actor.direction<0&&(actor.progressM-context.playerProgressM)*actor.direction>80))actor.status='withdrawing';
-        else if(called&&campaign.pursuit.stage!=='caught'&&(actor.status==='patrolling'||(actor.status==='withdrawing'&&actor.direction>0&&separation<1500))){
+        if(campaign.mode!=='campaign'||(actor.status==='responding'&&mine&&(!called||lost))||(actor.status==='responding'&&actor.direction<0&&(actor.progressM-context.playerProgressM)*actor.direction>80))actor.status='withdrawing';
+        else if(called&&campaign.pursuit.stage!=='caught'&&(actor.status==='patrolling'||(actor.status==='withdrawing'&&actor.direction>0&&separation<1500&&!lost))){
           // The driver takes a moment to act: longer over the radio than with the car right there.
           actor.reactS=(actor.reactS??reactionS(actor.id,this.sight.get(actor.id)===true))-VEHICLE_FIXED_DT;
           if(actor.reactS<=0){delete actor.reactS;actor.status='responding';record(state,actor,'dispatch','The driver answered the call and switched the lights on.');}
         } else if(!called)delete actor.reactS;
-        if(old!==actor.status&&actor.status==='withdrawing')record(state,actor,'withdrawing','Fictional response ended; the existing vehicle continues away.');
+        if(old!==actor.status&&actor.status==='withdrawing')record(state,actor,'withdrawing',lost?'The car got away from this unit; one further along takes over.':'Fictional response ended; the existing vehicle continues away.');
         actor.emergencyLights=actor.status==='responding';
         const rival=actor.quarryId===undefined?undefined:campaign.rivals.find(item=>item.id===actor.quarryId);
         if(actor.status==='responding'&&actor.direction>0)this.pursue(actor,state,rival?{id:rival.id,progressM:rival.progressM,lateralM:this.coordinator.obstacles.find(item=>item.id===rival.id)?.laneOffsetM??0,speedMps:Math.max(0,rival.speedMps),inSight:true}:player,rival?{role:'tail',rank:0}:roles.get(actor.id)??{role:'support',rank:2},separation);
@@ -338,13 +353,13 @@ export class WorldActorManager {
   /** Fictional pursuit driving for a unit on the player's carriageway (src/ai/police-driving.ts). It only
    * chooses a lane and a speed request; the shared tyre model, its own power and grip decide what it achieves. */
   private pursue(actor:WorldGroundActor,state:WorldActorsState,quarry:Quarry,part:{role:PoliceRole;rank:number},separationM:number):void{
-    const def=getVehicleDefinition(actor.vehicle.definitionId),speed=Math.max(0,actor.vehicle.speedMps),gap=quarry.progressM-actor.progressM;
+    const def=getVehicleDefinition(actor.vehicle.definitionId),speed=Math.max(0,actor.vehicle.speedMps),gap=quarry.progressM-actor.progressM,rider=actor.model==='police-motorcycle';
     const width=this.route.sample(actor.progressM).width,centres=this.route.twoWayAt(actor.progressM)?twoWayLaneCentres(width).ours:carriagewayLayout(width).laneCentresM;
     const obstacles=this.coordinator.obstacles,lateral=obstacles.find(item=>item.id===actor.id)?.laneOffsetM??actor.laneOffsetM;
     const quarryState=quarry.id==='player'?this.coordinator.physics.state:this.coordinator.states.get(quarry.id);
     const bumpers=(def.lengthM+(quarryState?getVehicleDefinition(quarryState.definitionId).lengthM:4.9))/2;
-    actor.maxThrottle=1;actor.maxAccelerationMps2=6;actor.laneLimitsM=this.laneLimits(undefined,actor.progressM,def.widthM,true);Object.assign(actor,PURSUIT_GRIP);delete actor.parked;
-    actor.targetSpeedMps=chaseSpeedMps({role:part.role,rank:part.rank,gapM:gap,bumpersM:bumpers,speedMps:speed,quarryMps:quarry.speedMps,topMps:def.stockTopSpeedMps,patrolMps:actor.initialTargetSpeedMps,inSight:quarry.inSight});
+    actor.maxThrottle=1;actor.maxAccelerationMps2=6;actor.laneLimitsM=this.laneLimits(undefined,actor.progressM,def.widthM,true);Object.assign(actor,PURSUIT_GRIP,{cornerLimitG:PURSUIT_GRIP.cornerLimitG*(rider?.85:clamp(def.tyreGrip/1.08,1,1.2))});delete actor.parked;
+    actor.targetSpeedMps=chaseSpeedMps({role:part.role,rank:part.rank,gapM:gap,bumpersM:bumpers,speedMps:speed,quarryMps:quarry.speedMps,topMps:def.stockTopSpeedMps,patrolMps:actor.initialTargetSpeedMps,inSight:quarry.inSight,leadS:this.airGuidance?10:7});
     actor.headwayS=gap>0?.8:1.25;
     const nearest=(offset:number)=>centres.reduce((best,centre)=>Math.abs(centre-offset)<Math.abs(best-offset)?centre:best,centres[0]!),lane=centres.indexOf(nearest(quarry.lateralM));
     // Beside the car being chased a unit holds its line instead of steering into its door.
@@ -355,12 +370,13 @@ export class WorldActorManager {
     else {
       goal=centres[0]!;
       if(gap>0)goal=gap>260||!quarry.inSight?centres.at(-1)!:part.role==='wing'&&centres.length>1?centres[lane+1]??centres[lane-1]!:quarry.lateralM;
-      else if(part.role==='pace'&&mayPaceLane(-gap,quarry.speedMps,speed))goal=quarry.lateralM;
-      goal=pickLane({id:actor.id,progressM:actor.progressM,lateralM:lateral,speedMps:speed,widthM:def.widthM,lengthM:def.lengthM,goalM:goal,lanesM:centres,...(speed<25&&actor.laneLimitsM?{shoulderM:actor.laneLimitsM[1]}:{}),
+      else if(part.role==='pace'&&mayPaceLane(-gap,quarry.speedMps,speed))goal=part.rank===0?quarry.lateralM:centres[lane+1]??centres[lane-1]??centres[0]!;
+      goal=pickLane({id:actor.id,progressM:actor.progressM,lateralM:lateral,speedMps:speed,widthM:def.widthM,lengthM:def.lengthM,goalM:goal,lanesM:rider?withGaps(centres):centres,...(speed<25&&actor.laneLimitsM?{shoulderM:actor.laneLimitsM[1]}:{}),
         horizonM:gap>0?Math.max(10,gap-bumpers-8):260,topMps:Math.min(def.stockTopSpeedMps,Math.max(actor.targetSpeedMps,quarry.speedMps)),quarryId:quarry.id},obstacles);
       this.laneGoals.set(actor.id,{goalM:goal,atS:now});
     }
-    actor.laneOffsetM=easeLateral(actor.laneOffsetM,goal,speed,VEHICLE_FIXED_DT);
+    const s=actor.progressM+speed*.4,bend=Math.abs(angle(this.route.sample(clamp(s+10,0,this.route.length)).heading-this.route.sample(clamp(s-10,0,this.route.length)).heading))/20;
+    actor.laneOffsetM=easeLateral(actor.laneOffsetM,goal,speed,VEHICLE_FIXED_DT*moveSpare(speed,bend));
     // Out of sight and without a body (no road surface is installed there): keep out of view behind the player
     // rather than drawing level unseen. It joins again, as a visible car, only from beyond the view distance.
     if(!this.coordinator.states.has(actor.id)&&quarry.id==='player'&&separationM<this.coordinator.options.promotionRadiusM){
@@ -390,7 +406,7 @@ export class WorldActorManager {
   }
   /** An ordinary driver hearing a siren behind eases off and moves over, then moves back once the units are past. */
   private giveWay(actor:WorldGroundActor,base:number,aheadM:number,widthM:number,sirens:readonly WorldGroundActor[]):void{
-    const notice=yieldNoticeM(actor.id),coming=sirens.some(unit=>{const back=(actor.progressM-unit.progressM)*actor.direction;return unit.direction===actor.direction?back>-14&&back<notice:back<0&&back>-notice;});
+    const coming=sirens.some(unit=>{const notice=yieldNoticeM(actor.id,unit.vehicle.speedMps);const back=(actor.progressM-unit.progressM)*actor.direction;return unit.direction===actor.direction?back>-14&&back<notice:back<0&&back>-notice;});
     if(!coming&&!actor.yieldM){delete actor.yieldM;delete actor.laneLimitsM;actor.targetSpeedMps=actor.initialTargetSpeedMps;return;}
     const width=this.route.sample(aheadM).width,twoWay=this.route.twoWayAt(actor.progressM),centres=twoWay?twoWayLaneCentres(width).ours:carriagewayLayout(width).laneCentresM;
     // Works in the driver's own frame: positive is towards their right-hand edge.
@@ -501,9 +517,9 @@ export class WorldActorManager {
     return !hit||hit.collider.parent()?.handle===(targetId===undefined?physics.body:this.coordinator.getPhysicalActor(targetId)?.body)?.handle;
   }
   private updatePresence(campaign:CampaignState,context:PhysicalAgentContext,dt:number):void{
-    this.nearbyPursuers=0;this.observedRaceIncident=false;this.failingToStop=false;this.seenByPolice=false;const player=this.coordinator.physics.state,state=campaign.worldActors!;
+    this.nearbyPursuers=0;this.airGuidance=false;this.observedRaceIncident=false;this.failingToStop=false;this.seenByPolice=false;const player=this.coordinator.physics.state,state=campaign.worldActors!;
     if(campaign.mode!=='campaign'){this.witness='none';return;}
-    const aircraft=state.helicopter;if(aircraft&&aircraft.phase==='tracking'&&aircraft.lineOfSight)this.seenByPolice=true;
+    const aircraft=state.helicopter;this.airGuidance=!!aircraft&&aircraft.phase==='tracking'&&aircraft.lineOfSight;if(this.airGuidance)this.seenByPolice=true;
     const playerDef=getVehicleDefinition(player.definitionId),target={...player.position,y:player.position.y+.3},speed=Math.abs(player.speedMps),limit=context.routeMetadata.roadSpeedMps??27.8;
     // Looking around costs a ray per unit, so it happens ten times a second and at once for a unit within 40 m.
     const look=state.elapsedS<this.lastLookAt||state.elapsedS-this.lastLookAt>=.1-1e-9;if(look)this.lastLookAt=state.elapsedS;
@@ -557,21 +573,38 @@ export class WorldActorManager {
     delete actor.noticeS;actor.quarryId=seen;actor.quarryS=0;actor.status='responding';actor.emergencyLights=true;
     record(state,actor,'dispatch','The unit saw a speeding racer go by and set off after it.');
   }
+  /**
+   * Ground height for the aircraft: the terrain grid where there is one (it covers the start of the route only), else the
+   * installed collision surfaces, else, past those, a valley rising from the road's own height. Undefined further out: the
+   * aircraft slows for land nobody knows.
+   */
+  private groundBelow(x:number,z:number):number|undefined{
+    const key=`${Math.round(x/GROUND_CELL_M)},${Math.round(z/GROUND_CELL_M)}`,known=this.groundCells.get(key);if(known!==undefined)return known;
+    const physics=this.coordinator.physics,top=physics.state.position.y+1500;let height=this.options.terrainHeightAt!(x,z);
+    if(height===undefined){
+      const hit=physics.world.castRay(new Ray({x:x-physics.origin.x,y:top-physics.origin.y,z:z-physics.origin.z},{x:0,y:-1,z:0}),3000,true,QueryFilterFlags.EXCLUDE_DYNAMIC|QueryFilterFlags.EXCLUDE_SENSORS);
+      if(hit)height=top-hit.timeOfImpact;
+    }
+    if(height===undefined){const near=this.route.project(x,z,this.playerPlace.progressM,3000);const off=Math.abs(near.lateral);return off<1500?near.sample.y+15+Math.max(0,off-150)*.3:undefined;}
+    if(this.groundCells.size>4000)this.groundCells.clear();this.groundCells.set(key,height);return height;
+  }
   private updateAircraft(campaign:CampaignState,state:WorldActorsState,context:PhysicalAgentContext,dt:number):void{
-    const sampler=this.options.terrainHeightAt;if(!sampler){if(state.helicopter)throw new Error('Aircraft restoration requires a verified terrain sampler');this.scene.helicopter=null;return;}
+    const sampler=this.options.terrainHeightAt?(x:number,z:number)=>this.groundBelow(x,z):undefined;if(!sampler){if(state.helicopter)throw new Error('Aircraft restoration requires a verified terrain sampler');this.scene.helicopter=null;return;}
     const player=this.coordinator.physics.state,requested=campaign.mode==='campaign'&&campaign.pursuit.helicopterRequested;
     if(!state.helicopter&&requested&&state.elapsedS>=state.nextAircraftS){
-      state.nextAircraftS=state.elapsedS+120;
-      for(const sign of [-1,1]){const progress=context.playerProgressM+sign*(this.options.spawnRadiusM+150);if(progress<10||progress>context.routeMetadata.availableLengthM-10)continue;const point=this.route.sample(progress),ground=sampler(point.x,point.z);if(ground===undefined||distance(point,player.position)<this.options.visibleRadiusM+150)continue;
-        state.serial++;state.helicopter=createHelicopter(`helicopter-${state.serial}`,{x:point.x,y:Math.max(point.y,ground)+70,z:point.z});record(state,null,'aircraft','Fictional aircraft entered continuously from outside the visible area.',state.helicopter.id);break;}
+      state.nextAircraftS=state.elapsedS+45;
+      const quick=player.speedMps>45;for(const sign of quick?[1,-1]:[-1,1]){const progress=context.playerProgressM+sign*(this.options.spawnRadiusM+150);if(progress<10||progress>context.routeMetadata.availableLengthM-10)continue;const point=this.route.sample(progress),ground=sampler(point.x,point.z);if(ground===undefined||distance(point,player.position)<this.options.visibleRadiusM+150)continue;
+        state.serial++;state.helicopter=createHelicopter(`helicopter-${state.serial}`,{x:point.x,y:Math.max(point.y,ground)+70,z:point.z},quick?{heading:point.heading,speedMps:Math.min(player.speedMps*.8,HELICOPTER_LIMITS.speedMps*.8)}:undefined);record(state,null,'aircraft','Fictional aircraft entered continuously from outside the visible area.',state.helicopter.id);break;}
     }
     const aircraft=state.helicopter;if(!aircraft){this.scene.helicopter=null;return;}
     // The crew flies to where the player was last reported once nobody can see them any more.
     const estimate=state.contact?contactEstimate(state.contact):null,lost=estimate&&!estimate.fresh?{at:this.route.sample(clamp(estimate.progressM,0,this.route.length)),speedMps:estimate.speedMps}:null;
     const believed=lost?{position:{x:lost.at.x,y:lost.at.y,z:lost.at.z},velocity:{x:Math.sin(lost.at.heading)*lost.speedMps,y:0,z:Math.cos(lost.at.heading)*lost.speedMps}}
       :{position:player.position,velocity:{x:Math.sin(player.heading)*player.speedMps,y:player.verticalSpeedMps??0,z:Math.cos(player.heading)*player.speedMps}};
-    stepHelicopter(aircraft,dt,{playerPosition:player.position,targetPosition:believed.position,playerVelocity:believed.velocity,requested,terrainHeightAt:sampler,lineOfSight:(from,to)=>this.hasLineOfSight(from,{...to,y:to.y+.5})});
-    if((aircraft.phase==='departing'||aircraft.phase==='disabled')&&(distance(aircraft.position,player.position)>this.options.retirementRadiusM||(aircraft.phase==='departing'&&distance(aircraft.position,aircraft.home)<30&&distance(aircraft.position,player.position)>this.options.visibleRadiusM+100))){record(state,null,'retired','Aircraft left the simulated local area with its final resource record.',aircraft.id);state.helicopter=null;state.nextAircraftS=state.elapsedS+120;}
+    stepHelicopter(aircraft,dt,{playerPosition:player.position,targetPosition:believed.position,playerVelocity:believed.velocity,requested:requested&&distance(aircraft.position,player.position)<AIRCRAFT_LOST_M,terrainHeightAt:sampler,
+      // Nobody sees a car in a tunnel from the air, whatever its roof is made of here.
+      lineOfSight:(from,to)=>this.route.sample(this.playerPlace.progressM).structure!=='tunnel'&&this.hasLineOfSight(from,{...to,y:to.y+.5})});
+    if((aircraft.phase==='departing'||aircraft.phase==='disabled')&&(distance(aircraft.position,player.position)>AIRCRAFT_LOST_M||(aircraft.phase==='departing'&&distance(aircraft.position,aircraft.home)<30&&distance(aircraft.position,player.position)>this.options.visibleRadiusM+100))){record(state,null,'retired','Aircraft left the simulated local area with its final resource record.',aircraft.id);state.helicopter=null;state.nextAircraftS=state.elapsedS+45;}
     this.scene.helicopter=state.helicopter;
   }
   private retire(state:WorldActorsState,actor:WorldGroundActor,detail='Actor departed outside the visible area; no visible vehicle was relocated.'):void {
@@ -586,9 +619,17 @@ export class WorldActorManager {
   }
   reset():void {
     for(const actor of this.registered.values()){const state=this.coordinator.unregisterActor(actor.id);if(state)actor.vehicle=state;}
-    this.registered.clear();this.previousProgress.clear();this.visible.clear();this.managedTrafficIds.clear();this.scene.helicopter=null;this.campaign=null;this.preparedAt=null;this.nearbyPursuers=0;this.observedRaceIncident=false;this.failingToStop=false;this.seenByPolice=false;this.witness='none';this.publicWitness=false;this.sight.clear();this.laneGoals.clear();this.lastLookAt=-1;
+    this.registered.clear();this.previousProgress.clear();this.visible.clear();this.managedTrafficIds.clear();this.scene.helicopter=null;this.campaign=null;this.preparedAt=null;this.nearbyPursuers=0;this.airGuidance=false;this.observedRaceIncident=false;this.failingToStop=false;this.seenByPolice=false;this.witness='none';this.publicWitness=false;this.sight.clear();this.laneGoals.clear();this.groundCells.clear();this.lastLookAt=-1;
     // Kept by actor id and drive time: both start again, so an old decision would hold a car in its lane for hours.
     this.laneDrift.clear();this.nextLaneDecisionS.clear();this.signalling.clear();
+  }
+  /** What a driver on the road can tell about the police: the cars on the corner map, the helicopter and the wanted level. */
+  policeView(campaign:CampaignState):PoliceView{
+    const wanted=campaign.pursuit.wanted,at=this.playerPlace.progressM,near=[...this.visible.values()].filter(actor=>actor.kind==='police'&&actor.direction>0&&actor.quarryId===undefined);
+    const gap=(actor:WorldGroundActor)=>at-actor.progressM;
+    return {pursued:campaign.pursuit.requestedGroundUnits>0,airborne:this.airGuidance,recent:(wanted?.offences??0)>0||(wanted?.graceS??0)>0,
+      units:near.filter(actor=>actor.status==='responding').map(actor=>({gapM:gap(actor),topMps:getVehicleDefinition(actor.vehicle.definitionId).stockTopSpeedMps})),
+      patrols:near.filter(actor=>actor.status==='patrolling').map(actor=>({gapM:gap(actor)}))};
   }
   replayVehicles():ReplayVehicle[]{
     return [...this.visible.values()].map(actor=>{const v=actor.vehicle;return{id:actor.id,carId:v.definitionId,actorKind:actor.kind,model:actor.model,emergencyLights:actor.emergencyLights,lightPhaseS:actor.lightPhaseS,x:v.position.x,y:v.position.y,z:v.position.z,heading:v.heading,speedMps:v.speedMps,steer:v.steeringAngleRad,wheelAngle:v.wheels.frontLeft.angleRad,damage:v.damage.body,paint:v.cosmetics.paint,...(v.rotation?{rotation:{...v.rotation}}:{}),wheels:Object.fromEntries(Object.entries(v.wheels).map(([id,w])=>[id,{angleRad:w.angleRad,compressionM:w.compressionM,angularSpeedRad:w.angularSpeedRad}]))};});
@@ -627,10 +668,10 @@ export function validateWorldActors(value: unknown): asserts value is WorldActor
   }
   if(value.helicopter!==null){
     const aircraft=value.helicopter;
-    if(!object(aircraft)||!id(aircraft.id)||ids.has(aircraft.id)||!vector(aircraft.position)||!vector(aircraft.home)||!vector(aircraft.velocity,60))throw new Error('Invalid persistent aircraft pose');
+    if(!object(aircraft)||!id(aircraft.id)||ids.has(aircraft.id)||!vector(aircraft.position)||!vector(aircraft.home)||!vector(aircraft.velocity,HELICOPTER_LIMITS.speedMps+5))throw new Error('Invalid persistent aircraft pose');
     if(aircraft.lostS!==undefined&&!number(aircraft.lostS,0,1e6))throw new Error('Invalid aircraft search state');
     if(!['arriving','tracking','departing','disabled'].includes(String(aircraft.phase))||typeof aircraft.searchlight!=='boolean'||typeof aircraft.lineOfSight!=='boolean')throw new Error('Invalid persistent aircraft state');
     for(const key of ['elapsedS','nextVisibilityCheckS'])if(!number(aircraft[key]))throw new Error('Invalid aircraft clock');
-    if(!number(aircraft.heading,-Math.PI,Math.PI)||!number(aircraft.bankRad,-1,1)||!number(aircraft.rotorAngleRad,0,2*Math.PI)||!number(aircraft.rotorSpeedRadS,0,50)||!number(aircraft.fuelL,0,320)||Math.hypot(aircraft.velocity.x,aircraft.velocity.z)>55.01||Math.abs(aircraft.velocity.y)>6.01)throw new Error('Invalid aircraft motion or resources');
+    if(!number(aircraft.heading,-Math.PI,Math.PI)||!number(aircraft.bankRad,-1,1)||!number(aircraft.rotorAngleRad,0,2*Math.PI)||!number(aircraft.rotorSpeedRadS,0,50)||!number(aircraft.fuelL,0,320)||Math.hypot(aircraft.velocity.x,aircraft.velocity.z)>HELICOPTER_LIMITS.speedMps+.01||Math.abs(aircraft.velocity.y)>HELICOPTER_LIMITS.climbMps+.01)throw new Error('Invalid aircraft motion or resources');
   }
 }

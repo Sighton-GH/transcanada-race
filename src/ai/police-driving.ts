@@ -42,14 +42,21 @@ export function reactionS(id: string, sawIt: boolean): number { return sawIt ? .
  * hold (ahead, waiting in the slow lane) and pace (ahead, slowing in front once another unit is on the tail).
  */
 export type PoliceRole = 'tail' | 'wing' | 'support' | 'hold' | 'pace';
-export interface RankedUnit { id: string; gapM: number }
-export function assignRoles(units: readonly RankedUnit[], mayPace: boolean): Map<string, { role: PoliceRole; rank: number }> {
+export interface RankedUnit { id: string; gapM: number;
+  /** A motorcycle: it follows and watches, but never puts its rider in front of a car. */
+  rider?: boolean }
+/** `mayBox`: two units may slow in front, in different lanes, because the helicopter or the size of the chase puts them there together. */
+export function assignRoles(units: readonly RankedUnit[], mayPace: boolean, mayBox = false): Map<string, { role: PoliceRole; rank: number }> {
   const roles = new Map<string, { role: PoliceRole; rank: number }>();
   const byId = (a: RankedUnit, b: RankedUnit) => a.id < b.id ? -1 : 1;
   const behind = units.filter(u => u.gapM > 0).sort((a, b) => a.gapM - b.gapM || byId(a, b)), ahead = units.filter(u => u.gapM <= 0).sort((a, b) => b.gapM - a.gapM || byId(a, b));
   behind.forEach((u, rank) => roles.set(u.id, { role: rank === 0 ? 'tail' : rank === 1 ? 'wing' : 'support', rank }));
   const tail = behind[0] !== undefined && behind[0].gapM < 150;
-  ahead.forEach((u, rank) => roles.set(u.id, { role: rank === 0 && tail && mayPace ? 'pace' : 'hold', rank }));
+  let pacing = 0;
+  ahead.forEach((u, rank) => {
+    const pace = !u.rider && mayPace && (tail || mayBox) && pacing < (mayBox ? 2 : 1);
+    roles.set(u.id, { role: pace ? 'pace' : 'hold', rank: pace ? pacing++ : rank });
+  });
   return roles;
 }
 
@@ -64,6 +71,8 @@ export interface ChaseSpeedInput {
   gapM: number; bumpersM: number; speedMps: number; quarryMps: number; topMps: number; patrolMps: number;
   /** Someone has eyes on the car. */
   inSight: boolean;
+  /** Seconds before the car reaches a unit waiting ahead at which that unit starts to build up speed; longer with the helicopter calling it in. */
+  leadS?: number;
 }
 /** Speed a unit asks for. No catch-up multiplier: a faster car pulls away. */
 export function chaseSpeedMps(i: ChaseSpeedInput): number {
@@ -79,15 +88,39 @@ export function chaseSpeedMps(i: ChaseSpeedInput): number {
   const ahead = -gap;
   if (!i.inSight) return Math.min(top, i.patrolMps);
   // In front with a unit on the tail: ease off gently, down to a stop only once the car has slowed too.
-  if (i.role === 'pace') return clamp(ahead > 150 ? quarry * .7 : quarry - 3, ahead < 60 ? 0 : 9, top);
+  // The second one stays a little further on in the next lane, so the way past is a weave, never a wall.
+  const place = i.role === 'pace' ? i.rank * PACE_STAGGER_M : 0;
+  if (i.role === 'pace') return clamp(ahead > 150 + place ? quarry * .7 : quarry - 3 - clamp((ahead - place - 40) * .06, -1.5, 4), ahead < 60 ? 0 : 9, top);
   // Waiting ahead: slower than the car, so it comes up to the unit; down to a stop when it stops. Holding patrol speed
   // here kept the unit out of reach of a player doing 90, and left one who had pulled over behind.
-  return ahead < 450 ? clamp(quarry * .8, 0, top) : Math.min(top, i.patrolMps);
+  // The faster the car comes, the sooner the unit gets going, or it would be passed standing still.
+  return ahead < 450 + Math.max(0, quarry - 45) * (i.leadS ?? 7) ? clamp(quarry * .8, 0, top) : Math.min(top, i.patrolMps);
 }
-/** Whether the unit in front may move into the car's lane: never closer than a clear four seconds from contact. */
+/** Room along the road between two units slowing in front of the player in different lanes. */
+export const PACE_STAGGER_M = 32;
+/** A unit this far behind a car it cannot match has lost it: it drops out, and one further along takes over. */
+export const LEFT_BEHIND_M = 900;
+export function leftBehind(gapM: number, quarryMps: number, unitMps: number, topMps: number): boolean {
+  return gapM > LEFT_BEHIND_M && quarryMps > topMps * .92 || gapM > LEFT_BEHIND_M * 1.5 && quarryMps > unitMps;
+}
+export type PoliceModel = 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
+/**
+ * Which car answers: ordinary patrol cars for ordinary chases, the fast ones once the player outruns those or the chase
+ * has grown. Riders come out on dry or damp roads only, and one, or two in the largest chases. `pick` and `kind` are 0 to 1.
+ */
+export function responseModel(i: { called: boolean; quarryMps: number; heat: number; roadGrip: number; riders: number; units: number; pick: number; kind: number }): PoliceModel {
+  const patrol: PoliceModel = i.pick < .45 ? 'police-electric' : 'police-sedan'; if (!i.called) return patrol;
+  const fast = i.quarryMps > 52 || i.heat >= 50, rider = i.roadGrip >= .65 && i.riders < Math.max(1, Math.floor(i.units / 3));
+  if (rider && i.kind < (fast ? .4 : .3)) return 'police-motorcycle';
+  return fast ? 'police-interceptor' : patrol;
+}
+/** Seconds after a call before the first extra unit joins from out of view, and between later ones; quicker with the helicopter guiding them. */
+export const RESPONSE_TIMING = { relaxed: { firstS: 10, nextS: 12 }, balanced: { firstS: 6, nextS: 7 }, relentless: { firstS: 3.5, nextS: 5 } } as const;
+export const AIR_GUIDED_TIMING = .6;
+/** Whether the unit in front may move into the car's lane: never closer than a clear four seconds from contact, and more the faster the car comes, so it always has room to react. */
 export function mayPaceLane(aheadM: number, quarryMps: number, unitMps: number): boolean {
   const closing = quarryMps - unitMps;
-  return aheadM > 30 && (closing <= 0 || aheadM / closing > 4);
+  return aheadM > 30 && (closing <= 0 || aheadM / closing > 4 + closing * .15);
 }
 
 export interface LanePick {
@@ -135,4 +168,4 @@ export function yieldOffsetM(i: YieldInput): number {
   return clamp(i.pavedRightM - i.widthM / 2 - .3 - i.baseM, 0, 1.7);
 }
 /** Distance behind at which this driver notices the siren and lights. */
-export function yieldNoticeM(id: string): number { return 90 + unitHash(id) * 70; }
+export function yieldNoticeM(id: string, unitMps = 0): number { return (90 + unitHash(id) * 70) * Math.max(1, unitMps / 35); }

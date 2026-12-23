@@ -17,7 +17,11 @@ export interface HelicopterEnvironment {
   terrainHeightAt: (x: number, z: number) => number | undefined;
   lineOfSight?: (from: Vec3, to: Vec3) => boolean;
 }
-export const HELICOPTER_LIMITS = { speedMps: 55, accelerationMps2: 3.5, climbMps: 6, verticalAccelerationMps2: 2, clearanceM: 55, fuelCapacityL: 320, fuelRateLps: .03 } as const;
+export const HELICOPTER_LIMITS = { speedMps: 92, accelerationMps2: 6, climbMps: 11, verticalAccelerationMps2: 4, clearanceM: 55, fuelCapacityL: 320, fuelRateLps: .03 } as const;
+/** Faster than the car it follows it sits this many seconds behind it; slower, it flies up to this many ahead and lets the car come through. */
+const TRAIL_S = 1.2, LEAD_MAX_S = 4;
+/** How far away the crew can keep a car in view. */
+const VIEW_M = 900;
 /** The searchlight stays on this long after the view is lost, so a tree or a sign does not switch it off and on. */
 export const SEARCHLIGHT_HOLD_S = 2;
 /** Around a car that has stopped the aircraft circles at this radius instead of hanging still above it. */
@@ -25,9 +29,10 @@ const ORBIT_RADIUS_M = 48, ORBIT_RAD_S = .22;
 const length = (v: Vec3) => Math.hypot(v.x, v.y, v.z);
 const limit = (v: Vec3, maximum: number): Vec3 => { const factor = Math.min(1, maximum / Math.max(1e-9, length(v))); return { x: v.x * factor, y: v.y * factor, z: v.z * factor }; };
 const angle = (value: number) => Math.atan2(Math.sin(value), Math.cos(value));
-export function createHelicopter(id: string, position: Vec3): HelicopterState {
+/** `flying`: it comes into the area already on its way, along the road. */
+export function createHelicopter(id: string, position: Vec3, flying?: { heading: number; speedMps: number }): HelicopterState {
   if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id) || !Object.values(position).every(Number.isFinite)) throw new Error('Invalid fictional aircraft spawn');
-  return { id, position: { ...position }, velocity: { x: 0, y: 0, z: 0 }, home: { ...position }, heading: 0, bankRad: 0, rotorAngleRad: 0, rotorSpeedRadS: 36,
+  return { id, position: { ...position }, velocity: { x: Math.sin(flying?.heading ?? 0) * (flying?.speedMps ?? 0), y: 0, z: Math.cos(flying?.heading ?? 0) * (flying?.speedMps ?? 0) }, home: { ...position }, heading: angle(flying?.heading ?? 0), bankRad: 0, rotorAngleRad: 0, rotorSpeedRadS: 36,
     phase: 'arriving', searchlight: false, lineOfSight: false, elapsedS: 0, fuelL: HELICOPTER_LIMITS.fuelCapacityL, nextVisibilityCheckS: 0 };
 }
 /** A bounded, continuous fictional aircraft controller. No teleport, catch-up speed or ground capture authority. */
@@ -39,29 +44,30 @@ export function stepHelicopter(state: HelicopterState, dt: number, environment: 
   if (!environment.requested || state.fuelL < 30) state.phase = 'departing';
   const player = environment.playerPosition, believed = environment.targetPosition ?? player;
   const slow = clamp(1 - Math.hypot(environment.playerVelocity.x, environment.playerVelocity.z) / 8, 0, 1) * (state.phase === 'tracking' ? ORBIT_RADIUS_M : 0), orbit = state.elapsedS * ORBIT_RAD_S;
-  const target = state.phase === 'departing' ? state.home : { x: believed.x - environment.playerVelocity.x * 1.2 + Math.sin(orbit) * slow, y: believed.y + HELICOPTER_LIMITS.clearanceM, z: believed.z - environment.playerVelocity.z * 1.2 + Math.cos(orbit) * slow };
+  const pace = Math.hypot(environment.playerVelocity.x, environment.playerVelocity.z), lead = clamp((pace - HELICOPTER_LIMITS.speedMps * .8) * .2, -TRAIL_S, LEAD_MAX_S);
+  const target = state.phase === 'departing' ? state.home : { x: believed.x + environment.playerVelocity.x * lead + Math.sin(orbit) * slow, y: believed.y + HELICOPTER_LIMITS.clearanceM, z: believed.z + environment.playerVelocity.z * lead + Math.cos(orbit) * slow };
   const distanceToPlayer = Math.hypot(player.x - state.position.x, player.z - state.position.z);
   if (state.phase === 'arriving' && distanceToPlayer < 180) state.phase = 'tracking';
   let highestGround = environment.terrainHeightAt(state.position.x, state.position.z);
   let covered = highestGround !== undefined;
-  // Preview the full physical stopping distance, a response margin and a fixed
-  // coverage buffer. Four seconds is insufficient at 55 m/s: braking at the
-  // declared 3.5 m/s² needs over 430 metres. Keep the buffer even at rest so the
-  // craft cannot repeatedly accelerate into an unavailable edge.
+  // Look along the whole distance it needs to stop, with a second to respond and a fixed buffer, and fly no faster than
+  // it can stop inside the terrain that is known: it eases off towards an edge instead of running into it.
   const previewSpeed = Math.hypot(state.velocity.x,state.velocity.z),towardX=target.x-state.position.x,towardZ=target.z-state.position.z,towardLength=Math.hypot(towardX,towardZ);
   const previewX=previewSpeed>.01?state.velocity.x/previewSpeed:towardX/Math.max(1e-9,towardLength),previewZ=previewSpeed>.01?state.velocity.z/previewSpeed:towardZ/Math.max(1e-9,towardLength);
   const stoppingDistance=previewSpeed*previewSpeed/(2*HELICOPTER_LIMITS.accelerationMps2)+previewSpeed+25;
-  const previewDistance=Math.max(previewSpeed*4,stoppingDistance),previewSteps=Math.max(1,Math.ceil(previewDistance/20));
+  const previewDistance=Math.max(previewSpeed*4,stoppingDistance),previewSteps=Math.max(1,Math.ceil(previewDistance/40));
+  let knownM = Infinity;
   for (let step = 1; step <= previewSteps; step++) {
     const distance=previewDistance*step/previewSteps;
     const height = environment.terrainHeightAt(state.position.x + previewX * distance, state.position.z + previewZ * distance);
-    if (height === undefined) { covered = false;continue; }
+    if (height === undefined) { knownM = previewDistance * (step - 1) / previewSteps; break; }
     highestGround = Math.max(highestGround ?? height, height);
   }
+  if (knownM < 40) covered = false;
   const clearance = state.position.y - (highestGround ?? state.position.y);
   const targetHeight = highestGround === undefined ? state.position.y : Math.max(target.y, highestGround + HELICOPTER_LIMITS.clearanceM);
   const dx = target.x - state.position.x, dz = target.z - state.position.z;
-  const horizontalTarget = limit({ x: dx * .23 + (state.phase === 'tracking' ? environment.playerVelocity.x : 0), y: 0, z: dz * .23 + (state.phase === 'tracking' ? environment.playerVelocity.z : 0) }, covered && clearance > 16 ? HELICOPTER_LIMITS.speedMps : 0);
+  const horizontalTarget = limit({ x: dx * .23 + (state.phase === 'tracking' ? environment.playerVelocity.x : 0), y: 0, z: dz * .23 + (state.phase === 'tracking' ? environment.playerVelocity.z : 0) }, covered && clearance > 16 ? Math.min(HELICOPTER_LIMITS.speedMps, Math.sqrt(2 * HELICOPTER_LIMITS.accelerationMps2 * .7 * Math.max(0, knownM - 25))) : 0);
   const desiredVertical = state.fuelL > 0 ? clamp((targetHeight - state.position.y) * .45, -HELICOPTER_LIMITS.climbMps, HELICOPTER_LIMITS.climbMps) : -2;
   const acceleration = limit({ x: (horizontalTarget.x - state.velocity.x) * 1.5, y: 0, z: (horizontalTarget.z - state.velocity.z) * 1.5 }, HELICOPTER_LIMITS.accelerationMps2);
   const old = { ...state.position }, oldVelocity = { ...state.velocity };
@@ -87,7 +93,7 @@ export function stepHelicopter(state: HelicopterState, dt: number, environment: 
   state.rotorAngleRad = (state.rotorAngleRad + state.rotorSpeedRadS * dt) % (2 * Math.PI);
   if (state.elapsedS >= state.nextVisibilityCheckS) {
     state.nextVisibilityCheckS = state.elapsedS + .1;
-    state.lineOfSight = state.phase !== 'disabled' && distanceToPlayer < 700 && covered && !!environment.lineOfSight?.(state.position, player);
+    state.lineOfSight = state.phase !== 'disabled' && distanceToPlayer < VIEW_M && covered && !!environment.lineOfSight?.(state.position, player);
   }
   if (state.lineOfSight) state.lostS = 0; else if (state.lostS !== undefined) state.lostS = Math.min(1e6, state.lostS + dt);
   state.searchlight = state.phase === 'tracking' && (state.lineOfSight || (state.lostS ?? Infinity) < SEARCHLIGHT_HOLD_S);

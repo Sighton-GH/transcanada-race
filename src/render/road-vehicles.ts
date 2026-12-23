@@ -9,6 +9,7 @@ import type {Scene} from '@babylonjs/core/scene';
 import {WHEEL_IDS,type VehicleDefinition} from '../vehicles/types';
 import {batchRigMeshes,visualIndices} from './mesh-geometry';
 import type {CarVisual} from './car';
+import {createMotorcycleVisual} from './police-motorcycle';
 
 /** Glow of a police car's blue and red lamps: they take turns, or both stay lit with reduced motion. */
 export function emergencyGlow(active:boolean,timeS:number,reducedMotion:boolean):{blue:[number,number,number];red:[number,number,number]}{
@@ -18,6 +19,7 @@ export function emergencyGlow(active:boolean,timeS:number,reducedMotion:boolean)
  * a van or delivery truck never uses a player hypercar mesh. */
 export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition):CarVisual {
  if(!def.bodyStyle||def.bodyStyle==='hypercar')throw new Error('An ordinary body definition is required');
+ if(def.bodyStyle==='motorcycle')return createMotorcycleVisual(scene,def);
  const root=new TransformNode(def.id+'-rig',scene),coach=new TransformNode('coachwork',scene);coach.parent=root;
  const meshes:Mesh[]=[],materials:PBRMaterial[]=[];
  function mat(name:string,color:string,metallic=0,roughness=.5){const m=new PBRMaterial(name+'-'+root.uniqueId,scene);m.albedoColor=Color3.FromHexString(color);m.metallic=metallic;m.roughness=roughness;materials.push(m);return m;}
@@ -92,6 +94,8 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition):CarVi
  box('grille',w*.46,.12,.025,0,h*(style==='truck'?.29:.43),l*.504,def.propulsion==='electric'?paint:trim);
  box('registration-panel',.31,.095,.012,0,bumperY+.1,-l*.506,white);
  if(def.emergencyRole==='police'){
+  // The fast one: a push bar in front and a lip on the boot tell it from the patrol saloons.
+  if(def.id==='police-interceptor'){box('pursuit-boot-lip',w*.78,.05,.2,0,h*.66,-l*.47,trim);box('pursuit-push-bar',w*.42,.05,.06,0,.56,l*.525,trim);for(const side of [-1,1])box('pursuit-push-post',.05,.36,.06,side*w*.17,.42,l*.522,trim);}
   for(const side of [-1,1]){box('waypoint-ivory-band',.014,.15,l*.53,side*w*.499,h*.46,-.02,white);}
  }
  const emergencyParts:Mesh[]=[];

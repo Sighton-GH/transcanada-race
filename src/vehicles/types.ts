@@ -81,7 +81,7 @@ export interface VehicleDefinition {
   maxBrakeForceN: number;
   maxSteerRad: number;
   baseColor: string;
-  bodyStyle?: 'hypercar' | 'sedan' | 'estate' | 'van' | 'truck';
+  bodyStyle?: 'hypercar' | 'sedan' | 'estate' | 'van' | 'truck' | 'motorcycle';
   emergencyRole?: 'police';
   silhouette: 'longtail' | 'wedge' | 'sculpted' | 'canopy' | 'tourer' | 'spider';
   reference: ReferenceEvidence;
