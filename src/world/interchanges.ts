@@ -356,10 +356,10 @@ export function buildInterchangeTile(input: InterchangeTileInput): InterchangeTi
           // At the gore the inside edge is the carriageway's own paved edge; keep it at that height.
           const i = road.vertex(pi, row.inside / 3, row.s / 3), o = road.vertex(po, row.outside / 3, row.s / 3);
           const out = flat(pi, po), back: [number, number] = [-out[0], -out[1]];
-          const outer = q >= ramp.qEnd - .01 || row.outside < Math.abs(row.edge.verge - row.edge.line) ? null : skirt(po, out);
+          const outer = q > ramp.qEnd + .01 || row.outside < Math.abs(row.edge.verge - row.edge.line) ? null : skirt(po, out);
           // Inside slope only once the ramp has left the carriageway, and only as wide as the gap.
           const room = row.inside - (row.edge.verge - row.edge.line) * row.edge.sign * row.edge.sign - .3;
-          const inner = !before && q < ramp.qEnd - .01 && room > .05 ? skirt(pi, back, Math.min(VERGE_M, room)) : null;
+          const inner = !before && q <= ramp.qEnd + .01 && room > .05 ? skirt(pi, back, Math.min(VERGE_M, room)) : null;
           if (prev) {
             road.up(prev.i, prev.o, o); road.up(prev.i, o, i);
             joinColumns(prev.outer, outer); joinColumns(prev.inner, inner);

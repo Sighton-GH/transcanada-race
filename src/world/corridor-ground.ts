@@ -39,6 +39,8 @@ export const groundReachM = (routeId: string): number => WIDE_CORRIDOR.test(rout
 /** Grid unit: every vertex lies on a multiple of this in the section's frame. */
 const UNIT_M = 2, ROOT = 128;
 const STATION_M = 12, COARSE = 8;
+/** The larger of two heights, with the crease between them rounded over `k` metres of difference. */
+const roundedMax = (a: number, b: number, k: number) => Math.max(a, b) + (k > 0 && Math.abs(a - b) < k ? (k - Math.abs(a - b)) ** 2 / (4 * k) : 0);
 /** Drop of cells drawn for a stretch of road whose own tile is not loaded beside this one. */
 const SHARED_DROP_M = .6;
 /** The same where another section's package goes on. */
@@ -291,9 +293,11 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       bodies.chain([at(plan.r0, plan.undersideY), at(plan.r1, plan.undersideY)], DECK | FLAT_START | FLAT_END, .8);
     }
   }
+  /** Earth over a tunnel; it falls away in front of the portals too, as far as the road's own cut lets it. */
+  const addCover = (rows: readonly EdgePair[]) => { bodies.chain(rows, COVER); layout.chain(rows, SUPPORT | FLAT_START | FLAT_END); };
   // Tunnels: earth over the roof, and the hillside held off the portal boxes.
   const boxes: PortalBox[] = [];
-  for (const [from, to] of covered) if (to > start - 900 && from < end + 900) bodies.chain(twinTunnelCover(route, from + PORTAL_ROAD_M, to - PORTAL_ROAD_M), COVER | FLAT_START | FLAT_END);
+  for (const [from, to] of covered) if (to > start - 900 && from < end + 900) addCover(twinTunnelCover(route, from + PORTAL_ROAD_M, to - PORTAL_ROAD_M));
   boxes.push(...twinPortalBoxes(route).filter(b => nearTile(b.x, b.z, near)));
   if (input.undivided) {
     for (const [from, to] of lined) {
@@ -303,7 +307,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
         const p = route.sample(from + PORTAL_ROAD_M + (to - from - 2 * PORTAL_ROAD_M) * k / steps), half = portalHalfWidth(p.width), y = p.y + TUNNEL_CROWN_M + .9, cos = Math.cos(p.heading), sin = Math.sin(p.heading);
         cover.push(pair([p.x - cos * half, y, p.z + sin * half], [p.x + cos * half, y, p.z - sin * half]));
       }
-      bodies.chain(cover, COVER | FLAT_START | FLAT_END);
+      addCover(cover);
     }
     for (const box of linedPortalBoxes(route)) {
       if (!nearTile(box.x, box.z, near)) continue;
@@ -429,9 +433,11 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     // Far up a valley side, past everything surveyed, the ground stops.
     if (survey === undefined && road.find(x, z).distance > GROUND_REACH_M) unknown[v] = 1;
     if (r.foot < Infinity) { height[v] = Math.min(r.foot, r.hardCap); firm[v] = 1; continue; }
-    let h = Math.max(land, r.support);
+    // Toes and tops of slopes are rounded, more so away from the pavement.
+    const round = Math.min(3, Math.max(0, r.edge - 4) * .3);
+    let h = roundedMax(land, r.support, round);
     if (h > land) stats.raised++;
-    if (h > r.cap) { h = r.cap; stats.lowered++; }
+    if (h > r.cap - round) { h = -roundedMax(-h, -r.cap, round); stats.lowered++; }
     height[v] = h; cap[v] = r.cap;
   }
   const positions = new Float32Array(count * 3);
