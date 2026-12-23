@@ -235,6 +235,8 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       mixTo(rgb, look.between, look.rows ? .42 : .3 * fine);
       if (kind === LAND.pasture) mixTo(rgb, STRAW, dry * (season === 'spring' ? .3 : .7));
       if (region !== 'metro' && region !== 'valley' && region !== 'valley-east' && season === 'winter') mixTo(rgb, [150, 134, 96], .5);
+      // Mountain meadows are mapped like pasture, but nobody waters or feeds them.
+      if (region === 'selkirk' || region === 'rockies' || region === 'monashee') mixTo(rgb, season === 'winter' ? [140, 126, 90] : season === 'autumn' ? [148, 130, 78] : [112, 118, 70], .65);
       for (let k = 0; k < 3; k++) rgb[k] = rgb[k]! * (.88 + .24 * tone);
       if (field.edgeM < 5) mixTo(rgb, season === 'winter' || season === 'autumn' ? [116, 108, 68] : [92, 104, 56], 1 - field.edgeM / 5 * .6); // rough grass and a ditch along the field's edge
       else if (look.rows && size === 1) { rows[(r * cpx + q) * 2] = Math.round(((field.bearing % Math.PI + Math.PI) % Math.PI) / Math.PI * 255); rows[(r * cpx + q) * 2 + 1] = look.rows; }

@@ -5,7 +5,7 @@ import { vergeEdgeM, type PlacedTree } from '../render/roadside-trees';
 import type { Vec3 } from '../world/geodesy';
 import { onStationGround } from '../world/fuel-stations';
 import { nearHighwayStructure } from '../world/highway-structures';
-import { insideInterchangeArea } from '../world/interchanges';
+import { insideInterchangeArea, onInterchangePavement } from '../world/interchanges';
 import { LAND, regionAt, type Region } from '../world/land-classes';
 import { landHash } from '../world/land-map';
 import { FOREST, scatterLand } from '../world/land-scatter';
@@ -102,7 +102,10 @@ export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh
     let most = 0, sum = 0, levels = 0;
     for (const pad of here) { if (x < pad.x0 || x > pad.x1 || z < pad.z0 || z > pad.z1) continue; const away = insideRing(pad.ring, x, z) ? 0 : ringDistance(pad.ring, x, z), share = Math.min(1, Math.max(0, 1 - (away - 2) / (pad.reach - 2))); if (share > 0) { most = Math.max(most, share); sum += share * share; levels += share * share * pad.level; } }
     if (!most) continue;
-    const { beyond, chainage } = near(x + anchor.x, z + anchor.z), keep = Math.min(1, Math.max(0, (beyond - 1) / 9)) * Math.min(1, Math.max(0, Math.min(chainage - interval[0], interval[1] - chainage) / 25));
+    const { beyond, chainage, lateral } = near(x + anchor.x, z + anchor.z);
+    // Ramps, crossroads and fuel stations keep the ground that was graded for them.
+    if (insideInterchangeArea(route, chainage, lateral, 2) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x + anchor.x, z + anchor.z, 2)) continue;
+    const keep = Math.min(1, Math.max(0, (beyond - 1) / 9)) * Math.min(1, Math.max(0, Math.min(chainage - interval[0], interval[1] - chainage) / 25));
     if (keep > 0) { positions[i + 1]! += (levels / sum - positions[i + 1]!) * most * keep; moved++; }
   }
   return moved;
@@ -115,9 +118,14 @@ function ringDistance(ring: readonly { x: number; z: number }[], x: number, z: n
 
 /** Towns let the banks of the highway grow over: a belt of trees and brush between the road and the streets, with gaps. */
 const BELT_LAND: ReadonlySet<number> = new Set([LAND.none, LAND.residential, LAND.commercial, LAND.industrial, LAND.lawn, LAND.civic, LAND.scrub, LAND.grassland]);
-const BELT_FROM_M = 7, /** Between the ramps the banks are planted too, clear of the pavement. */ OVER_EARTHWORK_M = -10, BELT_TO_M = 40, BELT_SHARE: Partial<Record<Region, number>> = { 'north-shore': .85, metro: .72, valley: .34, 'valley-east': .4 };
+const BELT_FROM_M = 7, BELT_TO_M = 40, BELT_SHARE: Partial<Record<Region, number>> = { 'north-shore': .85, metro: .72, valley: .34, 'valley-east': .4 };
 function inBelt(region: Region, x: number, z: number): boolean { return reliefNoise(x + 5000, z - 2000, 210) < beltShare(region); }
 const beltShare = (region: Region) => { const share = BELT_SHARE[region] ?? 0; return share && .3 + .4 * share; };
+/** On the pavement of a ramp or crossroad, or within `margin` metres of it: the banks between the ramps are free. */
+function nearRampPavement(route: WorldRoute, chainage: number, lateral: number, margin: number): boolean {
+  for (const a of [0, -margin, margin]) for (const b of [0, -margin, margin]) if (onInterchangePavement(route, chainage + a, lateral + b)) return true;
+  return false;
+}
 /** Land the map leaves blank in the mountains is forest, with clearings. */
 function wildWood(region: Region, x: number, z: number): boolean { const { wild } = FOREST[region]; return wild > .3 && reliefNoise(x - 3000, z + 7000, 130) < .28 + .5 * wild; }
 
@@ -138,7 +146,7 @@ export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; ancho
     const { beyond, chainage, lateral } = near(x, z); const belt = !wood && BELT_SHARE[use.region(x, z) ?? home] !== undefined;
     if (beyond < (belt ? BELT_FROM_M : WOOD_FROM_M) || beyond > (belt ? BELT_TO_M : WOOD_TO_M)) continue;
     const at = sampler.sample(x - anchor.x, z - anchor.z); if (!at || at.normal.y < .72) continue;
-    if (nearBuilding(buildings, x, z, 4) || insideInterchangeArea(route, chainage, lateral, belt ? OVER_EARTHWORK_M : 12) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x, z, belt ? 2 : 8)) continue;
+    if (nearBuilding(buildings, x, z, 4) || (belt ? nearRampPavement(route, chainage, lateral, 6) : insideInterchangeArea(route, chainage, lateral, 12)) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x, z, belt ? 2 : 8)) continue;
     const { conifer, leafy, leafyShare } = treeKinds(use.region(x, z) ?? home), broad = kind === LAND.broadleafWood || (kind !== LAND.coniferWood && landHash(a, b, 63) < leafyShare), list = broad ? leafy : conifer, speciesIndex = list[Math.floor(landHash(a, b, 64) * list.length)]!, species = FOLIAGE_SPECIES[speciesIndex]!, [low, high] = species.heightM;
     out.push({ x, y: at.height + anchor.y, z, station: chainage, side: lateral < 0 ? -1 : 1, offsetM: beyond, species: species.key as PlacedTree['species'], speciesIndex, heightM: low + (high - low) * (landHash(a, b, 65) + landHash(a, b, 66)) / 2, widthScale: .88 + landHash(a, b, 67) * .26, yaw: landHash(a, b, 68) * Math.PI * 2 });
   }
@@ -196,9 +204,9 @@ export function highwayFence(route: WorldRoute, [fromM, toM]: readonly [number, 
 export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number): void {
   const near = roadside(route, Math.max(0, interval[0] - 500), Math.min(route.length, interval[1] + 500));
   const sampler = new SurfaceSampler([terrain.mesh], 48), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
-  const taken = (x: number, z: number, margin = 6, ramps = 14) => {
+  const taken = (x: number, z: number, margin = 6, banks = false) => {
     const { chainage, lateral } = near(x, z);
-    return nearBuilding(buildings, x, z, margin) || (Math.abs(lateral) < 400 && (insideInterchangeArea(route, chainage, lateral, ramps) || onStationGround(route, chainage, lateral, 10))) || nearHighwayStructure(route, x, z, 12);
+    return nearBuilding(buildings, x, z, margin) || (Math.abs(lateral) < 400 && ((banks ? nearRampPavement(route, chainage, lateral, 3) : insideInterchangeArea(route, chainage, lateral, 14)) || onStationGround(route, chainage, lateral, 10))) || nearHighwayStructure(route, x, z, 12);
   };
   terrain.mesh.things = buildThings({ cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7),
     toRoad: (x, z) => { const { chainage, lateral } = near(x, z), heading = route.sample(chainage).heading, side = lateral < 0 ? 1 : -1; return { x: Math.cos(heading) * side, z: -Math.sin(heading) * side }; },
@@ -207,7 +215,7 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     use, region, sampler, anchor: terrain.anchor, bounds,
     beyondVerge: (x, z) => near(x, z).beyond,
     taken,
-    bushTaken: (x, z) => taken(x, z, 3, OVER_EARTHWORK_M - 2),
+    bushTaken: (x, z) => taken(x, z, 3, true),
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
   });
 }

@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { roadFences, type RoadFencePoint } from '../src/world/land-barriers';
+import { RAIL_LINES } from '../src/world/generated/land-cells';
+import { BARRIERS, LAND, STREETS } from '../src/world/land-classes';
+import { LAND_STEP_M, OpenCell, useOfSquare, type LandCell } from '../src/world/land-map';
+import { CARD, CARD_MODE, scatterLand, type LandCardPart } from '../src/world/land-scatter';
+import { buildThings, ThingBuilder, type ThingsInput } from '../src/world/land-things';
+import { LandUse } from '../src/world/land-use';
+import { parkedCars, STOCK, STOCK_LENGTH_M, TRAIN_SPACING_M, buildStock, trainOf, trainsBetween } from '../src/world/rolling-stock';
+import { SurfaceSampler } from '../src/world/surface-sampler';
+import { ANIMALS, ANIMAL_STRIDE, buildAnimal, POSES } from '../src/world/wildlife';
+
+/** Points as a land cell stores them: steps from the one before. */
+const steps = (...points: readonly (readonly [number, number])[]) => { let u = 0, v = 0; return points.flatMap(([x, z]) => { const a = Math.round(x / LAND_STEP_M), b = Math.round(z / LAND_STEP_M), out = [a - u, b - v]; u = a; v = b; return out; }); };
+const box = (x0: number, z0: number, x1: number, z1: number) => [steps([x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0])];
+/** A road runs north along x = 500: corn and a wood on its east side, a river, a street and a railway on its west side. */
+const data: LandCell = {
+  schema: 'tcr-land-cell/1', i: 0, j: 0, region: 'valley',
+  land: [[LAND.field, box(520, 0, 800, 500), 'corn', 0, 7, 8], [LAND.wood, box(520, 500, 1000, 1000)], [LAND.pasture, box(0, 0, 300, 1000), '', 0, 9, 30], [LAND.water, box(380, 0, 420, 1000)]],
+  streets: [[STREETS.minor, 40, 0, steps([340, 0], [340, 1000]), 1]], rails: [[0, 0, steps([450, 0], [450, 1000]), 0, 5000, 6000]], rivers: [], power: [[25, steps(...Array.from({ length: 16 }, (_, k) => [360, 10 + k * 60] as const))]],
+  barriers: [[BARRIERS.chainLink, 0, steps([482, 100], [482, 160])]], buildings: [], things: [],
+};
+const cell = new OpenCell(data), use = new LandUse(new Map([['0,0', useOfSquare([cell], 0, 0)]]), [cell]);
+const flat = { positions: [0, 5, 0, 1000, 5, 0, 1000, 5, 1000, 0, 5, 1000], indices: [0, 2, 1, 0, 3, 2] }, sampler = new SurfaceSampler([flat], 48), anchor = { x: 0, y: 0, z: 0 }, bounds = { x0: 0, z0: 0, x1: 1000, z1: 1000 };
+const beyondVerge = (x: number) => Math.abs(x - 500) - 16, toRoad = (x: number) => ({ x: x < 500 ? 1 : -1, z: 0 });
+const input = (more: Partial<ThingsInput> = {}): ThingsInput => ({ cells: [cell], use, region: 'valley', sampler, anchor, bounds, beyondVerge, toRoad, taken: () => false, highwayLamps: [], highwayPoles: [], roadFence: [], ...more });
+const cards = () => scatterLand({ use, region: 'valley', sampler, anchor, bounds, beyondVerge, taken: () => false, bushTaken: () => false, trees: [], cardWidthM: () => 8, broadleaf: () => false });
+/** Feet of the cards with a layer and a mode. */
+const feet = (parts: readonly LandCardPart[], want: (layer: number, mode: number) => boolean) => parts.flatMap(p => { const out: [number, number, number][] = []; for (let v = 0; v * 3 < p.positions.length; v += 4) if (want(p.kind[v * 4]!, p.kind[v * 4 + 1]!)) out.push([p.positions[v * 3]!, p.positions[v * 3 + 1]!, p.positions[v * 3 + 2]!]); return out; });
+
+describe('what grows on the land (D37, G29)', () => {
+  it('grows the same every time, on its own ground', () => { const a = cards(); expect(a).toEqual(cards()); expect(feet(a, () => true).every(([, y]) => y > 2 && y < 6)).toBe(true); });
+  it('stands corn in rows on the corn field alone, and woods in the wood', () => {
+    const parts = cards(), corn = feet(parts, layer => layer === CARD.corn); expect(corn.length).toBeGreaterThan(50); expect(corn.every(([x, , z]) => x >= 520 && x <= 800 && z >= 0 && z <= 500)).toBe(true);
+    const woods = feet(parts, (layer, mode) => layer <= CARD.aspen && mode !== CARD_MODE.low && layer !== CARD.pine); expect(woods.filter(([x, , z]) => x > 520 && z > 500).length).toBeGreaterThan(20);
+  });
+  it('plants nothing in water, on streets or on the tracks', () => {
+    for (const [x, , z] of feet(cards(), () => true)) expect([LAND.water, LAND.street, LAND.rail]).not.toContain(use.at(x, z));
+  });
+});
+
+describe('what stands on the land (D37, G29)', () => {
+  it('builds the same every time, with lamps, poles, wires, a fence and a track', () => {
+    const a = buildThings(input()), b = buildThings(input()); expect(a.parts).toEqual(b.parts); expect(a.lamps.length).toBeGreaterThan(3); expect(a.parts.some(p => p.fine)).toBe(true);
+    expect(a.rails).toHaveLength(1); expect(a.rails[0]!.main).toBe(true); expect(a.rails[0]!.along[0]).toBeCloseTo(5000); expect(a.rails[0]!.along.at(-1)).toBeCloseTo(6000, 0);
+    for (const part of a.parts) { expect(part.positions.every(Number.isFinite)).toBe(true); expect(Math.max(...part.indices)).toBeLessThan(part.positions.length / 3); }
+  });
+  it('hangs wires between the mapped poles and above the ground', () => {
+    const wires = buildThings(input({ cells: [new OpenCell({ ...data, barriers: [], rails: [], streets: [] })] })).parts.filter(p => p.fine); let high = 0, low = Infinity;
+    for (const p of wires) for (let k = 1; k < p.positions.length; k += 3) { high = Math.max(high, p.positions[k]!); low = Math.min(low, p.positions[k]!); }
+    expect(high).toBeGreaterThan(13); expect(high).toBeLessThan(20); expect(low).toBeGreaterThan(4);
+  });
+  const run = (game: boolean, x: number): RoadFencePoint[] => Array.from({ length: 41 }, (_, k) => ({ x, z: 100 + k * 5, outX: x > 500 ? 1 : -1, outZ: 0, game, first: k === 0 }));
+  const fence = (points: RoadFencePoint[], taken: ThingsInput['taken'] = () => false) => { const out = new ThingBuilder(); roadFences(input({ roadFence: points, taken }), out, (x, z) => sampler.sampleHeight(x, z)); return out.finish(); };
+  it('fences farms with low wire and Banff with a tall one, and leaves the rest open', () => {
+    const top = (parts: ReturnType<typeof fence>) => Math.max(...parts.flatMap(p => [...p.positions].filter((_, k) => k % 3 === 1))) - 5;
+    expect(top(fence(run(false, 517)))).toBeCloseTo(1.25, 1); expect(top(fence(run(true, 517)))).toBeCloseTo(2.75, 1);
+    expect(fence(run(false, 460))).toHaveLength(0); expect(fence(run(true, 400))).toHaveLength(0); expect(fence(run(true, 517), () => true)).toHaveLength(0);
+  });
+});
+
+describe('trains (D37, G29)', () => {
+  it('has a model for every car, on its wheels and no longer than its place in the train', () => {
+    for (const kind of STOCK) { const { positions } = buildStock(kind); let long = 0, low = Infinity; for (let k = 0; k < positions.length; k += 3) { long = Math.max(long, Math.abs(positions[k]!)); low = Math.min(low, positions[k + 1]!); } expect(long * 2).toBeLessThanOrEqual(STOCK_LENGTH_M[kind] + .3); expect(low).toBeGreaterThan(-1.6); }
+  });
+  it('follows from the time alone, keeps its distance and never jumps', () => {
+    const line = 0, length = RAIL_LINES[line]!; expect(length).toBeGreaterThan(300_000);
+    for (const t of [0, 500, 90_000, 1e6]) { const trains = trainsBetween(line, length, t, 0, length); expect(trains).toEqual(trainsBetween(line, length, t, 0, length)); expect(trains.length).toBeGreaterThan(8);
+      const fronts = trains.map(x => x.frontM).sort((a, b) => a - b); fronts.slice(1).forEach((m, k) => { expect(m - fronts[k]!).toBeGreaterThan(TRAIN_SPACING_M - 1); }); expect(new Set(trains.map(x => x.way)).size).toBe(1); }
+    const at = (t: number) => new Map(trainsBetween(line, length, t, 5000, length - 5000).map(x => [x.n, x.frontM])), now = at(1000), next = at(1001);
+    for (const [n, m] of now) if (next.has(n)) expect(Math.abs(next.get(n)! - m)).toBeLessThan(26);
+  });
+  it('couples its cars without a gap or an overlap', () => {
+    for (let n = 0; n < 12; n++) { const { cars, behind, lengthM } = trainOf(3, n); expect(lengthM).toBeLessThan(2200); for (let k = 1; k < cars.length; k++) expect(behind[k]! - behind[k - 1]!).toBeCloseTo((STOCK_LENGTH_M[cars[k]!] + STOCK_LENGTH_M[cars[k - 1]!]) / 2, 2); }
+  });
+  it('parks cars inside their siding', () => { let some = 0; for (let seed = 0; seed < 40; seed++) for (const { car, atM } of parkedCars(seed, 600)) { some++; expect(atM - STOCK_LENGTH_M[car] / 2).toBeGreaterThan(0); expect(atM + STOCK_LENGTH_M[car] / 2).toBeLessThan(600); } expect(some).toBeGreaterThan(20); });
+});
+
+describe('animals (D37, G29)', () => {
+  it('has every animal in every pose, standing on the ground', () => { for (const kind of ANIMALS) for (const pose of POSES) { const { positions } = buildAnimal(kind, pose); let low = Infinity, high = 0; for (let k = 1; k < positions.length; k += 3) { low = Math.min(low, positions[k]!); high = Math.max(high, positions[k]!); } expect(Math.abs(low)).toBeLessThan(.25); expect(high).toBeGreaterThan(.4); expect(high).toBeLessThan(3.2); } });
+  it('puts cattle on the pasture, clear of the road, and lets them run away from it', () => {
+    // A wide pasture, so that some herd is certain to be on it.
+    const wide = new OpenCell({ ...data, land: [[LAND.pasture, box(0, 0, 1000, 1000), '', 0, 9, 100]], streets: [], rails: [], power: [], barriers: [] }), { animals } = buildThings(input({ cells: [wide], use: new LandUse(new Map([['0,0', useOfSquare([wide], 0, 0)]]), [wide]) }));
+    expect(animals.length % ANIMAL_STRIDE).toBe(0); expect(animals.length).toBeGreaterThan(0);
+    for (let k = 0; k < animals.length; k += ANIMAL_STRIDE) { const x0 = animals[k + 2]!, x4 = animals[k + ANIMAL_STRIDE - 3]!; expect(beyondVerge(x0)).toBeGreaterThanOrEqual(9); expect(Math.abs(x4 - 500)).toBeGreaterThanOrEqual(Math.abs(x0 - 500) - .01); }
+  });
+});

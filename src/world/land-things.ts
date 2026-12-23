@@ -9,7 +9,7 @@ import type { Vec3 } from './geodesy';
 import { LAND, STREETS, THINGS, type Region } from './land-classes';
 import { landHash as hash, LAND_STEP_M, type OpenCell } from './land-map';
 import type { LandUse } from './land-use';
-import { poleLines, powerLine, walk, type HighwayPole } from './land-wires';
+import { DISTRIBUTION_KV, poleLines, powerLine, walk, type HighwayPole } from './land-wires';
 import { barriers, roadFences, type RoadFencePoint } from './land-barriers';
 import { layTracks, type RailPiece } from './land-rails';
 import { placeAnimals } from './wildlife';
@@ -188,6 +188,7 @@ export function buildThings(input: ThingsInput): LandThings {
     }
     // ---- Power lines --------------------------------------------------------------------------
     for (const [kilovolts, flat] of cell.data.power) {
+      if (kilovolts < DISTRIBUTION_KV) continue; // wooden poles: poleLines
       const points: { x: number; z: number; y: number | undefined }[] = []; let a = 0, b = 0;
       for (let k = 0; k < flat.length; k += 2) { a += flat[k]!; b += flat[k + 1]!; const x = ox + a * LAND_STEP_M, z = oz + b * LAND_STEP_M; points.push({ x, z, y: ground(x, z) }); }
       powerLine(out, points, kilovolts, anchor, ground, (x, z) => x >= ox && x < ox + 4096 && z >= oz && z < oz + 4096 && input.beyondVerge(x, z) > 3);

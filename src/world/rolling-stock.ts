@@ -38,12 +38,12 @@ export function buildStock(kind: Stock): LandThingPart {
     loft([[-L / 2 + .6, ring(.95)], [-L / 2 + 1.2, ring(1.5)], [L / 2 - 1.2, ring(1.5)], [L / 2 - .6, ring(.95)]], () => [46, 47, 50]); box(0, 4, 0, 1.5, 1.2, .5, [66, 68, 70]); box(0, .8, 0, L, .9, .4, UNDER);
   } else if (kind === 'boxcar') { trucks(); box(0, 1.05, 0, L - .3, 3.1, 3.35, [116, 64, 48], [146, 146, 144], FACE.ribbed, 0); for (const side of [-1, 1]) box(0, 1.15, side * 1.57, 3.2, .06, 3, [104, 52, 38]); }
   else if (kind === 'autorack') { trucks(L / 2 - 4); box(0, 1, 0, L - .3, 3.1, 4.6, [170, 168, 158], [150, 152, 152], FACE.ribbed); for (const y of [1.2, 2.7, 4.2]) for (const side of [-1, 1]) box(0, y, side * 1.57, L - 2, .05, 1.15, [142, 144, 140]); }
-  else if (kind === 'flat') { trucks(); box(0, 1, 0, L, 2.8, .3, [84, 74, 66]); for (const x of [-7.2, -2.4, 2.4, 7.2]) box(x, 1.3, 0, 4.7, 2.6, 2.5, [196, 160, 112], [206, 176, 130]); }
+  else if (kind === 'flat') { trucks(); box(0, 1, 0, L, 2.8, .3, [84, 74, 66]); for (const x of [-7.2, -2.4, 2.4, 7.2]) box(x, 1.3, 0, 4.7, 2.6, 2.5, x < 0 ? [164, 146, 118] : [186, 188, 182], [190, 186, 174]); }
   else if (kind === 'coach' || kind === 'dome') {
     trucks(L / 2 - 4.2); const paint: Rgb = kind === 'dome' ? [30, 58, 96] : [176, 178, 180]; box(0, .75, 0, L - .2, 3, 3.1, paint, [150, 152, 154]); box(0, 2.1, 0, L - 3, 3.06, .95, [30, 36, 42], [30, 36, 42]);
     if (kind === 'dome') box(0, 3.85, 0, L - 5, 2.9, 1.15, [58, 76, 88], [92, 108, 118]); else box(0, 1.6, 0, L - .15, 3.05, .28, [206, 176, 84]);
   } else {
-    trucks(L / 2 - 2.2); box(0, .5, 0, L - 3, 2.9, .9, [96, 82, 72]); const colours: readonly (readonly [Rgb, Rgb])[] = [[[122, 56, 48], [54, 80, 106]], [[176, 176, 170], [112, 68, 52]], [[58, 90, 80], [162, 116, 66]]], [low, high] = colours[kind === 'stack-a' ? 0 : kind === 'stack-b' ? 1 : 2]!;
+    trucks(L / 2 - 2.2); box(0, .5, 0, L - 3, 2.9, .9, [96, 82, 72]); const colours: readonly (readonly [Rgb, Rgb])[] = [[[112, 70, 62], [78, 92, 106]], [[170, 170, 164], [106, 76, 64]], [[82, 100, 92], [150, 120, 84]]], [low, high] = colours[kind === 'stack-a' ? 0 : kind === 'stack-b' ? 1 : 2]!;
     box(0, .62, 0, 12.2, 2.45, 2.75, low, low, FACE.ribbed); box(0, 3.42, 0, kind === 'stack-c' ? 12.2 : 16.15, 2.55, 2.85, high, high, FACE.ribbed);
   }
   return out.finish()[0]!;

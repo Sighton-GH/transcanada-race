@@ -157,7 +157,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
   // Each bush shows one of the four on its picture, or two side by side, either way round.
   const put = (x: number, z: number, width: number, height: number, layer: number, mode: number, leaf: number) => {
     const at = ground(x, z); if (!at || input.bushTaken(x, z)) return;
-    const u = hash(Math.round(x * 3), Math.round(z * 3), 59), from = Math.floor(u * 4) / 4, a = layer === CARD.hedge ? from : u < .5 ? 0 : .5, b = a + (layer === CARD.hedge ? .25 : .5), turn = u * 16 % 2 < 1;
+    const u = hash(Math.round(x * 3), Math.round(z * 3), 59), from = Math.floor(u * 4) / 4, a = from, b = a + .25, turn = u * 16 % 2 < 1;
     cards.turning(x - anchor.x, at.height - .1 * height, z - anchor.z, width, height, layer, mode, shadeAt(x, z), leaf, turn ? a : b, turn ? b : a);
   };
   for (let a = Math.floor(bounds.x0 / LOW_STEP_M); a <= bounds.x1 / LOW_STEP_M; a++) for (let b = Math.floor(bounds.z0 / LOW_STEP_M); b <= bounds.z1 / LOW_STEP_M; b++) {
@@ -165,7 +165,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
     if (!wood && kind !== LAND.none && kind !== LAND.scrub && kind !== LAND.grassland) continue;
     const away = input.beyondVerge(x, z); if (away === null || away < 3 || away > LOW_REACH_M) continue;
     const region = use.region(x, z) ?? input.region, dry = region === 'thompson-canyon' || region === 'dry-thompson', u = hash(a, b, 53), patch = hash(Math.floor(a / 6), Math.floor(b / 6), 54);
-    if (dry) { if (u < (wood ? .2 : .3 + .5 * patch)) put(x, z, 4.6 + 2.6 * patch, 1.35 + .6 * patch, CARD.sage, CARD_MODE.low, CARD_LEAF.evergreen); } else if (wood || FOREST[region].wild > .3 || (TOWNS.has(region) && patch > .3)) { const size = .7 + 1.9 * patch * hash(a, b, 55) + .5 * hash(a, b, 56); if (u < .2 + .5 * patch) put(x, z, size * (1.15 + .5 * hash(a, b, 58)), size, CARD.hedge, CARD_MODE.low, hash(a, b, 60) < .55 ? CARD_LEAF.broadleaf : CARD_LEAF.evergreen); }
+    if (dry) { if (u < (wood ? .2 : .3 + .5 * patch)) { const size = .75 + .7 * hash(a, b, 55); put(x, z, size * 1.75, size, CARD.sage, CARD_MODE.low, CARD_LEAF.evergreen); if (u < .5 * patch) put(x + 2.2 + 2 * u, z - 3 * patch, size * 1.4, size * .8, CARD.sage, CARD_MODE.low, CARD_LEAF.evergreen); } } else if (wood || FOREST[region].wild > .3 || (TOWNS.has(region) && patch > .3)) { const size = .7 + 1.9 * patch * hash(a, b, 55) + .5 * hash(a, b, 56); if (u < .2 + .5 * patch) put(x, z, size * (1.15 + .5 * hash(a, b, 58)), size, CARD.hedge, CARD_MODE.low, hash(a, b, 60) < .55 ? CARD_LEAF.broadleaf : CARD_LEAF.evergreen); }
   }
   for (const cell of use.cells) for (const brook of cell.brooks) {
     if (brook.x1 < bounds.x0 || brook.x0 > bounds.x1 || brook.z1 < bounds.z0 || brook.z0 > bounds.z1) continue;

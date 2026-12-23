@@ -16,7 +16,7 @@ import type { Rgb, ThingBuilder, ThingsInput } from './land-things';
 export type Ground = (x: number, z: number) => number | undefined;
 const STEEL: Rgb = [138, 142, 146], WIRE: Rgb = [58, 60, 64], WOOD: Rgb = [104, 84, 64], CABLE: Rgb = [44, 44, 46];
 /** A line of less than this is carried by wooden poles along roads. */
-const DISTRIBUTION_KV = 40;
+export const DISTRIBUTION_KV = 40;
 export const STREET_POLE_STEP_M = 42;
 /** Poles are drawn this far from the verge of the highway. */
 const POLE_REACH_M = 430;

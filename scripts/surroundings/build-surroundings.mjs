@@ -251,6 +251,8 @@ function litStretches(extract, road, startM, inBox) {
   const out = []; for (const [a, b] of marks.sort((p, q) => p[0] - q[0])) { const last = out.at(-1); if (last && a <= last[1] + 150) last[1] = Math.max(last[1], b); else out.push([a, b]); }
   return out.filter(([a, b]) => b - a > 60);
 }
+/** Stretches where a line of wooden poles was seen beside the road on 23 December 2026 (docs/SURROUNDINGS.md): race km from, to, and side (1 right). They win over the rule. */
+const SEEN_POLES = [[190.4, 192.2, -1], [234.6, 236.9, 1], [309, 311, 1], [313.4, 316.9, 1]];
 /**
  * Stretches of the undivided highway that a line of wooden poles follows (docs/SURROUNDINGS.md): from
  * building to building where they stand within 260 m of the road and no more than 1.8 km apart, on the
@@ -265,7 +267,9 @@ function poleStretches(section, extract, road, inBox) {
   }
   homes.sort((a, b) => a[0] - b[0]); const out = [];
   for (const [s, side] of homes) { const last = out.at(-1); if (last && s - last[1] <= 1800) { last[1] = s; last[2] += side; last[3]++; } else out.push([s, s, side, 1]); }
-  return out.filter(([a, b, , n]) => n > 3 && b - a > 250).map(([a, b, side]) => [Math.max(0, Math.round(a - 80)), Math.round(Math.min(road.length, b + 80)), side >= 0 ? 1 : -1]);
+  const made = out.filter(([a, b, , n]) => n > 3 && b - a > 250).map(([a, b, side]) => [Math.max(0, Math.round(a - 80)), Math.round(Math.min(road.length, b + 80)), side >= 0 ? 1 : -1]);
+  const seen = SEEN_POLES.map(([from, to, side]) => [Math.round(from * 1000 - START_M[section.id]), Math.round(to * 1000 - START_M[section.id]), side]).filter(([from, to]) => from >= 0 && to <= road.length);
+  return [...made.flatMap(run => { let parts = [run]; for (const [from, to] of seen) parts = parts.flatMap(([a, b, side]) => to <= a || from >= b ? [[a, b, side]] : [[a, from, side], [to, b, side]]).filter(([a, b]) => b - a > 60); return parts; }), ...seen].sort((a, b) => a[0] - b[0]);
 }
 /** The tightest rectangle round a footprint. */
 function rectangle(ring) {

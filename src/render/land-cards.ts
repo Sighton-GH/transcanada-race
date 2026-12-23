@@ -132,9 +132,13 @@ function growth(ctx: CanvasRenderingContext2D, layer: number, w: number, h: numb
     // Four bushes in a row, none like another: stems at the foot, ragged round the top.
     const tall = [.93, .74, .85, .66], lean = [.06, -.08, .02, .1];
     for (let n = 0; n < 4; n++) { ctx.strokeStyle = 'rgb(70,58,42)'; ctx.lineWidth = w / 330; for (let k = 0; k < 9; k++) { const x = w * (n + .5) / 4; ctx.beginPath(); ctx.moveTo(x + (next() - .5) * w * .05, h); ctx.lineTo(x + (next() - .5) * w * .2, h * (1 - .7 * tall[n]! * next())); ctx.stroke(); } }
-    leafage(4200, x => { const n = Math.min(3, Math.floor(x * 4)), t = (x * 4 - n - .5) * 2.12 + lean[n]!, round = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.3)); return 1 - round * tall[n]! * (.8 + .13 * Math.sin(x * 47 + n) + .08 * Math.sin(x * 131)); }, 1, .024, [34, 46, 24], [112, 134, 64]);
+    leafage(4200, x => { const n = Math.min(3, Math.floor(x * 4)), t = (x * 4 - n - .5) * 2.12 + lean[n]!, round = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.3)); return 1 - round * tall[n]! * (.8 + .13 * Math.sin(x * 47 + n) + .08 * Math.sin(x * 131)); }, 1, .034, [34, 46, 24], [112, 134, 64]);
   }
-  else if (layer === CARD.sage) leafage(1700, x => 1 - Math.sqrt(Math.max(0, 1 - (2 * x - 1) ** 6)) * (.25 + .5 * (.5 + .5 * Math.sin(x * 41)) * (.5 + .5 * Math.sin(x * 17 + 2)) + .2 * (.5 + .5 * Math.sin(x * 63))), 1, .03, [98, 102, 78], [192, 194, 162]);
+  else if (layer === CARD.sage) {
+    const tall = [.9, .7, .82, .62], lean = [-.05, .1, 0, -.1];
+    for (let n = 0; n < 4; n++) { ctx.strokeStyle = 'rgb(104,92,74)'; ctx.lineWidth = w / 300; for (let k = 0; k < 11; k++) { const x = w * (n + .5) / 4; ctx.beginPath(); ctx.moveTo(x + (next() - .5) * w * .04, h); ctx.lineTo(x + (next() - .5) * w * .22, h * (1 - .62 * tall[n]! * next())); ctx.stroke(); } }
+    leafage(3000, x => { const n = Math.min(3, Math.floor(x * 4)), t = (x * 4 - n - .5) * 2.1 + lean[n]!, round = Math.sqrt(Math.max(0, 1 - t * t)); return 1 - round * tall[n]! * (.74 + .2 * Math.sin(x * 61 + n * 2) + .1 * Math.sin(x * 173)); }, .97, .03, [104, 106, 84], [186, 190, 164]);
+  }
   else if (layer === CARD.orchard) { for (let n = 0; n < 3; n++) { ctx.fillStyle = 'rgb(74,60,46)'; ctx.fillRect(w * ((n + .5) / 3 - .006), h * .55, w * .012, h * .45); } leafage(2600, x => { const t = Math.abs((x * 3) % 1 - .5) * 2; return .06 + .75 * t ** 4; }, .74, .026, [30, 48, 22], [112, 142, 62]); } else { ctx.fillStyle = 'rgb(116,100,82)'; for (let n = 0; n < 4; n++) ctx.fillRect(w * ((n + .5) / 4 - .003), h * .05, w * .006, h * .95); leafage(1700, x => .1 + .12 * Math.abs(Math.sin(x * 23)), .78, .026, [36, 56, 24], [118, 146, 66]); }
 }
 
@@ -147,7 +151,10 @@ export function paintCardLayers(pictures: readonly Picture[], px: number, canvas
     ctx.clearRect(0, 0, width, height);
     const wood = CLUMPS.find(([at]) => at === layer);
     if (wood) clump(ctx, scratch, pictures, wood[1], wood[2], width, height, 4100 + layer * 77);
-    else if (layer < CARD.species) growth(ctx, layer, width, height);
+    else if (layer === CARD.hedge || layer === CARD.sage) {
+      // One bush is a quarter of the picture and stands wider than high: drawn wide, so that its leaves come out round.
+      const stretch = layer === CARD.hedge ? 2.8 : 3.4; ctx.save(); ctx.scale(1 / stretch, 1); growth(ctx, layer, width * stretch, height); ctx.restore();
+    } else if (layer < CARD.species) growth(ctx, layer, width, height);
     else for (let q = 0; q < 4; q++) { const picture = pictures[(layer - CARD.species) * 4 + q]; if (picture) ctx.drawImage(picture, q * width / 4 + 1, 0, width / 4 - 2, height); }
     const from = ctx.getImageData(0, 0, width, height).data;
     // Rows from the foot of the picture up, as the cards' own v runs.
