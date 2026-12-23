@@ -3,6 +3,7 @@ import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
+import {keepGlassDepthPass} from './glass-prepass';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -56,7 +57,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
   for(const side of [-1,1]){glazed.push(gridSurface(detailed?10:4,detailed?14:6,(u,v)=>sideWindow(side,u,v),()=>new Vector3(side,0,0)));add(surfaceMesh(scene,'formed-rear-sail-panel',gridSurface(detailed?10:4,4,(u,v)=>sideWindow(side,u*.14,v).add(new Vector3(side*.004,0,0)),()=>new Vector3(side,0,0))),paint);tube('side-window-seal',curve(t=>sideWindow(side,t,0).add(new Vector3(side*.003,0,0))),.006,carbon);}
   const roof=gridSurface(detailed?10:4,detailed?16:6,roofPoint,()=>Vector3.Up());if(design.glassRoof)glazed.push(roof);else add(surfaceMesh(scene,'curved-roof-panel',roof),paint);
  }
- const glazing=add(surfaceMesh(scene,'swept-glazing',joinSurfaces(glazed)),glass);protectedMeshes.add(glazing);
+ const glazing=add(surfaceMesh(scene,'swept-glazing',joinSurfaces(glazed)),glass);keepGlassDepthPass(glazing);protectedMeshes.add(glazing);
  // Wide formed pillar bands join the roof and body; round exposed tubes read
  // as a roll cage and leave a visibly unfinished canopy outline.
  for(const side of [0,1]){add(surfaceMesh(scene,'formed-a-pillar',gridSurface(detailed?20:8,2,(u,v)=>windshield(side+(u-.5)*.045,v).add(new Vector3(0,.005,.003)),()=>new Vector3(0,.6,1))),paint);if(!design.openRoof){add(surfaceMesh(scene,'formed-c-pillar',gridSurface(detailed?20:8,2,(u,v)=>rearGlass(side+(u-.5)*.05,v).add(new Vector3(0,.005,-.003)),()=>new Vector3(0,.6,-1))),paint);add(surfaceMesh(scene,'formed-roof-rail',gridSurface(detailed?16:8,2,(u,v)=>roofPoint(side+(u-.5)*.045,v).add(new Vector3(0,.004,0)),()=>Vector3.Up())),paint);}}
