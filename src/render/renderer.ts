@@ -276,7 +276,8 @@ export class GameRenderer {
   // The first live frame can arrive before all saved bodies have been promoted.
   for(const [id,visual]of this.npc)if(!live.has(id)){if(this.preparedActorIds.has(id)&&eligible?.has(id)||this.physicalStates.has(id)&&!this.replayFrame){visual.root.setEnabled(false);continue;}this.preparedActorIds.delete(id);this.dropNpc(id,visual);this.visualStates.delete(id);}
   const truckPose=present&&state.service.truck?present.presentPose('support-truck'):null;
-  this.supportTruck.update(truckPose?{...state,service:{...state.service,truck:{...state.service.truck!,...truckPose}}}:state,this.origin,this.seaTime,this.settings.reducedMotion);
+  this.supportTruck.update(truckPose?{...state,service:{...state.service,truck:{...state.service.truck!,...truckPose}}}:state,this.origin,this.seaTime,this.settings.reducedMotion);this.supportTruck.castShadows(this.shadow);
+  {const truck=state.service.truck;player.setFiller?.(truck&&truck.boom>.2?truck.side:0,truck?(truck.boom-.2)*3:0);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,Math.max(128,this.reflectionSize*2));}
  }
  private dropNpc(id:string,visual:CarVisual){this.npcDetail.get(id)?.stopCasting(this.shadow);this.npcDetail.delete(id);visual.dispose();this.npc.delete(id);}

@@ -348,6 +348,18 @@ export class PhysicsWorld {
     return highest;
   }
 
+  /** Height of the surface the wheels run on (road, shoulder or ground) at a place in the route frame, looked for from
+   * `aboveM` over the expected height to as far under it. Walls, posts and vehicles do not count. */
+  roadHeightAt(x: number, z: number, expectedY: number, aboveM = .7): number | undefined {
+    const from = { x: x - this.origin.x, y: expectedY - this.origin.y + aboveM, z: z - this.origin.z }, ray = new RAPIER.Ray(from, { x: 0, y: -1, z: 0 });
+    let reach: number | null = null;
+    // As for the wheels: colliders added or moved since the last step are only found one by one.
+    if (this.queryNeedsRefresh) {
+      for (const collider of this.surfaces.keys()) { const at = collider.castRay(ray, 2 * aboveM, true); if (at >= 0 && at <= 2 * aboveM) reach = Math.min(reach ?? Infinity, at); }
+    } else reach = this.world.castRay(ray, 2 * aboveM, true, undefined, WHEEL_RAY_GROUPS, undefined, undefined, collider => this.surfaces.has(collider))?.timeOfImpact ?? null;
+    return reach === null ? undefined : from.y - reach + this.origin.y;
+  }
+
   private supportTerrain() {
     const p = this.body.translation();
     let floor = this.groundAt(p.x,p.z);

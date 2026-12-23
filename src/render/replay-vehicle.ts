@@ -1,4 +1,5 @@
 import { createVehicleState } from '../vehicles/state';
+import { validSupportTruck } from '../vehicles/service';
 import type { VehicleState, WheelId } from '../vehicles/types';
 import type { ReplayVehicle, ReplayVehiclePresentation } from '../race/replay';
 
@@ -15,6 +16,7 @@ export function replayVehicleState(record: ReplayVehicle): VehicleState {
   if (record.presentation) {
     const p = record.presentation;
     vehicle.cosmetics = structuredClone(p.cosmetics); vehicle.damage = structuredClone(p.damage); vehicle.service = structuredClone(p.service);
+    if (!validSupportTruck(vehicle.service.truck)) delete vehicle.service.truck;
     for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle[key] = p[key];
   }
   if (record.rotation) vehicle.rotation = { ...record.rotation }; else delete vehicle.rotation;

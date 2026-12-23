@@ -1,5 +1,6 @@
 import type { Vec3, WheelId, VehicleCosmetics, DamageState, ServiceState } from '../vehicles/types';
 import { getVehicleDefinition } from '../vehicles/definitions';
+import { SUPPORT_TRUCK, validSupportTruck } from '../vehicles/service';
 import type { WorldActorModel } from '../ai/world-actors';
 import type { WeatherState } from './types';
 import { assertJsonValue } from '../storage/save';
@@ -209,6 +210,26 @@ function lerpAngle(a: number, b: number, t: number): number {
   const from = Math.atan2(Math.sin(a), Math.cos(a)), to = Math.atan2(Math.sin(b), Math.cos(b));
   const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return a + delta * t;
 }
+/** The refuelling truck keeps pace with its car between recorded frames too, or its arm would jump in and out of the filler. */
+function sampleTruck(service: ServiceState, next: ServiceState, t: number, seconds: number): void {
+  const a = service.truck, b = next.truck, speed = a?.speedMps ?? 0;
+  if (!validSupportTruck(a)) { delete service.truck; return; }
+  if (!validSupportTruck(b) || a.side !== b.side || Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 20) return;
+  for (const key of ['gapM', 'speedMps', 'lateralM', 'x', 'y', 'z', 'boom'] as const) a[key] = lerp(a[key], b[key], t);
+  a.heading = lerpAngle(a.heading, b.heading, t);
+  if (a.rolledM !== undefined && b.rolledM !== undefined) {
+    const around = 2 * Math.PI * SUPPORT_TRUCK.wheelRadiusM, raw = b.rolledM - a.rolledM, turns = Math.round(((speed + b.speedMps) / 2 * seconds - raw) / around);
+    a.rolledM = (a.rolledM + (raw + turns * around) * t) % around;
+  }
+  if (a.wheels && b.wheels) a.wheels = a.wheels.map((value, i) => lerp(value, b.wheels![i]!, t));
+  if (a.rotation && b.rotation) a.rotation = lerpRotation(a.rotation, b.rotation, t);
+}
+type Rotation = NonNullable<ReplayVehicle['rotation']>;
+function lerpRotation(a: Rotation, b: Rotation, t: number): Rotation {
+  const sign = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -1 : 1;
+  const x = lerp(a.x, b.x * sign, t), y = lerp(a.y, b.y * sign, t), z = lerp(a.z, b.z * sign, t), w = lerp(a.w, b.w * sign, t), norm = Math.hypot(x, y, z, w);
+  return { x: x / norm, y: y / norm, z: z / norm, w: w / norm };
+}
 /** Playback consumes recorder/import-validated data, produces detached render
  * data, and never accepts a live CampaignState. */
 export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | null {
@@ -233,12 +254,9 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     if (vehicle.presentation && target.presentation) {
       for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle.presentation[key] = lerp(vehicle.presentation[key], target.presentation[key], t);
       if (vehicle.presentation.service.phase === target.presentation.service.phase) vehicle.presentation.service.phaseTimeS = lerp(vehicle.presentation.service.phaseTimeS, target.presentation.service.phaseTimeS, t);
+      sampleTruck(vehicle.presentation.service, target.presentation.service, t, b.timeS - a.timeS);
     }
-    if (vehicle.rotation && target.rotation) {
-      const qa=vehicle.rotation,qb=target.rotation,sign=qa.x*qb.x+qa.y*qb.y+qa.z*qb.z+qa.w*qb.w<0?-1:1;
-      const rotation={x:lerp(qa.x,qb.x*sign,t),y:lerp(qa.y,qb.y*sign,t),z:lerp(qa.z,qb.z*sign,t),w:lerp(qa.w,qb.w*sign,t)},norm=Math.hypot(rotation.x,rotation.y,rotation.z,rotation.w);
-      vehicle.rotation={x:rotation.x/norm,y:rotation.y/norm,z:rotation.z/norm,w:rotation.w/norm};
-    }
+    if (vehicle.rotation && target.rotation) vehicle.rotation = lerpRotation(vehicle.rotation, target.rotation, t);
     if (vehicle.wheels && target.wheels) for (const key of Object.keys(vehicle.wheels) as WheelId[]) {
       const wa=vehicle.wheels[key],wb=target.wheels[key];if(!wa||!wb)continue;
       const rawDelta=wb.angleRad-wa.angleRad,expectedDelta=(wa.angularSpeedRad*.5+wb.angularSpeedRad*.5)*(b.timeS-a.timeS),turns=Math.round((expectedDelta-rawDelta)/(Math.PI*2));

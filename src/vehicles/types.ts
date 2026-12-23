@@ -167,13 +167,18 @@ export interface SupportTruckState {
   /** Along the route from the car's chainage (negative: behind it). */
   gapM: number;
   speedMps: number;
-  /** -1 on the car's left (its filler side), 1 on its right. */
+  /** -1 on the car's left, 1 on its right. */
   side: -1 | 1;
   /** Lateral offset of its centre from the route centre line, positive right. */
   lateralM: number;
   x: number; y: number; z: number; heading: number;
-  /** Hose boom reach out of its side, 0 stowed to 1 at the car. */
+  /** The hose arm's travel: 0 folded away, 1 with its nozzle in the car's filler. */
   boom: number;
+  /** Drawing only, and absent in saves and replays from before 23 December 2026: how it stands on the road
+   * (pitch and roll included), how far each wheel sits up (+) or down from that, axle by axle, left then
+   * right, its turn into a sideways move, and how far its wheels have rolled. */
+  rotation?: { x: number; y: number; z: number; w: number };
+  wheels?: number[]; yawRad?: number; rolledM?: number;
 }
 export interface VehicleState {
   definitionId: string;

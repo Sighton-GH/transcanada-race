@@ -1,18 +1,25 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Autopilot, autopilotLanes } from '../src/ai/autopilot';
 import { PhysicsWorld } from '../src/app/physics-world';
-import { advanceSupportTruck, supportTruckHud, supportTruckRoad } from '../src/app/support-truck';
+import { advanceSupportTruck, placeSupportTruck, supportTruckHud, supportTruckRoad } from '../src/app/support-truck';
 import { buildFuelStations, forecourtSection } from '../src/render/fuel-stations';
-import { SupportTruckVisual } from '../src/render/support-truck';
-import { cancelService, createVehicleState, getVehicleDefinition, requestService, stepService, stepSupportTruck, SUPPORT_TRUCK, supportTruckSide, validateVehicleState, VEHICLE_FIXED_DT as dt, type VehicleState } from '../src/vehicles';
+import { createCarVisual } from '../src/render/car';
+import { carFiller } from '../src/render/car-filler';
+import { captureVehiclePresentation, replayVehicleState } from '../src/render/replay-vehicle';
+import { NOZZLE, SupportTruckVisual } from '../src/render/support-truck';
+import { importReplay, sampleReplay, type ReplayData, type ReplayFrame } from '../src/race/replay';
+import { createWeather } from '../src/race/weather';
+import { cancelService, createVehicleState, getVehicleDefinition, requestService, stepService, stepSupportTruck, SUPPORT_TRUCK, supportTruckSide, validateVehicleState, VEHICLE_FIXED_DT as dt, VEHICLES, type VehicleState } from '../src/vehicles';
 import { crossSection } from '../src/world/carriageway';
 import { onStationGround, type FuelStation } from '../src/world/fuel-stations';
 import { LocalFrame, geodesicDistance } from '../src/world/geodesy';
-import { buildRoadSurface, ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
+import { buildRoadStrip, buildRoadSurface, roadRows, ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import { WorldRoute, type RouteCoordinate } from '../src/world/route';
 
 // G07/G28 (D16, D33, D40): the mobile service's refuelling truck, the autopilot using it, and the fuel stop
@@ -150,6 +157,147 @@ describe('G28 the refuelling truck (fictional mobile service)', () => {
       expect(across).toBeLessThan(-getVehicleDefinition('atlas-v16').widthM / 2 + .4); expect(across).toBeGreaterThan(-getVehicleDefinition('atlas-v16').widthM / 2 - .4);
       expect(scene.getMeshByName('service-truck-transfer-glow')!.isEnabled()).toBe(true);
     } finally { visual.dispose(); scene.dispose(); engine.dispose(); }
+  });
+});
+
+/** A curving road with its own rises, dips and crossfall as the streamed road has, and the truck driven along it. */
+function hillRoad(): WorldRoute {
+  const origin = { lat: 49.3, lon: -123.1, height: 0 }, frame = new LocalFrame(origin), points: RouteCoordinate[] = [];
+  let chainage = 0, x = 0, y = 0, z = 0, heading = 0;
+  for (let i = 0; i <= 160; i++) {
+    const geo = frame.toGlobal({ x, y, z });
+    if (points.length) chainage += geodesicDistance(points.at(-1)!, geo);
+    points.push({ ...geo, chainage, width: 14, sourceId: 'synthetic-truck-fixture' });
+    // Straight, then bends of 90 m radius either way, over grades of up to 12 %.
+    heading += i > 30 ? Math.sin(i / 14) * 5 / 90 : 0; x += Math.sin(heading) * 5; z += Math.cos(heading) * 5; y += Math.sin(i / 11) * .12 * 5;
+  }
+  return new WorldRoute({ schemaVersion: 1, id: 'synthetic-hills', title: 'Synthetic hills', fullRouteComplete: false, elevationStatus: 'synthetic test fixture', sourceIds: ['synthetic-truck-fixture'], origin, points });
+}
+const turn = (q: { x: number; y: number; z: number; w: number }, v: Vector3) => v.applyRotationQuaternion(new Quaternion(q.x, q.y, q.z, q.w));
+
+describe('G28 the refuelling truck stands on the road', () => {
+  it('keeps all six wheels on a road that climbs, falls, bends and leans, and moves smoothly', async () => {
+    const route = hillRoad(), rows = roadRows(route), lean = rows.map((_, i) => .06 * Math.sin(i / 9)), car = createVehicleState('atlas-v16', { x: 0, y: 50, z: -40 });
+    const strip = buildRoadStrip(rows, ROAD_SURFACE_RISE_M, lean), world = await PhysicsWorld.create({ positions: new Float32Array(strip.positions), indices: new Uint32Array(strip.indices) }, null, car);
+    try {
+      world.step({ throttle: 0, brake: 0, steer: 0 }, {}, dt);
+      const ground = (x: number, z: number, y: number) => world.roadHeightAt(x, z, y);
+      const worst = { gap: 0, flat: 0, turn: 0, jump: 0 }; let before: Quaternion | null = null, at: Vector3 | null = null, pitch = 0, roll = 0;
+      for (let m = 20; m < route.length - 20; m += 25 * dt) {
+        car.service.truck = { gapM: 0, speedMps: 25, side: -1, lateralM: -1.6, x: 0, y: 0, z: 0, heading: 0, boom: 0 };
+        placeSupportTruck(car, route, m, ground);
+        const t = car.service.truck, q = t.rotation!, up = turn(q, Vector3.Up()), origin = new Vector3(t.x, t.y, t.z), level = route.sample(m).y + ROAD_SURFACE_RISE_M;
+        SUPPORT_TRUCK.axlesM.forEach((z, axle) => [-1, 1].forEach((side, i) => {
+          const foot = origin.add(turn(q, new Vector3(side * SUPPORT_TRUCK.halfTrackM, t.wheels![axle * 2 + i]!, z))), road = ground(foot.x, foot.z, foot.y)!;
+          worst.gap = Math.max(worst.gap, Math.abs(foot.y - road)); worst.flat = Math.max(worst.flat, Math.abs(level - road));
+        }));
+        const now = new Quaternion(q.x, q.y, q.z, q.w);
+        if (before) { worst.turn = Math.max(worst.turn, 2 * Math.acos(Math.min(1, Math.abs(Quaternion.Dot(before, now))))); worst.jump = Math.max(worst.jump, Vector3.Distance(origin, at!)); }
+        before = now; at = origin; pitch = Math.max(pitch, Math.abs(turn(q, Vector3.Forward()).y)); roll = Math.max(roll, Math.abs(turn(q, Vector3.Right()).y)); expect(up.y).toBeGreaterThan(.98);
+      }
+      // Standing level as it did before, a wheel would have been up to half a metre off this road.
+      expect(worst.flat).toBeGreaterThan(.35); expect(pitch).toBeGreaterThan(.1); expect(roll).toBeGreaterThan(.05);
+      expect(worst.gap).toBeLessThan(.01);
+      // Between two physics steps (1/120 s at 25 m/s, 21 cm) it goes no further than that and turns less than half a degree.
+      expect(worst.jump).toBeLessThan(.24); expect(worst.turn).toBeLessThan(.0087);
+    } finally { world.dispose(); }
+  });
+
+  it('follows the road without a loaded surface, and over a crack in it stands as high as beside it', () => {
+    const route = road({ grade: .1 }), car = createVehicleState('atlas-v16');
+    car.service.truck = { gapM: 0, speedMps: 0, side: -1, lateralM: 0, x: 0, y: 0, z: 0, heading: 0, boom: 0 };
+    placeSupportTruck(car, route, 1000);
+    expect(turn(car.service.truck.rotation!, Vector3.Forward()).y).toBeCloseTo(Math.sin(Math.atan(.1)), 3);
+    for (const hole of [undefined, -.4, .6]) { let asked = 0; placeSupportTruck(car, route, 1000, (_x, _z, y) => asked++ === 2 ? hole === undefined ? hole : y + hole : y + .15);
+    expect(car.service.truck.y).toBeCloseTo(route.sample(1000).y + ROAD_SURFACE_RISE_M + .15, 2); expect(turn(car.service.truck.rotation!, Vector3.Right()).y).toBeCloseTo(0, 3); }
+  });
+});
+
+describe('G28 the nozzle goes into the car', () => {
+  // The player's car paints its instruments on a canvas, which Node has none of.
+  beforeAll(() => { const context = new Proxy({}, { get: () => () => undefined, set: () => true }); vi.stubGlobal('OffscreenCanvas', class { constructor(readonly width: number, readonly height: number) {} getContext() { return context; } }); });
+  afterAll(() => { vi.unstubAllGlobals(); });
+  /** A car and the truck beside it, drawn: the nozzle's tip and the arm against the car's own body. */
+  function drawn(carId: string, side: -1 | 1, change: { gapM?: number; acrossM?: number; boom?: number; pitch?: number; damage?: number } = {}) {
+    const car = createVehicleState(carId), def = getVehicleDefinition(carId), engine = new NullEngine(), scene = new Scene(engine), visual = new SupportTruckVisual(scene), rig = createCarVisual(scene, def, true);
+    car.position = { x: 40, y: 7 + def.cogHeightM, z: -30 }; car.heading = .6;
+    const q = Quaternion.RotationYawPitchRoll(.6, change.pitch ?? 0, (change.pitch ?? 0) / 2); car.rotation = { x: q.x, y: q.y, z: q.z, w: q.w };
+    if (change.damage) { car.damage.body = change.damage; car.damage.wheels.rearLeft = car.damage.wheels.rearRight = change.damage; }
+    const across = side * (change.acrossM ?? SUPPORT_TRUCK.besideM), gap = change.gapM ?? 0;
+    car.service = { ...car.service, phase: 'transferring', resource: def.propulsion === 'electric' ? 'electric' : 'fuel', truck: { gapM: gap, speedMps: 25, side, lateralM: 0, heading: .6, boom: change.boom ?? 1,
+      x: 40 + Math.cos(.6) * across + Math.sin(.6) * gap, y: 7, z: -30 - Math.sin(.6) * across + Math.cos(.6) * gap, rotation: { x: 0, y: Math.sin(.3), z: 0, w: Math.cos(.3) } } };
+    rig.root.position.set(car.position.x, car.position.y, car.position.z); rig.root.rotationQuaternion = q; rig.update(car); rig.setFiller!(side, 1);
+    visual.update(car, { x: 0, y: 0, z: 0 }, 0, false);
+    const toCar = Matrix.Invert(rig.root.computeWorldMatrix(true)), node = (name: string) => { const n = scene.getNodeByName(name) as TransformNode; n.computeWorldMatrix(true); return n; };
+    const point = (name: string, at = Vector3.Zero()) => Vector3.TransformCoordinates(Vector3.TransformCoordinates(at, node(name).getWorldMatrix()), toCar);
+    for (const name of ['service-truck-arm', 'service-truck-arm-upper', 'service-truck-arm-forearm', 'service-truck-nozzle', 'open-filler']) scene.getTransformNodesById(name).forEach(n => n.computeWorldMatrix(true));
+    const filler = carFiller(def, side, car.damage), tip = point('service-truck-nozzle-tip'), wrist = point('service-truck-nozzle'), elbow = point('service-truck-arm-forearm'), shoulder = point('service-truck-arm-upper'), slide = point('service-truck-boom-arm', new Vector3(.5, 0, 0));
+    const body = scene.getMeshByName('sculpted-body') as Mesh, p = body.getVerticesData(VertexBuffer.PositionKind)!, order = body.getIndices()!;
+    /** The body's highest skin at a place in the car's frame. */
+    const skin = (x: number, z: number) => { let top = -Infinity; for (let i = 0; i < order.length; i += 3) { const [a, b, c] = [order[i]! * 3, order[i + 1]! * 3, order[i + 2]! * 3] as const, bx = p[b]! - p[a]!, bz = p[b + 2]! - p[a + 2]!, cx = p[c]! - p[a]!, cz = p[c + 2]! - p[a + 2]!, area = bx * cz - bz * cx; if (Math.abs(area) < 1e-12) continue; const u = ((x - p[a]!) * cz - (z - p[a + 2]!) * cx) / area, v = (bx * (z - p[a + 2]!) - bz * (x - p[a]!)) / area; if (u >= 0 && v >= 0 && u + v <= 1) top = Math.max(top, p[a + 1]! + u * (p[b + 1]! - p[a + 1]!) + v * (p[c + 1]! - p[a + 1]!)); } return top; };
+    /** Least room between the arm (its middle line, less its radius) and the bodywork, away from the opening itself. */
+    let clear = Infinity;
+    for (const [from, to, radius] of [[shoulder, elbow, .055], [elbow, wrist, .046], [wrist, Vector3.Lerp(wrist, tip, .5), .042]] as const) for (let i = 0; i <= 12; i++) { const at = Vector3.Lerp(from, to, i / 12), top = skin(at.x, at.z); if (Number.isFinite(top)) clear = Math.min(clear, at.y - top - radius); }
+    const out = tip.subtract(filler.position), depth = -Vector3.Dot(out, filler.axis), aside = out.add(filler.axis.scale(depth)).length();
+    const result = { depth, aside, clear, skinAtFiller: skin(filler.position.x, filler.position.z) - filler.position.y, under: skin(tip.x, tip.z) - tip.y, slideToWrist: Vector3.Distance(slide, wrist), outside: side * wrist.x - def.widthM * .3 };
+    visual.dispose(); rig.dispose(); const left = scene.meshes.length + scene.materials.length + scene.transformNodes.length; scene.dispose(); engine.dispose();
+    return { ...result, left };
+  }
+  const cars = VEHICLES.map(def => def.id);
+  it.each(cars.flatMap(id => [[id, -1], [id, 1]] as [string, -1 | 1][]))('of %s on side %i: %# the tip is 7 cm in, in the middle of the opening, and the arm clears the body', (id, side) => {
+    for (const change of [{}, { gapM: 3 }, { gapM: -3 }, { acrossM: 2.6 }, { acrossM: 4.2, gapM: 1.5 }, { pitch: .07 }, { damage: .7 }]) {
+      const r = drawn(id, side, change), says = JSON.stringify({ id, side, change, r });
+      expect(r.depth, says).toBeCloseTo(NOZZLE.insertedM, 3); expect(r.aside, says).toBeLessThan(.002);
+      expect(Math.abs(r.skinAtFiller), says).toBeLessThan(.004); expect(r.under, says).toBeGreaterThan(.05); expect(r.clear, says).toBeGreaterThan(.03);
+      expect(r.slideToWrist, says).toBeLessThan(.001); expect(r.left, says).toBe(0);
+    }
+  });
+  it('lines up outside the car, goes straight in, and comes straight out again', () => {
+    for (const side of [-1, 1] as const) {
+      let deepest = -Infinity;
+      for (let boom = SUPPORT_TRUCK.boomAlignedAt; boom <= 1.0001; boom += .05) { const r = drawn('northstar-rs', side, { boom: Math.min(1, boom) }); expect(r.aside).toBeLessThan(.002); expect(r.depth).toBeGreaterThanOrEqual(deepest); deepest = r.depth; }
+      expect(drawn('northstar-rs', side, { boom: SUPPORT_TRUCK.boomAlignedAt }).depth).toBeCloseTo(-NOZZLE.lineUpM, 3);
+      for (let boom = 0; boom < SUPPORT_TRUCK.boomAlignedAt; boom += .07) { const r = drawn('northstar-rs', side, { boom }); expect(r.depth, String(boom)).toBeLessThan(-NOZZLE.lineUpM * .9); expect(r.clear, String(boom)).toBeGreaterThan(.05); }
+    }
+  });
+  it('waits for the nozzle before any fuel flows, and holds beside the car until it is out', () => {
+    const car = createVehicleState('atlas-v16'); car.fuelL = 10; requestService(car, 'mobile');
+    let connectedGap = NaN, wasFuel = car.fuelL;
+    for (let t = 0; t < 120 && car.service.deliveredL < 20; t += dt) {
+      car.speedMps = 24; stepService(car, { service: stepSupportTruck(car, ROAD, dt) }, dt);
+      if (car.service.phase === 'connecting' && Number.isNaN(connectedGap)) connectedGap = Math.abs(car.service.truck!.gapM);
+      if (car.fuelL > wasFuel) expect(car.service.truck!.boom).toBe(1);
+      wasFuel = car.fuelL;
+    }
+    expect(connectedGap).toBeLessThanOrEqual(SUPPORT_TRUCK.boomReachM); expect(car.service.deliveredL).toBeGreaterThanOrEqual(20);
+    cancelService(car);
+    let clearedAt = Infinity;
+    for (let t = 0; t < 30 && car.service.truck; t += dt) { stepSupportTruck(car, ROAD, dt); const truck = car.service.truck; if (!truck) break; if (truck.boom > SUPPORT_TRUCK.boomAlignedAt / 2) expect(Math.abs(truck.gapM)).toBeLessThan(1); else clearedAt = Math.min(clearedAt, t); }
+    expect(clearedAt).toBeLessThan(SUPPORT_TRUCK.boomS); expect(car.service.truck).toBeUndefined();
+  });
+  it('leaves the car at once when it drives away, and never pumps while the two are apart', () => {
+    const car = createVehicleState('atlas-v16'); car.fuelL = 10; car.speedMps = 24; requestService(car, 'mobile');
+    for (let t = 0; t < 60 && !(car.service.deliveredL > 5); t += dt) stepService(car, { service: stepSupportTruck(car, ROAD, dt) }, dt);
+    // Just too fast for the truck: it falls back slowly.
+    let apart = false;
+    for (let t = 0; t < 40 && car.service.phase === 'transferring'; t += dt) { car.speedMps = Math.min(SUPPORT_TRUCK.topSpeedMps + .8, car.speedMps + 1.5 * dt); const fuel = car.fuelL; stepService(car, { service: stepSupportTruck(car, ROAD, dt) }, dt); const truck = car.service.truck!; if (car.service.phase === 'transferring' && Math.abs(truck.gapM) > SUPPORT_TRUCK.boomReleaseM + .1) { apart = true; expect(truck.boom).toBeLessThan(1); expect(car.fuelL).toBe(fuel); expect(supportTruckHud(car, .5)).toBe('TRUCK · HOSE CONNECTING'); } }
+    expect(apart).toBe(true); expect(car.service.phase).toBe('cancelled');
+  });
+  it('stays the same between two frames of a replay, and draws a truck saved before it had a tilt', () => {
+    const at = (timeS: number, x: number, truck: object | undefined): ReplayFrame => { const car = createVehicleState('atlas-v16', { x, y: 1, z: 0 }); return { timeS, worldUtcMs: 0, progressM: 0, events: [], weather: createWeather(1, 'summer'), vehicles: [{ id: 'player', carId: 'atlas-v16', x, y: 1, z: 0, heading: 0, speedMps: 20, steer: 0, wheelAngle: 0, damage: 0, presentation: captureVehiclePresentation({ ...car, service: { ...car.service, phase: 'transferring', truck: truck as never } }) }] }; };
+    const old = { gapM: 0, speedMps: 20, side: -1, lateralM: 0, x: -3.4, y: 0, z: 0, heading: 0, boom: .5 }, data = { version: 1, datasetId: 'd', routeHash: 'h', sampleHz: 10, capacity: 10, frames: [] as ReplayFrame[] } satisfies ReplayData;
+    const full = { ...old, rotation: { x: 0, y: 0, z: 0, w: 1 }, wheels: [0, 0, 0, 0, 0, 0], yawRad: 0, rolledM: .4 };
+    data.frames.push(at(0, 0, full), at(.1, 2, { ...full, x: -1.4, boom: 1, rolledM: 2.4 }));
+    const mid = importReplay(JSON.stringify(data), 'd', 'h'), sampled = sampleReplay(mid, .05)!.vehicles[0]!, truck = replayVehicleState(sampled).service.truck!;
+    expect(truck.x - sampled.x).toBeCloseTo(-3.4, 6); expect(truck.boom).toBeCloseTo(.75, 6); expect(truck.rolledM).toBeCloseTo(1.4, 6);
+    data.frames = [at(0, 0, old), at(.1, 2, { ...old, x: -1.4 })];
+    const legacy = replayVehicleState(sampleReplay(importReplay(JSON.stringify(data), 'd', 'h'), .05)!.vehicles[0]!), engine = new NullEngine(), scene = new Scene(engine), visual = new SupportTruckVisual(scene);
+    expect(legacy.service.truck).toMatchObject({ x: -2.4, boom: .5 }); visual.update(legacy, { x: 0, y: 0, z: 0 }, 0, false); expect(visual.root.isEnabled()).toBe(true);
+    expect(validateVehicleState(legacy)).toBe(true); expect(validateVehicleState({ ...legacy, service: { ...legacy.service, truck: { ...legacy.service.truck!, rotation: { x: 0, y: 0, z: 0, w: 3 } } } })).toBe(false);
+    // Shadows: the current generator holds its parts while it is out, and forgets them when it leaves.
+    const casters = new Set<Mesh>(), shadow = { addShadowCaster: (m: Mesh) => casters.add(m), removeShadowCaster: (m: Mesh) => casters.delete(m) };
+    visual.castShadows(shadow); expect(casters.size).toBeGreaterThan(8); delete legacy.service.truck; visual.update(legacy, { x: 0, y: 0, z: 0 }, 0, false); visual.castShadows(shadow); expect(casters.size).toBe(0);
+    visual.dispose(); scene.dispose(); engine.dispose();
   });
 });
 

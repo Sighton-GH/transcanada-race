@@ -4,7 +4,7 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {keepGlassDepthPass} from './glass-prepass';
-import {Vector3} from '@babylonjs/core/Maths/math.vector';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -13,6 +13,7 @@ import {damageZones,deformBody,looseBumper,wheelTilt,MAX_CRUMPLE_M,type BodyFram
 import {batchRigMeshes} from './mesh-geometry';
 import {setRoughness} from './material-uniforms';
 import {carDesign,bodyWidthAt,deckAt,axlePositions,wheelArchRadius} from './car-design';
+import {carFiller,FILLER_RADIUS_M} from './car-filler';
 import {surfaceMesh,bodySurface,bodyTopAt,bodyZAt,gridSurface,joinSurfaces,tyreSurface,annulusSurface,spokeSurface} from './car-surfaces';
 import {WHEEL_IDS,type VehicleDefinition,type VehicleState} from '../vehicles/types';
 export interface CarWeather{wetness:number;wiperActive:boolean;timeS:number;}
@@ -20,7 +21,7 @@ export interface CarMirrorSurface{mesh:Mesh;normal:Vector3;up:Vector3;}
 export interface CarVisual{
  root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean}[];paint:PBRMaterial;lamps:PBRMaterial;
  cockpitEye:Vector3;meshes:Mesh[];steeringWheel?:TransformNode;mirrorSurfaces?:CarMirrorSurface[];
- update:(state:VehicleState,brake?:boolean)=>void;setWeather?:(weather:CarWeather)=>void;
+ update:(state:VehicleState,brake?:boolean)=>void;setWeather?:(weather:CarWeather)=>void;/** Opens the fuel or charging cover on the car's left (-1) or right (1) by 0 to 1; 0 closes both. */setFiller?:(side:-1|0|1,open:number)=>void;
  setEmergency?:(active:boolean,timeS:number,reducedMotion:boolean)=>void;dispose:()=>void;
 }
 const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
@@ -90,10 +91,18 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
   box('flush-door-release',.012,.022,.115,side*bodyWidthAt(def,design,.04*l)*1.006,h*.56,.04*l,trim);
   if(def.propulsion!=='electric'){const exhaust=add(surfaceMesh(scene,'exhaust-tip',annulusSurface(.026,.035,.085,detailed?24:12)),steel);exhaust.rotation.y=Math.PI/2;exhaust.position.set(side*Math.min(w*.225,rearHalf*.65),.30-cog,bodyZAt(def,design,side*Math.min(w*.225,rearHalf*.65),rearZ)-.025);}
  }
- if(detailed){for(let row=0;row<2;row++)for(let j=-5;j<=5;j++)box('rear-grille-louvre',rearHalf*.13,.006,.012,j*rearHalf*.14,rearVentY+(row-.5)*.04,bodyZAt(def,design,j*rearHalf*.14,rearZ)-.018,steel);const emblem=box('original-waypoint-emblem',.045,.009,.055,0,deckAt(def,design,l*.39)+.018,l*.39,trim);emblem.rotation.y=Math.PI/4;const cap=add(MeshBuilder.CreateCylinder('energy-service-cover',{diameter:.095,height:.006,tessellation:20},scene),paint);cap.rotation.z=Math.PI/2;cap.position.set(-bodyWidthAt(def,design,-l*.28)*1.004,h*.56-cog,-l*.28);}
+ if(detailed){for(let row=0;row<2;row++)for(let j=-5;j<=5;j++)box('rear-grille-louvre',rearHalf*.13,.006,.012,j*rearHalf*.14,rearVentY+(row-.5)*.04,bodyZAt(def,design,j*rearHalf*.14,rearZ)-.018,steel);const emblem=box('original-waypoint-emblem',.045,.009,.055,0,deckAt(def,design,l*.39)+.018,l*.39,trim);emblem.rotation.y=Math.PI/4;}
  if(design.wing==='bridge'||design.wing==='blade'){const y=design.wing==='bridge'?h*.88:h*.66,z=-l*.37;if(design.wing==='bridge')for(const side of [-1,1])box('wing-upright',.035,h*.17,.10,side*w*.27,y-h*.10,z,carbon);add(surfaceMesh(scene,'swept-aero-wing',gridSurface(5,detailed?26:12,(u,v)=>{const side=2*u-1;return local(side*w*.46,y+.025*(1-side*side)+.025*Math.sin(v*Math.PI),z+(v-.5)*.25+.07*side*side);},()=>Vector3.Up())),carbon);}
  if(design.wing==='fins'){const finMat=mat('fin-carbon','#151b20',.2,.39);finMat.backFaceCulling=false;for(const side of [-1,1])add(surfaceMesh(scene,'dorsal-stability-fin',gridSurface(4,8,(u,v)=>local(side*w*(.23+.025*v),h*.60+u*.19*Math.sin(v*Math.PI),l*(-.41+.19*v)),()=>new Vector3(side,0,0))),finMat);}
  if(design.openRoof)for(const side of [-1,1]){tube('spider-roll-hoop',curve(t=>local(side*.34+Math.cos(t*Math.PI)*.155,h*.75+Math.sin(t*Math.PI)*h*.205,-l*.10),20),.027,trim);oval('sculpted-spider-buttress',.32,.19,l*.22,side*.34,h*.67,-l*.215,paint);}
+ // The filler over each rear wheel (car-filler.ts): a seam round the cover, and under it a dark opening that shows only while the cover stands open.
+ const fillers=(detailed?[-1,1] as const:[]).map(side=>{const seat=(name:string)=>{const node=new TransformNode(name,scene),{position,axis}=carFiller(def,side);node.parent=root;node.position.copyFrom(position);node.rotationQuaternion=Quaternion.FromUnitVectorsToRef(Vector3.Up(),axis,new Quaternion());return node;},r=FILLER_RADIUS_M;
+  const seam=seat('filler-seam');add(MeshBuilder.CreateTorus('energy-service-seam',{diameter:r*2.3,thickness:.004,tessellation:28},scene),carbon,seam);
+  const open=seat('open-filler');const well=add(MeshBuilder.CreateCylinder('energy-service-opening',{diameter:r*2,height:.02,tessellation:24},scene),rubber,open);add(MeshBuilder.CreateTorus('energy-service-collar',{diameter:r*2,thickness:.012,tessellation:24},scene),steel,open).position.y=.006;well.position.y=-.004;
+  const hinge=new TransformNode('filler-cover-hinge',scene);hinge.parent=open;hinge.position.set(0,.006,r*1.2);const cover=add(MeshBuilder.CreateCylinder('energy-service-cover',{diameter:r*2.3,height:.008,tessellation:28},scene),paint,hinge);cover.position.z=-r*1.2;open.setEnabled(false);
+  return{side,seam,open,hinge};});
+ /** Opens the cover on one side (0 closes both). */
+ const setFiller=(side:-1|0|1,amount:number)=>{for(const filler of fillers){const open=filler.side===side?clamp(amount,0,1):0;filler.open.setEnabled(open>0);filler.hinge.rotation.x=open*2;}};
  const mirrorSurfaces:CarMirrorSurface[]=[];
  for(const side of [-1,1]){const mx=side*w*.535,my=h*.71,mz=l*.14;tube('mirror-stalk',[local(side*w*.45,my-.025,mz-.025),local(mx,my,mz)],.017,carbon);const shell=oval('aero-mirror-housing',.23,.10,.18,mx,my+.014,mz,paint);shell.rotation.y=side*.20;const mirrorMaterial=mat('mirror-silver','#9babaf',1,.045),surface=add(MeshBuilder.CreatePlane('side-mirror-surface',{width:.175,height:.067},scene),mirrorMaterial);surface.position.set(mx,my+.012-cog,mz-.083);surface.rotation.y=side*.20;protectedMeshes.add(surface);mirrorSurfaces.push({mesh:surface,normal:new Vector3(-Math.sin(side*.20),0,-Math.cos(side*.20)),up:Vector3.Up()});}
  const wheels:CarVisual['wheels']=[];
@@ -134,6 +143,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
  const deformables:Array<{mesh:Mesh;base:Float32Array|number[]|null;origin:Vector3;out:number[];updatable:boolean}>=[];
  const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');if(key===previousShape)return;previousShape=key;deformBody(bodyData.positions,deformed,frame,zones);const normals:number[]=[];VertexData.ComputeNormals(deformed,bodyData.indices,normals);body.updateVerticesData(VertexBuffer.PositionKind,deformed,true);body.updateVerticesData(VertexBuffer.NormalKind,normals);
   for(const part of deformables){if(part.base){deformBody(part.base,part.out,frame,zones);if(part.updatable)part.mesh.updateVerticesData(VertexBuffer.PositionKind,part.out,false);else{part.mesh.setVerticesData(VertexBuffer.PositionKind,part.out,true);part.updatable=true;}}else{const p=deformBody([part.origin.x,part.origin.y,part.origin.z],part.out,frame,zones);part.mesh.position.set(p[0]!,p[1]!,p[2]!);}}
+  for(const {side,seam,open} of fillers){const at=carFiller(def,side,damage).position;seam.position.copyFrom(at);open.position.copyFrom(at);}
   for(const {sign,pivot} of bumpers){const amount=sign>0?zones.front:zones.rear,hang=looseBumper(amount);pivot.setEnabled(hang>0);if(hang<=0)continue;const endZ=sign>0?frame.maxZ-MAX_CRUMPLE_M*amount*.92:frame.minZ+MAX_CRUMPLE_M*amount*.92;pivot.position.set(w*.31,frame.minY+.14+.02*(1-hang),endZ+sign*.015);pivot.rotation.set(sign*.12*hang,0,.24*hang);}};
  const update=(state:VehicleState,brake=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;paint.roughness=.28-previousMetal*.10-wetness*.045;}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
   for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,ws=state.wheels[WHEEL_IDS[i]!],compression=def.massKg*9.80665*(wheel.front?def.frontWeightFraction:1-def.frontWeightFraction)/(2*def.springRateNPerM);wheel.steer.position.y=def.wheelRadiusM-cog+ws.compressionM-compression;const tilt=wheelTilt(WHEEL_IDS[i]!,state.damage.wheels[WHEEL_IDS[i]!]);wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+tilt.toeRad;wheel.steer.rotation.z=tilt.camberRad;wheel.spin.rotation.x=ws.angleRad;}if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;lamps.emissiveColor.set(brake?2:.7,.035,.012);updateDamage(state.damage);updateScreen(state);};
@@ -141,6 +151,6 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
  batchRigMeshes(meshes,protectedMeshes);
  for(const mesh of meshes){if(mesh===body||mesh.parent!==root||protectedMeshes.has(mesh))continue;const plain=mesh.position.lengthSquared()===0&&!mesh.rotationQuaternion&&mesh.rotation.lengthSquared()===0&&mesh.scaling.equalsToFloats(1,1,1),positions=plain?mesh.getVerticesData(VertexBuffer.PositionKind):null;deformables.push({mesh,base:positions?Array.from(positions):null,origin:mesh.position.clone(),out:[],updatable:false});}
  if(screen)updateScreen({speedMps:0,engineRpm:def.idleRpm,batteryKwh:def.batteryCapacityKwh,fuelL:def.fuelCapacityL,nitro:100,gear:1,elapsedS:0,limiterEnabled:false,cruiseActive:false} as VehicleState);
- let disposed=false;return{root,wheels,paint,lamps,cockpitEye,meshes,steeringWheel,mirrorSurfaces,update,setWeather,dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
+ let disposed=false;return{root,wheels,paint,lamps,cockpitEye,meshes,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 
