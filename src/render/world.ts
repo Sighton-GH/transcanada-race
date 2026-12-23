@@ -44,6 +44,7 @@ import {sceneryFor} from '../world/canyon-scenery';
 import {groundCoverGroups} from '../world/ground-cover';
 import type {SignPanel} from '../world/road-sign-meshes';
 import {roadSignsFor} from '../world/road-signs';
+import {hovLineAt} from '../world/hov-lanes';
 import {SignAtlas} from './road-sign-atlas';
 import {SnowCover} from './snow-cover';
 import {ChristmasLights} from './christmas-lights';
@@ -165,10 +166,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // crossfall quads fold above the straight chords between rows (see marking-drape.ts).
   // The other direction's carriageway is modelled, mirrored across the median barrier.
   // A leg that is undivided except in its divided spans paints each run its own way.
-  const gap=(chainage:number)=>medianAt(route.id,chainage).gapM,opposite=(chainage:number)=>route.hasOppositeCarriageway(chainage);
+  const gap=(chainage:number)=>medianAt(route.id,chainage).gapM,opposite=(chainage:number)=>route.hasOppositeCarriageway(chainage),hov=(chainage:number)=>hovLineAt(route.id,chainage);
   const strips=markingStrips(route.undivided
-   ?(route.data.dividedSpans?.length?breakEdgeLines(mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,road,around,gap,c=>route.dividedShare(c),passingZones(route)),edgeBreaks):twoWayMarkingLines(rows,road,passingZones(route)))
-   :breakEdgeLines(carriagewayMarkingLines(rows,opposite,road,around,gap),edgeBreaks)),center=featherStrip(strips.center),edges=featherStrip(strips.edges);
+   ?(route.data.dividedSpans?.length?breakEdgeLines(mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,road,around,gap,c=>route.dividedShare(c),passingZones(route),hov),edgeBreaks):twoWayMarkingLines(rows,road,passingZones(route)))
+   :breakEdgeLines(carriagewayMarkingLines(rows,opposite,road,around,gap,undefined,hov),edgeBreaks)),center=featherStrip(strips.center),edges=featherStrip(strips.edges);
   return {center:partitionSurface(center.positions,center.indices,center.uvs,[]),
    edges:partitionSurface(edges.positions,edges.indices,edges.uvs,[])};
  }

@@ -18,6 +18,18 @@ export interface LaneSection {
   osmWays?: readonly number[];
 }
 
+/** A stretch whose left-most lane, in both directions, is a high-occupancy (HOV) lane. It is one of the lanes of the lane section there. */
+export interface HovSection {
+  fromM: number;
+  toM: number;
+  /** People a vehicle needs aboard, as signed. */
+  occupants: number;
+  place: string;
+  evidence: string;
+  sources?: readonly string[];
+  status: 'modelled' | 'checked';
+}
+
 /** A stretch where the other direction's carriageway is not drawn. */
 export interface OppositeExclusion { fromM: number; toM: number; reason: string }
 
@@ -101,6 +113,8 @@ export interface CorridorSpec {
   /** Length over which a lane is added or dropped. */
   laneTaperM: number;
   laneSections: readonly LaneSection[];
+  /** Stretches with an HOV lane on the left. */
+  hovSections?: readonly HovSection[];
   median: { kind: MedianKind; status: 'modelled' | 'checked'; note: string };
   /** Length over which the median widens or narrows beyond a median section's ends. */
   medianTaperM?: number;
