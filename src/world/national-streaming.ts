@@ -128,6 +128,8 @@ export class NationalStreamingCoordinator {
   private readonly installedBudgetBytes: number;
   private readonly maximumInstalledBytesPerTile: number;
   private readonly retentionMetres: number;
+  /** Installed size of every tile staged so far. */
+  private readonly installedSizes = new Map<string, number>();
   private committedPins = new Set<string>();
   private requestedPins = new Set<string>();
   private occupiedPins = new Set<string>();
@@ -206,7 +208,17 @@ export class NationalStreamingCoordinator {
     if (ids.size > this.maximumResidentTiles) return false;
     let cost = 0;
     for (const tile of this.manifest.tiles) if (ids.has(tile.id)) cost += this.sourceCost(tile);
-    return cost <= this.sourceBudgetBytes;
+    return cost <= this.sourceBudgetBytes && this.installationFits(ids);
+  }
+  /** Whether the tiles still to install would find room, as far as their sizes are known (from an earlier stay or a try
+   * that ran out of room). They are staged one after another beside those already in, each in a full tile's reservation
+   * until its size is known. Without this a long stopping distance over dense tiles passes the plan, then fails to
+   * install on every try, which pauses the game. */
+  private installationFits(ids: ReadonlySet<string>): boolean {
+    let total = 0, last = -1;
+    for (const id of ids) total += this.installedSizes.get(id) ?? 0;
+    for (const tile of this.manifest.tiles) if (ids.has(tile.id) && !this.residents.get(tile.id)?.installed) last = this.installedSizes.get(tile.id) ?? 0;
+    return last < 0 || total - last + this.maximumInstalledBytesPerTile <= this.installedBudgetBytes;
   }
 
   readiness(demand: NationalDemand): NationalReadiness {
@@ -400,6 +412,7 @@ export class NationalStreamingCoordinator {
         record.stage = stage;
         if (!this.validAllocation(stage, resident.descriptor)) throw new Error('Invalid staged national collision allocation');
         reservation.installationBytes = stage.residentBytes;
+        this.installedSizes.set(id, stage.residentBytes);
         this.assertCurrent(generation, signal);
       }
       return records;

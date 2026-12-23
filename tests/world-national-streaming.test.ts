@@ -589,6 +589,15 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
     expect((await manager.prepareCoverage(demand(1990), demand(1500), true)).ready).toBe(true);
     expect([...installed].sort()).toEqual(['synthetic-0', 'synthetic-1', 'synthetic-2']);
   });
+  it('plans for less road once it knows that a longer stretch does not fit when installed', async () => {
+    // Each tile takes 128 bytes, and room for a full 200-byte tile is held while the next one is staged: three fit, four do not.
+    const f = fixture(5), manager = coordinator(f, { maximumResidentTiles: 5, maximumInstalledBytesPerTile: 200, installedBudgetBytes: 500 });
+    const three = { ...demand(490), actorSpans: [{ startChainage: 480, endChainage: 2500 }] }, four = { ...demand(490), actorSpans: [{ startChainage: 480, endChainage: 3500 }] };
+    expect(manager.fitsOccupied(four)).toBe(true);
+    await expect(manager.prepareCoverage(four)).rejects.toThrow(/budget/);
+    expect(manager.fitsOccupied(four)).toBe(false); expect(manager.fitsOccupied(three)).toBe(true);
+    expect((await manager.prepareCoverage(three)).ready).toBe(true);
+  });
   it('keeps every live actor stopping interval resident while coverage advances', async () => {
     const f = fixture(3), installed = new Set<string>(), manager = coordinator(f, { maximumResidentTiles: 2, installer: testInstaller(f, installed) });
     await manager.prepareCoverage(demand(1490));
