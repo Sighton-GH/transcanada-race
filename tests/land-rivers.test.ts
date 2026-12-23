@@ -1,0 +1,28 @@
+import { expect, it } from 'vitest';
+import { LAND_REACH_M } from '../src/app/tile-land';
+import { LandCells } from '../src/world/land-cells';
+import { LAND } from '../src/world/land-classes';
+import { CARD_MODE } from '../src/world/land-scatter';
+import { LandUseMap } from '../src/world/land-use';
+import { drawnTiles } from './support/ground-tiles';
+
+const CROSSINGS: ReadonlyArray<readonly [string, number]> = [['the Fraser at the Port Mann Bridge', 45_200], ['the Vedder Canal', 108_430], ['the Fraser at Hope', 172_150], ['the Thompson at Savona', 399_600], ['the Shuswap River at Sicamous', 583_990], ['the Columbia at Revelstoke', 655_600]];
+
+it.each(CROSSINGS)('no tree stands in %s', async (_name, at) => {
+  const { race, tiles } = await drawnTiles([[at - 50, at + 50]]), section = [...race.sections].reverse().find(s => s.startM <= at)!, own = race.route.frame.transformTo(section.world.route.frame), map = new LandUseMap(new LandCells(section.world.route.id, section.fetch));
+  let trees = 0, clumps = 0, wet = 0;
+  for (const tile of tiles.filter(t => t.interval[1] > at - 900 && t.interval[0] < at + 900)) {
+    const { ground, anchor } = tile, o = own.point(anchor), use = await map.read(o.x - 2200, o.z - 2200, o.x + 2200, o.z + 2200);
+    const water = (x: number, z: number, y = anchor.y) => { const p = own.point({ x, y, z }); return use.at(p.x, p.z) === LAND.water; };
+    for (let x = -LAND_REACH_M; x <= LAND_REACH_M; x += 40) for (let z = -LAND_REACH_M; z <= LAND_REACH_M; z += 40) if (water(anchor.x + x, anchor.z + z)) wet++;
+    for (const tree of ground?.trees ?? []) { trees++; expect(water(tree.x, tree.z, tree.y), `tree at ${tree.station.toFixed(0)} m, ${tree.offsetM.toFixed(0)} m out`).toBe(false); }
+    for (const part of ground?.cards ?? []) for (let c = 0; c * 16 < part.shape.length; c++) {
+      if (part.kind[c * 16 + 1] === CARD_MODE.row) continue;
+      const x = anchor.x + part.positions[c * 12]!, z = anchor.z + part.positions[c * 12 + 2]!, y = anchor.y + part.positions[c * 12 + 1]!, half = Math.abs(part.shape[c * 16]!); clumps++;
+      expect(water(x, z, y), `card at ${x.toFixed(0)}, ${z.toFixed(0)}`).toBe(false);
+      // Clumps of several trees keep their outer trees out of it too.
+      if (half > 12) for (let k = 0; k < 8; k++) expect(water(x + Math.cos(k * Math.PI / 4) * half * .6, z + Math.sin(k * Math.PI / 4) * half * .6, y), `clump at ${x.toFixed(0)}, ${z.toFixed(0)}`).toBe(false);
+    }
+  }
+  expect(wet).toBeGreaterThan(10); expect(trees).toBeGreaterThan(20); expect(clumps).toBeGreaterThan(200);
+}, 60_000);

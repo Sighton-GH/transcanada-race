@@ -34,6 +34,12 @@ export class LandUse {
     const step = SQUARE_M / CLASS_PX, q = Math.floor((x - Math.floor(x / SQUARE_M) * SQUARE_M) / step), r = Math.floor((z - Math.floor(z / SQUARE_M) * SQUARE_M) / step);
     return square.classes[r * CLASS_PX + q]!;
   }
+  /** Water at the point itself or within `radiusM` of it. */
+  waterWithin(x: number, z: number, radiusM: number): boolean {
+    if (this.at(x, z) === LAND.water) return true;
+    for (let r = radiusM; r > 1; r -= 6) for (let k = 0, n = r > 8 ? 16 : 8; k < n; k++) { const a = k * 2 * Math.PI / n; if (this.at(x + Math.cos(a) * r, z + Math.sin(a) * r) === LAND.water) return true; }
+    return false;
+  }
   field(x: number, z: number): Field | null { return this.square(x, z)?.field(x, z) ?? null; }
   region(x: number, z: number): Region | null { return this.square(x, z)?.region ?? null; }
 }

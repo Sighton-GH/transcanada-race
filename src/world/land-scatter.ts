@@ -80,6 +80,12 @@ export interface ScatterInput {
 export const PLANTED_BAND_M = 105;
 /** Woods nearer than this to the verge are grown as single trees (growWoods in src/app/tile-land.ts). */
 const GROWN_BAND_M = 74;
+/**
+ * How far beyond the verge another planter fills the woods with its own trees. 0: nobody does, and the woods here begin
+ * at the verge. Where the forest of the ultra realistic look is joined (forest-fill.ts), this is its outer edge, 190 m:
+ * then growWoods plants nothing and the clumps begin there, so no wood is planted twice.
+ */
+export const TREES_BY_LOOK_M: number = 0;
 const WOOD_STEP_M = 24, ROW_REACH_M = 170, REACH_M = 980;
 
 interface Forest { conifer: readonly number[]; leafy: readonly number[]; heightM: readonly [number, number]; /** Share of the unmapped land that is wooded. */ wild: number }
@@ -136,7 +142,10 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
     if (clump < 0 && !(lone && hash(a, b, 7) < lone)) continue;
     const at = ground(x, z); if (!at || at.normal.y < (clump >= 0 ? .62 : .8) || input.taken(x, z)) continue;
     if (clump >= 0) {
-      const [low, high] = forest.heightM, size = (low + (high - low) * hash(a, b, 8)) * (leafy ? .82 : 1), broad = size * 1.75 * narrow;
+      const [low, high] = forest.heightM, size = (low + (high - low) * hash(a, b, 8)) * (leafy ? .82 : 1), full = size * 1.75 * narrow;
+      // A clump is a picture of several trees: beside water it narrows, or stays away, so that none stands in the river.
+      const broad = use.waterWithin(x, z, full * .48) ? full * .5 : full; if (broad < full && use.waterWithin(x, z, broad * .48)) continue;
+      if (away < TREES_BY_LOOK_M) continue;
       cards.turning(x - anchor.x, at.height - (1 - at.normal.y) * 18 - .6, z - anchor.z, broad, size, clump, away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(x, z), clump === CARD.aspen || clump === CARD.riverside ? CARD_LEAF.broadleaf : clump === CARD.mixed ? CARD_LEAF.broadleaf : region === 'rockies' && clump === CARD.mountain && hash(a, b, 9) < .2 ? CARD_LEAF.larch : CARD_LEAF.evergreen, hash(a, b, 10) < .5 ? 0 : 1, hash(a, b, 10) < .5 ? 1 : 0);
     } else if (away > PLANTED_BAND_M || kind === LAND.residential) {
       const list = treeKinds(region).lone, species = list[Math.floor(hash(a, b, 11) * list.length)]!;
@@ -156,7 +165,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
   const { use, anchor, bounds } = input;
   // Each bush shows one of the four on its picture, or two side by side, either way round.
   const put = (x: number, z: number, width: number, height: number, layer: number, mode: number, leaf: number) => {
-    const at = ground(x, z); if (!at || input.bushTaken(x, z)) return;
+    const at = ground(x, z); if (!at || use.waterWithin(x, z, 1.5) || input.bushTaken(x, z)) return;
     const u = hash(Math.round(x * 3), Math.round(z * 3), 59), from = Math.floor(u * 4) / 4, a = from, b = a + .25, turn = u * 16 % 2 < 1;
     cards.turning(x - anchor.x, at.height - .1 * height, z - anchor.z, width, height, layer, mode, shadeAt(x, z), leaf, turn ? a : b, turn ? b : a);
   };
@@ -171,7 +180,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
     if (brook.x1 < bounds.x0 || brook.x0 > bounds.x1 || brook.z1 < bounds.z0 || brook.z0 > bounds.z1) continue;
     for (const p of walk(brook, 8, 4)) {
       const u = hash(Math.round(p.x), Math.round(p.z), 57), side = p.n & 1 ? 1 : -1, off = brook.half + .8 + 1.6 * u, x = p.x + p.dz * side * off, z = p.z - p.dx * side * off; if (u < .25 || x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096) continue;
-      const kind = use.at(x, z); if (kind === LAND.street || kind === LAND.rail || kind === LAND.parking || use.at(x + p.dz * side * 4, z - p.dx * side * 4) === LAND.water) continue;
+      const kind = use.at(x, z); if (kind === LAND.street || kind === LAND.rail || kind === LAND.parking || use.waterWithin(x, z, 3)) continue;
       const away = input.beyondVerge(x, z); if (away === null || away < 5 || away > 380) continue;
       put(x, z, 2 + 2.6 * u, 1.4 + 2.2 * u, CARD.hedge, CARD_MODE.always, CARD_LEAF.broadleaf);
     }

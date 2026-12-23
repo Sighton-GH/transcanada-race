@@ -8,7 +8,7 @@ import { nearHighwayStructure } from '../world/highway-structures';
 import { insideInterchangeArea, onInterchangePavement } from '../world/interchanges';
 import { LAND, regionAt, type Region } from '../world/land-classes';
 import { landHash } from '../world/land-map';
-import { FOREST, scatterLand } from '../world/land-scatter';
+import { TREES_BY_LOOK_M, FOREST, scatterLand } from '../world/land-scatter';
 import { reliefNoise } from '../world/natural-ground';
 import { treeKinds } from '../world/land-species';
 import { buildThings } from '../world/land-things';
@@ -26,10 +26,16 @@ import { SurfaceSampler } from '../world/surface-sampler';
 const OPEN: ReadonlySet<number> = new Set([LAND.water, LAND.street, LAND.rail, LAND.field, LAND.pasture, LAND.vineyard, LAND.greenhouses, LAND.parking, LAND.pitch, LAND.railyard, LAND.airfield, LAND.glacier]);
 /** Trees this close to the verge line the highway itself, beside whatever the land is. */
 const ROADSIDE_ROW_M = 9;
+/** A trunk keeps this far from mapped water. */
+const SHORE_M = 2.5;
+/**
+ * Whether a tree may stand here. Every tree goes through this, whoever plants it: none in water, on a street or on
+ * the tracks, and beyond the verge none on fields and lots.
+ */
 export function standsOnLand(use: LandUse | null, tree: Pick<PlacedTree, 'x' | 'z' | 'offsetM'>): boolean {
   if (!use) return true;
   const kind = use.at(tree.x, tree.z);
-  return !(kind === LAND.water || kind === LAND.street || kind === LAND.rail || (tree.offsetM > ROADSIDE_ROW_M && OPEN.has(kind)));
+  return !(use.waterWithin(tree.x, tree.z, SHORE_M) || kind === LAND.street || kind === LAND.rail || (tree.offsetM > ROADSIDE_ROW_M && OPEN.has(kind)));
 }
 
 /** The plan rectangle within `reachM` of a stretch of road. */
@@ -129,6 +135,14 @@ function nearRampPavement(route: WorldRoute, chainage: number, lateral: number, 
 /** Land the map leaves blank in the mountains is forest, with clearings. */
 function wildWood(region: Region, x: number, z: number): boolean { const { wild } = FOREST[region]; return wild > .3 && reliefNoise(x - 3000, z + 7000, 130) < .28 + .5 * wild; }
 
+const isWood = (kind: number) => kind === LAND.wood || kind === LAND.coniferWood || kind === LAND.broadleafWood;
+/** Whether trees fill this ground beside the road: a mapped wood, blank land in the mountains, or the grown-over banks of a town (as far as BELT_TO_M). */
+export function woodedAt(use: LandUse, home: Region, x: number, z: number): 'wood' | 'belt' | null {
+  const kind = use.at(x, z), region = use.region(x, z) ?? home;
+  if (isWood(kind) || (kind === LAND.none && wildWood(region, x, z))) return 'wood';
+  return BELT_LAND.has(kind) && inBelt(region, x, z) ? 'belt' : null;
+}
+
 /** Trees of the near edge of a mapped wood: one to a step, out to where the cards alone are enough. */
 const WOOD_TREE_STEP_M = 9.5, WOOD_FROM_M = 13, WOOD_TO_M = 72;
 /**
@@ -137,13 +151,13 @@ const WOOD_TREE_STEP_M = 9.5, WOOD_FROM_M = 13, WOOD_TO_M = 72;
  * how a car drives must not depend on them (they stand at least ten metres beyond the verge).
  */
 export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number): PlacedTree[] {
+  if (TREES_BY_LOOK_M > 0) return [];
   const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)), sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { x0, x1, z0, z1 } = boundsAlong(route, interval, WOOD_TO_M + 40), home = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
   const planted = new Set((terrain.mesh.trees ?? []).map(tree => `${Math.round(tree.x / 7)},${Math.round(tree.z / 7)}`)), out: PlacedTree[] = [], step = WOOD_TREE_STEP_M;
   for (let a = Math.floor(x0 / step); a <= x1 / step; a++) for (let b = Math.floor(z0 / step); b <= z1 / step; b++) {
     const x = (a + .12 + .76 * landHash(a, b, 61)) * step, z = (b + .12 + .76 * landHash(a, b, 62)) * step, kind = use.at(x, z);
-    const wood = kind === LAND.wood || kind === LAND.coniferWood || kind === LAND.broadleafWood;
-    if (!wood && !(kind === LAND.none && wildWood(use.region(x, z) ?? home, x, z)) && !(BELT_LAND.has(kind) && inBelt(use.region(x, z) ?? home, x, z))) continue;
-    if (planted.has(`${Math.round(x / 7)},${Math.round(z / 7)}`)) continue;
+    const wood = isWood(kind), ground = woodedAt(use, home, x, z); if (!ground) continue;
+    if (use.waterWithin(x, z, SHORE_M) || planted.has(`${Math.round(x / 7)},${Math.round(z / 7)}`)) continue;
     const { beyond, chainage, lateral } = near(x, z); const belt = !wood && BELT_SHARE[use.region(x, z) ?? home] !== undefined;
     if (beyond < (belt ? BELT_FROM_M : WOOD_FROM_M) || beyond > (belt ? BELT_TO_M : WOOD_TO_M)) continue;
     const at = sampler.sample(x - anchor.x, z - anchor.z); if (!at || at.normal.y < .72) continue;
