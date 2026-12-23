@@ -23,7 +23,7 @@ export interface CoastalFoliageVisuals {
  readonly variantCount:number;
 }
 
-const TEXTURE_SIZE=512,SUPERSAMPLE=1,CARD_HEIGHT=21;
+const TEXTURE_SIZE=512,CARD_HEIGHT=21;
 const cedarPalette:FoliagePalette={shadow:[13,31,24],deep:[22,49,33],mid:[43,83,48],lit:[91,130,70],olive:[96,108,50],bark:[72,48,31],barkLight:[119,82,50]};
 const firPalette:FoliagePalette={shadow:[11,28,22],deep:[19,45,32],mid:[38,76,50],lit:[80,118,74],olive:[74,95,55],bark:[65,45,32],barkLight:[108,78,52]};
 const veteranPalette:FoliagePalette={shadow:[12,29,22],deep:[20,46,30],mid:[39,78,43],lit:[84,122,63],olive:[103,105,48],bark:[76,49,30],barkLight:[126,84,48]};
@@ -281,17 +281,23 @@ export function paintFoliageVariant(index:number,ctx:CanvasRenderingContext2D,si
  ctx.restore();
 }
 function dynamicTextureFromPainted(scene:Scene,name:string,painted:HTMLCanvasElement){
- const texture=new DynamicTexture(name,{width:TEXTURE_SIZE,height:TEXTURE_SIZE},scene,true);texture.hasAlpha=true;texture.anisotropicFilteringLevel=4;texture.gammaSpace=true;
- const output=texture.getContext() as CanvasRenderingContext2D;output.clearRect(0,0,TEXTURE_SIZE,TEXTURE_SIZE);output.imageSmoothingEnabled=true;output.imageSmoothingQuality='high';output.drawImage(painted,0,0,TEXTURE_SIZE,TEXTURE_SIZE);texture.update();return texture;
+ // The texture takes the painted canvas as it is, so its pixels go straight from memory to the graphics card.
+ const texture=new DynamicTexture(name,painted,scene,true);texture.hasAlpha=true;texture.anisotropicFilteringLevel=4;texture.gammaSpace=true;
+ texture.update();return texture;
 }
 /** Original coastal mix: one of the three original conifers, chosen by position. */
 export function coastalTreeVariation(x:number,z:number):CoastalTreeVariation{
  if(!Number.isFinite(x)||!Number.isFinite(z))throw new Error('Invalid coastal tree position');
  return {variant:Math.min(ORIGINAL_VARIANT_COUNT-1,Math.floor(coordinateHash(x,z,11)*ORIGINAL_VARIANT_COUNT)),widthScale:.88+coordinateHash(x,z,971)*.26};
 }
+/**
+ * Painted by the processor, not the graphics card (`willReadFrequently`). The trees are about 100,000
+ * short strokes; a browser that hands them to the graphics card queues them all in front of the first
+ * picture of the road, which held it up by more than five seconds where the card is slow.
+ */
 function paintVariantCanvas(index:number){
- const size=TEXTURE_SIZE*SUPERSAMPLE,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
- const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is required for procedural coastal foliage.');
+ const size=TEXTURE_SIZE,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Canvas 2D is required for procedural coastal foliage.');
  paintFoliageVariant(index,ctx,size);return canvas;
 }
 /** Vertical planes each crown is made of, crossing on the tree's axis. */

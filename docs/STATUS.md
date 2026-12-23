@@ -2,6 +2,15 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Slow graphics cards after the 23 December merge
+
+G15/G16. On `1ab28e8` five of the nine browser tests that ran on GitHub failed (run 51378562963): four paused with "The device took back the graphics memory" and one never got past "WebGL rendering completion timed out". The same tests passed on `cdb31f1`. GitHub's browser draws in software, at about 0.7 s a frame. Two causes:
+
+- **More frames than the card could draw.** `frame-queue.ts` forgot unfinished frames after a second and sent two more, so the work piled up until the ten-second limit. It now keeps every frame it sent and allows one more than usual when nothing has finished for a second. A simulated card at 0.7, 1.6 and 4.5 s a frame fell ever further behind before and stays within three frames now.
+- **Painting the new trees.** The tree pictures take about 105,000 strokes (30,500 before), drawn on canvases the browser may give to the graphics card, ahead of the first picture of the road. That matches the first picture taking 8.6 s in place of about 3 s, but was worked out and not measured by itself. They are now painted in memory and handed over finished (`coastal-foliage.ts`).
+
+Not yet run in a browser: only the unit tests, the build and the audits.
+
 ## Phones, ground, road lines, buildings, police, menus and loading on 23 December 2026
 
 G02/G03/G05/G06/G08/G09/G11/G12/G15/G19/G22. The owner asked for a game that runs on phones and tablets, no stutter or freezes, smooth road lines, no holes or grass on the road, believable buildings, a better police response, a UI that works, and an end to "The road could not fit in memory". Nine branches of work and two bug hunts, merged and tested together.

@@ -51,16 +51,31 @@ describe('bounded cosmetic frame submission', () => {
     queue.clear(); expect(gl.deleteSync).toHaveBeenCalledTimes(3);
   });
   it('draws on after a fence that never signals, and reports the device lost only when nothing ever finishes', () => {
-    const f = fixture(2), draw = (at: number) => { f.time(at); if (!f.queue.canSubmit()) return false; f.queue.submittedFrame(); return true; };
+    let now = 0; const syncs: object[] = [], signalled = new Set<object>();
+    const gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, ALREADY_SIGNALED: 2, CONDITION_SATISFIED: 3, TIMEOUT_EXPIRED: 4, WAIT_FAILED: 5,
+      isContextLost: () => false, fenceSync: () => { const s = {}; syncs.push(s); return s; }, flush: vi.fn(), deleteSync: vi.fn(), clientWaitSync: (s: object) => signalled.has(s) ? 3 : 4 };
+    const queue = new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext, () => now, 2);
+    const draw = (at: number) => { now = at; if (!queue.canSubmit()) return false; queue.submittedFrame(); return true; };
     expect(draw(0)).toBe(true); expect(draw(16)).toBe(true); expect(draw(900)).toBe(false);
-    // One second without a signal: those frames are given up, so the picture does not freeze.
-    f.time(1010); f.queue.canSubmit(); expect(draw(1020)).toBe(true); expect(draw(1036)).toBe(true);
-    expect(f.queue.diagnostics()).toMatchObject({ abandoned: 2, inFlight: 2 });
-    f.gl.clientWaitSync.mockReturnValue(3); expect(draw(1050)).toBe(true);
+    // One second without a signal: one more frame goes, and only one.
+    expect(draw(1020)).toBe(true); expect(draw(1036)).toBe(false); expect(draw(2500)).toBe(false);
+    expect(queue.diagnostics()).toMatchObject({ overdue: 1, inFlight: 3 });
+    // Its fence signals: the two silent frames before it are finished as well, and drawing is back to normal.
+    signalled.add(syncs[2]!); expect(draw(2516)).toBe(true); expect(gl.deleteSync).toHaveBeenCalledTimes(3);
+    expect(queue.diagnostics()).toMatchObject({ inFlight: 1, completedMs: [2516, 2500, 1496] });
     // Later silence starts its own count.
-    f.gl.clientWaitSync.mockReturnValue(4); let at = 1050;
-    expect(() => { while (at < 30_000) { at += 500; draw(at); } }).toThrow(/did not complete/);
-    expect(at).toBeGreaterThan(11_000); expect(at).toBeLessThan(12_100);
+    let at = 2516; expect(() => { while (at < 30_000) { at += 500; draw(at); } }).toThrow(/did not complete/);
+    expect(at).toBeGreaterThan(12_500); expect(at).toBeLessThan(13_100);
+  });
+  it.each([300, 700, 1600, 4500])('never hands a graphics card that needs %i ms a frame more than it can finish', frameMs => {
+    // The card draws one frame after the other; a fence signals when its frame and all before it are drawn.
+    let now = 0, busyUntil = 0; const doneAt = new Map<object, number>();
+    const gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, ALREADY_SIGNALED: 2, CONDITION_SATISFIED: 3, TIMEOUT_EXPIRED: 4, WAIT_FAILED: 5, isContextLost: () => false, flush: () => {}, deleteSync: () => {},
+      fenceSync: () => { const s = {}; busyUntil = Math.max(busyUntil, now) + frameMs; doneAt.set(s, busyUntil); return s; }, clientWaitSync: (s: object) => now >= doneAt.get(s)! ? 3 : 4 };
+    const queue = new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext, () => now);
+    let behindMs = 0;
+    for (; now < 120_000; now += 16) { if (queue.canSubmit()) queue.submittedFrame(); behindMs = Math.max(behindMs, busyUntil - now); }
+    expect(behindMs).toBeLessThanOrEqual(frameMs * 3); expect(queue.diagnostics().submitted).toBeGreaterThan(Math.floor(120_000 / (frameMs + 16)) - 2);
   });
   it('does not pretend a missing fence completed and bounds retained timings', () => {
     const f = fixture(); f.gl.fenceSync.mockReturnValueOnce(null); expect(() => f.queue.submittedFrame()).toThrow(/track/);
