@@ -135,8 +135,8 @@ landRelief=(mix(face*(4.+7.*top)+grit.x*(1.4+1.6*top)+fine.x*.4,mix(clump.z*7.+c
 `;
 /** Turns the lighting to the relief of crowns and rock; further off each pixel holds many of them and it fades by itself. */
 const RELIEF=`
-{tri px=dx(v_vPositionW);tri py=dy(v_vPositionW);tri r1=cross(py,normalW);tri r2=cross(normalW,px);num det=dot(px,r1);
-tri slopeOf=sign(det)*(dx(landRelief)*r1+dy(landRelief)*r2);normalW=normalize(abs(det)*normalW-clamp(slopeOf,vec3(-abs(det)*.95),vec3(abs(det)*.95)));}
+{tri px=dx(v_vPositionW);tri py=dy(v_vPositionW);tri r1=cross(py,normalW);tri r2=cross(normalW,px);num det=dot(px,r1);num span=max(length(px),length(py));num soft=1.-.88*smoothstep(.8,5.,span);
+tri slopeOf=sign(det)*(dx(landRelief)*r1+dy(landRelief)*r2)*soft;normalW=normalize(abs(det)*normalW-clamp(slopeOf,vec3(-abs(det)*.7),vec3(abs(det)*.7)));}
 `;
 
 /** What every shader of the land is told of season, place and sky. */
@@ -172,7 +172,7 @@ class LandPlugin extends MaterialPluginBase {
    :{CUSTOM_VERTEX_DEFINITIONS:`attribute vec4 ${LAND_PLACE};attribute vec4 ${LAND_COVER};\nvarying vec4 vLandPlace;varying vec4 vLandCover;\n`,CUSTOM_VERTEX_MAIN_END:`\nvLandPlace=${LAND_PLACE};vLandCover=${LAND_COVER};\n`};
   if(shaderType!=='fragment')return null;
   const code=(source:string)=>translate(source,wgsl);
-  const surface=SURFACE.replace('turfTown','num town=clamp(-wooded,0.,1.)*known;num roofs=smoothstep(.45,.6,crown.z*.5+clump.y*.5);tri settled=mix(turf*.8,vec3(.2,.19,.18)*(.6+.8*crown.y),roofs);\n').replace('mix(mix(turf,scree','mix(mix(mix(turf,settled,town),scree');
+  const surface=SURFACE.replace('turfTown','num town=clamp(-wooded,0.,1.)*known;num roofs=smoothstep(.45,.6,crown.z*.5+clump.y*.5);tri settled=mix(turf*.8,vec3(.2,.19,.18)*(.6+.8*crown.y),roofs);\nsettled=mix(settled,canopy*lit,smoothstep(.42,.55,crown.x*.55+clump.z*.45)*(.35+.6*coast)*(1.-clime.x*.7));\n').replace('mix(mix(turf,scree','mix(mix(mix(turf,settled,town),scree');
   const v3=wgsl?'vec3f':'vec3';
   return {
    CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar landNoise: texture_2d<f32>;var landNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> landColour: vec3f=vec3f(0.);var<private> landWater: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;\n`

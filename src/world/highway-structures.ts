@@ -159,9 +159,25 @@ export function coveredSpans(route: WorldRoute): Array<readonly [number, number]
   return spans;
 }
 
+const wildlifeCache = new WeakMap<WorldRoute, Array<readonly [number, number]>>();
+/** Wildlife overpasses of the twinned highway in Banff National Park: the covered stretches of divided road on the legs beyond Hope. */
+export function wildlifeOverpasses(route: WorldRoute): Array<readonly [number, number]> {
+  let spans = wildlifeCache.get(route);
+  if (!spans) {
+    spans = [];
+    if (route.undivided) {
+      let open: [number, number] | undefined;
+      for (const p of route.points) { if (p.structure === 'tunnel' && !route.undividedAt(p.chainage)) { if (open) open[1] = p.chainage; else spans.push(open = [p.chainage, p.chainage]); } else open = undefined; }
+      spans = spans.filter(([a, b]) => b - a > 12);
+    }
+    wildlifeCache.set(route, spans);
+  }
+  return spans;
+}
+
 function findCoveredSpans(route: WorldRoute): Array<readonly [number, number]> {
   const data = structuresFor(route);
-  if (!data) return [];
+  if (!data) return wildlifeOverpasses(route);
   const spans: Array<[number, number]> = [];
   let open: [number, number] | undefined;
   for (const p of route.points) {

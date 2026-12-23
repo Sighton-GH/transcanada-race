@@ -15,7 +15,7 @@ import type {WorldRoute} from '../world/route';
 import type {Vec3} from '../world/geodesy';
 import {oppositeAt} from '../world/medians';
 import {insideInterchangeArea} from '../world/interchanges';
-import {nearHighwayStructure} from '../world/highway-structures';
+import {nearHighwayStructure,wildlifeOverpasses} from '../world/highway-structures';
 import {onStationGround} from '../world/fuel-stations';
 import type {SurfaceSampler} from '../world/surface-sampler';
 import type {TreeSpecies,VegetationSpec} from '../world/vegetation-spec';
@@ -103,6 +103,20 @@ export function placeTileTrees(options:Omit<TilePlanting,'cardsPerTree'>):Placed
   const placed=placeTree(route,spec,sampler,anchor,tree,options.inLocalWater,options.osm,options.buildings);
   if(typeof placed==='string'){drop(placed);continue;}
   out.push({...tree,...placed});
+ }
+ out.push(...wildlifeOverpassTrees(route,sampler,anchor,interval));
+ return out;
+}
+
+/** Young trees on the earth over the wildlife overpasses near Banff, planted so that animals cross in cover. */
+export function wildlifeOverpassTrees(route:WorldRoute,sampler:SurfaceSampler,anchor:Readonly<Vec3>,interval:readonly [number,number]):PlacedTree[]{
+ const out:PlacedTree[]=[],STEP_M=4.5,KINDS:readonly TreeSpecies[]=['engelmann-spruce','lodgepole-pine','engelmann-spruce','trembling-aspen'];
+ for(const [from,to] of wildlifeOverpasses(route))for(let s=Math.max(from+4,Math.ceil(interval[0]/STEP_M)*STEP_M);s<Math.min(to-4,interval[1]);s+=STEP_M)for(let d=-24;d<=24;d+=STEP_M){
+  const n=Math.sin(s*12.9898+d*78.233)*43758.5453,u=n-Math.floor(n),m=Math.sin(s*39.346+d*11.135)*24634.6345,v=m-Math.floor(m);if(u>.62)continue;
+  const p=route.sample(s+(v-.5)*3),lateral=d+(u-.3)*4-9,x=p.x+Math.cos(p.heading)*lateral,z=p.z-Math.sin(p.heading)*lateral,hit=sampler.sample(x-anchor.x,z-anchor.z);
+  if(!hit||hit.height+anchor.y<p.y+5)continue;
+  const species=KINDS[Math.floor(v*KINDS.length)]!;
+  out.push({station:s,side:lateral<0?-1:1,offsetM:Math.max(0,Math.abs(lateral)-10),species,speciesIndex:FOLIAGE_SPECIES.findIndex(f=>f.key===species),heightM:2.5+6.5*v*(1-u*.6),widthScale:.9+.2*u,yaw:u*6.28,x,y:hit.height+anchor.y,z});
  }
  return out;
 }

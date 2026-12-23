@@ -241,11 +241,11 @@ export class WorldRoute {
    * package carries one centreline, so the other side is mirrored across the median
    * barrier. Drawn through the Hope route's tunnels (twin bores); not on the Water Avenue run-out past the finish, or where
    * tools/corridor/hope-highway-1.json excludes it. On the undivided Highway 1 legs beyond
-   * Hope, only in their dividedSpans (outside tunnels).
+   * Hope, only in their dividedSpans, under the wildlife overpasses near Banff too.
    */
   hasOppositeCarriageway(chainage: number): boolean {
     if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.hasOppositeCarriageway(chainage - s.offsetM); }
-    if (this.undivided) return !this.undividedAt(chainage) && this.sample(chainage).structure !== 'tunnel';
+    if (this.undivided) return !this.undividedAt(chainage);
     // Divided Highway 1 keeps both directions through its tunnels: the Cassiar Tunnel is a twin
     // box with a bore for each (src/world/highway-structures.ts), and the short NRN 'tunnel'
     // near Langley is a railway bridge over both carriageways.

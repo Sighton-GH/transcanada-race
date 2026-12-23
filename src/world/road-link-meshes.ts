@@ -171,12 +171,13 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   const thin = (row: LinkRow, side: 1 | -1): number[] | null => row.bridge || (row.beside && side < 0) ? null
     : vergeProfile(linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], groundAt, .06).points.map(p => skirts.vertex([p[0], p[1] - .14, p[2]], p[0] / 600, p[2] / 600));
   let last = -1;
+  // Beside the highway it starts a hand's width under the shoulder, so that no gravel shows between the two.
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!, needed = (i > 0 && mine(i)) || (i + 1 < rows.length && mine(i + 1));
     if (!needed || row.right - row.left < .05) { prev = null; continue; }
     // A row goes where the road between its neighbours is as good as straight.
     if (prev && i - last < 2 && i + 1 < rows.length && mine(i) && mine(i + 1) && rows.slice(last + 1, i + 1).every(r => plain(rows[last]!, r, rows[i + 1]!))) continue;
-    const now = { l: road.vertex(linkPoint(row, row.left), row.left / 3, row.u / 3), r: road.vertex(linkPoint(row, row.right), row.right / 3, row.u / 3), left: verge(row, -1), right: verge(row, 1) };
+    const under = row.beside ? .15 : 0, now = { l: road.vertex(linkPoint(row, row.left - under, under ? -.015 : 0), (row.left - under) / 3, row.u / 3), r: road.vertex(linkPoint(row, row.right), row.right / 3, row.u / 3), left: verge(row, -1), right: verge(row, 1) };
     if (prev && mine(i)) {
       road.up(prev.l, prev.r, now.r); road.up(prev.l, now.r, now.l);
       for (const [side, a, b] of [[-1, prev.left, now.left], [1, prev.right, now.right]] as const) if (a || b) join(a ?? thin(rows[last]!, side), b ?? thin(row, side));

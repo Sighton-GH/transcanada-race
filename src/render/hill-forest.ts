@@ -55,7 +55,9 @@ export function treesAt(p:LandPoint):{trees:number;leafy:number}{
  const wild=Math.min(1,Math.max(smooth(.012,.05,p.tilt),smooth(floorTop,floorTop+150,sea))+smooth(.42,.6,broadY*.5+standX*.5));
  const shade=smooth(.36,.62,(sea-560)/950-p.sunny*.55+(standX-.5)*.55+(clumpY-.5)*.45),openings=1-smooth(.8,.9,standY*.75+broadY*.25)*(1-dry)*.75;
  const rule=wild*(1-dry+shade*dry)*openings,known=Math.min(1,Math.max(0,p.cover[o+1]!)),wooded=Math.min(1,Math.max(0,p.cover[o+2]!)),rocky=smooth(.33,.45,p.tilt+(standX-.5)*.1+(clumpX-.5)*.09),water=p.cover[o]!<-.3?0:1;
- return {trees:(rule*(1-known)+wooded*known)*thin*(1-rocky)*water,leafy:smooth(.6,.74,broadY*.45+standY*.55)*(1-smooth(-150,250,sea-by(420,900,850,1650)))*(1-dry*.55)*(1-smooth(.14,.25,p.tilt)*.5)};
+ // Gardens, streets and creeks of a town keep their trees, most of all on the coast.
+ const town=Math.min(1,Math.max(0,-p.cover[o+2]!))*known*(.3+.36*coast+.15*wet)*smooth(.44,.56,crownX*.55+clumpX*.45);
+ return {trees:Math.max(town,(rule*(1-known)+wooded*known)*thin)*(1-rocky)*water,leafy:smooth(.6,.74,broadY*.45+standY*.55)*(1-smooth(-150,250,sea-by(420,900,850,1650)))*(1-dry*.55)*(1-smooth(.14,.25,p.tilt)*.5)*(town>0?0:1)+(town>0?.6:0)};
 }
 
 const translate=(source:string,wgsl:boolean)=>wgsl?source.replace(/\bvec3\(/g,'vec3f(').replace(/\bnum (\w+)=/g,'let $1: f32=').replace(/\btri (\w+)=/g,'let $1: vec3f=').replace(/\bu_/g,'uniforms.'):source.replace(/\bnum /g,'float ').replace(/\btri /g,'vec3 ').replace(/\bu_/g,'');

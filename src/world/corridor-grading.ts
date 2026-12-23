@@ -77,6 +77,8 @@ export const VERGE_FOOT_M = .18;
 /** Distance beyond the shoulder edge where the fall of the ground decides on a guardrail. */
 const GUARDRAIL_PROBE_M = 12;
 export const BARRIER_HEIGHT_M = .9;
+/** End piece of a concrete barrier: how far it slopes, how high it still stands there, and how far it turns from the road. */
+const BARRIER_END_M = 4, BARRIER_END_HEIGHT_M = .12, BARRIER_END_FLARE_M = .45;
 export const BARRIER_WIDTH_M = MEDIAN_BARRIER_WIDTH_M;
 /** Outward crossfall of the opposite carriageway's pavement. */
 export const OPPOSITE_CROSSFALL = .02;
@@ -323,6 +325,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     if (i % 128 === 0) yield;
     rows.push(corridorRow(input, [sp[i * 6]!, sp[i * 6 + 1]!, sp[i * 6 + 2]!], [sp[i * 6 + 3]!, sp[i * 6 + 4]!, sp[i * 6 + 5]!]));
   }
+  const pairOnBridge = rows.map(r => r.bridge);
   rows.sort((x, y) => x.chainage - y.chainage);
   stats.rows = rows.length;
   yield;
@@ -436,10 +439,24 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     stats.barrierEnds++;
   };
   for (const line of lines) {
-    type RunEnd = { corners: Profile; chainage: number } | null;
+    type RunEnd = { corners: Profile; chainage: number; row: number; o: readonly [number, number]; surface: number } | null;
+    // Where the barrier itself begins or ends in the open it slopes down to the ground and away from the road; a tile's own end is cut square.
+    const stop = (end: NonNullable<RunEnd>, to: 1 | -1) => {
+      const beyond = rows[end.row + to], here = rows[end.row]!;
+      if (!beyond || beyond.tunnel) { closeEnd(end.corners, end.chainage); return; }
+      const dx = beyond.right[0] - here.right[0], dz = beyond.right[2] - here.right[2], l = Math.hypot(dx, dz) || 1, m = Math.min(l, BARRIER_END_M);
+      const x = dx / l * m + end.o[0] * BARRIER_END_FLARE_M, z = dz / l * m + end.o[1] * BARRIER_END_FLARE_M, fall = (beyond.right[1] - here.right[1]) * m / l;
+      const low: Profile = end.corners.map((c, k) => [c[0] + x, k === 0 || k === 3 ? c[1] + fall : end.surface + fall + BARRIER_END_HEIGHT_M, c[2] + z] as const);
+      for (let winding = 0; winding < 2; winding++) for (let k = 0; k < 3; k++) {
+        const n = wp.length / 3; wp.push(...end.corners[k]!, ...end.corners[k + 1]!, ...low[k]!, ...low[k + 1]!);
+        const u = [0, 1.2, 1.2 + BARRIER_WIDTH_M, 2.4 + BARRIER_WIDTH_M]; wu.push(u[k]!, end.chainage, u[k + 1]!, end.chainage, u[k]!, end.chainage + to * m, u[k + 1]!, end.chainage + to * m);
+        if (winding === 0) wi.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); else wi.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+      }
+      closeEnd(low, end.chainage + to * m);
+    };
     let previous = -1, first: RunEnd = null as RunEnd, last: RunEnd = null as RunEnd;
     const finish = () => {
-      if (first && last && last.chainage > first.chainage) { closeEnd(first.corners, first.chainage); closeEnd(last.corners, last.chainage); }
+      if (first && last && last.chainage > first.chainage) { stop(first, -1); stop(last, 1); }
       first = last = null;
     };
     for (let i = 0; i < rows.length; i++) {
@@ -454,8 +471,9 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
         [edge[0] + o[0] * BARRIER_WIDTH_M, edge[1] + BARRIER_HEIGHT_M, edge[2] + o[1] * BARRIER_WIDTH_M],
         [edge[0] + o[0] * BARRIER_WIDTH_M, footY, edge[2] + o[1] * BARRIER_WIDTH_M],
       ] as const;
-      if (previous < 0) first = { corners, chainage: row.chainage };
-      last = { corners, chainage: row.chainage };
+      const end = { corners, chainage: row.chainage, row: i, o, surface: edge[1] };
+      if (previous < 0) first = end;
+      last = end;
       // UV v runs along the barrier in metres, u around its profile.
       const profileU = [0, 1.2, 1.2 + BARRIER_WIDTH_M, 2.4 + BARRIER_WIDTH_M];
       for (let winding = 0; winding < 2; winding++) for (let face = 0; face < 3; face++) for (let k = 0; k < 2; k++) {
@@ -491,7 +509,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   if (lined) {
     const liningRows: LiningRow[] = [];
     for (const row of rows) {
-      if (!row.tunnel) continue;
+      if (!row.tunnel || !tunnelSpanAt(spans, row.chainage)) continue;
       stats.tunnelRows++;
       const half = Math.hypot(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 - UNDIVIDED_VERGE_M;
       const [first, last] = tunnelSpanAt(spans, row.chainage)!;
@@ -505,6 +523,9 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   // (appended to the shoulder surface). Its bridge parapet is one of the barrier lines (3.);
   // it has no guardrail on high fills.
   const op: number[] = [], ou: number[] = [], oi: number[] = [];
+  const dp: number[] = [], du: number[] = [], di: number[] = [];
+  /** Deck pavement, in the road's material. */
+  const deck = (points: readonly (readonly number[])[], indices: readonly number[]) => { const k = dp.length / 3; for (const list of points) for (let i = 0; i < list.length; i += 3) { dp.push(list[i]!, list[i + 1]!, list[i + 2]!); du.push(list[i]! / 3, list[i + 2]! / 3); } di.push(...indices.map(i => i + k)); };
   const at = (row: Row, d: number, y: number) => [row.left[0] + row.outLeft[0] * d, y, row.left[2] + row.outLeft[1] * d];
   let previousRow: Row | undefined;
   for (let i = 0; i < rows.length; i++) {
@@ -522,16 +543,26 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     if (previousRow) {
       // Upward-facing on the left of travel (same winding as the left skirt).
       oi.push(n - 2, n - 1, n, n - 1, n + 1, n);
-      bi.push(v - 4, v - 3, v, v - 3, v + 1, v, v - 2, v - 1, v + 2, v - 1, v + 3, v + 2);
+      if (row.bridge && previousRow.bridge) {
+        // A bridge deck is paved to its parapets.
+        deck([bp.slice(-24)], [0, 1, 4, 1, 5, 4, 2, 3, 6, 3, 7, 6]);
+      } else bi.push(v - 4, v - 3, v, v - 3, v + 1, v, v - 2, v - 1, v + 2, v - 1, v + 3, v + 2);
     }
     previousRow = row;
   }
+  // Our own side's deck too: the ribbon under it changes from gravel to pavement.
+  const kept: number[] = [];
+  for (let t = 0; t + 2 < out.indices.length; t += 3) {
+    const v = [out.indices[t]!, out.indices[t + 1]!, out.indices[t + 2]!];
+    if (!v.every(i => pairOnBridge[i >> 1])) { kept.push(...v); continue; }
+    deck(v.map(i => [out.positions[i * 3]!, out.positions[i * 3 + 1]!, out.positions[i * 3 + 2]!]), [0, 1, 2]);
+  }
   const shoulderOut: GradedSurface = {
     positions: Float32Array.from([...out.positions, ...bp]),
-    indices: Uint32Array.from([...out.indices, ...bi]),
+    indices: Uint32Array.from([...kept, ...bi]),
     uvs: [...out.uvs, ...bu],
   };
-  const opposite: GradedSurface = { positions: Float32Array.from(op), indices: Uint32Array.from(oi), uvs: ou };
+  const opposite: GradedSurface = { positions: Float32Array.from([...op, ...dp]), indices: Uint32Array.from([...oi, ...di.map(i => i + op.length / 3)]), uvs: [...ou, ...du] };
   // 5. Bridge structure: a deck fascia and soffit under every bridge row, piers (a cap beam and a
   // column under each carriageway) at regular spacing, kept out of main navigation spans, and an
   // abutment at each end. Each face has both windings with its own vertices: it is drawn from
