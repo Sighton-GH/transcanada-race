@@ -840,6 +840,17 @@ it('G07/G17 shows remaining durability and allows paid repair to be stopped',asy
  h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1200);
  expect(document.querySelector('#condition-value')?.textContent).toBe('0%');
 });
+describe('leaving a drive for the menu',()=>{
+ it('keeps the drive as it stands, so Continue carries on from there',async()=>{
+  const h=runtime();h.set('canSave',()=>true);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
+  await h.call('action','home');expect(h.get('mode')).toBe('menu');expect(h.store.save).toHaveBeenCalledOnce();expect(h.store.save.mock.calls[0]![0].campaign.elapsedS).toBe(90);
+  await h.call('action','home');expect(h.store.save).toHaveBeenCalledOnce();
+ });
+ it('says so when the car cannot be saved where it stands',async()=>{
+  const h=runtime();h.set('canSave',()=>true);await h.call('action','save');h.set('canSave',()=>false);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
+  await h.call('action','home');expect(h.store.save).toHaveBeenCalledOnce();expect(document.querySelector('#toast')!.textContent).toContain('last save');
+ });
+});
 describe('two tabs and one saved drive',()=>{
  const drive=(h:ReturnType<typeof runtime>,seconds:number)=>{h.game.campaign.elapsedS=seconds;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+seconds*1000;};
  /** What two BrowserSaveStores over one database do, one seen from this tab. */
@@ -872,6 +883,12 @@ describe('two tabs and one saved drive',()=>{
   await vi.waitFor(()=>{answer(true);expect(notice.hidden).toBe(false);});await opened;
   // Closed before the browser answered: it stays closed.
   h.game.ui.closeModal();const again=h.call('action','new');await h.call('action','close');await Promise.resolve();answer(true);await vi.waitFor(()=>answer(true));await again;expect(h.game.ui.modal).toBe('');
+ });
+ it('asks before it leaves a drive for the menu that another tab has saved over',async()=>{
+  const h=runtime(),box=shared(h);await h.call('action','save');const other=structuredClone(box.current!);box.current=other;
+  drive(h,60);h.game.pause();await h.call('action','home');
+  expect(h.get('mode')).toBe('paused');expect(document.querySelector('[data-action="save-here"]')).not.toBeNull();expect(box.current).toBe(other);
+  await h.call('action','home');expect(h.get('mode')).toBe('menu');expect(box.current).toBe(other);
  });
  it('continues from the menu with what another tab has saved since',async()=>{
   const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');h.set('mode','menu');

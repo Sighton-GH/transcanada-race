@@ -217,7 +217,7 @@ export class TransCanadaGame {
  private async readSave():Promise<boolean>{
   const result=await this.loadSave();if(!result)return false;
   if(!validateVehicleState(result.snapshot.vehicle))throw new Error('Saved vehicle state is invalid');validateRestoreWorld(result.snapshot,this.route.frame);this.hopeFinish?.validateRestore(result.snapshot.campaign,result.snapshot.vehicle);
-  this.saved=result.snapshot;this.ui.setContinue(true);if(result.usedBackup)this.ui.toast('Recovered the previous valid save.');return true;
+  this.saved=result.snapshot;this.otherSave=false;this.ui.setContinue(true);if(result.usedBackup)this.ui.toast('Recovered the previous valid save.');return true;
  }
  /** From the menu, where no drive of this tab's is at stake: takes up what another tab has saved since. */
  private async readOtherSave(){
@@ -862,12 +862,22 @@ export class TransCanadaGame {
   if(['restart-required','coverage-end','finished'].includes(this.campaign.status))this.pause('This save is at a stopped state. Restore its recovery checkpoint to continue.');else await this.resume(audioReady,true);
  }
  private async returnHome(){
+  // The drive is kept as it stands, so Continue in the menu carries on from here.
+  let kept='',keeping:Promise<unknown>|null=null;const asked=this.otherSave;this.otherSave=false;
+  if(this.mode==='paused'&&!asked&&['racing','finale'].includes(this.campaign.status)&&raceStarted(this.campaign)){
+   if(this.canSave())keeping=this.persist().catch(error=>{if(!this.otherSave)kept=`This drive could not be saved. ${error instanceof Error?error.message:String(error)}`;});
+   else if(this.saved&&this.campaign.elapsedS-this.saved.campaign.elapsedS>5)kept='The car cannot be saved where it stands. Continue goes back to your last save.';
+  }
   if(this.autopilotOn){this.autopilotOn=false;this.autopilot.reset();if(this.autopilotLimiter!==null){this.vehicle.limiterEnabled=this.autopilotLimiter;this.autopilotLimiter=null;}this.syncAssists();this.ui.setAutopilot(false);}
-  this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);await this.audio.pause();this.endCrash();this.restoreReplayVisual();this.mode='menu';this.otherSave=false;this.driveTab.set(false);this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
+  this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);await this.audio.pause();this.endCrash();this.restoreReplayVisual();this.mode='menu';this.driveTab.set(false);this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
   if(this.savedApi!==this.settings.api||this.rendererNeedsRecovery){
    await this.rebuildRenderer();
   }
   this.renderer.setCamera('menu');
+  await keeping;
+  // Another tab has saved a drive since: back to the pause menu, which asks. Main menu there leaves without saving.
+  if(this.otherSave){this.renderer.setCamera(this.drivingView());this.pause(this.pauseReason);return;}
+  if(kept)this.ui.toast(kept);
  }
  private unlockAudioGesture():Promise<boolean>{return this.audio.unlock().then(()=>true,()=>false);}
  private async action(action:string,value?:string){if(this.profileBusy)return;if(action==='retry'){location.reload();return;}
@@ -919,7 +929,7 @@ export class TransCanadaGame {
    case 'save':if(!this.canSave()){this.ui.toast('Save after the vehicle is safely on the road. Your recovery checkpoint is unchanged.');break;}try{await this.persist();this.ui.toast('Drive saved to this browser.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
    case 'save-here':if(this.mode!=='paused')break;try{await this.persist(this.canSave()||this.campaign.status==='finished'||!this.checkpoint?undefined:this.checkpoint,true);this.showPause();this.ui.toast('This drive is saved. The other tab asks before it saves over it.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
    case 'save-other':{if(this.mode!=='paused')break;const own=this.saved;let found=false;try{found=await this.readSave();}catch(error){this.saved=own;this.ui.toast(`The other tab's drive could not be opened. ${error instanceof Error?error.message:String(error)}`);break;}
-    if(found){this.otherSave=false;await this.restore(this.saved!,false,audioReady);}break;}
+    if(found){await this.restore(this.saved!,false,audioReady);}break;}
    case 'restart':if(this.recoveryAvailable()){await this.restore(this.checkpoint!,true,audioReady);try{await this.persist();}catch(error){this.ui.toast(`Recovery restored in memory, but browser storage is unavailable: ${error instanceof Error?error.message:String(error)}`);}}else this.ui.toast('This drive has no stored recovery checkpoint. A manual save is not a checkpoint.');break;
    case 'export':download(await encodeSave(withRecovery(this.snapshot(),this.checkpoint)),'transcanada-race-save.json');break;
    case 'photo':if(this.mode==='driving')this.pauseReason='Your journey is paused.';this.lifecycle++;this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);this.mode='photo';await this.audio.pause();this.ui.closeModal();this.ui.setMode('photo');this.renderer.setCamera('photo');break;
