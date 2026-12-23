@@ -496,6 +496,3 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
   }
   return [...cells.values()].flatMap(c => [c.main, c.detail]).filter(w => w.vertices > 0).map(w => w.finish());
 }
-export function buildingFacades(buildings: readonly PlacedBuilding[], anchor: Readonly<Vec3>): FacadeMesh[] {
-  const steps = facadeSteps(buildings, anchor); let step = steps.next(); while (!step.done) step = steps.next(); return step.value;
-}

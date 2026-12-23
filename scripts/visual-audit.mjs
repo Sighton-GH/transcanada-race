@@ -19,7 +19,7 @@
  * direction), lane (metres right of the centre line), car, race (true: rivals placed around the car).
  * The save goes through the game's own import and validation. Nothing in the game is changed.
  */
-/* global document, window, localStorage, getComputedStyle */
+/* global document, window, localStorage, Response */
 import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -152,7 +152,7 @@ try {
       await page.waitForTimeout(shot.settle ?? settle);
       await save(shot.id);
       const state = await page.evaluate(() => { const d = window.__tcr.diagnostics(); return {render: d.render, toast: document.querySelector('#toast')?.textContent}; });
-      const {drawTrace, frameQueue: _queue, renderer: _renderer, ...render} = state.render;
+      const {drawTrace, ...render} = state.render; delete render.frameQueue; delete render.renderer;
       report.push({...shot, quality, seconds: (Date.now() - started) / 1000, toast: state.toast, cpuMs: drawTrace.at(-1)?.cpuMs, ...render});
       const last = report.at(-1); console.log(shot.id, JSON.stringify({s: last.seconds, draws: last.drawCalls, active: last.activeMeshes, triangles: last.activeIndices / 3, trees: last.trees, toast: last.toast}));
     }

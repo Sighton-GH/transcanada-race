@@ -3,6 +3,8 @@
  * Start pauses and resumes. Driving itself stays in src/app/input.ts. Runs only while a controller
  * is connected.
  */
+import { connectedGamepad } from '../app/gamepad';
+
 export type FocusDirection = 'up' | 'down' | 'left' | 'right';
 export interface FocusBox { left: number; right: number; top: number; bottom: number }
 
@@ -58,12 +60,12 @@ export interface GamepadMenuHost {
 const REPEAT_FIRST_MS = 380, REPEAT_MS = 130, POLL_MS = 50;
 
 export class GamepadMenu {
-  private timer = 0; private held = new Set<string>(); private repeatAt = 0; private readonly abort = new AbortController();
+  private padIndex = -1; private timer = 0; private held = new Set<string>(); private repeatAt = 0; private readonly abort = new AbortController();
   constructor(private readonly host: GamepadMenuHost) {
     window.addEventListener('gamepadconnected', () => { if (!this.timer) this.timer = window.setInterval(() => this.poll(performance.now()), POLL_MS); }, { signal: this.abort.signal });
     window.addEventListener('gamepaddisconnected', () => { if (!this.pad()) this.stop(); }, { signal: this.abort.signal });
   }
-  private pad(): Gamepad | null { try { return [...navigator.getGamepads?.() ?? []].find(pad => pad?.connected) ?? null; } catch { return null; } }
+  private pad(): Gamepad | null { const pad = connectedGamepad(this.padIndex); this.padIndex = pad?.index ?? -1; return pad; }
   private stop() { clearInterval(this.timer); this.timer = 0; this.held.clear(); }
   /** Reads the controller once; public for tests. */
   poll(now: number): void {

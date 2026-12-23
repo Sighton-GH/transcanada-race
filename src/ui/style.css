@@ -185,3 +185,56 @@
 @media (min-height:651px) and (min-width:950px){.hope-drive .hud .story{left:35px;bottom:320px;transform:none}}
 @media (min-height:651px) and (max-height:750px) and (min-width:950px){.hope-drive .hud .story{bottom:274px}}
 @media (max-height:650px) and (min-width:700px){.hope-drive .hud .story{top:auto;left:18px;bottom:212px;transform:none}}
+
+/* Bars: interface.ts scales them (scaleX) instead of changing their width, so a moving needle costs no layout. */
+.rpm-track span,.resources i span{width:100%;transform-origin:left center;transform:scaleX(0);will-change:transform}
+.resources i{overflow:hidden}
+/* Loading: breathing while the length of the work is unknown, a filling bar once it is. */
+.loading-line i{display:block;height:100%;transform-origin:left center;transform:scaleX(0);background:var(--accent);transition:transform .25s ease-out}
+.loading-line:not(.measured) i{display:none}
+.loading-line.measured{background:#ffffff26;animation:none}
+/* Menus */
+a.wordmark{color:inherit}
+.menu-footer button{font-size:.62rem;color:#d2dcdb}
+.close{display:grid;place-items:center}
+.close svg{width:16px;height:16px}
+.notice{margin:12px 0;padding:10px 14px;color:#f3e3c8;background:#ddc5a114;border-left:2px solid var(--accent);border-radius:2px}
+.pause-reason{margin:0 0 14px;font-size:.92rem;color:#dfe9e5}
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 18px}
+.results>div{padding:12px 16px;border:1px solid #ffffff1c;border-radius:3px;background:#1a313942}
+.results dt{font-size:.66rem;color:#bdcdca}
+.results dt:first-letter{text-transform:uppercase}
+.results dd{margin:3px 0 0;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.file-actions{display:flex;flex-wrap:wrap;gap:12px}
+.file-actions>button{min-height:50px;padding:14px 20px;font-size:.8rem;border:1px solid #ffffff27;border-radius:3px}
+.error-detail{padding:12px 16px;border:1px solid #ffffff1c;border-radius:3px;background:#0b202b80;overflow-wrap:anywhere}
+.error-detail small{display:block;margin-bottom:4px;color:#bdcdca}
+.footer-note{font-size:.68rem!important;letter-spacing:0!important;color:#bdcdca}
+.bindings-grid h3{grid-column:1/-1;margin:8px 0 0}
+.binding.waiting{color:#13232a;background:var(--accent);border-color:var(--accent)}
+button:disabled{cursor:default}
+:is(.pause-actions,.file-actions)>button:not(.primary):not(:disabled):hover,.file-control:hover,.binding:hover,.car-card:hover{border-color:#ffffff59}
+.file-control:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+/* Driving */
+.in-hud .edition{display:none}
+.systems>#pursuit-status.chased{color:#ffd9cf;border-color:#ff765e;background:#4a1712d9}
+.driving-shortcuts #station-button{color:var(--accent)}
+.drive-keys{transition:opacity .8s}
+.drive-keys.done{opacity:0}
+/* Small print in the HUD, readable at arm's length on a desktop screen. Touch screens have their own (touch.css). */
+@media (min-width:1001px) and (min-height:651px){
+  html:not(.touch) .hud :is(.region .eyebrow,.race-position small,.objective small,.region .weather,.gear small){font-size:.6rem;letter-spacing:.12em}
+  html:not(.touch) .hud :is(.resources label,.resources b,.speed-controls,.systems,.map-card span,.vehicle-name){font-size:.62rem;letter-spacing:.05em}
+  html:not(.touch) .hud .map-card span{max-width:104px;line-height:1.4}
+  html:not(.touch) .hud .map-card strong{font-size:.72rem}
+  html:not(.touch) .hud .objective p,html:not(.touch) .hud .region>span:not(.weather){font-size:.72rem}
+  html:not(.touch) .driving-shortcuts{gap:18px}
+  html:not(.touch) .driving-shortcuts button{font-size:.64rem}
+  html:not(.touch) .driving-shortcuts kbd{font-size:.58rem}
+  html:not(.touch) .drive-keys{font-size:.6rem}
+  html:not(.touch) .drive-keys kbd{font-size:.56rem}
+  .car-card small,.spec-pairs small{font-size:.62rem;letter-spacing:.04em}
+}
+/* Less motion, by the player's setting or the system's. */
+html.reduce-motion :is(.loading-line,.place-sign,.race-countdown,.drive-keys){animation:none;transition:none}
+@media (prefers-reduced-motion:reduce){.loading-line,.place-sign,.drive-keys{animation:none;transition:none}}

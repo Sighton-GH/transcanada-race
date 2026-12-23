@@ -1,7 +1,7 @@
 /**
  * Opt-in measured police report on a closed synthetic curving freeway with civilian traffic.
  * It drives the shipping managers and physics only and works on any revision that has them, so
- * the same scenarios give before and after numbers (docs/POLICE.md).
+ * the same scenarios give before and after numbers.
  *   TCR_POLICE_REPORT=out.json npx vitest run tests/police-report.test.ts
  */
 import { writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { DIVIDED_FREEWAY_LANES } from '../src/ai/traffic';
 import { createWorldActors, WorldActorManager } from '../src/ai/world-actors';
 import { createCampaign, stepCampaign } from '../src/race/campaign';
 import type { PlayerTelemetry } from '../src/race/types';
-import { createVehicleState, getVehicleDefinition, VEHICLE_FIXED_DT as dt, VEHICLES } from '../src/vehicles';
+import { createVehicleState, VEHICLE_FIXED_DT as dt, VEHICLES } from '../src/vehicles';
 import { crossSection } from '../src/world/carriageway';
 import { geodesicDistance, LocalFrame } from '../src/world/geodesy';
 import { WorldRoute, type RouteCoordinate } from '../src/world/route';

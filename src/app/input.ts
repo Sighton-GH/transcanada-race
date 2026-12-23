@@ -1,4 +1,5 @@
 import type { Action, Settings } from './settings';
+import { connectedGamepad, triggerValue } from './gamepad';
 import type { TouchDrive } from './touch-controls';
 import { KEYBOARD_RETURN_SECONDS, OVER_LIMIT_AFTER_S, OVER_LIMIT_BLEND_S, STICK_TRAVEL_SECONDS, TURN_YAW_SMOOTHING_S, keyboardRampSeconds, keyboardShape, steeringCommand, stickResponse, type SteeringMotion } from './keyboard-steering';
 export interface DriveInput {brakeOnly?:boolean;throttle:number;brake:number;steer:number;nitro:boolean;handbrake:boolean;}
@@ -92,14 +93,7 @@ export class InputController {
     this.setSpeed(ok?motion.speedMps:0);
   }
   clear(keepHeld=false){if(keepHeld)return;this.brakePointer=false;this.keys.clear();this.steering=0;this.fullHeldS=0;this.turnYawRate=0;}
-  private connectedGamepad():Gamepad|null {
-    try{
-      const pads=navigator.getGamepads?.()??[];
-      return pads.find(p=>p?.connected)??null;
-    }catch{
-      return null;
-    }
-  }
+  private padIndex=-1;
   private held(action:Action,alternate=''):boolean {
     const code=this.settings.bindings[action];
     if(this.keys.has(code)||(alternate!==''&&this.keys.has(alternate)))return true;
@@ -113,12 +107,13 @@ export class InputController {
     let nitro=this.held('nitro');
     let handbrake=this.held('handbrake');
     let analogSteer=false;
-    const pad=this.connectedGamepad();
+    const pad=connectedGamepad(this.padIndex);
     if(pad){
+      this.padIndex=pad.index??-1;
       const raw=analogValue(pad.axes?.[0],-1,1),dz=this.settings.deadzone;
       const analog=Math.abs(raw)<=dz?0:Math.sign(raw)*(Math.abs(raw)-dz)/(1-dz);
       if(Math.abs(analog)>Math.abs(axis)){axis=stickResponse(analog)*(this.settings.invertSteering?-1:1);analogSteer=true;}
-      throttle=Math.max(throttle,analogValue(pad.buttons?.[7]?.value,0,1));brake=Math.max(brake,analogValue(pad.buttons?.[6]?.value,0,1));nitro ||= !!pad.buttons?.[0]?.pressed;handbrake ||= !!pad.buttons?.[1]?.pressed;
+      throttle=Math.max(throttle,triggerValue(pad,7));brake=Math.max(brake,triggerValue(pad,6));nitro ||= !!pad.buttons?.[0]?.pressed;handbrake ||= !!pad.buttons?.[1]?.pressed;
       if(this.touch?.active&&(Math.abs(analog)>.3||pad.buttons?.some(b=>b?.pressed)))this.touch.show(false);
     }
     // Fingers: the steering pad answers as a thumbstick does, the arrow buttons as keys do.
