@@ -15,7 +15,7 @@ What is **mapped** comes from OpenStreetMap (© OpenStreetMap contributors, ODbL
 | Place trees, crops, brush, farther buildings, lamps, poles, wires, fences, tracks and animals on a tile | `src/app/tile-land.ts`, `src/world/land-*.ts`, in the tile worker |
 | Draw them | `src/render/land-cards.ts`, `land-things.ts`, `land-trains.ts`, `land-animals.ts` |
 
-The extracts are not in the repository. SHA-256 of the two used: `4c3a481f…2cd40f` (land, 23 December 2026) and `fa8998c2fd533365b5900fd67e7417d31a3092fc131628d14cc5b543a876f7bf` (poles, lamps, fences).
+The extracts are not in the repository. SHA-256 of the two used: `4c3a481fd1a76bef8a456f68b7e19c4d849a01da32c1899a747bbf0b392cd40f` (land, 23 December 2026) and `fa8998c2fd533365b5900fd67e7417d31a3092fc131628d14cc5b543a876f7bf` (poles, lamps, fences).
 
 The painted ground adds no mesh and no draw call: a material plugin mixes it into the ground that is already there. So there is no second surface that could flicker against the first.
 
@@ -33,7 +33,7 @@ The painted ground adds no mesh and no draw call: a material plugin mixes it int
 
 ## Mapped
 
-- **Land use and water.** 48,000 areas within 1.5 km. Rivers and lakes lie 2 m below their banks and go through under bridges. Of the 157 bridges of the highway, 133 cross something that the map shows: water, a railway, a street or a track. The other 24 are interchange decks and the wildlife crossings of Banff.
+- **Land use and water.** About 29,000 areas within 1.5 km. Rivers and lakes lie 2 m below their banks and go through under bridges. Of the 157 bridges of the highway, 133 cross something that the map shows: water, a railway, a street or a track. The other 24 are interchange decks and the wildlife crossings of Banff.
 - **Streets** within 1.3 km (minor ones 1 km), **railways** 1.8 km, **buildings** beyond the first row 1 km (about 63,000), **power lines** 1.5 km.
 - **Poles, lamps and fences** where the map has them: 12,347 poles and towers, 3,369 lamps, 865 fences and walls. West of Abbotsford the map has many. East of Hope it has few.
 

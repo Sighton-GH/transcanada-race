@@ -231,6 +231,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   }
   return population;
  }
+ /** Trees that fill the woods are drawn from Medium up (docs/SURROUNDINGS.md). */
+ let grownTrees=profile.detail>1;
  const tileTrees=new Map<string,ReturnType<typeof makeTrees>>();
  let population=streamTrees?[]:makeTrees(),selection=new VegetationSelection(population);
  let drawnTrees:readonly TreeInstance[]=[];
@@ -261,7 +263,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   if(cards){let far=0;for(const t of drawnTrees)far=Math.max(far,(t.x-focus.x)**2+(t.z-focus.z)**2);cards.setTrees(drawnTrees.length<population.length?Math.sqrt(far):600);}lights.selectTrees(drawnTrees,treeFocus);
  };
  const refreshTileTrees=()=>{
-  population=Array.from(tileTrees.values()).flat();
+  population=Array.from(tileTrees.values()).flat();if(!grownTrees)population=population.filter(tree=>!tree.grown);
   selection=new VegetationSelection(population);
   selectTrees(treeFocus,true);
  };
@@ -270,12 +272,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0)mesh.addLODLevel(detailRangeM,null);};
  trees.push(...coastal.meshes);for(const mesh of coastal.meshes)mesh.setEnabled(false);
  const setQuality=(next:QualityProfile)=>{
-  treeBudget=next.trees;selectTrees(treeFocus);minimumSurfaceActive=next.shadows===0;water.material=minimumSurfaceActive?plainSea:wm;
+  treeBudget=next.trees;if(streamTrees&&grownTrees!==next.detail>1){grownTrees=next.detail>1;refreshTileTrees();}else selectTrees(treeFocus);minimumSurfaceActive=next.shadows===0;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
   ranges.setDetail(next.detail);detailRangeM=FACADE_DETAIL_RANGES_M[next.detail]!;for(const mesh of facadeDetails)rangeDetail(mesh);
   for(const surface of scanned)surface.setDetail(next.shadows>0,next.anisotropy);
   // The mapped land (docs/SURROUNDINGS.md). Its ground is drawn at every level; what stands on it from Medium up, as far as the render distance reaches.
-  land?.setAnisotropy(Math.min(8,next.anisotropy));const reach=landReach(next);
+  land?.setRich(next.detail>1);land?.setAnisotropy(Math.min(8,next.anisotropy));const reach=landReach(next);
   cards?.setDistance(reach.farM,reach.rowsM);things?.setDistance(reach.farM,reach.smallM);trains?.setDistance(reach.trainsM);animals?.setDistance(reach.animalsM);return selection.count;
  };setQuality(profile);
  // Road signs are authored placement estimates, clearly separate from surveyed geometry.

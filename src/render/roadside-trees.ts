@@ -31,9 +31,9 @@ import {nearBuilding,type PlacedBuilding} from '../world/roadside-buildings';
 
 export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[];
  /** Planted trees: distance beyond the verge and height, metres. */
- readonly roadsideM?:number;readonly heightM?:number}
+ readonly roadsideM?:number;readonly heightM?:number;/** Left out at the two lowest graphics levels. */readonly grown?:true}
 /** A planned tree that passed every ground check: x, z and its ground height y, in the route frame. */
-export type PlacedTree=PlannedTree&{readonly x:number;readonly y:number;readonly z:number};
+export type PlacedTree=PlannedTree&{readonly x:number;readonly y:number;readonly z:number;/** Fills a mapped wood (src/app/tile-land.ts): drawn from Medium up, and never solid. */readonly grown?:true};
 export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck'|'interchange'|'building'|'structure'|'station';
 /** Trees keep this far from the walls of a mapped building, metres. */
 export const TREE_BUILDING_MARGIN_M=2.5;
@@ -109,7 +109,7 @@ export function placeTileTrees(options:Omit<TilePlanting,'cardsPerTree'>):Placed
 
 /** Card and trunk instances of placed trees. */
 export function treeInstances(trees:readonly PlacedTree[],cardsPerTree:number):TreeInstance[]{
- return trees.map(tree=>instanceFor(tree,{x:tree.x,y:tree.y-.3,z:tree.z},cardsPerTree));
+ return trees.map(tree=>{const instance=instanceFor(tree,{x:tree.x,y:tree.y-.3,z:tree.z},cardsPerTree);return tree.grown?{...instance,grown:true}:instance;});
 }
 
 /**

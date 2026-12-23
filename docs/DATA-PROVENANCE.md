@@ -687,6 +687,23 @@ against each leg's world and places its checkpoints (see RACE-ROUTE.md).
 - The start grid 15 m into the leg (`gridM`), the 90 km/h road speed used by the
   AI and the two-way traffic lanes are modelled.
 
+## Land, water, streets, railways, poles and farther buildings (Horseshoe Bay to Banff)
+
+[SURROUNDINGS.md](SURROUNDINGS.md) describes the pipeline and lists every rule that is modelled.
+
+- **OpenStreetMap (sourced, 23 December 2026).** Geofabrik's British Columbia and Alberta extracts, cut to
+  1.5 km each side of the route by `tools/surroundings/surround.py` and `roadside.py`, which the owner ran in
+  Google Colab. SHA-256 of the two results: `4c3a481fd1a76bef8a456f68b7e19c4d849a01da32c1899a747bbf0b392cd40f` and
+  `fa8998c2fd533365b5900fd67e7417d31a3092fc131628d14cc5b543a876f7bf`. They are not in the repository. The land
+  cells compiled from them (`assets/geodata/*/world/land`) are a derived database, © OpenStreetMap contributors,
+  ODbL 1.0, credited in the game. No contributor names or ids are in them.
+- **Modelled:** the crop of a field that the map does not name, pole and lamp spacing, filled-in houses, parked
+  cars, trains, animals, fences along the highway, season colours and regional weather.
+- **Google Street View (looked at only).** Used on 23 December 2026 to see what stands beside the road at about
+  thirty places. Four stretches of pole line got their side from it (`SEEN_POLES`). No image, position or outline
+  was saved or traced.
+- **Railways, makers and brands:** none is named or copied. Rolling stock has invented shapes and colours.
+
 ## Route time zones
 
 `src/world/time-zones.ts` chooses the HUD clock's zone from the player's

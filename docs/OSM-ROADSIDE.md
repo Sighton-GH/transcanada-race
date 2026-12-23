@@ -26,7 +26,7 @@ What it changes beside the road, from km 0 to the Hope finish:
 | Feature | Source | In the game |
 | --- | --- | --- |
 | Kind of planting per 100 m and side | OSM `landuse`, `natural`, `leisure` areas | Forest, farmland, residential, commercial/industrial, parks and grass, scrub, wetland or water choose the vegetation profile; unmapped stretches keep the modelled profile. |
-| Water beside the road | OSM water areas (`natural=water`, `waterway=riverbank`, reservoirs) | No tree stands in mapped water, every 10 m of chainage, 5 m across, out to 260 m each side. Water surfaces themselves are still only drawn under bridges and for the canyon rivers. |
+| Water beside the road | OSM water areas (`natural=water`, `waterway=riverbank`, reservoirs) | No tree stands in mapped water, every 10 m of chainage, 5 m across, out to 260 m each side. Rivers, lakes and brooks are drawn in the mapped ground ([SURROUNDINGS.md](SURROUNDINGS.md)). |
 | Buildings | OSM `building=*` footprints within 240 m; NRCan automatically extracted footprints from West Vancouver to Hope and into the Fraser Canyon | Drawn as walls and a flat roof at the mapped height, solid to the car, never on the road, verge, an interchange, an overpass or its approach fill, a tunnel portal or beside a bridge deck. Trees keep 2.5 m from walls. |
 | Fuel stations, motorway junctions | OSM `amenity=fuel`, `highway=motorway_junction` | Listed in the report for review against `tools/fuel` and `tools/corridor`. Not moved automatically. |
 

@@ -857,7 +857,6 @@ export class WorldStreamingPilot {
             if (ground && use) {
               const woods = growWoods(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM);
               ground.mesh = { ...ground.mesh, trees: [...(ground.mesh.trees ?? []), ...woods] };
-              trunks.push(...woods.flatMap(tree => trunkFor(tree) ?? []));
               growLand(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM);
             }
             const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');

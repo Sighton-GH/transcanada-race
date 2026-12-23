@@ -118,7 +118,7 @@ function ringDistance(ring: readonly { x: number; z: number }[], x: number, z: n
 
 /** Towns let the banks of the highway grow over: a belt of trees and brush between the road and the streets, with gaps. */
 const BELT_LAND: ReadonlySet<number> = new Set([LAND.none, LAND.residential, LAND.commercial, LAND.industrial, LAND.lawn, LAND.civic, LAND.scrub, LAND.grassland]);
-const BELT_FROM_M = 7, BELT_TO_M = 40, BELT_SHARE: Partial<Record<Region, number>> = { 'north-shore': .85, metro: .72, valley: .34, 'valley-east': .4 };
+const BELT_FROM_M = 10, BELT_TO_M = 40, BELT_SHARE: Partial<Record<Region, number>> = { 'north-shore': .85, metro: .72, valley: .34, 'valley-east': .4 };
 function inBelt(region: Region, x: number, z: number): boolean { return reliefNoise(x + 5000, z - 2000, 210) < beltShare(region); }
 const beltShare = (region: Region) => { const share = BELT_SHARE[region] ?? 0; return share && .3 + .4 * share; };
 /** On the pavement of a ramp or crossroad, or within `margin` metres of it: the banks between the ramps are free. */
@@ -133,7 +133,8 @@ function wildWood(region: Region, x: number, z: number): boolean { const { wild 
 const WOOD_TREE_STEP_M = 9.5, WOOD_FROM_M = 13, WOOD_TO_M = 72;
 /**
  * Fills the mapped woods beside the road with trees, where the stretch's own planting leaves them thin.
- * They are roadside trees like the others: drawn in detail when near, solid, and removed by the same budget.
+ * They are drawn like the other roadside trees and counted in the same budget, from Medium up, but they are never solid:
+ * how a car drives must not depend on them (they stand at least ten metres beyond the verge).
  */
 export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number): PlacedTree[] {
   const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)), sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { x0, x1, z0, z1 } = boundsAlong(route, interval, WOOD_TO_M + 40), home = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
@@ -148,7 +149,7 @@ export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; ancho
     const at = sampler.sample(x - anchor.x, z - anchor.z); if (!at || at.normal.y < .72) continue;
     if (nearBuilding(buildings, x, z, 4) || (belt ? nearRampPavement(route, chainage, lateral, 6) : insideInterchangeArea(route, chainage, lateral, 12)) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x, z, belt ? 2 : 8)) continue;
     const { conifer, leafy, leafyShare } = treeKinds(use.region(x, z) ?? home), broad = kind === LAND.broadleafWood || (kind !== LAND.coniferWood && landHash(a, b, 63) < leafyShare), list = broad ? leafy : conifer, speciesIndex = list[Math.floor(landHash(a, b, 64) * list.length)]!, species = FOLIAGE_SPECIES[speciesIndex]!, [low, high] = species.heightM;
-    out.push({ x, y: at.height + anchor.y, z, station: chainage, side: lateral < 0 ? -1 : 1, offsetM: beyond, species: species.key as PlacedTree['species'], speciesIndex, heightM: low + (high - low) * (landHash(a, b, 65) + landHash(a, b, 66)) / 2, widthScale: .88 + landHash(a, b, 67) * .26, yaw: landHash(a, b, 68) * Math.PI * 2 });
+    out.push({ x, y: at.height + anchor.y, z, station: chainage, side: lateral < 0 ? -1 : 1, offsetM: beyond, species: species.key as PlacedTree['species'], speciesIndex, heightM: low + (high - low) * (landHash(a, b, 65) + landHash(a, b, 66)) / 2, widthScale: .88 + landHash(a, b, 67) * .26, yaw: landHash(a, b, 68) * Math.PI * 2, grown: true });
   }
   return out;
 }
