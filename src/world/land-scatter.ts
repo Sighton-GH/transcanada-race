@@ -34,7 +34,7 @@ export interface LandCardPart {
   readonly indices: Uint16Array | Uint32Array;
 }
 /** Side of a part, metres: small enough to be left out when it is behind the car. */
-const PART_M = 1000;
+const PART_M = 1600;
 export class CardBuilder {
   private readonly parts = new Map<string, { positions: number[]; shape: number[]; kind: number[] }>();
   count = 0;

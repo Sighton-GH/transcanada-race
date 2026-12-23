@@ -8,6 +8,7 @@
  * Where a package runs on past the start of the next section (the Horseshoe Bay to Hope run-out
  * on Water Avenue), the overlapping pavement and ground are cut away at the join.
  */
+import { ANIMAL_STRIDE } from '../world/wildlife';
 import type { SurfaceMesh } from '../render/world';
 import type { RigidFrameTransform, Vec3 } from '../world/geodesy';
 import { parseNationalManifest, readNationalPackage, type NationalManifest, type NationalTileData, type NationalTileDescriptor } from '../world/national-data';
@@ -135,6 +136,8 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
       positions[i + 2] = m[6] * x + m[7] * y + m[8] * z + d.z;
     }
   };
+  const moveLamps = (lamps: Float32Array, d: Vec3) => { for (let i = 0; i < lamps.length; i += 4) { const x = lamps[i]!, y = lamps[i + 1]!, z = lamps[i + 2]!; lamps[i] = m[0] * x + m[1] * y + m[2] * z + d.x; lamps[i + 1] = m[3] * x + m[4] * y + m[5] * z + d.y; lamps[i + 2] = m[6] * x + m[7] * y + m[8] * z + d.z; } };
+  const moveAnimals = (animals: Float32Array, d: Vec3) => { for (let i = 0; i < animals.length; i += ANIMAL_STRIDE) movePositions(animals.subarray(i + 2, i + ANIMAL_STRIDE), d); };
   const turnNormals = (normals: Int8Array) => {
     for (let i = 0; i < normals.length; i += 4) {
       const x = normals[i]!, y = normals[i + 1]!, z = normals[i + 2]!;
@@ -145,6 +148,10 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
   for (const lease of leases) {
     const { anchor, d } = place(lease.anchor);
     movePositions(lease.mesh.positions, d);
+    for (const part of lease.mesh.cards ?? []) movePositions(part.positions, d);
+    for (const part of lease.mesh.things?.parts ?? []) { movePositions(part.positions, d); turnNormals(part.normals); }
+    for (const line of lease.mesh.things?.rails ?? []) movePositions(line.points, d);
+    if (lease.mesh.things) { moveLamps(lease.mesh.things.lamps, d); moveAnimals(lease.mesh.things.animals, d); }
     for (const part of lease.mesh.facades ?? []) if (!moved.has(part.positions)) { movePositions(part.positions, d); turnNormals(part.normals); }
     const overlays = lease.mesh.overlays;
     if (overlays?.paintSurface) movePositions(overlays.paintSurface.positions, d);

@@ -33,6 +33,7 @@ export class LandAnimals {
     this.tiles.add(herd); return () => { this.tiles.delete(herd); };
   }
   update(timeS: number, eye: { readonly x: number; readonly z: number }): void {
+    if (!this.reachM) { if (this.drawn) { this.drawn = 0; for (const mesh of this.meshes) mesh?.setEnabled(false); } return; }
     const last = this.last, step = last ? Math.min(.1, Math.max(0, timeS - last.at)) : 0, speed = last && step > 0 ? Math.hypot(eye.x - last.x, eye.z - last.z) / step : 0; if (!last || step > 0 || timeS < last.at) this.last = { x: eye.x, z: eye.z, at: timeS };
     this.counts.fill(0); this.drawn = 0; const ox = Math.round(eye.x / 256) * 256, oz = Math.round(eye.z / 256) * 256, reach2 = this.reachM ** 2;
     for (const herd of this.tiles) {
@@ -66,7 +67,7 @@ export class LandAnimals {
   private put(index: number, x: number, y: number, z: number, fx: number, fz: number, size: number): void {
     const i = this.counts[index]!; if (i >= MOST) return;
     if (!this.meshes[index]) {
-      const kind = ANIMALS[Math.floor(index / POSES.length)]!, pose = POSES[index % POSES.length]!, mesh = this.material.mesh(`animal-${kind}-${pose}`, buildAnimal(kind, pose)); mesh.removeLODLevel(null as unknown as Mesh);
+      const kind = ANIMALS[Math.floor(index / POSES.length)]!, pose = POSES[index % POSES.length]!, mesh = this.material.mesh(`animal-${kind}-${pose}`, buildAnimal(kind, pose));
       mesh.parent = this.root; mesh.alwaysSelectAsActiveMesh = true; this.matrices[index] = new Float32Array(MOST * 16); mesh.thinInstanceSetBuffer('matrix', this.matrices[index], 16, false); mesh.thinInstanceCount = 0; this.meshes[index] = mesh;
     }
     this.counts[index] = i + 1; this.drawn++;

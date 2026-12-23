@@ -1,0 +1,181 @@
+/** Grows the mapped land on a tile's finished ground (src/world/land-scatter.ts), clear of its road, ramps, buildings and stations. */
+import type { SurfaceMesh } from '../render/world';
+import { FOLIAGE_SPECIES } from '../render/coastal-foliage';
+import { vergeEdgeM, type PlacedTree } from '../render/roadside-trees';
+import type { Vec3 } from '../world/geodesy';
+import { onStationGround } from '../world/fuel-stations';
+import { nearHighwayStructure } from '../world/highway-structures';
+import { insideInterchangeArea } from '../world/interchanges';
+import { LAND, regionAt } from '../world/land-classes';
+import { landHash } from '../world/land-map';
+import { scatterLand } from '../world/land-scatter';
+import { treeKinds } from '../world/land-species';
+import { buildThings } from '../world/land-things';
+import type { HighwayPole } from '../world/land-wires';
+import { HIGHWAY_LAMPS, HIGHWAY_POLES } from '../world/generated/land-cells';
+import type { LandUse } from '../world/land-use';
+import { insideRing } from '../world/building-kinds';
+import type { OsmRoadside } from '../world/osm-roadside';
+import { nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
+import type { WorldRoute } from '../world/route';
+import { SurfaceSampler } from '../world/surface-sampler';
+
+/** Land that no roadside tree stands on, whatever its stretch of road is planted with. */
+const OPEN: ReadonlySet<number> = new Set([LAND.water, LAND.street, LAND.rail, LAND.field, LAND.pasture, LAND.vineyard, LAND.greenhouses, LAND.parking, LAND.pitch, LAND.railyard, LAND.airfield, LAND.glacier]);
+/** Trees this close to the verge line the highway itself, beside whatever the land is. */
+const ROADSIDE_ROW_M = 9;
+export function standsOnLand(use: LandUse | null, tree: Pick<PlacedTree, 'x' | 'z' | 'offsetM'>): boolean {
+  if (!use) return true;
+  const kind = use.at(tree.x, tree.z);
+  return !(kind === LAND.water || kind === LAND.street || kind === LAND.rail || (tree.offsetM > ROADSIDE_ROW_M && OPEN.has(kind)));
+}
+
+/** The plan rectangle within `reachM` of a stretch of road. */
+export function boundsAlong(route: WorldRoute, [fromM, toM]: readonly [number, number], reachM: number): { x0: number; z0: number; x1: number; z1: number } {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let k = 0; k <= 40; k++) { const p = route.sample(fromM + (toM - fromM) * k / 40); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  return { x0: x0 - reachM, x1: x1 + reachM, z0: z0 - reachM, z1: z1 + reachM };
+}
+/** Land use is asked this far from the road. */
+export const LAND_REACH_M = 1000;
+
+/** Distance beyond the verge of the nearest road of a stretch, with where that is. Fast: one pass over its stations. */
+export function roadside(route: WorldRoute, fromM: number, toM: number) {
+  const stations = Array.from({ length: Math.max(2, Math.ceil((toM - fromM) / 20) + 1) }, (_, k, n = Math.max(2, Math.ceil((toM - fromM) / 20) + 1)) => {
+    const s = fromM + (toM - fromM) * k / (n - 1), p = route.sample(s);
+    return { s, x: p.x, z: p.z, sin: Math.sin(p.heading), cos: Math.cos(p.heading), right: vergeEdgeM(route, s, p.width, 1), left: vergeEdgeM(route, s, p.width, -1), width: p.width };
+  });
+  const found = { chainage: 0, lateral: 0, beyond: Infinity };
+  return (x: number, z: number) => {
+    let best = Infinity, at = stations[0]!;
+    for (const station of stations) { const d = (x - station.x) ** 2 + (z - station.z) ** 2; if (d < best) { best = d; at = station; } }
+    const dx = x - at.x, dz = z - at.z, along = dx * at.sin + dz * at.cos, lateral = dx * at.cos - dz * at.sin;
+    // Off the end of the stretch the straight distance counts.
+    const across = Math.sign(lateral || 1) * (Math.abs(along) > 25 ? Math.sqrt(best) : Math.abs(lateral));
+    found.chainage = at.s + Math.max(-20, Math.min(20, along)); found.lateral = across; found.beyond = Math.abs(across) - (across < 0 ? at.left : at.right);
+    return found;
+  };
+}
+
+/** A river lies this far below its banks, metres. */
+const BED_M = 2.1;
+/**
+ * Lets the mapped rivers and lakes lie in the ground: the elevation model flattens them to the height of
+ * their banks. A point goes down by the share of water round it, so banks slope and tiles that meet agree.
+ * The highway's own ground stays; under a bridge the river goes through.
+ */
+export function lowerWater(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, interval: readonly [number, number]): number {
+  const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)), { positions } = terrain.mesh, { anchor } = terrain; let lowered = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i]! + anchor.x, z = positions[i + 2]! + anchor.z; let wet = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (use.at(x + a * 6, z + b * 6) === LAND.water) wet++;
+    if (wet < 4) continue;
+    const { beyond, chainage } = near(x, z), bridge = beyond < 24 && route.sample(chainage).structure === 'bridge';
+    const share = (wet - 3) / 6 * (bridge ? 1 : Math.min(1, Math.max(0, (beyond - 2) / 16)));
+    if (share > 0) { positions[i + 1]! -= BED_M * share; lowered++; }
+  }
+  return lowered;
+}
+
+/** Ground is levelled for a footprint that has more fall than this under it, metres. */
+const LEVEL_FROM_M = .9;
+/**
+ * Levels the ground under the buildings on a slope, as their builders did: half cut, half fill, with banks
+ * that run out into the hillside. The road's own ground and the edges of the tile stay as they are.
+ */
+export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, osm: OsmRoadside, interval: readonly [number, number]): number {
+  const sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { positions } = terrain.mesh, pads: { ring: { x: number; z: number }[]; level: number; reach: number; x0: number; z0: number; x1: number; z1: number }[] = [];
+  for (const building of osm.buildingsIn(interval[0], interval[1])) {
+    const height = route.sample(building.chainage).height, ring = building.ring.map(p => { const q = route.frame.toLocal({ lat: p.lat, lon: p.lon, height }); return { x: q.x - anchor.x, z: q.z - anchor.z }; });
+    let low = Infinity, high = -Infinity; for (const p of ring) { const y = sampler.sampleHeight(p.x, p.z); if (y === undefined) { low = NaN; break; } low = Math.min(low, y); high = Math.max(high, y); }
+    if (!(high - low > LEVEL_FROM_M) || high - low > 16) continue;
+    // Banks as steep as grass stands on: about one in two.
+    const reach = 3 + (high - low) * 1.1, xs = ring.map(p => p.x), zs = ring.map(p => p.z); pads.push({ ring, level: (low + high) / 2, reach, x0: Math.min(...xs) - reach, x1: Math.max(...xs) + reach, z0: Math.min(...zs) - reach, z1: Math.max(...zs) + reach });
+  }
+  if (!pads.length) return 0;
+  const cells = new Map<string, typeof pads>(), size = 64; for (const pad of pads) for (let a = Math.floor(pad.x0 / size); a <= Math.floor(pad.x1 / size); a++) for (let b = Math.floor(pad.z0 / size); b <= Math.floor(pad.z1 / size); b++) { const list = cells.get(`${a},${b}`); if (list) list.push(pad); else cells.set(`${a},${b}`, [pad]); }
+  const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)); let moved = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i]!, z = positions[i + 2]!, here = cells.get(`${Math.floor(x / size)},${Math.floor(z / size)}`); if (!here) continue;
+    let most = 0, sum = 0, levels = 0;
+    for (const pad of here) { if (x < pad.x0 || x > pad.x1 || z < pad.z0 || z > pad.z1) continue; const away = insideRing(pad.ring, x, z) ? 0 : ringDistance(pad.ring, x, z), share = Math.min(1, Math.max(0, 1 - (away - 2) / (pad.reach - 2))); if (share > 0) { most = Math.max(most, share); sum += share * share; levels += share * share * pad.level; } }
+    if (!most) continue;
+    const { beyond, chainage } = near(x + anchor.x, z + anchor.z), keep = Math.min(1, Math.max(0, (beyond - 1) / 9)) * Math.min(1, Math.max(0, Math.min(chainage - interval[0], interval[1] - chainage) / 25));
+    if (keep > 0) { positions[i + 1]! += (levels / sum - positions[i + 1]!) * most * keep; moved++; }
+  }
+  return moved;
+}
+function ringDistance(ring: readonly { x: number; z: number }[], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) { const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz, t = d2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / d2)) : 0; best = Math.min(best, Math.hypot(x - a.x - dx * t, z - a.z - dz * t)); }
+  return best;
+}
+
+/** Trees of the near edge of a mapped wood: one to a step, out to where the cards alone are enough. */
+const WOOD_TREE_STEP_M = 9.5, WOOD_FROM_M = 13, WOOD_TO_M = 72;
+/**
+ * Fills the mapped woods beside the road with trees, where the stretch's own planting leaves them thin.
+ * They are roadside trees like the others: drawn in detail when near, solid, and removed by the same budget.
+ */
+export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number): PlacedTree[] {
+  const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)), sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { x0, x1, z0, z1 } = boundsAlong(route, interval, WOOD_TO_M + 40), home = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
+  const planted = new Set((terrain.mesh.trees ?? []).map(tree => `${Math.round(tree.x / 7)},${Math.round(tree.z / 7)}`)), out: PlacedTree[] = [], step = WOOD_TREE_STEP_M;
+  for (let a = Math.floor(x0 / step); a <= x1 / step; a++) for (let b = Math.floor(z0 / step); b <= z1 / step; b++) {
+    const x = (a + .12 + .76 * landHash(a, b, 61)) * step, z = (b + .12 + .76 * landHash(a, b, 62)) * step, kind = use.at(x, z);
+    if (kind !== LAND.wood && kind !== LAND.coniferWood && kind !== LAND.broadleafWood) continue;
+    if (planted.has(`${Math.round(x / 7)},${Math.round(z / 7)}`)) continue;
+    const { beyond, chainage, lateral } = near(x, z); if (beyond < WOOD_FROM_M || beyond > WOOD_TO_M) continue;
+    const at = sampler.sample(x - anchor.x, z - anchor.z); if (!at || at.normal.y < .72) continue;
+    if (nearBuilding(buildings, x, z, 4) || insideInterchangeArea(route, chainage, lateral, 12) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x, z, 8)) continue;
+    const { conifer, leafy, leafyShare } = treeKinds(use.region(x, z) ?? home), broad = kind === LAND.broadleafWood || (kind === LAND.wood && landHash(a, b, 63) < leafyShare), list = broad ? leafy : conifer, speciesIndex = list[Math.floor(landHash(a, b, 64) * list.length)]!, species = FOLIAGE_SPECIES[speciesIndex]!, [low, high] = species.heightM;
+    out.push({ x, y: at.height + anchor.y, z, station: chainage, side: lateral < 0 ? -1 : 1, offsetM: beyond, species: species.key as PlacedTree['species'], speciesIndex, heightM: low + (high - low) * (landHash(a, b, 65) + landHash(a, b, 66)) / 2, widthScale: .88 + landHash(a, b, 67) * .26, yaw: landHash(a, b, 68) * Math.PI * 2 });
+  }
+  return out;
+}
+
+/** Lamps of the highway itself stand this far apart, on the outside of each carriageway. */
+const HIGHWAY_LAMP_STEP_M = 56;
+export function highwayLamps(route: WorldRoute, [fromM, toM]: readonly [number, number]): { x: number; z: number; toRoadX: number; toRoadZ: number }[] {
+  const out: { x: number; z: number; toRoadX: number; toRoadZ: number }[] = [];
+  for (const [a, b] of HIGHWAY_LAMPS[route.id] ?? []) for (let n = Math.ceil(Math.max(a, fromM) / HIGHWAY_LAMP_STEP_M); n * HIGHWAY_LAMP_STEP_M < Math.min(b, toM, route.length); n++) {
+    const s = n * HIGHWAY_LAMP_STEP_M, p = route.sample(s), c = Math.cos(p.heading), sn = Math.sin(p.heading); if (p.structure === 'tunnel' || p.structure === 'bridge') continue;
+    // The verge edge lies ten metres beyond the pavement; the poles stand behind the shoulder.
+    const both = route.hasOppositeCarriageway(s), sides: (readonly [-1 | 1, number])[] = [[1, vergeEdgeM(route, s, p.width, 1) - 4.5]];
+    if (both || n % 2 === 0) sides.push([-1, vergeEdgeM(route, s, p.width, -1) - (both ? 1.5 : 4.5)]);
+    for (const [side, off] of sides) out.push({ x: p.x + c * side * off, z: p.z - sn * side * off, toRoadX: -c * side, toRoadZ: sn * side });
+  }
+  return out;
+}
+
+const HIGHWAY_POLE_STEP_M = 48;
+/** The poles of the lines that follow the highway, with one more at each end: the wires go on into the next tile. */
+export function highwayPoles(route: WorldRoute, [fromM, toM]: readonly [number, number], anchor: Vec3): HighwayPole[] {
+  const out: HighwayPole[] = [];
+  for (const [a, b, side] of HIGHWAY_POLES[route.id] ?? []) {
+    let first = true;
+    for (let n = Math.max(Math.ceil(a / HIGHWAY_POLE_STEP_M), Math.floor(fromM / HIGHWAY_POLE_STEP_M) - 1); n * HIGHWAY_POLE_STEP_M < Math.min(b, toM + 2 * HIGHWAY_POLE_STEP_M, route.length); n++) {
+      const s = n * HIGHWAY_POLE_STEP_M, p = route.sample(s); if (p.structure === 'tunnel' || p.structure === 'bridge' || route.hasOppositeCarriageway(s)) { first = true; continue; }
+      const c = Math.cos(p.heading), sn = Math.sin(p.heading), off = side * (vergeEdgeM(route, s, p.width, side) - .8);
+      out.push({ x: p.x + c * off, z: p.z - sn * off, roadY: p.y - anchor.y, dx: sn, dz: c, own: s >= fromM && s < toM, first }); first = false;
+    }
+  }
+  return out;
+}
+
+export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number): void {
+  const near = roadside(route, Math.max(0, interval[0] - 500), Math.min(route.length, interval[1] + 500));
+  const sampler = new SurfaceSampler([terrain.mesh], 48), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
+  const taken = (x: number, z: number, margin = 6) => {
+    const { chainage, lateral } = near(x, z);
+    return nearBuilding(buildings, x, z, margin) || (Math.abs(lateral) < 400 && (insideInterchangeArea(route, chainage, lateral, 14) || onStationGround(route, chainage, lateral, 10))) || nearHighwayStructure(route, x, z, 12);
+  };
+  terrain.mesh.things = buildThings({ cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7),
+    toRoad: (x, z) => { const { chainage, lateral } = near(x, z), heading = route.sample(chainage).heading, side = lateral < 0 ? 1 : -1; return { x: Math.cos(heading) * side, z: -Math.sin(heading) * side }; },
+    highwayLamps: highwayLamps(route, interval), highwayPoles: highwayPoles(route, interval, terrain.anchor) });
+  terrain.mesh.cards = scatterLand({
+    use, region, sampler, anchor: terrain.anchor, bounds,
+    beyondVerge: (x, z) => near(x, z).beyond,
+    taken,
+    trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
+  });
+}

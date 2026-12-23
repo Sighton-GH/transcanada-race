@@ -158,7 +158,10 @@ export class LandCards {
   /** Sun height (sine of its elevation). */
   setAmbience(sunY: number): void { this.state.day = 1 - Math.min(1, Math.max(0, (.12 - sunY) / .2)); }
   /** Farthest card, and farthest crop row, metres. */
-  setDistance(farM: number, rowsM: number): void { this.state.far = farM; this.state.rows = rowsM; }
+  setDistance(farM: number, rowsM: number): void { this.state.far = Math.max(1, farM); this.state.rows = Math.max(1, rowsM); this.shown = farM > 0; for (const mesh of this.meshes) this.range(mesh); }
+  private shown = true;
+  private readonly meshes = new Set<Mesh>();
+  private range(mesh: Mesh): void { mesh.isVisible = this.shown; mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(this.state.far + 800, null); }
   setLook(look: SceneryLook, timeS: number): void {
     const { state } = this; state.time = timeS % 4096; state.autumn = look === 'autumn' ? 1 : 0; state.winter = look === 'winter' || look === 'christmas' ? 1 : 0;
     state.crop = look === 'spring' ? .4 : state.winter ? 0 : 1;
@@ -169,7 +172,8 @@ export class LandCards {
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.shape, 'cardShape', { updatable: false, size: 4 }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.kind, 'cardKind', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
     mesh.setIndices(part.indices, part.positions.length / 3);
-    mesh.material = this.material; mesh.isPickable = false; mesh.receiveShadows = false; mesh.useVertexColors = false; return mesh;
+    mesh.material = this.material; mesh.isPickable = false; mesh.receiveShadows = false; mesh.useVertexColors = false;
+    this.meshes.add(mesh); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh;
   }
   dispose(): void { this.material.dispose(); this.pictures.dispose(); }
 }

@@ -32,6 +32,10 @@ import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, secti
 import { JOIN_BLEND_M, joinOffset } from '../world/route-sections';
 import { sectionJoinBend } from '../world/race-world';
 import { groundCoverGroups } from '../world/ground-cover';
+import { landPlace } from '../world/land-place';
+import { LandCells } from '../world/land-cells';
+import { LandUseMap, type LandUse } from '../world/land-use';
+import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
@@ -509,14 +513,14 @@ function placeTerrainSigns(route: WorldRoute, leases: PilotSurfaceLease[]): numb
  * water and away from the tile's buildings. The renderer draws `mesh.trees`; the solid ones
  * become trunk colliders near the player.
  */
-function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading, osm?: OsmRoadside | null, buildings?: readonly PlacedBuilding[], joined = false): SolidTrunk[] {
+function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading, osm?: OsmRoadside | null, buildings?: readonly PlacedBuilding[], joined = false, use: LandUse | null = null): SolidTrunk[] {
   const spec = vegetationForRoute(route), terrain = leases.find(lease => lease.kind === 'terrain');
   // A joined race route draws exactly the installer's trees, so a section without planting has none.
   if (!spec && joined && terrain) terrain.mesh = { ...terrain.mesh, trees: [] };
   if (!spec || !terrain?.mesh.interval) return [];
   const interval = terrain.mesh.interval;
   const trees = placeTileTrees({ route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval, osm, buildings,
-    inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) });
+    inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) }).filter(tree => standsOnLand(use, tree));
   terrain.mesh = { ...terrain.mesh, trees };
   return trees.flatMap(tree => trunkFor(tree) ?? []);
 }
@@ -621,6 +625,7 @@ export class WorldStreamingPilot {
       const roadside = roadsideFor(route, worldFetch);
       // A joined race route reads each section's roadside file from that section's folder.
       const sectionRoadside = new Map((sections ?? []).map(section => [section, roadsideFor(section.route, section.fetch)] as const));
+      const sectionLand = new Map((sections ?? []).map(section => [section, new LandUseMap(new LandCells(section.route.id, section.fetch))] as const));
       let workshop: TileWorkshop | null = null;
       /** The last step of an installation: everything a prepared tile puts into the world, held back until its commit. */
       const stageTile = async (tile: Readonly<NationalTileData>, descriptor: Readonly<NationalTileDescriptor>, leases: PilotSurfaceLease[], trunks: SolidTrunk[], residentBytes: number, context: NationalInstallationContext,
@@ -831,6 +836,16 @@ export class WorldStreamingPilot {
             const osm = await (sectionRoadside.get(section) ?? Promise.resolve(null));
             assertActive(signal);
             assertActive(context.signal);
+            // The mapped land: keeps the trees off fields, streets and water, and grows what stands beyond them.
+            const bounds = ground && boundsAlong(ownRoute, [local.startChainage, local.endChainage], LAND_REACH_M), use = bounds ? await sectionLand.get(section)!.read(bounds.x0, bounds.z0, bounds.x1, bounds.z1) : null;
+            assertActive(signal);
+            assertActive(context.signal);
+            if (ground && use) {
+              // Rivers lie in the mapped ground; the level ribbons that follow the road (canyon-scenery.ts) would flood the towns beside it.
+              if (use.cells.length && !waterCrossingsFor(ownRoute.id).length) leases = leases.filter(lease => !lease.kind.startsWith('water-'));
+              lowerWater(ownRoute, ground, use, [local.startChainage, local.endChainage]);
+              if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage]);
+            }
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');
@@ -838,12 +853,19 @@ export class WorldStreamingPilot {
               assertActive(signal);
             }
             placeTerrainSigns(ownRoute, leases);
-            trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildings, true);
+            trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildings, true, use);
+            if (ground && use) {
+              const woods = growWoods(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM);
+              ground.mesh = { ...ground.mesh, trees: [...(ground.mesh.trees ?? []), ...woods] };
+              trunks.push(...woods.flatMap(tree => trunkFor(tree) ?? []));
+              growLand(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM);
+            }
             const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');
             // The start of a section is bent onto the end of the one before it (src/world/route-sections.ts).
             const joinBend = before ? sectionJoinBend(before.route, section.startM - before.offsetM, ownRoute, section.startM - section.offsetM) : undefined;
             if (joinBend && local.startChainage < section.startM - section.offsetM + JOIN_BLEND_M) trunks = blendIntoJoin(leases, trunks, ownRoute, joinBend);
             trunks = moveIntoFrame(leases, trunks, ownFrame.transformTo(context.frame));
+            if (ground) ground.mesh.land = landPlace(sections!.indexOf(section) + 1, context.frame.transformTo(ownFrame));
             if (ground && madeGround) madeGround.placed = { positions: ground.mesh.positions, indices: ground.mesh.indices, anchor: ground.anchor };
             if (before && road && local.startChainage <= section.startM - section.offsetM + 1e-6) {
               // The first tile of a section carries an apron under the join with the section before it.

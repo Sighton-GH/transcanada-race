@@ -44,7 +44,7 @@ export interface LandThings {
   readonly animals: Float32Array;
 }
 export type Rgb = readonly [number, number, number];
-const LARGE_PART_M = 1000, SMALL_PART_M = 400;
+const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
 interface Growing { positions: number[]; normals: number[]; colours: number[]; coords: number[]; indices: number[] }
 
 type Corner3 = readonly [number, number, number];
@@ -54,7 +54,7 @@ export class ThingBuilder {
   private at: Growing = { positions: [], normals: [], colours: [], coords: [], indices: [] };
   private fine: Growing = this.at;
   begin(x: number, z: number, small: boolean): void {
-    this.at = this.part(small ? 's' : 'l', x, z, small ? SMALL_PART_M : LARGE_PART_M); this.fine = this.part('f', x, z, LARGE_PART_M);
+    this.at = this.part(small ? 's' : 'l', x, z, small ? SMALL_PART_M : LARGE_PART_M); this.fine = this.part(small ? 'sf' : 'lf', x, z, FINE_PART_M);
   }
   private part(kind: string, x: number, z: number, size: number): Growing {
     const key = `${kind}${Math.floor(x / size)},${Math.floor(z / size)}`; let part = this.parts.get(key);
@@ -117,7 +117,7 @@ export class ThingBuilder {
     rows.forEach(([l, r], k) => { const n = this.vertex(l[0], l[1], l[2], 0, 1, 0, rgb, kind, us[0], along[k]!); this.vertex(r[0], r[1], r[2], 0, 1, 0, rgb, kind, us[1], along[k]!); if (last >= 0) this.at.indices.push(last, n, last + 1, last + 1, n, n + 1); last = n; });
   }
   finish(): LandThingPart[] {
-    return [...this.parts].filter(([, p]) => p.indices.length).map(([key, p]) => ({ key, small: key.startsWith('s'), fine: key.startsWith('f'), positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from(p.indices) : Uint32Array.from(p.indices) }));
+    return [...this.parts].filter(([, p]) => p.indices.length).map(([key, p]) => ({ key, small: key.startsWith('s'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from(p.indices) : Uint32Array.from(p.indices) }));
   }
 }
 

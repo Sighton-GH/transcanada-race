@@ -477,7 +477,7 @@ function canopy(d: Draw) {
   const deep = Math.min(.7, (d.top - d.floor) * .2), y = d.top - deep, trim = pickOf(SEAM, d.r(10));
   for (const e of d.edges) d.wall(e, y, d.top, { clad: CLAD.plain, tint: e.length > 4 ? trim : TRIM_LIGHT });
   const tris = triangulateFootprint(d.b.ring);
-  d.main.cap(d.b.ring, tris, d.top, d.anchor.x, d.anchor.z, CLAD.membrane, FLAT[0]!);
+  d.main.cap(d.b.ring, tris, d.top, d.anchor.x, d.anchor.z, CLAD.membrane, FLAT[1]!);
   const s = d.shape, x = s.cx - d.anchor.x, z = s.cz - d.anchor.z;
   d.main.quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([l, q]) => [x + s.ux * l! * s.halfLengthM * .97 - s.uz * q! * s.halfWidthM * .97, y + .02, z + s.uz * l! * s.halfLengthM * .97 + s.ux * q! * s.halfWidthM * .97]), 0, -1, 0, CLAD.plain, TRIM_LIGHT, [0, 4, 4, 0], [0, 0, 4, 4], 0,
     { layer: OPENING.soffitLight, lit: LIT.always, u0: 0, u1: Math.max(1, Math.round(s.halfLengthM / 2)), v0: 0, v1: Math.max(1, Math.round(s.halfWidthM / 2)) }, .85, .85);

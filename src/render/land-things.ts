@@ -89,16 +89,18 @@ export class LandThingsMaterial {
   private readonly fine: StandardMaterial;
   private readonly state: ThingState = { night: 0, rooms: .1, pixel: .0006 };
   private smallM = 700;
-  private readonly small = new Set<Mesh>();
+  private farM = 5000;
+  /** Every mesh of the land, with whether it holds small things. */
+  private readonly meshes = new Map<Mesh, boolean>();
   constructor(private readonly scene: Scene) {
     const make = (name: string) => { const material = new StandardMaterial(name, scene); material.diffuseColor = Color3.White(); material.specularColor = new Color3(.05, .05, .05); material.specularPower = 40; material.backFaceCulling = false; material.twoSidedLighting = false; new LandThingPlugin(material, this.state); return material; };
     this.material = make('land-things'); this.fine = make('land-wires'); this.fine.transparencyMode = Material.MATERIAL_ALPHABLEND; this.fine.disableDepthWrite = true;
   }
   /** Sun height (sine of its elevation): windows and lamps come on at dusk. */
   setAmbience(sunY: number): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.rooms = .08 + .44 * this.state.night; }
-  /** How far cars, bales and lamps show, metres. */
-  setDistance(smallM: number): void { this.smallM = smallM; for (const mesh of this.small) this.range(mesh); }
-  private range(mesh: Mesh): void { mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(this.smallM, null); }
+  /** How far the large things show, and the small ones (cars, bales, lamps, poles, fences); 0 for none. */
+  setDistance(farM: number, smallM: number): void { this.farM = farM; this.smallM = smallM; for (const mesh of this.meshes.keys()) this.range(mesh); }
+  private range(mesh: Mesh): void { const reach = this.meshes.get(mesh) ? this.smallM : this.farM; mesh.isVisible = reach > 0; mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach), null); }
   mesh(name: string, part: LandThingPart): Mesh {
     const mesh = new Mesh(name, this.scene), engine = this.scene.getEngine();
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
@@ -107,8 +109,9 @@ export class LandThingsMaterial {
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'thingCoords', { updatable: false, size: 4 }));
     mesh.setIndices(part.indices, part.positions.length / 3);
     mesh.material = part.fine ? this.fine : this.material; mesh.isPickable = false; mesh.receiveShadows = false; mesh.useVertexColors = false;
-    if (part.small) { this.small.add(mesh); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.small.delete(mesh); }); }
     return mesh;
   }
+  /** A part of a tile: it shows as far as the graphics level says. */
+  tilePart(name: string, part: LandThingPart): Mesh { const mesh = this.mesh(name, part); this.meshes.set(mesh, part.small); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh; }
   dispose(): void { this.material.dispose(); this.fine.dispose(); }
 }

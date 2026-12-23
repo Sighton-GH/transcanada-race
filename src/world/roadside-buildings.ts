@@ -21,7 +21,7 @@ import { onStationGround, stationsForRoute } from './fuel-stations';
 import { footprintNearHighwayStructure } from './highway-structures';
 import { buildingKind, CANOPY_POST_M, canopyPosts, footprintShape, insideRing, plausibleHeightM, type BuildingKind, type FootprintShape } from './building-kinds';
 
-export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 'deck' | 'station' | 'structure';
+export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 'deck' | 'station' | 'structure' | 'canopy';
 
 /** A building that passed the ground checks, in the route frame (metres). */
 export interface PlacedBuilding {
@@ -47,6 +47,9 @@ export const BUILDING_VERGE_CLEARANCE_M = 4;
 /** Ground under a footprint may vary by this much; more reads as a cliff or a cut slope. */
 export const MAX_FOOTPRINT_RELIEF_M = 9;
 const SINK_M = .5;
+const LARGEST_CANOPY_M2 = 1400, CANOPY_COMPANY_M = 30;
+/** The floor lies no higher above the lowest ground than this: uphill the slope stands against the wall, instead of the building on a blank one. */
+const HIGHEST_FOOTING_M = 1.5;
 /**
  * A building whose nearest wall is farther than this from the centreline cannot reach either
  * carriageway's verge (+ clearance) or the 30 m band beside a bridge deck, so only the
@@ -138,14 +141,22 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     // Overpasses and their approach fills, tunnel portals and bridge towers (src/world/highway-structures.ts).
     if (footprintNearHighwayStructure(route, [{ x: cx, z: cz }, ...edgePoints(ring, 3)], { x: cx, z: cz, chainage: centre.chainage, distance: centre.distance }, radius, BUILDING_STRUCTURE_CLEARANCE_M)) { drop('structure'); continue; }
     const xs = ring.map(p => p.x), zs = ring.map(p => p.z), shape = footprintShape(ring), kind = buildingKind(building, shape);
+    // A roof over a whole block (a station or a mall mapped as one roof) would hang over everything as one sheet.
+    if (kind === 'canopy' && shape.areaM2 > LARGEST_CANOPY_M2) { drop('canopy'); continue; }
     // Heights are measured from the lowest ground (NRCan LiDAR extrema, OSM height tags); on a
     // slope the uphill wall is shorter, but never below MIN_UPHILL_WALL_M.
     const uphill = kind === 'house' || kind === 'townhouse' || kind === 'apartment' ? MIN_UPHILL_HOUSE_M : MIN_UPHILL_WALL_M;
     const road = route.sample(centre.chainage), dx = road.x - cx, dz = road.z - cz, distance = Math.hypot(dx, dz) || 1;
     out.push({ id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
-      bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], kind, shape, floorY: high + FLOOR_ABOVE_GROUND_M + anchor.y, facing: { x: dx / distance, z: dz / distance } });
+      bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], kind, shape, floorY: Math.min(high + FLOOR_ABOVE_GROUND_M, low + HIGHEST_FOOTING_M) + anchor.y, facing: { x: dx / distance, z: dz / distance } });
   }
-  return out;
+  // A roof on posts belongs to something: one that stands by itself in the grass is left out.
+  return out.filter(b => {
+    if (b.kind !== 'canopy') return true;
+    const [x0, z0, x1, z1] = b.bbox, near = out.some(o => o !== b && o.kind !== 'canopy' && o.bbox[0] < x1 + CANOPY_COMPANY_M && o.bbox[2] > x0 - CANOPY_COMPANY_M && o.bbox[1] < z1 + CANOPY_COMPANY_M && o.bbox[3] > z0 - CANOPY_COMPANY_M);
+    if (!near) drop('canopy');
+    return near;
+  });
 }
 
 function edgeDistance(ring: readonly { x: number; z: number }[], x: number, z: number) {

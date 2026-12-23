@@ -46,6 +46,7 @@ export class LandTrains {
   }
   /** Places every car within reach of `eye` as it stands at `timeS`. */
   update(timeS: number, eye: { readonly x: number; readonly z: number }): void {
+    if (!this.reachM) { if (this.drawn) { this.drawn = 0; for (const mesh of this.meshes) mesh.setEnabled(false); } return; }
     this.counts.fill(0); this.drawn = 0;
     // Coordinates near the eye: a matrix holds only seven digits.
     const ox = Math.round(eye.x / 256) * 256, oz = Math.round(eye.z / 256) * 256, reach2 = this.reachM ** 2;
