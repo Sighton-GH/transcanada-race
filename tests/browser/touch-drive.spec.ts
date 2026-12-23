@@ -10,6 +10,7 @@ test('G08 touch: two fingers drive and steer, then lift, pause and resume withou
  await page.getByRole('button',{name:/Start driving/}).tap();
  await page.locator('#start-mode').selectOption('free-drive');
  await page.getByRole('button',{name:/Begin the drive/}).tap();
+ await expect.poll(()=>page.evaluate(()=>{const t=window.__tcr.driveTelemetry();return t.mode==='driving'&&!t.paused;}),{timeout:60_000}).toBe(true);
  await waitForRaceStart(page);
  await expect(page.locator('.driving-shortcuts')).toBeHidden();
  for(const target of await page.locator('.touch-controls :is([data-hold],[data-touch]):visible').all()){
