@@ -15,11 +15,13 @@ import type { TrafficAgent, TrafficLane } from './traffic';
 import { createHelicopter, HELICOPTER_LIMITS, stepHelicopter } from './helicopter';
 import type { HelicopterState } from './helicopter';
 import { PURSUIT_PRESETS } from './pursuit';
-import { AIR_GUIDED_TIMING, RESPONSE_TIMING, assignRoles, chaseSpeedMps, contactEstimate, easeLateral, mayPaceLane, pickLane, reactionS, leftBehind, responseModel, sightRangeM, unitHash, yieldNoticeM, yieldOffsetM } from './police-driving';
+import { AIR_GUIDED_TIMING, RESPONSE_TIMING, assignRoles, chaseSpeedMps, contactEstimate, easeLateral, holdsLane, mayPaceLane, pickLane, reactionS, leftBehind, responseModel, sightRangeM, unitHash, yieldNoticeM, yieldOffsetM } from './police-driving';
 import type { PoliceContact, PoliceRole } from './police-driving';
 import { moveSpare } from './rival-pace';
 import type { PoliceView } from './autopilot-pit';
 export type { HelicopterState } from './helicopter';
+/** A driver giving way to a siren does not move over while a faster car is this many seconds from passing. */
+const PASSING_S=5;
 export type WorldActorModel = 'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
 export interface WorldActorHistory {
   timeS: number; id: string; kind: 'spawn' | 'dispatch' | 'withdrawing' | 'disabled' | 'impact' | 'retired' | 'spawn-blocked' | 'aircraft'; detail: string;
@@ -371,6 +373,8 @@ export class WorldActorManager {
       goal=centres[0]!;
       if(gap>0)goal=gap>260||!quarry.inSight?centres.at(-1)!:part.role==='wing'&&centres.length>1?centres[lane+1]??centres[lane-1]!:quarry.lateralM;
       else if(part.role==='pace'&&mayPaceLane(-gap,quarry.speedMps,speed))goal=part.rank===0?quarry.lateralM:centres[lane+1]??centres[lane-1]??centres[0]!;
+      // A fast car is nearly here: it has picked its way past by now, so the unit stays exactly where it is.
+      else if(holdsLane(-gap,quarry.speedMps,speed))goal=lateral;
       goal=pickLane({id:actor.id,progressM:actor.progressM,lateralM:lateral,speedMps:speed,widthM:def.widthM,lengthM:def.lengthM,goalM:goal,lanesM:rider?withGaps(centres):centres,...(speed<25&&actor.laneLimitsM?{shoulderM:actor.laneLimitsM[1]}:{}),
         horizonM:gap>0?Math.max(10,gap-bumpers-8):260,topMps:Math.min(def.stockTopSpeedMps,Math.max(actor.targetSpeedMps,quarry.speedMps)),quarryId:quarry.id},obstacles);
       this.laneGoals.set(actor.id,{goalM:goal,atS:now});
@@ -413,7 +417,9 @@ export class WorldActorManager {
     const side=actor.direction,edge=(twoWay?undividedSection(width):crossSection(width)).pavedRightM;
     const clearTo=(offset:number)=>!this.coordinator.obstacles.some(other=>other.id!==actor.id&&Math.abs(other.laneOffsetM-offset)<(other.widthM+widthM)/2+.4&&other.progressM-actor.progressM<16&&other.progressM-actor.progressM>-14-Math.max(0,other.speedMps-actor.vehicle.speedMps)*2.5);
     const current=(actor.yieldM??0),goal=coming?side*yieldOffsetM({baseM:side*base,slowLaneM:side>0?centres[0]!:side*base,pavedRightM:edge,widthM,slowLaneClear:side>0&&clearTo(centres[0]!)}):Math.abs(current)<2||clearTo(base)?0:current;
-    actor.yieldM=easeLateral(current,goal,Math.min(8,actor.vehicle.speedMps),VEHICLE_FIXED_DT);if(!coming&&Math.abs(actor.yieldM)<.02)delete actor.yieldM;
+    // A racer about to come past has chosen its way round this car already: stay put until it is by.
+    const passing=this.coordinator.obstacles.some(other=>{const back=(actor.progressM-other.progressM)*side,closing=other.speedMps-actor.vehicle.speedMps;return other.direction===side&&!other.id.startsWith('police-')&&closing>8&&back>-8&&back<closing*PASSING_S;});
+    actor.yieldM=easeLateral(current,passing?current:goal,Math.min(8,actor.vehicle.speedMps),VEHICLE_FIXED_DT);if(!coming&&Math.abs(actor.yieldM)<.02)delete actor.yieldM;
     actor.laneOffsetM=base+(actor.yieldM??0);
     if(side>0)actor.laneLimitsM=this.laneLimits(undefined,actor.progressM,widthM,true);else actor.laneLimitsM=[-edge+widthM/2+.3,side*centres[0]!+1];
     // A driver still in the way in the passing lane keeps moving until the slow lane is free.

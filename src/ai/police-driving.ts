@@ -122,6 +122,10 @@ export function mayPaceLane(aheadM: number, quarryMps: number, unitMps: number):
   const closing = quarryMps - unitMps;
   return aheadM > 30 && (closing <= 0 || aheadM / closing > 4 + closing * .15);
 }
+/** Whether the car comes so fast, and is so near, that the unit in front must not change lanes any more: whoever is about to pass has to be able to rely on the way it has chosen. */
+export function holdsLane(aheadM: number, quarryMps: number, unitMps: number): boolean {
+  const closing = quarryMps - unitMps; return aheadM > 0 && closing > 8 && aheadM / closing < 4 + closing * .15;
+}
 
 export interface LanePick {
   id: string; progressM: number; lateralM: number; speedMps: number; widthM: number; lengthM: number;

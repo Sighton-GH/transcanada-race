@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIR_GUIDED_TIMING, assignRoles, chaseSpeedMps, leftBehind, mayPaceLane, responseModel, RESPONSE_TIMING, yieldNoticeM } from '../src/ai/police-driving';
+import { AIR_GUIDED_TIMING, assignRoles, chaseSpeedMps, holdsLane, leftBehind, mayPaceLane, responseModel, RESPONSE_TIMING, yieldNoticeM } from '../src/ai/police-driving';
 import { createHelicopter, HELICOPTER_LIMITS, stepHelicopter } from '../src/ai/helicopter';
 import { createPursuit, speedingOffences, stepPursuit, wantedMessage } from '../src/ai/pursuit';
 import { importReplay } from '../src/race/replay';
@@ -53,6 +53,11 @@ describe('what each unit does', () => {
     // 90 m/s against 50: 40 m/s of closing takes ten seconds' notice.
     expect(mayPaceLane(380, 90, 50)).toBe(false); expect(mayPaceLane(420, 90, 50)).toBe(true);
     for (const closing of [5, 20, 40, 60]) { let ahead = 31; while (!mayPaceLane(ahead, 40 + closing, 40)) ahead++; expect(ahead / closing, `${closing}`).toBeGreaterThan(4); }
+  });
+  it('stays put in front of a fast car about to pass, and may move again with one far off or as slow as itself', () => {
+    expect(holdsLane(200, 110, 60)).toBe(true); expect(holdsLane(800, 110, 60)).toBe(false); expect(holdsLane(40, 45, 42)).toBe(false); expect(holdsLane(-20, 110, 60)).toBe(false);
+    // Between them the two rules leave no moment in which a unit in front may cut across a car that is nearly there.
+    for (let ahead = 31; ahead < 900; ahead += 10) for (const quarry of [60, 90, 120]) expect(holdsLane(ahead, quarry, 40) && mayPaceLane(ahead, quarry, 40)).toBe(false);
   });
   it('a unit waiting ahead gets going sooner for a faster car, and sooner still when told from the air', () => {
     const wait = { role: 'hold' as const, rank: 0, bumpersM: 5, speedMps: 28, topMps: 90, patrolMps: 28, inSight: true };
