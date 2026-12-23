@@ -19,9 +19,17 @@ D37, G13/G15/G16/G24/G29. The owner asked for surroundings that are accurate and
 
 **Speed**, measured in Node with the software renderer, before (the speed and menu work alone) and after, script time a frame in the middle and draws, traffic on:
 
-SPEEDTABLE
+| Place (km) | Minimum | Low | Medium | Extreme |
+|---|---|---|---|---|
+| 8 | 54 → 54 draws, 5.5 → 6.0 ms | 112 → 112 draws, 7.9 → 8.0 ms | 139 → 160 draws, 7.6 → 8.7 ms | 254 → 314 draws, 14.6 → 15.8 ms |
+| 45.2 | 47 → 52 draws, 5.1 → 5.2 ms | 110 → 110 draws, 7.1 → 7.4 ms | 143 → 165 draws, 7.3 → 8.9 ms | 253 → 315 draws, 12.9 → 15.6 ms |
+| 196.5 | 55 → 50 draws, 3.9 → 3.8 ms | 86 → 81 draws, 5.6 → 5.4 ms | 86 → 102 draws, 5.3 → 5.6 ms | 90 → 106 draws, 8.1 → 8.8 ms |
+| 443.4 | 51 → 51 draws, 4.5 → 4.3 ms | 98 → 98 draws, 6.5 → 6.4 ms | 112 → 128 draws, 6.5 → 6.8 ms | 258 → 313 draws, 12.9 → 15.6 ms |
+| 723.6 | 55 → 55 draws, 4.1 → 4.3 ms | 122 → 122 draws, 6.4 → 6.8 ms | 134 → 144 draws, 6.6 → 6.9 ms | 220 → 242 draws, 11.8 → 12.8 ms |
 
-Minimum and Low draw only the painted ground, in a light version (two texture reads a pixel). Everything that stands on it starts at Medium.
+The work of the graphics card can't be measured here. A frame drawn whole by the processor (1280 by 578, Minimum, four places) took 8 to 12 per cent longer with the land than without, all of it for the ground's extra picture read; the draws are the same.
+
+Minimum and Low draw only the painted ground, in a light version (one texture read a pixel at Minimum, two at Low). Everything that stands on it starts at Medium.
 
 **Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/land-rivers.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street (at six river crossings in the finished tiles), that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new, and that old drives keep their weather.
 
