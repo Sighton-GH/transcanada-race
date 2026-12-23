@@ -16,7 +16,7 @@ import { oppositeAt } from './medians';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import { SurfaceSampler } from './surface-sampler';
 import type { EdgePair } from './ground-bodies';
-import { VERGE_M, vergeProfile } from './corridor-grading';
+import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
 import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
 
@@ -248,6 +248,10 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
     const verges: [number[] | null, number[] | null] = walled ? [null, null] : [verge(at(r, -h - PARAPET_WIDTH_M, y - .05), [-plan.vx, -plan.vz]), verge(at(r, h + PARAPET_WIDTH_M, y - .05), [plan.vx, plan.vz])];
     join(prevVerges[0], verges[0]); join(prevVerges[1], verges[1]);
     prevVerges = verges;
+    for (const [wall, toward] of [[wall0, 1], [wall1, -1], [a0, -1], [a1, 1]] as const) if (Math.abs(r - wall) < .01) for (const side of [-1, 1] as const) {
+      const points = vergeProfile(at(r, side * (h + PARAPET_WIDTH_M), y - .05), [plan.vx * side, plan.vz * side], groundAt).points;
+      join(verges[side < 0 ? 0 : 1], vergeEnd(points, [plan.ux * toward, plan.uz * toward], groundAt).map(p => ground.vertex(p, p[0] / 600, p[2] / 600)));
+    }
   }
   const box = (r0: number, r1: number, w0: number, w1: number, y0: (r: number) => number, y1: (r: number) => number, mesh = structure, skip: { top?: boolean; bottom?: boolean } = {}) => {
     const corners: Vec[] = [];

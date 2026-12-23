@@ -7,7 +7,7 @@ import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
 import { corridorGradingSteps, fitUv, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
-import { corridorGroundSteps, type GroundNeighbour } from '../world/corridor-ground';
+import { corridorGroundSteps, groundAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
 import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
@@ -27,7 +27,7 @@ import { buildingMeshes, tileBuildingSteps, type PlacedBuilding } from '../world
 import { roadSignsIn } from '../world/road-signs';
 import { signTileMeshes } from '../world/road-sign-meshes';
 import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, sectionTileReader, type PilotSection, type SectionTile } from './race-section-tiles';
-import { JOIN_BLEND_M } from '../world/route-sections';
+import { JOIN_BLEND_M, joinBlendWeight } from '../world/route-sections';
 import { sectionJoinDelta } from '../world/race-world';
 import { groundCoverGroups } from '../world/ground-cover';
 export type { PilotSection } from './race-section-tiles';
@@ -219,6 +219,8 @@ interface GroundBeside {
   neighbours?: readonly GroundNeighbour[];
   /** Another section's package goes on before / after this tile; the ground stops at the join (own chainage). */
   joins?: { before?: boolean; after?: boolean }; fromM?: number; toM?: number;
+  /** Height of that section's ground, in this tile's own frame, where it is already installed. */
+  across?: CorridorGroundInput['across'];
 }
 function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute, grading?: PilotGrading, mark?: (phase: string) => void, beside: GroundBeside = {}): Generator<void, PilotSurfaceLease[]> {
   const { pilotSurfaces: payloads, pilotMeshOrigin: origin } = tile;
@@ -267,7 +269,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   // One closed surface under and around everything (corridor-ground.ts), in place of the package's strip.
   const groundInterval: readonly [number, number] = [Math.max(interval[0], beside.fromM ?? -Infinity), Math.min(interval[1], beside.toM ?? Infinity)];
   const made = yield* corridorGroundSteps({ route, anchor, interval: groundInterval, opposite, undivided, shoulder: shoulder.mesh.positions, natural: terrain.mesh, coarse: grading.ground,
-    waterLevelLocal: grading.waterLevelLocal, neighbours: beside.neighbours, joins: beside.joins,
+    neighbours: beside.neighbours, joins: beside.joins, across: beside.across,
     carve: positions => { carveRiverbeds(positions, anchor, crossings, route, frame, interval); } });
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
   for (let i = 0; i < made.positions.length; i += 3) groundUvs.push(...uvAt(made.positions[i]!, made.positions[i + 2]!));
@@ -570,10 +572,20 @@ export class WorldStreamingPilot {
           const ownRoute = own?.source.section.route ?? route, ownFrame = own ? ownRoute.frame : context.frame;
           const ownGrading = own ? (own.source.section.grading ?? grading) : grading;
           const section_ = own?.source.section, sectionAt = section_ ? sections!.indexOf(section_) : 0;
-          const steps = prepareSurfaces(own?.tile ?? tile, ownFrame, ownRoute, ownGrading, markPreparation, {
-            neighbours: [...groundOfTiles.values()],
-            ...(section_ ? { fromM: section_.startM - section_.offsetM, toM: sectionAt < sections!.length - 1 ? section_.endM - section_.offsetM : undefined,
-              joins: { before: sectionAt > 0 && tile.startChainage <= section_.startM + 1e-6, after: sectionAt < sections!.length - 1 && tile.endChainage >= section_.endM - 1e-6 } } : {}) });
+          const beside: GroundBeside = { neighbours: [...groundOfTiles.values()] };
+          if (section_) {
+            const next = sections![sectionAt + 1], previous = sections![sectionAt - 1], toOwn = context.frame.transformTo(ownFrame);
+            const placedAt = (of: PilotSection | undefined, atM: number) => of && [...groundOfTiles.values()].find(g => g.route === of.route && g.placed && Math.abs(g.interval[atM === of.startM ? 0 : 1] + of.offsetM - atM) < 1)?.placed;
+            beside.fromM = section_.startM - section_.offsetM;
+            if (next) beside.toM = section_.endM - section_.offsetM;
+            beside.joins = { before: !!previous && tile.startChainage <= section_.startM + 1e-6, after: !!next && tile.endChainage >= section_.endM - 1e-6 };
+            const back = beside.joins.before ? placedAt(previous, section_.startM) : undefined, on = beside.joins.after ? placedAt(next, section_.endM) : undefined;
+            if (back) {
+              const delta = sectionJoinDelta(previous!.route, section_.startM - previous!.offsetM, ownRoute, beside.fromM);
+              beside.across = { before: groundAcross(back, toOwn, (x, z) => { const w = joinBlendWeight(ownRoute.project(x, z, JOIN_BLEND_M / 2, JOIN_BLEND_M + 1500).chainage); return { x: delta.x * w, y: delta.y * w, z: delta.z * w }; }) };
+            } else if (on) beside.across = { after: groundAcross(on, toOwn) };
+          }
+          const steps = prepareSurfaces(own?.tile ?? tile, ownFrame, ownRoute, ownGrading, markPreparation, beside);
           const canYield = !!grading && typeof window !== 'undefined';
           let sliceStart = canYield ? performance.now() : 0;
           let step = steps.next();
@@ -619,6 +631,7 @@ export class WorldStreamingPilot {
             const joinDelta = before ? sectionJoinDelta(before.route, section.startM - before.offsetM, ownRoute, section.startM - section.offsetM) : undefined;
             if (joinDelta && local.startChainage < section.startM - section.offsetM + JOIN_BLEND_M) trunks = blendIntoJoin(leases, trunks, ownRoute, joinDelta);
             trunks = moveIntoFrame(leases, trunks, ownFrame.transformTo(context.frame));
+            if (ground && madeGround) madeGround.placed = { positions: ground.mesh.positions, indices: ground.mesh.indices, anchor: ground.anchor };
             if (before && road && local.startChainage <= section.startM - section.offsetM + 1e-6) {
               // The first tile of a section carries an apron under the join with the section before it.
               const apron = joinApron({ route: before.route, atM: Math.min(before.route.length, section.startM - before.offsetM), toFrame: before.route.frame.transformTo(context.frame) },

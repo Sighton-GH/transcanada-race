@@ -111,6 +111,11 @@ export function corridorRow(input: CorridorRowInput, a: [number, number, number]
 /** A median wider than the concrete barrier's: the two decks of a bridge stand apart (twin bridges). */
 const wide = (row: Row) => !!row.opposite && row.opposite.median.barrier !== 'concrete';
 
+/** Where a verge stops (at a bridge or an abutment's walls): its last column sunk into the ground a little further on, so its open side never shows. */
+export function vergeEnd(points: ReadonlyArray<readonly [number, number, number]>, along: readonly [number, number], ground: (x: number, z: number) => number | null | undefined): Array<[number, number, number]> {
+  return points.map(p => { const x = p[0] + along[0] * 1.6, z = p[2] + along[1] * 1.6; return [x, Math.min(p[1] - .1, (ground(x, z) ?? p[1] - 1.5) - .2), z]; });
+}
+
 /**
  * The verge beside a pavement edge: a short slope from the edge itself down into the ground, so
  * the road is joined to it whatever the grid of the ground does there. Returns the points from the
@@ -264,12 +269,14 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const tp = terrain.positions, skirtPositions: number[] = [], skirtUvs: number[] = [], skirtIndices: number[] = [];
   const base = tp.length / 3, ring = 3;
   const dropBeside: number[][] = [[], []];
+  /** Ground height; at a tile's own end, where a foot can lie just past the last cell, a little back along the road. */
+  const beside = (x: number, z: number, out: readonly [number, number]) => { for (const d of [0, 1, -1, 3, -3]) { const y = ground.height(x - out[1] * d, z + out[0] * d); if (y !== null) return y; } return null; };
   for (let i = 0; i < rows.length; i++) {
     if (i % 128 === 0) yield;
     const row = rows[i]!;
     const leftEdge: [number, number, number] = row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
     for (const [side, edge, out] of [[0, leftEdge, row.outLeft], [1, row.right, row.outRight]] as const) {
-      for (const [x, y, z] of vergeProfile(edge, out, (x, z) => ground.height(x, z)).points) { skirtPositions.push(x, y, z); const [u, w] = uvAt(x, z); skirtUvs.push(u, w); }
+      for (const [x, y, z] of vergeProfile(edge, out, (x, z) => beside(x, z, out)).points) { skirtPositions.push(x, y, z); const [u, w] = uvAt(x, z); skirtUvs.push(u, w); }
       const beyond = ground.height(edge[0] + out[0] * GUARDRAIL_PROBE_M, edge[2] + out[1] * GUARDRAIL_PROBE_M);
       dropBeside[side]!.push(row.bridge || row.tunnel ? Infinity : beyond === null ? 0 : edge[1] - beyond);
     }
@@ -285,6 +292,20 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       const q0 = base + i * ring * 2 + side * ring + k - 1, q1 = q0 + 1;
       // Upward-facing triangles on both sides of travel.
       if (side === 1) skirtIndices.push(p0, q0, p1, p1, q0, q1); else skirtIndices.push(p0, p1, q0, p1, q1, q0);
+    }
+  }
+  // Where a run of verge stops at a bridge.
+  for (let i = 0; i < rows.length; i++) for (const to of [-1, 1]) {
+    const row = rows[i]!, next = rows[i + to], back = rows[i - to];
+    if (!next || !back || row.bridge === next.bridge || (row.bridge || back.bridge) === (row.bridge || next.bridge)) continue;
+    for (let side = 0; side < 2; side++) {
+      const at = base + i * ring * 2 + side * ring, from = Array.from({ length: ring }, (_, k) => { const v = (at - base + k) * 3; return [skirtPositions[v]!, skirtPositions[v + 1]!, skirtPositions[v + 2]!] as const; });
+      const dx = next.right[0] - row.right[0], dz = next.right[2] - row.right[2], l = Math.hypot(dx, dz) || 1, end = base + skirtPositions.length / 3;
+      for (const [x, y, z] of vergeEnd(from, [dx / l, dz / l], (x, z) => ground.height(x, z))) { skirtPositions.push(x, y, z); skirtUvs.push(...uvAt(x, z)); }
+      for (let k = 1; k < ring; k++) {
+        const p0 = at + k - 1, p1 = p0 + 1, q0 = end + k - 1, q1 = q0 + 1;
+        if ((side === 1) === (to === 1)) skirtIndices.push(p0, q0, p1, p1, q0, q1); else skirtIndices.push(p0, p1, q0, p1, q1, q0);
+      }
     }
   }
   // 2. Grass median between the carriageways (terrain material, collides): from our inside verge

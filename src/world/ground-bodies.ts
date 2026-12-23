@@ -55,18 +55,26 @@ export interface GroundRule {
 
 export class GroundBodies {
   private readonly v: number[] = [];
+  private readonly planes: number[] = [];
   private readonly hash = new Map<number, number[]>();
   private readonly rule: GroundRule = { cap: Infinity, support: -Infinity, foot: Infinity, hardCap: Infinity, edge: Infinity, box: Infinity };
-  /** One chain of cross-sections. `drop` is extra depth below the surface (swale, deck depth); `flags` may differ per segment. */
-  chain(rows: readonly EdgePair[], flags: number | ((segment: number) => number), drop = 0): void {
-    for (let i = 1; i < rows.length; i++) {
-      const a = rows[i - 1]!, b = rows[i]!, f = typeof flags === 'number' ? flags : flags(i - 1);
-      if (!f) continue;
-      const own = (f & ~(FLAT_START | FLAT_END)) | (i === 1 ? f & FLAT_START : 0) | (i === rows.length - 1 ? f & FLAT_END : 0);
-      this.segment(a, b, own, drop);
-    }
+  /** One chain of cross-sections. `drop` is extra depth below the surface (swale, deck depth). */
+  chain(rows: readonly EdgePair[], flags: number, drop = 0): void {
+    if (rows.length < 2) return;
+    // Beyond a flat end nothing of the chain counts, its earlier segments included.
+    const plane = (at: EdgePair, inner: EdgePair): number => {
+      const x = (at.lx + at.rx) / 2, z = (at.lz + at.rz) / 2, dx = x - (inner.lx + inner.rx) / 2, dz = z - (inner.lz + inner.rz) / 2, l = Math.hypot(dx, dz) || 1;
+      return this.planes.push(x, z, dx / l, dz / l) - 4;
+    };
+    const first = rows[0]!, last = rows[rows.length - 1]!;
+    const from = flags & FLAT_START ? plane(first, rows[1]!) : -1, to = flags & FLAT_END ? plane(last, rows[rows.length - 2]!) : -1;
+    const near = (a: EdgePair, b: EdgePair) => Math.hypot(a.lx - b.lx, a.lz - b.lz) < GRADING_REACH_M * 1.5;
+    for (let i = 1; i < rows.length; i++) this.segment(rows[i - 1]!, rows[i]!, flags, drop, from >= 0 && near(rows[i]!, first) ? from : -1, to >= 0 && near(rows[i - 1]!, last) ? to : -1);
   }
-  private segment(a: EdgePair, b: EdgePair, flags: number, drop: number): void {
+  private beyond(plane: number, x: number, z: number): boolean {
+    const p = this.planes; return plane >= 0 && (x - p[plane]!) * p[plane + 2]! + (z - p[plane + 1]!) * p[plane + 3]! > 0;
+  }
+  private segment(a: EdgePair, b: EdgePair, flags: number, drop: number, from: number, to: number): void {
     const ax = (a.lx + a.rx) / 2, az = (a.lz + a.rz) / 2, bx = (b.lx + b.rx) / 2, bz = (b.lz + b.rz) / 2;
     let dx = bx - ax, dz = bz - az; const length = Math.hypot(dx, dz);
     if (length < .05) return;
@@ -75,7 +83,7 @@ export class GroundBodies {
     let nx = dz, nz = -dx;
     if ((a.rx - a.lx) * nx + (a.rz - a.lz) * nz < 0) { nx = -nx; nz = -nz; }
     const at = this.v.length;
-    this.v.push(ax, az, dx, dz, nx, nz, length, Math.hypot(a.rx - a.lx, a.rz - a.lz) / 2, Math.hypot(b.rx - b.lx, b.rz - b.lz) / 2, a.ly, a.ry, b.ly, b.ry, flags, drop);
+    this.v.push(ax, az, dx, dz, nx, nz, length, Math.hypot(a.rx - a.lx, a.rz - a.lz) / 2, Math.hypot(b.rx - b.lx, b.rz - b.lz) / 2, a.ly, a.ry, b.ly, b.ry, flags, drop, from, to);
     const reach = GRADING_REACH_M, i0 = Math.floor((Math.min(a.lx, a.rx, b.lx, b.rx) - reach) / HASH_M), i1 = Math.floor((Math.max(a.lx, a.rx, b.lx, b.rx) + reach) / HASH_M);
     const j0 = Math.floor((Math.min(a.lz, a.rz, b.lz, b.rz) - reach) / HASH_M), j1 = Math.floor((Math.max(a.lz, a.rz, b.lz, b.rz) + reach) / HASH_M);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -91,7 +99,7 @@ export class GroundBodies {
     if (!list) return r;
     for (const s of list) {
       const px = x - v[s]!, pz = z - v[s + 1]!, along = px * v[s + 2]! + pz * v[s + 3]!, length = v[s + 6]!, flags = v[s + 13]!;
-      if (along < 0 && flags & FLAT_START || along > length && flags & FLAT_END) continue;
+      if (this.beyond(v[s + 15]!, x, z) || this.beyond(v[s + 16]!, x, z)) continue;
       const t = along <= 0 ? 0 : along >= length ? 1 : along / length, over = along < 0 ? -along : along > length ? along - length : 0;
       const lateral = px * v[s + 4]! + pz * v[s + 5]!, half = v[s + 7]! + (v[s + 8]! - v[s + 7]!) * t, beside = Math.abs(lateral) - half;
       const d = over > 0 ? Math.hypot(over, Math.max(0, beside)) : beside;

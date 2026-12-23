@@ -116,7 +116,9 @@ export function appendTunnelLining(rows: readonly LiningRow[], positions: number
     const into = [row.right[1] * row.portal, -row.right[0] * row.portal] as const, back = (p: number[]) => [p[0]! + into[0] * (PORTAL_BOX_M + .15), p[1]!, p[2]! + into[1] * (PORTAL_BOX_M + .15)];
     const walls: Array<[number, number]> = [[-outer, -1], [-outer, PORTAL_TOP_M], [outer, PORTAL_TOP_M], [outer, -1]];
     strip(walls.map(p => point(row, p)), walls.map(p => back(point(row, p))), 0, PORTAL_BOX_M / 3, along(walls).map(u => u / 3));
-    strip([point(row, walls[0]!), point(row, walls[3]!)], [point(row, walls[1]!), point(row, walls[2]!)].map(back).map((p, k) => [back(point(row, walls[k * 3]!))[0]!, p[1]!, back(point(row, walls[k * 3]!))[2]!]), 0, 1, [0, 1]);
+    // Its back, round the lining, where the ground is cut away.
+    strip(profile.map(p => back(point(row, p))), outline.map(p => back(point(row, p))), 0, PORTAL_MARGIN_M / 3, along(profile).map(u => u / 3));
+    strip(inner.map(p => back(point(row, p))), rim.map(p => back(point(row, p))), 0, 1, along(rim).map(u => u / 3));
   }
   return faces;
 }

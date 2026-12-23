@@ -29,7 +29,7 @@ const CELL = 12, KEY = 1 << 24;
 interface Soup { p: Float64Array; count: number; cells: Map<number, number[]> }
 const cellKey = (i: number, j: number) => (i + KEY / 2) * KEY + j + KEY / 2;
 const soups = new WeakMap<DrawnTile, Map<string, Soup>>();
-const FAMILY = (kind: string) => kind === 'terrain' ? 'terrain' : kind === 'road' || kind === 'shoulder' ? 'pavement' : kind === 'structure' || kind.startsWith('water') ? 'other' : null;
+const FAMILY = (kind: string) => kind === 'terrain' ? 'terrain' : kind === 'road' || kind === 'shoulder' ? 'pavement' : kind === 'structure' || kind === 'barrier' || kind.startsWith('water') ? 'other' : null;
 
 /** World-space triangles of one family of surfaces of a tile, with a grid over them. */
 function soup(tile: DrawnTile, family: string): Soup {
@@ -94,6 +94,8 @@ export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: 
       const u = (i + 1 / 3) / n, v = (j + 1 / 3) / n, x = ax + bx * u + cx * v, z = az + bz * u + cz * v, y = ay + by * u + cy * v;
       const top = heights(terrain, x, z, h).filter(q => q > y + .004 && q < y + 4.5);
       // The verge starts exactly at the edge: only pavement seen from above counts.
+      // The strip that closes the seam between two sections reaches a metre under the gravel at both edges (race-section-tiles.ts joinApron).
+      if (top.length && route.sections.some(q => { const j = route.sample(q.startM); return Math.hypot(j.x - x, j.z - z) < 14 && Math.abs((x - j.x) * Math.cos(j.heading) - (z - j.z) * Math.sin(j.heading)) > j.width / 2; })) continue;
       if (top.length && !heights(pavement, x, z, g).some(q => q >= Math.max(...top) - .004)) { result.overPavement++; note('over-pavement', x, z, Math.max(...top) - y); }
     }
   }
@@ -120,10 +122,10 @@ export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: 
       const at = route.project(x, z, (from + to) / 2, (to - from) / 2 + 800);
       // The outer rim lies under the far land; ends of the whole route are not joins.
       if (at.distance > reach || at.chainage < 5 || at.chainage > route.length - 5) continue;
-      if (heights(all, x + nx * .12, z + nz * .12, h).some(v => v > y - .15)) continue;
+      if (heights(all, x + nx * .02, z + nz * .02, h).some(v => v > y - .15)) continue;
       // Under a road or a deck, or inside a tunnel's box, nobody can look at it.
-      if (heights(pavement, x, z, g).some(v => v > y - .02) || heights(other, x + nx * .12, z + nz * .12, g).length) continue;
-      const below = Math.max(y - 99, ...heights(all, x + nx * .12, z + nz * .12, h).filter(v => v < y));
+      if (heights(pavement, x, z, g).some(v => v > y - .02) || heights(other, x + nx * .02, z + nz * .02, g).length) continue;
+      const below = Math.max(y - 99, ...heights(all, x + nx * .02, z + nz * .02, h).filter(v => v < y));
       result.openEdgeM += l / parts; note('open-edge', x, z, y - below);
     }
   }

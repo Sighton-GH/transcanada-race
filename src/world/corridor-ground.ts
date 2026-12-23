@@ -40,13 +40,17 @@ const UNIT_M = 2, ROOT = 128;
 const STATION_M = 12, COARSE = 8;
 /** Drop of cells drawn for a stretch of road whose own tile is not loaded beside this one. */
 const SHARED_DROP_M = .6;
+/** The same where another section's package goes on. */
+const SECTION_JOIN_M = 70;
 /** Distance over which a tile eases onto a standing neighbour's heights. */
 const JOIN_M = 44;
 
 /** Heights along the edges a tile shares with its neighbours, by grid vertex (section frame). */
 export type GroundBorder = ReadonlyMap<number, number>;
 /** What a prepared tile leaves for the tiles prepared beside it. */
-export interface GroundNeighbour { route: WorldRoute; interval: readonly [number, number]; heights: MeshHeights; border: GroundBorder }
+export interface GroundNeighbour { route: WorldRoute; interval: readonly [number, number]; heights: MeshHeights; border: GroundBorder;
+  /** The tile's whole drawn ground where it stands in the world, for the first tile of another section. */
+  placed?: { positions: ArrayLike<number>; indices: ArrayLike<number>; anchor: Vec3 } }
 
 export interface CorridorGroundInput extends Omit<CorridorRowInput, 'shoulder'> {
   /** The road's own shoulder strip as drawn (left/right vertex pairs, tile-anchored): the ground follows it. */
@@ -54,11 +58,11 @@ export interface CorridorGroundInput extends Omit<CorridorRowInput, 'shoulder'> 
   /** The package's terrain (tile-anchored). */
   natural: { positions: ArrayLike<number>; indices: ArrayLike<number> };
   coarse?: (x: number, z: number) => number | undefined;
-  /** Ground is never cut below this level (sea). */
-  waterLevelLocal?: number;
   neighbours?: readonly GroundNeighbour[];
   /** Lowers grid vertices in place (tile-anchored) where rivers run. */
   carve?: (positions: Float32Array) => void;
+  /** Final height of another section's ground beyond the join (section frame), where that is already there. */
+  across?: { before?: (x: number, z: number) => number | undefined; after?: (x: number, z: number) => number | undefined };
   /** The section goes on under another package before / after this tile: overlap it a little. */
   joins?: { before?: boolean; after?: boolean };
 }
@@ -172,7 +176,7 @@ export interface PortalBox { x: number; z: number; ix: number; iz: number; rx: n
 export function linedPortalBoxes(route: WorldRoute): PortalBox[] {
   return tunnelSpans(route).flatMap(([from, to]) => [[from, 1], [to, -1]].map(([s, into]) => {
     const p = route.sample(s!), half = portalHalfWidth(p.width), sin = Math.sin(p.heading) * into!, cos = Math.cos(p.heading) * into!;
-    return { x: p.x, z: p.z, ix: sin, iz: cos, rx: Math.cos(p.heading), rz: -Math.sin(p.heading), left: -half, right: half, depth: PORTAL_BOX_M, roadY: p.y + SHOULDER_SURFACE_RISE_M, topY: p.y + SHOULDER_SURFACE_RISE_M + PORTAL_TOP_M };
+    return { x: p.x, z: p.z, ix: sin, iz: cos, rx: Math.cos(p.heading), rz: -Math.sin(p.heading), left: .05 - half, right: half - .05, depth: PORTAL_BOX_M, roadY: p.y + SHOULDER_SURFACE_RISE_M, topY: p.y + SHOULDER_SURFACE_RISE_M + PORTAL_TOP_M };
   }));
 }
 
@@ -202,6 +206,18 @@ function addInterchanges(all: readonly GroundBodies[], route: WorldRoute, near: 
     chain(strip(x.abutmentRight + ABUTMENT_FILL_M, x.endRight), SUPPORT | CAP);
     chain([pair(at(x.abutmentLeft, -h, x.undersideY), at(x.abutmentLeft, h, x.undersideY)), pair(at(x.abutmentRight, -h, x.undersideY), at(x.abutmentRight, h, x.undersideY))], DECK | FLAT_START | FLAT_END, .8);
   }
+}
+
+/**
+ * Heights of another section's ground in this section's frame, for `across`. `bend` is the move
+ * this tile's own surfaces get after they are made (the start of a section is bent onto the end
+ * of the one before it), so the heights are those the ground has to have before it.
+ */
+export function groundAcross(placed: NonNullable<GroundNeighbour['placed']>, toOwn: { point(p: Vec3): { x: number; y: number; z: number } }, bend: (x: number, z: number) => Vec3 | undefined = () => undefined): (x: number, z: number) => number | undefined {
+  const positions = new Float64Array(placed.positions.length), a = placed.anchor, origin = toOwn.point(a);
+  for (let i = 0; i < positions.length; i += 3) { const p = toOwn.point({ x: placed.positions[i]! + a.x, y: placed.positions[i + 1]! + a.y, z: placed.positions[i + 2]! + a.z }); positions[i] = p.x - origin.x; positions[i + 1] = p.y - origin.y; positions[i + 2] = p.z - origin.z; }
+  const heights = new MeshHeights({ positions, indices: placed.indices, anchor: origin });
+  return (x, z) => { const d = bend(x, z), y = heights.at(x + (d?.x ?? 0), z + (d?.z ?? 0)); return y === undefined ? undefined : y - (d?.y ?? 0); };
 }
 
 /** The ground surface of a tile. A generator, so the browser can draw frames while it is built. */
@@ -283,7 +299,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
 
   // ---- Cells -----------------------------------------------------------------------------------
   /** Largest cell allowed at a distance from the nearest pavement edge. */
-  const allowed = (d: number) => d < 12 ? 2 : d < 40 ? 4 : d < 120 ? 8 : d < 360 ? 16 : d < 900 ? 32 : d < 2200 ? 64 : 128;
+  const allowed = (d: number) => d < 4 ? 2 : d < 24 ? 4 : d < 90 ? 8 : d < 300 ? 16 : d < 900 ? 32 : d < 2200 ? 64 : 128;
   const nodeKey = (i: number, j: number, s: number) => vertexKey(i, j) * 8 + Math.log2(s);
   const splits = new Map<number, boolean>();
   const split = (i: number, j: number, s: number): boolean => {
@@ -317,7 +333,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       else if (c >= start && c < end) owner = 1;
       else if (c < start) owner = routeStart ? (start - c < (joins.before ? over : 400) ? 1 : 0) : joins.before && start - c < over ? 1 : 0;
       else owner = routeEnd ? (c - end < (joins.after ? over : 400) ? 1 : 0) : joins.after && c - end < over ? 1 : 0;
-      if (!owner && !plan && (c < start - 2600 || c > end + 2600) && ownDistance(x, z) < reach) owner = 2;
+      if (!owner && !plan && (c < start - 2600 || c > end + 2600) && ownDistance(x, z) < GROUND_REACH_M && own.at(x, z) !== undefined) owner = 2;
     }
     owners.set(k, owner);
     return owner;
@@ -381,7 +397,6 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   }
   yield;
   const count = vi.length, height = new Float64Array(count), cap = new Float64Array(count), firm = new Uint8Array(count);
-  const seaFloor = input.waterLevelLocal === undefined ? -Infinity : input.waterLevelLocal + .3;
   const stats = { cells: polygons.length, shared, raised: 0, lowered: 0, joined: 0 };
   for (let v = 0; v < count; v++) {
     if (v % 1024 === 0) yield;
@@ -389,8 +404,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     if (r.foot < Infinity) { height[v] = Math.min(r.foot, r.hardCap); firm[v] = 1; continue; }
     let h = Math.max(land, r.support);
     if (h > land) stats.raised++;
-    if (h > r.cap) { h = Math.max(r.cap, Math.min(h, seaFloor)); stats.lowered++; }
-    height[v] = h; cap[v] = Math.max(r.cap, Math.min(h, seaFloor));
+    if (h > r.cap) { h = r.cap; stats.lowered++; }
+    height[v] = h; cap[v] = r.cap;
   }
   const positions = new Float32Array(count * 3);
   for (let v = 0; v < count; v++) { positions[v * 3] = vi[v]! * UNIT_M - anchor.x; positions[v * 3 + 1] = height[v]! - anchor.y; positions[v * 3 + 2] = vj[v]! * UNIT_M - anchor.z; }
@@ -420,6 +435,20 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     }
     if (weight) positions[v * 3 + 1] = Math.min(positions[v * 3 + 1]! + sum / weight * smooth(1 - nearest / JOIN_M), cap[v]! - anchor.y);
   }
+  // Two sections' surveys can differ by metres where they meet: the ground made second eases onto the first.
+  for (const [across, edge, sign] of [[input.across?.before, start, 1], [input.across?.after, end, -1]] as const) {
+    if (!across) continue;
+    for (let v = 0; v < count; v++) {
+      if (v % 1024 === 0) yield;
+      const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, into = (road.find(x, z).chainage - edge) * sign;
+      if (into > SECTION_JOIN_M || road.distance > reach) continue;
+      // On the edge between the two and a little inside, both have ground; further in, take the difference from there.
+      const y = across(x, z) ?? nearestAcross(across, x, z, into);
+      if (y === undefined) continue;
+      const target = y - anchor.y - (into < 0 ? .12 : 0), w = smooth(1 - Math.max(0, into) / SECTION_JOIN_M), h = positions[v * 3 + 1]! + (target - positions[v * 3 + 1]!) * w;
+      positions[v * 3 + 1] = firm[v] ? Math.min(positions[v * 3 + 1]!, h) : Math.min(h, cap[v]! - anchor.y);
+    }
+  }
   for (let v = 0; v < count; v++) if (!touchesOwn[v]) positions[v * 3 + 1]! -= SHARED_DROP_M;
   const border = new Map<number, number>();
   for (const v of borderIds) border.set(vertexKey(vi[v]!, vj[v]!), positions[v * 3 + 1]! + anchor.y);
@@ -435,6 +464,16 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   });
   const cut = boxes.length ? cutBoxes(positions, indices, boxes, anchor) : { positions, indices: Uint32Array.from(indices) };
   return { ...cut, border, heights: own, approaches, stats };
+}
+
+/** Height of the other section's ground at its nearest place to a point it does not reach, looking out in eight directions. */
+function nearestAcross(across: (x: number, z: number) => number | undefined, x: number, z: number, into: number): number | undefined {
+  for (let d = Math.max(4, Math.abs(into) * .5); d < SECTION_JOIN_M * 1.6; d += 8) {
+    let sum = 0, found = 0;
+    for (let k = 0; k < 8; k++) { const y = across(x + Math.cos(k * Math.PI / 4) * d, z + Math.sin(k * Math.PI / 4) * d); if (y !== undefined) { sum += y; found++; } }
+    if (found) return sum / found;
+  }
+  return undefined;
 }
 
 /** Cuts portal boxes out of the ground, exactly along their walls. */
