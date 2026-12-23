@@ -66,6 +66,11 @@ export interface RouteFollowerPlan {
    * leave the road near 1 g). Off by default, which suits rival speeds.
    */
   sagLimitG?: number; crestLimitG?: number;
+  /**
+   * false: someone else steers (the player, with the corner assist), so the speed is planned from the road ahead only.
+   * By default the speed also allows for the sharpness of this follower's own swerve back to its lane or path.
+   */
+  limitsForOwnSteering?: boolean;
   /** Farthest steering aim point, in metres (default 42). A longer aim steadies the car well above rival speeds. */
   lookaheadMaxM?: number;
   /** Steering damping: per rad/s of yaw-rate error (default .055) and per radian of body slip (default .2). */
@@ -184,7 +189,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     }
   }
   // Lateral recovery must not spend the complete grip budget on acceleration.
-  target = Math.min(target, cornerSpeedFor(Math.max(.00001, Math.abs(pursuitCurvature))));
+  if (plan.limitsForOwnSteering !== false) target = Math.min(target, cornerSpeedFor(Math.max(.00001, Math.abs(pursuitCurvature))));
   const edgeGap = direction > 0 ? plan.endM - plan.progressM - .05 : plan.progressM - .05;
   target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, edgeGap)));
   if (plan.stopM !== undefined) target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, (plan.stopM - plan.progressM) * direction - .1)));

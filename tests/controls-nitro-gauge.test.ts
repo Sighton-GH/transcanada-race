@@ -17,6 +17,7 @@ describe('nitro gauge label', () => {
     expect(nitroGauge(v).label).toBe('NITRO');
     expect(nitroGauge(v, { held: true, throttleKey: 'Z' }).label).toBe('NITRO · + Z');
     expect(nitroGauge(v, { held: true, throttleHeld: true, brakeHeld: true }).label).toBe('NITRO · BRAKE');
+    expect(nitroGauge(v, { held: true, throttleHeld: true, cornerAssist: true }).label).toBe('NITRO · CORNER');
     expect(nitroGauge(v, { held: true, throttleHeld: true, reverse: true }).label).toBe('NITRO · IN R');
     v.temperatureC = 140;
     expect(nitroGauge(v, { held: true, throttleHeld: true }).state).toBe('hot');
