@@ -8,6 +8,8 @@ export interface NitroDriverInput {
   throttleHeld?: boolean;
   /** The brake is applied (nitro needs the brake fully released). */
   brakeHeld?: boolean;
+  /** The corner assist is easing off or braking for the road ahead. */
+  cornerAssist?: boolean;
   /** Reverse is selected. */
   reverse?: boolean;
   /** Smoothed: the tyres, not the powertrain, are limiting drive. */
@@ -39,6 +41,7 @@ export function nitroGauge(vehicle: VehicleState, driver: NitroDriverInput = {})
   if (driver.reverse) return { state: 'blocked', label: 'NITRO · IN R' };
   if (driver.brakeHeld) return { state: 'blocked', label: 'NITRO · BRAKE' };
   if (!driver.throttleHeld) return { state: 'blocked', label: `NITRO · + ${driver.throttleKey || 'W'}` };
+  if (driver.cornerAssist) return { state: 'blocked', label: 'NITRO · CORNER' };
   if (vehicle.limiterEnabled && vehicle.speedMps >= vehicle.limiterTargetMps - 0.5) return { state: 'blocked', label: 'NITRO · LIMITER' };
   return { state: 'ready', label: 'NITRO' };
 }

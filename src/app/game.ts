@@ -365,7 +365,7 @@ export class TransCanadaGame {
    ...(this.route.endsAtHope?{roadChainageAt:this.observedRoadStation}:{}),
    ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1))}:{})} satisfies PhysicalAgentContext;
   if(this.movingHandoff&&!this.handoffCanStep(p,grip))return false;
-  {const v=this.vehicle,car=getVehicleDefinition(v.definitionId);this.input.setMotion({speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,yawRate:v.yawRate,wheelbaseM:car.wheelbaseM,maxSteerRad:car.maxSteerRad,tyreGrip:this.steeringGrip>0?this.steeringGrip:car.tyreGrip,steeringHelp:v.assists.steering,frontWeightFraction:car.frontWeightFraction,corneringStiffnessNPerRad:car.corneringStiffnessNPerRad,massKg:car.massKg,totalLoadN:Object.values(v.wheels).reduce((sum,wheel)=>sum+wheel.normalLoadN,0),stability:v.assists.stability});}const sampled=this.input.sample(dt),pedals=this.fuelStop.holds(this.vehicle,atStation,sampled)?this.direction.hold():this.direction.apply(sampled,this.vehicle.speedMps,dt);let input:VehicleInput={...sampled,...pedals,...this.command,performanceMode:this.performanceMode};this.command={};
+  {const v=this.vehicle,car=getVehicleDefinition(v.definitionId);this.input.setMotion({speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,yawRate:v.yawRate,wheelbaseM:car.wheelbaseM,maxSteerRad:car.maxSteerRad,tyreGrip:this.steeringGrip>0?this.steeringGrip:car.tyreGrip,steeringHelp:v.assists.steering,frontWeightFraction:car.frontWeightFraction,corneringStiffnessNPerRad:car.corneringStiffnessNPerRad,massKg:car.massKg,totalLoadN:Object.values(v.wheels).reduce((sum,wheel)=>sum+wheel.normalLoadN,0),stability:v.assists.stability});}const sampled=this.input.sample(dt),pedals=this.fuelStop.holds(this.vehicle,atStation,sampled)?this.direction.hold():this.direction.apply(sampled,this.vehicle.speedMps,dt);let input:VehicleInput={...sampled,...pedals,...this.command,performanceMode:this.performanceMode},assisting=false;this.command={};
   this.worldActors.beforePhysics(this.campaign,agentContext);
   this.physicalAgents.prepare(this.campaign.rivals,agentContext);
   if(this.movingHandoff&&!this.pinHandoffBodies(this.streamingPilot!,this.handoffBodies(p),grip))throw new Error('Physics actor promotion lost its collision coverage.');
@@ -380,7 +380,7 @@ export class TransCanadaGame {
    if(drive.serviceRequest&&requestService(this.vehicle,drive.serviceRequest)){this.audio.playUI('service');this.ui.toast(drive.serviceRequest==='mobile'?`Autopilot: called the ${this.vehicle.service.resource==='electric'?'charging':'refuelling'} truck and holds ${Math.round(SUPPORT_TRUCK.adviseSpeedMps*3.6)} km/h in the slow lane while it ${this.vehicle.service.resource==='electric'?'charges':'refuels'} the car on the move.`:'Autopilot: asked the station to start the fill.');}
   }
   // Flat-out corner assist (settings): the player's held gas eases off just enough for the bend ahead; the steering stays theirs.
-  else if(this.settings.cornerAssist){const endM=Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length);input=cornerAssist(this.vehicle,this.route,this.autopilot.racingLine(this.route,getVehicleDefinition(this.vehicle.definitionId)),this.campaign.progressM,endM,grip,input).input;}
+  else if(this.settings.cornerAssist){const endM=Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length);const assist=cornerAssist(this.vehicle,this.route,this.autopilot.racingLine(this.route,getVehicleDefinition(this.vehicle.definitionId)),this.campaign.progressM,endM,grip,input);input=assist.input;assisting=assist.active;}
   // Standing start: nobody moves before GO, whether the player or the autopilot is driving.
   if(agentContext.startHold){input=heldAtStart(input);this.direction.reset();this.resetRequested=false;}
   if(this.hopeFinish)input=this.hopeFinish.beforeStep(this.campaign,this.vehicle,p,grip,input,this.physicalAgents.states);
@@ -394,7 +394,7 @@ export class TransCanadaGame {
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
   // HUD: smoothed so a single slipping step does not flash GRIP LIMIT.
   this.driveGripLimited+=((telemetry?.driveGripLimited?1:0)-this.driveGripLimited)*Math.min(1,dt*3);
-  this.nitroDriver={held:this.autopilotOn?!!input.nitro:sampled.nitro,throttleHeld:input.throttle>0.1,brakeHeld:input.brake>=0.05,gripLimited:this.driveGripLimited>0.5,throttleKey:keyLabel(this.settings.bindings.throttle)};
+  this.nitroDriver={held:this.autopilotOn?!!input.nitro:sampled.nitro,throttleHeld:(this.autopilotOn?input:pedals).throttle>0.1,brakeHeld:(this.autopilotOn?input:pedals).brake>=0.05,cornerAssist:assisting,gripLimited:this.driveGripLimited>0.5,throttleKey:keyLabel(this.settings.bindings.throttle)};
   this.worldActors.afterPhysics(this.campaign,agentContext,dt);
   let projected=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350);
   const impact=this.physics.impactCount!==this.lastImpact;this.lastImpact=this.physics.impactCount;

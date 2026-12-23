@@ -25,6 +25,8 @@ export const CORNER_ASSIST = {
   brakeGripFraction: .6, previewMaxM: 2000,
   /** Vertical g through dips and over crests (as the autopilot). */
   sagLimitG: 1, crestLimitG: .8,
+  /** This far off the racing line the car is taken to follow its own lane, whose curvature is measured over laneSmoothM. */
+  offLineFullM: 2, laneSmoothM: 60,
   /** Below the planned speed by this much it starts to ease the throttle; above it, brake per m/s over, at most maxBrake. */
   easeMps: 3, brakePerMps: .3, maxBrake: .8,
 } as const;
@@ -40,14 +42,22 @@ export function cornerAssist(state: VehicleState, route: WorldRoute, line: Racin
   if (Math.abs(Math.atan2(Math.sin(here.heading - state.heading), Math.cos(here.heading - state.heading))) > 1) return { input, plannedMps: Infinity, active: false };
   const lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
   const a = CORNER_ASSIST;
-  // From where the car is, back towards the line, as a skilled driver would take it.
-  const offset = lateral - line.offsetAt(progressM);
+  // Off the racing line the car follows its lane round a bend, which is sharper than the line: plan for the lane's own
+  // curvature as far as the car is off the line, so a straight costs nothing in any lane and a real bend is still slowed for.
+  const offLine = clamp(Math.abs(lateral - line.offsetAt(progressM)) / a.offLineFullM, 0, 1);
+  const laneCurvature = (s: number) => {
+    const from = route.sample(clamp(s - a.laneSmoothM / 2, 0, endM)), to = route.sample(clamp(s + a.laneSmoothM / 2, 0, endM));
+    return Math.atan2(Math.sin(to.heading - from.heading), Math.cos(to.heading - from.heading)) / Math.max(1, to.chainage - from.chainage);
+  };
+  const curvatureAt = (s: number) => { const k = line.curvatureAt(s); return offLine > 0 ? k + (laneCurvature(s) - k) * offLine : k; };
   const plan = routeFollowingControl(state, route, {
     progressM, laneOffsetM: lateral, endM, grip, targetSpeedMps: def.boostedEnvelopeMps, topSpeedMps: def.boostedEnvelopeMps,
     cornerGripFraction: a.cornerGripFraction, cornerLimitG: a.cornerLimitG, cornerTaper: a.cornerTaper, brakeGripFraction: a.brakeGripFraction, previewMaxM: a.previewMaxM,
     sagLimitG: a.sagLimitG, crestLimitG: a.crestLimitG,
+    // Being in another lane or changing lanes is the player's steering, not a bend: only the road ahead sets the speed.
+    limitsForOwnSteering: false,
     path: {
-      offsetAt: s => line.offsetAt(s) + offset * clamp(1 - (s - progressM) / 150, 0, 1), curvatureAt: s => line.curvatureAt(s), widePerGMps: a.widePerGMps,
+      offsetAt: s => line.offsetAt(s), curvatureAt, widePerGMps: a.widePerGMps,
       outsideRoomAt: (s, rightHand) => { const h = route.sample(s).width / 2 - def.widthM / 2, o = line.offsetAt(s); return rightHand ? o + h : h - o; },
     },
   });

@@ -8,6 +8,8 @@ import { defaultSettings, validateSettings } from '../src/app/settings';
 import { buildRoadGeometry, buildRoadSurface, ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import { buildGroundGeometry } from '../src/world/ground-surface';
 import { TerrainGrid, type TerrainPackage } from '../src/world/terrain';
+import { loadRaceWorld } from '../src/world/race-world';
+import { raceWorldFetch } from './support/race-world-fetch';
 import { WorldRoute, type RoutePackage, type WorldManifest } from '../src/world/route';
 import { createVehicleState, getVehicleDefinition, VEHICLE_FIXED_DT, type VehicleInput } from '../src/vehicles';
 
@@ -20,14 +22,15 @@ describe('flat-out corner assist', () => {
   const land = buildGroundGeometry(terrain, buildRoadGeometry(route).samples).surface, surface = buildRoadSurface(route);
   const worlds: PhysicsWorld[] = [];
   afterEach(() => worlds.splice(0).forEach(world => world.dispose()));
-  async function flatOut(id: string, assist: boolean) {
-    const def = getVehicleDefinition(id), start = route.sample(30);
+  async function flatOut(id: string, assist: boolean, holdLaneM?: number) {
+    const def = getVehicleDefinition(id), centre = route.sample(30), side = holdLaneM ?? 0;
+    const start = { x: centre.x + Math.cos(centre.heading) * side, y: centre.y, z: centre.z - Math.sin(centre.heading) * side, heading: centre.heading };
     const state = createVehicleState(def, { x: start.x, y: start.y + ROAD_SURFACE_RISE_M + def.cogHeightM, z: start.z }); state.heading = start.heading;
     const world = await PhysicsWorld.create(surface, land, state); worlds.push(world);
     const line = new Autopilot().racingLine(route, def);
     let progressM = 30, ticks = 0, minEdgeM = Infinity, steerChanged = 0, issue: string | null = null;
     while (ticks < 120 * 400 && progressM < route.length - 30) {
-      const steering = routeFollowingControl(state, route, { progressM, laneOffsetM: 0, targetSpeedMps: def.boostedEnvelopeMps, endM: route.length, yawDampingGain: .1, slipSteerGain: .2, path: { offsetAt: s => line.offsetAt(s), curvatureAt: s => line.curvatureAt(s) } }).input.steer;
+      const steering = routeFollowingControl(state, route, { progressM, laneOffsetM: 0, targetSpeedMps: def.boostedEnvelopeMps, endM: route.length, yawDampingGain: .1, slipSteerGain: .2, path: { offsetAt: s => holdLaneM ?? line.offsetAt(s), curvatureAt: s => line.curvatureAt(s) } }).input.steer;
       const held: VehicleInput = { throttle: 1, brake: 0, steer: steering, nitro: true, performanceMode: true };
       const input = assist ? cornerAssist(state, route, line, progressM, route.length, 1, held).input : held;
       if (input.steer !== held.steer) steerChanged++;
@@ -51,8 +54,33 @@ describe('flat-out corner assist', () => {
     const unassisted = await flatOut(id, false);
     expect(unassisted.issue, JSON.stringify(unassisted)).not.toBeNull();
   }, 120_000);
+  it('still slows a car that keeps to the middle of the road through the bends', async () => {
+    const run = await flatOut('northstar-rs', true, 0);
+    expect(run.issue, JSON.stringify(run)).toBeNull(); expect(run.completed).toBe(true); expect(run.impacts).toBe(0);
+  }, 120_000);
   it('is on by default and kept in saved settings', () => {
     expect(defaultSettings().cornerAssist).toBe(true);
     expect(validateSettings({ ...defaultSettings(), cornerAssist: false }).cornerAssist).toBe(false);
   });
 });
+
+// Reported by the owner: top speed and nitro dropped beside other cars. Passing moves the car off the racing line, and the
+// assist took the swerve back to the line (never made: the player steers) for a bend.
+it('G06/G08 a clear road allows the same speed in every lane and while changing lanes', async () => {
+  const { route } = await loadRaceWorld(raceWorldFetch()), def = getVehicleDefinition('atlas-v16'), line = new Autopilot().racingLine(route, def);
+  const held: VehicleInput = { throttle: 1, brake: 0, steer: 0, nitro: true, performanceMode: true };
+  const plan = (m: number, lateralM: number, yawRad: number) => {
+    const p = route.sample(m), state = createVehicleState(def, { x: p.x + Math.cos(p.heading) * lateralM, y: p.y + .5, z: p.z - Math.sin(p.heading) * lateralM });
+    state.heading = p.heading + yawRad; state.speedMps = 380 / 3.6;
+    return cornerAssist(state, route, line, m, route.length, 1, held);
+  };
+  for (const m of [51_000, 52_000]) {
+    const edge = route.sample(m).width / 2 - def.widthM / 2 - .3, onLine = plan(m, line.offsetAt(m), 0).plannedMps;
+    expect(onLine * 3.6).toBeGreaterThan(400);
+    for (const lateralM of [-edge, -edge / 2, 0, edge / 2, edge]) for (const yawRad of [-.035, 0, .035]) {
+      const result = plan(m, lateralM, yawRad);
+      expect(result.plannedMps / onLine, `km ${m / 1000}, ${lateralM.toFixed(1)} m, ${yawRad} rad`).toBeGreaterThan(.95);
+      expect(result.active).toBe(false); expect(result.input.nitro).toBe(true);
+    }
+  }
+}, 60_000);
