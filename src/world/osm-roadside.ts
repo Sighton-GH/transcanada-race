@@ -36,8 +36,8 @@ export interface OsmRoadsideIndex {
   readonly overrides: readonly OsmVegetationOverride[];
 }
 
-/** [OSM id, centroid chainage, height m, ring as lon, lat, lon, lat... counter-clockwise from above]. */
-export type OsmBuildingRecord = readonly [string, number, number, readonly number[]];
+/** [OSM id, centroid chainage, height m, ring as lon, lat, lon, lat... counter-clockwise from above, 'use/land use/m' hints for its look]. */
+export type OsmBuildingRecord = readonly [string, number, number, readonly number[], string?];
 
 export interface OsmRoadsideData {
   readonly schema: 'tcr-osm-roadside/1';
@@ -55,6 +55,12 @@ export interface OsmBuilding {
   readonly id: string;
   readonly chainage: number;
   readonly heightM: number;
+  /** What its OpenStreetMap tags say it is (src/world/building-kinds.ts BUILDING_USES), '' when they do not. */
+  readonly use?: string;
+  /** Mapped land use class at its centroid ('residential', 'built', 'farmland'...), '' when unmapped. */
+  readonly land?: string;
+  /** The height is a default for its type rather than measured or mapped. */
+  readonly modelledHeight?: boolean;
   /** Footprint vertices (not closed), counter-clockwise seen from above. */
   readonly ring: readonly { readonly lon: number; readonly lat: number }[];
 }
@@ -79,9 +85,10 @@ export function validateOsmRoadside(data: OsmRoadsideData, routeId: string): voi
     for (let i = 1; i < row.length; i += 2) if (!(Number.isFinite(row[i]) && row[i + 1]! > row[i]!)) throw new Error('Roadside water interval is malformed');
   }
   let chainage = -Infinity;
-  for (const [id, at, height, ring] of data.buildings) {
+  for (const [id, at, height, ring, hint] of data.buildings) {
     if (typeof id !== 'string' || !(at >= chainage) || !(height > 0 && height <= MAX_BUILDING_HEIGHT_M)) throw new Error(`Roadside building ${id} is malformed`);
     if (!Array.isArray(ring) || ring.length < 6 || ring.length % 2 || !ring.every(Number.isFinite)) throw new Error(`Roadside building ${id} has a malformed footprint`);
+    if (hint !== undefined && (typeof hint !== 'string' || !/^[a-z]*\/[a-z]*\/m?$/.test(hint))) throw new Error(`Roadside building ${id} has malformed hints`);
     chainage = at;
   }
 }
@@ -108,9 +115,9 @@ export class OsmRoadside {
     while (lo < hi) { const mid = (lo + hi) >>> 1; if (list[mid]! < fromM) lo = mid + 1; else hi = mid; }
     const out: OsmBuilding[] = [];
     for (let i = lo; i < list.length && list[i]! < toM; i++) {
-      const [id, chainage, heightM, flat] = this.data.buildings[i]!, ring = [];
+      const [id, chainage, heightM, flat, hint] = this.data.buildings[i]!, ring = [], [use = '', land = '', modelled = ''] = hint?.split('/') ?? [];
       for (let k = 0; k < flat.length; k += 2) ring.push({ lon: flat[k]!, lat: flat[k + 1]! });
-      out.push({ id, chainage, heightM, ring });
+      out.push({ id, chainage, heightM, ring, use, land, modelledHeight: modelled === 'm' });
     }
     return out;
   }

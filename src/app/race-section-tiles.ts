@@ -135,10 +135,17 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
       positions[i + 2] = m[6] * x + m[7] * y + m[8] * z + d.z;
     }
   };
+  const turnNormals = (normals: Int8Array) => {
+    for (let i = 0; i < normals.length; i += 4) {
+      const x = normals[i]!, y = normals[i + 1]!, z = normals[i + 2]!;
+      normals[i] = Math.round(m[0] * x + m[1] * y + m[2] * z); normals[i + 1] = Math.round(m[3] * x + m[4] * y + m[5] * z); normals[i + 2] = Math.round(m[6] * x + m[7] * y + m[8] * z);
+    }
+  };
   const movedTrees = new Map<object, SurfaceMesh['trees']>();
   for (const lease of leases) {
     const { anchor, d } = place(lease.anchor);
     movePositions(lease.mesh.positions, d);
+    for (const part of lease.mesh.facades ?? []) if (!moved.has(part.positions)) { movePositions(part.positions, d); turnNormals(part.normals); }
     const overlays = lease.mesh.overlays;
     if (overlays?.paintSurface) movePositions(overlays.paintSurface.positions, d);
     if (overlays?.paint) for (const line of overlays.paint) for (const row of line.rows) for (const v of [row.left, row.right]) {
@@ -215,6 +222,7 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
   for (const lease of leases) {
     const a = lease.anchor;
     bend(lease.mesh.positions, a);
+    for (const part of lease.mesh.facades ?? []) bend(part.positions, a);
     const overlays = lease.mesh.overlays;
     if (overlays?.paintSurface) bend(overlays.paintSurface.positions, a);
     if (overlays?.paint) for (const line of overlays.paint) for (const row of line.rows) for (const v of [row.left, row.right]) bend(v, a);

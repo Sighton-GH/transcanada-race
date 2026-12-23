@@ -257,6 +257,36 @@ function heightOf(tags, areaM2, cfg) {
   return { heightM: areaM2 < cfg.smallAreaM2 ? cfg.smallHeightM : cfg.defaultHeightM, source: 'default' };
 }
 
+/**
+ * What an OpenStreetMap building is used for, as one of the runtime's words (BUILDING_USES in
+ * src/world/building-kinds.ts), or '' when its tags do not say. Only the look depends on it.
+ */
+export function buildingUse(tags) {
+  if (!tags) return '';
+  const { building: b, amenity, shop, tourism, man_made: made } = tags;
+  if (b === 'motel' || tourism === 'motel') return 'motel';
+  if (b === 'hotel' || tourism === 'hotel') return 'hotel';
+  if (b === 'church' || b === 'chapel' || b === 'temple' || amenity === 'place_of_worship') return 'church';
+  if (b === 'storage_tank' || b === 'silo' || made === 'storage_tank' || made === 'silo') return 'tank';
+  if (b === 'roof' || b === 'carport' || amenity === 'shelter') return 'canopy';
+  if (['house', 'detached', 'bungalow', 'farm', 'cabin', 'residential'].includes(b)) return 'house';
+  if (b === 'semidetached_house' || b === 'terrace') return 'terrace';
+  if (b === 'static_caravan' || b === 'mobile_home') return 'mobile';
+  if (b === 'apartments' || b === 'dormitory') return 'apartments';
+  if (b === 'garage' || b === 'garages') return 'garage';
+  if (['shed', 'hut', 'kiosk', 'container', 'toilets'].includes(b)) return 'shed';
+  if (b === 'barn' || b === 'stable') return 'barn';
+  if (b === 'farm_auxiliary' || b === 'cowshed') return 'farm';
+  if (b === 'greenhouse') return 'greenhouse';
+  if (['industrial', 'warehouse', 'manufacture', 'storage', 'hangar'].includes(b) || tags.industrial || shop === 'storage_rental') return 'industrial';
+  if (b === 'office' || tags.office) return 'office';
+  if (['school', 'university', 'college', 'hospital', 'public', 'civic', 'fire_station', 'train_station', 'museum', 'government', 'courthouse'].includes(b)
+    || ['school', 'townhall', 'library', 'hospital', 'clinic', 'fire_station', 'police', 'community_centre', 'courthouse'].includes(amenity)) return 'civic';
+  if (['retail', 'supermarket'].includes(b) || shop || ['fast_food', 'restaurant', 'cafe', 'pub', 'bar', 'bank', 'fuel', 'car_wash', 'pharmacy', 'post_office'].includes(amenity)) return 'retail';
+  if (b === 'commercial') return 'commercial';
+  return '';
+}
+
 /** Area (m², signed: positive counter-clockwise) and centroid of a lon/lat ring without its closing point. */
 function footprint(pts) {
   const lat0 = pts[0].lat, lon0 = pts[0].lon, k = metresPerDegree(lat0);
@@ -295,9 +325,10 @@ function buildingRecord(cfg, projector, id, pts, heightOfArea, kind) {
  * Building footprints near the road: id, chainage of the centroid, height and the ring (lon/lat,
  * 7 decimals). OpenStreetMap buildings, plus footprints of other open sources; where a source
  * is preferred, an OSM building whose centroid lies inside one of its footprints is the same
- * building and is left out.
+ * building and is left out, but lends that footprint its use (house, retail...). `landAt` gives
+ * the mapped land use at a point.
  */
-export function roadsideBuildings(config, elements, projector, extras = []) {
+export function roadsideBuildings(config, elements, projector, extras = [], landAt = () => null) {
   const cfg = config.buildings, preferred = [], others = [];
   for (const source of extras) for (const b of source.buildings) {
     const flat = b.ring, pts = [];
@@ -311,9 +342,10 @@ export function roadsideBuildings(config, elements, projector, extras = []) {
   for (const r of preferred) {
     const key = `${Math.floor(r.centre.lon / cell)},${Math.floor(r.centre.lat / cell)}`; let list = grid.get(key); if (!list) grid.set(key, list = []); list.push(r);
   }
-  const covered = c => {
-    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const r of grid.get(`${Math.floor(c.lon / cell) + x},${Math.floor(c.lat / cell) + y}`) ?? []) if (pointInRing(r.pts, c.lon, c.lat)) return true;
-    return false;
+  /** The preferred footprint a point lies in, or null. */
+  const covering = c => {
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const r of grid.get(`${Math.floor(c.lon / cell) + x},${Math.floor(c.lat / cell) + y}`) ?? []) if (pointInRing(r.pts, c.lon, c.lat)) return r;
+    return null;
   };
   const osm = [];
   for (const el of elements) {
@@ -323,9 +355,13 @@ export function roadsideBuildings(config, elements, projector, extras = []) {
     else if (el.type === 'relation') ring = (el.members ?? []).filter(m => m.role === 'outer').map(m => ringOf(m.geometry)).find(Boolean) ?? null;
     if (!ring) continue;
     const record = buildingRecord(cfg, projector, `${el.type[0]}${el.id}`, ring.slice(0, -1), area => heightOf(el.tags, area, cfg), el.tags.building);
-    if (record && !covered(record.centre)) osm.push(record);
+    if (!record) continue;
+    const same = covering(record.centre), use = buildingUse(el.tags);
+    if (!same) osm.push({ ...record, use });
+    // Outbuildings stand apart from the house on the ground but can be one footprint from the air: the larger building names it.
+    else if (use && !(same.useAreaM2 > footprint(record.pts).areaM2)) { same.use = use; same.useAreaM2 = footprint(record.pts).areaM2; }
   }
-  const strip = r => ({ id: r.id, chainage: r.chainage, lateral: r.lateral, heightM: r.heightM, heightSource: r.heightSource, kind: r.kind, ring: r.ring });
+  const strip = r => ({ use: r.use ?? '', land: landAt(r.centre.lon, r.centre.lat) ?? '', id: r.id, chainage: r.chainage, lateral: r.lateral, heightM: r.heightM, heightSource: r.heightSource, kind: r.kind, ring: r.ring });
   return [...preferred, ...others, ...osm].map(strip).sort((a, b) => a.chainage - b.chainage || a.id.localeCompare(b.id));
 }
 
@@ -346,6 +382,9 @@ function pointsOf(elements, test, projector, radius) {
 const assetPrefix = config => config.assetPrefix ?? 'hope-highway-1';
 const constant = path => path.replace(/^.*\//, '').replace(/\.ts$/, '').replace(/[^a-zA-Z0-9]+/g, '_').toUpperCase();
 
+/** 'use/land use/m': the hints the runtime picks a building's look from; the last part marks a modelled (not measured or mapped) height. */
+const buildingHint = b => `${b.use}/${b.land}/${b.heightSource === 'type' || b.heightSource === 'default' ? 'm' : ''}`;
+
 /** Everything the build writes, computed in memory. */
 export function compile(config, route, raw, extras = []) {
   const line = new RouteLine(route), projector = new RouteProjector(line);
@@ -355,7 +394,7 @@ export function compile(config, route, raw, extras = []) {
   const classes = hasOsm ? classifyCells(config, line, index) : { left: [], right: [] };
   const overrides = hasOsm ? overridesFrom(config, line, classes) : [];
   const water = hasOsm ? waterRows(config, line, index) : [];
-  const buildings = available ? roadsideBuildings(config, elements, projector, extras) : [];
+  const buildings = available ? roadsideBuildings(config, elements, projector, extras, (lon, lat) => index.classAt(lon, lat)) : [];
   const sources = [
     ...(hasOsm ? [{ name: 'OpenStreetMap (Overpass API)', attribution: config.attribution, licence: 'ODbL-1.0', osmBase: osmBase.length ? [osmBase[0], osmBase.at(-1)] : null }] : []),
     ...extras.map(e => ({ name: e.name, attribution: e.attribution, licence: 'OGL-Canada-2.0', file: e.file, sha256: e.sha256, datumOperation: e.operation })),
@@ -365,7 +404,7 @@ export function compile(config, route, raw, extras = []) {
     schema: ASSET_SCHEMA, routeId: config.routeId, attribution, licence: hasOsm ? config.licence : 'See sources.', sources,
     osmBase: osmBase.length ? [osmBase[0], osmBase.at(-1)] : null,
     water: { rowStepM: config.sampling.waterRowStepM, lateralStepM: config.sampling.waterLateralStepM, rows: water },
-    buildings: buildings.map(b => [b.id, b.chainage, b.heightM, b.ring]),
+    buildings: buildings.map(b => [b.id, b.chainage, b.heightM, b.ring, buildingHint(b)]),
   } : null;
   const assetText = asset ? JSON.stringify(asset) : null;
   const assetSha = assetText ? createHash('sha256').update(assetText).digest('hex') : null;
@@ -377,6 +416,7 @@ export function compile(config, route, raw, extras = []) {
     available, osm: hasOsm, extraBuildingSources: extras.length, chunks: raw.length, osmBase: asset?.osmBase ?? null, elements: elements.length, landAreas: areas.length,
     cellsClassified: cells ? Object.values(counted).reduce((a, b) => a + b, 0) : 0, cells, cellsByClass: counted,
     overrides: overrides.length, waterRows: water.length, buildings: buildings.length,
+    buildingUses: Object.fromEntries([...new Set(buildings.map(b => b.use || 'unknown'))].sort().map(k => [k, buildings.filter(b => (b.use || 'unknown') === k).length])),
     buildingHeights: Object.fromEntries(['lidar', 'height', 'levels', 'type', 'default'].map(k => [k, buildings.filter(b => b.heightSource === k).length])),
   };
   const report = {
