@@ -5,6 +5,7 @@
  * bleed into another. A material plugin does the mixing for both the full PBR material and the
  * Minimum preset's plain lit one, in WebGL 2 and WebGPU.
  */
+import { lightPlainly } from './plain-light';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -117,7 +118,7 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
   const cladding = array('building-cladding', paintCladding(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE), openings = array('building-openings', paintOpenings(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE);
   const state: FacadeState = { glow: 0, rooms: 0, snow: 0 }, material = new PBRMaterial('building-facades', scene), minimumMaterial = new StandardMaterial('building-facades-minimum-lit-diffuse', scene);
   material.albedoColor = Color3.White(); material.metallic = 0; material.roughness = .9; material.enableSpecularAntiAliasing = false;
-  minimumMaterial.diffuseColor = Color3.White(); minimumMaterial.specularColor = Color3.Black();
+  minimumMaterial.diffuseColor = Color3.White(); minimumMaterial.specularColor = Color3.Black(); lightPlainly(minimumMaterial);
   for (const m of [material, minimumMaterial]) new FacadePlugin(m, cladding, openings, state);
   let disposed = false;
   return {

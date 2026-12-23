@@ -3,6 +3,7 @@ import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import type {Scene} from '@babylonjs/core/scene';
+import {lightPlainly} from './plain-light';
 import {MATERIAL_ASSETS} from './material-assets';
 
 export interface ScannedSurface {
@@ -31,7 +32,7 @@ export function scannedSurface(scene:Scene,name:string,id:keyof typeof MATERIAL_
  material.ambientTextureStrength=.8;material.enableSpecularAntiAliasing=true;
  const minimumMaterial=new StandardMaterial(`${name}-minimum-lit-diffuse`,scene);
  minimumMaterial.diffuseTexture=material.albedoTexture;minimumMaterial.diffuseColor=material.albedoColor;
- minimumMaterial.specularColor=Color3.Black();minimumMaterial.specularPower=48;minimumMaterial.disableLighting=false;
+ minimumMaterial.specularColor=Color3.Black();minimumMaterial.specularPower=48;minimumMaterial.disableLighting=false;lightPlainly(minimumMaterial,false,id==='forrest_ground_01'?.7:1);
  let disposed=false;
  return {material,minimumMaterial,textures,setDetail:(normalMaps,anisotropy)=>{material.bumpTexture=normalMaps?normal:null;for(const t of textures)t.anisotropicFilteringLevel=anisotropy;},dispose:()=>{if(disposed)return;disposed=true;material.dispose();minimumMaterial.dispose();for(const t of textures)t.dispose();}};
 }

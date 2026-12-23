@@ -1,3 +1,4 @@
+import {lightPlainly} from './plain-light';
 import {drawThinLines} from './thin-lines';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -16,7 +17,7 @@ export function flatSurface(scene:Scene,name:string,albedo:Readonly<{r:number;g:
  const material=new PBRMaterial(name,scene);
  material.albedoColor=new Color3(albedo.r,albedo.g,albedo.b);material.metallic=0;material.roughness=roughness;material.enableSpecularAntiAliasing=true;
  const minimumMaterial=new StandardMaterial(`${name}-minimum-lit-diffuse`,scene);
- minimumMaterial.diffuseColor=material.albedoColor;minimumMaterial.specularColor=Color3.Black();
+ minimumMaterial.diffuseColor=material.albedoColor;minimumMaterial.specularColor=Color3.Black();lightPlainly(minimumMaterial,roughness<.3);
  let disposed=false;
  return {material,minimumMaterial,textures:[],setDetail:()=>{},dispose:()=>{if(disposed)return;disposed=true;material.dispose();minimumMaterial.dispose();}};
 }

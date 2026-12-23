@@ -1,4 +1,3 @@
-import {Color3} from '@babylonjs/core/Maths/math.color';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type {Scene} from '@babylonjs/core/scene';
 
@@ -13,5 +12,5 @@ export const GROUND_TINTS:Readonly<Record<string,readonly [number,number,number]
  gravel:[0.78,0.8,0.82],
 };
 export function gradeGround(scene:Scene){
- for(const [name,[r,g,b]] of Object.entries(GROUND_TINTS)){const m=scene.getMaterialByName(name) as PBRMaterial|null;if(m&&'albedoColor' in m)m.albedoColor=new Color3(r,g,b);}
+ for(const [name,[r,g,b]] of Object.entries(GROUND_TINTS)){const m=scene.getMaterialByName(name) as PBRMaterial|null;if(m&&'albedoColor' in m)m.albedoColor.set(r,g,b);/* set, not replaced: the plain material of the Minimum level shares this colour */}
 }
