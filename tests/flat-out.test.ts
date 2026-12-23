@@ -133,6 +133,11 @@ describe('flat-out driving in actual Rapier', () => {
     const r = await drive(winding(), id, { startMps: 70 });
     expect(r).toMatchObject({ impacts: 0, recovers: 0 }); expect(r.averageMps * 3.6).toBeGreaterThan(300); expect(r.worstOffM).toBeLessThan(ROAD_USE.outsideMarginM);
   });
+  it('goes straight on, without weaving, where the road\'s centre jumps sideways', async () => {
+    // As at km 535.04 of the race route: the centre line steps across within 20 m and the pavement goes with it.
+    const r = await drive(road({ turn: s => s === 2500 ? .045 : s === 2520 ? -.045 : 0 }), 'monarch-ss', { startMps: 95 });
+    expect(r).toMatchObject({ impacts: 0, recovers: 0 }); expect(r.progressM).toBeGreaterThan(4200); expect(r.slowestMps * 3.6).toBeGreaterThan(330); expect(r.worstOffM).toBeLessThan(.8);
+  });
   it('does not leave the ground over a crest or hit its floor in a dip', async () => {
     for (const sign of [1, -1]) { const r = await drive(road({ height: s => sign * 5 * Math.exp(-(((s - 2500) / 110) ** 2)) }), 'atlas-v16', { startMps: 80 }); expect(r).toMatchObject({ impacts: 0, recovers: 0, airborneS: 0 }); expect(r.progressM).toBeGreaterThan(4200); }
   });

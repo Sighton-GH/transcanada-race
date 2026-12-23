@@ -52,6 +52,9 @@ export const DRIVE = {
   waitShares: [.88, .75, .6] as readonly number[],
 } as const;
 
+/** The road's direction changes by more than this (cosine of 0.2 rad) within two grid points only where its centre jumps. */
+const JUMP_COS = .98;
+
 interface Plan {
   first: number; n: number;
   offset: Float64Array; x: Float64Array; z: Float64Array; nx: Float64Array; nz: Float64Array;
@@ -90,7 +93,7 @@ export class FlatOutDriver {
     const car = carLimits(state, def, context.grip ?? 1);
     const halfRoad = route.sample(context.progressM).width / 2;
     if (!this.plan || ++this.sincePlan >= DRIVE.planTicks || context.progressM > (this.plan.first + this.plan.n - 12) * GRID_M) {
-      this.replan(state, line, context, lateralM, speed, car); this.sincePlan = 0;
+      this.replan(state, line, context, speed, car); this.sincePlan = 0;
     }
     line.prepare(Math.ceil((context.progressM + DRIVE.planMaxM + speed * 3) / GRID_M));
     const plan = this.plan!, at = clamp(context.progressM / GRID_M - plan.first, 0, plan.n - 1.001);
@@ -147,7 +150,7 @@ export class FlatOutDriver {
   }
   private nearestGapM = Infinity;
 
-  private replan(state: VehicleState, line: FlatOutLine, context: FlatOutContext, lateralM: number, speed: number, car: CarLimits): void {
+  private replan(state: VehicleState, line: FlatOutLine, context: FlatOutContext, speed: number, car: CarLimits): void {
     const def = line.def, here = context.progressM / GRID_M, first = Math.max(0, Math.floor(here) - 2), old = this.plan;
     const reach = clamp(speed * speed / (2 * GRAVITY * Math.max(.2, car.mu) * .6) + speed * 1.8 + 80, 200, DRIVE.planMaxM), n = Math.max(8, Math.min(line.count - first, Math.ceil(reach / GRID_M) + 4));
     const make = () => new Float64Array(n), x = make(), z = make(), nx = make(), nz = make(), low = make(), high = make(), wish = make(), bend = make(), offset = make();
@@ -159,10 +162,12 @@ export class FlatOutDriver {
     // The path starts where the last one is, or from the car itself after a knock or a hand-back.
     const keep = old && old.first <= first && first + 4 <= old.first + old.n, held = 4;
     const oldAt = (i: number) => old!.offset[first + i - old!.first]!;
-    const strayed = !keep || Math.abs(lateralM - (oldAt(Math.min(2, n - 1)))) > 1.6 && Math.abs((state.position.x - x[2]! - nx[2]! * oldAt(2)) * nx[2]! + (state.position.z - z[2]! - nz[2]! * oldAt(2)) * nz[2]!) > 1.6;
+    const travelling = speed > 3 ? state.heading + Math.atan2(state.lateralSpeedMps, speed) : state.heading;
+    const strayed = !keep || this.strayed(old!, state, here);
     if (strayed) {
-      const road = Math.atan2(-nz[Math.min(2, n - 1)]!, nx[Math.min(2, n - 1)]!), going = speed > 3 ? state.heading + Math.atan2(state.lateralSpeedMps, speed) : state.heading, slope = Math.tan(clamp(wrap(going - road), -.35, .35));
-      for (let i = 0; i < Math.min(held, n); i++) offset[i] = lateralM + slope * ((first + i) * GRID_M - context.progressM);
+      const road = Math.atan2(-nz[Math.min(2, n - 1)]!, nx[Math.min(2, n - 1)]!), going = road + clamp(wrap(travelling - road), -.35, .35), gx = Math.sin(going), gz = Math.cos(going);
+      // Straight on from the car, across each point's own cross-section.
+      for (let i = 0; i < Math.min(held, n); i++) offset[i] = ((state.position.x - x[i]!) * gz - (state.position.z - z[i]!) * gx) / (nx[i]! * gz - nz[i]! * gx);
     } else for (let i = 0; i < Math.min(held, n); i++) offset[i] = oldAt(i);
 
     // Speeds along the line itself give the times at which it reaches each point.
@@ -219,6 +224,15 @@ export class FlatOutDriver {
       const beside = Math.min(Math.abs(offset[there]! - other.laneOffsetM), Math.abs(offset[Math.min(n - 1, there + 1)]! - other.laneOffsetM));
       if (beside < (def.widthM + other.widthM) / 2) this.capMps = Math.min(this.capMps, Math.max(0, other.speedMps + Math.min(0, gainMps2)) + this.behind(gap, car));
     }
+  }
+  /** The car is no longer on a plan's path, measured across the road from the point behind it. Where the road's centre
+   * jumps sideways its cross-sections swing round, so there it is measured across the path itself. */
+  private strayed(plan: Plan, state: VehicleState, here: number): boolean {
+    const at = clamp(here - plan.first, 0, plan.n - 1.001), i = Math.floor(at), t = at - i; let jump = false;
+    for (let k = Math.max(0, i - 2); k <= Math.min(plan.n - 1, i + 2); k++) if (plan.nx[k]! * plan.nx[i]! + plan.nz[k]! * plan.nz[i]! < JUMP_COS) jump = true;
+    if (!jump) return Math.abs((state.position.x - plan.x[i]!) * plan.nx[i]! + (state.position.z - plan.z[i]!) * plan.nz[i]!) > 1.6;
+    const heading = plan.heading[i]! + wrap(plan.heading[i + 1]! - plan.heading[i]!) * t;
+    return Math.abs((state.position.x - plan.x[i]! * (1 - t) - plan.x[i + 1]! * t) * Math.cos(heading) - (state.position.z - plan.z[i]! * (1 - t) - plan.z[i + 1]! * t) * Math.sin(heading)) > 1.6;
   }
   /** How much faster than a car ahead it may close, to stop closing 3 m behind it. */
   private behind(gapM: number, car: CarLimits): number { const room = Math.max(0, gapM - 3); return Math.min(Math.sqrt(2 * DRIVE.followBrake * car.mu * .75 * room), 2 * room); }
