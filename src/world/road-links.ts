@@ -24,7 +24,7 @@ import { roadLinkData } from './road-link-data';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import type { WorldRoute } from './route';
 import { TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
-import { roadBeyond } from './road-beyond';
+import { roadBeyond, runOn } from './road-beyond';
 
 export type LinkCarriageway = 'with' | 'against';
 export type LinkKind = 'ramp' | 'road' | 'path' | 'rail';
@@ -137,7 +137,7 @@ export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): G
   for (const group of roadLinkGroups(route)) {
     if (group.toM + 400 < from || group.fromM - 400 > to || group.fromM < 0 || group.fromM > route.length) continue;
     let plan = made.get(group);
-    if (!plan) made.set(group, plan = planGroup(route, group));
+    if (!plan) { made.set(group, plan = planGroup(route, group)); if (group.toM >= route.length - 40) runOn(route, plan); }
     if (plan.toM >= from && plan.fromM <= to) out.push(plan);
   }
   const beyond = to >= route.length - 1 ? roadBeyond(route) : null; if (beyond) out.push(beyond);
@@ -442,6 +442,19 @@ export function rowsInTheWay(route: WorldRoute, link: LinkPlan): LinkRow[] {
 /** Whether the highway stands on a bridge where a link passes under it. */
 export function highwayBridgeAt(route: WorldRoute, s: number): boolean { return [-6, 0, 6].some(o => route.sample(Math.max(0, Math.min(route.length, s + o))).structure === 'bridge'); }
 
+/** The ground this far under the highway's deck belongs to what passes below. */
+const UNDER_BRIDGE_M = 9;
+const LONG_BRIDGE_M = 300, TWIN_GAP_M = 24, APPROACH_GAP_M = 9;
+/** Where a road runs alongside the highway: the highway's height, the gap between them, and whether both are on a long bridge (the local lanes of the Port Mann Bridge). */
+function besideDeck(route: WorldRoute, row: { x: number; z: number; s: number; left: number; right: number }, before: { x: number; z: number }, after: { x: number; z: number }): { height: number; gap: number; longBridge: boolean } | undefined {
+  const f = frameAt(route, row.s), dx = after.x - before.x, dz = after.z - before.z, l = Math.hypot(dx, dz) || 1; if (Math.abs((dx * f.tx + dz * f.tz) / l) < .985) return undefined;
+  const lateral = (row.x - f.x) * f.nx + (row.z - f.z) * f.nz, side = lateral > 0 ? 1 : -1, edge = highwaySide(route, row.s, side), gap = (lateral - edge.verge) * side - (row.right - row.left) / 2;
+  if (gap < -3 || gap > TWIN_GAP_M) return undefined;
+  const height = edge.height - .02; if (route.sample(row.s).structure !== 'bridge') return { height, gap, longBridge: false };
+  let from = row.s, to = row.s; while (to - from < LONG_BRIDGE_M && from > 0 && route.sample(from - 20).structure === 'bridge') from -= 20; while (to - from < LONG_BRIDGE_M && to < route.length && route.sample(to + 20).structure === 'bridge') to += 20;
+  return { height, gap, longBridge: to - from >= LONG_BRIDGE_M };
+}
+
 export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
   const rank = (s: RoadLinkSpec) => (s.kind === 'road' ? 0 : s.kind === 'rail' ? 1 : s.kind === 'ramp' ? 2 : 3) * 10 - Math.min(9, s.lanes);
   const drafts = group.links.map(spec => draft(route, group, spec)).filter((d): d is Draft => !!d).sort((a, b) => rank(a.spec) - rank(b.spec));
@@ -455,6 +468,11 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     // Where its pavement reaches onto the highway's without crossing it, the two are one surface; a ramp off an overpass may instead start over the lanes.
     const flush: HeightRule[] = [], above: HeightRule[] = [];
     const touching = d.rows.map(row => row.beside ? null : onHighway(route, row)), crosses = (k: number) => across.some(c => d.us[k]! >= c.from - 6 && d.us[k]! <= c.to + 6);
+    // A side road on the ground below a high bridge ends under it, not on its deck.
+    touching.forEach((t, k) => { if (t && !d.spec.leaves && !d.spec.joins && !d.bridges.length && !crosses(k) && d.path[k]!.ground < t.height - UNDER_BRIDGE_M && highwayBridgeAt(route, d.rows[k]!.s)) { touching[k] = null; rules.push({ from: d.us[k]!, to: d.us[k]!, max: t.height - HIGHWAY_DECK_M - LINK_CLEARANCE_M }); } });
+    // On a long bridge the lanes beside the highway's own run at its height.
+    const alongside = d.rows.map((row, k) => row.beside ? undefined : besideDeck(route, row, d.rows[Math.max(0, k - 1)]!, d.rows[Math.min(d.rows.length - 1, k + 1)]!));
+    if (alongside.some(a => a?.longBridge)) alongside.forEach((a, k) => { if (a && (a.longBridge || a.gap < APPROACH_GAP_M)) rules.push({ from: d.us[k]!, to: d.us[k]!, min: a.height, max: a.height }); });
     for (let i = 0; i < touching.length;) {
       if (!touching[i]) { i++; continue; }
       let j = i, crossing = false; for (; j < touching.length && touching[j]; j++) crossing ||= crosses(j);
@@ -520,13 +538,15 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     d.rows.forEach((row, k) => {
       const wide = row.right - row.left; if (row.beside || wide < 3) return;
       for (const o of [row.left + .5, (row.left + row.right) / 2, row.right - .5]) for (const h of index.at(row.x + row.nx * o, row.z + row.nz * o)) {
-        const u = d.us[k]!; if (h.plan.spec.id === d.spec.startsOn && u < HOST_END_M || h.plan.spec.id === d.spec.endsOn && u > end - HOST_END_M || h.plan.spec.kind === 'path' || h.plan.spec.kind === 'rail' || kind === 'path' || kind === 'rail' || bridged(h.plan.spec.id, u)) continue;
+        const u = d.us[k]!; if (h.plan.spec.id === d.spec.startsOn && u < HOST_END_M || h.plan.spec.id === d.spec.endsOn && u > end - HOST_END_M || h.plan.spec.kind === 'path' || h.plan.spec.kind === 'rail' || kind === 'path' || kind === 'rail' || alongside[k]?.longBridge && !h.row.bridge) continue;
+        // One that begins or ends here meets this road, whatever crosses near by.
+        if (bridged(h.plan.spec.id, u) && Math.min(h.row.u, h.plan.rows.at(-1)!.u - h.row.u) > 8) continue;
         if (!shared.some(r => r.from === u)) shared.push({ from: u, to: u, min: h.y - .02, max: h.y - .02 });
       }
     });
     if (shared.length) {
       const plain = solveHeights(d.us, d.path.map(p => p.ground + .25), [...rules, ...flush, ...reachable], MAX_GRADE[kind]), joined = solveHeights(d.us, d.path.map(p => p.ground + .25), [...rules, ...flush, ...reachable, ...shared], MAX_GRADE[kind]);
-      if (joined.grade <= Math.max(MAX_GRADE[kind] * 1.42, plain.grade * 1.1)) rules.push(...shared);
+      if (joined.grade <= Math.max(MAX_GRADE[kind] * (kind === 'road' ? 1.52 : 1.42), plain.grade * 1.1)) rules.push(...shared);
     }
     const ground = d.path.map(p => p.ground + .25);
     let beside = flush, solved = solveHeights(d.us, ground, [...rules, ...flush, ...reachable], MAX_GRADE[kind]);
@@ -626,6 +646,8 @@ function pairCrossings(drafts: readonly Draft[]): Crossing[] {
       const ua = a.us[k - 1]! + (a.us[k]! - a.us[k - 1]!) * t, ub = b.us[m - 1]! + (b.us[m]! - b.us[m - 1]!) * v;
       // One that ends on the other meets it there; its line may run a little past the other's middle.
       if (joinsAt(a, b, ua) || joinsAt(b, a, ub)) continue;
+      // Where both begin or end they share that point.
+      if (Math.min(ua, a.us.at(-1)! - ua) < 10 && Math.min(ub, b.us.at(-1)! - ub) < 10) continue;
       // Two that end side by side on the same third road cross in its junction.
       const host = (d: Draft, u: number) => u < 14 ? d.spec.startsOn : u > d.us.at(-1)! - 14 ? d.spec.endsOn : undefined; if (host(a, ua) && host(a, ua) === host(b, ub)) continue;
       // An entry lane that runs into the next exit lane is one more lane beside the highway.

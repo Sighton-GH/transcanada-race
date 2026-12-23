@@ -52,6 +52,15 @@ function kindOf(tags: Readonly<Record<string, string>>): LinkKind | null {
   return PATHS.has(h) ? 'path' : null;
 }
 
+/** Two roads near enough for their pavements to run together, though their lines never cross. */
+function touches(a: Chain, b: Chain): boolean {
+  const near = (LANE_REACH_M * (a.lanes + b.lanes)) / 2;
+  const one = (p: Chain['p'], q: Chain['p']) => p.some(v => { for (let k = 1; k < q.length; k++) { const c = q[k - 1]!, d = q[k]!, dx = d.x - c.x, dz = d.z - c.z, t = Math.max(0, Math.min(1, ((v.x - c.x) * dx + (v.z - c.z) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(v.x - c.x - dx * t, v.z - c.z - dz * t) < near) return true; } return false; });
+  return a.kind !== 'path' && b.kind !== 'path' && a.kind !== 'rail' && b.kind !== 'rail' && (one(a.p, b.p) || one(b.p, a.p));
+}
+/** Half of this for each lane is how far a pavement reaches from its line. */
+const LANE_REACH_M = 3.4;
+
 export function compileLinks(route: WorldRoute, input: CompileInput): { groups: RoadLinkGroup[]; report: CompileReport } {
   const notes: string[] = [], tagsOf = new Map(input.nodes.map(n => [n.id, n.tags]));
   // Where every mapped point lies beside the route.
@@ -201,7 +210,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   const parent = new Map<Chain, Chain>(usable.map(c => [c, c])), root = (c: Chain): Chain => { while (parent.get(c) !== c) c = parent.get(c)!; return c; };
   const byId = new Map(usable.map(c => [c.id, c]));
   for (const c of usable) for (const id of [c.startsOn, c.endsOn]) if (id) parent.set(root(c), root(byId.get(id)!));
-  for (let i = 0; i < usable.length; i++) for (let j = i + 1; j < usable.length; j++) if (root(usable[i]!) !== root(usable[j]!) && crosses(usable[i]!.p, usable[j]!.p)) parent.set(root(usable[i]!), root(usable[j]!));
+  for (let i = 0; i < usable.length; i++) for (let j = i + 1; j < usable.length; j++) if (root(usable[i]!) !== root(usable[j]!) && (crosses(usable[i]!.p, usable[j]!.p) || touches(usable[i]!, usable[j]!))) parent.set(root(usable[i]!), root(usable[j]!));
   const clusters = new Map<Chain, Chain[]>(); for (const c of usable) push(clusters, root(c), c);
 
   // Which side of the highway each of them passes, by the map.

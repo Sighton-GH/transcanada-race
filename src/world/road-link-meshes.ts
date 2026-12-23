@@ -14,6 +14,8 @@ import { SurfaceSampler } from './surface-sampler';
 const PAINT_LIFT_M = .02, EDGE_HALF_M = .06, PARAPET_M = .85, PARAPET_WIDTH_M = .45;
 /** Lane lines: 3 m of paint every 12 m; the dotted line beside an exit or entry lane: 3 m every 6 m. */
 const DASH_M = 3, DASH_PERIOD_M = 12, DOTTED_PERIOD_M = 6;
+/** Banks beside a high ramp: metres out for each metre down, the gentle one first, and how far one may reach. */
+const BANKS = [2, 1.5, 1.15] as const, BANK_REACH_M = 16;
 /** The walls that hold the earth behind an abutment run back this far. */
 const RETURN_M = 12;
 const PIER_SPACING_M = 30;
@@ -60,13 +62,11 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
 
 /** Pavement of the ramps and crossroads near a tile, and the highway's beside them: points about every metre with their height. */
 interface Paved { x: Float64Array; y: Float64Array; z: Float64Array; count: number }
-/** A verge starts this far under its pavement's edge, so that it stays below another pavement of the same height. */
-const VERGE_TUCK_M = .012;
 /** The ground stays this far below a pavement it would otherwise cover: its grid is coarser than the gap between two roads. */
 const SETTLE_M = .2, SETTLE_REACH_M = 4.6;
 /** Presses the ground down wherever it would still show over a road's pavement, in place. Returns the pavement it looked at. */
 function settle(route: WorldRoute, interval: readonly [number, number], anchor: InterchangeTileInput['anchor'], positions: Float32Array, indices: ArrayLike<number>, groundCoordinates: number): Paved {
-  const list: number[] = [], seen = new Set<number>(), STEP_M = .4;
+  const list: number[] = [], seen = new Set<number>(), STEP_M = .4, foot: number[] = [];
   const across = (x: number, z: number, y: number, nx: number, nz: number, from: number, to: number, tilt: number) => { const n = Math.max(1, Math.ceil((to - from) / STEP_M)); for (let k = 0; k <= n; k++) { const o = from + .02 + (to - from - .04) * k / n; list.push(x + nx * o - anchor.x, y + tilt * o - anchor.y, z + nz * o - anchor.z); } };
   for (const plan of linkPlans(route, interval[0] - 60, interval[1] + 60)) for (const link of plan.links) for (let i = 1; i < link.rows.length; i++) {
     const a = link.rows[i - 1]!, b = link.rows[i]!, parts = Math.max(1, Math.ceil((b.u - a.u) / STEP_M));
@@ -75,6 +75,9 @@ function settle(route: WorldRoute, interval: readonly [number, number], anchor: 
     // The highway beside a road that stands above or below it.
     const f = frameAt(route, a.s), lateral = (a.x - f.x) * f.nx + (a.z - f.z) * f.nz, right = highwaySide(route, a.s, 1), left = highwaySide(route, a.s, -1);
     if (a.beside || lateral > right.verge + 14 || lateral < left.verge - 14 || tunnelTopAt(route, a.s, 0) !== undefined) continue;
+    // At the foot of a wall between the two the ground lies level with the highway's verge, or its slope would come through the wall.
+    const side = lateral > 0 ? 1 : -1, edge = lateral > 0 ? right : left, turned = (a.nx * f.nx + a.nz * f.nz) * side, near = lateral + (turned > 0 ? a.left : -a.right) * side, gap = (near - edge.verge) * side, drop = a.y - edge.height;
+    if (!a.bridge && drop > 1.5 && gap > -.5 && gap < Math.min(7, drop * BANKS.at(-1)!)) for (let s = a.s; s < Math.max(a.s, b.s) + .1; s += 1) { const g = frameAt(route, s); for (let o = .5; o <= gap + 4.5; o += .5) foot.push(g.x + g.nx * (edge.verge + side * o) - anchor.x, edge.height - .1 - anchor.y, g.z + g.nz * (edge.verge + side * o) - anchor.z); }
     for (let s = Math.floor(a.s); s < a.s + 5; s++) { if (seen.has(s)) continue; seen.add(s); const g = frameAt(route, s); const mid = (left.verge + right.verge) / 2; across(g.x, g.z, left.height - .3, g.nx, g.nz, left.verge, mid, 0); across(g.x, g.z, right.height - .1, g.nx, g.nz, mid, right.verge, 0); }
   }
   const count = list.length / 3, paved: Paved = { x: new Float64Array(count), y: new Float64Array(count), z: new Float64Array(count), count };
@@ -82,15 +85,19 @@ function settle(route: WorldRoute, interval: readonly [number, number], anchor: 
   if (!count) return paved;
   const own: number[] = []; for (let t = 0; t + 2 < indices.length; t += 3) if (indices[t]! * 3 < groundCoordinates && indices[t + 1]! * 3 < groundCoordinates && indices[t + 2]! * 3 < groundCoordinates) own.push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
   const ground = new SurfaceSampler([{ positions, indices: own }], 8);
-  for (let pass = 0; pass < 3; pass++) {
-    let moved = 0;
-    for (let i = 0; i < count; i++) {
-      const hit = ground.sample(paved.x[i]!, paved.z[i]!, paved.y[i]! - .02, paved.y[i]! + SETTLE_REACH_M); if (!hit) continue;
-      const want = paved.y[i]! - SETTLE_M;
-      for (let k = 0; k < 3; k++) { const v = own[hit.triangleIndex * 3 + k]! * 3; if (positions[v + 1]! > want) { positions[v + 1] = want; moved++; } }
+  const press = (n: number, at: (i: number) => readonly [number, number, number], below: number) => {
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = 0;
+      for (let i = 0; i < n; i++) {
+        const [x, y, z] = at(i), hit = ground.sample(x, z, y - .02, y + SETTLE_REACH_M); if (!hit) continue;
+        const want = y - below;
+        for (let k = 0; k < 3; k++) { const v = own[hit.triangleIndex * 3 + k]! * 3; if (positions[v + 1]! > want) { positions[v + 1] = want; moved++; } }
+      }
+      if (!moved) break;
     }
-    if (!moved) break;
-  }
+  };
+  press(foot.length / 3, i => [foot[i * 3]!, foot[i * 3 + 1]!, foot[i * 3 + 2]!], .05);
+  press(count, i => [paved.x[i]!, paved.y[i]!, paved.z[i]!], SETTLE_M);
   // Slopes joined to the ground that hang over a road are left out: a wall stands there.
   const drawn = indices as Uint32Array, middle = (interval[0] + interval[1]) / 2;
   for (let pass = 0; pass < 2; pass++) { dropOver(paved, positions, drawn, groundCoordinates); dropSlivers(route, paved, positions, drawn, groundCoordinates, anchor, middle); }
@@ -166,13 +173,35 @@ type GroundAt = (x: number, z: number) => number | undefined;
 function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt): void {
   const rows = link.rows;
   let prev: { l: number; r: number; left: number[] | null; right: number[] | null } | null = null;
+  const banks = new Map<number[], P3[]>(), places = new Map(rows.map((row, i) => [row, i])), reaches: Partial<Record<1 | -1, Array<{ reach: number; foot: number } | null>>> = {};
+  /** The bank at a row, its foot drawn in or out no faster than the road goes along, so that it never juts out between two rows. */
+  const bankOf = (row: LinkRow, side: 1 | -1) => {
+    let list = reaches[side];
+    if (!list) {
+      const near = rows.map((_, i) => { for (let k = -20; k <= 20; k++) if (i + k > 0 && i + k < rows.length && mine(i + k)) return true; return false; });
+      const found = rows.map((r, i) => near[i] && !r.bridge && !r.hideAll && r.right - r.left >= .05 && !(r.beside && side < 0) && roomBeside(route, link, r, side > 0 ? r.right : r.left, side, groundAt).below !== undefined ? bankBeside(route, link, r, side > 0 ? r.right : r.left, side, groundAt) : null);
+      const reach = found.map(b => b?.reach ?? WALL_VERGE_M);
+      for (let i = 1; i < rows.length; i++) reach[i] = Math.min(reach[i]!, reach[i - 1]! + (rows[i]!.u - rows[i - 1]!.u) * .7);
+      for (let i = rows.length - 2; i >= 0; i--) reach[i] = Math.min(reach[i]!, reach[i + 1]! + (rows[i + 1]!.u - rows[i]!.u) * .7);
+      list = reaches[side] = found.map((b, i) => {
+        if (!b || reach[i]! > b.reach - .01) return b;
+        const r = rows[i]!, [x, , z] = linkPoint(r, side > 0 ? r.right : r.left), at = (d: number) => groundAt(x + r.nx * side * d, z + r.nz * side * d) ?? b.foot;
+        return { reach: reach[i]!, foot: Math.min(at(reach[i]!), at(reach[i]! + .4)) };
+      });
+    }
+    return list[places.get(row)!] ?? null;
+  };
   /** A verge beside a pavement edge, unless another road or the highway is there. */
   const verge = (row: LinkRow, side: 1 | -1): number[] | null => {
     if (row.bridge || row.hideAll || (row.beside && side < 0)) return null;
     const o = side > 0 ? row.right : row.left, edge = linkPoint(row, o), out: [number, number] = [row.nx * side, row.nz * side], { room, below } = roomBeside(route, link, row, o, side, groundAt);
     if (room < .1 && below === undefined) return null;
-    return vergeProfile(edge, out, groundAt, below === undefined ? Math.min(VERGE_M, room) : WALL_VERGE_M).points.map((p, k) => skirts.vertex(k ? p : [p[0], p[1] - VERGE_TUCK_M, p[2]], p[0] / 600, p[2] / 600));
+    const bank = below === undefined ? null : bankOf(row, side);
+    const points = (bank ? bankProfile(edge, out, bank) : vergeProfile(edge, out, groundAt, below === undefined ? Math.min(VERGE_M, room) : WALL_VERGE_M)).points, ring = points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600));
+    if (bank) banks.set(ring, points); return ring;
   };
+  /** The end of a bank: a face down into the ground, for its long side would stand open there. */
+  const closed = (ring: number[] | null, along: 1 | -1, row: LinkRow) => { const points = ring && banks.get(ring); if (points) join(ring, vergeEnd(points, [-row.nz * along, row.nx * along], groundAt).map(p => skirts.vertex(p, p[0] / 600, p[2] / 600))); };
   const join = (a: number[] | null, b: number[] | null) => { if (a && b) for (let k = 1; k < a.length; k++) { skirts.up(a[k - 1]!, b[k - 1]!, a[k]!); skirts.up(a[k]!, b[k - 1]!, b[k]!); } };
   /** Where a verge stops against another pavement it narrows to nothing over the next row, so its end never stands open. */
   const thin = (row: LinkRow, side: 1 | -1): number[] | null => row.bridge || (row.beside && side < 0) ? null
@@ -187,12 +216,12 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     const under = row.beside ? .15 : 0, now = { l: road.vertex(linkPoint(row, row.left - under, under ? -.015 : 0), (row.left - under) / 3, row.u / 3), r: road.vertex(linkPoint(row, row.right), row.right / 3, row.u / 3), left: verge(row, -1), right: verge(row, 1) };
     if (prev && mine(i)) {
       road.up(prev.l, prev.r, now.r); road.up(prev.l, now.r, now.l);
-      for (const [side, a, b] of [[-1, prev.left, now.left], [1, prev.right, now.right]] as const) if (a || b) join(a ?? thin(rows[last]!, side), b ?? thin(row, side));
+      for (const [side, a, b] of [[-1, prev.left, now.left], [1, prev.right, now.right]] as const) { if (a || b) join(a ?? thin(rows[last]!, side), b ?? thin(row, side)); if (a && !b) closed(a, 1, rows[last]!); if (b && !a) closed(b, -1, row); }
     }
     prev = now; last = i;
   }
   for (const side of [-1, 1] as const) {
-    const low = (row: LinkRow) => row.bridge || row.hideAll || row.right - row.left < .05 || (row.beside && side < 0) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
+    const low = (row: LinkRow) => row.bridge || row.hideAll || row.right - row.left < .05 || (row.beside && side < 0) || bankOf(row, side) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
     const on = (i: number) => i > 0 && mine(i) || i + 1 < rows.length && mine(i + 1), below = rows.map((row, i) => on(i) ? low(row) : undefined);
     // One wall instead of a row of stumps: short gaps close, single rows go.
     for (let i = 1; i < rows.length; i++) if (below[i] === undefined && below[i - 1] !== undefined) {
@@ -267,6 +296,24 @@ function roomBeside(route: WorldRoute, link: LinkPlan, row: LinkRow, o: number, 
   // Where a road below keeps the ground from sloping up to this one, a wall stands too.
   if (free > 2 && !row.bridge) { const at = (d: number) => groundAt(row.x + row.nx * (o + side * d), row.z + row.nz * (o + side * d)), near = at(1.5), foot = at(3.5); if (near !== undefined && foot !== undefined && (y - near > 1.9 && y - foot > 3 || y - near > .9 && y - foot > 2.1 && besideHighway(route, row, o + side * 3.5))) return { room: free, below: Math.min(near, foot) }; }
   return { room: free };
+}
+
+/** How far out a grassed bank from a high pavement edge meets the ground, and the ground's height there; null where another road or the highway comes first, which takes a wall. */
+function bankBeside(route: WorldRoute, link: LinkPlan, row: LinkRow, o: number, side: 1 | -1, groundAt: GroundAt): { reach: number; foot: number } | null {
+  // Beside a bridge the abutment's walls hold the earth.
+  if (link.rows.some(q => q.bridge && Math.abs(q.u - row.u) < BANK_REACH_M)) return null;
+  const [ex, y, ez] = linkPoint(row, o), f = frameAt(route, row.s), r = highwaySide(route, row.s, 1), l = highwaySide(route, row.s, -1), found: Array<{ reach: number; foot: number } | null> = BANKS.map(() => null);
+  for (let d = .5; d <= BANK_REACH_M; d += .5) {
+    const x = ex + row.nx * side * d, z = ez + row.nz * side * d, lateral = (x - f.x) * f.nx + (z - f.z) * f.nz, ground = groundAt(x, z);
+    if (ground === undefined || lateral < r.verge + .4 && lateral > l.verge - .4 || linkPavementAt(route, x, z, row.s, .4).some(h => h.plan !== link && h.y < y + 1)) break;
+    BANKS.forEach((slope, k) => { if (!found[k] && ground >= y - d / slope) found[k] = { reach: d, foot: Math.min(ground, groundAt(x + row.nx * side * .4, z + row.nz * side * .4) ?? ground) }; });
+    if (found[0]) break;
+  }
+  return found.find(b => !!b) ?? null;
+}
+function bankProfile(edge: P3, out: readonly [number, number], bank: { reach: number; foot: number }): { points: P3[] } {
+  const foot = Math.min(bank.foot, edge[1] - .1) - .45, at = (d: number, y: number): P3 => [edge[0] + out[0] * d, y, edge[2] + out[1] * d];
+  return { points: [edge, at(bank.reach * .3, edge[1] + (foot - edge[1]) * .24), at(bank.reach + .4, foot)] };
 }
 
 /** A concrete wall along a pavement edge above a lower road, with a low parapet where the drop is more than a car could take. */

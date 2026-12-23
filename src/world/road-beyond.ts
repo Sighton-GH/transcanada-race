@@ -57,6 +57,29 @@ function make(route: WorldRoute): GroupPlan {
   return { spec: { id: 'beyond', exit: '', name: 'Trans-Canada Highway', fromM: end - 1, toM: end, edges: [], links: links.map(q => q.spec) }, links, fromM: end - 1, toM: end };
 }
 
+/** The ramps that the route's own end cuts run on to the westbound lanes past it, the outer one farther, so that none stops in the air. */
+export function runOn(route: WorldRoute, plan: GroupPlan): void {
+  const west = roadBeyond(route)?.links[1]?.rows; if (!west) return;
+  const end = frameAt(route, route.length), cut = plan.links.flatMap(link => link.spec.kind !== 'ramp' ? [] : [link.rows[0]!, link.rows.at(-1)!].filter(r => r.s > route.length - 2).map(row => ({ link, row, lateral: (row.x - end.x) * end.nx + (row.z - end.z) * end.nz })))
+    .filter(c => c.lateral < 0).sort((a, b) => b.lateral - a.lateral);
+  cut.forEach(({ link, row }, k) => {
+    const first = row === link.rows[0], before = first ? link.rows[1]! : link.rows.at(-2)!, l = Math.hypot(row.x - before.x, row.z - before.z) || 1, dir = { x: (row.x - before.x) / l, z: (row.z - before.z) / l };
+    // The westbound rows run towards the route: count back from their end.
+    const reach = MERGE_FROM_M + k * MERGE_STEP_M, to = west[Math.max(1, west.length - 1 - Math.round(reach / STEP_M))]!, wide = (row.right - row.left) / 2, middle = (row.left + row.right) / 2, turn = (row.nx * to.nx + row.nz * to.nz) > 0 ? 1 : -1;
+    const o = to.right - wide - .2, goal = { x: to.x + to.nx * (o - turn * middle), z: to.z + to.nz * (o - turn * middle), y: to.y + to.tilt * o - .025 }, away = { x: to.nz, z: -to.nx }, d = Math.hypot(goal.x - row.x, goal.z - row.z), slope = (row.y - before.y) / l;
+    if (away.x * dir.x + away.z * dir.z < 0) { away.x = -away.x; away.z = -away.z; }
+    const point = (t: number) => { const a = 2 * t ** 3 - 3 * t * t + 1, b = t ** 3 - 2 * t * t + t, p = 1 - a, q = t ** 3 - t * t; return { x: a * row.x + b * dir.x * d + p * goal.x + q * away.x * d, z: a * row.z + b * dir.z * d + p * goal.z + q * away.z * d, y: a * row.y + b * slope * d + p * goal.y }; };
+    const count = Math.max(4, Math.round(d / STEP_M)), more: LinkRow[] = [];
+    for (let i = 1; i <= count; i++) {
+      const t = i / count, p = point(t), g = point(Math.min(1, t + .01)), h = point(t - .01), n = Math.hypot(g.x - h.x, g.z - h.z) || 1, side = Math.sign(row.nx * dir.z - row.nz * dir.x) || 1;
+      more.push({ ...row, x: p.x, y: p.y, z: p.z, nx: side * (g.z - h.z) / n, nz: -side * (g.x - h.x) / n, tilt: to.tilt * turn * t, s: route.length - .5, bridge: false, beside: false, hideLeft: false, hideRight: false, hideAll: i === count });
+    }
+    if (first) link.rows.unshift(...more.reverse()); else link.rows.push(...more);
+    let u = link.rows[0]!.u; link.rows.forEach((r, i) => { if (i) { const p = link.rows[i - 1]!; u += Math.hypot(r.x - p.x, r.z - p.z); } else u = 0; r.u = u; });
+  });
+}
+const MERGE_FROM_M = 110, MERGE_STEP_M = 90;
+
 function resample(path: ReadonlyArray<{ x: number; z: number; h: number }>): Array<{ x: number; z: number; h: number }> {
   const out = [{ ...path[0]! }]; let left = STEP_M;
   for (let i = 1; i < path.length; i++) {
