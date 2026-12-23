@@ -35,6 +35,7 @@ export class MemoryStore {
   current: string | null = null; backup: string | null = null; saves = 0; error: unknown = null;
   async save(s: any) { const d = structuredClone(s); const e = await encodeSave(d); this.backup = this.current; this.current = e; this.saves++; }
   async load(c: any = {}) { if (!this.current) return null; return { snapshot: await decodeSave<any>(this.current, c), usedBackup: false }; }
+  async changedElsewhere() { return false; }
   close() {}
 }
 /** The whole game: real race route, streamed collision, Rapier, rivals, traffic and police; only drawing, sound and the timer are stubs. */

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-this-alias -- a small fake of the browser's storage */
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCampaign } from '../src/race';
-import { BrowserSaveStore } from '../src/storage';
+import { BrowserSaveStore, DriveTab } from '../src/storage';
 import { encodeSave } from '../src/storage/save';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
 
@@ -32,4 +32,36 @@ it('a save from a newer version of the game is not destroyed by an older one', a
   const f = new FakeIDB(); vi.stubGlobal('indexedDB', f); const s = new BrowserSaveStore(); const text = JSON.parse(await encodeSave(snap(9000))); text.version = 2; const newer = JSON.stringify(text); f.data.set('current', newer); f.data.set('backup', newer);
   const message = await s.load().then(() => 'loaded', e => e.message); await s.save(snap(0));
   expect({ message, kept: [...f.data.values()].includes(newer) }).toEqual({ message, kept: true });
+});
+it('never writes over a drive another tab has saved since, unless told to', async () => {
+  const f = new FakeIDB(); vi.stubGlobal('indexedDB', f); const one = new BrowserSaveStore(), two = new BrowserSaveStore(), kept = { keepOthers: true };
+  const at = async (s: BrowserSaveStore) => (await s.load())!.snapshot.campaign.elapsedS;
+  expect(await one.load()).toBeNull(); expect(await two.load()).toBeNull();
+  await one.save(snap(100), kept); await one.save(snap(200), kept);
+  expect(await one.changedElsewhere()).toBe(false); expect(await two.changedElsewhere()).toBe(true);
+  await expect(two.save(snap(5, 2), kept)).rejects.toMatchObject({ code: 'conflict' });
+  await expect(two.save(snap(6, 2), kept)).rejects.toMatchObject({ code: 'conflict' });
+  // Having read it, this tab may go on from it; then the first one is held back in turn.
+  expect(await at(two)).toBe(200); await two.save(snap(300), kept);
+  await expect(one.save(snap(250), kept)).rejects.toMatchObject({ code: 'conflict' });
+  await one.save(snap(250)); expect(await at(one)).toBe(250); expect(await two.changedElsewhere()).toBe(true);
+  // The drive that was replaced on purpose is still the backup.
+  const live = f.data.get('current'); f.data.set('current', 'broken'); expect((await two.load())!.snapshot.campaign.elapsedS).toBe(300); f.data.set('current', live);
+});
+it('lets only one of two saves made at the same moment through', async () => {
+  const f = new FakeIDB(); vi.stubGlobal('indexedDB', f); const one = new BrowserSaveStore(), two = new BrowserSaveStore(); await one.load(); await two.load();
+  const done = await Promise.allSettled([one.save(snap(1), { keepOthers: true }), two.save(snap(2, 2), { keepOthers: true })]);
+  expect(done.map(r => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+});
+it('knows whether another tab has a drive under way, from Web Locks where the browser has them', async () => {
+  const held: Array<{ name: string }> = [];
+  const locks = { request: async (name: string, _o: unknown, run: () => Promise<void>) => { await null; const lock = { name }; held.push(lock); await run(); held.splice(held.indexOf(lock), 1); }, query: async () => ({ held: [...held] }) };
+  const one = new DriveTab(), two = new DriveTab(), settle = async () => { for (let i = 0; i < 9; i++) await null; };
+  one.set(true); await settle(); expect(await two.another()).toBe(false);
+  one.set(false); vi.stubGlobal('navigator', { locks });
+  one.set(true); await settle(); expect(await one.another()).toBe(false); expect(await two.another()).toBe(true);
+  two.set(true); await settle(); expect(await one.another()).toBe(true);
+  two.set(false); await settle(); expect(await one.another()).toBe(false);
+  // Given up before the browser answered.
+  one.set(false); two.set(true); two.set(false); await settle(); expect(held).toEqual([]);
 });

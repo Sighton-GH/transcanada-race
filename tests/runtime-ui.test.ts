@@ -11,7 +11,7 @@ import { ReplayRecorder, type ReplayData } from '../src/race/replay';
 import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
 import { Blob as NodeBlob } from 'node:buffer';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
-import { encodeSave, decodeSave } from '../src/storage/save';
+import { encodeSave, decodeSave, SaveError } from '../src/storage/save';
 import type { GameSnapshot } from '../src/storage/save';
 import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
@@ -30,7 +30,7 @@ function routeFixture(){
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
 function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),setPresenter:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setVertical:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[]},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
- const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
+ const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),changedElsewhere:vi.fn(async()=>false),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
  Object.assign(game,{audioScenes:{reset:vi.fn(),live:vi.fn(()=>({timeS:game.campaign.elapsedS,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]})),replay:vi.fn(()=>({timeS:0,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]}))},route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),counts:{},events:[],promoteGrid:vi.fn(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),setGravityUp:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
  game.campaign=createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44});game.campaign.paused=true;
@@ -839,6 +839,38 @@ it('G07/G17 shows remaining durability and allows paid repair to be stopped',asy
  h.game.vehicle.destroyed=true;
  h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1200);
  expect(document.querySelector('#condition-value')?.textContent).toBe('0%');
+});
+describe('two tabs and one saved drive',()=>{
+ const drive=(h:ReturnType<typeof runtime>,seconds:number)=>{h.game.campaign.elapsedS=seconds;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+seconds*1000;};
+ /** What two BrowserSaveStores over one database do, one seen from this tab. */
+ function shared(h:ReturnType<typeof runtime>){
+  const box:{current:GameSnapshot<VehicleState>|null;known:GameSnapshot<VehicleState>|null}={current:null,known:null};
+  h.set('store',{close:vi.fn(),changedElsewhere:async()=>box.current!==box.known,load:async()=>{box.known=box.current;return box.current&&{snapshot:structuredClone(box.current),usedBackup:false};},
+   save:async(s:GameSnapshot<VehicleState>,{keepOthers=false}={})=>{if(keepOthers&&box.current!==box.known)throw new SaveError('conflict','Another tab has saved a drive since. Pause to choose which one to keep.');box.current=box.known=structuredClone(s);}});
+  h.set('canSave',()=>true);h.set('checkpoint',h.call('snapshot'));return box;
+ }
+ it('keeps the other tab\'s newer drive, says so, and saves over it only when the player says so',async()=>{
+  const h=runtime(),box=shared(h);await h.call('action','save');expect(box.current).not.toBeNull();
+  const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
+  drive(h,60);h.game.pause();expect(document.querySelector('[data-action="save-here"]')).toBeNull();
+  await h.call('action','save');
+  expect(box.current).toBe(other);expect(document.querySelector('.dialog-pause')!.textContent).toContain('Another tab');
+  expect(document.querySelector('[data-action="save-here"]')).not.toBeNull();expect(document.querySelector('[data-action="save-other"]')).not.toBeNull();
+  await h.call('action','save-here');expect(box.current!.campaign.elapsedS).toBe(60);expect(document.querySelector('[data-action="save-here"]')).toBeNull();
+  drive(h,70);await h.call('action','save');expect(box.current!.campaign.elapsedS).toBe(70);
+ });
+ it('opens the other tab\'s drive instead when the player chooses that',async()=>{
+  const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');
+  const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
+  h.game.pause();await h.call('action','save');await h.call('action','save-other');
+  expect(h.get('mode')).toBe('driving');expect(h.game.campaign.elapsedS).toBe(500);
+  h.game.pause();expect(document.querySelector('[data-action="save-other"]')).toBeNull();drive(h,510);await h.call('action','save');expect(box.current!.campaign.elapsedS).toBe(510);
+ });
+ it('continues from the menu with what another tab has saved since',async()=>{
+  const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');h.set('mode','menu');
+  const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
+  await h.call('action','continue');expect(h.game.campaign.elapsedS).toBe(500);
+ });
 });
 describe('controls and modes that belong together while driving',()=>{
  const press=(code:string,type='keydown')=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));

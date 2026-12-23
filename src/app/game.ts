@@ -60,7 +60,7 @@ import type {VehicleState,VehicleInput,VehicleTuning} from '../vehicles';
 import {createCampaign,stepCampaign,setPaused,skipStory,drainCheckpointEvents,restoreCheckpoint,ReplayRecorder,sampleReplay,weatherGrip,campaignWallet} from '../race';
 import type {CampaignState,CampaignOptions,RouteMetadata,ReplayData,ReplayVehicle} from '../race';
 import {wantedMessage} from '../ai/pursuit';
-import {BrowserSaveStore,encodeSave,decodeSave,validateSnapshot} from '../storage';
+import {BrowserSaveStore,DriveTab,SaveError,encodeSave,decodeSave,validateSnapshot} from '../storage';
 import type {GameSnapshot} from '../storage';
 type Mode='menu'|'driving'|'paused'|'photo'|'replay';
 type FrameTrace={atMs:number;rafIntervalMs:number;mode:Mode;clockMs:number;updateMs:number;audioMs:number;drawMs:number;hudMs:number;totalMs:number};
@@ -134,6 +134,9 @@ export class TransCanadaGame {
  private store=new BrowserSaveStore<VehicleState>(this.movingHandoff?RACE_SAVE_STORE:this.useStreamingPilot?'transcanada-race-stream-pilot-saves':undefined);
  /** Keeps the player's car on the ground beside the road (map-edge.ts); `nearEdge` shows the warning. */
  private mapEdge:MapEdge|null=null;private nearEdge=false;
+ private readonly driveTab=new DriveTab();
+ /** Another tab has saved over the save this drive was last written to: nothing is written until the player chooses which to keep. */
+ private otherSave=false;
  private mode:Mode='menu';private frame=0;private lastFrame=0;private lastRender=0;private ready=false;private running=false;private performanceMode=false;private command:Partial<VehicleInput>={};
  /** Throttle that drove the car in the last step, whoever pressed it (the player, cruise control or the autopilot), for the engine sound. */
  private drivenThrottle:number|null=null;
@@ -203,11 +206,22 @@ export class TransCanadaGame {
   this.worldActors=new WorldActorManager(this.physicalAgents,this.route,{terrainHeightAt:(x,z)=>this.terrain.sampleHeight(x,z)});this.renderer.setWorldActors(this.worldActors.scene);this.ui.mapTraffic=()=>this.worldActors.scene.ground.values();
   this.audioScenes=new AudioSceneBuilder(this.physics);
   this.recorder=new ReplayRecorder(this.route.id,this.manifest.route.sha256);
-  try{const result=await this.loadSave();if(result){if(!validateVehicleState(result.snapshot.vehicle))throw new Error('Saved vehicle state is invalid');validateRestoreWorld(result.snapshot,this.route.frame);this.hopeFinish?.validateRestore(result.snapshot.campaign,result.snapshot.vehicle);this.saved=result.snapshot;this.checkpoint=checkpointFromSave(result.snapshot);this.ui.setContinue(true);if(result.usedBackup)this.ui.toast('Recovered the previous valid save.');}}catch(e){this.ui.toast(e instanceof Error?e.message:'Save unavailable');}
+  try{if(await this.readSave())this.checkpoint=checkpointFromSave(this.saved!);}catch(e){this.ui.toast(e instanceof Error?e.message:'Save unavailable');}
   this.applySettings();this.renderer.update(this.vehicle,this.campaign,1/60,this.physics.body.rotation());startupMark?.('warmup:begin');await this.renderer.warmup(undefined,startupMark);startupMark?.('warmup:end');this.ready=true;if(this.race)this.ui.setRace({sections:this.race.sections});this.ui.ready(this.route,this.manifest,this.renderer.api);this.ui.setMode('menu');if(new URLSearchParams(location.search).has('leg'))this.ui.toast('The race is one stage from Horseshoe Bay now, so the whole road is open.');
   if(this.renderer.fallbackReason)this.ui.toast(this.renderer.fallbackReason);this.running=true;this.frame=requestAnimationFrame(t=>this.tick(t));
   if(this.diagnosticEnabled)Object.defineProperty(window,'__tcr',{value:{snapshot:()=>this.snapshot(),driveTelemetry:()=>this.driveTelemetry(),diagnostics:()=>this.diagnostics(),audioStream:()=>this.audio.captureStream(),profileRendering:()=>this.profileRendering()},configurable:true});
   startupMark?.('ready');
+ }
+ /** Reads the saved drive for Continue; false when there is none. */
+ private async readSave():Promise<boolean>{
+  const result=await this.loadSave();if(!result)return false;
+  if(!validateVehicleState(result.snapshot.vehicle))throw new Error('Saved vehicle state is invalid');validateRestoreWorld(result.snapshot,this.route.frame);this.hopeFinish?.validateRestore(result.snapshot.campaign,result.snapshot.vehicle);
+  this.saved=result.snapshot;this.ui.setContinue(true);if(result.usedBackup)this.ui.toast('Recovered the previous valid save.');return true;
+ }
+ /** From the menu, where no drive of this tab's is at stake: takes up what another tab has saved since. */
+ private async readOtherSave(){
+  if(this.mode!=='menu')return;
+  try{if(await this.store.changedElsewhere())await this.readSave();}catch(error){console.warn('The save could not be read again',error);}
  }
  /** The race's save, or else the separate Horseshoe Bay to Hope drive's save carried over to the one-stage race. */
  private async loadSave():Promise<{snapshot:GameSnapshot<VehicleState>;usedBackup:boolean}|null>{
@@ -435,6 +449,7 @@ export class TransCanadaGame {
   }
   const inTunnel=p.distance<=p.sample.width/2+ROADSIDE_M&&!!tunnelSpanAt(tunnelSpans(this.route),p.chainage);
   this.autodriveHelp=nextAutodriveHelp(this.autodriveHelp,this.autopilotOn,dt);
+  this.holdOnMap(p.distance,dt);
   const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip*(p.distance>p.sample.width/2+ROADSIDE_M?.8:1),gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
   // HUD: smoothed so a single slipping step does not flash GRIP LIMIT.
@@ -446,7 +461,6 @@ export class TransCanadaGame {
   const pulledIn=this.fuelStop.update(this.vehicle,projected,dt);if(pulledIn){this.audio.playUI('service');this.ui.toast(pulledIn);}this.ui.stationHint=this.fuelStop.hint(this.vehicle,projected.chainage);
   if(impact&&this.physics.lastImpact){const hit=this.physics.lastImpact;this.impactSound(hit);this.crash.impact(hit.deltaVMps,hit.side,hit.position,this.vehicle.heading);}
   // Keep GPU/physics floats local without changing global saved metre coordinates.
-  this.holdOnMap(p.distance,dt);
   let ox=this.vehicle.position.x-this.physics.origin.x,oz=this.vehicle.position.z-this.physics.origin.z;
   if(this.useStreamingPilot&&this.streamingPilot){
    if(this.streamingSeamShiftRunId!==this.campaign.runId){this.streamingSeamShiftRunId=this.campaign.runId;this.streamingSeamShifted=false;}
@@ -474,7 +488,7 @@ export class TransCanadaGame {
   this.physicalAgents.synchronizeFar(this.campaign.rivals);
   this.announceWanted();
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=energy;
-  const events=drainCheckpointEvents(this.campaign);if(events.length&&!this.vehicle.destroyed){this.checkpoint=this.snapshot();void this.persist(this.checkpoint).catch(e=>this.ui.toast(String(e)));}
+  const events=drainCheckpointEvents(this.campaign);if(events.length&&!this.vehicle.destroyed){this.checkpoint=this.snapshot();void this.persist(this.checkpoint).catch(e=>this.ui.toast(e instanceof SaveError?`Not saved. ${e.message}`:String(e)));}
   const needsRecovery=this.campaign.status==='restart-required';
   if(this.hopeFinish?.afterStep(this.campaign,this.vehicle,recovered?projected:p,projected,this.physicalAgents.physicalRivalIds)){
    if(this.recorder.shouldRecord(this.campaign.elapsedS))this.recordReplayFrame(input);
@@ -489,6 +503,10 @@ export class TransCanadaGame {
   if(this.campaign.status==='coverage-end'||(!this.routeMetadata.complete&&projected.chainage>=this.routeMetadata.availableLengthM-8)){this.campaign.status='coverage-end';this.pause('You reached the end of the verified development section. The full Canada route is not yet packaged. Your progress is preserved.');return;}
   if(this.recorder.shouldRecord(this.campaign.elapsedS))this.recordReplayFrame(input);
  }
+ private holdOnMap(roadDistanceM:number,dt:number){
+  const edge=this.mapEdge?.at(this.vehicle.position,roadDistanceM)??null;this.nearEdge=edge!==null;
+  if(edge)this.physics.limitSpeedAlong({x:-edge.toward.x,z:-edge.toward.z},speed=>outwardSpeedAtEdge(speed,edge.roomM,dt));
+ }
  private recordReplayFrame(input:VehicleInput){
   const pose=(id:string,vehicle:VehicleState):ReplayVehicle=>({id,carId:vehicle.definitionId,x:vehicle.position.x,y:vehicle.position.y,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,steer:vehicle.steeringAngleRad,wheelAngle:vehicle.wheels.frontLeft.angleRad,damage:vehicle.damage.body,paint:vehicle.cosmetics.paint,presentation:captureVehiclePresentation(vehicle),...(vehicle.rotation?{rotation:{...vehicle.rotation}}:{}),wheels:Object.fromEntries(Object.entries(vehicle.wheels).map(([key,wheel])=>[key,{angleRad:wheel.angleRad,compressionM:wheel.compressionM,angularSpeedRad:wheel.angularSpeedRad}])),velocity:vehicleAudioVelocity(vehicle),sound:vehicleSound(vehicle,id==='player'?input.throttle:undefined)});
   const rivals=this.campaign.rivals.filter(rival=>this.physicalAgents.states.has(rival.id)&&Math.abs(rival.progressM-this.campaign.progressM)<600&&rival.status!=='queued').map(rival=>pose(rival.id,rival.vehicle));
@@ -500,10 +518,6 @@ export class TransCanadaGame {
   const trace:FrameTrace|undefined=this.diagnosticEnabled?{atMs:performance.now(),rafIntervalMs:frameMs,mode:this.mode,clockMs:0,updateMs:0,audioMs:0,drawMs:0,hudMs:0,totalMs:0}:undefined;let measuredAt=trace?.atMs??0;
   const measure=(phase:'updateMs'|'audioMs'|'drawMs'|'hudMs')=>{if(trace){const time=performance.now();trace[phase]=time-measuredAt;measuredAt=time;}};
   try{this.presentationObserved(now);if(trace){trace.clockMs=this.pendingSimulationCpuMs;this.pendingSimulationCpuMs=0;}const dt=Math.min(.1,frameMs/1000);
- private holdOnMap(roadDistanceM:number,dt:number){
-  const edge=this.mapEdge?.at(this.vehicle.position,roadDistanceM)??null;this.nearEdge=edge!==null;
-  if(edge)this.physics.limitSpeedAlong({x:-edge.toward.x,z:-edge.toward.z},speed=>outwardSpeedAtEdge(speed,edge.roomM,dt));
- }
    // Step up to the present before drawing it: a timer alone runs out of phase with the display, so some frames had no new step to show.
    // The graphics device has taken no frame for a while: the car waits for the picture rather than driving unseen.
    if(this.presentationLive()&&performance.now()-this.lastDrawnMs>MAX_UNSEEN_MS)this.clock.hold(performance.now());
@@ -516,6 +530,7 @@ export class TransCanadaGame {
    if(this.mode==='driving'&&!this.campaign.paused){const def=getVehicleDefinition(this.vehicle.definitionId),sound=vehicleSound(this.vehicle,this.drivenThrottle??this.input.sample(0).throttle),scene=this.audioScenes.live(this.campaign.elapsedS,this.audioListener(),this.physicalAgents.states,this.worldActors.scene);this.audio.update({speedMps:this.vehicle.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:this.campaign.weather.kind==='rain'?this.campaign.weather.intensity:0,pursuit:this.campaign.pursuit.heat/100,cockpit:this.renderer.cameraMode==='cockpit',tunnel:this.route.sample(this.campaign.progressM).structure==='tunnel',timeS:this.campaign.elapsedS},scene);this.audioCaptions(scene);}
    measure('audioMs');this.pace.observe(frameMs);if(this.pace.due(now-this.lastRender,this.settings.targetFps)){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs,this.pace.wantedFps(this.settings.targetFps))!==false){this.lastRender=now;this.lastDrawnMs=performance.now();if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}}measure('drawMs');
    if(this.mode==='driving')this.ui.hudUpdate(this.vehicle,this.campaign,this.performanceMode,now,this.direction.reverse,this.nitroDriver,this.repairing===this.vehicle);
+   this.ui.edgeWarning(this.mode==='driving'&&this.nearEdge?`Edge of the map. Turn back, or ${this.touch.active?'tap ↻':`press ${keyLabel(this.settings.bindings.reset)}`} to return to the road.`:null);
    this.countdown.present(this.mode==='driving'?this.campaign:null,this.ui,this.audio);
    measure('hudMs');
   }catch(e){this.fail(e);}finally{if(trace){trace.totalMs=performance.now()-trace.atMs;this.frameTrace.push(trace);if(this.frameTrace.length>64)this.frameTrace.shift();}}
@@ -527,7 +542,6 @@ export class TransCanadaGame {
  private impactSound(impact:{deltaVMps:number;side:ImpactSide}){
   if(this.audio.playImpact(impact.deltaVMps,impact.side,this.renderer.cameraMode==='cockpit')&&this.settings.audioCaptions&&impact.deltaVMps>=4&&this.campaign.elapsedS>=this.nextAudioCaptionS){this.ui.toast(`[Sound] ${impactCaption(impact.side)}`);this.nextAudioCaptionS=this.campaign.elapsedS+3;}
  }
-   this.ui.edgeWarning(this.mode==='driving'&&this.nearEdge?`Edge of the map. Turn back, or ${this.touch.active?'tap ↻':`press ${keyLabel(this.settings.bindings.reset)}`} to return to the road.`:null);
  private audioCaptions(scene:SpatialAudioScene){
   if(!this.settings.audioCaptions)return;
   const messages=selectSpatialSources(scene,new Set()).filter(item=>(item.source.siren||item.source.kind==='helicopter')&&item.mix.attenuation>.003).slice(0,2).map(item=>`${item.source.siren?'Fictional siren':'Aircraft'} ${item.mix.pan<-.25?'to the left':item.mix.pan>.25?'to the right':'nearby'}`),caption=messages.join(' · ');
@@ -719,9 +733,11 @@ export class TransCanadaGame {
   // Paused during the totalled sequence: it ends here, and the dialog offers the checkpoint it was going back to.
   if(this.crash.totalledActive||this.crash.totalledFinished){this.endCrash();reason='Your car was totalled. Restore the last checkpoint to continue.';}
   this.hopeFinish?.resetDwell();
+  this.mode='paused';this.ui.setMode('paused');this.pauseReason=this.hopeFinish?.result(this.campaign,this.vehicle)??reason??'Your journey is paused.';this.showPause();
+ }
+ private showPause(){
   const arrival=this.hopeFinish?.result(this.campaign,this.vehicle);
-  this.mode='paused';this.ui.setMode('paused');this.pauseReason=arrival??reason??'Your journey is paused.';
-  this.ui.pause(this.pauseReason,{vehicle:this.autopilotLimiter===null?this.vehicle:{...this.vehicle,limiterEnabled:this.autopilotLimiter},...(arrival?{arrived:true,arrivedAt:this.race?this.race.sections.at(-1)!.leg.to:'Hope'}:{}),canResume:!['restart-required','coverage-end','finished'].includes(this.campaign.status),canRestore:this.recoveryAvailable(),canSave:this.canSave()});
+  this.ui.pause(this.pauseReason,{vehicle:this.autopilotLimiter===null?this.vehicle:{...this.vehicle,limiterEnabled:this.autopilotLimiter},...(arrival?{arrived:true,arrivedAt:this.race?this.race.sections.at(-1)!.leg.to:'Hope'}:{}),canResume:!['restart-required','coverage-end','finished'].includes(this.campaign.status),canRestore:this.recoveryAvailable(),canSave:this.canSave(),otherTab:this.otherSave});
  }
  private async resume(audioReady?:Promise<boolean>,prepareRestored=false,keepHeld=false){
   if(['restart-required','coverage-end','finished'].includes(this.campaign.status)){this.ui.toast('Restore an available recovery checkpoint before continuing.');return;}
@@ -779,7 +795,7 @@ export class TransCanadaGame {
      installedTileIds:this.streamingPilot?.diagnostics(this.campaign.progressM).ids,
     }});
    }
-   this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true,keepHeld);setPaused(this.campaign,false);void this.wakeLock.set(true);
+   this.driveTab.set(true);this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true,keepHeld);setPaused(this.campaign,false);void this.wakeLock.set(true);
    if(this.touch.active&&(history.state as {tcr?:string}|null)?.tcr!=='drive')history.pushState({tcr:'drive'},'');
    if(this.diagnosticEnabled)performance.mark('tcr-drive:active');
    const audible=await soundReady;if(generation!==this.lifecycle||this.mode!=='driving')await this.audio.pause();else if(!audible)this.ui.toast('Audio is unavailable. Driving continues; check your browser sound permission.');
@@ -793,8 +809,22 @@ export class TransCanadaGame {
  /** Standing start: every rival becomes a real car on its grid slot before the first frame is drawn. */
  private promoteGrid(){const grip=weatherGrip(this.campaign.weather);this.physicalAgents.promoteGrid(this.campaign.rivals,{elapsedS:this.campaign.elapsedS,...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1))}:{})});}
  private snapshot():GameSnapshot<VehicleState>{this.physicalAgents.synchronize(this.campaign.rivals);this.worldActors.synchronize(this.campaign);return {schemaVersion:1,releaseId:RELEASE_ID,datasetId:this.route.id,routeHash:this.manifest.route.sha256,campaign:structuredClone(this.campaign),vehicle:{...structuredClone(this.vehicle),...(this.autopilotLimiter!==null?{limiterEnabled:this.autopilotLimiter}:{})},globalPosition:this.route.frame.toGlobal(this.vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:this.performanceMode,camera:this.drivingCamera}};}
- private async persist(snapshot=this.snapshot()){
-  const saved=withRecovery(snapshot,this.checkpoint);await this.store.save(saved);this.saved=saved;this.ui.setContinue(true);this.lastAutoSaveS=snapshot.campaign.elapsedS;
+ /** Never over a drive that another tab has saved since, unless the player chose to (`replaceOther`). */
+ private async persist(snapshot=this.snapshot(),replaceOther=false){
+  const saved=withRecovery(snapshot,this.checkpoint);
+  try{await this.store.save(saved,{keepOthers:!replaceOther});}catch(error){
+   if(error instanceof SaveError&&error.code==='conflict'){this.otherSave=true;if(this.mode==='paused'&&this.ui.modal==='pause')this.showPause();}
+   throw error;
+  }
+  this.otherSave=false;this.saved=saved;this.ui.setContinue(true);this.lastAutoSaveS=snapshot.campaign.elapsedS;
+ }
+ private async keepImported(snapshot:GameSnapshot<VehicleState>){
+  try{await this.store.save(snapshot,{keepOthers:true});}catch(error){
+   // Another tab saved in this very moment: the imported drive goes on, and the pause menu asks.
+   if(error instanceof SaveError&&error.code==='conflict'){this.otherSave=true;return;}
+   throw error;
+  }
+  this.otherSave=false;this.saved=snapshot;this.ui.setContinue(true);
  }
  private async restore(snapshot:GameSnapshot<VehicleState>,retry=false,audioReady?:Promise<boolean>,beforeResume?:()=>Promise<void>){
   validateRestoreWorld(snapshot,this.route.frame);
@@ -828,7 +858,7 @@ export class TransCanadaGame {
  }
  private async returnHome(){
   if(this.autopilotOn){this.autopilotOn=false;this.autopilot.reset();if(this.autopilotLimiter!==null){this.vehicle.limiterEnabled=this.autopilotLimiter;this.autopilotLimiter=null;}this.syncAssists();this.ui.setAutopilot(false);}
-  this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);await this.audio.pause();this.endCrash();this.restoreReplayVisual();this.mode='menu';this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
+  this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);await this.audio.pause();this.endCrash();this.restoreReplayVisual();this.mode='menu';this.otherSave=false;this.driveTab.set(false);this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
   if(this.savedApi!==this.settings.api||this.rendererNeedsRecovery){
    await this.rebuildRenderer();
   }
@@ -838,13 +868,13 @@ export class TransCanadaGame {
  private async action(action:string,value?:string){if(this.profileBusy)return;if(action==='retry'){location.reload();return;}
   // While a chosen car's road loads other actions wait, but the garage can be closed.
   if(!this.ready){if(action==='close'&&this.mode==='menu'&&this.ui.modal==='garage')this.ui.closeModal();return;}
-  const transition=['begin','continue','restart','home'].includes(action);if(transition&&this.transitionBusy)return;if(transition)this.transitionBusy=true;
-  const startsAudio=action==='begin'||(action==='continue'&&!!this.saved)||(action==='restart'&&this.recoveryAvailable())||(action==='resume'&&!['restart-required','coverage-end','finished'].includes(this.campaign.status))||(action==='pause'&&this.mode==='paused')||(action==='close'&&this.ui.modal==='pause')||(action==='replay-play'&&!this.replayPlaying);
+  const transition=['begin','continue','restart','home','save-other'].includes(action);if(transition&&this.transitionBusy)return;if(transition)this.transitionBusy=true;
+  const startsAudio=action==='begin'||action==='save-other'||(action==='continue'&&!!this.saved)||(action==='restart'&&this.recoveryAvailable())||(action==='resume'&&!['restart-required','coverage-end','finished'].includes(this.campaign.status))||(action==='pause'&&this.mode==='paused')||(action==='close'&&this.ui.modal==='pause')||(action==='replay-play'&&!this.replayPlaying);
   const audioReady=startsAudio?this.unlockAudioGesture():undefined;
   try{switch(action){
-   case 'new':if(this.mode==='driving')this.pause();this.ui.startOptions(this.vehicle);break;
+   case 'new':if(this.mode==='driving')this.pause();await this.readOtherSave();this.ui.startOptions(this.vehicle,await this.driveTab.another());break;
    case 'begin':{const val=(id:string)=>(document.querySelector('#'+id) as HTMLSelectElement).value;const options:CampaignOptions={canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,carId:this.vehicle.definitionId,mode:val('start-mode') as CampaignOptions['mode'],season:val('start-season') as CampaignOptions['season'],difficulty:val('start-difficulty') as CampaignOptions['difficulty'],initialWeather:val('start-weather') as CampaignOptions['initialWeather'],scenery:val('start-scenery')==='christmas'?'christmas':undefined,seed:crypto.getRandomValues(new Uint32Array(1))[0],vehicleIds:VEHICLES.map(v=>v.id)};const month={spring:3,summer:6,autumn:9,winter:11}[options.season!];options.startUtcMs=options.scenery==='christmas'?CHRISTMAS_START_UTC_MS:Date.UTC(2026,month,15,18);this.worldActors.reset();this.physicalAgents.clear(this.campaign.rivals);this.crash.reset();this.ui.crashBanner(null);this.spawnVehicle(options.carId);this.setSpeedLimit(val('start-speed'));if(this.autopilotOn)this.setLimiterAside();if(this.movingHandoff)await this.installHandoffPose(0);else this.physics.setVehicle(this.vehicle);this.campaign=createCampaign(options);this.routeMetadata=this.raceRouteMetadata(0);if(this.campaign.mode==='campaign'){lineUpField(this.campaign,this.route,this.campaign.progressM);this.promoteGrid();}this.performanceMode=false;this.drivingCamera='chase';this.clearTransientInput();this.recorder.clear();this.replay=null;this.replayPlaying=false;this.renderer.setReplayFrame(null);this.lastDistance=0;this.lastEnergy=0;this.lastImpact=this.physics.impactCount;this.checkpoint=this.snapshot();try{await this.persist(this.checkpoint);}catch(error){this.ui.toast(`This browser could not save. Your in-memory recovery checkpoint is available: ${error instanceof Error?error.message:String(error)}`);}this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;await this.resume(audioReady);break;}
-   case 'continue':if(this.saved)await this.restore(this.saved,false,audioReady);break;
+   case 'continue':await this.readOtherSave();if(this.saved)await this.restore(this.saved,false,audioReady);break;
    case 'pause':if(this.mode==='driving')this.pause();else if(this.mode==='photo')await this.action('photo-exit');else if(this.mode==='replay')await this.action('replay-exit');else if(this.mode==='paused')await this.resume(audioReady);break;
    case 'resume':await this.resume(audioReady);break;
    case 'home':await this.returnHome();break;
@@ -882,6 +912,9 @@ export class TransCanadaGame {
     const outcome=requestRepair(this.vehicle,campaignWallet(this.campaign),this.isAtStation(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350)));if(outcome.ok&&!outcome.free)this.repairing=this.vehicle;
     this.audio.playUI(outcome.ok?'service':'error');this.ui.toast(outcome.message);break;}
    case 'save':if(!this.canSave()){this.ui.toast('Save after the vehicle is safely on the road. Your recovery checkpoint is unchanged.');break;}try{await this.persist();this.ui.toast('Drive saved to this browser.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
+   case 'save-here':if(this.mode!=='paused')break;try{await this.persist(this.canSave()||this.campaign.status==='finished'||!this.checkpoint?undefined:this.checkpoint,true);this.showPause();this.ui.toast('This drive is saved. The other tab asks before it saves over it.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
+   case 'save-other':{if(this.mode!=='paused')break;const own=this.saved;let found=false;try{found=await this.readSave();}catch(error){this.saved=own;this.ui.toast(`The other tab's drive could not be opened. ${error instanceof Error?error.message:String(error)}`);break;}
+    if(found){this.otherSave=false;await this.restore(this.saved!,false,audioReady);}break;}
    case 'restart':if(this.recoveryAvailable()){await this.restore(this.checkpoint!,true,audioReady);try{await this.persist();}catch(error){this.ui.toast(`Recovery restored in memory, but browser storage is unavailable: ${error instanceof Error?error.message:String(error)}`);}}else this.ui.toast('This drive has no stored recovery checkpoint. A manual save is not a checkpoint.');break;
    case 'export':download(await encodeSave(withRecovery(this.snapshot(),this.checkpoint)),'transcanada-race-save.json');break;
    case 'photo':if(this.mode==='driving')this.pauseReason='Your journey is paused.';this.lifecycle++;this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);this.mode='photo';await this.audio.pause();this.ui.closeModal();this.ui.setMode('photo');this.renderer.setCamera('photo');break;
@@ -965,7 +998,7 @@ export class TransCanadaGame {
    try{const data=await decodeReplayFile(await file.arrayBuffer(),this.route.id,this.manifest.route.sha256);if(generation!==this.lifecycle)return;if(await this.openReplay(data))this.ui.toast('Replay imported. Your paused drive is unchanged.');}
    finally{this.transitionBusy=false;target.value='';}
   }
-  if(target.id==='import-save'&&target instanceof HTMLInputElement&&target.files?.[0]){if(target.files[0].size>4*1024**2+1024)throw new Error('Save file exceeds 4 MiB');if(this.transitionBusy)return;this.transitionBusy=true;try{const snapshot=await this.decodeSaveFile(await target.files[0].text());validateRestoreWorld(snapshot,this.route.frame);if(this.movingHandoff)await this.restore(snapshot,false,undefined,async()=>{await this.store.save(snapshot);this.saved=snapshot;this.ui.setContinue(true);});else{await this.store.save(snapshot);this.saved=snapshot;this.ui.setContinue(true);await this.restore(snapshot);}this.ui.toast('Imported saved drive.');}catch(error){if(this.movingHandoff&&!this.ready)this.fail(error);else throw error;}finally{this.transitionBusy=false;target.value='';}}
+  if(target.id==='import-save'&&target instanceof HTMLInputElement&&target.files?.[0]){if(target.files[0].size>4*1024**2+1024)throw new Error('Save file exceeds 4 MiB');if(this.transitionBusy)return;this.transitionBusy=true;try{const snapshot=await this.decodeSaveFile(await target.files[0].text());validateRestoreWorld(snapshot,this.route.frame);if(await this.store.changedElsewhere()){this.otherSave=true;this.showPause();throw new Error('Not imported: another tab has saved a drive since. Choose first which one to keep.');}if(this.movingHandoff)await this.restore(snapshot,false,undefined,()=>this.keepImported(snapshot));else{await this.keepImported(snapshot);await this.restore(snapshot);}this.ui.toast('Imported saved drive.');}catch(error){if(this.movingHandoff&&!this.ready)this.fail(error);else throw error;}finally{this.transitionBusy=false;target.value='';}}
  }
  private applySettings(){this.crash.setReducedMotion(this.settings.reducedMotion||!this.settings.cameraShake);if(!saveSettings(this.settings))this.ui.toast('Browser settings storage is unavailable. These preferences apply for this session.');this.ui.updateBindings(this.settings);this.audio.updateSettings(this.settings);this.input.updateSettings(this.settings);this.touch.configure(this.settings);this.syncAssists();if(this.renderer)this.renderer.setQuality(this.settings);document.documentElement.style.setProperty('--text-scale',String(this.settings.textScale));}
  private fail(error:unknown){if(this.fatal)return;
@@ -980,5 +1013,5 @@ export class TransCanadaGame {
  }
  private canProfileRendering(){return this.ready&&!this.transitionBusy&&!this.profileBusy&&['menu','paused'].includes(this.mode)&&this.clock.paused&&this.campaign.paused;}
  diagnostics(){const frames=[...this.metrics].sort((a,b)=>a-b),percentile=(p:number)=>frames.length?frames[Math.min(frames.length-1,Math.floor(frames.length*p))]:null;const streamingPilot=this.streamingPilot?{...this.streamingPilot.diagnostics(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350).chainage),originShifts:this.streamingOriginShifts,collisionOrigin:vector(this.physics.origin),coverageError:this.handoffRequest?.error??null}:null;return {release:RELEASE_ID,mode:this.mode==='driving'&&this.campaign.paused?'resuming':this.mode,readyToDrive:this.mode==='driving'&&!this.campaign.paused&&!this.clock.paused,canProfileRendering:this.canProfileRendering(),frameTrace:this.stallFrameTrace?[...this.stallFrameTrace]:[...this.frameTrace],errors:this.errorCount,clockSteps:this.clock.totalSteps,stalls:this.clock.stalls,lastStall:this.clock.lastStall,stallContext:this.stallContext,simulationSeconds:this.campaign.elapsedS,simulationRate:this.simulationRate.diagnostics(),clock:{hitches:this.clock.hitches,droppedMs:this.clock.droppedMs},routeMetres:this.route.length,fullRoute:this.route.fullRouteComplete,worldHash:this.manifest.route.sha256,frameMs:{samples:frames.length,median:percentile(.5),p95:percentile(.95),p99:percentile(.99)},render:this.renderer?.diagnostics(),audioNodes:this.audio.nodeCount,audio:this.audio.diagnostics(),lastSaveS:this.lastAutoSaveS,physicsPosition:vector(this.vehicle.position),impactCount:this.physics.impactCount,lastImpact:structuredClone(this.physics.lastImpact),rivals:this.campaign.rivals.length,physicalRivals:this.physicalAgents?[...this.physicalAgents.physicalRivalIds]:[],actors:this.physicalAgents?{...this.physicalAgents.counts,events:this.physicalAgents.events.slice(-16)}:null,traffic:this.campaign.traffic.agents.length,streamingPilot};}
- async dispose(){this.lifecycle++;this.running=false;cancelAnimationFrame(this.frame);this.input.dispose();this.touch.dispose();void this.wakeLock.set(false);this.stopSimulation();if(this.movingHandoff){this.worldActors?.reset();this.physicalAgents?.clear(this.campaign.rivals);this.physics?.releaseVehicle();}this.abort.abort();await this.audio.dispose();this.store.close();this.worldActors?.reset();this.physicalAgents?.clear(this.campaign.rivals);this.streamingPilot?.dispose();this.physics?.dispose();this.renderer?.dispose();this.ui.dispose();}
+ async dispose(){this.lifecycle++;this.running=false;cancelAnimationFrame(this.frame);this.input.dispose();this.touch.dispose();this.driveTab.set(false);void this.wakeLock.set(false);this.stopSimulation();if(this.movingHandoff){this.worldActors?.reset();this.physicalAgents?.clear(this.campaign.rivals);this.physics?.releaseVehicle();}this.abort.abort();await this.audio.dispose();this.store.close();this.worldActors?.reset();this.physicalAgents?.clear(this.campaign.rivals);this.streamingPilot?.dispose();this.physics?.dispose();this.renderer?.dispose();this.ui.dispose();}
 }
