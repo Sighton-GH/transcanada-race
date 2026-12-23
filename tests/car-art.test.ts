@@ -10,6 +10,7 @@ import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {createCarVisual} from '../src/render/car';
 import {VEHICLES,createVehicleState} from '../src/vehicles';
+import {fightingFaces,type Face} from './support/fighting-faces';
 import {carDesign} from '../src/render/car-design';
 import {tyreSurface,triangulateContour} from '../src/render/car-surfaces';
 const fixtures:Array<{scene:Scene;engine:NullEngine}>=[];
@@ -17,6 +18,14 @@ function fixture(){const engine=new NullEngine(),draws:Array<{text:string;x:numb
 afterEach(()=>{for(const{scene,engine}of fixtures.splice(0)){scene.dispose();engine.dispose();}});
 function world(node:TransformNode){if(node.parent)world(node.parent as TransformNode);return node.computeWorldMatrix(true);}
 function exportMesh(scene:Scene,id:string,cog:number,eye:Vector3){if(process.env.TCR_EXPORT_CAR_ART!=='1')return;const meshes=scene.meshes.filter(mesh=>mesh.isEnabled()).map(item=>{const mesh=item as Mesh,positions=mesh.getVerticesData(VertexBuffer.PositionKind)!;if(!positions)return null;const matrix=world(mesh),normalMatrix=matrix.clone().invert().transpose(),vertices:number[]=[],exportNormals:number[]=[],normals=mesh.getVerticesData(VertexBuffer.NormalKind)!;for(let i=0;i<positions.length;i+=3){const point=Vector3.TransformCoordinates(Vector3.FromArray(positions,i),matrix);vertices.push(point.x,point.y+cog,point.z);const normal=Vector3.TransformNormal(Vector3.FromArray(normals,i),normalMatrix).normalize();exportNormals.push(normal.x,normal.y,normal.z);}const m=mesh.material as PBRMaterial;return{name:mesh.name,positions:vertices,normals:exportNormals,indices:[...mesh.getIndices()!],material:{name:m.name,color:m.albedoColor.asArray(),metallic:m.metallic,roughness:m.roughness,alpha:m.alpha,emission:m.emissiveColor.asArray(),emissiveTextureOmitted:Boolean(m.emissiveTexture),clearcoat:m.clearCoat.isEnabled?m.clearCoat.intensity:0}};}).filter(Boolean);mkdirSync('/tmp/tcr-car-art',{recursive:true});writeFileSync('/tmp/tcr-car-art/'+id+'.json',JSON.stringify({note:'Exact authored Babylon mesh data. Neutral offline asset inspection, not browser gameplay.',id,cockpitEye:[eye.x,eye.y+cog,eye.z],meshes}));}
+describe('the surfaces of a car',()=>{
+ for(const def of VEHICLES)it(`never lie on each other: ${def.id}`,()=>{
+  const {scene}=fixture(),visual=createCarVisual(scene,def,true),faces:Face[]=[];
+  for(const mesh of visual.meshes){if(!mesh.isEnabled())continue;const matrix=world(mesh),at=mesh.getVerticesData(VertexBuffer.PositionKind)!,order=mesh.getIndices()!,material=mesh.material!;
+   for(let i=0;i<order.length;i+=3)faces.push({corners:[0,1,2].map(k=>{const v=Vector3.TransformCoordinates(Vector3.FromArray(at,order[i+k]!*3),matrix);return [v.x,v.y,v.z] as const;}),look:material.name,name:mesh.name,bothSides:!material.backFaceCulling});}
+  expect(fightingFaces(faces,{nearM:.0007,leastM2:1e-4,cellM:.2})).toEqual([]);visual.dispose();
+ });
+});
 describe('original vehicle art geometry and working presentation',()=>{
  for(const def of VEHICLES)it(def.id+' retains smooth tyres, real arch openings and cockpit sightline',()=>{
   const {scene}=fixture(),visual=createCarVisual(scene,def,true),state=createVehicleState(def);visual.update(state);const body=visual.meshes.find(mesh=>mesh.name==='sculpted-body')!;world(body);exportMesh(scene,def.id,def.cogHeightM,visual.cockpitEye);

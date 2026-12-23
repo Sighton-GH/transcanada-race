@@ -55,7 +55,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
  const bodyData=bodySurface(def,design,detailed),body=add(surfaceMesh(scene,'sculpted-body',bodyData,true),paint);protectedMeshes.add(body);body.metadata={design:design.name,source:'original-authoring',units:'metres',wheelArchRadiusM:wheelArchRadius(def)};
  for(const axle of axlePositions(def))for(const side of [-1,1]){
   const radius=wheelArchRadius(def),centerX=side*def.trackM*.5;
-  add(surfaceMesh(scene,'wheel-well-liner',gridSurface(detailed?28:14,2,(u,v)=>{const a=v*Math.PI;return local(centerX+side*(u-.5)*.36,def.wheelRadiusM+Math.sin(a)*(radius+.006),axle+Math.cos(a)*radius);},()=>new Vector3(0,-1,0))),carbon);
+  add(surfaceMesh(scene,'wheel-well-liner',gridSurface(detailed?28:14,2,(u,v)=>{const a=v*Math.PI;return local(centerX+side*(u-.5)*.36,def.wheelRadiusM+Math.sin(a)*(radius-.004),axle+Math.cos(a)*(radius-.004));},()=>new Vector3(0,-1,0))),carbon);
   tube('rolled-fender-lip',curve(t=>{const a=t*Math.PI,z=axle+Math.cos(a)*radius;return local(side*bodyWidthAt(def,design,z)*1.001,def.wheelRadiusM+Math.sin(a)*radius+.007,z);}),.009,paint);
  }
  const cabinHalf=w*design.cabinWidth*.5,roofHalf=cabinHalf*.77,cabBack=l*design.cabinBack,cabFront=l*design.cabinFront,roofBack=l*design.roofBack,roofFront=l*design.roofFront;
@@ -123,7 +123,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true)
  for(const front of [true,false])for(const side of [-1,1]){
   const steer=new TransformNode('wheel-steering',scene);steer.parent=root;steer.position.set(side*def.trackM*.5,def.wheelRadiusM-cog,def.wheelbaseM*(front?1-def.frontWeightFraction:-def.frontWeightFraction));const spin=new TransformNode('wheel-spin',scene);spin.parent=steer;
   add(surfaceMesh(scene,'rounded-performance-tyre',tyreSurface(def.wheelRadiusM,.31,detailed?56:28)),rubber,spin);
-  add(surfaceMesh(scene,'wheel-barrel',annulusSurface(def.wheelRadiusM*.72,def.wheelRadiusM*.79,.27,detailed?48:24)),alloy,spin);
+  add(surfaceMesh(scene,'wheel-barrel',annulusSurface(def.wheelRadiusM*.714,def.wheelRadiusM*.79,.27,detailed?48:24)),alloy,spin);
   const lip=add(surfaceMesh(scene,'polished-wheel-lip',annulusSurface(def.wheelRadiusM*.75,def.wheelRadiusM*.805,.018,detailed?48:24)),alloy,spin);lip.position.x=side*.154;
   const spokes=detailed?design.spokes:Math.min(7,design.spokes);for(let i=0;i<spokes;i++)add(surfaceMesh(scene,'swept-wheel-spoke',spokeSurface(def.wheelRadiusM,i/spokes*Math.PI*2,design.spokeSweep,side)),alloy,spin);
   const hub=add(MeshBuilder.CreateCylinder('wheel-centre',{diameter:def.wheelRadiusM*.36,height:.055,tessellation:detailed?24:12},scene),alloy,spin);hub.rotation.z=Math.PI/2;hub.position.x=side*.156;
