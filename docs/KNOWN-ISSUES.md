@@ -10,6 +10,7 @@ Drawn in software only (STATUS.md, 23 December). To check by hand: frame rate at
 - the map is thinner in the mountains, so some farms and sheds are missing there;
 - the crop of a field is a guess by region unless the map names it;
 - trains and animals are pictures: a car passes through them, and trains do not stop at level crossings;
+- at the lowest graphics level the painted ground costs about a tenth more drawing (STATUS.md); a weak card may show whether that matters;
 - woods that the map shows are filled with trees that are drawn but not solid, ten metres and more beyond the verge;
 - after a change of scenery the ground turns to the new season square by square, over a few seconds.
 

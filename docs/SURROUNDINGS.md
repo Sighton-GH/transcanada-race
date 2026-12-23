@@ -33,7 +33,7 @@ The painted ground adds no mesh and no draw call: a material plugin mixes it int
 
 ## Mapped
 
-- **Land use and water.** About 29,000 areas within 1.5 km. Rivers and lakes lie 2 m below their banks and go through under bridges. Of the 157 bridges of the highway, 133 cross something that the map shows: water, a railway, a street or a track. The other 24 are interchange decks and the wildlife crossings of Banff.
+- **Land use and water.** About 29,000 areas within 1.5 km. Rivers and lakes lie 2 m below their banks and go through under bridges. The sea is not in the map: at the Second Narrows the game's own sheet of water stays. Of the 157 bridges of the highway, 133 cross something that the map shows: water, a railway, a street or a track. The other 24 are interchange decks and the wildlife crossings of Banff.
 - **Streets** within 1.3 km (minor ones 1 km), **railways** 1.8 km, **buildings** beyond the first row 1 km (about 63,000), **power lines** 1.5 km.
 - **Poles, lamps and fences** where the map has them: 12,347 poles and towers, 3,369 lamps, 865 fences and walls. West of Abbotsford the map has many. East of Hope it has few.
 

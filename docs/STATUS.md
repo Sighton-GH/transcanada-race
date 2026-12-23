@@ -27,11 +27,11 @@ D37, G13/G15/G16/G24/G29. The owner asked for surroundings that are accurate and
 | 443.4 | 51 → 51 draws, 4.5 → 4.3 ms | 98 → 98 draws, 6.5 → 6.4 ms | 112 → 128 draws, 6.5 → 6.8 ms | 258 → 313 draws, 12.9 → 15.6 ms |
 | 723.6 | 55 → 55 draws, 4.1 → 4.3 ms | 122 → 122 draws, 6.4 → 6.8 ms | 134 → 144 draws, 6.6 → 6.9 ms | 220 → 242 draws, 11.8 → 12.8 ms |
 
-The work of the graphics card can't be measured here. A frame drawn whole by the processor (1280 by 578, Minimum, four places) took 8 to 12 per cent longer with the land than without, all of it for the ground's extra picture read; the draws are the same.
+The work of a graphics card can't be measured here. A whole frame drawn by the processor instead (1280 by 578, Minimum, km 30, 100, 443 and 724) takes 118, 80, 94 and 81 ms without the land and 128, 90, 104 and 93 with it, about 11 per cent more, all for one more picture read on the ground; the draws are the same. On main (63598d2), which lights the Minimum level more simply, it takes 103, 72, 89 and 82.
 
 Minimum and Low draw only the painted ground, in a light version (one texture read a pixel at Minimum, two at Low). Everything that stands on it starts at Medium.
 
-**Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/land-rivers.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street (at six river crossings in the finished tiles), that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new, and that old drives keep their weather.
+**Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/land-rivers.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street (at six river crossings and the Second Narrows in the finished tiles), that woods stay below the deck of a high bridge, that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new, and that old drives keep their weather.
 
 Seen in the real game drawn without a browser (WebGL 2, software) at some eighty places by day, and at a few at night, in rain, in each season and at Christmas. Not checked: a real browser, phone, graphics card or controller. The frame rate on a graphics card is an estimate.
 
