@@ -23,6 +23,8 @@ import { SurfaceSampler } from './surface-sampler';
 import type { InterchangeDefaults, InterchangeSpec, RampCarriageway, RampSpec } from './corridor-spec';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
+import { roadLinkData } from './road-link-data';
+import { linkPavementAt } from './road-links';
 
 export const RAMP_LANE_M = 3.6;
 /** Paved shoulder on the inside (left of travel) and outside of a ramp lane. */
@@ -58,6 +60,8 @@ const LINE_HALF_WIDTH_M = .05;
 export const LANE_DROP_DASH_M = 3, LANE_DROP_PERIOD_M = 6, LANE_DROP_HALF_WIDTH_M = .1;
 /** Width kept clear of scenery beside ramps and crossroads: the earthwork slopes. */
 const EARTHWORK_M = 20;
+/** The same beside a real ramp or road: its verge and the first of its slope. */
+const LINK_EARTHWORK_M = 6;
 /** The embankment behind a bridge's abutment stops this far behind its face; walls hold it at both sides. */
 export const ABUTMENT_FILL_M = 3.5;
 /** Length of the walls that run back from an abutment along both edges of the approach. */
@@ -145,7 +149,7 @@ function laneOutside(plan: RampPlan, q: number): number {
   return laneInside(plan, q) + RAMP_LANE_M;
 }
 
-/** Interchange plans for a route (cached). Only the Hope Highway 1 corridor carries interchanges so far. */
+/** Modelled diamond interchanges of a route (cached): only of the Hope corridor, and only where its real ramps (road-links.ts) are not there. */
 const planCache = new WeakMap<WorldRoute, InterchangePlan[]>();
 export function interchangePlans(route: WorldRoute, specs?: readonly InterchangeSpec[], defaults?: InterchangeDefaults): InterchangePlan[] {
   if (!specs) {
@@ -153,7 +157,7 @@ export function interchangePlans(route: WorldRoute, specs?: readonly Interchange
     if (cached) return cached;
   }
   const corridor = HOPE_HIGHWAY_1_CORRIDOR;
-  const list = specs ?? (route.id === corridor.routeId ? corridor.interchanges ?? [] : []);
+  const list = specs ?? (route.id === corridor.routeId && !roadLinkData(route.id) ? corridor.interchanges ?? [] : []);
   const d = defaults ?? corridor.interchangeDefaults;
   const plans = d ? list.filter(spec => spec.chainageM > 0 && spec.chainageM < route.length).map(spec => planInterchange(route, spec, d)) : [];
   if (!specs) planCache.set(route, plans);
@@ -507,6 +511,10 @@ export function edgeLineBreaks(route: WorldRoute, plans: readonly InterchangePla
 
 /** Where an interchange occupies the ground beside the highway (for keeping trees off ramps and fills). */
 export function insideInterchangeArea(route: WorldRoute, chainage: number, lateral: number, margin = 12): boolean {
+  if (roadLinkData(route.id)) {
+    const f = frameAt(route, chainage);
+    return linkPavementAt(route, f.x + f.nx * lateral, f.z + f.nz * lateral, chainage, LINK_EARTHWORK_M + margin).length > 0;
+  }
   for (const plan of interchangePlans(route)) {
     if (chainage < plan.fromM - margin || chainage > plan.toM + margin) continue;
     const x = plan.crossroad;
@@ -523,6 +531,10 @@ export function insideInterchangeArea(route: WorldRoute, chainage: number, later
 
 /** True on ramp or crossroad pavement (route coordinates), for on-road checks. */
 export function onInterchangePavement(route: WorldRoute, chainage: number, lateral: number): boolean {
+  if (roadLinkData(route.id)) {
+    const f = frameAt(route, chainage);
+    return linkPavementAt(route, f.x + f.nx * lateral, f.z + f.nz * lateral, chainage).length > 0;
+  }
   for (const plan of interchangePlans(route)) {
     if (chainage < plan.fromM - 2 || chainage > plan.toM + 2) continue;
     const x = plan.crossroad;

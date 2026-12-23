@@ -19,6 +19,7 @@ import { thinLineU } from './thin-members';
 import type { EdgePair } from './ground-bodies';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
+import { linkCrossingsOver } from './road-links';
 import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
 
 export type OverpassKind = 'road' | 'pedestrian' | 'rail' | 'transit';
@@ -53,6 +54,8 @@ export const TUNNEL_ROOF_M = .9;
 const PORTAL_PARAPET_M = 1.6, PORTAL_SPRING_M = 4.4, WING_LENGTH_M = 28;
 /** An existing modelled interchange crossroad within this distance replaces the inventory deck. */
 const INTERCHANGE_CLEAR_M = 260;
+/** The same for a mapped crossing: the two places of one bridge differ by less than this. */
+const LINK_CLEAR_M = 35;
 
 export function structuresFor(route: Pick<WorldRoute, 'id'>): HighwayStructureData | null {
   return route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId ? HOPE_HIGHWAY_1_STRUCTURES : null;
@@ -75,9 +78,11 @@ const planCache = new WeakMap<WorldRoute, OverpassPlan[]>();
 export function overpassPlans(route: WorldRoute): OverpassPlan[] {
   const cached = planCache.get(route);
   if (cached) return cached;
-  const data = structuresFor(route), crossroads = interchangePlans(route).map(p => p.crossroad.s);
+  // A mapped road, ramp, path or railway that crosses over here has its own bridge.
+  const data = structuresFor(route), crossroads = interchangePlans(route).map(p => p.crossroad.s), mapped = linkCrossingsOver(route);
   const plans = (data?.overpasses ?? []).filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
-    && !crossroads.some(s => Math.abs(s - o.chainageM) < INTERCHANGE_CLEAR_M)).map(o => planOverpass(route, o));
+    && !crossroads.some(s => Math.abs(s - o.chainageM) < INTERCHANGE_CLEAR_M)
+    && !mapped.some(s => Math.abs(s - o.chainageM) < LINK_CLEAR_M)).map(o => planOverpass(route, o));
   planCache.set(route, plans);
   return plans;
 }

@@ -1,0 +1,562 @@
+/**
+ * Real ramps, crossroads and overpasses: every road that leaves, joins, crosses over or passes
+ * under Highway 1, along its mapped line (loops, flyovers and skewed crossings included). The
+ * lines, lanes and bridges come from OpenStreetMap through scripts/road-links.mjs; this module
+ * fits them to the highway as the game draws it and works out their heights.
+ *
+ * - The game's highway is not exactly where the real one is: one carriageway follows the
+ *   National Road Network line and the other is mirrored across the median. Each mapped point
+ *   moves sideways with the edge of the carriageway on its side (`fit`), fully beside the
+ *   highway and not at all from FIT_REACH_M out, so ramps keep their shape and meet the pavement.
+ * - A ramp's end at the highway is drawn the way BC paints it: a taper, a parallel lane and the
+ *   gore. From where its mapped line leaves the through lanes it follows that line.
+ * - Heights follow the land, within the grade a road or ramp can have, and clear what passes
+ *   over and under (`solveHeights`).
+ * Everything is worked out from the route and the data alone, so neighbouring streamed tiles
+ * build matching pieces. src/world/road-link-meshes.ts makes the surfaces.
+ */
+import { crossSection, undividedSection } from './carriageway';
+import { VERGE_M } from './corridor-grading';
+import { carriagewayEdge, frameAt } from './interchanges';
+
+import { roadLinkData } from './road-link-data';
+import { ROAD_SURFACE_RISE_M } from './road-surface';
+import type { WorldRoute } from './route';
+
+export type LinkCarriageway = 'with' | 'against';
+export type LinkKind = 'ramp' | 'road' | 'path' | 'rail';
+export interface RoadLinkSpec {
+  id: string;
+  kind: LinkKind;
+  name?: string;
+  /** Lanes in total, and whether they all run from the first point to the last. */
+  lanes: number;
+  oneway: boolean;
+  /** [latitude, longitude, height of the land in the route's own heights], in the direction of travel. */
+  points: ReadonlyArray<readonly [number, number, number]>;
+  /** Carriageway the link leaves (its first point) or joins (its last). */
+  leaves?: LinkCarriageway;
+  joins?: LinkCarriageway;
+  /** Links its first and last points lie on. */
+  startsOn?: string;
+  endsOn?: string;
+  /** Stretches on bridges, in metres along the points. */
+  bridges?: ReadonlyArray<readonly [number, number]>;
+  /** Order of roads that cross: a higher one passes over. */
+  level: number;
+  /** Length of the parallel lane beside the through lanes, where it is known. */
+  parallelM?: number;
+}
+export interface RoadLinkGroup {
+  id: string;
+  /** Exit number as signed; empty for a crossing without ramps. */
+  exit: string;
+  name: string;
+  /** Chainage range that holds every point of the group. */
+  fromM: number;
+  toM: number;
+  /** Outside lane edges of the real carriageways: [chainage, left, right], lateral from the route line. */
+  edges: ReadonlyArray<readonly [number, number, number]>;
+  links: readonly RoadLinkSpec[];
+}
+export interface RoadLinkData { routeId: string; licence: string; source: string; groups: readonly RoadLinkGroup[] }
+
+export type P3 = [number, number, number];
+/** One cross-section of a link. Offsets are from (x, z) along the right-hand normal (nx, nz) of travel. */
+export interface LinkRow {
+  /** Distance along the link. */
+  u: number;
+  x: number; z: number; nx: number; nz: number;
+  /** Pavement height at the origin and its rise per metre to the right. */
+  y: number; tilt: number;
+  /** Pavement edges and lane edges. */
+  left: number; right: number; laneLeft: number; laneRight: number;
+  /** Chainage of the highway beside it. */
+  s: number;
+  bridge: boolean;
+  /** Runs beside the through lanes: before the gore's nose, where the two pavements touch. */
+  beside: boolean;
+  /** The edge lies on another road (a mouth, a merge) or on the highway: no paint and no verge. */
+  hideLeft: boolean; hideRight: boolean; hideAll: boolean;
+}
+export interface HighwayEnd {
+  carriageway: LinkCarriageway;
+  /** Chainages of the taper's start, the full-width lane's start, the gore and the nose. */
+  taperM: number; parallelM: number; goreM: number; noseM: number;
+}
+export interface LinkPlan {
+  spec: RoadLinkSpec;
+  rows: LinkRow[];
+  /** The ends at the highway; an exit's `leaves`, an entry's `joins`. */
+  leaves?: HighwayEnd; joins?: HighwayEnd;
+  /** Steepest grade, for reports and tests. */
+  grade: number;
+  fromM: number; toM: number;
+}
+export interface GroupPlan { spec: RoadLinkGroup; links: LinkPlan[]; fromM: number; toM: number }
+
+export const LINK_LANE_M = 3.6;
+const LEFT_SHOULDER_M = 1, RIGHT_SHOULDER_M = 2.2, ROAD_SHOULDER_M = 1.2;
+const TAPER_M = 75, EXIT_LANE_M = 110, ENTRY_LANE_M = 200;
+/** Gap between the highway's pavement and the ramp's where the two part. */
+const NOSE_GAP_M = 2.5;
+const FIT_FULL_M = 70, FIT_REACH_M = 320;
+const ROW_M = 5;
+const MAX_GRADE: Record<LinkKind, number> = { ramp: .07, road: .065, path: .1, rail: .02 };
+/** Clear height over a road, and the depth of a link's own deck. */
+export const LINK_CLEARANCE_M = 5.2;
+export const LINK_DECK_M: Record<LinkKind, number> = { ramp: 1.3, road: 1.3, path: .8, rail: 1.8 };
+/** Depth of the highway's own bridges, from its pavement to their underside. */
+const HIGHWAY_DECK_M = 1.8;
+/** Two pavements closer in height than this are one road surface. */
+const SAME_LEVEL_M = 1.6;
+
+export function roadLinkGroups(route: Pick<WorldRoute, 'id'>): readonly RoadLinkGroup[] { return roadLinkData(route.id)?.groups ?? []; }
+export function hasRoadLinks(route: Pick<WorldRoute, 'id'>): boolean { return roadLinkGroups(route).length > 0; }
+
+const cache = new WeakMap<WorldRoute, Map<RoadLinkGroup, GroupPlan>>();
+/** Plans of the groups that reach into [from, to] (made when first asked for). */
+export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): GroupPlan[] {
+  let made = cache.get(route);
+  if (!made) cache.set(route, made = new Map());
+  const out: GroupPlan[] = [];
+  for (const group of roadLinkGroups(route)) {
+    if (group.toM + 400 < from || group.fromM - 400 > to || group.fromM < 0 || group.fromM > route.length) continue;
+    let plan = made.get(group);
+    if (!plan) made.set(group, plan = planGroup(route, group));
+    if (plan.toM >= from && plan.fromM <= to) out.push(plan);
+  }
+  return out;
+}
+
+/** Outside edges of the highway as drawn: lane edge line, paved edge and verge, on one side. */
+export function highwaySide(route: WorldRoute, s: number, side: 1 | -1): { line: number; paved: number; verge: number; height: number } {
+  const f = frameAt(route, s);
+  if (side > 0 && route.dividedShare(s) >= 1) return carriagewayEdge(route, s, 'with', f);
+  if (side < 0 && route.hasOppositeCarriageway(s)) return carriagewayEdge(route, s, 'against', f);
+  const c = route.undividedAt(s) ? undividedSection(f.width) : crossSection(f.width);
+  return side > 0 ? { line: c.rightEdgeM, paved: c.pavedRightM, verge: c.vergeRightM, height: f.y + ROAD_SURFACE_RISE_M }
+    : { line: c.leftEdgeM, paved: c.pavedLeftM, verge: c.vergeLeftM, height: f.y + ROAD_SURFACE_RISE_M };
+}
+const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+
+interface PathPoint { x: number; z: number; ground: number; s: number; d: number }
+/** Chainage and lateral offset of a point, searched near `hint`. */
+function locate(route: WorldRoute, x: number, z: number, hint: number, reach: number): { s: number; d: number } {
+  const p = route.project(x, z, Math.max(0, Math.min(route.length, hint)), reach);
+  return { s: p.chainage, d: p.lateral };
+}
+
+/** Moves a mapped point sideways with the edge of the carriageway on its side. */
+function fit(route: WorldRoute, group: RoadLinkGroup, p: { s: number; d: number }): number {
+  const e = group.edges;
+  if (!e.length) return 0;
+  let i = 1; while (i < e.length - 1 && e[i]![0] < p.s) i++;
+  const a = e[Math.max(0, i - 1)]!, b = e[Math.min(e.length - 1, i)]!, t = b[0] > a[0] ? Math.max(0, Math.min(1, (p.s - a[0]) / (b[0] - a[0]))) : 0;
+  const left = a[1] + (b[1] - a[1]) * t, right = a[2] + (b[2] - a[2]) * t;
+  const toLeft = highwaySide(route, p.s, -1).line - left, toRight = highwaySide(route, p.s, 1).line - right;
+  if (p.d >= right) return toRight * (1 - smooth((p.d - right - FIT_FULL_M) / (FIT_REACH_M - FIT_FULL_M)));
+  if (p.d <= left) return toLeft * (1 - smooth((left - p.d - FIT_FULL_M) / (FIT_REACH_M - FIT_FULL_M)));
+  return toLeft + (toRight - toLeft) * (p.d - left) / Math.max(1, right - left);
+}
+
+/** The link's line in the route's frame: fitted, evenly spaced and rounded. */
+function pathOf(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): { points: PathPoint[]; scale: number } {
+  const mid = (group.fromM + group.toM) / 2, reach = (group.toM - group.fromM) / 2 + 500;
+  const raw = spec.points.map(([lat, lon, ground]) => { const p = route.frame.toLocal({ lat, lon, height: ground }); return { x: p.x, z: p.z, ground: p.y }; });
+  let mapped = 0; for (let i = 1; i < raw.length; i++) mapped += Math.hypot(raw[i]!.x - raw[i - 1]!.x, raw[i]!.z - raw[i - 1]!.z);
+  const even = resample(raw, 3);
+  // Mapped corners become curves; the ends stay where they are.
+  const round = (passes: number) => { for (let k = 0; k < passes; k++) { const was = even.map(p => ({ ...p })); for (let i = 1; i < even.length - 1; i++) { const p = even[i]!, a = was[i - 1]!, b = was[i]!, c = was[i + 1]!; p.x = (a.x + 2 * b.x + c.x) / 4; p.z = (a.z + 2 * b.z + c.z) / 4; } } };
+  round(24);
+  let hint = mid;
+  const points = even.map((p, i) => {
+    const at = locate(route, p.x, p.z, hint, i ? 120 : reach); hint = at.s;
+    const f = frameAt(route, at.s), move = fit(route, group, at);
+    return { x: p.x + f.nx * move, z: p.z + f.nz * move, ground: p.ground, s: at.s, d: at.d + move };
+  });
+  let fitted = 0; for (let i = 1; i < points.length; i++) fitted += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z);
+  return { points, scale: mapped > 0 ? fitted / mapped : 1 };
+}
+function resample(raw: ReadonlyArray<{ x: number; z: number; ground: number }>, step: number): Array<{ x: number; z: number; ground: number }> {
+  const at = [0]; for (let i = 1; i < raw.length; i++) at.push(at[i - 1]! + Math.hypot(raw[i]!.x - raw[i - 1]!.x, raw[i]!.z - raw[i - 1]!.z));
+  const total = at.at(-1)!, n = Math.max(1, Math.round(total / step)), out = [];
+  for (let k = 0, i = 1; k <= n; k++) {
+    const u = total * k / n; while (i < raw.length - 1 && at[i]! < u) i++;
+    const a = raw[i - 1]!, b = raw[i]!, t = Math.max(0, Math.min(1, (u - at[i - 1]!) / Math.max(1e-6, at[i]! - at[i - 1]!)));
+    out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, ground: a.ground + (b.ground - a.ground) * t });
+  }
+  return out;
+}
+
+/** A height the link must have, stay above or stay below over [from, to] of its length. */
+export interface HeightRule { from: number; to: number; min?: number; max?: number }
+/**
+ * Heights along a link: the land, held inside the rules by a road that never climbs steeper than
+ * `grade`, then rounded. Where the rules cannot be met at that grade it takes a steeper one.
+ */
+export function solveHeights(us: readonly number[], ground: readonly number[], rules: readonly HeightRule[], grade: number): { y: number[]; grade: number } {
+  const n = us.length;
+  for (let g = grade; ; g *= 1.12) {
+    const lo = new Array<number>(n).fill(-Infinity), hi = new Array<number>(n).fill(Infinity);
+    for (let i = 0; i < n; i++) for (const r of rules) {
+      // A rule narrower than the spacing still holds at the nearest station.
+      const half = Math.max(us[Math.min(n - 1, i + 1)]! - us[i]!, us[i]! - us[Math.max(0, i - 1)]!) / 2 + 1e-6;
+      if (us[i]! < r.from - half || us[i]! > r.to + half) continue;
+      if (r.min !== undefined) lo[i] = Math.max(lo[i]!, r.min);
+      if (r.max !== undefined) hi[i] = Math.min(hi[i]!, r.max);
+    }
+    for (let i = 1; i < n; i++) { const d = g * (us[i]! - us[i - 1]!); lo[i] = Math.max(lo[i]!, lo[i - 1]! - d); hi[i] = Math.min(hi[i]!, hi[i - 1]! + d); }
+    for (let i = n - 2; i >= 0; i--) { const d = g * (us[i + 1]! - us[i]!); lo[i] = Math.max(lo[i]!, lo[i + 1]! - d); hi[i] = Math.min(hi[i]!, hi[i + 1]! + d); }
+    if (g < .3 && lo.some((v, i) => v > hi[i]! + .02)) continue;
+    const clamp = (v: number, i: number) => lo[i]! > hi[i]! ? (lo[i]! + hi[i]!) / 2 : Math.max(lo[i]!, Math.min(hi[i]!, v));
+    let y = ground.map((v, i) => clamp(v, i));
+    // The land's own bumps go first (they may be steeper than a road), then the corners the rules left.
+    for (let k = 0; k < 40; k++) { const was = y; y = was.map((v, i) => i === 0 || i === n - 1 ? v : clamp((was[i - 1]! + 2 * v + was[i + 1]!) / 4, i)); }
+    for (let k = 0; k < 3; k++) {
+      for (let i = 1; i < n; i++) { const d = g * (us[i]! - us[i - 1]!); y[i] = clamp(Math.max(y[i - 1]! - d, Math.min(y[i - 1]! + d, y[i]!)), i); }
+      for (let i = n - 2; i >= 0; i--) { const d = g * (us[i + 1]! - us[i]!); y[i] = clamp(Math.max(y[i + 1]! - d, Math.min(y[i + 1]! + d, y[i]!)), i); }
+    }
+    for (let k = 0; k < 30; k++) { const was = y; y = was.map((v, i) => i === 0 || i === n - 1 ? v : clamp((was[i - 1]! + 2 * v + was[i + 1]!) / 4, i)); }
+    let steepest = 0; for (let i = 1; i < n; i++) steepest = Math.max(steepest, Math.abs(y[i]! - y[i - 1]!) / Math.max(.1, us[i]! - us[i - 1]!));
+    return { y, grade: steepest };
+  }
+}
+
+/** Pavement of planned links, for "what road is under this point". */
+export class LinkIndex {
+  private readonly cells = new Map<number, Array<readonly [LinkPlan, number]>>();
+  private static key(x: number, z: number) { return (Math.floor(x / 16) + 65536) * 131072 + Math.floor(z / 16) + 65536; }
+  add(plan: LinkPlan): void {
+    for (let i = 1; i < plan.rows.length; i++) {
+      const a = plan.rows[i - 1]!, b = plan.rows[i]!, xs = [a, b].flatMap(r => [r.x + r.nx * r.left, r.x + r.nx * r.right]), zs = [a, b].flatMap(r => [r.z + r.nz * r.left, r.z + r.nz * r.right]);
+      for (let x = Math.floor(Math.min(...xs) / 16) * 16; x <= Math.max(...xs); x += 16) for (let z = Math.floor(Math.min(...zs) / 16) * 16; z <= Math.max(...zs); z += 16) {
+        const k = LinkIndex.key(x, z), list = this.cells.get(k); if (list) list.push([plan, i]); else this.cells.set(k, [[plan, i]]);
+      }
+    }
+  }
+  /** Every link whose pavement (widened by `margin`) covers the point: its height there and how far inside the lanes it is. */
+  at(x: number, z: number, margin = 0, skip?: LinkPlan): Array<{ plan: LinkPlan; y: number; row: LinkRow; o: number; lane: boolean }> {
+    const out: Array<{ plan: LinkPlan; y: number; row: LinkRow; o: number; lane: boolean }> = [];
+    for (const [plan, i] of this.cells.get(LinkIndex.key(x, z)) ?? []) {
+      if (plan === skip || out.some(o => o.plan === plan)) continue;
+      const a = plan.rows[i - 1]!, b = plan.rows[i]!, hit = within(a, b, x, z, margin);
+      if (hit) out.push({ plan, row: a, ...hit });
+    }
+    return out;
+  }
+}
+/** Where a point lies between two rows of a link, or null outside its pavement. */
+function within(a: LinkRow, b: LinkRow, x: number, z: number, margin: number): { y: number; o: number; lane: boolean } | null {
+  // Along: between the two cross-sections (each a line through its origin along its normal).
+  const da = (x - a.x) * -a.nz + (z - a.z) * a.nx, db = (x - b.x) * -b.nz + (z - b.z) * b.nx;
+  if (da < -.05 || db > .05) return null;
+  const t = Math.max(0, Math.min(1, da / Math.max(1e-6, da - db))), cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, nx = a.nx + (b.nx - a.nx) * t, nz = a.nz + (b.nz - a.nz) * t, l = Math.hypot(nx, nz) || 1;
+  const o = ((x - cx) * nx + (z - cz) * nz) / l, left = a.left + (b.left - a.left) * t, right = a.right + (b.right - a.right) * t;
+  if (o < left - margin || o > right + margin) return null;
+  return { y: a.y + (b.y - a.y) * t + (a.tilt + (b.tilt - a.tilt) * t) * o, o, lane: o > a.laneLeft + (b.laneLeft - a.laneLeft) * t && o < a.laneRight + (b.laneRight - a.laneRight) * t };
+}
+
+interface Draft { spec: RoadLinkSpec; path: PathPoint[]; us: number[]; scale: number; rows: LinkRow[]; leaves?: HighwayEnd; joins?: HighwayEnd; bridges: Array<[number, number]> }
+
+/** Rows of a link before its heights are known. */
+function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Draft | null {
+  let { points: path } = pathOf(route, group, spec);
+  const { scale } = pathOf(route, group, spec);
+  if (path.length < 3) return null;
+  const half = spec.lanes * LINK_LANE_M / 2, isRamp = spec.kind === 'ramp';
+  const lead = { start: 0, end: 0 };
+  const ends: { leaves?: HighwayEnd; joins?: HighwayEnd } = {};
+  /** Takes the part beside the highway off the path's start and puts the painted taper, lane and gore there. Works on a path that starts at the highway. */
+  const attach = (points: PathPoint[], carriageway: LinkCarriageway, parallel: number): { points: PathPoint[]; end: HighwayEnd; added: number } => {
+    const side = carriageway === 'with' ? 1 : -1 as 1 | -1;
+    const outward = (p: PathPoint) => side * (p.d - highwaySide(route, p.s, side).line) - half;
+    let gore = points.findIndex((p, i) => outward(p) > .25 && points.slice(i, i + 12).every(q => outward(q) > 0));
+    if (gore < 0) gore = Math.min(points.length - 2, 10);
+    const rest = points.slice(gore), first = rest[0]!, away = Math.sign(rest[Math.min(rest.length - 1, 12)]!.s - first.s) || 1;
+    // Ease the first stretch out from the edge line, so the ramp lane leaves it at a shallow angle.
+    const taperAt = first.s - away * (parallel + TAPER_M), laneAt = first.s - away * parallel, before: PathPoint[] = [];
+    for (let d = parallel + TAPER_M; d > .5; d -= Math.min(ROW_M, d)) {
+      const s = Math.max(0, Math.min(route.length, first.s - away * d)), f = frameAt(route, s), at = highwaySide(route, s, side).line + side * half;
+      before.push({ x: f.x + f.nx * at, z: f.z + f.nz * at, ground: f.y, s, d: at });
+    }
+    return { points: [...before, ...rest], added: gore, end: { carriageway, taperM: taperAt, parallelM: laneAt, goreM: first.s, noseM: first.s } };
+  };
+  if (spec.leaves) { const a = attach(path, spec.leaves, spec.parallelM ?? EXIT_LANE_M); path = a.points; ends.leaves = a.end; lead.start = 1; }
+  if (spec.joins) { const a = attach([...path].reverse(), spec.joins, spec.parallelM ?? ENTRY_LANE_M); path = a.points.reverse(); ends.joins = a.end; lead.end = 1; }
+  // Even rows again; keep the chainage of each.
+  const us = [0]; for (let i = 1; i < path.length; i++) us.push(us[i - 1]! + Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z));
+  const total = us.at(-1)!, count = Math.max(2, Math.round(total / ROW_M)), rows: LinkRow[] = [], centre: PathPoint[] = [], at: number[] = [];
+  for (let k = 0, i = 1; k <= count; k++) {
+    const u = total * k / count; while (i < path.length - 1 && us[i]! < u) i++;
+    const a = path[i - 1]!, b = path[i]!, t = Math.max(0, Math.min(1, (u - us[i - 1]!) / Math.max(1e-6, us[i]! - us[i - 1]!)));
+    const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, p = locate(route, x, z, a.s + (b.s - a.s) * t, 60);
+    centre.push({ x, z, ground: a.ground + (b.ground - a.ground) * t, s: p.s, d: p.d }); at.push(u);
+  }
+  for (let k = 0; k <= count; k++) {
+    const p = centre[k]!, a = centre[Math.max(0, k - 1)]!, b = centre[Math.min(count, k + 1)]!, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l;
+    const shoulders = isRamp ? [LEFT_SHOULDER_M, RIGHT_SHOULDER_M] : spec.kind === 'road' ? [ROAD_SHOULDER_M, ROAD_SHOULDER_M] : [.3, .3];
+    const w = spec.kind === 'path' ? 1.6 : spec.kind === 'rail' ? 2.6 : half;
+    rows.push({ u: at[k]!, x: p.x, z: p.z, nx: tz, nz: -tx, y: p.ground, tilt: 0, left: -w - shoulders[0]!, right: w + shoulders[1]!, laneLeft: -w, laneRight: w, s: p.s, bridge: false, beside: false, hideLeft: false, hideRight: false, hideAll: false });
+  }
+  for (const [end, atStart] of [[ends.leaves, true], [ends.joins, false]] as const) if (end) besideHighway(route, rows, centre, end, atStart, half);
+  const bridges = (spec.bridges ?? []).map(([a, b]): [number, number] => {
+    // Mapped metres to metres of the drawn line: from whichever end is not at the highway.
+    const mapped = (total2(spec) || 1) * scale, off = spec.leaves ? total - mapped : 0;
+    return [a * scale + off - (spec.leaves && spec.joins ? (total - mapped) / 2 : 0), b * scale + off - (spec.leaves && spec.joins ? (total - mapped) / 2 : 0)];
+  });
+  return { spec, path: centre, us: at, scale, rows, ...ends, bridges };
+}
+function total2(spec: RoadLinkSpec): number { let n = 0; for (let i = 1; i < spec.points.length; i++) { const a = spec.points[i - 1]!, b = spec.points[i]!; n += Math.hypot((b[0] - a[0]) * 111200, (b[1] - a[1]) * 111320 * Math.cos(a[0] * Math.PI / 180)); } return n; }
+
+/** The rows beside the through lanes: square to the highway, from its paved edge outward, with the taper's narrowing lane. */
+function besideHighway(route: WorldRoute, rows: LinkRow[], centre: readonly PathPoint[], end: HighwayEnd, atStart: boolean, half: number): void {
+  const side = end.carriageway === 'with' ? 1 : -1 as 1 | -1, n = rows.length, order = Array.from({ length: n }, (_, k) => atStart ? k : n - 1 - k), away = Math.sign(end.goreM - end.taperM) || 1;
+  // Travel runs with the chainage on the 'with' carriageway; the link's right is outward on both.
+  let nose = -1;
+  for (const [i, k] of order.entries()) {
+    const row = rows[k]!, p = centre[k]!, f = frameAt(route, p.s), edge = highwaySide(route, p.s, side), out = side * (p.d - edge.line);
+    const paved = side * (edge.paved - edge.line), inside = out - half, gone = (p.s - end.goreM) * away;
+    if (inside - LEFT_SHOULDER_M - paved > NOSE_GAP_M || i > n * .8) { nose = i; end.noseM = p.s; break; }
+    const share = Math.max(0, Math.min(1, (p.s - end.taperM) / (end.parallelM - end.taperM || 1)));
+    // The origin moves onto the highway's edge line; offsets run outward from it.
+    row.x = f.x + f.nx * edge.line; row.z = f.z + f.nz * edge.line; row.nx = f.nx * side; row.nz = f.nz * side;
+    row.laneLeft = gone < 0 ? 0 : Math.max(0, inside); row.laneRight = gone < 0 ? 2 * half * share : Math.max(2 * half, inside + 2 * half);
+    row.left = paved; row.right = Math.max(paved, row.laneRight + RIGHT_SHOULDER_M); row.beside = true; row.hideLeft = true;
+    row.s = p.s;
+  }
+  // Past the nose the cross-sections turn from square to the highway to square to the ramp.
+  if (nose > 0) for (let i = nose; i < Math.min(n, nose + 8); i++) {
+    const row = rows[order[i]!]!, f = frameAt(route, row.s), t = smooth((i - nose + 1) / 9), nx = f.nx * side * (1 - t) + row.nx * t, nz = f.nz * side * (1 - t) + row.nz * t, l = Math.hypot(nx, nz) || 1;
+    row.nx = nx / l; row.nz = nz / l;
+  }
+}
+
+/** Spans of a link that lie across the highway, verge to verge. */
+function highwayCrossings(route: WorldRoute, d: Draft): Array<{ from: number; to: number; s: number }> {
+  const out: Array<{ from: number; to: number; s: number }> = [], left = d.leaves ? d.rows.filter(r => r.beside).length : 0;
+  let open: { from: number; to: number; s: number } | null = null, sides = new Set<number>();
+  d.path.forEach((p, k) => {
+    const row = d.rows[k]!;
+    if (row.beside) { open = null; return; }
+    const r = highwaySide(route, p.s, 1).verge, l = highwaySide(route, p.s, -1).verge, inside = p.d < r + 1 && p.d > l - 1;
+    if (!inside) { open = null; return; }
+    if (!open) { open = { from: d.us[k]!, to: d.us[k]!, s: p.s }; sides = new Set(); out.push(open); }
+    open.to = d.us[k]!; sides.add(Math.sign(p.d - (l + r) / 2));
+    if (Math.abs(p.d - (l + r) / 2) < 6) open.s = p.s;
+  });
+  void left;
+  // A line that only brushes the verge does not cross.
+  return out.filter(c => c.to - c.from > 14);
+}
+
+/** Whether the highway stands on a bridge where a link passes under it. */
+export function highwayBridgeAt(route: WorldRoute, s: number): boolean { return [-6, 0, 6].some(o => route.sample(Math.max(0, Math.min(route.length, s + o))).structure === 'bridge'); }
+
+export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
+  const rank = (s: RoadLinkSpec) => (s.kind === 'road' ? 0 : s.kind === 'rail' ? 1 : s.kind === 'ramp' ? 2 : 3) * 10 - Math.min(9, s.lanes);
+  const drafts = group.links.map(spec => draft(route, group, spec)).filter((d): d is Draft => !!d).sort((a, b) => rank(a.spec) - rank(b.spec));
+  const byId = new Map(drafts.map(d => [d.spec.id, d])), index = new LinkIndex(), done = new Map<string, LinkPlan>(), links: LinkPlan[] = [];
+  const crossings = pairCrossings(drafts);
+  const solve = (d: Draft): void => {
+    if (done.has(d.spec.id)) return;
+    const rules: HeightRule[] = [], end = d.us.at(-1)!, kind = d.spec.kind, deck = LINK_DECK_M[kind];
+    // The highway: over it, under it.
+    for (const c of highwayCrossings(route, d)) {
+      let top = -Infinity, low = Infinity;
+      for (let s = c.s - 25; s <= c.s + 25; s += 5) { const y = route.sample(Math.max(0, Math.min(route.length, s))).y + ROAD_SURFACE_RISE_M; top = Math.max(top, y); low = Math.min(low, y); }
+      const over = d.bridges.some(([a, b]) => b > c.from && a < c.to) || !highwayBridgeAt(route, c.s);
+      if (over) {
+        rules.push({ from: c.from - 6, to: c.to + 6, min: top + LINK_CLEARANCE_M + deck }); // The deck reaches past both verges, however long the map says it is.
+        const deckSpan = d.bridges.find(([a, b]) => b > c.from && a < c.to);
+        if (deckSpan) { deckSpan[0] = Math.min(deckSpan[0], c.from - 8); deckSpan[1] = Math.max(deckSpan[1], c.to + 8); } else d.bridges.push([c.from - 8, c.to + 8]);
+      }
+      else rules.push({ from: c.from, to: c.to, max: low - HIGHWAY_DECK_M - LINK_CLEARANCE_M });
+    }
+    // Ends at the highway keep its own height until the nose.
+    d.rows.forEach((row, k) => { if (row.beside) { const y = highwaySide(route, row.s, (row.nx * frameAt(route, row.s).nx + row.nz * frameAt(route, row.s).nz) > 0 ? 1 : -1).height; rules.push({ from: d.us[k]!, to: d.us[k]!, min: y, max: y }); } });
+    // Other roads already in place: meet them at a shared end, clear them at a crossing.
+    for (const [id, u] of [[d.spec.startsOn, 0], [d.spec.endsOn, end]] as const) {
+      const host = id ? done.get(id) : undefined; if (!host) continue;
+      const p = d.path[u === 0 ? 0 : d.path.length - 1]!, near = nearestRow(host, p.x, p.z);
+      if (near.distance < 14) rules.push({ from: u, to: u, min: near.y - .02, max: near.y - .02 });
+    }
+    for (const c of crossings) {
+      const mine = c.a === d ? c : c.b === d ? { a: c.b, b: c.a, ua: c.ub, ub: c.ua, over: -c.over } : null;
+      if (!mine) continue;
+      const other = done.get(mine.b.spec.id); if (!other) continue;
+      const y = heightAt(other, mine.ub), reach = 9;
+      if (mine.over > 0) rules.push({ from: mine.ua - reach, to: mine.ua + reach, min: y + LINK_CLEARANCE_M + deck });
+      else rules.push({ from: mine.ua - reach, to: mine.ua + reach, max: y - LINK_DECK_M[mine.b.spec.kind] - LINK_CLEARANCE_M });
+    }
+    const solved = solveHeights(d.us, d.path.map(p => p.ground + .25), rules, MAX_GRADE[kind]);
+    d.rows.forEach((row, k) => {
+      row.y = solved.y[k]!;
+      row.bridge = d.bridges.some(([a, b]) => row.u >= a - .01 && row.u <= b + .01);
+      if (row.beside) row.tilt = -.01;
+      if (row.beside) row.y += .01 * row.left; // the edge height is that of the paved edge
+    });
+    const ss = d.rows.map(r => r.s), plan: LinkPlan = { spec: d.spec, rows: d.rows, ...(d.leaves ? { leaves: d.leaves } : {}), ...(d.joins ? { joins: d.joins } : {}), grade: solved.grade, fromM: Math.min(...ss), toM: Math.max(...ss) };
+    meet(route, plan, index);
+    done.set(d.spec.id, plan); index.add(plan); links.push(plan);
+  };
+  // Roads first, then ramps after the roads they end on.
+  const visit = (d: Draft, stack: Set<Draft>) => {
+    if (done.has(d.spec.id) || stack.has(d)) return;
+    stack.add(d);
+    for (const id of [d.spec.startsOn, d.spec.endsOn]) { const host = id ? byId.get(id) : undefined; if (host && rank(host.spec) <= rank(d.spec)) visit(host, stack); }
+    solve(d); stack.delete(d);
+  };
+  for (const d of drafts) visit(d, new Set());
+  // Edge lines of a road stop at the mouths of the roads that end on it.
+  for (const plan of links) for (const row of plan.rows) for (const side of ['left', 'right'] as const) {
+    const o = side === 'left' ? row.laneLeft : row.laneRight, x = row.x + row.nx * o, z = row.z + row.nz * o, y = row.y + row.tilt * o;
+    if (index.at(x, z, 0, plan).some(hit => Math.abs(hit.y - y) < SAME_LEVEL_M && (hit.lane || rank(hit.plan.spec) < rank(plan.spec)))) { if (side === 'left') row.hideLeft = true; else row.hideRight = true; }
+  }
+  return { spec: group, links, fromM: Math.min(group.fromM, ...links.map(l => l.fromM)), toM: Math.max(group.toM, ...links.map(l => l.toM)) };
+}
+
+/** Lays a link's pavement just under the roads it runs onto. */
+function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex): void {
+  for (const row of plan.rows) {
+    const probe = (o: number) => index.at(row.x + row.nx * o, row.z + row.nz * o, .4).filter(h => Math.abs(h.y - (row.y + row.tilt * o)) < SAME_LEVEL_M);
+    const l = probe(row.left)[0], r = probe(row.right)[0], c = probe((row.left + row.right) / 2)[0];
+    if (!l && !r && !c) continue;
+    if (l && r && row.right - row.left > .05) { row.hideAll = true; row.tilt = (r.y - l.y) / (row.right - row.left); row.y = l.y - row.tilt * row.left - .025; }
+    else if (c) { const slope = row.tilt; row.y = Math.min(row.y, c.y - slope * (row.left + row.right) / 2 - .025); }
+  }
+  void route;
+}
+
+function nearestRow(plan: LinkPlan, x: number, z: number): { y: number; distance: number } {
+  let best = Infinity, y = 0;
+  for (let i = 1; i < plan.rows.length; i++) {
+    const a = plan.rows[i - 1]!, b = plan.rows[i]!, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+    if (d < best) { best = d; y = a.y + (b.y - a.y) * t; }
+  }
+  return { y, distance: best };
+}
+export function heightAt(plan: LinkPlan, u: number): number {
+  const r = plan.rows; let i = 1; while (i < r.length - 1 && r[i]!.u < u) i++;
+  const a = r[i - 1]!, b = r[i]!, t = Math.max(0, Math.min(1, (u - a.u) / Math.max(1e-6, b.u - a.u)));
+  return a.y + (b.y - a.y) * t;
+}
+
+/** Whether `a` starts or ends on `b` within a road's width of `u`. */
+function joinsAt(a: Draft, b: Draft, u: number): boolean { return (a.spec.startsOn === b.spec.id && u < 25) || (a.spec.endsOn === b.spec.id && u > a.us.at(-1)! - 25); }
+interface Crossing { a: Draft; b: Draft; ua: number; ub: number; /** 1: a passes over b. */ over: number }
+/** Places where two links of a group cross without meeting. */
+function pairCrossings(drafts: readonly Draft[]): Crossing[] {
+  const out: Crossing[] = [];
+  for (let i = 0; i < drafts.length; i++) for (let j = i + 1; j < drafts.length; j++) {
+    const a = drafts[i]!, b = drafts[j]!, p = a.path, q = b.path;
+    for (let k = 1; k < p.length; k++) for (let m = 1; m < q.length; m++) {
+      const p0 = p[k - 1]!, p1 = p[k]!, q0 = q[m - 1]!, q1 = q[m]!;
+      if (Math.abs(p0.x - q0.x) > 14 || Math.abs(p0.z - q0.z) > 14) continue;
+      const rx = p1.x - p0.x, rz = p1.z - p0.z, sx = q1.x - q0.x, sz = q1.z - q0.z, den = rx * sz - rz * sx;
+      if (Math.abs(den) < 1e-6) continue;
+      const t = ((q0.x - p0.x) * sz - (q0.z - p0.z) * sx) / den, v = ((q0.x - p0.x) * rz - (q0.z - p0.z) * rx) / den;
+      if (t < 0 || t > 1 || v < 0 || v > 1) continue;
+      const ua = a.us[k - 1]! + (a.us[k]! - a.us[k - 1]!) * t, ub = b.us[m - 1]! + (b.us[m]! - b.us[m - 1]!) * v;
+      // One that ends on the other meets it there; its line may run a little past the other's middle.
+      if (joinsAt(a, b, ua) || joinsAt(b, a, ub)) continue;
+      // An entry lane that runs into the next exit lane is one more lane beside the highway.
+      if (a.rows[k]!.beside && b.rows[m]!.beside) continue;
+      const onA = a.bridges.some(([x, y]) => ua > x - 6 && ua < y + 6), onB = b.bridges.some(([x, y]) => ub > x - 6 && ub < y + 6);
+      // Neither on a bridge: they meet at grade.
+      if (!onA && !onB && a.spec.level === b.spec.level) continue;
+      out.push({ a, b, ua, ub, over: onA && !onB ? 1 : onB && !onA ? -1 : Math.sign(a.spec.level - b.spec.level) || 1 });
+    }
+  }
+  return out;
+}
+
+/** The point at offset `o` of a row. */
+export function linkPoint(row: LinkRow, o: number, lift = 0): P3 { return [row.x + row.nx * o, row.y + row.tilt * o + lift, row.z + row.nz * o]; }
+
+const indexes = new WeakMap<GroupPlan, LinkIndex>();
+/** Pavement of a group's links. */
+export function groupIndex(plan: GroupPlan): LinkIndex {
+  let index = indexes.get(plan);
+  if (!index) { indexes.set(plan, index = new LinkIndex()); for (const link of plan.links) index.add(link); }
+  return index;
+}
+
+/** True where a link's pavement lies (route coordinates), widened by `margin`. */
+export function onLinkPavement(route: WorldRoute, chainage: number, lateral: number, margin = 0): boolean {
+  if (!hasRoadLinks(route)) return false;
+  const f = frameAt(route, chainage), x = f.x + f.nx * lateral, z = f.z + f.nz * lateral;
+  return linkPavementAt(route, x, z, chainage, margin).length > 0;
+}
+/** Links whose pavement covers a point near a chainage. */
+export function linkPavementAt(route: WorldRoute, x: number, z: number, chainage: number, margin = 0): ReturnType<LinkIndex['at']> {
+  const out: ReturnType<LinkIndex['at']> = [];
+  for (const plan of linkPlans(route, chainage - 700, chainage + 700)) {
+    const index = groupIndex(plan);
+    if (margin <= 0) { out.push(...index.at(x, z)); continue; }
+    // The index holds each cell the pavement touches: look at the cells the margin reaches too.
+    const seen = new Set<LinkPlan>();
+    for (let a = -margin; a <= margin + 1e-6; a += Math.min(16, margin)) for (let b = -margin; b <= margin + 1e-6; b += Math.min(16, margin)) for (const hit of index.at(x + a, z + b)) if (!seen.has(hit.plan)) { seen.add(hit.plan); out.push(hit); }
+  }
+  return out;
+}
+
+/**
+ * Chainage spans where a carriageway's own verge and guardrail give way to a link beside it
+ * (side 1: the route's right, 0: its left), from the start of the taper until the link's own
+ * verge has room of its own, and where a side road meets the highway.
+ */
+export function linkOpenings(route: WorldRoute, from: number, to: number): Array<{ side: 0 | 1; fromM: number; toM: number }> {
+  const out: Array<{ side: 0 | 1; fromM: number; toM: number }> = [];
+  for (const plan of linkPlans(route, from, to)) for (const link of plan.links) for (const side of [1, -1] as const) {
+    let span: { side: 0 | 1; fromM: number; toM: number } | null = null;
+    for (const row of link.rows) {
+      const f = frameAt(route, row.s), edge = highwaySide(route, row.s, side), y = edge.height;
+      const near = [row.left, row.right].map(o => side * ((row.x + row.nx * o - f.x) * f.nx + (row.z + row.nz * o - f.z) * f.nz)), inner = Math.min(...near), outer = Math.max(...near), verge = side * edge.verge;
+      const beside = inner < verge + VERGE_M + 1 && outer > verge - .5 && Math.abs(row.y - y) < 2;
+      if (!beside) { span = null; continue; }
+      if (!span) out.push(span = { side: side > 0 ? 1 : 0, fromM: row.s - 4, toM: row.s + 4 });
+      span.fromM = Math.min(span.fromM, row.s - 4); span.toM = Math.max(span.toM, row.s + 4);
+    }
+  }
+  return out;
+}
+
+/** Where the solid edge line gives way to the dotted line beside an exit or entry lane. */
+export function linkEdgeBreaks(route: WorldRoute, from: number, to: number): Array<{ mirrored: boolean; fromM: number; toM: number }> {
+  return linkPlans(route, from, to).flatMap(plan => plan.links.flatMap(link => [link.leaves, link.joins].filter((e): e is HighwayEnd => !!e)
+    .map(e => ({ mirrored: e.carriageway === 'against', fromM: Math.min(e.parallelM, e.goreM), toM: Math.max(e.parallelM, e.goreM) }))));
+}
+
+
+/** Chainages where a link passes over the highway. */
+export function linkCrossingsOver(route: WorldRoute): number[] {
+  const out: number[] = [];
+  for (const plan of linkPlans(route)) for (const link of plan.links) {
+    let best: LinkRow | null = null, off = Infinity;
+    for (const row of link.rows) {
+      const f = frameAt(route, row.s), d = Math.abs((row.x - f.x) * f.nx + (row.z - f.z) * f.nz - (highwaySide(route, row.s, 1).verge + highwaySide(route, row.s, -1).verge) / 2);
+      if (!row.beside && row.bridge && row.y > f.y + 3 && d < 9 && d < off) { best = row; off = d; }
+    }
+    if (best) out.push(best.s);
+  }
+  return out;
+}
+
+/** Where a sign `width` metres wide fits between the highway and each exit ramp, past the nose: its chainage and place across the road. */
+export function linkNoses(route: WorldRoute, width: number): Array<{ exit: string; s: number; lateral: number; against: boolean }> {
+  const out: Array<{ exit: string; s: number; lateral: number; against: boolean }> = [];
+  for (const plan of linkPlans(route)) for (const link of plan.links) {
+    const end = link.leaves, exit = link.spec.name?.match(/\d+[A-Z]?/)?.[0] ?? plan.spec.exit;
+    if (!end || !exit) continue;
+    const side = end.carriageway === 'with' ? 1 : -1;
+    for (const row of link.rows) {
+      if (row.beside || (row.s - end.noseM) * side < 0) continue;
+      const f = frameAt(route, row.s), inner = side * ((row.x + row.nx * row.left - f.x) * f.nx + (row.z + row.nz * row.left - f.z) * f.nz), paved = side * highwaySide(route, row.s, side).paved;
+      if (inner - paved < width) continue;
+      out.push({ exit, s: row.s, lateral: side * (inner + paved) / 2, against: side < 0 });
+      break;
+    }
+  }
+  return out;
+}

@@ -22,9 +22,11 @@
 import { openingSection, UNDIVIDED_VERGE_M } from './carriageway';
 import { oppositeAt } from './medians';
 import { corridorRow, routeUndivided, sectionShare, type CorridorRow, type CorridorRowInput, DECK_DEPTH_M as BRIDGE_DECK_M } from './corridor-grading';
-import { BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, GroundBodies, SUPPORT } from './ground-bodies';
+import { BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, GRADING_REACH_M, GroundBodies, SUPPORT } from './ground-bodies';
 import { ABUTMENT_FILL_M, crossroadCentreY, CROSSROAD_CROWN, interchangePlans, rampPoint, rampRow, SHOULDER_SURFACE_RISE_M, type Vec } from './interchanges';
 import { approachSurface, coveredSpans, overpassApproaches, overpassPlans, OVERPASS_EDGE_M, type OverpassApproach, twinPortalBoxes, twinTunnelCover } from './highway-structures';
+import { linkGroundChains } from './road-link-meshes';
+import { linkPlans } from './road-links';
 import { MeshHeights, NaturalGround, type NaturalMesh } from './natural-ground';
 import type { WorldRoute } from './route';
 import { portalHalfWidth, PORTAL_BOX_M, PORTAL_MARGIN_M, PORTAL_TOP_M, TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
@@ -275,6 +277,11 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   yield;
   const nearTile = (x: number, z: number, d: number) => x > x0 - d && x < x1 + d && z > z0 - d && z < z1 + d;
   addInterchanges([bodies, layout], route, nearTile);
+  // Real ramps and roads: every one that comes near this tile's ground, whichever tile draws it.
+  for (const plan of linkPlans(route, start - 1500, end + 1500)) for (const chain of linkGroundChains(plan)) {
+    if (!chain.rows.some(r => nearTile(r.lx, r.lz, GRADING_REACH_M))) continue;
+    for (const set of [bodies, layout]) set.chain(chain.rows, chain.deck ? DECK | FLAT_START | FLAT_END : SUPPORT | CAP, chain.drop);
+  }
   const naturalAt = (x: number, z: number) => natural.at(x, z)?.height;
   const approaches = new Map<string, OverpassApproach>(), plans = overpassPlans(route).filter(p => nearTile(p.ox, p.oz, 700));
   for (const plan of plans) {
