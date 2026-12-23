@@ -31,9 +31,9 @@ The work of a graphics card can't be measured here. A whole frame drawn by the p
 
 Minimum and Low draw only the painted ground, in a light version (one texture read a pixel at Minimum, two at Low). Everything that stands on it starts at Medium.
 
-**Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/land-rivers.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street (at six river crossings and the Second Narrows in the finished tiles), that woods stay below the deck of a high bridge, that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new, and that old drives keep their weather.
+**Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/land-rivers.test.ts`, `tests/land-shaders.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street (at six river crossings and the Second Narrows in the finished tiles), that woods stay below the deck of a high bridge, that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new but the painted ground, that no shader uses a word WebGPU keeps for itself, and that old drives keep their weather.
 
-Seen in the real game drawn without a browser (WebGL 2, software) at some eighty places by day, and at a few at night, in rain, in each season and at Christmas. Not checked: a real browser, phone, graphics card or controller. The frame rate on a graphics card is an estimate.
+Seen in the real game drawn without a browser (WebGL 2, software; three places in WebGPU) at some eighty places by day, and at a few at night, in rain, in each season and at Christmas. Not checked: a real browser, phone, graphics card or controller. The frame rate on a graphics card is an estimate.
 
 ## Roadworks and crash scenes on 23 December 2026
 
