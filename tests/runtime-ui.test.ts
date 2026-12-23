@@ -276,7 +276,7 @@ describe('lifecycle and reachable interactions',()=>{
   const installed=new Set(['current']);
   let installAhead!:()=>void;
   const pending=new Promise<void>(resolve=>{installAhead=resolve;});
-  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),
+  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,installedBeyond:()=>false,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),
    readiness:({latencySeconds}:{latencySeconds:number})=>{
     const requiredTileIds=latencySeconds===0?safeIds:optionalIds;
     return {ready:requiredTileIds.every(id=>installed.has(id)),requiredTileIds};
