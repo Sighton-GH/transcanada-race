@@ -1,0 +1,39 @@
+/** What each point beside the road is used for, asked by whatever is placed on the land: trees, crops, farm things, animals. */
+import type { LandCells } from './land-cells';
+import { LAND } from './land-classes';
+import { CLASS_PX, SQUARE_M, useOfSquare, type Field, type LandUseSquare, type OpenCell } from './land-map';
+import type { Region } from './land-classes';
+
+const KEPT = 40;
+/** Squares by section, shared by the tiles that meet in them. */
+export class LandUseMap {
+  private readonly squares = new Map<string, LandUseSquare | null>();
+  constructor(private readonly cells: LandCells) {}
+  /** Reads what lies in a rectangle of the section's plan, for questions that are then answered at once. */
+  async read(x0: number, z0: number, x1: number, z1: number): Promise<LandUse> {
+    const own = new Map<string, LandUseSquare>();
+    for (let i = Math.floor(x0 / SQUARE_M); i <= Math.floor(x1 / SQUARE_M); i++) for (let j = Math.floor(z0 / SQUARE_M); j <= Math.floor(z1 / SQUARE_M); j++) {
+      const key = `${i},${j}`; let square = this.squares.get(key);
+      if (square === undefined) {
+        const cells = await this.cells.around(i * SQUARE_M - 32, j * SQUARE_M - 32, (i + 1) * SQUARE_M + 32, (j + 1) * SQUARE_M + 32);
+        square = cells.length ? useOfSquare(cells, i, j) : null;
+      }
+      this.squares.delete(key); this.squares.set(key, square);
+      if (square) own.set(key, square);
+    }
+    for (const old of this.squares.keys()) { if (this.squares.size <= KEPT) break; this.squares.delete(old); }
+    return new LandUse(own, await this.cells.around(x0, z0, x1, z1));
+  }
+}
+export class LandUse {
+  constructor(private readonly squares: ReadonlyMap<string, LandUseSquare>, /** The land cells that reach into it. */ readonly cells: readonly OpenCell[] = []) {}
+  private square(x: number, z: number): LandUseSquare | undefined { return this.squares.get(`${Math.floor(x / SQUARE_M)},${Math.floor(z / SQUARE_M)}`); }
+  /** The land class at a point of the section's plan (LAND.none where nothing is mapped). */
+  at(x: number, z: number): number {
+    const square = this.square(x, z); if (!square) return LAND.none;
+    const step = SQUARE_M / CLASS_PX, q = Math.floor((x - Math.floor(x / SQUARE_M) * SQUARE_M) / step), r = Math.floor((z - Math.floor(z / SQUARE_M) * SQUARE_M) / step);
+    return square.classes[r * CLASS_PX + q]!;
+  }
+  field(x: number, z: number): Field | null { return this.square(x, z)?.field(x, z) ?? null; }
+  region(x: number, z: number): Region | null { return this.square(x, z)?.region ?? null; }
+}
