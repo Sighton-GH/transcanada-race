@@ -41,4 +41,9 @@ describe('how busy the road is', () => {
     const other = createTraffic(5), racer = { progressM: 101_000, speedMps: 80 }, lane = DIVIDED_FREEWAY_LANES[0]!, spot = (m: number) => trySpawnTraffic(other, lane, m, env({ keepClearOf: () => [racer] }));
     expect(spot(100_970)).toBeNull(); expect(spot(101_300)).toBeNull(); expect(spot(101_700)).not.toBeNull(); expect(spot(100_800)).not.toBeNull();
   });
+  it('brings in no more vehicles than there are bodies for, with the racers round the player counted first', () => {
+    const count = (racers: number) => { const state = createTraffic(3, { density: 1, maxAgents: 60 }), pack = Array.from({ length: racers }, (_, i) => ({ progressM: 100_000 + i * 5, speedMps: 1 })); let most = 0;
+      for (let i = 0; i < 9000; i++) { stepTraffic(state, 1 / 30, env({ perKm: 12, playerSpeedMps: 1, keepClearOf: () => pack })); most = Math.max(most, state.agents.filter(a => Math.abs(a.progressM - 100_000) < 700).length); } return most; };
+    const alone = count(0), crowded = count(15); expect(alone).toBeGreaterThan(20); expect(alone).toBeLessThanOrEqual(31); expect(crowded).toBeLessThanOrEqual(17); expect(crowded).toBeGreaterThan(5);
+  });
 });

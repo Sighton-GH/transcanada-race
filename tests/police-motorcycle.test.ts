@@ -6,6 +6,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { createMotorcycleVisual, motorcycleLean } from '../src/render/police-motorcycle';
 import { createActorVisual } from '../src/render/actor-visual';
 import { createVehicleState, getVehicleDefinition } from '../src/vehicles';
+import { PhysicsWorld } from '../src/app/physics-world';
 
 // G11, G22: the pursuit motorcycle as drawn, with its rider.
 const engines: NullEngine[] = []; afterEach(() => { for (const engine of engines.splice(0)) engine.dispose(); });
@@ -41,6 +42,15 @@ describe('police motorcycle', () => {
       visual.dispose();
     }
     scene.dispose();
+  });
+  it('stays upright in a full swerve one way and the other, slow or fast', async () => {
+    const L = 3000, ground = { positions: new Float32Array([-L, 0, -L, L, 0, -L, -L, 0, L, L, 0, L]), indices: new Uint32Array([0, 2, 1, 1, 2, 3]) };
+    for (const speed of [25, 64, 80]) for (const steer of [.15, .5, 1]) {
+      const state = createVehicleState(def, { x: 0, y: def.cogHeightM, z: 0 }); state.speedMps = speed; state.gear = 5; for (const wheel of Object.values(state.wheels)) wheel.angularSpeedRad = speed / def.wheelRadiusM;
+      const world = await PhysicsWorld.create(ground, null, state); let up = 1, most = 0;
+      for (let i = 0; i < 400; i++) { world.step({ throttle: .3, brake: 0, steer: i < 40 ? 0 : i < 160 ? steer : i < 280 ? -steer : 0 }); const q = world.state.rotation!; up = Math.min(up, 1 - 2 * (q.x * q.x + q.z * q.z)); most = Math.max(most, Math.abs(world.state.lateralAccelerationMps2)); }
+      expect(up, `${speed} m/s, steering ${steer}`).toBeGreaterThan(.97); expect(most).toBeGreaterThan(8); world.dispose();
+    }
   });
   it('flashes its lamps in turn, keeps both lit with reduced motion, and shows them from any distance', () => {
     const scene = makeScene(), visual = createMotorcycleVisual(scene, def), glow = (name: string) => { const m = scene.materials.find(material => material.name.startsWith(name)) as unknown as { emissiveColor: { r: number; b: number } }; return m.emissiveColor; };

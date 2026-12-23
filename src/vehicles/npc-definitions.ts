@@ -59,11 +59,11 @@ export const NPC_VEHICLES: readonly VehicleDefinition[] = [
     peakPowerW: 560000, peakTorqueNm: 820, idleRpm: 800, redlineRpm: 7600, gearRatios: [3.6, 2.4, 1.75, 1.36, 1.08, .87], finalDrive: 2.9,
     dragAreaM2: .6, downforceAreaM2: .7, fuelCapacityL: 85, stockTopSpeedMps: 345 / 3.6, boostedEnvelopeMps: 355 / 3.6,
     springRateNPerM: 62000, dampingNsPerM: 5600, suspensionTravelM: .2, tyreGrip: 1.28, corneringStiffnessNPerRad: 150000, maxBrakeForceN: 34000, baseColor: '#1d3038' }),
-  // Mass with the rider aboard. Four contact points close together and a low centre of mass stand in for a rider holding
-  // the machine up; the lean into a bend is drawn, not simulated.
+  // Mass with the rider aboard. Four contact points close together and a very low centre of mass stand in for a
+  // rider holding the machine up, in any turn the tyres can hold; the lean into a bend is drawn, not simulated.
   npc({ id: 'police-motorcycle', name: 'Waypoint Rider', description: 'An original fictional pursuit motorcycle and rider: quick off the mark and narrow enough to pass between lanes.', bodyStyle: 'motorcycle', emergencyRole: 'police',
-    drivetrain: 'rwd', turbocharged: false, cylinders: 2, massKg: 345, lengthM: 2.3, widthM: .95, heightM: 1.66, wheelbaseM: 1.56, trackM: .66, cogHeightM: .33, frontWeightFraction: .5, wheelRadiusM: .31,
+    drivetrain: 'rwd', turbocharged: false, cylinders: 2, massKg: 345, lengthM: 2.3, widthM: .95, heightM: 1.66, wheelbaseM: 1.56, trackM: .66, cogHeightM: .2, frontWeightFraction: .5, wheelRadiusM: .31,
     peakPowerW: 152000, peakTorqueNm: 142, idleRpm: 1200, redlineRpm: 11000, gearRatios: [3.3, 2.5, 2.05, 1.75, 1.55, 1.42], finalDrive: 3.05,
     dragAreaM2: .4, fuelCapacityL: 26, stockTopSpeedMps: 290 / 3.6, boostedEnvelopeMps: 300 / 3.6,
-    springRateNPerM: 11000, dampingNsPerM: 950, suspensionTravelM: .18, tyreGrip: 1.15, corneringStiffnessNPerRad: 26000, maxBrakeForceN: 4600, maxSteerRad: .5, baseColor: '#d8e0dc' }),
+    springRateNPerM: 20000, dampingNsPerM: 1700, suspensionTravelM: .18, tyreGrip: 1.15, corneringStiffnessNPerRad: 26000, maxBrakeForceN: 4600, maxSteerRad: .5, baseColor: '#d8e0dc' }),
 ];
