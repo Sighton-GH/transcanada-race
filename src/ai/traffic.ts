@@ -140,6 +140,26 @@ function placesLeft(state: TrafficState, environment: TrafficEnvironment, visibl
   const racers = (environment.keepClearOf?.() ?? []).reduce((n, car) => n + (Math.abs(car.progressM - at) < reach ? 1 : 0), 0);
   return state.agents.reduce((n, v) => n + (drawingApart(v.progressM - at, v.speedMps * v.direction - (environment.playerSpeedMps ?? 0)) ? 0 : 1), 0) < BODIES - racers;
 }
+/**
+ * The road as it already is when a drive begins: as full as the place and hour make it, within view too. Later on vehicles only
+ * come in from out of view. Does nothing once anything has been on this road.
+ */
+export function fillRoad(state: TrafficState, environment: TrafficEnvironment): void {
+  const lanes = environment.lanes ?? DEFAULT_TRAFFIC_LANES, perM = trafficDensity(state.density, environment) / 1000, reach = Math.max(100, environment.visibleDistanceM ?? 700) + 350, at = environment.playerProgressM;
+  if (state.serial > 0 || perM <= 0) return;
+  const cars = [...(environment.keepClearOf?.() ?? []), { progressM: at, speedMps: environment.playerSpeedMps ?? 0 }];
+  // The nearest first, so that a short supply of places leaves the far end empty.
+  const spots: { lane: TrafficLane; m: number }[] = [];
+  for (const direction of [1, -1] as const) {
+    const own = lanes.filter(lane => lane.direction === direction); if (!own.length) continue;
+    for (let m = -reach + random(state) / perM; m < reach; m += (.3 + random(state) * 1.4) / perM) spots.push({ lane: own[Math.floor(random(state) * own.length)]!, m });
+  }
+  for (const { lane, m } of spots.sort((a, b) => Math.abs(a.m) - Math.abs(b.m))) {
+    // Nobody coming the other way starts among the cars on the grid, on a road without a median.
+    if (cars.some(car => Math.abs(at + m - car.progressM) < 60 && lane.carriageway !== 'opposite')) continue;
+    if (state.agents.length < BODIES - cars.length + 1) trySpawnTraffic(state, lane, at + m, environment);
+  }
+}
 /** Drawing apart from the player on either side: nobody will see it again unless the player turns round. */
 export function drawingApart(gapM: number, relativeMps: number): boolean { return relativeMps * Math.sign(gapM) > 3; }
 

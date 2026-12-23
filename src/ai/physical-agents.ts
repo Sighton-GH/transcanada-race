@@ -488,6 +488,11 @@ export class PhysicalAgentCoordinator {
     this.promote(bindings, context, Infinity);
     return bindings.filter(b => this.physical.has(b.id)).length;
   }
+  /** The same for the traffic a new drive finds on the road. */
+  promoteTraffic(context: Pick<PhysicalAgentContext, 'elapsedS' | 'hasPromotionCoverage'>): number {
+    if (this.pendingStepAt !== null) throw new Error('Put traffic on the road between fixed ticks');
+    return this.promote(this.bindings([]).filter(b => b.other?.kind === 'civilian'), context, Infinity);
+  }
   private projection(state: VehicleState, previousM: number): RouteProjection {
     return this.route.project(state.position.x, state.position.z, previousM, Math.max(60, Math.abs(state.speedMps) * .5));
   }

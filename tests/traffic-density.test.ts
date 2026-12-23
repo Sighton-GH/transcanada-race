@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deviceTrafficScale, hourShare, trafficPerKm } from '../src/ai/traffic-density';
-import { createTraffic, DIVIDED_FREEWAY_LANES, stepTraffic, trySpawnTraffic, type TrafficEnvironment } from '../src/ai/traffic';
+import { createTraffic, fillRoad, DIVIDED_FREEWAY_LANES, stepTraffic, trySpawnTraffic, type TrafficEnvironment } from '../src/ai/traffic';
 import { racePlaces, RACE_SECTIONS } from '../src/race/legs';
 
 // How busy the road is, by place, hour and device; and that it stays that busy however fast the player drives. G09.
@@ -45,5 +45,19 @@ describe('how busy the road is', () => {
     const count = (racers: number) => { const state = createTraffic(3, { density: 1, maxAgents: 60 }), pack = Array.from({ length: racers }, (_, i) => ({ progressM: 100_000 + i * 5, speedMps: 1 })); let most = 0;
       for (let i = 0; i < 9000; i++) { stepTraffic(state, 1 / 30, env({ perKm: 12, playerSpeedMps: 1, keepClearOf: () => pack })); most = Math.max(most, state.agents.filter(a => Math.abs(a.progressM - 100_000) < 700).length); } return most; };
     const alone = count(0), crowded = count(15); expect(alone).toBeGreaterThan(20); expect(alone).toBeLessThanOrEqual(31); expect(crowded).toBeLessThanOrEqual(17); expect(crowded).toBeGreaterThan(5);
+  });
+  it('has traffic on both sides of the road when a drive begins, and still has at the speed of the traffic', () => {
+    for (const speed of [0, 28, 60]) {
+      const state = createTraffic(9, { maxAgents: 48 }), grid = Array.from({ length: 15 }, (_, i) => ({ progressM: 100_000 + i * 8, speedMps: 0 })), at0 = { playerProgressM: 100_000, perKm: 7 }; let at = 100_000;
+      fillRoad(state, env({ ...at0, keepClearOf: speed ? undefined : () => grid }));
+      const ahead = (direction: number) => state.agents.filter(a => a.direction === direction && a.progressM - at > 0 && a.progressM - at < 700).length;
+      expect(ahead(1), `${speed}`).toBeGreaterThan(1); expect(ahead(-1), `${speed}`).toBeGreaterThan(1); expect(state.agents.length).toBeLessThanOrEqual(speed ? 29 : 14);
+      // Nobody stands in the grid, or right beside the player.
+      for (const a of state.agents) if (a.direction === 1) { expect(Math.abs(a.progressM - 100_000)).toBeGreaterThan(59); if (!speed) expect(a.progressM > 100_190 || a.progressM < 99_941).toBe(true); }
+      const before = structuredClone(state); fillRoad(state, env(at0)); expect(state).toEqual(before);
+      if (!speed) continue;
+      let own = 0; for (let i = 0; i < 90 * 30; i++) { at += speed / 30; stepTraffic(state, 1 / 30, env({ playerProgressM: at, playerSpeedMps: speed, perKm: 7 })); own += ahead(1); } expect(own / 2700, `${speed}`).toBeGreaterThan(2);
+    }
+    const none = createTraffic(9, { density: 0 }); fillRoad(none, env()); expect(none.agents).toEqual([]);
   });
 });

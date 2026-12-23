@@ -14,11 +14,11 @@ import { getVehicleDefinition } from '../../src/vehicles';
 import { racePlaces } from '../../src/race/legs';
 import { START_HOLD_S } from '../../src/race';
 import { createTraffic } from '../../src/ai/traffic';
-/** Steering, gas and brake as a driver holding `offset(m)` metres from the middle of the road at `speed`. */
-export function driver(game: any, speed: number, offset: (m: number) => number, state = { at: 0 }) {
+/** Steering, gas and brake as a driver holding `offset(m)` metres from the middle of the road at `speed`, braking for cars ahead if it `looks`. */
+export function driver(game: any, speed: number, offset: (m: number) => number, state = { at: 0 }, looks = false) {
   state.at = game.campaign.progressM;
   game.input.sample = () => { const v = game.vehicle, p = game.route.project(v.position.x, v.position.z, state.at, 200); state.at = p.chainage;
-    const c = routeFollowingControl(v, game.route, { progressM: p.chainage, laneOffsetM: offset(p.chainage), laneLimitsM: [-12, 12], targetSpeedMps: speed, endM: game.route.length, lookaheadMaxM: 16 }).input;
+    const c = routeFollowingControl(v, game.route, { progressM: p.chainage, laneOffsetM: offset(p.chainage), laneLimitsM: [-12, 12], targetSpeedMps: speed, endM: game.route.length, lookaheadMaxM: 16, ...(looks ? { headwayS: .8, obstacles: game.physicalAgents.obstacles.filter((o: any) => o.id !== 'player') } : {}) }).input;
     return { throttle: c.throttle, brake: c.brake, steer: c.steer, nitro: false }; };
   return state;
 }

@@ -349,16 +349,21 @@ export class WorldActorManager {
         }
       }
     }
-    for(const traffic of campaign.traffic.agents){
-      if(this.registered.has(traffic.id))continue;
-      const lane=this.lanes(context.routeMetadata).find(item=>item.id===traffic.lane&&item.direction===traffic.direction);if(!lane||!this.laneAvailable(lane,traffic.progressM))continue;
-      // Legacy/new traffic is converted once, out of view. Existing saved world actors never reconstruct their pose.
-      if(distance(this.route.sample(traffic.progressM),this.coordinator.physics.state.position)<this.options.visibleRadiusM+50)continue;
-      this.createGround(state,traffic.kind,traffic.id,lane,traffic.progressM,context.routeMetadata,traffic.speedMps,traffic);
-    }
+    this.takeOver(campaign,state,context,false);
     this.spawnPolice(campaign,state,context);
     this.previousProgress.clear();for(const actor of this.registered.values())this.previousProgress.set(actor.id,actor.progressM);
     this.preparedAt=this.coordinator.physics.state.elapsedS;
+  }
+  /** Traffic on the lane graph becomes a vehicle of its own here: anywhere before a new drive is first drawn, later only out of view. */
+  openRoad(campaign:CampaignState,context:PhysicalAgentContext):void{this.takeOver(campaign,this.attach(campaign),context,true);}
+  private takeOver(campaign:CampaignState,state:WorldActorsState,context:PhysicalAgentContext,opening:boolean):void{
+    for(const traffic of campaign.traffic.agents){
+      if(this.registered.has(traffic.id))continue;
+      const lane=this.lanes(context.routeMetadata).find(item=>item.id===traffic.lane&&item.direction===traffic.direction);if(!lane||!this.laneAvailable(lane,traffic.progressM))continue;
+      // Later traffic is converted once, out of view. Existing saved world actors never reconstruct their pose.
+      if(!opening&&distance(this.route.sample(traffic.progressM),this.coordinator.physics.state.position)<this.options.visibleRadiusM+50)continue;
+      this.createGround(state,traffic.kind,traffic.id,lane,traffic.progressM,context.routeMetadata,traffic.speedMps,traffic);
+    }
   }
   /** Fictional pursuit driving for a unit on the player's carriageway (src/ai/police-driving.ts). It only
    * chooses a lane and a speed request; the shared tyre model, its own power and grip decide what it achieves. */

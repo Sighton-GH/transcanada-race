@@ -58,7 +58,7 @@ import type {TerrainGrid} from '../world/terrain';
 import {VEHICLES,getVehicleDefinition,createVehicleState,requestService,cancelService,validateVehicleState,TUNING_PRESETS,STOCK_TUNING,SUPPORT_TRUCK,nextAutodriveHelp} from '../vehicles';
 import {advanceSupportTruck} from './support-truck';
 import type {VehicleState,VehicleInput,VehicleTuning} from '../vehicles';
-import {createCampaign,stepCampaign,setPaused,skipStory,drainCheckpointEvents,restoreCheckpoint,ReplayRecorder,sampleReplay,weatherGrip,campaignWallet} from '../race';
+import {createCampaign,openRoad,stepCampaign,setPaused,skipStory,drainCheckpointEvents,restoreCheckpoint,ReplayRecorder,sampleReplay,weatherGrip,campaignWallet} from '../race';
 import {drawnWeather,isChristmas,setScenery,setTimeOfDay,skyUtcMs} from '../race/drive-look';
 import type {CampaignState,CampaignOptions,RouteMetadata,ReplayData,ReplayVehicle} from '../race';
 import {wantedMessage} from '../ai/pursuit';
@@ -821,7 +821,13 @@ export class TransCanadaGame {
  /** Standing-start state: an autopilot or scripted driver waits for `started` (GO). */
  get raceStart(){return raceStartView(this.campaign);}
  /** Standing start: every rival becomes a real car on its grid slot before the first frame is drawn. */
- private promoteGrid(){const grip=weatherGrip(this.campaign.weather);this.physicalAgents.promoteGrid(this.campaign.rivals,{elapsedS:this.campaign.elapsedS,...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1))}:{})});}
+ /** Everything a drive begins with is there before it is first drawn: the grid, and the traffic already on the road. */
+ private promoteGrid(){
+  const grip=weatherGrip(this.campaign.weather),coverage={elapsedS:this.campaign.elapsedS,...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1))}:{})};
+  if(!raceStarted(this.campaign))this.physicalAgents.promoteGrid(this.campaign.rivals,coverage);
+  if(this.campaign.traffic.serial>0)return;
+  this.syncRouteMetadata();openRoad(this.campaign,this.routeMetadata);this.worldActors.openRoad(this.campaign,{playerProgressM:this.campaign.progressM,routeMetadata:this.routeMetadata,elapsedS:this.campaign.elapsedS});this.physicalAgents.promoteTraffic(coverage);
+ }
  private snapshot():GameSnapshot<VehicleState>{this.physicalAgents.synchronize(this.campaign.rivals);this.worldActors.synchronize(this.campaign);return {schemaVersion:1,releaseId:RELEASE_ID,datasetId:this.route.id,routeHash:this.manifest.route.sha256,campaign:structuredClone(this.campaign),vehicle:{...structuredClone(this.vehicle),...(this.autopilotLimiter!==null?{limiterEnabled:this.autopilotLimiter}:{})},globalPosition:this.route.frame.toGlobal(this.vehicle.position),settingsRef:'settings:v1',runtime:{performanceMode:this.performanceMode,camera:this.drivingCamera}};}
  /** Never over a drive that another tab has saved since, unless the player chose to (`replaceOther`). */
  private async persist(snapshot=this.snapshot(),replaceOther=false){
@@ -864,7 +870,7 @@ export class TransCanadaGame {
   this.campaign.stats.energyUsed=consumedEnergyMj(this.vehicle);this.campaign.stats.energyUnit='MJ';
   if(this.autopilotOn)this.setLimiterAside();
   this.checkpoint=checkpoint;this.performanceMode=snapshot.runtime?.performanceMode??false;this.drivingCamera=snapshot.runtime?.camera??'chase';this.syncAssists();
-  if(this.movingHandoff)await this.installHandoffPose(this.campaign.progressM);else this.physics.setVehicle(this.vehicle);if(!raceStarted(this.campaign))this.promoteGrid();this.renderer.setReplayFrame(null);this.renderer.setCar(getVehicleDefinition(this.vehicle.definitionId));this.recorder.clear();this.replay=null;this.replayPlaying=false;
+  if(this.movingHandoff)await this.installHandoffPose(this.campaign.progressM);else this.physics.setVehicle(this.vehicle);this.promoteGrid();this.renderer.setReplayFrame(null);this.renderer.setCar(getVehicleDefinition(this.vehicle.definitionId));this.recorder.clear();this.replay=null;this.replayPlaying=false;
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=consumedEnergyMj(this.vehicle);this.lastImpact=this.physics.impactCount;
   if(!checkpoint&&this.campaign.status!=='finished')this.ui.toast('This older save has no separate recovery checkpoint. It can resume, and the next valid checkpoint will add one.');
   if(beforeResume)await beforeResume();

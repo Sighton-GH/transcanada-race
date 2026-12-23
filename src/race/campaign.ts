@@ -1,4 +1,4 @@
-import { createTraffic, stepTraffic } from '../ai/traffic';
+import { createTraffic, fillRoad, stepTraffic, type TrafficEnvironment } from '../ai/traffic';
 import { createRivals, stepRivals } from '../ai/rivals';
 import { createPursuit, createWanted, stepPursuit } from '../ai/pursuit';
 import { createDirector, stepDirector } from './director';
@@ -125,7 +125,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   stepWallet(campaignWallet(state), state.validatedProgressM - previousValidated, (player.collisionSeverity ?? 0) > 0);
   stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
-  stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, playerSpeedMps: player.speedMps, keepClearOf: () => fastCars(state), ...(route.trafficPerKm !== undefined || route.trafficScale !== undefined ? { perKm: (route.trafficPerKm ?? 2) * (route.trafficScale ?? 1) } : {}), obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
+  stepTraffic(state.traffic, dt, { ...trafficEnvironment(state, route, player.speedMps), obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign', route.roadSpeedMps);
   // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any
   // other damage is limp-on. Being caught by the fictional race response is a separate rule.
@@ -192,6 +192,11 @@ function fastCars(state: CampaignState): { progressM: number; speedMps: number }
   return [...state.rivals.filter(r => r.status === 'racing').map(r => ({ progressM: r.progressM, speedMps: Math.max(0, r.speedMps) })),
     ...(state.worldActors?.ground ?? []).filter(a => a.kind === 'police' && a.direction > 0).map(a => ({ progressM: a.progressM, speedMps: Math.max(0, a.vehicle.speedMps) }))];
 }
+function trafficEnvironment(state: CampaignState, route: RouteMetadata, speedMps: number): TrafficEnvironment {
+  return { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, playerSpeedMps: speedMps, keepClearOf: () => fastCars(state), ...(route.trafficPerKm !== undefined || route.trafficScale !== undefined ? { perKm: (route.trafficPerKm ?? 2) * (route.trafficScale ?? 1) } : {}) };
+}
+/** Puts the traffic on the road that a new drive finds there (fillRoad). */
+export function openRoad(state: CampaignState, route: RouteMetadata): void { fillRoad(state.traffic, trafficEnvironment(state, route, 0)); }
 /** Local hour of the day for the traffic level; the province's Pacific time where the road's longitude is not given. */
 function localHour(utcMs: number, longitudeDeg = -121): number {
   const zone = timeZoneAt(longitudeDeg), slot = Math.floor(utcMs / 900_000);

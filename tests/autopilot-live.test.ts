@@ -21,6 +21,7 @@ import { Autopilot } from '../src/ai/autopilot';
 import { PhysicalAgentCoordinator, plausibleProgressStep, routeFollowingControl, type PhysicalAgentContext } from '../src/ai/physical-agents';
 import { rivalRoadShape } from '../src/ai/rival-road';
 import { isDividedLaneGraph } from '../src/ai/traffic';
+import { openRoad } from '../src/race/campaign';
 import { createWorldActors, WorldActorManager } from '../src/ai/world-actors';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { raceMetadata } from '../src/app/race-route';
@@ -105,6 +106,10 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
   let aiMs = 0, seenCars = 0, seenSamples = 0, cars = 0, bodiesMax = 0, orderChanges = 0, order = ''; let lowestEnergy = 1; const police = { firstOffenceS: null as number | null, calledS: null as number | null, lightsS: null as number | null, within150S: 0, chasedS: 0, unitsMax: 0, unitsSeen: new Set<string>(), hits: 0, caughtS: null as number | null, escapes: 0, topMps: 0, aheadS: 0, airS: 0, airSeesS: 0, bikes: 0, slowestMps: 999, log: [] as string[] };
   const rivalLog = new Map<string, string[]>(), rivalNear = new Set<string>(), rivalTrack = new Map<string, string[]>(), rivalOut = new Set<string>(); let policeImpacts = 0, wantedSerial = 0;
   const maxTicks = Number(process.env.TCR_MAX_S ?? 3600) / dt;
+  if (manager) {
+    const metadata = raceMetadata(base, campaign.progressM), opening = { playerProgressM: campaign.progressM, elapsedS: 0, routeMetadata: metadata, hasPromotionCoverage: (state: Readonly<VehicleState>, progressM: number) => pilot.hasInstalledCollision(stoppingCollisionSpan(route, state, project(state, progressM), 1, 1)) };
+    openRoad(campaign, metadata); manager.openRoad(campaign, opening); coordinator.promoteTraffic(opening);
+  }
   while (campaign.progressM < toM && ticks < maxTicks) {
     if (process.env.TCR_PROGRESS && ticks % 1200 === 0) appendFileSync(process.env.TCR_PROGRESS, `${(ticks * dt).toFixed(0)} s, km ${(campaign.progressM / 1000).toFixed(2)}, ${(vehicle.speedMps * 3.6).toFixed(0)} km/h, ${coordinator.states.size} cars, ${loads} loads, real ${(performance.now() / 1000).toFixed(0)} s\n`);
     // As TransCanadaGame.syncRouteMetadata: traffic on lanes the new section does not have leaves.

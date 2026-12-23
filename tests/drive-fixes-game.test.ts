@@ -51,12 +51,13 @@ it('keeps race progress through a bend on the shoulder, and continues a save it 
 it('has road under the car for a whole replay, and gives the drive its own road back', async () => {
   const { game } = await started();
   await placeAt(game, 60_000, { speed: 50, rivalGapM: 9000 });
-  // At twice the traffic's speed it moves over for slower cars, as a driver does: a crash is not what this looks at.
+  // At twice the traffic's speed it moves over for slower cars or brakes, as a driver does: a crash is not what this looks at.
+  // It keeps to lanes that go on ahead.
   let lane = 1.8, at = lane; driver(game, 55, m => {
-    const free = (x: number) => game.physicalAgents.obstacles.every((o: any) => o.id === 'player' || o.direction < 0 || Math.abs(o.laneOffsetM - x) > 2.6 || o.progressM < m - 12 || o.progressM > m + 170), lanes = carriagewayLayout(game.route.sample(m).width).laneCentresM;
-    if (!free(lane)) lane = [...lanes].sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane)).find(free) ?? lane;
+    const free = (x: number) => game.physicalAgents.obstacles.every((o: any) => o.id === 'player' || o.direction < 0 || Math.abs(o.laneOffsetM - x) > 2.6 || o.progressM < m - 12 || o.progressM > m + 170), lanes = carriagewayLayout(Math.min(...[0, 100, 200, 300].map(d => game.route.sample(m + d).width))).laneCentresM;
+    if (!free(lane) || !lanes.some(x => Math.abs(x - lane) < .8)) lane = [...lanes].sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane)).find(free) ?? lane;
     return at += Math.max(-.025, Math.min(.025, lane - at));
-  });
+  }, undefined, true);
   await drive(game, 120 * 75); const live = game.campaign.progressM; expect(game.mode).toBe('driving'); game.pause();
   const has = (m: number) => game.streamingPilot.diagnostics(m).ids.includes(game.streamingPilot.tileIdAt(m));
   await game.action('replay'); const frames = game.replay.frames; expect(frames[0].progressM).toBeLessThan(live - 3500);
