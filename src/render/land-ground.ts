@@ -15,9 +15,10 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { RawTexture2DArray } from '@babylonjs/core/Materials/Textures/rawTexture2DArray';
+import type { MaterialDefines } from '@babylonjs/core/Materials/materialDefines';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
-import { COARSE, EDGE_RANGE_M, MAP_PX, SQUARE_M } from '../world/land-map';
+import { BAKED_LIGHT, COARSE, EDGE_RANGE_M, MAP_PX, SQUARE_M } from '../world/land-map';
 import { SquarePainter, type PaintedSquare, type SquareRequest } from '../world/land-painting';
 import { onLand, type LandPlace } from '../world/land-place';
 import { LAND_CELLS } from '../world/generated/land-cells';
@@ -36,6 +37,9 @@ const SLOTS = 34;
 /** Squares asked for and not yet painted at one time. */
 const WAITING = 3;
 
+/** Mean grey of the scanned ground pictures (forrest_ground_01, gravel_ground_01). */
+const GROUND_GREY = .515;
+
 interface LandState { /** 1 in spring: flowers in the grass. */ spring: number; /** Dry country: balsamroot; elsewhere dandelions, daisies and lupins. */ dry: number; time: number; wet: number; /** 0 for the lightest drawing (weak graphics cards), 1 for all of it. */ rich: number }
 
 const rows = (wgsl: boolean) => {
@@ -46,13 +50,13 @@ ${f}kind=floor(code*255./60.+.5);${wgsl ? 'var ' : 'float '}period=.76;if(kind>1
 ${f}wave=.5+.5*cos(across*6.2831853/period+landNoise(${v2}(across,along)*.2)*1.2);${f}clump=landNoise(${v2}(across/period*.7,along*.9));
 ${f}seen=1.-smoothstep(.16,.42,perPixel/period);landColour*=1.+seen*(wave-.5+(clump-.5)*.5)*(kind>1.5?.34:.42);}`.replace('(kind>1.5?.34:.42)', wgsl ? 'select(.42,.34,kind>1.5)' : '(kind>1.5?.34:.42)');
 };
-function mainCode(wgsl: boolean): string {
+function mainCode(wgsl: boolean, px: typeof MAP_PX[keyof typeof MAP_PX]): string {
   const at = wgsl ? 'fragmentInputs.vLand' : 'vLand', state = wgsl ? 'uniforms.landState' : 'landState', f = wgsl ? 'let ' : 'float ', v = wgsl ? 'var ' : 'float ';
   const sample = (name: string, uv: string, layer: string) => wgsl ? `textureSampleGrad(${name},${name}Sampler,${uv},${layer},dx,dy)` : `textureGrad(${name},vec3(${uv},${layer}),dx,dy)`;
-  const nearest = wgsl ? 'textureLoad(landDetail,vec2i(clamp(uv*uniforms.landPx.x,vec2f(0.),vec2f(uniforms.landPx.x-1.))),i32(layer),0)' : 'texelFetch(landDetail,ivec3(clamp(uv*landPx.x,vec2(0.),vec2(landPx.x-1.)),int(layer)),0)';
+  const nearest = wgsl ? 'textureLoad(landDetail,vec2i(clamp(uv*uniforms.landPx,vec2f(0.),vec2f(uniforms.landPx-1.))),i32(layer),0)' : 'texelFetch(landDetail,ivec3(clamp(uv*landPx,vec2(0.),vec2(landPx-1.)),int(layer)),0)';
   const table = wgsl ? `textureLoad(landTable,vec2i(i32(cell.x-floor(cell.x/${TABLE}.)*${TABLE}.),i32(cell.y-floor(cell.y/${TABLE}.)*${TABLE}.)+${TABLE}*i32(${at}.z-.5)),0)` : `texelFetch(landTable,ivec2(int(cell.x-floor(cell.x/${TABLE}.)*${TABLE}.),int(cell.y-floor(cell.y/${TABLE}.)*${TABLE}.)+${TABLE}*int(${at}.z-.5)),0)`;
-  const level = wgsl ? 'uniforms.landPx.y' : 'landPx.y', px = wgsl ? 'uniforms.landPx.x' : 'landPx.x';
-  const lodOf = (name: string, texels: string) => wgsl ? `textureSampleLevel(${name},${name}Sampler,uv,i32(layer),max(0.,lod+log2(${texels})))` : `textureLod(${name},vec3(uv,layer),max(0.,lod+log2(${texels})))`;
+  
+const lodOf = (name: string, texels: number) => { const up = Math.log2(texels).toFixed(3); return wgsl ? `textureSampleLevel(${name},${name}Sampler,uv,i32(layer),max(0.,lod+${up}))` : `textureLod(${name},vec3(uv,layer),max(0.,lod+${up}))`; };
   const v2 = wgsl ? 'let ' : 'vec2 ', v4 = wgsl ? 'let ' : 'vec4 ', V3 = wgsl ? 'vec3f' : 'vec3', dpdx = wgsl ? 'dpdx' : 'dFdx', dpdy = wgsl ? 'dpdy' : 'dFdy';
   return `
 {${wgsl ? 'var dx' : 'vec2 dx'}=${dpdx}(${at}.xy);${wgsl ? 'var dy' : 'vec2 dy'}=${dpdy}(${at}.xy);
@@ -60,13 +64,13 @@ if(${at}.z>.5){${v2}cell=floor(${at}.xy);${v4}entry=floor(${table}*255.+.5);
 ${v}layer=-1.;${v}size=1.;${wgsl ? 'var ' : 'vec2 '}uv=${at}.xy-cell;
 if(entry.x>.5){layer=entry.x-1.;}else if(entry.y>.5){layer=entry.y-1.;size=${COARSE}.;uv=${at}.xy/${COARSE}.-floor(${at}.xy/${COARSE}.);dx=dx/${COARSE}.;dy=dy/${COARSE}.;}
 if(layer>-.5){
-if(${level}<.5){
-// The lightest drawing, for weak graphics cards: two pictures, no grain, no rows and no sky in the water.
-${v2}metres=uv*size*${SQUARE_M}.;${f}perPixel=max(length(dx),length(dy))*size*${SQUARE_M}.;${f}lod=log2(max(perPixel/(size*${SQUARE_M}.),1e-6));${v4}paint=${lodOf('landColour', `${px}*.667`)};${v4}edge=${lodOf('landDetail', px)};
-landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*1.22;
-${f}soft=max(perPixel,.35*size);${f}paved=clamp((edge.x*2.-1.)*${EDGE_RANGE_M}.*size/soft+.5,0.,1.);${f}depth=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;landWater=clamp(depth/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved);
-landColour=mix(landColour,mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),edge.z),paved);landColour=mix(landColour,mix(landColour*.75,${V3}(.4,.5,.58),.3),landWater);landCover=max(paint.a,max(paved,landWater));landPaved=paved;landWater*=smoothstep(1.3,5.,depth);landPixel=perPixel;
-}else{
+#ifndef LANDRICH
+// The lightest drawing, for weak graphics cards: one picture on the Minimum level's maps, two on the others; no grain, no rows and no sky in the water.
+${f}span=max(max(dot(dx,dx),dot(dy,dy)),1e-12);${f}lod=.5*log2(span);${v4}paint=${lodOf('landColour', px.colour)};landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*${px.baked ? 1.1 : BAKED_LIGHT};landCover=paint.a;
+${px.baked ? `landWater=smoothstep(.03,.09,landColour.b-landColour.r)*paint.a;` : `${v4}edge=${lodOf('landDetail', px.detail)};${f}perPixel=sqrt(span)*size*${SQUARE_M}.;
+${v}paved=clamp((edge.x*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.35*size)+.5,0.,1.);landWater=clamp((edge.y*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved);
+landColour=mix(mix(landColour,mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),edge.z),paved),landColour*.5+${V3}(.12,.15,.174),landWater);landCover=max(paint.a,max(paved,landWater));landPaved=paved;`}
+#else
 ${v4}paint=${sample('landColour', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}edge=${sample('landDetail', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}row=${nearest};
 ${v2}metres=uv*size*${SQUARE_M}.;${f}perPixel=max(length(dx),length(dy))*size*${SQUARE_M}.;${f}code=row.w;
 landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*1.22;landCover=paint.a;
@@ -88,7 +92,8 @@ ${f}glance=pow(1.-clamp(abs(normalize(${wgsl ? 'scene.vEyePosition.xyz-fragmentI
 // Only open water shines: a brook runs over stones between its banks.
 landWater*=mix(.2,1.,smoothstep(1.3,5.,depth));
 landMetres=metres;landPixel=perPixel;
-}}}}
+#endif
+}}}
 `;
 }
 const NOISE = (wgsl: boolean) => wgsl
@@ -99,7 +104,10 @@ const NOISE = (wgsl: boolean) => wgsl
 interface LandTextures { readonly colour: BaseTexture; readonly detail: BaseTexture; readonly table: BaseTexture }
 
 class LandPlugin extends MaterialPluginBase {
-  constructor(material: Material, private readonly maps: LandTextures, private readonly state: LandState, private readonly detailPx: number) { super(material, 'LandGround', 190, undefined, true, true); }
+  constructor(material: Material, private readonly maps: LandTextures, private readonly state: LandState, private readonly px: typeof MAP_PX[keyof typeof MAP_PX]) { super(material, 'LandGround', 190, { LANDRICH: true }, true, true); }
+  /** Plain materials are the Minimum level's own: they never need the full drawing. The others follow the level. */
+  override prepareDefines(defines: MaterialDefines): void { (defines as unknown as { LANDRICH: boolean }).LANDRICH = this.state.rich > 0 && this._material instanceof PBRMaterial; }
+  redraw(): void { this.markAllDefinesAsDirty(); }
   override getClassName(): string { return 'LandGroundPlugin'; }
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
   override getAttributes(attributes: string[]): void { attributes.push(LAND_ATTRIBUTE); }
@@ -107,9 +115,9 @@ class LandPlugin extends MaterialPluginBase {
   override getActiveTextures(textures: BaseTexture[]): void { textures.push(this.maps.colour, this.maps.detail, this.maps.table); }
   override hasTexture(texture: BaseTexture): boolean { return texture === this.maps.colour || texture === this.maps.detail || texture === this.maps.table; }
   override isReadyForSubMesh(): boolean { return this.maps.colour.isReady() && this.maps.detail.isReady() && this.maps.table.isReady(); }
-  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 2, type: 'vec2' }], fragment: 'uniform vec4 landState;uniform vec2 landPx;\n' }; }
+  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }], fragment: 'uniform vec4 landState;uniform float landPx;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
-    uniforms.updateFloat4('landState', this.state.spring, this.state.dry, this.state.time, this.state.wet); uniforms.updateFloat2('landPx', this.detailPx, this.state.rich);
+    uniforms.updateFloat4('landState', this.state.spring, this.state.dry, this.state.time, this.state.wet); uniforms.updateFloat('landPx', this.px.detail);
     uniforms.setTexture('landColour', this.maps.colour); uniforms.setTexture('landDetail', this.maps.detail); uniforms.setTexture('landTable', this.maps.table);
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
@@ -122,18 +130,18 @@ class LandPlugin extends MaterialPluginBase {
       ? '\nvarying vLand: vec3f;\nvar landColourSampler: sampler;var landColour_: texture_2d_array<f32>;'.replace('landColour_', 'landColour') + 'var landDetailSampler: sampler;var landDetail: texture_2d_array<f32>;var landTable: texture_2d<f32>;\nvar<private> landTint: vec3f=vec3f(0.);var<private> landCover: f32=0.;var<private> landWater: f32=0.;var<private> landPaved: f32=0.;var<private> landMetres: vec2f=vec2f(0.);var<private> landPixel: f32=0.;\n'
       : '\nvarying highp vec3 vLand;uniform highp sampler2DArray landColour;uniform highp sampler2DArray landDetail;uniform highp sampler2D landTable;\nvec3 landTint=vec3(0.);float landCover=0.;float landWater=0.;float landPaved=0.;vec2 landMetres=vec2(0.);float landPixel=0.;\n';
     // The picture's name is taken by the texture: the colour worked out from it is landTint.
-    let main = mainCode(wgsl).replaceAll('landColour', 'landTint');
+    let main = mainCode(wgsl, this.px ?? MAP_PX.full).replaceAll('landColour', 'landTint');
     main = wgsl ? main.replaceAll('(landTint,landTintSampler', '(landColour,landColourSampler') : main.replaceAll('(landTint,vec3(uv', '(landColour,vec3(uv');
     const sampled = (name: string, varying: string) => {
       const [here, mean] = wgsl
         ? [`textureSample(${name},${name}Sampler,fragmentInputs.${varying}).rgb`, `textureSampleLevel(${name},${name}Sampler,fragmentInputs.${varying},12.).rgb`]
         : [`texture(${name},${varying}).rgb`, `textureLod(${name},${varying},12.).rgb`];
       // The scanned ground's own light and dark stay in the land's colour; pavement and water are smoother.
-      return `${wgsl ? 'var ' : 'float '}landRough=1.;if(${wgsl ? 'uniforms.landPx.y' : 'landPx.y'}>.5){${f}landGrey=dot(${here},${V3}(.3,.59,.11));${f}landMean=dot(${mean},${V3}(.3,.59,.11));landRough=clamp((landGrey+.04)/(landMean+.04),.55,1.6);landRough=mix(mix(1.,landRough,.75*(1.-smoothstep(.03,.16,landPixel))),1.,max(landWater,landPaved*.75));}\n`;
+      return `${wgsl ? 'var ' : 'float '}landRough=1.;\n#ifndef LANDRICH\n${pbr ? '' : `landRough=mix(.25+${(.75 / GROUND_GREY).toFixed(3)}*dot(baseColor.rgb,${V3}(.3,.59,.11)),1.,landWater);`}\n#else\n{${f}landGrey=dot(${here},${V3}(.3,.59,.11));${f}landMean=dot(${mean},${V3}(.3,.59,.11));landRough=clamp((landGrey+.04)/(landMean+.04),.55,1.6);landRough=mix(mix(1.,landRough,.75*(1.-smoothstep(.03,.16,landPixel))),1.,max(landWater,landPaved*.75));}\n#endif\n`;
     };
     const snow = 'snowShare*=1.-landWater;\n', state = wgsl ? 'uniforms.landState' : 'landState', num = f;
-    const level = wgsl ? 'uniforms.landPx.y' : 'landPx.y', ripple = `if(landWater>.01&&${level}>.5){${num}calm=1.-smoothstep(.4,3.,landPixel);${wgsl ? 'let' : 'vec2'} flow=landMetres*.55+${V2}(${state}.z*.5,${state}.z*.21);${wgsl ? 'let' : 'vec2'} swell=landMetres*.13-${V2}(${state}.z*.09,${state}.z*.12);
-${wgsl ? 'let' : 'vec2'} tilt=(${V2}(landNoise(flow),landNoise(flow+37.))-.5)*.07*calm+(${V2}(landNoise(swell),landNoise(swell+91.))-.5)*.05;normalW=normalize(mix(normalW,normalize(${V3}(tilt.x,1.,tilt.y)),landWater));}\n`;
+    const ripple = `\n#ifdef LANDRICH\nif(landWater>.01){${num}calm=1.-smoothstep(.4,3.,landPixel);${wgsl ? 'let' : 'vec2'} flow=landMetres*.55+${V2}(${state}.z*.5,${state}.z*.21);${wgsl ? 'let' : 'vec2'} swell=landMetres*.13-${V2}(${state}.z*.09,${state}.z*.12);
+${wgsl ? 'let' : 'vec2'} tilt=(${V2}(landNoise(flow),landNoise(flow+37.))-.5)*.07*calm+(${V2}(landNoise(swell),landNoise(swell+91.))-.5)*.05;normalW=normalize(mix(normalW,normalize(${V3}(tilt.x,1.,tilt.y)),landWater));}\n#endif\n`;
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main, CUSTOM_FRAGMENT_BEFORE_LIGHTS: ripple };
     if (pbr) return { ...common,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `\n#ifdef ALBEDO\n{${sampled('albedoSampler', 'vAlbedoUV')}surfaceAlbedo=mix(surfaceAlbedo,${wgsl ? 'toLinearSpaceVec3' : 'toLinearSpace'}(clamp(landTint,${V3}(0.),${V3}(1.)))*landRough,landCover);}\n#endif\n${snow}`,
@@ -182,6 +190,7 @@ function startPainter(): LandPainter {
 
 export class LandGround {
   private readonly state: LandState = { spring: 0, dry: 0, time: 0, wet: 0, rich: 1 };
+  private readonly plugins: LandPlugin[] = [];
   private readonly squares = new Map<string, Square>();
   private readonly stale = new Set<string>();
   private season: LandSeason = 'summer';
@@ -202,7 +211,7 @@ export class LandGround {
     this.maps = { colour: array('land-colour', colour), detail: array('land-detail', detail), table };
   }
   /** Lays the land on these ground materials. Call it once for each, before they are first drawn. */
-  on(...materials: readonly Material[]): void { for (const material of materials) new LandPlugin(material, this.maps, this.state, MAP_PX[this.px].detail); }
+  on(...materials: readonly Material[]): void { for (const material of materials) this.plugins.push(new LandPlugin(material, this.maps, this.state, MAP_PX[this.px])); }
   /** Ground of a section is on screen: `place` says where in the section's plan a point of the race lies. */
   know(place: LandPlace): void { this.places.set(place.section, place); }
   setLook(look: SceneryLook, timeS: number, wetness: number, dryCountry = false): void {
@@ -211,7 +220,7 @@ export class LandGround {
     if (season !== this.season) { this.season = season; for (const [key, square] of this.squares) if (square.slot >= 0) this.stale.add(key); this.missing = true; }
   }
   /** False for the two lowest graphics levels: two picture reads a pixel and no noise. */
-  setRich(rich: boolean): void { this.state.rich = rich ? 1 : 0; }
+  setRich(rich: boolean): void { if (this.state.rich === (rich ? 1 : 0)) return; this.state.rich = rich ? 1 : 0; for (const plugin of this.plugins) plugin.redraw(); }
   setAnisotropy(level: number): void { this.maps.colour.anisotropicFilteringLevel = level; this.maps.detail.anisotropicFilteringLevel = Math.min(4, level); }
   get diagnostics() { return { squares: this.squares.size, ready: [...this.squares.values()].filter(s => s.state === 'ready').length, asked: this.asked }; }
 

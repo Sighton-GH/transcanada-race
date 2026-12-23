@@ -23,7 +23,7 @@ SPEEDTABLE
 
 Minimum and Low draw only the painted ground, in a light version (two texture reads a pixel). Everything that stands on it starts at Medium.
 
-**Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street, that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new, and that old drives keep their weather.
+**Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/land-rivers.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street (at six river crossings in the finished tiles), that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new, and that old drives keep their weather.
 
 Seen in the real game drawn without a browser (WebGL 2, software) at some eighty places by day, and at a few at night, in rain, in each season and at Christmas. Not checked: a real browser, phone, graphics card or controller. The frame rate on a graphics card is an estimate.
 

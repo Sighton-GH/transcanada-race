@@ -43,10 +43,10 @@ The painted ground adds no mesh and no draw call: a material plugin mixes it int
 - **Wooden poles.** Along streets with houses or farms, one every 42 m. Along the two-lane highway, where four or more buildings stand near each other, one every 48 m on their side (`HIGHWAY_POLES`). The side is a guess, apart from km 190.4 to 192.2 (left), 234.6 to 236.9, 309 to 311 and 313.4 to 316.9 (right), which were seen in Street View.
 - **Street lamps** at interchanges, on city highways and in towns, every 56 m, unless the map has lamps there (`HIGHWAY_LAMPS`).
 - **Houses, sheds, bales and parked cars** where the map shows a built-up area without its buildings.
-- **Trees on the banks** of the highway in the towns, and forest where the map leaves mountain land blank.
-- **Fences.** The 2.4 m game fence of Banff National Park, from the Alberta boundary (km 875) to the end, both sides. Four strands of wire along farms and chain link along towns, 15 m from the pavement.
+- **Trees on the banks** of the highway in the towns, and forest where the map leaves mountain land blank. They are drawn from Medium up, stand ten metres and more beyond the verge, and are never solid. Thin woods and steep slopes are drawn tree by tree, closed forest far off as pictures of several trees. None stands in water (`tests/land-rivers.test.ts`, six crossings).
+- **Fences.** The 2.4 m game fence of Banff National Park, from the Alberta boundary (km 875) to the end, both sides. Four strands of wire along farms and chain link along towns, 5 m beyond the verge.
 - **Trains.** They run on the mapped main lines, about 21 km apart on each, at 54 to 79 km/h. Their colours and timetable are the game's own and no railway's name or livery is used. Where a train is follows from the clock of the drive, so nothing is saved.
-- **Animals.** Which live where: deer and coyotes everywhere, bighorn sheep in the Thompson canyon and Banff, elk from Golden east, bears and goats in the Selkirks and Rockies, cattle and horses on pasture, geese on the valley's fields. They run from a car that comes near. They are never on the road, and cannot be hit.
+- **Animals.** Which live where: deer and coyotes everywhere, bighorn sheep in the Thompson canyon and Banff, elk from Golden east, bears and goats in the Selkirks and Rockies, cattle and horses on pasture, geese on the valley's fields. In wooded country they stand at the edge of the trees, where the road sees them, and in Banff behind the game fence. Mountain goats keep to steep ground. They run from a car that comes near. They are never on the road, and cannot be hit.
 
 ## Seasons
 
@@ -59,6 +59,11 @@ The ground map is painted for the season (`src/world/land-seasons.ts`). A change
 ## Weather by region
 
 New drives use `src/race/regional-weather.ts`. Rain, snow, fog and temperature follow from the region: the coast has rain about half of the time in autumn and winter, the country from Lytton to Kamloops about a fifth of that amount, and it snows in Rogers Pass and Banff in winter. The numbers are rounded from Environment and Climate Change Canada's published climate normals as generally known, not read from its files. Drives and saves from before have no `weatherModel` and keep the old weather exactly.
+
+## Other parts of the game that meet it
+
+- `TREES_BY_LOOK_M` (`src/world/land-scatter.ts`) is how far out another planter fills the woods with its own trees. 0 now. With the forest of the ultra realistic look joined it is that forest's outer edge.
+- `standsOnLand` and `woodedAt` (`src/app/tile-land.ts`) say where a tree may stand and where woods belong, for any planter.
 
 ## Limits
 

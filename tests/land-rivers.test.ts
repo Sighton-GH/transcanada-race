@@ -26,3 +26,13 @@ it.each(CROSSINGS)('no tree stands in %s', async (_name, at) => {
   }
   expect(wet).toBeGreaterThan(10); expect(trees).toBeGreaterThan(20); expect(clumps).toBeGreaterThan(200);
 }, 60_000);
+
+it('keeps the woods below the deck of the Port Mann Bridge', async () => {
+  const { race, tiles } = await drawnTiles([[45_100, 45_300]]); let beside = 0;
+  for (const tile of tiles) for (const tree of tile.ground?.trees ?? []) {
+    if (!('grown' in tree) || tree.offsetM > 60 || tree.station < 45_000 || tree.station > 46_300) continue;
+    // The race's own up leans two degrees from the up of this place, 240 km from its middle.
+    beside++; expect(tree.y + tree.heightM).toBeLessThan(race.route.sample(tree.station).y + tree.offsetM * .05);
+  }
+  expect(beside).toBeGreaterThan(5);
+}, 60_000);

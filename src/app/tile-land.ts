@@ -143,6 +143,17 @@ export function woodedAt(use: LandUse, home: Region, x: number, z: number): 'woo
   return BELT_LAND.has(kind) && inBelt(region, x, z) ? 'belt' : null;
 }
 
+/**
+ * The tallest tree that may stand here: under a high bridge the woods end below its deck, as they are kept there.
+ * No limit away from bridges, or where the deck lies near the ground.
+ */
+function treeRoomM(route: WorldRoute, chainage: number, beyond: number, groundY: number): number {
+  if (beyond > BRIDGE_SIDE_M) return Infinity;
+  const road = route.sample(chainage), high = road.y - groundY;
+  return road.structure === 'bridge' && high > 8 ? high - 3 : Infinity;
+}
+const BRIDGE_SIDE_M = 90;
+
 /** Trees of the near edge of a mapped wood: one to a step, out to where the cards alone are enough. */
 const WOOD_TREE_STEP_M = 9.5, WOOD_FROM_M = 13, WOOD_TO_M = 72;
 /**
@@ -163,7 +174,8 @@ export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; ancho
     const at = sampler.sample(x - anchor.x, z - anchor.z); if (!at || at.normal.y < .72) continue;
     if (nearBuilding(buildings, x, z, 4) || (belt ? nearRampPavement(route, chainage, lateral, 6) : insideInterchangeArea(route, chainage, lateral, 12)) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x, z, belt ? 2 : 8)) continue;
     const { conifer, leafy, leafyShare } = treeKinds(use.region(x, z) ?? home), broad = kind === LAND.broadleafWood || (kind !== LAND.coniferWood && landHash(a, b, 63) < leafyShare), list = broad ? leafy : conifer, speciesIndex = list[Math.floor(landHash(a, b, 64) * list.length)]!, species = FOLIAGE_SPECIES[speciesIndex]!, [low, high] = species.heightM;
-    out.push({ x, y: at.height + anchor.y, z, station: chainage, side: lateral < 0 ? -1 : 1, offsetM: beyond, species: species.key as PlacedTree['species'], speciesIndex, heightM: low + (high - low) * (landHash(a, b, 65) + landHash(a, b, 66)) / 2, widthScale: .88 + landHash(a, b, 67) * .26, yaw: landHash(a, b, 68) * Math.PI * 2, grown: true });
+    const room = treeRoomM(route, chainage, beyond, at.height + anchor.y); if (room < 6) continue;
+    out.push({ x, y: at.height + anchor.y, z, station: chainage, side: lateral < 0 ? -1 : 1, offsetM: beyond, species: species.key as PlacedTree['species'], speciesIndex, heightM: Math.min(low + (high - low) * (landHash(a, b, 65) + landHash(a, b, 66)) / 2, room * (.8 + .2 * landHash(a, b, 69))), widthScale: .88 + landHash(a, b, 67) * .26, yaw: landHash(a, b, 68) * Math.PI * 2, grown: true });
   }
   return out;
 }
@@ -231,6 +243,7 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     beyondVerge: (x, z) => near(x, z).beyond,
     taken,
     bushTaken: (x, z) => taken(x, z, 3, true),
+    room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY); },
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
   });
 }

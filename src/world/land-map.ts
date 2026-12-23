@@ -49,6 +49,9 @@ export const LAND_CELL_M = 4096;
 /** Cell coordinates are whole steps of this many metres from the cell's corner. */
 export const LAND_STEP_M = .5;
 
+/** The drawing brightens the painted colours by this much. */
+export const BAKED_LIGHT = 1.22;
+
 export interface LandSquare {
   /** 1, or COARSE. */
   readonly size: number; readonly i: number; readonly j: number;
@@ -56,9 +59,12 @@ export interface LandSquare {
   readonly colour: Uint8Array; readonly colourPx: number;
   readonly detail: Uint8Array; readonly detailPx: number;
 }
-/** Texels across the two drawn layers of a square: ordinary computers, and phones and small devices. */
-export const MAP_PX = { full: { colour: 256, detail: 384 }, small: { colour: 128, detail: 256 } } as const;
-export type MapPx = { readonly colour: number; readonly detail: number };
+/**
+ * Texels across the two drawn layers of a square: ordinary computers, and the Minimum level. That one's colours have
+ * the pavement and the water painted in, so one picture read a pixel draws the land; its streets are softer for it.
+ */
+export const MAP_PX = { full: { colour: 256, detail: 384, baked: false }, small: { colour: 256, detail: 256, baked: true } } as const;
+export type MapPx = { readonly colour: number; readonly detail: number; readonly baked?: boolean };
 
 /** Display colours by class, from what the land is (June to August); `cover` is how much of the plain ground's own colour they replace. */
 interface Paint { readonly rgb: Rgb; readonly cover: number; /** How strongly the colour varies over tens of metres. */ readonly mottle: number }
@@ -276,6 +282,13 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
   for (let r = 0; r < cpx; r++) for (let q = 0; q < cpx; q++) {
     const o = (r * cpx + q) * 4, d = (Math.floor((r + .5) * dpx / cpx) * dpx + Math.floor((q + .5) * dpx / cpx)) * 4;
     if (detail[d + 1]! > 100 && classes[Math.floor((r + .5) * CLASS_PX / cpx) * CLASS_PX + Math.floor((q + .5) * CLASS_PX / cpx)] !== LAND.water && colour[o + 3]! < 128) { const w = WATER[home]; colour[o] = w[0] + 14; colour[o + 1] = w[1] + 12; colour[o + 2] = w[2] + 8; colour[o + 3] = 128; }
+  }
+  if (px.baked) for (let k = 0; k < cpx * cpx; k++) {
+    const d = (Math.floor((Math.floor(k / cpx) + .5) * dpx / cpx) * dpx + Math.floor((k % cpx + .5) * dpx / cpx)) * 4, o = k * 4, metres = (v: number) => (v / 255 * 2 - 1) * EDGE_RANGE_M * size;
+    const paved = Math.min(1, Math.max(0, metres(detail[d]!) / dstep + .5)), water = Math.min(1, Math.max(0, metres(detail[d + 1]!) / dstep + .5)) * (1 - paved), tone = detail[d + 2]! / 255;
+    if (paved + water < .01) continue;
+    for (let c = 0; c < 3; c++) { const land = colour[o + c]!, street = [73, 73, 74][c]! + ([143, 133, 117][c]! - [73, 73, 74][c]!) * tone; colour[o + c] = Math.round(land * (1 - paved - water) + street / BAKED_LIGHT * paved + (land * .5 + [31, 38, 44][c]! / BAKED_LIGHT) * water); }
+    colour[o + 3] = Math.max(colour[o + 3]!, Math.round(255 * (paved + water)));
   }
   // Colours are stored multiplied by their cover, so that blank land beside a field does not darken its edge.
   for (let o = 0; o < colour.length; o += 4) { const a = colour[o + 3]! / 255; if (a < 1) for (let k = 0; k < 3; k++) colour[o + k] = Math.round(colour[o + k]! * a); }

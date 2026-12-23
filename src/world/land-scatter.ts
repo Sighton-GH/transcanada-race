@@ -72,6 +72,8 @@ export interface ScatterInput {
   beyondVerge(x: number, z: number): number | null;
   /** Something stands here already: a building, a ramp, a station, a bridge. */
   taken(x: number, z: number): boolean;
+  /** The tallest tree that may stand here, metres (less beside a high bridge). `groundY` is in the section's frame. */
+  room(x: number, z: number, groundY: number): number;
   /** The same for bushes, which also grow on the banks between ramps. */
   bushTaken(x: number, z: number): boolean;
   trees: readonly PlantedTree[]; cardWidthM(speciesIndex: number): number; broadleaf(speciesIndex: number): boolean;
@@ -149,10 +151,12 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
         const tx = x + (hash(a, b, 23 + k) - .5) * WOOD_STEP_M * 1.5, tz = z + (hash(a, b, 63 + k) - .5) * WOOD_STEP_M * 1.5, foot = ground(tx, tz), broad = leafy || hash(a, b, 71 + k) < kinds.leafyShare * .6, list = broad ? kinds.leafy : kinds.conifer;
         if (!foot || !list.length || use.waterWithin(tx, tz, 3) || input.taken(tx, tz) || (input.beyondVerge(tx, tz) ?? 0) < 10) continue;
         const under = use.at(tx, tz); if (under !== kind) continue;
-        single(tx - anchor.x, foot.height - (1 - foot.normal.y) * 3, tz - anchor.z, list[Math.floor(hash(a, b, 79 + k) * list.length)]!, (low + (high - low) * hash(a, b, 87 + k)) * (.55 + .45 * hash(a, b, 95 + k)) * (dry ? .85 : 1), away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(tx, tz));
+        const room = input.room(tx, tz, foot.height + anchor.y); if (room < 6) continue;
+        single(tx - anchor.x, foot.height - (1 - foot.normal.y) * 3, tz - anchor.z, list[Math.floor(hash(a, b, 79 + k) * list.length)]!, Math.min(room, (low + (high - low) * hash(a, b, 87 + k)) * (.55 + .45 * hash(a, b, 95 + k)) * (dry ? .85 : 1)), away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(tx, tz));
       }
     } else if (clump >= 0) {
-      const [low, high] = forest.heightM, size = (low + (high - low) * hash(a, b, 8)) * (leafy ? .82 : 1), full = size * 1.75 * narrow;
+      const [low, high] = forest.heightM, room = input.room(x, z, at.height + anchor.y), size = Math.min(room, (low + (high - low) * hash(a, b, 8)) * (leafy ? .82 : 1)), full = size * 1.75 * narrow;
+      if (room < 6) continue;
       // A clump is a picture of several trees: beside water it narrows, or stays away, so that none stands in the river.
       const broad = use.waterWithin(x, z, full * .48) ? full * .5 : full; if (broad < full && use.waterWithin(x, z, broad * .48)) continue;
       if (away < TREES_BY_LOOK_M) continue;
