@@ -27,7 +27,7 @@ interface Part{name:string;column:number;node:number;start:number;count:number;/
  /** Body stripes are drawn only on cars that have them. */stripe:boolean;
  /** Bends with the bodywork: vertex by vertex, or (when it has a place of its own) as a whole. */bends:'skin'|'vertices'|'whole'|null;origin:Vector3;}
 interface Template{coated:boolean;nodes:Node[];parts:Part[];finishes:Finish[];columns:Map<string,number>;positions:Float32Array;normals:Float32Array;nodeOf:Float32Array;min:Vector3;max:Vector3;frame:BodyFrame|null;}
-interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;front:boolean}[];coach:number;glass:VertexData|null;bumper:VertexData|null;}
+interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;front:boolean}[];glass:VertexData|null;bumper:VertexData|null;}
 /** Built once for each kind of car: making its surfaces takes tens of milliseconds, which used to fall on the frame a car appeared in. */
 const templates=new Map<string,ActorTemplate>();
 const isRoadVehicle=(def:VehicleDefinition)=>!!def.bodyStyle&&def.bodyStyle!=='hypercar';
@@ -47,11 +47,12 @@ function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readon
   let column=result.columns.get(name);
   if(column===undefined){column=result.finishes.length;if(column>=PALETTE_COLUMNS)throw new Error(`Too many finishes on ${id}`);result.finishes.push(finishOf(material));result.columns.set(name,column);}
   const parent=mesh.parent as TransformNode,node=parent===root?0:nodes.indexOf(parent)+1;if(parent!==root&&!node)throw new Error(`Unexpected part ${mesh.name}`);
-  const world=mesh.computeWorldMatrix(true).multiply(toRoot),own=mesh.getWorldMatrix().multiply(Matrix.Invert(parent.computeWorldMatrix(true))),start=positions.length/3,sides=material.backFaceCulling?1:2,turned=own.determinant()<0;
+  const world=mesh.computeWorldMatrix(true).multiply(toRoot),own=mesh.getWorldMatrix().multiply(Matrix.Invert(parent.computeWorldMatrix(true))),start=positions.length/3,sides=material.backFaceCulling?1:2,turned=own.determinant()<0,facing=Matrix.Transpose(Matrix.Invert(own));
   for(let side=0;side<sides;side++)for(let i=0;i<p.length;i+=3){
    Vector3.TransformCoordinatesFromFloatsToRef(p[i]!,p[i+1]!,p[i+2]!,own,at);positions.push(at.x,at.y,at.z);
    Vector3.TransformCoordinatesFromFloatsToRef(p[i]!,p[i+1]!,p[i+2]!,world,at);result.min.minimizeInPlace(at);result.max.maximizeInPlace(at);
-   Vector3.TransformNormalFromFloatsToRef(n[i]!,n[i+1]!,n[i+2]!,own,at);at.normalize();normals.push(at.x,at.y,at.z);nodeOf.push(node);
+   // A squashed part's faces turn the other way from its shape.
+   Vector3.TransformNormalFromFloatsToRef(n[i]!,n[i+1]!,n[i+2]!,facing,at);at.normalize();normals.push(at.x,at.y,at.z);nodeOf.push(node);
   }
   // A part seen from both sides has its faces twice, turned over, with the same normals: as it is lit without culling.
   const count=p.length/3,indices:number[]=[];
@@ -70,11 +71,12 @@ function bodyFrame(def:VehicleDefinition,body:Mesh):BodyFrame{
 function template(scene:Scene,def:VehicleDefinition):ActorTemplate{
  const known=templates.get(def.id);if(known)return known;
  const road=isRoadVehicle(def),rig=road?createRoadVehicleVisual(scene,def):createCarVisual(scene,def,false),nodes:TransformNode[]=[];
- const coach=rig.root.getChildTransformNodes(true).find(node=>node.name==='coachwork');
- if(coach)nodes.push(coach);for(const wheel of rig.wheels)nodes.push(wheel.steer,wheel.spin);
+ // Traffic's coachwork stands on the car's own axes; a crash squashes it (CarSkin.squash).
+ for(const mesh of rig.meshes)if(mesh.parent!.name==='coachwork')mesh.parent=rig.root;
+ for(const wheel of rig.wheels)nodes.push(wheel.steer,wheel.spin);
  const glass=rig.meshes.find(mesh=>mesh.material!.needAlphaBlending()),bumper=rig.meshes.find(mesh=>mesh.name.startsWith('torn-')),body=rig.meshes.find(mesh=>mesh.name==='sculpted-body');
  const result:ActorTemplate={...gather(def.id,rig.root,rig.meshes.filter(mesh=>mesh!==glass&&!mesh.name.startsWith('torn-')),nodes,!road,def),
-  wheelNodes:rig.wheels.map(wheel=>({steer:nodes.indexOf(wheel.steer)+1,spin:nodes.indexOf(wheel.spin)+1,front:wheel.front})),coach:coach?1:0,
+  wheelNodes:rig.wheels.map(wheel=>({steer:nodes.indexOf(wheel.steer)+1,spin:nodes.indexOf(wheel.spin)+1,front:wheel.front})),
   glass:glass?VertexData.ExtractFromMesh(glass,true,true):null,bumper:bumper?VertexData.ExtractFromMesh(bumper,true,true):null};
  if(body)result.frame=bodyFrame(def,body);
  rig.dispose();templates.set(def.id,result);return result;
@@ -122,8 +124,7 @@ export class CarSkin implements FarSource{
  /** Bends the bodywork, and everything fixed to it, to the damage. */
  bend(zones:ReturnType<typeof damageZones>):void{
   const {shape}=this,frame=shape.frame;if(!frame)return;
-  if(!this.bent){this.bent=true;this.positions=shape.positions.slice();this.normals=shape.normals.slice();this.mesh.setVerticesData(VertexBuffer.PositionKind,this.positions,true);this.mesh.setVerticesData(VertexBuffer.NormalKind,this.normals,true);this.bound();}
-  const out:number[]=[];
+  this.loosen();const out:number[]=[];
   for(const part of shape.parts){
    if(!part.bends)continue;
    const from=part.start*3,to=from+part.count*3,base=shape.positions.subarray(from,to);
@@ -131,8 +132,17 @@ export class CarSkin implements FarSource{
    this.positions.set(deformBody(base,out,frame,zones),from);
    if(part.bends==='skin'){const normals:number[]=[];VertexData.ComputeNormals(out,part.indices.map(i=>i-part.start),normals);this.normals.set(normals,from);}
   }
-  this.mesh.updateVerticesData(VertexBuffer.PositionKind,this.positions,false);this.mesh.updateVerticesData(VertexBuffer.NormalKind,this.normals,false);this.version++;
+  this.reshaped();
  }
+ /** Presses everything but the wheels down to a share of its height. */
+ squash(height:number):void{
+  const {positions:p,normals:n,nodeOf}=this.shape;this.loosen();
+  for(let i=0;i<nodeOf.length;i++){if(nodeOf[i])continue;const at=i*3,x=n[at]!,y=n[at+1]!/height,z=n[at+2]!,length=Math.hypot(x,y,z)||1;this.positions[at+1]=p[at+1]!*height;this.normals[at]=x/length;this.normals[at+1]=y/length;this.normals[at+2]=z/length;}
+  this.reshaped();
+ }
+ /** A whole car draws from the shapes its kind shares; a damaged one gets its own. */
+ private loosen():void{if(this.bent)return;this.bent=true;this.positions=this.shape.positions.slice();this.normals=this.shape.normals.slice();this.mesh.setVerticesData(VertexBuffer.PositionKind,this.positions,true);this.mesh.setVerticesData(VertexBuffer.NormalKind,this.normals,true);this.bound();}
+ private reshaped():void{this.mesh.updateVerticesData(VertexBuffer.PositionKind,this.positions,false);this.mesh.updateVerticesData(VertexBuffer.NormalKind,this.normals,false);this.version++;}
  /** Every part but the lamps as the wheels stand now, in the car's own frame, for the one-mesh car drawn far away. */
  appendFar(positions:number[],normals:number[],colors:number[],indices:number[]):void{
   const {shape,palette}=this,at=new Vector3(),pose=[Matrix.Identity(),...this.nodes.map(node=>Matrix.Compose(node.scaling,Quaternion.FromEulerVector(node.rotation),node.position))];
@@ -159,10 +169,10 @@ export class CarSkin implements FarSource{
 export function createActorVisual(scene:Scene,def:VehicleDefinition):ActorVisual{
  const shape=template(scene,def),root=new TransformNode(def.id+'-rig',scene),nodes:TransformNode[]=[];
  for(const node of shape.nodes){const made=new TransformNode(node.name,scene);made.parent=node.parent?nodes[node.parent-1]!:root;made.position.copyFrom(node.position);nodes.push(made);}
- const wheels=shape.wheelNodes.map(({steer,spin,front})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front})),coach=shape.coach?nodes[shape.coach-1]!:null;
+ const wheels=shape.wheelNodes.map(({steer,spin,front})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front}));
  const skin=new CarSkin(scene,shape,root,nodes,def.id+'-skin'),meshes=[skin.mesh];
  if(shape.glass){const glass=new Mesh('swept-glazing',scene);shape.glass.applyToMesh(glass);glass.material=CarPalette.of(scene).glass;glass.parent=root;glass.receiveShadows=true;glass.isPickable=false;keepGlassDepthPass(glass);meshes.push(glass);}
- let paint='',wheelColour='',metallic=-1,brakes:boolean|null=null,wetness=0,crumple='';
+ let paint='',wheelColour='',metallic=-1,brakes:boolean|null=null,wetness=0,crumple='',squashed=1;
  const road=isRoadVehicle(def),painted=skin.column(road?'road-paint':'paint'),lamps=skin.column(road?'road-tail-lights':'brake-light'),alloy=road?-1:skin.column('wheel-alloy');
  const bumpers:{sign:1|-1;pivot:TransformNode}[]=[];
  /** Only a badly hit car has one hanging off. */
@@ -174,7 +184,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition):ActorVisual
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);}
    if(brake!==brakes){brakes=brake;const [r,g,b]=(road?ROAD_LAMPS:CAR_LAMPS)[brake?1:0]!;skin.glow(lamps,r,g,b);}
    poseWheels(def,wheels,state,!road);
-   if(road){coach!.scaling.y=1-state.damage.body*.08;return;}
+   if(road){const height=1-Math.round(state.damage.body*400)/400*.08;if(height!==squashed){squashed=height;skin.squash(height);}return;}
    if(c.wheelColor!==wheelColour){wheelColour=c.wheelColor;skin.colour(alloy,wheelColour);}
    if(c.metallic!==metallic){metallic=c.metallic;shine();}
    skin.stripes(c.stripe);

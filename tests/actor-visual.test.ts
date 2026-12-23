@@ -39,10 +39,10 @@ function separate(rig:{root:Mesh['parent'];meshes:Mesh[]},all=false):Summary{
  const out:Summary=new Map();
  for(const mesh of rig.meshes){
   const m=mesh.material as PBRMaterial;if(!mesh.isEnabled(true)||m.needAlphaBlending()||mesh.name.startsWith('torn-')&&!all)continue;
-  const p=mesh.getVerticesData(VertexBuffer.PositionKind)!,n=mesh.getVerticesData(VertexBuffer.NormalKind)!,order=mesh.getIndices()!,world=mesh.computeWorldMatrix(true),c=m.clearCoat;
+  const p=mesh.getVerticesData(VertexBuffer.PositionKind)!,n=mesh.getVerticesData(VertexBuffer.NormalKind)!,order=mesh.getIndices()!,world=mesh.computeWorldMatrix(true),facing=Matrix.Transpose(Matrix.Invert(world)),c=m.clearCoat;
   const key=[bytes(m.albedoColor.r,m.albedoColor.g,m.albedoColor.b),bytes(m.roughness!,m.metallic!),bytes(m.emissiveColor.r/2.2,m.emissiveColor.g/2.2,m.emissiveColor.b/2.2),c.isEnabled?bytes(c.intensity,c.roughness):'0,0'].join('|');
   const v=Array.from({length:p.length/3},(_,i)=>Vector3.TransformCoordinates(new Vector3(p[i*3]!,p[i*3+1]!,p[i*3+2]!),world)),turned=world.determinant()<0;
-  for(let i=0;i<order.length;i+=3){const [a,b,d]=[order[i]!,order[i+(turned?2:1)]!,order[i+(turned?1:2)]!],normal=Vector3.TransformNormal(new Vector3(n[a*3]!,n[a*3+1]!,n[a*3+2]!),world).normalize();add(out,key,[v[a]!,v[b]!,v[d]!],normal);if(!m.backFaceCulling)add(out,key,[v[a]!,v[d]!,v[b]!],normal);}
+  for(let i=0;i<order.length;i+=3){const [a,b,d]=[order[i]!,order[i+(turned?2:1)]!,order[i+(turned?1:2)]!],normal=Vector3.TransformNormal(new Vector3(n[a*3]!,n[a*3+1]!,n[a*3+2]!),facing).normalize();add(out,key,[v[a]!,v[b]!,v[d]!],normal);if(!m.backFaceCulling)add(out,key,[v[a]!,v[d]!,v[b]!],normal);}
  }
  return out;
 }
