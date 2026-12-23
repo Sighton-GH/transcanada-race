@@ -43,6 +43,16 @@ describe('finding things', () => {
     for (const tab of ['graphics', 'sound', 'driving', 'comfort', 'pad']) expect(all(`[data-panel="${tab}"] [data-setting]`).length).toBeLessThanOrEqual(10);
     ui.settings(defaultSettings()); addTouchSettings(defaultSettings()); expect(open()).toEqual(['pad', 'pad']);
   });
+  it('offers the render distance beside the quality once the drawing code has it, and says what Automatic picked', () => {
+    vi.useFakeTimers(); let picked = 3500; ui.viewDistanceM = () => picked;
+    const settings = { ...defaultSettings(), renderDistanceM: 0 }; ui.settings(settings);
+    const field = $<HTMLSelectElement>('[data-panel="graphics"] [data-setting="renderDistanceM"]'); expect(field.querySelector('[selected]')!.textContent).toBe('Automatic');
+    expect($('#view-distance-now').textContent).toContain('3.5 km');
+    picked = 5000; $('[data-setting="quality"]').dispatchEvent(new Event('change', { bubbles: true })); vi.runAllTimers(); expect($('#view-distance-now').textContent).toContain('5 km');
+    field.value = '8000'; field.dispatchEvent(new Event('change', { bubbles: true })); vi.runAllTimers(); expect($('#view-distance-now').textContent).not.toContain('Automatic');
+    // A distance set elsewhere still shows as it is.
+    ui.settings({ ...settings, renderDistanceM: 4200 } as Settings); expect($('[data-setting="renderDistanceM"] [selected]').textContent).toBe('4.2 km'); // The mark in the page; happy-dom reads a later one wrongly as the select's value.
+  });
   it('puts the keyboard behind the same tabs', () => {
     ui.settings(defaultSettings()); $('[data-tab="keys"]').click(); expect(actions).toEqual(['controls']);
     ui.controls(defaultSettings()); expect($('.tabs [aria-current]').dataset.tab).toBe('keys');
