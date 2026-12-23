@@ -69,4 +69,28 @@ describe('realistic civilian traffic', () => {
     // It came back in ahead of the truck, not into it.
     expect(car.progressM - truck.progressM).toBeGreaterThan(25);
   }, 120_000);
+  it('passes as usual in a new drive, or back at a checkpoint, after a long drive', async () => {
+    const r = route(), s = r.sample(1900), player = createVehicleState('atlas-v16', { x: s.x + carriagewayLayout(11).laneCentresM[0]!, y: s.y + .51, z: s.z });
+    const flat = { positions: new Float32Array([-1000, 0, -1000, 1000, 0, -1000, -1000, 0, 7000, 1000, 0, 7000]), indices: new Uint32Array([0, 2, 1, 1, 2, 3]) };
+    const physics = await PhysicsWorld.create(flat, null, player); owned.push(physics);
+    const coordinator = new PhysicalAgentCoordinator(physics, r, { maxActors: 8, maxPromotionsPerTick: 2 }), manager = new WorldActorManager(coordinator, r, { terrainHeightAt: () => 0 });
+    /** Seconds until the car goes left to pass the truck, in a drive that has already lasted `elapsedS`. */
+    const passes = (elapsedS: number) => {
+      const campaign = createCampaign({ carId: player.definitionId, vehicleIds: VEHICLES.map(v => v.id), seed: 3, mode: 'free-drive' }); campaign.traffic.density = 0; campaign.elapsedS = elapsedS;
+      const context: PhysicalAgentContext = { playerProgressM: 1900, elapsedS, environment: { grip: 1 },
+        routeMetadata: { id: r.id, hash: 'fixture', lengthM: r.length, availableLengthM: r.length, complete: false, progressIsContinuous: true, roadSpeedMps: 25, trafficLanes: DIVIDED_FREEWAY_LANES } };
+      campaign.worldActors = createWorldActors(3, elapsedS);
+      const car = civilian(r, 'traffic-91', 'sedan', 2060, 0, 31); campaign.worldActors.ground.push(civilian(r, 'traffic-90', 'truck', 2150, 0, 19), car);
+      let at = -1;
+      for (let tick = 0; tick < 120 * 20 && at < 0; tick++) {
+        campaign.elapsedS = context.elapsedS = elapsedS + tick * VEHICLE_FIXED_DT;
+        manager.beforePhysics(campaign, context); coordinator.prepare([], context); physics.step({ throttle: 0, brake: 1, steer: 0 }); coordinator.finish([], context); manager.afterPhysics(campaign, context, VEHICLE_FIXED_DT);
+        if (car.lane === 1) at = tick * VEHICLE_FIXED_DT;
+      }
+      manager.reset(); coordinator.clear([]);
+      return at;
+    };
+    const first = passes(5000); expect(first).toBeGreaterThanOrEqual(0);
+    expect(passes(0)).toBeCloseTo(first, 0);
+  });
 });
