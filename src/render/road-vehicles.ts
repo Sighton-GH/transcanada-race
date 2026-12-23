@@ -9,12 +9,9 @@ import type {Scene} from '@babylonjs/core/scene';
 import {WHEEL_IDS,type VehicleDefinition} from '../vehicles/types';
 import {batchRigMeshes,visualIndices} from './mesh-geometry';
 import type {CarVisual} from './car';
+import {emergencyGlow} from './emergency-glow';
 import {createMotorcycleVisual} from './police-motorcycle';
 
-/** Glow of a police car's blue and red lamps: they take turns, or both stay lit with reduced motion. */
-export function emergencyGlow(active:boolean,timeS:number,reducedMotion:boolean):{blue:[number,number,number];red:[number,number,number]}{
- const blue=active&&(reducedMotion||Math.floor(timeS*5)%2===0),red=active&&(reducedMotion||!blue);return{blue:[0,blue?.8:0,blue?2.2:0],red:[red?2.2:0,red?.12:0,0]};
-}
 /** Original metre-scale ordinary transport. Each body class has its own silhouette;
  * a van or delivery truck never uses a player hypercar mesh. */
 export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition):CarVisual {

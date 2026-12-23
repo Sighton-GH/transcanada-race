@@ -16,7 +16,9 @@ import {CarPalette,PALETTE_COLUMNS,type Finish} from './car-palette';
 import {damageZones,deformBody,looseBumper,looseBumperPose,type BodyFrame} from './damage-shape';
 import type {FarSource} from './distant-car';
 import {keepGlassDepthPass} from './glass-prepass';
-import {createRoadVehicleVisual,emergencyGlow} from './road-vehicles';
+import {emergencyGlow} from './emergency-glow';
+import {poseMotorcycle} from './police-motorcycle';
+import {createRoadVehicleVisual} from './road-vehicles';
 
 /** A rival, a traffic car or a police car as drawn. */
 export interface ActorVisual extends Pick<CarVisual,'root'|'meshes'|'wheels'|'update'|'setWeather'|'setEmergency'|'dispose'>{skin:CarSkin;}
@@ -31,7 +33,8 @@ interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;fr
 /** Built once for each kind of car: making its surfaces takes tens of milliseconds, which used to fall on the frame a car appeared in. */
 const templates=new Map<string,ActorTemplate>();
 const isRoadVehicle=(def:VehicleDefinition)=>!!def.bodyStyle&&def.bodyStyle!=='hypercar';
-const LAMPS=/^(brake-light|led)$/,plainName=(name:string)=>name.replace(/-\d+$/,'');
+/** Lamps are drawn at any distance: a police car's flashing lights have to be seen from far behind. */
+const LAMPS=/^(brake-light|led|road-tail-lights|waypoint-(blue|red))$/,plainName=(name:string)=>name.replace(/-\d+$/,'');
 
 function finishOf(material:PBRMaterial):Finish{
  const {albedoColor:a,emissiveColor:e,clearCoat:c}=material;
@@ -70,7 +73,7 @@ function bodyFrame(def:VehicleDefinition,body:Mesh):BodyFrame{
 }
 function template(scene:Scene,def:VehicleDefinition):ActorTemplate{
  const known=templates.get(def.id);if(known)return known;
- const road=isRoadVehicle(def),rig=road?createRoadVehicleVisual(scene,def):createCarVisual(scene,def,false),nodes:TransformNode[]=[];
+ const road=isRoadVehicle(def),rig=road?createRoadVehicleVisual(scene,def):createCarVisual(scene,def,false),nodes:TransformNode[]=[...rig.carriers??[]];
  // Traffic's coachwork stands on the car's own axes; a crash squashes it (CarSkin.squash).
  for(const mesh of rig.meshes)if(mesh.parent!.name==='coachwork')mesh.parent=rig.root;
  for(const wheel of rig.wheels)nodes.push(wheel.steer,wheel.spin);
@@ -183,6 +186,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition):ActorVisual
    const c=state.cosmetics;
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);}
    if(brake!==brakes){brakes=brake;const [r,g,b]=(road?ROAD_LAMPS:CAR_LAMPS)[brake?1:0]!;skin.glow(lamps,r,g,b);}
+   if(def.bodyStyle==='motorcycle'){poseMotorcycle(def,nodes[0]!,wheels,state);return;}
    poseWheels(def,wheels,state,!road);
    if(road){const height=1-Math.round(state.damage.body*400)/400*.08;if(height!==squashed){squashed=height;skin.squash(height);}return;}
    if(c.wheelColor!==wheelColour){wheelColour=c.wheelColor;skin.colour(alloy,wheelColour);}

@@ -21,7 +21,7 @@ export interface CarWeather{wetness:number;wiperActive:boolean;timeS:number;}
 export interface CarMirrorSurface{mesh:Mesh;normal:Vector3;up:Vector3;}
 export interface CarVisual{
  root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean}[];paint:PBRMaterial;lamps:PBRMaterial;
- cockpitEye:Vector3;meshes:Mesh[];steeringWheel?:TransformNode;mirrorSurfaces?:CarMirrorSurface[];
+ cockpitEye:Vector3;meshes:Mesh[];/** What parts move with besides the wheels, each after what carries it: a motorcycle's lean. */carriers?:TransformNode[];steeringWheel?:TransformNode;mirrorSurfaces?:CarMirrorSurface[];
  update:(state:VehicleState,brake?:boolean)=>void;setWeather?:(weather:CarWeather)=>void;/** Opens the fuel or charging cover on the car's left (-1) or right (1) by 0 to 1; 0 closes both. */setFiller?:(side:-1|0|1,open:number)=>void;
  /** From now on another copy of the bodywork (actor-visual.ts) is bent to the damage, not the parts made here. */handOverBody?:(bend:(zones:DamageZones)=>void)=>void;
  setEmergency?:(active:boolean,timeS:number,reducedMotion:boolean)=>void;dispose:()=>void;

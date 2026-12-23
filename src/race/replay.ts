@@ -1,3 +1,4 @@
+import { HELICOPTER_LIMITS } from '../ai/helicopter';
 import type { Vec3, WheelId, VehicleCosmetics, DamageState, ServiceState } from '../vehicles/types';
 import { getVehicleDefinition } from '../vehicles/definitions';
 import { SUPPORT_TRUCK, validSupportTruck } from '../vehicles/service';
@@ -161,7 +162,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
       if (!recordObject(aircraft) || !identifier(aircraft.id) || ids.has(aircraft.id)) throw new Error('Invalid replay aircraft identity');
       ids.add(aircraft.id);
       if (!recordObject(aircraft.position) || !recordObject(aircraft.velocity) || ![aircraft.position.x,aircraft.position.y,aircraft.position.z,aircraft.velocity.x,aircraft.velocity.y,aircraft.velocity.z,aircraft.heading,aircraft.bankRad,aircraft.rotorAngleRad,aircraft.rotorSpeedRadS].every(Number.isFinite)) throw new Error('Invalid replay aircraft pose');
-      if ([aircraft.position.x,aircraft.position.y,aircraft.position.z].some(value=>Math.abs(value)>REPLAY_NUMERIC_LIMITS.positionM) || Math.hypot(aircraft.velocity.x,aircraft.velocity.z)>60 || Math.abs(aircraft.velocity.y)>10 || Math.abs(aircraft.bankRad)>1 || aircraft.rotorSpeedRadS<0 || aircraft.rotorSpeedRadS>50) throw new Error('Invalid replay aircraft bounds');
+      if ([aircraft.position.x,aircraft.position.y,aircraft.position.z].some(value=>Math.abs(value)>REPLAY_NUMERIC_LIMITS.positionM) || Math.hypot(aircraft.velocity.x,aircraft.velocity.z)>HELICOPTER_LIMITS.speedMps+5 || Math.abs(aircraft.velocity.y)>HELICOPTER_LIMITS.climbMps+1 || Math.abs(aircraft.bankRad)>1 || aircraft.rotorSpeedRadS<0 || aircraft.rotorSpeedRadS>50) throw new Error('Invalid replay aircraft bounds');
       if (Math.abs(aircraft.heading) > REPLAY_NUMERIC_LIMITS.angleRad) throw new Error('Invalid replay aircraft heading');
       if (Math.abs(aircraft.rotorAngleRad) > REPLAY_NUMERIC_LIMITS.angleRad) throw new Error('Invalid replay aircraft rotor angle');
       if (!['arriving','tracking','departing','disabled'].includes(aircraft.phase) || typeof aircraft.searchlight!=='boolean' || typeof aircraft.lineOfSight!=='boolean') throw new Error('Invalid replay aircraft state');

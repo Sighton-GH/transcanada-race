@@ -246,7 +246,8 @@ describe('actual Babylon render geometry', () => {
       auditVehicle(def, detailed);
     });
   }
-  for (const def of NPC_VEHICLES) it(`${def.id} preserves its ordinary vehicle proportions, rig, controls and emergency state`, () => { auditVehicle(def, false, true); });
+  // The motorcycle has no closed cabin or four wheels to audit: tests/police-motorcycle.test.ts measures it.
+  for (const def of NPC_VEHICLES.filter(def => def.bodyStyle !== 'motorcycle')) it(`${def.id} preserves its ordinary vehicle proportions, rig, controls and emergency state`, () => { auditVehicle(def, false, true); });
 });
 
 function auditVehicle(def: VehicleDefinition, detailed: boolean, ordinary = false) {

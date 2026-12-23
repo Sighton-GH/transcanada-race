@@ -14,8 +14,8 @@ function straightRoute(): WorldRoute {
 }
 
 describe('original ordinary civilian and fictional police dynamics', () => {
-  it('keeps six explicitly estimated NPC archetypes out of the ten-car player garage', () => {
-    expect(NPC_VEHICLES).toHaveLength(6); expect(VEHICLES).toHaveLength(10);
+  it('keeps eight explicitly estimated NPC archetypes out of the ten-car player garage', () => {
+    expect(NPC_VEHICLES).toHaveLength(8); expect(VEHICLES).toHaveLength(10);
     expect(NPC_VEHICLES.every(def => !VEHICLES.includes(def))).toBe(true);
     for (const def of NPC_VEHICLES) {
       expect(getVehicleDefinition(def.id)).toBe(def); expect(def.bodyStyle).not.toBe('hypercar');
@@ -25,6 +25,9 @@ describe('original ordinary civilian and fictional police dynamics', () => {
     const truck = getVehicleDefinition('traffic-truck'); expect(truck.lengthM).toBe(12); expect(truck.massKg).toBe(16000);
     expect(getVehicleDefinition('traffic-van').heightM).toBeGreaterThan(2);
     expect(getVehicleDefinition('police-electric').propulsion).toBe('electric');
+    const rider = getVehicleDefinition('police-motorcycle'); expect(rider.bodyStyle).toBe('motorcycle'); expect(rider.massKg).toBeLessThan(500); expect(rider.emergencyRole).toBe('police');
+    // The fast units are no faster than the player's own cars.
+    for (const id of ['police-interceptor', 'police-motorcycle']) expect(getVehicleDefinition(id).stockTopSpeedMps, id).toBeLessThan(Math.min(...VEHICLES.map(car => car.stockTopSpeedMps)));
   });
   it.each(NPC_VEHICLES)('settles and drives $id through the same suspension/powertrain/resource model', async def => {
     const state = createVehicleState(def, { x: 1.8, y: def.cogHeightM, z: 20 }), route = straightRoute();
