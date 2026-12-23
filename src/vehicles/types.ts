@@ -135,6 +135,8 @@ export interface DamageState {
   suspension: number;
   wheels: Record<WheelId, number>;
 }
+/** Wear from driving, 0 as new to 1 worn right through (wear.ts). The tyres' is WheelState.wear. */
+export interface VehicleWear { engine: number; brakes: number; suspension: number }
 export interface WheelState {
   angularSpeedRad: number;
   angleRad: number;
@@ -209,6 +211,8 @@ export interface VehicleState {
   temperatureC: number;
   brakeTemperatureC: number;
   damage: DamageState;
+  /** Absent in older saves: as new. */
+  wear?: VehicleWear;
   destroyed: boolean;
   cruiseActive: boolean;
   cruiseTargetMps: number;
@@ -241,6 +245,8 @@ export interface VehicleEnvironment {
   ambientTemperatureC?: number;
   windForwardMps?: number;
   grounded?: boolean;
+  /** Off the road: tyres and suspension wear faster (wear.ts). */
+  rough?: boolean;
   wheelContacts?: Partial<Record<WheelId, WheelContact>>;
   /** Rapier supplies this before forces are evaluated. No transform teleportation. */
   externalMotion?: {
@@ -258,6 +264,11 @@ export interface VehicleEnvironment {
     relativeSpeedMps: number;
     distanceM: number;
     atStation: boolean;
+    /**
+     * Litres or kWh the player can pay for now (src/app/service-bill.ts). Rivals have none: no limit, and their crew also
+     * replaces the worn parts at a station, which the player pays for separately (src/app/repair.ts).
+     */
+    maxAmount?: number;
   };
 }
 export interface WheelForce {

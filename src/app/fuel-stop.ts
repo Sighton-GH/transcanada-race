@@ -4,6 +4,7 @@
  * a pump would; the Support key still asks for it at once. Leaving before it is full cancels it.
  */
 import { DRIVER_CANCELLED, getVehicleDefinition, requestService, type VehicleState } from '../vehicles';
+import { fillPriceText } from './service-bill';
 import { stationAt, stationHint, stationLabel, stationSection, type FuelStation } from '../world/fuel-stations';
 import type { RouteSample } from '../world/route';
 
@@ -37,8 +38,9 @@ export class FuelStop {
     // One automatic fill per visit; a full tank needs nothing, and a cooldown is waited out.
     if (fraction <= .98 && vehicle.service.cooldownS > 0) return null;
     this.lastStationId = station.id;
+    const price = fillPriceText(vehicle, false);
     if (fraction > .98 || !requestService(vehicle, 'stationary')) return null;
-    return `${def.propulsion === 'electric' ? 'Charging' : 'Filling up'} at ${station.exit ? `${stationLabel(station)}, ${station.place}` : stationLabel(station)}. Stay stopped until it is full.`;
+    return `${def.propulsion === 'electric' ? 'Charging' : 'Filling up'} at ${station.exit ? `${stationLabel(station)}, ${station.place}` : stationLabel(station)}: ${price}. Stay stopped until it is full.`;
   }
   /**
    * Whether the car stands on its brakes at the pumps without a pedal: most stops are on a slope, where a car let go

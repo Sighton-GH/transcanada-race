@@ -5,6 +5,7 @@ import { stepService } from './service';
 import { stabilityYawTorque } from './stability';
 import { limpFactors, OVERHEAT_DAMAGE_CAP } from './limp';
 import { sanitizeTuning } from './tuning';
+import { stepWear, wearFade, WORN_ENGINE_FUEL } from './wear';
 import { WHEEL_IDS, type VehicleEnvironment, type VehicleInput, type VehicleState, type VehicleTelemetry, type WheelForce } from './types';
 
 export const VEHICLE_FIXED_DT = 1 / 120;
@@ -77,7 +78,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   if (!availableFuel || !availableElectricity) { throttle = 0; state.cruiseActive = false; }
 
   // Limp-on damage: slower, looser and pulling, but never stopped (see limp.ts and totalled.ts).
-  const limp = limpFactors(state.damage, state.temperatureC);
+  const limp = limpFactors(state.damage, state.temperatureC, state.wear);
   const steerFactor = state.assists.steering ? steeringAssistFactor(absSpeed) : 1;
   // A bent wheel shimmies with road speed; deterministic so replays and tests repeat exactly.
   const shimmy = limp.vibrationRad > 0 && absSpeed > 2 ? limp.vibrationRad * Math.sin(state.distanceM / Math.max(0.2, def.wheelRadiusM)) * Math.min(1, absSpeed / 15) : 0;
@@ -190,7 +191,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const frontLoad = (normalLoads[0] ?? 0) + (normalLoads[1] ?? 0);
   const rearLoad = (normalLoads[2] ?? 0) + (normalLoads[3] ?? 0);
   const totalLoad = frontLoad + rearLoad;
-  const tyreWear = WHEEL_IDS.reduce((sum, id) => sum + state.wheels[id].wear, 0) / 4;
+  const tyreWear = (state.wheels.frontLeft.wear + state.wheels.frontRight.wear + state.wheels.rearLeft.wear + state.wheels.rearRight.wear) / 4;
   const compoundGrip = tuning.tyreCompound === 'sport' ? (roadGrip < 0.8 ? 0.94 : 1) : tuning.tyreCompound === 'all-weather' ? (roadGrip < 0.8 ? 1.12 : 0.91) : 0.94;
   const tyreGrip = def.tyreGrip * roadGrip * compoundGrip * (1 - tyreWear * 0.3) * limp.grip;
   const a = def.wheelbaseM * (1 - def.frontWeightFraction);
@@ -319,7 +320,6 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     w.angleRad = (w.angleRad + w.angularSpeedRad * dt) % (Math.PI * 2);
     const tyreWork = Math.abs(w.slipAngleRad) * absSpeed * 0.8 + Math.abs(w.slipRatio) * absSpeed * 0.3;
     w.temperatureC += (tyreWork - (w.temperatureC - ambient) * 0.06) * dt;
-    w.wear = clamp(w.wear + tyreWork * dt * 0.000002, 0, 1);
     return { id, grounded: w.grounded,
       positionLocalM: { x: (left ? -1 : 1) * def.trackM / 2, y: -def.cogHeightM, z: front ? a : -b },
       forceLocalN: {
@@ -351,7 +351,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     // giving about 13 L/100 km at 100 km/h for the largest cars; see docs/KNOWN-ISSUES.md.
     const frictionPower = def.propulsion === 'electric' ? 0 : def.peakPowerW * ENGINE_FRICTION_FRACTION * (rpm / def.redlineRpm) ** 1.5;
     const fuelPower = (shaftPower * (1 - hybridShare) + chargePower) / 0.32 + frictionPower / 0.38;
-    fuelDraw = Math.min(state.fuelL, (fuelPower / 34000000 + 0.00035) * dt);
+    fuelDraw = Math.min(state.fuelL, (fuelPower / 34000000 + 0.00035) * (1 + WORN_ENGINE_FUEL * wearFade(state.wear?.engine)) * dt);
     state.fuelL -= fuelDraw; state.fuelUsedL += fuelDraw;
   }
   const heatPower = shaftPower * (def.propulsion === 'electric' ? 0.08 : 0.22) + (nitroPermitted ? 65000 : 0);
@@ -365,6 +365,11 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     state.damage.powertrain += added;
     if (state.damage.loss !== undefined) state.damage.loss = Math.max(state.damage.loss, Math.min(.99, state.damage.loss + .2 * added));
   }
+  let springTravelM = 0;
+  if (environment.wheelContacts) for (const id of WHEEL_IDS) springTravelM += Math.abs(finite(environment.wheelContacts[id]?.compressionVelocityMps, 0)) / 4 * dt;
+  stepWear(state, { distanceM: distance, speedMps: absSpeed, load: shaftPower / def.peakPowerW, revs: rpm / def.redlineRpm, nitro: nitroPermitted,
+    frontUse: Math.sqrt(axleFx.front * axleFx.front + frontLat * frontLat) / Math.max(1, frontMax), rearUse: Math.sqrt(axleFx.rear * axleFx.rear + rearLat * rearLat) / Math.max(1, rearMax),
+    brakeJPerKg: (brakingWorkW - regenPower) * dt / def.massKg, springTravelM, rough: Boolean(environment.rough) });
   stepService(state, environment, dt);
   return { longitudinalForceN: longitudinalForce, lateralForceN: lateralForce, yawTorqueNm: yawTorque,
     driveForceN: deliveredDrive, brakeForceN: Math.abs(deliveredBrakeSigned), dragForceN: drag, downforceN: downforce,

@@ -5,7 +5,8 @@
  * The numbers are game calibration (modelled), chosen so a badly damaged car is clearly worse
  * but still drivable to the next fuel stop or a paid repair.
  */
-import { WHEEL_IDS, type DamageState, type VehicleState } from './types';
+import { WHEEL_IDS, type DamageState, type VehicleState, type VehicleWear } from './types';
+import { wearFactors } from './wear';
 
 /** The least share of engine power a car that is not totalled ever keeps (damage and heat together). */
 export const LIMP_POWER_FLOOR = 0.3;
@@ -48,22 +49,23 @@ export function heatLimpFactor(temperatureC: number): number {
   return 1 - (1 - LIMP_HEAT_FLOOR) * t;
 }
 
-export function limpFactors(damage: Readonly<DamageState>, temperatureC = 35): LimpFactors {
+/** Damage, heat and (where given) worn parts together. */
+export function limpFactors(damage: Readonly<DamageState>, temperatureC = 35, wear?: Readonly<VehicleWear>): LimpFactors {
   const powertrain = unit(damage.powertrain), aero = unit(damage.aero), suspension = unit(damage.suspension), brakes = unit(damage.brakes);
-  const left = (unit(damage.wheels.frontLeft) + unit(damage.wheels.rearLeft)) / 2;
-  const right = (unit(damage.wheels.frontRight) + unit(damage.wheels.rearRight)) / 2;
-  const wheels = WHEEL_IDS.reduce((sum, id) => sum + unit(damage.wheels[id]), 0) / 4;
-  const front = (unit(damage.wheels.frontLeft) + unit(damage.wheels.frontRight)) / 2;
+  const frontLeft = unit(damage.wheels.frontLeft), frontRight = unit(damage.wheels.frontRight), rearLeft = unit(damage.wheels.rearLeft), rearRight = unit(damage.wheels.rearRight);
+  const left = (frontLeft + rearLeft) / 2, right = (frontRight + rearRight) / 2, front = (frontLeft + frontRight) / 2;
+  const wheels = (frontLeft + frontRight + rearLeft + rearRight) / 4;
+  const worn = wearFactors(wear);
   return {
-    power: Math.max(LIMP_POWER_FLOOR, (1 - 0.65 * powertrain) * heatLimpFactor(temperatureC)),
-    topSpeed: Math.max(0.6, 1 - 0.3 * powertrain - 0.1 * aero),
+    power: Math.max(LIMP_POWER_FLOOR, (1 - 0.65 * powertrain) * heatLimpFactor(temperatureC) * worn.power),
+    topSpeed: Math.max(0.6, (1 - 0.3 * powertrain - 0.1 * aero) * worn.topSpeed),
     grip: Math.max(0.6, 1 - 0.4 * wheels),
-    cornering: Math.max(0.5, 1 - 0.5 * suspension),
-    steerRate: Math.max(0.6, 1 - 0.25 * suspension - 0.15 * front),
-    brakes: Math.max(0.45, 1 - 0.55 * brakes),
+    cornering: Math.max(0.5, (1 - 0.5 * suspension) * worn.cornering),
+    steerRate: Math.max(0.6, (1 - 0.25 * suspension - 0.15 * front) * worn.steerRate),
+    brakes: Math.max(0.45, (1 - 0.55 * brakes) * worn.brakes),
     // A dragging wheel pulls the car towards its side.
-    pullRad: clamp(0.03 * (right - left) + 0.008 * (unit(damage.wheels.frontRight) - unit(damage.wheels.frontLeft)), -0.04, 0.04),
-    vibrationRad: 0.006 * Math.min(1, wheels * 1.5 + suspension * 0.5),
+    pullRad: clamp(0.03 * (right - left) + 0.008 * (frontRight - frontLeft), -0.04, 0.04),
+    vibrationRad: 0.006 * Math.min(1, wheels * 1.5 + suspension * 0.5) + worn.vibrationRad,
   };
 }
 

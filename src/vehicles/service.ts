@@ -1,4 +1,5 @@
 import { getVehicleDefinition } from './definitions';
+import { restoreWear } from './wear';
 import type { ServiceState, SupportTruckState, VehicleEnvironment, VehicleState } from './types';
 
 /**
@@ -46,6 +47,8 @@ export interface SupportTruckRoad {
 
 /** The reason of a service the driver ended with the Support key: it does not start again by itself. */
 export const DRIVER_CANCELLED = 'Cancelled by driver';
+/** The reason of a fill that ended because the driver could not pay for more. */
+export const OUT_OF_MONEY = 'Out of money';
 const TRUCK_ON_ROAD = ['approaching', 'connecting', 'transferring'];
 
 /** Which side it pulls up on: the car's left when there is room, else the right. Cars have a filler on both. */
@@ -199,21 +202,25 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
     const plugged = service.mode !== 'mobile' || !service.truck || service.truck.boom >= 1;
     if (service.phase === 'connecting' && service.phaseTimeS >= 2 && plugged) { service.phase = 'transferring'; service.phaseTimeS = 0; }
     if (service.phase !== 'transferring' || !plugged) return;
-    const def = getVehicleDefinition(state.definitionId);
+    const def = getVehicleDefinition(state.definitionId), payable = Math.max(0, partner.maxAmount ?? Infinity);
     if (service.resource === 'fuel') {
-      const amount = Math.min(def.fuelCapacityL - state.fuelL, dt * (service.mode === 'mobile' ? 2.4 : 3.2));
+      const flow = dt * (service.mode === 'mobile' ? 2.4 : 3.2), amount = Math.min(def.fuelCapacityL - state.fuelL, flow, payable);
       state.fuelL += amount; service.deliveredL += amount;
       // A hybrid's small battery is filled along with its tank.
       if (def.batteryCapacityKwh > 0) state.batteryKwh = Math.min(def.batteryCapacityKwh, state.batteryKwh + def.batteryCapacityKwh * Math.max(amount / def.fuelCapacityL, dt / HYBRID_FILL_S));
       if (state.fuelL >= def.fuelCapacityL - 0.001 && state.batteryKwh >= def.batteryCapacityKwh - 0.001) finish(state);
+      // The last of the money: ended here, or the idling engine would burn it and be topped up for ever.
+      else if (payable < flow && state.fuelL < def.fuelCapacityL - 0.001) finish(state, OUT_OF_MONEY);
     } else {
-      const amount = Math.min(def.batteryCapacityKwh - state.batteryKwh, dt * (service.mode === 'mobile' ? 1.6 : 2.4));
+      const flow = dt * (service.mode === 'mobile' ? 1.6 : 2.4), amount = Math.min(def.batteryCapacityKwh - state.batteryKwh, flow, payable);
       state.batteryKwh += amount; service.deliveredKwh += amount;
       if (state.batteryKwh >= def.batteryCapacityKwh - 0.001) finish(state);
+      else if (payable < flow) finish(state, OUT_OF_MONEY);
     }
+    if (partner.maxAmount === undefined && service.mode === 'stationary' && (service.phase as string) === 'complete') restoreWear(state);
   }
 }
-function finish(state: VehicleState): void {
+function finish(state: VehicleState, reason = 'Energy replenished'): void {
   state.service.phase = 'complete'; state.service.phaseTimeS = 0;
-  state.service.cooldownS = 20; state.service.reason = 'Energy replenished';
+  state.service.cooldownS = 20; state.service.reason = reason;
 }

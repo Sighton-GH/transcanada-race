@@ -108,8 +108,8 @@ html.touch .hud .speed{font-size:38px}
 html.touch .hud .speed-unit{font-size:13px;padding-bottom:4px}
 html.touch .hud .rpm-track{height:5px;margin:3px 0 6px}
 html.touch .hud .speed-row{margin-top:0}
-/* Three short columns: fingers have the sides of the screen, so the dials get its narrow middle. */
-html.touch .hud .resources{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+/* Four short columns: fingers have the sides of the screen, so the dials get its narrow middle. */
+html.touch .hud .resources{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
 html.touch .hud .resources label{height:21px;padding:0;font-size:12px;line-height:14px}
 html.touch .hud .resources label>span{position:static;display:block;width:auto;font-size:inherit}
 html.touch .hud .resources i{top:0;height:5px;margin-top:2px}

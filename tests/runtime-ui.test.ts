@@ -896,6 +896,22 @@ describe('two tabs and one saved drive',()=>{
   await h.call('action','continue');expect(h.game.campaign.elapsedS).toBe(500);
  });
 });
+it('G07/G17 charges the player for fuel as it flows and shows the price, the most worn part and what a repair costs',async()=>{
+ const h=runtime();simulationTimerControl();
+ await h.call('action','resume');
+ const v=h.game.vehicle,wallet=h.game.campaign.wallet!,text=(id:string)=>document.querySelector(id)!.textContent,hud=(at:number)=>h.game.ui.hudUpdate(v,h.game.campaign,false,at);
+ wallet.credits=5000;v.fuelL=30;v.speedMps=0;h.game.ui.stationHint='FUEL 12 KM · EXIT 58';hud(1000);
+ expect(text('#wear-label')).toBe('PARTS');expect(text('#wear-value')).toBe('100%');expect(text('#service-status')).toMatch(/^FUEL 12 KM · EXIT 58 · \$[\d,]+ TO FILL$/);
+ Object.assign(h.get('physics') as object,{roadHeightAt:()=>undefined});Object.assign(v.service,{phase:'transferring',mode:'mobile',resource:'fuel'});h.call<void>('step',1/120);
+ const physicsStep=(h.get('physics') as {step:ReturnType<typeof vi.fn>}).step,budget=(physicsStep.mock.calls.at(-1)![1] as {rough:boolean}).rough;expect(typeof budget).toBe('boolean');
+ physicsStep.mockImplementationOnce(()=>{v.service.deliveredL+=10;v.fuelL+=10;return undefined;});h.call<void>('step',1/120);
+ expect(wallet.credits).toBeCloseTo(4700,6);v.service.truck!.boom=1;hud(2000);expect(text('#service-status')).toMatch(/^TRUCK · FUEL \d+% · \$300$/);
+ v.service.phase='complete';v.wear={engine:.2,brakes:.62,suspension:.1};hud(3000);
+ expect(text('#wear-label')).toBe('BRAKES');expect(text('#wear-value')).toBe('38%');expect(text('#repair-text')).toMatch(/^Repair \$[\d,]+$/);expect(document.querySelector('#repair-button')!.classList.contains('repair-due')).toBe(true);
+ v.damage.loss=.2;h.game.ui.atStation=true;hud(4000);expect(text('#repair-text')).toBe('Repair free');v.damage.loss=0;hud(5000);const atStation=text('#repair-text');h.game.ui.atStation=false;hud(6000);expect(text('#repair-text')).not.toBe(atStation);
+ // An old save's car has no wear yet.
+ delete v.wear;hud(7000);expect(text('#wear-label')).toBe('PARTS');
+});
 describe('controls and modes that belong together while driving',()=>{
  const press=(code:string,type='keydown')=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));
  const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
@@ -957,6 +973,14 @@ describe('controls and modes that belong together while driving',()=>{
   expect(h.call<GameSnapshot<VehicleState>>('snapshot').vehicle.limiterEnabled).toBe(true);
   h.game.pause();await h.call('action','restart');await settle();expect(h.get('autopilotOn')).toBe(true);expect(h.game.vehicle.limiterEnabled).toBe(false);
   press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(true);
+ });
+ it('pays for worn parts while the autopilot drives, and stops spending when the player takes over',async()=>{
+  const h=await driving(),v=h.game.vehicle,wallet=h.game.campaign.wallet!;wallet.credits=50_000;v.wear={engine:.6,brakes:.2,suspension:.2};
+  Object.assign(h.get('physicalAgents') as object,{obstacles:[]});v.limiterEnabled=true;press('KeyO');await settle();
+  for(let i=0;i<30;i++)h.call<void>('step',1/120);
+  expect(wallet.spent).toBeGreaterThan(100);expect(v.wear.engine).toBeLessThan(.6);
+  press('KeyO');await settle();const spent=wallet.spent;for(let i=0;i<10;i++)h.call<void>('step',1/120);
+  expect(wallet.spent).toBe(spent);expect(v.limiterEnabled).toBe(true);
  });
  it('uses a limit typed in the pause menu during watch mode once the player drives again',async()=>{
   const h=await driving();press('KeyO');await settle();h.game.pause();

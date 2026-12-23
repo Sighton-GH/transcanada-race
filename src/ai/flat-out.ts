@@ -404,7 +404,7 @@ export function standing(other: RouteFollowerObstacle): boolean { return Math.ab
 interface CarLimits { mu: number; brakes: number; aero: number; topSpeed: number; powerPerKg: number }
 /** What the car can do now: grip with the weather, tyres, wear and damage, brakes, downforce and top speed. */
 function carLimits(state: VehicleState, def: VehicleDefinition, roadGrip: number): CarLimits {
-  const limp = limpFactors(state.damage, state.temperatureC), wear = (state.wheels.frontLeft.wear + state.wheels.frontRight.wear + state.wheels.rearLeft.wear + state.wheels.rearRight.wear) / 4;
+  const limp = limpFactors(state.damage, state.temperatureC, state.wear), wear = (state.wheels.frontLeft.wear + state.wheels.frontRight.wear + state.wheels.rearLeft.wear + state.wheels.rearRight.wear) / 4;
   const compound = state.tuning.tyreCompound === 'sport' ? (roadGrip < .8 ? .94 : 1) : state.tuning.tyreCompound === 'all-weather' ? (roadGrip < .8 ? 1.12 : .91) : .94;
   // Weight moving onto the outer wheels costs a few percent of an axle's grip (axleLoadSensitiveGrip).
   return { mu: def.tyreGrip * clamp(roadGrip, .08, 1.4) * compound * (1 - wear * .3) * limp.grip * .97, brakes: limp.brakes, aero: state.tuning.aero * (1 - .65 * state.damage.aero), topSpeed: limp.topSpeed, powerPerKg: def.peakPowerW * state.tuning.power * limp.power / def.massKg };

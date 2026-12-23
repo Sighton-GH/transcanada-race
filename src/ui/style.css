@@ -251,8 +251,9 @@ section>.secondary{margin-top:18px;width:max-content}
 .resources i span{display:block;height:100%;transform-origin:left;background:var(--white)}
 #nitro-fill{background:var(--accent)}
 #condition-fill{background:var(--good)}
-#durability-bar.critical{background:#7a2a22}
-.critical #condition-fill{background:var(--bad)}
+#wear-fill{background:#d9c07a}
+:is(#durability-bar,#wear-bar).critical{background:#7a2a22}
+.critical :is(#condition-fill,#wear-fill){background:var(--bad)}
 /* When nitro has something to say, the words take the place of the figure. */
 .nitro-gauge:is(.nitro-active,.nitro-grip,.nitro-cooldown,.nitro-low,.nitro-hot,.nitro-blocked)>span{color:var(--accent)}
 .nitro-gauge.nitro-grip>span{font-size:.94rem}
