@@ -14,7 +14,7 @@
 import { routeFollowingControl, type RouteFollowerControl, type RouteFollowerObstacle } from './physical-agents';
 import { FlatOutDriver, standing, type FlatOutStep } from './flat-out';
 import { RacingLine } from './racing-line';
-import { PitPlanner, energyLeft, energyService, PIT_PLAN, type PitPhase, type PoliceView } from './autopilot-pit';
+import { PitPlanner, energyLeft, energyService, PIT_PLAN, type AutopilotMoney, type PitPhase, type PoliceView } from './autopilot-pit';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
 import { stationLabel, stationSection, type FuelStation } from '../world/fuel-stations';
 import { getVehicleDefinition, GRAVITY, helpedDefinition, SUPPORT_TRUCK, VEHICLE_FIXED_DT } from '../vehicles';
@@ -145,6 +145,8 @@ export interface AutopilotContext {
   police?: PoliceView;
   /** Share of the autopilot's extra grip in the physics now (autodrive-help.ts); it plans with it once it has all of it. */
   autodriveHelp?: number;
+  /** The player's money and what things cost; it then pays, plans its fuel by it and has the car repaired. */
+  money?: AutopilotMoney;
 }
 export interface AutopilotStep {
   input: VehicleInput;
@@ -159,6 +161,8 @@ export interface AutopilotStep {
   pit: PitPhase | null; pitStationId: string | null;
   /** Ask for energy now, as the Support key does: at the pumps, or from the mobile support vehicle when nearly dry. */
   serviceRequest: 'stationary' | 'mobile' | null;
+  /** Have the car's damage and wear repaired now, as the Repair key does; false stops the work. */
+  repair: boolean;
   /** End the truck's call: the police are too close and there is enough on board. */
   cancelService: boolean;
   /** Why it is not refuelling yet though it is low, for the HUD; null otherwise. */
@@ -177,6 +181,7 @@ export class Autopilot {
   /** Pulling over onto the shoulder beside the pumps, then merging back into the slow lane. */
   private toShoulder = false;
   private merging = false;
+  private repairing = false;
   /** The racing line for this route and car (kept across a reset: it depends only on the road). */
   private line: { route: WorldRoute; id: string; line: RacingLine } | null = null;
   /** Drives everything but the fuel stop. */
@@ -249,6 +254,8 @@ export class Autopilot {
     };
     // Energy: measure the use, decide about the next station, and advance a stop in progress.
     const brakeMps2 = Math.max(1.1, GRAVITY * clamp(context.grip ?? 1, .15, 1.2) * pace.brakeGripFraction), stations = context.stations ?? [];
+    this.pit.money = context.money ?? null;
+    this.repairing = this.pit.wantsRepair(state, this.repairing);
     this.pit.observe(state, context.progressM);
     const wasPitting = this.pit.station !== null;
     const wantedTruck = this.pit.truckWanted, waited = this.pit.waiting;
@@ -358,7 +365,7 @@ export class Autopilot {
       input: { ...input, ...held, nitro: this.nitro, reverse: input.reverse ?? false, handbrake: false, performanceMode: true },
       targetSpeedMps: control.targetSpeedMps, laneOffsetM: flatOffsetM, passing: laneDriving ? lane.passing : this.dodging, recover,
       nearestGapM: control.nearestGapM, curvaturePerM: control.curvaturePerM,
-      pit: this.pit.phase, pitStationId: this.pit.station?.id ?? null, serviceRequest, notice, cancelService: this.pit.breakOff,
+      pit: this.pit.phase, pitStationId: this.pit.station?.id ?? null, serviceRequest, repair: this.repairing, notice, cancelService: this.pit.breakOff,
       energyNote: this.pit.waiting ? `${electric ? 'CHARGE' : 'FUEL'} ${left} · WAITING FOR A GAP IN THE POLICE` : null,
     };
   }

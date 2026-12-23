@@ -51,7 +51,7 @@ import {FuelStop} from './fuel-stop';
 import {MapEdge,outwardSpeedAtEdge} from './map-edge';
 import {CrashSequence} from './crash-sequence';
 import {requestRepair,repairTick} from './repair';
-import {CarUpkeep,fillPriceText,serviceBudget} from './service-bill';
+import {CarUpkeep,fillPriceText,serviceBudget,serviceMoney} from './service-bill';
 import {stationsForRoute} from '../world/fuel-stations';
 import {loadWorld} from '../world/load-world';
 import type {WorldRoute,WorldManifest} from '../world/route';
@@ -151,7 +151,7 @@ export class TransCanadaGame {
  private repairing:VehicleState|null=null;
  /** Pays for fuel and charge, and watches the wear (service-bill.ts). */
  private readonly upkeep=new CarUpkeep();
- private routeMetadata!:RouteMetadata;private nitroDriver:NitroDriverInput={};private driveGripLimited=0;private fuelStop=new FuelStop([]);private lastImpact=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;private resetRequested=false;private readonly direction=new DriveDirection();private readonly autopilot=new Autopilot();private autopilotOn=false;private autopilotLimiter:boolean|null=null;private autopilotLast:AutopilotStep|null=null;private readonly crash=new CrashSequence();private readonly countdown=new StartCountdown();private wantedSeen:{campaign:CampaignState|null;serial:number}={campaign:null,serial:0};
+ private routeMetadata!:RouteMetadata;private nitroDriver:NitroDriverInput={};private driveGripLimited=0;private fuelStop=new FuelStop([]);private lastImpact=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;private resetRequested=false;private readonly direction=new DriveDirection();private readonly autopilot=new Autopilot();private autopilotOn=false;private autopilotLimiter:boolean|null=null;private autopilotRepairs=false;private autopilotLast:AutopilotStep|null=null;private readonly crash=new CrashSequence();private readonly countdown=new StartCountdown();private wantedSeen:{campaign:CampaignState|null;serial:number}={campaign:null,serial:0};
  private touch!:TouchControls;private readonly wakeLock=new DriveWakeLock();private readonly mobile=isMobileDevice();
  private lifecycle=0;private transitionBusy=false;private profileBusy=false;private fatal=false;private rendererNeedsRecovery=false;private drivingCamera:'chase'|'cockpit'='chase';private pauseReason='Your journey is paused.';private simulationTimer:number|null=null;private pendingSimulationCpuMs=0;private stallFrameTrace:FrameTrace[]|null=null;private stallContext:StallContext|null=null;private cameraTransitionBusy=false;private lastPresentationRafMs:number|null=null;private lastPresentationSeenMs:number|null=null;
  private readonly abort=new AbortController();private metrics:number[]=[];private errorCount=0;private savedApi:Settings['api'];
@@ -443,12 +443,16 @@ export class TransCanadaGame {
   if(this.autopilotOn&&agentContext.startHold)this.autopilot.reset();
   else if(this.autopilotOn){
    // Watch mode: the autopilot's pedals and steering go through the same physics step as the keys'.
-   const drive=this.autopilot.step(this.vehicle,this.route,{progressM:this.campaign.progressM,endM:Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length),elapsedS:this.campaign.elapsedS,grip,obstacles:this.physicalAgents.obstacles,divided:isDividedLaneGraph(this.routeMetadata.trafficLanes),stations:this.fuelStop.stations,supportTruck:true,police:this.worldActors.policeView(this.campaign),autodriveHelp:this.autodriveHelp},dt);
+   const drive=this.autopilot.step(this.vehicle,this.route,{progressM:this.campaign.progressM,endM:Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length),elapsedS:this.campaign.elapsedS,grip,obstacles:this.physicalAgents.obstacles,divided:isDividedLaneGraph(this.routeMetadata.trafficLanes),stations:this.fuelStop.stations,supportTruck:true,police:this.worldActors.policeView(this.campaign),autodriveHelp:this.autodriveHelp,money:serviceMoney(this.vehicle,campaignWallet(this.campaign))},dt);
    input=drive.input;this.autopilotLast=drive;if(drive.recover)this.resetRequested=true;
    if(drive.notice)this.ui.toast(drive.notice);
    if(drive.cancelService)cancelService(this.vehicle,'Autopilot broke off');
    // As the Support key does: at the pumps if the station has not started the fill, or the mobile support vehicle when nearly dry with no station in reach.
    if(drive.serviceRequest&&requestService(this.vehicle,drive.serviceRequest)){this.audio.playUI('service');this.ui.toast(drive.serviceRequest==='mobile'?`Autopilot: called the ${this.vehicle.service.resource==='electric'?'charging':'refuelling'} truck and holds ${Math.round(SUPPORT_TRUCK.adviseSpeedMps*3.6)} km/h in the slow lane while it ${this.vehicle.service.resource==='electric'?'charges':'refuels'} the car on the move (${fillPriceText(this.vehicle,true)}).`:'Autopilot: asked the station to start the fill.');}
+   // As the Repair key does; it keeps the money for a tank.
+   if(drive.repair&&this.repairing!==this.vehicle){const outcome=requestRepair(this.vehicle,campaignWallet(this.campaign),atStation);if(outcome.ok){if(outcome.paid)this.repairing=this.vehicle;this.ui.toast(`Autopilot: ${outcome.message.replace(' Press Repair again to stop.','')}`);}}
+   else if(!drive.repair&&this.repairing===this.vehicle&&this.autopilotRepairs)this.repairing=null;
+   this.autopilotRepairs=drive.repair;
   }
   // Flat-out corner assist (settings): the player's held gas eases off just enough for the bend ahead; the steering stays theirs.
   else if(this.settings.cornerAssist){const endM=Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length);const assist=cornerAssist(this.vehicle,this.route,this.autopilot.racingLine(this.route,getVehicleDefinition(this.vehicle.definitionId)),this.campaign.progressM,endM,grip,input);input=assist.input;assisting=assist.active;}
@@ -689,6 +693,8 @@ export class TransCanadaGame {
   // As fast as the car goes: the speed limiter and cruise control are off while it drives, and the limiter comes back after.
   if(on)this.setLimiterAside();
   else if(this.autopilotLimiter!==null){this.vehicle.limiterEnabled=this.autopilotLimiter;this.autopilotLimiter=null;}
+  // Work the autopilot ordered ends with it: the player decides what their money buys.
+  if(!on&&this.autopilotRepairs){this.autopilotRepairs=false;this.repairing=null;}
   this.syncAssists();this.ui.setAutopilot(on);
   if(on){this.renderer.setCamera('watch');this.ui.toast(`Autopilot is driving. Drag to look around the car, ${this.touch.active?"tap the camera for the driver's seat":`press ${keyLabel(this.settings.bindings.camera)} for the driver's seat`} and ${this.touch.active?'tap Take control':`press ${keyLabel(this.settings.bindings.autopilot)}`} to take back control.`);return;}
   this.ui.toast('You have control.');

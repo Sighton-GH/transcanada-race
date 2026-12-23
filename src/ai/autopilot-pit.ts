@@ -15,7 +15,7 @@
  * quiet it takes the chance earlier: right after getting away, or to pass a patrol at a legal speed.
  */
 import { stationAt, stationSection, stationStopOffsetM, STATION_HALF_LENGTH_M, type FuelStation, type StationService } from '../world/fuel-stations';
-import { getVehicleDefinition, type VehicleState } from '../vehicles';
+import { damageScore, getVehicleDefinition, worstWear, type VehicleState } from '../vehicles';
 import type { WorldRoute } from '../world/route';
 
 export const PIT_PLAN = {
@@ -58,8 +58,20 @@ export const PIT_PLAN = {
   chaseReserveFraction: .03,
   /** Truck calls that ended without a full tank before it goes back to stopping at a station. */
   truckTries: 2,
+  /** With money to mind: it calls the truck only when it can pay for this share of what is missing, or below truckAnywayFraction. */
+  truckPayShare: .5, truckAnywayFraction: .06,
+  /** It has the car repaired once a part is this worn or this share of its durability is gone; with the truck alongside, or at the pumps, sooner. */
+  repairWear: .5, repairDamage: .15, repairWearInService: .2,
 } as const;
 
+/** What a player's money buys (src/app/service-bill.ts); without it the autopilot drives as if all were free. */
+export interface AutopilotMoney {
+  credits: number;
+  /** Price of a litre or kilowatt-hour from the truck. */
+  truckEach: number;
+  /** Price of putting right all damage and wear on the road. */
+  repairCost: number;
+}
 /** What the driver can tell about the police from the road and the corner map (metres along the road, positive behind the car). */
 export interface PoliceView {
   /** Units have been called: a chase is on. */
@@ -120,8 +132,29 @@ export class PitPlanner {
   /** Forget the stop in progress (a restore or a hand-over), but keep what it has learnt about the car. */
   reset(): void { this.station = null; this.phase = null; this.slice = null; this.decidedThroughM = -Infinity; this.stoppedS = 0; this.askedS = -Infinity; this.truckWanted = false; this.truckFailures = 0; this.lastServicePhase = 'idle'; this.waiting = false; this.breakOff = false; }
 
+  /** What there is to spend; kept up to date by the autopilot, null where nothing costs money. */
+  money: AutopilotMoney | null = null;
+
   /** Whether the truck is still worth calling: it has not failed truckTries times running. */
   truckUsable(): boolean { return this.truckFailures < PIT_PLAN.truckTries; }
+  /** Whether it can pay the truck for enough; a station is cheaper, and nearly dry it calls the truck whatever it has. */
+  private truckAffordable(state: Readonly<VehicleState>): boolean {
+    const energy = energyLeft(state);
+    return !this.money || this.money.credits >= PIT_PLAN.truckPayShare * (energy.capacity - energy.left) * this.money.truckEach || energy.fraction < PIT_PLAN.truckAnywayFraction;
+  }
+  /**
+   * Whether to have the car repaired now, as the Repair key does. Fuel comes first: it keeps the price of a full tank
+   * from the truck, and stops the work when it gets there.
+   */
+  wantsRepair(state: Readonly<VehicleState>, repairing: boolean): boolean {
+    if (!this.money || state.destroyed || this.money.repairCost <= 0) return false;
+    const spare = this.money.credits - energyLeft(state).capacity * this.money.truckEach;
+    const worn = worstWear(state).wear, damage = damageScore(state.damage);
+    // Until it is done: the next metres wear it again, which is no reason to go on.
+    if (repairing) return spare > 0 && (damage > 0 || worn > .01);
+    const servicing = state.service.phase === 'transferring';
+    return spare >= Math.min(1000, this.money.repairCost) && (damage >= PIT_PLAN.repairDamage || worn >= (servicing ? PIT_PLAN.repairWearInService : PIT_PLAN.repairWear));
+  }
 
   /**
    * Follow the truck service: a full tank ends the call, a call that ends short counts as a failure (after
@@ -146,7 +179,7 @@ export class PitPlanner {
     if (active) {
       const enough = phase === 'transferring' || phase === 'connecting' ? PIT_PLAN.breakOffFraction : PIT_PLAN.truckBelowFraction;
       if (police?.pursued && energy.fraction > enough && arrivalS < PIT_PLAN.breakOffS) { this.breakOff = true; this.truckWanted = false; }
-    } else if (!this.truckWanted) this.truckWanted = this.goodMoment(state, energy, progressM, endM, police, arrivalS);
+    } else if (!this.truckWanted) this.truckWanted = this.truckAffordable(state) && this.goodMoment(state, energy, progressM, endM, police, arrivalS);
     if (energy.fraction >= .98) this.truckWanted = false;
     return this.truckWanted && !ACTIVE.includes(phase) && service.cooldownS === 0;
   }
@@ -190,8 +223,8 @@ export class PitPlanner {
    */
   plan(state: Readonly<VehicleState>, stations: readonly FuelStation[], progressM: number, endM: number, stoppingM: number, truck = false, pursued = false): FuelStation | null {
     if (this.station) return this.station;
-    // With the truck it refuels on the move (followTruck) rather than stop.
-    if (truck && this.truckUsable()) return null;
+    // With the truck it refuels on the move (followTruck) rather than stop, unless it is short of money: the pumps are cheaper.
+    if (truck && this.truckUsable() && (this.truckWanted || this.truckAffordable(state))) return null;
     const service = energyService(state), energy = energyLeft(state);
     if (energy.capacity <= 0) return null;
     const ahead = stations.filter(s => s.services.includes(service) && s.chainageM > this.decidedThroughM && s.chainageM < endM && s.chainageM - progressM >= stoppingM + 60);

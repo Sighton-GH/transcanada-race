@@ -976,7 +976,7 @@ describe('controls and modes that belong together while driving',()=>{
  });
  it('pays for worn parts while the autopilot drives, and stops spending when the player takes over',async()=>{
   const h=await driving(),v=h.game.vehicle,wallet=h.game.campaign.wallet!;wallet.credits=50_000;v.wear={engine:.6,brakes:.2,suspension:.2};
-  Object.assign(h.get('physicalAgents') as object,{obstacles:[]});v.limiterEnabled=true;press('KeyO');await settle();
+  Object.assign(h.get('physicalAgents') as object,{obstacles:[]});Object.assign(h.get('worldActors') as object,{policeView:()=>({pursued:false,airborne:false,recent:false,units:[],patrols:[]})});v.limiterEnabled=true;press('KeyO');await settle();
   for(let i=0;i<30;i++)h.call<void>('step',1/120);
   expect(wallet.spent).toBeGreaterThan(100);expect(v.wear.engine).toBeLessThan(.6);
   press('KeyO');await settle();const spent=wallet.spent;for(let i=0;i<10;i++)h.call<void>('step',1/120);

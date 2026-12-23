@@ -5,7 +5,8 @@
  * Nobody is stranded: a driver who cannot pay still gets the tank or battery filled to FREE_FILL, at a station or from
  * the truck, which is enough to earn the next fill. Game prices (docs/DAMAGE.md), not real ones.
  */
-import { getVehicleDefinition, OUT_OF_MONEY, overallWear, partWear, WEAR_PARTS, WEAR_WARN, worstWear, type VehicleState, type WearPart } from '../vehicles';
+import type { AutopilotMoney } from '../ai/autopilot-pit';
+import { damageScore, getVehicleDefinition, OUT_OF_MONEY, overallWear, partWear, WEAR_PARTS, WEAR_WARN, worstWear, type VehicleState, type WearPart } from '../vehicles';
 import { formatMoney, spend, type WalletState } from '../race/wallet';
 
 export const PRICES = {
@@ -50,6 +51,10 @@ export function payForEnergy(vehicle: Readonly<VehicleState>, wallet: WalletStat
   if (!(units > 0)) return 0;
   const cost = Math.min(wallet.credits, units * energyPrice(vehicle, vehicle.service.mode === 'mobile').each);
   return spend(wallet, cost) ? cost : 0;
+}
+/** What the autopilot needs to know to plan its stops and repairs (autopilot-pit.ts). */
+export function serviceMoney(vehicle: Readonly<VehicleState>, wallet: Readonly<WalletState>): AutopilotMoney {
+  return { credits: wallet.credits, truckEach: energyPrice(vehicle, true).each, repairCost: Math.ceil(damageScore(vehicle.damage) * REPAIR_FULL_WORK + wearCost(vehicle, true)) };
 }
 
 /** "$20 a litre, about $1,240 to fill", for the messages before a fill. */

@@ -3,9 +3,10 @@
  * stranded. The prices and rates themselves are game balance (docs/DAMAGE.md); these tests hold the rules.
  */
 import { describe, expect, it } from 'vitest';
+import { PIT_PLAN, PitPlanner, type AutopilotMoney } from '../src/ai/autopilot-pit';
 import { createRivals, stepRivals } from '../src/ai/rivals';
 import { repairCost, requestRepair, repairTick } from '../src/app/repair';
-import { CarUpkeep, energyPrice, fillCost, FREE_FILL, PRICES, ROAD_PREMIUM, serviceBudget } from '../src/app/service-bill';
+import { CarUpkeep, energyPrice, fillCost, FREE_FILL, PRICES, ROAD_PREMIUM, serviceBudget, wearCost } from '../src/app/service-bill';
 import { createWallet, type WalletState } from '../src/race/wallet';
 import { captureVehiclePresentation, replayVehicleState } from '../src/render/replay-vehicle';
 import type { ReplayVehicle } from '../src/race';
@@ -13,6 +14,7 @@ import {
   applyCollision, createVehicleState, durabilityPercent, getVehicleDefinition, limpFactors, OUT_OF_MONEY, overallWear, partWear, requestService, stepVehicle,
   validateVehicleState, VEHICLE_FIXED_DT as dt, VEHICLES, WEAR_FADE_FROM, WEAR_PARTS, WEAR_SHARE, wearFactors, WHEEL_IDS, worstWear, type VehicleEnvironment, type VehicleState,
 } from '../src/vehicles';
+import type { FuelStation } from '../src/world/fuel-stations';
 
 const PETROL = 'atlas-v16', ELECTRIC = VEHICLES.find(v => v.propulsion === 'electric')!.id, HYBRID = VEHICLES.find(v => v.propulsion === 'hybrid')!.id;
 function worn(share: number, id = PETROL): VehicleState {
@@ -135,6 +137,38 @@ describe('paying for worn parts', () => {
     expect(overallWear(car)).toBeCloseTo(.5 - (3000 - crash) / (PRICES.wearService * ROAD_PREMIUM), 2); expect(wallet.credits).toBeGreaterThanOrEqual(0);
   });
   it('asks nothing for a car that is hardly worn', () => { expect(repairCost(worn(.05))).toBe(0); expect(requestRepair(worn(.05), createWallet(1e5), false)).toMatchObject({ ok: false, reason: 'undamaged' }); });
+});
+
+describe('the autopilot minds the money', () => {
+  const stations = [{ id: 'a', chainageM: 20_000, exit: '1', place: 'A', services: ['fuel'], status: 'modelled', evidence: '' }, { id: 'b', chainageM: 150_000, exit: '2', place: 'B', services: ['fuel'], status: 'modelled', evidence: '' }] as unknown as FuelStation[];
+  const money = (credits: number, repairCost = 0): AutopilotMoney => ({ credits, truckEach: 30, repairCost });
+  const planner = (credits: number) => { const pit = new PitPlanner(); pit.money = money(credits); return pit; };
+  it('calls the truck while it can pay for it, and stops at the cheaper station when it cannot', () => {
+    const car = createVehicleState(PETROL); car.fuelL = 20;
+    const rich = planner(20_000); expect(rich.plan(car, stations, 18_000, 900_000, 200, true)).toBeNull(); expect(rich.followTruck(car, 18_000, 900_000)).toBe(true);
+    const poor = planner(200); expect(poor.plan(car, stations, 18_000, 900_000, 200, true)?.id).toBe('a'); expect(poor.truckWanted).toBe(false);
+  });
+  it('calls the truck for the free start when it is nearly dry with no money', () => {
+    const car = createVehicleState(PETROL); car.fuelL = 2;
+    expect(planner(0).followTruck(car, 40_000, 900_000)).toBe(true);
+    car.fuelL = 20; expect(planner(0).followTruck(car, 40_000, 900_000)).toBe(false);
+  });
+  it('drives on from the pumps when the money buys no more', () => {
+    const car = createVehicleState(PETROL), pit = planner(0); car.fuelL = 20; Object.assign(pit, { station: stations[0], phase: 'stopped' });
+    let asked = 0; for (let i = 0; i < 5 / dt && pit.phase === 'stopped'; i++) { if (pit.update(car, null as never, 20_000, 0, i * dt, dt)) { asked++; Object.assign(car.service, { phase: 'complete', reason: OUT_OF_MONEY, cooldownS: 5 }); } }
+    expect(asked).toBe(1); expect(pit.phase).toBe('leaving');
+  });
+  it('has worn parts and damage repaired, but keeps the price of a tank', () => {
+    const pit = new PitPlanner(), car = worn(PIT_PLAN.repairWear + .01), tank = getVehicleDefinition(PETROL).fuelCapacityL * 30, cost = Math.ceil(wearCost(car, true));
+    expect(pit.wantsRepair(car, false)).toBe(false); // Nothing costs money: nothing to decide.
+    pit.money = money(tank + 5000, cost); expect(pit.wantsRepair(car, false)).toBe(true); expect(pit.wantsRepair(car, true)).toBe(true);
+    pit.money = money(tank + 100, cost); expect(pit.wantsRepair(car, false)).toBe(false); expect(pit.wantsRepair(car, true)).toBe(true);
+    pit.money = money(tank, cost); expect(pit.wantsRepair(car, true)).toBe(false);
+    // Done is done, though the next metres wear the new parts a little.
+    pit.money = money(50_000, 1); expect(pit.wantsRepair(worn(.001), true)).toBe(false);
+    const light = worn(PIT_PLAN.repairWearInService + .01); pit.money = money(50_000, 5000); expect(pit.wantsRepair(light, false)).toBe(false);
+    light.service.phase = 'transferring'; expect(pit.wantsRepair(light, false)).toBe(true);
+  });
 });
 
 it('rivals wear by the same rules and have it put right when they stop for fuel', () => {
