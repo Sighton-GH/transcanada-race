@@ -193,6 +193,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   let nearestGap = Infinity;
   for (const other of plan.obstacles ?? []) {
     const distance = (other.progressM - plan.progressM) * direction;
+    if (distance <= 0) continue;
     const clearM = (def.widthM + other.widthM) / 2 + .25;
     // On a path, a car ahead slows it only where the path reaches that car, or where the car itself is heading when it
     // gets there (it can stray from its path in a tight bend), within about a second and a half.
@@ -201,7 +202,6 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
       || distance < 4 + speed * 1.5 && (Math.abs(other.laneOffsetM - lateral) <= clearM || Math.abs(other.laneOffsetM - (lateral + lateralRate * reachS)) <= clearM)
       : Math.abs(other.laneOffsetM - lateral) <= clearM;
     if (!inPath) continue;
-    if (distance <= 0) continue;
     const gap = distance - (def.lengthM + other.lengthM) / 2;
     nearestGap = Math.min(nearestGap, gap);
     const leadSpeed = other.speedMps * other.direction * direction;

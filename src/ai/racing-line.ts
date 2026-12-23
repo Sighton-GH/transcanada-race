@@ -30,8 +30,23 @@ function curvature3(ax: number, az: number, bx: number, bz: number, cx: number, 
   return scale > 1e-9 ? -2 * cross / scale : 0;
 }
 
+/** One sweep: moves each point to where the squared second difference of the path is least, given its neighbours. */
+function sweep(n: number, cx: Float64Array, cz: Float64Array, nx: Float64Array, nz: Float64Array, px: Float64Array, pz: Float64Array, lows: Float64Array, highs: Float64Array, offsets: Float64Array): void {
+  for (let i = 2; i < n - 2; i++) {
+    const tx = (4 * (px[i - 1]! + px[i + 1]!) - px[i - 2]! - px[i + 2]!) / 6, tz = (4 * (pz[i - 1]! + pz[i + 1]!) - pz[i - 2]! - pz[i + 2]!) / 6;
+    const o = clamp((tx - cx[i]!) * nx[i]! + (tz - cz[i]!) * nz[i]!, lows[i]!, highs[i]!);
+    offsets[i] = o; px[i] = cx[i]! + nx[i]! * o; pz[i] = cz[i]! + nz[i]! * o;
+  }
+}
+
+/** Solved chunks kept: about 15 KB each, enough for the car's own and one or two for each rival. */
+const MAX_CHUNKS = 40;
+
 export class RacingLine {
+  /** Solved chunks, least recently used first. */
   private readonly chunks = new Map<number, Chunk>();
+  private lastIndex = -1;
+  private last: Chunk | null = null;
   private readonly spacingM: number;
   private readonly chunkM: number;
   private readonly overlapM: number;
@@ -62,13 +77,15 @@ export class RacingLine {
     return values.length < 2 ? values[0] ?? 0 : values[i]! + (values[i + 1]! - values[i]!) * t;
   }
   private chunk(index: number): Chunk {
+    if (index === this.lastIndex) return this.last!;
     let chunk = this.chunks.get(index);
-    if (!chunk) {
-      chunk = this.solve(Math.max(0, index * this.chunkM - this.overlapM), Math.min(this.route.length, (index + 1) * this.chunkM + this.overlapM));
-      this.chunks.set(index, chunk);
-      // Only the chunks around the car matter; keep memory flat on a cross-country drive.
-      for (const key of this.chunks.keys()) if (Math.abs(key - index) > 3) this.chunks.delete(key);
-    }
+    if (chunk) this.chunks.delete(index);
+    else chunk = this.solve(Math.max(0, index * this.chunkM - this.overlapM), Math.min(this.route.length, (index + 1) * this.chunkM + this.overlapM));
+    // Keep the chunks asked for most recently: the ones around the car and those under rivals far up the road, which
+    // the autopilot asks about in the same step. The oldest go first, so memory stays flat on a cross-country drive.
+    this.chunks.set(index, chunk);
+    if (this.chunks.size > MAX_CHUNKS) this.chunks.delete(this.chunks.keys().next().value!);
+    this.lastIndex = index; this.last = chunk;
     return chunk;
   }
 
@@ -93,14 +110,8 @@ export class RacingLine {
       const px = new Float64Array(n), pz = new Float64Array(n);
       for (let i = 0; i < n; i++) { px[i] = cx[i]! + nx[i]! * offsets[i]!; pz[i] = cz[i]! + nz[i]! * offsets[i]!; }
       const iterations = previous ? 60 : 400;
-      for (let pass = 0; pass < iterations; pass++) {
-        for (let i = 2; i < n - 2; i++) {
-          // Where the squared second difference of the path is least for this point, given its neighbours.
-          const tx = (4 * (px[i - 1]! + px[i + 1]!) - px[i - 2]! - px[i + 2]!) / 6, tz = (4 * (pz[i - 1]! + pz[i + 1]!) - pz[i - 2]! - pz[i + 2]!) / 6;
-          const o = clamp((tx - cx[i]!) * nx[i]! + (tz - cz[i]!) * nz[i]!, lows[i]!, highs[i]!);
-          offsets[i] = o; px[i] = cx[i]! + nx[i]! * o; pz[i] = cz[i]! + nz[i]! * o;
-        }
-      }
+      // A function of its own, so the browser compiles it once instead of running each new solve's loop slowly.
+      for (let pass = 0; pass < iterations; pass++) sweep(n, cx, cz, nx, nz, px, pz, lows, highs, offsets);
       const curvatures = new Float64Array(n);
       for (let i = 1; i < n - 1; i++) curvatures[i] = curvature3(px[i - 1]!, pz[i - 1]!, px[i]!, pz[i]!, px[i + 1]!, pz[i + 1]!);
       curvatures[0] = curvatures[1] ?? 0; curvatures[n - 1] = curvatures[n - 2] ?? 0;
