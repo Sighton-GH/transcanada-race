@@ -13,6 +13,7 @@ import type { NationalManifest, NationalSample, NationalTileData, NationalTileDe
 import { NationalStreamingCoordinator } from '../src/world/national-streaming';
 import type { NationalDemand, NationalInstaller, NationalStagedTile, NationalStreamingOptions } from '../src/world/national-streaming';
 import { WorldRoute } from '../src/world/route';
+import { driveCoverage, fullDriveCoverage, keepFittingBodies, keepsHandoffCoverage, limitPrefetchToPlayer, stoppingCollisionSpan, sweptCollisionSpan } from '../src/app/swept-collision-span';
 
 const origin = { lat: 49.373328658994055, lon: -123.27204873215837, height: 50 };
 const hash = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
@@ -963,5 +964,125 @@ describe('national collision lifecycle (explicit synthetic fixtures)', () => {
       expect(world.castRay(new RAPIER.Ray(rayPoint, rayDirection), 10, true)).not.toBeNull();
       manager.clear(); expect(fixedBodies.size).toBe(0); expect(world.colliders.len()).toBe(1);
     } finally { manager.dispose(); world.free(); }
+  });
+});
+
+describe('road memory on a live drive with the field spread out', () => {
+  const MB = 1024 ** 2, REAL = { maximumResidentTiles: 6, maximumInstalledBytesPerTile: 48 * MB, retentionMetres: 32 };
+  function straight(count: number, bytes: number) {
+    const f = fixture(count), installed = new Set<string>(), gates: Array<() => void> = [];
+    const points = f.tiles.flatMap((tile, i) => i ? tile.samples.slice(1) : tile.samples).map(([lon, lat, chainage, , , height]) => ({ lon, lat, height: height!, chainage, width: 8, sourceId: 'synthetic' }));
+    const route = new WorldRoute({ schemaVersion: 1, id: 'synthetic-field', title: 'Synthetic field', origin, points, sourceIds: ['synthetic'], fullRouteComplete: false, elevationStatus: 'Synthetic' });
+    const installer: NationalInstaller = { prepare: async (tile, { signal }) => {
+      await new Promise<void>(resolve => { gates.push(resolve); });
+      if (signal.aborted) throw new DOMException('cancelled', 'AbortError');
+      const id = tile.id, sourceContentSha256 = f.descriptors.find(d => d.id === id)!.contentSha256;
+      return { tileId: id, sourceContentSha256, residentBytes: bytes, discard: () => undefined,
+        commit: () => { installed.add(id); return { tileId: id, sourceContentSha256, residentBytes: bytes, dispose: () => { installed.delete(id); } }; } };
+    } };
+    const body = (chainage: number, speedMps: number) => {
+      const at = route.sample(chainage), state = createVehicleState('atlas-v16', { x: at.x, y: at.y + .5, z: at.z });
+      state.heading = at.heading; state.speedMps = speedMps;
+      for (const wheel of Object.values(state.wheels)) wheel.grounded = true;
+      return { state, projection: route.project(at.x, at.z, chainage, 50) };
+    };
+    return { f, route, installer, installed, gates, body };
+  }
+  const settle = async (gates: Array<() => void>) => { for (const open of gates.splice(0)) open(); await new Promise(resolve => setTimeout(resolve, 0)); };
+
+  /** Lets every waiting preparation finish until the request settles. */
+  const finish = async <T>(gates: Array<() => void>, request: Promise<T>): Promise<T> => {
+    let done = false;
+    const settled = request.finally(() => { done = true; });
+    settled.catch(() => undefined);
+    while (!done) await settle(gates);
+    return settled;
+  };
+
+  it('reproduces the old failure: two occupied tiles and one more to load exceed 96 MB for ever', async () => {
+    const { f, installer, gates } = straight(6, 27 * MB), manager = coordinator(f, { ...REAL, installer, installedBudgetBytes: 96 * MB });
+    const go = async (request: NationalDemand, live: boolean) => {
+      return finish(gates, manager.prepareCoverage(request, live ? request : undefined, live).then(r => r.ready, (e: Error) => e.message));
+    };
+    const at = (chainage: number, velocityMps: number): NationalDemand => ({ chainage, velocityMps, latencySeconds: 0, brakingDecelerationMps2: 2 });
+    expect(await go(at(990, 0), false)).toBe(true);
+    manager.setOccupiedCollisionSpans([{ startChainage: 980, endChainage: 1010 }]);
+    // Without the live rule nothing can be evicted and asking again repeats the same failure.
+    expect(await go(at(990, 60), false)).toMatch(/configured budget/);
+    expect(await go(at(990, 60), false)).toMatch(/configured budget/);
+    // A live drive loads it, over the budget for a moment, and says by how much.
+    expect(await go(at(990, 60), true)).toBe(true);
+    expect(manager.overBudgetBytes).toBe((2 * 27 + 48 - 96) * MB);
+  });
+
+  it.each([['desktop', 6, 256], ['phone', 4, 144]] as const)('on a %s, a race over 30 km with the field spread over 3 km never runs out of room and never loses the player\'s road', { timeout: 60_000 }, async (_device, maximumResidentTiles, budget) => {
+    const { f, route, installer, gates, body } = straight(34, 27 * MB), manager = coordinator(f, { ...REAL, maximumResidentTiles, installer, installedBudgetBytes: budget * MB });
+    const errors: string[] = [];
+    let waits = 0, released = 0, peakTiles = 0;
+    const first = manager.prepareCoverage({ chainage: 1600, velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 2, actorSpans: [{ startChainage: 1100, endChainage: 2900 }] });
+    expect((await finish(gates, first)).ready).toBe(true);
+    let chainage = 1600, tick = 0;
+    while (chainage < 31_000) {
+      tick++;
+      const speed = 70 + 25 * Math.sin(tick / 40), player = body(chainage, speed);
+      // Fifteen rivals, two police cars and eight civilians, from 1.4 km behind to 1.4 km ahead, some much faster.
+      const others = Array.from({ length: 25 }, (_, i) => body(Math.max(20, Math.min(route.length - 20, chainage + 1450 * Math.sin(i * 1.7 + tick / 90))), 20 + (i * 13) % 75))
+        .filter(b => keepsHandoffCoverage(player, b, () => manager.hasInstalledCollision(stoppingCollisionSpan(route, b.state, b.projection, 1, 1))));
+      const all = [player, ...others];
+      const kept = keepFittingBodies(all, bodies => {
+        const spans = bodies.flatMap((b, i) => {
+          const foot = sweptCollisionSpan(route, b.state, b.projection), stop = stoppingCollisionSpan(route, b.state, b.projection, 1, 1);
+          return manager.hasInstalledCollision(foot) ? [manager.hasInstalledCollision(stop) ? stop : foot] : i ? [] : [null];
+        });
+        if (spans.includes(null)) return false;
+        manager.setOccupiedCollisionSpans(spans as { startChainage: number; endChainage: number }[]);
+        return true;
+      }, bodies => manager.fitsOccupied(fullDriveCoverage(route, bodies, 1, 0)))!;
+      expect(kept, `the player has road at ${chainage.toFixed(0)} m`).not.toBeNull();
+      released += all.length - kept.length;
+      const fits = (d: NationalDemand) => manager.fitsOccupied(d), safe = driveCoverage(route, kept, 1, 0, fits);
+      // However far the field is spread, the player's own whole stopping distance is part of the request.
+      const own = stoppingCollisionSpan(route, player.state, player.projection, 1, 1), asked = new Set(manager.required(safe).map(t => t.id));
+      expect(manager.required({ ...safe, velocityMps: 0, actorSpans: [own] }).every(t => asked.has(t.id))).toBe(true);
+      if (!manager.readiness(safe).ready) {
+        waits++;
+        const loading = manager.prepareCoverage(safe, { ...safe, velocityMps: 0, actorSpans: [] }, true).then(r => { if (!r.ready) errors.push('not ready'); }, (e: Error) => { errors.push(e.message); });
+        await finish(gates, loading);
+        expect(errors).toEqual([]);
+        continue;
+      }
+      const ahead = limitPrefetchToPlayer(route, driveCoverage(route, kept, 1, 4, fits), kept, 1, span => manager.hasInstalledCollision(span));
+      if (manager.fitsOccupied(ahead)) manager.prepareCoverage(ahead, safe, true).catch((e: Error) => { if (e.name !== 'AbortError') errors.push(e.message); });
+      // Each tile takes about two seconds to prepare.
+      if (tick % 8 === 0) await settle(gates); else await new Promise(resolve => setTimeout(resolve, 0));
+      peakTiles = Math.max(peakTiles, manager.residentTileCount);
+      expect(manager.fitsOccupied(safe) || kept.length > 0).toBe(true);
+      chainage += speed * .25;
+    }
+    expect(errors).toEqual([]);
+    if (maximumResidentTiles === 4) expect(released).toBeGreaterThan(0);
+    expect(peakTiles).toBeLessThanOrEqual(maximumResidentTiles + 1);
+    expect(manager.overBudgetBytes).toBeLessThanOrEqual(48 * MB);
+    expect(waits).toBeLessThan(60);
+  });
+  it('keeps a tile\'s work when the next request still needs it, and repeats a dropped download', async () => {
+    const { f, installer, gates } = straight(5, 20 * MB);
+    let fetches = 0, prepared = 0, drops = 1;
+    const manager = coordinator(f, { ...REAL, installedBudgetBytes: 256 * MB, retryDelaysMs: [1, 1], readTimeoutMs: 1000,
+      installer: { prepare: (tile, context) => { prepared++; return installer.prepare(tile, context); } },
+      fetcher: async (url, init) => { fetches++; if (drops-- > 0) throw new TypeError('Failed to fetch'); return f.fetcher(url, init); } });
+    const live = (chainage: number, to: number): NationalDemand => ({ chainage, velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 2, actorSpans: [{ startChainage: chainage, endChainage: to }] });
+    const first = manager.prepareCoverage(live(500, 900), undefined, true).catch((e: Error) => e.name);
+    await vi.waitFor(() => expect(prepared).toBe(1));
+    const second = manager.prepareCoverage(live(500, 1500), undefined, true);
+    expect((await finish(gates, second)).ready).toBe(true);
+    expect(await first).toBe('AbortError');
+    expect({ prepared, fetches }).toEqual({ prepared: 2, fetches: 3 });
+  });
+  it('gives up a download that stalls instead of waiting for ever', async () => {
+    const { f, installer } = straight(4, 20 * MB);
+    const manager = coordinator(f, { ...REAL, installedBudgetBytes: 256 * MB, installer, retryDelaysMs: [1], readTimeoutMs: 20, fetcher: () => new Promise<Response>(() => undefined) });
+    await expect(manager.prepareCoverage(demand(), undefined, true)).rejects.toThrow(/took too long/);
+    expect(manager.pendingOperationCount).toBe(0);
   });
 });

@@ -26,9 +26,9 @@ import {HOPE_DRIVE_SAVE_STORE,RACE_SAVE_STORE,adoptRouteHash,migrateHopeSave,rac
 import {raceSectionAt} from '../race/legs';
 import {loadRaceWorld,type RaceWorld} from '../world/race-world';
 import {WorldStreamingPilot} from './world-streaming-pilot';
-import {hopePreviewPrefetch,driveCoverage,keepsHandoffCoverage,limitPrefetchToPlayer,stoppingCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
+import {hopePreviewPrefetch,driveCoverage,fullDriveCoverage,keepFittingBodies,keepsHandoffCoverage,limitPrefetchToPlayer,stoppingCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
 import {carriagewayLayout,ROADSIDE_M} from '../world/carriageway';
-import type {NationalDemand,NationalOccupiedSpan,NationalReadiness} from '../world/national-streaming';
+import {isPassingFailure,type NationalDemand,type NationalOccupiedSpan,type NationalReadiness} from '../world/national-streaming';
 import {consumedEnergyMj} from '../vehicles/energy';
 import {PhysicalAgentCoordinator} from '../ai/physical-agents';
 import type {PhysicalAgentContext} from '../ai/physical-agents';
@@ -60,7 +60,9 @@ type Mode='menu'|'driving'|'paused'|'photo'|'replay';
 type FrameTrace={atMs:number;rafIntervalMs:number;mode:Mode;clockMs:number;updateMs:number;audioMs:number;drawMs:number;hudMs:number;totalMs:number};
 type SimulationTrace={startedMs:number;finishedMs:number;steps:number};
 type StallContext={lastRafMs:number|null;lastSeenMs:number|null;simulationCallbackMs:number;recentCallbacks:SimulationTrace[];submission:ReturnType<GameRenderer['frameSubmissionDiagnostics']>};
-type HandoffRequest={key:string;tileIds:readonly string[];inFlight:boolean;promise:Promise<NationalReadiness|null>;error?:string};
+type HandoffRequest={key:string;tileIds:readonly string[];inFlight:boolean;promise:Promise<NationalReadiness|null>;error?:string;failedAtMs?:number};
+/** A failed optional road request is asked again after this long. */
+const HANDOFF_RETRY_MS=2000;
 const RELEASE_ID='development-v0.1';
 const SIMULATION_SLICE_MS=12;
 /** Manual progress and recovery checkpoints are distinct, including after export/reload. */
@@ -89,6 +91,11 @@ export function validateRestoreWorld(snapshot:GameSnapshot<VehicleState>,frame:W
 
 const vector=(v:{x:number;y:number;z:number})=>({x:v.x,y:v.y,z:v.z});
 function download(data:string|Uint8Array,name:string,type='application/json'){const part=typeof data==='string'?data:new Uint8Array(data),url=URL.createObjectURL(new Blob([part],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+/** Off its wheels but close above the road, upright and barely moving up or down (VehicleState.position is the centre of gravity). */
+export function hoppingOverRoad(vehicle:Readonly<VehicleState>,roadY:number):boolean{
+ const {x,z}=vehicle.rotation??{x:0,z:0},height=vehicle.position.y-roadY,def=getVehicleDefinition(vehicle.definitionId);
+ return 1-2*(x*x+z*z)>.9&&height>0&&height<def.cogHeightM+1.5&&Math.abs(vehicle.verticalSpeedMps??0)<6;
+}
 /** Owns runtime lifecycle and makes UI actions modify actual simulation systems. */
 /** What an impact hit, for the wanted level: police units are 'police-N', other actors are vehicles, anything else is an object. */
 function collisionTarget(otherActorId:string|null|undefined):'police'|'vehicle'|'object'{return !otherActorId?'object':otherActorId.startsWith('police-')?'police':'vehicle';}
@@ -109,6 +116,8 @@ export class TransCanadaGame {
  private metadataSection='';
  private streamingPilot:WorldStreamingPilot|null=null;private streamingOriginShifts=0;private streamingSeamShiftRunId:string|null=null;private streamingSeamShifted=false;
  private handoffRequest:HandoffRequest|null=null;
+ /** Cars whose far road tile was given up for the player's this tick; the far integrator takes them over. */
+ private readonly handoffReleased=new Set<string>();
  private handoffResumeBusy=false;
  private store=new BrowserSaveStore<VehicleState>(this.movingHandoff?RACE_SAVE_STORE:this.useStreamingPilot?'transcanada-race-stream-pilot-saves':undefined);
  private mode:Mode='menu';private frame=0;private lastFrame=0;private lastRender=0;private ready=false;private running=false;private performanceMode=false;private command:Partial<VehicleInput>={};
@@ -226,15 +235,16 @@ export class TransCanadaGame {
  private syncAssists(){this.vehicle.assists={abs:this.settings.abs,traction:this.settings.traction,stability:this.settings.stability,automaticGearbox:this.settings.automatic||this.autopilotOn,steering:this.settings.steeringHelp};}
  private requestedHandoff(pilot:WorldStreamingPilot,demand:NationalDemand,coverage:NationalReadiness,retainIfInstalled:NationalDemand,reason?:'required'|'retry'){
   const tileIds=coverage.requiredTileIds,key=tileIds.join(':')+(reason?`:${reason}`:'');
-  if(this.handoffRequest?.key===key)return this.handoffRequest;
+  const last=this.handoffRequest;
+  if(last?.key===key&&(last.failedAtMs===undefined||performance.now()-last.failedAtMs<HANDOFF_RETRY_MS))return last;
   const request:HandoffRequest={key,tileIds,inFlight:true,promise:Promise.resolve(null)};
   this.handoffRequest=request;
   request.promise=pilot.prepareCoverage(demand,retainIfInstalled).then(result=>{
    if(!result.ready)request.error=result.fatalError??'Road collision is not ready.';
    return result;
   },error=>{const message=error instanceof Error?error.message:String(error);
-   request.error=message.includes('configured budget')?'The road could not fit in memory. Restore the last checkpoint to reload this section.':message;
-   return null;}).finally(()=>{request.inFlight=false;});
+   request.error=isPassingFailure(error)?'The road could not be downloaded. Check your connection.':message;
+   return null;}).finally(()=>{request.inFlight=false;if(request.error)request.failedAtMs=performance.now();});
   return request;
  }
  private actorHandoffProjection(state:Readonly<VehicleState>,progressM:number){
@@ -248,26 +258,39 @@ export class TransCanadaGame {
   // An actor whose stopping span has left the installed collision is demoted by the coordinator this tick; it
   // must not pin tiles or hold the player's safe envelope.
   const pilot=this.streamingPilot,grip=weatherGrip(this.campaign.weather);
-  const own={state:this.vehicle,projection:player};
-  return [own,...[...this.physicalAgents.states].map(([id,state])=>({state,projection:this.actorHandoffProjection(state,this.physicalAgents.getPhysicalProgress(id))})).filter(body=>!pilot||keepsHandoffCoverage(own,body,()=>pilot.hasInstalledCollision(stoppingCollisionSpan(this.route,body.state,body.projection,grip,1))))];
+  const own={id:'player',state:this.vehicle as Readonly<VehicleState>,projection:player};
+  return [own,...[...this.physicalAgents.states].filter(([id])=>!this.handoffReleased.has(id)).map(([id,state])=>({id,state,projection:this.actorHandoffProjection(state,this.physicalAgents.getPhysicalProgress(id))})).filter(body=>!pilot||keepsHandoffCoverage(own,body,()=>pilot.hasInstalledCollision(stoppingCollisionSpan(this.route,body.state,body.projection,grip,1))))];
  }
- private pinHandoffBodies(pilot:WorldStreamingPilot,bodies:ReturnType<TransCanadaGame['handoffBodies']>,grip:number):boolean{
+ private pinHandoffBodies(pilot:WorldStreamingPilot,bodies:Readonly<ReturnType<TransCanadaGame['handoffBodies']>>,grip:number):boolean{
   const spans:NationalOccupiedSpan[]=[];
-  for(const {state,projection} of bodies){
+  for(const {id,state,projection} of bodies){
    const footprint=sweptCollisionSpan(this.route,state,projection);
-   if(!pilot.hasInstalledCollision(footprint))return false;
+   // Only the player's own road can stop the drive; any other car that lost its road is handed to the far integrator.
+   if(!pilot.hasInstalledCollision(footprint)){if(id==='player')return false;continue;}
    const stop=stoppingCollisionSpan(this.route,state,projection,grip,1);
    spans.push(pilot.hasInstalledCollision(stop)?stop:footprint);
   }
   pilot.setOccupiedCollisionSpans(spans);
   return true;
  }
- private handoffDemand(bodies:ReturnType<TransCanadaGame['handoffBodies']>,grip:number,latency:number):NationalDemand{
+ private handoffDemand(bodies:Readonly<ReturnType<TransCanadaGame['handoffBodies']>>,grip:number,latency:number):NationalDemand{
   return driveCoverage(this.route,bodies,grip,latency,demand=>this.streamingPilot!.fitsOccupied(demand));
  }
+ /**
+  * The cars whose road stays installed this tick, player first, with that road pinned; null when the player has none.
+  * The player's stopping distance always comes first: while the whole request does not fit in memory, the car farthest
+  * along the road is released (it goes on without a physical body), until the player's road and the cars around it fit.
+  */
+ private planHandoffBodies(pilot:WorldStreamingPilot,player:ReturnType<WorldRoute['project']>,grip:number){
+  this.handoffReleased.clear();
+  const all=this.handoffBodies(player);
+  const kept=keepFittingBodies(all,bodies=>this.pinHandoffBodies(pilot,bodies,grip),bodies=>pilot.fitsOccupied(fullDriveCoverage(this.route,bodies,grip,0)));
+  if(kept&&kept.length<all.length)for(const body of all)if(!kept.includes(body))this.handoffReleased.add(body.id);
+  return kept;
+ }
  private handoffCanStep(p:ReturnType<WorldRoute['project']>,grip:number):boolean{
-  const pilot=this.streamingPilot!, bodies=this.handoffBodies(p);
-  if(!this.pinHandoffBodies(pilot,bodies,grip)){
+  const pilot=this.streamingPilot!, bodies=this.planHandoffBodies(pilot,p,grip);
+  if(!bodies){
    this.pause('Road collision is unavailable under a vehicle. Restore a checkpoint before continuing.');
    return false;
   }
@@ -586,7 +609,9 @@ export class TransCanadaGame {
    try{this.hopeFinish.validateRestore(this.campaign,this.vehicle);}catch{return false;}
   }
   const position=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350);
-  return position.distance<=position.sample.width/2+ROADSIDE_M&&Object.values(this.vehicle.wheels).filter(wheel=>wheel.grounded).length>=2;
+  if(position.distance>position.sample.width/2+ROADSIDE_M)return false;
+  // Paused in the short hop over a crest at speed is as safe to come back to as on the wheels: low over the road, upright and not falling.
+  return Object.values(this.vehicle.wheels).filter(wheel=>wheel.grounded).length>=2||hoppingOverRoad(this.vehicle,position.sample.y);
  }
  pause(reason?:string){
   if(!this.ready)return;this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);
@@ -609,8 +634,8 @@ export class TransCanadaGame {
    restartCount(this.campaign);
    if(this.movingHandoff){
     const pilot=this.streamingPilot!,v=this.vehicle,p=this.route.project(v.position.x,v.position.z,this.campaign.progressM,350);
-    const grip=weatherGrip(this.campaign.weather), bodies=this.handoffBodies(p);
-    if(!this.pinHandoffBodies(pilot,bodies,grip)){this.pause('Road collision is unavailable under a vehicle. Restore a checkpoint before continuing.');return;}
+    const grip=weatherGrip(this.campaign.weather), bodies=this.planHandoffBodies(pilot,p,grip);
+    if(!bodies){this.pause('Road collision is unavailable under a vehicle. Restore a checkpoint before continuing.');return;}
     const safe=this.handoffDemand(bodies,grip,0);
     if(!pilot.readiness(safe).ready){
      const pending=this.handoffRequest?.promise;if(pending)await pending;

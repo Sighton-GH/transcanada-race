@@ -797,8 +797,11 @@ export class WorldStreamingPilot {
         retentionMetres: coverageMode === 'handoff' ? HANDOFF_RETENTION_METRES : route.length,
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
         installedBudgetBytes: 256 * 1024 ** 2,
-        // Preserve room for a second installed tile while staging its resources.
+        // Room for four installed tiles while a fifth is staged under its per-tile bound.
         maximumInstalledBytesPerTile: 48 * 1024 ** 2,
+        // A dropped connection repairs itself while the car still has road ahead.
+        retryDelaysMs: [250, 1000, 3000],
+        readTimeoutMs: 12_000,
       };
       assertActive(signal);
       coordinator = new NationalStreamingCoordinator(manifest, options);

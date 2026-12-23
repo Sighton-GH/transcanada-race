@@ -39,6 +39,13 @@ export function hopePreviewPrefetch(route: WorldRoute, demand: NationalDemand): 
   return { ...demand, actorSpans: [...(demand.actorSpans ?? []), nearby] };
 }
 
+/** The whole stopping interval of every body, the player's (first) with its lookahead. */
+export function fullDriveCoverage(route: WorldRoute, bodies: readonly {state:Readonly<VehicleState>; projection:RouteProjection}[], grip: number, latency: number): NationalDemand & {actorSpans:NationalOccupiedSpan[]} {
+  const player=bodies[0]!;
+  return {...streamingDemand(player.state,player.projection,grip,latency),
+    actorSpans:bodies.map(({state,projection})=>stoppingCollisionSpan(route,state,projection,grip,1+latency))};
+}
+
 /** A long airborne or damaged-brake prediction can cover tens of kilometres.
  * If that cannot be resident simultaneously, keep a moving interval around
  * every body. Recheck before every physics step, including while airborne. */
@@ -48,9 +55,7 @@ export function driveCoverage(
   grip: number, latency: number,
   fits: (request:NationalDemand)=>boolean,
 ): NationalDemand {
-  const player=bodies[0]!;
-  const full={...streamingDemand(player.state,player.projection,grip,latency),
-    actorSpans:bodies.map(({state,projection})=>stoppingCollisionSpan(route,state,projection,grip,1+latency))};
+  const full=fullDriveCoverage(route,bodies,grip,latency);
   if (fits(full)) return full;
   // Explicit spans replace the coordinator's additional speed-based lookahead.
   // Never shorten the actual swept footprint, even on a short final tile.
@@ -66,6 +71,39 @@ export function driveCoverage(
     if(fits(window))return window;
   }
   return {...full,velocityMps:0,actorSpans:footprints};
+}
+
+/**
+ * The body that gives up its road first when the player's and everyone's road together do not fit: the one farthest
+ * along the route from the player (first). A car close enough to be demoted in plain view (HANDOFF_NEAR_M, with a
+ * margin so that it cannot come that close within one tick) or not standing on its wheels is never released.
+ */
+function farthestReleasable<T extends {state:Readonly<VehicleState>; projection:RouteProjection}>(bodies: readonly T[]): T|null {
+  const player=bodies[0]!;
+  let far:T|null=null,at=0;
+  for(const body of bodies.slice(1)){
+    const position=body.state.position,near=player.state.position;
+    if(Math.hypot(position.x-near.x,position.z-near.z)<=HANDOFF_NEAR_M+50)continue;
+    if(Math.abs(body.state.verticalSpeedMps??0)>=.5||!Object.values(body.state.wheels).every(wheel=>wheel.grounded))continue;
+    const distance=Math.abs(body.projection.chainage-player.projection.chainage);
+    if(distance>=at){at=distance;far=body;}
+  }
+  return far;
+}
+
+/**
+ * The bodies that keep their road, player first. `pin` holds the road under the given bodies and says whether the
+ * player has any (null when not); `fits` whether that road and everything they may reach fits in memory. Bodies are
+ * released one at a time, farthest first, until it does. When even the near ones do not fit, driveCoverage shortens
+ * the lookahead: a drive is never ended because cars are spread out along the road.
+ */
+export function keepFittingBodies<T extends {state:Readonly<VehicleState>; projection:RouteProjection}>(all: readonly T[], pin: (bodies: readonly T[])=>boolean, fits: (bodies: readonly T[])=>boolean): readonly T[]|null {
+  for(let bodies=all;;){
+    if(!pin(bodies))return null;
+    const far=bodies.length<2||fits(bodies)?null:farthestReleasable(bodies);
+    if(!far)return bodies;
+    bodies=bodies.filter(body=>body!==far);
+  }
 }
 
 /** Within this distance of the player a body is never demoted (TransCanadaGame.handoffBodies). */

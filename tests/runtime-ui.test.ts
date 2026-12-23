@@ -248,6 +248,27 @@ describe('lifecycle and reachable interactions',()=>{
   if(outcome==='failed')expect(h.get('pauseReason')).toContain('Tile missing (404)');
   if(outcome==='paused')expect(h.get('pauseReason')).toBe('User pause');
  });
+ it('gets past road that could not be loaded: Continue asks again, and the drive can be saved meanwhile',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl();h.set('movingHandoff',true);
+  let ready=true,attempts=0;
+  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),diagnostics:()=>({ids:[]}),
+   readiness:()=>({ready,requiredTileIds:['next']}),
+   prepareCoverage:vi.fn(async()=>{if(++attempts===1)throw new TypeError('Failed to fetch');ready=true;return {ready};})};
+  h.set('streamingPilot',pilot);await h.call('action','resume');ready=false;
+  const at=h.route.project(0,0,0,100);h.game.campaign.status='racing';
+  expect(h.call<boolean>('handoffCanStep',at,1)).toBe(false);
+  await vi.waitFor(()=>expect(h.get('mode')).toBe('paused'));
+  expect(h.get('pauseReason')).toContain('Check your connection');expect(timers.callbacks.size).toBe(0);
+  const wheels=Object.values(h.game.vehicle.wheels);for(const wheel of wheels)wheel.grounded=true;
+  h.set('race',null);expect(h.call<boolean>('canSave')).toBe(true);
+  // A hop over a crest at the moment of the pause does not take the save away; a car falling or on its roof does.
+  for(const wheel of wheels)wheel.grounded=false;h.game.vehicle.position={...h.game.vehicle.position,y:at.sample.y+.9};
+  expect(h.call<boolean>('canSave')).toBe(true);
+  h.game.vehicle.rotation={x:0,y:0,z:1,w:0};expect(h.call<boolean>('canSave')).toBe(false);h.game.vehicle.rotation={x:0,y:0,z:0,w:1};
+  h.game.vehicle.verticalSpeedMps=-20;expect(h.call<boolean>('canSave')).toBe(false);
+  await h.call('action','resume');
+  expect(attempts).toBe(2);expect(h.get('mode')).toBe('driving');expect(timers.callbacks.size).toBe(1);h.set('movingHandoff',false);
+ });
  it('G03/G16 keeps a pending prefetch through a ready optional shrink and still requests missing safety coverage',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();
   await h.call('action','resume');
