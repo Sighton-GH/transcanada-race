@@ -7,7 +7,7 @@ import { racePlaces, RACE_SECTIONS, type RaceSection } from '../race/legs';
 import { clamp } from '../race/random';
 
 /** Vehicles per km each way in the middle of the day. */
-const METRO = 4.2, VALLEY = 3.4, OPEN_ROAD = 1.2, TOWN = 3.2;
+const METRO = 7, VALLEY = 4.8, OPEN_ROAD = 1.5, TOWN = 4;
 /** The Fraser Valley freeway is at its busiest up to about Langley and eases towards Hope. */
 const METRO_END_M = 70_000;
 /** Towns that fill the highway round them, by what their checkpoint is called. */
@@ -29,6 +29,6 @@ export function hourShare(hour: number): number {
 }
 /** How much of the traffic a device is given: fewer cars to simulate and draw on a phone or a processor with few cores. */
 export function deviceTrafficScale(device: { mobile: boolean; cores?: number }): number {
-  if (device.mobile) return .6;
-  const cores = device.cores ?? 8; return cores <= 4 ? .75 : cores < 12 ? 1 : 1.2;
+  if (device.mobile) return .4;
+  const cores = device.cores ?? 8; return cores <= 4 ? .5 : cores < 12 ? .8 : 1;
 }

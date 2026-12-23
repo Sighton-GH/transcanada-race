@@ -17,15 +17,15 @@ describe('how busy the road is', () => {
     const kamloops = racePlaces(RACE_SECTIONS).find(p => /kamloops/i.test(p.name))!.startM;
     expect(trafficPerKm(20_000)).toBeGreaterThan(trafficPerKm(110_000)); expect(trafficPerKm(110_000)).toBeGreaterThan(trafficPerKm(230_000) * 2);
     expect(trafficPerKm(kamloops)).toBeGreaterThan(trafficPerKm(kamloops - 20_000) * 1.8);
-    for (let s = 0; s < 943_000; s += 5000) { expect(trafficPerKm(s)).toBeGreaterThanOrEqual(1.2); expect(trafficPerKm(s)).toBeLessThanOrEqual(4.2); }
+    for (let s = 0; s < 943_000; s += 5000) { expect(trafficPerKm(s)).toBeGreaterThanOrEqual(1.5); expect(trafficPerKm(s)).toBeLessThanOrEqual(7); }
   });
   it('has two rush hours and a quiet night, without a jump at midnight', () => {
     expect(hourShare(7.5)).toBeGreaterThan(hourShare(12)); expect(hourShare(16.5)).toBeGreaterThan(hourShare(12)); expect(hourShare(3)).toBeLessThan(.3);
     expect(hourShare(23.999)).toBeCloseTo(hourShare(0), 2); expect(hourShare(-1)).toBeCloseTo(hourShare(23), 9); expect(hourShare(24)).toBeCloseTo(hourShare(0), 9);
   });
   it('gives a phone or a weak processor fewer cars, and a strong one more', () => {
-    expect(deviceTrafficScale({ mobile: true, cores: 8 })).toBe(.6); expect(deviceTrafficScale({ mobile: false, cores: 4 })).toBe(.75);
-    expect(deviceTrafficScale({ mobile: false })).toBe(1); expect(deviceTrafficScale({ mobile: false, cores: 28 })).toBe(1.2);
+    expect(deviceTrafficScale({ mobile: true, cores: 8 })).toBe(.4); expect(deviceTrafficScale({ mobile: false, cores: 4 })).toBe(.5);
+    expect(deviceTrafficScale({ mobile: false })).toBe(.8); expect(deviceTrafficScale({ mobile: false, cores: 28 })).toBe(1);
   });
   it('keeps the road about as full at 400 km/h as at 100', () => {
     const slow = around(28), fast = around(111); expect(slow).toBeGreaterThan(3); expect(fast).toBeGreaterThan(slow * .6); expect(fast).toBeLessThan(slow * 2.2);

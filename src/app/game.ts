@@ -1,7 +1,7 @@
 import { localVerticalAt } from '../world/race-vertical';
 import type { Vec3 } from '../world/geodesy';
 import {tunnelSpanAt,tunnelSpans} from '../world/tunnel-lining';
-import {captureVehiclePresentation,ordinary,replayVehicleState} from '../render/replay-vehicle';
+import {briefRecord,captureVehiclePresentation,replayVehicleState} from '../render/replay-vehicle';
 import {decodeReplayFile,encodeReplayFile,MAX_REPLAY_FILE_BYTES} from '../race/replay-file';
 import {duration,GameUI,sliderText} from '../ui/interface';
 import {addTouchHelp,addTouchSettings} from '../ui/touch-settings';
@@ -519,7 +519,7 @@ export class TransCanadaGame {
  private recordReplayFrame(input:VehicleInput){
   const pose=(id:string,vehicle:VehicleState):ReplayVehicle=>({id,carId:vehicle.definitionId,x:vehicle.position.x,y:vehicle.position.y,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,steer:vehicle.steeringAngleRad,wheelAngle:vehicle.wheels.frontLeft.angleRad,damage:vehicle.damage.body,paint:vehicle.cosmetics.paint,presentation:captureVehiclePresentation(vehicle),...(vehicle.rotation?{rotation:{...vehicle.rotation}}:{}),wheels:Object.fromEntries(Object.entries(vehicle.wheels).map(([key,wheel])=>[key,{angleRad:wheel.angleRad,compressionM:wheel.compressionM,angularSpeedRad:wheel.angularSpeedRad}])),velocity:vehicleAudioVelocity(vehicle),sound:vehicleSound(vehicle,id==='player'?input.throttle:undefined)});
   const rivals=this.campaign.rivals.filter(rival=>this.physicalAgents.states.has(rival.id)&&Math.abs(rival.progressM-this.campaign.progressM)<600&&rival.status!=='queued').map(rival=>pose(rival.id,rival.vehicle));
-  const actors=this.worldActors.replayVehicles().map(recorded=>{const state=this.physicalAgents.states.get(recorded.id);return state?{...recorded,...(ordinary(state)?{braking:state.accelerationMps2<-.8}:{presentation:captureVehiclePresentation(state),velocity:vehicleAudioVelocity(state)}),sound:vehicleSound(state)}:recorded;});
+  const actors=this.worldActors.replayVehicles().map(recorded=>{const state=this.physicalAgents.states.get(recorded.id);return state?{...briefRecord(recorded,state),...(recorded.actorKind==='police'?{sound:vehicleSound(state)}:{})}:recorded;});
   this.recorder.record({timeS:this.campaign.elapsedS,worldUtcMs:this.campaign.worldUtcMs,progressM:this.campaign.progressM,pursuitHeat:this.campaign.pursuit.heat,weather:this.campaign.weather,season:this.campaign.season,...(isChristmas(this.campaign)?{scenery:'christmas' as const}:{}),...(this.campaign.timeOfDay?{skyUtcMs:skyUtcMs(this.campaign)}:{}),events:this.campaign.director.active?[this.campaign.director.active.id]:[],vehicles:[pose('player',this.vehicle),...rivals,...actors],aircraft:this.worldActors.replayAircraft()});
  }
  private verticalUp:Vec3|null=null;

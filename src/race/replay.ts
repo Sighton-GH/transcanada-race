@@ -21,8 +21,8 @@ export interface ReplayVehicle {
   rotation?: { x: number; y: number; z: number; w: number };
   paint?: string;
   presentation?: ReplayVehiclePresentation;
-  /** Brake lights on, for a car recorded without its presentation: ordinary traffic and police with nothing broken. */
-  braking?: boolean;
+  /** For traffic and police, recorded without a presentation: brake lights on, and what is broken when anything is. */
+  braking?: boolean; hurt?: DamageState;
   velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
   wheels?: Partial<Record<WheelId, { angleRad: number; compressionM: number; angularSpeedRad: number }>>;
@@ -150,6 +150,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
     if (vehicle.braking !== undefined && typeof vehicle.braking !== 'boolean') throw new Error('Invalid replay brake lights');
+    if (vehicle.hurt !== undefined) validateDamage(vehicle.hurt, vehicle);
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
     if (vehicle.model !== undefined && !['sedan','estate','van','truck','police-sedan','police-electric','police-interceptor','police-motorcycle'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
     if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
@@ -175,15 +176,19 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     }
   }
 }
+function validateDamage(d: DamageState, vehicle: ReplayVehicle): void {
+  if (!recordObject(d) || !recordObject(d.wheels)) throw new Error('Invalid replay component damage');
+  for (const value of [d.body, d.structure, d.powertrain, d.cooling, d.brakes, d.aero, d.suspension, ...(['frontLeft', 'frontRight', 'rearLeft', 'rearRight'] as const).map(key => d.wheels[key])]) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Invalid replay component damage');
+  }
+  if (vehicle.damage !== d.body) throw new Error('Conflicting replay body damage');
+}
 function validatePresentation(p: ReplayVehiclePresentation, vehicle: ReplayVehicle): void {
   if (!recordObject(p) || !recordObject(p.cosmetics) || !recordObject(p.damage) || !recordObject(p.damage.wheels) || !recordObject(p.service)) throw new Error('Invalid replay vehicle presentation');
   const color = (value: unknown) => typeof value === 'string' && /^#[a-fA-F0-9]{6}$/.test(value);
   if (!color(p.cosmetics.paint) || !color(p.cosmetics.wheelColor) || !Number.isFinite(p.cosmetics.metallic) || p.cosmetics.metallic < 0 || p.cosmetics.metallic > 1 || typeof p.cosmetics.stripe !== 'boolean') throw new Error('Invalid replay cosmetics');
   if (vehicle.paint !== undefined && vehicle.paint !== p.cosmetics.paint) throw new Error('Conflicting replay paint');
-  for (const value of [p.damage.body, p.damage.structure, p.damage.powertrain, p.damage.cooling, p.damage.brakes, p.damage.aero, p.damage.suspension, ...(['frontLeft', 'frontRight', 'rearLeft', 'rearRight'] as const).map(key => p.damage.wheels[key])]) {
-    if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Invalid replay component damage');
-  }
-  if (vehicle.damage !== p.damage.body) throw new Error('Conflicting replay body damage');
+  validateDamage(p.damage, vehicle);
   if (!Number.isFinite(p.accelerationMps2) || Math.abs(p.accelerationMps2) > 1000 || [p.fuelL, p.batteryKwh].some(value => !within(value, 0, REPLAY_NUMERIC_LIMITS.resourceAmount)) || !Number.isFinite(p.nitro) || p.nitro < 0 || p.nitro > 100 || [p.temperatureC, p.brakeTemperatureC].some(value => !Number.isFinite(value) || value < -273.15 || value > 3000)) throw new Error('Invalid replay resources or temperatures');
   const service = p.service;
   if (!['idle', 'requested', 'approaching', 'connecting', 'transferring', 'complete', 'cancelled'].includes(service.phase) || !['mobile', 'stationary'].includes(service.mode) || !['fuel', 'electric'].includes(service.resource) || typeof service.reason !== 'string' || service.reason.length > 500) throw new Error('Invalid replay service presentation');
@@ -260,7 +265,10 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     const target = lookup.get(vehicle.id); if (!target) continue;
     vehicle.x = lerp(vehicle.x, target.x, t); vehicle.y = lerp(vehicle.y, target.y, t); vehicle.z = lerp(vehicle.z, target.z, t);
     vehicle.heading = lerpAngle(vehicle.heading, target.heading, t); vehicle.speedMps = lerp(vehicle.speedMps, target.speedMps, t);
-    vehicle.steer = lerp(vehicle.steer, target.steer, t); vehicle.wheelAngle = lerpAngle(vehicle.wheelAngle, target.wheelAngle, t);
+    vehicle.steer = lerp(vehicle.steer, target.steer, t);
+    // A car recorded without its wheels: they roll as far as its speed says, which is more than half a turn between two frames.
+    const spun = target.wheelAngle - vehicle.wheelAngle, rolled = vehicle.speedMps * (b.timeS - a.timeS) / getVehicleDefinition(vehicle.carId).wheelRadiusM;
+    vehicle.wheelAngle = vehicle.wheels ? lerpAngle(vehicle.wheelAngle, target.wheelAngle, t) : vehicle.wheelAngle + (spun + Math.round((rolled - spun) / (2 * Math.PI)) * 2 * Math.PI) * t;
     if (vehicle.velocity && target.velocity) for (const key of ['x','y','z'] as const) vehicle.velocity[key]=lerp(vehicle.velocity[key],target.velocity[key],t);
     if (vehicle.sound && target.sound) for (const key of ['rpm','load','slip','turbo'] as const) vehicle.sound[key]=lerp(vehicle.sound[key],target.sound[key],t);
     if (vehicle.presentation && target.presentation) {
