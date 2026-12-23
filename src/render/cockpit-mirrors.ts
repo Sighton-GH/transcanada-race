@@ -3,6 +3,8 @@ import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Constants } from '@babylonjs/core/Engines/constants';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Observer } from '@babylonjs/core/Misc/observable';
@@ -10,8 +12,14 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { CarMirrorSurface } from './car';
 
 const MIN_RESOLUTION = 16;
-const MAX_RESOLUTION = 512;
+const MAX_RESOLUTION = 1024;
 const INITIAL_RESOLUTION = 64;
+/** Picture sizes go in steps, so that a mirror that moves a little on the screen keeps its texture. */
+const RESOLUTION_STEP = 32;
+/** A little more than the mirror itself is drawn, for the blur of its glass and the texture's edge. */
+const MARGIN = 1.06;
+/** Where depth is reversed floating point a mirror sees as far as the sky dome and the distant land. */
+const FAR_M = 180_000;
 const MIN_VECTOR_LENGTH_SQUARED = 1e-12;
 
 type ReflectionMaterial = Material & { reflectionTexture: BaseTexture | null };
@@ -26,9 +34,18 @@ class EyeMirrorTexture extends MirrorTexture {
   private readonly reflectedViewMatrix = Matrix.Zero();
   private admitted = false;
   private readonly visibleMeshes: AbstractMesh[] = [];
+  /** The part of the screen (-1 to 1) this mirror covers: all of its picture is spent on that part. */
+  private readonly crop = { left: -1, right: 1, bottom: -1, top: 1 };
+  private readonly cropMatrix = Matrix.Identity();
+  private readonly projection = Matrix.Zero();
+  private readonly lookup = Matrix.Zero();
+  private readonly toTexture = Matrix.FromValues(.5, 0, 0, 0, 0, -.5, 0, 0, 0, 0, 0, 0, .5, .5, 1, 1);
+  private readonly corner = Vector3.Zero();
 
-  constructor(name: string, scene: Scene) {
-    super(name, INITIAL_RESOLUTION, scene, true);
+  constructor(name: string, scene: Scene, private readonly surface: AbstractMesh) {
+    // Half-float: the picture is linear light where the film look is applied afterwards, and 8 bits would band in the dark.
+    super(name, { width: INITIAL_RESOLUTION, height: INITIAL_RESOLUTION }, scene, true, scene.getEngine().getCaps().textureHalfFloatRender ? Constants.TEXTURETYPE_HALF_FLOAT : Constants.TEXTURETYPE_UNSIGNED_BYTE);
+    this.samples = Math.min(4, scene.getEngine().getCaps().maxMSAASamples || 1);
     this.onBeforeRenderObservable.add(() => this.applyDrivingEye());
     this.getCustomRenderList = (_pass, candidates, length) => {
       const visible = this.visibleMeshes;
@@ -37,7 +54,8 @@ class EyeMirrorTexture extends MirrorTexture {
       const planes = scene.frustumPlanes;
       for (let index = 0; index < length; index++) {
         const mesh = candidates![index];
-        if (!mesh || mesh.isBlocked || !mesh.isEnabled() || !mesh.isVisible || !mesh.subMeshes?.length) continue;
+        // The far land's depth-only copy stands in for the far view, which a mirror draws itself.
+        if (!mesh || (mesh.metadata as { farOccluder?: boolean } | null)?.farOccluder || mesh.isBlocked || !mesh.isEnabled() || !mesh.isVisible || !mesh.subMeshes?.length) continue;
         if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
           mesh.computeWorldMatrix();
           if ((planes && !mesh.isInFrustum(planes)) ||
@@ -72,10 +90,57 @@ class EyeMirrorTexture extends MirrorTexture {
     this.viewMatrix.addTranslationFromFloats(-this.eyeDeltaInView.x, -this.eyeDeltaInView.y, -this.eyeDeltaInView.z);
     Matrix.ReflectionToRef(this.mirrorPlane, this.reflectionMatrix);
     this.reflectionMatrix.multiplyToRef(this.viewMatrix, this.reflectedViewMatrix);
-    scene.setTransformMatrix(this.reflectedViewMatrix, scene.getProjectionMatrix());
+    // The scene's, not the camera's: asked for now, the camera would work it out for the shape of this texture.
+    this.projection.copyFrom(scene.getProjectionMatrix());
+    this.fitCrop(this.projection);
+    if (scene.getEngine().useReverseDepthBuffer) {
+      // Depth 1 at the near plane and 0 at FAR_M.
+      const near = camera.minZ, scale = near * FAR_M / (FAR_M - near);
+      this.projection.setRowFromFloats(2, this.projection.m[8]!, this.projection.m[9]!, -scale / FAR_M, this.projection.m[11]!);
+      this.projection.setRowFromFloats(3, this.projection.m[12]!, this.projection.m[13]!, scale, this.projection.m[15]!);
+    }
+    this.projection.multiplyToRef(this.cropMatrix, this.projection);
+    scene.setTransformMatrix(this.reflectedViewMatrix, this.projection);
     Vector3.TransformCoordinatesToRef(this.eye, this.reflectionMatrix, this.mirroredEye);
     scene._mirroredCameraPosition = this.mirroredEye;
     scene._forcedViewPosition = this.mirroredEye;
+  }
+
+  /** Finds the mirror on the screen. Points on the glass look the same in the mirrored view, so the same crop serves both. */
+  private fitCrop(projection: Matrix): void {
+    const crop = this.crop, world = this.surface.computeWorldMatrix(true), points = this.surface.getVerticesData(VertexBuffer.PositionKind);
+    let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+    for (let i = 0; points && i < points.length; i += 3) {
+      Vector3.TransformCoordinatesFromFloatsToRef(points[i]!, points[i + 1]!, points[i + 2]!, world, this.corner);
+      Vector3.TransformCoordinatesToRef(this.corner, this.viewMatrix, this.corner);
+      // A corner beside or behind the eye has no place on the screen: the whole view it is.
+      if (this.corner.z < .02) { left = bottom = -1; right = top = 1; break; }
+      const x = this.corner.x * projection.m[0]! / this.corner.z, y = this.corner.y * projection.m[5]! / this.corner.z;
+      left = Math.min(left, x); right = Math.max(right, x); bottom = Math.min(bottom, y); top = Math.max(top, y);
+    }
+    const wide = (right - left) * (MARGIN - 1) / 2, high = (top - bottom) * (MARGIN - 1) / 2;
+    crop.left = Math.max(-1, left - wide); crop.right = Math.min(1, right + wide); crop.bottom = Math.max(-1, bottom - high); crop.top = Math.min(1, top + high);
+    // Off the screen, or seen edge on: nothing of it is looked up.
+    if (!(crop.right - crop.left > .002) || !(crop.top - crop.bottom > .002)) { crop.left = crop.bottom = -1; crop.right = crop.top = 1; }
+    const sx = 2 / (crop.right - crop.left), sy = 2 / (crop.top - crop.bottom);
+    Matrix.FromValuesToRef(sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, -(crop.left + crop.right) / 2 * sx, -(crop.bottom + crop.top) / 2 * sy, 0, 1, this.cropMatrix);
+  }
+
+  /** Where a point of the mirror is found in its picture: the camera's projection, then the crop. */
+  override getReflectionTextureMatrix(): Matrix {
+    const scene = this.getScene();
+    if (!scene || !this.cropMatrix) return super.getReflectionTextureMatrix();
+    scene.getProjectionMatrix().multiplyToRef(this.cropMatrix, this.lookup);
+    return this.lookup.multiplyToRef(this.toTexture, this.lookup);
+  }
+
+  /** As many pixels as the mirror covers on the screen, up to `widest` across. */
+  fitResolution(widest: number): void {
+    const scene = this.getScene(), engine = scene?.getEngine(), crop = this.crop, step = (n: number) => Math.max(MIN_RESOLUTION, Math.min(widest, Math.ceil(n / RESOLUTION_STEP) * RESOLUTION_STEP));
+    const seen = !!engine && crop.right - crop.left < 1.9, acrossPx = seen ? (crop.right - crop.left) / 2 * engine.getRenderWidth() : widest;
+    const highPx = seen ? acrossPx * (crop.top - crop.bottom) * engine.getRenderHeight() / ((crop.right - crop.left) * engine.getRenderWidth()) : widest;
+    const width = step(acrossPx), height = step(highPx * Math.min(1, widest / acrossPx));
+    if (this.getRenderWidth() !== width || this.getRenderHeight() !== height) this.resize({ width, height });
   }
 }
 
@@ -146,7 +211,9 @@ export class CockpitMirrors {
         let texture: EyeMirrorTexture | null = null;
         try {
           const originalReflection = material.reflectionTexture ?? null;
-          texture = new EyeMirrorTexture(`cockpit-mirror-${surface.mesh.name}-${surface.mesh.uniqueId}`, scene);
+          texture = new EyeMirrorTexture(`cockpit-mirror-${surface.mesh.name}-${surface.mesh.uniqueId}`, scene, surface.mesh);
+          // With the film look applied after the scene, what a mirror draws is linear light; read as display colours it came out almost black.
+          texture.gammaSpace = !scene.imageProcessingConfiguration.applyByPostProcess;
           texture.renderList = [];
           texture.refreshRate = 1;
           material.reflectionTexture = texture;
@@ -189,6 +256,7 @@ export class CockpitMirrors {
     for (const entry of this.entries) entry.texture.renderList = [...list];
   }
 
+  /** `size` is the most pixels a mirror's picture may have across (quality.ts). */
   update(eye: Vector3, size: number): void {
     const playerRoot = this.playerRoot;
     if (this.disposed || !playerRoot) return;
@@ -202,7 +270,9 @@ export class CockpitMirrors {
 
     for (const entry of this.entries) {
       const texture = entry.texture;
-      if (texture.getRenderWidth() !== resolution || texture.getRenderHeight() !== resolution) texture.resize(resolution);
+      texture.fitResolution(resolution);
+      const linear = this.scene!.imageProcessingConfiguration.applyByPostProcess;
+      if (texture.gammaSpace === linear) { texture.gammaSpace = !linear; entry.material.markAsDirty(1); }
       const meshWorld = entry.surface.mesh.computeWorldMatrix(true);
       Vector3.TransformCoordinatesToRef(Vector3.Zero(), meshWorld, this.center);
       Vector3.TransformNormalToRef(entry.surface.normal, this.rootNormalMatrix, this.normal);
