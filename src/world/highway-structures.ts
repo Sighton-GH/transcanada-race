@@ -15,6 +15,7 @@ import { crossSection } from './carriageway';
 import { oppositeAt } from './medians';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import { SurfaceSampler } from './surface-sampler';
+import { thinLineU } from './thin-members';
 import type { EdgePair } from './ground-bodies';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
@@ -520,6 +521,14 @@ function member(mesh: MeshBuilder, a: Vec, b: Vec, size: number): void {
   mesh.box(c, { top: true, bottom: true });
 }
 
+/** A straight cable. Its faces share their corners, so that the drawing can keep it whole from far off (render/thin-lines.ts). */
+function cable(mesh: MeshBuilder, a: Vec, b: Vec, size: number): void {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1, pl = Math.hypot(dx, dz) || 1, px = -dz / pl, pz = dx / pl;
+  const qx = dy * pz / l, qy = (dz * px - dx * pz) / l, qz = -dy * px / l, h = size / 2, u = thinLineU(size), first = mesh.positions.length / 3;
+  for (const p of [a, b]) for (const [s, t] of [[-h, -h], [h, -h], [h, h], [-h, h]] as const) mesh.vertex([p[0] + px * s + qx * t, p[1] + qy * t, p[2] + pz * s + qz * t], u);
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; mesh.indices.push(first + i, first + j, first + j + 4, first + i, first + j + 4, first + i + 4); }
+}
+
 function buildCableStayed(route: WorldRoute, bridge: CableStayedSpec, start: number, end: number, structure: MeshBuilder, steel: MeshBuilder, groundAt: GroundAt): void {
   for (const tower of bridge.towersM) {
     if (tower < start || tower >= end) continue;
@@ -546,7 +555,7 @@ function buildCableStayed(route: WorldRoute, bridge: CableStayedSpec, start: num
         for (let k = 0; k < bridge.cablesPerFan; k++) {
           const t = k / (bridge.cablesPerFan - 1), dist = 16 + t * (reach - 16), anchorY = topY - 4 - (1 - t) * 30;
           const s = tower + side * dist, deck = frameAt(route, s).y + ROAD_SURFACE_RISE_M + .9;
-          member(steel, at(tower + side * .9, median + plane, anchorY), at(s, median + plane, deck), .16);
+          cable(steel, at(tower + side * .9, median + plane, anchorY), at(s, median + plane, deck), .16);
         }
       }
     }

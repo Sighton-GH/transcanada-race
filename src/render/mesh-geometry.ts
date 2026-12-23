@@ -1,5 +1,6 @@
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
+import {THIN_LINE_U} from '../world/thin-members';
 
 /** Source/collision surfaces use mathematical upward winding. Babylon's default
  * left-handed renderer requires the opposite order. Never mutate collision data. */
@@ -11,6 +12,8 @@ export function visualIndices(source: ArrayLike<number>): number[] {
 export interface RenderPartition {key:string;positions:number[]|Float32Array;indices:number[]|Uint16Array|Uint32Array;normals:number[]|Float32Array;uvs:number[]|Float32Array;colors:number[]|Float32Array;}
 export interface PartitionLists {key:string;positions:number[];indices:number[];normals:number[];uvs:number[];colors:number[];}
 export const SURFACE_PARTITION_METRES=600;
+/** Render partitions with this in front of their key hold thin members only. */
+export const THIN_PARTITION='thin:';
 /** Native raster rows and route rows can run in opposite directions. Heightfield
  * faces must be oriented from their coordinates, not from an assumed row order. */
 export function upwardVisualIndices(positions:ArrayLike<number>,source:ArrayLike<number>):number[] {
@@ -97,7 +100,7 @@ function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],n
  for(let i=0;i<indices.length;i+=3){
   const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;
   const x=(positions[a*3]!+positions[b*3]!+positions[c*3]!)/3,z=(positions[a*3+2]!+positions[b*3+2]!+positions[c*3+2]!)/3;
-  const key=`${Math.floor(x/sizeM)},${Math.floor(z/sizeM)}`;
+  const key=`${uvs[a*2]!<THIN_LINE_U?THIN_PARTITION:''}${Math.floor(x/sizeM)},${Math.floor(z/sizeM)}`;
   let group=groups.get(key);if(!group){group={mesh:{key,positions:[],indices:[],normals:[],uvs:[],colors:[]},vertices:new Map()};groups.set(key,group);}
   for(const vertex of [a,b,c]){
    let local=group.vertices.get(vertex);
@@ -120,7 +123,7 @@ export const SMALL_PARTITION_TRIANGLES=700;
  * worth leaving out when they are behind the camera stay as they are.
  */
 function joinSmallPartitions(parts:PartitionLists[]):PartitionLists[] {
- const place=(part:PartitionLists,step:number)=>part.key.split(',').map(at=>Math.floor(Number(at)/step)).join(',');
+ const place=({key}:PartitionLists,step:number)=>{const thin=key.startsWith(THIN_PARTITION)?THIN_PARTITION:'';return thin+key.slice(thin.length).split(',').map(at=>Math.floor(Number(at)/step)).join(',');};
  for(const step of [2,4]){
   const kept:PartitionLists[]=[],small=new Map<string,PartitionLists>();
   for(const part of parts){

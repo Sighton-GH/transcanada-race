@@ -6,11 +6,13 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { partitionStreamedSurface, THIN_PARTITION } from '../src/render/mesh-geometry';
 import { crossSection } from '../src/world/carriageway';
 import { loadWorld } from '../src/world/load-world';
 import { oppositeAt } from '../src/world/medians';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import type { WorldRoute } from '../src/world/route';
+import { THIN_LINE_U } from '../src/world/thin-members';
 import { buildStructureTile, coveredSpans, nearHighwayStructure, OVERPASS_CLEARANCE_M, overpassPlans, signatureBridgesFor, TUNNEL_CEILING_M, twinPortalBoxes, twinTunnelCover } from '../src/world/highway-structures';
 // @ts-expect-error JavaScript build script without types
 import { buildStructures, moduleSource, OUTPUT, ROUTE, SOURCE } from '../scripts/highway-structures.mjs';
@@ -136,6 +138,18 @@ describe('Port Mann and Second Narrows', () => {
         const at = route.project(p[i]!, p[i + 2]!, tower, 50);
         expect(at.lateral).toBeLessThan(c.leftEdgeM); expect(at.lateral).toBeGreaterThan(o.pavedInnerM - (c.leftEdgeM - c.pavedLeftM) + .01);
       }
+    }
+    // The cables are drawn on their own, so that they stay whole lines from far off: every normal points away from the middle of its cable.
+    const towers = portMann!.kind === 'cable-stayed' ? portMann!.towersM : [], hung = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [towers[0]! - 1, towers[0]! + 1] }).steel;
+    const thin = partitionStreamedSurface('rail', hung.positions, hung.indices, hung.uvs).filter(part => part.key.startsWith(THIN_PARTITION));
+    expect(thin.reduce((sum, part) => sum + part.indices.length / 3, 0)).toBe(4 * 36 * 8);
+    const key = (p: ArrayLike<number>, i: number) => [0, 1, 2].map(k => p[i * 3 + k]!.toFixed(3)).join();
+    const drawn = new Map(thin.flatMap(({ positions, normals, uvs }) => Array.from({ length: positions.length / 3 }, (_, i) => [key(positions, i), { normal: normals.slice(i * 3, i * 3 + 3), u: uvs[i * 2]! }] as const)));
+    const p = hung.positions, ends = Array.from({ length: p.length / 12 }, (_, i) => i * 4).filter(i => hung.uvs[i * 2]! < THIN_LINE_U); // Four corners at each end of a cable.
+    expect(ends).toHaveLength(2 * 4 * 36);
+    for (const first of ends) for (let i = first; i < first + 4; i++) {
+      const out = [0, 1, 2].map(k => p[i * 3 + k]! - (p[first * 3 + k]! + p[first * 3 + 3 + k]! + p[first * 3 + 6 + k]! + p[first * 3 + 9 + k]!) / 4), { normal, u } = drawn.get(key(p, i))!;
+      expect(THIN_LINE_U - u).toBeCloseTo(.08, 6); expect(out.reduce((sum, value, k) => sum + value * normal[k]!, 0) / Math.hypot(...out)).toBeGreaterThan(.9);
     }
     expect(secondNarrows!.kind).toBe('deck-truss');
     const mid = (secondNarrows!.fromM + secondNarrows!.toM) / 2;
