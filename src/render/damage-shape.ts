@@ -56,8 +56,10 @@ export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFr
       const k = amount * t ** 1.5;
       z -= sign * MAX_CRUMPLE_M * k;
       // Folded sheet metal: a few ridges across the panel, bonnet/boot lid buckles upward.
-      const ridge = Math.sin(bx * 17 + bz * 9) * 0.5 + Math.sin(bz * 23) * 0.5;
-      y += k * (0.035 * ridge + (up > 0.55 ? 0.07 * Math.sin(t * Math.PI) : -0.02));
+      const ridge = Math.sin(bx * 13 + bz * 9) * 0.5 + Math.sin(bz * 17) * 0.5;
+      // The lid folds upward along a line across its middle, sharpest halfway between the wings.
+      const fold = Math.max(0, 1 - Math.abs(t - 0.45) / 0.45);
+      y += k * (0.035 * ridge + (up > 0.55 ? 0.07 * Math.sin(t * Math.PI) : -0.02)) + (up > 0.5 && sign > 0 ? amount * amount * 0.15 * fold * (1 - 0.55 * Math.min(1, Math.abs(xr)) ** 2) * Math.min(1, (up - 0.5) / 0.08) * (Math.abs(zr) < 0.5 ? 1 : 0) : 0);
       x *= 1 - 0.07 * k;
     }
     // Door and side-panel dents, deepest around the middle of the car at mid height.
@@ -72,6 +74,15 @@ export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFr
     out[i] = x; out[i + 1] = y; out[i + 2] = z;
   }
   return out;
+}
+
+/** Raises parts that lie on the skin (seams, stripes, lamps) off a crushed end by up to 14 mm, so that folded sheet metal does not show through them. */
+export function raiseParts(out: number[] | Float32Array, normals: ArrayLike<number>, base: ArrayLike<number>, frame: BodyFrame, zones: DamageZones): void {
+  if (zones.front + zones.rear <= 0) return;
+  for (let i = 0; i < base.length; i += 3) {
+    const z = base[i + 2]! / frame.lengthM, k = 0.014 * (z > 0 ? zones.front : zones.rear) * Math.min(1, Math.max(0, (Math.abs(z) - 0.2) / 0.06));
+    if (k > 0) for (let a = 0; a < 3; a++) out[i + a] = out[i + a]! + normals[i + a]! * k;
+  }
 }
 
 export interface WheelTilt { camberRad: number; toeRad: number }

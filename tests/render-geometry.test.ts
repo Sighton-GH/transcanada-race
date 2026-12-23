@@ -12,6 +12,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { createCarVisual } from '../src/render/car';
+import { bodyWidthAt, carDesign } from '../src/render/car-design';
 import { createRoadVehicleVisual } from '../src/render/road-vehicles';
 import { batchRigMeshes, partitionSurface, visualIndices } from '../src/render/mesh-geometry';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
@@ -101,31 +102,22 @@ function bodyWinding(mesh: Mesh, def: VehicleDefinition, ordinary = false) {
     const normal = Vector3.Cross(c.subtract(a), b.subtract(a)); if (normal.lengthSquared() < 1e-16) continue; normal.normalize();
     // The new rounded nose/tail caps are no longer flat z planes. Their
     // authored longitudinal UV endpoints identify the actual terminal faces.
-    const terminal=ordinary?0:[0,1,2].every(offset=>Math.abs(uvs![indices[i+offset]!*2+1]!-1)<1e-7)?1:[0,1,2].every(offset=>Math.abs(uvs![indices[i+offset]!*2+1]!)<1e-7)?-1:0;
-    const front=ordinary?[a,b,c].every(p=>Math.abs(p.z-def.lengthM/2)<.00001):terminal===1,rear=ordinary?[a,b,c].every(p=>Math.abs(p.z+def.lengthM/2)<.00001):terminal===-1;
-    if(front){expect(normal.z).toBeGreaterThan(ordinary?.99:.5);frontFaces++;}if(rear){expect(normal.z).toBeLessThan(ordinary?-.99:-.5);rearFaces++;}
-    if (!front&&!rear&&Math.max(a.z,b.z,c.z)-Math.min(a.z,b.z,c.z)>.00001 && (ordinary?Math.min(a.x,b.x,c.x)<0&&Math.max(a.x,b.x,c.x)>0:[a,b,c].every(p=>Math.abs(p.x)<def.widthM*.35)) && [a,b,c].every(p=>p.y+def.cogHeightM>def.heightM*.4)) { expect(normal.y).toBeGreaterThan(.1); upperFaces++; }
-    if ([a,b,c].every(p=>p.x>def.widthM*.43) && (ordinary || Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>2*(Math.max(a.x,b.x,c.x)-Math.min(a.x,b.x,c.x)))) { expect(normal.x).toBeGreaterThan(0); sideFaces++; }
-    if ([a,b,c].every(p=>p.x< -def.widthM*.43) && (ordinary || Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>2*(Math.max(a.x,b.x,c.x)-Math.min(a.x,b.x,c.x)))) { expect(normal.x).toBeLessThan(0); sideFaces++; }
+    const terminal=[0,1,2].every(offset=>Math.abs(uvs![indices[i+offset]!*2+1]!-1)<1e-7)?1:[0,1,2].every(offset=>Math.abs(uvs![indices[i+offset]!*2+1]!)<1e-7)?-1:0;
+    const front=terminal===1,rear=terminal===-1;
+    if(front){expect(normal.z).toBeGreaterThan(.5);frontFaces++;}if(rear){expect(normal.z).toBeLessThan(-.5);rearFaces++;}
+    if (!front&&!rear&&Math.max(a.z,b.z,c.z)-Math.min(a.z,b.z,c.z)>.00001 && [a,b,c].every(p=>Math.abs(p.x)<(ordinary?def.widthM*(def.bodyStyle==='truck'?.45:.3):bodyWidthAt(def,carDesign(def),p.z)*.7)) && [a,b,c].every(p=>p.y+def.cogHeightM>def.heightM*.4)) { expect(normal.y).toBeGreaterThan(.1); upperFaces++; }
+    if ([a,b,c].every(p=>p.x>def.widthM*.43) && (Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>2*(Math.max(a.x,b.x,c.x)-Math.min(a.x,b.x,c.x)))) { expect(normal.x).toBeGreaterThan(0); sideFaces++; }
+    if ([a,b,c].every(p=>p.x< -def.widthM*.43) && (Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>2*(Math.max(a.x,b.x,c.x)-Math.min(a.x,b.x,c.x)))) { expect(normal.x).toBeLessThan(0); sideFaces++; }
   }
   expect(frontFaces).toBeGreaterThan(0); expect(rearFaces).toBeGreaterThan(0); expect(upperFaces).toBeGreaterThan(0); expect(sideFaces).toBeGreaterThan(0);
   return { frontFaces, rearFaces, upperFaces, sideFaces };
 }
 function cabinWinding(mesh:Mesh,def:VehicleDefinition,ordinary:boolean) {
   const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, indices = mesh.getIndices()!;
-  if(!ordinary){
-    let faces=0;const inside=new Vector3(0,def.heightM*.75-def.cogHeightM,-def.lengthM*.025);
-    for(let i=0;i<indices.length;i+=3){const a=Vector3.FromArray(positions,indices[i]!*3),b=Vector3.FromArray(positions,indices[i+1]!*3),c=Vector3.FromArray(positions,indices[i+2]!*3),normal=Vector3.Cross(c.subtract(a),b.subtract(a));expect(normal.lengthSquared()).toBeGreaterThan(1e-15);normal.normalize();expect(Vector3.Dot(normal,a.add(b).add(c).scale(1/3).subtract(inside))).toBeGreaterThan(0);faces++;}expect(faces).toBeGreaterThan(60);return;
-  }
-  let roof = 0, sides = 0;
-  for (let i = 0; i < indices.length; i += 3) {
-    const points = [0, 1, 2].map(j => Vector3.FromArray(positions, indices[i + j]! * 3)), [a, b, c] = points;
-    const normal = Vector3.Cross(c!.subtract(a!), b!.subtract(a!)).normalize();
-    if (points.every(p => Math.abs(p.y - a!.y) < .000001)) { expect(normal.y).toBeGreaterThan(.99); roof++; }
-    if (points.every(p => p.x > 0)) { expect(normal.x).toBeGreaterThan(.1); sides++; }
-    if (points.every(p => p.x < 0)) { expect(normal.x).toBeLessThan(-.1); sides++; }
-  }
-  expect(roof).toBe(2); expect(sides).toBeGreaterThanOrEqual(4);
+  // Seen from outside, every pane faces away from the middle of the cabin it closes (a truck's or van's is near its nose).
+  mesh.refreshBoundingInfo();const inside=ordinary?mesh.getBoundingInfo().boundingBox.center.clone():new Vector3(0,def.heightM*.75-def.cogHeightM,-def.lengthM*.025);let faces=0;
+  for(let i=0;i<indices.length;i+=3){const a=Vector3.FromArray(positions,indices[i]!*3),b=Vector3.FromArray(positions,indices[i+1]!*3),c=Vector3.FromArray(positions,indices[i+2]!*3),normal=Vector3.Cross(c.subtract(a),b.subtract(a));expect(normal.lengthSquared()).toBeGreaterThan(1e-15);normal.normalize();expect(Vector3.Dot(normal,a.add(b).add(c).scale(1/3).subtract(inside))).toBeGreaterThan(0);faces++;}
+  expect(faces).toBeGreaterThan(def.bodyStyle==='truck'?5:60);
 }
 
 describe('actual Babylon render geometry', () => {
@@ -255,9 +247,9 @@ function auditVehicle(def: VehicleDefinition, detailed: boolean, ordinary = fals
   batching.observe = (phase, meshes, protectedMeshes) => {
     if (phase === 'before') {
       before = rigSnapshot(meshes, protectedMeshes); authoredCount = meshes.length;
-      const body = meshes.find(mesh => mesh.name === (ordinary ? 'ordinary-formed-panels' : 'sculpted-body'));
+      const body = meshes.find(mesh => mesh.name === 'sculpted-body');
       if (body) winding = bodyWinding(body,def,ordinary);
-      const cabin = meshes.find(mesh => mesh.name === (ordinary ? 'ordinary-window-surfaces' : 'swept-glazing')); expect(cabin).toBeDefined(); cabinWinding(cabin!,def,ordinary);
+      const cabin = meshes.find(mesh => mesh.name === 'swept-glazing'); expect(cabin).toBeDefined(); cabinWinding(cabin!,def,ordinary);
     } else after = rigSnapshot(meshes, protectedMeshes);
   };
   const visual = ordinary ? createRoadVehicleVisual(scene, def) : createCarVisual(scene, def, detailed);
@@ -286,18 +278,17 @@ function auditVehicle(def: VehicleDefinition, detailed: boolean, ordinary = fals
     const expectedWorld = Vector3.TransformCoordinates(mount, worldMatrix(visual.root));
     expect(Vector3.Distance(worldMatrix(wheel.spin).getTranslation(), expectedWorld)).toBeLessThan(.00003);
     const rubber = visual.meshes.filter(mesh => mesh.parent === wheel.spin && /rubber|tires/.test(mesh.material!.name)); expect(rubber.length).toBe(1);
-    const inverse = worldMatrix(wheel.spin).clone().invert(); let maxRadiusError=0,wheelVertexCount=0,maxRadius=0,minRadius=Infinity;
+    const inverse = worldMatrix(wheel.spin).clone().invert(); let wheelVertexCount=0,maxRadius=0,minRadius=Infinity;
     for (const mesh of rubber) { const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, transform = worldMatrix(mesh).multiply(inverse);
       for (let p = 0; p < positions.length; p += 3) { const local = Vector3.TransformCoordinates(Vector3.FromArray(positions, p), transform), radius = Math.hypot(local.y, local.z);
-        if(radius>.001){maxRadius=Math.max(maxRadius,radius);minRadius=Math.min(minRadius,radius);maxRadiusError=Math.max(maxRadiusError,Math.abs(radius-def.wheelRadiusM));}wheelVertexCount++; }
+        if(radius>.001){maxRadius=Math.max(maxRadius,radius);minRadius=Math.min(minRadius,radius);}wheelVertexCount++; }
     }
-    expect(wheelVertexCount).toBeGreaterThan(0);if(ordinary)expect(maxRadiusError,'Tire geometry no longer rotates about its physical axle').toBeLessThan(.00003);else{expect(Math.abs(maxRadius-def.wheelRadiusM),'Rounded tire exceeded its physical radius beyond world-matrix roundoff').toBeLessThan(.00003);expect(minRadius,'Rounded tire bead became a filled disc').toBeGreaterThan(def.wheelRadiusM*.70);}
+    expect(wheelVertexCount).toBeGreaterThan(0);{expect(Math.abs(maxRadius-def.wheelRadiusM),'Rounded tire exceeded its physical radius beyond world-matrix roundoff').toBeLessThan(.00003);expect(minRadius,'Rounded tire bead became a filled disc').toBeGreaterThan(def.wheelRadiusM*.70);}
   }
   visual.update(state, false); expect(visual.lamps.emissiveColor.r).toBeLessThan(1);
-  const priorBody=ordinary?[]:[...visual.meshes.find(mesh=>mesh.name==='sculpted-body')!.getVerticesData(VertexBuffer.PositionKind)!];
+  const priorBody=[...visual.meshes.find(mesh=>mesh.name==='sculpted-body')!.getVerticesData(VertexBuffer.PositionKind)!];
   state.damage.body=.5;visual.update(state,true);
-  if (ordinary) expect(scene.transformNodes.find(node => node.name === 'coachwork')!.scaling.y).toBe(.96);
-  else{const changedBody=visual.meshes.find(mesh=>mesh.name==='sculpted-body')!;expect(changedBody.scaling.y).toBe(1);const changed=changedBody.getVerticesData(VertexBuffer.PositionKind)!,difference=Math.max(...changed.map((n,i)=>Math.abs(n-priorBody[i]!)));expect(difference).toBeGreaterThan(.01);expect(difference).toBeLessThan(.04);}
+  {const changedBody=visual.meshes.find(mesh=>mesh.name==='sculpted-body')!;expect(changedBody.scaling.y).toBe(1);const changed=changedBody.getVerticesData(VertexBuffer.PositionKind)!,difference=Math.max(...changed.map((n,i)=>Math.abs(n-priorBody[i]!)));expect(difference).toBeGreaterThan(.01);expect(difference).toBeLessThan(.04);}
   if (def.emergencyRole === 'police') {
     const blue = visual.meshes.find(mesh => mesh.name === 'waypoint-blue-lamp')!.material as PBRMaterial;
     const red = visual.meshes.find(mesh => mesh.name === 'waypoint-red-lamp')!.material as PBRMaterial;

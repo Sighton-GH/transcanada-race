@@ -38,7 +38,7 @@ const bytes=(...values:number[])=>values.map(v=>Math.round(Math.min(1,Math.max(0
 function separate(rig:{root:Mesh['parent'];meshes:Mesh[]},all=false):Summary{
  const out:Summary=new Map();
  for(const mesh of rig.meshes){
-  const m=mesh.material as PBRMaterial;if(!mesh.isEnabled(true)||m.needAlphaBlending()||mesh.name.startsWith('torn-')&&!all)continue;
+  const m=mesh.material as PBRMaterial;if(!mesh.isEnabled(true)||m.needAlphaBlending()||/^(torn|cracked)-/.test(mesh.name)&&!all)continue;
   const p=mesh.getVerticesData(VertexBuffer.PositionKind)!,n=mesh.getVerticesData(VertexBuffer.NormalKind)!,order=mesh.getIndices()!,world=mesh.computeWorldMatrix(true),facing=Matrix.Transpose(Matrix.Invert(world)),c=m.clearCoat;
   const key=[bytes(m.albedoColor.r,m.albedoColor.g,m.albedoColor.b),bytes(m.roughness!,m.metallic!),bytes(m.emissiveColor.r/2.2,m.emissiveColor.g/2.2,m.emissiveColor.b/2.2),c.isEnabled?bytes(c.intensity,c.roughness):'0,0'].join('|');
   const v=Array.from({length:p.length/3},(_,i)=>Vector3.TransformCoordinates(new Vector3(p[i*3]!,p[i*3+1]!,p[i*3+2]!),world)),turned=world.determinant()<0;
@@ -53,7 +53,7 @@ function together(scene:Scene,visual:ActorVisual,box=false):Summary{
  mesh.skeleton!.prepare(true);const all=mesh.skeleton!.getTransformMatrices(mesh),world=mesh.computeWorldMatrix(true),matrices=mesh.skeleton!.bones.map((_,i)=>Matrix.FromArray(all,i*16).multiply(world));
  const v=Array.from({length:p.length/3},(_,i)=>Vector3.TransformCoordinates(new Vector3(p[i*3]!,p[i*3+1]!,p[i*3+2]!),matrices[nodes[i]!]!));
  if(box){const b=mesh.getBoundingInfo().boundingBox,back=Matrix.Invert(world);let out=0;for(const at of v){const l=Vector3.TransformCoordinates(at,back);out=Math.max(out,b.minimum.x-l.x,b.minimum.y-l.y,b.minimum.z-l.z,l.x-b.maximum.x,l.y-b.maximum.y,l.z-b.maximum.z);}expect(out).toBeLessThan(1e-6);}
- for(let i=0;i<mesh.subMeshes[0]!.indexCount;i+=3){const [a,b,c]=[order[i]!,order[i+1]!,order[i+2]!];add(out,finish(uv[a*2]!,uv[a*2+1]!),[v[a]!,v[b]!,v[c]!],Vector3.TransformNormal(new Vector3(n[a*3]!,n[a*3+1]!,n[a*3+2]!),matrices[nodes[a]!]!).normalize());}
+ for(let i=mesh.subMeshes[0]!.indexStart,end=i+mesh.subMeshes[0]!.indexCount;i<end;i+=3){const [a,b,c]=[order[i]!,order[i+1]!,order[i+2]!];add(out,finish(uv[a*2]!,uv[a*2+1]!),[v[a]!,v[b]!,v[c]!],Vector3.TransformNormal(new Vector3(n[a*3]!,n[a*3+1]!,n[a*3+2]!),matrices[nodes[a]!]!).normalize());}
  return out;
 }
 function alike(a:Summary,b:Summary,says:string){expect([...a.keys()].sort(),says).toEqual([...b.keys()].sort());for(const [key,sums] of a){const other=b.get(key)!;expect(other[0],says+key).toBe(sums[0]);sums.forEach((value,i)=>expect(Math.abs(value-other[i]!),`${says} ${key} ${i}`).toBeLessThan(1e-3*Math.max(1,Math.abs(sums[1]!))));}}

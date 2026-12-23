@@ -7,7 +7,7 @@ import type {Scene} from '@babylonjs/core/scene';
 /** How one part of a car takes the light: colour, metal, shine, clear coat and its own glow. */
 export interface Finish{albedo:readonly [number,number,number];metallic:number;roughness:number;glow:readonly [number,number,number];coat:readonly [strength:number,roughness:number];}
 /** Finishes a car can have, and cars that can be drawn at once (a replay holds up to 128, and a few more are made to prepare shaders). */
-export const PALETTE_COLUMNS=16,PALETTE_ROWS=192;
+export const PALETTE_COLUMNS=32,PALETTE_ROWS=192;
 /** The brightest lamp, emergency lights included: glows are kept as shares of it. */
 const BRIGHTEST=2.2;
 type Sheet='albedo'|'surface'|'glow'|'coat';
@@ -42,7 +42,7 @@ export class CarPalette{
   };
   this.plain=material('traffic-finishes');this.coated=material('car-finishes');
   this.coated.clearCoat.isEnabled=true;this.coated.clearCoat.intensity=1;this.coated.clearCoat.roughness=1;this.coated.clearCoat.texture=this.textures.coat;
-  const glass=this.glass=new PBRMaterial('car-glass',scene);dressCarGlass(glass);
+  const glass=this.glass=new PBRMaterial('car-glass',scene);dressCarGlass(glass);glass.alpha=ROAD_GLASS_ALPHA;
   scene.onBeforeRenderObservable.add(()=>this.flush());
  }
  /** A row for one car, until it is given back. */
@@ -68,8 +68,12 @@ export class CarPalette{
  /** Sends what changed to the graphics card, at most once a frame. */
  flush():void{for(const sheet of this.changed)this.textures[sheet].update(this.bytes[sheet]);this.changed.clear();}
 }
-/** The canopy glass of the racing cars. */
+/** How much the glass of the player's car hides: tinted from outside, clear for the driver. */
+export const GLASS_FROM_OUTSIDE=.49,GLASS_FROM_INSIDE=.05;
+/** And that of rivals, traffic and police cars. */
+export const ROAD_GLASS_ALPHA=.62;
+/** The canopy glass of the racing cars: dark, see-through and shining. */
 export function dressCarGlass(glass:PBRMaterial):void{
- glass.albedoColor=Color3.FromHexString('#1c3038');glass.metallic=0;glass.roughness=.075;
- glass.alpha=.29;glass.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;glass.backFaceCulling=false;glass.needDepthPrePass=true;glass.indexOfRefraction=1.48;glass.clearCoat.isEnabled=true;glass.clearCoat.intensity=1;glass.clearCoat.roughness=.055;
+ glass.albedoColor=Color3.FromHexString('#06090b');glass.metallic=0;glass.roughness=.06;
+ glass.alpha=GLASS_FROM_OUTSIDE;glass.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;glass.backFaceCulling=false;glass.needDepthPrePass=true;glass.indexOfRefraction=1.48;glass.clearCoat.isEnabled=true;glass.clearCoat.intensity=1;glass.clearCoat.roughness=.03;
 }

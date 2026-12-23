@@ -17,10 +17,12 @@ import {DistantCar} from './distant-car';
 import {CrashEffects,bonnetLocal} from './crash-effects';
 import type {CrashBurst,CrashView} from '../app/crash-sequence';
 import {CockpitMirrors} from './cockpit-mirrors';
-import {createActorVisual,createPlayerVisual} from './actor-visual';
+import {createActorVisual,createPlayerVisual,prepareActors} from './actor-visual';
+import {roadModelOf} from './road-models';
 import type {ActorVisual} from './actor-visual';
 import {daylight} from './sky-model';
 import {HelicopterVisual} from './helicopter';
+import {headlampBeam,lightsOf} from './vehicle-lights';
 import type {CarVisual} from './car';
 import {SupportTruckVisual} from './support-truck';
 import {buildWorld} from './world';
@@ -60,6 +62,8 @@ const UPSCALED_FLOOR=.67;
 import {ChaseFollow} from './chase-camera';
 import {DEPTH_OPTIONS,NEAR_M} from './depth';
 import type {BodyPresenter} from '../app/drive-presentation';
+/** Which shapes the cars get at each graphics level. */
+const carTier=(detail:number)=>detail<2?0:detail<3?1:2;
 export type CameraMode='chase'|'cockpit'|'photo'|'menu'|'replay'|'watch';
 export class GameRenderer {
  readonly scene:Scene;readonly camera:FreeCamera;readonly orbit:ArcRotateCamera;readonly world:WorldVisual;
@@ -79,6 +83,7 @@ export class GameRenderer {
  /** The graphics card and engine Auto quality remembers its level for, and how busy a frame keeps this computer. */
  private readonly autoDevice:string;private readonly load:FrameLoad;private rememberedAtS=0;
  private pendingVisualUpdate:{state:VehicleState;campaign:CampaignState}|null=null;private disposed=false;
+ private playerDefinition:VehicleDefinition;/** 0 simple cars, 1 (Medium) full shapes with solid glass in traffic, 2 all. */private carTier=2;
  private crashEffects:CrashEffects|null=null;private crashView:CrashView|null=null;
  private readonly preparationAbort=new AbortController();
  private mirrors:CockpitMirrors|null=null;
@@ -102,7 +107,7 @@ export class GameRenderer {
   this.autoDevice=deviceName(engine);
   this.adaptive.startAt(this.mobile?MOBILE_AUTO:{startTier:guessTier({graphics:this.autoDevice,...deviceMemory(),pixels:engine.getRenderWidth()*engine.getRenderHeight()}),bestTier:0});this.adaptive.floor=this.autoFloor();
   {const settled=recallAuto(this.autoDevice);if(settled)this.adaptive.resume(settled);}
-  this.load=new FrameLoad(this.frameQueue?null:gpuDone(engine),context);const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.weather=new WeatherVisual(scene);this.player=createPlayerVisual(scene,def);this.crashEffects=new CrashEffects(scene);
+  this.load=new FrameLoad(this.frameQueue?null:gpuDone(engine),context);const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.weather=new WeatherVisual(scene);this.playerDefinition=def;this.carTier=carTier(profile.detail);this.player=createPlayerVisual(scene,def,profile.detail);this.crashEffects=new CrashEffects(scene);
   this.supportTruck=new SupportTruckVisual(scene);
   this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();this.applyFov();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
@@ -148,7 +153,7 @@ export class GameRenderer {
  /** Share of the traffic this graphics level is meant to carry. */
  get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(this.adaptive.tier));}
  setQuality(settings:Settings){this.settings=settings;const profile=this.activeProfile(settings);this.autoTier=this.adaptive.tier;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();this.scene.fogDensity=1/profile.viewDistance*.55;
-  this.world.setQuality(profile);this.weather.setQuality(profile);
+  this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.atmosphere.setQuality(profile);this.post.setLevel(profile.post,profile.samples);this.applyScale(scale);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
@@ -160,7 +165,9 @@ export class GameRenderer {
  private autoFloor(){const floor=adaptiveFloor(devicePixelRatio,this.maxPixelRatio);return this.activeProfile().shadows>0?Math.min(floor,UPSCALED_FLOOR):floor;}
  /** The chosen field of view, opened up on a screen taller than wide (quality.ts). */
  private applyFov(){const {clientWidth,clientHeight}=this.canvas;this.camera.fov=verticalFov(this.settings.fov,clientHeight>0?clientWidth/clientHeight:1);}
- setCar(def:VehicleDefinition){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.player=createPlayerVisual(this.scene,def);this.setQuality(this.settings);}
+ setCar(def:VehicleDefinition){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.playerDefinition=def;this.player=createPlayerVisual(this.scene,def,this.activeProfile().detail);this.setQuality(this.settings);}
+ /** The two lowest graphics levels draw every car from simpler shapes: when the level crosses that line, the cars are made again. */
+ private reshapeCars(detail:number){const tier=carTier(detail),before=this.carTier;if(tier===before)return;this.carTier=tier;if(!tier!==!before){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.player=createPlayerVisual(this.scene,this.playerDefinition,detail);}for(const [id,visual] of [...this.npc])this.dropNpc(id,visual);}
  setCamera(mode:CameraMode){
   if(mode!=='cockpit'&&this.mirrors){this.mirrors.dispose();this.mirrors=null;}
   if(this.mode==='menu'&&mode!=='menu'&&this.menuOrbitRelease){applyOrbitPose(this.orbit,this.menuOrbitRelease);this.menuOrbitRelease=null;this.menuMotionS=0;}
@@ -204,7 +211,7 @@ export class GameRenderer {
  }
  private prewarmActors(){
   if(this.actorCompilation)return this.actorCompilation;
-  this.actorCompilation=(async()=>{const cars=[...NPC_VEHICLES,getVehicleDefinition('atlas-v16')].map(def=>createActorVisual(this.scene,def)),helicopter=new HelicopterVisual(this.scene,this.aircraftLight);
+  this.actorCompilation=(async()=>{await prepareActors(this.scene,NPC_VEHICLES,this.activeProfile().detail);if(this.disposed)return;const cars=[...NPC_VEHICLES,getVehicleDefinition('atlas-v16')].map(def=>createActorVisual(this.scene,def,this.activeProfile().detail)),helicopter=new HelicopterVisual(this.scene,this.aircraftLight);
    try{for(const car of cars)car.root.setEnabled(false);helicopter.root.setEnabled(false);
     const meshes=[...cars.flatMap(car=>car.meshes),...helicopter.meshes],seen=new Set<string>();
     for(const mesh of meshes){const material=mesh.material;if(!material)continue;const key=material.getClassName()+':'+material.name.replace(/-\d+$/,'');if(seen.has(key))continue;seen.add(key);await material.forceCompilationAsync(mesh);}
@@ -254,7 +261,7 @@ export class GameRenderer {
    const shake=this.settings.cameraShake&&!this.settings.reducedMotion?Math.min(.06,Math.abs(state.speedMps)*.0005)*Math.sin(campaign.elapsedS*33):0;(this.up??Vector3.Up()).scaleToRef(shake,this.chaseOffset);this.camera.position.addInPlace(this.chaseOffset);this.camera.setTarget(pos.add(forward.scale(8)).add((this.up??Vector3.Up()).scale(.9)));
    const crash=this.crashView;if(crash?.orbit){const a=state.heading+Math.PI+crash.orbit.angleRad;this.camera.position.set(pos.x+Math.sin(a)*crash.orbit.distanceM,pos.y+crash.orbit.heightM,pos.z+Math.cos(a)*crash.orbit.distanceM);this.camera.setTarget(pos.add(new Vector3(0,.5,0)));}
    if(crash)this.camera.position.addInPlaceFromFloats(crash.shake.x,crash.shake.y,crash.shake.z);}
-  if(this.crashEffects&&this.mode!=='menu'){const def=getVehicleDefinition(state.definitionId);this.crashEffects.update(dt,state,Vector3.TransformCoordinates(bonnetLocal(def),player.root.computeWorldMatrix(true)),pos.y-def.cogHeightM);}
+  if(this.crashEffects&&this.mode!=='menu'){const def=getVehicleDefinition(state.definitionId);this.crashEffects.eye=this.scene.activeCamera?.position??null;this.crashEffects.update(dt,state,Vector3.TransformCoordinates(bonnetLocal(def),player.root.computeWorldMatrix(true)),pos.y-def.cogHeightM);}
   this.pendingVisualUpdate={state,campaign};
  }
  private applyVisualUpdates(restoredActorBudget?:RestoredVisualBudget){
@@ -264,7 +271,7 @@ export class GameRenderer {
   if(restoredActorBudget)this.preparedActorBudget=restoredActorBudget;
   const budget=restoredActorBudget??(this.preparedActorIds.size?this.preparedActorBudget:null);
   const eligible=budget?selectRestoredVisuals(campaign,state.position,budget):null;
-  const player=this.player,pos=player.root.position;player.update(state,state.accelerationMps2<-.8);
+  const player=this.player,pos=player.root.position;player.update(state,state.accelerationMps2<-.8);player.setInside?.(this.mode==='cockpit');
   const now=skyUtcMs(campaign),look=sceneryLook(campaign),weather=drawnWeather(campaign);if(Math.abs(now-this.lastLightTime)>1000||look!==this.litLook){this.lastLightTime=now;this.litLook=look;const p=this.route.sample(campaign.progressM),local=solarDirection(now,p.lat,p.lon),sun=this.vertical?new Vector3(local.x,local.y,local.z).applyRotationQuaternion(this.vertical):new Vector3(local.x,local.y,local.z);this.sun.direction.set(-sun.x,-sun.y,-sun.z);this.sunward.copyFrom(sun);this.lightSun=local;this.world.setAmbience(local.y,look);}
   // The shadow map's depth range starts at the light's position: it follows the car every frame, also
   // across an origin shift or a restored save. Left behind, it put the whole scene in shadow until the next second.
@@ -278,11 +285,15 @@ export class GameRenderer {
    }else this.hemi.groundColor.set(.11*day+.02,.12*day+.02,.08*day+.02);
    this.scene.fogColor.set(Math.min(1,Math.pow(h[0],1/2.2)*.95),Math.min(1,Math.pow(h[1],1/2.2)*.95),Math.min(1,Math.pow(h[2],1/2.2)*.95));
    this.refreshEnvironment(false);}
-  this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position);
+  this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);
+  // The one switch for every car's lamps, and for the light they throw.
+  const beam=headlampBeam({sunHeight:this.lightSun.y,fog:weather.fog,precipitation:weather.kind==='clear'?0:weather.intensity,tunnel:this.route.sample(campaign.progressM).structure==='tunnel'});
+  player.setLights?.(lightsOf(state,beam,this.seaTime));this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position);
   const profile=this.activeProfile();if(this.atmosphere.farEnabled){this.scene.fogMode=Scene.FOGMODE_EXP;this.scene.fogDensity=this.atmosphere.hazeDensity;}else{this.scene.fogMode=Scene.FOGMODE_EXP2;this.scene.fogDensity=1.9/profile.viewDistance+weather.fog*.006+this.weatherRain*.00035;}this.weather.update(weather,this.seaTime,this.scene.activeCamera?.position??pos,look==='christmas'&&this.route.sample(campaign.progressM).structure!=='tunnel');
   const live=new Set<string>();
   const present=this.replayFrame?null:this.presenter;
-  const draw=(id:string,carId:string,position:{x:number;y:number;z:number},heading:number,vehicle?:VehicleState,fromSave=false)=>{live.add(id);if(present&&vehicle&&!fromSave){vehicle=present.present(id,vehicle);position=vehicle.position;heading=vehicle.heading;}if(fromSave){this.preparedActorRunId=campaign.runId;this.preparedActorIds.add(id);}else this.preparedActorIds.delete(id);let visual=this.npc.get(id);if(visual&&visual.root.name!==carId+'-rig'){this.dropNpc(id,visual);visual=undefined;}if(!visual){const definition=getVehicleDefinition(carId);visual=createActorVisual(this.scene,definition);this.npc.set(id,visual);this.npcDetail.set(id,new ActorDetail(visual.meshes,definition.bodyStyle&&definition.bodyStyle!=='hypercar'?null:new DistantCar(visual.root,visual.meshes,visual.skin),visual.skin));}visual.root.setEnabled(true);visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);const q=vehicle?.rotation;visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5);visual.setWeather?.(carWeather);this.npcDetail.get(id)?.update(Vector3.Distance(visual.root.position,this.scene.activeCamera?.position??pos),Vector3.Distance(visual.root.position,pos),this.shadow);return visual;};
+  /** Which way each ordinary driver signals; a recording does not hold it. */const turns=new Map(this.replayFrame?[]:campaign.traffic.agents.map(agent=>[agent.id,agent.indicator] as const));
+  const draw=(id:string,carId:string,position:{x:number;y:number;z:number},heading:number,vehicle?:VehicleState,fromSave=false)=>{live.add(id);if(present&&vehicle&&!fromSave){vehicle=present.present(id,vehicle);position=vehicle.position;heading=vehicle.heading;}if(fromSave){this.preparedActorRunId=campaign.runId;this.preparedActorIds.add(id);}else this.preparedActorIds.delete(id);let visual=this.npc.get(id);if(visual&&visual.root.name!==carId+'-rig'){this.dropNpc(id,visual);visual=undefined;}if(!visual){const definition=getVehicleDefinition(carId);visual=createActorVisual(this.scene,definition,this.activeProfile().detail,roadModelOf(definition,id));this.npc.set(id,visual);this.npcDetail.set(id,new ActorDetail(visual.meshes,definition.bodyStyle&&definition.bodyStyle!=='hypercar'?null:new DistantCar(visual.root,visual.meshes,visual.skin),visual.skin,this.carTier===1?.5:1));}visual.root.setEnabled(true);visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);const q=vehicle?.rotation;visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5);visual.setWeather?.(carWeather);if(vehicle)visual.setLights?.(lightsOf(vehicle,beam,this.seaTime,turns.get(id)));this.npcDetail.get(id)?.update(Vector3.Distance(visual.root.position,this.scene.activeCamera?.position??pos),Vector3.Distance(visual.root.position,pos),this.shadow);return visual;};
   if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
   else {
    for(const r of campaign.rivals){const physical=this.physicalStates.get(r.id),source=rivalVisualSource(r,campaign.progressM,physical?Math.hypot(physical.position.x-state.position.x,physical.position.z-state.position.z):null,!!restoredActorBudget&&!!eligible?.has(r.id));if(source==='body'&&physical)draw(r.id,r.carId,physical.position,physical.heading,physical);else if(source==='saved')draw(r.id,r.carId,r.vehicle.position,r.vehicle.heading,r.vehicle,true);}

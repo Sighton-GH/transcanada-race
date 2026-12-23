@@ -11,7 +11,7 @@ import type {Scene} from '@babylonjs/core/scene';
  * A car far away: its body, glass, wheels and trim merged into one mesh with the parts' colours, so it takes one draw
  * instead of about twenty and none of its thirty-odd parts is posed. Lamps stay their own meshes: they glow and change.
  */
-const LAMPS=/^(brake-light|led|road-tail-lights|waypoint-(blue|red))-/;
+const LAMPS=/^(brake-light|led|headlight|signal|signal-left|marker|road-tail-lights|waypoint-(blue|red))-/;
 const materials=new WeakMap<Scene,PBRMaterial>();
 function sharedMaterial(scene:Scene):PBRMaterial{
  let material=materials.get(scene);

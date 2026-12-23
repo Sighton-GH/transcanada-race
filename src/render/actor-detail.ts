@@ -40,7 +40,7 @@ interface Shadows {addShadowCaster(mesh:Mesh,includeDescendants?:boolean):unknow
 export class ActorDetail {
  private readonly trim:Mesh[]=[];private readonly small:Mesh[]=[];private readonly casters:Mesh[];private readonly body:Mesh[];
  private level:DetailLevel=2;private shadowLevel:DetailLevel=0;private casting:readonly Mesh[]=[];
- constructor(meshes:readonly Mesh[],private readonly far:DistantCar|null=null,private readonly skin:{readonly mesh:Mesh;detail(level:DetailLevel):void}|null=null){
+ constructor(meshes:readonly Mesh[],private readonly far:DistantCar|null=null,private readonly skin:{readonly mesh:Mesh;detail(level:DetailLevel):void}|null=null,/** Below 1, parts are left out nearer by: Medium. */private readonly reach=1){
   // A car in one mesh leaves its own small parts out, and casts its whole shadow in one draw.
   if(skin){this.casters=this.body=[skin.mesh];return;}
   for(const mesh of meshes){const size=partSize(mesh);if(size==='trim')this.trim.push(mesh);else if(size==='small')this.small.push(mesh);}
@@ -50,7 +50,7 @@ export class ActorDetail {
  }
  /** Distances in metres from the camera (what can be seen) and from the player (where shadows matter). */
  update(cameraM:number,playerM:number,shadow:Shadows|null){
-  const level=detailLevel(cameraM,this.level);
+  const level=detailLevel(cameraM,this.level,SMALL_PARTS_M*this.reach,TRIM_PARTS_M*this.reach);
   if(level!==this.level){this.level=level;this.skin?.detail(level);for(const mesh of this.trim)mesh.isVisible=level>=1;for(const mesh of this.small)mesh.isVisible=level>=2;}
   if(this.far){
    const distance=Math.min(cameraM,playerM);
