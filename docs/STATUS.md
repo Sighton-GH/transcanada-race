@@ -2,6 +2,18 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Christmas scenery on 23 December 2026
+
+D13/D37, G12/G13/G15/G17/G23/G29/G31. The owner asked for "a christmas scenery mode where its all snow everywhere and stuff". New drive has a **Scenery** choice: as the season, or **Christmas**.
+
+- **Snow** lies on the ground, shoulders, roofs, barriers, bridges, signs, fuel stops and trees along the whole route, and on the far land down to the shore. Faces too steep to hold it show rock. The road is ploughed: a dusting and wisps of drift, with every painted line still drawn on top. Lakes and rivers stay open water. It is a material plugin (`src/render/snow-cover.ts`) on the materials that were there, so it adds no file, texture or mesh, and choosing it compiles no new shader.
+- **Lights** (`src/render/christmas-lights.ts`): strings on the eaves and gables of three houses in four, garlands and a gold star on up to 48 conifers near the road, and a string round every fuel stop's canopy. They burn steadily (nothing flashes) and are on things that were already solid, so there is nothing new to hit.
+- **Air and light.** Flurries drift down in clear weather, except in tunnels. Snow lights the scene from below by day and keeps a little light after dark, so the road can be followed at night.
+- **Scenery only.** Christmas is the existing winter with another look: the same seed gives the same weather, traffic, rivals and grip (`tests/christmas-scenery.test.ts`). Lying snow, drifts and flurries do not change grip. Snow *weather* does, as in winter before.
+- The drive starts at noon Pacific time on 24 December. Rain cannot be chosen with it. The choice is saved and recorded in replays as an optional `scenery` field; older saves and replays load as before, and older builds ignore the field.
+
+Checked: the new tests, and the real game drawn at 12 places from km 0 to km 910 by day, dusk and night on Medium, and at two of them on Minimum and one on High, in WebGL 2 without a browser (ANGLE on SwiftShader). Summer and winter views differ from `1ab28e8` by at most 1 level in 255 per channel, also after a Christmas drive in the same session. The snow shader was also run in WebGPU (Dawn on SwiftShader) on test surfaces. Not checked: a browser, a real GPU, a phone, frame time, or the whole scene in WebGPU.
+
 ## Slow graphics cards after the 23 December merge
 
 G15/G16. On `1ab28e8` five of the nine browser tests that ran on GitHub failed (run 51378562963): four paused with "The device took back the graphics memory" and one never got past "WebGL rendering completion timed out". The same tests passed on `cdb31f1`. GitHub's browser draws in software, at about 0.7 s a frame. Two causes:

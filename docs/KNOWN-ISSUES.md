@@ -2,6 +2,17 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## CHRISTMAS-1223 — Christmas scenery awaiting a real device
+
+Seen only in software rendering (STATUS.md, 23 December). To check by hand: frame rate on a phone and a mid-range card with
+snow on (each snowy pixel works out two to four small noise lookups), WebGPU, glare at noon, and the lights at dusk. Known limits:
+
+- drifts lie on the road inside tunnels and snowsheds too, since the road's material does not know it is under a roof;
+- flurries travel with the car, as rain and snow already do;
+- broadleaf trees are frosted rather than bare (they have no winter crown yet);
+- cars carry no snow, and lakes do not freeze;
+- plain winter keeps its old look: white roofs and high ground only, over green valley ground.
+
 ## MERGE-1223 — Merged work awaiting a real device
 
 The work of 23 December (STATUS.md) was tested without graphics. To check by hand:

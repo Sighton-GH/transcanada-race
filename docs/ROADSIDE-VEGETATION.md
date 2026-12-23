@@ -108,7 +108,8 @@ route end, name every profile used, and give evidence for each stretch in words.
   land-cover or tree data set. OpenStreetMap land use, fetched on 22 December 2026, overrides the stretch per 100 m
   and side where it is mapped ([OSM-ROADSIDE.md](OSM-ROADSIDE.md)); the modelled stretches
   apply elsewhere.
-- Broadleaf trees keep summer foliage all year; there is no seasonal colour or leaf fall.
+- Broadleaf trees keep summer foliage all year; there is no seasonal colour or leaf fall. With
+  Christmas scenery they are frosted white, and conifers carry snow (`src/render/snow-cover.ts`).
 - Trees are three crossed cards; seen from straight above they read as stars, and the
   crowns do not self-shadow.
 - Only the streamed Hope drive uses the stretch planting; the legacy whole-route forest

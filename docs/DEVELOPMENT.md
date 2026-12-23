@@ -18,7 +18,7 @@ Open `http://127.0.0.1:4173/` in a desktop browser with WebGL 2 or WebGPU. `npm 
 
 ## Controls and menus
 
-The garage exposes all ten original cars, paint, bounded tuning and tyres before the drive. Start options select campaign/free drive, season, weather and fictional pursuit difficulty. Keyboard bindings can be changed in Controls.
+The garage exposes all ten original cars, paint, bounded tuning and tyres before the drive. Start options select campaign/free drive, season, Christmas scenery, weather and fictional pursuit difficulty. Keyboard bindings can be changed in Controls.
 
 | Default | Action |
 |---|---|

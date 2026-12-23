@@ -8,7 +8,7 @@ This track started from specification-only main `9035e0a74a4df889b7c7cb55e21af67
 
 `src/race/campaign.ts` exposes:
 
-- `createCampaign({ carId, vehicleIds, seed, season, difficulty, startUtcMs, mode, initialWeather })`.
+- `createCampaign({ carId, vehicleIds, seed, season, difficulty, startUtcMs, mode, initialWeather, scenery })`. `scenery: 'christmas'` makes the drive a winter one and changes only what is drawn.
 - `stepCampaign(state, dt, playerTelemetry, routeMetadata)` for one active fixed tick; mutates the single authoritative campaign.
 - `setPaused`, `skipStory`, `getStandings`, `drainCheckpointEvents`, `restoreCheckpoint` and `completeFinale`.
 
