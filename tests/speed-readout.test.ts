@@ -16,6 +16,13 @@ describe('G16 speed readout', () => {
     expect([busy.drivingMs, busy.pictureMs, busy.otherMs]).toEqual([10, 16.5, .5]);
     expect(busy.fps).toBeCloseTo(30.3, 1);
   });
+  it('names the frame rate limit when that is what holds the frames back', () => {
+    const limited = summariseSpeed(run(120, 1000 / 55), { fps: 55, limited: true })!;
+    expect(limited.limit).toBe('frame rate limit');
+    expect(speedLines(limited, diagnostics([]))[1]).toBe('Held back by: the frame rate limit in Settings');
+    expect(summariseSpeed(run(120, 33), { fps: 55, limited: true })!.limit).toBe('graphics card');
+    expect(summariseSpeed(run(120, 13.3), { fps: 60, limited: false })!.limit).toBe('none');
+  });
   it('adds callbacks that drew nothing to the next frame, and ignores pauses', () => {
     // A 120 Hz screen drawing at 60: every other callback only runs the driving.
     const frames = run(240, 8.3).map((frame, i) => i % 2 ? { ...frame, drawMs: 0 } : frame), summary = summariseSpeed(frames)!;

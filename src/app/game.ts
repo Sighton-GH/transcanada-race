@@ -19,6 +19,7 @@ import type {AudioListenerPose,SpatialAudioScene} from '../audio/spatial';
 import {DrivePresentation} from './drive-presentation';
 import {TileWorkshop} from './tile-workshop';
 import {FixedClock,MAX_CATCH_UP_MS,MAX_HITCH_MS,MAX_UNSEEN_MS,SIMULATION_SLICE_MS,SimulationRate,simulationSliceMs} from './timing';
+import {FramePace} from './frame-pace';
 import type {StallSource} from './timing';
 import {InputController} from './input';
 import {DriveDirection} from './drive-direction';
@@ -112,7 +113,7 @@ export class TransCanadaGame {
  private readonly drivePresentation=new DrivePresentation();
  private readonly simulationRate=new SimulationRate();
  /** The display's usual frame interval, and when a frame was last really drawn. */
- private displayMs=16.67;private lastDrawnMs=0;
+ private readonly pace=new FramePace();private lastDrawnMs=0;
  private audio:GameAudio;private audioScenes!:AudioSceneBuilder;private lastAudioCaption='';private nextAudioCaptionS=0;private clock:FixedClock;private input:InputController;
  private readonly openingPreview=import.meta.env.VITE_TCR_ENABLE_WORLD_PILOT==='opening';
  private readonly handoffBuild=import.meta.env.VITE_TCR_ENABLE_WORLD_PILOT==='handoff';
@@ -504,7 +505,7 @@ export class TransCanadaGame {
     this.renderer.update(visual,this.campaign,live?Math.min(.1,this.drivePresentation.frameSeconds):dt,visual.rotation??this.physics.body.rotation());
    }measure('updateMs');
    if(this.mode==='driving'&&!this.campaign.paused){const def=getVehicleDefinition(this.vehicle.definitionId),sound=vehicleSound(this.vehicle,this.drivenThrottle??this.input.sample(0).throttle),scene=this.audioScenes.live(this.campaign.elapsedS,this.audioListener(),this.physicalAgents.states,this.worldActors.scene);this.audio.update({speedMps:this.vehicle.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:this.campaign.weather.kind==='rain'?this.campaign.weather.intensity:0,pursuit:this.campaign.pursuit.heat/100,cockpit:this.renderer.cameraMode==='cockpit',tunnel:this.route.sample(this.campaign.progressM).structure==='tunnel',timeS:this.campaign.elapsedS},scene);this.audioCaptions(scene);}
-   measure('audioMs');const fps=this.settings.targetFps;this.displayMs+=(Math.min(50,Math.max(4,frameMs))-this.displayMs)*.1;if(!fps||now-this.lastRender>=1000/fps-Math.max(1,this.displayMs*.2)){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs)!==false){this.lastRender=now;this.lastDrawnMs=performance.now();if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}}measure('drawMs');
+   measure('audioMs');this.pace.observe(frameMs);if(this.pace.due(now-this.lastRender,this.settings.targetFps)){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs,this.pace.wantedFps(this.settings.targetFps))!==false){this.lastRender=now;this.lastDrawnMs=performance.now();if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}}measure('drawMs');
    if(this.mode==='driving')this.ui.hudUpdate(this.vehicle,this.campaign,this.performanceMode,now,this.direction.reverse,this.nitroDriver,this.repairing===this.vehicle);
    this.countdown.present(this.mode==='driving'?this.campaign:null,this.ui,this.audio);
    measure('hudMs');
@@ -768,6 +769,8 @@ export class TransCanadaGame {
   }finally{if(this.movingHandoff)this.handoffResumeBusy=false;}
  }
  driveTelemetry(){const vehicle=this.vehicle,campaign=this.campaign;return {definitionId:vehicle.definitionId,x:vehicle.position.x,z:vehicle.position.z,heading:vehicle.heading,speedMps:vehicle.speedMps,lateralSpeedMps:vehicle.lateralSpeedMps,steeringAngleRad:vehicle.steeringAngleRad,groundedWheels:Object.values(vehicle.wheels).filter(wheel=>wheel.grounded).length,limiterTargetMps:vehicle.limiterTargetMps,limiterEnabled:vehicle.limiterEnabled,progressM:campaign.progressM,elapsedS:campaign.elapsedS,mode:this.mode,paused:campaign.paused,autopilot:this.autopilotOn,cameraMode:this.renderer.cameraMode,nitroActive:vehicle.nitroActive,watchView:this.renderer.watchView,autopilotStep:this.autopilotOn&&this.autopilotLast?{targetSpeedMps:this.autopilotLast.targetSpeedMps,laneOffsetM:this.autopilotLast.laneOffsetM,passing:this.autopilotLast.passing,nearestGapM:this.autopilotLast.nearestGapM,curvaturePerM:this.autopilotLast.curvaturePerM,pit:this.autopilotLast.pit,pitStationId:this.autopilotLast.pitStationId}:null,energy:{fuelL:vehicle.fuelL,batteryKwh:vehicle.batteryKwh,service:vehicle.service.phase},raceStart:raceStartView(campaign)};}
+ /** What the speed readout measures against: the wanted frame rate, and whether the frame rate limit sets it. */
+ get paceTarget(){const limit=this.settings.targetFps;return {fps:this.pace.wantedFps(limit),limited:this.pace.limits(limit)};}
  /** Standing-start state: an autopilot or scripted driver waits for `started` (GO). */
  get raceStart(){return raceStartView(this.campaign);}
  /** Standing start: every rival becomes a real car on its grid slot before the first frame is drawn. */

@@ -6,4 +6,4 @@ void game.initialize().catch(error=>{console.error(error);game.ui.error(error in
 if(import.meta.hot)import.meta.hot.dispose(()=>void game.dispose());
 // ?diagnostics=speed shows where each frame's time goes (src/ui/speed-readout.ts).
 if(new URLSearchParams(location.search).get('diagnostics')==='speed')void import('./ui/speed-readout').then(({showSpeedReadout})=>
- showSpeedReadout(()=>(window as unknown as {__tcr?:{diagnostics():import('./ui/speed-readout').SpeedDiagnostics}}).__tcr?.diagnostics(),()=>game.settings.targetFps));
+ showSpeedReadout(()=>(window as unknown as {__tcr?:{diagnostics():import('./ui/speed-readout').SpeedDiagnostics}}).__tcr?.diagnostics(),()=>game.paceTarget));

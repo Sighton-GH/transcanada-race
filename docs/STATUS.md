@@ -2,6 +2,17 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Frame rate limit on 23 December 2026
+
+G15/G16. The owner's computer (75 Hz screen, WebGPU, 1920 x 868) drew 37 frames a second with the default limit of 60 and 75 with no limit. The old rule waited until 14.0 ms had passed, just over that screen's 13.3 ms, so it skipped every second refresh. Screens of 72, 75, 90, 100 and 144 Hz all fell short of the limit.
+
+- `src/app/frame-pace.ts` measures the screen's refresh and draws on every one, or every second, third and so on, always the same number, whichever comes closest to the limit. With the default of 60: 60 Hz gives 60, 72 gives 72, 75 gives 75, 90 gives 90, 100 gives 100, 120 gives 60, 144 gives 72, 165 gives 55 and 240 gives 60. So a limit is a target: evenly spaced frames can put the rate above it, by up to two thirds on a 100 Hz screen. It does not fall more than a tenth below, except where that still leaves 100 or more.
+- Saved settings need no change: the default is still 60.
+- Auto quality is judged by the rate the limit and the screen allow, so it no longer lowers the picture where the limit or a slower screen sets the pace.
+- The speed readout (`?diagnostics=speed`) says when the limit in Settings holds the frames back, in place of blaming the graphics card.
+
+Checked with simulated screens from 48 to 360 Hz (`tests/frame-pace.test.ts`), also with times rounded to a millisecond and refreshes missed now and then. Not yet checked on a real screen after the change.
+
 ## Christmas scenery on 23 December 2026
 
 D13/D37, G12/G13/G15/G17/G23/G29/G31. The owner asked for "a christmas scenery mode where its all snow everywhere and stuff". New drive has a **Scenery** choice: as the season, or **Christmas**.
