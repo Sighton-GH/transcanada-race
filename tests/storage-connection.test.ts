@@ -57,6 +57,7 @@ it('knows whether another tab has a drive under way, from Web Locks where the br
   const held: Array<{ name: string }> = [];
   const locks = { request: async (name: string, _o: unknown, run: () => Promise<void>) => { await null; const lock = { name }; held.push(lock); await run(); held.splice(held.indexOf(lock), 1); }, query: async () => ({ held: [...held] }) };
   const one = new DriveTab(), two = new DriveTab(), settle = async () => { for (let i = 0; i < 9; i++) await null; };
+  vi.stubGlobal('navigator', {}); // Node 24.5 and newer has Web Locks of its own.
   one.set(true); await settle(); expect(await two.another()).toBe(false);
   one.set(false); vi.stubGlobal('navigator', { locks });
   one.set(true); await settle(); expect(await one.another()).toBe(false); expect(await two.another()).toBe(true);
