@@ -29,6 +29,8 @@ export const CORNER_ASSIST = {
   offLineFullM: 2, laneSmoothM: 60,
   /** Below the planned speed by this much it starts to ease the throttle; above it, brake per m/s over, at most maxBrake. */
   easeMps: 3, brakePerMps: .3, maxBrake: .8,
+  /** Drifting out of a bend: this long before a wheel would leave the pavement it lifts off and brakes this much. */
+  edgeS: .6, edgeBrake: .3,
 } as const;
 
 export interface CornerAssistResult { input: VehicleInput; plannedMps: number; active: boolean }
@@ -62,6 +64,11 @@ export function cornerAssist(state: VehicleState, route: WorldRoute, line: Racin
     },
   });
   const planned = plan.targetSpeedMps, over = speed - planned;
+  // Running wide: the car slides toward the outside of the bend it is in, or left in the last second, and is about to
+  // drop a wheel off the pavement. A lane change on a straight is the player's own.
+  const travel = state.heading + Math.atan2(state.lateralSpeedMps, Math.max(6, speed)), drift = speed * Math.sin(travel - here.heading), now = laneCurvature(progressM), bend = Math.abs(now) > 3e-4 ? now : laneCurvature(progressM - speed);
+  const wide = Math.abs(bend) > 3e-4 && drift * bend < 0 && Math.abs(lateral + drift * a.edgeS) + def.widthM / 2 > here.width / 2 && drift * lateral > 0;
+  if (wide && over < a.edgeBrake / a.brakePerMps) return { input: { ...input, throttle: 0, nitro: false, brake: Math.max(input.brake, a.edgeBrake) }, plannedMps: planned, active: true };
   if (over <= -a.easeMps) return { input, plannedMps: planned, active: false };
   if (over <= 0) return { input: { ...input, throttle: input.throttle * clamp(-over / a.easeMps, 0, 1), nitro: false }, plannedMps: planned, active: true };
   return { input: { ...input, throttle: 0, nitro: false, brake: Math.max(input.brake, clamp(over * a.brakePerMps, 0, a.maxBrake)) }, plannedMps: planned, active: true };
