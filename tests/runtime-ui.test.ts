@@ -1003,6 +1003,14 @@ describe('ways into watch mode and the saved drive from the menus (G08/G24)',()=
  });
 });
 
+it('says in Settings how far Automatic draws on this computer, and takes a distance by hand (G15/G24)',async()=>{
+ const h=runtime();Object.assign(h.renderer,{viewDistanceM:3500});await h.call('action','settings');
+ const row=document.querySelector<HTMLSelectElement>('[data-setting="renderDistanceM"]')!;expect(row.value).toBe('0');expect(row.closest('[data-panel]')!.getAttribute('data-panel')).toBe('graphics');
+ expect(document.querySelector('#view-distance-now')!.textContent).toBe('Automatic has picked 3.5 km for this computer');
+ row.value='8000';row.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,5));
+ expect(h.game.settings.renderDistanceM).toBe(8000);expect(document.querySelector('#view-distance-now')!.textContent).toContain('faster computer');
+});
+
 describe('scenery and time of day from the pause menu (G12/G17/G24)',()=>{
  const settle=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
  async function driving(){const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');return h;}

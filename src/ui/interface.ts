@@ -73,7 +73,7 @@ export class GameUI {
  /** Horseshoe Bay longitude, used until a route is loaded. */
  private static readonly START_LON_DEG=-123.272;
  /** The drive Continue would open, and the camera in use; set by the game. */
- /** How far the land is drawn now, in metres, for the render distance setting. */ viewDistanceM:(()=>number)|null=null;
+ /** How far the land is drawn now, in metres, for the render distance setting. */ viewDistanceM:(()=>number|undefined)|null=null;
  savedGame:(()=>UISavedDrive|null)|null=null;cameraMode:(()=>string)|null=null;
  /** The tab last open in each dialog that has them. */
  private readonly tabs:Record<string,string>={settings:'graphics',garage:'cars'};

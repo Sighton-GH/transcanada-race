@@ -14,7 +14,7 @@ Laid out and tested without a browser (STATUS.md, 23 December). To check by hand
 
 Nights are nearly black until cars have headlights, so new drives hold the day (STATUS.md, scenery and time of day).
 
-Render distance appears in Settings only once the picture has that setting. `ui.viewDistanceM` must return the metres drawn now, or the row cannot say what Automatic picked.
+Render distance is in Settings, Graphics, and says what Automatic draws now. Not checked on a real graphics card: what Automatic comes to there.
 
 ## CHRISTMAS-1223 — Christmas scenery awaiting a real device
 

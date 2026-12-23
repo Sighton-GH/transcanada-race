@@ -157,6 +157,7 @@ export class TransCanadaGame {
   this.campaign=createCampaign({carId:this.vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),startUtcMs:Date.UTC(2026,6,15,18)});setPaused(this.campaign,true);
   this.ui=new GameUI((action,value)=>{this.input.present();void this.action(action,value).catch(e=>this.fail(e));});this.ui.unattended=()=>this.watchedFromAway();
   this.ui.savedGame=()=>this.saved;
+  this.ui.viewDistanceM=()=>this.renderer?.viewDistanceM;
   this.audio=new GameAudio(this.settings);this.savedApi=this.settings.api;
   this.clock=new FixedClock(dt=>{
    const result=this.step(dt);
