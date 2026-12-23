@@ -48,8 +48,9 @@ it('makes every surface, tree and render buffer of a tile exactly as the page do
   const page = await install(race), port = localWorker(), workshop = new TileWorkshop(port, race.route.length), worker = await install(race, () => workshop);
   try {
     await vi.waitFor(() => { expect(workshop.ready).toBe(true); }, 60_000);
-    // Two tiles before the join and the first one after it: ground joins, the bend, the apron and the shifted overlays.
-    for (const side of [page, worker]) for (const chainage of [join - 2600, join - 900, join + 60]) expect((await side.pilot.prepareCoverage(at(chainage, 300))).ready).toBe(true);
+    // Beside exit 48 a tile holds crossroad earthworks but no ramp pavement (its paint once looped back onto its own mesh and stopped the worker);
+    // then two tiles before the join and the first one after it: ground joins, the bend, the apron and the shifted overlays.
+    for (const side of [page, worker]) for (const chainage of [48300, join - 2600, join - 900, join + 60]) expect((await side.pilot.prepareCoverage(at(chainage, 300))).ready).toBe(true);
     expect(workshop.counts).toMatchObject({ here: 0 }); expect(workshop.counts.prepared).toBeGreaterThanOrEqual(3);
     expect([...worker.drawn.keys()].sort()).toEqual([...page.drawn.keys()].sort());
     expect(page.drawn.size).toBeGreaterThanOrEqual(6);

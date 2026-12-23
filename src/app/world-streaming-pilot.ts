@@ -403,7 +403,7 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
   append(terrain, pieces.skirts, skirtUvs);
-  road.mesh.overlays = { paintSurface: paint, paint: pieces.paint, edgeBreaks: edgeLineBreaks(route, plans ?? []) };
+  road.mesh.overlays = { ...(paint !== road.mesh ? { paintSurface: paint } : {}), paint: pieces.paint, edgeBreaks: edgeLineBreaks(route, plans ?? []) };
   // Draped paint: about four vertices a source row once cut at the pavement's triangle edges.
   const paintRows = pieces.paint.reduce((sum, line) => sum + line.rows.length, 0);
   const overlayBytes = surfaceAccounting(paintRows * 8 * 3, paintRows * 4 * 6, paintRows * 8 * 2).totalBytes;
