@@ -38,6 +38,24 @@ export function wearCost(vehicle: Readonly<VehicleState>, onRoad: boolean): numb
 /** Wear small enough that nobody would have it put right: no price is shown for it. */
 export function wearDue(vehicle: Readonly<VehicleState>): boolean { return worstWear(vehicle).wear >= 0.1; }
 
+/** Price of crash damage alone. */
+export function damageCost(vehicle: Readonly<VehicleState>): number {
+  const loss = damageScore(vehicle.damage);
+  return loss > 0 ? Math.max(1, Math.ceil(loss * REPAIR_FULL_WORK - 1e-8)) : 0;
+}
+/** Price of the work the Repair key starts: crash damage, which a station puts right for free, and worn parts. */
+export function repairCost(vehicle: Readonly<VehicleState>, atStation = false): number {
+  return (atStation ? 0 : damageCost(vehicle)) + (wearDue(vehicle) ? Math.ceil(wearCost(vehicle, !atStation)) : 0);
+}
+/**
+ * That price as every message and the Repair key's hint say it, so they agree. From $1,000 it is a round figure, up to
+ * the next $100: the parts go on wearing while it is read.
+ */
+export function repairPriceText(vehicle: Readonly<VehicleState>, atStation: boolean): string {
+  const cost = repairCost(vehicle, atStation);
+  return formatMoney(cost < 1000 ? cost : Math.ceil(cost / 100) * 100);
+}
+
 /** The most this car may be given now (VehicleEnvironment.service.maxAmount): what the money buys, or the free fill. */
 export function serviceBudget(vehicle: Readonly<VehicleState>, wallet: Readonly<WalletState>): { maxAmount: number } {
   const def = getVehicleDefinition(vehicle.definitionId), capacity = def.propulsion === 'electric' ? def.batteryCapacityKwh : def.fuelCapacityL;
@@ -99,7 +117,7 @@ export class CarUpkeep {
     for (const part of WEAR_PARTS) {
       const now = level(partWear(vehicle, part)), before = this.warned.get(part) ?? 0;
       this.warned.set(part, now);
-      if (now > before) return `${PART_NAMES[part][0]} ${now > 1 ? `nearly worn out and ${PART_NAMES[part][1]}` : 'half worn'}. New parts cost ${formatMoney(Math.ceil(wearCost(vehicle, true)))} on the road, or ${formatMoney(Math.ceil(wearCost(vehicle, false)))} at a fuel stop.`;
+      if (now > before) return `${PART_NAMES[part][0]} ${now > 1 ? `nearly worn out and ${PART_NAMES[part][1]}` : 'half worn'}. New parts are cheapest at a fuel stop: about ${repairPriceText(vehicle, true)}.`;
     }
     return null;
   }

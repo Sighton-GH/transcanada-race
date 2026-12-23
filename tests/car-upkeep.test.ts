@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { PIT_PLAN, PitPlanner, type AutopilotMoney } from '../src/ai/autopilot-pit';
 import { createRivals, stepRivals } from '../src/ai/rivals';
 import { repairCost, requestRepair, repairTick } from '../src/app/repair';
-import { CarUpkeep, energyPrice, fillCost, FREE_FILL, PRICES, ROAD_PREMIUM, serviceBudget, wearCost } from '../src/app/service-bill';
+import { CarUpkeep, energyPrice, fillCost, FREE_FILL, PRICES, repairPriceText, ROAD_PREMIUM, serviceBudget, wearCost } from '../src/app/service-bill';
 import { createWallet, type WalletState } from '../src/race/wallet';
 import { captureVehiclePresentation, replayVehicleState } from '../src/render/replay-vehicle';
 import type { ReplayVehicle } from '../src/race';
@@ -105,9 +105,9 @@ describe('paying for fuel and charge', () => {
     for (let i = 0; i < 120 / dt && car.service.phase !== 'complete'; i++) stepVehicle(car, { throttle: 0, brake: 1, steer: 0 }, { service: { partnerPresent: true, resource: 'fuel', relativeSpeedMps: 0, distanceM: 0, atStation: true } });
     expect(car.fuelL).toBeCloseTo(getVehicleDefinition(PETROL).fuelCapacityL, 2);
   });
-  it('says once when a part is half worn and once when it is nearly through, with both prices', () => {
+  it('says once when a part is half worn and once when it is nearly through, with the price', () => {
     const car = worn(.49), wallet = createWallet(), upkeep = new CarUpkeep(), say = () => { upkeep.before(car); return upkeep.after(car, wallet); };
-    expect(say()).toBeNull(); car.wear!.engine = .51; expect(say()).toMatch(/^The engine is half worn\. New parts cost \$[\d,]+ on the road, or \$[\d,]+ at a fuel stop\.$/); expect(say()).toBeNull();
+    expect(say()).toBeNull(); car.wear!.engine = .51; expect(say()).toMatch(/^The engine is half worn\. New parts are cheapest at a fuel stop: about \$[\d,]+\.$/); expect(say()).toBeNull();
     car.wear!.engine = .81; expect(say()).toMatch(/nearly worn out/); expect(say()).toBeNull();
     // A restored checkpoint is no news.
     const restored = structuredClone(car); restored.wear!.brakes = .9; upkeep.before(restored); expect(upkeep.after(restored, wallet)).toBeNull();
@@ -135,6 +135,17 @@ describe('paying for worn parts', () => {
     const crash = Math.ceil(car.damage.loss! * 2400); requestRepair(car, wallet, false);
     expect(work(car, wallet, false).end).toMatch(/Out of money/); expect(durabilityPercent(car)).toBe(100);
     expect(overallWear(car)).toBeCloseTo(.5 - (3000 - crash) / (PRICES.wearService * ROAD_PREMIUM), 2); expect(wallet.credits).toBeGreaterThanOrEqual(0);
+  });
+  it('names one price everywhere: in the messages and on the Repair key', () => {
+    const car = worn(.55), wallet = createWallet(50_000), upkeep = new CarUpkeep(), figures = (text: string) => text.match(/\$\d[\d,]*\d/g); car.wear!.engine = .49;
+    upkeep.before(car); car.wear!.engine = .51; const news = upkeep.after(car, wallet)!, stop = repairPriceText(car, true), road = repairPriceText(car, false);
+    expect(figures(news)).toEqual([stop]); expect(repairCost(car, true)).toBeLessThanOrEqual(Number(stop.replace(/\D/g, ''))); expect(Number(stop.replace(/\D/g, '')) - repairCost(car, true)).toBeLessThan(100);
+    expect(figures(requestRepair(car, wallet, true).message)).toEqual([stop]); expect(figures(requestRepair(car, wallet, false).message)).toEqual([road]);
+    // With crash damage the road price holds both, and the message, which speaks of a stop where that is free, does not change.
+    applyCollision(car, { deltaVMps: 16, side: 'rear' }); expect(repairPriceText(car, true)).toBe(stop); expect(repairCost(car)).toBeGreaterThan(repairCost(worn(.54)));
+    expect(figures(requestRepair(car, wallet, false).message)).toEqual([repairPriceText(car, false)]); expect(figures(requestRepair(car, wallet, true).message)).toEqual([stop]);
+    // A small crash repair is named to the dollar, as before.
+    const scratched = createVehicleState(PETROL); scratched.damage.loss = .12; expect(repairPriceText(scratched, false)).toBe('$288');
   });
   it('asks nothing for a car that is hardly worn', () => { expect(repairCost(worn(.05))).toBe(0); expect(requestRepair(worn(.05), createWallet(1e5), false)).toMatchObject({ ok: false, reason: 'undamaged' }); });
 });

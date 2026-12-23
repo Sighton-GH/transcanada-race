@@ -277,7 +277,7 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
 .drive-keys span{white-space:nowrap}
 .drive-keys kbd{margin-right:3px}
 .drive-keys.done{display:none}
-.driving-shortcuts{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.driving-shortcuts{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;align-self:stretch;gap:5px}
 .driving-shortcuts button{min-height:34px;padding:2px 9px;font-size:1rem;font-weight:600;white-space:nowrap;background:var(--glass);border-radius:5px;transition:opacity .35s}
 .driving-shortcuts button:hover{background:#0f1214}
 .driving-shortcuts kbd{margin-right:3px}

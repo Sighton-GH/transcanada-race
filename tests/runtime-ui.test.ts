@@ -15,6 +15,7 @@ import { encodeSave, decodeSave, SaveError } from '../src/storage/save';
 import type { GameSnapshot } from '../src/storage/save';
 import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
+import {repairPriceText} from '../src/app/service-bill';
 import type { FixedClock } from '../src/app/timing';
 import type { RouteMetadata } from '../src/race/types';
 import { RACE_SECTIONS } from '../src/race/legs';
@@ -907,7 +908,7 @@ it('G07/G17 charges the player for fuel as it flows and shows the price, the mos
  physicsStep.mockImplementationOnce(()=>{v.service.deliveredL+=10;v.fuelL+=10;return undefined;});h.call<void>('step',1/120);
  expect(wallet.credits).toBeCloseTo(4700,6);v.service.truck!.boom=1;hud(2000);expect(text('#service-status')).toMatch(/^TRUCK · FUEL \d+% · \$300$/);
  v.service.phase='complete';v.wear={engine:.2,brakes:.62,suspension:.1};hud(3000);
- expect(text('#wear-label')).toBe('BRAKES');expect(text('#wear-value')).toBe('38%');expect(text('#repair-text')).toMatch(/^Repair \$[\d,]+$/);expect(document.querySelector('#repair-button')!.classList.contains('repair-due')).toBe(true);
+ expect(text('#wear-label')).toBe('BRAKES');expect(text('#wear-value')).toBe('38%');expect(text('#repair-text')).toBe(`Repair ${repairPriceText(v,h.game.ui.atStation)}`);expect(document.querySelector('#repair-button')!.classList.contains('repair-due')).toBe(true);
  v.damage.loss=.2;h.game.ui.atStation=true;hud(4000);expect(text('#repair-text')).toBe('Repair free');v.damage.loss=0;hud(5000);const atStation=text('#repair-text');h.game.ui.atStation=false;hud(6000);expect(text('#repair-text')).not.toBe(atStation);
  // An old save's car has no wear yet.
  delete v.wear;hud(7000);expect(text('#wear-label')).toBe('PARTS');
