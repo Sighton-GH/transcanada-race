@@ -12,6 +12,8 @@ Laid out and tested without a browser (STATUS.md, 23 December). To check by hand
 - text size at 140%: on a screen 700 pixels high the main menu then scrolls;
 - a screen reader, reduced motion, and the browser tests, whose selectors were kept but which were not run.
 
+Nights are nearly black until cars have headlights, so new drives hold the day (STATUS.md, scenery and time of day).
+
 Render distance appears in Settings only once the picture has that setting. `ui.viewDistanceM` must return the metres drawn now, or the row cannot say what Automatic picked.
 
 ## CHRISTMAS-1223 — Christmas scenery awaiting a real device

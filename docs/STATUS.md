@@ -2,6 +2,20 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Scenery and time of day during a drive on 23 December 2026
+
+D13/D37, G12/G13/G15/G17/G29. The owner asked to change the scenery during the game, and for a day and night cycle, always day and always night. Both are in Pause, and New drive asks for them too. The change shows at once behind the menu.
+
+- **Only the picture changes** (`src/race/drive-look.ts`). The season, weather, grip, race clock, traffic, fuel and position go on as they were: a drive switched back and forth for 315 seconds, in rain and in snow, ends exactly like one that was not (`tests/drive-look.test.ts`).
+- **Scenery.** Christmas can lie over any season, and turning it off gives that season's look back. A drive begun as a Christmas drive is a winter drive, so it goes back to winter. Rain is drawn, heard and named as snow while Christmas is on. Its grip stays that of rain.
+- **Time of day.** A drive's own clock runs in real time, so a drive that begins at eleven never sees the night: three hours later it is still full daylight. The new cycle takes 40 minutes for a day and a night (in July about 26 minutes light and 14 dark) and carries on from where the sun stands. Always day holds the sun at 11 and always night at half past midnight, by the sun, on the drive's own date. The overlay shows the drawn time, or DAY or NIGHT.
+- **New drives begin with Always day**, because cars have no headlights yet and an unlit night is nearly black. With headlights in, `NEW_DRIVE_TIME` in `src/ui/interface.ts` can be `'cycle'`.
+- **Saves and replays.** Two optional fields in the save (`sceneryNow`, `timeOfDay`) and one in replay frames (`skyUtcMs`). Without them a drive looks as it did before. A change is written to the checkpoint and the saved drive at once, without moving either on the road. A replay changes where the drive did.
+- **For drawing code:** `skyUtcMs(campaign)` is the time to light the scene by, `sceneryLook(campaign)` the dressing and `drawnWeather(campaign)` the weather.
+- **No hitch.** The faster sun renews the reflections every 7 seconds. That made one frame of 55 ms among frames of 12 in the software renderer. They are now worked out in slices and written into the same texture, and that frame takes 13 ms.
+
+Checked in the real game drawn without a browser at km 62.5 (WebGL 2, software): summer to Christmas, to night and back, in clear weather and rain, and the cycle at 15, 16.5, 17.5 and 30 minutes. Not checked: a real browser, WebGPU or graphics card.
+
 ## Menus and driving overlay on 23 December 2026
 
 G08/G12/G24. The owner asked for a better looking overlay and menus where things are easy to find, and for the objective and sound boxes to stop covering each other and the road.
@@ -20,7 +34,7 @@ G08/G12/G24. The owner asked for a better looking overlay and menus where things
 - **Work per frame** in Node with a test page, map drawing left out: 10 to 12.5 microseconds, from 23 to 42 before. Page changes: 38 a second, from 311 (some of those old ones changed nothing). No panel blurs the picture behind it any more; six did.
 - Every action, setting, key, controller and touch control is still there. Saves, settings and replays are read and written as before. New tests: `tests/ui-menus.test.ts` and three in `tests/runtime-ui.test.ts`.
 
-Checked by laying out the game's own page and style sheet, without a browser, at 1920x868, 1366x700, 1280x720, 3440x1440, 1024x768, 667x375 and 390x844, and with text at 140% at 1366x700 and 667x375. Not checked: a real browser, phone, tablet, controller or graphics card, and the browser tests.
+Checked by laying out the game's own page and style sheet, without a browser, at 1920x868, 1870x850, 1366x700, 1280x720, 3440x1440, 1024x768, 667x375 and 390x844, and with text at 140% at 1366x700 and 667x375. Not checked: a real browser, phone, tablet, controller or graphics card, and the browser tests.
 
 ## Frame rate limit on 23 December 2026
 
