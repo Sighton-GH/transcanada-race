@@ -58,7 +58,9 @@ test('autopilot watch mode drives the car by itself while the viewer orbits the 
  await keepDriving(page,resumes);await page.keyboard.press(DEFAULT_BINDINGS.camera);
  await expect.poll(async()=>(await telemetry(page)).cameraMode).toBe('cockpit');
  expect(await telemetry(page)).toMatchObject({autopilot:true,watchView:null});
- await keepDriving(page,resumes);await page.keyboard.press(DEFAULT_BINDINGS.camera);
+ // The drive stands still while the seat view is prepared, and the camera key does nothing until it goes on.
+ await expect.poll(async()=>(await keepDriving(page,resumes)).paused).toBe(false);
+ await page.keyboard.press(DEFAULT_BINDINGS.camera);
  await expect.poll(async()=>Math.abs((await telemetry(page)).watchView?.relativeAlpha??1)).toBeLessThan(.01);
  expect((await telemetry(page)).watchView!.pan).toEqual({right:0,forward:0,up:0});
  expect((await telemetry(page)).cameraMode).toBe('watch');
