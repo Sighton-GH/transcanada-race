@@ -4,7 +4,7 @@ import { PhysicsWorld } from '../src/app/physics-world';
 import { surfacePieces } from '../src/app/surface-pieces';
 import { TileWorkshop, type WorkshopPort, type WorkshopReply, type WorkshopRequest } from '../src/app/tile-workshop';
 import { TileWorkshopHost } from '../src/app/tile-workshop-host';
-import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streaming-pilot';
+import { WorldStreamingPilot, roadMemory, type PilotSection } from '../src/app/world-streaming-pilot';
 import { partitionStreamedSurface } from '../src/render/mesh-geometry';
 import type { SurfaceMesh } from '../src/render/world';
 import { createVehicleState } from '../src/vehicles';
@@ -131,4 +131,12 @@ it('builds collision ahead in pieces that nothing touches until it is switched o
   const whole = await drive(false), split = await drive(true);
   expect(whole[2]).toBeGreaterThan(15);
   split.forEach((value, i) => { expect(value).toBeCloseTo(whole[i]!, 3); });
+});
+
+it('keeps less road in memory on phones and small devices', () => {
+  const small = { tiles: 4, installedBytes: 144 * 1024 ** 2 }, large = { tiles: 6, installedBytes: 256 * 1024 ** 2 };
+  expect(roadMemory({ maxTouchPoints: 5 }, true)).toEqual(small);
+  expect(roadMemory({ deviceMemory: 4, maxTouchPoints: 0 }, false)).toEqual(small);
+  expect(roadMemory({ deviceMemory: 8, maxTouchPoints: 10 }, false)).toEqual(large);
+  expect(roadMemory(undefined, false)).toEqual(large);
 });

@@ -1,4 +1,5 @@
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
+import type {DistantCar} from './distant-car';
 
 /**
  * How much of a rival or traffic car is drawn at a distance. A car rig is about 27 separately
@@ -9,6 +10,8 @@ import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 export const SMALL_PARTS_M=35;
 /** Wheel rims, mirrors and trim are drawn within this distance; beyond it the body, glass, lamps and tyres remain. */
 export const TRIM_PARTS_M=110;
+/** Beyond this distance a car is one merged mesh and its lamps (distant-car.ts). */
+export const WHOLE_CAR_M=150;
 /** Whole cars cast shadows within this distance of the player; the shadow map then stays fine enough to be sharp. */
 export const SHADOW_NEAR_M=45;
 /** Bodies alone cast shadows within this distance. */
@@ -37,7 +40,7 @@ interface Shadows {addShadowCaster(mesh:Mesh,includeDescendants?:boolean):unknow
 export class ActorDetail {
  private readonly trim:Mesh[]=[];private readonly small:Mesh[]=[];private readonly casters:Mesh[];private readonly body:Mesh[];
  private level:DetailLevel=2;private shadowLevel:DetailLevel=0;private casting:readonly Mesh[]=[];
- constructor(meshes:readonly Mesh[]){
+ constructor(meshes:readonly Mesh[],private readonly far:DistantCar|null=null){
   for(const mesh of meshes){const size=partSize(mesh);if(size==='trim')this.trim.push(mesh);else if(size==='small')this.small.push(mesh);}
   this.casters=shadowParts(meshes);
   const span=(m:Mesh)=>m.getBoundingInfo().boundingBox.extendSize.length();
@@ -47,6 +50,10 @@ export class ActorDetail {
  update(cameraM:number,playerM:number,shadow:Shadows|null){
   const level=detailLevel(cameraM,this.level);
   if(level!==this.level){this.level=level;for(const mesh of this.trim)mesh.isVisible=level>=1;for(const mesh of this.small)mesh.isVisible=level>=2;}
+  if(this.far){
+   const distance=Math.min(cameraM,playerM);
+   if(this.far.shown){if(distance<WHOLE_CAR_M)this.far.hide();}else if(distance>WHOLE_CAR_M*HYSTERESIS)this.far.show();
+  }
   if(!shadow){this.casting=[];this.shadowLevel=0;return;}
   this.shadowLevel=detailLevel(playerM,this.shadowLevel,SHADOW_NEAR_M,SHADOW_FAR_M);
   const wanted=this.shadowLevel===2?this.casters:this.shadowLevel===1?this.body:[];

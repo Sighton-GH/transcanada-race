@@ -511,6 +511,15 @@ interface InstallationCounts {
   peakCoverage?: { ids: string[]; installedTileId: string; atMs: number; pins: NationalStreamingCoordinator['coveragePins'] };
 }
 
+/**
+ * How much road stays in memory: six tiles (about 13 km), or four on a phone or tablet and on devices that report
+ * little memory. Safari and Firefox report none, so a touch screen without a mouse counts as a phone.
+ */
+export function roadMemory(device: { deviceMemory?: number; maxTouchPoints?: number } | undefined = typeof navigator === 'undefined' ? undefined : navigator,
+  coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches): { tiles: number; installedBytes: number } {
+  const small = (device?.deviceMemory !== undefined && device.deviceMemory <= 4) || (coarse && (device?.maxTouchPoints ?? 0) > 0);
+  return small ? { tiles: 4, installedBytes: 144 * 1024 ** 2 } : { tiles: 6, installedBytes: 256 * 1024 ** 2 };
+}
 type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[], startWorkshop?: () => TileWorkshop | null];
 /** What the tile worker needs of the installer (tile-workshop-host.ts). */
 export interface WorkshopParts {
@@ -888,10 +897,10 @@ export class WorldStreamingPilot {
         allowDevelopmentPilot: !chapterIndex,
         // Hand-offs can include a trailing actor, the player and multiple
         // forward tiles. Keep the byte budgets enforced independently.
-        maximumResidentTiles: coverageMode === 'handoff' ? 6 : 2,
+        maximumResidentTiles: coverageMode === 'handoff' ? roadMemory().tiles : 2,
         retentionMetres: coverageMode === 'handoff' ? HANDOFF_RETENTION_METRES : route.length,
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
-        installedBudgetBytes: 256 * 1024 ** 2,
+        installedBudgetBytes: roadMemory().installedBytes,
         // Room for four installed tiles while a fifth is staged under its per-tile bound.
         maximumInstalledBytesPerTile: 48 * 1024 ** 2,
         // A dropped connection repairs itself while the car still has road ahead.
