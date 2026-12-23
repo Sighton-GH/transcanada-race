@@ -2,6 +2,17 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## CARS-1223 — Redrawn cars awaiting a real browser and graphics card
+
+Seen only in software rendering (STATUS.md, 23 December). To check by hand: frame rate in thick traffic, WebGPU, the dark glass
+and the rotor disc against a bright sky, and the driver's seat of all ten cars. Known and left as it is:
+
+- collision sizes are the old ones: SUVs, pickups, minivans and campers are drawn up to a few tens of centimetres higher or lower
+  than the box that is hit, and semis are 12 m long with a short trailer, because the truck they drive as is 12 m;
+- there are no civilian motorcycles: a vehicle that narrow would need its own place in traffic and its own collision size;
+- a recording does not hold turn signals, so they stay dark in a replay;
+- headlamps throw no light on the road here.
+
 ## UPKEEP-1223 — Paid fuel, wear and paid parts awaiting a player
 
 Prices and wear rates are game balance from simulated drives (DAMAGE.md); nobody has played them yet. To check by hand:
@@ -61,7 +72,7 @@ Laid out and tested without a browser (STATUS.md, 23 December). To check by hand
 - text size at 140%: on a screen 700 pixels high the main menu then scrolls;
 - a screen reader, reduced motion, and the browser tests, whose selectors were kept but which were not run.
 
-Nights are nearly black until cars have headlights, so new drives hold the day (STATUS.md, scenery and time of day).
+Nights are nearly black until headlamps light the road, so new drives hold the day (STATUS.md, scenery and time of day).
 
 Render distance is in Settings, Graphics, and says what Automatic draws now. Not checked on a real graphics card: what Automatic comes to there.
 

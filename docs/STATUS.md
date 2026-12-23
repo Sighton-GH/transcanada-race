@@ -2,6 +2,22 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Every car redrawn on 23 December 2026
+
+G05/G09/G10/G11/G15/G23. The owner wants the game to look like real life, and headlights on the cars. Only the picture changes: driving, collision sizes, saves and replays are as they were.
+
+- **The ten player cars** each have a body of their own: nose, lamps, side, tail, wing, wheels, colours. All are invented; no maker's design, badge or lettering. Dark glass you can see through, a driver in a helmet, filled wheel arches, a plate with the car's name. The Kestrel stays an open car. Shapes come from `car-design.ts`, `car-body.ts`, `car-canopy.ts` and `car-dress.ts`.
+- **Driver's seat:** a closed dark cabin with roof lining, pillars, door cards, a dash up to the windscreen, a lit display and a mirror on a stalk. The working mirrors are unchanged.
+- **Traffic has 16 kinds** in place of four: sedan, hatchback, coupe, estate, SUV, crossover, panel van, pickup, minivan, camper, and as heavy vehicles a box truck, semis with a box, tank or lumber trailer, a coach and a motorhome (`road-models.ts`). Which one a vehicle is follows from its name in the race, so it is the same after a load and in a replay. Drivers signal when they change lane; a recording does not hold that.
+- **Police:** white doors, a teal stripe, WAYPOINT PATROL and a number, lit light bar, lamps in the grille and beside the rear plate, push bar. The motorcycle and its rider have proper shapes. The helicopter has a real outline, blurred blades at speed, and in the dark a search light whose beam shows in the air and lights the road round the car it follows. It is one mesh now, where it was seven draws.
+- **Lamps:** head, tail, brake and signal lamps on every vehicle, on from dusk to dawn, in tunnels, and in thick rain, snow or fog (`vehicle-lights.ts`). `lampPlaces(def)` says where they sit, for light thrown on the road, which this change does not make.
+- **Damage:** the bonnet folds, paint goes dull, lamps go dim and then out, screens crack. Smoke is soft, thins out and drifts back.
+- **Garage and New drive** outlines are traced again from the new shapes.
+- **Surfaces that fight:** `tests/road-models.test.ts` looks through every vehicle for faces that lie in one plane, which flicker. About 40 were found and moved apart.
+- **Cost** with twenty vehicles and the helicopter in view at km 40, draw calls / thousand triangles a frame, before and after (both with the finished speed and rivals work): Minimum 90 / 260 and 82 / 204; Medium 196 / 764 and 179 / 873; Extreme 322 / 1,710 and 315 / 1,901. With no other vehicle: 54 / 164 and 54 / 135; 133 / 577 and 133 / 584; 258 / 1,522 and 258 / 1,529. Script time a frame is the same within the spread of the measurement. Beyond 110 m (55 m at Medium) a vehicle is drawn from simple shapes. Low and Minimum have simple shapes and solid dark glass everywhere, Medium solid glass in traffic.
+
+Every kind of vehicle was looked at in the drawn game (WebGL 2, software) by day and at night, and some in rain, snow and Christmas. Not checked: a real browser, WebGPU, a graphics card, frame rate.
+
 ## Paid fuel, wear and paid parts on 23 December 2026
 
 G06/G07/G14/G17/G29/G31, D16. The owner asked: "fuel should cost money and the car should degrade over time so u need to repair it overtime".
@@ -107,7 +123,7 @@ D13/D37, G12/G13/G15/G17/G29. The owner asked to change the scenery during the g
 - **Only the picture changes** (`src/race/drive-look.ts`). The season, weather, grip, race clock, traffic, fuel and position go on as they were: a drive switched back and forth for 315 seconds, in rain and in snow, ends exactly like one that was not (`tests/drive-look.test.ts`).
 - **Scenery.** Christmas can lie over any season, and turning it off gives that season's look back. A drive begun as a Christmas drive is a winter drive, so it goes back to winter. Rain is drawn, heard and named as snow while Christmas is on. Its grip stays that of rain.
 - **Time of day.** A drive's own clock runs in real time, so a drive that begins at eleven never sees the night: three hours later it is still full daylight. The new cycle takes 40 minutes for a day and a night (in July about 26 minutes light and 14 dark) and carries on from where the sun stands. Always day holds the sun at 11 and always night at half past midnight, by the sun, on the drive's own date. The overlay shows the drawn time, or DAY or NIGHT.
-- **New drives begin with Always day**, because cars have no headlights yet and an unlit night is nearly black. With headlights in, `NEW_DRIVE_TIME` in `src/ui/interface.ts` can be `'cycle'`.
+- **New drives begin with Always day**, because the cars' headlamps glow but do not light the road yet, and an unlit night is nearly black. With light on the road, `NEW_DRIVE_TIME` in `src/ui/interface.ts` can be `'cycle'`.
 - **Saves and replays.** Two optional fields in the save (`sceneryNow`, `timeOfDay`) and one in replay frames (`skyUtcMs`). Without them a drive looks as it did before. A change is written to the checkpoint and the saved drive at once, without moving either on the road. A replay changes where the drive did.
 - **For drawing code:** `skyUtcMs(campaign)` is the time to light the scene by, `sceneryLook(campaign)` the dressing and `drawnWeather(campaign)` the weather.
 - **No hitch.** The faster sun renews the reflections every 7 seconds. That made one frame of 55 ms among frames of 12 in the software renderer. They are now worked out in slices and written into the same texture, and that frame takes 13 ms.
