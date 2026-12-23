@@ -421,7 +421,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     { count: 'median', foot: row => !row.tunnel && !undividedAt(row.chainage) && (!row.opposite || !wide(row) || row.bridge) ? { edge: row.left, o: row.outLeft } : null },
     { count: 'outside', foot: (row, i) => !row.tunnel && (row.bridge || (dropBeside[1]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage))) && !open(row, 1) ? { edge: row.right, o: row.outRight } : null },
     // On two-way undivided road the left edge is an outside edge too: parapets on bridges, guardrail on high fills.
-    { count: 'outside', foot: (row, i) => !row.tunnel && undividedAt(row.chainage) && (row.bridge || (dropBeside[0]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage))) && !open(row, 1) ? { edge: row.left, o: row.outLeft } : null },
+    { count: 'outside', foot: (row, i) => !row.tunnel && undividedAt(row.chainage) && (row.bridge || (dropBeside[0]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage))) && !input.openings?.(row.chainage, 0) ? { edge: row.left, o: row.outLeft } : null },
     // Twin bridges: a parapet on the other deck's inside edge too, facing across the gap.
     { count: 'twin', foot: row => !row.tunnel && row.bridge && wide(row) ? { edge: oppositeInner(row), o: row.outRight } : null },
     // The other carriageway's bridge deck has a parapet on its outside edge, as ours does.

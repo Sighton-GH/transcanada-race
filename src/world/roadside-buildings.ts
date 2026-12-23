@@ -16,6 +16,7 @@ import type { WorldRoute } from './route';
 import type { SurfaceSampler } from './surface-sampler';
 import type { OsmRoadside } from './osm-roadside';
 import { oppositeAt } from './medians';
+import { linkPavementAt } from './road-links';
 import { insideInterchangeArea, interchangePlans } from './interchanges';
 import { onStationGround, stationsForRoute } from './fuel-stations';
 import { footprintNearHighwayStructure } from './highway-structures';
@@ -137,6 +138,8 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
       if (insideInterchangeArea(route, nearest.chainage, nearest.lateral, 8)) { rule = 'interchange'; break; }
       if (nearest.sample.structure === 'bridge' && nearest.distance < reach + 30) { rule = 'deck'; break; }
     }
+    // Nor on a mapped ramp or crossroad.
+    if (!rule && edgePoints(ring, 4).some(p => linkPavementAt(route, p.x, p.z, centre.chainage, 2).length)) rule = 'interchange';
     if (rule) { drop(rule); continue; }
     // Overpasses and their approach fills, tunnel portals and bridge towers (src/world/highway-structures.ts).
     if (footprintNearHighwayStructure(route, [{ x: cx, z: cz }, ...edgePoints(ring, 3)], { x: cx, z: cz, chainage: centre.chainage, distance: centre.distance }, radius, BUILDING_STRUCTURE_CLEARANCE_M)) { drop('structure'); continue; }

@@ -199,7 +199,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       const from = below[i - 1], to = below[i], a = rows[i - 1]!, row = rows[i]!;
       if (from === undefined || to === undefined || !mine(i) || roadBeyond(route, link, a, side) || roadBeyond(route, link, row, side)) continue;
       const p = linkPoint(a, side > 0 ? a.right + .25 : a.left - .25), q = linkPoint(row, side > 0 ? row.right + .25 : row.left - .25);
-      if ([0, .5, 1].some(t => linkPavementAt(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row.s, .3).some(h => h.plan !== link && h.y < p[1] - 2))) continue; // It would stand in the road below.
+      if ([0, .5, 1].some(t => linkPavementAt(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row.s, .3).some(h => h.plan !== link && h.y < p[1] - 2) || highwayUnder(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row))) continue; // It would stand in the road below.
       wall(structure, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], [from, to]);
     }
   }
@@ -312,7 +312,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       if (blocked) continue;
       const span = (r: LinkRow): [number, number] => side > 0 ? [r.right, r.right + PARAPET_WIDTH_M] : [r.left - PARAPET_WIDTH_M, r.left];
       slab(a, b, span(a), span(b), (r, o) => top(r, o) - .1, (r, o) => top(r, o) + wall, { bottom: true });
-      const standsIn = [a, b, null].some(q => { const o = .25 * side, x = q ? q.x + q.nx * (e(q) + o) : (a.x + b.x + a.nx * (e(a) + o) + b.nx * (e(b) + o)) / 2, z = q ? q.z + q.nz * (e(q) + o) : (a.z + b.z + a.nz * (e(a) + o) + b.nz * (e(b) + o)) / 2; return others(x, z, .4, a.s).some(h => h.y < a.y - 2); });
+      const standsIn = [a, b, null].some(q => { const o = .25 * side, x = q ? q.x + q.nx * (e(q) + o) : (a.x + b.x + a.nx * (e(a) + o) + b.nx * (e(b) + o)) / 2, z = q ? q.z + q.nz * (e(q) + o) : (a.z + b.z + a.nz * (e(a) + o) + b.nz * (e(b) + o)) / 2; return highwayUnder(route, x, z, a) || others(x, z, .4, a.s).some(h => h.y < a.y - 2); });
       if (!on && !standsIn) slab(a, b, span(a), span(b), r => Math.min(groundAt(r.x + r.nx * e(r), r.z + r.nz * e(r)) ?? r.y - 4, r.y - .2) - .7, (r, o) => top(r, o) - .1);
     }
   }
@@ -326,6 +326,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     for (const [k, into] of [[first, 1], [last, -1]] as const) {
       const row = rows[k]!; if (k === 0 || k === rows.length - 1 || !mine(into > 0 ? k : k + 1)) continue;
       const tx = -row.nz * into, tz = row.nx * into, back: LinkRow = { ...row, x: row.x - tx * 1.2, z: row.z - tz * 1.2 };
+      if ([row.left, (row.left + row.right) / 2, row.right].some(o => highwayUnder(route, row.x + row.nx * o - tx * .6, row.z + row.nz * o - tz * .6, row))) continue; // The highway passes under this end too.
       const foot = Math.min(...[row.left, 0, row.right].map(o => groundAt(row.x + row.nx * o + tx, row.z + row.nz * o + tz) ?? row.y - 6)) - .8;
       if (row.y - deck - foot > .4) slab(back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot, (r, o) => top(r, o) - deck + .02);
     }
@@ -334,9 +335,8 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       const want = from + (to - from) * n / (count + 1);
       // The nearest place to the even spacing where the pier's foot misses every road below.
       const clear = (row: LinkRow) => [row.left, 0, row.right].every(o => {
-        const x = row.x + row.nx * o * .8, z = row.z + row.nz * o * .8, f = frameAt(route, row.s), d = (x - f.x) * f.nx + (z - f.z) * f.nz, r = highwaySide(route, row.s, 1), l = highwaySide(route, row.s, -1);
-        const median = route.hasOppositeCarriageway(row.s) && Math.abs(d - medianMiddle(route, row.s)) < .6;
-        if (d < r.verge + .6 && d > l.verge - .6 && !median && f.y < row.y - 3) return false;
+        const x = row.x + row.nx * o * .8, z = row.z + row.nz * o * .8;
+        if (highwayUnder(route, x, z, row)) return false;
         return !others(x, z, 1.2, row.s).some(h => h.y < row.y - 3);
       });
       let best: LinkRow | null = null;
@@ -350,6 +350,12 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       for (const o of half > 5 ? [mid - half * .6, mid + half * .6] : [mid]) box(o - .55, o + .55, .55, foot, under - 1.08);
     }
   }
+}
+/** Whether the highway's lanes or verges lie well under a point of a higher road; its median, where a pier may stand, does not count. */
+function highwayUnder(route: WorldRoute, x: number, z: number, row: LinkRow): boolean {
+  const f = frameAt(route, row.s), d = (x - f.x) * f.nx + (z - f.z) * f.nz, r = highwaySide(route, row.s, 1), l = highwaySide(route, row.s, -1);
+  const median = route.hasOppositeCarriageway(row.s) && Math.abs(d - medianMiddle(route, row.s)) < .6;
+  return d < r.verge + .6 && d > l.verge - .6 && !median && f.y < row.y - 3;
 }
 function medianMiddle(route: WorldRoute, s: number): number { return (highwaySide(route, s, 1).verge + highwaySide(route, s, -1).verge) / 2; }
 

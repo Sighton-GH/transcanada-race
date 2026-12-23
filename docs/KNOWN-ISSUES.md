@@ -169,6 +169,21 @@ readable, the tones are audible, and the field leaves the grid cleanly.
   back. There is no qualifying, and a stage does not start in the order the
   previous one finished.
 
+## Mapped ramps, crossroads and far land (23 December 2026, see MAPPED-ROADS-AND-LAND.md)
+
+- Not drawn, because the map or the drawn highway leaves no room: median-side (HOV) ramps, turn lanes at level
+  crossings, the ramps and roads the build log lists as left out (about 20 of 600), rest areas and pull-outs.
+- Where two ramps leave a sloping road side by side their pavements can differ by up to 0.45 m at the seam.
+- The highway is one drawn line with a mirrored second carriageway; where the real ones are far apart, ramps on the
+  other side are shorter than mapped.
+- Mapped roads end a few hundred metres from the highway. Nobody drives on them yet, and there are no signals.
+- The snow line, tree lines and forest rules are modelled by region; a single logged slope or burn is not there.
+  Town and farmland away from the road are colours and trees, not buildings.
+- Far trees are flat cards that turn to the camera. From a helicopter's height they would show it.
+- Alberta's signs are modelled from the exit list; British Columbia's come from the Province's inventory. Its
+  landmark list carries no licence statement (DATA-PROVENANCE.md): only facts were taken, for the owner to decide.
+- The land shader's WebGPU version compiles from the same source as the WebGL one but was not seen on a real card.
+
 ## Highway structures (21 December, see HIGHWAY-STRUCTURES.md)
 
 The Cassiar Tunnel, 96 overpasses from the BC MoTI structure inventory, the
@@ -186,7 +201,7 @@ GPU browser. Still open:
   carriageway is mirrored to the left, while the real eastbound lanes lie
   17 to 25 m to the right. Decks are long enough for the game's two
   carriageways, not the real spacing.
-- Retaining walls (225 in the inventory near the route) are not drawn yet.
+- Of the retaining walls (225 in the inventory near the route) only those beside mapped ramps and roads are drawn, where the heights need one.
 - The Port Mann towers stand in a 1.1 m median, as the game's median is; the
   real towers stand in a wider gap between the two decks.
 
@@ -204,7 +219,7 @@ hardware, and drive into a pier and an abutment. Still open:
 - Sign posts and pedestals are rigid. Nothing breaks away.
 - Fuel-station forecourts and pump islands are not solid. You drive over
   them on the terrain.
-- Light poles, sign gantries and snow sheds are not modelled. Roadside
+- Light poles and open-sided snow sheds are not modelled. Roadside
   buildings stand from Horseshoe Bay into the Fraser Canyon only (docs/OSM-ROADSIDE.md).
 - The 7.9 km dev excerpt (legacy surfaces) has no bridge structure at all.
   The production build does not use it.
@@ -433,7 +448,7 @@ G02/G08/G19 · The race is one stage over seven joined packages (RACE-ROUTE.md).
 
 G19 · Four sections (495.6 km) extend the mapped road from Valleyview to Banff Avenue.
 Since 22 December 2026 they are part of the one race stage (RACE-ROUTE.md), with
-checkpoints and fuel stops; still no story chapter and no interchange ramps. Buildings and mapped land use
+checkpoints and fuel stops; still no story chapter. Ramps and crossroads are the mapped ones (MAPPED-ROADS-AND-LAND.md). Buildings and mapped land use
 come from OpenStreetMap (docs/OSM-ROADSIDE.md); coverage is thin past Salmon Arm (811 buildings to Banff), and about half of the OpenStreetMap buildings use a default height. The NRN edition predates recent
 four-laning (Chase, around Revelstoke, the Kicking Horse Canyon Phase 4 realignment), so
 those stretches follow the older single line with a mirrored opposite carriageway.
@@ -452,8 +467,8 @@ Hope drive). On a few tight curves (inside of the Savona bridge curve at 35.3 km
 right side near Columbia Street at 79.3 km) the shortened terrain leaves a gap
 where sky shows below the horizon. The divided section's median (barrier plus a
 mirrored opposite carriageway about 12.6 m from the centreline) is modelled; the
-real carriageways are 10 to 28 m apart and the interchanges have no ramps or
-overpasses. The ground is still the shared green material, not dry-belt grass.
+real carriageways are 10 to 28 m apart. The near ground is still the shared green
+material, not dry-belt grass.
 Speed limits, lane widths and the no-passing paint are modelled as on stage 1.
 
 G03 · Round 5 merge: the median work had dropped the left-hand bridge parapets and
@@ -547,15 +562,7 @@ frame times across the full trip on target hardware before acceptance.
   Cable posts shimmer as a dotted line far ahead in software renders. Lane
   counts outside Burnaby, the Port Mann Bridge and Surrey to Langley
   keep the NRN width; the Abbotsford widening has not been checked.
-  Only nine interchanges are drawn (exits 66 to 138, Langley to Popkum),
-  all as simplified diamonds with the crossroad bridged over the highway;
-  real layouts (partial cloverleafs, loops, crossroads under the
-  highway, skew) are not modelled, nor are interchanges west of Langley.
-  Ramps end in a plain T on a short dead-end crossroad, there are no
-  signs, signals or exit-number boards, and the deck has no railing
-  detail or bearings. Software renders show a few grazing one-pixel
-  slivers at the top of crossroad fills where the pavement underside
-  shows. Sound walls are not drawn, and the Burnaby section is shown as
+  Sound walls are not drawn, and the Burnaby section is shown as
   forest. Oncoming civilian traffic drives the modelled other carriageway
   (not in tunnels, where it is not drawn).
   Water is drawn under five bridges (Capilano, Second Narrows, Brunette,
@@ -1656,15 +1663,3 @@ clean runs paused before the crossing after presentation gaps of 250.9,
 continuous browser drive.
 [Measured checkpoint fixture](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 
-## Interchanges from NRN (22 December 2026)
-
-- Loops, collector-distributor lanes and flyover ramps are not drawn; every interchange is a diamond or
-  half-diamond with a perpendicular crossroad, so skewed crossroads (Willingdon, Gaglardi) lose their angle.
-- Not drawn yet: crossroads under the highway; exits 2 (Eagleridge) and 22 (Keith Road) where the highway
-  curves tighter than 900 m; Hastings/Wall Street (crossroad on a highway bridge); Grandview (lane section
-  change inside it); exits 83 (Mt Lehman/Fraser Highway) and 168 (Silverhope), whose ramps cross a
-  median-section taper.
-- Opt-in drive of every ramp (`TCR_RAMP_EXITS=all npx vitest run tests/interchange-ramp-drive.test.ts`):
-  all exits and most entries pass; four entry ramps fail the test driver's limits (Gaglardi westbound entry
-  2 wheels down; Clearbrook westbound and Whatcom both entries 2.5 m off the lane). The two Whatcom ones also
-  fail on the code before this change, so they come from the existing entry-ramp geometry or the test driver.

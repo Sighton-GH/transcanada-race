@@ -514,7 +514,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if (best < 20) reachable.push({ from: u, to: u, min: y - give, max: y + give });
     }
     // Two roads that share pavement without one bridging the other are one surface there.
-    const shared: HeightRule[] = [], bridged = (id: string, u: number) => crossings.some(c => (c.a === d && c.b.spec.id === id && Math.abs(c.ua - u) < 45) || (c.b === d && c.a.spec.id === id && Math.abs(c.ub - u) < 45));
+    const shared: HeightRule[] = [], bridged = (id: string, u: number) => crossings.some(c => (c.a === d && c.b.spec.id === id && Math.abs(c.ua - u) < 24) || (c.b === d && c.a.spec.id === id && Math.abs(c.ub - u) < 24));
     d.rows.forEach((row, k) => {
       const wide = row.right - row.left; if (row.beside || wide < 3) return;
       for (const o of [row.left + 1.2, (row.left + row.right) / 2, row.right - 1.2]) for (const h of index.at(row.x + row.nx * o, row.z + row.nz * o)) {
@@ -554,7 +554,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
   for (const d of drafts) visit(d, new Set());
   // Every part that lies over another road is a deck, so that no wall or abutment stands in the road below.
   for (const plan of links) {
-    const { rows } = plan, under = (row: LinkRow) => [row.left - .4, (row.left + row.right) / 2, row.right + .4].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .3, plan).some(h => h.y < row.y - 2.6));
+    const { rows } = plan, under = (row: LinkRow) => [row.left - .4, (row.left + row.right) / 2, row.right + .4].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .3, plan).some(h => h.y < row.y - 2.6 && !(h.row.beside && tunnelTopAt(route, row.s) !== undefined)));
     const reach = rows.map((row, i) => !row.hideAll && row.right - row.left > .05 && [row, rows[i - 1], rows[i + 1]].some(r => r && r.beside === row.beside && under(r)));
     rows.forEach((row, i) => { if (reach[i]) row.bridge = true; });
   }

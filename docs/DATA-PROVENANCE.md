@@ -750,3 +750,21 @@ Highway 1 in British Columbia: kilometre, side, and what each tells drivers.
 - **Place on the road — derived.** Kilometres are shared out between bridges and
   junctions both the inventory and the game have (`highway-1-anchors.json`).
 - **Alberta — modelled.** See `docs/ROAD-SIGNS.md`.
+
+## Ramps, crossroads and the land away from the road
+
+- **Roads near Highway 1 — sourced.** OpenStreetMap through the Overpass API, fetched 23 December 2026
+  by the owner: ways and nodes within 800 m of the route, kept in
+  `tools/road-links/highway-1-roads.json.gz` and compiled to `src/world/generated/road-links/`.
+  © OpenStreetMap contributors, ODbL 1.0. The road past the finish (`src/world/road-beyond.ts`) is
+  from the same file.
+- **Heights along those roads and of the mountains — sourced.** Terrain Tiles on AWS Open Data
+  (terrarium; in Canada from the Canadian Digital Elevation Model, Open Government Licence – Canada),
+  zoom 10 for the mountains. Heights of ramps between the points where they meet or cross another road
+  are solved from grades and clearances, not surveyed.
+- **Cover of the far land — sourced.** Land use, water, glaciers and built-up areas from OpenStreetMap
+  (ODbL 1.0). Where the map says nothing inside Metro Vancouver below 150 m it is taken as town.
+- **Tree lines, snow lines, climate borders and forest rules — modelled** from general descriptions of
+  the regions; no survey was used.
+- Google Maps, Street View and satellite pictures were looked at only to see what is missing. Nothing
+  was traced, measured or saved from them.
