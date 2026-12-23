@@ -158,5 +158,16 @@ describe('flat-out driving in actual Rapier', () => {
     const shut = await drive(route, 'atlas-v16', { startMps: 50, seconds: 14, cars: [{ ...slow, fromM: 500 }, { ...slow, id: 'slow2', fromM: 500, lateralM: 4.6 }, ...wall] });
     expect(shut.closestM).toBeGreaterThan(0); expect(shut.progressM).toBeLessThan(500 + 22 * 14);
   });
+  it('gets round a car standing right in front of it, and stops short of one it cannot pass', async () => {
+    for (const [ahead, lengthM] of [[3, 4.6], [8, 12], [14, 4.6], [20, 12]] as const) {
+      const def = getVehicleDefinition('atlas-v16'), car: Car = { id: 'dead', fromM: 40 + ahead + (def.lengthM + lengthM) / 2, lateralM: 0, speedMps: 0, lengthM };
+      const r = await drive(road({ lengthM: 1500 }), 'atlas-v16', { cars: [car], seconds: 25 });
+      expect(r).toMatchObject({ impacts: 0, recovers: 0 }); expect(r.closestM).toBeGreaterThan(.1); expect(r.progressM).toBeGreaterThan(300);
+    }
+    // The whole road shut: it waits with room to steer out once it opens.
+    const wall: Car[] = [-7, -4.5, -2, 0, 2, 4.5, 7].map((lateralM, i) => ({ id: `w${i}`, fromM: 500, lateralM, speedMps: 0 }));
+    const shut = await drive(road({ lengthM: 1500 }), 'atlas-v16', { cars: wall, startMps: 30, seconds: 25 });
+    expect(shut).toMatchObject({ impacts: 0, recovers: 0 }); expect(shut.progressM).toBeLessThan(500 - 4.6 - 12);
+  }, 60000);
   it('plans about thirty times a second', () => { expect(120 / DRIVE.planTicks).toBeGreaterThanOrEqual(24); expect(new FlatOutDriver()).toBeDefined(); });
 });

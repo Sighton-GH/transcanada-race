@@ -133,6 +133,8 @@ Fixed with tests in `tests/drive-fixes*.test.ts`, `tests/runtime-ui.test.ts` and
   save was overwritten.
 - Past Hope, rivals queued behind a standing car. They now use the oncoming
   lane when nobody is coming.
+- The autopilot never moved again when it stopped close behind a standing car.
+  It stops 17 m short now, and backs up when it has less room than that.
 - Traffic used the UTC hour, so it thinned out at 15:00 local time.
 
 Open: a wrecked rival was once seen to have fallen through the road near km 7

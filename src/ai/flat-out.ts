@@ -49,6 +49,10 @@ export const DRIVE = {
   endClearM: 5, endClearS: .12,
   /** Braking behind a car it cannot pass, m/s2 per unit grip. */
   followBrake: 7.5,
+  /** Room left behind a standing car it cannot pass yet: enough to steer round it from rest. */
+  standOffM: 17,
+  /** The next stretch of its path is fixed, so from rest it drives about this far before it steers off it. */
+  slowToTurnM: 8,
   /** Slower speeds tried (as shares of the current one) to let a gap open before braking behind a car. */
   waitShares: [.88, .75, .6] as readonly number[],
 } as const;
@@ -96,7 +100,7 @@ export class FlatOutDriver {
     const car = carLimits(state, def, context.grip ?? 1);
     const halfRoad = route.sample(context.progressM).width / 2;
     if (!this.plan || ++this.sincePlan >= DRIVE.planTicks || context.progressM > (this.plan.first + this.plan.n - 12) * GRID_M) {
-      this.replan(state, line, context, speed, car); this.sincePlan = 0;
+      this.replan(state, line, context, speed, car, lateralM); this.sincePlan = 0;
     }
     line.prepare(Math.ceil((context.progressM + DRIVE.planMaxM + speed * 3) / GRID_M));
     const plan = this.plan!, at = clamp(context.progressM / GRID_M - plan.first, 0, plan.n - 1.001);
@@ -153,7 +157,7 @@ export class FlatOutDriver {
   }
   private nearestGapM = Infinity;
 
-  private replan(state: VehicleState, line: FlatOutLine, context: FlatOutContext, speed: number, car: CarLimits): void {
+  private replan(state: VehicleState, line: FlatOutLine, context: FlatOutContext, speed: number, car: CarLimits, lateralM: number): void {
     const def = line.def, here = context.progressM / GRID_M, first = Math.max(0, Math.floor(here) - 2), old = this.plan;
     const reach = clamp(speed * speed / (2 * GRAVITY * Math.max(.2, car.mu) * .6) + speed * 1.8 + 80, 200, DRIVE.planMaxM), n = Math.max(8, Math.min(line.count - first, Math.ceil(reach / GRID_M) + 4));
     const make = () => new Float64Array(n), x = make(), z = make(), nx = make(), nz = make(), low = make(), high = make(), wish = make(), bend = make(), offset = make();
@@ -197,7 +201,7 @@ export class FlatOutDriver {
         // No way through yet: come up behind the cars in the way, at their speed.
         for (const { other, gainMps2 } of found.blocked) {
           const gap = other.progressM - context.progressM - (def.lengthM + other.lengthM) / 2; if (gap < 0) continue;
-          this.capMps = Math.min(this.capMps, Math.max(0, other.speedMps * other.direction + Math.min(0, gainMps2)) + this.behind(gap - 1, car));
+          this.capMps = Math.min(this.capMps, Math.max(0, other.speedMps * other.direction + Math.min(0, gainMps2)) + this.behind(gap - 1, car, standing(other) ? DRIVE.standOffM : 3));
         }
       }
       // A car it is not beside or about to meet keeps the side chosen before, until it is out of reach.
@@ -225,8 +229,16 @@ export class FlatOutDriver {
       const gap = other.progressM - context.progressM - (def.lengthM + other.lengthM) / 2, there = clamp(Math.round((other.progressM - other.lengthM / 2) / GRID_M) - first, 0, n - 1);
       if (other.direction < 0 || gap < -1 || gap > 20) continue;
       const beside = Math.min(Math.abs(offset[there]! - other.laneOffsetM), Math.abs(offset[Math.min(n - 1, there + 1)]! - other.laneOffsetM));
+      // From rest: gently until it is out from behind a standing car, so the car can follow the path round it.
+      if (standing(other) && gap > 0 && speed < 15 && Math.abs(lateralM - other.laneOffsetM) < (def.widthM + other.widthM) / 2 + DRIVE.sideClearM) this.capMps = Math.min(this.capMps, 7);
       if (beside < (def.widthM + other.widthM) / 2) this.capMps = Math.min(this.capMps, Math.max(0, other.speedMps + Math.min(0, gainMps2)) + this.behind(gap, car));
+      if (standing(other) && gap > -1 && !this.canClear(state, def, car, other, lateralM, wrap(travelling - Math.atan2(-nz[there]!, nx[there]!)), Math.max(0, gap))) this.capMps = Math.min(this.capMps, this.behind(gap, car, DRIVE.standOffM));
     }
+  }
+  /** Whether it can still steer past either side of a standing car this far ahead: just over half of what full lock (or the tyres, at speed) could do, since it speeds up meanwhile. */
+  private canClear(state: VehicleState, def: VehicleDefinition, car: CarLimits, other: RouteFollowerObstacle, lateralM: number, turned: number, gapM: number): boolean {
+    const bend = Math.min(Math.tan(def.maxSteerRad) / def.wheelbaseM, DRIVE.acrossShare * car.mu * GRAVITY / Math.max(1, state.speedMps ** 2)), free = Math.max(0, gapM - DRIVE.slowToTurnM), across = .5 * (free * free * bend / 2 + free * bend * def.wheelbaseM / 2);
+    return [-1, 1].some(side => (def.widthM + other.widthM) / 2 + DRIVE.sideClearM - side * (lateralM - other.laneOffsetM) <= across + side * gapM * Math.tan(clamp(turned, -.8, .8)));
   }
   /** The car is no longer on a plan's path, measured across the road from the point behind it. Where the road's centre
    * jumps sideways its cross-sections swing round, so there it is measured across the path itself. */
@@ -237,8 +249,8 @@ export class FlatOutDriver {
     const heading = plan.heading[i]! + wrap(plan.heading[i + 1]! - plan.heading[i]!) * t;
     return Math.abs((state.position.x - plan.x[i]! * (1 - t) - plan.x[i + 1]! * t) * Math.cos(heading) - (state.position.z - plan.z[i]! * (1 - t) - plan.z[i + 1]! * t) * Math.sin(heading)) > 1.6;
   }
-  /** How much faster than a car ahead it may close, to stop closing 3 m behind it. */
-  private behind(gapM: number, car: CarLimits): number { const room = Math.max(0, gapM - 3); return Math.min(Math.sqrt(2 * DRIVE.followBrake * car.mu * .75 * room), 2 * room); }
+  /** How much faster than a car ahead it may close, to stop closing `offM` metres behind it. */
+  private behind(gapM: number, car: CarLimits, offM = 3): number { const room = Math.max(0, gapM - offM); return Math.min(Math.sqrt(2 * DRIVE.followBrake * car.mu * .75 * room), 2 * room); }
 
   /** The fastest speed at each point that still lets it slow for everything after it. */
   private speeds(chunks: ReturnType<FlatOutLine['at']>[], curvature: Float64Array, state: VehicleState, car: CarLimits, def: VehicleDefinition, context: FlatOutContext, first: number, n: number): Float64Array {
@@ -369,6 +381,9 @@ export class FlatOutDriver {
   }
   private offLine(start: Float64Array, wish: Float64Array): boolean { return Math.abs((start[3] ?? 0) - (wish[3] ?? 0)) > .3; }
 }
+
+/** Not moving: broken down, wrecked or in a queue. */
+export function standing(other: RouteFollowerObstacle): boolean { return Math.abs(other.speedMps) < .5; }
 
 interface CarLimits { mu: number; brakes: number; aero: number; topSpeed: number; powerPerKg: number }
 /** What the car can do now: grip with the weather, tyres, wear and damage, brakes, downforce and top speed. */

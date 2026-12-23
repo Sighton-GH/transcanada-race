@@ -12,7 +12,7 @@
  * to, as a player would (autopilot-pit.ts); that stop uses the lanes and the rivals' route follower.
  */
 import { routeFollowingControl, type RouteFollowerControl, type RouteFollowerObstacle } from './physical-agents';
-import { FlatOutDriver, type FlatOutStep } from './flat-out';
+import { FlatOutDriver, standing, type FlatOutStep } from './flat-out';
 import { RacingLine } from './racing-line';
 import { PitPlanner, energyLeft, energyService, PIT_PLAN, type PitPhase } from './autopilot-pit';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
@@ -97,13 +97,15 @@ export const FLAT_OUT = {
   turnRoundRad: 1.75,
   /** Seconds not moving with the pedal down before backing out. */
   blockedS: 1,
+  /** Held up this long right behind a standing car, it backs up until it has room to steer round it. */
+  heldS: 1.5, backRoomM: 18,
   /** Backing out: at most this long, or this far, before driving forward again. */
   reverseS: 2.2, reverseM: 6,
   /** Turning and backing manoeuvres before it gives up and asks to be put back on the road. */
   maxManoeuvres: 8,
 } as const;
 
-type Manoeuvre = { phase: 'forward' | 'reverse'; timeS: number; stillS: number; x: number; z: number };
+type Manoeuvre = { phase: 'forward' | 'reverse' | 'back-up'; timeS: number; stillS: number; x: number; z: number };
 
 export interface AutopilotLane { offsetM: number; oncoming: boolean }
 /**
@@ -177,11 +179,12 @@ export class Autopilot {
   private manoeuvre: Manoeuvre | null = null;
   private manoeuvres = 0;
   private blockedS = 0;
+  private heldS = 0;
   /** Manoeuvres since the last reset, for diagnostics and tests. */
   manoeuvreCount = 0;
   reset(): void {
     this.lane = null; this.nitro = false; this.stuckS = 0; this.lastTargetMps = Infinity; this.pit.reset(); this.toShoulder = false; this.merging = false;
-    this.driver.reset(); this.dodging = false; this.inLane = false; this.manoeuvre = null; this.manoeuvres = 0; this.blockedS = 0;
+    this.driver.reset(); this.dodging = false; this.inLane = false; this.manoeuvre = null; this.manoeuvres = 0; this.blockedS = 0; this.heldS = 0;
   }
   /** The racing line it drives on this route with this car. */
   racingLine(route: WorldRoute, def: VehicleDefinition): RacingLine {
@@ -330,11 +333,11 @@ export class Autopilot {
     // Turning round or backing out when it is facing away from the road or held up by something it cannot steer round.
     let input: VehicleInput = { ...control.input };
     const manoeuvring = !pitting && !servicing && !state.destroyed ? this.manoeuvreStep(state, route, context, control, dt) : null;
-    if (manoeuvring) input = manoeuvring; else if (pitting || servicing || state.destroyed) { this.manoeuvre = null; this.blockedS = 0; }
+    if (manoeuvring) input = manoeuvring; else if (pitting || servicing || state.destroyed) { this.manoeuvre = null; this.blockedS = 0; this.heldS = 0; }
     const stuck = !state.destroyed && !servicing && (offRoad || headingError > 1.6 || control.targetSpeedMps > 4 && speed < 1.5);
     this.stuckS = stuck ? this.stuckS + dt : 0;
     const recover = this.stuckS >= pace.recoverAfterS || this.manoeuvres > FLAT_OUT.maxManoeuvres;
-    if (recover) { this.stuckS = 0; this.lane = null; this.nitro = false; this.manoeuvre = null; this.manoeuvres = 0; this.blockedS = 0; this.driver.reset(); }
+    if (recover) { this.stuckS = 0; this.lane = null; this.nitro = false; this.manoeuvre = null; this.manoeuvres = 0; this.blockedS = 0; this.heldS = 0; this.driver.reset(); }
     if (manoeuvring) this.nitro = false;
     const held = this.pit.phase === 'stopped' ? { throttle: 0, brake: 1 } : {};
     const serviceRequest = askStation ? 'stationary' as const : callTruck || this.pit.wantsSupport(state, stations, context.progressM, context.endM) ? 'mobile' as const : null;
@@ -365,12 +368,32 @@ export class Autopilot {
     const turn = wrap(Math.atan2(ax, az) - state.heading), way = turn >= 0 ? 1 : -1;
     const wantsToMove = control.targetSpeedMps > 4;
     this.blockedS = wantsToMove && Math.abs(speed) < 1 ? this.blockedS + dt : 0;
+    // Right behind a standing car there is no room to steer out: back up first, unless someone is close behind.
+    const def = getVehicleDefinition(state.definitionId), here = route.sample(context.progressM), lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
+    let aheadM = Infinity, behindM = Infinity;
+    for (const other of context.obstacles) {
+      if (other.id === 'player' || Math.abs(other.laneOffsetM - lateral) > (def.widthM + other.widthM) / 2 + .3) continue;
+      const gap = Math.abs(other.progressM - context.progressM) - (def.lengthM + other.lengthM) / 2;
+      if (other.progressM < context.progressM) behindM = Math.min(behindM, gap - Math.max(0, other.speedMps * other.direction) * 3); else if (standing(other)) aheadM = Math.min(aheadM, gap);
+    }
+    // Across a road that is shut there is nothing to gain: wait.
+    const half = here.width / 2 - def.widthM / 2, open = () => { for (let o = -half; o <= half; o += .4) if (context.obstacles.every(other => other.id === 'player' || Math.abs(other.laneOffsetM - o) > (def.widthM + other.widthM) / 2 + .3 || other.progressM < context.progressM || other.progressM - context.progressM > flat.backRoomM + 15)) return true; return false; };
+    this.heldS = aheadM < flat.backRoomM - 2 && Math.abs(speed) < 1 && behindM > 4 && open() ? this.heldS + dt : 0;
     let m = this.manoeuvre;
+    if (m?.phase === 'back-up') {
+      if (aheadM < flat.backRoomM && behindM > 2.5 && (m.timeS += dt) < 9) return speed > .5 ? { throttle: 0, brake: 1, steer: 0, reverse: false } : { throttle: .4, brake: 0, steer: clamp(-turn * 2, -1, 1), reverse: true };
+      if (speed < -.3) return { throttle: 0, brake: 1, steer: 0, reverse: false };
+      this.manoeuvre = null; this.blockedS = 0; this.heldS = 0; this.driver.reset(); return null;
+    }
+    if (!m && this.heldS > flat.heldS && Math.abs(turn) < 1) {
+      this.manoeuvre = { phase: 'back-up', timeS: 0, stillS: 0, x: state.position.x, z: state.position.z }; this.manoeuvreCount++;
+      return { throttle: 0, brake: 1, steer: 0, reverse: false };
+    }
     if (!m) {
       if (Math.abs(turn) > flat.turnRoundRad && Math.abs(speed) < 8) m = { phase: 'forward', timeS: 0, stillS: 0, x: state.position.x, z: state.position.z };
       else if (this.blockedS > flat.blockedS) m = { phase: 'reverse', timeS: 0, stillS: 0, x: state.position.x, z: state.position.z };
       else return null;
-      this.manoeuvre = m; this.manoeuvres++; this.manoeuvreCount++; this.blockedS = 0;
+      this.manoeuvre = m; this.manoeuvres++; this.manoeuvreCount++; this.blockedS = 0; this.heldS = 0;
     }
     m.timeS += dt;
     m.stillS = Math.abs(speed) < .6 ? m.stillS + dt : 0;
