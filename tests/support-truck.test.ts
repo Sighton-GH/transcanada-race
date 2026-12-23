@@ -397,10 +397,10 @@ describe('G03/G28 fuel stops sit on their road', () => {
   it('keeps roadside trees and buildings off a station\'s ground only', () => {
     const route = { id: 'nrn-bc-hope-offline-v1', undivided: false, sample: () => ({ width: 9.2 }) };
     const c = crossSection(9.2);
-    expect(onStationGround(route, 58000, c.vergeRightM + 10)).toBe(true);
-    expect(onStationGround(route, 58000 - 120, c.vergeRightM + 1.5)).toBe(true);
-    expect(onStationGround(route, 58000, -c.vergeRightM - 10)).toBe(false);
-    expect(onStationGround(route, 58000, c.vergeRightM + 40)).toBe(false);
+    expect(onStationGround(route, 58500, c.vergeRightM + 10)).toBe(true);
+    expect(onStationGround(route, 58500 - 120, c.vergeRightM + 1.5)).toBe(true);
+    expect(onStationGround(route, 58500, -c.vergeRightM - 10)).toBe(false);
+    expect(onStationGround(route, 58500, c.vergeRightM + 40)).toBe(false);
     expect(onStationGround(route, 58300, c.vergeRightM + 10)).toBe(false);
   });
 

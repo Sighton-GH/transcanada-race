@@ -6,14 +6,14 @@ export const HWY1_SALMON_ARM_REVELSTOKE_STATIONS: FuelStationSpec = {
   "routeId": "hwy1-salmon-arm-revelstoke-dev-v1",
   "checked": "2026-12",
   "maxGapM": 80000,
-  "note": "Fuel stops of the Salmon Arm to Revelstoke section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn.",
+  "note": "Fuel stops of the Salmon Arm to Revelstoke section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn. Stops stand clear of the mapped ramps (scripts/road-links.mjs), up to 1 km from the place named.",
   "licences": [
     "Fuel communities: corridor survey tools/corridor/hope-calgary-highway-1.json (fuel list; Revelstoke, Golden and Field checked, others not checked individually), read 2026-12"
   ],
   "stations": [
     {
       "id": "sicamous",
-      "chainageM": 25967,
+      "chainageM": 26017,
       "exit": "",
       "place": "Sicamous",
       "services": [
@@ -24,7 +24,7 @@ export const HWY1_SALMON_ARM_REVELSTOKE_STATIONS: FuelStationSpec = {
     },
     {
       "id": "revelstoke",
-      "chainageM": 97384,
+      "chainageM": 97584,
       "exit": "",
       "place": "Revelstoke",
       "services": [

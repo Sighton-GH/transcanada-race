@@ -6,7 +6,7 @@ export const HWY1_GOLDEN_BANFF_STATIONS: FuelStationSpec = {
   "routeId": "hwy1-golden-banff-dev-v1",
   "checked": "2026-12",
   "maxGapM": 70000,
-  "note": "Fuel stops of the Golden to Banff section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn. Banff is at the race finish line and has no stop drawn.",
+  "note": "Fuel stops of the Golden to Banff section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn. Banff is at the race finish line and has no stop drawn. Stops stand clear of the mapped ramps (scripts/road-links.mjs), up to 1 km from the place named.",
   "licences": [
     "Fuel communities: corridor survey tools/corridor/hope-calgary-highway-1.json (fuel list; Revelstoke, Golden and Field checked, others not checked individually), read 2026-12"
   ],
@@ -24,7 +24,7 @@ export const HWY1_GOLDEN_BANFF_STATIONS: FuelStationSpec = {
     },
     {
       "id": "lake-louise",
-      "chainageM": 78077,
+      "chainageM": 77977,
       "exit": "",
       "place": "Lake Louise",
       "services": [
