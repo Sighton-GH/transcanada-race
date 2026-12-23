@@ -11,6 +11,7 @@ G06/G08/G09. The owner asked for the autopilot to drive much faster, about 300 k
 - **What still slows it.** Crests and dips more than bends: the source elevation has about 2,000 places where a car above 300 km/h would leave the road or strike its floor. It takes those as fast as the springs allow.
 - **Race progress** stopped counting for good when a fast car passed a sharp vertex of the source line on an outside lane. The game now allows the step the road's geometry explains (`PlayerTelemetry.progressStepM`).
 - **Road loading** could ask for more road than fits in memory above about 430 km/h with cars behind, and pause the game on every try. The plan now knows the installed size of the stretches it has seen.
+- **Hillsides over the road.** Where the next stretch's terrain loads far above the road, the game lifted the car onto it, 32 m up at km 720.5 and 832.0. A car on the road now stays there, whoever drives it (`PhysicsWorld.supportTerrain`).
 - **Seat view.** In watch mode the camera key switches between the driver's seat and the orbit view.
 
 Not checked: the seat view and the new driver in a browser or on a real GPU.

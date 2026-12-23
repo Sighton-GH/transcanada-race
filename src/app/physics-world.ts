@@ -74,6 +74,9 @@ export interface PhysicsImpact extends CollisionEvent {
   tree?: { x: number; y: number; z: number; speciesIndex: number };
 }
 
+/** Ground this far above a car that stands on a road deck is a hillside over the road, not a car sunk into the ground. */
+const DECK_COVER_M = 1;
+
 /** Near-field authoritative 3D rigid-body vehicle. No normal-driving transform writes. */
 export class PhysicsWorld {
   readonly world: World;
@@ -92,6 +95,8 @@ export class PhysicsWorld {
   private queryNeedsRefresh = true;
   private chassisColliders: Collider[] = [];
   private terrainTops = new Map<Collider, number>();
+  /** The player's wheels stood on something other than terrain (a road deck, a bridge) in the last step. */
+  private onDeck = false;
   private surfaces = new Map<Collider, number>();
   private obstacles = new Map<Collider, number>();
   private fixtures = new Set<Collider>();
@@ -315,6 +320,9 @@ export class PhysicsWorld {
       }
     }
     if (floor===undefined || p.y>=floor+.12) return;
+    // Where the next stretch's hillside loads over the road, a car on the road stays on it: standing it on
+    // that ground threw it tens of metres into the air.
+    if (this.onDeck && floor-p.y>DECK_COVER_M) return;
     const velocity=this.body.linvel();
     this.body.setTranslation({...p,y:floor+getVehicleDefinition(this.state.definitionId).cogHeightM},true);
     if (velocity.y<0) this.body.setLinvel({...velocity,y:0},true);
@@ -369,7 +377,7 @@ export class PhysicsWorld {
     const velocity = body.linvel(), localVelocity = rotate(inv, velocity);
     const localAngular = rotate(inv, body.angvel());
     const wheelContacts: Partial<Record<WheelId, WheelContact>> = {};
-    const hits = new Map<WheelId, { point: Vec3; normal: Vec3 }>();
+    const hits = new Map<WheelId, { point: Vec3; normal: Vec3 }>(); let onDeck = false;
     for (const id of WHEEL_IDS) {
       const front = id.startsWith('front'), left = id.endsWith('Left');
       const staticLoad = def.massKg * GRAVITY * (front ? def.frontWeightFraction : 1 - def.frontWeightFraction) / 2;
@@ -398,9 +406,10 @@ export class PhysicsWorld {
         wheelContacts[id] = { grounded: true, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
           compressionVelocityMps: suspensionCompressionVelocity(up, hit.normal, hit.timeOfImpact, wheelVelocity, groundVelocity, body.angvel()) };
 
-        hits.set(id, { point, normal: hit.normal });
+        hits.set(id, { point, normal: hit.normal }); onDeck ||= !this.terrainTops.has(hit.collider);
       } else wheelContacts[id] = { grounded: false, compressionM: 0, compressionVelocityMps: 0 };
     }
+    if (state === this.state) this.onDeck = onDeck;
     const telemetry = stepVehicle(state, input, {
       ...environment, gradeRad: Math.asin(Math.max(-1, Math.min(1, dot(forward, this.gravityUp)))), integrateMotion: false, wheelContacts,
       externalMotion: { position: add(p, this.origin), heading: Math.atan2(forward.x, forward.z), speedMps: localVelocity.z, lateralSpeedMps: localVelocity.x, yawRate: localAngular.y },

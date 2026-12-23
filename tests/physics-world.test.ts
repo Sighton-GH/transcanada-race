@@ -193,3 +193,15 @@ it('G03 keeps the chassis above terrain across a narrow split and respects tunne
   run(world,.3);
   expect(state.position.y).toBeGreaterThan(0);
 });
+
+it('G03 leaves a car on the road where a hillside loads over it, and still lifts one that is under the ground',async()=>{
+  const w=await setup(.7,60);run(w,1);const rideY=w.state.position.y;
+  const hill=(y:number)=>({positions:Float32Array.from(flat.positions,(value,i)=>i%3===1?y:value),indices:flat.indices});
+  const over=w.addSurface(hill(30),undefined,true);run(w,1);
+  expect(w.state.position.y).toBeCloseTo(rideY,1);expect(w.impactCount).toBe(0);
+  w.removeSurface(over);
+  // The same ground over a car with no road under its wheels.
+  const state=createVehicleState('atlas-v16',{x:0,y:20,z:0}),falling=await PhysicsWorld.create(null,null,state);owned.push(falling);
+  falling.addSurface(hill(30),undefined,true);run(falling,.5);
+  expect(state.position.y).toBeGreaterThan(30);
+});

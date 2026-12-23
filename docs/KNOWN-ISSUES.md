@@ -101,6 +101,11 @@ reaches back over the road of the stretch before. A car at speed is wrecked
 there, whoever drives it. The autopilot cannot see terrain, so it does not
 avoid them.
 
+Where that ground lies well above the road (km 720.5 and 832.0, 32 m up),
+the game used to stand the car on top of it. A car whose wheels are on the
+road now stays on the road (23 December). At km 832.28 the hillside comes
+down through the road, and a car still gets a jolt there.
+
 ## BUGS-1222 — Bug hunt of 22 December (fixed headless, awaiting hardware check)
 
 Fixed with tests in `tests/drive-fixes*.test.ts`, `tests/runtime-ui.test.ts` and
