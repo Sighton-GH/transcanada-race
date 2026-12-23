@@ -8,7 +8,8 @@ export function visualIndices(source: ArrayLike<number>): number[] {
  for(let i=0;i<source.length;i+=3)result.push(source[i]!,source[i+2]!,source[i+1]!);
  return result;
 }
-export interface RenderPartition {key:string;positions:number[];indices:number[];normals:number[];uvs:number[];colors:number[];}
+export interface RenderPartition {key:string;positions:number[]|Float32Array;indices:number[]|Uint16Array|Uint32Array;normals:number[]|Float32Array;uvs:number[]|Float32Array;colors:number[]|Float32Array;}
+export interface PartitionLists {key:string;positions:number[];indices:number[];normals:number[];uvs:number[];colors:number[];}
 export const SURFACE_PARTITION_METRES=600;
 /** Native raster rows and route rows can run in opposite directions. Heightfield
  * faces must be oriented from their coordinates, not from an assumed row order. */
@@ -47,7 +48,7 @@ export function smoothSurfaceNormals(positions:ArrayLike<number>,indices:readonl
 }
 /** Preserve every source triangle and its globally computed smooth normals while
  * giving the renderer small spatial bounds that it can actually cull. */
-export function partitionSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):RenderPartition[] {
+export function partitionSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):PartitionLists[] {
  if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
  const indices=upwardVisualIndices(positions,sourceIndices);
  return groupPartitions(positions,indices,smoothSurfaceNormals(positions,indices),uvs,colors,sizeM);
@@ -72,7 +73,7 @@ export function flatSurfaceNormals(positions:ArrayLike<number>,indices:readonly 
  * authored with outward faces, most with both windings. A heightfield partition would turn
  * every face up, so a deck's underside (and a tunnel's crown) could not be seen from below.
  * Keep the authored facing instead (reversed for Babylon, as visualIndices) with flat normals. */
-export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):RenderPartition[] {
+export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):PartitionLists[] {
  if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
  const indices=visualIndices(sourceIndices);
  return groupPartitions(positions,indices,flatSurfaceNormals(positions,indices),uvs,colors,sizeM);
@@ -80,11 +81,11 @@ export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:
 /** Streamed surface kinds (src/render/world.ts) that are solid structures rather than ground. */
 export const SOLID_SURFACE_KINDS:ReadonlySet<string>=new Set(['barrier','rail','structure','sign','sign-metal']);
 /** Render partitions of a streamed surface of this kind: ground faces up, structures keep their faces. */
-export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[]):RenderPartition[] {
+export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[]):PartitionLists[] {
  return SOLID_SURFACE_KINDS.has(kind)?partitionSolidSurface(positions,sourceIndices,uvs,colors):partitionSurface(positions,sourceIndices,uvs,colors);
 }
-function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number):RenderPartition[] {
- const groups=new Map<string,{mesh:RenderPartition;vertices:Map<number,number>}>();
+function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number):PartitionLists[] {
+ const groups=new Map<string,{mesh:PartitionLists;vertices:Map<number,number>}>();
  for(let i=0;i<indices.length;i+=3){
   const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;
   const x=(positions[a*3]!+positions[b*3]!+positions[c*3]!)/3,z=(positions[a*3+2]!+positions[b*3+2]!+positions[c*3+2]!)/3;

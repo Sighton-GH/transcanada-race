@@ -45,13 +45,15 @@ export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interva
  /** Road sign faces (kind 'sign'): the panel each run of vertices shows, with 0..1 uvs mapped onto its texture slot at install. */
  signPanels?:readonly SignPanel[];
  /** Terrain tiles of a joined race route: ground cover by material, grouped by the installer in the section's own frame. */
- groundCover?:Readonly<Record<string,readonly number[]>>;}
+ groundCover?:Readonly<Record<string,readonly number[]>>;
+ /** Render buffers built ahead of time in the tile worker (src/app/tile-render-buffers.ts): of the whole surface, or per ground cover. */
+ prepared?:{readonly surface?:readonly RenderPartition[];readonly cover?:Readonly<Record<string,readonly RenderPartition[]>>};}
 import {buildFuelStations,type StaticSolid} from './fuel-stations';
 import {stationsForRoute} from '../world/fuel-stations';
 /** Streamed surface kinds: the package's three, plus the barriers, rails, bridge structure, water and roadside buildings (walls and roofs) graded at runtime. */
 export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea'|'building'|'roof'|'sign'|'sign-metal';
 export interface PreparedRoadMarkings {center:readonly RenderPartition[];edges:readonly RenderPartition[];}
-export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export interface WorldVisual {root:TransformNode;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};setQuality:(profile:QualityProfile)=>number;update:(timeS:number,wetness:number,season:string,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -288,11 +290,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    // down); ground kinds face up (mesh-geometry.ts partitionStreamedSurface).
    if(kind==='sign')installed=installSignFaces(id,surface,uvs,reclaim);
    else if(kind==='terrain'&&surface.groundCover&&Object.keys(surface.groundCover).length&&Object.keys(surface.groundCover).every(key=>canyonGround[key])){
-    installed=Object.entries(surface.groundCover).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,canyonGround[key]!.material,[],canyonGround[key],reclaim));
+    installed=Object.entries(surface.groundCover).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,canyonGround[key]!.material,[],canyonGround[key],reclaim,surface.prepared?.cover?.[key]));
    }else if(kind==='terrain'&&scenery&&surface.interval&&anchor){
     const groups=groundCoverGroups(scenery,route,surface.positions,surface.indices,anchor,surface.interval);
     installed=Object.entries(groups).flatMap(([key,indices])=>spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,canyonGround[key]!.material,[],canyonGround[key],reclaim));
-   }else installed=spatialSurface(`streamed-${kind}-${id}`,surface.positions,surface.indices,uvs,streamedScanned[kind].material,[],streamedScanned[kind],reclaim,partitions??partitionStreamedSurface(kind,surface.positions,surface.indices,uvs));
+   }else installed=spatialSurface(`streamed-${kind}-${id}`,surface.positions,surface.indices,uvs,streamedScanned[kind].material,[],streamedScanned[kind],reclaim,partitions??surface.prepared?.surface??partitionStreamedSurface(kind,surface.positions,surface.indices,uvs));
    if(kind==='terrain'&&streamTrees){
     if(!surface.interval||!anchor)throw new Error('Missing Hope terrain interval or anchor');
     tileTrees.set(id,makeTrees({mesh:surface,anchor,interval:surface.interval}));
@@ -329,8 +331,14 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   if(kind==='road')roadMeshes.push(...installed);
   return dispose;
  };
+ /** Creates a surface's meshes and buffers hidden, so the drawing of a new tile can be built over several frames; `show` puts them on screen. */
+ const stageStreamedSurface=(...surface:Parameters<typeof installStreamedSurface>)=>{
+  const first=scene.meshes.length,dispose=installStreamedSurface(...surface),made=scene.meshes.slice(first).filter(mesh=>mesh.isEnabled(false));
+  for(const mesh of made)mesh.setEnabled(false);
+  return {show:()=>{for(const mesh of made)if(!mesh.isDisposed())mesh.setEnabled(true);},dispose};
+ };
  let lastWaterFrame=-1;
- return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
+ return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,setQuality,update:(time,wetness,season,focus)=>{
   if(focus)selectTrees(focus);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;wm.roughness=.19+Math.sin(time*.35)*.015;asphalt.roughness=1-wetness*.55;asphalt.albedoColor.setAll(1-wetness*.3);

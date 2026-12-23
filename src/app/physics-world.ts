@@ -75,6 +75,15 @@ export interface PhysicsImpact extends CollisionEvent {
 }
 
 /** Near-field authoritative 3D rigid-body vehicle. No normal-driving transform writes. */
+function assertSurface({ positions, indices }: SurfaceMesh): void {
+  let valid = positions.length >= 9 && positions.length % 3 === 0 && indices.length >= 3 && indices.length % 3 === 0;
+  const vertices = positions.length / 3;
+  for (let i = 0; valid && i < positions.length; i++) valid = Number.isFinite(positions[i]!);
+  for (let i = 0; valid && i < indices.length; i++) valid = indices[i]! < vertices;
+  if (!valid) throw new Error('Invalid physical surface mesh');
+}
+/** Bounds of an installed surface in route coordinates. */
+interface SurfaceExtent { lowest: number; top: number; minX: number; maxX: number; minZ: number; maxZ: number }
 export class PhysicsWorld {
   readonly world: World;
   private playerBody: RigidBody | null = null;
@@ -91,8 +100,10 @@ export class PhysicsWorld {
   peakImpactDeltaVMps = 0;
   private queryNeedsRefresh = true;
   private chassisColliders: Collider[] = [];
-  private terrainTops = new Map<Collider, number>();
+  private terrainTops = new Map<Collider, SurfaceExtent>();
   private surfaces = new Map<Collider, number>();
+  /** Surfaces built ahead of time: in the world but switched off, until enableSurface. */
+  private staged = new Map<Collider, { extent: SurfaceExtent; terrain: boolean }>();
   private obstacles = new Map<Collider, number>();
   private fixtures = new Set<Collider>();
   private events: RAPIER.EventQueue;
@@ -157,21 +168,46 @@ export class PhysicsWorld {
   addSurface(surface: SurfaceMesh, anchor: Readonly<Vec3> = { x: 0, y: 0, z: 0 }, terrain = false): Collider {
     this.assertLive();
     if (![anchor.x, anchor.y, anchor.z].every(Number.isFinite)) throw new Error('Invalid physical surface anchor');
-    if (surface.positions.length < 9 || surface.positions.length % 3 || surface.indices.length < 3 || surface.indices.length % 3 || !surface.positions.every(Number.isFinite) || !surface.indices.every(i => i < surface.positions.length / 3)) throw new Error('Invalid physical surface mesh');
+    assertSurface(surface);
+    const { collider, extent } = this.createSurface(surface, anchor, true);
+    if (terrain) this.terrainTops.set(collider, extent);
+    this.surfaces.set(collider, extent.lowest); this.queryNeedsRefresh = true; return collider;
+  }
+  private createSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, enabled: boolean): { collider: Collider; extent: SurfaceExtent } {
     const collider = this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices)
-      .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0));
-    let lowest = Infinity;
-    for (let i = 1; i < surface.positions.length; i += 3) lowest = Math.min(lowest, surface.positions[i]!);
-    if (terrain) {
-      let top = -Infinity;
-      for (let i=1;i<surface.positions.length;i+=3) top = Math.max(top,surface.positions[i]!);
-      this.terrainTops.set(collider,top + anchor.y);
+      .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled));
+    const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i]! + anchor.x, y = p[i + 1]! + anchor.y, z = p[i + 2]! + anchor.z;
+      if (y < extent.lowest) extent.lowest = y; if (y > extent.top) extent.top = y;
+      if (x < extent.minX) extent.minX = x; if (x > extent.maxX) extent.maxX = x;
+      if (z < extent.minZ) extent.minZ = z; if (z > extent.maxZ) extent.maxZ = z;
     }
-    this.surfaces.set(collider, lowest + anchor.y); this.queryNeedsRefresh = true; return collider;
+    return { collider, extent };
+  }
+  /**
+   * Builds a surface's collision (the costly part) while the drive goes on, switched off, so nothing can touch
+   * it. enableSurface makes it solid in a moment; removeSurface drops it at any time.
+   */
+  stageSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, terrain = false): Collider {
+    this.assertLive();
+    if (![anchor.x, anchor.y, anchor.z].every(Number.isFinite)) throw new Error('Invalid physical surface anchor');
+    assertSurface(surface);
+    const { collider, extent } = this.createSurface(surface, anchor, false);
+    this.staged.set(collider, { extent, terrain });
+    return collider;
+  }
+  enableSurface(collider: Collider): void {
+    const staged = this.staged.get(collider);
+    if (!staged) throw new Error('Only a staged surface can be enabled');
+    this.staged.delete(collider);
+    collider.setEnabled(true);
+    if (staged.terrain) this.terrainTops.set(collider, staged.extent);
+    this.surfaces.set(collider, staged.extent.lowest); this.queryNeedsRefresh = true;
   }
   removeSurface(collider: Collider): void {
     this.terrainTops.delete(collider);
-    if (this.surfaces.delete(collider)) this.world.removeCollider(collider, true);
+    if (this.surfaces.delete(collider) || this.staged.delete(collider)) this.world.removeCollider(collider, true);
   }
   addBoxObstacle(center: Vec3, halfExtents: Vec3): Collider {
     this.assertLive();
@@ -295,10 +331,13 @@ export class PhysicsWorld {
    * Road decks and overhead structures are separate colliders and are never sampled. */
   private groundAt(x: number, z: number): number | undefined {
     let highest: number | undefined;
-    for (const [collider,top] of this.terrainTops) {
+    const atX = x + this.origin.x, atZ = z + this.origin.z;
+    for (const [collider,{top,lowest,minX,maxX,minZ,maxZ}] of this.terrainTops) {
+      // Half a metre of margin: the collider's own coordinates are 32-bit.
+      if (atX < minX - .5 || atX > maxX + .5 || atZ < minZ - .5 || atZ > maxZ + .5) continue;
       const y = top - this.origin.y + 1;
       const ray = new RAPIER.Ray({x,y,z},{x:0,y:-1,z:0});
-      const hit = collider.castRayAndGetNormal(ray,top-this.surfaces.get(collider)!+2,true);
+      const hit = collider.castRayAndGetNormal(ray,top-lowest+2,true);
       if (hit) highest = Math.max(highest ?? -Infinity,y-hit.timeOfImpact);
     }
     return highest;
@@ -434,7 +473,7 @@ export class PhysicsWorld {
     if (![delta.x, delta.y, delta.z].every(Number.isFinite)) throw new Error('Invalid origin shift');
     this.origin.x += delta.x; this.origin.y += delta.y; this.origin.z += delta.z;
     this.world.forEachRigidBody(body => body.setTranslation(sub(body.translation(), delta), true));
-    for (const collider of [...this.surfaces.keys(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
+    for (const collider of [...this.surfaces.keys(), ...this.staged.keys(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
     this.trees.rebase();
     this.world.propagateModifiedBodyPositionsToColliders(); this.queryNeedsRefresh = true; this.syncState();
     for (const actor of this.agents.values()) this.syncActor(actor.state, actor.body);
@@ -493,7 +532,7 @@ export class PhysicsWorld {
   dispose(): void {
     if (this.disposed) return;
     this.events.free(); this.world.free(); this.trees.dispose(); this.disposed = true; this.playerBody = null;
-    this.terrainTops.clear(); this.surfaces.clear(); this.obstacles.clear(); this.fixtures.clear(); this.lastContactAt.clear(); this.agents.clear();
+    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.obstacles.clear(); this.fixtures.clear(); this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
 }

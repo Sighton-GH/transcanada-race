@@ -14,6 +14,7 @@ import {selectSpatialSources} from '../audio/spatial';
 import {impactCaption,type ImpactSide} from '../audio/impact';
 import type {AudioListenerPose,SpatialAudioScene} from '../audio/spatial';
 import {DrivePresentation} from './drive-presentation';
+import {TileWorkshop} from './tile-workshop';
 import {FixedClock,MAX_CATCH_UP_MS,MAX_HITCH_MS,MAX_UNSEEN_MS,SIMULATION_SLICE_MS,SimulationRate,simulationSliceMs} from './timing';
 import type {StallSource} from './timing';
 import {InputController} from './input';
@@ -174,7 +175,7 @@ export class TransCanadaGame {
   // Fuel-station pumps, columns and shops, sign posts and energy pedestals stop a car where they are drawn.
   for(const solid of this.renderer.world.solids)this.physics.addFixture(solid.center,solid.halfExtents,solid.headingRad);
   startupMark?.('physics-created');
-  if(this.useStreamingPilot){this.ui.loading('Preparing streamed collision and road surfaces…');this.streamingPilot=await WorldStreamingPilot.install(this.route,this.manifest.route.sha256,this.manifest.terrain!.sha256,this.physics,this.renderer,this.abort.signal,startupMark,this.movingHandoff?'handoff':'fixed',world.chapterIndex,{waterLevelLocal:this.terrain.waterLevelLocal},undefined,this.race?.sections.map(section=>({route:section.world.route,startM:section.startM,endM:section.endM,offsetM:section.offsetM,routeSha256:section.world.manifest.route.sha256,terrainSha256:section.world.manifest.terrain!.sha256,fetch:section.fetch,servedAt:section.leg.servedAt,grading:{waterLevelLocal:section.world.terrain.waterLevelLocal,ground:(x:number,z:number)=>section.world.terrain.sampleHeight(x,z)}})));}
+  if(this.useStreamingPilot){this.ui.loading('Preparing streamed collision and road surfaces…');this.streamingPilot=await WorldStreamingPilot.install(this.route,this.manifest.route.sha256,this.manifest.terrain!.sha256,this.physics,this.renderer,this.abort.signal,startupMark,this.movingHandoff?'handoff':'fixed',world.chapterIndex,{waterLevelLocal:this.terrain.waterLevelLocal},undefined,this.race?.sections.map(section=>({route:section.world.route,startM:section.startM,endM:section.endM,offsetM:section.offsetM,routeSha256:section.world.manifest.route.sha256,terrainSha256:section.world.manifest.terrain!.sha256,fetch:section.fetch,servedAt:section.leg.servedAt,grading:{waterLevelLocal:section.world.terrain.waterLevelLocal,ground:(x:number,z:number)=>section.world.terrain.sampleHeight(x,z)}})),this.race?()=>TileWorkshop.start(this.route.length):undefined);}
   this.hopeFinish=this.race?HopePreviewFinish.forRace(this.route):HopePreviewFinish.create(this.route,this.handoffBuild&&this.movingHandoff&&!world.chapterIndex);
   this.routeMetadata=this.raceRouteMetadata(0,{canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,id:this.route.id,hash:this.manifest.route.sha256,lengthM:this.route.length,availableLengthM:this.route.length,complete:this.route.fullRouteComplete,region:'Coastal British Columbia',progressIsContinuous:true,roadSpeedMps:27.8,curvatureAt:routeCurvatureSampler(chainage=>this.route.sample(chainage),this.route.length),servicePointsM:this.serviceChainages(),...(this.route.endsAtHope?{trafficLanes:DIVIDED_FREEWAY_LANES}:{})});
   this.physicalAgents=new PhysicalAgentCoordinator(this.physics,this.route);this.renderer.setPhysicalStates(this.physicalAgents.states);this.centreOrigin();

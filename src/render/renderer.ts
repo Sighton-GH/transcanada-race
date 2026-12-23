@@ -100,9 +100,16 @@ export class GameRenderer {
  prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Parameters<WorldVisual['prepareStreamedRoadMarkings']>[1]){
   return this.world.prepareStreamedRoadMarkings(surface,anchor);
  }
+ /** As installStreamedSurface, but hidden until `show` (WorldVisual.stageStreamedSurface). */
+ stageStreamedSurface(...surface:Parameters<GameRenderer['installStreamedSurface']>):{show():void;dispose():void}{
+  const previousLength=this.world.roadMeshes.length,staged=this.world.stageStreamedSurface(...surface);
+  return surface[1]==='road'?{show:staged.show,dispose:this.withoutRoadShadows(previousLength,staged.dispose)}:staged;
+ }
  installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Parameters<WorldVisual['installStreamedSurface']>[4],partitions?:Parameters<WorldVisual['installStreamedSurface']>[5],markings?:Parameters<WorldVisual['installStreamedSurface']>[6]):()=>void{
   const previousLength=this.world.roadMeshes.length,dispose=this.world.installStreamedSurface(id,kind,surface,uvs,anchor,partitions,markings);
-  if(kind!=='road')return dispose;
+  return kind==='road'?this.withoutRoadShadows(previousLength,dispose):dispose;
+ }
+ private withoutRoadShadows(previousLength:number,dispose:()=>void):()=>void{
   const installed=this.world.roadMeshes.slice(previousLength);
   let active=true;
   return()=>{

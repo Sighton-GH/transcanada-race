@@ -1,6 +1,6 @@
 import { joinTerrain } from '../world/terrain-join';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
-import type { NationalDemand, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
+import type { NationalDemand, NationalInstallationContext, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
 import { CHAPTER_SOURCE_BUDGET, HANDOFF_RETENTION_METRES, parseNationalManifest, type NationalManifest } from '../world/national-data';
 import type { NationalTileData, NationalTileDescriptor, PilotSurfaceKind } from '../world/national-data';
 import { LocalFrame, geodesicDistance } from '../world/geodesy';
@@ -31,12 +31,16 @@ import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, secti
 import { JOIN_BLEND_M } from '../world/route-sections';
 import { sectionJoinDelta } from '../world/race-world';
 import { groundCoverGroups } from '../world/ground-cover';
+import type { TileWorkshop } from './tile-workshop';
+import { surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
 
-type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'prepareStreamedRoadMarkings'>>;
+type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'prepareStreamedRoadMarkings' | 'stageStreamedSurface'>>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
 const PREPARATION_SLICE_MS = 20;
+/** Time one frame gives to creating the colliders and buffers of a tile that is ready. */
+const STAGING_SLICE_MS = 4;
 /** A package that runs on past the next section's start keeps this much road past the join (half a 12 m mesh row). */
 const JOIN_OVERLAP_M = 6;
 /** Runtime earthworks for the estimated source corridor (see corridor-grading.ts). */
@@ -95,7 +99,7 @@ function assertActive(signal: AbortSignal): void {
   if (signal.aborted) throw new DOMException('World streaming pilot cancelled', 'AbortError');
 }
 
-async function yieldForPresentation(signal: AbortSignal): Promise<void> {
+async function yieldForPresentation(signal: AbortSignal, frames: 1 | 2 = 2): Promise<void> {
   if (typeof window === 'undefined') return;
   assertActive(signal);
   await new Promise<void>(resolve => {
@@ -118,7 +122,7 @@ async function yieldForPresentation(signal: AbortSignal): Promise<void> {
     window.document.addEventListener('visibilitychange', onVisibilityChange);
     if (window.document.hidden) queueTask();
     // Let a render iteration run before scheduling synchronous tile installation.
-    else frame = window.requestAnimationFrame(() => { frame = window.requestAnimationFrame(queueTask); });
+    else frame = window.requestAnimationFrame(frames === 1 ? queueTask : () => { frame = window.requestAnimationFrame(queueTask); });
   });
   assertActive(signal);
 }
@@ -190,6 +194,13 @@ function surfaceAccounting(positionsLength: number, indicesLength: number, uvLen
   const totalBytes = sharedMeshBytes + collisionBytes + renderConversionBytes + renderResidentBytes + renderIntermediateBytes + ACCOUNTING_OBJECT_BYTES_PER_SURFACE;
   if (!Number.isSafeInteger(totalBytes)) throw new Error('Streaming pilot surface accounting overflow');
   return { sharedMeshBytes, collisionBytes, renderConversionBytes, renderResidentBytes, renderIntermediateBytes, objectOverheadBytes: ACCOUNTING_OBJECT_BYTES_PER_SURFACE, totalBytes };
+}
+/** Bytes a surface prepared in the worker keeps: its arrays, what is drawn (on the page and on the GPU) and its collision tree. */
+function residentSurfaceBytes(mesh: SurfaceMesh, uvs: number): number {
+  const parts = [...(mesh.prepared?.surface ?? []), ...Object.values(mesh.prepared?.cover ?? {}).flat()];
+  const drawn = parts.reduce((sum, part) => sum + [part.positions, part.normals, part.uvs, part.colors, part.indices].reduce((bytes, list) => bytes + (ArrayBuffer.isView(list) ? list.byteLength : list.length * 8), 0), 0);
+  const arrays = mesh.positions.byteLength + mesh.indices.byteLength;
+  return Math.ceil(arrays * 2 + uvs * 8 + drawn * 2 + mesh.indices.length / 3 * ACCOUNTING_COLLISION_BVH_BYTES_PER_TRIANGLE + ACCOUNTING_OBJECT_BYTES_PER_SURFACE);
 }
 function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): void {
   // Baked tiles follow the published package; corridor corrections are applied afterwards.
@@ -500,6 +511,15 @@ interface InstallationCounts {
   peakCoverage?: { ids: string[]; installedTileId: string; atMs: number; pins: NationalStreamingCoordinator['coveragePins'] };
 }
 
+type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[], startWorkshop?: () => TileWorkshop | null];
+/** What the tile worker needs of the installer (tile-workshop-host.ts). */
+export interface WorkshopParts {
+  installer: NationalInstaller;
+  frame: LocalFrame;
+  descriptors: ReadonlyMap<string, Readonly<NationalTileDescriptor>>;
+  readTile(descriptor: Readonly<NationalTileDescriptor>, signal: AbortSignal): Promise<Readonly<NationalTileData>>;
+}
+
 /** Shared tiled collision/render installer. Development data requires explicit opt-in. */
 export class WorldStreamingPilot {
   private disposed = false;
@@ -512,13 +532,23 @@ export class WorldStreamingPilot {
     private readonly rendererRef: { current: PilotRenderer | null },
     readonly seamM: number,
     private readonly counts: InstallationCounts,
+    private readonly tileWorkshop: TileWorkshop | null,
   ) {}
 
-  static async install(route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading,
+  static install(...args: InstallArguments): Promise<WorldStreamingPilot> {
+    return WorldStreamingPilot.build(null, ...args) as Promise<WorldStreamingPilot>;
+  }
+  /** The same installer over a joined race route's packages, without a streaming window of its own: the tile worker's. */
+  static workshop(route: WorldRoute, physics: PhysicsWorld, renderer: PilotRenderer, sections: readonly PilotSection[]): Promise<WorkshopParts> {
+    return WorldStreamingPilot.build(parts => parts, route, '', '', physics, renderer, new AbortController().signal, undefined, 'handoff', undefined, {}, undefined, sections) as Promise<WorkshopParts>;
+  }
+  private static async build(adopt: ((parts: WorkshopParts) => WorkshopParts) | null, route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading,
     /** Reads `/world/...` (a race leg maps it onto its own folder, see legWorldFetch). */
     worldFetch: typeof fetch = (input, init) => fetch(input, init),
     /** A joined race route (route.sections): each section's package, read from its own folder. */
-    sections?: readonly PilotSection[]): Promise<WorldStreamingPilot> {
+    sections?: readonly PilotSection[],
+    /** Prepares tiles off the page once the first road is in (tile-workshop.ts). */
+    startWorkshop?: () => TileWorkshop | null): Promise<WorldStreamingPilot | WorkshopParts> {
     assertActive(signal);
     let coordinator: NationalStreamingCoordinator | null = null;
     const abortStartup = () => {
@@ -561,12 +591,149 @@ export class WorldStreamingPilot {
       const roadside = roadsideFor(route, worldFetch);
       // A joined race route reads each section's roadside file from that section's folder.
       const sectionRoadside = new Map((sections ?? []).map(section => [section, roadsideFor(section.route, section.fetch)] as const));
+      let workshop: TileWorkshop | null = null;
+      /** The last step of an installation: everything a prepared tile puts into the world, held back until its commit. */
+      const stageTile = async (tile: Readonly<NationalTileData>, descriptor: Readonly<NationalTileDescriptor>, leases: PilotSurfaceLease[], trunks: SolidTrunk[], residentBytes: number, context: NationalInstallationContext,
+        railPartitions?: RenderPartition[], roadMarkings?: PreparedRoadMarkings, released?: () => void): Promise<NationalStagedTile> => {
+        const cleanups: Array<(() => void) | undefined> = [];
+        let published = false;
+        const release = () => {
+          railPartitions = undefined;
+          roadMarkings = undefined;
+          const errors: unknown[] = [];
+          for (let index = cleanups.length - 1; index >= 0; index--) {
+            const cleanup = cleanups[index];
+            if (!cleanup) continue;
+            try { cleanup(); cleanups[index] = undefined; } catch (error) { errors.push(error); }
+          }
+          if (errors.length) throw new AggregateError(errors, 'Streaming pilot resource cleanup incomplete');
+          if (published) {
+            for (const lease of leases) {
+              const index = committedSurfaces.indexOf(lease);
+              if (index !== -1) committedSurfaces.splice(index, 1);
+            }
+            meshOrigins.delete(tile.id);
+            committedTileIds.delete(tile.id);
+            published = false;
+          }
+          released?.();
+          released = undefined;
+        };
+        // In a browser the costly part goes in switched off, a few milliseconds a frame: the colliders and the
+        // buffers of a large tile together take longer than several frames. The commit then only switches them on.
+        const ahead = new Map<PilotSurfaceLease, { colliders: PhysicsSurface[]; target: PilotRenderer | null; show?: () => void }>();
+        if (typeof window !== 'undefined' && typeof (physics as Partial<PhysicsWorld>).stageSurface === 'function') {
+          let sliceStart = performance.now();
+          const pace = async () => {
+            if (performance.now() - sliceStart < STAGING_SLICE_MS) return;
+            await yieldForPresentation(context.signal, 1);
+            assertActive(signal);
+            sliceStart = performance.now();
+          };
+          try {
+            // The ground goes last: its trees show at once.
+            for (const lease of [...leases].sort((a, b) => Number(a.kind === 'terrain') - Number(b.kind === 'terrain'))) {
+              const target = rendererRef.current, colliders: PhysicsSurface[] = [], entry: { colliders: PhysicsSurface[]; target: PilotRenderer | null; show?: () => void } = { colliders, target };
+              ahead.set(lease, entry);
+              if (!lease.visualOnly) for (const part of surfacePieces(lease.mesh)) {
+                startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
+                const collider = physics.stageSurface(part, lease.anchor, lease.kind === 'terrain');
+                colliders.push(collider); cleanups.push(() => physics.removeSurface(collider));
+                startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
+                await pace();
+              }
+              if (!target?.stageStreamedSurface) continue;
+              if (lease.kind === 'road' && !roadMarkings) roadMarkings = target.prepareStreamedRoadMarkings?.(lease.mesh, lease.anchor);
+              await pace();
+              startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
+              const visual = target.stageStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor, lease.kind === 'rail' ? railPartitions : undefined, lease.kind === 'road' ? roadMarkings : undefined);
+              startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
+              entry.show = visual.show; lease.visualDispose = visual.dispose;
+              cleanups.push(() => { if (!lease.visualDispose) return; lease.visualDispose(); lease.visualDispose = null; });
+              await pace();
+            }
+            assertActive(context.signal);
+          } catch (error) { release(); throw error; }
+        }
+        let commitAttempted = false;
+        const stage: NationalStagedTile = {
+          tileId: tile.id,
+          sourceContentSha256: descriptor.contentSha256,
+          residentBytes,
+          commit: () => {
+            if (commitAttempted) throw new Error(`Streaming pilot stage commit attempted twice: ${tile.id}`);
+            commitAttempted = true;
+            const visualTarget = rendererRef.current;
+            for (const lease of leases) {
+              const ready = ahead.get(lease);
+              if (ready) {
+                for (const collider of ready.colliders) physics.enableSurface(collider);
+                if (ready.target === visualTarget) { ready.show?.(); continue; }
+                // The renderer was replaced meanwhile: its successor draws the tile, the colliders stay.
+                lease.visualDispose = visualTarget?.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor) ?? null;
+                cleanups.push(() => { lease.visualDispose?.(); lease.visualDispose = null; });
+                continue;
+              }
+              startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
+              lease.collision = lease.visualOnly ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain');
+              cleanups.push(() => {
+                if (!lease.collision) return;
+                physics.removeSurface(lease.collision);
+                lease.collision = null;
+              });
+              startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
+              if (visualTarget) {
+                startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
+                lease.visualDispose = visualTarget.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor,
+                  lease.kind === 'rail' ? railPartitions : undefined, lease.kind === 'road' ? roadMarkings : undefined);
+                startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
+              }
+              cleanups.push(() => {
+                if (!lease.visualDispose) return;
+                lease.visualDispose();
+                lease.visualDispose = null;
+              });
+            }
+            railPartitions = undefined;
+            roadMarkings = undefined;
+            // Fakes in tests may stand in for the physics world without trees.
+            const treeField = (physics as Partial<PhysicsWorld>).trees;
+            if (treeField && trunks.length) {
+              treeField.addTile(tile.id, trunks);
+              cleanups.push(() => treeField.removeTile(tile.id));
+            }
+            committedSurfaces.push(...leases);
+            meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
+            committedTileIds.add(tile.id);
+            if (committedTileIds.size > counts.peakInstalledTiles) {
+              counts.peakInstalledTiles = committedTileIds.size;
+              if (startupMark && coordinator) counts.peakCoverage = {
+                ids: [...committedTileIds], installedTileId: tile.id, atMs: performance.now(), pins: coordinator.coveragePins,
+              };
+            }
+            published = true;
+            return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes, dispose: release };
+          },
+          discard: release,
+        };
+        return stage;
+      };
+      const readHere = sectionTiles ? sectionTileReader(sectionTiles, localTiles) : undefined;
       const installer: NationalInstaller = {
         prepare: async (tile, context) => {
           assertActive(signal);
           assertActive(context.signal);
           const descriptor = descriptors.get(tile.id);
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
+          const made = await workshop?.prepare(tile.id, context.signal);
+          if (made) {
+            const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
+              accountedBytes: residentSurfaceBytes(mesh, uvs.length) }));
+            try { assertActive(signal); assertActive(context.signal); } catch (error) { made.release(); throw error; }
+            return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0), context, undefined, undefined, made.release);
+          }
+          // Read by the worker, which then could not prepare it: read again here, with its raw surfaces.
+          if (readHere && !localTiles.has(tile)) tile = await readHere(descriptor, manifest, '', { signal: context.signal });
           startupMark?.(`tile:${tile.id}:mesh:begin`);
           if (chapterIndex) checkChapterTile(tile, route);
           const markPreparation = startupMark ? (phase: string) => startupMark(`tile:${tile.id}:mesh:${phase}`) : undefined;
@@ -702,85 +869,13 @@ export class WorldStreamingPilot {
             }
             startupMark?.(`tile:${tile.id}:install:ready`);
           }
-          assertActive(signal);
-          assertActive(context.signal);
-          const cleanups: Array<(() => void) | undefined> = [];
-          let published = false;
-          const release = () => {
-            railPartitions = undefined;
-            roadMarkings = undefined;
-            const errors: unknown[] = [];
-            for (let index = cleanups.length - 1; index >= 0; index--) {
-              const cleanup = cleanups[index];
-              if (!cleanup) continue;
-              try { cleanup(); cleanups[index] = undefined; } catch (error) { errors.push(error); }
-            }
-            if (errors.length) throw new AggregateError(errors, 'Streaming pilot resource cleanup incomplete');
-            if (published) {
-              for (const lease of leases) {
-                const index = committedSurfaces.indexOf(lease);
-                if (index !== -1) committedSurfaces.splice(index, 1);
-              }
-              meshOrigins.delete(tile.id);
-              committedTileIds.delete(tile.id);
-              published = false;
-            }
-          };
-          let commitAttempted = false;
-          const stage: NationalStagedTile = {
-            tileId: tile.id,
-            sourceContentSha256: descriptor.contentSha256,
-            residentBytes,
-            commit: () => {
-              if (commitAttempted) throw new Error(`Streaming pilot stage commit attempted twice: ${tile.id}`);
-              commitAttempted = true;
-              const visualTarget = rendererRef.current;
-              for (const lease of leases) {
-                startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
-                lease.collision = lease.visualOnly ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain');
-                cleanups.push(() => {
-                  if (!lease.collision) return;
-                  physics.removeSurface(lease.collision);
-                  lease.collision = null;
-                });
-                startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
-                if (visualTarget) {
-                  startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
-                  lease.visualDispose = visualTarget.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor,
-                    lease.kind === 'rail' ? railPartitions : undefined, lease.kind === 'road' ? roadMarkings : undefined);
-                  startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
-                }
-                cleanups.push(() => {
-                  if (!lease.visualDispose) return;
-                  lease.visualDispose();
-                  lease.visualDispose = null;
-                });
-              }
-              railPartitions = undefined;
-              roadMarkings = undefined;
-              // Fakes in tests may stand in for the physics world without trees.
-              const treeField = (physics as Partial<PhysicsWorld>).trees;
-              if (treeField && trunks.length) {
-                treeField.addTile(tile.id, trunks);
-                cleanups.push(() => treeField.removeTile(tile.id));
-              }
-              committedSurfaces.push(...leases);
-              meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
-              committedTileIds.add(tile.id);
-              if (committedTileIds.size > counts.peakInstalledTiles) {
-                counts.peakInstalledTiles = committedTileIds.size;
-                if (startupMark && coordinator) counts.peakCoverage = {
-                  ids: [...committedTileIds], installedTileId: tile.id, atMs: performance.now(), pins: coordinator.coveragePins,
-                };
-              }
-              published = true;
-              return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes, dispose: release };
-            },
-            discard: release,
-          };
-          return stage;
+          return stageTile(tile, descriptor, leases, trunks, residentBytes, context, railPartitions, roadMarkings);
         },
       };
+      if (adopt) {
+        if (!readHere) throw new Error('The tile workshop prepares the tiles of a joined race route');
+        return adopt({ installer, frame: route.frame, descriptors, readTile: (descriptor, stop) => readHere(descriptor, manifest, '', { signal: stop }) });
+      }
       assertActive(signal);
       renderer.useStreamedSurfaces();
       assertActive(signal);
@@ -788,7 +883,7 @@ export class WorldStreamingPilot {
         origin: route.frame.origin,
         resolveUrl: tile => '/' + tile.path,
         fetcher: (url, init) => worldFetch(url, { ...init, redirect: 'error', mode: 'same-origin' }),
-        ...(sectionTiles ? { readTile: sectionTileReader(sectionTiles, localTiles), sectionJoins: route.sections.slice(1).map(section => section.startM) } : {}),
+        ...(readHere ? { readTile: async (descriptor, from, url, read) => await workshop?.read(descriptor.id, read.signal) ?? readHere(descriptor, from, url, read), sectionJoins: route.sections.slice(1).map(section => section.startM) } : {}),
         installer,
         allowDevelopmentPilot: !chapterIndex,
         // Hand-offs can include a trailing actor, the player and multiple
@@ -811,7 +906,9 @@ export class WorldStreamingPilot {
       if (!readiness.ready) throw new Error(`Streaming pilot collision coverage is not ready; missing=${readiness.missingCollisionIds.join(',') || 'none'} blockers=${Object.entries(readiness.blockers).map(([id, reasons]) => `${id}:${reasons.join('|')}`).join(',') || 'none'}`);
       if (committedSurfaces.filter(lease => (SURFACE_KINDS as readonly string[]).includes(lease.kind)).length !== SURFACE_KINDS.length * readiness.requiredTileIds.length) throw new Error('Streaming pilot did not install every payload surface');
       startupMark?.('coverage:end');
-      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage, counts);
+      workshop = startWorkshop?.() ?? null;
+      if (workshop) { const started = workshop; signal.addEventListener('abort', () => { started.dispose(); }, { once: true }); }
+      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage, counts, workshop);
     } catch (error) {
       signal.removeEventListener('abort', abortStartup);
       let cleanupError: unknown;
@@ -863,11 +960,12 @@ export class WorldStreamingPilot {
   }
   diagnostics(chainage: number) {
     const ids = this.coordinator.installedIds;
-    return { ids, seamM: this.seamM, currentTileId: this.tileIdAt(chainage), meshOrigins: ids.map(id => ({...this.meshOrigins.get(id)!})), ...this.counts };
+    return { ids, seamM: this.seamM, currentTileId: this.tileIdAt(chainage), meshOrigins: ids.map(id => ({...this.meshOrigins.get(id)!})), ...this.counts, workshop: this.tileWorkshop?.diagnostics ?? null, overBudgetBytes: this.coordinator.overBudgetBytes };
   }
   dispose(): void {
     if (this.disposed) return;
     this.removeAbortListener();
+    this.tileWorkshop?.dispose();
     this.coordinator.dispose();
     this.rendererRef.current = null;
     this.disposed = true;
