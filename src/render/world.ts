@@ -34,6 +34,7 @@ import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-mar
 import type {InterchangePaint} from '../world/interchanges';
 import {localTreeWater,plantTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
 import {bridgeConcreteSurface,concreteBarrierSurface,galvanisedSignSurface,riverWaterSurfaces,steelRailSurface,thinSteelSurface} from './roadside-materials';
+import {lightPlainly} from './plain-light';
 import {DrawRanges,rangedKind} from './draw-range';
 import {FACADE_DETAIL_RANGES_M,FACADE_LAYER_PX,FACADE_LAYER_PX_MINIMUM,facadeMesh,facadeSurface} from './facades';
 import type {FacadeMesh} from '../world/facade-mesh';
@@ -163,10 +164,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  }
  if(!tileMarkings)installMarkings(prepareMarkings(samples));
  const wm=new PBRMaterial('moving-coastal-water',scene);wm.albedoColor=new Color3(0.025,0.12,0.145);wm.metallic=0;wm.indexOfRefraction=1.333;wm.roughness=0.19;wm.alpha=1;materials.push(wm);
+ // Minimum draws the sea still and plain, as it does the rivers.
+ const plainSea=new StandardMaterial('coastal-water-minimum',scene);plainSea.diffuseColor=wm.albedoColor;plainSea.specularColor=Color3.Black();lightPlainly(plainSea,true);materials.push(plainSea);
  const water=MeshBuilder.CreateGround('Howe-Sound',{width:24000,height:24000,subdivisions:32,updatable:true},scene);water.position.set(0,terrainGrid.waterLevelLocal,0);
  // A joined race route's frame is centred far from the first package's sea: put the water back where that package had it.
  const waterPlane=(terrainGrid as TerrainGrid&{waterPlane?:{centre:Vec3;rotation:{x:number;y:number;z:number;w:number}}}).waterPlane;
- if(waterPlane){water.position.set(waterPlane.centre.x,waterPlane.centre.y,waterPlane.centre.z);water.rotationQuaternion=new Quaternion(waterPlane.rotation.x,waterPlane.rotation.y,waterPlane.rotation.z,waterPlane.rotation.w);}water.parent=root;water.material=wm;water.receiveShadows=true;
+ if(waterPlane){water.position.set(waterPlane.centre.x,waterPlane.centre.y,waterPlane.centre.z);water.rotationQuaternion=new Quaternion(waterPlane.rotation.x,waterPlane.rotation.y,waterPlane.rotation.z,waterPlane.rotation.w);}water.parent=root;water.material=minimumSurfaceActive?plainSea:wm;water.receiveShadows=true;water.metadata={drawnLate:1};
  const waterPositions=water.getVerticesData('position')!,waterNormals=water.getVerticesData('normal')!;
  const ripple=new DynamicTexture('wind-driven-water-normal',{width:256,height:256},scene,true);textures.push(ripple);const rc=ripple.getContext() as CanvasRenderingContext2D,ri=rc.createImageData(256,256);
  for(let y=0;y<256;y++)for(let x=0;x<256;x++){const a=2*Math.PI*x/256,b=2*Math.PI*y/256,i=(y*256+x)*4;ri.data[i]=128+45*Math.cos(a*8+b*3)+18*Math.cos(a*21-b*5);ri.data[i+1]=128+38*Math.sin(b*11+a*2);ri.data[i+2]=240;ri.data[i+3]=255;}rc.putImageData(ri,0,0);ripple.update();ripple.uScale=500;ripple.vScale=500;wm.bumpTexture=ripple;
@@ -242,7 +245,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0)mesh.addLODLevel(detailRangeM,null);};
  trees.push(...coastal.meshes);for(const mesh of coastal.meshes)mesh.setEnabled(false);
  const setQuality=(next:QualityProfile)=>{
-  treeBudget=next.trees;selectTrees(treeFocus);minimumSurfaceActive=next.shadows===0;
+  treeBudget=next.trees;selectTrees(treeFocus);minimumSurfaceActive=next.shadows===0;water.material=minimumSurfaceActive?plainSea:wm;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
   ranges.setDetail(next.detail);detailRangeM=FACADE_DETAIL_RANGES_M[next.detail]!;for(const mesh of facadeDetails)rangeDetail(mesh);
   for(const surface of scanned)surface.setDetail(next.shadows>0,next.anisotropy);return selection.count;
@@ -387,7 +390,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  return {root,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look)=>{buildings.setAmbience(sunY,look);snow.setSun(sunY);},update:(time,wetness,look,focus)=>{
   snow.setLook(look);if(lights.setLook(look))lights.selectTrees(drawnTrees,treeFocus);
   if(focus)selectTrees(focus);
-  const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
+  const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame&&!minimumSurfaceActive){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}
   ripple.uOffset=time*.002;ripple.vOffset=time*.0011;setRoughness(wm,.19+Math.round(Math.sin(time*.35)*15)*.001);setRoughness(asphalt,1-wetness*.55);asphalt.albedoColor.setAll(1-wetness*.3);
   // Road paint holds glass beads that send light back to the driver, so it stays readable at night (less so when wet).
   const sunlight=scene.getLightByName('sun')?.intensity??1,glow=Math.max(0,1-sunlight/.8)*(1-.6*wetness);

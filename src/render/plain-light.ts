@@ -4,7 +4,7 @@
  * Those materials are drawn without the costly parts of the others: no relief, no gloss, no reflections. They also
  * added up their light on the wrong scale, so sunlit grass came out straw yellow and every shaded wall black. Here
  * they get the same light as the full materials: the sun, the sky's glow from above and the ground's from below,
- * added on the linear scale, for about ten more multiplications a pixel.
+ * added on the linear scale, for a few multiplications more a pixel.
  */
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import type {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
@@ -13,7 +13,9 @@ import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
 import type {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight';
 import type {Scene} from '@babylonjs/core/scene';
 
-const UNIFORMS=['plainMean','plainX','plainY','plainZ','plainXX','plainYY','plainSky','plainGround','plainUp','plainHaze'] as const;
+const UNIFORMS=['plainMean','plainX','plainY','plainZ','plainXX','plainYY','plainHaze'] as const;
+/** Share of a lamp's or the sun's strength that a matt surface sends on to the eye. */
+const MATT=1/Math.PI;
 
 interface Vec {x:number;y:number;z:number}
 
@@ -23,24 +25,27 @@ class PlainLightPlugin extends MaterialPluginBase {
  override isCompatible(shaderLanguage:number):boolean{return shaderLanguage===0||shaderLanguage===1;}
  override prepareDefines(defines:MaterialDefines):void{(defines as unknown as {PLAINSMOOTH:boolean}).PLAINSMOOTH=this.smooth;}
  override getUniforms(){return {ubo:UNIFORMS.map(name=>({name,size:4,type:'vec4'})),fragment:UNIFORMS.map(name=>`uniform vec4 ${name};`).join('')+'\n'};}
+ /**
+  * The glow of everything around is one sum over the surface's direction n: a mean, a part for each axis and two squares.
+  * The sky light, a straight blend from below to above, is folded into the same numbers. The engine has already added it
+  * once at a lamp's share, so only the rest of it goes in here.
+  */
  override bindForSubMesh(uniforms:UniformBuffer,scene:Scene):void{
-  const glow=scene.environmentTexture?.sphericalPolynomial,strength=scene.environmentIntensity,put=(name:string,k:Vec|undefined,less?:Vec)=>
-   k?uniforms.updateFloat4(name,(k.x-(less?.x??0))*strength,(k.y-(less?.y??0))*strength,(k.z-(less?.z??0))*strength,0):uniforms.updateFloat4(name,0,0,0,0);
-  put('plainMean',glow?.zz);put('plainX',glow?.x);put('plainY',glow?.y);put('plainZ',glow?.z);put('plainXX',glow?.xx,glow?.zz);put('plainYY',glow?.yy,glow?.zz);
-  const sky=scene.getLightByName('sky-light') as HemisphericLight|null,on=sky?.isEnabled()?sky.intensity:0;
-  uniforms.updateFloat4('plainSky',(sky?.diffuse.r??0)*on,(sky?.diffuse.g??0)*on,(sky?.diffuse.b??0)*on,0);
-  uniforms.updateFloat4('plainGround',(sky?.groundColor.r??0)*on,(sky?.groundColor.g??0)*on,(sky?.groundColor.b??0)*on,0);
-  const up=sky?.direction;uniforms.updateFloat4('plainUp',up?.x??0,up?.y??1,up?.z??0,this.share);
+  const glow=scene.environmentTexture?.sphericalPolynomial,strength=scene.environmentIntensity*this.share,light=scene.getLightByName('sky-light') as HemisphericLight|null,on=light?.isEnabled()?light.intensity*(1-MATT)*this.share:0;
+  const up=light?.direction,length=up?up.length()||1:1,none:Vec={x:0,y:0,z:0},above:Vec=light?{x:light.diffuse.r*on,y:light.diffuse.g*on,z:light.diffuse.b*on}:none,below:Vec=light?{x:light.groundColor.r*on,y:light.groundColor.g*on,z:light.groundColor.b*on}:none;
+  const put=(name:string,k:Vec|undefined,less:Vec|undefined,skyShare:number,groundShare:number)=>{
+   const at=(c:'x'|'y'|'z')=>((k?.[c]??0)-(less?.[c]??0))*strength+above[c]*skyShare+below[c]*groundShare;uniforms.updateFloat4(name,at('x'),at('y'),at('z'),name==='plainMean'?MATT*this.share:0);};
+  const lean=(k:number|undefined)=>(k??0)/length*.5;
+  put('plainMean',glow?.zz,undefined,.5,.5);put('plainX',glow?.x,undefined,lean(up?.x),-lean(up?.x));put('plainY',glow?.y,undefined,lean(up?.y),-lean(up?.y));put('plainZ',glow?.z,undefined,lean(up?.z),-lean(up?.z));
+  put('plainXX',glow?.xx,glow?.zz,0,0);put('plainYY',glow?.yy,glow?.zz,0,0);
   const haze=scene.fogColor;uniforms.updateFloat4('plainHaze',haze.r**2.2,haze.g**2.2,haze.b**2.2,0);
  }
  override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
   if(shaderType!=='fragment')return null;const wgsl=shaderLanguage===1,vec3=wgsl?'vec3f':'vec3',u=(name:string)=>(wgsl?'uniforms.':'')+name+'.rgb';
-  // The sky light reaches both kinds of material whole; the sun and lamps are spread over the half sphere (1/pi).
-  const sky=`mix(${u('plainGround')},${u('plainSky')},dot(normalW,normalize(${u('plainUp')}))*.5+.5)`;
-  const glowAt=(n:string)=>`max(${u('plainMean')}+${u('plainX')}*${n}.x+${u('plainY')}*${n}.y+${u('plainZ')}*${n}.z+${u('plainXX')}*${n}.x*${n}.x+${u('plainYY')}*${n}.y*${n}.y,${vec3}(0.))`;
-  // Smooth water mirrors the sky: its haze where it is seen flat, its blue where seen from above, and more so the flatter (its ripples soften that).
-  const steep='clamp(dot(normalW,viewDirectionW),0.,1.)',mirrored=`mix(${u('plainHaze')},${glowAt('normalW')},${steep})*(.03+.97*pow(1.-${steep},3.))`,share=`${wgsl?'uniforms.':''}plainUp.w`;
-  const sum=(more:string)=>`pow(max(((max(diffuseBase-${sky},${vec3}(0.))*.3183+${sky})+${glowAt('normalW')})*${share}*diffuseColor+emissiveColor${more},${vec3}(0.)),${vec3}(.4545))*baseColor.rgb;`;
+  const glow=`max(${u('plainMean')}+${u('plainX')}*normalW.x+${u('plainY')}*normalW.y+${u('plainZ')}*normalW.z+${u('plainXX')}*(normalW.x*normalW.x)+${u('plainYY')}*(normalW.y*normalW.y),${vec3}(0.))`,matt=(wgsl?'uniforms.':'')+'plainMean.w';
+  // Smooth water mirrors the sky: its haze where it is seen flat, its glow where seen from above, and more so the flatter (its ripples soften that).
+  const steep='clamp(dot(normalW,viewDirectionW),0.,1.)',mirrored=`mix(${u('plainHaze')},${glow},${steep})*(.03+.97*pow(1.-${steep},3.))`;
+  const sum=(more:string)=>`pow(max((diffuseBase*${matt}+${glow})*diffuseColor+emissiveColor${more},${vec3}(0.)),${vec3}(.4545))*baseColor.rgb;`;
   const light=`${sum('')}\n#ifdef PLAINSMOOTH\nfinalDiffuse=${sum('+'+mirrored)}\n#endif\n`;
   return {[wgsl?'!clamp\\(diffuseBase\\*diffuseColor\\+emissiveColor\\+uniforms\\.vAmbientColor,vec3f\\(0\\.0\\),vec3f\\(1\\.0\\)\\)\\*baseColor\\.rgb;?':'!clamp\\(diffuseBase\\*diffuseColor\\+emissiveColor\\+vAmbientColor,0\\.0,1\\.0\\)\\*baseColor\\.rgb;?']:light};
  }

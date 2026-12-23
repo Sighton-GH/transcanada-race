@@ -18,6 +18,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {Scene} from '@babylonjs/core/scene';
 import type {Observer} from '@babylonjs/core/Misc/observable';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
+import {drawOrder} from './draw-order';
 import {daylight,horizonHaze,skyRadiance,sunLight,type Rgb,type Vec3Like} from './sky-model';
 import {FarTerrain,type FarSeason} from './far-terrain';
 import type {QualityProfile} from './quality';
@@ -98,10 +99,7 @@ export class Atmosphere {
   this.farCamera=new FreeCamera('far-view-camera',Vector3.Zero(),scene,false);this.farCamera.minZ=150;this.farCamera.maxZ=170000;this.farCamera.layerMask=FAR_LAYER;
   this.farTerrain=new FarTerrain(scene,parent,route,FAR_LAYER,NEAR_LAYERS);
   this.beforeRender=scene.onBeforeRenderObservable.add(()=>this.syncFarCamera());
-  // The far land's depth-only copy must draw before the near opaque meshes (the sea plane in
-  // particular), or its depth arrives after their colour. Others keep their submission order.
-  const first=(m:{getMesh():{metadata?:unknown}})=>(m.getMesh().metadata as {farOccluder?:boolean}|null)?.farOccluder?0:1;
-  scene.setRenderingOrder(0,(a,b)=>first(a)-first(b));
+  scene.setRenderingOrder(0,drawOrder(scene));this.sky.metadata={drawnLate:2};
  }
  get farEnabled(){return !!this.target;}
  /** The share of the screen's resolution the near scene is drawn at when it is upscaled (post.ts); the far view stays in step. */

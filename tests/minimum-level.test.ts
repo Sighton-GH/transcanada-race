@@ -31,7 +31,7 @@ describe('the Minimum level looks like the others',()=>{
  });
  it('finds the line of Babylon’s shader that it lights anew, in WebGL and WebGPU',()=>{
   const material=new StandardMaterial('plain',newScene());lightPlainly(material);
-  for(const language of [0,1] as const){const {code,found}=lightCode(material,language);expect(found).toBe(1);expect(code).toContain('plainSky');expect(code.trimEnd().endsWith('#endif')).toBe(true);}
+  for(const language of [0,1] as const){const {code,found}=lightCode(material,language);expect(found).toBe(1);expect(code).toContain('plainMean');expect(code.trimEnd().endsWith('#endif')).toBe(true);}
  });
  it('lets rivers and the sea mirror the sky, and nothing else',()=>{
   const scene=newScene(),dry=new StandardMaterial('dry',scene);lightPlainly(dry);
