@@ -1,5 +1,6 @@
 import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
 import type { RivalState, RouteMetadata } from '../race/types';
+import { PreviewSteering } from './flat-out-steering';
 import { addRivalHistory, rivalHasRoom, rivalNitro, rivalOpenRoadMps } from './rivals';
 import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VEHICLE_FIXED_DT } from '../vehicles';
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
@@ -45,6 +46,8 @@ const NITRO_BEND_G = .25;
 const ONCOMING_S = 5;
 /** Hardest bend or crest (g at the passing speed) a rival pulls out for. */
 const PASS_BEND_G = .4;
+/** Speed from which a rival steers by preview, blended in over the next 10 m/s. */
+const PREVIEW_FROM_MPS = 25;
 const CIVILIAN_RESERVE = 6;
 const nearest = (centresM: readonly number[], at: number) => centresM.reduce((best, centre, i) => Math.abs(centre - at) < Math.abs(centresM[best]! - at) ? i : best, 0);
 /** Speed of a rival beside its lane that waits for room to come back in. Then: this far under the road and dropping this fast, a car has nothing left under it. */
@@ -95,6 +98,8 @@ export interface RouteFollowerPlan {
   limitsForOwnSteering?: boolean;
   /** Farthest steering aim point, in metres (default 42). A longer aim steadies the car well above rival speeds. */
   lookaheadMaxM?: number;
+  /** With a path: at speed it steers by how this car answers the wheel and the bends coming up, which settles where aiming at a point ahead weaves. */
+  preview?: PreviewSteering;
   /** Steering damping: per rad/s of yaw-rate error (default .055) and per radian of body slip (default .2). */
   yawDampingGain?: number; slipSteerGain?: number;
   /**
@@ -156,6 +161,11 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   let steerAngle = Math.atan(def.wheelbaseM * pursuitCurvature)
     - clamp((state.yawRate - desiredYaw) * (plan.yawDampingGain ?? .055), -.08 * fast, .08 * fast)
     - clamp(Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) * (plan.slipSteerGain ?? .2), -.06 * fast, .06 * fast);
+  if (path && plan.preview && speed > PREVIEW_FROM_MPS) {
+    const slope = (pathOffset(plan.progressM + direction * 5) - pathOffset(plan.progressM - direction * 5)) / 10, turned = angle(state.heading - here.heading) - Math.atan(slope);
+    const settled = plan.preview.angle(def, state.assists.stability, speed, clamp(lateral - pathOffset(plan.progressM), -2.5, 2.5), state.lateralSpeedMps, turned, state.yawRate, m => path.curvatureAt(clamp(plan.progressM + m, 0, plan.endM)), 4);
+    steerAngle += (settled - steerAngle) * clamp((speed - PREVIEW_FROM_MPS) / 10, 0, 1);
+  }
   if (path && speed > 15) {
     // Never ask the front tyres for more than a share of their peak slip angle beyond the way the front axle is travelling.
     const a = def.wheelbaseM * (1 - def.frontWeightFraction), travel = Math.atan2(state.lateralSpeedMps + a * state.yawRate, speed);
@@ -539,9 +549,18 @@ export class PhysicalAgentCoordinator {
   }
 
   /** The lane, the racing line or something between them (`share`) as a path to hold: a rival steers from the bend it is in, never past what its front tyres can do. */
+  private bends: Float32Array | null = null;
+  /** Curvature of the road (positive right), kept per 10 m once worked out: every rival asks for the same stretch on every step. */
+  private readonly bend = (s: number): number => {
+    const table = this.bends ??= new Float32Array(Math.ceil(this.route.length / 10) + 2).fill(NaN), f = clamp(s / 10, 0, table.length - 2), i = Math.floor(f);
+    for (const k of [i, i + 1]) if (Number.isNaN(table[k]!)) { const a = this.route.sample(Math.max(0, k * 10 - 5)), b = this.route.sample(Math.min(this.route.length, k * 10 + 5)); table[k] = angle(b.heading - a.heading) / Math.max(.1, b.chainage - a.chainage); }
+    return table[i]! + (table[i + 1]! - table[i]!) * (f - i);
+  };
+  private readonly previews = new Map<string, PreviewSteering>();
+  private previewOf(id: string): PreviewSteering { let p = this.previews.get(id); if (!p) this.previews.set(id, p = new PreviewSteering()); return p; }
   private lanePath(offsetM: number, share: number, shape: RoadShape | undefined): RouteFollowerPath {
-    const route = this.route, lineOffset = shape?.lineOffsetAt, lineBend = shape?.lineCurvatureAt, eased = lineOffset && lineBend ? share * share * (3 - 2 * share) : 0;
-    const bend = (s: number) => { const a = route.sample(Math.max(0, s - 5)), b = route.sample(Math.min(route.length, s + 5)); return angle(b.heading - a.heading) / Math.max(.1, b.chainage - a.chainage); };
+    const lineOffset = shape?.lineOffsetAt, lineBend = shape?.lineCurvatureAt, eased = lineOffset && lineBend ? share * share * (3 - 2 * share) : 0;
+    const bend = this.bend;
     if (!eased) return { offsetAt: () => offsetM, curvatureAt: bend };
     if (eased === 1) return { offsetAt: lineOffset!, curvatureAt: lineBend! };
     return { offsetAt: s => offsetM + (lineOffset!(s) - offsetM) * eased, curvatureAt: s => { const lane = bend(s); return lane + (lineBend!(s) - lane) * eased; } };
@@ -613,7 +632,7 @@ export class PhysicalAgentCoordinator {
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : undefined,
-        ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample ? { path: this.lanePath(laneOffsetM, lane?.line ?? 0, shape) } : {}),
+        ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample ? { path: this.lanePath(laneOffsetM, lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
         stopM: rival && this.rivalWaitsM.has(rival.id) ? Math.min(this.rivalWaitsM.get(rival.id)!, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2,
         cornerGripFraction: style ? .74 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles: obstacles.filter(other => other.id !== binding.id) });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;

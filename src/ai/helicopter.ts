@@ -67,7 +67,7 @@ export function stepHelicopter(state: HelicopterState, dt: number, environment: 
   const clearance = state.position.y - (highestGround ?? state.position.y);
   const targetHeight = highestGround === undefined ? state.position.y : Math.max(target.y, highestGround + HELICOPTER_LIMITS.clearanceM);
   const dx = target.x - state.position.x, dz = target.z - state.position.z;
-  const horizontalTarget = limit({ x: dx * .23 + (state.phase === 'tracking' ? environment.playerVelocity.x : 0), y: 0, z: dz * .23 + (state.phase === 'tracking' ? environment.playerVelocity.z : 0) }, covered && clearance > 16 ? Math.min(HELICOPTER_LIMITS.speedMps, Math.sqrt(2 * HELICOPTER_LIMITS.accelerationMps2 * .7 * Math.max(0, knownM - 25))) : 0);
+  const horizontalTarget = limit({ x: dx * .23 + (state.phase !== 'departing' ? environment.playerVelocity.x : 0), y: 0, z: dz * .23 + (state.phase !== 'departing' ? environment.playerVelocity.z : 0) }, covered && clearance > 16 ? Math.min(HELICOPTER_LIMITS.speedMps, Math.sqrt(2 * HELICOPTER_LIMITS.accelerationMps2 * .7 * Math.max(0, knownM - 25))) : 0);
   const desiredVertical = state.fuelL > 0 ? clamp((targetHeight - state.position.y) * .45, -HELICOPTER_LIMITS.climbMps, HELICOPTER_LIMITS.climbMps) : -2;
   const acceleration = limit({ x: (horizontalTarget.x - state.velocity.x) * 1.5, y: 0, z: (horizontalTarget.z - state.velocity.z) * 1.5 }, HELICOPTER_LIMITS.accelerationMps2);
   const old = { ...state.position }, oldVelocity = { ...state.velocity };

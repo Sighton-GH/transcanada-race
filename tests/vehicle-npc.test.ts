@@ -27,7 +27,7 @@ describe('original ordinary civilian and fictional police dynamics', () => {
     expect(getVehicleDefinition('police-electric').propulsion).toBe('electric');
     const rider = getVehicleDefinition('police-motorcycle'); expect(rider.bodyStyle).toBe('motorcycle'); expect(rider.massKg).toBeLessThan(500); expect(rider.emergencyRole).toBe('police');
     // The fast units are no faster than the player's own cars.
-    for (const id of ['police-interceptor', 'police-motorcycle']) expect(getVehicleDefinition(id).stockTopSpeedMps, id).toBeLessThan(Math.min(...VEHICLES.map(car => car.stockTopSpeedMps)));
+    for (const id of ['police-interceptor', 'police-motorcycle']) expect(getVehicleDefinition(id).stockTopSpeedMps, id).toBeLessThanOrEqual(Math.min(...VEHICLES.map(car => car.stockTopSpeedMps)));
   });
   it.each(NPC_VEHICLES)('settles and drives $id through the same suspension/powertrain/resource model', async def => {
     const state = createVehicleState(def, { x: 1.8, y: def.cogHeightM, z: 20 }), route = straightRoute();

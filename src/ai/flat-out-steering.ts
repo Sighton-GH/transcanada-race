@@ -60,14 +60,17 @@ export function steeringGains(def: VehicleDefinition, speedMps: number, stabilit
 export class PreviewSteering {
   private readonly gains = new Map<number, SteeringGains>();
   private def: VehicleDefinition | null = null; private stability = false;
-  /** Steering angle (rad, positive right) for the car's errors from its path and the path's curvature ahead of it. */
-  angle(def: VehicleDefinition, stability: boolean, speedMps: number, offM: number, slipMps: number, headingErrorRad: number, yawRate: number, curvatureAhead: (metres: number) => number): number {
+  /** Steering angle (rad, positive right) for the car's errors from its path and the path's curvature ahead of it, looked up once for `every` steps. */
+  angle(def: VehicleDefinition, stability: boolean, speedMps: number, offM: number, slipMps: number, headingErrorRad: number, yawRate: number, curvatureAhead: (metres: number) => number, every = 1): number {
     if (def !== this.def || stability !== this.stability) { this.gains.clear(); this.def = def; this.stability = stability; }
     const v = Math.max(STEERING.lowestMps, Math.min(STEERING.highestMps, speedMps)), f = v / STEERING.speedStepMps, i = Math.floor(f), t = f - i;
     const low = this.at(def, stability, i), high = this.at(def, stability, i + 1), mix = (a: number, b: number) => a + (b - a) * t;
     let angle = -(mix(low.off, high.off) * offM + mix(low.slip, high.slip) * slipMps + mix(low.turn, high.turn) * headingErrorRad + mix(low.yaw, high.yaw) * yawRate);
     const step = v * STEERING.stepS;
-    for (let k = 0; k < STEERING.previewSteps; k++) angle += mix(low.preview[k]!, high.preview[k]!) * curvatureAhead((k + .5) * step);
+    for (let k = 0; k < STEERING.previewSteps; k += every) {
+      const bend = curvatureAhead((k + every / 2) * step); if (!bend) continue;
+      for (let i = k, end = Math.min(k + every, STEERING.previewSteps); i < end; i++) angle += mix(low.preview[i]!, high.preview[i]!) * bend;
+    }
     return angle;
   }
   private at(def: VehicleDefinition, stability: boolean, index: number): SteeringGains {
