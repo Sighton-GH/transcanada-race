@@ -2,6 +2,53 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Picture, speed and bugs on 23 December 2026
+
+G07/G11/G13/G15/G16/G17/G22/G23/G25/G28. The owner asked for a look at the whole route, more speed on every computer, graphics levels that really differ, a map that never stops to load, and a bug hunt. Numbers below are from Node with software WebGL 2 (SwiftShader); **no real graphics card, phone, sound card, controller or browser was used**, so times say how two versions compare, not what a player gets.
+
+**Picture**
+- Layers no longer fight. The depth buffer is reversed, which keeps far surfaces in order where the engine allows it (`src/render/depth.ts`), and the cockpit and outside views have their own near plane. Points that show the wrong surface now and then while the camera creeps 2 mm a frame, at eight places, outside and from the seat: 4,223 before, 5 now.
+- Garage doors, shop fronts and flat roof edges of nearly every building, the posts of big road signs, and every car's wheel rims lay in exactly the same plane as the face behind them, which flickers whatever the depth buffer. They stand 2 mm to 4 cm apart now; `tests/support/fighting-faces.ts` finds such faces, and is run over every kind of building and every car.
+- Clouds and sky are fixed to the route, so they no longer jump back when the world is recentred (about every 2 km).
+- The rear-view and side mirrors work, on WebGL and WebGPU, at a size that follows the graphics level.
+- Far mountains: no more cracks of sky at km 194 to 196 and wherever the ground is far from the route's own plane, and smooth ridges against the sky.
+- Bridge cables fade to a soft steady line with distance (`src/render/thin-lines.ts`). Fuel stop concrete takes the light like the rest of the scene.
+- Minimum has the colours of the other levels: grass was straw yellow, shaded walls black, and rivers brown (`src/render/plain-light.ts`).
+- The refuelling truck stands on the road with all six wheels (up to 42 cm off before on a 12% grade, within 2 mm now), and its arm puts the nozzle in the filler of every car, on either side, and takes it out before the truck leaves. Fuel flows only while it is in.
+
+**Graphics levels and render distance**
+- Six levels, each a row of one table (`src/render/quality.ts`), from Minimum (150 trees, 1.5 km, no shadows) to Extreme (up to 9,000 trees, 10 km, 4096 shadows, multisampling). Before, only one or two stretches of road were ever loaded, so Extreme showed about what Medium did. Costly extras hang on `profile.detail`, 0 to 5.
+- **Render distance** is a setting of its own, 1 to 10 km, automatic by default.
+- **Automatic** starts from a guess by graphics card, goes by the measured work of a frame, moves over the whole ladder up to Extreme, steps down within seconds and remembers the level for that card.
+- What is too small to make out at its distance is left out, by kind and level (`src/render/draw-range.ts`), small neighbouring parts of the road are drawn as one, and solid things are drawn from near to far (`src/render/draw-order.ts`).
+
+**Loading**
+- The road ahead is fetched by distance of view, nearest first, and put in one stretch at a time. A drive from km 6 went from one "Loading the road" stop of 0.6 s to none; the same at km 30 on a slow line (4 Mbit/s, 250 ms): one stop to none.
+- The worker that prepares road died at 19 of the 78 stretches before Hope, and the page then did that work itself. Fixed.
+- Memory stays level over 60 km (JavaScript heap about 530 MB on Medium and 610 MB on Extreme, in Node).
+
+**Cost of a frame**, main `63598d2` against this work (draw calls / thousand triangles / script ms, middle value):
+
+| Place | Minimum before | Minimum now | Medium before | Medium now | Extreme before | Extreme now |
+|---|---|---|---|---|---|---|
+| km 8 | 79 / 124 / 5.4 | 54 / 149 / 5.0 | 128 / 409 / 6.7 | 139 / 573 / 7.6 | 163 / 1074 / 10.5 | 253 / 1644 / 12.6 |
+| km 45 | 102 / 101 / 5.8 | 47 / 121 / 4.9 | 153 / 374 / 7.2 | 143 / 593 / 7.2 | 187 / 1018 / 11.2 | 253 / 1574 / 12.7 |
+| km 196 | 82 / 97 / 5.2 | 55 / 115 / 4.4 | 124 / 346 / 6.2 | 86 / 413 / 5.7 | 128 / 927 / 9.0 | 90 / 1110 / 8.3 |
+| km 443 | 121 / 135 / 6.0 | 51 / 126 / 5.5 | 168 / 402 / 7.9 | 112 / 467 / 7.8 | 171 / 998 / 11.2 | 258 / 1249 / 13.3 |
+| km 724 | 149 / 111 / 6.5 | 55 / 110 / 5.1 | 245 / 387 / 9.0 | 133 / 455 / 6.9 | 253 / 1021 / 13.2 | 220 / 1188 / 11.5 |
+
+Minimum and Medium draw two and three stretches of road where one or two were drawn before, Extreme six, so the road and its trees go on to the haze. Drawn whole in software at 1920 x 868, Minimum takes as long as before within what this machine can tell (about 5%). Christmas snow costs 7 to 17% more drawing than plain winter.
+
+The 16-car start takes 208 draws instead of 598: rivals and traffic are one mesh each with shared finishes, the player's car two.
+
+**Playing**
+- Watch mode goes on while another window has the focus; a hidden page still pauses.
+- The car cannot leave the ground beside the road (290 m, narrower at km 394 and 721, wider at interchanges).
+- Two tabs no longer overwrite each other's drive: the second one asks. Main menu saves the drive.
+- Fixed: a car frozen after a change of view while sound was starting, traffic that never changed lanes after a long drive, cars stopping dead past Hope, crashed cars lit from the wrong side.
+
+Older saves and replays load. Each bug fix has a test. `npm run test:browser` and `scripts/visual-audit.mjs` were not run: this computer may not start a browser. The pictures were drawn by the game itself in Node instead.
+
 ## Scenery and time of day during a drive on 23 December 2026
 
 D13/D37, G12/G13/G15/G17/G29. The owner asked to change the scenery during the game, and for a day and night cycle, always day and always night. Both are in Pause, and New drive asks for them too. The change shows at once behind the menu.

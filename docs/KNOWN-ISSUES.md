@@ -24,6 +24,8 @@ Known limits:
   the car is then put back on the road.
 - The browser may count a window that is fully covered by another as hidden, and then watch mode pauses.
 - The refuelling truck has no collision body.
+- Rain and snow streaks look a little bolder from High on, where the picture is smoothed by multisampling.
+- Two faces of the same look may still share a plane; only faces that differ are searched for (`tests/support/fighting-faces.ts`).
 
 ## MENUS-1223 — New menus and driving overlay awaiting a real browser
 
