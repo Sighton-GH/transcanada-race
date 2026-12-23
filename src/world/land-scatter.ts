@@ -163,7 +163,8 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       cards.turning(x - anchor.x, at.height - (1 - at.normal.y) * 18 - .6, z - anchor.z, broad, size, clump, away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(x, z), clump === CARD.aspen || clump === CARD.riverside ? CARD_LEAF.broadleaf : clump === CARD.mixed ? CARD_LEAF.broadleaf : region === 'rockies' && clump === CARD.mountain && hash(a, b, 9) < .2 ? CARD_LEAF.larch : CARD_LEAF.evergreen, hash(a, b, 10) < .5 ? 0 : 1, hash(a, b, 10) < .5 ? 1 : 0);
     } else if (away > PLANTED_BAND_M || kind === LAND.residential) {
       const list = treeKinds(region).lone, species = list[Math.floor(hash(a, b, 11) * list.length)]!;
-      single(x - anchor.x, at.height, z - anchor.z, species, (dry ? 9 : 10) + 9 * hash(a, b, 12), CARD_MODE.always, shadeAt(x, z));
+      const room = input.room(x, z, at.height + anchor.y); if (room < 6) continue;
+      single(x - anchor.x, at.height, z - anchor.z, species, Math.min(room, (dry ? 9 : 10) + 9 * hash(a, b, 12)), CARD_MODE.always, shadeAt(x, z));
     }
   }
   underGrowth(input, cards, ground);
@@ -179,7 +180,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
   const { use, anchor, bounds } = input;
   // Each bush shows one of the four on its picture, or two side by side, either way round.
   const put = (x: number, z: number, width: number, height: number, layer: number, mode: number, leaf: number) => {
-    const at = ground(x, z); if (!at || use.waterWithin(x, z, 1.5) || input.bushTaken(x, z)) return;
+    const at = ground(x, z); if (!at || use.waterWithin(x, z, 1.5) || input.room(x, z, at.height + anchor.y) <= 0 || input.bushTaken(x, z)) return;
     const u = hash(Math.round(x * 3), Math.round(z * 3), 59), from = Math.floor(u * 4) / 4, a = from, b = a + .25, turn = u * 16 % 2 < 1;
     cards.turning(x - anchor.x, at.height - .1 * height, z - anchor.z, width, height, layer, mode, shadeAt(x, z), leaf, turn ? a : b, turn ? b : a);
   };

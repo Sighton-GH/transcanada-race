@@ -71,10 +71,19 @@ export function powerLine(out: ThingBuilder, points: readonly { x: number; z: nu
 
 
 interface Pole { readonly x: number; readonly z: number; readonly y: number | undefined; readonly dx: number; readonly dz: number; readonly own: boolean; readonly high: number }
+/** Poles this near to the road are round, tapered trunks; the ones beyond are drawn as lines. */
+const ROUND_POLE_M = 45;
 /** A wooden pole: three power wires on its cross-arm and the telephone cable below; a transformer on some. */
-function woodenPole(out: ThingBuilder, p: Pole, y: number, anchor: Readonly<Vec3>): void {
+function woodenPole(out: ThingBuilder, p: Pole, y: number, anchor: Readonly<Vec3>, round: boolean): void {
   const X = p.x - anchor.x, Z = p.z - anchor.z, sx = p.dz, sz = -p.dx, seed = hash(Math.round(p.x), Math.round(p.z), 131); out.begin(X, Z, true);
-  out.line({ x: X, y: y - .8, z: Z }, { x: X, y: y + p.high, z: Z }, .14, WOOD);
+  // The line inside a round pole keeps it a pixel wide far off.
+  out.line({ x: X, y: y - .8, z: Z }, { x: X, y: y + p.high, z: Z }, round ? .07 : .14, WOOD);
+  if (round) {
+    const rings = [[-.8, .175], [.35, .17], [2.4, .16], [p.high * .55, .14], [p.high, .105]].map(([up, wide]) => Array.from({ length: 7 }, (_, k) => { const a = k / 7 * Math.PI * 2; return [X + Math.cos(a) * wide!, y + up!, Z + Math.sin(a) * wide!] as const; }));
+    // Dark with creosote at the foot, weathered to grey above, no two sides quite alike.
+    out.skin(rings, (ring, side) => { const shade = (ring < 1 ? .8 : ring < 2 ? 1.15 : 1.4) * (.86 + .28 * hash(side, Math.round(p.x), 139)); return [Math.round(WOOD[0] * shade), Math.round(WOOD[1] * shade), Math.round(WOOD[2] * shade)]; });
+    for (const off of [-1.05, 0, 1.05]) out.drum(X + sx * off, y + p.high - (off ? .4 : 0), Z + sz * off, .045, .16, [96, 78, 66], [96, 78, 66], .01, 5, 0);
+  }
   const arm = y + p.high - .45; out.line({ x: X - sx * 1.15, y: arm, z: Z - sz * 1.15 }, { x: X + sx * 1.15, y: arm, z: Z + sz * 1.15 }, .055, WOOD);
   if (seed < .2) out.drum(X + sx * .42, y + p.high - 2.6, Z + sz * .42, .27, 1, [150, 154, 156], [150, 154, 156], .06, 7, 0);
 }
@@ -94,7 +103,7 @@ function span(out: ThingBuilder, p: Pole, q: Pole, anchor: Readonly<Vec3>, groun
 const SERVED: ReadonlySet<number> = new Set([LAND.residential, LAND.commercial, LAND.industrial, LAND.civic, LAND.farmyard, LAND.field, LAND.pasture, LAND.orchard, LAND.vineyard, LAND.greenhouses, LAND.nursery, LAND.parking]);
 /** The mapped wooden lines, and the lines that the map leaves out: along the streets and roads of settled land, and along the highway. */
 export function poleLines({ cells, use, bounds, beyondVerge, taken, anchor, highwayPoles }: ThingsInput, out: ThingBuilder, ground: Ground): void {
-  const run = (poles: readonly Pole[], spans = true) => poles.forEach((p, k) => { if (p.own && p.y !== undefined) woodenPole(out, p, p.y, anchor); const q = poles[k + 1]; if (spans && q && (p.own || q.own)) span(out, p, q, anchor, ground); });
+  const run = (poles: readonly Pole[], spans = true) => poles.forEach((p, k) => { if (p.own && p.y !== undefined) woodenPole(out, p, p.y, anchor, beyondVerge(p.x, p.z) < ROUND_POLE_M); const q = poles[k + 1]; if (spans && q && (p.own || q.own)) span(out, p, q, anchor, ground); });
   // What the map gives, as points every 40 m: no line of the game's own stands beside it.
   const mapped = new Set<string>(), key = (x: number, z: number) => `${Math.floor(x / 40)},${Math.floor(z / 40)}`, given = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (mapped.has(key(x + a * 40, z + b * 40))) return true; return false; };
   for (const cell of cells) for (const [kilovolts, flat] of cell.data.power) {

@@ -20,6 +20,7 @@ import { insideRing } from '../world/building-kinds';
 import type { OsmRoadside } from '../world/osm-roadside';
 import { nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
 import type { WorldRoute } from '../world/route';
+import { planeCoordinates, waterCrossingsFor, waterPlane } from '../world/water-crossings';
 import { SurfaceSampler } from '../world/surface-sampler';
 
 /** Land that no roadside tree stands on, whatever its stretch of road is planted with. */
@@ -147,12 +148,18 @@ export function woodedAt(use: LandUse, home: Region, x: number, z: number): 'woo
  * The tallest tree that may stand here: under a high bridge the woods end below its deck, as they are kept there.
  * No limit away from bridges, or where the deck lies near the ground.
  */
-function treeRoomM(route: WorldRoute, chainage: number, beyond: number, groundY: number): number {
+function treeRoomM(route: WorldRoute, chainage: number, beyond: number, groundY: number, seaY = -Infinity): number {
+  if (groundY < seaY + SHORE_RISE_M) return 0;
   if (beyond > BRIDGE_SIDE_M) return Infinity;
   const road = route.sample(chainage), high = road.y - groundY;
   return road.structure === 'bridge' && high > 8 ? high - 3 : Infinity;
 }
-const BRIDGE_SIDE_M = 90;
+const BRIDGE_SIDE_M = 90, SHORE_RISE_M = .8, SEA_TO_M = 40_000;
+/** Height of the sea at a point beside a stretch of the coast's highway, for land the map leaves blank because it is sea. */
+function seaLevel(route: WorldRoute, fromM: number): ((x: number, z: number) => number) | null {
+  const sea = fromM < SEA_TO_M && waterCrossingsFor(route.id).find(crossing => crossing.tone === 'sea'); if (!sea) return null;
+  const plane = waterPlane(sea, route, route.frame); return (x, z) => planeCoordinates(plane, x, z).y;
+}
 
 /** Trees of the near edge of a mapped wood: one to a step, out to where the cards alone are enough. */
 const WOOD_TREE_STEP_M = 9.5, WOOD_FROM_M = 13, WOOD_TO_M = 72;
@@ -164,7 +171,7 @@ const WOOD_TREE_STEP_M = 9.5, WOOD_FROM_M = 13, WOOD_TO_M = 72;
 export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number): PlacedTree[] {
   if (TREES_BY_LOOK_M > 0) return [];
   const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)), sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { x0, x1, z0, z1 } = boundsAlong(route, interval, WOOD_TO_M + 40), home = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
-  const planted = new Set((terrain.mesh.trees ?? []).map(tree => `${Math.round(tree.x / 7)},${Math.round(tree.z / 7)}`)), out: PlacedTree[] = [], step = WOOD_TREE_STEP_M;
+  const sea = seaLevel(route, interval[0]), planted = new Set((terrain.mesh.trees ?? []).map(tree => `${Math.round(tree.x / 7)},${Math.round(tree.z / 7)}`)), out: PlacedTree[] = [], step = WOOD_TREE_STEP_M;
   for (let a = Math.floor(x0 / step); a <= x1 / step; a++) for (let b = Math.floor(z0 / step); b <= z1 / step; b++) {
     const x = (a + .12 + .76 * landHash(a, b, 61)) * step, z = (b + .12 + .76 * landHash(a, b, 62)) * step, kind = use.at(x, z);
     const wood = isWood(kind), ground = woodedAt(use, home, x, z); if (!ground) continue;
@@ -174,7 +181,7 @@ export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; ancho
     const at = sampler.sample(x - anchor.x, z - anchor.z); if (!at || at.normal.y < .72) continue;
     if (nearBuilding(buildings, x, z, 4) || (belt ? nearRampPavement(route, chainage, lateral, 6) : insideInterchangeArea(route, chainage, lateral, 12)) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x, z, belt ? 2 : 8)) continue;
     const { conifer, leafy, leafyShare } = treeKinds(use.region(x, z) ?? home), broad = kind === LAND.broadleafWood || (kind !== LAND.coniferWood && landHash(a, b, 63) < leafyShare), list = broad ? leafy : conifer, speciesIndex = list[Math.floor(landHash(a, b, 64) * list.length)]!, species = FOLIAGE_SPECIES[speciesIndex]!, [low, high] = species.heightM;
-    const room = treeRoomM(route, chainage, beyond, at.height + anchor.y); if (room < 6) continue;
+    const room = treeRoomM(route, chainage, beyond, at.height + anchor.y, sea?.(x, z)); if (room < 6) continue;
     out.push({ x, y: at.height + anchor.y, z, station: chainage, side: lateral < 0 ? -1 : 1, offsetM: beyond, species: species.key as PlacedTree['species'], speciesIndex, heightM: Math.min(low + (high - low) * (landHash(a, b, 65) + landHash(a, b, 66)) / 2, room * (.8 + .2 * landHash(a, b, 69))), widthScale: .88 + landHash(a, b, 67) * .26, yaw: landHash(a, b, 68) * Math.PI * 2, grown: true });
   }
   return out;
@@ -231,6 +238,7 @@ export function highwayFence(route: WorldRoute, [fromM, toM]: readonly [number, 
 export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number): void {
   const near = roadside(route, Math.max(0, interval[0] - 500), Math.min(route.length, interval[1] + 500));
   const sampler = new SurfaceSampler([terrain.mesh], 48), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
+  const sea = seaLevel(route, interval[0]);
   const taken = (x: number, z: number, margin = 6, banks = false) => {
     const { chainage, lateral } = near(x, z);
     return nearBuilding(buildings, x, z, margin) || (Math.abs(lateral) < 400 && ((banks ? nearRampPavement(route, chainage, lateral, 3) : insideInterchangeArea(route, chainage, lateral, 14)) || onStationGround(route, chainage, lateral, 10))) || nearHighwayStructure(route, x, z, 12);
@@ -243,7 +251,7 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     beyondVerge: (x, z) => near(x, z).beyond,
     taken,
     bushTaken: (x, z) => taken(x, z, 3, true),
-    room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY); },
+    room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY, sea?.(x, z)); },
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
   });
 }

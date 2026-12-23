@@ -842,7 +842,8 @@ export class WorldStreamingPilot {
             assertActive(context.signal);
             if (ground && use) {
               // Rivers lie in the mapped ground; the level ribbons that follow the road (canyon-scenery.ts) would flood the towns beside it.
-              if (use.cells.length && !waterCrossingsFor(ownRoute.id).length) leases = leases.filter(lease => !lease.kind.startsWith('water-'));
+              // The level sheets under the coast's bridges cover the shores too, so only the sea keeps its own: the map draws no sea.
+              if (use.cells.length) leases = leases.filter(lease => !lease.kind.startsWith('water-') || lease.kind === 'water-sea');
               lowerWater(ownRoute, ground, use, [local.startChainage, local.endChainage]);
               if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage]);
             }
