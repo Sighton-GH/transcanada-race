@@ -193,7 +193,8 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   let nearestGap = Infinity;
   for (const other of plan.obstacles ?? []) {
     const distance = (other.progressM - plan.progressM) * direction;
-    if (distance <= 0) continue;
+    // Before pathOffset: reading the racing line far from the car makes it solve that stretch again on every step.
+    if (distance <= 0 || distance > 3000) continue;
     const clearM = (def.widthM + other.widthM) / 2 + .25;
     // On a path, a car ahead slows it only where the path reaches that car, or where the car itself is heading when it
     // gets there (it can stray from its path in a tight bend), within about a second and a half.
@@ -428,12 +429,20 @@ export class PhysicalAgentCoordinator {
     if (this.route.twoWayAt(chainageM)) return twoWayLaneCentres(widthM).ours;
     return this.divided ? carriagewayLayout(widthM).laneCentresM : null;
   }
-  /** Keep right; move left to pass a slower car when the passing lane is clear, and back once past. */
+  /** Rivals waiting behind a stopped car for the oncoming lane to clear, and where they wait. */
+  private readonly rivalWaitsM = new Map<string, number>();
+  /**
+   * Keep right; move left to pass a slower car when the passing lane is clear, and back once past. On a two-way road
+   * that is the oncoming lane, used only round a car that stands still (broken down or retired) with nobody coming.
+   */
   private chooseRivalLane(binding: ActorBinding, state: VehicleState, targetSpeedMps: number, obstacles: readonly RouteFollowerObstacle[], elapsedS: number): number {
-    const centres = this.travelLanes(this.route.sample(binding.progressM).width, binding.progressM)!, layout = { lanes: centres.length, laneCentresM: centres }, def = getVehicleDefinition(state.definitionId);
+    const widthM = this.route.sample(binding.progressM).width, ours = this.travelLanes(widthM, binding.progressM)!, def = getVehicleDefinition(state.definitionId);
+    // The oncoming lane next to the centre line comes after this direction's own lanes.
+    const oncoming = this.route.twoWayAt(binding.progressM) ? twoWayLaneCentres(widthM).theirs.at(-1) : undefined;
+    const centres = oncoming === undefined ? ours : [...ours, oncoming], layout = { lanes: centres.length, laneCentresM: centres };
     const speed = Math.max(0, state.speedMps);
     let lane = this.rivalLanes.get(binding.id);
-    if (!lane) { lane = { index: binding.rival!.lane % layout.lanes, offsetM: binding.laneOffsetM, heldUntilS: 0 }; this.rivalLanes.set(binding.id, lane); }
+    if (!lane) { lane = { index: binding.rival!.lane % ours.length, offsetM: binding.laneOffsetM, heldUntilS: 0 }; this.rivalLanes.set(binding.id, lane); }
     lane.index = Math.min(lane.index, layout.lanes - 1);
     const inLane = (other: RouteFollowerObstacle, index: number) => Math.abs(other.laneOffsetM - layout.laneCentresM[index]!) <= (def.widthM + other.widthM) / 2 + .4;
     const others = obstacles.filter(other => other.id !== binding.id && other.direction === 1);
@@ -447,8 +456,23 @@ export class PhysicalAgentCoordinator {
       const gap = other.progressM - binding.progressM;
       return inLane(other, lane!.index) && gap > 0 && gap < 40 + speed * 1.5 && other.speedMps < Math.min(targetSpeedMps, speed + 1) - 1.5;
     });
-    if (elapsedS >= lane.heldUntilS) {
-      if (slowAhead && lane.index + 1 < layout.lanes && clear(lane.index + 1, 30)) { lane.index++; lane.heldUntilS = elapsedS + 3; }
+    const wrongSide = lane.index >= ours.length;
+    this.rivalWaitsM.delete(binding.id);
+    if (oncoming !== undefined && lane.index === ours.length - 1 && slowAhead) {
+      const standing = others.filter(other => inLane(other, lane!.index) && other.progressM > binding.progressM && other.speedMps < 3).map(other => other.progressM - other.lengthM / 2);
+      const freeS = 10, nobodyComing = obstacles.every(other => {
+        const gap = other.progressM - binding.progressM;
+        return other.id === binding.id || other.direction === 1 || !inLane(other, ours.length) || gap < -10 || gap > 80 + freeS * (other.speedMps + Math.max(8, speed));
+      });
+      if (standing.length && nobodyComing && clear(ours.length, 60)) { lane.index = ours.length; lane.heldUntilS = 0; }
+      // Room to steer out again once the way is free: a car that has closed right up cannot.
+      else if (standing.length) this.rivalWaitsM.set(binding.id, Math.min(...standing) - def.lengthM / 2 - 12);
+    } else if (wrongSide) {
+      // Back as soon as it is past: another car standing ahead keeps it out, one that moves only while alongside.
+      const past = clear(ours.length - 1, 12) && !others.some(other => inLane(other, ours.length - 1) && other.speedMps < 3 && other.progressM > binding.progressM && other.progressM - binding.progressM < 40 + speed * 1.5);
+      if (past) { lane.index = ours.length - 1; lane.heldUntilS = elapsedS + 2; }
+    } else if (elapsedS >= lane.heldUntilS) {
+      if (slowAhead && lane.index + 1 < ours.length && clear(lane.index + 1, 30)) { lane.index++; lane.heldUntilS = elapsedS + 3; }
       else if (!slowAhead && lane.index > 0 && clear(lane.index - 1, 45 + speed)) { lane.index--; lane.heldUntilS = elapsedS + 4; }
     }
     // Drift across over a couple of seconds rather than jumping the pursuit point.
@@ -511,7 +535,7 @@ export class PhysicalAgentCoordinator {
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,
         maxThrottle: rival ? .65 + rival.traits.pace * .35 : binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: binding.other?.headwayS ?? (rival ? .9 + rival.traits.caution * .7 : 1.6),
-        stopM: rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2, obstacles: obstacles.filter(other => other.id !== binding.id) });
+        stopM: rival && this.rivalWaitsM.has(rival.id) ? Math.min(this.rivalWaitsM.get(rival.id)!, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2, obstacles: obstacles.filter(other => other.id !== binding.id) });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       this.physics.setAgentInput(binding.id, control.input, { ...context.environment, service });
     }
@@ -591,6 +615,6 @@ export class PhysicalAgentCoordinator {
       if (actor) actor.vehicle = state;
     }
     this.preparedObstacles = [];
-    this.physical.clear(); this.rivalIds.clear(); this.rivalLanes.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear(); this.unseen.clear();
+    this.physical.clear(); this.rivalIds.clear(); this.rivalLanes.clear(); this.rivalWaitsM.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear(); this.unseen.clear();
   }
 }

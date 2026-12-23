@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "mechanicalSha256": "fdd82b1615fefd895ab45608e648d07b0cfdea493258cd7a23bc19c0eecfa316",
+  "mechanicalSha256": "9cccfb31a1b568bbe1de6a404d273f6d0bb902ec3998eca6c85a857642ef7a43",
   "dossierSha256": "629214dfc3e5c266e8260ceed171bedb4a554c66632dfd417bc0495665d2a495",
   "vehicles": [
     {
@@ -1309,7 +1309,7 @@
         },
         {
           "parameter": "finalDrive",
-          "value": 2.73,
+          "value": 2.4,
           "unit": "ratio",
           "classification": "estimated",
           "confidence": "engineering-estimate",
@@ -3323,7 +3323,7 @@
         },
         {
           "parameter": "finalDrive",
-          "value": 6.5,
+          "value": 5.3,
           "unit": "ratio",
           "classification": "estimated",
           "confidence": "engineering-estimate",

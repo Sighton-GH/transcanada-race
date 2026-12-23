@@ -29,6 +29,8 @@ function shiftTwin(code:string):string {
 const moveTowards=(value:number,target:number,maxStep:number)=>Math.abs(target-value)<=maxStep+1e-9?target:value+Math.sign(target-value)*maxStep;
 export class InputController {
   private brakePointer=false;
+  /** Disabled for a moment by the game itself while driving goes on: keys pressed meanwhile still count afterwards. */
+  private heldOver=false;
   private keys=new Set<string>(); private steering=0; private fullHeldS=0; private turnYawRate=0; private enabled=false; private speedMps=0; private motion:SteeringMotion|null=null;
   private readonly abort=new AbortController();
   constructor(private settings:Settings,private readonly action:(action:Action)=>void,private readonly lostFocus:()=>void){
@@ -46,11 +48,13 @@ export class InputController {
     }
     window.addEventListener('keydown',e=>{
       if(editableTarget(e.target)){this.clear();return;}
-      if(inputTarget(e.target))return;
+      // Escape still leaves the dialog while one of its fields has the focus.
+      if(inputTarget(e.target)&&e.code!=='Escape')return;
       // Leave browser and system shortcuts (Ctrl/Cmd/Alt combinations) to the browser.
       // Shift combinations still count, so Shift+W keeps the throttle and nitro both held.
       if(e.ctrlKey||e.metaKey||e.altKey)return;
       const binding=this.bindingFor(e.code);
+      if(!this.enabled&&this.heldOver&&((binding&&DRIVING_ACTIONS.includes(binding))||ARROWS.includes(e.code))){e.preventDefault();this.keys.add(e.code);return;}
       if(!this.enabled && binding!=='pause') return;
       if(binding||ARROWS.includes(e.code)){e.preventDefault();this.keys.add(e.code);}
       if(binding && !e.repeat && !DRIVING_ACTIONS.includes(binding)) this.action(binding);
@@ -72,7 +76,8 @@ export class InputController {
     return entries.find(([,bound])=>bound===code)?.[0]??entries.find(([,bound])=>shiftTwin(bound)===code)?.[0];
   }
   updateSettings(settings:Settings){this.settings=settings;this.clear();}
-  setEnabled(value:boolean){this.enabled=value;this.clear();}
+  /** `keepHeld`: the driver does not change hands, so the keys that are down stay down (a change of view). */
+  setEnabled(value:boolean,keepHeld=false){this.enabled=value;this.heldOver=!value&&keepHeld;this.clear(keepHeld);}
   /** The car's current speed, so keyboard steering builds up a little more gently on the highway. */
   setSpeed(speedMps:number){this.speedMps=Number.isFinite(speedMps)?speedMps:0;}
   /** The car and how it is moving, so the input asks for a share of the front tyres' grip and the wheels follow the car's travel (keyboard-steering.ts). */
@@ -81,7 +86,7 @@ export class InputController {
     this.motion=ok?{...motion,steeringHelp:motion.steeringHelp&&this.settings.steeringHelp}:null;
     this.setSpeed(ok?motion.speedMps:0);
   }
-  clear(){this.brakePointer=false;this.keys.clear();this.steering=0;this.fullHeldS=0;this.turnYawRate=0;}
+  clear(keepHeld=false){if(keepHeld)return;this.brakePointer=false;this.keys.clear();this.steering=0;this.fullHeldS=0;this.turnYawRate=0;}
   private connectedGamepad():Gamepad|null {
     try{
       const pads=navigator.getGamepads?.()??[];

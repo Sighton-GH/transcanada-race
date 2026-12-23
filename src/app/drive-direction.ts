@@ -14,6 +14,8 @@ export class DriveDirection {
   private brakeHoldS=0;
   get reverse(){return this.reverseSelected;}
   reset(){this.reverseSelected=false;this.brakeHoldS=0;}
+  /** Stopped at the pumps with no throttle: on the brakes, in drive, whether or not a pedal is held. */
+  hold():DirectedPedals {this.reset();return {throttle:0,brake:1,reverse:false};}
   apply(pedals:PedalInput,speedMps:number,dt:number):DirectedPedals {
     if(pedals.brakeOnly){
       this.reset();

@@ -11,6 +11,8 @@ export const GRAVITY = 9.80665;
 /** Bounded reverse gear: about 32 km/h and a gentle push, like a real car backing out. */
 export const REVERSE_MAX_MPS = 9;
 const REVERSE_MAX_ACCEL_MPS2 = 3.2;
+/** What a hybrid's engine puts into its battery while the driver does not ask for full power. */
+const HYBRID_CHARGE_W = 60000;
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x));
 const finite = (x: number | undefined, fallback: number) => typeof x === 'number' && Number.isFinite(x) ? x : fallback;
 const moveTowards = (from: number, to: number, amount: number) => from + clamp(to - from, -amount, amount);
@@ -259,9 +261,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const deliveredRolling = rolling * (frontShare * frontDelivery + rearShare * rearDelivery);
   const frontLateralBudget = Math.sqrt(Math.max(0, frontMax ** 2 - Math.min(frontMax, Math.abs(axleFx.front)) ** 2));
   const rearLateralBudget = Math.sqrt(Math.max(0, rearMax ** 2 - Math.min(rearMax, Math.abs(axleFx.rear)) ** 2));
-  // Holding the brakes should still resist sideways roll at zero forward speed.
-  // Fade out the steering contribution alone as the front wheels stop rolling.
-  const hold = assistedStop ? brake * (1-lowSpeedFactor) : 0;
+  // Tyres that hardly roll still resist sliding sideways, whatever the pedals: without this a car stopped
+  // across a hill slid down it as on ice. Only the steering's share fades out as the front wheels stop rolling.
+  const hold = 1 - lowSpeedFactor;
   // Past the peak slip angle a tyre slides and carries less side force, so a car pushed beyond
   // the limit breaks away instead of holding the limit forever (tyreLateralForce below).
   const frontRolling = tyreLateralForce(frontStiffness, frontSlip, frontLateralBudget, FRONT_SLIDING_GRIP_RATIO);
@@ -332,18 +334,20 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     regenPower = Math.min(brakingWorkW * 0.58, def.propulsion === 'electric' ? 250000 : 120000);
   }
   const hybridShare = def.propulsion === 'hybrid' && state.batteryKwh > 0 ? 0.23 : 0;
+  // Below full demand a hybrid's engine also charges its battery, so a hard stretch empties it only for a while.
+  const chargePower = def.propulsion === 'hybrid' && throttle * speedGovernor < 0.75 && !reverse && absSpeed > 5 && state.fuelL > 0 && !state.destroyed && state.batteryKwh < def.batteryCapacityKwh ? HYBRID_CHARGE_W : 0;
   const electricPower = def.propulsion === 'electric' ? shaftPower / 0.93 + 800 : shaftPower * hybridShare / 0.9;
   const electricDraw = Math.min(state.batteryKwh, electricPower * dt / 3600000);
-  const recovered = Math.min(def.batteryCapacityKwh - state.batteryKwh + electricDraw, regenPower * dt / 3600000);
+  const recovered = Math.min(def.batteryCapacityKwh - state.batteryKwh + electricDraw, (regenPower + chargePower * 0.9) * dt / 3600000);
   state.batteryKwh = clamp(state.batteryKwh - electricDraw + recovered, 0, def.batteryCapacityKwh);
-  state.energyUsedKwh += electricDraw; state.energyRegeneratedKwh += recovered;
+  state.energyUsedKwh += electricDraw; state.energyRegeneratedKwh += regenPower > 0 ? recovered * regenPower / (regenPower + chargePower * 0.9) : 0;
   let fuelDraw = 0;
   if (def.fuelCapacityL > 0 && !state.destroyed && state.fuelL > 0) {
     // Engine friction and pumping (a Willans line): a large engine burns fuel just to turn over,
     // so light-load highway cruising costs more than the tractive work alone. Game calibration
     // giving about 13 L/100 km at 100 km/h for the largest cars; see docs/KNOWN-ISSUES.md.
     const frictionPower = def.propulsion === 'electric' ? 0 : def.peakPowerW * ENGINE_FRICTION_FRACTION * (rpm / def.redlineRpm) ** 1.5;
-    const fuelPower = shaftPower * (1 - hybridShare) / 0.32 + frictionPower / 0.38;
+    const fuelPower = (shaftPower * (1 - hybridShare) + chargePower) / 0.32 + frictionPower / 0.38;
     fuelDraw = Math.min(state.fuelL, (fuelPower / 34000000 + 0.00035) * dt);
     state.fuelL -= fuelDraw; state.fuelUsedL += fuelDraw;
   }

@@ -3,7 +3,7 @@
  * shoulder beside the pumps for a second starts the stationary transfer by itself, as pulling up to
  * a pump would; the Support key still asks for it at once. Leaving before it is full cancels it.
  */
-import { getVehicleDefinition, requestService, type VehicleState } from '../vehicles';
+import { DRIVER_CANCELLED, getVehicleDefinition, requestService, type VehicleState } from '../vehicles';
 import { stationAt, stationHint, stationLabel, stationSection, type FuelStation } from '../world/fuel-stations';
 import type { RouteSample } from '../world/route';
 
@@ -29,13 +29,25 @@ export class FuelStop {
     const station = this.station(vehicle, position);
     this.stoppedS = station ? this.stoppedS + dt : 0;
     if (!station) { this.lastStationId = null; return null; }
+    // A fill cut short by the car rolling starts again once it stands still; one the driver cancelled does not.
+    if (vehicle.service.phase === 'cancelled') this.lastStationId = vehicle.service.reason === DRIVER_CANCELLED ? station.id : null;
     if (this.stoppedS < AUTO_SERVICE_DELAY_S || ACTIVE.includes(vehicle.service.phase) || this.lastStationId === station.id) return null;
     const def = getVehicleDefinition(vehicle.definitionId);
     const fraction = def.propulsion === 'electric' ? vehicle.batteryKwh / def.batteryCapacityKwh : vehicle.fuelL / def.fuelCapacityL;
-    // One automatic fill per visit; a full tank, or a cooldown after a fill, needs nothing.
+    // One automatic fill per visit; a full tank needs nothing, and a cooldown is waited out.
+    if (fraction <= .98 && vehicle.service.cooldownS > 0) return null;
     this.lastStationId = station.id;
     if (fraction > .98 || !requestService(vehicle, 'stationary')) return null;
     return `${def.propulsion === 'electric' ? 'Charging' : 'Filling up'} at ${station.exit ? `${stationLabel(station)}, ${station.place}` : stationLabel(station)}. Stay stopped until it is full.`;
+  }
+  /**
+   * Whether the car stands on its brakes at the pumps without a pedal: most stops are on a slope, where a car let go
+   * rolls away and loses the fill. The throttle always lets go; the brake key selects reverse once nothing is left to fill.
+   */
+  holds(vehicle: Readonly<VehicleState>, atStation: boolean, pedals: { throttle: number; brake: number }): boolean {
+    if (!atStation || pedals.throttle >= .05 || !this.stations.length) return false;
+    const filling = vehicle.service.mode === 'stationary' && ACTIVE.includes(vehicle.service.phase);
+    return filling || this.lastStationId === null || pedals.brake < .05;
   }
   /** HUD text about the next stop for this car, e.g. "FUEL 12.4 KM · EXIT 58". */
   hint(vehicle: Readonly<VehicleState>, chainageM: number): string | null {

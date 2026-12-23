@@ -755,3 +755,52 @@ it('G07/G17 shows remaining durability and allows paid repair to be stopped',asy
  h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1200);
  expect(document.querySelector('#condition-value')?.textContent).toBe('0%');
 });
+describe('controls and modes that belong together while driving',()=>{
+ const press=(code:string,type='keydown')=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));
+ const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
+ async function driving(){const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');expect(h.get('mode')).toBe('driving');return h;}
+ const throttle=(h:ReturnType<typeof runtime>)=>(h.get('input') as {sample(dt:number):{throttle:number}}).sample(1/60).throttle;
+ it('keeps a held throttle through a change of view and when taking over from the autopilot',async()=>{
+  const h=await driving();press('KeyW');expect(throttle(h)).toBe(1);
+  press('KeyV');await settle();expect(h.get('drivingCamera')).toBe('cockpit');expect(throttle(h)).toBe(1);
+  press('KeyO');await settle();press('KeyO');await settle();expect(h.get('autopilotOn')).toBe(false);expect(throttle(h)).toBe(1);
+  // Let go while the view was changing: it must not stick.
+  press('KeyV');press('KeyV');press('KeyW','keyup');await settle();expect(throttle(h)).toBe(0);
+  press('KeyW');h.game.pause();await h.call('action','resume');expect(throttle(h)).toBe(0);
+ });
+ it('does not restart the countdown when the view changes',async()=>{
+  const h=await driving();h.game.campaign.start={heldS:4.3};press('KeyV');await settle();expect(h.game.campaign.start.heldS).toBe(4.3);
+ });
+ it('steps cruise control from the speed it holds, and the limiter from its own',async()=>{
+  const h=await driving(),v=h.game.vehicle;v.cruiseActive=true;v.cruiseTargetMps=200/3.6;v.limiterTargetMps=120/3.6;
+  press('Equal');expect(v.cruiseTargetMps*3.6).toBeCloseTo(210,6);expect(v.limiterTargetMps*3.6).toBeCloseTo(120,6);
+  v.cruiseActive=false;press('Minus');expect(v.limiterTargetMps*3.6).toBeCloseTo(110,6);
+ });
+ it('keeps the speed limiter aside while the autopilot drives, through a save and a restored checkpoint',async()=>{
+  const h=await driving();h.game.vehicle.limiterEnabled=true;h.game.vehicle.limiterTargetMps=80/3.6;
+  h.set('checkpoint',h.call('snapshot'));press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(false);
+  expect(h.call<GameSnapshot<VehicleState>>('snapshot').vehicle.limiterEnabled).toBe(true);
+  h.game.pause();await h.call('action','restart');await settle();expect(h.get('autopilotOn')).toBe(true);expect(h.game.vehicle.limiterEnabled).toBe(false);
+  press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(true);
+ });
+ it('uses a limit typed in the pause menu during watch mode once the player drives again',async()=>{
+  const h=await driving();press('KeyO');await settle();h.game.pause();
+  const field=document.querySelector<HTMLInputElement>('#pause-speed')!;field.value='100';field.dispatchEvent(new Event('change',{bubbles:true}));await settle();
+  expect(field.value).toBe('100');await h.call('action','resume');expect(h.game.vehicle.limiterEnabled).toBe(false);
+  press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(true);expect(h.game.vehicle.limiterTargetMps*3.6).toBeCloseTo(100,6);
+ });
+ it('says why it stopped when paused during the totalled sequence, and leaves no banner on the menu',async()=>{
+  const h=await driving();(h.get('crash') as {startTotalled(cause:string):void}).startTotalled('violent-crash');h.game.campaign.status='restart-required';h.game.vehicle.destroyed=true;
+  h.call<void>('tick',1016);const banner=document.querySelector<HTMLElement>('#crash-banner')!;expect(banner.hidden).toBe(false);
+  press('Escape');await settle();expect(document.querySelector('.dialog-body .muted')!.textContent).toContain('totalled');expect(banner.hidden).toBe(true);
+  await h.call('action','photo');await h.call('action','photo-exit');expect(document.querySelector('.dialog-body .muted')!.textContent).toContain('totalled');
+ });
+ it('closes the pause dialog with Escape while one of its fields has the focus',async()=>{
+  const h=await driving();h.game.pause();const field=document.querySelector<HTMLInputElement>('#pause-speed')!;field.focus();
+  field.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape',bubbles:true}));await settle();expect(h.get('mode')).toBe('driving');
+ });
+ it('plays the engine at the throttle that drives the car, whoever presses it',async()=>{
+  const h=await driving();h.set('drivenThrottle',.8);h.call<void>('tick',1016);
+  expect((h.get('audio') as {update:{mock:{calls:{throttle:number}[][]}}}).update.mock.calls.at(-1)![0]!.throttle).toBeCloseTo(.8,6);
+ });
+});

@@ -101,6 +101,39 @@ reaches back over the road of the stretch before. A car at speed is wrecked
 there, whoever drives it. The autopilot cannot see terrain, so it does not
 avoid them.
 
+## BUGS-1222 — Bug hunt of 22 December (fixed headless, awaiting hardware check)
+
+Fixed with tests in `tests/drive-fixes*.test.ts`, `tests/runtime-ui.test.ts` and
+`tests/storage-connection.test.ts`. None was seen in a browser or on a GPU:
+
+- The race could not be finished at Banff: 5.4 km below the frame's origin a
+  stopped car kept a false fall of 0.2 m/s. The floating origin now follows the
+  car's height too. The car is also no longer braked to 50 km/h before the
+  line; it brakes on the 281 m of road after it, crossing at up to about 210.
+- Race progress stopped for good after a moment on the shoulder in a bend, and
+  a save made then could not be continued.
+- Nine of 15 rivals ran out of fuel between km 630 and 801.
+- A stopped car slid sideways down a slope; at 13 of 19 fuel stops it rolled
+  off the pumps, and a fill that was cut short never started again.
+- The fuel truck could park ahead of a stopped car for ever. It backs up now.
+- Hybrids never recharged after 41 to 229 s of full throttle.
+- Nitro did next to nothing on Meridian H and Vesper E: their one gear reached
+  the rev limit at top speed. Both have a taller gear; Meridian takes about
+  1.3 s longer to 300 km/h.
+- A change of view or taking over from the autopilot dropped held keys; cruise
+  +/- jumped to the limiter's number; the limiter and the autopilot undid each
+  other; pausing during TOTALLED lost the way back and left its banner.
+- A replay showed no road for most of a recording.
+- A closed storage connection made every later save fail, and a newer game's
+  save was overwritten.
+- Past Hope, rivals queued behind a standing car. They now use the oncoming
+  lane when nobody is coming.
+- Traffic used the UTC hour, so it thinned out at 15:00 local time.
+
+Open: a wrecked rival was once seen to have fallen through the road near km 7
+(cause not found). Main menu, then Continue, goes back to the last save
+without asking. A new race in a second tab replaces the first tab's save.
+
 ## WATCH-1220 — Autopilot watch mode (headless checks only)
 
 The autopilot watch mode (STATUS.md, 20 December) was tested headless in

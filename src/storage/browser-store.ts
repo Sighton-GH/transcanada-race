@@ -34,10 +34,20 @@ export class BrowserSaveStore<TVehicle = unknown> {
       if (generation !== this.connectionGeneration) { db.close(); throw new SaveError('unavailable', 'Save storage connection changed'); }
       this.db = db;
       this.db.onversionchange = () => this.close();
+      // The browser itself can drop the connection (a disk error, a page back from the background): the next save opens a new one.
+      this.db.onclose = () => { if (this.db === db) this.db = null; };
     } finally { if (this.opening === opening) this.opening = null; }
   }
-  private async pair(): Promise<StoredPair> {
+  /** Opens storage and checks the connection still works: the browser may have closed it without telling. */
+  private async connect(): Promise<void> {
     await this.open();
+    try { this.db!.transaction(STORE, 'readonly').abort(); } catch (error) {
+      if (!(error instanceof DOMException) || error.name !== 'InvalidStateError') throw error;
+      this.db = null; await this.open();
+    }
+  }
+  private async pair(): Promise<StoredPair> {
+    await this.connect();
     return new Promise((resolve, reject) => {
       const tx = this.db!.transaction(STORE, 'readonly');
       const store = tx.objectStore(STORE);
@@ -68,9 +78,10 @@ export class BrowserSaveStore<TVehicle = unknown> {
       await this.open();
       for (let attempt = 0; attempt < 4; attempt++) {
         const pair = await this.pair();
-        let validPrevious: string | null = null;
-        if (pair.current !== null) { try { await decodeSave(pair.current); validPrevious = pair.current; } catch { /* Keep an older valid backup. */ } }
+        let validPrevious: string | null = null, unreadable: string | null = null;
+        if (pair.current !== null) { try { await decodeSave(pair.current); validPrevious = pair.current; } catch { unreadable = pair.current; /* Keep an older valid backup. */ } }
         if (!validPrevious && pair.backup !== null) { try { await decodeSave(pair.backup); validPrevious = pair.backup; } catch { /* No valid previous snapshot. */ } }
+        await this.connect();
         const written = await new Promise<boolean>((resolve, reject) => {
           const tx = this.db!.transaction(STORE, 'readwrite'); const store = tx.objectStore(STORE);
           const current = store.get('current'); let conflict = false;
@@ -80,6 +91,8 @@ export class BrowserSaveStore<TVehicle = unknown> {
             if (validPrevious) store.put(validPrevious, 'backup');
             else store.delete('backup');
             store.put(encoded, 'current');
+            // A save this version cannot read (a newer game's) is set aside once rather than lost to the next drive.
+            if (unreadable !== null) store.put(unreadable, 'unreadable');
           };
           tx.oncomplete = () => resolve(true);
           tx.onabort = () => conflict ? resolve(false) : reject(storageError(tx.error));

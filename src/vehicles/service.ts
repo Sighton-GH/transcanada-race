@@ -23,6 +23,8 @@ export const SUPPORT_TRUCK = {
   lengthM: 8.4, widthM: 2.5,
   /** Seconds for the hose boom to reach the car (the connecting phase lasts 2 s). */
   boomS: 1.8,
+  /** It backs up to a car that has stopped behind it, at most this fast, once it is more than reverseFromM past it. */
+  reverseMps: 2.5, reverseFromM: 1,
   /** Following distance it keeps behind another road user in its path. */
   followGapM: 8,
 } as const;
@@ -36,6 +38,8 @@ export interface SupportTruckRoad {
   others?: readonly { gapM: number; lateralM: number; speedMps: number; lengthM: number; widthM: number }[];
 }
 
+/** The reason of a service the driver ended with the Support key: it does not start again by itself. */
+export const DRIVER_CANCELLED = 'Cancelled by driver';
 const TRUCK_ON_ROAD = ['approaching', 'connecting', 'transferring'];
 
 /** Which side it pulls up on: the car's left (where the filler is) when there is room, else the right. */
@@ -81,6 +85,11 @@ export function stepSupportTruck(state: VehicleState, road: SupportTruckRoad, dt
     want = Math.min(want, Math.max(0, other.speedMps + .4 * (room - SUPPORT_TRUCK.followGapM)));
   }
   want = Math.min(SUPPORT_TRUCK.topSpeedMps, Math.max(0, want));
+  // Rolled past a car that braked to a stop: it backs up beside it, unless somebody stands behind it.
+  if (onRoad && carSpeed < 1 && truck.gapM > SUPPORT_TRUCK.reverseFromM && !(road.others ?? []).some(other => {
+    const room = truck.gapM - other.gapM - (SUPPORT_TRUCK.lengthM + other.lengthM) / 2;
+    return room > -2 && room < 2 && Math.abs(other.lateralM - truck.lateralM) <= laneHalf + other.widthM / 2 + .3;
+  })) want = -Math.min(SUPPORT_TRUCK.reverseMps, truck.gapM * SUPPORT_TRUCK.closingGain);
   truck.speedMps += Math.max(-SUPPORT_TRUCK.brakeMps2 * dt, Math.min(SUPPORT_TRUCK.accelerationMps2 * dt, want - truck.speedMps));
   truck.gapM += (truck.speedMps - carSpeed) * dt;
   if (onRoad && truck.gapM < -SUPPORT_TRUCK.joinBehindM) { truck.gapM = -SUPPORT_TRUCK.joinBehindM; truck.speedMps = Math.min(SUPPORT_TRUCK.topSpeedMps, carSpeed); }
@@ -107,27 +116,30 @@ export function validSupportTruck(truck: unknown): truck is SupportTruckState {
   const t = truck as Record<string, unknown>;
   if (t.side !== -1 && t.side !== 1) return false;
   if (!['gapM', 'speedMps', 'lateralM', 'x', 'y', 'z', 'heading', 'boom'].every(key => typeof t[key] === 'number' && Number.isFinite(t[key]))) return false;
-  return Math.abs(t.gapM as number) <= 1000 && (t.speedMps as number) >= 0 && (t.speedMps as number) <= 200 && Math.abs(t.lateralM as number) <= 200 && (t.boom as number) >= 0 && (t.boom as number) <= 1;
+  return Math.abs(t.gapM as number) <= 1000 && (t.speedMps as number) >= -SUPPORT_TRUCK.reverseMps && (t.speedMps as number) <= 200 && Math.abs(t.lateralM as number) <= 200 && (t.boom as number) >= 0 && (t.boom as number) <= 1;
 }
 
 export function createServiceState(): ServiceState {
   return { phase: 'idle', mode: 'mobile', resource: 'fuel', phaseTimeS: 0,
     deliveredL: 0, deliveredKwh: 0, cooldownS: 0, reason: '' };
 }
+/** Seconds of refuelling that fill a hybrid's battery, however little fuel it takes. */
+const HYBRID_FILL_S = 12;
 /** Abstract fictional energy transfer only. These parameters are game rules, not operating procedures. */
 export function requestService(state: VehicleState, mode: 'mobile' | 'stationary' = 'mobile', resource?: 'fuel' | 'electric'): boolean {
   const def = getVehicleDefinition(state.definitionId);
   const kind = resource ?? (def.propulsion === 'electric' ? 'electric' : 'fuel');
   if (state.destroyed || state.service.cooldownS > 0 || ['requested', 'approaching', 'connecting', 'transferring'].includes(state.service.phase)) return false;
   if (kind === 'electric' && def.batteryCapacityKwh <= 0 || kind === 'fuel' && def.fuelCapacityL <= 0) return false;
-  if (kind === 'fuel' && state.fuelL >= def.fuelCapacityL - 0.001 || kind === 'electric' && state.batteryKwh >= def.batteryCapacityKwh - 0.001) return false;
-  // A truck still dropping back from an earlier call turns round and comes again.
-  const truck = state.service.truck;
+  if (kind === 'fuel' && state.fuelL >= def.fuelCapacityL - 0.001 && state.batteryKwh >= def.batteryCapacityKwh * .95 || kind === 'electric' && state.batteryKwh >= def.batteryCapacityKwh - 0.001) return false;
+  // A truck still dropping back from an earlier call turns round and comes again. One that stands ahead of a stopped
+  // car after a call that failed could not back up to it, so another joins from behind.
+  const truck = state.service.truck && !(state.service.truck.gapM > 8 && Math.abs(state.speedMps) < 1) ? state.service.truck : undefined;
   state.service = { phase: 'requested', mode, resource: kind, phaseTimeS: 0, deliveredL: 0, deliveredKwh: 0, cooldownS: 0, reason: '', ...(truck && mode === 'mobile' ? { truck } : {}) };
   state.cruiseActive = false;
   return true;
 }
-export function cancelService(state: VehicleState, reason = 'Cancelled by driver'): void {
+export function cancelService(state: VehicleState, reason = DRIVER_CANCELLED): void {
   if (['idle', 'cancelled', 'complete'].includes(state.service.phase)) return;
   state.service.phase = 'cancelled';
   state.service.phaseTimeS = 0;
@@ -164,7 +176,9 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
     if (service.resource === 'fuel') {
       const amount = Math.min(def.fuelCapacityL - state.fuelL, dt * (service.mode === 'mobile' ? 2.4 : 3.2));
       state.fuelL += amount; service.deliveredL += amount;
-      if (state.fuelL >= def.fuelCapacityL - 0.001) finish(state);
+      // A hybrid's small battery is filled along with its tank.
+      if (def.batteryCapacityKwh > 0) state.batteryKwh = Math.min(def.batteryCapacityKwh, state.batteryKwh + def.batteryCapacityKwh * Math.max(amount / def.fuelCapacityL, dt / HYBRID_FILL_S));
+      if (state.fuelL >= def.fuelCapacityL - 0.001 && state.batteryKwh >= def.batteryCapacityKwh - 0.001) finish(state);
     } else {
       const amount = Math.min(def.batteryCapacityKwh - state.batteryKwh, dt * (service.mode === 'mobile' ? 1.6 : 2.4));
       state.batteryKwh += amount; service.deliveredKwh += amount;

@@ -99,6 +99,8 @@ export interface RouteMetadata {
   chapters?: ReadonlyArray<{ id: string; startM: number }>;
   /** Named place checkpoints of a race leg (src/race/legs.ts), in road order. */
   placeCheckpoints?: ReadonlyArray<{ id: string; name: string; startM: number }>;
+  /** Longitude of the section, for its local time of day. */
+  longitudeDeg?: number;
   region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number; servicePointsM?: readonly number[];
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;

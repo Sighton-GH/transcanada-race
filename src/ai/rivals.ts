@@ -41,6 +41,25 @@ export function createRivals(vehicleIds: readonly string[]): RivalState[] {
     serviceRemainingS: 0, nextServiceM: null, finishTimeS: null, history: [], vehicle,
   });});
 }
+/** Share of the tank or battery a rival wants left at the station after the next one, and its margin on what it has used so far. */
+const FUEL_RESERVE = .1, FUEL_MARGIN = 1.15;
+/** Below this share a rival stops at the next station whatever it has worked out. */
+const FUEL_LOW = .25;
+/**
+ * The station a rival should stop at next, or null to drive past it: like the autopilot, it stops when what is left
+ * would not reach the station after it (or the finish). Stations are up to 149 km apart, more than a quarter tank lasts.
+ */
+export function plannedStop(rival: Readonly<RivalState>, stations: readonly number[] | undefined, endM: number): number | null {
+  const index = stations?.findIndex(m => m >= rival.progressM && m < endM) ?? -1;
+  // Just filled up: a stretch longer than the tank must not hold it at the pumps for ever.
+  if (index < 0 || rival.energy > .9) return null;
+  const next = stations![index]!;
+  if (rival.energy < FUEL_LOW) return next;
+  const after = stations![index + 1], target = after !== undefined && after < endM ? after : endM;
+  const driven = rival.vehicle.distanceM, perM = Math.max(rival.consumptionPerMetre, driven > 3000 ? rival.energyUsed / driven : 0);
+  // Decide only on the way in, on what this race has really cost.
+  return next - rival.progressM < 3000 && rival.energy - (target - rival.progressM) * perM * FUEL_MARGIN < FUEL_RESERVE ? next : null;
+}
 /** Same wheel/powertrain/resource integrator as the player, advanced at 120 Hz.
  * Navigation here is a one-dimensional route planner until near collision AI is attached: race
  * pace on the open road, slowing for bends (route.curvatureAt) and through civilian traffic.
@@ -60,9 +79,7 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
     if (vehicle.destroyed) {
       rival.status = 'failed'; addRivalHistory(rival, 'retired', 'Vehicle could not continue.'); continue;
     }
-    if (rival.energy < .25 && rival.nextServiceM === null) {
-      rival.nextServiceM = route.servicePointsM?.find(m => m >= rival.progressM && m < end) ?? null;
-    }
+    if (rival.nextServiceM === null) rival.nextServiceM = plannedStop(rival, route.servicePointsM, end);
     const chunks = physicalRivalIds?.has(rival.id) ? 0 : Math.max(1, Math.ceil(dt / VEHICLE_FIXED_DT - 1e-9));
     const step = chunks ? dt / chunks : 0;
     // Pace is planned once per frame: open-road speed, the next bends and the traffic ahead.

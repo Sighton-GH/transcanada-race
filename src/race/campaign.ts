@@ -8,6 +8,7 @@ import { createWeather, stepWeather, weatherGrip } from './weather';
 import { canBoardCalgaryFlight, hasCalgaryRouteCoverage } from './calgary-boarding';
 import { awardCheckpoint, awardFinish, createWallet, stepWallet, type WalletState } from './wallet';
 import { advanceRaceStart, raceStarted } from './race-start';
+import { offsetMinutesAt, timeZoneAt } from '../world/time-zones';
 import type { CampaignOptions, CampaignState, CheckpointEvent, PlayerTelemetry, RouteMetadata } from './types';
 export * from './types';
 export * from './race-start';
@@ -17,6 +18,10 @@ export { PURSUIT_PRESETS } from '../ai/pursuit';
 const CALGARY_BOARDING_SETTLE_S = .5;
 import { INTERVAL_CHECKPOINT_M } from './checkpoints';
 export { INTERVAL_CHECKPOINT_M } from './checkpoints';
+/** Refused progress of the current run: where the projection was last step and how long it has moved like a car on the road. */
+const refusedProgress = new WeakMap<CampaignState, { candidateM: number; steadyS: number }>();
+/** A refused position is taken over after moving steadily this long, if it is no farther than this from the kept one. */
+const PROGRESS_RESYNC_S = .5, PROGRESS_RESYNC_MAX_M = 60;
 // A reload or restored checkpoint must qualify again from live physics.
 const calgarySettledS = new WeakMap<CampaignState, number>();
 
@@ -98,7 +103,12 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   // Reject jumps, including a town-road projection snapping far ahead on the highway.
   const plausibleAdvance = Math.max(.5, Math.abs(player.speedMps) * dt * 1.75 + .25, Math.min(8, player.progressStepM ?? 0));
   const delta = candidate - previousProgress;
-  if (Math.abs(delta) <= plausibleAdvance) {
+  // One refused jump (the inside of a sharp corner, off the pavement) must not stop progress for good: the gap only
+  // grows from there. Once the position has moved on as a car does, on the road and still near, it counts again.
+  const refused = refusedProgress.get(state);
+  const steadyS = Math.abs(delta) > plausibleAdvance && player.onRoad !== false && refused && Math.abs(candidate - refused.candidateM) <= plausibleAdvance ? refused.steadyS + dt : 0;
+  if (Math.abs(delta) <= plausibleAdvance) refusedProgress.delete(state); else refusedProgress.set(state, { candidateM: candidate, steadyS });
+  if (Math.abs(delta) <= plausibleAdvance || (steadyS >= PROGRESS_RESYNC_S && Math.abs(delta) <= PROGRESS_RESYNC_MAX_M)) {
     state.progressM = candidate;
     if (player.onRoad !== false && route.progressIsContinuous !== false) state.validatedProgressM = Math.max(state.validatedProgressM, candidate);
   }
@@ -109,7 +119,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   stepWallet(campaignWallet(state), state.validatedProgressM - previousValidated, (player.collisionSeverity ?? 0) > 0);
   stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
-  stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: new Date(state.worldUtcMs).getUTCHours(), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
+  stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign', route.roadSpeedMps);
   // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any
   // other damage is limp-on. Being caught by the fictional race response is a separate rule.
@@ -171,6 +181,14 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   state.finishTimeS = state.elapsedS; state.finishRank = getStandings(state).findIndex(row => row.id === 'player') + 1;
   awardFinish(campaignWallet(state), state.finishRank, state.rivals.length + 1);
 }
+/** Local hour of the day for the traffic level; the province's Pacific time where the road's longitude is not given. */
+function localHour(utcMs: number, longitudeDeg = -121): number {
+  const zone = timeZoneAt(longitudeDeg), slot = Math.floor(utcMs / 900_000);
+  // The platform's time-zone lookup is slow for a fixed step, and offsets only change on quarter hours.
+  if (hourCache.slot !== slot || hourCache.zone !== zone.iana) { hourCache.slot = slot; hourCache.zone = zone.iana; hourCache.offsetMinutes = offsetMinutesAt(zone, utcMs); }
+  return new Date(utcMs + hourCache.offsetMinutes * 60_000).getUTCHours();
+}
+const hourCache = { slot: NaN, zone: '', offsetMinutes: 0 };
 export function setPaused(state: CampaignState, paused: boolean): void {
   state.paused = paused;
   if (paused) calgarySettledS.delete(state);
