@@ -252,6 +252,12 @@ export class NationalStreamingCoordinator {
   /** What an installed tile has been seen to hold, for planning tiles not prepared yet. */
   private get typicalInstalledBytes(): number { return Math.min(this.maximumInstalledBytesPerTile, this.largestInstalledBytes || this.maximumInstalledBytesPerTile); }
 
+  /** Whether road beyond this demand, up to `untilM`, is already installed. */
+  installedBeyond(demand: NationalDemand, untilM: number): boolean {
+    const end = Math.max(...this.required(demand).map(tile => tile.endChainage));
+    return [...this.residents.values()].some(({ installed, descriptor }) => !!installed && descriptor.startChainage >= end - 1e-6 && descriptor.startChainage <= untilM);
+  }
+
   readiness(demand: NationalDemand): NationalReadiness {
     const required = this.required(demand), blockers: Record<string, string[]> = {};
     for (const tile of required) {
@@ -596,22 +602,26 @@ export class NationalStreamingCoordinator {
   private async prepareRequired(required: readonly Readonly<NationalTileDescriptor>[], request: NationalDemand, generation: number, controller: AbortController, liveHandoff = false): Promise<NationalReadiness> {
     try {
       // Load and validate every adjoining seam before committing any new collision.
-      const entries: Resident[] = [], signal = controller.signal;
-      for (const tile of required) {
+      const signal = controller.signal, blocked = (entry: Resident) => nationalCollisionBlockers(this.manifest, entry.descriptor, entry.data, this.options.allowDevelopmentPilot === true).length > 0;
+      // On a live handoff each tile is read and installed on its own, the road nearest the car first: it never waits
+      // for the download of the road at the horizon, and the next tile joins its ground to a neighbour that is
+      // really there. Elsewhere everything is read before anything is installed.
+      const batches = liveHandoff ? [...required].sort((a, b) => this.distanceTo(a, request) - this.distanceTo(b, request)).map(tile => [tile]) : [required];
+      for (const [index, tiles] of batches.entries()) {
+        const batch: Resident[] = [];
+        for (const tile of tiles) {
+          this.assertCurrent(generation, signal);
+          batch.push(await this.load(tile, liveHandoff));
+        }
         this.assertCurrent(generation, signal);
-        entries.push(await this.load(tile, liveHandoff));
-      }
-      this.assertCurrent(generation, signal);
-      if (entries.some(entry => nationalCollisionBlockers(this.manifest, entry.descriptor, entry.data, this.options.allowDevelopmentPilot === true).length)) return this.readiness(request);
-      const missing = entries.filter(entry => !entry.installed);
-      // On a live handoff each tile is installed as soon as it is ready: the road nearest the car first,
-      // and the next tile then joins its ground to a neighbour that is really there.
-      if (liveHandoff) missing.sort((a, b) => this.distanceTo(a, request) - this.distanceTo(b, request));
-      const batches = liveHandoff ? missing.map(entry => [entry]) : [missing];
-      for (const batch of batches) {
+        if (batch.some(blocked)) return this.readiness(request);
+        if (batch.every(entry => entry.installed)) continue;
+        // The next tile downloads while this one is prepared.
+        const next = batches.slice(index + 1).flat().find(tile => !this.residents.get(tile.id)?.installed);
+        if (next) this.load(next, liveHandoff).catch(() => undefined);
         const records: StageRecord[] = [];
         try {
-          for (const entry of batch) {
+          for (const entry of batch) if (!entry.installed) {
             records.push(await this.stage(entry, liveHandoff));
             this.assertCurrent(generation, signal);
           }
@@ -642,8 +652,8 @@ export class NationalStreamingCoordinator {
       return state;
     } finally { this.controllers.delete(controller); }
   }
-  private distanceTo({ descriptor }: Resident, { chainage }: NationalDemand): number {
-    return Math.max(descriptor.startChainage - chainage, chainage - descriptor.endChainage, 0);
+  private distanceTo(tile: Readonly<NationalTileDescriptor>, { chainage }: NationalDemand): number {
+    return Math.max(tile.startChainage - chainage, chainage - tile.endChainage, 0);
   }
   /** Call at a simulation tick boundary. No callback may asynchronously finish a partial rebase. */
   rebase(origin: Geodetic, adapter: NationalRebaseAdapter): RigidFrameTransform {

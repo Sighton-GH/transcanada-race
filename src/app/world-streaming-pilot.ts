@@ -526,14 +526,18 @@ interface InstallationCounts {
   peakCoverage?: { ids: string[]; installedTileId: string; atMs: number; pins: NationalStreamingCoordinator['coveragePins'] };
 }
 
+/** Tiles held at most where there is plenty of memory: the 10 km view of the highest quality, and the road behind the car. */
+const ROOMY_TILES = 8;
 /**
- * How much road stays in memory: six tiles (about 13 km), or four on a phone or tablet and on devices that report
- * little memory. Safari and Firefox report none, so a touch screen without a mouse counts as a phone.
+ * How much road may be in memory: eight tiles (about 17 km) on a computer that reports 8 GB or more, six where it
+ * reports less or nothing, or four on a phone or tablet and on devices that report little memory. Safari and Firefox
+ * report none, so a touch screen without a mouse counts as a phone. How much of it is used follows the render distance.
  */
 export function roadMemory(device: { deviceMemory?: number; maxTouchPoints?: number } | undefined = typeof navigator === 'undefined' ? undefined : navigator,
   coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches): { tiles: number; installedBytes: number } {
   const small = (device?.deviceMemory !== undefined && device.deviceMemory <= 4) || (coarse && (device?.maxTouchPoints ?? 0) > 0);
-  return small ? { tiles: 4, installedBytes: 160 * 1024 ** 2 } : { tiles: 6, installedBytes: 256 * 1024 ** 2 };
+  if (small) return { tiles: 4, installedBytes: 160 * 1024 ** 2 };
+  return (device?.deviceMemory ?? 0) >= 8 ? { tiles: ROOMY_TILES, installedBytes: 320 * 1024 ** 2 } : { tiles: 6, installedBytes: 256 * 1024 ** 2 };
 }
 type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[], startWorkshop?: () => TileWorkshop | null];
 /** What the tile worker needs of the installer (tile-workshop-host.ts). */
@@ -909,7 +913,7 @@ export class WorldStreamingPilot {
           if (madeGround) {
             groundOfTiles.delete(tile.id); groundOfTiles.set(tile.id, madeGround);
             // Never more than the tiles that can be resident, whoever releases them.
-            for (const id of groundOfTiles.keys()) { if (groundOfTiles.size <= 8) break; groundOfTiles.delete(id); }
+            for (const id of groundOfTiles.keys()) { if (groundOfTiles.size <= ROOMY_TILES) break; groundOfTiles.delete(id); }
           }
           workshop?.stand(tile.id);
           return stageTile(tile, descriptor, leases, trunks, residentBytes, context, railPartitions, roadMarkings,
@@ -967,6 +971,7 @@ export class WorldStreamingPilot {
 
   prepareCoverage(demand: NationalDemand, retainIfInstalled?: NationalDemand): Promise<NationalReadiness> { return this.coordinator.prepareCoverage(demand, retainIfInstalled, true); }
   fitsOccupied(demand: NationalDemand): boolean { return this.coordinator.fitsOccupied(demand); }
+  installedBeyond(demand: NationalDemand, untilM: number): boolean { return this.coordinator.installedBeyond(demand, untilM); }
   resetCoverage(): void { this.coordinator.clear(); }
   readiness(demand: NationalDemand): NationalReadiness { return this.coordinator.readiness(demand); }
   hasInstalledCollision(span: NationalOccupiedSpan): boolean { return this.coordinator.hasInstalledCollision(span); }

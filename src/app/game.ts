@@ -31,7 +31,7 @@ import {HOPE_DRIVE_SAVE_STORE,RACE_SAVE_STORE,adoptRouteHash,migrateHopeSave,rac
 import {raceSectionAt} from '../race/legs';
 import {loadRaceWorld,type RaceWorld} from '../world/race-world';
 import {WorldStreamingPilot} from './world-streaming-pilot';
-import {hopePreviewPrefetch,driveCoverage,fullDriveCoverage,keepFittingBodies,keepsHandoffCoverage,limitPrefetchToPlayer,stoppingCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
+import {VIEW_STEP_M,hopePreviewPrefetch,viewPrefetch,driveCoverage,fullDriveCoverage,keepFittingBodies,keepsHandoffCoverage,limitPrefetchToPlayer,stoppingCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
 import {carriagewayLayout,ROADSIDE_M} from '../world/carriageway';
 import {isPassingFailure,type NationalDemand,type NationalOccupiedSpan,type NationalReadiness} from '../world/national-streaming';
 import {consumedEnergyMj} from '../vehicles/energy';
@@ -366,8 +366,9 @@ export class TransCanadaGame {
    return false;
   }
   const aheadDemand=limitPrefetchToPlayer(this.route,this.handoffDemand(bodies,grip,4),bodies,grip,span=>pilot.hasInstalledCollision(span));
-  const demand=this.hopeFinish?hopePreviewPrefetch(this.route,aheadDemand):aheadDemand;
-  if(!pilot.fitsOccupied(demand))return true;
+  const viewM=this.renderer.viewDistanceM,fits=(request:NationalDemand)=>pilot.fitsOccupied(request);
+  const demand=this.hopeFinish?viewPrefetch(this.route,hopePreviewPrefetch(this.route,aheadDemand),viewM,fits):aheadDemand;
+  if(!fits(demand))return true;
   const ahead=pilot.readiness(demand);
   // Optional work must always retain the entire current safety window.
   if(!safe.requiredTileIds.every(id=>ahead.requiredTileIds.includes(id)))return true;
@@ -375,6 +376,8 @@ export class TransCanadaGame {
   // cancelling its fetch, then allow a smaller request to release old tiles.
   const pending=this.handoffRequest;
   if(ahead.ready&&pending?.inFlight&&ahead.requiredTileIds.every(id=>pending.tileIds.includes(id)))return true;
+  // The view was shortened for a car elsewhere on the road: keep what is installed ahead, or it would be fetched again a moment later.
+  if(ahead.ready&&pilot.installedBeyond(demand,p.chainage+viewM+VIEW_STEP_M))return true;
   this.requestedHandoff(pilot,demand,ahead,safeDemand);
   return true;
  }

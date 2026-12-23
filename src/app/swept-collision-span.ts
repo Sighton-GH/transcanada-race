@@ -39,6 +39,22 @@ export function hopePreviewPrefetch(route: WorldRoute, demand: NationalDemand): 
   return { ...demand, actorSpans: [...(demand.actorSpans ?? []), nearby] };
 }
 
+/** The view ahead is asked for in steps of about one tile, so that it can be shortened by whole tiles. */
+export const VIEW_STEP_M = 2200;
+/**
+ * The road that is drawn ahead: everything up to the render distance, loaded while the car drives and long before
+ * it gets there. It only ever adds to `demand`, which is what the drive needs, and gives way to it: where the whole
+ * view does not fit in memory it is shortened by one tile at a time.
+ */
+export function viewPrefetch(route: WorldRoute, demand: NationalDemand, viewM: number, fits: (request: NationalDemand) => boolean): NationalDemand {
+  for (let ahead = viewM; ahead > 0; ahead -= VIEW_STEP_M) {
+    const seen = { startChainage: demand.chainage, endChainage: Math.min(route.length, demand.chainage + ahead) };
+    const wider = { ...demand, actorSpans: [...(demand.actorSpans ?? []), seen] };
+    if (fits(wider)) return wider;
+  }
+  return demand;
+}
+
 /** The whole stopping interval of every body, the player's (first) with its lookahead. */
 export function fullDriveCoverage(route: WorldRoute, bodies: readonly {state:Readonly<VehicleState>; projection:RouteProjection}[], grip: number, latency: number): NationalDemand & {actorSpans:NationalOccupiedSpan[]} {
   const player=bodies[0]!;

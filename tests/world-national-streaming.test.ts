@@ -1089,6 +1089,17 @@ describe('road memory on a live drive with the field spread out', () => {
     expect(await first).toBe('AbortError');
     expect({ prepared, fetches }).toEqual({ prepared: 2, fetches: 3 });
   });
+  it('installs the road nearest the car first on a live drive, without waiting for the download of what lies beyond', async () => {
+    const f = fixture(5), installed = new Set<string>(), slow = deferred<void>(), asked: string[] = [];
+    const fetcher = (async (url: string | URL | Request) => { asked.push(String(url)); if (/\/[34]\.json/.test(String(url))) await slow.promise; return f.fetcher(url); }) as typeof fetch;
+    const manager = coordinator(f, { fetcher, installer: testInstaller(f, installed), maximumResidentTiles: 5, retentionMetres: 1 });
+    await manager.prepareCoverage(demand(500), undefined, true);
+    const view = { ...demand(500), actorSpans: [{ startChainage: 500, endChainage: 4900 }] }, loading = manager.prepareCoverage(view, demand(500), true);
+    await vi.waitFor(() => { expect([...installed]).toEqual(['synthetic-0', 'synthetic-1', 'synthetic-2']); });
+    expect(asked.at(-1)).toContain('/3.json'); expect(asked.join()).not.toContain('/4.json'); // One download ahead, not the whole view at once.
+    expect(manager.installedBeyond(demand(500), 2500)).toBe(true); expect(manager.installedBeyond(view, 9000)).toBe(false);
+    slow.resolve(); expect((await loading).ready).toBe(true); expect(installed.size).toBe(5);
+  });
   it('gives up a download that stalls instead of waiting for ever', async () => {
     const { f, installer } = straight(4, 20 * MB);
     const manager = coordinator(f, { ...REAL, installedBudgetBytes: 256 * MB, installer, retryDelaysMs: [1], readTimeoutMs: 20, fetcher: () => new Promise<Response>(() => undefined) });
