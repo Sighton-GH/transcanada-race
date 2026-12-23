@@ -114,8 +114,8 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
       m.material = mat; m.parent = sign; m.position.set(x, y, z); m.receiveShadows = true; m.isPickable = false; own.push(m);
       if (solid) solids.push({ name: m.name, center: { x: sign.position.x + x * gcos + z * gsin, y: sign.position.y + y, z: sign.position.z - x * gsin + z * gcos }, halfExtents: { x: w / 2, y: h / 2, z: d / 2 }, headingRad: g.heading });
     };
-    // Posts reach down past the verge, which falls away from the road edge.
-    for (const dx of [-1, 1]) signBox(`sign-post-${dx}`, mats.pole, signX + dx, 2.1, 0, .15, 5.4, .15, true);
+    // Posts reach down past the verge, which falls away from the road edge. They are thinner than the panel, so its face covers them.
+    for (const dx of [-1, 1]) signBox(`sign-post-${dx}`, mats.pole, signX + dx, 2.1, 0, .15, 5.4, .1, true);
     signBox('sign-panel', mats.sign, signX, 3.9, 0, 3, 1.9, .12);
     signBox('sign-band', mats.signWhite, signX, 4.55, -.07, 2.6, .35, .02);
     if (fuel) signBox('sign-pump', mats.signWhite, signX - (electric ? .5 : 0), 3.6, -.07, .5, .8, .02);

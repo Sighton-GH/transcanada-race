@@ -107,6 +107,11 @@ describe('road sign meshes', () => {
       // Bottom edge above the road by the sign's clearance.
       const bottom = Math.min(faces.positions[v + 1]!, faces.positions[v + 4]!) + anchor.y;
       expect(bottom - f.y, panel.id).toBeGreaterThan(sign.clearanceM - .5);
+      // No metal comes nearer to the lettering than the panel's back, 3 cm behind it: a post in the face's own plane flickers through it.
+      for (let i = 0; i < metal.positions.length; i += 3) {
+        const dx = metal.positions[i]! - faces.positions[v]!, dy = metal.positions[i + 1]! - faces.positions[v + 1]!, dz = metal.positions[i + 2]! - faces.positions[v + 2]!;
+        if (Math.hypot(dx, dz) < sign.widthM * 1.2 && dy > -8 && dy < sign.heightM + 1) expect(dx * tx + dz * tz, panel.id).toBeGreaterThan(.02);
+      }
     }
     // uvs span the panel 0..1 so the renderer can map them onto a texture slot.
     expect(Math.max(...faces.uvs)).toBe(1); expect(Math.min(...faces.uvs)).toBe(0);

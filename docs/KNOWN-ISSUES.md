@@ -2,6 +2,29 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## SPEED-1223 — Picture, speed and bug pass awaiting a real device
+
+The work of 23 December (STATUS.md, "Picture, speed and bugs") was drawn in software only (WebGL 2 and
+WebGPU without a graphics card). To check by hand, on WebGL 2 and on WebGPU:
+
+- frame rate on each graphics level, and where Automatic settles on a phone, a laptop and a strong card;
+- a long drive on Ultra and Extreme: memory, and no hitch when a new stretch of road loads;
+- the rear-view and side mirrors in motion, by day and at night;
+- the cars: turning wheels, brake and police lamps, rivals' shadows, wet paint, crash damage, and the
+  refuelling truck connecting while moving.
+
+Known limits:
+
+- Ultra and Extreme keep up to eight stretches of road (up to 320 MB). Computers that report less than 8 GB keep
+  six, and phones four, so a long render distance set by hand may not be reached there.
+- A browser does not tell a page how much graphics memory is free. Automatic goes by the time frames take.
+- Minimum draws no far land, so mountains beyond 1.5 km fade into haze.
+- The map edge is not drawn. The car is held 290 m from the road, 215 m near km 394 and 175 m near km 721, where
+  the loaded ground is narrower. A shortcut across to another bend of the road can still leave the loaded ground;
+  the car is then put back on the road.
+- The browser may count a window that is fully covered by another as hidden, and then watch mode pauses.
+- The refuelling truck has no collision body.
+
 ## MENUS-1223 — New menus and driving overlay awaiting a real browser
 
 Laid out and tested without a browser (STATUS.md, 23 December). To check by hand:
@@ -36,7 +59,7 @@ The work of 23 December (STATUS.md) was tested without graphics. To check by han
 - the look of trees, building fronts, night windows, tunnel mouths and the wider ground;
 - a controller in the menus and while driving, and a wheel plugged in beside it.
 
-Still open: two tabs of the game share one save, and the last to save wins. The run-out after the Banff line is 280 m,
+Still open: the run-out after the Banff line is 280 m,
 so a car faster than about 210 km/h is slowed just before it (1.7 s lost at 400 km/h; rivals are not slowed).
 
 ## TERRAIN-1222 — Ground apron, frame pacing and Auto steps (awaiting hardware check)
@@ -175,8 +198,7 @@ Fixed with tests in `tests/drive-fixes*.test.ts`, `tests/runtime-ui.test.ts` and
 - Traffic used the UTC hour, so it thinned out at 15:00 local time.
 
 Open: a wrecked rival was once seen to have fallen through the road near km 7
-(cause not found). Main menu, then Continue, goes back to the last save
-without asking. A new race in a second tab replaces the first tab's save.
+(cause not found; 90 wrecks made there on purpose on 23 December all stayed on the road).
 
 ## WATCH-1220 — Autopilot watch mode (headless checks only)
 

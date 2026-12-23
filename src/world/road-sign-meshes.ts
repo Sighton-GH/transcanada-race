@@ -95,7 +95,7 @@ export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOption
     } else {
       const posts = sign.diamond || w <= 1.4 ? [0] : [-w * .3, w * .3], size = w > 4 ? .09 : .055;
       for (const d of posts) {
-        const p = behind(at(sign.lateral + d), .09), pg = ground(p[0], p[2]);
+        const p = behind(at(sign.lateral + d), .035 + size), pg = ground(p[0], p[2]);
         const foot = (sign.onPavement || pg === undefined ? roadY : Math.min(pg + anchor.y, roadY + 2)) - .6;
         metal.prism([p[0], foot, p[2]], [p[0], bottom + h - .1, p[2]], n, t, size, size);
       }

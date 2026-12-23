@@ -16,6 +16,8 @@ import { triangulateFootprint, type PlacedBuilding } from './roadside-buildings'
 
 /** Farthest any drawn part reaches out from a wall, metres (less than the 2 m the clearance scans keep free). */
 export const MAX_PROJECTION_M = 1.7;
+/** How far a coping or band stands out from the wall behind it, metres. */
+const PROUD_M = .04;
 /** Buildings are drawn in squares of this size, so the camera can cull them. */
 export const FACADE_CELL_M = 480;
 
@@ -112,12 +114,22 @@ class Draw {
     const x0 = e.ax + e.ux * t0, z0 = e.az + e.uz * t0, x1 = e.ax + e.ux * t1, z1 = e.az + e.uz * t1;
     this.main.quad([x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0], e.nx, 0, e.nz, skin.clad, skin.tint, [e.from + t0, e.from + t1, e.from + t1, e.from + t0], [y0 - this.floor, y0 - this.floor, y1 - this.floor, y1 - this.floor], this.seed, open, low, high);
   }
-  /** The footing: concrete from under the lowest ground to the floor, with a lit basement storey where the ground falls away. */
-  footing(skin: Skin | null, tint: Tint = FOOTING) {
+  /** A strip on a wall that goes on behind it: it stands PROUD_M out, since two faces in one plane would flicker through each other. */
+  strip(e: Edge, y0: number, y1: number, tint: Tint) {
+    const out = { ...e, ax: e.ax + e.nx * PROUD_M, az: e.az + e.nz * PROUD_M, bx: e.bx + e.nx * PROUD_M, bz: e.bz + e.nz * PROUD_M };
+    this.wall(out, y0, y1, { clad: CLAD.plain, tint }, undefined, -PROUD_M, e.length + PROUD_M);
+  }
+  /** The footing: concrete from under the lowest ground to the floor, with a lit basement storey where the ground falls away. Doors that reach below the floor (`doors`, along one edge) are left out of it. */
+  footing(skin: Skin | null, tint: Tint = FOOTING, front: Edge | null = null, doors: readonly { t0: number; t1: number; dropM: number }[] = []) {
     const drop = this.floor - this.base, basement = skin && drop > 3 ? 2.55 : 0;
+    const part = (e: Edge, t0: number, t1: number, top: number) => {
+      this.wall(e, this.base, Math.min(top, this.floor - basement), { clad: CLAD.concrete, tint }, undefined, t0, t1, .62, .8);
+      if (basement && top > this.floor - basement) this.wall(e, this.floor - basement, top, skin!, t1 - t0 > 2.4 ? this.bays(t0 || t1 < e.length ? { length: t1 - t0, from: e.from + t0 } : e, 3.4, OPENING.basement, 1, LIT.rooms, 9) : undefined, t0, t1, .84, .9);
+    };
     for (const e of this.edges) {
-      this.wall(e, this.base, this.floor - basement, { clad: CLAD.concrete, tint }, undefined, 0, e.length, .62, .8);
-      if (basement) this.wall(e, this.floor - basement, this.floor, skin!, e.length > 2.4 ? this.bays(e, 3.4, OPENING.basement, 1, LIT.rooms, 9) : undefined, 0, e.length, .84, .9);
+      let t = 0;
+      if (e === front) for (const door of doors) { part(e, t, door.t0, this.floor); part(e, door.t0, door.t1, this.floor - door.dropM); t = door.t1; }
+      part(e, t, e.length, this.floor);
     }
   }
   /** An opening range of whole bays along an edge; `storey` keeps the choice of window different on each. */
@@ -163,11 +175,12 @@ class Draw {
     for (const end of [-1, 1]) {
       const nx = ux * end, nz = uz * end;
       if (gable) {
-        const corner = eave - .02, tip = ridgeY - thick, u = [0, 2 * hw, hw, hw], v = [0, 0, tip - eave, tip - eave];
+        // The gable laps the wall under it by 2 cm, a little proud of it: no crack between them, and no two faces in one plane.
+        const corner = eave - .02, face = end * (hl + .012), tip = ridgeY - thick, u = [0, 2 * hw, hw, hw], v = [0, 0, tip - eave, tip - eave];
         if (kneeShare) {
-          w.quad([...at(end * hl, -hw, corner), ...at(end * hl, hw, corner), ...at(end * hl, knee, kneeY - thick), ...at(end * hl, -knee, kneeY - thick)], nx, 0, nz, gable.clad, gable.tint, [0, 2 * hw, hw + knee, hw - knee], [0, 0, kneeY - eave, kneeY - eave], this.seed);
-          w.quad([...at(end * hl, -knee, kneeY - thick), ...at(end * hl, knee, kneeY - thick), ...at(end * hl, 0, tip), ...at(end * hl, 0, tip)], nx, 0, nz, gable.clad, gable.tint, [hw - knee, hw + knee, hw, hw], [kneeY - eave, kneeY - eave, tip - eave, tip - eave], this.seed);
-        } else w.quad([...at(end * hl, -hw, corner), ...at(end * hl, hw, corner), ...at(end * hl, 0, tip), ...at(end * hl, 0, tip)], nx, 0, nz, gable.clad, gable.tint, u, v, this.seed, undefined, .9, .8);
+          w.quad([...at(face, -hw, corner), ...at(face, hw, corner), ...at(face, knee, kneeY - thick), ...at(face, -knee, kneeY - thick)], nx, 0, nz, gable.clad, gable.tint, [0, 2 * hw, hw + knee, hw - knee], [0, 0, kneeY - eave, kneeY - eave], this.seed);
+          w.quad([...at(face, -knee, kneeY - thick), ...at(face, knee, kneeY - thick), ...at(face, 0, tip), ...at(face, 0, tip)], nx, 0, nz, gable.clad, gable.tint, [hw - knee, hw + knee, hw, hw], [kneeY - eave, kneeY - eave, tip - eave, tip - eave], this.seed);
+        } else w.quad([...at(face, -hw, corner), ...at(face, hw, corner), ...at(face, 0, tip), ...at(face, 0, tip)], nx, 0, nz, gable.clad, gable.tint, u, v, this.seed, undefined, .9, .8);
       } else {
         const run = (hw + over) * len, tip = at(end * ridge, 0, ridgeY);
         w.quad([...at(end * out, -(hw + over), edgeY), ...at(end * out, hw + over, edgeY), ...tip, ...tip], nx * nh, ny, nz * nh, roof.clad, roof.tint, [0, 2 * (hw + over), hw + over, hw + over], [0, 0, run, run], this.seed);
@@ -182,7 +195,7 @@ class Draw {
   /** Flat roof on the footprint itself, with a metal coping round it. */
   flat(coping: Tint, tint: Tint = pickOf(FLAT, this.r(20)), copingM = .28) {
     this.main.cap(this.b.ring, triangulateFootprint(this.b.ring), this.top, this.anchor.x, this.anchor.z, CLAD.membrane, tint);
-    if (copingM) for (const e of this.edges) this.wall(e, this.top - copingM, this.top, { clad: CLAD.plain, tint: coping });
+    if (copingM) for (const e of this.edges) this.strip(e, this.top - copingM, this.top, coping);
   }
   /** Air handlers, vents and hatches on a flat roof, kept inside its edge. */
   roofUnits(most: number) {
@@ -227,15 +240,15 @@ function house(d: Draw) {
   const widest = Math.max(...rects.map(q => q.hw));
   const wanted = mobile ? .2 : kind === 'shed' ? .35 : pickOf([.33, .42, .42, .5, .67], d.r(19)), rise = flatRoof ? 0 : Math.min(wanted * widest, Math.max(.5, tall - 2.35), 4.2), slope = rise / widest, eave = d.top - rise;
   const storeys = Math.max(1, Math.round((eave - d.floor) / 2.75)), storey = (eave - d.floor) / storeys;
-  d.footing(small || mobile ? null : lower, mobile ? [120, 118, 112] : FOOTING);
   // The street side of a house is not mapped: its id picks one of the long sides.
   const front = d.best(e => e.length * (.55 + .45 * (d.r(5) < .5 ? 1 : -1) * d.facing(e)) + (e.length < 3 ? -50 : 0));
+  const doors: { t0: number; t1: number; dropM: number }[] = [];
   for (const e of d.edges) {
     const windows = e.length > 1.7 && !small, o = windows ? d.bays(e, 3.1, OPENING.house, OPENING.houseCount) : undefined;
     let t = 0;
     const groundTop = d.floor + storey;
     if (e === front && e.length > 2.2) {
-      const put = (width: number, layer: number) => { d.wall(e, d.floor - (layer === OPENING.door ? 0 : Math.min(.45, d.floor - d.base)), groundTop, lower, { layer, lit: LIT.rooms, u0: 0, u1: 1, v0: 0, v1: 1 }, t, t + width, .88, storeys > 1 ? 1 : .8); t += width; };
+      const put = (width: number, layer: number) => { const dropM = layer === OPENING.door ? 0 : Math.min(.45, d.floor - d.base); if (dropM) doors.push({ t0: t, t1: Math.min(t + width, e.length), dropM }); d.wall(e, d.floor - dropM, groundTop, lower, { layer, lit: LIT.rooms, u0: 0, u1: 1, v0: 0, v1: 1 }, t, t + width, .88, storeys > 1 ? 1 : .8); t += width; };
       if (kind === 'garage') put(Math.min(e.length, e.length > 5.4 ? 5.8 : 3.4), e.length > 5.4 ? OPENING.garageDouble : OPENING.garage);
       else if (kind === 'shed') put(Math.min(3, e.length), OPENING.door);
       else if (town) while (t + 6 <= e.length + .3) { const width = Math.min(e.length - t, 6); put(width * .52, OPENING.garage); put(width * .48, OPENING.door); }
@@ -253,6 +266,7 @@ function house(d: Draw) {
     if (e.length - t > .05) { const rest = { length: e.length - t, from: e.from + t }; d.wall(e, d.floor, groundTop, lower, windows && rest.length > 1.7 ? d.bays(rest, 3.1, OPENING.house, OPENING.houseCount, LIT.rooms, 0) : undefined, t, e.length, .86, storeys > 1 ? 1 : .8); }
     if (storeys > 1) d.wall(e, groundTop, eave, wall, o && { ...o, v0: 1, v1: storeys }, 0, e.length, 1, .8);
   }
+  d.footing(small || mobile ? null : lower, mobile ? [120, 118, 112] : FOOTING, front, doors);
   if (flatRoof) { d.flat(trim, undefined, .32); return; }
   // Hips suit broken outlines; a plain rectangle is as often gabled.
   const gabled = small || mobile || town || d.r(22) < (rects.length === 1 ? .62 : .4);
@@ -265,7 +279,7 @@ function house(d: Draw) {
   const body = rects[0]!, X = body.cx - d.anchor.x, Z = body.cz - d.anchor.z;
   if (town) for (let l = -body.hl + 3; l < body.hl - 1; l += 6) { // a cross gable over each unit
     const side = d.r(5) < .5 ? 1 : -1, depth = body.hw * .5;
-    d.pitched({ cx: body.cx + body.ux * l - body.uz * side * depth, cz: body.cz + body.uz * l + body.ux * side * depth, ux: -body.uz, uz: body.ux, hl: depth, hw: 2 }, eave, slope * 1.15, .3, roof, trim, wall);
+    d.pitched({ cx: body.cx + body.ux * l - body.uz * side * depth, cz: body.cz + body.uz * l + body.ux * side * depth, ux: -body.uz, uz: body.ux, hl: depth + .02, hw: 2 }, eave, slope * 1.15, .3, roof, trim, wall);
   }
   if (!small && !mobile && d.r(26) < .5) { // chimney
     const l = (d.r(27) - .5) * body.hl * 1.1, q = (d.r(28) < .5 ? -1 : 1) * body.hw * .35, brick = d.r(29) < .6;
@@ -473,7 +487,7 @@ function tank(d: Draw) {
   const tint = pickOf([[214, 214, 208], [188, 192, 190], [150, 122, 100]] as Tint[], d.r(10)), skin: Skin = { clad: CLAD.plain, tint }, { ring } = d.b, cx = ring.reduce((s, p) => s + p.x, 0) / ring.length - d.anchor.x, cz = ring.reduce((s, p) => s + p.z, 0) / ring.length - d.anchor.z, peak = d.top + .12 * d.shape.halfWidthM;
   d.footing(null);
   for (const e of d.edges) {
-    d.wall(e, d.floor, d.top, skin, undefined, 0, e.length, .85, 1); d.wall(e, d.top - .15, d.top + .05, { clad: CLAD.plain, tint: STEEL });
+    d.wall(e, d.floor, d.top, skin, undefined, 0, e.length, .85, 1); d.strip(e, d.top - .15, d.top + .05, STEEL);
     d.main.quad([e.ax, d.top, e.az, e.bx, d.top, e.bz, cx, peak, cz, cx, peak, cz], e.nx * .12, .99, e.nz * .12, CLAD.plain, tint, [0, 1, 1, 0], [0, 0, 1, 1]);
   }
 }
