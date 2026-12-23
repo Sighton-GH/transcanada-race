@@ -5,7 +5,7 @@ import {InputController} from '../src/app/input';
 import {STEER_TRAVEL_PX,TouchControls,pedalFromPosition,steerFromTravel,type TouchCommand} from '../src/app/touch-controls';
 import {DriveWakeLock,isMobileDevice,startsWithTouch,toggleFullscreen} from '../src/app/device';
 import {defaultSettings,validateSettings,type Settings} from '../src/app/settings';
-import {AdaptiveQuality,MOBILE_AUTO,MOBILE_PIXEL_RATIO,QUALITY,adaptiveFloor,autoProfile,hardwareScaling,verticalFov} from '../src/render/quality';
+import {AUTO_MEDIUM,AdaptiveQuality,MOBILE_AUTO,MOBILE_PIXEL_RATIO,QUALITY,adaptiveFloor,autoProfile,hardwareScaling,verticalFov} from '../src/render/quality';
 import {addTouchHelp,addTouchSettings} from '../src/ui/touch-settings';
 
 const cleanup:(()=>void)[]=[];
@@ -105,8 +105,8 @@ describe('phones and tablets',()=>{
  it('starts Auto lighter and caps pixels on a phone, leaving a computer as it was',()=>{
   const phone=new AdaptiveQuality();phone.startAt(MOBILE_AUTO);expect(autoProfile(phone.tier).trees).toBe(QUALITY.Low.trees);
   let t=0;for(let i=0;i<60000;i++){t+=.008;phone.sample(8,t);}
-  expect(phone.tier).toBe(1);expect(autoProfile(phone.tier).post).toBe(0);
-  const desktop=new AdaptiveQuality();expect(desktop.tier).toBe(0);
+  expect(phone.tier).toBe(MOBILE_AUTO.bestTier);expect(autoProfile(phone.tier).trees).toBe(QUALITY.Medium.trees);expect(autoProfile(phone.tier).post).toBe(0);
+  const desktop=new AdaptiveQuality();expect(desktop.tier).toBe(AUTO_MEDIUM);
   expect(hardwareScaling(3,1,MOBILE_PIXEL_RATIO)).toBeCloseTo(1/1.5);expect(hardwareScaling(3,1)).toBe(.5);
   expect(adaptiveFloor(3,MOBILE_PIXEL_RATIO)).toBeCloseTo(.67);
  });

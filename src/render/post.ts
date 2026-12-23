@@ -21,18 +21,17 @@ export function applyGrade(scene:Scene){
 
 /**
  * Post-processing by quality level: 0 none (the grade runs in the materials), 1 FXAA,
- * 2 FXAA and bloom (bright sky, sun and lamps glow), 3 multisampling and finer bloom.
+ * 2 FXAA and bloom (bright sky, sun and lamps glow), 3 a finer, wider bloom. Multisampling (`samples`) takes the place of FXAA.
  */
 export class PostEffects {
- private pipeline:DefaultRenderingPipeline|null=null;private level=-1;
+ private pipeline:DefaultRenderingPipeline|null=null;private level=-1;private samples:1|4=1;
  private upscaler:FSR1RenderingPipeline|null=null;private scale=1;
  constructor(private readonly scene:Scene,private readonly cameras:()=>Camera[],private readonly webgl2:boolean){applyGrade(scene);}
- setLevel(level:number){
-  if(level===this.level)return;this.level=level;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;
+ setLevel(level:number,samples:1|4=level>=3?4:1){
+  if(level===this.level&&samples===this.samples)return;this.level=level;this.samples=samples;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;
   if(level<=0){applyGrade(this.scene);this.applyScale();return;}
   const p=new DefaultRenderingPipeline('tcr-post',true,this.scene,this.cameras());
-  p.imageProcessingEnabled=true;p.fxaaEnabled=level<3||!this.webgl2;
-  if(level>=3&&this.webgl2)p.samples=4;
+  p.imageProcessingEnabled=true;const multisampled=samples>1&&this.webgl2;p.fxaaEnabled=!multisampled;if(multisampled)p.samples=samples;
   p.bloomEnabled=level>=2;p.bloomThreshold=0.82;p.bloomWeight=level>=3?0.32:0.25;p.bloomKernel=level>=3?96:64;p.bloomScale=level>=3?0.5:0.35;
   this.pipeline=p;applyGrade(this.scene);this.applyScale();
  }

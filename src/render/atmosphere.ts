@@ -111,6 +111,8 @@ export class Atmosphere {
   this.target?.dispose();this.target=null;this.layer?.dispose();this.layer=null;
   if(far){
    const rtt=new RenderTargetTexture('far-view',{ratio:profile.farView*this.scale},this.scene,false,true);rtt.activeCamera=this.farCamera;
+   // It is drawn smaller than the screen: without smoothing, every ridge against the sky climbs in steps.
+   if(this.scene.getEngine().getCaps().maxMSAASamples>=4)rtt.samples=4;
    rtt.renderList=this.farMeshes();rtt.clearColor=new Color4(0.5,0.55,0.6,1);
    rtt.onBeforeRenderObservable.add(()=>this.useFarFog());rtt.onAfterRenderObservable.add(()=>this.restoreFog());
    this.scene.customRenderTargets.push(rtt);this.target=rtt;

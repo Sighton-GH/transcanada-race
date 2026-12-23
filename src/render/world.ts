@@ -34,7 +34,7 @@ import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-mar
 import type {InterchangePaint} from '../world/interchanges';
 import {localTreeWater,plantTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
 import {bridgeConcreteSurface,concreteBarrierSurface,galvanisedSignSurface,riverWaterSurfaces,steelRailSurface} from './roadside-materials';
-import {FACADE_DETAIL_RANGE_LOW_M,FACADE_DETAIL_RANGE_M,FACADE_LAYER_PX,FACADE_LAYER_PX_MINIMUM,facadeMesh,facadeSurface} from './facades';
+import {FACADE_DETAIL_RANGES_M,FACADE_LAYER_PX,FACADE_LAYER_PX_MINIMUM,facadeMesh,facadeSurface} from './facades';
 import type {FacadeMesh} from '../world/facade-mesh';
 import {canyonGroundSurfaces} from './canyon-ground';
 import {GROUND_TINTS} from './ground-grade';
@@ -243,8 +243,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const setQuality=(next:QualityProfile)=>{
   treeBudget=next.trees;selectTrees(treeFocus);minimumSurfaceActive=next.shadows===0;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
-  detailRangeM=next.shadows===0?0:next.shadows<=1024?FACADE_DETAIL_RANGE_LOW_M:FACADE_DETAIL_RANGE_M;for(const mesh of facadeDetails)rangeDetail(mesh);
-  for(const surface of scanned)surface.setDetail(next.shadows>0,next.shadows>=1024?8:2);return selection.count;
+  detailRangeM=FACADE_DETAIL_RANGES_M[next.detail]!;for(const mesh of facadeDetails)rangeDetail(mesh);
+  for(const surface of scanned)surface.setDetail(next.shadows>0,next.anisotropy);return selection.count;
  };setQuality(profile);
  // Road signs are authored placement estimates, clearly separate from surveyed geometry.
  // The lettered face looks back down the road at approaching drivers (a plane is drawn from its

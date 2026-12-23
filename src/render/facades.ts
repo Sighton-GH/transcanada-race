@@ -129,7 +129,7 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
 }
 
 /** Distance from the camera to a cell's centre beyond which its small parts are not drawn. */
-export const FACADE_DETAIL_RANGE_M = 700, FACADE_DETAIL_RANGE_LOW_M = 420;
+export const FACADE_DETAIL_RANGES_M: readonly number[] = [0, 420, 700, 1000, 1400, 2000];
 
 /** Uploads one cell's buffers as they are. */
 export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
