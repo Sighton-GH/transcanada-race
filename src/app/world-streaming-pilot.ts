@@ -845,7 +845,7 @@ export class WorldStreamingPilot {
               // The level sheets under the coast's bridges cover the shores too, so only the sea keeps its own: the map draws no sea.
               if (use.cells.length) leases = leases.filter(lease => !lease.kind.startsWith('water-') || lease.kind === 'water-sea');
               lowerWater(ownRoute, ground, use, [local.startChainage, local.endChainage]);
-              if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage]);
+              if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'));
             }
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
             if (buildings.length && canYield) {

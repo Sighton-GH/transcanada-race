@@ -86,13 +86,26 @@ export function lowerWater(route: WorldRoute, terrain: { mesh: SurfaceMesh; anch
   return lowered;
 }
 
+const PAVED_SQUARE_M = 12, squareKey = (x: number, z: number) => `${Math.floor(x / PAVED_SQUARE_M)},${Math.floor(z / PAVED_SQUARE_M)}`;
+/** Squares of the plan that hold pavement (of ramps and side roads too) or touch one that does, about the anchor of the ground: its triangles are long, so a corner moved that near lifts the ground over it. */
+function pavedSquares(pavement: { mesh: SurfaceMesh; anchor: Vec3 }, anchor: Vec3): Set<string> {
+  const { positions, indices } = pavement.mesh, dx = pavement.anchor.x - anchor.x, dz = pavement.anchor.z - anchor.z, held = new Set<string>(), out = new Set<string>();
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t]! * 3, indices[t + 1]! * 3, indices[t + 2]! * 3], at = (k: number) => [positions[k]! + dx, positions[k + 2]! + dz] as const, p = at(a), q = at(b), r = at(c);
+    const steps = Math.max(1, Math.ceil(Math.max(Math.hypot(q[0] - p[0], q[1] - p[1]), Math.hypot(r[0] - p[0], r[1] - p[1])) / (PAVED_SQUARE_M / 2)));
+    for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps - i; j++) held.add(squareKey(p[0] + ((q[0] - p[0]) * i + (r[0] - p[0]) * j) / steps, p[1] + ((q[1] - p[1]) * i + (r[1] - p[1]) * j) / steps));
+  }
+  for (const square of held) { const [a, b] = square.split(',').map(Number) as [number, number]; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) out.add(`${a + i},${b + j}`); }
+  return out;
+}
+
 /** Ground is levelled for a footprint that has more fall than this under it, metres. */
 const LEVEL_FROM_M = .9;
 /**
  * Levels the ground under the buildings on a slope, as their builders did: half cut, half fill, with banks
  * that run out into the hillside. The road's own ground and the edges of the tile stay as they are.
  */
-export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, osm: OsmRoadside, interval: readonly [number, number]): number {
+export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, osm: OsmRoadside, interval: readonly [number, number], pavement?: { mesh: SurfaceMesh; anchor: Vec3 }): number {
   const sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { positions } = terrain.mesh, pads: { ring: { x: number; z: number }[]; level: number; reach: number; x0: number; z0: number; x1: number; z1: number }[] = [];
   for (const building of osm.buildingsIn(interval[0], interval[1])) {
     const height = route.sample(building.chainage).height, ring = building.ring.map(p => { const q = route.frame.toLocal({ lat: p.lat, lon: p.lon, height }); return { x: q.x - anchor.x, z: q.z - anchor.z }; });
@@ -103,6 +116,7 @@ export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh
   }
   if (!pads.length) return 0;
   const cells = new Map<string, typeof pads>(), size = 64; for (const pad of pads) for (let a = Math.floor(pad.x0 / size); a <= Math.floor(pad.x1 / size); a++) for (let b = Math.floor(pad.z0 / size); b <= Math.floor(pad.z1 / size); b++) { const list = cells.get(`${a},${b}`); if (list) list.push(pad); else cells.set(`${a},${b}`, [pad]); }
+  const paved = pavement ? pavedSquares(pavement, anchor) : null;
   const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)); let moved = 0;
   for (let i = 0; i < positions.length; i += 3) {
     const x = positions[i]!, z = positions[i + 2]!, here = cells.get(`${Math.floor(x / size)},${Math.floor(z / size)}`); if (!here) continue;
@@ -111,7 +125,7 @@ export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh
     if (!most) continue;
     const { beyond, chainage, lateral } = near(x + anchor.x, z + anchor.z);
     // Ramps, crossroads and fuel stations keep the ground that was graded for them.
-    if (insideInterchangeArea(route, chainage, lateral, 2) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x + anchor.x, z + anchor.z, 2)) continue;
+    if (insideInterchangeArea(route, chainage, lateral, 2) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x + anchor.x, z + anchor.z, 2) || paved?.has(squareKey(x, z))) continue;
     const keep = Math.min(1, Math.max(0, (beyond - 1) / 9)) * Math.min(1, Math.max(0, Math.min(chainage - interval[0], interval[1] - chainage) / 25));
     if (keep > 0) { positions[i + 1]! += (levels / sum - positions[i + 1]!) * most * keep; moved++; }
   }
