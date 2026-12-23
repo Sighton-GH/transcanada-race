@@ -18,9 +18,9 @@ const gauge=(id:string,label:string,value:string,fill:string)=>`<label id="${id}
  * the map and the instruments in the bottom corners. The keys along the bottom come up when the mouse moves.
  */
 const HUD=`<section id="hud" class="hud" hidden aria-label="Driving instruments">
-  <div class="hud-top"><div class="hud-left"><div class="region"><p class="eyebrow">PACIFIC LAUNCH</p><h2>Horseshoe Bay</h2></div>
+  <div class="hud-top"><div class="hud-left"><div class="place-card"><div class="region"><p class="eyebrow">PACIFIC LAUNCH</p><h2>Horseshoe Bay</h2></div>
     <div class="objective" id="hud-objective"><small>OBJECTIVE</small><p id="objective-copy">Follow the mapped route east.</p></div>
-    <div class="region-now"><span id="hud-clock">--:--</span><span class="weather" id="hud-weather">CLEAR</span></div>
+    <div class="region-now"><span id="hud-clock">--:--</span><span class="weather" id="hud-weather">CLEAR</span></div></div>
     <div id="hud-notices"></div><p class="sound-caption" id="sound-caption" aria-live="polite" hidden>${icon('sound')}<span class="sr-only">Sound: </span><span id="sound-caption-text"></span></p>
     <div class="story" id="story" hidden><div><small id="story-speaker"></small><p id="story-text"></p></div><button data-action="skip-story" aria-label="Dismiss story">${icon('close')}</button></div></div>
    <div class="hud-right"><div class="race-position"><small id="hud-place-label">POSITION</small><b id="hud-place">16<span>/16</span></b><time id="hud-time">00:00:00</time></div>

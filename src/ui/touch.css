@@ -76,8 +76,10 @@ html.touch .photo-tools>button{min-height:44px;font-size:14px;padding:0 14px}
 html.touch .hud .map-card{left:var(--edge-l);top:var(--edge-t);bottom:auto;width:104px;padding:3px;border-radius:9px}
 html.touch .hud .map-card canvas.minimap{border-radius:7px}
 html.touch .hud .map-card>div{display:block;padding:2px 3px 0;font-size:12px;line-height:1.25}
-html.touch .hud .map-card span{display:block;white-space:normal}
+html.touch .hud .map-card span{display:block;white-space:normal;text-wrap:balance}
 html.touch .hud .hud-left{top:var(--edge-t);left:calc(var(--edge-l) + 114px);width:calc(100vw - var(--edge-l) - var(--edge-r) - 114px - 226px);max-width:330px;gap:5px}
+html.touch .hud .place-card{padding:4px 10px 5px;border-radius:9px}
+html.touch .hud .race-position{padding:3px 10px}
 html.touch .hud .region .eyebrow{display:none}
 html.touch .hud .region h2{font-size:17px}
 html.touch .hud .objective{margin:0}
@@ -126,6 +128,8 @@ html.touch .hud #hud-mode{display:none}
 /* The town's sign goes over the name of the place the car is at, which says the same a moment later. */
 html.touch .place-sign{top:var(--edge-t);left:calc(var(--edge-l) + 114px);transform:none;animation:none;min-width:130px;padding:2px 14px 4px;outline-width:2px}
 html.touch .place-sign.leaving{opacity:0;transition:opacity .5s}
+/* The sign takes the place's panel's spot, so the panel steps aside while it shows. */
+html.touch #app:has(.place-sign:not([hidden])) .place-card{visibility:hidden}
 html.touch .place-sign strong{font-size:19px}
 html.touch .place-sign :is(small,span){font-size:11px;line-height:1.2}
 html.touch .crash-banner{max-width:min(420px,80vw);padding:12px 18px;font-size:16px}

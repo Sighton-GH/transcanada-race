@@ -16,8 +16,8 @@ h1,h2,h3,p,dl,dd{margin:0}
 kbd{font:inherit;font-weight:600;font-size:.8em;line-height:1.3;display:inline-block;min-width:1.7em;text-align:center;padding:1px 5px;border:1px solid var(--line-strong);border-radius:4px;background:#0006}
 #world{position:absolute;top:0;left:0;display:block;width:100%;height:100%;outline:0;touch-action:none}
 .scene-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#0c0f11e6 0%,#0c0f11b8 30%,#0c0f1100 66%),linear-gradient(0deg,#0c0f11cc 0%,#0c0f1100 32%)}
-/* Driving: a little shade behind the text in the top corners, nothing over the road. */
-.in-drive .scene-shade{background:radial-gradient(ellipse 34% 46% at 0% 0%,#0c0f1199,#0c0f1100),radial-gradient(ellipse 22% 40% at 100% 0%,#0c0f1199,#0c0f1100)}
+/* Driving: nothing over the picture. What there is to read sits on a panel of its own, dark enough for text over snow. */
+.in-drive .scene-shade{background:none}
 .in-photo .scene-shade{background:none}
 
 /* ---------- Name ---------- */
@@ -191,13 +191,14 @@ section>.secondary{margin-top:18px;width:max-content}
 /* ---------- Driving ---------- */
 .hud{--side:max(24px,calc((100vw - 240vh)/2));--map-w:216px;--dials-w:380px;position:absolute;inset:0;z-index:2;pointer-events:none;text-shadow:0 1px 3px #000b;font-variant-numeric:tabular-nums}
 .hud button{pointer-events:auto}
-.hud-left{position:absolute;top:22px;left:var(--side);width:min(330px,30vw);display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.hud-left{position:absolute;top:20px;left:var(--side);width:min(330px,30vw);display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.place-card,.race-position{padding:8px 16px 10px;background:var(--glass);border-radius:10px}
 .region .eyebrow{font-size:.9rem;margin-bottom:1px;color:#d5dadb}
 .region h2{font-size:1.6rem;font-weight:700;line-height:1.1}
-.objective{margin-top:-4px}
+.objective{margin-top:2px}
 .objective small{display:none}
 .objective p{font-size:1.1rem;font-weight:600;line-height:1.3}
-.region-now{display:flex;gap:14px;margin-top:-5px;font-size:1rem;color:#d5dadb;white-space:nowrap}
+.region-now{display:flex;gap:14px;margin-top:2px;font-size:1rem;color:#d5dadb;white-space:nowrap}
 .hud-notices:empty{display:none}
 .hud .toast{position:static;max-width:100%;padding:9px 13px;font-size:1rem;background:#0f1214d9;border-width:0 0 0 3px;text-shadow:none}
 .sound-caption{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 8px;font-size:.98rem;background:var(--glass);border-radius:4px}
@@ -215,6 +216,7 @@ section>.secondary{margin-top:18px;width:max-content}
 .race-position time{display:block;margin-top:4px;font-size:1.12rem;font-weight:600}
 .systems{display:flex;flex-direction:column;align-items:flex-end;gap:7px;font-size:1rem;font-weight:600}
 .systems>div{padding:5px 12px;background:var(--glass);border-radius:4px}
+.systems>:is(#pursuit-status,#heat-status){white-space:nowrap}
 .systems>#pursuit-status.chased{color:#fff;background:#b3261ee6}
 .systems>#service-status.service-active{box-shadow:inset 3px 0 0 var(--accent)}
 .limp-mode #heat-status{background:#a34a12e6}

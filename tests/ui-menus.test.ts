@@ -119,6 +119,9 @@ describe('driving overlay', () => {
     vi.useFakeTimers(); drive();
     ui.toast('Refuelling truck called.'); ui.toast('[Sound] Fictional siren nearby');
     expect($('#toast').textContent).toBe('Refuelling truck called.'); expect($('#sound-caption-text').textContent).toBe('Siren nearby'); expect($('#sound-caption').hidden).toBe(false);
+    // Place, distance and clock share one panel, so they can be read over snow; messages come under it.
+    for (const part of ['.region', '#objective-copy', '#hud-clock', '#hud-weather']) expect($('.place-card').contains($(part))).toBe(true);
+    expect($('.place-card').contains($('#toast'))).toBe(false);
     expect($('.hud-left').contains($('#toast'))).toBe(true); expect($('.hud-left').contains($('#sound-caption'))).toBe(true);
     vi.advanceTimersByTime(4100); expect($('#sound-caption').hidden).toBe(true); expect($('#toast').hidden).toBe(false);
   });
