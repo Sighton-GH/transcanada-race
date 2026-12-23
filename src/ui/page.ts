@@ -4,10 +4,11 @@ import {icon} from './icons';
 
 /** One line of the main menu. The small print says what is behind it; screen readers get the name alone. */
 const menuRow=(action:string,name:string,about:string)=>`<button data-action="${action}"><span>${name}</span><small aria-hidden="true">${about}</small></button>`;
-const MENU=`<main id="menu" class="main-menu"><div class="menu-copy"><p class="eyebrow">TRANS-CANADA HIGHWAY</p><h1>From the coast<br>to <em>Hope.</em></h1><p class="menu-description">Follow Highway 1 from Horseshoe Bay to Hope, British Columbia.</p>
+/** What the menu says until the route is ready: the race, which is what the game opens. Other builds put their own words in with GameUI.ready(). */
+const MENU=`<main id="menu" class="main-menu"><div class="menu-copy"><p class="eyebrow">ONE STAGE · TRANS-CANADA HIGHWAY</p><h1>Horseshoe Bay <br>to <em>Banff</em></h1><p class="menu-description">Follow Highway 1 from Horseshoe Bay to Banff in one drive. A checkpoint every 10 km.</p>
   <div class="menu-actions"><button class="primary" data-action="new" id="start-button"><span>Start driving</span><small aria-hidden="true">Race or free drive</small>${icon('arrow')}</button><button class="secondary" data-action="continue" id="continue-button" disabled><span>Continue journey</span><small id="continue-detail">No saved drive yet</small>${icon('arrow')}</button></div>
   <nav class="menu-links" aria-label="Game menu">${menuRow('garage','Garage',`${VEHICLES.length} cars, paint, tuning`)}${menuRow('settings','Settings','Graphics, sound, driving help')}${menuRow('controls','Controls','Keys, controller, touch')}${menuRow('saves','Saved drive','Export or import a file')}</nav></div>
-  <aside class="location-card"><p class="eyebrow">PACIFIC LAUNCH</p><h2>Horseshoe Bay</h2><div id="menu-route"></div><p class="location-facts"><span id="coverage-label">Loading the route</span><span class="development-note">This development build opens the Horseshoe Bay section. The route to Hope is under construction.</span></p></aside>
+  <aside class="location-card"><p class="eyebrow">PACIFIC LAUNCH</p><h2>Horseshoe Bay</h2><div id="menu-route"></div><p class="location-facts"><span id="coverage-label">Loading the route</span><span class="development-note">In development: some grades, bridges and tunnels are estimates.</span></p></aside>
   <footer class="menu-footer"><button data-action="fullscreen" id="fullscreen-button">Full screen</button><a href="/about">About the game</a><button data-action="credits">Credits &amp; geographic sources</button><span class="edition">PREVIEW BUILD <span id="renderer-label" hidden></span></span></footer>
  </main>`;
 

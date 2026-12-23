@@ -65,6 +65,8 @@ function focusKey(element:Element|null):string|null{
  for(const name of ['choose','tab','action','setting','tune','cosmetic'] as const){const value=element.dataset[name];if(value)return `[data-${name}="${value}"]${element.dataset.value?`[data-value="${element.dataset.value}"]`:''}${element.dataset.for?`[data-for="${element.dataset.for}"]`:''}`;}
  return null;
 }
+/** What the renderer and Babylon say when the browser gives them no 3D graphics at all. */
+const NO_3D_GRAPHICS=/WebGL ?2? (is unavailable|not supported)|(unable|failed) to (create|initialize) (a )?WebGL/i;
 export class GameUI {
  canvas:HTMLCanvasElement;private app:HTMLElement;private menu:HTMLElement;private hud:HTMLElement;private overlay:HTMLElement;private toastElement:HTMLElement;private toastTimer=0;
  private abort=new AbortController();private previousFocus:HTMLElement|null=null;private minimap:Minimap|null=null;private mapZoom:MinimapZoom='near';private lastMap=0;private mapLoad:Promise<void>|null=null;private readonly places=new PlaceTracker();private currentArea:MapArea|null=null;private signTimer=0;private mapKeyFree=true;
@@ -123,6 +125,11 @@ export class GameUI {
  }
  ready(route:WorldRoute,manifest:WorldManifest,api:string){
   this.hopeApproach=route.endsAtHope && route.length<=1000;
+  // The page opens with the race's words; the shorter development builds say what they are.
+  this.app.querySelector('.menu-copy .eyebrow')!.textContent='TRANS-CANADA HIGHWAY';
+  this.app.querySelector('.menu-copy h1')!.innerHTML='From the coast<br>to <em>Hope.</em>';
+  this.app.querySelector('.menu-description')!.textContent='Follow Highway 1 from Horseshoe Bay to Hope, British Columbia.';
+  this.app.querySelector('.development-note')!.textContent='This development build opens the Horseshoe Bay section. The route to Hope is under construction.';
   if(this.hopeApproach){
    this.app.querySelector('.location-card h2')!.textContent='Hope';
    this.app.querySelector('.menu-description')!.textContent='Water Avenue · isolated finish approach';
@@ -343,7 +350,13 @@ export class GameUI {
  /** A sound in words, on a line of its own so it never takes the place of a message. */
  private caption(text:string){this.node('#sound-caption-text').textContent=text;const line=this.node('#sound-caption');line.hidden=false;clearTimeout(this.captionTimer);this.captionTimer=window.setTimeout(()=>{line.hidden=true;},4000);}
  toast(text:string){if(text.startsWith(SOUND_CAPTION)&&!this.hud.hidden){this.caption(text.slice(SOUND_CAPTION.length).replace(/Fictional s/g,'S'));return;}clearTimeout(this.toastTimer);this.toastElement.hidden=false;this.toastElement.textContent=text;this.toastTimer=window.setTimeout(()=>this.toastElement.hidden=true,5500);}
- error(message:string){this.app.querySelector('#loading')!.setAttribute('hidden','');this.showModal('error','The road is temporarily unavailable.',`<p>Your saved drive is safe. Check your connection and try again. If it keeps happening, update your browser or choose a lower graphics quality.</p><p class="error-detail"><small>What went wrong</small>${esc(message)}</p>`,`<button class="primary" data-action="retry" data-first>Retry</button>`);}
+ error(message:string){
+  this.app.querySelector('#loading')!.setAttribute('hidden','');
+  const noGraphics=NO_3D_GRAPHICS.test(message),detail=`<p class="error-detail"><small>What went wrong</small>${esc(message)}</p>`;
+  this.showModal('error',noGraphics?'This browser can’t show 3D graphics.':'The road is temporarily unavailable.',noGraphics
+   ?`<p>The game draws its road with WebGL 2 or WebGPU, and neither started here. Your saved drive is safe. Try these, then press Retry:</p><ol class="fixes"><li>Turn on <b>hardware acceleration</b> (also called graphics acceleration) in the browser’s settings, then restart the browser.</li><li>Update the browser, or open the game in a current Chrome, Edge, Firefox or Safari.</li><li>Update the computer’s graphics driver.</li></ol>${detail}`
+   :`<p>Your saved drive is safe. Check your connection and try again. If it keeps happening, update your browser or choose a lower graphics quality.</p>${detail}`,`<button class="primary" data-action="retry" data-first>Retry</button>`);
+ }
  hudUpdate(vehicle:VehicleState,campaign:CampaignState,performanceMode:boolean,now:number,reverse=false,nitroDriver:NitroDriverInput={},repairing=false){this.updateMap(vehicle,campaign,now);if(now-this.lastHud<80)return;this.lastHud=now;this.progressM=campaign.progressM;if(this.awake&&performance.now()>this.awakeUntil){this.awake=false;this.hud.classList.remove('awake');}
  this.flag(this.hud,'settled',campaign.elapsedS>DRIVE_KEYS_S);this.flag(this.hud,'seat',this.cameraMode?.()==='cockpit');
  const set=(id:string,value:string)=>this.text('#'+id,value);const def=getVehicleDefinition(vehicle.definitionId),fraction=def.propulsion==='electric'?vehicle.batteryKwh/def.batteryCapacityKwh:vehicle.fuelL/def.fuelCapacityL,condition=durabilityPercent(vehicle);

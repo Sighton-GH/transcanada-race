@@ -156,3 +156,22 @@ it('asks for the time of day in New drive, and holds the day until something els
   document.body.innerHTML = '<div id="app"></div>'; ui = new GameUI(() => undefined); ui.startOptions(); expect(all('[data-for="start-time"]').map(b => b.textContent)).toEqual(['Day and night', 'Always day', 'Always night']);
   const time = $('#start-time') as HTMLSelectElement; expect(time.value).toBe('day'); $('[data-for="start-time"][data-choose="night"]').click(); expect(time.value).toBe('night'); expect($('[data-for="start-time"][aria-pressed="true"]').textContent).toBe('Always night');
 });
+
+describe('before the road is ready', () => {
+  it('says where the race goes while it loads', () => {
+    expect($('.menu-copy').textContent).toMatch(/Horseshoe Bay\s*to Banff/);
+    expect($('#menu').textContent).not.toMatch(/Hope|under construction/);
+    expect($('#coverage-label').textContent).toBe('Loading the route');
+  });
+  it('tells a browser without 3D graphics from a failed download', () => {
+    for (const message of ['WebGL 2 is unavailable. Update your browser, or turn on hardware acceleration in its settings.', 'WebGL not supported']) {
+      ui.error(message);
+      expect($('#dialog-title').textContent).toBe('This browser can’t show 3D graphics.');
+      expect($('.dialog-body').textContent).toContain('hardware acceleration'); expect($('.dialog-body').textContent).not.toContain('connection');
+      expect($('.error-detail').textContent).toContain(message);
+    }
+    ui.error('National package unavailable (404): tile-2');
+    expect($('#dialog-title').textContent).toBe('The road is temporarily unavailable.');
+    expect($('.dialog-body').textContent).toContain('Check your connection'); expect($('[data-action="retry"]')).not.toBeNull();
+  });
+});
