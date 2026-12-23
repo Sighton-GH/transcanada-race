@@ -152,7 +152,9 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
     if (c.kind === 'ramp') {
       const end = (q: P, inner: P): LinkCarriageway | undefined => {
         const m = mainNodes.get(q.node); if (!m) return undefined;
-        return carriagewayOf(m.way) ?? (inner.d > m.way.p[m.at]!.d ? 'with' : 'against');
+        const way = carriagewayOf(m.way) ?? (inner.d > m.way.p[m.at]!.d ? 'with' : 'against');
+        // A two-way road far over on the wrong side: one that shares the highway's number for a while (Hope), not the highway drawn here.
+        return !m.way.oneway && (way === 'with' ? 1 : -1) * q.d < -45 ? undefined : way;
       };
       const far = (from: 0 | 1) => { const us = distances(c.p), want = from ? us.at(-1)! - 60 : 60; let i = 0; while (i < us.length - 1 && us[i]! < want) i++; return c.p[i]!; };
       const l = end(a, far(0)), j = end(b, far(1));

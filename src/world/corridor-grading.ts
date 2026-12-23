@@ -20,6 +20,8 @@ export interface CorridorGradingInput {
   openings?: (chainage: number, side: 0 | 1) => boolean;
   /** Where a lower road runs right beside the edge: a wall holds the edge there, not a slope. */
   walled?: (chainage: number, side: 0 | 1) => boolean;
+  /** Whether a road passes under a point of a bridge: no column stands there. */
+  roadBelow?: (x: number, z: number, chainage: number) => boolean;
   /** Bridge spans kept free of piers (main navigation spans), as chainage ranges. */
   clearSpans?: ReadonlyArray<readonly [number, number]>;
   /** Two-way undivided road (RoutePackage.undivided): symmetric shoulders, no median
@@ -560,18 +562,27 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const abutment = (bridgeRow: Row, approach: Row) => {
     const ends = (row: Row) => [shift(outerLeft(row), row.outLeft, BARRIER_WIDTH_M), shift(row.right, row.outRight, BARRIER_WIDTH_M)] as const;
     const [bl, br] = ends(bridgeRow), [al, ar] = ends(approach);
-    const middle = (p: Edge, q: Edge): Edge => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+    const between = (p: Edge, q: Edge, t: number): Edge => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t], middle = (p: Edge, q: Edge) => between(p, q, .5);
     const grounds = [bl, br, al, ar, middle(bl, br), middle(al, ar)].map(p => ground.height(p[0], p[2])).filter((y): y is number => y !== null);
     if (!grounds.length) return;
     const foot = Math.min(...grounds) - .6, high = (p: Edge) => [p[0], p[1] - .3, p[2]], low = (p: Edge) => [p[0], foot, p[2]];
     if (Math.min(bl[1], br[1]) - .3 - foot < .5) return;
     stats.abutments++;
     // Face under the deck end, the face toward the fill, both sides and the top (the bottom is buried).
-    quad(high(bl), high(br), low(br), low(bl), 0);
-    quad(high(ar), high(al), low(al), low(ar), 0);
-    quad(high(al), high(bl), low(bl), low(al), 0);
-    quad(high(br), high(ar), low(ar), low(br), 0);
-    quad(high(al), high(ar), high(br), high(bl), 0);
+    const block = (bl: Edge, br: Edge, al: Edge, ar: Edge) => {
+      quad(high(bl), high(br), low(br), low(bl), 0);
+      quad(high(ar), high(al), low(al), low(ar), 0);
+      quad(high(al), high(bl), low(bl), low(al), 0);
+      quad(high(br), high(ar), low(ar), low(br), 0);
+      quad(high(al), high(ar), high(br), high(bl), 0);
+    };
+    // A road that passes under the deck's last metres keeps its lanes: the wall stands on both sides of it.
+    const n = 24, clear = Array.from({ length: n + 1 }, (_, i) => !input.roadBelow || ![between(bl, br, i / n), between(al, ar, i / n), middle(between(bl, br, i / n), between(al, ar, i / n))].some(p => input.roadBelow!(p[0], p[2], bridgeRow.chainage)));
+    for (let i = 0; i < n;) {
+      if (!clear[i] || !clear[i + 1]) { i++; continue; }
+      let j = i + 1; while (j < n && clear[j + 1]) j++;
+      block(between(bl, br, i / n), between(bl, br, j / n), between(al, ar, i / n), between(al, ar, j / n)); i = j;
+    }
   };
   const inClearSpan = (chainage: number) => (input.clearSpans ?? []).some(([from, to]) => chainage > from && chainage < to);
   let bridgeStart = -Infinity, lastPier = -Infinity;
@@ -604,6 +615,8 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     if (row.opposite) { const d = (row.opposite.inner + row.opposite.outer) / 2; centres.push([row.left[0] + row.outLeft[0] * d, row.opposite.innerY, row.left[2] + row.outLeft[1] * d]); }
     const feet = centres.map(c => ground.height(c[0], c[2]));
     if (feet.some(f => f === null || deckY - f < PIER_MIN_CLEARANCE_M)) continue;
+    // A road below keeps its lanes: the pier goes to the next row that misses it.
+    if (input.roadBelow && centres.some(c => [[0, 0], [2.6, 0], [-2.6, 0], [0, 2.2], [0, -2.2]].some(([across, along]) => input.roadBelow!(c[0] + row.outRight[0] * across! + tx * along!, c[2] + row.outRight[1] * across! + tz * along!, row.chainage)))) continue;
     // Taller bridges have longer spans and stouter piers.
     const clearance = deckY - Math.min(...(feet as number[]));
     if (row.chainage - lastPier < Math.min(110, Math.max(PIER_SPACING_M, clearance * 1.8))) continue;

@@ -10,7 +10,7 @@ import { corridorGradingSteps, corridorStrips, fitUv, reshapeCarriageway, routeU
 import { corridorGroundSteps, groundAcross, roadAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
 import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildLinkTile } from '../world/road-link-meshes';
-import { linkEdgeBreaks, linkOpenings, linkPlans, lowerRoadBeside } from '../world/road-links';
+import { linkEdgeBreaks, linkOpenings, linkPavementAt, linkPlans, lowerRoadBeside } from '../world/road-links';
 import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
 import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
@@ -316,6 +316,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   yield;
   const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings), undivided, opposite,
     openings: roadsideOpenings(route, plans, interval), walled: (chainage, side) => lowerRoadBeside(route, chainage, side ? 1 : -1) !== undefined,
+    roadBelow: (x, z, chainage) => linkPavementAt(route, x + anchor.x, z + anchor.z, chainage, .8).some(h => h.y < route.sample(chainage).y - 3),
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
     shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });
   mark?.('grade:end');

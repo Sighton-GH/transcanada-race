@@ -85,7 +85,9 @@ it('G03/G19/G22 drives mapped ramps and crossroads of the race road without leav
       const middle = (link.fromM + link.toM) / 2 + section.offsetM;
       if (link.spec.kind === 'path' || link.spec.kind === 'rail' || link.fromM + section.offsetM < section.startM + 120 || link.toM + section.offsetM > section.endM - 120) return;
       const path = linkPath(route, link).map(([x, y, z]): P3 => { const p = move.point({ x, y, z }); return [p.x, p.y, p.z]; });
-      if (path.length > 40) jobs.push({ name: `${section.world.route.id} ${link.spec.id} ${link.spec.name ?? link.spec.kind} km ${(middle / 1000).toFixed(1)}`, path, around: middle });
+      // A road that just begins (it goes on beyond what the game draws) is entered a car's length in, not on its last metre.
+      const inside = link.leaves || link.spec.startsOn ? 0 : 7;
+      if (path.length > 40) jobs.push({ name: `${section.world.route.id} ${link.spec.id} ${link.spec.name ?? link.spec.kind} km ${(middle / 1000).toFixed(1)}`, path: path.slice(inside), around: middle });
     };
     if (whole) { for (const plan of linkPlans(route, range[0]! - section.offsetM, range[1]! - section.offsetM)) for (const link of plan.links) { const m = (link.fromM + link.toM) / 2 + section.offsetM; if (m >= range[0]! && m < range[1]!) add(link); } }
     else for (const at of SAMPLE) if (at >= section.startM && at < section.endM) for (const link of linkPlans(route, at - section.offsetM - 50, at - section.offsetM + 50).flatMap(p => p.links)) add(link);
