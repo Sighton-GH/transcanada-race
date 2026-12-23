@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {FixedClock,HITCH_KEPT_MS,MAX_HITCH_MS} from '../src/app/timing';
 import {defaultSettings,validateSettings} from '../src/app/settings';
-import {ADAPTIVE_MIN_SCALE,AdaptiveQuality,QUALITY,hardwareScaling} from '../src/render/quality';
+import {ADAPTIVE_MIN_SCALE,AUTO_TIERS,AdaptiveQuality,QUALITY,adaptiveFloor,autoProfile,hardwareScaling} from '../src/render/quality';
 describe('real-time fixed simulation',()=>{
   it('advances identical simulation at 30, 60, 120 and 144 rendered frames',()=>{
     for(const fps of [30,60,120,144]){let elapsed=0;const c=new FixedClock(dt=>{elapsed+=dt;});c.resume();for(let i=0;i<=fps*10;i++)c.advance(i*1000/fps);expect(c.totalSteps).toBe(1200);expect(elapsed).toBeCloseTo(10,8);}
@@ -77,6 +77,26 @@ describe('graphics never modifies physics',()=>{
     expect(q.scale).toBeLessThan(1);
     for(let i=0;i<60*120;i++){t+=1/60;q.sample(i%50?16.7:200,t);}
     expect(q.scale).toBe(1);
+  });
+  it('Auto steps features down below its lowest resolution, only while that buys frame time, and back up when there is room',()=>{
+    // Frame time follows the pixels drawn and the feature step: each step saves a quarter.
+    const q=new AdaptiveQuality();let t=0;const cost=()=>60*q.scale**2*.75**q.tier;
+    for(let i=0;i<20000&&q.tier<AUTO_TIERS.length-1;i++){const ms=cost();t+=ms/1000;q.sample(ms,t);}
+    expect(q.scale).toBe(ADAPTIVE_MIN_SCALE);expect(q.tier).toBeGreaterThan(0);
+    expect(autoProfile(q.tier).shadows).toBeLessThanOrEqual(QUALITY.Medium.shadows);
+    // A much faster computer from then on: Auto climbs back to full resolution and Medium.
+    for(let i=0;i<60*1200;i++){t+=1/60;q.sample(8,t);}
+    expect(q.scale).toBe(1);expect(q.tier).toBe(0);
+  });
+  it('Auto keeps its features when a lower step is no faster',()=>{
+    const q=new AdaptiveQuality();let t=0;let changes=0,last=0;
+    for(let i=0;i<20000;i++){t+=.04;q.sample(40,t);if(q.tier!==last){changes++;last=q.tier;}}
+    expect(q.tier).toBe(0);expect(changes).toBeLessThan(40);
+  });
+  it('Auto may draw a high-density screen down to one device pixel per CSS pixel',()=>{
+    expect(adaptiveFloor(1)).toBe(ADAPTIVE_MIN_SCALE);expect(adaptiveFloor(undefined)).toBe(ADAPTIVE_MIN_SCALE);expect(adaptiveFloor(2)).toBe(.5);expect(adaptiveFloor(3)).toBe(.5);expect(adaptiveFloor(1.5)).toBeCloseTo(.67,2);
+    const q=new AdaptiveQuality();q.floor=adaptiveFloor(2);let t=0;for(let i=0;i<8000;i++){const ms=60*q.scale**2;t+=ms/1000;q.sample(ms,t);}
+    expect(q.scale).toBe(.5);
   });
   it('draws high-density screens at their own resolution up to a limit',()=>{expect(1/hardwareScaling(1,1)).toBe(1);expect(1/hardwareScaling(1.5,1)).toBeCloseTo(1.5);expect(1/hardwareScaling(3,1)).toBe(2);expect(1/hardwareScaling(undefined,1)).toBe(1);});
   it('retains slow rendered frames instead of excluding devices above the clock stall threshold',()=>{const q=new AdaptiveQuality();for(let i=0;i<60;i++)q.sample(350,i*.35);expect(q.scale).toBeCloseTo(.9);const before=q.scale;for(const time of [NaN,Infinity,-1,0,60000])q.sample(time,60);expect(q.scale).toBe(before);});

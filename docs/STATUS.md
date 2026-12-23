@@ -2,6 +2,17 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Smoothness, sign sharpness and gap-free ground on 22 December 2026
+
+The owner reported the game still laggy and stuttery, road signs too blurry to read, and gaps and holes in the terrain, and asked for much better browser performance and no terrain problems.
+
+- **Frame pacing.** The frame queue let one frame be on the GPU at a time, and a fence is only seen signalled on a later task, so the browser could not prepare a frame while the GPU drew the last: any frame longer than one display interval end to end dropped to a half or a third of the rate, unevenly. Two frames may now be in flight (`src/render/frame-queue.ts`). Same GPU work in Chromium: 21 frames a second with one in flight, 35 with two, no gain from three.
+- **Auto quality.** Auto only lowered resolution, and stopped at 0.75, which on a 2x screen is still 2.25 times an ordinary screen's pixels. It may now go down to one device pixel per CSS pixel on high-density screens, and below its lowest resolution it steps features down (no anti-aliasing pass, then Low's shadows, trees and view distance, then Minimum's) by the same rule as resolution: a step that does not make frames faster is undone, and steps are tried back up, resolution first, when frames have room (`src/render/quality.ts`, `autoTier` in render diagnostics).
+- **Signs.** Faces are drawn at 1.5 times the detail (768 x 384 pixel slots), sampled 0.75 mipmap levels sharper as games do for lettering, with 16x angle filtering.
+- **Ground holes.** An opt-in audit (`tests/terrain-coverage-audit.test.ts`) streams all 430 tiles and probes the drawn ground every 25 m on both sides. On `72ce06f` it found 1,912 places where the ground stops and resumes further out; past Hope the strip ended as close as 32 m from the road on the inside of curves (cross-sections cut short so they do not fold), and 53 tiles stopped within 150 m. Through those gaps a driver saw the sky, or the far land, which is held below the road for 700 m around it. Each tile now gets a terrain apron (`src/world/terrain-apron.ts`): a 24 m grid laid just under the tile's ground out to 820 m, at the height of the nearby ground edge, easing onto the section's coarse elevation grid. After: 151 small slivers remain, 200 to 800 m out (most one 4 m probe wide), and the ground reaches at least 196 m from the road on every tile.
+
+Checked: `npm run verify` (1,223 unit tests), all 8 runnable browser specs, before and after views in Chromium with software WebGL 2 at Yale (km 230) and Horseshoe Bay. Not checked: a real GPU or WebGPU (the sign sharpening has a WGSL path that was not run), frame rate on a player's computer.
+
 ## OpenStreetMap buildings and land use to Banff on 22 December 2026
 
 D37/G15/G19/G23. The OpenStreetMap fetch that the cloud sessions could not run was run on a machine that can reach Overpass: 161 answers for the seven sections. It adds 5,979 buildings (1,111 on the Hope drive, 165 from Hope to Cache Creek, 1,399 to Kamloops, 2,493 to Salmon Arm, 542 to Revelstoke, 142 to Golden, 127 to Banff), so buildings now stand along the whole race. Mapped land use sets the planting in 13,926 of 18,888 roadside cells, and trees keep out of mapped water. The clearance scans over the whole race route found no wall within 2 m of road, shoulder or structure. Counts and limits: [OSM-ROADSIDE.md](OSM-ROADSIDE.md). Not checked: a real GPU, frame time with the new buildings, or a person driving it.

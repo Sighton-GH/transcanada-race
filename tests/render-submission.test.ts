@@ -31,7 +31,8 @@ function fixture() {
     isContextLost: vi.fn(() => false), fenceSync: vi.fn(() => ({ serial: serial++ })), flush: vi.fn(), deleteSync: vi.fn(),
     clientWaitSync: vi.fn(() => signaled ? 3 : 4), finish: vi.fn(), getExtension: vi.fn(() => null), getParameter: vi.fn(() => 'explicit mock GL'),
   };
-  const queue = new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext);
+  // One frame in flight, so each test can hold the queue full with a single pending fence.
+  const queue = new WebGLFrameQueue(gl as unknown as WebGL2RenderingContext, undefined, 1);
   const canvas = { getContext: vi.fn(() => gl), toBlob: vi.fn(), removeEventListener: vi.fn(), width: 64, height: 64 };
   const settings = { ...defaultSettings(), quality: 'Minimum' as const };
   const root = new TransformNode('player-rig', scene);

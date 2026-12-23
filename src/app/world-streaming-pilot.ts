@@ -8,6 +8,7 @@ import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
 import type { WorldRoute } from '../world/route';
 import { corridorGradingSteps, fitUv, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
+import { buildTerrainApron } from '../world/terrain-apron';
 import { buildInterchangeTile, cutTerrainForInterchanges, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildStructureTile, clipTerrainUnderOverpasses } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
@@ -45,6 +46,8 @@ export interface PilotGrading {
   opposite?: (chainage: number) => boolean;
   /** Rivers and sea under bridges; defaults to the route's corridor data. */
   waterCrossings?: readonly WaterCrossing[];
+  /** Coarse ground height in the route frame (the section's elevation grid), for the terrain apron. */
+  ground?: (x: number, z: number) => number | undefined;
 }
 /** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
 type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea' | 'building' | 'roof' | 'sign' | 'sign-metal';
@@ -310,7 +313,27 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
     leases.push({ tileId: tile.id, kind, visualOnly, mesh: { positions: surface.positions, indices: surface.indices }, anchor, uvs: surface.uvs, collision: null, visualDispose: null,
       accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
   }
+  yield;
+  addTerrainApron(tile, route, anchor, terrain, leases, grading.ground);
+  mark?.('apron:end');
   return leases;
+}
+
+/** Kinds that already draw ground, which the apron stays under. */
+const APRON_COVERS: readonly string[] = ['terrain', 'road', 'shoulder', 'structure', 'water-silty', 'water-clear', 'water-sea'];
+/** Fills the terrain's holes and carries it out past the far land's hold-down (terrain-apron.ts); joins the terrain surface. */
+function addTerrainApron(tile: Readonly<NationalTileData>, route: WorldRoute, anchor: Vec3, terrain: PilotSurfaceLease, leases: readonly PilotSurfaceLease[], ground?: (x: number, z: number) => number | undefined): void {
+  const covers = leases.filter(lease => APRON_COVERS.includes(lease.kind)).map(lease => ({ positions: lease.mesh.positions, indices: lease.mesh.indices }));
+  const parity = Number(/(\d+)$/.exec(tile.id)?.[1] ?? Math.round(tile.startChainage / 1000));
+  const apron = buildTerrainApron({ route, anchor, interval: [tile.startChainage, tile.endChainage], terrain: terrain.mesh, covers, ground, parity });
+  if (!apron.indices.length) return;
+  if (!apron.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error('Terrain apron exceeds the installed coordinate bounds');
+  const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), uvs: number[] = [];
+  for (let i = 0; i < apron.positions.length; i += 3) uvs.push(...uvAt(apron.positions[i]!, apron.positions[i + 2]!));
+  const joined = joinSurfaces({ positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: terrain.uvs }, { positions: apron.positions, indices: apron.indices, uvs });
+  terrain.mesh = { ...terrain.mesh, positions: joined.positions, indices: joined.indices };
+  terrain.uvs = joined.uvs;
+  terrain.accountedBytes = surfaceAccounting(joined.positions.length, joined.indices.length, joined.uvs.length).totalBytes;
 }
 
 /** Water under bridges (water-crossings.ts) and rivers beside the road (canyon-scenery.ts), one surface per tone. */
