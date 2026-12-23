@@ -853,6 +853,40 @@ describe('controls and modes that belong together while driving',()=>{
   press('KeyV');press('KeyV');press('KeyW','keyup');await settle();expect(throttle(h)).toBe(0);
   press('KeyW');h.game.pause();await h.call('action','resume');expect(throttle(h)).toBe(0);
  });
+ it('drives on under the autopilot while another window has the focus, and pauses once the page is hidden',async()=>{
+  const h=await driving(),clock=h.get('clock') as FixedClock;press('KeyW');press('KeyO');await settle();expect(h.get('autopilotOn')).toBe(true);
+  window.dispatchEvent(new Event('blur'));
+  expect(h.get('mode')).toBe('driving');expect(clock.paused).toBe(false);expect(h.game.campaign.paused).toBe(false);
+  // The key that was down when the player left does not come back with them.
+  window.dispatchEvent(new Event('focus'));press('KeyO');await settle();
+  expect(h.get('mode')).toBe('driving');expect(h.get('autopilotOn')).toBe(false);expect(throttle(h)).toBe(0);
+  press('KeyO');await settle();window.dispatchEvent(new Event('blur'));
+  const hidden=vi.spyOn(document,'hidden','get').mockReturnValue(true);document.dispatchEvent(new Event('visibilitychange'));
+  expect(h.get('mode')).toBe('paused');hidden.mockRestore();
+  await h.call('action','resume');expect(h.get('mode')).toBe('driving');window.dispatchEvent(new Event('pagehide'));expect(h.get('mode')).toBe('paused');
+ });
+ it('still pauses a car driven by hand when the window loses the focus, also when it was left while loading',async()=>{
+  const h=await driving();window.dispatchEvent(new Event('blur'));expect(h.get('mode')).toBe('paused');
+  window.dispatchEvent(new Event('focus'));
+  let loaded:()=>void=()=>undefined;
+  h.set('rendererNeedsRecovery',true);h.set('rebuildRenderer',()=>new Promise<void>(resolve=>{loaded=()=>{h.set('rendererNeedsRecovery',false);resolve();};}));
+  const resumed=h.call('action','resume');window.dispatchEvent(new Event('blur'));loaded();await resumed;
+  expect(h.get('mode')).toBe('paused');expect(h.game.campaign.paused).toBe(true);
+  window.dispatchEvent(new Event('focus'));await h.call('action','resume');expect(h.get('mode')).toBe('driving');
+ });
+ it('does not leave the car without a driver when the autopilot ends while another window has the focus',async()=>{
+  const h=await driving();press('KeyO');await settle();window.dispatchEvent(new Event('blur'));
+  await h.call('setAutopilot',false);expect(h.get('mode')).toBe('paused');
+  // "Take control" is a click, which brings the player back with it.
+  await h.call('action','resume');window.dispatchEvent(new Event('focus'));await h.call('action','resume');press('KeyO');await settle();window.dispatchEvent(new Event('blur'));
+  const button=document.querySelector<HTMLElement>('#watch-banner [data-action="autopilot"],#hud [data-action="autopilot"]')!;button.click();await settle();
+  expect(h.get('autopilotOn')).toBe(false);expect(h.get('mode')).toBe('driving');
+ });
+ it('leaves the controller to the other window while the autopilot is watched from there',async()=>{
+  const h=await driving(),start=(h.game.ui as unknown as {gamepad:{host:{start():void}}}).gamepad.host;
+  press('KeyO');await settle();window.dispatchEvent(new Event('blur'));start.start();await settle();expect(h.get('mode')).toBe('driving');
+  window.dispatchEvent(new Event('focus'));start.start();await settle();expect(h.get('mode')).toBe('paused');
+ });
  it('does not restart the countdown when the view changes',async()=>{
   const h=await driving();h.game.campaign.start={heldS:4.3};press('KeyV');await settle();expect(h.game.campaign.start.heldS).toBe(4.3);
  });

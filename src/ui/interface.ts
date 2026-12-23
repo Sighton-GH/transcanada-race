@@ -74,11 +74,13 @@ export class GameUI {
   this.app.addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-action]');if(!b||b instanceof HTMLButtonElement&&b.disabled)return;e.preventDefault();this.action(b.dataset.action!,b.dataset.value);if(this.hud.contains(b))b.blur();},{signal:this.abort.signal});
   // The arrow keys move between buttons and links; fields keep them for their own values.
   this.app.addEventListener('keydown',e=>{const direction=/^Arrow(Up|Down|Left|Right)$/.exec(e.key)?.[1]?.toLowerCase() as FocusDirection|undefined,root=this.menuRoot();if(!direction||!root||!(e.target instanceof HTMLButtonElement||e.target instanceof HTMLAnchorElement))return;if(moveFocus(root,direction))e.preventDefault();},{signal:this.abort.signal});
-  this.gamepad=new GamepadMenu({root:()=>this.menuRoot(),back:()=>{if(this.modal&&this.overlay.querySelector('[data-action="close"]'))this.action('close');else if(!this.menu.hidden)return;else this.action('pause');},start:()=>{if(this.menu.hidden&&(!this.modal||this.modal==='pause'))this.action('pause');}});
+  this.gamepad=new GamepadMenu({root:()=>this.menuRoot(),back:()=>{if(this.modal&&this.overlay.querySelector('[data-action="close"]'))this.action('close');else if(!this.menu.hidden)return;else this.action('pause');},start:()=>{if(!this.unattended()&&this.menu.hidden&&(!this.modal||this.modal==='pause'))this.action('pause');}});
   this.app.addEventListener('change',e=>{const id=(e.target as Element).id;if(id==='start-mode')this.syncStartMode();else if(id==='start-scenery')this.syncStartScenery();},{signal:this.abort.signal});
   const fullscreen=this.app.querySelector<HTMLElement>('#fullscreen-button')!;document.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';},{signal:this.abort.signal});
   this.overlay.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...this.overlay.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(item=>item.tabIndex>=0);if(!items.length)return;const first=items[0]!,last=items[items.length-1]!;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}},{signal:this.abort.signal});
  }
+ /** The autopilot is watched from another window: the controller belongs to whatever the player does there. */
+ unattended:()=>boolean=()=>false;
  private readonly gamepad:GamepadMenu;private savedDrive=false;private mapSize:{width:number;height:number}|null=null;private mapObserver:ResizeObserver|null=null;
  private readonly nodes=new Map<string,HTMLElement>();private readonly shown=new Map<string,string>();
  /** HUD elements are looked up once; they live as long as the page. */

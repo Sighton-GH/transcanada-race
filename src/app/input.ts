@@ -37,8 +37,13 @@ export class InputController {
   private readonly abort=new AbortController();
   /** The on-screen controls (touch-controls.ts): read by sample(), and told when a key or gamepad drives instead. */
   touch:{readonly active:boolean;readonly drive:TouchDrive;show(on:boolean):void}|null=null;
-  constructor(private settings:Settings,private readonly action:(action:Action)=>void,private readonly lostFocus:()=>void){
+  /** Another window has the focus. The focus coming back ends it, as does a key, a finger or a click here. */
+  private elsewhere=false;
+  /** `lostFocus` says why: 'blur' while the page may still be in view, 'hidden' once it is not. */
+  constructor(private settings:Settings,private readonly action:(action:Action)=>void,private readonly lostFocus:(why:'blur'|'hidden')=>void){
     const opts={signal:this.abort.signal};
+    window.addEventListener('focus',()=>{this.elsewhere=false;},opts);
+    for(const event of ['keydown','pointerdown'])window.addEventListener(event,()=>{this.elsewhere=false;},{...opts,capture:true});
     const button=document.querySelector<HTMLButtonElement>('#hold-brake');
     if(button){
       button.addEventListener('pointerdown',e=>{
@@ -70,17 +75,21 @@ export class InputController {
     },opts);
     // On a phone the window loses focus to a keyboard, a permission sheet or full screen while the game stays
     // in view and the fingers keep driving; only a hidden page pauses there.
-    window.addEventListener('blur',()=>{this.clear();if(!this.touch?.active||document.hidden)this.lostFocus();},opts);
-    window.addEventListener('pagehide',()=>{this.clear();this.lostFocus();},opts);
+    window.addEventListener('blur',()=>{this.clear();this.elsewhere=!this.touch?.active;if(document.hidden)this.lostFocus('hidden');else if(this.elsewhere)this.lostFocus('blur');},opts);
+    window.addEventListener('pagehide',()=>{this.clear();this.lostFocus('hidden');},opts);
     // A context menu or a focused form control swallows the matching keyup.
     window.addEventListener('contextmenu',()=>this.clear(),opts);
     document.addEventListener('focusin',e=>{if(inputTarget(e.target)||editableTarget(e.target))this.clear();},opts);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden){this.clear();this.lostFocus();}},opts);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){this.clear();this.lostFocus('hidden');}},opts);
   }
   private bindingFor(code:string):Action|undefined {
     const entries=Object.entries(this.settings.bindings) as [Action,string][];
     return entries.find(([,bound])=>bound===code)?.[0]??entries.find(([,bound])=>shiftTwin(bound)===code)?.[0];
   }
+  /** The player is working in another window, or on another screen. */
+  get away():boolean {return this.elsewhere;}
+  /** The player answered here by some other way (a controller in a menu). */
+  present(){this.elsewhere=false;}
   updateSettings(settings:Settings){this.settings=settings;this.clear();}
   /** `keepHeld`: the driver does not change hands, so the keys that are down stay down (a change of view). */
   setEnabled(value:boolean,keepHeld=false){this.enabled=value;this.heldOver=!value&&keepHeld;this.clear(keepHeld);}

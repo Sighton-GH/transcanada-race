@@ -147,14 +147,14 @@ export class TransCanadaGame {
  private readonly simulationTrace:SimulationTrace[]=[];
  constructor(){
   this.campaign=createCampaign({carId:this.vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),startUtcMs:Date.UTC(2026,6,15,18)});setPaused(this.campaign,true);
-  this.ui=new GameUI((action,value)=>void this.action(action,value).catch(e=>this.fail(e)));
+  this.ui=new GameUI((action,value)=>{this.input.present();void this.action(action,value).catch(e=>this.fail(e));});this.ui.unattended=()=>this.watchedFromAway();
   this.audio=new GameAudio(this.settings);this.savedApi=this.settings.api;
   this.clock=new FixedClock(dt=>{
    const result=this.step(dt);
    if(result!==false&&!this.clock.paused)this.recordPresentation(dt);
    return result;
   },()=>this.simulationInterrupted(),ms=>this.drivePresentation.drop(ms));
-  this.input=new InputController(this.settings,a=>void this.keyAction(a).catch(error=>this.fail(error)),()=>this.lostFocus());
+  this.input=new InputController(this.settings,a=>void this.keyAction(a).catch(error=>this.fail(error)),why=>this.lostFocus(why));
   this.touch=new TouchControls(document.querySelector<HTMLElement>('#hud')!,{command:command=>void (command==='station-service'||command==='fullscreen'?this.action(command):this.keyAction(command)).catch(error=>this.fail(error)),settings:()=>this.settings},startsWithTouch());
   this.input.touch=this.touch;
   // A phone call or another app can stop the sound under a running drive; the next touch brings it back.
@@ -624,7 +624,11 @@ export class TransCanadaGame {
   const seenMs=performance.now();if(!this.presentationSeenFresh(seenMs,'raf-presentation-age'))return false;
   this.lastPresentationRafMs=rafMs;this.lastPresentationSeenMs=seenMs;return true;
  }
- private lostFocus(){if(this.mode==='driving'){
+ /** The autopilot drives while the player works in another window and only watches. */
+ private watchedFromAway(){return this.autopilotOn&&this.input.away;}
+ private lostFocus(why:'blur'|'hidden'){if(this.mode==='driving'){
+   // Watch mode goes on in view behind another window; a page nobody can see still pauses.
+   if(why==='blur'&&this.watchedFromAway())return;
    this.pause('Paused when the game lost focus.');
    // Phones close background tabs without warning, so the drive is kept as it is now.
    if(this.mobile&&this.canSave())void this.persist().catch(error=>console.warn('The drive could not be saved in the background',error));
@@ -654,6 +658,8 @@ export class TransCanadaGame {
    try{setPaused(this.campaign,true);await this.resume(Promise.resolve(true),false,true);}
    finally{this.cameraTransitionBusy=false;}
   }else this.renderer.setCamera(this.drivingCamera);
+  // Nobody is at the wheel while the player is in another window.
+  if(this.mode==='driving'&&this.input.away)this.pause('Paused when the game lost focus.');
  }
  /** The browser took the graphics device back (common on phones after a while in the background). Continue rebuilds it. */
  private graphicsLost(){
@@ -752,7 +758,8 @@ export class TransCanadaGame {
    if(this.diagnosticEnabled){performance.clearMarks('tcr-drive:layout');performance.clearMarks('tcr-drive:active');performance.mark('tcr-drive:layout');}
    this.restoreReplayVisual();this.renderer.setReplayFrame(null);this.renderer.setCamera(this.drivingView());this.renderer.update(this.vehicle,this.campaign,0,this.physics.body.rotation());await this.renderer.warmup(prepareRestored?this.physicalAgents.options:undefined);
    if(generation!==this.lifecycle)return;
-   if(this.movingHandoff&&document.hidden){this.pause('Paused when the game lost focus.');return;}
+   // Left for another window while the road or the picture was loading: only the autopilot starts without a driver.
+   if((this.movingHandoff&&document.hidden)||(this.input.away&&!this.autopilotOn)){this.pause('Paused when the game lost focus.');return;}
    if(prepareRestored&&this.diagnosticEnabled){
     const p=this.physics.body.translation(),o=this.physics.origin;
     performance.clearMarks('tcr-restore:before-resume');
