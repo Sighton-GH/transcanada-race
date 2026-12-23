@@ -1,0 +1,137 @@
+/**
+ * Fictional pursuit driving choices, as pure functions: which part a unit plays, which lane it aims for
+ * and the speed it asks for. They only produce requests; the shared tyre model, the unit's own engine
+ * and brakes and routeFollowingControl decide what it achieves. All values are game tuning, not real
+ * policing practice. The lifecycle that uses them is src/ai/world-actors.ts.
+ */
+import type { RouteFollowerObstacle } from './physical-agents';
+import { clamp } from '../race/random';
+
+/** Where the police believe a car is: exact while someone can see it, an extrapolation once nobody can. */
+export interface PoliceContact {
+  progressM: number; lateralM: number; speedMps: number;
+  /** Seconds since a unit, the helicopter or a passing driver last had eyes on the car. */
+  ageS: number;
+}
+/** Units carry on as if they still see the car for this long, so a sign or a crest does not break a chase. */
+export const CONTACT_FRESH_S = 1.5;
+/** Longest stretch the police assume a lost car simply drove on for. */
+const EXTRAPOLATE_S = 75;
+/** A racer who drops out of sight is assumed to be driving on at no less than this, even if last seen standing still. */
+const ASSUMED_MPS = 32;
+export function contactEstimate(contact: PoliceContact): { progressM: number; lateralM: number; speedMps: number; fresh: boolean } {
+  const speedMps = Math.max(ASSUMED_MPS, contact.speedMps);
+  return { progressM: contact.progressM + speedMps * Math.min(contact.ageS, EXTRAPOLATE_S), lateralM: contact.lateralM, speedMps, fresh: contact.ageS <= CONTACT_FRESH_S };
+}
+
+/** How far a unit can make a car out along the road in clear air, metres; fog shortens it. */
+export const SIGHT_M = { patrol: 200, responding: 320 } as const;
+export function sightRangeM(responding: boolean, fog: number): number { return (responding ? SIGHT_M.responding : SIGHT_M.patrol) * (1 - .65 * clamp(fog, 0, 1)); }
+
+/** A stable 0..1 number for a unit, so reactions differ between units but repeat exactly between runs. */
+export function unitHash(id: string): number {
+  let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296;
+}
+/** Seconds between the call and the driver acting on it: short with the car in view, longer when it comes over the radio. */
+export function reactionS(id: string, sawIt: boolean): number { return sawIt ? .8 + unitHash(id) * .9 : 2.5 + unitHash(id) * 3; }
+
+/**
+ * The part each unit plays, from its place in line behind the car being chased:
+ * tail (right behind it), wing (the next lane over, a little further back), support (queued with more room),
+ * hold (ahead, waiting in the slow lane) and pace (ahead, slowing in front once another unit is on the tail).
+ */
+export type PoliceRole = 'tail' | 'wing' | 'support' | 'hold' | 'pace';
+export interface RankedUnit { id: string; gapM: number }
+export function assignRoles(units: readonly RankedUnit[], mayPace: boolean): Map<string, { role: PoliceRole; rank: number }> {
+  const roles = new Map<string, { role: PoliceRole; rank: number }>();
+  const byId = (a: RankedUnit, b: RankedUnit) => a.id < b.id ? -1 : 1;
+  const behind = units.filter(u => u.gapM > 0).sort((a, b) => a.gapM - b.gapM || byId(a, b)), ahead = units.filter(u => u.gapM <= 0).sort((a, b) => b.gapM - a.gapM || byId(a, b));
+  behind.forEach((u, rank) => roles.set(u.id, { role: rank === 0 ? 'tail' : rank === 1 ? 'wing' : 'support', rank }));
+  const tail = behind[0] !== undefined && behind[0].gapM < 150;
+  ahead.forEach((u, rank) => roles.set(u.id, { role: rank === 0 && tail && mayPace ? 'pace' : 'hold', rank }));
+  return roles;
+}
+
+/** Bumper-to-bumper room a unit keeps behind the car, by its place in line. */
+export function followRoomM(role: PoliceRole, rank: number, speedMps: number): number {
+  const lead = 5 + speedMps * .85;
+  return role === 'tail' ? lead : role === 'wing' ? lead + 9 + speedMps * .15 : lead + (rank - 1) * (14 + speedMps * .5);
+}
+export interface ChaseSpeedInput {
+  role: PoliceRole; rank: number;
+  /** Centre-to-centre distance to the car: positive when the unit is behind it. */
+  gapM: number; bumpersM: number; speedMps: number; quarryMps: number; topMps: number; patrolMps: number;
+  /** Someone has eyes on the car. */
+  inSight: boolean;
+}
+/** Speed a unit asks for. No catch-up multiplier: a faster car pulls away. */
+export function chaseSpeedMps(i: ChaseSpeedInput): number {
+  const { gapM: gap, quarryMps: quarry, topMps: top } = i;
+  if (gap > 0) {
+    if (!i.inSight && gap < 60) return Math.min(top, i.patrolMps * 1.25); // At the last known spot with nobody there: look around at a brisk pace.
+    const follow = i.bumpersM + followRoomM(i.role, i.rank, quarry), closing = gap > 140 + follow ? top : clamp(quarry + (gap - follow) * .3, 0, top);
+    // Never faster than it could stop from (planning on 4.5 m/s²) in the gap plus the distance the
+    // car needs to stop under hard braking (8 m/s²): a sudden stop in front does not end in a crash.
+    const room = gap - i.bumpersM - 3 - Math.max(0, i.speedMps - quarry) * .35 - (i.role === 'tail' ? 0 : 4);
+    return Math.min(closing, Math.sqrt(Math.max(0, 2 * 4.5 * room + quarry * quarry * 4.5 / 8)));
+  }
+  const ahead = -gap;
+  if (!i.inSight) return Math.min(top, i.patrolMps);
+  // In front with a unit on the tail: ease off gently, down to a stop only once the car has slowed too.
+  if (i.role === 'pace') return clamp(ahead > 150 ? quarry * .7 : quarry - 3, ahead < 60 ? 0 : 9, top);
+  // Waiting ahead: pick up speed as the car comes near, so the chase does not start from a standstill once it has gone by.
+  return ahead < 450 ? clamp(quarry * .8, Math.min(top, i.patrolMps), top) : Math.min(top, i.patrolMps);
+}
+/** Whether the unit in front may move into the car's lane: never closer than a clear four seconds from contact. */
+export function mayPaceLane(aheadM: number, quarryMps: number, unitMps: number): boolean {
+  const closing = quarryMps - unitMps;
+  return aheadM > 30 && (closing <= 0 || aheadM / closing > 4);
+}
+
+export interface LanePick {
+  id: string; progressM: number; lateralM: number; speedMps: number; widthM: number; lengthM: number;
+  /** Where it would like to be, and the lane centres (slow lane first) and shoulder it may use instead. */
+  goalM: number; lanesM: readonly number[]; shoulderM?: number;
+  /** Cars further ahead than this do not matter (the one being chased is there). */
+  horizonM: number; topMps: number;
+  /** The car being chased: never a car to overtake, but never one to steer into either. */
+  quarryId?: string;
+}
+/** The lateral offset to aim for: the wanted one if it is open, else the nearest open lane, else the shoulder. */
+export function pickLane(p: LanePick, others: readonly RouteFollowerObstacle[]): number {
+  const near = others.filter(o => o.id !== p.id && o.direction === 1 && Math.abs(o.progressM - p.progressM) < 260);
+  const width = (o: RouteFollowerObstacle) => (o.widthM + p.widthM) / 2;
+  // Other units are not overtaken: the roles above already give each its own place.
+  const slowInLane = (lane: number) => near.some(o => {
+    const ahead = o.progressM - p.progressM;
+    return o.id !== p.quarryId && !o.id.startsWith('police-') && ahead > 0 && ahead < Math.min(p.horizonM, 25 + p.speedMps * 2.5 + Math.max(0, p.speedMps - o.speedMps) * 2) && o.speedMps < p.topMps - 3 && Math.abs(o.laneOffsetM - lane) < width(o) + .35;
+  });
+  const alongside = (lane: number) => near.some(o => {
+    if (Math.abs(o.laneOffsetM - lane) >= width(o) + .45 && !((o.laneOffsetM - p.lateralM) * (o.laneOffsetM - lane) < 0)) return false;
+    if (Math.abs(o.laneOffsetM - p.lateralM) < width(o) - .2) return false; // Already in line with it: moving out is what clears it.
+    const gap = o.progressM - p.progressM, lengths = (o.lengthM + p.lengthM) / 2;
+    return gap < lengths + 4 + Math.max(0, p.speedMps - o.speedMps) && gap > -lengths - 4 - Math.max(0, o.speedMps - p.speedMps) * 1.5;
+  });
+  const open = (lane: number) => !slowInLane(lane) && !alongside(lane);
+  if (open(p.goalM)) return p.goalM;
+  const lanes = [...p.lanesM].sort((a, b) => Math.abs(a - p.lateralM) - Math.abs(b - p.lateralM) || b - a), found = lanes.find(open);
+  if (found !== undefined) return found;
+  if (p.shoulderM !== undefined && open(p.shoulderM)) return p.shoulderM;
+  // Nowhere is open: stay in the present lane behind whatever is there.
+  return alongside(p.goalM) ? lanes[0] ?? p.lateralM : p.goalM;
+}
+/** Moves a lateral aim point towards its goal the way a driver changes lanes, not in one step. */
+export function easeLateral(currentM: number, goalM: number, speedMps: number, dt: number): number {
+  const step = Math.min(2.4, .5 + Math.abs(speedMps) * .12) * dt;
+  return currentM + clamp(goalM - currentM, -step, step);
+}
+
+export interface YieldInput { baseM: number; slowLaneM: number; pavedRightM: number; widthM: number; slowLaneClear: boolean }
+/** How far an ordinary driver moves over for a siren behind: into the slow lane if it is free, else to the right edge of their own. */
+export function yieldOffsetM(i: YieldInput): number {
+  if (i.baseM < i.slowLaneM - .5) return i.slowLaneClear ? i.slowLaneM - i.baseM : 0;
+  return clamp(i.pavedRightM - i.widthM / 2 - .3 - i.baseM, 0, 1.7);
+}
+/** Distance behind at which this driver notices the siren and lights. */
+export function yieldNoticeM(id: string): number { return 90 + unitHash(id) * 70; }

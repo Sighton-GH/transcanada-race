@@ -252,6 +252,8 @@ export interface PhysicalRouteActor {
   maxThrottle?: number;
   /** Lateral range of the lane target, e.g. the other carriageway or a paved shoulder; refreshed by the owner. */
   laneLimitsM?: [number, number];
+  /** Bend, braking and preview planning of this driver (see RouteFollowerPlan); a responding unit drives closer to its tyres' limits. */
+  cornerGripFraction?: number; cornerLimitG?: number; brakeGripFraction?: number; previewMaxM?: number;
   /** false when an external manager already integrates the far world pose. */
   transportFarPose?: boolean;
 }
@@ -540,7 +542,8 @@ export class PhysicalAgentCoordinator {
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,
         maxThrottle: rival ? .65 + rival.traits.pace * .35 : binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: binding.other?.headwayS ?? (rival ? .9 + rival.traits.caution * .7 : 1.6),
-        stopM: rival && this.rivalWaitsM.has(rival.id) ? Math.min(this.rivalWaitsM.get(rival.id)!, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2, obstacles: obstacles.filter(other => other.id !== binding.id) });
+        stopM: rival && this.rivalWaitsM.has(rival.id) ? Math.min(this.rivalWaitsM.get(rival.id)!, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2,
+        cornerGripFraction: binding.other?.cornerGripFraction, cornerLimitG: binding.other?.cornerLimitG, brakeGripFraction: binding.other?.brakeGripFraction, previewMaxM: binding.other?.previewMaxM, obstacles: obstacles.filter(other => other.id !== binding.id) });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       this.physics.setAgentInput(binding.id, control.input, { ...context.environment, service });
     }

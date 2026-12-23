@@ -8,6 +8,7 @@
  *
  *   TCR_LIVE_ACTORS=assets/geodata/hope-drive/world TCR_LIVE_OUT=artifacts/temp/live-actors \
  *   npx vitest run tests/live-actors.test.ts --silent=false
+ * TCR_LIVE_ONLY=police skips the start and runs the fuel stop and police chase alone.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -126,7 +127,7 @@ it.skipIf(!folder)('G09/G10/G11 live rivals, two-way traffic, a fuel stop and a 
         if (Math.hypot(ox, oz) > 2048) physics.rebase({ x: Math.round(ox / 256) * 256, y: 0, z: Math.round(oz / 256) * 256 });
         // As the game: the road strip disambiguates turns and nearby carriageways.
         stepCampaign(campaign, dt, { progressM: world.roadChainageAt(vehicle.position) ?? q.chainage, speedMps: vehicle.speedMps, distanceDeltaM: vehicle.distanceM - lastDistance, damage: vehicle.damage.structure,
-          energyFraction: vehicle.fuelL / model.fuelCapacityL, onRoad: true, serviceActive: service, nearbyPursuers: manager.nearbyPursuers, raceIncident: manager.observedRaceIncident, failingToStop: manager.failingToStop },
+          energyFraction: vehicle.fuelL / model.fuelCapacityL, onRoad: true, serviceActive: service, nearbyPursuers: manager.nearbyPursuers, raceIncident: manager.observedRaceIncident, failingToStop: manager.failingToStop, seenByPolice: manager.seenByPolice, witness: manager.witness },
         { ...metadata, physicalRivalIds: coordinator.physicalRivalIds, managedTrafficIds: manager.managedTrafficIds });
         lastDistance = vehicle.distanceM;
         coordinator.synchronizeFar(campaign.rivals);
@@ -177,7 +178,7 @@ it.skipIf(!folder)('G09/G10/G11 live rivals, two-way traffic, a fuel stop and a 
     const overhead = (f: Session, upM = 70) => ({ eye: { x: f.vehicle.position.x, y: f.vehicle.position.y + upM, z: f.vehicle.position.z }, heading: f.vehicle.heading, pitch: -1.5, fovDeg: 70 });
 
     // 1. Horseshoe Bay start: the field leaves the queue around the player, traffic both ways.
-    {
+    if (process.env.TCR_LIVE_ONLY !== 'police') {
       const f = await session(0, 0x7c2026);
       try {
         const rivalsSeen = new Set<string>();

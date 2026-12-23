@@ -23,6 +23,8 @@ export const SPEEDING_GRACE_S = 3, WRONG_WAY_GRACE_S = 3, EVADING_GRACE_S = 8, C
 const FAST_REPEAT_S = 20;
 /** A chase whose units never once see the player ends after this long. */
 const UNFOUND_ESCAPE_S = 120;
+/** Pressure per second while a unit watches the player race past: about two and a half seconds in view starts a chase on Balanced. */
+const PATROL_NOTICE_HEAT = 10;
 /** Smallest hit (as a share of 25 m/s change in speed) that counts as a collision offence. */
 const COLLISION_MIN_SEVERITY = .08;
 export const OFFENCE_LABELS: Record<OffenceKind, string> = {
@@ -56,25 +58,33 @@ export function wantedMessage(state: PursuitState): string | null {
 export function pursuitStatusLabel(state: PursuitState): string {
   const stage = `PURSUIT · ${state.stage.toUpperCase()}`, offences = state.wanted?.offences ?? 0;
   if (state.stage === 'caught') return stage;
+  const tuning = PURSUIT_PRESETS[state.difficulty];
+  // The two things a player in a chase has to know: a stop is being counted, or the police cannot see them.
+  if (state.captureS > .5) return `PURSUIT · BEING STOPPED · ${Math.max(1, Math.ceil(tuning.captureS - state.captureS))}S`;
+  if (state.requestedGroundUnits > 0 && state.wanted?.spotted && state.wanted.unseenS > 3) return `PURSUIT · OUT OF SIGHT · ${Math.max(1, Math.ceil(tuning.escapeS - state.wanted.unseenS))}S`;
   if (state.requestedGroundUnits > 0) return `${stage} · ${state.requestedGroundUnits} UNIT${state.requestedGroundUnits === 1 ? '' : 'S'}`;
   return offences > 0 ? `${stage} · ${offences}/${PURSUIT_PRESETS[state.difficulty].offenceThreshold} OFFENCES` : stage;
 }
 function offence(wanted: WantedState, kind: OffenceKind, count = 1): void {
   wanted.offences += count; wanted.total += count; wanted.serial++; wanted.lastEvent = kind; wanted.fadeS = 0;
 }
-/** Advances an ongoing-offence timer; returns true on the step it counts (first after grace, then every repeat). */
-function ongoing(timerS: number, active: boolean, dt: number, graceS: number, repeatS: number): [number, boolean] {
+/**
+ * Advances an ongoing-offence timer; returns true on the step it counts (first after grace, then every repeat).
+ * With nobody there to see it the timer waits at the threshold, and the offence counts as soon as someone does.
+ */
+function ongoing(timerS: number, active: boolean, dt: number, graceS: number, repeatS: number, witnessed = true): [number, boolean] {
   if (!active) return [0, false];
   const next = timerS + dt;
+  if (!witnessed) return [Math.min(next, graceS - 1e-6), false];
   return next >= graceS ? [graceS - repeatS, true] : [next, false];
 }
 function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player: PlayerTelemetry, speedLimitMps: number | undefined): void {
   const tuning = PURSUIT_PRESETS[state.difficulty], speed = Math.abs(player.speedMps);
   const speeding = speedLimitMps !== undefined && speedLimitMps > 0 && speed > speedLimitMps * tuning.speedingFactor;
-  const wrongWay = player.wrongWay === true && speed > 8;
+  const wrongWay = player.wrongWay === true && speed > 8, witnessed = player.witness !== 'none';
   let counted: boolean;
-  [wanted.speedingS, counted] = ongoing(wanted.speedingS, speeding, dt, SPEEDING_GRACE_S, tuning.repeatS); if (counted) offence(wanted, 'speeding');
-  [wanted.wrongWayS, counted] = ongoing(wanted.wrongWayS, wrongWay, dt, WRONG_WAY_GRACE_S, FAST_REPEAT_S); if (counted) offence(wanted, 'wrong-way');
+  [wanted.speedingS, counted] = ongoing(wanted.speedingS, speeding, dt, SPEEDING_GRACE_S, tuning.repeatS, witnessed); if (counted) offence(wanted, 'speeding');
+  [wanted.wrongWayS, counted] = ongoing(wanted.wrongWayS, wrongWay, dt, WRONG_WAY_GRACE_S, FAST_REPEAT_S, witnessed); if (counted) offence(wanted, 'wrong-way');
   [wanted.evadingS, counted] = ongoing(wanted.evadingS, player.failingToStop === true, dt, EVADING_GRACE_S, tuning.repeatS); if (counted) offence(wanted, 'evading');
   wanted.collisionCooldownS = Math.max(0, wanted.collisionCooldownS - dt);
   const severity = clamp(player.collisionSeverity ?? 0, 0, 1);
@@ -117,7 +127,7 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
     state.incidents++; state.lastIncidentS = elapsedS; state.quietS = 0;
   } else if (player.raceIncident) {
     // Seen racing by a patrol: passing one at speed is enough to start a fictional response.
-    state.heat = clamp(state.heat + dt * 4 * tuning.incidentGain, 0, 100);
+    state.heat = clamp(state.heat + dt * PATROL_NOTICE_HEAT * tuning.incidentGain, 0, 100);
     state.lastIncidentS = elapsedS; state.quietS = 0;
   } else if (player.failingToStop) {
     // Not pulling over for a unit on the player's bumper: the response grows, more slowly than racing past a patrol.
