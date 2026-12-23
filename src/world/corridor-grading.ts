@@ -40,7 +40,10 @@ export function routeUndivided(route: Pick<WorldRoute, 'undivided' | 'data' | 'u
 const undividedTest = (undivided: Undivided | undefined) => typeof undivided === 'function' ? undivided : () => undivided === true;
 /** Share of the divided cross-section at a chainage (WorldRoute.dividedShare where the leg is divided in places). */
 const sectionShare = (route: WorldRoute, undivided: Undivided | undefined): ((chainage: number) => number) =>
-  typeof undivided !== 'function' ? () => undivided ? 0 : 1 : typeof route.dividedShare === 'function' ? chainage => undivided(chainage) ? 0 : route.dividedShare(chainage) : chainage => undivided(chainage) ? 0 : 1;
+{
+  const test = undividedTest(undivided), share = typeof route.dividedShare === 'function' ? (chainage: number) => route.dividedShare(chainage) : () => 1;
+  return chainage => test(chainage) ? 0 : share(chainage);
+};
 export interface CorridorGradingResult {
   shoulder: GradedSurface;
   terrain: GradedSurface;

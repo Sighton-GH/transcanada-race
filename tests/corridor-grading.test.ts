@@ -183,10 +183,10 @@ it('paves a full outside shoulder that can be driven, then the gravel, without a
       expect(paved.length, `paved shoulder at ${chainage}`).toBeGreaterThan(0);
       expect(c.pavedRightM - c.rightEdgeM).toBeCloseTo(3, 6);
     }
-    const drive = (targetLateral: (c: ReturnType<typeof crossSection>) => number, seconds: number) => {
+    const drive = (targetLateral: (c: ReturnType<typeof crossSection>) => number, seconds: number, lookaheadM = 18) => {
       for (let n = 0; n < Math.round(seconds / VEHICLE_FIXED_DT); n++) {
         const st = physics.state, p = route.project(st.position.x, st.position.z, undefined, 0);
-        const next = route.sample(p.chainage + 18), lane = targetLateral(crossSection(next.width));
+        const next = route.sample(p.chainage + lookaheadM), lane = targetLateral(crossSection(next.width));
         const dx = next.x + Math.cos(next.heading) * lane - st.position.x, dz = next.z - Math.sin(next.heading) * lane - st.position.z;
         const right = dx * Math.cos(st.heading) - dz * Math.sin(st.heading);
         const curvature = 2 * right / Math.max(4, dx * dx + dz * dz);
@@ -201,7 +201,8 @@ it('paves a full outside shoulder that can be driven, then the gravel, without a
     const onShoulder = drive(c => c.pavedRightM - 1.4, 8);
     expect(onShoulder.lateral).toBeGreaterThan(crossSection(onShoulder.sample.width).rightEdgeM + .3);
     // Right wheels on the gravel rounding, body clear of any guardrail at its edge.
-    const onGravel = drive(c => c.vergeRightM - def.widthM / 2 - .3, 5);
+    // A short look-ahead: aiming 18 m on cuts a 65 m radius bend by 0.6 m, more than the room beside the rail.
+    const onGravel = drive(c => c.vergeRightM - def.widthM / 2 - .3, 5, 9);
     expect(onGravel.lateral + def.widthM / 2 - .2).toBeGreaterThan(crossSection(onGravel.sample.width).pavedRightM);
     expect(physics.impactCount, 'no impacts on the shoulder or gravel').toBe(0);
     expect(physics.state.damage.structure).toBe(0);
@@ -268,11 +269,16 @@ it('G06/G08 brakes on the actual Hope opening without swinging the rear around',
     car.heading=point.heading;car.limiterEnabled=true;car.limiterTargetMps=70/3.6;
     physics.setVehicle(car);
     for(let n=0;n<36;n++)physics.step({throttle:0,brake:0,steer:0});
-    for(let n=0;n<372;n++)physics.step({throttle:1,brake:0,steer:0,nitro:true});
+    // Keep to the lane round the first bend, and compare the heading with the road's.
+    const lane=()=>route.project(car.position.x,car.position.z,undefined,0);
+    const steer=()=>{const p=lane(),next=route.sample(p.chainage+12),dx=next.x+Math.cos(next.heading)*offset-car.position.x,dz=next.z-Math.sin(next.heading)*offset-car.position.z;
+      const right=dx*Math.cos(car.heading)-dz*Math.sin(car.heading),assist=car.assists.steering?steeringAssistFactor(car.speedMps):1;
+      return Math.max(-1,Math.min(1,Math.atan(def.wheelbaseM*2*right/Math.max(4,dx*dx+dz*dz))/(def.maxSteerRad*assist)));};
+    for(let n=0;n<372;n++)physics.step({throttle:1,brake:0,steer:steer(),nitro:true});
     expect(car.speedMps).toBeGreaterThan(17);
-    const heading=car.heading;
-    for(let n=0;n<372;n++)physics.step({throttle:0,brake:1,steer:0});
-    expect(Math.cos(car.heading-heading)).toBeGreaterThan(.98);
+    for(let n=0;n<372;n++)physics.step({throttle:0,brake:1,steer:car.speedMps>1?steer():0});
+    expect(Math.cos(car.heading-lane().sample.heading)).toBeGreaterThan(.98);
+    expect(physics.impactCount).toBe(0);
     expect(Math.hypot(car.speedMps,car.lateralSpeedMps)).toBeLessThan(.3);
   }finally{pilot.dispose();physics.dispose();}
 },60000);

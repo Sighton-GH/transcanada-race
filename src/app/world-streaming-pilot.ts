@@ -805,8 +805,9 @@ export class WorldStreamingPilot {
         retentionMetres: coverageMode === 'handoff' ? HANDOFF_RETENTION_METRES : route.length,
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
         installedBudgetBytes: 96 * 1024 ** 2,
-        // Preserve room for a second installed tile while staging its resources.
-        maximumInstalledBytesPerTile: 48 * 1024 ** 2,
+        // Room kept for a tile while it is staged. Tiles come to 13-25 MiB, so three or more can
+        // stand (a trailing car, the player and the road ahead) while the next is prepared.
+        maximumInstalledBytesPerTile: 40 * 1024 ** 2,
       };
       assertActive(signal);
       coordinator = new NationalStreamingCoordinator(manifest, options);

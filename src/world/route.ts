@@ -49,6 +49,8 @@ export interface RoutePackage {
   /** The centreline was eased into continuous curves at load (src/world/centreline-easing.ts): chainage stays the
    * package's, so it may differ from the measured length of a tight bend by up to EASED_SCALE_TOLERANCE. */
   eased?: boolean;
+  /** Where a divided package hands over to a two-way road: its median closes over the MEDIAN_OPENING_M before this chainage. */
+  undividedFromM?: number;
 }
 export interface WorldAssetDescriptor { url: string; sha256: string; bytes: number }
 export interface PackageDescriptor extends WorldAssetDescriptor { id: string; startChainage: number; endChainage: number }
@@ -268,11 +270,11 @@ export class WorldRoute {
    */
   dividedShare(chainage: number): number {
     if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.dividedShare(chainage - s.offsetM); }
-    if (!this.undivided) return 1;
+    const eased = (m: number) => { const t = Math.max(0, Math.min(1, m / MEDIAN_OPENING_M)); return t * t * (3 - 2 * t); };
+    if (!this.undivided) return this.data.undividedFromM === undefined ? 1 : eased(this.data.undividedFromM - chainage);
     const span = this.dividedSpanAt(chainage);
     if (!span) return 0;
-    const t = Math.min(1, (span[0] < 1 ? MEDIAN_OPENING_M : chainage - span[0]) / MEDIAN_OPENING_M, (span[1] > this.length - 1 ? MEDIAN_OPENING_M : span[1] - chainage) / MEDIAN_OPENING_M);
-    return t * t * (3 - 2 * t);
+    return eased(Math.min(span[0] < 1 ? MEDIAN_OPENING_M : chainage - span[0], span[1] > this.length - 1 ? MEDIAN_OPENING_M : span[1] - chainage));
   }
   /** The section holding a joined chainage (a section's end belongs to the next one). A single
    * package is its own only section. */

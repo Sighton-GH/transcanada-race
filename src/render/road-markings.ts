@@ -165,7 +165,7 @@ function dashLines(samples: readonly RoadMeshSample[], offsets: readonly Divider
 export function markingLines(samples: readonly RoadMeshSample[], mirror?: (row: RoadMeshSample) => number, drape?: MarkingDrape, share?: (chainage: number) => number): MarkingLine[] {
   const at = (offset: MarkingOffset): MarkingOffset => mirror ? row => 2 * mirror(row) - offset(row) : offset;
   const solid = (kind: 'median' | 'edge', offset: MarkingOffset): MarkingLine =>
-    ({ kind, mirrored: !!mirror, rows: laidRows(samples.map(row => ribbonRow(row, offset(row), kind === 'edge' ? FREEWAY_EDGE_WIDTH_M : LINE_WIDTH_M)), drape) });
+    ({ kind, mirrored: !!mirror, rows: laidRows(samples.map(row => ribbonRow(row, offset(row), FREEWAY_EDGE_WIDTH_M)), drape) });
   const widest = samples.reduce((n, row) => Math.max(n, carriagewayLayout(row.width).dividersM.length), 0);
   const layout = (row: RoadMeshSample): { left: number; right: number; dividers: number[] } => {
     const one = carriagewayLayout(row.width), opened = share && !mirror ? share(row.chainage) : 1;

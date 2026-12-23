@@ -44,7 +44,7 @@ export interface CentrelineEasing {
   denseStartM: number; startStepM: number;
   pinned?: (point: SmoothablePoint, index: number) => boolean;
 }
-export const DEFAULT_CENTRELINE_EASING: CentrelineEasing = { sigmaM: 26, minSigmaM: 17, maxShiftM: 3, hardShiftM: 5, maxTurnDeg: .9, pinEaseM: 36, spreadM: 90, gradeSigmaM: 11, maxLiftM: .4, maxGradeStep: .015, denseStartM: 0, startStepM: 2.5 };
+export const DEFAULT_CENTRELINE_EASING: CentrelineEasing = { sigmaM: 26, minSigmaM: 17, maxShiftM: 3, hardShiftM: 5, maxTurnDeg: 1.5, pinEaseM: 36, spreadM: 90, gradeSigmaM: 11, maxLiftM: .4, maxGradeStep: .015, denseStartM: 0, startStepM: 2.5 };
 /** Chainage may differ from the measured distance between two eased stations by this share. */
 export const EASED_SCALE_TOLERANCE = .02;
 
