@@ -193,10 +193,12 @@ export class FlatOutDriver {
         const s = (first + i) * GRID_M - context.progressM;
         if (i > 0 && s > 0) { v = Math.max(4, Math.sqrt(Math.max(0, v * v - 2 * slow * GRID_M)), Math.min(pace[i]!, most, Math.sqrt(v * v + 2 * push * GRID_M))); times[i] = times[i - 1]! + Math.min(GRID_M, s) / v; }
       }
-      let found = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, car.mu, old);
+      // Sideways acceleration its tyres can give, pressed down by its wings at that speed.
+      const across = (v: number) => car.mu * (GRAVITY + .5 * 1.225 * def.downforceAreaM2 * car.aero / def.massKg * v * v);
+      let found = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, across(speed), old);
       if (found.blocked) {
         for (const share of DRIVE.waitShares) {
-          const slower = times.map(time => time / share), other = this.search(movers, context, def, first, n, slower, low, high, wish, bend, offset, speed * share, car.mu, old);
+          const slower = times.map(time => time / share), other = this.search(movers, context, def, first, n, slower, low, high, wish, bend, offset, speed * share, across(speed * share), old);
           if (!other.blocked) { found = other; this.capMps = Math.max(8, speed * share); break; }
         }
       }
@@ -311,7 +313,7 @@ export class FlatOutDriver {
    * A way through the traffic: the cheapest walk along the road over a grid of offsets, where a cell is closed if some
    * car is there when this car arrives. Returns the open range round that walk at each point, or the cars in the way.
    */
-  private search(movers: readonly Mover[], context: FlatOutContext, def: VehicleDefinition, first: number, n: number, times: Float64Array, low: Float64Array, high: Float64Array, wish: Float64Array, bend: Float64Array, start: Float64Array, speed: number, mu: number, old: Plan | null): { low: Float64Array; high: Float64Array; blocked: Mover[] | null; dodging: boolean; sides: Map<string, -1 | 1> } {
+  private search(movers: readonly Mover[], context: FlatOutContext, def: VehicleDefinition, first: number, n: number, times: Float64Array, low: Float64Array, high: Float64Array, wish: Float64Array, bend: Float64Array, start: Float64Array, speed: number, across: number, old: Plan | null): { low: Float64Array; high: Float64Array; blocked: Mover[] | null; dodging: boolean; sides: Map<string, -1 | 1> } {
     const D = DRIVE, outLow = low.slice(), outHigh = high.slice();
     let last = n - 1; while (last > 4 && times[last]! > D.lookS) last--;
     // Closed ranges at each point.
@@ -319,10 +321,14 @@ export class FlatOutDriver {
     let any = false;
     for (const mover of movers) {
       const { other, sidewaysMps } = mover, half = (def.lengthM + other.lengthM) / 2 + D.endClearM + D.endClearS * Math.abs(speed - other.speedMps * other.direction), wide = (def.widthM + other.widthM) / 2 + D.sideClearM;
-      let nearest = -1, nearestM = Infinity;
+      let nearest = -1, nearestM = Infinity, side: -1 | 1 | 0 = this.sides.get(other.id) ?? 0;
+      const own: Array<{ side: -1 | 1 | 0 }> = [];
       const close = (i: number, t: number) => {
         const drift = clamp(sidewaysMps * Math.min(t, 1.2), -2.5, 2.5), at = other.laneOffsetM + drift, from = Math.min(at, other.laneOffsetM + drift * .5) - wide, to = Math.max(at, other.laneOffsetM + drift * .5) + wide;
-        closed[i]!.push({ from, to, mover, side: this.sides.get(other.id) ?? 0, soon: t < D.settleS }); if (wish[i]! > from && wish[i]! < to) any = true;
+        const range = { from, to, mover, side, soon: t < D.settleS }; closed[i]!.push(range); own.push(range);
+        // It has moved over since: no room left on the side chosen before.
+        if (side && (side > 0 ? to > high[i]! + .2 : from < low[i]! - .2)) { side = 0; for (const each of own) each.side = 0; }
+        if (wish[i]! > from && wish[i]! < to) any = true;
       };
       for (let i = 0; i <= last; i++) {
         const t = times[i]!, apart = Math.abs((first + i) * GRID_M - other.progressM - travel(mover, t) * other.direction);
@@ -340,7 +346,7 @@ export class FlatOutDriver {
     const cells = Math.max(2, Math.ceil((most - least) / D.cellM) + 1), at = (c: number) => least + c * D.cellM, cost = new Float64Array(cells), next = new Float64Array(cells), from = new Int16Array(cells * (last + 1));
     const from0 = Math.min(3, last), startCell = Math.round((start[from0]! - least) / D.cellM);
     // Where it can be by then: either side of the straight path it is on, by as much as the tyres can bend it.
-    const push = D.acrossShare * mu * GRAVITY; let middle = start[from0]!, before = start[Math.max(0, from0 - 1)]!;
+    const push = D.acrossShare * across; let middle = start[from0]!, before = start[Math.max(0, from0 - 1)]!;
     cost.fill(Infinity); cost[clamp(startCell, 0, cells - 1)] = 0;
     const reach = Math.max(1, Math.ceil(D.sidewaysMps * GRID_M / Math.max(6, speed) / D.cellM));
     for (let i = from0 + 1; i <= last; i++) {
