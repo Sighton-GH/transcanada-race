@@ -423,14 +423,14 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  let lastWaterFrame=-1,dryHere=false,snowLook:SceneryLook|null=null,snowAt:{x:number;z:number;lon:number;seaM:number}|null=null;
  /** Keeps the snow line of the mapped land where it lies here: looked up again every 400 m of road. */
  const placeSnow=(look:SceneryLook,focus?:VegetationPosition)=>{
-  if(!things||!cards||!focus)return;
+  if(!land||!focus)return;
   if(!snowAt||Math.hypot(focus.x-snowAt.x,focus.z-snowAt.z)>400){
    const at=route.project(focus.x,focus.z).chainage,p=route.sample(at),climate=farClimate(p.lon);
    snowAt={x:focus.x,z:focus.z,lon:p.lon,seaM:p.height+SEA_ABOVE_ELLIPSOID_M-p.y};dryHere=climate.dry>.5;
    buildings.setSnow(snowCover('winter',p.height+SEA_ABOVE_ELLIPSOID_M,p.lon));
   }else if(look===snowLook&&look!=='winter')return;
   // At Christmas the snow cover of the whole scenery lies on everything (snow-cover.ts).
-  snowLook=look;const y=look==='christmas'?1e6:snowLineM(look,snowAt.lon)-snowAt.seaM+root.position.y;things.setSnow(y);cards.setSnow(y);
+  snowLook=look;snow.setLine(look==='winter'?snowLineM('winter',snowAt.lon)-snowAt.seaM+root.position.y:undefined);
  };
  return {root,snow,land,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look)=>{buildings.setAmbience(sunY,look);snow.setSun(sunY);things?.setAmbience(sunY);cards?.setAmbience(sunY);},update:(time,wetness,look,focus)=>{
   snow.setLook(look);if(lights.setLook(look))lights.selectTrees(drawnTrees,treeFocus);

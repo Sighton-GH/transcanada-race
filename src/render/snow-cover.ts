@@ -14,13 +14,15 @@ import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type {Material} from '@babylonjs/core/Materials/material';
 import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
+import {SNOW_FADE_M} from '../world/snow-line';
 import type {SceneryLook} from './scenery-look';
 
 /** How snow lies on a surface. */
 export type SnowKind='ground'|'road'|'object'|'conifer'|'broadleaf';
 /** The drift pattern repeats after this many metres; every noise cell divides it, so it repeats without a seam. */
 export const SNOW_PATTERN_M=1024;
-interface SnowState {amount:number;x:number;z:number;/** 0 by day to 1 after dark. */night:number}
+const NO_LINE=1e6;
+interface SnowState {amount:number;x:number;z:number;/** 0 by day to 1 after dark. */night:number;/** Height in the scene at which half the ground is white in winter; very high when no line applies. */line:number}
 
 /** Position of the floating origin inside one repeat of the pattern. */
 export function snowPatternOffset(origin:number):number{return ((origin%SNOW_PATTERN_M)+SNOW_PATTERN_M)%SNOW_PATTERN_M;}
@@ -53,8 +55,10 @@ return mix(mix(snowHash(a),snowHash(vec2f(b.x,a.y)),f.x),mix(snowHash(vec2f(a.x,
 function shareCode(kind:SnowKind,wgsl:boolean):string{
  const normal=wgsl?'fragmentInputs.vNormalW':'vNormalW',position=wgsl?'fragmentInputs.vPositionW':'vPositionW',state=wgsl?'uniforms.snowState':'snowState',num=wgsl?'let ':'float ',vec=wgsl?'let ':'vec2 ';
  if(!usesNoise(kind))return '';
- const share=wgsl?SHARE[kind].replaceAll('vec2(','vec2f('):SHARE[kind];
- return `\nif(${state}.x>0.){${num}up=normalize(${normal}).y;${vec}at=${position}.xz+${state}.yz;${num}drift=snowNoise(at,128.);${num}grain=snowNoise(at,640.);snowShare=clamp(${share},0.,1.)*${state}.x;snowTone=drift*.6+grain*.4;}\n`;
+ const share=wgsl?SHARE[kind].replaceAll('vec2(','vec2f('):SHARE[kind],line=wgsl?'uniforms.snowLine':'snowLine';
+ // Above the winter snow line as at Christmas; the edge breaks into patches (src/world/snow-line.ts). Ploughs keep the road itself clear.
+ const here=kind==='road'?`${state}.x`:`max(${state}.x,smoothstep(0.,1.,(${position}.y-${line})/${SNOW_FADE_M}.+.5+(drift-.5)*.7))`;
+ return `\nif(${state}.x>0.||${position}.y>${line}-${SNOW_FADE_M}.){${num}up=normalize(${normal}).y;${vec}at=${position}.xz+${state}.yz;${num}drift=snowNoise(at,128.);${num}grain=snowNoise(at,640.);snowShare=clamp(${share},0.,1.)*${here};snowTone=drift*.6+grain*.4;}\n`;
 }
 const PREFIX='SnowCover-';
 class SnowCoverPlugin extends MaterialPluginBase {
@@ -64,8 +68,8 @@ class SnowCoverPlugin extends MaterialPluginBase {
  /** One class name for each kind: Babylon keeps compiled shaders by it. */
  override getClassName():string{return this.name;}
  override isCompatible(shaderLanguage:number):boolean{return shaderLanguage===0||shaderLanguage===1;}
- override getUniforms(){return {ubo:[{name:'snowState',size:4,type:'vec4'}],fragment:'uniform vec4 snowState;\n'};}
- override bindForSubMesh(uniforms:UniformBuffer):void{uniforms.updateFloat4('snowState',this.state.amount,this.state.x,this.state.z,this.state.night);}
+ override getUniforms(){return {ubo:[{name:'snowState',size:4,type:'vec4'},{name:'snowLine',size:1,type:'float'}],fragment:'uniform vec4 snowState;uniform float snowLine;\n'};}
+ override bindForSubMesh(uniforms:UniformBuffer):void{uniforms.updateFloat4('snowState',this.state.amount,this.state.x,this.state.z,this.state.night);uniforms.updateFloat('snowLine',this.state.line);}
  override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
   if(shaderType!=='fragment')return null;
   const {kind}=this,wgsl=shaderLanguage===1,pbr=this._material instanceof PBRMaterial,v3=wgsl?'vec3f':'vec3';
@@ -80,7 +84,7 @@ class SnowCoverPlugin extends MaterialPluginBase {
    // Snow fills the small bumps of the ground's normal map, and (above) the hollows its occlusion map darkens.
    CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nnormalW=normalize(mix(normalW,normalize(${wgsl?'fragmentInputs.vNormalW':'vNormalW'}),snowShare*.8));\n`};
   const set=(name:string,value:string)=>wgsl&&name==='baseColor'?`baseColor=vec4f(${value},baseColor.a);`:name==='baseColor'?`baseColor.rgb=${value};`:`${name}=${value};`;
-  const amount=wgsl?'uniforms.snowState.x':'snowState.x';
+  const at=wgsl?'fragmentInputs.vPositionW':'vPositionW',line=wgsl?'uniforms.snowLine':'snowLine',amount=usesNoise(kind)?'':'snowHere';
   // The plain material is lit in display values, so faint light leaves its snow far darker than the ground's: this evens them out after dark.
   const faint=`${v3}(.15,.158,.2)*snowShare*${wgsl?'uniforms.snowState.w':'snowState.w'}`;code.CUSTOM_FRAGMENT_BEFORE_FOG=wgsl?`\ncolor=vec4f(color.rgb+${faint},color.a);\n`:`\ncolor.rgb+=${faint};\n`;
   if(usesNoise(kind))return {...code,
@@ -88,16 +92,18 @@ class SnowCoverPlugin extends MaterialPluginBase {
   // Trees: the painted sprays that catch the light carry the snow, so it lies on boughs and not as a wash. A leafy crown is frosted grey-brown underneath.
   const num=wgsl?'let ':'float ',normal=wgsl?'fragmentInputs.vNormalW':'vNormalW',under=kind==='broadleaf'?`mix(baseColor.rgb,${v3}(dot(baseColor.rgb,${v3}(.4,.45,.15)))*${v3}(1.05,.98,.92),.85*${amount})`:'baseColor.rgb';
   return {...code,
-   CUSTOM_FRAGMENT_UPDATE_DIFFUSE:`\n{${num}light=dot(baseColor.rgb,${v3}(.3,.59,.11));${num}up=normalize(${normal}).y;snowShare=clamp(${SHARE[kind]},0.,1.)*${amount};${set('baseColor',`mix(${under},${v3}(.89,.925,.97),snowShare)`)}}\n`};
+   CUSTOM_FRAGMENT_UPDATE_DIFFUSE:`\n{${num}snowHere=max(${wgsl?'uniforms.snowState.x':'snowState.x'},smoothstep(0.,1.,(${at}.y-${line})/${SNOW_FADE_M}.+.5));${num}light=dot(baseColor.rgb,${v3}(.3,.59,.11));${num}up=normalize(${normal}).y;snowShare=clamp(${SHARE[kind]},0.,1.)*${amount};${set('baseColor',`mix(${under},${v3}(.89,.925,.97),snowShare)`)}}\n`};
  }
 }
 
 /** The snow of one world: one amount and one origin shared by every surface it lies on. */
 export class SnowCover {
- private readonly state:SnowState={amount:0,x:0,z:0,night:0};
+ private readonly state:SnowState={amount:0,x:0,z:0,night:0,line:NO_LINE};
  /** Lets snow lie on these materials. Call it once for each, before they are first drawn. */
  on(kind:SnowKind,...materials:readonly Material[]):void{for(const material of materials)new SnowCoverPlugin(material,kind,this.state);}
  setLook(look:SceneryLook):void{this.state.amount=look==='christmas'?1:0;}
+ /** Height in the scene of the winter snow line; none when left out. */
+ setLine(y=NO_LINE):void{this.state.line=y;}
  /** `root` is where the route frame stands in the scene (minus the floating origin). */
  setRoot(root:Readonly<{x:number;z:number}>):void{this.state.x=snowPatternOffset(-root.x);this.state.z=snowPatternOffset(-root.z);}
  /** Sun height (sine of its elevation): sets how dark it is. */
