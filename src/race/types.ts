@@ -127,6 +127,11 @@ export interface PlayerTelemetry {
   failingToStop?: boolean;
   /** A responding unit (or the helicopter's searchlight) can see the player this step. */
   seenByPolice?: boolean;
+  /**
+   * Who could report an offence right now: a police unit, an ordinary driver close by, or nobody. An offence
+   * nobody sees does not count. Absent (tests, older callers) means it is counted as reported.
+   */
+  witness?: 'police' | 'public' | 'none';
   /** Moving against the road's direction of travel. */
   wrongWay?: boolean;
   /** What the player hit when collisionSeverity is above zero. */

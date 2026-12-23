@@ -7,13 +7,21 @@ export interface HelicopterState {
   phase: 'arriving' | 'tracking' | 'departing' | 'disabled';
   searchlight: boolean; lineOfSight: boolean;
   elapsedS: number; fuelL: number; nextVisibilityCheckS: number;
+  /** Seconds since the crew last had a clear view of the player; the searchlight keeps sweeping for a moment. */
+  lostS?: number;
 }
 export interface HelicopterEnvironment {
   playerPosition: Vec3; playerVelocity: Vec3; requested: boolean;
+  /** Where the crew believes the player is; defaults to the player's position. */
+  targetPosition?: Vec3;
   terrainHeightAt: (x: number, z: number) => number | undefined;
   lineOfSight?: (from: Vec3, to: Vec3) => boolean;
 }
 export const HELICOPTER_LIMITS = { speedMps: 55, accelerationMps2: 3.5, climbMps: 6, verticalAccelerationMps2: 2, clearanceM: 55, fuelCapacityL: 320, fuelRateLps: .03 } as const;
+/** The searchlight stays on this long after the view is lost, so a tree or a sign does not switch it off and on. */
+export const SEARCHLIGHT_HOLD_S = 2;
+/** Around a car that has stopped the aircraft circles at this radius instead of hanging still above it. */
+const ORBIT_RADIUS_M = 48, ORBIT_RAD_S = .22;
 const length = (v: Vec3) => Math.hypot(v.x, v.y, v.z);
 const limit = (v: Vec3, maximum: number): Vec3 => { const factor = Math.min(1, maximum / Math.max(1e-9, length(v))); return { x: v.x * factor, y: v.y * factor, z: v.z * factor }; };
 const angle = (value: number) => Math.atan2(Math.sin(value), Math.cos(value));
@@ -29,8 +37,9 @@ export function stepHelicopter(state: HelicopterState, dt: number, environment: 
   if (state.phase === 'disabled') { state.rotorSpeedRadS = Math.max(0, state.rotorSpeedRadS - dt * 2);state.searchlight = false;state.lineOfSight = false;state.rotorAngleRad = (state.rotorAngleRad + state.rotorSpeedRadS * dt) % (2 * Math.PI);return; }
   state.fuelL = Math.max(0, state.fuelL - dt * HELICOPTER_LIMITS.fuelRateLps);
   if (!environment.requested || state.fuelL < 30) state.phase = 'departing';
-  const player = environment.playerPosition;
-  const target = state.phase === 'departing' ? state.home : { x: player.x - environment.playerVelocity.x * 1.2, y: player.y + HELICOPTER_LIMITS.clearanceM, z: player.z - environment.playerVelocity.z * 1.2 };
+  const player = environment.playerPosition, believed = environment.targetPosition ?? player;
+  const slow = clamp(1 - Math.hypot(environment.playerVelocity.x, environment.playerVelocity.z) / 8, 0, 1) * (state.phase === 'tracking' ? ORBIT_RADIUS_M : 0), orbit = state.elapsedS * ORBIT_RAD_S;
+  const target = state.phase === 'departing' ? state.home : { x: believed.x - environment.playerVelocity.x * 1.2 + Math.sin(orbit) * slow, y: believed.y + HELICOPTER_LIMITS.clearanceM, z: believed.z - environment.playerVelocity.z * 1.2 + Math.cos(orbit) * slow };
   const distanceToPlayer = Math.hypot(player.x - state.position.x, player.z - state.position.z);
   if (state.phase === 'arriving' && distanceToPlayer < 180) state.phase = 'tracking';
   let highestGround = environment.terrainHeightAt(state.position.x, state.position.z);
@@ -80,5 +89,6 @@ export function stepHelicopter(state: HelicopterState, dt: number, environment: 
     state.nextVisibilityCheckS = state.elapsedS + .1;
     state.lineOfSight = state.phase !== 'disabled' && distanceToPlayer < 700 && covered && !!environment.lineOfSight?.(state.position, player);
   }
-  state.searchlight = state.phase === 'tracking' && state.lineOfSight;
+  if (state.lineOfSight) state.lostS = 0; else if (state.lostS !== undefined) state.lostS = Math.min(1e6, state.lostS + dt);
+  state.searchlight = state.phase === 'tracking' && (state.lineOfSight || (state.lostS ?? Infinity) < SEARCHLIGHT_HOLD_S);
 }
