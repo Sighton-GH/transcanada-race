@@ -2,6 +2,45 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Speed pass for weak computers, 24 December 2026
+G22/G24, D35. The owner asked for a game that is as light as it can be, and for weak computers to give up realism of the picture instead of lagging.
+
+What each frame does less of, with the same result (`tests/speed-pass.test.ts` and `tests/sun-shadows.test.ts` compare with the long way round):
+- a place on the road is found from an index instead of a search of the whole route (`src/world/station-store.ts`);
+- the cars make the same 120 steps a second without work whose result nobody read (`src/physics/physics-world.ts`, `src/ai/world-actors.ts`);
+- a replay frame is copied as it is, not written to text and read back (`src/race/replay.ts`);
+- cars, trees and lamps ask the engine fewer questions a frame (`src/render/draw-candidates.ts`, `actor-visual.ts`, `ready-check.ts`);
+- the paint of a new stretch of road is laid in the worker, or in slices where there is none (`src/render/pavement-paint.ts`, `src/app/tile-workshop.ts`). It used to hold up one frame. Its lines are the same to the centimetre at km 8, 45.2 and 723.6;
+- the corner map and the dashboard's screen are redrawn 8 to 30 times a second, as the frame rate allows, not every frame;
+- the far view no longer draws the mountains behind the camera, nor the sun's shadows a car or barrier in a slice its shadow cannot reach (`src/render/pass-lists.ts`). Babylon tests neither list against the view by itself. Drawing calls at km 45.2 with traffic: Medium 273 before and 230 after, Extreme 616 and about 520; without traffic High 1.76 and 1.30 million triangles at km 8.
+
+Pictures before and after are the same dot for dot at High (km 8, 45.2, 723.6) and Extreme (km 45.2, 723.6), and at Medium at km 723.6; at km 8 ten dots of 518,400 differ visibly. At Medium at km 45.2 the car had rolled a little further, so that pair does not compare.
+
+Automatic now also watches the processor. When a frame's script alone does not fit, it steps down within seconds. It starts at Low on computers with four cores or 4 GB. Changing its level in the middle of a drive no longer pauses the race: the cars keep their shapes and leave out small parts nearer by. On a fast screen it still gives features up for the chosen frame rate where the graphics card holds it back. Where the processor is too slow for 100 or 144 frames, it takes the next even rate, not under 60, and keeps the picture. It used to try another level or resolution about every 20 seconds there and take it back (34 changes in ten minutes in a model of a 144 Hz screen, now none).
+
+**Frame times**, Minimum, four cores slowed to a quarter of this machine's speed, real time from one frame's start to the next, 20 seconds after 8 to settle, with traffic. Live is main at 63598d2, before is 858d750, all three from the same starting place, one after another. Middle value / 95th / 99th percentile / longest, in ms, and frames a second:
+
+| Place (km) | | Live | Before | After |
+|---|---|---|---|---|
+| 8 | standing | 17 / 22 / 37 / 52 (55) | 45 / 82 / 99 / 300 (21) | 19 / 39 / 59 / 135 (44) |
+| 45.2 | standing | 17 / 34 / 41 / 113 (50) | 38 / 70 / 106 / 577 (23) | 18 / 39 / 70 / 198 (44) |
+| 196.5 | standing | 17 / 21 / 25 / 54 (58) | 33 / 50 / 80 / 178 (30) | 17 / 23 / 36 / 84 (55) |
+| 443.4 | standing | 17 / 37 / 55 / 141 (49) | 33 / 45 / 58 / 88 (32) | 17 / 33 / 37 / 50 (55) |
+| 723.6 | standing | 27 / 40 / 58 / 143 (36) | 17 / 33 / 38 / 55 (53) | 17 / 20 / 23 / 50 (58) |
+| 8 | autodrive | 34 / 72 / 163 / 598 (25) | 17 / 97 / 138 / 439 (25) | 22 / 79 / 114 / 147 (30) |
+| 45.2 | autodrive | 33 / 78 / 263 / 310 (25) | 17 / 102 / 126 / 590 (26) | 17 / 65 / 87 / 173 (35) |
+| 196.5 | autodrive | 33 / 85 / 120 / 189 (27) | 36 / 84 / 102 / 217 (25) | 17 / 37 / 67 / 104 (47) |
+| 443.4 | autodrive | 33 / 58 / 102 / 219 (30) | 36 / 76 / 89 / 231 (26) | 20 / 50 / 67 / 131 (39) |
+| 723.6 | autodrive | 34 / 68 / 107 / 159 (27) | 23 / 53 / 74 / 136 (35) | 17 / 35 / 45 / 211 (50) |
+
+The live game has 0 to 3 cars near the player where this one has 2 to 31, so town (km 8 and 45.2) compares more traffic with less. Before, the race itself ran slow there in autodrive, at 0.69 to 0.77 of real time; it now keeps real time everywhere.
+
+Traffic is most of what is left. On 6d20971 with this work, in autodrive at km 8, half the usual traffic gave no more frames than one run differs from the next (30 a second), a fifth of it gave 51. No cars were taken out. The new look and the ramps cost some of the gain at Minimum: 71 drawing calls at km 8 where 6d20971 had 54, mostly ground in two materials.
+
+Automatic on the same machine with eight cores and an ordinary graphics card's name, in autodrive from km 45.2: down to Minimum about 8 seconds after the start, without a pause.
+
+These figures come from the real game in Node with the graphics card's part left out. No weak computer, phone, graphics card or real browser was measured, and `npm run test:browser` could not run here.
+
 ## Light, land, trees, night and weather on 23 December 2026
 
 G12/G13/G15/G17/G24/G29. The owner asked for a picture that is ultra realistic and true to life on a strong computer and still quick on a weak one; lights in the tunnels, headlights, lit road lamps; more kinds of trees, by place; bare trees and mountain snow in winter, colour in autumn, flowers in spring. Everything is in `src/render/look/`, drawn from the level's `detail` (0 Minimum to 5 Extreme).

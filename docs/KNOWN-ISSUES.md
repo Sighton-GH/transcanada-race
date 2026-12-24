@@ -2,6 +2,24 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## WEAK-1224 — Speed pass awaiting a real weak computer
+
+Measured in Node on a slowed processor, without the graphics card's part (STATUS.md, 24 December). To check by hand:
+
+- an old laptop and a phone: frame rate at Minimum and Low, and whether Automatic settles within a few seconds;
+- a change of Automatic's level in the middle of a drive: no pause, and cars that look right a few seconds later;
+- a long drive in a real browser with a new stretch of road loading ahead: no hitch, and lane paint there in time.
+
+Known limits:
+
+- on a processor about four times slower than a present-day one, autodrive through the towns of the Lower Mainland
+  runs at 30 to 35 frames a second at Minimum. The traffic is what costs it most. Fewer cars would raise it and were not
+  taken out: a fifth of the traffic gives about 50;
+- after Automatic has stepped down in a drive, the player's own car keeps its full shape until the next drive;
+- on a 144 Hz screen Automatic gives a lighter picture for the chosen frame rate only where the graphics card holds it
+  back, or where the processor misses it by less than a quarter; a level set by hand is never changed;
+- `npm run test:browser` could not be run for this pass.
+
 ## LOOK-1223 — New light, land, trees, night and weather awaiting a real graphics card
 
 Drawn only in software (STATUS.md, 23 December). To check by hand:
