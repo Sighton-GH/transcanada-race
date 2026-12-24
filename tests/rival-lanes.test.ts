@@ -33,6 +33,10 @@ describe('racing lanes', () => {
     // Too close and too fast to be across in time: it slows down behind the car first.
     const late = start(); chooseRacingLane(late, twoWay({ speedMps: 80, wantedMps: 85 }), [car('slow', 60, 1.9, 28)]); expect(late.index).toBe(0);
   });
+  it('does not pull out in front of a faster racer that is already passing', () => {
+    const slow = car('slow', 40, 1.9, 18), at = { speedMps: 22, wantedMps: 60 }, clear = lane(0, 1.9); chooseRacingLane(clear, twoWay(at), [slow]); expect(clear.index).toBe(1);
+    const passed = lane(0, 1.9); chooseRacingLane(passed, twoWay(at), [slow, car('fast', -45, -1.9, 50)]); expect(passed.index).toBe(0);
+  });
   it('pulls back in behind the car it was passing when someone comes the other way', () => {
     const out = lane(1, -1.9); chooseRacingLane(out, twoWay({ lateralM: -1.9 }), [car('slow', 40, 1.9, 50), car('truck', 300, -1.9, 28, -1)]); expect(out.index).toBe(0);
   });

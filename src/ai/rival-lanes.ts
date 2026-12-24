@@ -120,7 +120,8 @@ export function chooseRacingLane(lane: RacingLaneState, view: RacingLaneView, ob
   const standing = tail.speedMps < 3, needS = standing ? Math.max(passS, 6) : passS;
   // Out early enough to be across before it reaches the car: later than that it has to slow down behind it first.
   const space = slow[0]!.progressM - view.progressM - half(slow[0]!), closing = Math.max(0, speed - slow[0]!.speedMps), start = space < 25 + closing * 5 && space > closing * 2.8;
-  if (view.elapsedS >= lane.heldUntilS && start && needS < R.passMaxS && meetS(Math.max(8, rate)) > needS + R.spareS && others.every(o => o.direction !== 1 || !inLane(o, view.own) || Math.abs(o.progressM - view.progressM) > half(o) + 25)
+  // `room`: nor in front of someone already passing at a higher speed.
+  if (view.elapsedS >= lane.heldUntilS && start && needS < R.passMaxS && meetS(Math.max(8, rate)) > needS + R.spareS && room(view.own) && others.every(o => o.direction !== 1 || !inLane(o, view.own) || Math.abs(o.progressM - view.progressM) > half(o) + 25)
     && (standing || view.straightFor(rate * needS + 40, rate))) { lane.index = view.own; lane.heldUntilS = view.elapsedS; return null; }
   // Behind a standing car, stop with room to steer out again once the way is free: a car that has closed right up cannot.
   const waits = slow.filter(o => o.speedMps < 3).map(o => o.progressM - (o.lengthM + view.lengthM) / 2 - 12); if (endM !== null) waits.push(endM);
