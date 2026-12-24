@@ -17,6 +17,7 @@ import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import {Color3} from '@babylonjs/core/Maths/math.color';
+import type {DirectionalLight} from '@babylonjs/core/Lights/directionalLight';
 import type {Scene} from '@babylonjs/core/scene';
 import {TREE_LINE_M,type LandLook} from '../world/land-cover';
 import {SNOW_FADE_M,SNOW_LINE_M} from '../world/snow-line';
@@ -140,6 +141,13 @@ tri slopeOf=sign(det)*(dx(landRelief)*r1+dy(landRelief)*r2)*soft;normalW=normali
 `;
 
 /** What every shader of the land is told of season, place and sky. */
+/** What far water mirrors: sky from above the horizon rather than its glowing rim, as dark as the hour. `fog` is the haze at the horizon. */
+export function waterSky(fog:Readonly<{r:number;g:number;b:number}>,sunUp:number):Rgb{
+ const grey=fog.r*.25+fog.g*.6+fog.b*.15,day=Math.min(1,Math.max(0,(sunUp+.04)/.3)),lit=.3+.7*day,rim=.25+.3*day;
+ return [.82,.95,1.12].map((c,i)=>(grey*c+([fog.r,fog.g,fog.b][i]!-grey*c)*rim)*lit) as unknown as Rgb;
+}
+/** How high the sun stands: the sine of its height, from the scene's light. */
+export const sunUpIn=(scene:Scene):number=>{const sun=scene.getLightByName('sun') as DirectionalLight|null;return sun?.direction?-sun.direction.y/(sun.direction.length()||1):1;};
 export const LAND_LOOK_UNIFORMS=['hillState','landUp','landSnow','landLeaf','landLeaf2','landConifer','landConifer2','landConifer3','landConifer4','landGrass','landDryGrass','landAlpine','landSky'] as const;
 export function landLookUniforms(s:LandState,set:(name:string,a:number,b:number,c:number,d:number)=>void):void{
  const look=SEASON[s.look],line=s.look==='christmas'?{coast:-1e5,dry:-1e5,wet:-1e5,rockies:-1e5}:SNOW_LINE_M[s.look],four=(name:string,c:Rgb,w=0)=>set(name,c[0],c[1],c[2],w);
