@@ -1,0 +1,32 @@
+/** What stands in the highway's own lanes: every metre along, three lines to a lane, from a hand above the pavement to a car's roof. */
+import { frameAt } from '../../src/world/interchanges';
+import { highwaySide } from '../../src/world/road-links';
+import { section as lanesAt } from '../../src/world/road-signs';
+import { SurfaceSampler } from '../../src/world/surface-sampler';
+import { drawnTiles, type DrawnTile } from './ground-tiles';
+import { placed } from './link-clearance';
+
+const SOLID = ['terrain', 'shoulder', 'road', 'barrier', 'structure', 'building'] as const;
+export interface InLane { km: number; lateral: number; what: string; heightM: number }
+
+/** Findings are kept to one for each kind and 20 m. Both directions, where the other is drawn. */
+export async function highwayClearance(from: number, to: number): Promise<{ metres: number; found: InLane[] }> {
+  const { race, tiles } = await drawnTiles([[from, to]]), found: InLane[] = [], seen = new Set<string>(); let metres = 0;
+  const samplers = SOLID.map(kind => [kind, new SurfaceSampler(tiles.flatMap((t: DrawnTile) => t.surfaces.filter(s => s.kind === kind).map(s => ({ positions: placed(s.positions, t.anchor), indices: s.indices }))), 8)] as const);
+  for (const sec of race.sections) {
+    const route = sec.world.route, move = route.frame.transformTo(race.route.frame);
+    for (let s = Math.max(1, Math.ceil(from - sec.offsetM)); s < Math.min(route.length - 1, to - sec.offsetM); s++) {
+      const f = frameAt(route, s), x = lanesAt(route, s); metres++;
+      for (const [a, b, side] of [[x.laneLeft, x.laneRight, 1], [x.theirLeft, x.theirRight, -1]] as const) for (let d = Math.min(a, b) + .4; d <= Math.max(a, b) - .4; d += .4) {
+        const p = move.point({ x: f.x + f.nx * d, y: highwaySide(route, s, side).height, z: f.z + f.nz * d });
+        // The far lanes of a banked road stand a little higher than its edge.
+        for (const [kind, sampler] of samplers) {
+          const h = sampler.sample(p.x, p.z, p.y + (kind === 'road' ? .5 : .3), p.y + 3.2)?.height; if (h === undefined) continue;
+          const key = `${kind}:${Math.round(s / 20)}:${d > 0}`; if (seen.has(key)) continue; seen.add(key);
+          found.push({ km: Math.round(s + sec.offsetM) / 1000, lateral: Math.round(d * 10) / 10, what: kind, heightM: Math.round((h - p.y) * 100) / 100 });
+        }
+      }
+    }
+  }
+  return { metres, found };
+}

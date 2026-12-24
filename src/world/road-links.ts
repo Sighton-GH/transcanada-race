@@ -448,12 +448,21 @@ function onHighway(route: WorldRoute, row: LinkRow, inside = .05, edge: 'paved' 
   }
   return null;
 }
+/** How far a road that meets the highway may reach in under its edge. */
+const MEETS_M = 4.8;
+/** How far the middle of a row lies inside the highway's paved edges; negative outside. */
+function depthOnHighway(route: WorldRoute, row: LinkRow): number {
+  const f = frameAt(route, row.s), lateral = (row.x - f.x) * f.nx + (row.z - f.z) * f.nz; if (Math.abs((row.x - f.x) * f.tx + (row.z - f.z) * f.tz) > 8) return -Infinity;
+  return Math.min(highwaySide(route, row.s, 1).paved - lateral, lateral - highwaySide(route, row.s, -1).paved);
+}
 /** Rows of a link whose pavement stands in the highway's lanes: over or under its surface with less than a vehicle's room. */
 export function rowsInTheWay(route: WorldRoute, link: LinkPlan): LinkRow[] {
   // A ramp that begins or ends in the highway's lanes without being an exit or an entry has no place there.
   const last = link.rows.length - 1, stray = (row: LinkRow, i: number) => link.spec.kind === 'ramp' && (i === 0 && !link.leaves || i === last && !link.joins) && !!onHighway(route, row, 2.5) && Math.abs(row.y - onHighway(route, row, 2.5)!.height) < 2;
-  const loose = (row: LinkRow, i: number) => row.bridge && (i === 0 && !link.leaves && !link.spec.startsOn || i === last && !link.joins && !link.spec.endsOn) && !!onHighway(route, row, .3);
-  return link.rows.filter((row, i) => { if (stray(row, i) || loose(row, i)) return true; if (row.beside || row.right - row.left < .05) return false;
+  const loose = (row: LinkRow, i: number) => row.y > highwaySide(route, row.s, 1).height - 5 && (i === 0 && !link.leaves && !link.spec.startsOn && link.spec.meets !== 'start' || i === last && !link.joins && !link.spec.endsOn && link.spec.meets !== 'end') && depthOnHighway(route, link.rows[i]!) > 0;
+  // Only a ramp may lie at the highway's own height inside its lanes; a road that meets it stops at the edge.
+  const level = (row: LinkRow, i: number) => { if (link.spec.kind === 'ramp' || row.beside) return false; const on = onHighway(route, row, 1.2); if (!on || Math.abs(row.y - on.height) > 3.6 || tunnelTopAt(route, row.s) !== undefined) return false; const end = link.spec.meets === 'start' ? i : link.spec.meets === 'end' ? last - i : Infinity; return !(end < 4 && depthOnHighway(route, row) < MEETS_M); };
+  return link.rows.filter((row, i) => { if (stray(row, i) || loose(row, i) || level(row, i)) return true; if (row.beside || row.right - row.left < .05) return false;
     // A road beside a tunnel, lower than its roof, may not reach into its walls.
     const roof = tunnelTopAt(route, row.s); if (roof !== undefined) { const wall = onHighway(route, row, -2, 'verge'); return !!wall && row.y - wall.height < roof - .3; }
     const on = onHighway(route, row, .3); if (!on) return false; const h = row.y - on.height; return h > .2 && h < 4.3 || h < -.4 && h > -4.3; });

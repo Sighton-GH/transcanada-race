@@ -297,7 +297,7 @@ function deckSpans(route: WorldRoute): Array<readonly [number, number]> {
 }
 
 /** Cross-section of the drawn road at a chainage: both outside paved edges, the median, and this direction's lanes. */
-function section(route: WorldRoute, s: number) {
+export function section(route: WorldRoute, s: number) {
   const { width } = route.sample(s);
   if (route.undividedAt(s)) {
     const c = undividedSection(width), lanes = twoWayLaneCentres(width);

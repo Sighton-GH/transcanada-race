@@ -85,8 +85,12 @@ async function compileAll(log = () => {}) {
       let plan = m.planGroup(route, g);
       const steep = plan.links.filter(l => l.spec.kind === 'ramp' && l.grade > .2 && l.rows.filter(row => !row.beside).length * 5 < 160).map(l => l.spec.id);
       if (steep.length) { g.links = g.links.filter(l => !steep.includes(l.id)); report.notes.push(`${steep.length} short ramps at km ${(g.fromM / 1000).toFixed(1)} are left out: too steep at the drawn heights`); plan = m.planGroup(route, g); }
-      for (let k = 0; k < 6; k++) {
-        const bad = plan.links.filter(l => m.rowsInTheWay(route, l).length).map(l => l.spec.id); if (!bad.length) break;
+      for (let k = 0; k < 10; k++) {
+        const wrong = plan.links.filter(l => m.rowsInTheWay(route, l).length); if (!wrong.length) break;
+        // A road that runs into the lanes from one side at their height meets the highway there: it ends at the edge.
+        const meets = wrong.filter(l => l.spec.kind === 'road' && !l.spec.meets && !l.spec.oneway).flatMap(l => { const way = m.rowsInTheWay(route, l), at = [l.rows.indexOf(way[0]), l.rows.length - 1 - l.rows.indexOf(way.at(-1))], end = at[0] <= 4 ? 'start' : at[1] <= 4 ? 'end' : ''; return end ? [[l.spec.id, end]] : []; });
+        if (meets.length) { for (const [id, end] of meets) { const l = g.links.find(q => q.id === id); l.meets = end; delete l[end === 'start' ? 'startsOn' : 'endsOn']; } report.notes.push(`${meets.map(q => q[0]).join(', ')} at km ${(g.fromM / 1000).toFixed(1)} meets the highway on the level`); plan = m.planGroup(route, g); continue; }
+        const bad = wrong.map(l => l.spec.id);
         g.links = g.links.filter(l => !bad.includes(l.id)); for (const l of g.links) for (const end of ['startsOn', 'endsOn']) if (bad.includes(l[end])) delete l[end];
         report.notes.push(`${bad.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: no room over or under the highway as drawn`); plan = m.planGroup(route, g);
       }

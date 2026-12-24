@@ -16,3 +16,5 @@ export function signPlaces(routeId: string): ReadonlyMap<string, SignPlace> | un
 }
 /** Chainages, to the metre, or undefined where nothing was worked out. */
 export const overpassesOnMappedRoads = (routeId: string): readonly number[] | undefined => PLACES[routeId]?.overpasses;
+/** How far the mapped roads and ramps run from the highway, as [chainage, metres], for each 100 m where that is over 200 m. */
+export const linkReach = (routeId: string): ReadonlyArray<readonly [number, number]> => PLACES[routeId]?.reach ?? [];

@@ -35,7 +35,7 @@ export async function linkClearance(from: number, to: number, stepM = .5): Promi
   }
   return { links, blocked };
 }
-function placed(positions: Float32Array, anchor: Vec3): Float64Array {
+export function placed(positions: Float32Array, anchor: Vec3): Float64Array {
   const out = new Float64Array(positions.length);
   for (let i = 0; i < positions.length; i += 3) { out[i] = positions[i]! + anchor.x; out[i + 1] = positions[i + 1]! + anchor.y; out[i + 2] = positions[i + 2]! + anchor.z; }
   return out;
