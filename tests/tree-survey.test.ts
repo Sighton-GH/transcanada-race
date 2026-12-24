@@ -12,8 +12,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import type { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
 import { QUALITY } from '../src/render/quality';
 import { crossSection } from '../src/world/carriageway';
@@ -48,12 +46,11 @@ it.skipIf(!folder)('surveys roadside tree placement', async () => {
         expect((await viewer.prepareCoverage({ chainage, velocityMps: 30, latencySeconds: 4, brakingDecelerationMps2: 6 })).ready).toBe(true);
         world.setQuality({ ...QUALITY.High, trees: 1e6 });
         world.update(0, 0, 'summer', route.sample(chainage));
-        const trunk = world.trees.find(m => m.name === 'forest-trunks') as Mesh;
-        const matrices: Matrix[] = trunk.thinInstanceCount ? trunk.thinInstanceGetWorldMatrices() : [];
+        const standing = world.forest.standing;
         const sides = { left: { n: 0, bands: BANDS.slice(1).map(() => 0), min: Infinity, gaps: [] as number[], heights: [] as number[] }, right: { n: 0, bands: BANDS.slice(1).map(() => 0), min: Infinity, gaps: [] as number[], heights: [] as number[] } };
         let onPavement = 0, onOpposite = 0, onBridgeDeck = 0;
-        for (const m of matrices) {
-          const x = m.m[12]!, z = m.m[14]!, size = Math.hypot(m.m[0]!, m.m[1]!, m.m[2]!);
+        for (const tree of standing) {
+          const { x, z, heightM } = tree;
           const p = route.project(x, z, chainage, WINDOW_M * 3);
           if (Math.abs(p.chainage - chainage) > WINDOW_M) continue;
           const c = crossSection(p.sample.width), o = opposite(p.chainage) ? oppositeAt(route, p.chainage, p.sample.width) : null;
@@ -62,7 +59,7 @@ it.skipIf(!folder)('surveys roadside tree placement', async () => {
           if (p.sample.structure === 'bridge' && Math.abs(p.lateral) < (o ? -o.pavedOuterM : c.pavedRightM) + 3) onBridgeDeck++;
           const right = p.lateral > 0, beyond = right ? p.lateral - c.pavedRightM : (o ? o.pavedOuterM : c.pavedLeftM) - p.lateral;
           const s = right ? sides.right : sides.left;
-          s.n++; s.min = Math.min(s.min, beyond); s.heights.push(20.3 * size);
+          s.n++; s.min = Math.min(s.min, beyond); s.heights.push(heightM);
           const band = BANDS.findIndex((b, i) => i > 0 && beyond < b);
           if (band > 0) s.bands[band - 1]!++;
           if (beyond < 40) s.gaps.push(p.chainage);
@@ -79,7 +76,7 @@ it.skipIf(!folder)('surveys roadside tree placement', async () => {
             medianHeightM: h.length ? +h[h.length >> 1]!.toFixed(1) : null,
           };
         };
-        const row = { chainage, structure: route.sample(chainage).structure ?? 'road', opposite: opposite(chainage), total: matrices.length, onPavement, onOpposite, onBridgeDeck, left: summary(sides.left), right: summary(sides.right) };
+        const row = { chainage, structure: route.sample(chainage).structure ?? 'road', opposite: opposite(chainage), total: standing.length, onPavement, onOpposite, onBridgeDeck, left: summary(sides.left), right: summary(sides.right) };
         report.push(row);
         process.stderr.write(`${JSON.stringify(row)}\n`);
       } finally { viewer.dispose(); }

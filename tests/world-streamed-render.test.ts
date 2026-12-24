@@ -408,29 +408,25 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
 it('G29 anchors Hope trees to resident terrain and retires them with their tile',()=>{
  const route=Object.assign(syntheticRoute(),{id:'nrn-bc-hope-offline-v1',endsAtHope:true});
  const {world}=worldFixture(QUALITY.Minimum,'streamed',route);
- const trunk=world.trees.find(tree=>tree.name==='forest-trunks')!;
  const install=(from:number,to:number,y:number)=>{
   const positions=new Float32Array([0,3,-150,to-from,3,-150,0,3,150,to-from,3,150]);
   return world.installStreamedSurface('test-'+from,'terrain',{positions,indices:new Uint32Array([0,2,1,1,2,3]),interval:[from,to]},[0,0,1,0,0,1,1,1],{x:from,y,z:0});
  };
- const roots=()=>trunk.thinInstanceGetWorldMatrices().map(matrix=>{
-  const m=matrix.asArray();
-  return {x:m[12]!,y:m[13]!-10*m[5]!,z:m[14]!};
- });
- expect(trunk.isEnabled()).toBe(false);
+ const roots=()=>world.forest.standing.map(({x,y,z})=>({x,y,z}));
+ expect(roots()).toEqual([]);
  const releaseWest=install(0,100,20),west=roots();
  expect(west.length).toBeGreaterThan(20);
  expect(world.treeCount).toBe(west.length);
- expect(west.every(p=>p.x>=0&&p.x<100&&Math.abs(p.z)>14&&Math.abs(p.y-22.7)<.001)).toBe(true);
+ expect(west.every(p=>p.x>=0&&p.x<100&&Math.abs(p.z)>14&&Math.abs(p.y-23)<.001)).toBe(true);
  const releaseEast=install(100,200,45);
  expect(roots().length).toBeGreaterThan(west.length);
  releaseWest();
  const east=roots();
  expect(east.length).toBeGreaterThan(20);
- expect(east.every(p=>p.x>=100&&Math.abs(p.y-47.7)<.001)).toBe(true);
+ expect(east.every(p=>p.x>=100&&Math.abs(p.y-48)<.001)).toBe(true);
  releaseEast();
  expect(world.treeCount).toBe(0);
- expect(trunk.isEnabled()).toBe(false);
+ expect(roots()).toEqual([]);
  const release=install(0,100,20);
  expect(roots()).toEqual(west);
  release();world.dispose();
@@ -452,7 +448,6 @@ it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',
  const tiles=JSON.parse(readFileSync(join(hopeWorld!,'stream-pilot/manifest.json'),'utf8')).tiles;
  expect(tiles).toHaveLength(78);
  const {world}=worldFixture(QUALITY.Minimum,'streamed',route,bootstrap);
- const trunk=world.trees.find(tree=>tree.name==='forest-trunks')!;
  const terrain=new Map<string,{sampler:InstanceType<typeof SurfaceSampler>;x:number;y:number;z:number}>();
  const noCollision={addSurface:()=>({}),removeSurface:()=>{}} as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
  vi.stubGlobal('fetch',fetcher);
@@ -474,15 +469,15 @@ it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',
    expect(terrain.has(tile.id)).toBe(true);
    expect(terrain.size).toBeLessThanOrEqual(2);
    world.update(0,0,'summer',route.sample(chainage));
-   const roots=trunk.thinInstanceGetWorldMatrices();
+   const roots=world.forest.standing;
    expect(roots.length).toBe(world.treeCount);
    expect(roots.length).toBeGreaterThan(0);
    expect(roots.length).toBeLessThanOrEqual(QUALITY.Minimum.trees);
-   for(const matrix of roots){
-    const m=matrix.asArray(),height=m[13]!-10*m[5]!+.3;
+   for(const tree of roots){
+    const height=tree.y;
     let error=Infinity;
     for(const t of terrain.values()){
-     const ground=t.sampler.sampleHeight(m[12]!-t.x,m[14]!-t.z);
+     const ground=t.sampler.sampleHeight(tree.x-t.x,tree.z-t.z);
      if(ground!==undefined)error=Math.min(error,Math.abs(height-ground-t.y));
     }
     worst=Math.max(worst,error);checked++;

@@ -1,3 +1,5 @@
+import { fillTileForest } from '../render/look/forest-fill';
+import { vergeStrips } from '../render/look/verge-strips';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
 import type { NationalDemand, NationalInstallationContext, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
 import { CHAPTER_SOURCE_BUDGET, HANDOFF_RETENTION_METRES, parseNationalManifest, type NationalManifest } from '../world/national-data';
@@ -528,18 +530,19 @@ function placeTerrainSigns(route: WorldRoute, leases: PilotSurfaceLease[]): numb
 function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading, osm?: OsmRoadside | null, buildings?: readonly PlacedBuilding[], joined = false, use: LandUse | null = null): SolidTrunk[] {
   const spec = vegetationForRoute(route), terrain = leases.find(lease => lease.kind === 'terrain');
   // A joined race route draws exactly the installer's trees, so a section without planting has none.
-  if (!spec && joined && terrain) terrain.mesh = { ...terrain.mesh, trees: [] };
+  if (!spec && joined && terrain) terrain.mesh = { ...terrain.mesh, trees: [], forest: new Float32Array(0), verge: new Float32Array(0) };
   if (!spec || !terrain?.mesh.interval) return [];
   const interval = terrain.mesh.interval;
   // No tree stands between a driver and a road sign.
   const hidesSign = signScreen(route, interval[0], interval[1]);
-  const trees = placeTileTrees({ route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval, osm, buildings,
-    inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) }).filter(tree => {
+  const ground = { route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval, osm, buildings,
+    inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) };
+  const trees = placeTileTrees(ground).filter(tree => {
     if (!standsOnLand(use, tree)) return false;
     const at = route.sample(tree.station);
     return !hidesSign(tree.station, (tree.x - at.x) * Math.cos(at.heading) - (tree.z - at.z) * Math.sin(at.heading), Math.min(4, tree.heightM * .2));
   });
-  terrain.mesh = { ...terrain.mesh, trees };
+  terrain.mesh = { ...terrain.mesh, trees, forest: fillTileForest({ ...ground, standsHere: tree => standsOnLand(use, tree) }), verge: vergeStrips(ground) };
   return trees.flatMap(tree => trunkFor(tree) ?? []);
 }
 

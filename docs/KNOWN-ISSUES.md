@@ -2,6 +2,25 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## LOOK-1223 — New light, land, trees, night and weather awaiting a real graphics card
+
+Drawn only in software (STATUS.md, 23 December). To check by hand:
+
+- a real graphics card, in WebGPU and WebGL 2: frame rate at Extreme by day, at night in the rain and in the canyon, and that nothing flickers;
+- a weak computer or phone at Minimum and Low;
+- how much memory the game takes in a real browser at High and Extreme with little free (a page can't see free memory, and only Chrome and Edge tell what its scripts hold): that Automatic then steps down once and stays there;
+- the near trees while driving past them on High and up: that the change from picture to model at 60 to 200 m can't be seen;
+- dusk and dawn on a real screen: whether the road is light enough between lamps.
+
+Known limits:
+
+- the forest behind the planted trees is drawn only. A car that leaves the road by more than about 10 m from the grass edge drives through it. The planted trees still stop a car;
+- the kinds of trees follow forest zones, height and slope, not a survey of each stand;
+- lamps light surfaces but throw no shadows; only the sun and moon do;
+- the fittings inside the tunnels are modelled after their kind, not measured;
+- on Minimum, open land costs the graphics card about a quarter more a pixel than before (software drawing; the same in towns and woods);
+- lakes do not freeze and cars carry no snow.
+
 ## LAND-1223 — Mapped land beside the highway awaiting a real device
 
 Drawn in software only (STATUS.md, 23 December). To check by hand: frame rate at each graphics level, a long drive on Ultra (memory), WebGPU, and wires and fences in motion. Known limits:
@@ -92,8 +111,9 @@ Laid out and tested without a browser (STATUS.md, 23 December). To check by hand
 - text size at 140%: on a screen 700 pixels high the main menu then scrolls;
 - a screen reader, reduced motion, and the browser tests, whose selectors were kept but which were not run.
 
-Nights are nearly black until headlamps light the road, so new drives hold the day (STATUS.md, scenery and time of day).
 
+
+Nights are nearly black until headlamps light the road, so new drives hold the day (STATUS.md, scenery and time of day).
 Render distance is in Settings, Graphics, and says what Automatic draws now. Not checked on a real graphics card: what Automatic comes to there.
 
 ## CHRISTMAS-1223 — Christmas scenery awaiting a real device
@@ -101,11 +121,7 @@ Render distance is in Settings, Graphics, and says what Automatic draws now. Not
 Seen only in software rendering (STATUS.md, 23 December). To check by hand: frame rate on a phone and a mid-range card with
 snow on (each snowy pixel works out two to four small noise lookups), WebGPU, glare at noon, and the lights at dusk. Known limits:
 
-- drifts lie on the road inside tunnels and snowsheds too, since the road's material does not know it is under a roof;
-- flurries travel with the car, as rain and snow already do;
-- broadleaf trees are frosted rather than bare (they have no winter crown yet);
-- cars carry no snow, and lakes do not freeze;
-- plain winter keeps its old look: white roofs and high ground only, over green valley ground.
+- cars carry no snow, and lakes do not freeze.
 
 ## MERGE-1223 — Merged work awaiting a real device
 

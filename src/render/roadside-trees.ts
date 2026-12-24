@@ -18,6 +18,7 @@ import {insideInterchangeArea} from '../world/interchanges';
 import {nearHighwayStructure,wildlifeOverpasses} from '../world/highway-structures';
 import {onStationGround} from '../world/fuel-stations';
 import type {SurfaceSampler} from '../world/surface-sampler';
+import type {ForestTree} from './look/forest';
 import type {TreeSpecies,VegetationSpec} from '../world/vegetation-spec';
 import {planRoadsideTrees,waterSpanAt,type PlannedTree} from '../world/roadside-vegetation';
 import {HOPE_HIGHWAY_1_VEGETATION} from '../world/generated/hope-highway-1-vegetation';
@@ -31,7 +32,9 @@ import {nearBuilding,type PlacedBuilding} from '../world/roadside-buildings';
 
 export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[];
  /** Planted trees: distance beyond the verge and height, metres. */
- readonly roadsideM?:number;readonly heightM?:number;/** Left out at the two lowest graphics levels. */readonly grown?:true}
+ readonly roadsideM?:number;readonly heightM?:number;/** Left out at the two lowest graphics levels. */readonly grown?:true;
+ /** How it is drawn (look/forest.ts): often another kind of the same build that grows at this very place. */
+ readonly drawn?:ForestTree}
 /** A planned tree that passed every ground check: x, z and its ground height y, in the route frame. */
 export type PlacedTree=PlannedTree&{readonly x:number;readonly y:number;readonly z:number;/** Fills a mapped wood (src/app/tile-land.ts): drawn from Medium up, and never solid. */readonly grown?:true};
 export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck'|'interchange'|'building'|'structure'|'station';
@@ -158,7 +161,7 @@ export function plantTileTrees(options:TilePlanting):TreeInstance[]{
  return treeInstances(placeTileTrees(options),options.cardsPerTree);
 }
 
-function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,anchor:Readonly<Vec3>,tree:PlannedTree,inLocalWater?:TilePlanting['inLocalWater'],osm?:OsmRoadside|null,buildings?:readonly PlacedBuilding[]):TreeDrop|{x:number;y:number;z:number}{
+export function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,anchor:Readonly<Vec3>,tree:PlannedTree,inLocalWater?:TilePlanting['inLocalWater'],osm?:OsmRoadside|null,buildings?:readonly PlacedBuilding[]):TreeDrop|{x:number;y:number;z:number}{
  const p=route.sample(tree.station),lateral=tree.side*(vergeEdgeM(route,tree.station,p.width,tree.side)+tree.offsetM);
  const x=p.x+Math.cos(p.heading)*lateral,z=p.z-Math.sin(p.heading)*lateral;
  const hit=sampler.sample(x-anchor.x,z-anchor.z);

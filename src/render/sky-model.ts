@@ -58,7 +58,7 @@ export function skyRadiance(dir:Vec3Like,sun:Vec3Like,turbidity=1,overcast=0):Rg
  if(overcast>0){
   // Overcast: a flat grey dome, brighter toward the zenith, keeping the day's brightness.
   const grey=(0.32+0.28*up)*Math.max(0.03,daylight(sun.y))*(0.9+0.1*light[0]!);
-  for(let i=0;i<3;i++)out[i]=out[i]!*(1-overcast)+grey*[0.96,0.98,1.02][i]!*overcast;
+  const clear=(1-overcast)**2.5;for(let i=0;i<3;i++)out[i]=out[i]!*clear+grey*[0.98,0.99,1.02][i]!*(1-clear);
  }
  return out;
 }
@@ -70,11 +70,19 @@ export function horizonHaze(sun:Vec3Like,turbidity=1,overcast=0):Rgb{
  return out;
 }
 
+/** Where the moon stands: full, and so across the sky from the sun, though never lower than 14 degrees. */
+export function moonDirection(sun:Vec3Like):Vec3Like{
+ const x=-sun.x*.94,y=Math.max(.25,-sun.y),z=-sun.z*.94+.1,length=Math.hypot(x,y,z);return {x:x/length,y:y/length,z:z/length};
+}
+/** Height of the sun (sine) under which the moon lights the land. */
+export const MOONRISE=-.02;
 /** Colour and strength of the direct sun on the ground. */
 export function sunLight(sun:Vec3Like,turbidity=1,overcast=0):{colour:Rgb;intensity:number}{
  const t=sunTransmittance(sun.y,turbidity),peak=Math.max(t[0],t[1],t[2],1e-4);
  const above=Math.min(1,Math.max(0,(sun.y+0.02)/0.12));
- return {colour:[t[0]/peak,t[1]/peak,t[2]/peak],intensity:2.6*above*Math.pow(peak,0.6)*(1-overcast*0.8)};
+ // Light scattered once more on its long way keeps a setting sun a warm gold: the path straight through alone would leave pure red.
+ const warm=(v:number,least:number)=>least+(1-least)*v/peak;
+ return {colour:[1,warm(t[1],.4),warm(t[2],.155)],intensity:2.6*above*Math.pow(peak,0.6)*Math.pow(1-Math.min(1,overcast),1.4)};
 }
 
 /** Linear to display (sRGB-like gamma) after a simple filmic shoulder; used where no post-processing runs. */

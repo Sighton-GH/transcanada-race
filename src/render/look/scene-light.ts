@@ -1,0 +1,311 @@
+/**
+ * The light every surface shares: sun, sky, haze, lamps and tunnels, worked out the same way in every material.
+ *
+ * The game has two kinds of Babylon material. The physical one (roads, ground, cars, buildings) is lit in real
+ * proportions; the plain one (paint, signs, far mountains, everything on Minimum) clipped at white and was lit in
+ * display values, so the two never matched. This plugin joins them:
+ *
+ * - plain materials are lit again, in linear light, by the same sun and sky as the physical ones;
+ * - haze has one colour and one density for all, thicker low down and brighter toward the sun;
+ * - lamps (headlights, tail lamps, street lights, tunnel lamps, the police searchlight) come from one small texture
+ *   that all materials read. Lamps can come and go without a shader being compiled, and none is a Babylon light,
+ *   which would cost every surface on the screen a pass of its own;
+ * - inside a tunnel the sky and the sun are left out, falling off from the portals.
+ *
+ * It is attached to every lit material of the scene as the material is made, so new surfaces get it by themselves.
+ */
+import {OPEN_SUN,type SunReach} from './valley-shade';
+import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
+import {RegisterMaterialPlugin} from '@babylonjs/core/Materials/materialPluginManager';
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
+import {Constants} from '@babylonjs/core/Engines/constants';
+import type {Material} from '@babylonjs/core/Materials/material';
+import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
+import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
+import type {Scene} from '@babylonjs/core/scene';
+import {globals,toGlsl,toWgsl} from './shader-dialect';
+
+export type Rgb3=readonly [number,number,number];
+/** How a lamp throws its light. */
+export type LampKind='point'|'spot'|'head';
+export interface Lamp {
+ readonly x:number;readonly y:number;readonly z:number;
+ /** Light reaches this far, metres. */
+ readonly range:number;
+ /** Luminous strength by colour, linear; the light on a surface is this over the distance squared. */
+ readonly colour:Rgb3;
+ readonly kind:LampKind;
+ /** Where it points (spot and head), unit length. */
+ readonly dx?:number;readonly dy?:number;readonly dz?:number;
+ /** Half angles of the cone where the light is full and where it ends, radians. */
+ readonly inner?:number;readonly outer?:number;
+}
+/** One straight piece of a tunnel's inside, in scene metres. */
+export interface TunnelPiece {readonly ax:number;readonly ay:number;readonly az:number;readonly bx:number;readonly by:number;readonly bz:number;
+ readonly halfWidthM:number;readonly heightM:number;
+ /** Distance of each end from the tunnel's first portal, and the tunnel's length. */
+ readonly from:number;readonly to:number;readonly length:number;readonly lining:TunnelLining}
+/** How a tunnel is built and lit: the tiled city tunnel, the concrete-lined ones of the Fraser Canyon, the snow sheds of the mountains. */
+export type TunnelLining='tiled'|'canyon'|'shed';
+/** Lamps by lining: metres from one to the next, height over the road, share of the half width they hang at, strength (a lamp over the distance squared), colour. */
+export const TUNNEL_LAMPS:Readonly<Record<TunnelLining,{readonly gapM:number;readonly heightM:number;readonly side:number;readonly power:number;readonly colour:Rgb3}>>={
+ tiled:{gapM:6,heightM:5.55,side:.62,power:15,colour:[1,.96,.88]},canyon:{gapM:14,heightM:5.7,side:.66,power:22,colour:[1,.84,.63]},shed:{gapM:22,heightM:5.4,side:.7,power:17,colour:[1,.9,.75]},
+};
+const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
+/** The most lamps and tunnel pieces the shared texture holds. */
+export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
+const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach'] as const;
+
+/** Everything the plugin sends to the shaders. One per scene. */
+export class SceneLight {
+ private static readonly byScene=new WeakMap<Scene,SceneLight>();
+ private static registered=false;
+ /** The light of a scene; made (and attached to every material made from then on) the first time it is asked for. */
+ static of(scene:Scene):SceneLight{let light=this.byScene.get(scene);if(!light)this.byScene.set(scene,light=new SceneLight(scene));return light;}
+ static find(scene:Scene):SceneLight|undefined{return this.byScene.get(scene);}
+ /** Unit vector toward the sun (or the moon at night), in scene axes. */
+ readonly sunward={x:.4,y:.8,z:.2};
+ /** Light of the sun on a white surface facing it. */
+ sun:Rgb3=[2.8,2.7,2.4];
+ /** Light of the sky on a white surface facing up, and of the ground on one facing down. */
+ sky:Rgb3=[.5,.6,.75];ground:Rgb3=[.12,.13,.09];
+ haze:Rgb3=[.6,.7,.8];
+ /** Extra haze light looking into the sun. */
+ glare:Rgb3=[.3,.25,.15];
+ /** Haze per metre at the reference height, thinning with height; weather fog lies lower and thicker. */
+ hazePerM=1/24000;fogPerM=0;
+ /** Where a low sun gets past the hills (valley-shade.ts). */
+ reach:SunReach=[...OPEN_SUN];
+ /** Hides the end of the drawn land where there is no far view (1/m, squared falloff); 0 with one. */
+ edgePerM=0;
+ /** Height the haze is thickest at, scene metres. */
+ seaY=0;
+ /** 0 dry to 1 soaked. */
+ wetness=0;
+ /** Position of the floating origin inside the pattern's repeat, and time. */
+ originX=0;originZ=0;timeS=0;
+ private lampCount=0;private tunnelCount=0;
+ private readonly data=new Float32Array(LAMP_CAPACITY*ROWS*4);readonly texture:RawTexture;
+ private constructor(scene:Scene){
+  this.texture=new RawTexture(this.data,LAMP_CAPACITY,ROWS,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Constants.TEXTURE_NEAREST_SAMPLINGMODE,Constants.TEXTURETYPE_FLOAT);
+  this.texture.name='scene-lamps';this.texture.wrapU=this.texture.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
+  if(!SceneLight.registered){SceneLight.registered=true;}
+  // Registered anew for each scene: Babylon forgets its list when the last engine goes.
+  RegisterMaterialPlugin('SceneLight',material=>SceneLight.attach(material));
+  scene.onDisposeObservable.addOnce(()=>this.texture.dispose());
+ }
+ private static attach(material:Material):null{
+  const light=this.byScene.get(material.getScene());
+  if(light&&(material instanceof PBRMaterial||material instanceof StandardMaterial)&&!UNLIT.test(material.name))new SceneLightPlugin(material);
+  return null;
+ }
+ setTunnels(pieces:readonly TunnelPiece[]):void{
+  const n=this.tunnelCount=Math.min(TUNNEL_CAPACITY,pieces.length),d=this.data,at=(row:number,i:number)=>(row*LAMP_CAPACITY+i)*4;
+  for(let i=0;i<n;i++){const p=pieces[i]!;d.set([p.ax,p.ay,p.az,p.halfWidthM],at(4,i));d.set([p.bx,p.by,p.bz,p.heightM],at(5,i));d.set([p.from,p.to,p.length,LININGS.indexOf(p.lining)+1],at(6,i));}
+ }
+ /** The lamps to draw this frame, nearest first (the caller keeps to its quality level's number). */
+ setLamps(lamps:readonly Lamp[]):void{
+  const n=this.lampCount=Math.min(LAMP_CAPACITY,lamps.length),d=this.data,at=(row:number,i:number)=>(row*LAMP_CAPACITY+i)*4;
+  for(let i=0;i<n;i++){
+   const l=lamps[i]!,kind=l.kind==='point'?0:l.kind==='spot'?1:2;
+   d.set([l.x,l.y,l.z,l.range],at(0,i));d.set([l.dx??0,l.dy??-1,l.dz??0,Math.cos(l.outer??Math.PI/3)],at(1,i));
+   d.set([l.colour[0],l.colour[1],l.colour[2],Math.cos(l.inner??Math.PI/6)],at(2,i));d.set([kind,0,0,0],at(3,i));
+  }
+ }
+ get lamps():number{return this.lampCount;}
+ /** Sends lamps and tunnels to the graphics card (once a frame, before drawing). */
+ upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny)this.texture.update(this.data);this.sentAny=this.lampCount+this.tunnelCount>0;}
+ /** Counts the uploads: within one, a material needs the numbers only once. */stamp=0;private sentAny=true;
+ bind(u:UniformBuffer):void{
+  const s=this.sunward,set=(name:string,c:Rgb3,w:number)=>u.updateFloat4(name,c[0],c[1],c[2],w);
+  u.updateFloat4('slSun',s.x,s.y,s.z,this.wetness);set('slSunColour',this.sun,this.lampCount);set('slSky',this.sky,this.tunnelCount);set('slGround',this.ground,this.edgePerM);
+  set('slHaze',this.haze,this.hazePerM);set('slGlare',this.glare,this.fogPerM);u.updateFloat4('slPlace',this.originX,this.originZ,this.seaY,this.timeS);const r=this.reach;u.updateFloat4('slReach',r[0],r[1],r[2],r[3]);this.bindPicture(u);
+ }
+ bindPicture(u:UniformBuffer):void{u.setTexture('slLamps',this.texture);}
+}
+/** Materials that give their own light or none: the sky, depth-only copies, screens of the far view. */
+const UNLIT=/^(sky-|cloud-|sun-disc|far-terrain-occluder|scene-lamps|weather-|lamp-)/;
+
+/** Shared with the plugins that shade one kind of surface (road, water, leaves): how open to the sky a point is, and what the lamps give it. */
+const num=(l:TunnelLining)=>{const t=TUNNEL_LAMPS[l];return [t.gapM,t.heightM,t.side,t.power].map(v=>v.toFixed(3)).join(',');},tone=(l:TunnelLining)=>TUNNEL_LAMPS[l].colour.map(v=>v.toFixed(3)).join(',');
+export const LIGHT_FUNCTIONS=`
+float slOpenAt(vec3 p){
+ float open=1.;slBore=vec4(0.);int n=int(slSky.w);
+ for(int i=0;i<${TUNNEL_CAPACITY};i++){
+  if(i>=n){break;}
+  vec4 a=texelAt(slLamps,i,4);vec4 b=texelAt(slLamps,i,5);
+  vec3 ab=b.xyz-a.xyz;float t=dot(p.xz-a.xz,ab.xz)/max(.01,dot(ab.xz,ab.xz));
+  if(t>-.001&&t<1.001){
+   vec3 c=a.xyz+ab*t;vec3 axis=normalize(ab);float side=(p.x-c.x)*axis.z-(p.z-c.z)*axis.x;float up=p.y-c.y;
+   if(abs(side)<a.w+.6&&up>-1.5&&up<b.w+.45){vec4 s=texelAt(slLamps,i,6);float along=mix(s.x,s.y,t);float inside=max(0.,min(along,s.z-along));open=min(open,exp(-inside*.11));slBore=vec4(side,up,along,s.w);slBoreAxis=axis;slBoreSize=vec3(a.w,b.w,s.z);}
+  }
+ }
+ return open;
+}
+/** Gap between a tunnel's lamps, their height, their distance from the middle, their strength. */
+vec4 slBoreRow(){
+ vec4 row=vec4(${num('tiled')});
+ if(slBore.w>1.5){row=vec4(${num('canyon')});}
+ if(slBore.w>2.5){row=vec4(${num('shed')});}
+ return vec4(row.x,row.y,row.z*(slBoreSize.x-.4),row.w);
+}
+vec3 slBoreTone(){vec3 tone=vec3(${tone('tiled')});if(slBore.w>1.5){tone=vec3(${tone('canyon')});}if(slBore.w>2.5){tone=vec3(${tone('shed')});}return tone;}
+/** The light of a tunnel's own two rows of lamps on a surface facing n: the lamp overhead and its neighbour on each side, and what the walls throw back. */
+vec3 slBoreLight(vec3 n){
+ if(slBore.w<.5){return vec3(0.);}
+ vec4 row=slBoreRow();float phase=(fract(slBore.z/row.x)-.5)*row.x;float next=row.x;if(phase<0.){next=-row.x;}
+ vec3 right=vec3(slBoreAxis.z,0.,-slBoreAxis.x);float power=0.;
+ for(int i=0;i<4;i++){
+  float hang=row.z;if(i>1){hang=-row.z;}
+  float ahead=-phase;if(i==1||i==3){ahead=next-phase;}
+  vec3 to=vec3(0.,max(.25,row.y-slBore.y),0.)+right*(hang-slBore.x)+slBoreAxis*ahead;float d2=dot(to,to);power=power+max(0.,dot(n,to))/(sqrt(d2)*(d2+.6));
+ }
+ float ends=smoothstep(-1.,9.,min(slBore.z,slBoreSize.z-slBore.z));
+ return slBoreTone()*(row.w*(power+.021)*ends);
+}
+float slHash(vec2 p){vec3 q=fract(vec3(p.x,p.y,p.x)*.1031);vec3 r=q+dot(q,q.yzx+33.33);return fract((r.x+r.y)*r.z);}
+float slNoise(vec2 p){vec2 i=floor(p);vec2 f=p-i;vec2 u=f*f*(3.-2.*f);
+ return mix(mix(slHash(i),slHash(i+vec2(1.,0.)),u.x),mix(slHash(i+vec2(0.,1.)),slHash(i+vec2(1.,1.)),u.x),u.y);}
+// The display's curve, undone with a cubic that stays within half a percent: the exact power is several times dearer.
+vec3 slToLinear(vec3 c){vec3 k=max(c,vec3(0.));return k*(k*(k*.305306+vec3(.682171))+vec3(.012523));}
+vec4 slLampRay(int i,vec3 p){
+ vec4 at=texelAt(slLamps,i,0);vec3 to=at.xyz-p;float d2=dot(to,to);float r2=at.w*at.w;
+ if(d2>=r2){return vec4(0.,1.,0.,0.);}
+ float d=sqrt(d2);vec3 l=to/max(d,.001);float edge=1.-d2/r2;float power=edge*edge/(d2+1.);
+ float kind=texelAt(slLamps,i,3).x;
+ if(kind>.5){
+  vec4 dir=texelAt(slLamps,i,1);float inner=texelAt(slLamps,i,2).w;float along=-dot(l,dir.xyz);
+  float cone=clamp((along-dir.w)/max(.001,inner-dir.w),0.,1.);cone=cone*cone*(3.-2.*cone);power=power*cone*cone;
+  if(kind>1.5){
+   // A headlight: a sharp upper edge, the strongest light far down the road and little of it right before the car.
+   float rise=-l.y-dir.y;float drop=max(0.,-rise)/.026;power=power*mix(1.,.05,smoothstep(-.012,.02,rise))*(1.+4.*smoothstep(.975,1.,along))/(1.+drop*drop);
+  }
+ }
+ return vec4(l,power);
+}
+`;
+/** Adds every lamp to `lampDiffuse` and `lampSpecular` at a point with normal n seen from v. */
+const LAMP_LOOP=(specular:boolean)=>`
+ int lampTotal=int(slSunColour.w);
+ if(lampTotal>0){
+ for(int i=0;i<${LAMP_CAPACITY};i++){
+  if(i>=lampTotal){break;}
+  vec4 ray=slLampRay(i,slAt);
+  if(ray.w>.0000003){
+   float head=step(1.5,texelAt(slLamps,i,3).x);float lean=dot(slN,ray.xyz);float facing=max(0.,lean);vec3 lampColour=texelAt(slLamps,i,2).xyz*ray.w;
+   // Coarse surfaces (asphalt, gravel, grass) send much of a low beam back the way it came; signs and road paint are made to.
+   float back=max(0.,dot(ray.xyz,slV));facing=mix(facing,facing*.9+.1*smoothstep(-.09,.02,lean)*(.4+.6*back),head);
+   slLampDiffuse=slLampDiffuse+lampColour*(facing+head*slRetro*pow(back,24.));
+   ${specular?`vec3 h=normalize(ray.xyz+slV);float nh=max(0.,dot(slN,h));float nv=max(.05,dot(slN,slV));float a=max(.02,slRough*slRough);float a2=a*a;float q=nh*nh*(a2-1.)+1.;
+   float k=(slRough+1.)*(slRough+1.)*.125;float g=1./((facing*(1.-k)+k)*(nv*(1.-k)+k)*4.);float grazing=pow(1.-max(0.,dot(h,slV)),5.);
+   slLampSpecular=slLampSpecular+lampColour*(facing*min(60.,a2/(3.14159*q*q))*g)*(slF0+(vec3(1.)-slF0)*grazing);`:''}
+  }
+ }
+ }
+`;
+/** Haze over the finished colour: `slColour` in, `slColour` out (linear). */
+export const HAZE=`
+ vec3 slView=slAt-slEyeAt;float slFar=length(slView);vec3 slRayDir=slView/max(.01,slFar);
+ float slLow=(slEyeAt.y+slAt.y)*.5-slPlace.z;
+ float slThick=slHaze.w*exp(-max(0.,slLow)/1400.);if(slGlare.w>0.){slThick=slThick+slGlare.w*exp(-max(0.,slLow)/420.);}
+ float slDepth=slFar*slThick+slFar*slFar*slGround.w*slGround.w;
+ float slToward=max(0.,dot(slRayDir,slSun.xyz));float slGlow=slToward*slToward;slGlow=slGlow*slGlow;
+ vec3 slAir=(slHaze.xyz+slGlare.xyz*(slGlow*slGlow*.75+slGlow*.25))*(.12+.88*slOpen);
+ slColour=mix(slAir,slColour,exp(-slDepth));
+`;
+export const LIGHT_UNIFORMS:readonly string[]=UNIFORMS;
+const EYE='slEyeToken';
+
+class SceneLightPlugin extends MaterialPluginBase {
+ constructor(material:Material){super(material,'SceneLight',90,undefined,true,true);}
+ override getClassName():string{return 'SceneLightPlugin';}
+ override isCompatible(shaderLanguage:number):boolean{return shaderLanguage===0||shaderLanguage===1;}
+ override getSamplers(samplers:string[]):void{samplers.push('slLamps');}
+ override getActiveTextures(textures:BaseTexture[]):void{const light=SceneLight.find(this._material.getScene());if(light)textures.push(light.texture);}
+ override getUniforms(){return {ubo:UNIFORMS.map(name=>({name,size:4,type:'vec4'})),fragment:UNIFORMS.map(name=>`uniform vec4 ${name};`).join('\n')+'\n'};}
+ private sent=-1;private light:SceneLight|undefined;
+ override bindForSubMesh(uniforms:UniformBuffer):void{const light=this.light??=SceneLight.find(this._material.getScene());if(!light)return;if(uniforms.useUbo&&this.sent===light.stamp){light.bindPicture(uniforms);return;}this.sent=light.stamp;light.bind(uniforms);}
+ override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
+  if(shaderType!=='fragment')return null;
+  const wgsl=shaderLanguage===1,pbr=this._material instanceof PBRMaterial,write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source))
+   .replaceAll(EYE,wgsl?'scene.vEyePosition.xyz':'vEyePosition.xyz').replaceAll('slPositionToken',wgsl?'fragmentInputs.vPositionW':'vPositionW');
+  const retro=/line|marking|chevron|arrow/.test(this._material.name)?'.35':/sign|delineator|reflector/.test(this._material.name)?'.13':'0.';
+  // The Minimum level's materials share their colour with the full ones, where it is linear; other plain colours are as the display shows them.
+  const paint=/minimum/.test(this._material.name)?'if(slPainted>.5){slPaint=baseColor.xyz*baseColor.xyz*diffuseColor;}else{slPaint=slToLinear(baseColor.xyz)*diffuseColor;}':'slPaint=baseColor.xyz*diffuseColor;if(slPainted>.5){slPaint=slPaint*slPaint;}else{slPaint=slToLinear(slPaint);}';
+  // Road signs glow faintly in their own colours, as they do for a driver whose lamps reach that far; other glows are as given.
+  const glow=/road-sign-faces/.test(this._material.name)?'slColour=slColour+slPaint*.03;':'if(emissiveColor.x+emissiveColor.y+emissiveColor.z>0.){slColour=slColour+slToLinear(emissiveColor);}';
+  // Plain water and wet ground mirror the sky: its haze where they are seen flat, its blue from above, the flatter the more.
+  const water=/water/.test(this._material.name),mirror=pbr||!water&&!/asphalt/.test(this._material.name)?'':`if(${water?'slOpen':'slSun.w*slOpen*slN.y'}>.02){float slBent=1.-clamp(dot(slN,slV),0.,1.);slColour=mix(slColour,mix(slSky.xyz,slHaze.xyz*.85,slBent)*slOpen,${water?'.03+.72*slBent*slBent*slBent':'slSun.w*slN.y*(.02+.55*slBent*slBent*slBent*slBent)'});}`;
+  const declare=(wgsl?'\nvar slLamps: texture_2d<f32>;\n':'\nuniform highp sampler2D slLamps;\n')+globals({slAt:'vec3',slEyeAt:'vec3',slN:'vec3',slV:'vec3',slLampDiffuse:'vec3',slLampSpecular:'vec3',slF0:'vec3',slRough:'float',slOpen:'float',slShade:'float',slColour:'vec3',slLeaf:'float',slRetro:'float',slEmit:'vec3',slBore:'vec4',slBoreAxis:'vec3',slBoreSize:'vec3',slPaint:'vec3',slPainted:'float'},wgsl);
+  const code:{[pointName:string]:string}={
+   CUSTOM_FRAGMENT_DEFINITIONS:declare+write(LIGHT_FUNCTIONS),
+   CUSTOM_FRAGMENT_MAIN_BEGIN:write(`\nslAt=slPositionToken;slEyeAt=${EYE};slOpen=1.;slBore=vec4(0.);if(slSky.w>.5){slOpen=slOpenAt(slAt);}slLampDiffuse=vec3(0.);slLampSpecular=vec3(0.);slF0=vec3(.04);slRough=1.;slShade=1.;slLeaf=0.;slEmit=vec3(0.);slPainted=0.;slRetro=${retro};\n`),
+  };
+  if(pbr)return {...code,
+   CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:write(`
+#ifndef UNLIT
+slN=normalW;slV=viewDirectionW;slRough=clamp(roughness,.04,1.);slF0=clearFO;
+#ifdef CLEARCOAT
+slRough=min(slRough,.3);
+#endif
+// A driving mirror (its picture is laid on by projection) shows lamps in that picture: they don't light the glass, and a tunnel doesn't dim it twice.
+#ifndef REFLECTIONMAP_PROJECTION
+${LAMP_LOOP(true)}
+#endif
+slLampDiffuse=slLampDiffuse+slBoreLight(slN);
+float slSunIn=slOpen*clamp(dot(slAt,slReach.xyz)+slReach.w,0.,1.);
+// The moon leaves a faint glint on lacquer, not a white spot, however far the eye has opened.
+float slGlint=.03+.97*clamp((slSunColour.y-.045)*4.,0.,1.);
+// Earth and grass in the shade are lit by the sunlit land around them too, or shadows on them close to black. Snow needs none of it: the sky fills its shadows.
+finalDiffuse=finalDiffuse*slSunIn+surfaceAlbedo*(slLampDiffuse+slSunColour.xyz*vec3(1.,.95,.84)*(.1*slOpen*smoothstep(.86,.95,slRough)*(1.-smoothstep(.2,.4,surfaceAlbedo.y))));
+#if defined(REFLECTION) && !defined(REFLECTIONMAP_PROJECTION)
+finalIrradiance=finalIrradiance*slOpen;finalRadianceScaled=finalRadianceScaled*mix(.06,1.,slOpen)*(1.-.6*smoothstep(.86,.95,slRough));
+#ifdef CLEARCOAT
+clearcoatOut.finalClearCoatRadianceScaled=clearcoatOut.finalClearCoatRadianceScaled*mix(.06,1.,slOpen);
+#endif
+#endif
+#ifdef SPECULARTERM
+// Grass, earth and gravel are too broken to shine, even against a low sun or moon.
+float slMatt=1.-.85*smoothstep(.86,.95,slRough);
+#ifdef CLEARCOAT
+slMatt=slGlint;
+#endif
+finalSpecularScaled=finalSpecularScaled*(slSunIn*slMatt)+slLampSpecular;
+#endif
+#ifdef CLEARCOAT
+finalClearCoatScaled=finalClearCoatScaled*(slSunIn*slGlint);
+#endif
+#endif
+`).replace('clearFO','reflectivityOut.colorReflectanceF0'),
+   CUSTOM_FRAGMENT_BEFORE_FOG:write(`\n{slColour=finalColor.xyz+slEmit;${HAZE}finalColor=vec4(slColour,finalColor.w);}\n`)};
+  // The plain material: thrown away and lit again.
+  return {...code,CUSTOM_FRAGMENT_BEFORE_FOG:write(`
+{
+#ifdef LIGHT0
+slN=normalize(normalW);slV=viewDirectionW;slShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
+// Our own ground writes its colour as a square root, which is far quicker to undo than the display's curve.
+${paint}
+${LAMP_LOOP(false)}
+slLampDiffuse=slLampDiffuse+slBoreLight(slN);
+vec3 slSkyLight=mix(slGround.xyz,slSky.xyz,slN.y*.5+.5)*baseAmbientColor;
+// What stands upright looks at the bright foot of the sky; a crown has other trees there.
+if(slLeaf<.01){slSkyLight=slSkyLight+slHaze.xyz*(.3-.3*slN.y*slN.y);}
+// Leaves and blades in the shade are lit by the sunlit land and the other leaves around them; without it a tuft in a shadow is black.
+if(slLeaf>.01){float slGrass=1.-smoothstep(.45,.6,slLeaf);slSkyLight=slSkyLight*(1.+.6*slGrass)+slSunColour.xyz*vec3(1.,.93,.76)*(.022+.4*slGrass);}
+float slFacing=dot(slN,slSun.xyz);float slThrough=0.;
+if(slLeaf>0.){float slBack=max(0.,-dot(slV,slSun.xyz));slBack=slBack*slBack*slBack;slThrough=slLeaf*(max(0.,-slFacing)*.42+.1+.55*slBack*slBack);}
+slColour=slPaint*(slSunColour.xyz*((max(0.,slFacing)+slThrough)*slShade*slOpen*clamp(dot(slAt,slReach.xyz)+slReach.w,0.,1.))+slSkyLight*slOpen+slLampDiffuse)+slEmit;${mirror}
+${glow}
+#else
+slColour=slToLinear(color.xyz);
+#endif
+${HAZE}
+color=vec4(slColour,color.w);
+}
+`),
+  // The colour stays linear: Babylon would turn it to display values and straight back, two of the dearest sums of the whole shader.
+  [wgsl?'!color=vec4f\\(toLinearSpaceVec3\\(color\\.rgb\\),color\\.a\\);':'!color\\.rgb=toLinearSpace\\(color\\.rgb\\);']:'/* the colour is linear already */'};
+ }
+}

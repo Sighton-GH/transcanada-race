@@ -104,7 +104,9 @@ describe('lying snow', () => {
     const visual = new WeatherVisual(emptyScene()), weather = drive({ scenery: 'christmas' }).weather, before = structuredClone(weather);
     visual.setQuality(QUALITY.High);
     visual.update(weather, 3, Vector3.Zero()); expect(visual.count).toBe(0);
-    visual.update(weather, 3, Vector3.Zero(), true); expect(visual.count).toBe(Math.floor(Math.min(850, QUALITY.High.particles) * CHRISTMAS_FLURRIES));
+    visual.update(weather, 3, Vector3.Zero(), true); expect(visual.count).toBeGreaterThan(300); const flurries = visual.count;
+    visual.update({ ...weather, kind: 'snow', intensity: 1 }, 3, Vector3.Zero()); expect(visual.count).toBeGreaterThan(flurries * 1 / CHRISTMAS_FLURRIES);
+    visual.setQuality(QUALITY.Minimum); visual.update(weather, 3, Vector3.Zero(), true); expect(visual.count).toBeLessThan(60);
     expect(weather).toEqual(before); expect(weatherGrip(weather)).toBe(1);
   });
 });

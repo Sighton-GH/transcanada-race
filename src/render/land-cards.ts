@@ -170,7 +170,7 @@ export class LandCards {
   readonly material: StandardMaterial;
   private readonly pictures: RawTexture2DArray;
   private readonly state: CardState = { near: 150, far: 3000, rows: 230, crop: 1, autumn: 0, winter: 0, spring: 0, time: 0, day: 1 };
-  constructor(private readonly scene: Scene, species: readonly Picture[], px: number) {
+  constructor(private readonly scene: Scene, species: readonly Picture[], private readonly px: number) {
     const { data, layers, width, height } = paintCardLayers(species, px);
     this.pictures = new RawTexture2DArray(data, width, height, layers, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
     this.pictures.name = 'land-cards'; this.pictures.wrapU = this.pictures.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE; this.pictures.anisotropicFilteringLevel = 2;
@@ -201,5 +201,7 @@ export class LandCards {
     mesh.material = this.material; mesh.isPickable = false; mesh.receiveShadows = false; mesh.useVertexColors = false;
     this.meshes.add(mesh); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh;
   }
+  /** The same layers from other pictures of the trees, once they have loaded. */
+  repaint(species: readonly Picture[]): void { this.pictures.update(paintCardLayers(species, this.px).data); }
   dispose(): void { this.material.dispose(); this.pictures.dispose(); }
 }

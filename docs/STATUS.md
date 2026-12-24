@@ -2,6 +2,57 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Light, land, trees, night and weather on 23 December 2026
+
+G12/G13/G15/G17/G24/G29. The owner asked for a picture that is ultra realistic and true to life on a strong computer and still quick on a weak one; lights in the tunnels, headlights, lit road lamps; more kinds of trees, by place; bare trees and mountain snow in winter, colour in autumn, flowers in spring. Everything is in `src/render/look/`, drawn from the level's `detail` (0 Minimum to 5 Extreme).
+
+- **One light for all materials** (`scene-light.ts`). One sun, one sky and one haze reach plain and physical materials alike, in one linear colour. Before, plain materials went through another colour step, which made fuel yards glow white by day and flat roofs glow at night. The picture's exposure follows the light as an eye does (`exposure.ts`): slowly into the dark, quicker into the light.
+- **Sky** (`sky-dome.ts`). Clouds with depth, lit by the sun and shading it, from Low upwards; stars, and a moon that lights the land from where it stands, neither of them in rain; a horizon that keeps its glow for the blue hour. Hills towards a low sun shade the valley while the slopes above still glow (`valley-shade.ts`).
+- **Road, land, gravel, concrete, barriers, water** (`surface-look.ts`). Lanes paved in different years, sealed cracks, patches, tyre marks and a wet film with low spots; one ground that blends straw, grass, soil, moss, leaves and rock by slope, height and region in place of a material per triangle; barrier pieces with joints; waves on water.
+- **Trees** (`forest.ts`, `forest-fill.ts`, `src/world/forest-mix.ts`). 15 grown kinds in several shapes, mixed after British Columbia's forest zones, by height, side of the valley and wet or dry ground (`ROADSIDE-VEGETATION.md`). Closed forest stands behind the planted trees where the map has forest. The seasons bare, colour, blossom and whiten them; above the snow line every crown carries snow and the grass is buried.
+- **Bare crowns** are grown with a few forked limbs and fine twigs, and from afar they thin to a haze with the sky behind, in greyer bark; before, they closed to a shape that read as brown leaves (km 100.6).
+- **Conifers near the road.** Boughs are grown as fingers with air between them, so the outline is ragged and the sky shows through. A near bough is dark between its fingers and toward the stem, and carries snow in clumps on top. A tree is drawn as a full model by how much of the picture it fills, not by distance alone: a 25 m tree from 1.8 times as far as a 14 m one, a sapling only close by. High draws up to 150 of them (55 before), within 60 m for a middling tree, and uses the full-size tree pictures. Each tree changes from model to picture at a distance of its own and quickly, so few are ever between the two.
+- **Verge** (`verge.ts`). Grass, weeds, shrubs and the flowers of the place and month up to the gravel, from Medium upwards.
+- **Night** (`night-lights.ts`). Every car near lights the road, signs and trees with its headlights, and glows behind; street lamps and fuel canopies are lit and light the road. They come on at dusk, in bad weather and in tunnels.
+- **Tunnels** (`tunnels.ts`). No sun, rain or snow inside; lamps, linings and exit signs. The Cassiar has light tiles, the canyon tunnels stained concrete, the Rogers Pass sheds paler lamps.
+- **Weather** (`weather.ts`, `windscreen-rain.ts`, `snow-cover.ts`). Rain, bursts on the road, spray behind cars, drops and wipers on the windscreen; fog of about 300 m; flakes, and snow that builds up on verge, trees and then the road, with wheel tracks clear and streaks drawn out along the lanes. In winter snow lies down to the season's snow line (`src/world/snow-line.ts`).
+- **Minimum and Low** draw land, road, concrete, water and buildings with the plain materials, in the same light and colours; Low adds shadows, clouds, far land and more trees.
+- **Mirrors in WebGPU.** The new shadows left the mirrors black there, because their pass asked for 17 values a pixel where a card gives 16, and because the tunnel lining read a picture inside a branch, which WebGPU refuses. The mirrors are drawn without shadows, and `tests/webgpu-shaders.test.ts` looks for such reads in every new shader.
+- **Clouds without dots.** Each step through a cloud is worked out as a whole (`skyBetween`) and nothing finer than a step is drawn, so the steps need no dot pattern to hide them; that pattern stayed on the screen while the sky moved.
+- **Shade on grass, earth and leaves.** They are lit by the sunlit land around them, so what stands in a tree's shadow is no longer near black (km 503). Snow is left out: the sky fills its shadows.
+- **Memory** (`memory-watch.ts`). With WebGPU, decoded pictures are let go two seconds after they are on the graphics card. Auto goes one step lighter, for the rest of the visit, when the page's scripts stay above 20% of the computer's memory or 70% of what the browser allows, or when the graphics card runs out. A page can't see how much memory is free, and only Chrome and Edge tell how much its scripts hold.
+- **Mirrors at night.** The lamps of cars behind lit the glass itself and turned it white; they now show only in the mirror's picture, a tunnel no longer dims that picture twice, and the glass dims as the eye opens to the dark (`mirrorDimming`), as a car's own does.
+- **One shade for all land.** Its parts carry different scans, and the shade in those scans (.48 to .89) drew whole triangles lighter or darker, as at km 503. Rock now comes through grass stone by stone where a slope lies between the two.
+- **A bug on the way:** ground whose picture coordinates lay beyond -1000 was drawn as bright steel cable, so the gravel shone on many stretches (`mesh-geometry.ts`).
+- **Time of day.** With headlights in, `NEW_DRIVE_TIME` in `src/ui/interface.ts` can be `'cycle'`.
+
+| Level | Forest behind the road | Trees with real boughs near | Tree shadows | Verge | Lamps that light | Drops or flakes |
+|---|---|---|---|---|---|---|
+| Minimum | none | 0 | 0 | none | 2 | 80 |
+| Low | 10% | 0 | 80 | none | 4 | 400 |
+| Medium | 28% | 14 | 250 | 32 m | 12 | 1,320 |
+| High | 50% | 80 | 700 | 52 m | 24 | 3,150 |
+| Ultra | 78% | 180 | 1,600 | 78 m | 42 | 5,900 |
+| Extreme | 100% | 380 | 3,000 | 115 m | 64 | 9,900 |
+
+Measured before (base ade7228) and after, driving, in Node, script time without drawing (draw calls / thousand triangles / ms a frame):
+
+| | km 8 before | after | km 45.2 before | after | km 723.6 before | after |
+|---|---|---|---|---|---|---|
+| Minimum | 54 / 149 / 4.4 | 46 / 137 / 4.0 | 47 / 121 / 4.0 | 45 / 111 / 3.8 | 55 / 110 / 3.8 | 52 / 98 / 3.8 |
+| Low | 112 / 365 / 5.9 | 107 / 395 / 5.8 | 110 / 337 / 6.0 | 105 / 368 / 5.8 | 122 / 311 / 5.4 | 124 / 351 / 5.8 |
+| Medium | 139 / 573 / 6.0 | 156 / 622 / 6.5 | 143 / 593 / 5.8 | 149 / 610 / 6.3 | 134 / 455 / 6.2 | 151 / 543 / 6.1 |
+| High | 158 / 1297 / 8.8 | 213 / 1610 / 10.7 | 164 / 1285 / 8.5 | 192 / 1367 / 10.2 | 185 / 1133 / 8.6 | 219 / 1576 / 10.9 |
+| Extreme | 256 / 1651 / 10.9 | 402 / 3018 / 14.8 | 254 / 1575 / 11.2 | 386 / 1722 / 14.2 | 219 / 1188 / 10.6 | 304 / 3092 / 12.2 |
+
+With the rivals, the traffic, the new cars and fuel joined (base 48d1a94), at km 45.2 in traffic by day, Minimum takes 9.7 ms of script a frame before and after on this machine, 53 draws and 98 thousand triangles after against 55 and 108 before; Extreme 263 draws and 14.2 ms before, 396 and 17.6 after. Headlights and tail lights shine from where each car's lamps sit (`lampPlaces`), and one number, `brightness.headlights`, lights the lamps and the road alike.
+
+The pixels, drawn by the processor instead of a graphics card, 1280x578 (ms a picture): Minimum 131 before and 130 to 135 after at km 8, 62 to 70 before and 81 after on the open land at km 560, where nearly every pixel is ground; Low 470 before and 411 after at km 45.2, 344 before and 327 to 367 after at km 560. Memory at km 8 with traffic at 1920x868, counted by where it lives: Minimum keeps about 510 MB in ordinary memory (scripts and their arrays) and 150 MB on the graphics card, High 640 and 580, Extreme 680 and 890. The new look adds about 20 MB of ordinary memory at Extreme and 300 MB on the card. The browser's own share comes on top and was not measured. (With the drawing done in software the whole process takes up to 3.2 GB, because it also holds what a card would.)
+
+With the new boughs, at km 640 in winter with traffic (draws / thousand triangles / ms of script, before and after): Minimum 57 / 76 / 5.9 and 57 / 76 / 6.1, Medium 161 / 535 / 10.2 and 161 / 534 / 10.4, High 232 / 1,423 / 14.0 and 232 / 1,611 / 14.2, Extreme 370 / 2,574 / 18.1 and 371 / 2,581 / 18.6.
+
+Drawn from the real game without a browser, in software: WebGL 2 at the places and times of the visual audit, and WebGPU in fewer. Not checked: a real browser, graphics card, phone or controller.
+
 ## Drivers brake for the car in the lane they steer into, 24 December 2026
 - G06/G09. Police, traffic and rivals without a racing line looked for cars only in line with where they were, not where they were steering. A police car closing at 115 km/h began to brake 36 m behind a slow car in the lane it was moving into, and hit it (km 439). Now it brakes as soon as gentle brakes would no longer be enough. Test: `tests/autopilot.test.ts`.
 

@@ -179,7 +179,7 @@ describe('atmosphere on the renderer scene', () => {
     fixtures.push({ scene, engine, atmosphere });
     return { scene, atmosphere };
   }
-  it('draws sky, clouds and sun in the far view only when the quality level has one', () => {
+  it('draws the sky (clouds and sun with it) in the far view only when the quality level has one', () => {
     const { scene, atmosphere } = fixture();
     atmosphere.setQuality(QUALITY.High);
     expect(atmosphere.farEnabled).toBe(true);
@@ -188,38 +188,39 @@ describe('atmosphere on the renderer scene', () => {
     scene.getEngine().getCaps().maxMSAASamples = 8; atmosphere.setQuality(QUALITY.Low); expect(scene.customRenderTargets.at(-1)!.samples).toBe(4);
     scene.getEngine().getCaps().maxMSAASamples = 1; atmosphere.setQuality(QUALITY.High);
     expect(scene.customRenderTargets).toHaveLength(1);
-    for (const m of [atmosphere.sky, atmosphere.clouds, atmosphere.sun]) expect(m.layerMask).toBe(FAR_LAYER);
+    expect(atmosphere.sky.layerMask).toBe(FAR_LAYER);
     // A predicate would refill the list, and re-check every shader in the scene, on every frame.
     expect(scene.customRenderTargets[0]!.renderListPredicate).toBeFalsy();
     const listed = scene.customRenderTargets[0]!.renderList!.map(m => m.name); // names: a failed toEqual on meshes prints the whole scene
-    for (const m of [atmosphere.sky, atmosphere.clouds, atmosphere.sun]) expect(listed).toContain(m.name);
+    // Last, so the clouds are only worked out where no land hides them.
+    expect(listed.at(-1)).toBe(atmosphere.sky.name);
     expect(listed).toHaveLength(new Set(scene.customRenderTargets[0]!.renderList).size);
     atmosphere.setQuality(QUALITY.Minimum);
     expect(atmosphere.farEnabled).toBe(false);
     expect(atmosphere.sky.layerMask).toBe(NEAR_LAYERS);
-    expect(atmosphere.clouds.isEnabled()).toBe(false);
   });
   it('leaves the clouds where they are when the floating origin moves, and drifts them evenly past it', () => {
     const { scene, atmosphere } = fixture(), world = scene.getTransformNodeByName('world')!, camera = new FreeCamera('near', Vector3.Zero(), scene);
     scene.activeCamera = camera; atmosphere.setQuality(QUALITY.High);
-    const texture = (atmosphere.clouds.material as unknown as { emissiveTexture: { uOffset: number; vOffset: number } }).emissiveTexture, places: number[][] = [];
+    const drawn: number[][] = [], stand = { updateFloat4: (name: string, x: number, z: number) => { if (name === 'skyPlace') drawn.push([x, z]); }, updateFloat3: () => {}, updateFloat2: () => {}, updateFloat: () => {}, setTexture: () => {} };
     // 6 km east at 100 m a step; every 2 km the origin moves by a whole number of 256 m, as TransCanadaGame.step does.
     let origin = 0;
     for (let x = 0; x <= 6000; x += 100) {
       if (x - origin > 2048) { origin += Math.round((x - origin) / 256) * 256; world.position.x = -origin; }
-      camera.position.x = x - origin; camera.computeWorldMatrix(); scene.onBeforeRenderObservable.notifyObservers(scene);
-      places.push([texture.uOffset, texture.vOffset]);
+      camera.position.x = x - origin; camera.computeWorldMatrix();
+      atmosphere.update({ sun: sunAt(50), overcast: 0, fog: 0, rain: 0, timeS: 10, season: 'summer', focus: { x, z: 0 } });
+      scene.onBeforeRenderObservable.notifyObservers(scene); (Reflect.get(atmosphere, 'dome') as { bind(to: unknown): void }).bind(stand);
     }
-    expect(origin).toBeGreaterThan(4000);
-    for (let i = 1; i < places.length; i++) { expect(places[i]![0]! - places[i - 1]![0]!, `step ${i}`).toBeCloseTo(100 / (90000 / 7), 6); expect(places[i]![1]).toBeCloseTo(places[0]![1]!, 6); }
+    expect(origin).toBeGreaterThan(4000); expect(drawn).toHaveLength(61);
+    for (let i = 1; i < drawn.length; i++) { expect(drawn[i]![0]! - drawn[i - 1]![0]!, `step ${i}`).toBeCloseTo(100, 6); expect(drawn[i]![1]).toBeCloseTo(drawn[0]![1]!, 6); }
   });
   it('moves the reflections with the sun in the texture already in use, a slice a frame', () => {
     // NullEngine has no raw cube textures: this one stands in for the texture made when the quality level was set.
-    const { atmosphere } = fixture(), sky = { overcast: 0, fog: 0, rain: 0, timeS: 0, season: 'summer' as const }; let faces: Uint8Array[][] = [];
-    Reflect.set(atmosphere, 'environmentTexture', { getInternalTexture: () => ({}), getSize: () => ({ width: 32, height: 32 }), update: (data: Uint8Array[]) => { faces = [...faces, data]; } });
+    const { atmosphere } = fixture(), sky = { overcast: 0, fog: 0, rain: 0, timeS: 0, season: 'summer' as const }; let faces: Uint16Array[][] = [];
+    Reflect.set(atmosphere, 'environmentTexture', { getInternalTexture: () => ({}), getSize: () => ({ width: 32, height: 32 }), update: (data: Uint16Array[]) => { faces = [...faces, data]; } });
     const moveTo = (x: number, y: number) => { atmosphere.update({ sun: { x, y, z: .3 }, ...sky }); const had = faces.length; let frames = 0; while (faces.length === had && frames < 100) { expect(atmosphere.environment(32)).toBeNull(); frames++; } return frames; };
     expect(moveTo(.3, .9)).toBeGreaterThan(6); expect(moveTo(.95, -.1)).toBeGreaterThan(6); expect(faces).toHaveLength(2);
-    const light = (data: Uint8Array[]) => data[2]!.reduce((sum, value) => sum + value, 0); expect(light(faces[0]!)).toBeGreaterThan(light(faces[1]!));
+    const light = (data: Uint16Array[]) => data[2]!.reduce((sum, value) => sum + value, 0); expect(light(faces[0]!)).toBeGreaterThan(light(faces[1]!));
     // The sun stands still: nothing more to do.
     for (let i = 0; i < 40; i++) expect(atmosphere.environment(32)).toBeNull(); expect(faces).toHaveLength(2);
   });
@@ -237,7 +238,8 @@ describe('atmosphere on the renderer scene', () => {
     atmosphere.update({ sun: sunAt(50), overcast: 1, fog: 0.6, rain: 0.8, timeS: 20, season: 'summer' });
     expect(atmosphere.hazeDensity).toBeGreaterThan(clear.density * 5);
     expect(atmosphere.sunIntensity).toBeLessThan(clear.sun);
-    expect(atmosphere.sun.isEnabled()).toBe(false);
+    // Under a closed sky no sun is left to throw a shadow.
+    expect(Math.max(...atmosphere.sunLight)).toBeLessThan(0.02);
     atmosphere.update({ sun: sunAt(3), overcast: 0, fog: 0, rain: 0, timeS: 30, season: 'summer' });
     expect(atmosphere.sunColour[2]).toBeLessThan(0.3);
   });

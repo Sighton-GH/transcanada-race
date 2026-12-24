@@ -12,6 +12,7 @@ import type {MaterialDefines} from '@babylonjs/core/Materials/materialDefines';
 import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
 import type {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight';
 import type {Scene} from '@babylonjs/core/scene';
+import {SceneLight} from './look/scene-light';
 
 const UNIFORMS=['plainMean','plainX','plainY','plainZ','plainXX','plainYY','plainHaze'] as const;
 /** Share of a lamp's or the sun's strength that a matt surface sends on to the eye. */
@@ -51,4 +52,7 @@ class PlainLightPlugin extends MaterialPluginBase {
  }
 }
 /** Lights a plain material like the full ones; a smooth one (water) also mirrors the sky, and `share` darkens one whose full material has deep hollows. Call it once, before the material is first drawn. */
-export function lightPlainly(material:StandardMaterial,smooth=false,share=1):void{new PlainLightPlugin(material,smooth,share);}
+export function lightPlainly(material:StandardMaterial,smooth=false,share=1):void{
+ // With the shared light in the scene (look/scene-light.ts) every material is lit alike already, so a second sum would be thrown away.
+ if(!SceneLight.find(material.getScene()))new PlainLightPlugin(material,smooth,share);
+}

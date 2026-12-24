@@ -15,7 +15,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
-import { CockpitMirrors } from '../src/render/cockpit-mirrors';
+import { CockpitMirrors, mirrorDimming } from '../src/render/cockpit-mirrors';
 import { createCarVisual, type CarMirrorSurface } from '../src/render/car';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { GameRenderer } from '../src/render/renderer';
@@ -261,15 +261,21 @@ describe('cockpit planar mirrors', () => {
     let rearDistance = 0;
     let eyeDistance = 0;
     let forwardDistance = 0;
+    let shadowsInside: boolean | null = null;
     texture.onBeforeRenderObservable.add(() => {
+      shadowsInside = scene.shadowsEnabled;
       mirroredEye = scene._mirroredCameraPosition?.clone() ?? null;
       reflectedView = scene.getViewMatrix().clone();
       rearDistance = texture.mirrorPlane.signedDistanceTo(target.position);
       eyeDistance = texture.mirrorPlane.signedDistanceTo(eye);
       forwardDistance = texture.mirrorPlane.signedDistanceTo(forwardMarker.position);
     });
+    expect(scene.shadowsEnabled).toBe(true);
     texture.render();
 
+    // With shadows and its cutting plane the mirror's picture would ask for more than a WebGPU card passes on, and stay black.
+    expect(shadowsInside).toBe(false);
+    expect(scene.shadowsEnabled).toBe(true);
     expect(inActualPass).toContain(target);
     expect(inActualPass).toContain(crossesPlane);
     expect(inActualPass).toContain(sky);
@@ -316,6 +322,13 @@ describe('cockpit planar mirrors', () => {
     for (const value of [u0, v0, u1, v1]) { expect(value).toBeGreaterThanOrEqual(0); expect(value).toBeLessThanOrEqual(1); }
     expect(Math.abs(u1 - u0)).toBeGreaterThan(.9); expect(Math.abs(v1 - v0)).toBeGreaterThan(.9);
     mirrors.dispose();
+  });
+
+  it('dims at night, so that the lamps of a car behind do not fill the glass, and not by day', () => {
+    expect(mirrorDimming(1.02)).toBe(1); expect(mirrorDimming(2)).toBe(1);
+    expect(mirrorDimming(9.5)).toBeLessThan(.4); expect(mirrorDimming(9.5)).toBeGreaterThan(.25);
+    for (let e = 1; e < 9.5; e += .5) expect(mirrorDimming(e + .5)).toBeLessThanOrEqual(mirrorDimming(e));
+    expect(mirrorDimming(NaN)).toBe(1);
   });
 
   it('creates the real texture only when a cockpit frame is admitted, at the renderer resolution floor', () => {

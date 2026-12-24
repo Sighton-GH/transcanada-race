@@ -61,11 +61,13 @@ function coincidentVertices(positions:ArrayLike<number>):Int32Array {
 }
 /** Preserve every source triangle and its globally computed smooth normals while
  * giving the renderer small spatial bounds that it can actually cull. */
-export function partitionSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):PartitionLists[] {
+export function partitionSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES,normals?:readonly number[]):PartitionLists[] {
  if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
  const indices=upwardVisualIndices(positions,sourceIndices);
- return groupPartitions(positions,indices,smoothSurfaceNormals(positions,indices),uvs,colors,sizeM);
+ return groupPartitions(positions,indices,normals??smoothSurfaceNormals(positions,indices),uvs,colors,sizeM,false);
 }
+/** Normals of a whole ground surface, for drawing it in parts by ground cover: with normals of its own each part met the next along a crease. */
+export function groundNormals(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>):number[] {return smoothSurfaceNormals(positions,upwardVisualIndices(positions,sourceIndices));}
 /** Per-vertex normals summed over the triangles that use each vertex index only (no welding by
  * position), for the renderer's facing: a face with its own vertices stays flat, and the two
  * windings of a double-sided face keep opposite normals instead of cancelling. */
@@ -95,8 +97,8 @@ export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:
 export const SOLID_SURFACE_KINDS:ReadonlySet<string>=new Set(['barrier','rail','structure','sign','sign-metal']);
 /** Only steel has thin members: gravel counts its texture in ground metres, which are just as far below nought in the west of a section.
  * Render partitions of a streamed surface of this kind: ground faces up, structures keep their faces. */
-export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[]):PartitionLists[] {
- return SOLID_SURFACE_KINDS.has(kind)?partitionSolidSurface(positions,sourceIndices,uvs,colors,undefined,kind==='rail'):partitionSurface(positions,sourceIndices,uvs,colors);
+export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[],normals?:readonly number[]):PartitionLists[] {
+ return SOLID_SURFACE_KINDS.has(kind)?partitionSolidSurface(positions,sourceIndices,uvs,colors,undefined,kind==='rail'):partitionSurface(positions,sourceIndices,uvs,colors,undefined,normals);
 }
 function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number,thin=false):PartitionLists[] {
  const groups=new Map<string,{mesh:PartitionLists;vertices:Map<number,number>}>();

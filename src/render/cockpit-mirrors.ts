@@ -22,6 +22,14 @@ const MARGIN = 1.06;
 const FAR_M = 180_000;
 const MIN_VECTOR_LENGTH_SQUARED = 1e-12;
 
+/**
+ * How much light a mirror throws back. At night it dims, as a car's own do: the lamps of a car behind would fill it with white
+ * for an eye that has opened to the dark. `exposure` is the picture's (exposure.ts), about 1 by day and up to 9.5 at night.
+ */
+export function mirrorDimming(exposure: number): number {
+  return Number.isFinite(exposure) ? Math.min(1, 3.4 / Math.max(.1, exposure)) : 1;
+}
+
 type ReflectionMaterial = Material & { reflectionTexture: BaseTexture | null };
 
 class EyeMirrorTexture extends MirrorTexture {
@@ -33,6 +41,7 @@ class EyeMirrorTexture extends MirrorTexture {
   private readonly reflectionMatrix = Matrix.Zero();
   private readonly reflectedViewMatrix = Matrix.Zero();
   private admitted = false;
+  private shadowsOutside = true;
   private readonly visibleMeshes: AbstractMesh[] = [];
   /** The part of the screen (-1 to 1) this mirror covers: all of its picture is spent on that part. */
   private readonly crop = { left: -1, right: 1, bottom: -1, top: 1 };
@@ -47,6 +56,10 @@ class EyeMirrorTexture extends MirrorTexture {
     super(name, { width: INITIAL_RESOLUTION, height: INITIAL_RESOLUTION }, scene, true, scene.getEngine().getCaps().textureHalfFloatRender ? Constants.TEXTURETYPE_HALF_FLOAT : Constants.TEXTURETYPE_UNSIGNED_BYTE);
     this.samples = Math.min(4, scene.getEngine().getCaps().maxMSAASamples || 1);
     this.onBeforeRenderObservable.add(() => this.applyDrivingEye());
+    // The sun's shadow maps are laid out along the driver's own view, not the mirror's. And with the mirror's cutting plane they ask for more
+    // than a WebGPU card may pass from the corners of a triangle to its pixels (16 values), which leaves the mirror black.
+    this.onBeforeRenderObservable.add(() => { this.shadowsOutside = scene.shadowsEnabled; scene.shadowsEnabled = false; });
+    this.onAfterRenderObservable.add(() => { scene.shadowsEnabled = this.shadowsOutside; });
     this.getCustomRenderList = (_pass, candidates, length) => {
       const visible = this.visibleMeshes;
       visible.length = 0;
@@ -271,6 +284,7 @@ export class CockpitMirrors {
     for (const entry of this.entries) {
       const texture = entry.texture;
       texture.fitResolution(resolution);
+      texture.level = mirrorDimming(this.scene!.imageProcessingConfiguration.exposure);
       const linear = this.scene!.imageProcessingConfiguration.applyByPostProcess;
       if (texture.gammaSpace === linear) { texture.gammaSpace = !linear; entry.material.markAsDirty(1); }
       const meshWorld = entry.surface.mesh.computeWorldMatrix(true);

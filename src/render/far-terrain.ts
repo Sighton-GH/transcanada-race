@@ -142,6 +142,8 @@ export class FarTerrain {
  private ownRevision=0;
  get revision(){return this.ownRevision+(this.mountains?.revision??0)+this.forest.revision;}
  get tileCount(){return this.tiles.size;}
+ /** Height above the sea of the land there, or null where no tile is loaded. */
+ heightAt(lat:number,lon:number):number|null{for(const g of this.loaded.values()){const h=g&&farHeightAt(g,lat,lon);if(h!==null)return h;}return null;}
  get vertexCount(){let n=0;for(const t of this.tiles.values())n+=t?.mesh.getTotalVertices()??0;return n;}
  /**
   * Keep the tiles around `focus` (route-frame metres) built. step 0 hides the far land. Call

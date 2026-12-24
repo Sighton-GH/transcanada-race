@@ -138,6 +138,11 @@ export class AdaptiveQuality {
     this.tier=Math.max(this.bestTier,memory.tier);this.provenTier=Math.max(this.bestTier,Math.min(AUTO_MEDIUM,this.tier));this.scale=Math.max(this.floor,memory.scale);this.tooHeavy=memory.tooHeavy;
     if(this.tooHeavy>=0){this.tierRetryAfter=300;this.lastTierChange=0;}
   }
+  /** Memory runs short: one step lighter at once, and no climbing back until the page is opened again. False when there is no lighter step. */
+  relieve(nowS:number):boolean{
+    if(this.tier>=AUTO_TIERS.length-1)return false;
+    this.bestTier=this.tier+1;this.provenTier=Math.max(this.provenTier,this.bestTier);this.tierBefore=this.before=null;this.tierRaised=false;this.changeTier(this.bestTier,nowS);return true;
+  }
   /** Seconds at the present step and resolution. */
   settledS(nowS:number):number{return nowS-this.lastChange;}
   /** Lowest resolution scale (adaptiveFloor). */

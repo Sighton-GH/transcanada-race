@@ -5,7 +5,7 @@ import { solidPart, surfacePieces } from '../src/app/surface-pieces';
 import { TileWorkshop, type WorkshopPort, type WorkshopReply, type WorkshopRequest } from '../src/app/tile-workshop';
 import { TileWorkshopHost, buffersOf } from '../src/app/tile-workshop-host';
 import { WorldStreamingPilot, roadMemory, type PilotSection } from '../src/app/world-streaming-pilot';
-import { partitionStreamedSurface } from '../src/render/mesh-geometry';
+import { groundNormals, partitionStreamedSurface } from '../src/render/mesh-geometry';
 import type { SurfaceMesh } from '../src/render/world';
 import { thinLineU } from '../src/world/thin-members';
 import { createVehicleState } from '../src/vehicles';
@@ -63,7 +63,7 @@ it('makes every surface, tree and render buffer of a tile exactly as the page do
       expect(Object.keys(groundCover ?? {}), key).toEqual(Object.keys(ownCover ?? {}));
       if (made.kind === 'sign') { expect(prepared).toBeUndefined(); continue; }
       if (!prepared) continue; // buildings drawn from their own buffers
-      const expected = ownCover && Object.keys(ownCover).length ? Object.values(ownCover).flatMap(indices => partitionStreamedSurface(made.kind, own.mesh.positions, indices, own.uvs)) : partitionStreamedSurface(made.kind, own.mesh.positions, own.mesh.indices, own.uvs);
+      const expected = ownCover && Object.keys(ownCover).length ? Object.values(ownCover).flatMap(indices => partitionStreamedSurface(made.kind, own.mesh.positions, indices, own.uvs, [], groundNormals(own.mesh.positions, own.mesh.indices))) : partitionStreamedSurface(made.kind, own.mesh.positions, own.mesh.indices, own.uvs);
       const got = prepared.surface ?? Object.values(prepared.cover!).flat();
       expect(got.length, key).toBe(expected.length);
       got.forEach((part, i) => {

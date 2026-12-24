@@ -87,7 +87,7 @@ const GROWN_BAND_M = 74;
  * at the verge. Where the forest of the ultra realistic look is joined (forest-fill.ts), this is its outer edge, 190 m:
  * then growWoods plants nothing and the clumps begin there, so no wood is planted twice.
  */
-export const TREES_BY_LOOK_M: number = 0;
+export const TREES_BY_LOOK_M: number = 190;
 const WOOD_STEP_M = 24, ROW_REACH_M = 170, REACH_M = 980;
 
 interface Forest { conifer: readonly number[]; leafy: readonly number[]; heightM: readonly [number, number]; /** Share of the unmapped land that is wooded. */ wild: number }
