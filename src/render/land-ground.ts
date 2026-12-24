@@ -126,7 +126,10 @@ interface LandTextures { readonly colour: BaseTexture; readonly detail: BaseText
 export const groundGrain = (material: Material) => material instanceof PBRMaterial && /gravel/.test(`${material.metallicTexture?.name} ${(material.metallicTexture as { url?: string } | null)?.url}`) ? GRAVEL : EVEN;
 
 class LandPlugin extends MaterialPluginBase {
-  constructor(material: Material, private readonly maps: LandTextures, private readonly state: LandState, private readonly px: typeof MAP_PX[keyof typeof MAP_PX], private readonly hill = false) { super(material, 'LandGround', hill ? 207 : 190, { LANDRICH: true }, true, true); }
+  constructor(material: Material, private readonly maps: LandTextures, private readonly state: LandState, private readonly px: typeof MAP_PX[keyof typeof MAP_PX], private readonly hill = false) { super(material, 'LandGround', hill ? 207 : 190, { LANDRICH: true }, true, true);
+    // WebGPU hands at most 16 values from corners to pixels. The place on the ground map is one more than a ground picture with four sun shadows leaves: its sky light is worked out in the pixel instead.
+    if (material instanceof PBRMaterial && material.getScene().getEngine().isWebGPU) material.forceIrradianceInFragment = true;
+  }
   /** True for the Minimum level's own materials. */
   private get corners(): boolean { return !this.hill && !(this._material instanceof PBRMaterial); }
   /** Plain materials are the Minimum level's own: they never need the full drawing. The others follow the level. */

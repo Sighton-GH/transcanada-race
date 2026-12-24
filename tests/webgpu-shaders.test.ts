@@ -9,6 +9,9 @@ import {LITE_LOOKS,lookLike,type SurfaceKind} from '../src/render/look/surface-l
 import {FOREST_UNIFORMS,ForestPlugin} from '../src/render/look/forest-shaders';
 import {SkyDome} from '../src/render/look/sky-dome';
 import {SnowCover,type SnowKind} from '../src/render/snow-cover';
+import {createLandMaterial,createLandNoise,LandState} from '../src/render/land-shader';
+import {LandGround} from '../src/render/land-ground';
+import {writesToFixed} from './support/fixed-values';
 import {unevenSamples} from './support/uneven-samples';
 
 let engine:NullEngine|null=null,scene:Scene|null=null;
@@ -34,6 +37,21 @@ describe('pixel shaders in WebGPU',()=>{
   for(const form of ['near','far','verge'] as const){const m=new StandardMaterial(`tree-${form}`,scene);new ForestPlugin(m,form,Object.fromEntries(FOREST_UNIFORMS.map(u=>[u,0])) as never);bad.push(...unevenSamples(wgsl(m)).map(b=>`${form}: ${b}`));}
   for(const kind of ['object','conifer','broadleaf'] as SnowKind[]){const m=new StandardMaterial(`snow-${kind}`,scene);new SnowCover().on(kind,m);bad.push(...unevenSamples(wgsl(m)).map(b=>`${kind}: ${b}`));}
   expect(bad).toEqual([]);
+ });
+ it('give no new value to a name that WebGPU has fixed',()=>{
+  expect(writesToFixed('let a: f32=1.;var b: f32=a;b=2.;b+=a;if(a==b){let c=a;}')).toEqual([]);
+  expect(writesToFixed('let a: vec3f=x;\na=mix(a,b,.5);')).toEqual(['a']);expect(writesToFixed('{let a=1.;}{var a=2.;a+=1.;}')).toEqual([]);
+  engine=new NullEngine();scene=new Scene(engine);SceneLight.of(scene);
+  const materials:Material[]=[createLandMaterial(scene,'land',new LandState(),createLandNoise(scene)),new SkyDome(scene).material],ground=[new PBRMaterial('ground',scene),new StandardMaterial('ground-minimum',scene)],hill=new StandardMaterial('hill',scene);
+  const land=new LandGround(scene,'full');land.on(...ground);land.onHill(hill);materials.push(...ground,hill);
+  for(const kind of Object.keys(LITE_LOOKS) as SurfaceKind[])for(const material of [new PBRMaterial(`full-${kind}`,scene),new StandardMaterial(`plain-${kind}-minimum`,scene)]){lookLike(scene,kind,material);new SnowCover().on(kind==='road'?'road':'ground',material);materials.push(material);}
+  for(const form of ['near','far','verge'] as const){const m=new StandardMaterial(`tree-${form}`,scene);new ForestPlugin(m,form,Object.fromEntries(FOREST_UNIFORMS.map(u=>[u,0])) as never);materials.push(m);}
+  expect(materials.flatMap(m=>writesToFixed(wgsl(m)).map(name=>`${m.name}: ${name}`))).toEqual([]);
+ });
+ it('leave room for the ground map among the 16 values that go from corners to pixels',()=>{
+  const forced=(webgpu:boolean)=>{const e=engine=new NullEngine();if(webgpu)Object.defineProperty(e,'isWebGPU',{value:true});scene=new Scene(e);const m=new PBRMaterial('ground',scene);new LandGround(scene,'full').on(m);const was=m.forceIrradianceInFragment;scene.dispose();e.dispose();scene=engine=null;return was;};
+  // Four sun shadows take 9, place, direction and three pictures 5, the place on the map 1 and the front of the surface 1: none is left for the sky's light.
+  expect(forced(true)).toBe(true);expect(forced(false)).toBe(false);
  });
  it('gives every part of the land one shade, whichever scan it carries, and keeps lamps off the glass of a driving mirror',()=>{
   engine=new NullEngine();scene=new Scene(engine);SceneLight.of(scene);
