@@ -29,6 +29,8 @@ D37, G13/G15/G16/G24/G29. The owner asked for surroundings that are accurate and
 
 The work of a graphics card can't be measured here. A whole frame drawn by the processor instead (1280 by 578, Minimum, km 30, 100, 443 and 724) takes 118, 80, 94 and 81 ms without the land and 128, 90, 104 and 93 with it, about 11 per cent more, all for one more picture read on the ground; the draws are the same. On main (63598d2), which lights the Minimum level more simply, it takes 103, 72, 89 and 82.
 
+Two kinds of hillside ground used to meet in a hard toothed edge, because their scanned pictures hold different shade and the gravel's surface leans to one side. Where the land is painted they now take the same shade, and forest floors and meadows have closer tints.
+
 Minimum and Low draw only the painted ground, in a light version (one texture read a pixel at Minimum, two at Low). Everything that stands on it starts at Medium.
 
 **Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/land-rivers.test.ts`, `tests/land-shaders.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street (at six river crossings and the Second Narrows in the finished tiles), that woods stay below the deck of a high bridge, that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new but the painted ground, that no shader uses a word WebGPU keeps for itself, and that old drives keep their weather.
