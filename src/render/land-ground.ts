@@ -75,6 +75,8 @@ ${v}landUp=1.;
 landUp=normalize(${wgsl ? 'fragmentInputs.vNormalW' : 'vNormalW'}).y;
 #endif
 ${f}landFlat=smoothstep(.9,.945,landUp);
+// Open water lies level. Where the drawn hillside stands on a mapped lake, the hill is what is seen; a brook may run down it.
+${v}steep=1.-smoothstep(.94,.98,landUp);
 {${wgsl ? 'var dx' : 'vec2 dx'}=${dpdx}(${at}.xy);${wgsl ? 'var dy' : 'vec2 dy'}=${dpdy}(${at}.xy);
 if(${at}.z>.5){${v2}cell=floor(${at}.xy);${v4}entry=floor(${table}*255.+.5);
 ${v}layer=-1.;${v}size=1.;${wgsl ? 'var ' : 'vec2 '}uv=${at}.xy-cell;
@@ -83,9 +85,10 @@ if(layer>-.5){
 #ifndef LANDRICH
 // The lightest drawing, for weak graphics cards: one picture on the Minimum level's maps, two on the others; no grain, no rows and no sky in the water.
 ${f}span=max(max(dot(dx,dx),dot(dy,dy)),1e-12);${f}lod=.5*log2(span);${v4}paint=${lodOf('landColour', px.colour)};landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*${px.baked ? 1.1 : BAKED_LIGHT};landCover=paint.a;
-${px.baked ? `landWater=smoothstep(.03,.09,landColour.b-landColour.r)*paint.a;` : `${v4}edge=${lodOf('landDetail', px.detail)};${f}perPixel=sqrt(span)*size*${SQUARE_M}.;
+${px.baked ? `landWater=smoothstep(.03,.09,landColour.b-landColour.r)*paint.a;steep*=landWater;landWater*=1.-steep;landCover*=1.-steep;` : `${v4}edge=${lodOf('landDetail', px.detail)};${f}perPixel=sqrt(span)*size*${SQUARE_M}.;
 ${v}paved=clamp((edge.x*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.35*size)+.5,0.,1.)*landFlat;landWater=clamp((edge.y*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved);
-landColour=mix(mix(landColour,mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),edge.z),paved),landColour*.5+${V3}(.12,.15,.174),landWater);landCover=max(paint.a,max(paved,landWater));landPaved=paved;`}
+steep*=smoothstep(2.,6.,(edge.y*2.-1.)*${EDGE_RANGE_M}.*size);landWater*=1.-steep;
+landColour=mix(mix(landColour,mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),edge.z),paved),landColour*.5+${V3}(.12,.15,.174),landWater);landCover=max(paint.a,max(paved,landWater))*(1.-steep);landPaved=paved;`}
 #else
 ${v4}paint=${sample('landColour', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}edge=${sample('landDetail', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}row=${nearest};
 ${v2}metres=uv*size*${SQUARE_M}.;${f}perPixel=max(length(dx),length(dy))*size*${SQUARE_M}.;${f}code=row.w;
@@ -100,14 +103,14 @@ ${f}inside=(edge.x*2.-1.)*${EDGE_RANGE_M}.*size;${f}soft=max(perPixel,.35*size);
 ${f}tone=edge.z;${wgsl ? 'var ' : 'vec3 '}pavement=mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),tone)*(.9+.2*grain);
 ${f}rubble=smoothstep(.45,.62,tone)*(1.-smoothstep(.72,.9,tone));pavement=mix(pavement,${V3}(.4,.375,.35)*(.72+.56*grain),rubble);
 landColour=mix(landColour*(.93+.14*grain),pavement,paved);landCover=max(landCover,paved);landPaved=paved;
-${f}depth=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;landWater=clamp(depth/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved);
+${f}depth=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;steep*=smoothstep(2.,6.,depth);landWater=clamp(depth/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved)*(1.-steep);
 ${f}bank=clamp(1.-abs(depth+1.2)/2.4,0.,1.)*(1.-landWater)*(1.-paved)*step(size,1.5);landColour=mix(landColour,landColour*.62+${V3}(.1,.09,.06),bank*.8);landCover=max(landCover,max(landWater,bank*.8));
 landColour=mix(landColour,landColour*mix(.92,.72,smoothstep(0.,6.,depth)),landWater);
 // The lower one looks across open water, the more of the sky it shows (a brook lies between its banks and stays dark); the light of the hour shades it with the ground.
 ${f}glance=pow(1.-clamp(abs(normalize(${wgsl ? 'scene.vEyePosition.xyz-fragmentInputs.vPositionW' : 'vEyePosition.xyz-vPositionW'}).y),0.,1.),3.);landColour=mix(landColour,${V3}(.4,.5,.58),landWater*(.04+.58*glance*smoothstep(1.4,6.,depth)));
 // Only open water shines: a brook runs over stones between its banks.
 landWater*=mix(.2,1.,smoothstep(1.3,5.,depth));
-landMetres=metres;landPixel=perPixel;
+landCover*=1.-steep;landMetres=metres;landPixel=perPixel;
 #endif
 landCover*=1.-.88*${wgsl ? 'uniforms.landGrain' : 'landGrain'}.z*(1.-smoothstep(.66,.82,landUp))*(1.-max(landWater,landPaved));
 }}}

@@ -41,6 +41,14 @@ describe('the shaders of the land', () => {
       }
     }
   });
+  it('paints no open water on a steep slope, in any drawing: the hill shows, and only a brook runs down it', () => {
+    const slope = new StandardMaterial('slope', scene); small.onHill(slope); // the maps of the Minimum level
+    for (const material of [pbr, hill, slope]) for (const language of [0, 1]) {
+      const code = pluginsOf(material).find(p => p.name === 'LandGround')!.getCustomCode('fragment', language)!.CUSTOM_FRAGMENT_MAIN_BEGIN!, at = code.indexOf('#ifndef LANDRICH'), middle = code.indexOf('#else', at);
+      expect(code).toMatch(/steep=1\.-smoothstep\(\.94,\.98,landUp\);/);
+      for (const drawing of [code.slice(at, middle), code.slice(middle)]) { expect(drawing).toMatch(/steep\*=(smoothstep\(2\.,6\.,|landWater;)/); expect(drawing).toMatch(/landWater[^;]*=[^;]*1\.-steep/); expect(drawing).toMatch(/landCover[^;]*=[^;]*1\.-steep/); }
+    }
+  });
   it('adds no picture read to the lowest ground, at a pixel or at a corner: its corners carry the land', () => {
     for (const language of [0, 1]) for (const stage of ['vertex', 'fragment']) {
       const code = Object.values(pluginsOf(least).find(p => p.name === 'LandGround')!.getCustomCode(stage, language)!).join('\n');
