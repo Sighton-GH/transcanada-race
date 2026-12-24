@@ -117,6 +117,7 @@ Each has a test that failed before. Found by drawing the game with WebGPU in Nod
 - G13. The Cassiar Tunnel had no lamps, daylight on its walls and rain inside: on the joined race road it is listed with the covered stretches, not with the lined tunnels, and the light asked only for those (`tunnels.ts`).
 - G05/G13. Ramps go over a brow by degrees where they lie by themselves (`roundCrests` in `src/world/road-links.ts`): 39 of the 90 links with an edge of 8 % or more. The others lie beside another road, which would have to move with them; they are still there.
 - G13. The truss of the Second Narrows bridge hung across Railway Street at bumper height, and lacked a panel at every tile (`highway-structures.ts`).
+- G15/G24. A mapped lake no longer climbs the hillside at km 860: open water gives way to the hill where the ground is steep (`land-ground.ts`). Trees of the far land's finest squares show with their own square, not over the coarser land before it (`mountains.ts`, `hill-forest.ts`).
 - G17. Signs of roadworks and crash scenes stand beyond a ramp's lane where one lies on the shoulder, not in it (`pavementBeside`, worked out by `scripts/road-places.mjs`).
 
 ## Cheaper bridges for traffic on 24 December 2026
