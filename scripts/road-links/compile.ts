@@ -32,7 +32,7 @@ const LANE_M = LINK_LANE_M;
 
 interface P { lat: number; lon: number; h: number; x: number; z: number; s: number; d: number; node: number }
 interface Way { id: number; tags: Readonly<Record<string, string>>; kind: LinkKind; main: boolean; oneway: boolean; lanes: number; layer: number; bridge: boolean; name: string; cls: string; p: P[] }
-interface Chain { id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string }
+interface Chain { id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
 
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'track']);
 const PATHS = new Set(['cycleway', 'footway', 'path', 'pedestrian', 'bridleway']);
@@ -57,6 +57,10 @@ function touches(a: Chain, b: Chain): boolean {
   const near = (LANE_REACH_M * (a.lanes + b.lanes)) / 2;
   const one = (p: Chain['p'], q: Chain['p']) => p.some(v => { for (let k = 1; k < q.length; k++) { const c = q[k - 1]!, d = q[k]!, dx = d.x - c.x, dz = d.z - c.z, t = Math.max(0, Math.min(1, ((v.x - c.x) * dx + (v.z - c.z) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(v.x - c.x - dx * t, v.z - c.z - dz * t) < near) return true; } return false; });
   return a.kind !== 'path' && b.kind !== 'path' && a.kind !== 'rail' && b.kind !== 'rail' && (one(a.p, b.p) || one(b.p, a.p));
+}
+/** Distance of a point from a stretch of road. */
+function segment(a: { x: number; z: number }, b: { x: number; z: number }, x: number, z: number): number {
+  const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
 }
 /** Half of this for each lane is how far a pavement reaches from its line. */
 const LANE_REACH_M = 3.4;
@@ -195,7 +199,22 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
     while (queue.length) for (const q of queue.pop()!.p) for (const n of at.get(q.node) ?? []) if (!seen.has(n)) { seen.add(n); queue.push(n); }
     for (const c of [...usable]) if (!seen.has(c)) usable.splice(usable.indexOf(c), 1);
   }
-  const hosts = new Map<number, Chain[]>();
+  // A road that meets the highway at a junction on the level stops at its edge; a one-way road that runs into it there would be a merge from the left, which the drawn highway has no place for.
+  for (const c of [...usable]) if (c.kind === 'road') for (const [q, end] of [[c.p[0]!, 'start'], [c.p.at(-1)!, 'end']] as const) {
+    const m = mainNodes.get(q.node); if (!m || q.s <= 0 || q.s >= route.length) continue;
+    if (!c.oneway) { c.meets = end; continue; }
+    const side = (carriagewayOf(m.way) ?? 'with') === 'with' ? 1 : -1, probe = c.p.filter(v => dist(v, q) > 40 && dist(v, q) < 200), line = m.way.p[m.at]!.d;
+    if (probe.length && probe.filter(v => side * (v.d - line) < -2).length > probe.length * .6 && usable.includes(c)) { notes.push(`${c.name || c.id} at km ${km(q.s)} left out: it runs into the highway from its middle`); usable.splice(usable.indexOf(c), 1); }
+  }
+  let beside = 0;
+  for (const c of [...usable]) if (c.kind === 'path' && /wildlife/i.test(c.name)) usable.splice(usable.indexOf(c), 1); // drawn as an overpass of its own (highway-structures.ts)
+  // The footpath along a road that crosses by a bridge is part of that road.
+  for (const c of [...usable]) if (c.kind === 'path' && c.bridges.length) {
+    const road = usable.find(o => o.kind === 'road' && o.bridges.length && c.p.filter(v => o.p.some((q, i) => i > 0 && segment(o.p[i - 1]!, q, v.x, v.z) < 11)).length > c.p.length * .7);
+    if (road) { beside++; usable.splice(usable.indexOf(c), 1); }
+  }
+  if (beside) notes.push(`${beside} footpaths along a road's own bridge are left out`);
+  let lengthened = 0; const hosts = new Map<number, Chain[]>();
   for (const c of usable) for (const q of c.p) if (q.node >= 0) push(hosts, q.node, c);
   const rank = (c: Chain) => (c.kind === 'road' ? 0 : 20) - c.lanes;
   for (const c of usable) for (const end of ['startsOn', 'endsOn'] as const) {
@@ -205,6 +224,27 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
     // Two that only meet end to end: the later one rests on the earlier.
     if (host && !(host.startsOn === c.id || host.endsOn === c.id)) c[end] = host.id;
   }
+
+  // The map's piece of a footbridge, railway or road may stop on the bridge itself: it goes on in the same direction until it can be down on the ground.
+  for (const c of usable) for (const start of [true, false]) {
+    const us = distances(c.p), end = us.at(-1)!, tip = start ? c.p[0]! : c.p.at(-1)!, u = start ? 0 : end;
+    if ((start ? c.startsOn || c.leaves : c.endsOn || c.joins) || !c.bridges.some(([a, b]) => u >= a - 3 && u <= b + 3) || (hosts.get(tip.node)?.length ?? 0) > 1) continue;
+    const inner = (start ? c.p : [...c.p].reverse()).find(q => dist(q, tip) > 12) ?? tip, l = dist(tip, inner); if (l < 2) continue;
+    const dir = { x: (tip.x - inner.x) / l, z: (tip.z - inner.z) / l }, out: P[] = [];
+    const sky = /SkyTrain|Line$/.test(c.name), length = c.kind === 'path' ? 75 : c.kind === 'rail' ? 240 : 90;
+    for (let d = 15; d <= length; d += 15) {
+      const x = tip.x + dir.x * d, z = tip.z + dir.z * d;
+      if (c.kind !== 'rail' && usable.some(o => o !== c && o.kind !== 'path' && o.p.some((v, i) => i > 0 && segment(o.p[i - 1]!, v, x, z) < 9))) break;
+      const at = route.frame.toGlobal({ x, y: 0, z }), q = route.project(x, z, tip.s, 900); if (Math.abs(q.lateral) < Math.max(18, Math.abs(tip.d) - 1)) break;
+      out.push({ lat: at.lat, lon: at.lon, h: tip.h, x, z, s: q.chainage, d: q.lateral, node: -1 });
+    }
+    if (!out.length) continue;
+    const added = dist(tip, out.at(-1)!); if (start) { c.p = [...out.reverse(), ...c.p]; c.bridges = c.bridges.map(([a, b]) => [a + added, b + added]); }
+    else c.p = [...c.p, ...out];
+    if (sky) c.bridges = c.bridges.map(([a, b]) => start && a <= added + 3 ? [0, b] : !start && b >= end - 3 ? [a, end + added] : [a, b]);
+    lengthened++;
+  }
+  if (lengthened) notes.push(`${lengthened} ends of bridges run on to the ground`);
 
   // Interchanges: what touches or crosses.
   const parent = new Map<Chain, Chain>(usable.map(c => [c, c])), root = (c: Chain): Chain => { while (parent.get(c) !== c) c = parent.get(c)!; return c; };
@@ -364,7 +404,7 @@ function specOf(c: Chain): RoadLinkSpec {
   return {
     id: c.id, kind: c.kind, ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
     points: p.map(q => [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, r1(q.h)] as const),
-    ...(c.leaves ? { leaves: c.leaves, ...(c.exit ? { exit: c.exit } : {}) } : {}), ...(c.joins ? { joins: c.joins } : {}), ...(c.startsOn ? { startsOn: c.startsOn } : {}), ...(c.endsOn ? { endsOn: c.endsOn } : {}),
+    ...(c.leaves ? { leaves: c.leaves, ...(c.exit ? { exit: c.exit } : {}) } : {}), ...(c.joins ? { joins: c.joins } : {}), ...(c.meets ? { meets: c.meets } : {}), ...(c.startsOn ? { startsOn: c.startsOn } : {}), ...(c.endsOn ? { endsOn: c.endsOn } : {}),
     ...(c.bridges.length ? { bridges: c.bridges.map(([a, b]) => [Math.round(a), Math.round(b)] as const) } : {}),
   };
 }

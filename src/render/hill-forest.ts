@@ -18,7 +18,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import type {Scene} from '@babylonjs/core/scene';
 import {FOLIAGE_SPECIES,paintFoliageVariant} from './coastal-foliage';
-import {LAND_COVER,LAND_NOISE_PX,LAND_PLACE,landLookUniforms,landNoisePixels,LAND_LOOK_UNIFORMS,type LandState} from './land-shader';
+import {LAND_COVER,LAND_NOISE_PX,LAND_PLACE,landLookUniforms,hillNoisePixels,LAND_LOOK_UNIFORMS,type LandState} from './land-shader';
 import {TREE_LINE_M} from '../world/land-cover';
 
 /** Trees stand from here outwards, metres from the pavement: the planted ones thin out just inside it. */
@@ -43,7 +43,7 @@ const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/
 let pixels:Uint8Array|null=null;
 /** A channel of the land's noise, 0..1, as the shader reads it (without its blending). */
 function noise(x:number,y:number,period:number,channel:number):number{
- const p=pixels??=landNoisePixels(),n=LAND_NOISE_PX,i=((Math.floor(x/period*n)%n)+n)%n,j=((Math.floor(y/period*n)%n)+n)%n;return p[(j*n+i)*4+channel]!/255;
+ const p=pixels??=hillNoisePixels(),n=LAND_NOISE_PX,i=((Math.floor(x/period*n)%n)+n)%n,j=((Math.floor(y/period*n)%n)+n)%n;return p[(j*n+i)*4+channel]!/255;
 }
 export interface LandPoint {readonly x:number;readonly z:number;/** 1 less the vertical share of the normal. */readonly tilt:number;/** Southward share of the normal. */readonly sunny:number;/** landPlace and landCover (land-shader.ts). */readonly place:ArrayLike<number>;readonly cover:ArrayLike<number>;readonly at?:number}
 /** Share of the ground under trees (0..1) and how leafy they are: the shader's rule, for one point. */
@@ -124,7 +124,7 @@ export class HillForest {
    row.forEach((from,k)=>{const tall=.72+.28*Math.abs(Math.sin(k*2.3+i)),w=CELL_PX/row.length*1.7,x=i*CELL_PX+Math.min(CELL_PX-w,Math.max(0,(k+.5)/row.length*CELL_PX-w/2));sheet.drawImage(image as never,from*CELL_PX+CELL_PX*.14,0,CELL_PX*.72,CELL_PX,x,CELL_PX*(1-tall),w,CELL_PX*tall);});
    this.sheet.update();return;
   }
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=CELL_PX;const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return;
+  const canvas=typeof document==='undefined'?null:document.createElement('canvas'),ctx=canvas?.getContext('2d',{willReadFrequently:true});if(!canvas||!ctx)return;canvas.width=canvas.height=CELL_PX;
   paintFoliageVariant(FOLIAGE_SPECIES.findIndex(s=>s.key===SHEET[i]),ctx as CanvasRenderingContext2D,CELL_PX);
   sheet.drawImage(canvas as never,i*CELL_PX,0);this.sheet.update();
  }

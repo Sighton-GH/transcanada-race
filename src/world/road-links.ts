@@ -41,6 +41,8 @@ export interface RoadLinkSpec {
   leaves?: LinkCarriageway;
   joins?: LinkCarriageway;
   /** Links its first and last points lie on. */
+  /** The end at which a road meets the highway itself, at a junction on the level. */
+  meets?: 'start' | 'end';
   startsOn?: string;
   endsOn?: string;
   /** Stretches on bridges, in metres along the points. */
@@ -333,6 +335,13 @@ interface Draft { spec: RoadLinkSpec; path: PathPoint[]; us: number[]; scale: nu
 function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Draft | null {
   let { points: path } = pathOf(route, group, spec);
   const { scale } = pathOf(route, group, spec);
+  // At a junction on the level it runs a little under the highway's edge and no farther.
+  if (spec.meets) {
+    if (spec.meets === 'start') path = [...path].reverse();
+    const depth = (p: PathPoint) => Math.min(highwaySide(route, p.s, 1).paved - p.d, p.d - highwaySide(route, p.s, -1).paved);
+    while (path.length > 3 && depth(path.at(-2)!) > 1.5) path.pop();
+    if (spec.meets === 'start') path.reverse();
+  }
   if (path.length < 3) return null;
   const half = spec.lanes * LINK_LANE_M / 2, isRamp = spec.kind === 'ramp';
   const lead = { start: 0, end: 0 };
@@ -427,7 +436,7 @@ function highwayCrossings(route: WorldRoute, d: Draft): Array<{ from: number; to
     if (Math.abs(p.d - middle) < 6) open.s = p.s;
   });
   // One that only brushes the verge, as a short ramp does past its nose, does not cross.
-  return out.filter(c => c.sides.size > 1);
+  const end = d.us.at(-1)!; return out.filter(c => c.sides.size > 1 && !(d.spec.meets === 'start' && c.from < 25) && !(d.spec.meets === 'end' && c.to > end - 25));
 }
 
 /** The highway's side where a row's pavement lies over the highway's own, or null. */
@@ -443,7 +452,8 @@ function onHighway(route: WorldRoute, row: LinkRow, inside = .05, edge: 'paved' 
 export function rowsInTheWay(route: WorldRoute, link: LinkPlan): LinkRow[] {
   // A ramp that begins or ends in the highway's lanes without being an exit or an entry has no place there.
   const last = link.rows.length - 1, stray = (row: LinkRow, i: number) => link.spec.kind === 'ramp' && (i === 0 && !link.leaves || i === last && !link.joins) && !!onHighway(route, row, 2.5) && Math.abs(row.y - onHighway(route, row, 2.5)!.height) < 2;
-  return link.rows.filter((row, i) => { if (stray(row, i)) return true; if (row.beside || row.right - row.left < .05) return false;
+  const loose = (row: LinkRow, i: number) => row.bridge && (i === 0 && !link.leaves && !link.spec.startsOn || i === last && !link.joins && !link.spec.endsOn) && !!onHighway(route, row, .3);
+  return link.rows.filter((row, i) => { if (stray(row, i) || loose(row, i)) return true; if (row.beside || row.right - row.left < .05) return false;
     // A road beside a tunnel, lower than its roof, may not reach into its walls.
     const roof = tunnelTopAt(route, row.s); if (roof !== undefined) { const wall = onHighway(route, row, -2, 'verge'); return !!wall && row.y - wall.height < roof - .3; }
     const on = onHighway(route, row, .3); if (!on) return false; const h = row.y - on.height; return h > .2 && h < 4.3 || h < -.4 && h > -4.3; });

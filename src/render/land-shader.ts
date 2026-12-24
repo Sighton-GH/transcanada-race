@@ -33,7 +33,7 @@ export const LAND_JOIN_M:readonly [number,number]=[62,122];
 
 export const LAND_NOISE_PX=256;
 /** Red: broad noise. Green: another. Blue: lit crowns, 18 across. Alpha: beds of rock, lying flat. Tiles without a seam. */
-export function landNoisePixels(size=LAND_NOISE_PX):Uint8Array{
+export function hillNoisePixels(size=LAND_NOISE_PX):Uint8Array{
  const hash=(a:number,b:number,c:number)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s);};
  const value=(u:number,v:number,cu:number,cv:number,seed:number)=>{const x=u*cu,y=v*cv,ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,a=fx*fx*(3-2*fx),b=fy*fy*(3-2*fy),h=(i:number,j:number)=>hash((ix+i)%cu,(iy+j)%cv,seed);return (h(0,0)*(1-a)+h(1,0)*a)*(1-b)+(h(0,1)*(1-a)+h(1,1)*a)*b;};
  const octaves=(u:number,v:number,cu:number,cv:number,seed:number,n:number)=>{let sum=0,w=.5,total=0;for(let k=0;k<n;k++){sum+=w*value(u,v,cu*2**k,cv*2**k,seed+k);total+=w;w*=.6;}return sum/total;};
@@ -75,16 +75,16 @@ export class LandState {
 const translate=(source:string,wgsl:boolean):string=>{
  let s=source;
  if(wgsl)s=s.replace(/\bnum (\w+)=/g,'let $1: f32=').replace(/\btwo (\w+)=/g,'let $1: vec2f=').replace(/\btri (\w+)=/g,'let $1: vec3f=').replace(/\bquad (\w+)=/g,'let $1: vec4f=').replace(/\bNum (\w+)=/g,'var $1: f32=').replace(/\bTri (\w+)=/g,'var $1: vec3f=')
-  .replace(/\bvec([234])\(/g,'vec$1f(').replace(/\btex\(/g,'textureSample(landNoise,landNoiseSampler,').replace(/\bdx\(/g,'dpdx(').replace(/\bdy\(/g,'dpdy(').replace(/\bu_(\w+)/g,'uniforms.$1').replace(/\bv_(\w+)/g,'fragmentInputs.$1').replace(/\beye\b/g,'scene.vEyePosition.xyz');
+  .replace(/\bvec([234])\(/g,'vec$1f(').replace(/\btex\(/g,'textureSample(hillNoise,hillNoiseSampler,').replace(/\bdx\(/g,'dpdx(').replace(/\bdy\(/g,'dpdy(').replace(/\bu_(\w+)/g,'uniforms.$1').replace(/\bv_(\w+)/g,'fragmentInputs.$1').replace(/\beye\b/g,'scene.vEyePosition.xyz');
  else s=s.replace(/\bnum (?=\w+=)/g,'float ').replace(/\btwo (?=\w+=)/g,'vec2 ').replace(/\btri (?=\w+=)/g,'vec3 ').replace(/\bquad (?=\w+=)/g,'vec4 ').replace(/\bNum (?=\w+=)/g,'float ').replace(/\bTri (?=\w+=)/g,'vec3 ')
-  .replace(/\btex\(/g,'texture2D(landNoise,').replace(/\bdx\(/g,'dFdx(').replace(/\bdy\(/g,'dFdy(').replace(/\bu_(\w+)/g,'$1').replace(/\bv_(\w+)/g,'$1').replace(/\beye\b/g,'vEyePosition.xyz');
+  .replace(/\btex\(/g,'texture2D(hillNoise,').replace(/\bdx\(/g,'dFdx(').replace(/\bdy\(/g,'dFdy(').replace(/\bu_(\w+)/g,'$1').replace(/\bv_(\w+)/g,'$1').replace(/\beye\b/g,'vEyePosition.xyz');
  return s;
 };
 
 const n=(v:number)=>{const t=String(+v.toFixed(5));return /[.e]/.test(t)?t:t+'.';};
-/** Works out landColour (linear), landWater, landRelief (metres) and landSnow before anything is lit. */
+/** Works out hillColour (linear), hillWater, landRelief (metres) and landSnow before anything is lit. */
 const SURFACE=`
-two at=v_vPositionW.xz+u_landState.xy;num sea=v_vLandPlace.x;tri clime=v_vLandPlace.yzw;num coast=clamp(1.-clime.x-clime.y-clime.z,0.,1.);quad region=vec4(coast,clime);
+two at=v_vPositionW.xz+u_hillState.xy;num sea=v_vLandPlace.x;tri clime=v_vLandPlace.yzw;num coast=clamp(1.-clime.x-clime.y-clime.z,0.,1.);quad region=vec4(coast,clime);
 quad broad=tex(at/4096.);quad stand=tex(at.yx/1024.);quad clump=tex(at/512.);quad crown=tex(at.yx/128.);quad fine=tex(at/16.);
 tri facing=normalize(v_vNormalW);num level=clamp(dot(facing,u_landUp.xyz),0.,1.);num away=distance(v_vPositionW,eye);
 num steep=1.-level+(stand.x-.5)*.1+(clump.x-.5)*.09;num sunny=-facing.z;
@@ -127,11 +127,11 @@ tri white=vec3(.8,.83,.88)*(.93+.07*crown.x);tri blueIce=mix(vec3(.5,.62,.7),vec
 Tri land=mix(bareLand,mix(canopy*lit,litter,under),trees);
 num onOpen=max(snow*hold,glacier*(.62+.38*snow)*(1.-rocky*.6));num onTrees=snow*mix(.38,.45,leafy)*smoothstep(.1,.95,crown.z*.55+clump.z*.45+.1);num snowed=mix(onTrees,onOpen*.86,under);
 land=mix(land,mix(blueIce,white,clamp(snow+.35*clump.x,0.,1.)),mix(onOpen,snowed,trees));
-landWater=smoothstep(.42,.58,-ice+(crown.x-.5)*.06)*(1.-smoothstep(.02,.06,1.-level)*.9);
-num frozen=landWater*smoothstep(.55,.95,snow)*(1.-coast);
+hillWater=smoothstep(.42,.58,-ice+(crown.x-.5)*.06)*(1.-smoothstep(.02,.06,1.-level)*.9);
+num frozen=hillWater*smoothstep(.55,.95,snow)*(1.-coast);
 tri lake=mix(vec3(.02,.045,.055),vec3(.03,.13,.145),clamp(clime.z*1.1+clime.y*.35,0.,1.)*smoothstep(700.,1200.,sea));
-landColour=mix(mix(land,lake,landWater),white,frozen);landWater=landWater*(1.-frozen);
-landRelief=(mix(face*(4.+7.*top)+grit.x*(1.4+1.6*top)+fine.x*.4,mix(clump.z*7.+crown.z*4.5,fine.x*.35,under),trees)*(1.-snow*hold*.7*(1.-trees))+stand.x*10.*(1.-landWater))*(1.-landWater);
+hillColour=mix(mix(land,lake,hillWater),white,frozen);hillWater=hillWater*(1.-frozen);
+landRelief=(mix(face*(4.+7.*top)+grit.x*(1.4+1.6*top)+fine.x*.4,mix(clump.z*7.+crown.z*4.5,fine.x*.35,under),trees)*(1.-snow*hold*.7*(1.-trees))+stand.x*10.*(1.-hillWater))*(1.-hillWater);
 `;
 /** Turns the lighting to the relief of crowns and rock; further off each pixel holds many of them and it fades by itself. */
 const RELIEF=`
@@ -140,14 +140,14 @@ tri slopeOf=sign(det)*(dx(landRelief)*r1+dy(landRelief)*r2)*soft;normalW=normali
 `;
 
 /** What every shader of the land is told of season, place and sky. */
-export const LAND_LOOK_UNIFORMS=['landState','landUp','landSnow','landLeaf','landLeaf2','landConifer','landConifer2','landConifer3','landConifer4','landGrass','landDryGrass','landAlpine','landSky'] as const;
+export const LAND_LOOK_UNIFORMS=['hillState','landUp','landSnow','landLeaf','landLeaf2','landConifer','landConifer2','landConifer3','landConifer4','landGrass','landDryGrass','landAlpine','landSky'] as const;
 export function landLookUniforms(s:LandState,set:(name:string,a:number,b:number,c:number,d:number)=>void):void{
  const look=SEASON[s.look],line=s.look==='christmas'?{coast:-1e5,dry:-1e5,wet:-1e5,rockies:-1e5}:SNOW_LINE_M[s.look],four=(name:string,c:Rgb,w=0)=>set(name,c[0],c[1],c[2],w);
- set('landState',s.x,s.z,0,0);set('landUp',s.up.x,s.up.y,s.up.z,0);set('landSnow',line.coast,line.dry,line.wet,line.rockies);
+ set('hillState',s.x,s.z,0,0);set('landUp',s.up.x,s.up.y,s.up.z,0);set('landSnow',line.coast,line.dry,line.wet,line.rockies);
  four('landLeaf',look.leaf,look.bare);four('landLeaf2',look.leaf2,look.larch);CONIFER.forEach((c,i)=>four(i?`landConifer${i+1}`:'landConifer',c));four('landGrass',look.grass);four('landDryGrass',look.dryGrass);four('landAlpine',look.alpine);four('landSky',s.sky);
 }
 
-const SAMPLER='landNoise';
+const SAMPLER='hillNoise';
 class LandPlugin extends MaterialPluginBase {
  constructor(material:Material,private readonly state:LandState,private readonly noise:BaseTexture){super(material,'LandSurface',205,undefined,true,true);}
  override getClassName():string{return 'LandSurface';}
@@ -175,14 +175,14 @@ class LandPlugin extends MaterialPluginBase {
   const surface=SURFACE.replace('turfTown','num town=clamp(-wooded,0.,1.)*known;num roofs=smoothstep(.45,.6,crown.z*.5+clump.y*.5);tri settled=mix(turf*.8,vec3(.2,.19,.18)*(.6+.8*crown.y),roofs);\nsettled=mix(settled,canopy*lit,smoothstep(.42,.55,crown.x*.55+clump.z*.45)*(.35+.6*coast)*(1.-clime.x*.7));\n').replace('mix(mix(turf,scree','mix(mix(mix(turf,settled,town),scree');
   const v3=wgsl?'vec3f':'vec3';
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar landNoise: texture_2d<f32>;var landNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> landColour: vec3f=vec3f(0.);var<private> landWater: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;\n`
-    :`\nuniform sampler2D landNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 landColour=vec3(0.);float landWater=0.;float landRelief=0.;float landKeep=1.;\n`,
+   CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar hillNoise: texture_2d<f32>;var hillNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> hillColour: vec3f=vec3f(0.);var<private> hillWater: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;\n`
+    :`\nuniform sampler2D hillNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 hillColour=vec3(0.);float hillWater=0.;float landRelief=0.;float landKeep=1.;\n`,
    CUSTOM_FRAGMENT_MAIN_BEGIN:`\n{${code(surface)}}\nif(landKeep<.5){discard;}\n`,
    // The standard material lights display values.
-   CUSTOM_FRAGMENT_UPDATE_DIFFUSE:wgsl?`\nbaseColor=vec4f(pow(max(landColour,vec3f(0.)),vec3f(1./2.2)),1.);\n`:`\nbaseColor=vec4(pow(max(landColour,vec3(0.)),vec3(1./2.2)),1.);\n`,
+   CUSTOM_FRAGMENT_UPDATE_DIFFUSE:wgsl?`\nbaseColor=vec4f(pow(max(hillColour,vec3f(0.)),vec3f(1./2.2)),1.);\n`:`\nbaseColor=vec4(pow(max(hillColour,vec3(0.)),vec3(1./2.2)),1.);\n`,
    CUSTOM_FRAGMENT_BEFORE_LIGHTS:code(RELIEF),
    // Lakes and the sea mirror the sky the more, the flatter they are looked at.
-   CUSTOM_FRAGMENT_BEFORE_FOG:code(`\n{num graze=pow(1.-clamp(dot(viewDirectionW,normalize(v_vNormalW)),0.,1.),3.);tri mirrored=mix(color.rgb,u_landSky.xyz*.92,.12+.8*graze);`)+(wgsl?`color=vec4f(mix(color.rgb,mirrored,landWater),1.);}\n`:`color=vec4(mix(color.rgb,mirrored,landWater),1.);}\n`).replaceAll('vec3(',`${v3}(`),
+   CUSTOM_FRAGMENT_BEFORE_FOG:code(`\n{num graze=pow(1.-clamp(dot(viewDirectionW,normalize(v_vNormalW)),0.,1.),3.);tri mirrored=mix(color.rgb,u_landSky.xyz*.92,.12+.8*graze);`)+(wgsl?`color=vec4f(mix(color.rgb,mirrored,hillWater),1.);}\n`:`color=vec4(mix(color.rgb,mirrored,hillWater),1.);}\n`).replaceAll('vec3(',`${v3}(`),
   };
  }
 }
@@ -192,5 +192,5 @@ export function createLandMaterial(scene:Scene,name:string,state:LandState,noise
  const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.ambientColor=new Color3(1,1,1);new LandPlugin(m,state,noise);return m;
 }
 export function createLandNoise(scene:Scene):RawTexture{
- const t=RawTexture.CreateRGBATexture(landNoisePixels(),LAND_NOISE_PX,LAND_NOISE_PX,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);t.name='land-noise';t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=8;return t;
+ const t=RawTexture.CreateRGBATexture(hillNoisePixels(),LAND_NOISE_PX,LAND_NOISE_PX,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);t.name='land-noise';t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=8;return t;
 }

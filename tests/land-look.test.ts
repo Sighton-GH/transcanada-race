@@ -10,7 +10,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { describe, expect, it } from 'vitest';
 import { hillForestShare, HillForest, HILL_TREES_FROM_M, treesAt } from '../src/render/hill-forest';
-import { LAND_COVER, LAND_NOISE_PX, LAND_PATTERN_M, LAND_PLACE, landNoisePixels, LandState, createLandMaterial, createLandNoise } from '../src/render/land-shader';
+import { LAND_COVER, LAND_NOISE_PX, LAND_PATTERN_M, LAND_PLACE, hillNoisePixels, LandState, createLandMaterial, createLandNoise } from '../src/render/land-shader';
 import { Mountains, roadFinder } from '../src/render/mountains';
 import { MOUNTAIN_TILES } from '../src/render/generated/mountain-tiles';
 import { COVER, MOUNTAIN_SAMPLES, MountainTiles, mountainColumn, mountainLat, mountainLon, mountainRow, mountainTileAt, mountainTileUrl } from '../src/world/mountain-tiles';
@@ -105,7 +105,7 @@ describe('the land shader', () => {
     engine.dispose();
   });
   it('reads noise that repeats without a seam within the floating origin\'s step', () => {
-    const p = landNoisePixels(), n = LAND_NOISE_PX; for (const period of [16, 128, 512, 1024, 4096]) expect(LAND_PATTERN_M % period).toBe(0);
+    const p = hillNoisePixels(), n = LAND_NOISE_PX; for (const period of [16, 128, 512, 1024, 4096]) expect(LAND_PATTERN_M % period).toBe(0);
     for (const channel of [0, 1, 3]) { let inside = 0, seam = 0; for (let y = 0; y < n; y++) { inside += Math.abs(p[(y * n + 100) * 4 + channel]! - p[(y * n + 101) * 4 + channel]!); seam += Math.abs(p[(y * n + n - 1) * 4 + channel]! - p[y * n * 4 + channel]!); } expect(seam).toBeLessThan(inside * 1.6); }
   });
 });
