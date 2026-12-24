@@ -45,6 +45,8 @@ let pixels:Uint8Array|null=null;
 function noise(x:number,y:number,period:number,channel:number):number{
  const p=pixels??=hillNoisePixels(),n=LAND_NOISE_PX,i=((Math.floor(x/period*n)%n)+n)%n,j=((Math.floor(y/period*n)%n)+n)%n;return p[(j*n+i)*4+channel]!/255;
 }
+/** The tide reaches this high; heights every 97 m put some of the shore lower than it stands. */
+const SHORE_M=2.5;
 export interface LandPoint {readonly x:number;readonly z:number;/** 1 less the vertical share of the normal. */readonly tilt:number;/** Southward share of the normal. */readonly sunny:number;/** landPlace and landCover (land-shader.ts). */readonly place:ArrayLike<number>;readonly cover:ArrayLike<number>;readonly at?:number}
 /** Share of the ground under trees (0..1) and how leafy they are: the shader's rule, for one point. */
 export function treesAt(p:LandPoint):{trees:number;leafy:number}{
@@ -54,7 +56,7 @@ export function treesAt(p:LandPoint):{trees:number;leafy:number}{
  const thin=1-smooth(treeLine-230,treeLine+90,sea+(standY-.5)*280+(clumpX-.5)*170+(crownX-.5)*60-p.sunny*70),floorTop=by(70,400,450,1200);
  const wild=Math.min(1,Math.max(smooth(.012,.05,p.tilt),smooth(floorTop,floorTop+150,sea))+smooth(.42,.6,broadY*.5+standX*.5));
  const shade=smooth(.36,.62,(sea-560)/950-p.sunny*.55+(standX-.5)*.55+(clumpY-.5)*.45),openings=1-smooth(.8,.9,standY*.75+broadY*.25)*(1-dry)*.75;
- const rule=wild*(1-dry+shade*dry)*openings,known=Math.min(1,Math.max(0,p.cover[o+1]!)),wooded=Math.min(1,Math.max(0,p.cover[o+2]!)),rocky=smooth(.33,.45,p.tilt+(standX-.5)*.1+(clumpX-.5)*.09),water=p.cover[o]!<-.3?0:1;
+ const rule=wild*(1-dry+shade*dry)*openings,known=Math.min(1,Math.max(0,p.cover[o+1]!)),wooded=Math.min(1,Math.max(0,p.cover[o+2]!)),rocky=smooth(.33,.45,p.tilt+(standX-.5)*.1+(clumpX-.5)*.09),water=p.cover[o]!<-.3||sea<SHORE_M?0:1;
  // Gardens, streets and creeks of a town keep their trees, most of all on the coast.
  const town=Math.min(1,Math.max(0,-p.cover[o+2]!))*known*(.32+.46*coast+.15*wet)*smooth(.42,.54,crownX*.55+clumpX*.45);
  return {trees:Math.max(town,(rule*(1-known)+wooded*known)*thin)*(1-rocky)*water,leafy:smooth(.6,.74,broadY*.45+standY*.55)*(1-smooth(-150,250,sea-by(420,900,850,1650)))*(1-dry*.55)*(1-smooth(.14,.25,p.tilt)*.5)*(town>0?0:1)+(town>0?.6:0)};
