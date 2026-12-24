@@ -7,6 +7,7 @@ import { stationsForRoute } from '../src/world/fuel-stations';
 import { JUNCTION_SPANS } from '../src/world/junction-spans';
 import { loadRaceWorld } from '../src/world/race-world';
 import { itemPose, sceneLayout, solidHalfM, type SceneItem } from '../src/world/road-scene-layout';
+import { linkPavementAt } from '../src/world/road-links';
 import { adoptScenePlan, closedRange, closureShare, newScenePlan, REAL_WORKS, roadScenes, roadSpot, SCENE_RULES, validScenePlan, type RoadScene } from '../src/world/road-scenes';
 import type { WorldRoute } from '../src/world/route';
 import { raceWorldFetch } from './support/race-world-fetch';
@@ -80,6 +81,16 @@ describe('what stands there', () => {
       expect(signs[0]).toBe(s.kind === 'construction' ? 'works-ahead' : 'crash-ahead'); expect(signs[1]).toBe(`max-${s.postedKmh}`);
       const signals = sceneLayout(route, s).items.filter(i => i.model.kind === 'signal'); expect(signals).toHaveLength(s.shared ? 2 : 0);
     }
+  });
+  it('puts no sign in the lane of a ramp that lies on the shoulder', () => {
+    const inTheWay: string[] = []; let beside = 0;
+    for (const list of plans) for (const scene of list) for (const item of sceneLayout(route, scene).items) {
+      if (item.model.kind !== 'sign' || item.s < scene.signsFromM) continue;
+      const { route: part, offsetM } = route.sectionAt(item.s), at = item.s - offsetM, p = part.sample(at), lies = (d: number) => linkPavementAt(part, p.x + Math.cos(p.heading) * d, p.z - Math.sin(p.heading) * d, at).some(hit => hit.lane && Math.abs(hit.y - p.y) < 1.5);
+      if (item.lateralM > 0 && lies(p.width / 2 + 2)) beside++;
+      if (lies(item.lateralM)) inTheWay.push(`${scene.id} at ${item.s.toFixed(0)}`);
+    }
+    expect(beside).toBeGreaterThan(10); expect(inTheWay).toEqual([]);
   });
   it('stands on the road, upright to it', () => {
     for (const s of plans[1]!) for (const item of sceneLayout(route, s).items.slice(0, 40)) {

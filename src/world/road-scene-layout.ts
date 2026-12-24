@@ -9,6 +9,7 @@
  * inside the closed part of the road, apart from the signs, which stand on the shoulder. Nobody is shown, hurt or not.
  */
 import { crossSection, undividedSection } from './carriageway';
+import { pavementBeside } from './road-places';
 import { closureLineM, crossSlope, sceneRandom, type RoadScene } from './road-scenes';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import type { WorldRoute } from './route';
@@ -65,7 +66,9 @@ function layOut(route: WorldRoute, scene: RoadScene): SceneItem[] {
   const edge = (s: number, mirrored: boolean) => { const w = route.sample(s).width, c = two && route.undividedAt(s) ? undividedSection(w) : crossSection(w); return mirrored ? c.pavedLeftM - .1 : Math.min(c.vergeRightM - .35, c.pavedRightM + .15); };
   const sign = (face: SignFace, s: number, mirrored = false) => {
     const at = route.sample(s); if (s < 20 || s > route.length - 20 || at.structure === 'tunnel') return;
-    put({ kind: 'sign', face }, s, edge(s, mirrored), mirrored ? Math.PI + .05 : -.05);
+    // Where a ramp's lane lies on the shoulder it stands beyond that lane, not in it.
+    const { route: part, offsetM } = route.sectionAt(s), ramp = pavementBeside(part.id, s - offsetM, mirrored ? -1 : 1);
+    put({ kind: 'sign', face }, s, ramp === undefined ? edge(s, mirrored) : mirrored ? -ramp - .5 : ramp + .5, mirrored ? Math.PI + .05 : -.05);
   };
   const max = `max-${scene.postedKmh}` as SignFace, works = scene.kind === 'construction';
   if (shut) {
