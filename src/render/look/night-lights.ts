@@ -26,6 +26,8 @@ export interface LitCar {readonly x:number;readonly y:number;readonly z:number;r
 export interface Beam {readonly x:number;readonly y:number;readonly z:number;readonly dx:number;readonly dy:number;readonly dz:number;readonly angle:number;readonly power:number}
 /** Street lights: heads as x, y, z and 1 for the highway's own, relative to `anchor`. */
 export interface StreetLamps {readonly heads:Float32Array;readonly anchor:{readonly x:number;readonly y:number;readonly z:number}}
+/** `poolM`: how far the lamp colours the road about it; `level`: how bright it is now, 0 to 1. */
+export interface SceneLamp {readonly x:number;readonly y:number;readonly z:number;readonly color:Rgb3;readonly level:number;readonly poolM:number}
 export interface NightState {
  readonly eye:{readonly x:number;readonly y:number;readonly z:number};readonly origin:{readonly x:number;readonly y:number;readonly z:number};
  /** 0 by day to 1 when headlights are needed. */
@@ -34,13 +36,19 @@ export interface NightState {
  readonly daylight?:number;
  /** 0 by day to 1 when street lights are lit. */
  readonly street:number;
- readonly cars:readonly LitCar[];readonly beam:Beam|null;readonly detail:number;readonly fromInside:boolean}
+ readonly cars:readonly LitCar[];readonly beam:Beam|null;
+ /** Flashing and working lamps of roadworks and crash scenes as they are now (road-scenes.ts draws their glows); those with a pool light what is round them. */
+ readonly works?:readonly SceneLamp[];readonly detail:number;readonly fromInside:boolean}
 
 /** Lamps show little while there is still light in the sky. */
 const lit=(need:number)=>need**3;
 const HEAD:Rgb3=[1,.95,.86],TAIL:Rgb3=[1,.035,.02],SODIUM:Rgb3=[1,.72,.42],LED:Rgb3=[1,.9,.76],BLUE:Rgb3=[.08,.2,1],RED:Rgb3=[1,.04,.03];
 /** Strength of a low beam in the middle of it, of a street light and of one under a fuel stop's canopy: light on a surface times the distance squared. */
 const HEAD_POWER=680,STREET_POWER=70,CANOPY_POWER=26;
+/** Street lamps are drawn from this level of detail up (land-reach.ts); below it their light would hang in the air. */
+const POSTS_FROM=2;
+/** Strength of a road scene's lamp for each square metre of its pool. */
+const WORKS_POWER=.3;
 /** A tree wound with coloured bulbs: a soft warm light on its boughs and the snow about it. */
 const GARLAND:Rgb3=[1,.66,.4],GARLAND_POWER=15;
 /** How much headlights are wanted: `light` on the ground as the eye sees it, bad weather 0..1, how open to the sky. */
@@ -100,10 +108,14 @@ export class NightLights {
   if(s.beam&&heads<level.lamps){const b=s.beam;lamps.splice(Math.min(2,lamps.length),0,{x:b.x,y:b.y,z:b.z,kind:'spot',range:260,colour:scale(LED,b.power),dx:b.dx,dy:b.dy,dz:b.dz,inner:b.angle*.55,outer:b.angle});}
   if(s.street>.01){
    const lit:{d:number;lamp:Lamp}[]=[];
-   for(const {heads:p,anchor:a} of this.street.values())for(let i=0;i+3<p.length;i+=4){
+   if(s.detail>=POSTS_FROM)for(const {heads:p,anchor:a} of this.street.values())for(let i=0;i+3<p.length;i+=4){
     const x=p[i]!+a.x-s.origin.x,y=p[i+1]!+a.y-s.origin.y,z=p[i+2]!+a.z-s.origin.z,d=Math.hypot(x-eye.x,z-eye.z);if(d>level.glowM)continue;
     const colour=p[i+3]?LED:SODIUM;glows.push({x,y,z,size:Math.max(.7,d*.0055),colour:scale(colour,s.street*.85)});
     if(d<190)lit.push({d:p[i+3]?d:d*1.6,lamp:{x,y,z,kind:'spot',range:46,colour:scale(colour,STREET_POWER*s.street*(p[i+3]?1:.5)),dx:0,dy:-1,dz:0,inner:.75,outer:1.35}});
+   }
+   if(s.detail>=POSTS_FROM)for(const w of s.works??[]){
+    if(!w.poolM||w.level<.04)continue;const d=away(w.x,w.y,w.z);if(d>190)continue;const colour=scale(w.color,WORKS_POWER*w.poolM*w.poolM*w.level*s.street);
+    lit.push({d,lamp:w.poolM>12?{x:w.x,y:w.y,z:w.z,kind:'spot',range:w.poolM*3,colour,dx:0,dy:-1,dz:0,inner:.75,outer:1.35}:{x:w.x,y:w.y,z:w.z,kind:'point',range:w.poolM*3,colour}});
    }
    for(const mesh of this.canopies){
     const m=mesh.getWorldMatrix().m,x=m[12]!,y=m[13]!-.42,z=m[14]!,d=Math.hypot(x-eye.x,z-eye.z);if(d>420)continue;

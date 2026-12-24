@@ -316,9 +316,9 @@ export class GameRenderer {
   const beam=this.brightness.headlights;
   player.setLights?.(lightsOf(state,beam,this.seaTime));this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position);
   const profile=this.activeProfile();this.scene.fogMode=Scene.FOGMODE_NONE;this.light.edgePerM=this.atmosphere.farEnabled?0:1.75/profile.viewDistance;
-  {const forest=this.world.forest,eye=this.scene.activeCamera?.globalPosition;if(forest&&eye){const p=this.route.sample(campaign.progressM),w=weather;forest.setLook(look,p.lon);const art=SurfaceArt.of(this.scene),up=this.up??Vector3.Up();art.region=landRegion({lon:p.lon,lat:p.lat,heightM:p.height+17});art.up={x:up.x,y:up.y,z:up.z};
+  {const forest=this.world.forest,eye=this.scene.activeCamera?.globalPosition;if(forest&&eye){const p=this.route.sample(campaign.progressM),w=weather;forest.setLook(look,p.lon,p.lat);const art=SurfaceArt.of(this.scene),up=this.up??Vector3.Up();art.region=landRegion({lon:p.lon,lat:p.lat,heightM:p.height+17});art.up={x:up.x,y:up.y,z:up.z};
    // Snow lies down to the season's own line, and settles while it snows (the weather keeps how wet or white the road has become).
-   const fallen=w.kind==='snow'?Math.min(.92,w.wetness*1.1+w.intensity*.35):0;forest.setUp(up);this.world.snow.setHeight(snowLineM(look,p.lon),pos,p.height+17,up);this.world.snow.setFallen(fallen);this.whiteness=Math.max(fallen,snowCover(look,p.height+17,p.lon));forest.setSnowfall(fallen);
+   const fallen=w.kind==='snow'?Math.min(.92,w.wetness*1.1+w.intensity*.35):0;forest.setUp(up);this.world.snow.setHeight(snowLineM(look,p.lon,p.lat),pos,p.height+17,up);this.world.snow.setFallen(fallen);this.whiteness=Math.max(fallen,snowCover(look,p.height+17,p.lon,.5,0,p.lat));forest.setSnowfall(fallen);
    forest.update(eye,this.origin,pos,this.mode==='chase'||this.mode==='watch'||this.mode==='menu',campaign.elapsedS,Math.min(1,.3+w.intensity*(w.kind==='clear'?.2:.6)),this.sunward);}}
   // A low sun grazes the ground, where a shadow map's own steps would show as dots.
   if(this.shadow)this.shadow.normalBias=.02+.09*Math.max(0,1-Math.max(0,this.lightHeight)/.7);
@@ -373,7 +373,7 @@ export class GameRenderer {
    for(const [id,v] of this.physicalStates){if(this.worldActors.ground.has(id))continue;const visual=this.npc.get(id);if(visual?.root.isEnabled())add(visual.root,v,false);}
   }else for(const [id,v] of this.visualStates){const visual=this.npc.get(id);if(visual?.root.isEnabled())add(visual.root,v,false);}
   const a=this.aircraftLight,beam=a.intensity>0?{x:a.position.x,y:a.position.y,z:a.position.z,dx:a.direction.x,dy:a.direction.y,dz:a.direction.z,angle:a.angle/2,power:325*a.intensity}:null;
-  this.light.setLamps(this.nightLights.update({eye,origin:this.origin,headlights:this.brightness.headlights,street:this.brightness.street,daylight:this.daylight*this.shelter,cars,beam,detail,fromInside:this.mode==='cockpit'}));this.light.upload();
+  this.light.setLamps(this.nightLights.update({eye,origin:this.origin,headlights:this.brightness.headlights,street:this.brightness.street,daylight:this.daylight*this.shelter,cars,beam,works:this.roadScenes.lamps(),detail,fromInside:this.mode==='cockpit'}));this.light.upload();
  }
  private dropNpc(id:string,visual:ActorVisual){this.npcDetail.get(id)?.stopCasting(this.shadow);this.npcDetail.delete(id);visual.dispose();this.npc.delete(id);}
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}

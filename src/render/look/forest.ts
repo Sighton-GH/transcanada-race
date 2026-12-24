@@ -28,7 +28,7 @@ import {Verge} from './verge';
 /** Where a tile lies: its longitude and latitude, and what to add to a height in the route's frame for metres above the sea. */
 export interface ForestGround {readonly lon:number;readonly lat:number;readonly seaOffsetM:number}
 /** One tree as it is drawn. `y` is the ground under it. */
-export interface ForestTree {readonly x:number;readonly y:number;readonly z:number;readonly heightM:number;readonly model:number;readonly species:ForestSpecies;readonly own:number;readonly widthScale:number;readonly aboveSeaM:number;readonly crowd:number;readonly lon:number}
+export interface ForestTree {readonly x:number;readonly y:number;readonly z:number;readonly heightM:number;readonly model:number;readonly species:ForestSpecies;readonly own:number;readonly widthScale:number;readonly aboveSeaM:number;readonly crowd:number;readonly lon:number;readonly lat:number}
 
 /** By level of detail: share of the drawn-only forest, how far near models reach (m) and how many there are, how far trees throw shadows (m) and how many do. */
 export const FOREST_LEVELS:readonly {readonly fill:number;readonly nearM:number;readonly near:number;readonly shadowM:number;readonly shadows:number}[]=[
@@ -55,8 +55,8 @@ const BLOSSOM_SHARE=.3;
 export interface TreeDress {/** Bare branches. */readonly bare:boolean;/** Colour the leaves turn to (display RGB) and how far. */readonly look:readonly [number,number,number,number]}
 const PLAIN:TreeDress={bare:false,look:[.4,.5,.2,0]},BARE:TreeDress={bare:true,look:[0,0,0,0]};
 /** What a tree wears: `own` is its own number 0..1. Spring climbs the mountains late, and fall comes to high ground first. */
-export function treeDress(species:ForestSpecies,look:SceneryLook,own:number,aboveSeaM:number,lon:number):TreeDress{
- const a=fraction(own*7.13),b=fraction(own*3.71),over=look==='christmas'?0:aboveSeaM-snowLineM(look==='winter'?'winter':look,lon);
+export function treeDress(species:ForestSpecies,look:SceneryLook,own:number,aboveSeaM:number,lon:number,lat?:number):TreeDress{
+ const a=fraction(own*7.13),b=fraction(own*3.71),over=look==='christmas'?0:aboveSeaM-snowLineM(look==='winter'?'winter':look,lon,lat);
  if(!DECIDUOUS.has(species)){
   // New shoots lighten conifers a little in spring.
   return look==='spring'&&habitOf(species)==='conifer'?{bare:false,look:[.42,.56,.2,.1+.14*a]}:PLAIN;
@@ -82,18 +82,18 @@ export class GroundMix {
 /** A planted tree as it is drawn: often another kind that grows at this very place, of the same build (forest-mix.ts). */
 export function dressPlanted(tree:{readonly x:number;readonly y:number;readonly z:number;readonly heightM:number;readonly widthScale:number;readonly species:TreeSpecies},own:number,mix:GroundMix):ForestTree{
  const aboveSeaM=tree.y+mix.ground.seaOffsetM,species=drawnSpecies(tree.species,mix.at(aboveSeaM),fraction(own*13.7),fraction(own*29.3));
- return {x:tree.x,y:tree.y,z:tree.z,heightM:tree.heightM,model:modelIndex(formOf(species,tree.heightM,fraction(own*61.1))),species,own,widthScale:tree.widthScale,aboveSeaM,crowd:0,lon:mix.ground.lon};
+ return {x:tree.x,y:tree.y,z:tree.z,heightM:tree.heightM,model:modelIndex(formOf(species,tree.heightM,fraction(own*61.1))),species,own,widthScale:tree.widthScale,aboveSeaM,crowd:0,lon:mix.ground.lon,lat:mix.ground.lat};
 }
 export function fillTree(list:Float32Array,i:number,ground:ForestGround):ForestTree{
  const at=i*FILL_STRIDE,code=list[at+4]!,index=Math.floor(code),own=code-index,species=FOREST_SPECIES[index]!,heightM=list[at+3]!,y=list[at+1]!,shrub=habitOf(species)==='shrub';
- return {x:list[at]!,y,z:list[at+2]!,heightM,model:modelIndex(formOf(species,heightM,fraction(own*61.1))),species,own,widthScale:.86+.3*fraction(own*17.9),aboveSeaM:y+ground.seaOffsetM,crowd:shrub?0:.75,lon:ground.lon};
+ return {x:list[at]!,y,z:list[at+2]!,heightM,model:modelIndex(formOf(species,heightM,fraction(own*61.1))),species,own,widthScale:.86+.3*fraction(own*17.9),aboveSeaM:y+ground.seaOffsetM,crowd:shrub?0:.75,lon:ground.lon,lat:ground.lat};
 }
 
 /** Vertex numbers of the far cards of some trees, four corners each, around `anchor`. */
 export function farCards(trees:readonly ForestTree[],look:SceneryLook,anchor:{x:number;y:number;z:number}){
  const n=trees.length,position=new Float32Array(n*12),size=new Float32Array(n*16),dress=new Float32Array(n*16),tone=new Float32Array(n*16),indices=new Uint32Array(n*6),box={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
  trees.forEach((t,i)=>{
-  const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,wear=treeDress(t.species,look,t.own,t.aboveSeaM,t.lon),bare=wear.bare&&row.bare!==null,view=t.own*2%1<.5?0:1;
+  const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,wear=treeDress(t.species,look,t.own,t.aboveSeaM,t.lon,t.lat),bare=wear.bare&&row.bare!==null,view=t.own*2%1<.5?0:1;
   const tile=(bare?TREE_SHEET.species*2+row.bare!*2:t.model*2)+view,mirror=fraction(t.own*5.3)<.5?-1:1,w=row.widthM*scale*t.widthScale,h=row.heightM*scale;
   const x=t.x-anchor.x,y=t.y-anchor.y-.1*scale-.12,z=t.z-anchor.z;
   for(let c=0;c<4;c++){
@@ -167,9 +167,9 @@ export class Forest {
   const next=clamp(Math.round(detail),0,FOREST_LEVELS.length-1),changed=next!==this.detail;this.detail=next;this.loadSheets(next<3);this.verge.setDetail(next);if(!changed)return;
   for(const tile of this.tiles.values())for(const part of tile.parts.splice(this.wantedParts))part.batch.mesh.dispose();this.at=null;
  }
- /** Season, and the longitude the snow line is taken at. */
- setLook(look:SceneryLook,lon:number):void{
-  const changed=look!==this.look;this.look=look;this.lon=lon;this.state.snowAll=look==='christmas'?1:this.fallen;this.state.snowLineM=look==='christmas'?0:snowLineM(look,lon);if(changed){this.verge.setLook(look);this.redress();}
+ /** Season, and the place the snow line is taken at. */
+ setLook(look:SceneryLook,lon:number,lat?:number):void{
+  const changed=look!==this.look;this.look=look;this.lon=lon;this.state.snowAll=look==='christmas'?1:this.fallen;this.state.snowLineM=look==='christmas'?0:snowLineM(look,lon,lat);if(changed){this.verge.setLook(look);this.redress();}
  }
  private loadSheets(half:boolean):void{
   if(this.half===half||this.disposed)return;const first=this.half===null;this.half=half;const pre=half?'half-':'';
@@ -220,7 +220,7 @@ export class Forest {
   for(const [index,trees] of groups){
    const model=this.model(index);if(!model)continue;const row=TREE_TABLE[index]!,n=trees.length,matrix=new Float32Array(n*16),spot=new Float32Array(n*4),dress=new Float32Array(n*4),tone=new Float32Array(n*4);
    trees.forEach((t,i)=>{
-    const scale=t.heightM/MODEL_HEIGHT_M,w=scale*t.widthScale,turn=t.own*91.7,c=Math.cos(turn),q=Math.sin(turn),wear=treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon),bare=wear.bare&&row.bareBough!==null;
+    const scale=t.heightM/MODEL_HEIGHT_M,w=scale*t.widthScale,turn=t.own*91.7,c=Math.cos(turn),q=Math.sin(turn),wear=treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat),bare=wear.bare&&row.bareBough!==null;
     matrix.set([c*w,0,-q*w,0,0,scale,0,0,q*w,0,c*w,0,t.x,t.y-.05,t.z,1],i*16);spot.set([bare?row.bareBough!:row.bough,t.own,row.heightM*scale,0],i*4);dress.set(wear.look,i*4);tone.set(ownTone(t),i*4);
    });
    const {mesh}=model;mesh.thinInstanceSetBuffer('matrix',matrix,16,false);mesh.thinInstanceSetBuffer('treeSpot',spot,4,false);mesh.thinInstanceSetBuffer('treeLook',dress,4,false);mesh.thinInstanceSetBuffer('treeTone',tone,4,false);mesh.setEnabled(true);
@@ -233,7 +233,7 @@ export class Forest {
   const position=new Float32Array(n*12),uv=new Float32Array(n*8),indices=new Uint32Array(n*6),{shadowColumns,shadowRows,species}=TREE_SHEET,rx=Math.cos(azimuth),rz=-Math.sin(azimuth),a=cast[0]!.t;
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   cast.forEach(({t},i)=>{
-   const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon).bare&&row.bare!==null,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale/2,high=row.heightM*scale;
+   const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat).bare&&row.bare!==null,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale/2,high=row.heightM*scale;
    const x=t.x-a.x,y=t.y-a.y-.1*scale,z=t.z-a.z;
    position.set([x-rx*half,y,z-rz*half,x+rx*half,y,z+rz*half,x+rx*half+lx*high,y+high,z+rz*half+lz*high,x-rx*half+lx*high,y+high,z-rz*half+lz*high],i*12);
    const u0=column/shadowColumns,u1=(column+1)/shadowColumns,v0=(line+1)/shadowRows,v1=line/shadowRows;uv.set([u0,v0,u1,v0,u1,v1,u0,v1],i*8);indices.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6);

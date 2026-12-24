@@ -96,7 +96,16 @@ describe('lamps at night', () => {
   it('lights the street lamps of the tiles that are loaded, wherever the origin stands', () => {
     const scene = emptyScene(), lights = new NightLights(scene); lights.addStreetLamps('a', { heads: Float32Array.of(5, 9, 20, 1, 5, 9, 500, 1), anchor: { x: 0, y: 0, z: 2048 } });
     const lamps = lights.update({ ...night(3, []), origin: { x: 0, y: 0, z: 2048 } }); expect(lamps).toHaveLength(1); expect(lamps[0]).toMatchObject({ x: 5, y: 9, z: 20, kind: 'spot' }); expect(lights.glows).toBe(2);
+    // Below Medium no lamp post is drawn, so none shines.
+    expect(lights.update({ ...night(1, []), origin: { x: 0, y: 0, z: 2048 } })).toEqual([]); expect(lights.glows).toBe(0);
     lights.removeStreetLamps('a'); expect(lights.update(night(3, []))).toEqual([]); lights.dispose(); scene.dispose();
+  });
+  it('lets the lamps of roadworks and crash scenes light what is round them, as bright as they are now', () => {
+    const scene = emptyScene(), lights = new NightLights(scene), lamp = (z: number, level: number, poolM: number) => ({ x: 2, y: 3, z, color: [1, .5, 0] as const, level, poolM });
+    const seen = (detail: number, ...works: ReturnType<typeof lamp>[]) => lights.update({ ...night(detail, []), works });
+    expect(seen(3, lamp(20, 1, 6))).toMatchObject([{ kind: 'point', x: 2, y: 3, z: 20 }]); expect(seen(3, lamp(20, 1, 17))).toMatchObject([{ kind: 'spot', dy: -1 }]);
+    expect(seen(3, lamp(20, .5, 6))[0]!.colour[0]).toBeCloseTo(seen(3, lamp(20, 1, 6))[0]!.colour[0] / 2);
+    expect(seen(3, lamp(20, 0, 6), lamp(20, 1, 0), lamp(400, 1, 6))).toEqual([]); expect(seen(1, lamp(20, 1, 6))).toEqual([]); lights.dispose(); scene.dispose();
   });
 });
 

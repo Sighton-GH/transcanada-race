@@ -38,8 +38,8 @@ export const ACTION_LABELS:Readonly<Record<Action,string>>={throttle:'Accelerate
 const BINDING_GROUPS:readonly (readonly [string,readonly Action[]])[]=[['Driving',['throttle','brake','left','right','handbrake','brakeOnly','nitro','reset','gearUp','gearDown']],['Speed and support',['performance','cruise','limiter','targetUp','targetDown','service','repair']],['View and menus',['camera','autopilot','photo','pause']]];
 const SCENERY_CHOICES=[['season','As the season'],['christmas','Christmas · snow and lights']] as const;
 const TIME_CHOICES=[['cycle','Day and night'],['day','Always day'],['night','Always night']] as const;
-/** Until cars have headlights: a drive should not go dark by itself. Then this can be 'cycle'. */
-const NEW_DRIVE_TIME:TimeOfDayMode='day';
+/** A new drive starts in the morning and goes through the day and the night. */
+const NEW_DRIVE_TIME:TimeOfDayMode='cycle';
 const PERCENT=new Set(['master','engine','vehicles','ui','environment','music','siren','renderScale','textScale','deadzone']);
 /** How a slider's value reads beside its label. */
 export function sliderText(key:string,value:number):string{return PERCENT.has(key)?`${Math.round(value*100)}%`:key==='fov'?`${Math.round(value)}°`:value.toFixed(2);}
