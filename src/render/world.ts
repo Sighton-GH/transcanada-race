@@ -18,8 +18,8 @@ import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {groundNormals,THIN_PARTITION,partitionSolidSurface,partitionStreamedSurface,partitionSurface,visualIndices,type RenderPartition} from './mesh-geometry';
-import {carriagewayMarkingLines,featherStrip,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines} from './road-markings';
-import {MarkingDrape} from './marking-drape';
+import {carriagewayMarkingLines,featherStrip,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines,type Lay,type MarkingLine} from './road-markings';
+import {laidPaint,type PreparedRoadMarkings} from './pavement-paint';
 import {paintTexture} from './paint-texture';
 import {passingZones} from '../world/passing-zones';
 import {ROADSIDE_M} from '../world/carriageway';
@@ -35,7 +35,7 @@ import {farTreePictures} from './look/tree-pictures';
 import {NightLights} from './look/night-lights';
 import {groundSeason,lookLike,SurfaceArt} from './look/surface-look';
 import {dressPlanted,Forest,GroundMix,type ForestGround,type ForestTree} from './look/forest';
-import {breakEdgeLines,interchangeStrips,type EdgeBreak} from './interchange-markings';
+import type {EdgeBreak} from './interchange-markings';
 import type {InterchangePaint} from '../world/interchanges';
 import {localTreeWater,placeTileTrees,treeInstances,vegetationForRoute,type PlacedTree,type TreeInstance} from './roadside-trees';
 import {bridgeConcreteSurface,concreteBarrierSurface,galvanisedSignSurface,riverWaterSurfaces,steelRailSurface,thinSteelSurface} from './roadside-materials';
@@ -99,8 +99,8 @@ import {stationsForRoute} from '../world/fuel-stations';
 export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'structure'|'water-silty'|'water-clear'|'water-sea'|'building'|'roof'|'sign'|'sign-metal';
 /** Streamed surfaces that stand up from the ground and cast a shadow. */
 const CASTING_KINDS:ReadonlySet<StreamedSurfaceKind>=new Set(['barrier','rail','structure','building','sign','sign-metal']);
-export interface PreparedRoadMarkings {center:readonly RenderPartition[];edges:readonly RenderPartition[];}
-export interface WorldVisual {/** Scenery that casts shadows. */readonly casters:SceneryCasters;/** Trees (look/forest.ts); the renderer moves them with the camera. */readonly forest:Forest;/** Street lights and the lamps seen as glows (look/night-lights.ts). */readonly lamps:NightLights;root:TransformNode;readonly land:LandGround|null;/** Finishes the hillside forest at once instead of a little each frame. */finishPlanting():void;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;/** Lying snow: by height, and what a shower has left (snow-cover.ts). */readonly snow:SnowCover;setQuality:(profile:QualityProfile)=>number;/** Sun height (sine) and look for the buildings' lit windows and snowy roofs. */setAmbience:(sunY:number,look:SceneryLook)=>void;update:(timeS:number,wetness:number,look:SceneryLook,focus?:VegetationPosition)=>void;dispose:()=>void;}
+export type {PreparedRoadMarkings} from './pavement-paint';
+export interface WorldVisual {/** Scenery that casts shadows. */readonly casters:SceneryCasters;/** Trees (look/forest.ts); the renderer moves them with the camera. */readonly forest:Forest;/** Street lights and the lamps seen as glows (look/night-lights.ts). */readonly lamps:NightLights;root:TransformNode;readonly land:LandGround|null;/** Finishes the hillside forest at once instead of a little each frame. */finishPlanting():void;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;planStreamedRoadMarkings(interval:readonly [number,number],anchor:Readonly<Vec3>):MarkingLine[]|undefined;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;/** Lying snow: by height, and what a shower has left (snow-cover.ts). */readonly snow:SnowCover;setQuality:(profile:QualityProfile)=>number;/** Sun height (sine) and look for the buildings' lit windows and snowy roofs. */setAmbience:(sunY:number,look:SceneryLook)=>void;update:(timeS:number,wetness:number,look:SceneryLook,focus?:VegetationPosition)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -183,31 +183,35 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const initialTerrainMeshes=surfaceMode==='legacy'?spatialSurface('source-terrain',terrainPos,tidx,tuv,ground,colors,groundSurface):[];
  // Essential road markings have the same size and geometry on every quality preset.
  const tileMarkings=surfaceMode==='streamed'&&route.data.meshStationSpacingM===12;
- function prepareMarkings(rows:typeof samples,road?:MarkingDrape,around?:typeof samples,edgeBreaks:readonly EdgeBreak[]=[]):PreparedRoadMarkings{
+ function planMarkings(rows:typeof samples,lay?:Lay,around?:typeof samples):MarkingLine[]{
   // Lay the paint on the pavement it belongs to, cut at every pavement triangle edge: the
   // route height sits below the baked deck on bridges and crests, and each tile's twisted
   // crossfall quads fold above the straight chords between rows (see marking-drape.ts).
   // The other direction's carriageway is modelled, mirrored across the median barrier.
   // A leg that is undivided except in its divided spans paints each run its own way.
   const gap=(chainage:number)=>medianAt(route.id,chainage).gapM,opposite=(chainage:number)=>route.hasOppositeCarriageway(chainage),hov=(chainage:number)=>hovLineAt(route.id,chainage);
-  const strips=markingStrips(route.undivided
-   ?(route.data.dividedSpans?.length?breakEdgeLines(mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,road,around,gap,c=>route.dividedShare(c),passingZones(route),hov),edgeBreaks):breakEdgeLines(twoWayMarkingLines(rows,road,passingZones(route)),edgeBreaks))
-   :breakEdgeLines(carriagewayMarkingLines(rows,opposite,road,around,gap,undefined,hov),edgeBreaks)),center=featherStrip(strips.center),edges=featherStrip(strips.edges);
-  return {center:partitionSurface(center.positions,center.indices,center.uvs,[]),
-   edges:partitionSurface(edges.positions,edges.indices,edges.uvs,[])};
+  return route.undivided
+   ?(route.data.dividedSpans?.length?mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,lay,around,gap,c=>route.dividedShare(c),passingZones(route),hov):twoWayMarkingLines(rows,lay,passingZones(route)))
+   :carriagewayMarkingLines(rows,opposite,lay,around,gap,undefined,hov);
+ }
+ function wholeRouteMarkings():PreparedRoadMarkings{
+  const strips=markingStrips(planMarkings(samples)),center=featherStrip(strips.center),edges=featherStrip(strips.edges);
+  return {center:partitionSurface(center.positions,center.indices,center.uvs,[]),edges:partitionSurface(edges.positions,edges.indices,edges.uvs,[])};
  }
  function installMarkings(markings:PreparedRoadMarkings,reclaim?:Array<()=>void>){
   return [...installPartitions('road-marking-median-line',markings.center,yellow,undefined,reclaim),
    ...installPartitions('road-marking-white-lines',markings.edges,white,undefined,reclaim)];
  }
+ /** The main line's paint of a road tile, still to be laid on its pavement (pavement-paint.ts). */
+ function planStreamedRoadMarkings(interval:readonly [number,number],anchor:Readonly<Vec3>):MarkingLine[]|undefined{
+  return tileMarkings?planMarkings(tileMarkingSamples(samples,interval,anchor),'later',tileMarkingSurround(samples,interval,anchor)):undefined;
+ }
  function prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined{
   if(!tileMarkings)return undefined;
   if(!surface.interval)throw new Error('Missing marking interval');
-  // Drape the main-line paint on its own pavement, below any interchange deck.
-  return prepareMarkings(tileMarkingSamples(samples,surface.interval,anchor),new MarkingDrape([surface.overlays?.paintSurface??surface]),
-   tileMarkingSurround(samples,surface.interval,anchor),surface.overlays?.edgeBreaks);
+  return laidPaint(planStreamedRoadMarkings(surface.interval,anchor)!,surface);
  }
- if(!tileMarkings)installMarkings(prepareMarkings(samples));
+ if(!tileMarkings)installMarkings(wholeRouteMarkings());
  const wm=new PBRMaterial('moving-coastal-water',scene);wm.albedoColor=new Color3(0.025,0.12,0.145);wm.metallic=0;wm.indexOfRefraction=1.333;wm.roughness=0.19;wm.alpha=1;materials.push(wm);
  // Minimum draws the sea still and plain, as it does the rivers.
  const plainSea=new StandardMaterial('coastal-water-minimum',scene);plainSea.diffuseColor=wm.albedoColor;plainSea.specularColor=Color3.Black();lightPlainly(plainSea,true);materials.push(plainSea);
@@ -400,16 +404,16 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     const heads=(surface as {things?:{lamps?:Float32Array}}).things?.lamps;if(heads?.length&&anchor){lamps.addStreetLamps(id,{heads,anchor});reclaim.push(()=>lamps.removeStreetLamps(id));}
     refreshTileTrees();
    }
+   let laid=markings;
    if(kind==='road'&&tileMarkings){
     if(!surface.interval||!anchor)throw new Error('Missing marking interval or anchor');
-    const lines=installMarkings(markings??prepareStreamedRoadMarkings(surface,anchor)!,reclaim);
+    laid??=prepareStreamedRoadMarkings(surface,anchor)!;
+    const lines=installMarkings(laid,reclaim);
     for(const line of lines){line.position.set(anchor.x,anchor.y,anchor.z);ranges.add(line,'marking');reclaim.push(()=>ranges.delete(line));}
    }
    if(kind==='road'&&surface.overlays?.paint?.length){
     // Ramp, gore, lane-drop and crossroad paint, draped on the tile's pavement at its own level (a ramp under the highway keeps its lines).
-    const drawn=interchangeStrips(surface.overlays.paint,new MarkingDrape([surface],16,1.2)),strips={white:featherStrip(drawn.white),yellow:featherStrip(drawn.yellow)},extra:Mesh[]=[];
-    if(strips.white.indices.length)extra.push(...spatialSurface('interchange-marking-white',strips.white.positions,strips.white.indices,strips.white.uvs,white,[],undefined,reclaim));
-    if(strips.yellow.indices.length)extra.push(...spatialSurface('interchange-marking-yellow',strips.yellow.positions,strips.yellow.indices,strips.yellow.uvs,yellow,[],undefined,reclaim));
+    const drawn=(laid??laidPaint([],surface)).interchange,extra=drawn?[...installPartitions('interchange-marking-white',drawn.white,white,undefined,reclaim),...installPartitions('interchange-marking-yellow',drawn.yellow,yellow,undefined,reclaim)]:[];
     for(const mesh of extra){if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);ranges.add(mesh,'marking');reclaim.push(()=>ranges.delete(mesh));}
    }
    if(kind==='building'&&surface.facades?.length)reclaim.push(lights.addBuildings(id,surface.facades,anchor??{x:0,y:0,z:0}));
@@ -455,7 +459,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // At Christmas the snow cover of the whole scenery lies on everything (snow-cover.ts).
   snowLook=look;
  };
- return {casters,forest,lamps,root,snow,land,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look)=>{buildings.setAmbience(sunY,look);things?.setAmbience(sunY);cards?.setAmbience(sunY);},update:(time,wetness,look,focus)=>{
+ return {casters,forest,lamps,root,snow,land,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look)=>{buildings.setAmbience(sunY,look);things?.setAmbience(sunY);cards?.setAmbience(sunY);},update:(time,wetness,look,focus)=>{
   snow.setLook(look);surfaceArt.season=groundSeason(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z});if(lights.setLook(look))lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);
   const waterFrame=Math.floor(time*20);if(waterFrame!==lastWaterFrame&&!minimumSurfaceActive){lastWaterFrame=waterFrame;for(let i=0;i<waterPositions.length;i+=3){const x=waterPositions[i]!,z=waterPositions[i+2]!,a=x*.012+z*.008-time*.65,b=x*.026-z*.011-time*.9;waterPositions[i+1]=Math.sin(a)*.22+Math.sin(b)*.09;const nx=-(Math.cos(a)*.00264+Math.cos(b)*.00234),nz=-(Math.cos(a)*.00176-Math.cos(b)*.00099),len=Math.hypot(nx,1,nz);waterNormals[i]=nx/len;waterNormals[i+1]=1/len;waterNormals[i+2]=nz/len;}water.updateVerticesData('position',waterPositions);water.updateVerticesData('normal',waterNormals);}

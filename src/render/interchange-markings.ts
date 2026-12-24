@@ -58,8 +58,8 @@ export function straightened(rows: RibbonRow[]): RibbonRow[] {
 }
 
 /** Interchange paint draped on the tile's whole pavement (highway, ramps and crossroads), as one strip per colour. */
-export function interchangeStrips(paint: readonly InterchangePaint[], drape: MarkingDrape): { white: Strip; yellow: Strip } {
-  const white: Strip = { positions: [], indices: [], uvs: [] }, yellow: Strip = { positions: [], indices: [], uvs: [] };
+export function interchangeStrips(paint: readonly InterchangePaint[], drape: MarkingDrape,
+  { white, yellow }: { white: Strip; yellow: Strip } = { white: { positions: [], indices: [], uvs: [] }, yellow: { positions: [], indices: [], uvs: [] } }): { white: Strip; yellow: Strip } {
   for (const line of paint) {
     const rows = drapeRibbon(line.rows.map(r => ({ left: [...r.left] as [number, number, number], right: [...r.right] as [number, number, number], v: r.v })), drape);
     appendRibbon(line.colour === 'white' ? white : yellow, straightened(rows));

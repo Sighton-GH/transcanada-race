@@ -6,7 +6,10 @@ import { TileWorkshop, type WorkshopPort, type WorkshopReply, type WorkshopReque
 import { TileWorkshopHost, buffersOf } from '../src/app/tile-workshop-host';
 import { WorldStreamingPilot, roadMemory, type PilotSection } from '../src/app/world-streaming-pilot';
 import { groundNormals, partitionStreamedSurface } from '../src/render/mesh-geometry';
+import { laidPaint, type PreparedRoadMarkings } from '../src/render/pavement-paint';
+import { carriagewayMarkingLines, tileMarkingSamples, tileMarkingSurround, type MarkingLine } from '../src/render/road-markings';
 import type { SurfaceMesh } from '../src/render/world';
+import { buildRoadGeometry, type RoadMeshSample } from '../src/world/road-surface';
 import { thinLineU } from '../src/world/thin-members';
 import { createVehicleState } from '../src/vehicles';
 import type { Vec3 } from '../src/world/geodesy';
@@ -26,14 +29,20 @@ function localWorker(): WorkshopPort & { host: TileWorkshopHost; transferred: nu
   port.postMessage = (message: WorkshopRequest) => { port.host.receive(structuredClone(message)); };
   return port;
 }
-interface Drawn { kind: string; mesh: SurfaceMesh; uvs: readonly number[]; anchor: Vec3 }
+interface Drawn { kind: string; mesh: SurfaceMesh; uvs: readonly number[]; anchor: Vec3; paint?: PreparedRoadMarkings | undefined }
+const rows = new WeakMap<RaceWorld, RoadMeshSample[]>();
+/** The lines of one carriageway over a tile, as the renderer plans them. */
+function planned(race: RaceWorld, interval: readonly [number, number], anchor: Readonly<Vec3>): MarkingLine[] {
+  let all = rows.get(race); if (!all) rows.set(race, all = buildRoadGeometry(race.route).samples);
+  return carriagewayMarkingLines(tileMarkingSamples(all, interval, anchor), chainage => race.route.hasOppositeCarriageway(chainage), 'later', tileMarkingSurround(all, interval, anchor));
+}
 async function install(race: RaceWorld, startWorkshop?: () => TileWorkshop | null) {
   const drawn = new Map<string, Drawn>(), solid = new Set<SurfaceMesh>(), trunks = new Map<string, unknown>();
   const physics = { addSurface: (mesh: SurfaceMesh) => { solid.add(mesh); return {}; }, removeSurface: () => {}, trees: { addTile: (id: string, list: unknown) => { trunks.set(id, list); }, removeTile: (id: string) => { trunks.delete(id); } } } as unknown as PhysicsWorld;
-  const renderer = { useStreamedSurfaces() {}, installStreamedSurface(id: string, kind: string, mesh: SurfaceMesh, uvs: readonly number[], anchor?: Readonly<Vec3>) {
-    drawn.set(id + '/' + kind, { kind, mesh, uvs, anchor: { ...anchor! } });
+  const renderer = { useStreamedSurfaces() {}, installStreamedSurface(id: string, kind: string, mesh: SurfaceMesh, uvs: readonly number[], anchor?: Readonly<Vec3>, _partitions?: unknown, paint?: PreparedRoadMarkings) {
+    drawn.set(id + '/' + kind, { kind, mesh, uvs, anchor: { ...anchor! }, paint });
     return () => { drawn.delete(id + '/' + kind); };
-  } };
+  }, planStreamedRoadMarkings: (interval: readonly [number, number], anchor: Readonly<Vec3>) => planned(race, interval, anchor) };
   const sections: PilotSection[] = race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
     routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
     grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
@@ -54,8 +63,14 @@ it('makes every surface, tree and render buffer of a tile exactly as the page do
     expect(workshop.counts).toMatchObject({ here: 0 }); expect(workshop.counts.prepared).toBeGreaterThanOrEqual(3);
     expect([...worker.drawn.keys()].sort()).toEqual([...page.drawn.keys()].sort());
     expect(page.drawn.size).toBeGreaterThanOrEqual(6);
-    let parts = 0;
+    let parts = 0, painted = 0;
     for (const [key, made] of worker.drawn) {
+      if (made.kind === 'road') {
+        const laid = laidPaint(planned(race, made.mesh.interval!, made.anchor), made.mesh), flat = (paint: PreparedRoadMarkings) => [...paint.center, ...paint.edges, ...(paint.interchange?.white ?? []), ...(paint.interchange?.yellow ?? [])];
+        expect(flat(made.paint!).map(part => [part.key, part.indices]), key).toEqual(flat(laid).map(part => [part.key, part.indices]));
+        flat(made.paint!).forEach((part, i) => { const own = flat(laid)[i]!; expect(Array.from(part.positions).every((value, k) => Math.abs(value - own.positions[k]!) < 1e-5), key).toBe(true); });
+        painted++;
+      }
       const own = page.drawn.get(key)!, { prepared, groundCover, ...rest } = made.mesh, { groundCover: ownCover, ...ownRest } = own.mesh;
       expect(rest, key).toEqual(ownRest);
       expect({ anchor: made.anchor, solid: worker.solid.has(made.mesh) }, key).toEqual({ anchor: own.anchor, solid: page.solid.has(own.mesh) });
@@ -72,7 +87,7 @@ it('makes every surface, tree and render buffer of a tile exactly as the page do
         expect(part.positions, key).toEqual(Float32Array.from(expected[i]!.positions)); expect(part.normals, key).toEqual(Float32Array.from(expected[i]!.normals)); expect(part.uvs, key).toEqual(Float32Array.from(expected[i]!.uvs));
       });
     }
-    expect(parts).toBeGreaterThan(5);
+    expect(parts).toBeGreaterThan(5); expect(painted).toBeGreaterThan(0);
     expect([...worker.trunks]).toEqual([...page.trunks]);
     expect(port.transferred).toBeGreaterThan(1e6);
     // A worker that breaks is not the end: the page prepares the next tile.

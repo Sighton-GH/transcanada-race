@@ -43,6 +43,11 @@ export function smoothSurfaceNormals(positions:ArrayLike<number>,indices:readonl
  }
  return normals;
 }
+/** The same buffers as typed arrays: handed over without a copy, and uploaded without a conversion. */
+export function packPartition(part:RenderPartition):RenderPartition {
+ return {key:part.key,positions:Float32Array.from(part.positions),normals:Float32Array.from(part.normals),uvs:Float32Array.from(part.uvs),
+  colors:Float32Array.from(part.colors),indices:part.positions.length/3<=65_535?Uint16Array.from(part.indices):Uint32Array.from(part.indices)};
+}
 /** For every vertex, the first one at the same place (to 0.01 mm). An open-addressed table of whole numbers: text keys took most of a tile's drawing preparation. */
 function coincidentVertices(positions:ArrayLike<number>):Int32Array {
  const count=Math.floor(positions.length/3),size=1<<Math.max(4,Math.ceil(Math.log2(count*2+1))),table=new Int32Array(size).fill(-1),grid=new Float64Array(count*3),first=new Int32Array(count);

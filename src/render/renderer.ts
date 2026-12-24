@@ -147,6 +147,8 @@ export class GameRenderer {
   return new GameRenderer(engine,api,reason,canvas,route,terrain,settings,def,onLost,surfaceMode);
  }
  useStreamedSurfaces(){this.world.useStreamedSurfaces();}
+ /** The lines of a road tile, to be laid on it off the page or a few at a time (pavement-paint.ts). */
+ planStreamedRoadMarkings(interval:readonly [number,number],anchor:Parameters<WorldVisual['planStreamedRoadMarkings']>[1]){return this.world.planStreamedRoadMarkings(interval,anchor);}
  prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Parameters<WorldVisual['prepareStreamedRoadMarkings']>[1]){
   return this.world.prepareStreamedRoadMarkings(surface,anchor);
  }

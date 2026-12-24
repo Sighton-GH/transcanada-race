@@ -18,6 +18,7 @@ import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } f
 import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
 import type { WaterCrossing } from '../world/corridor-spec';
 import type { PreparedRoadMarkings, SurfaceMesh } from '../render/world';
+import { layPaint } from '../render/pavement-paint';
 import { partitionStreamedSurface, SURFACE_PARTITION_METRES, type RenderPartition } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
 import type { PhysicsWorld } from './physics-world';
@@ -46,7 +47,7 @@ import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
 
-type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'prepareStreamedRoadMarkings' | 'stageStreamedSurface'>>;
+type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'planStreamedRoadMarkings' | 'prepareStreamedRoadMarkings' | 'stageStreamedSurface'>>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
 const PREPARATION_SLICE_MS = 20;
@@ -565,6 +566,25 @@ export function roadMemory(device: { deviceMemory?: number; maxTouchPoints?: num
   return (device?.deviceMemory ?? 0) >= 8 ? { tiles: ROOMY_TILES, installedBytes: 320 * 1024 ** 2 } : { tiles: 6, installedBytes: 256 * 1024 ** 2 };
 }
 type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[], startWorkshop?: () => TileWorkshop | null];
+/** Call between small pieces of work: it lets the screen draw once `sliceMs` have gone into them. */
+function paced(sliceMs: number, ...signals: AbortSignal[]): () => Promise<void> {
+  let sliceStart = performance.now();
+  return async () => {
+    if (performance.now() - sliceStart < sliceMs) return;
+    await yieldForPresentation(signals[0]!, 1);
+    signals.forEach(assertActive);
+    sliceStart = performance.now();
+  };
+}
+const ROUTE_ORIGIN: Readonly<Vec3> = { x: 0, y: 0, z: 0 };
+/** Lays a road tile's paint on the page, with a pause for the screen wherever `pace` wants one. */
+async function paintHere(target: PilotRenderer, { mesh, anchor }: PilotSurfaceLease, pace: () => Promise<void>): Promise<PreparedRoadMarkings | undefined> {
+  if (!target.planStreamedRoadMarkings || !mesh.interval) return target.prepareStreamedRoadMarkings?.(mesh, anchor);
+  const lines = target.planStreamedRoadMarkings(mesh.interval, anchor);
+  if (!lines) return undefined;
+  const steps = layPaint(lines, mesh);
+  for (;;) { const step = steps.next(); if (step.done) return step.value; await pace(); }
+}
 /** What the tile worker needs of the installer (tile-workshop-host.ts). */
 export interface WorkshopParts {
   installer: NationalInstaller;
@@ -679,13 +699,7 @@ export class WorldStreamingPilot {
         // buffers of a large tile together take longer than several frames. The commit then only switches them on.
         const ahead = new Map<PilotSurfaceLease, { colliders: PhysicsSurface[]; target: PilotRenderer | null; show?: () => void }>();
         if (typeof window !== 'undefined' && typeof (physics as Partial<PhysicsWorld>).stageSurface === 'function') {
-          let sliceStart = performance.now();
-          const pace = async () => {
-            if (performance.now() - sliceStart < STAGING_SLICE_MS) return;
-            await yieldForPresentation(context.signal, 1);
-            assertActive(signal);
-            sliceStart = performance.now();
-          };
+          const pace = paced(STAGING_SLICE_MS, context.signal, signal);
           try {
             // The ground goes last: its trees show at once.
             for (const lease of [...leases].sort((a, b) => Number(a.kind === 'terrain') - Number(b.kind === 'terrain'))) {
@@ -700,7 +714,7 @@ export class WorldStreamingPilot {
                 await pace();
               }
               if (!target?.stageStreamedSurface) continue;
-              if (lease.kind === 'road' && !roadMarkings) roadMarkings = target.prepareStreamedRoadMarkings?.(lease.mesh, lease.anchor);
+              if (lease.kind === 'road') roadMarkings ??= await paintHere(target, lease, pace);
               await pace();
               startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
               const visual = target.stageStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor, lease.kind === 'rail' ? railPartitions : undefined, lease.kind === 'road' ? roadMarkings : undefined);
@@ -782,12 +796,14 @@ export class WorldStreamingPilot {
           assertActive(context.signal);
           const descriptor = descriptors.get(tile.id);
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
-          const made = await workshop?.prepare(tile.id, context.signal);
+          // The page knows the whole route's rows, the worker has the pavement: the lines are planned here and laid there.
+          const interval = [tile.startChainage, tile.endChainage] as const, lines = workshop?.ready ? rendererRef.current?.planStreamedRoadMarkings?.(interval, ROUTE_ORIGIN) : undefined;
+          const made = await workshop?.prepare(tile.id, context.signal, lines && { interval, lines });
           if (made) {
             const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
               accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));
             try { assertActive(signal); assertActive(context.signal); } catch (error) { made.release(); throw error; }
-            return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0), context, undefined, undefined, made.release);
+            return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0), context, undefined, made.roadMarkings, made.release);
           }
           // Read by the worker, which then could not prepare it: read again here, with its raw surfaces.
           if (readHere && !localTiles.has(tile)) tile = await readHere(descriptor, manifest, '', { signal: context.signal });
@@ -931,13 +947,13 @@ export class WorldStreamingPilot {
             assertActive(signal);
             const visualTarget = rendererRef.current;
             const road = leases.find(lease => lease.kind === 'road');
-            if (road && visualTarget?.prepareStreamedRoadMarkings) {
+            if (road && visualTarget) {
               startupMark?.(`tile:${tile.id}:road:markings:begin`);
-              roadMarkings = visualTarget.prepareStreamedRoadMarkings(road.mesh, road.anchor);
+              roadMarkings = await paintHere(visualTarget, road, paced(PREPARATION_SLICE_MS, context.signal, signal));
               startupMark?.(`tile:${tile.id}:road:markings:end`);
               if (roadMarkings) {
                 // Account for the staged numeric arrays and their installed vertex buffers.
-                for (const part of [...roadMarkings.center, ...roadMarkings.edges]) {
+                for (const part of [...roadMarkings.center, ...roadMarkings.edges, ...(roadMarkings.interchange?.white ?? []), ...(roadMarkings.interchange?.yellow ?? [])]) {
                   residentBytes += (part.positions.length + part.normals.length + part.indices.length + part.uvs.length + part.colors.length) * 12
                     + ACCOUNTING_OBJECT_BYTES_PER_SURFACE;
                 }

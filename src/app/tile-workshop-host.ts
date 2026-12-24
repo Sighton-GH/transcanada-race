@@ -4,6 +4,8 @@
  * "installed" here while the page uses it, so the next tile joins its ground to it exactly as on the page.
  */
 import { RACE_FRAME_ORIGIN, RACE_SECTIONS, legWorldFetch } from '../race/legs';
+import { laidPaint } from '../render/pavement-paint';
+import type { MarkingLine, Point } from '../render/road-markings';
 import type { SurfaceMesh } from '../render/world';
 import { LocalFrame, type Vec3 } from '../world/geodesy';
 import { loadWorld } from '../world/load-world';
@@ -13,7 +15,7 @@ import { matchJoinWidths, RACE_ROUTE_ID } from '../world/race-world';
 import type { WorldRoute } from '../world/route';
 import type { PhysicsWorld } from './physics-world';
 import type { PilotSection } from './race-section-tiles';
-import type { WorkshopReply, WorkshopRequest, WorkshopSurface, WorkshopTile } from './tile-workshop';
+import type { PlannedPaint, WorkshopReply, WorkshopRequest, WorkshopSurface, WorkshopTile } from './tile-workshop';
 import { prepareRenderBuffers } from './tile-render-buffers';
 import type { SolidTrunk } from './tree-colliders';
 import { WorldStreamingPilot, type WorkshopParts } from './world-streaming-pilot';
@@ -41,6 +43,12 @@ export function buffersOf(value: unknown, found = new Set<ArrayBuffer>(), seen =
     if (value.length && typeof value[0] === 'object') for (const item of value) buffersOf(item, found, seen);
   } else for (const item of Object.values(value)) buffersOf(item, found, seen);
   return found;
+}
+
+/** A line planned in route coordinates, from the tile's anchor. */
+function movedTo(line: MarkingLine, { x, y, z }: Readonly<Vec3>): MarkingLine {
+  const moved = (p: Point): Point => [p[0] - x, p[1] - y, p[2] - z];
+  return { ...line, rows: line.rows.map(row => ({ left: moved(row.left), right: moved(row.right), v: row.v })) };
 }
 
 export class TileWorkshopHost {
@@ -80,7 +88,7 @@ export class TileWorkshopHost {
     const { id, tileId } = request, controller = new AbortController();
     this.running.set(id, controller);
     const work = request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
-      : (this.queue = this.queue.then(() => this.prepare(id, tileId, controller.signal)));
+      : (this.queue = this.queue.then(() => this.prepare(id, tileId, controller.signal, request.paint)));
     void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
       this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {
@@ -130,12 +138,14 @@ export class TileWorkshopHost {
     this.prepared.set(id, installed);
     return capture;
   }
-  private async prepare(id: number, tileId: string, signal: AbortSignal): Promise<WorkshopTile> {
+  private async prepare(id: number, tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<WorkshopTile> {
     const capture = await this.install(id, tileId, signal);
     const facades = capture.surfaces.some(surface => 'facades' in surface.mesh);
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins.
     const surfaces = capture.surfaces.map(surface => structuredClone(surface));
     for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface);
-    return { surfaces, trunks: capture.trunks };
+    const road = capture.surfaces.find(surface => surface.kind === 'road'), interval = road?.mesh.interval;
+    const roadMarkings = road && paint && interval?.[0] === paint.interval[0] && interval[1] === paint.interval[1] ? laidPaint(paint.lines.map(line => movedTo(line, road.anchor)), road.mesh) : undefined;
+    return { surfaces, trunks: capture.trunks, ...(roadMarkings ? { roadMarkings } : {}) };
   }
 }
