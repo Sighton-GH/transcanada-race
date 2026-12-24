@@ -43,6 +43,8 @@ export interface WantedState {
   lastEvent: OffenceKind | 'chase' | 'escaped' | 'cleared' | null;
   /** Seconds the player has been in each ongoing offence (negative while waiting for a repeat). */
   speedingS: number; wrongWayS: number; evadingS: number;
+  /** Offences the speeding going on now has counted for (more the faster), so that going faster still adds the rest at once. */
+  speedingCount?: number;
   /** Seconds before another collision can count, so one crash is one offence. */
   collisionCooldownS: number;
   /** Clean driving towards forgiving one offence, and time out of police sight during a chase. */

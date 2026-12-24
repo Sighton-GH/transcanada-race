@@ -90,7 +90,11 @@ function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player
   const speeding = speedLimitMps !== undefined && speedLimitMps > 0 && speed > speedLimitMps * tuning.speedingFactor;
   const wrongWay = player.wrongWay === true && speed > 8, witnessed = player.witness !== 'none';
   let counted: boolean;
-  [wanted.speedingS, counted] = ongoing(wanted.speedingS, speeding, dt, SPEEDING_GRACE_S, tuning.repeatS, witnessed); if (counted) offence(wanted, 'speeding', speedingOffences(speed, speedLimitMps ?? speed));
+  [wanted.speedingS, counted] = ongoing(wanted.speedingS, speeding, dt, SPEEDING_GRACE_S, tuning.repeatS, witnessed);
+  const grade = speedingOffences(speed, speedLimitMps ?? speed);
+  if (counted) { offence(wanted, 'speeding', grade); wanted.speedingCount = grade; } else if (!speeding) delete wanted.speedingCount;
+  // Going on to twice or three times the limit does not have to wait for the next count.
+  else if (witnessed && wanted.speedingCount && grade > wanted.speedingCount) { offence(wanted, 'speeding', grade - wanted.speedingCount); wanted.speedingCount = grade; }
   [wanted.wrongWayS, counted] = ongoing(wanted.wrongWayS, wrongWay, dt, WRONG_WAY_GRACE_S, FAST_REPEAT_S, witnessed); if (counted) offence(wanted, 'wrong-way');
   [wanted.evadingS, counted] = ongoing(wanted.evadingS, player.failingToStop === true, dt, EVADING_GRACE_S, tuning.repeatS); if (counted) offence(wanted, 'evading');
   wanted.collisionCooldownS = Math.max(0, wanted.collisionCooldownS - dt);

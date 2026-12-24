@@ -159,6 +159,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
     if (!isRecord(wanted)) throw new SaveError('invalid', 'Invalid wanted level');
     for (const key of ['offences', 'total', 'serial', 'collisionCooldownS', 'fadeS', 'unseenS']) requireNumber(wanted[key], `wanted ${key}`, 0);
     // Ongoing-offence timers run negative while they wait for a repeat (at most a minute).
+    if (wanted.speedingCount !== undefined) requireNumber(wanted.speedingCount, 'wanted speedingCount', 0, 3);
     for (const key of ['speedingS', 'wrongWayS', 'evadingS']) requireNumber(wanted[key], `wanted ${key}`, -60, 60);
     if (wanted.graceS !== undefined) requireNumber(wanted.graceS, 'wanted grace', 0, 60);
     if ((wanted.offences as number) > (wanted.total as number) || !Number.isInteger(wanted.offences) || !Number.isInteger(wanted.total) || !Number.isInteger(wanted.serial)) throw new SaveError('invalid', 'Invalid wanted level');
