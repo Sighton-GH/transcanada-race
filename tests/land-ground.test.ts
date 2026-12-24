@@ -63,6 +63,14 @@ describe('the mapped land beside the highway (D37, G29)', () => {
     expect(paved(free, 206, 300)).toBe(true); expect(paved(free, 194, 300)).toBe(false); expect(paved(free, 594, 300)).toBe(true); expect(paved(free, 606, 300)).toBe(false); expect(paved(free, 430, 430)).toBe(false);
     expect(paved(kept, 206, 300)).toBe(false); expect(paved(kept, 222, 300)).toBe(false); expect(paved(kept, 236, 300)).toBe(true); expect(paved(kept, 594, 300)).toBe(true);
   });
+  it('paints water blue enough in the light picture of the lowest level that the shader knows every river by it, the silty ones too', () => {
+    const outline = [200, 200, 1200, 0, 0, 1200, -1200, 0, 0, -1200], { colour: px } = small, at = (Math.floor(px * 300 / SQUARE_M) * px + Math.floor(px * 300 / SQUARE_M)) * 4;
+    const seen = (region: typeof REGIONS[number], kind: number) => {
+      const cell = new OpenCell({ ...farm.data, region, land: [[kind, [outline]]], streets: [], rails: [], rivers: [] } as unknown as LandCell), c = paintSquare([cell], 1, cell.x / SQUARE_M, cell.z / SQUARE_M, small).colour;
+      expect(c[at + 3]).toBe(255); return (c[at + 2]! - c[at]!) / 255 * .86 * 1.1; // As land-ground.ts reads it: water from .03 up, all of it at .09.
+    };
+    for (const region of REGIONS) { expect(seen(region, LAND.water), region).toBeGreaterThan(.075); expect(seen(region, LAND.field), region).toBeLessThan(.03); }
+  });
   it('makes its smaller pictures by averaging, down to one texel', () => {
     const levels = mapLevels(new Uint8Array(8 * 8 * 4).fill(100), 8); expect(levels.map(l => l.length)).toEqual([256, 64, 16, 4]); expect(levels.at(-1)![0]).toBe(100);
   });

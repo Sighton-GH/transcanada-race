@@ -213,6 +213,8 @@ export const HAZE=`
  float slDepth=slFar*slThick+slFar*slFar*slGround.w*slGround.w;
  float slToward=max(0.,dot(slRayDir,slSun.xyz));float slGlow=slToward*slToward;slGlow=slGlow*slGlow;
  vec3 slAir=(slHaze.xyz+slGlare.xyz*(slGlow*slGlow*.75+slGlow*.25))*(.12+.88*slOpen);
+ // Without a far view (slGround.w) hills fade into the sky behind them, which is not the horizon's colour higher up: pink hills stood before a dark sky at dusk.
+ if(slGround.w>0.){slAir=mix(slAir,slSky.xyz*1.15*(.12+.88*slOpen),clamp(slRayDir.y*3.2,0.,.8));}
  slColour=mix(slAir,slColour,exp(-slDepth));
 `;
 export const LIGHT_UNIFORMS:readonly string[]=UNIFORMS;

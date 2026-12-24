@@ -316,11 +316,12 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
     const o = (r * cpx + q) * 4, d = (Math.floor((r + .5) * dpx / cpx) * dpx + Math.floor((q + .5) * dpx / cpx)) * 4;
     if (detail[d + 1]! > 100 && classes[Math.floor((r + .5) * CLASS_PX / cpx) * CLASS_PX + Math.floor((q + .5) * CLASS_PX / cpx)] !== LAND.water && colour[o + 3]! < 128) { const w = WATER[home]; colour[o] = w[0] + 14; colour[o + 1] = w[1] + 12; colour[o + 2] = w[2] + 8; colour[o + 3] = 128; }
   }
+  // The shader knows this picture's water by its blue (land-ground.ts), so a silty river is painted bluer than it is: it was taken for brown ground.
   if (px.baked) for (let k = 0; k < cpx * cpx; k++) {
     const d = (Math.floor((Math.floor(k / cpx) + .5) * dpx / cpx) * dpx + Math.floor((k % cpx + .5) * dpx / cpx)) * 4, o = k * 4, metres = (v: number) => (v / 255 * 2 - 1) * EDGE_RANGE_M * size;
     const paved = Math.min(1, Math.max(0, metres(detail[d]!) / dstep + .5)), water = Math.min(1, Math.max(0, metres(detail[d + 1]!) / dstep + .5)) * (1 - paved), tone = detail[d + 2]! / 255;
     if (paved + water < .01) continue;
-    for (let c = 0; c < 3; c++) { const land = colour[o + c]!, street = [73, 73, 74][c]! + ([143, 133, 117][c]! - [73, 73, 74][c]!) * tone; colour[o + c] = Math.round(land * (1 - paved - water) + street / BAKED_LIGHT * paved + (land * .5 + [31, 38, 44][c]! / BAKED_LIGHT) * water); }
+    for (let c = 0; c < 3; c++) { const land = colour[o + c]!, street = [73, 73, 74][c]! + ([143, 133, 117][c]! - [73, 73, 74][c]!) * tone; colour[o + c] = Math.round(land * (1 - paved - water) + street / BAKED_LIGHT * paved + (land * .3 + [24, 42, 62][c]! / BAKED_LIGHT) * water); }
     colour[o + 3] = Math.max(colour[o + 3]!, Math.round(255 * (paved + water)));
   }
   // Colours are stored multiplied by their cover, so that blank land beside a field does not darken its edge.
