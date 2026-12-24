@@ -51,7 +51,7 @@ import type {SceneryLook} from './scenery-look';
 import {SEA_ABOVE_ELLIPSOID_M} from '../world/land-seasons';
 import {farClimate} from '../world/climate';
 import {snowCover,snowLineM} from '../world/snow-line';
-import {LandGround,LAND_ATTRIBUTE} from './land-ground';
+import {groundGrain,isRock,LandGround,LAND_ATTRIBUTE} from './land-ground';
 import {LandCards,CARD_LAYER_PX,CARD_LAYER_PX_SMALL} from './land-cards';
 import type {LandCardPart} from '../world/land-scatter';
 import {LandThingsMaterial} from './land-things';
@@ -106,7 +106,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,thinSteel,structureSurface,buildings,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
  // Christmas: one snow cover over everything that stands outside, and lights on houses, trees and fuel stops.
  // Fields, woods, streets and water of the mapped land, in the ground's own materials (joined race route only).
- const land=route.sections.length?new LandGround(scene,profile.shadows===0?'small':'full'):null;
+ const land=route.sections.length?new LandGround(scene,profile.shadows===0?'small':'full',undefined,section=>{const own=route.sections[section-1]!.route,out:number[]=[];for(let m=0;m<=own.length;m+=20){const p=own.sample(m);out.push(p.x,p.z);}return out;}):null;
  land?.on(...[groundSurface,...Object.values(canyonGround)].flatMap(s=>[s.material,s.minimumMaterial]));
  const snow=new SnowCover(),lights=new ChristmasLights(scene,root);
  const snowOn=(kind:Parameters<SnowCover['on']>[0],...surfaces:readonly ScannedSurface[])=>{for(const surface of surfaces)snow.on(kind,surface.material,surface.minimumMaterial);};
@@ -143,7 +143,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
     data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
-    data.applyToMesh(mesh);if(chunk.land)mesh.setVerticesData(LAND_ATTRIBUTE,chunk.land,false,3);mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
+    data.applyToMesh(mesh);if(chunk.land)mesh.setVerticesData(LAND_ATTRIBUTE,chunk.land,false,3);mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land&&land&&surface){const c=surface.minimumMaterial.diffuseColor;land.corners.add(mesh,chunk.land,[c.r,c.g,c.b],isRock(surface.material.name),groundGrain(surface.material).straight>0);}mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
    }catch(error){
     if(!reclaim){unbindScannedMesh(mesh);mesh.dispose(false,false);}
     throw error;
@@ -277,7 +277,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   ranges.setDetail(next.detail);detailRangeM=FACADE_DETAIL_RANGES_M[next.detail]!;for(const mesh of facadeDetails)rangeDetail(mesh);
   for(const surface of scanned)surface.setDetail(next.shadows>0,next.anisotropy);
   // The mapped land (docs/SURROUNDINGS.md). Its ground is drawn at every level; what stands on it from Medium up, as far as the render distance reaches.
-  land?.setRich(next.detail>1);land?.setAnisotropy(Math.min(8,next.anisotropy));const reach=landReach(next);
+  land?.setRich(next.detail>1);land?.corners.use(next.shadows===0);land?.setAnisotropy(Math.min(8,next.anisotropy));const reach=landReach(next);
   cards?.setDistance(reach.farM,reach.rowsM);things?.setDistance(reach.farM,reach.smallM);trains?.setDistance(reach.trainsM);animals?.setDistance(reach.animalsM);return selection.count;
  };setQuality(profile);
  // Road signs are authored placement estimates, clearly separate from surveyed geometry.

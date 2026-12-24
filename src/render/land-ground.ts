@@ -11,6 +11,7 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
@@ -25,6 +26,7 @@ import { LAND_CELLS } from '../world/generated/land-cells';
 import { RACE_SECTIONS } from '../race/legs';
 import { LAND_CELL_M } from '../world/land-map';
 import { landSeason, type LandSeason } from '../world/land-seasons';
+import { CORNER_ATTRIBUTE, keepSquare, LandCorners, TINT_RANGE } from './land-corners';
 import type { SceneryLook } from './scenery-look';
 
 export const LAND_ATTRIBUTE = 'landCoords';
@@ -50,6 +52,7 @@ const GROUND_GREY = .515;
 
 interface LandState { /** 1 in spring: flowers in the grass. */ spring: number; /** Dry country: balsamroot; elsewhere dandelions, daisies and lupins. */ dry: number; time: number; wet: number; /** 0 for the lightest drawing (weak graphics cards), 1 for all of it. */ rich: number }
 
+const wrap = (n: number) => ((n % TABLE) + TABLE) % TABLE;
 const rows = (wgsl: boolean) => {
   const f = wgsl ? 'let ' : 'float ', v2 = wgsl ? 'vec2f' : 'vec2';
   // Rows of a field: how much of the ground between them shows. They fade before they could shimmer.
@@ -110,6 +113,8 @@ landCover*=1.-.88*${wgsl ? 'uniforms.landGrain' : 'landGrain'}.z*(1.-smoothstep(
 }}}
 `;
 }
+/** Dark water with the sky in it, as display colour. */
+const CORNER_WATER = '.24,.3,.32';
 const NOISE = (wgsl: boolean) => wgsl
   ? 'fn landHash(p: vec2f)->f32 {var q=fract(vec3f(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfn landNoise(p: vec2f)->f32 {let i=floor(p);var f=p-i;f=f*f*(3.-2.*f);return mix(mix(landHash(i),landHash(i+vec2f(1.,0.)),f.x),mix(landHash(i+vec2f(0.,1.)),landHash(i+vec2f(1.,1.)),f.x),f.y);}\n'
   : 'float landHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat landNoise(vec2 p){vec2 i=floor(p);vec2 f=p-i;f=f*f*(3.-2.*f);return mix(mix(landHash(i),landHash(i+vec2(1.,0.)),f.x),mix(landHash(i+vec2(0.,1.)),landHash(i+vec2(1.,1.)),f.x),f.y);}\n';
@@ -122,26 +127,49 @@ export const groundGrain = (material: Material) => material instanceof PBRMateri
 
 class LandPlugin extends MaterialPluginBase {
   constructor(material: Material, private readonly maps: LandTextures, private readonly state: LandState, private readonly px: typeof MAP_PX[keyof typeof MAP_PX], private readonly hill = false) { super(material, 'LandGround', hill ? 207 : 190, { LANDRICH: true }, true, true); }
+  /** True for the Minimum level's own materials. */
+  private get corners(): boolean { return !this.hill && !(this._material instanceof PBRMaterial); }
   /** Plain materials are the Minimum level's own: they never need the full drawing. The others follow the level. */
   override prepareDefines(defines: MaterialDefines): void { (defines as unknown as { LANDRICH: boolean }).LANDRICH = this.state.rich > 0 && (this.hill || this._material instanceof PBRMaterial); }
   private grain: { readonly shade: number; readonly straight: number } | undefined;
   redraw(): void { this.markAllDefinesAsDirty(); }
   /** Babylon keeps one compiled shader a name, so each form of the code has its own. */
-  override getClassName(): string { return `LandGround${this.hill ? 'Hill' : ''}${this.px?.baked ? 'Baked' : ''}Plugin`; }
+  override getClassName(): string { return `LandGround${this.hill ? 'Hill' : ''}${this.corners ? 'Corner' : ''}${this.px?.baked ? 'Baked' : ''}Plugin`; }
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
-  override getAttributes(attributes: string[]): void { attributes.push(LAND_ATTRIBUTE); }
-  override getSamplers(samplers: string[]): void { samplers.push('landColour', 'landDetail', 'landTable'); }
+  override getAttributes(attributes: string[]): void { attributes.push(this.corners ? CORNER_ATTRIBUTE : LAND_ATTRIBUTE); }
+  override getSamplers(samplers: string[]): void { if (!this.corners) samplers.push('landColour', 'landDetail', 'landTable'); }
   override getActiveTextures(textures: BaseTexture[]): void { textures.push(this.maps.colour, this.maps.detail, this.maps.table); }
   override hasTexture(texture: BaseTexture): boolean { return texture === this.maps.colour || texture === this.maps.detail || texture === this.maps.table; }
-  override isReadyForSubMesh(): boolean { return this.maps.colour.isReady() && this.maps.detail.isReady() && this.maps.table.isReady(); }
-  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }, { name: 'landGrain', size: 3, type: 'vec3' }], fragment: 'uniform vec4 landState;uniform float landPx;uniform vec3 landGrain;\n' }; }
+  override isReadyForSubMesh(): boolean { return this.corners || this.maps.colour.isReady() && this.maps.detail.isReady() && this.maps.table.isReady(); }
+  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }, { name: 'landGrain', size: 3, type: 'vec3' }, { name: 'landOwn', size: 3, type: 'vec3' }], fragment: 'uniform vec4 landState;uniform float landPx;uniform vec3 landGrain;uniform vec3 landOwn;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
     uniforms.updateFloat4('landState', this.state.spring, this.state.dry, this.state.time, this.state.wet); uniforms.updateFloat('landPx', this.px.detail);
     const grain = this.grain ??= groundGrain(this._material); uniforms.updateFloat3('landGrain', grain.shade, grain.straight, isRock(this._material.name) ? 1 : 0);
+    if (this.corners) uniforms.updateColor3('landOwn', (this._material as StandardMaterial).diffuseColor);
+    if (this.corners) return;
     uniforms.setTexture('landColour', this.maps.colour); uniforms.setTexture('landDetail', this.maps.detail); uniforms.setTexture('landTable', this.maps.table);
+  }
+  private cornerForm(shaderType: string, wgsl: boolean): { [pointName: string]: string } | null {
+    const V3 = wgsl ? 'vec3f' : 'vec3';
+    if (shaderType === 'vertex') {
+      const from = wgsl ? `vertexInputs.${CORNER_ATTRIBUTE}` : CORNER_ATTRIBUTE, V4 = wgsl ? 'vec4f' : 'vec4', own = wgsl ? 'uniforms.landOwn' : 'landOwn', out = wgsl ? 'vertexOutputs.' : '';
+      // Ground that carries no colours (yet) keeps its own.
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: wgsl ? `attribute ${CORNER_ATTRIBUTE}: vec4f;\nvarying vLandTint: vec4f;\n` : `attribute vec4 ${CORNER_ATTRIBUTE};\nvarying vec4 vLandTint;\n`,
+        CUSTOM_VERTEX_MAIN_END: `\n${out}vLandTint=${V4}(${from}.rgb*${TINT_RANGE},${from}.a*2.-1.);if(${from}.r<.002){${out}vLandTint=${V4}(${own}.rgb,-1.);}\n`,
+      };
+    }
+    if (shaderType !== 'fragment') return null;
+    const at = wgsl ? 'fragmentInputs.' : '', f = wgsl ? 'let ' : 'float ';
+    // One multiplication and one blend a pixel: the corner's colour is a share of the scanned picture's own.
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? '\nvarying vLandTint: vec4f;\n' : '\nvarying vec4 vLandTint;\n',
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{${f}landWater=clamp(${at}vLandTint.a*7.+.5,0.,1.);${wgsl ? `baseColor=vec4f(mix(baseColor.rgb*fragmentInputs.vLandTint.rgb,${V3}(${CORNER_WATER}),landWater),baseColor.a);` : `baseColor.rgb=mix(baseColor.rgb*vLandTint.rgb,${V3}(${CORNER_WATER}),landWater);`}diffuseColor=${V3}(1.);snowShare*=1.-landWater;}\n#endif\n`,
+    };
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
     const wgsl = shaderLanguage === 1, pbr = this._material instanceof PBRMaterial, V3 = wgsl ? 'vec3f' : 'vec3', V2 = wgsl ? 'vec2f' : 'vec2', f = wgsl ? 'let ' : 'float ';
+    if (this.corners) return this.cornerForm(shaderType, wgsl);
     if (shaderType === 'vertex') return wgsl
       ? { CUSTOM_VERTEX_DEFINITIONS: `attribute ${LAND_ATTRIBUTE}: vec3f;\nvarying vLand: vec3f;\n`, CUSTOM_VERTEX_MAIN_END: `\nvertexOutputs.vLand=vertexInputs.${LAND_ATTRIBUTE};\n` }
       : { CUSTOM_VERTEX_DEFINITIONS: `attribute vec3 ${LAND_ATTRIBUTE};\nvarying highp vec3 vLand;\n`, CUSTOM_VERTEX_MAIN_END: `\nvLand=${LAND_ATTRIBUTE};\n` };
@@ -224,7 +252,11 @@ export class LandGround {
   private readonly places = new Map<number, LandPlace>();
   private painter: LandPainter | null = null;
   private nextId = 1; private turn = 0; private asked = 0; private lastPlan = ''; private disposed = false;
-  constructor(private readonly scene: Scene, private readonly px: keyof typeof MAP_PX, private readonly start: () => LandPainter = startPainter) {
+  /** The land on the Minimum level's ground. */
+  readonly corners = new LandCorners({ coarse: COARSE, at: (section, i, j, coarse) => this.table[((wrap(j) + TABLE * (section - 1)) * TABLE + wrap(i)) * 4 + (coarse ? 1 : 0)]! });
+  private readonly highways = new Map<number, Float32Array>();
+  /** `highway` gives the middle of the road of a section, x and z in its own plan, some 20 m apart: lots keep off its verges. */
+  constructor(private readonly scene: Scene, private readonly px: keyof typeof MAP_PX, private readonly start: () => LandPainter = startPainter, private readonly highway: (section: number) => ArrayLike<number> = () => []) {
     const { colour, detail } = MAP_PX[px], array = (name: string, size: number) => {
       const made = new RawTexture2DArray(null as unknown as ArrayBufferView, size, size, SLOTS, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
       made.name = name; made.wrapU = made.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE; made.anisotropicFilteringLevel = 8; return made;
@@ -252,6 +284,7 @@ export class LandGround {
   /** Keeps the squares round the car. `focus` is its place in the race's frame. */
   update(focus: { x: number; y?: number; z: number }): void {
     if (this.disposed) return;
+    this.corners.step();
     // One a frame, and three when many wait: at the start of a drive, or after a jump along the road.
     for (let left = this.painted.length > 5 ? 3 : 1; left && this.painted.length; left--) { const { square, levels } = this.painted.shift()!; if (this.squares.get(square.key) === square) this.show(square, levels); }
     let plan = ''; const at: { place: LandPlace; x: number; z: number }[] = [];
@@ -295,7 +328,7 @@ export class LandGround {
   private request(square: Square): void {
     this.painter ??= this.start(); this.asked++;
     const { section, size, i, j } = square, { season } = this;
-    this.painter.ask({ id: this.nextId++, section, size, i, j, px: this.px, season }, made => {
+    this.painter.ask({ id: this.nextId++, section, size, i, j, px: this.px, season, highway: this.highwayOn(section, i, j, size) }, made => {
       this.asked--; this.missing = true;
       if (this.disposed || this.squares.get(square.key) !== square) return;
       // The season was changed while this was being painted.
@@ -304,21 +337,29 @@ export class LandGround {
       else if (square.state === 'asked') { square.state = 'blank'; this.free.push(square.slot); square.slot = -1; }
     });
   }
+  /** The highway where it crosses a square, as x and z in the section's plan. */
+  private highwayOn(section: number, i: number, j: number, size: number): number[] {
+    let line = this.highways.get(section); if (!line) this.highways.set(section, line = Float32Array.from(this.highway(section)));
+    const side = SQUARE_M * size, x0 = i * side - 60, z0 = j * side - 60, x1 = x0 + side + 120, z1 = z0 + side + 120, out: number[] = [];
+    for (let k = 0; k < line.length; k += 2) if (line[k]! > x0 && line[k]! < x1 && line[k + 1]! > z0 && line[k + 1]! < z1) out.push(line[k]!, line[k + 1]!);
+    return out;
+  }
   /** Gives up the square that has been out of reach for longest. */
   private makeRoom(keep: ReadonlySet<string>): void {
     let oldest: Square | null = null;
     for (const square of this.squares.values()) if (square.slot >= 0 && square.state === 'ready' && !keep.has(square.key) && (!oldest || square.wanted < oldest.wanted)) oldest = square;
     if (!oldest) return;
-    this.squares.delete(oldest.key); this.stale.delete(oldest.key); this.free.push(oldest.slot); this.write(oldest, 0);
+    this.squares.delete(oldest.key); this.stale.delete(oldest.key); this.free.push(oldest.slot); this.write(oldest, 0); this.corners.square(oldest.slot, oldest.section, oldest.i, oldest.j, oldest.size, null);
     for (const [key, square] of this.squares) if (square.state === 'blank' && !keep.has(key)) this.squares.delete(key);
   }
   private show(square: Square, levels: NonNullable<PaintedSquare['levels']>): void {
     const engine = this.scene.getEngine(), { colour, detail } = MAP_PX[this.px];
     uploadLayer(engine, this.maps.colour, square.slot, levels.colour, colour); uploadLayer(engine, this.maps.detail, square.slot, levels.detail, detail);
     square.state = 'ready'; this.write(square, square.slot + 1);
+    this.corners.square(square.slot, square.section, square.i, square.j, square.size, keepSquare(levels, square.size, MAP_PX[this.px].baked, MAP_PX[this.px].baked ? 1.1 : BAKED_LIGHT));
   }
   private write(square: Square, value: number): void {
-    const { size, section } = square, wrap = (n: number) => ((n % TABLE) + TABLE) % TABLE;
+    const { size, section } = square;
     for (let a = 0; a < size; a++) for (let b = 0; b < size; b++) this.table[((wrap(square.j * size + b) + TABLE * (section - 1)) * TABLE + wrap(square.i * size + a)) * 4 + (size > 1 ? 1 : 0)] = value;
     this.maps.table.update(this.table);
   }

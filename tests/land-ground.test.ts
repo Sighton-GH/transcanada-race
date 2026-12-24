@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CROPS, LAND, REGIONS, regionAt } from '../src/world/land-classes';
-import { CLASS_PX, fieldAt, mapLevels, MAP_PX, OpenCell, paintSquare, SQUARE_M, useOfSquare, type LandCell } from '../src/world/land-map';
+import { CLASS_PX, fieldAt, LAND_STEP_M, mapLevels, MAP_PX, OpenCell, paintSquare, SQUARE_M, useOfSquare, type LandCell } from '../src/world/land-map';
 import { CROP_LOOKS, LAND_SEASONS, landSeason, turnSeason } from '../src/world/land-seasons';
 import { LAND_CELLS, LAND_ATTRIBUTION } from '../src/world/generated/land-cells';
 import { landReach } from '../src/render/land-reach';
@@ -53,6 +53,15 @@ describe('the mapped land beside the highway (D37, G29)', () => {
     const [r, g, b] = CROP_LOOKS.autumn.blueberry.rgb; expect(r).toBeGreaterThan(2 * g); expect(r).toBeGreaterThan(2 * b);
     expect(CROP_LOOKS.spring.corn.rgb[0]).toBeGreaterThan(CROP_LOOKS.spring.corn.rgb[1]); expect(landSeason('christmas')).toBe('winter');
     const coast = [110, 124, 64], inland = [110, 124, 64]; turnSeason(coast, 'grass', 'winter', 'valley'); turnSeason(inland, 'grass', 'winter', 'columbia'); expect(coast[1]! / coast[0]!).toBeGreaterThan(inland[1]! / inland[0]!);
+  });
+  it('paves a lot to its mapped outline and no farther, and keeps it off the verge of the highway', () => {
+    // One lot of 400 by 400 m, its corner 200 m into the square, with a pond in it; the highway runs along its left side.
+    const outline = (x: number, z: number, side: number) => [x, z, side, 0, 0, side, -side, 0, 0, -side], data = { ...farm.data, land: [], streets: [], rails: [], rivers: [] } as unknown as LandCell;
+    const lot = { ...data, land: [[LAND.commercial, [outline(200 / LAND_STEP_M, 200 / LAND_STEP_M, 400 / LAND_STEP_M)]], [LAND.water, [outline(400 / LAND_STEP_M, 400 / LAND_STEP_M, 60 / LAND_STEP_M)]]] } as unknown as LandCell;
+    const cell = new OpenCell(lot), a = cell.x / SQUARE_M, b = cell.z / SQUARE_M, px = MAP_PX.full.detail, metre = px / SQUARE_M, paved = (square: ReturnType<typeof paintSquare>, x: number, z: number) => square.detail[(Math.floor(z * metre) * px + Math.floor(x * metre)) * 4]! > 127;
+    const free = paintSquare([cell], 1, a, b), road = Array.from({ length: 60 }, (_, k) => [cell.x + 190, cell.z + k * 20]).flat(), kept = paintSquare([cell], 1, a, b, MAP_PX.full, 'summer', road);
+    expect(paved(free, 206, 300)).toBe(true); expect(paved(free, 194, 300)).toBe(false); expect(paved(free, 594, 300)).toBe(true); expect(paved(free, 606, 300)).toBe(false); expect(paved(free, 430, 430)).toBe(false);
+    expect(paved(kept, 206, 300)).toBe(false); expect(paved(kept, 222, 300)).toBe(false); expect(paved(kept, 236, 300)).toBe(true); expect(paved(kept, 594, 300)).toBe(true);
   });
   it('makes its smaller pictures by averaging, down to one texel', () => {
     const levels = mapLevels(new Uint8Array(8 * 8 * 4).fill(100), 8); expect(levels.map(l => l.length)).toEqual([256, 64, 16, 4]); expect(levels.at(-1)![0]).toBe(100);

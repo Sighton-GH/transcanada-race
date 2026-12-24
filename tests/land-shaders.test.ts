@@ -41,9 +41,11 @@ describe('the shaders of the land', () => {
       }
     }
   });
-  it('reads one picture a pixel on the lowest ground and has no drawing of the higher levels in it', () => {
-    const code = pluginsOf(least).find(p => p.name === 'LandGround')!.getCustomCode('fragment', 0)!.CUSTOM_FRAGMENT_MAIN_BEGIN!, lite = /#ifndef LANDRICH([\s\S]*?)#else/.exec(code)![1]!;
-    expect(lite.match(/texture/g)).toHaveLength(1);
+  it('adds no picture read to the lowest ground, at a pixel or at a corner: its corners carry the land', () => {
+    for (const language of [0, 1]) for (const stage of ['vertex', 'fragment']) {
+      const code = Object.values(pluginsOf(least).find(p => p.name === 'LandGround')!.getCustomCode(stage, language)!).join('\n');
+      expect(code).toContain('vLandTint'); expect(code).not.toMatch(/texture|texelFetch|sampler|landNoise/i);
+    }
   });
   it('has a name for each form of the ground\'s code: compiled shaders are kept by it', () => {
     const names = [plain, least, hill].map(material => pluginsOf(material).find(p => p.name === 'LandGround')!.getClassName()); expect(new Set(names).size).toBe(3);

@@ -82,6 +82,12 @@ const WATER: Readonly<Record<Region, Rgb>> = {
   shuswap: [34, 62, 70], monashee: [32, 58, 62], selkirk: [66, 86, 82], columbia: [84, 98, 88], rockies: [74, 108, 106],
 };
 /** Grassland, scrub and unirrigated pasture take the region's own summer colour. */
+/** Lots that are paved from edge to edge: tone of the surface, 0 dark asphalt to 1 pale gravel, and how much it varies. */
+const PAVED: Readonly<Record<number, readonly [tone: number, varies: number]>> = { [LAND.commercial]: [.2, .16], [LAND.parking]: [.1, .1], [LAND.industrial]: [.42, .3] };
+/** In the last channel of the detail: this point is a lot, not a street or a field with rows. */
+const LOT = 20;
+/** Lots end this far from the middle of the highway: the rest is its verge, whatever the outline on the map takes in. */
+const VERGE_M = 38;
 const DRY: Partial<Record<Region, number>> = { 'thompson-canyon': .75, 'dry-thompson': .9, shuswap: .3 };
 /** Verges, ditches and idle land in the farming and town regions. */
 const ROUGH: Partial<Record<Region, Rgb>> = { metro: [108, 116, 68], valley: [108, 118, 66], 'valley-east': [102, 114, 62], shuswap: [122, 122, 76], columbia: [116, 122, 74], 'thompson-canyon': [152, 138, 96], 'dry-thompson': [158, 144, 98] };
@@ -213,7 +219,7 @@ export function useOfSquare(cells: readonly OpenCell[], i: number, j: number): L
 }
 
 /** Paints one square from the land cells that reach into it. */
-export function paintSquare(cells: readonly OpenCell[], size: number, i: number, j: number, px: MapPx = MAP_PX.full, season: LandSeason = 'summer'): LandSquare {
+export function paintSquare(cells: readonly OpenCell[], size: number, i: number, j: number, px: MapPx = MAP_PX.full, season: LandSeason = 'summer', highway: readonly number[] = []): LandSquare {
   const crops = CROP_LOOKS[season];
   const side = SQUARE_M * size, x0 = i * side, z0 = j * side, near = cellsUnder(cells, x0, z0, side), { classes, owner, areas } = classify(near, x0, z0, side);
 
@@ -223,7 +229,8 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
   const home = regionOf(x0 + side / 2, z0 + side / 2);
   for (let r = 0; r < cpx; r++) for (let q = 0; q < cpx; q++) {
     const x = x0 + (q + .5) * cstep, z = z0 + (r + .5) * cstep, at = Math.floor((r + .5) * CLASS_PX / cpx) * CLASS_PX + Math.floor((q + .5) * CLASS_PX / cpx), kind = classes[at]!, o = (r * cpx + q) * 4;
-    if (!kind) {
+    // Lots are pavement with an edge of their own (below); what lies under it is rough ground.
+    if (!kind || PAVED[kind]) {
       // Land the map leaves blank between farms and towns is rough grass and brush; elsewhere the plain ground shows.
       const rough = ROUGH[home]; if (!rough) continue;
       const shade = 1 + ((reliefNoise(x, z, 92) - .5) * .5 + (reliefNoise(x + 900, z + 300, 17) - .5) * .5) * .4;
@@ -247,7 +254,7 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       if (field.edgeM < 5) mixTo(rgb, season === 'winter' || season === 'autumn' ? [116, 108, 68] : [92, 104, 56], 1 - field.edgeM / 5 * .6); // rough grass and a ditch along the field's edge
       else if (look.rows && size === 1) { rows[(r * cpx + q) * 2] = Math.round(((field.bearing % Math.PI + Math.PI) % Math.PI) / Math.PI * 255); rows[(r * cpx + q) * 2 + 1] = look.rows; }
     } else if (kind === LAND.grassland || kind === LAND.scrub) { mixTo(rgb, kind === LAND.scrub ? SAGE : STRAW, dry); turnSeason(rgb, dry > .5 ? 'dryGrass' : 'grass', season, region); }
-    else if (kind === LAND.residential) { if (fine > .72) mixTo(rgb, [118, 112, 104], .5); else if (fine < .24) mixTo(rgb, [62, 82, 42], .6); mixTo(rgb, STRAW, dry * .3); turnSeason(rgb, 'grass', season, region); } else if (kind === LAND.industrial || kind === LAND.commercial) { if (broad > .62) mixTo(rgb, [92, 92, 92], .8); else if (fine < .2) mixTo(rgb, [104, 116, 66], .7); } else if (kind === LAND.wetland) { mixTo(rgb, [70, 78, 52], Math.max(0, .8 - broad) * .9); turnSeason(rgb, 'marsh', season, region); } else if (kind === LAND.broadleafWood) turnSeason(rgb, 'leafyWood', season, region); else if (kind === LAND.wood) turnSeason(rgb, 'wood', season, region);
+    else if (kind === LAND.residential) { if (fine > .72) mixTo(rgb, [118, 112, 104], .5); else if (fine < .24) mixTo(rgb, [62, 82, 42], .6); mixTo(rgb, STRAW, dry * .3); turnSeason(rgb, 'grass', season, region); } else if (kind === LAND.wetland) { mixTo(rgb, [70, 78, 52], Math.max(0, .8 - broad) * .9); turnSeason(rgb, 'marsh', season, region); } else if (kind === LAND.broadleafWood) turnSeason(rgb, 'leafyWood', season, region); else if (kind === LAND.wood) turnSeason(rgb, 'wood', season, region);
     else if (kind === LAND.lawn || kind === LAND.civic || kind === LAND.pitch || kind === LAND.airfield) turnSeason(rgb, 'grass', season, region);
     const shade = 1 + ((broad - .5) * .9 + (fine - .5) * .7) * paint.mottle * 1.6;
     colour[o] = Math.min(255, Math.max(0, rgb[0]! * shade)); colour[o + 1] = Math.min(255, Math.max(0, rgb[1]! * shade)); colour[o + 2] = Math.min(255, Math.max(0, rgb[2]! * shade)); colour[o + 3] = Math.round(paint.cover * 255);
@@ -257,11 +264,34 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
   const dpx = px.detail, dstep = side / dpx, range = EDGE_RANGE_M * size, code = (inside: number) => Math.max(0, Math.min(255, Math.round((inside / range + 1) * 127.5)));
   for (let r = 0; r < dpx; r++) for (let q = 0; q < dpx; q++) { const s = (Math.floor(r * cpx / dpx) * cpx + Math.floor(q * cpx / dpx)) * 2, o = (r * dpx + q) * 4; detail[o + 2] = rows[s]!; detail[o + 3] = rows[s + 1]!; }
   const ballast = new Uint8Array(dpx * dpx);
+  // Lots: how far inside their outlines each point lies. What the map draws on them (a lawn, a pond) stays free.
+  const lots = near.flatMap(cell => cell.areas.filter(area => PAVED[area.kind] && !(area.x1 < x0 - range || area.x0 > x0 + side + range || area.z1 < z0 - range || area.z0 > z0 + side + range)).map(area => ({ cell, area })));
+  for (const { cell, area } of lots) {
+    const inside = new Uint8Array(dpx * dpx), off = new Float32Array(dpx * dpx).fill(range), e = area.edges, border = (v: number, low: number) => Math.abs(v - (low - 32)) < .3 || Math.abs(v - (low + LAND_CELL_M + 32)) < .3;
+    const c0 = cell.x - x0, c1 = c0 + LAND_CELL_M, r0 = cell.z - z0, r1 = r0 + LAND_CELL_M, [tone, varies] = PAVED[area.kind]!;
+    fill(area, x0, z0, dstep, dpx, (row, from, to) => { const mid = (row + .5) * dstep; if (mid < r0 || mid >= r1) return; inside.fill(1, row * dpx + Math.max(from, Math.ceil(c0 / dstep - .5)), row * dpx + Math.min(to, Math.ceil(c1 / dstep - .5))); });
+    for (let k = 0; k < e.length; k += 4) {
+      if ((e[k] === e[k + 2] && border(e[k]!, cell.x)) || (e[k + 1] === e[k + 3] && border(e[k + 1]!, cell.z))) continue;
+      segment(e[k]!, e[k + 1]!, e[k + 2]!, e[k + 3]!, x0, z0, dstep, dpx, range, (at, d) => { if (d < off[at]!) off[at] = d; });
+    }
+    for (let at = 0; at < inside.length; at++) {
+      if (!inside[at] && off[at]! >= range) continue;
+      const o = at * 4, v = code(inside[at] ? off[at]! : -off[at]!); if (v <= detail[o]!) continue;
+      const r = Math.floor(at / dpx), q = at % dpx, here = classes[Math.floor((r + .5) * CLASS_PX / dpx) * CLASS_PX + Math.floor((q + .5) * CLASS_PX / dpx)]!;
+      if (v > 127 && here && !PAVED[here]) { detail[o] = Math.max(detail[o]!, code(-1)); continue; }
+      const x = x0 + (q + .5) * dstep, z = z0 + (r + .5) * dstep;
+      detail[o] = v; detail[o + 2] = Math.round(255 * Math.min(1, Math.max(0, tone + (reliefNoise(x + 300, z, 46) - .5) * 2 * varies))); detail[o + 3] = LOT;
+    }
+  }
+  if (lots.length) for (let k = 2; k < highway.length; k += 2) {
+    const ax = highway[k - 2]!, az = highway[k - 1]!, bx = highway[k]!, bz = highway[k + 1]!; if (Math.hypot(bx - ax, bz - az) > 60) continue;
+    segment(ax, az, bx, bz, x0, z0, dstep, dpx, VERGE_M + range, (at, d) => { const o = at * 4; if (detail[o + 3] === LOT) detail[o] = Math.min(detail[o]!, code(d - VERGE_M)); });
+  }
   // Streets, then rails over them: the surface with the point deepest inside it decides the tone.
   for (const cell of near) for (const list of [cell.streets, cell.rails]) for (const line of list) {
     if (size > 1 && line.half < 3.2) continue; // lost at the coarse squares' distance
     const tone = Math.round(line.tone * 255);
-    alongLine(line, x0, z0, dstep, dpx, line.half + range, (at, d) => { const o = at * 4, v = code(line.half - d); if (v > detail[o]!) { detail[o] = v; if (v > 72) { detail[o + 2] = tone; detail[o + 3] = 0; } } if (list === cell.rails) ballast[at] = 1; });
+    alongLine(line, x0, z0, dstep, dpx, line.half + range, (at, d) => { const o = at * 4, v = code(line.half - d); if (v > detail[o]! || v > 120) { detail[o] = Math.max(v, detail[o]!); if (v > 72) { detail[o + 2] = tone; detail[o + 3] = 0; } } if (list === cell.rails) ballast[at] = 1; });
   }
   // Water: which side of its outlines each point lies on, and how near them it is.
   const wet = new Uint8Array(dpx * dpx), away = new Float32Array(dpx * dpx).fill(range); let any = false;
