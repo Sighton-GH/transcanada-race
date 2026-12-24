@@ -120,6 +120,12 @@ export interface ProcessorLoad {busy:number;rate:number}
 const PROCESSOR_FULL=.8;
 /** Below this the drive is visibly slower than the clock. */
 const SLOW_MOTION=.94;
+/**
+ * The frame time worth working toward, ms, where the wish (the screen's or the limit's) is shorter than what the page's
+ * own work takes. A plainer picture hardly shortens that work, so on a fast screen Auto takes the next frame rate that
+ * the screen can show evenly, down to sixty a second, and leaves the picture alone. Within a quarter of the wish it still tries.
+ */
+function reachable(wishMs:number,ownMs:number):number{return ownMs<=wishMs*1.25?wishMs:Math.max(wishMs,Math.min(1000/60,Math.ceil(ownMs/wishMs)*wishMs));}
 /** The lightest step of all may go down to this resolution: with nothing else left to give up, a soft picture that moves beats a sharp one that does not. */
 export const LAST_STEP_SCALE=.5;
 /** Share of a frame's time a step up may be expected to fill. */
@@ -160,7 +166,9 @@ export class AdaptiveQuality {
   floor=ADAPTIVE_MIN_SCALE;
   /** Typical frame time before the last step down, while it is being judged. */
   private before:number|null=null;private scaleBefore=1;private holdUntil=0;private retryAfter=20;private raised=false;
-  private tierBefore:number|null=null;private tierStep=1;private tierHoldUntil=0;private tierRetryAfter=45;private tierRaised=false;private lastTierChange=-Infinity;
+  private tierBefore:number|null=null;private tierStep=1;private tierHoldUntil=0;
+  /** How long a try that did not help is not repeated, seconds, and the frame time it was given up at. */
+  private holdS=60;private tierHoldS=90;private gaveUpAt=Infinity;private tierRetryAfter=45;private tierRaised=false;private lastTierChange=-Infinity;
   /** Lowest resolution at the present step. */
   private lowest():number{const floor=Math.min(1,Math.max(.25,this.floor));return this.tier===AUTO_TIERS.length-1?Math.min(floor,LAST_STEP_SCALE):floor;}
   sample(frameMs:number,nowS:number,targetFps=60,workMs:number|null=null,processor:ProcessorLoad|null=null):number{
@@ -182,11 +190,14 @@ export class AdaptiveQuality {
     const middle=(values:readonly number[],share:number)=>[...values].sort((a,b)=>a-b)[Math.floor(values.length*share)]!,typical=middle(this.samples,.6);
     // A finished frame is noticed late, never early, so the lower measurements are the true ones.
     const work=this.work.length>=4?middle(this.work,.3):null;
-    const budget=1000/Math.max(30,targetFps||60),floor=this.lowest(),last=AUTO_TIERS.length-1;
+    const wish=1000/Math.max(30,targetFps||60),floor=this.lowest(),last=AUTO_TIERS.length-1,share=this.busy.length>=20?middle(this.busy,.5):0;
+    const budget=reachable(wish,share*typical);
+    // Frames a good deal slower than when a try was given up are another case.
+    if(typical>this.gaveUpAt*1.3)this.tryAgain();
     if(processor){
-      const full=this.busy.length>=20&&middle(this.busy,.5)>=PROCESSOR_FULL,needed=Math.max(budget,1000/60),behind=this.behindSince>=0&&nowS-Math.max(this.behindSince,this.lastChange)>=5;
+      const full=share>=PROCESSOR_FULL,needed=Math.max(budget,1000/60),behind=this.behindSince>=0&&nowS-Math.max(this.behindSince,this.lastChange)>=5;
       if((full&&typical>needed*1.25||behind)&&this.tier<last){
-        // Sixty frames a second are worth giving features up for; a hundred and more, on a fast screen, are not.
+        // Sixty frames a second are worth giving features up for; a hundred and more, on a fast screen, are not (reachable).
         // Straight to the step that should fit. No step but the lightest is sure to, so it is not taken back for helping too little.
         const wanted=TIER_LOAD[this.tier]!*Math.min(.9,needed/typical);let next=this.tier+1;while(next<last&&TIER_LOAD[next]!>wanted)next++;
         this.tierRetryAfter=this.tierRaised?Math.min(600,this.tierRetryAfter*2):Math.max(90,this.tierRetryAfter);
@@ -198,12 +209,13 @@ export class AdaptiveQuality {
     }
     if(this.tierBefore!==null){
       const helped=typical<this.tierBefore*0.94;this.tierBefore=null;
-      if(helped){if(this.tier<=AUTO_MEDIUM)this.tooHeavy=Math.max(this.tooHeavy,this.tier-1);}
-      else{this.tierHoldUntil=nowS+90;return this.changeTier(this.tier-this.tierStep,nowS);}
+      if(helped){this.tryAgain();if(this.tier<=AUTO_MEDIUM)this.tooHeavy=Math.max(this.tooHeavy,this.tier-1);}
+      else{this.tierHoldUntil=nowS+this.tierHoldS;this.tierHoldS=Math.min(1200,this.tierHoldS*2);this.gaveUpAt=Math.min(this.gaveUpAt,typical);return this.changeTier(this.tier-this.tierStep,nowS);}
     }
     if(this.before!==null){
       const helped=typical<this.before*0.94;this.before=null;
-      if(!helped){this.holdUntil=nowS+60;return this.change(this.scaleBefore,nowS);}
+      if(helped)this.tryAgain();
+      else{this.holdUntil=nowS+this.holdS;this.holdS=Math.min(1200,this.holdS*2);this.gaveUpAt=Math.min(this.gaveUpAt,typical);return this.change(this.scaleBefore,nowS);}
     }
     if(typical>budget*1.25){
       // A feature step taken back up that made frames slow again goes straight back down.
@@ -224,13 +236,14 @@ export class AdaptiveQuality {
       if(this.scale>=1&&this.tier>this.bestTier){
         const next=this.tier-1,waited=nowS-this.lastTierChange;
         // Room enough, measured: a step it has not failed at is taken at once, one it has failed at after a while.
-        const room=work!==null&&work*TIER_LOAD[next]!/TIER_LOAD[this.tier]!<budget*ROOM;
+        const room=work!==null&&work*TIER_LOAD[next]!/TIER_LOAD[this.tier]!<wish*ROOM;
         if(room?next>this.tooHeavy||waited>=this.tierRetryAfter:work===null&&next>=this.provenTier&&waited>=this.tierRetryAfter){this.tierRaised=true;return this.changeTier(next,nowS);}
       }
     }
     else this.tierRaised=false;
     return this.scale;
   }
+  private tryAgain():void{this.holdUntil=this.tierHoldUntil=0;this.holdS=60;this.tierHoldS=90;this.gaveUpAt=Infinity;}
   private change(scale:number,nowS:number):number{
     this.scale=Math.round(Math.min(1,Math.max(this.lowest(),scale))*100)/100;this.lastChange=nowS;this.samples=[];this.work=[];this.busy=[];return this.scale;
   }

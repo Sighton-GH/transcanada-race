@@ -118,6 +118,26 @@ describe('Automatic on a weak computer', () => {
     const q = new AdaptiveQuality(); let t = 0; for (let i = 0; i < 6000; i++) { t += .0125; q.sample(12.5, t, 144, 12, { busy: .95, rate: 1 }); }
     expect(q.tier).toBe(AUTO_MEDIUM);
   });
+  /** Ten minutes on a 144 Hz screen that shows whole refreshes only. `card` is the graphics card's time at Extreme, `own` the page's. */
+  const fastScreen = (own: number, card: number) => {
+    const q = new AdaptiveQuality(), load = [5.2, 3.6, 2.3, 1.35, 1.1, .75, .45], refresh = 1000 / 144; q.startAt({ startTier: 1, bestTier: 0 });
+    let t = 0, seed = 1, changes = 0, was = '', late = 0; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    while (t < 600) {
+      const c = own * (.75 + .25 * load[q.tier]! / 5.2) * (.9 + .2 * rnd()), g = card * load[q.tier]! / 5.2 * q.scale ** 2 * (.9 + .2 * rnd()), frame = Math.ceil(Math.max(c, g) / refresh) * refresh;
+      t += frame / 1000; if (t > 300) late++; q.sample(frame, t, 144, Math.max(c, g), { busy: c / frame, rate: 1 });
+      const now = `${q.tier}/${q.scale}`; if (now !== was) changes++; was = now;
+    }
+    return { fps: late / 300, changes: changes - 1, tier: q.tier };
+  };
+  it('holds one picture on a fast screen when the processor is too slow for its frame rate', () => {
+    // It used to try another level or resolution every minute or so, and take it back.
+    for (const own of [12, 14, 20]) expect(fastScreen(own, 5)).toMatchObject({ changes: 0, tier: 1 });
+    expect(fastScreen(9, 5).changes).toBeLessThan(18);
+  });
+  it('still gives features up for a frame rate over sixty where the graphics card is what holds it back', () => {
+    for (const card of [14, 24]) { const got = fastScreen(5, card); expect(got.fps).toBeGreaterThan(143); expect(got.changes).toBe(1); }
+    expect(fastScreen(4, 4)).toMatchObject({ tier: 0 });
+  });
   it('drops when the drive runs in slow motion though the pictures come fast enough, but not for one long frame', () => {
     const q = new AdaptiveQuality(); weak(q, 12, 5, .5)(25); expect(q.tier).toBe(last);
     const hitch = new AdaptiveQuality(); let t = 0;
