@@ -11,16 +11,19 @@ G05/G06/G08/G09/G11/G15/G17/G22/G28, D39. The owner asked for more competitive r
 | Rivals' time over the whole route, out of sight, all 15 | 4.81 to 5.10 h | 3.70 to 4.14 h |
 | Rivals' average over the whole route | 185 to 196 km/h | 228 to 255 km/h |
 | Rivals' top speed near the player | 197 to 220 km/h | 259 km/h on the busy start, up to 405 on open freeway |
-| Contacts of the 15 rivals, four races of 70 s in traffic | not measured | 2, both light (0.03 damage at most) |
+| Contacts of the 15 rivals, eight races of 60 to 70 s in the busy traffic | not measured | 7 in all: four light (up to 0.13 damage), one 0.47, one wreck |
 | Autodrive (atlas-v16) alone, average and share at 400 km/h or more | 353 to 370, 0 to 1% | 392 to 401, 68 to 82% |
-| Autodrive with police and traffic, 23 runs of 50 to 60 s | not measured | 334 to 385 on average, peak 414 to 444, 0 contacts, 0 resets |
+| Autodrive with police and traffic, 11 runs of 45 s on busy roads | not measured | 343 to 370 on average, peak 410 to 445, 0 contacts, 0 resets |
 | Autodrive's wheels on an edge line, whole route | 33.4% | 4.2% |
-| Chase of a fast car: called, and time with a unit within 150 m | 24.5 s, 40 of 213 s (19%) | 11.5 s, 52 of 139 s (37%) |
-| Chase at 250 km/h | 66 of 159 s (41%), 2 escapes | 74 of 118 s (63%), no escapes |
-| Cars in view near Vancouver at midday | 1 to 1.5 | 16 to 20, on both sides of the road |
-| The whole game step (120 a second) near Vancouver, 3 then 22 cars | 1.3 ms | 2.2 to 2.6 ms |
-| Draw calls and triangles there, Minimum | 116, 235k | 123, 244k |
-| Draw calls and triangles there, Extreme | 425, 1.62M | 436, 1.63M |
+| Chase of a fast car: called, and time with a unit within 150 m | 24.5 s, 40 of 213 s (19%) | 7.5 s, 33 of 93 s (35%) |
+| Chase at 250 km/h | 66 of 159 s (41%), 2 escapes | 34 of 68 s (50%), no escapes |
+| Cars in view near Vancouver at midday | 1 to 1.5 | 17 to 19 with 8 processor cores, 26 to 30 with 12 or more, on both sides of the road |
+| Script time a frame at km 45.2, Minimum, 4 and 8 cores (26 cars, all with full physics, the first version of this work: 8.5 to 11.4) | 6 to 7 ms on main | 5.2 to 6.8 and 4.4 to 8.8 ms, 22 to 32 cars |
+| The same at Medium and Extreme, 8 cores (full physics: 10.8 and 7.6) | | 9.5 and 5.2 ms, 46 cars |
+| Game step (120 a second) in a drive at km 37, Minimum and Extreme, joined version ade7228 with 3 cars, this work with 38 to 41 | 1.1 and 1.5 ms | 1.5 and 1.9 ms |
+| The same at km 500, 1 to 2 cars, then 11 and 24 | 1.1 and 0.9 ms | 1.4 and 1.7 ms |
+| Draw calls and triangles at km 500, Minimum | 68, 117k | 72, 124k |
+| Draw calls and triangles at km 500, Extreme | 238, 1.19M | 245, 1.21M |
 
 - **Rivals** (`rival-lanes.ts`, `rival-pace.ts`, `flat-out-steering.ts`) choose the lane that lets them go fastest for the next seconds, take a racing line with nobody near and use the oncoming lane only to pass with room. They have their car's own power, grip and fuel, as the player has. Nothing speeds them up when they are behind (D39).
 - **Autodrive** (`flat-out.ts`, `flat-out-line.ts`) plans round traffic with the grip its wings give it. Planning with tyre grip alone put it into a car in a fast bend. It keeps to its own side of a two-way road and to the lane's middle on a divided one. Its extra grip, downforce and springs (never power) stay autodrive's alone.
@@ -28,12 +31,15 @@ G05/G06/G08/G09/G11/G15/G17/G22/G28, D39. The owner asked for more competitive r
 - **Police** (`police-driving.ts`, `world-actors.ts`): units answer in turn with a driver's delay, those ahead come out in front and those behind follow. A fast interceptor and a motorcycle join the two cars. The rider follows and watches and never puts the machine in front of a car. "You lost the police" no longer shows while a chase goes on.
 - **Helicopter** (`helicopter.ts`) joins with the third unit, flies at up to 331 km/h, and while it sees the car the ground units know where it is. Its lamp is lit in the dark only.
 - **Two-way roads bunch the field.** A pack that starts together behind a slow truck passes it one by one: 15 rivals covered 2.6 to 2.7 km in 70 s there, against 4.3 km on the freeway.
-- **Traffic** (`traffic-density.ts`): 7 cars a kilometre each way across the Lower Mainland, 4.8 in the valley, 1.5 in the open and up to 4 near towns, with rush hours and quiet nights. Phones get 40% of that and processors with few cores 50 or 80%. A drive begins with traffic already on the road, both ways (`fillRoad`): before, your own side stayed empty for a minute, and for good at the speed of the traffic. No more cars come in than there are bodies for.
-- **Oncoming cars stood in the road.** The race frame leans by up to 2.6 degrees, so the other carriageway is up to 1.1 m higher or lower than ours. Cars were put down at our height, some of them inside their own road, and crashed or stopped there. They are now put down on it (`levelAcross` in `race-vertical.ts`).
+- **Traffic** (`traffic-density.ts`): 32 cars a kilometre each way across the Lower Mainland, 18 in the valley, 2.5 in the open and up to 10 near towns, with rush hours and quiet nights, as far as there are places: 31 vehicles near the player, or 52 with twelve processor cores or more. Phones get 40% of that and processors with few cores 50 or 80%; Minimum halves it again and Low takes 70%. Nearly all of the places go to cars ahead: one more than 300 m behind gives its own up. A drive begins with traffic already on the road, both ways (`fillRoad`): before, your own side stayed empty for a minute, and for good at the speed of the traffic. No more cars come in than there are bodies for.
+- **Far traffic is light** (`far-traffic.ts`). Ordinary cars beyond 200 m ahead and 120 m behind (80 and 60 m across a median), and nobody else near, move along their lane without a body, wheels or springs: about four in five. A car gets its body back when the player, a racer or a police car is near or will be within two seconds. At the change it is at most 4 cm and 0.1 degrees off, 60 m away or more, in three drives of 25 s with 58 changes. Rivals and police always have full physics.
+- **Autodrive hit a car it could not stop for.** On the busier road a gap closed while it was going for it, and it braked into the cars. It now keeps 30 cm on each side instead of 15, and when it is too late to stop it slips through what is left.
+- **The police call was late for the fastest.** Speeding counted once and then not for 45 s, so a car still gathering speed was called at 24.5 s. Going on to twice or three times the limit now counts at once.
+- **Oncoming cars drove on our side of divided stretches.** The road beyond Hope is two-way but divided over 129 km (km 436 to 489 by Kamloops, 802 to 829 by Golden and ten shorter ones), and traffic the other way kept to our left lane there. It now has its own carriageway beyond the median, and goes over to it where the road opens. The road drawn there has no way across yet, so within those 100 m a car passes over the end of the median, moved along its path without a body. The race frame leans by up to 2.6 degrees, so the other carriageway is up to 1.1 m higher or lower than ours. Cars were put down at our height, some of them inside their own road, and crashed or stopped there. They are now put down on it (`levelAcross` in `race-vertical.ts`).
 - **Motorcycles tipped over** in hard turns; a lower centre of mass and firmer springs keep them up in any turn the tyres hold.
 - **Replays** record traffic and police more briefly (pose, paint, lamps, speed and damage), so that a busy road does not shorten them. Fifteen drives of 75 s in traffic each kept 74 s, or 3.6 to 4.0 km. Old replays and saves load as before.
 
-Checked with the game's own physics and streamed road in Node, and in the real game drawn without a browser (WebGL 2, software) by day, night, rain, winter and Christmas. Times are from a slow machine without a graphics card, so only the difference counts. The profile is flat: no one part of the step stands out. What needs a real device is DRIVERS-1223 in KNOWN-ISSUES.md.
+Checked with the game's own physics and streamed road in Node, and in the real game drawn without a browser (WebGL 2, software) by day, night, rain, winter and Christmas. Times are from a slow machine without a graphics card, so only the difference counts. What needs a real device is DRIVERS-1223 in KNOWN-ISSUES.md.
 
 ## Picture, speed and bugs on 23 December 2026
 
