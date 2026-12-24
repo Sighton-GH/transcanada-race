@@ -21,6 +21,22 @@ function rotate(q: Rotation, v: Vec3): Vec3 {
 }
 const inverse = (q: Rotation): Rotation => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 const tangent = (direction: Vec3, normal: Vec3) => normalized(sub(direction, scale(normal, dot(direction, normal))));
+/**
+ * Whether every triangle faces up: pavement, shoulders and terrain, not barriers, buildings or bridge girders. On such a
+ * surface Rapier keeps a contact's direction to that of the ground itself. Without that, a car whose floor scraped the
+ * road (one wheel off the edge of the pavement is enough) could catch the seam between two triangles and stop dead, as if it had hit a wall.
+ * Thin walls are solid from both sides and stay as they are.
+ */
+function isGround({ positions: p, indices }: SurfaceMesh): boolean {
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i]! * 3, b = indices[i + 1]! * 3, c = indices[i + 2]! * 3;
+    const ux = p[b]! - p[a]!, uy = p[b + 1]! - p[a + 1]!, uz = p[b + 2]! - p[a + 2]!, vx = p[c]! - p[a]!, vy = p[c + 1]! - p[a + 1]!, vz = p[c + 2]! - p[a + 2]!;
+    const up = uz * vx - ux * vz, size = Math.hypot(uy * vz - uz * vy, up, ux * vy - uy * vx);
+    // A sliver without an area faces nowhere.
+    if (size > 1e-6 && up < size * .02) return false;
+  }
+  return true;
+}
 let initialization: Promise<void> | undefined;
 
 function createRapierWorld(): World {
@@ -199,7 +215,7 @@ export class PhysicsWorld {
     this.surfaces.set(collider, extent.lowest); this.extents.set(collider, extent); this.lowest = undefined; this.queryNeedsRefresh = true; return collider;
   }
   private createSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, enabled: boolean): { collider: Collider; extent: SurfaceExtent } {
-    const collider = this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices)
+    const collider = this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices, isGround(surface) ? RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
       .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled));
     const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
     for (let i = 0; i < p.length; i += 3) {

@@ -2,7 +2,7 @@ import type { SurfaceMesh } from '../render/world';
 import { THIN_LINE_U } from '../world/thin-members';
 
 /** Triangles in one collision piece: building one holds the page for a few milliseconds at most. */
-export const SURFACE_PIECE_TRIANGLES = 5000;
+export const SURFACE_PIECE_TRIANGLES = 3500;
 /** A large surface as pieces with their own vertices, in triangle order (every triangle once), so no piece takes long to build. */
 export function* surfacePieces(surface: SurfaceMesh, triangles = SURFACE_PIECE_TRIANGLES): Generator<SurfaceMesh> {
   if (surface.indices.length <= triangles * 3) { yield surface; return; }
