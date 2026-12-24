@@ -158,6 +158,7 @@ export function matchJoinWidths(sections: ReadonlyArray<{ route: WorldRoute } & 
       if (t >= 1) break;
       p.width = width + (p.width - width) * (t <= 0 ? 0 : t * t * (3 - 2 * t));
     }
+    after.route.refresh();
     if (before.route.dividedShare(endM) === 1 && after.route.dividedShare(startM) === 0) before.route.data.undividedFromM = endM;
   }
 }

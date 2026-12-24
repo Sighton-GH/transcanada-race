@@ -15,7 +15,8 @@ export async function highwayClearance(from: number, to: number): Promise<{ metr
   const samplers = SOLID.map(kind => [kind, new SurfaceSampler(tiles.flatMap((t: DrawnTile) => t.surfaces.filter(s => s.kind === kind).map(s => ({ positions: placed(s.positions, t.anchor), indices: s.indices }))), 8)] as const);
   for (const sec of race.sections) {
     const route = sec.world.route, move = route.frame.transformTo(race.route.frame);
-    for (let s = Math.max(1, Math.ceil(from - sec.offsetM)); s < Math.min(route.length - 1, to - sec.offsetM); s++) {
+    // A section's package runs on past the point where the next one takes over.
+    for (let s = Math.max(1, Math.ceil(Math.max(from, sec.startM) - sec.offsetM)); s < Math.min(route.length - 1, sec.endM - sec.offsetM, to - sec.offsetM); s++) {
       const f = frameAt(route, s), x = lanesAt(route, s); metres++;
       for (const [a, b, side] of [[x.laneLeft, x.laneRight, 1], [x.theirLeft, x.theirRight, -1]] as const) for (let d = Math.min(a, b) + .4; d <= Math.max(a, b) - .4; d += .4) {
         const p = move.point({ x: f.x + f.nx * d, y: highwaySide(route, s, side).height, z: f.z + f.nz * d });

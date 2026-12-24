@@ -127,7 +127,7 @@ export function corridorRow(input: CorridorRowInput, a: [number, number, number]
     // The other direction's inside verge starts this far out from ours (the barrier's width across a concrete median).
     row.opposite = { verge: inner - MEDIAN_VERGE_M, inner, outer, edge, innerY, outerY, edgeY: outerY - .05, median };
     // Where a two-way road opens into this one, the other direction's lanes drift out beside ours on one pavement; the median begins once there is room for it.
-    const share = lined ? sectionShare(route, input.undivided)(at.chainage) : 1;
+    const share = lined || route.data?.undividedFromM !== undefined ? sectionShare(route, input.undivided)(at.chainage) : 1;
     if (share < 1) {
       const o = row.opposite, open = share >= MEDIAN_FROM_SHARE; o.outer *= share; o.edge = o.outer + (edge - outer); o.outerY = a[1] - OPPOSITE_CROSSFALL * Math.max(0, o.outer - inner); o.edgeY = o.outerY - .05;
       if (!open) { o.verge = 0; o.inner = -MEDIAN_VERGE_M - .04; o.innerY += OPENING_LIFT_M; row.opening = true; }

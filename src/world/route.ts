@@ -297,6 +297,8 @@ export class WorldRoute {
     if (this.source !== this) this.source.rebase(origin);
     return { oldFrame, newFrame: this.frame };
   }
+  /** Takes up widths changed in the package after the route was made (matchJoinWidths). */
+  refresh(): void { this.points = this.localPoints(); }
   sample(chainage: number): RouteSample {
     if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
     const s = Math.max(this.points[0]!.chainage, Math.min(chainage, this.length));
