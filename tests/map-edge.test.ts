@@ -42,9 +42,9 @@ describe('the edge of the map', () => {
     }
     let ends = 0;
     for (const { world, offsetM } of race.sections) {
-      const own = world.route, inside = (x: number, z: number) => { const near = own.project(x, z); return edge.edgeM(near.chainage + offsetM) - near.distance; };
+      const own = world.route, inside = (x: number, z: number, nearM?: number) => { const near = nearM === undefined ? own.project(x, z) : own.project(x, z, nearM, 1500); return edge.edgeM(near.chainage + offsetM) - near.distance; };
       for (const { crossroad: x } of interchangePlans(own)) for (const r of [x.endLeft, x.endRight]) { ends++; expect(inside(x.ox + x.nx * r, x.oz + x.nz * r)).toBeGreaterThan(MAP_EDGE_BAND_M + 5); }
-      for (const plan of linkPlans(own)) for (const link of plan.links) if (link.spec.kind === 'ramp' || link.spec.kind === 'road') { ends++; for (const r of link.rows.filter((_, i) => i % 4 === 0 || i === link.rows.length - 1)) expect(inside(r.x, r.z), link.spec.id).toBeGreaterThan(MAP_EDGE_BAND_M); }
+      for (const plan of linkPlans(own)) for (const link of plan.links) if (link.spec.kind === 'ramp' || link.spec.kind === 'road') { ends++; for (const r of link.rows.filter((_, i) => i % 4 === 0 || i === link.rows.length - 1)) expect(inside(r.x, r.z, r.s), link.spec.id).toBeGreaterThan(MAP_EDGE_BAND_M); }
       for (const o of overpassPlans(own)) for (const r of [o.r0 - 150, o.r1 + 150]) expect(inside(o.ox + o.ux * r, o.oz + o.uz * r)).toBeGreaterThan(MAP_EDGE_BAND_M);
     }
     expect(ends).toBeGreaterThan(600);
