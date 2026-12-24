@@ -67,7 +67,9 @@ it('has road under the car for a whole replay, and gives the drive its own road 
   }
   game.replayTime = frames[0].timeS; game.renderReplay(0); await game.replayRoad?.promise;
   await game.action('replay-exit'); expect(game.mode).toBe('paused'); expect(has(live)).toBe(true);
-  await game.action('resume'); expect(game.mode, game.pauseReason).toBe('driving'); await drive(game, 480);
+  await game.action('resume'); expect(game.mode, game.pauseReason).toBe('driving');
+  // Eight seconds: behind slower cars it covers 95 to 200 m in four.
+  await drive(game, 960);
   expect(game.campaign.progressM).toBeGreaterThan(live + 100); expect(Object.values(game.vehicle.wheels).every((w: any) => w.grounded)).toBe(true);
   await game.dispose();
 }, 90_000);
