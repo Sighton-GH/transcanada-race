@@ -193,7 +193,7 @@ function fastCars(state: CampaignState): { progressM: number; speedMps: number }
     ...(state.worldActors?.ground ?? []).filter(a => a.kind === 'police' && a.direction > 0).map(a => ({ progressM: a.progressM, speedMps: Math.max(0, a.vehicle.speedMps) }))];
 }
 function trafficEnvironment(state: CampaignState, route: RouteMetadata, speedMps: number): TrafficEnvironment {
-  return { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, playerSpeedMps: speedMps, keepClearOf: () => fastCars(state), ...(route.trafficPerKm !== undefined || route.trafficScale !== undefined ? { perKm: (route.trafficPerKm ?? 2) * (route.trafficScale ?? 1) } : {}) };
+  return { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, playerSpeedMps: speedMps, bodies: route.trafficBodies, share: route.trafficShare, keepClearOf: () => fastCars(state), ...(route.trafficPerKm !== undefined || route.trafficScale !== undefined || route.trafficShare !== undefined ? { perKm: (route.trafficPerKm ?? 2) * (route.trafficScale ?? 1) * (route.trafficShare ?? 1) } : {}) };
 }
 /** Puts the traffic on the road that a new drive finds there (fillRoad). */
 export function openRoad(state: CampaignState, route: RouteMetadata): void { fillRoad(state.traffic, trafficEnvironment(state, route, 0)); }

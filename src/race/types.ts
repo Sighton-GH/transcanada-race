@@ -118,7 +118,7 @@ export interface RouteMetadata {
   longitudeDeg?: number;
   region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number;
   /** Vehicles per km each way at midday here, and the share of them this device is given (src/ai/traffic-density.ts). */
-  trafficPerKm?: number; trafficScale?: number;
+  trafficPerKm?: number; trafficScale?: number; /** Vehicles the physics has room for besides the player's. */ trafficBodies?: number; /** Share of the traffic at this graphics level. */ trafficShare?: number;
   servicePointsM?: readonly number[];
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;

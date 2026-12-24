@@ -6,7 +6,9 @@ import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VE
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
-import { drawingApart } from './traffic';
+import { Coaster, crossesOver, needsPhysics } from './far-traffic';
+import type { NearCar } from './far-traffic';
+import { BEHIND_M, drawingApart, leftBehind } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
 import { stationSection, stationStopOffsetM } from '../world/fuel-stations';
@@ -51,7 +53,7 @@ const PASS_BEND_G = .4;
 const PREVIEW_FROM_MPS = 25;
 /** Most body places ordinary traffic leaves free for racers and police on their way. */
 const CIVILIAN_RESERVE = 6;
-/** With no more bodies than this to spare, ordinary traffic driving away from the player gives its body up once out of sight. */
+/** With no more bodies than this to spare, ordinary traffic driving away from the player gives its body up once out of sight or far behind. */
 const SPARE_BODIES = 8;
 const nearest = (centresM: readonly number[], at: number) => centresM.reduce((best, centre, i) => Math.abs(centre - at) < Math.abs(centresM[best]! - at) ? i : best, 0);
 /** Speed of a rival beside its lane that waits for room to come back in. Then: this far under the road and dropping this fast, a car has nothing left under it. */
@@ -345,6 +347,9 @@ export class PhysicalAgentCoordinator {
   /** Actors that have been out of sight since the last reset: they may only reappear out of sight. */
   private unseen = new Set<string>();
   private preparedObstacles: readonly RouteFollowerObstacle[] = [];
+  /** Ordinary traffic that moves along its lane without a body for now (far-traffic.ts). */
+  private readonly coasters = new Map<string, Coaster>();
+  get coasting(): number { return this.coasters.size; }
   get states(): ReadonlyMap<string, VehicleState> { return this.physical; }
   /** Every active actor (and the player, id 'player') as the last prepare() saw them, for another route follower. */
   get obstacles(): readonly RouteFollowerObstacle[] { return this.preparedObstacles; }
@@ -372,7 +377,7 @@ export class PhysicalAgentCoordinator {
   unregisterActor(id: string): VehicleState | null {
     const actor = this.generic.get(id); if (!actor) return null;
     const state = this.physics.removeAgent(id) ?? structuredClone(actor.vehicle);
-    actor.vehicle = state; this.generic.delete(id); this.physical.delete(id); this.baselines.delete(id); this.unseen.delete(id);
+    actor.vehicle = state; this.generic.delete(id); this.physical.delete(id); this.baselines.delete(id); this.unseen.delete(id); this.coasters.delete(id);
     for (const key of this.lastEvent.keys()) if (key.startsWith(`${id}:`)) this.lastEvent.delete(key);
     return state;
   }
@@ -440,8 +445,13 @@ export class PhysicalAgentCoordinator {
     if (state.speedMps <= limit) return;
     const share = limit / state.speedMps; state.speedMps = limit; state.lateralSpeedMps *= share; for (const wheel of Object.values(state.wheels)) wheel.angularSpeedRad *= share;
   }
+  private farBehind(at: { x: number; z: number }): boolean {
+    const player = this.physics.state; return player.speedMps > 15 && (at.x - player.position.x) * Math.sin(player.heading) + (at.z - player.position.z) * Math.cos(player.heading) < -BEHIND_M;
+  }
+  /** Drawing apart, or left far behind and not catching up. */
+  private leaving(gapM: number, relativeMps: number): boolean { return drawingApart(gapM, relativeMps) || leftBehind(gapM, this.physics.state.speedMps) && relativeMps < 3; }
   private outOfTraffic(binding: ActorBinding, playerProgressM: number): boolean {
-    return this.physical.size >= this.options.maxActors - SPARE_BODIES && binding.other?.kind === 'civilian' && drawingApart(binding.progressM - playerProgressM, binding.vehicle.speedMps * binding.direction - this.physics.state.speedMps);
+    return this.physical.size >= this.options.maxActors - SPARE_BODIES && binding.other?.kind === 'civilian' && this.leaving(binding.progressM - playerProgressM, binding.vehicle.speedMps * binding.direction - this.physics.state.speedMps);
   }
   private promote(bindings: readonly ActorBinding[], context: Pick<PhysicalAgentContext, 'elapsedS' | 'hasPromotionCoverage'> & { playerProgressM?: number }, limit: number): number {
     const player = this.physics.state.position, separation = (b: ActorBinding) => horizontalDistance(b.vehicle.position, player);
@@ -582,6 +592,26 @@ export class PhysicalAgentCoordinator {
     return { offsetAt: s => offsetM + (lineOffset!(s) - offsetM) * eased, curvatureAt: s => { const lane = bend(s); return lane + (lineBend!(s) - lane) * eased; } };
   }
 
+  /** Gives each civilian vehicle its body back when somebody comes near, and has those with nobody near move along their lane without one. */
+  private shareOut(bindings: readonly ActorBinding[], obstacles: readonly RouteFollowerObstacle[], elapsedS: number): void {
+    const place = new Map(obstacles.map(item => [item.id, item])), at = place.get('player')!, player: NearCar = { progressM: at.progressM, lateralM: at.laneOffsetM, speedMps: this.physics.state.speedMps * at.direction };
+    const others: NearCar[] = bindings.filter(b => b.active && b.other?.kind !== 'civilian' && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
+    for (const binding of bindings) {
+      const state = binding.vehicle, coaster = this.coasters.get(binding.id), here = place.get(binding.id);
+      if (!binding.other || !here || !this.physical.has(binding.id)) continue;
+      const crossing = !state.destroyed && crossesOver(this.route, binding.progressM, binding.direction, coaster ? Math.abs(coaster.offsetM - binding.laneOffsetM) : 0);
+      if (binding.other.kind !== 'civilian' && !crossing && !coaster) continue;
+      const near = !crossing && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
+      const fit = !state.destroyed && (crossing || Math.abs(here.laneOffsetM - binding.laneOffsetM) < 1.2) && binding.progressM > 30 && binding.progressM < this.route.length - 30;
+      if (coaster) { if (near || !fit) { this.coasters.delete(binding.id); this.physics.wakeAgent(binding.id); } continue; }
+      // It has to stand squarely on its wheels, along the road, before it can be moved as it is.
+      if (near || !fit || Math.abs(state.verticalSpeedMps ?? 0) > .12 || Math.abs(state.lateralSpeedMps) > .3 || state.speedMps < 0 || Object.values(state.wheels).some(w => !w.grounded)) continue;
+      const road = this.route.sample(binding.progressM).heading + (binding.direction > 0 ? 0 : Math.PI); if (Math.abs(angle(state.heading - road)) > .03) continue;
+      this.coasters.set(binding.id, new Coaster(state, this.route, binding.progressM, binding.direction, here.laneOffsetM, elapsedS + (binding.id.charCodeAt(binding.id.length - 1) % 6) / 30, roadRotation));
+      this.physics.coastAgent(binding.id);
+    }
+  }
+
   prepare(rivals: readonly RivalState[], context: PhysicalAgentContext): void {
     if (this.pendingStepAt !== null) throw new Error('Physical actors already prepared; finish the fixed tick first');
     if (![context.elapsedS, context.playerProgressM, context.routeMetadata.availableLengthM].every(Number.isFinite)) throw new Error('Invalid physical agent context');
@@ -599,11 +629,11 @@ export class PhysicalAgentCoordinator {
       const uncovered = separation > 250 && !!context.hasPromotionCoverage && !context.hasPromotionCoverage(handle.state, binding.progressM);
       // A wreck on its roof or side never stands on its wheels again; one that lies still is handed back as it lies.
       // Ordinary traffic the player has left behind makes room for what is coming, as soon as it is out of sight.
-      const away = separation > this.options.demotionRadiusM || separation > this.options.visibleRadiusM + 40 && this.outOfTraffic(binding, context.playerProgressM) || uncovered, atRest = Math.abs(handle.state.speedMps) < .5 && Math.abs(handle.state.lateralSpeedMps) < .5 && Math.abs(handle.state.verticalSpeedMps ?? 0) < .5;
+      const away = separation > this.options.demotionRadiusM || (separation > this.options.visibleRadiusM + 40 || this.farBehind(handle.state.position)) && this.outOfTraffic(binding, context.playerProgressM) || uncovered, atRest = Math.abs(handle.state.speedMps) < .5 && Math.abs(handle.state.lateralSpeedMps) < .5 && Math.abs(handle.state.verticalSpeedMps ?? 0) < .5;
       // The road under it was unloaded, or it left the mapped ground: it would fall for the rest of the drive.
       const fallen = !settled && handle.state.position.y < this.route.sample(binding.progressM).y - FALLEN_M && (handle.state.verticalSpeedMps ?? 0) < -FALLEN_MPS;
       if (away && (settled || handle.state.destroyed && atRest) || fallen) {
-        const preserved = this.physics.removeAgent(id)!;
+        const preserved = this.physics.removeAgent(id)!; this.coasters.delete(id);
         // A rival that slid off out of sight gets back on the road there, stopped, instead of driving on beside it.
         const at = this.projection(preserved, binding.progressM), beside = !!binding.rival && !preserved.destroyed && Math.abs(at.lateral) > at.sample.width / 2 + 3;
         if (fallen || beside) this.backOnRoad(preserved, binding.progressM);
@@ -619,14 +649,23 @@ export class PhysicalAgentCoordinator {
       { id: 'player', progressM: playerProjection.chainage, laneOffsetM: playerProjection.lateral,
         direction: Math.cos(angle(this.physics.state.heading - playerProjection.sample.heading)) >= 0 ? 1 : -1,
         speedMps: Math.max(0, this.physics.state.speedMps), lengthM: playerDef.lengthM, widthM: playerDef.widthM },
-      ...bindings.filter(b => b.active).map(b => { const d = getVehicleDefinition(b.vehicle.definitionId); const projection = this.projection(b.vehicle, b.progressM); return {
-        id: b.id, progressM: b.progressM, laneOffsetM: projection.lateral, direction: b.direction, speedMps: Math.max(0, b.vehicle.speedMps), lengthM: d.lengthM, widthM: d.widthM,
+      ...bindings.filter(b => b.active).map(b => { const d = getVehicleDefinition(b.vehicle.definitionId); const lateralM = this.coasters.get(b.id)?.offsetM ?? this.projection(b.vehicle, b.progressM).lateral; return {
+        id: b.id, progressM: b.progressM, laneOffsetM: lateralM, direction: b.direction, speedMps: Math.max(0, b.vehicle.speedMps), lengthM: d.lengthM, widthM: d.widthM,
         ...(b.rival ? { movingToM: this.movingToM(b.id) } : {}),
       }; }),
     ];
     this.preparedObstacles = obstacles;
+    this.shareOut(bindings, obstacles, context.elapsedS);
     const end = Math.min(context.routeMetadata.lengthM, context.routeMetadata.availableLengthM, this.route.length);
     for (const binding of bindings) {
+      const coaster = this.coasters.get(binding.id);
+      if (coaster) {
+        const other = binding.other!;
+        coaster.look(binding.vehicle, context.elapsedS, Math.min(other.maxAccelerationMps2 ?? 1.5, 2.5), () => routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
+          direction: binding.direction, targetSpeedMps: other.targetSpeedMps, endM: end, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
+          cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles: obstacles.filter(item => item.id !== binding.id) }).targetSpeedMps);
+        continue;
+      }
       if (!this.physical.has(binding.id)) { this.baselines.set(binding.id, this.pose(binding.vehicle, binding.progressM)); continue; }
       const rival = binding.rival, state = binding.vehicle, def = getVehicleDefinition(state.definitionId);
       // The same pace as far-off rivals (rival-pace.ts), bends included; the route follower adds gaps and its own steering.
@@ -664,6 +703,8 @@ export class PhysicalAgentCoordinator {
     for (const binding of this.bindings(rivals)) {
       const handle = this.getPhysicalActor(binding.id); if (!handle) continue;
       this.assign(binding, handle.state);
+      const coaster = this.coasters.get(binding.id);
+      if (coaster) { binding.other!.progressM = coaster.move(handle.state, binding.laneOffsetM, VEHICLE_FIXED_DT, crossesOver(this.route, binding.progressM, binding.direction, Math.abs(coaster.offsetM - binding.laneOffsetM))); continue; }
       const projection = this.projection(handle.state, binding.progressM);
       // Progress is measured from the traversed physical path, never assigned to move the rigid body.
       if (binding.rival) {

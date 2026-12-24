@@ -39,7 +39,7 @@ import {PhysicalAgentCoordinator,plausibleProgressStep} from '../ai/physical-age
 import type {PhysicalAgentContext} from '../ai/physical-agents';
 import {WorldActorManager} from '../ai/world-actors';
 import {DIVIDED_FREEWAY_LANES,isDividedLaneGraph} from '../ai/traffic';
-import {deviceTrafficScale} from '../ai/traffic-density';
+import {deviceBodies,deviceTrafficScale} from '../ai/traffic-density';
 import {Autopilot} from '../ai/autopilot';
 import {cornerAssist} from '../ai/corner-assist';
 import type {AutopilotStep} from '../ai/autopilot';
@@ -199,15 +199,15 @@ export class TransCanadaGame {
   this.spawnVehicle(this.vehicle.definitionId);this.ui.loading('Building road surfaces, terrain and the vehicle…');
   this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy');
   startupMark?.('renderer-created');
-  this.ui.loading('Starting the vehicle simulation…');this.physics=await PhysicsWorld.create(this.useStreamingPilot?null:this.renderer.world.road,this.useStreamingPilot?null:this.renderer.world.terrain,this.vehicle);
+  this.ui.loading('Starting the vehicle simulation…');this.physics=await PhysicsWorld.create(this.useStreamingPilot?null:this.renderer.world.road,this.useStreamingPilot?null:this.renderer.world.terrain,this.vehicle,deviceBodies({mobile:isMobileDevice(),cores:navigator.hardwareConcurrency}));
   // Fuel-station pumps, columns and shops, sign posts and energy pedestals stop a car where they are drawn.
   for(const solid of this.renderer.world.solids)this.physics.addFixture(solid.center,solid.halfExtents,solid.headingRad);
   startupMark?.('physics-created');
   if(this.useStreamingPilot){this.ui.loading('Preparing streamed collision and road surfaces…');this.streamingPilot=await WorldStreamingPilot.install(this.route,this.manifest.route.sha256,this.manifest.terrain!.sha256,this.physics,this.renderer,this.abort.signal,startupMark,this.movingHandoff?'handoff':'fixed',world.chapterIndex,{waterLevelLocal:this.terrain.waterLevelLocal},undefined,this.race?.sections.map(section=>({route:section.world.route,startM:section.startM,endM:section.endM,offsetM:section.offsetM,routeSha256:section.world.manifest.route.sha256,terrainSha256:section.world.manifest.terrain!.sha256,fetch:section.fetch,servedAt:section.leg.servedAt,grading:{waterLevelLocal:section.world.terrain.waterLevelLocal,ground:(x:number,z:number)=>section.world.terrain.sampleHeight(x,z)}})),this.race?()=>TileWorkshop.start(this.route.length):undefined);}
   this.mapEdge=new MapEdge(this.route,this.race?.sections);
   this.hopeFinish=this.race?HopePreviewFinish.forRace(this.route):HopePreviewFinish.create(this.route,this.handoffBuild&&this.movingHandoff&&!world.chapterIndex);
-  this.routeMetadata=this.raceRouteMetadata(0,{canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,id:this.route.id,hash:this.manifest.route.sha256,lengthM:this.route.length,availableLengthM:this.route.length,complete:this.route.fullRouteComplete,region:'Coastal British Columbia',progressIsContinuous:true,roadSpeedMps:27.8,curvatureAt:rivalRoadShape(this.route),trafficScale:deviceTrafficScale({mobile:isMobileDevice(),cores:navigator.hardwareConcurrency}),servicePointsM:this.serviceChainages(),...(this.route.endsAtHope?{trafficLanes:DIVIDED_FREEWAY_LANES}:{})});
-  this.physicalAgents=new PhysicalAgentCoordinator(this.physics,this.route);this.renderer.setPhysicalStates(this.physicalAgents.states);this.centreOrigin();
+  this.routeMetadata=this.raceRouteMetadata(0,{canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,id:this.route.id,hash:this.manifest.route.sha256,lengthM:this.route.length,availableLengthM:this.route.length,complete:this.route.fullRouteComplete,region:'Coastal British Columbia',progressIsContinuous:true,roadSpeedMps:27.8,curvatureAt:rivalRoadShape(this.route),trafficBodies:this.physics.maxAgents,trafficScale:deviceTrafficScale({mobile:isMobileDevice(),cores:navigator.hardwareConcurrency}),servicePointsM:this.serviceChainages(),...(this.route.endsAtHope?{trafficLanes:DIVIDED_FREEWAY_LANES}:{})});
+  this.physicalAgents=new PhysicalAgentCoordinator(this.physics,this.route,{maxActors:this.physics.maxAgents});this.renderer.setPhysicalStates(this.physicalAgents.states);this.centreOrigin();
   this.worldActors=new WorldActorManager(this.physicalAgents,this.route,{terrainHeightAt:(x,z)=>this.terrain.sampleHeight(x,z)});this.renderer.setWorldActors(this.worldActors.scene);this.ui.mapTraffic=()=>this.worldActors.scene.ground.values();this.ui.cameraMode=()=>this.renderer.cameraMode;
   this.audioScenes=new AudioSceneBuilder(this.physics);
   this.recorder=new ReplayRecorder(this.route.id,this.manifest.route.sha256);
@@ -258,7 +258,7 @@ export class TransCanadaGame {
   this.metadataBase=base;
   if(!this.race)return base;
   this.metadataSection=raceSectionAt(progressM).leg.id;
-  return {...raceMetadata(base,progressM),longitudeDeg:this.route.sample(progressM).lon};
+  return {...raceMetadata(base,progressM),trafficShare:this.renderer.trafficShare,longitudeDeg:this.route.sample(progressM).lon};
  }
  /** Gravity, the cameras and the sky follow the local vertical at the car (src/world/race-vertical.ts); re-aimed once it has turned by about 0.003 degrees (about 300 m of road). */
  private syncVertical(){
@@ -268,7 +268,7 @@ export class TransCanadaGame {
  }
  /** On the one-stage race, the lanes, region and posted speed follow the section the player is on. */
  private syncRouteMetadata(){
-  if(!this.race||raceSectionAt(this.campaign.progressM).leg.id===this.metadataSection)return;
+  if(!this.race||raceSectionAt(this.campaign.progressM).leg.id===this.metadataSection&&this.routeMetadata.trafficShare===this.renderer.trafficShare)return;
   this.routeMetadata=this.raceRouteMetadata(this.campaign.progressM);
   // Traffic on lanes the new section's road does not have leaves; the next spawns use the new lanes.
   const lanes=this.routeMetadata.trafficLanes??[];

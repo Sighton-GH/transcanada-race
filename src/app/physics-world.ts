@@ -62,6 +62,8 @@ interface AgentRecord extends VehicleAgentHandle {
   environment: VehicleEnvironment;
   rolledOverS: number;
   roll: RolloverWatch;
+  /** Moved along its lane by its driver (coastAgent): its body is out of the simulation, its state is written directly. */
+  coasting?: boolean;
 }
 
 export interface PhysicsImpact extends CollisionEvent {
@@ -114,7 +116,6 @@ export class PhysicsWorld {
   private events: RAPIER.EventQueue;
   private lastContactAt = new Map<string, number>();
   private agents = new Map<string, AgentRecord>();
-  readonly maxAgents = 31;
   get agentCount(): number { return this.agents.size; }
   private rolledOverS = 0;
   private readonly playerRoll = new RolloverWatch();
@@ -127,9 +128,9 @@ export class PhysicsWorld {
   /** Player impacts against tree trunks. */
   treeImpactCount = 0;
 
-  static async create(roadSurface: SurfaceMesh | null, terrainSurface: SurfaceMesh | null, vehicleState: VehicleState): Promise<PhysicsWorld> {
+  static async create(roadSurface: SurfaceMesh | null, terrainSurface: SurfaceMesh | null, vehicleState: VehicleState, maxAgents = 31): Promise<PhysicsWorld> {
     initialization ??= RAPIER.init().then(warmRapierSolver); await initialization;
-    const instance = new PhysicsWorld(vehicleState);
+    const instance = new PhysicsWorld(vehicleState, maxAgents);
     try {
       if (roadSurface) instance.addSurface(roadSurface);
       if (terrainSurface) instance.addSurface(terrainSurface, undefined, true);
@@ -138,7 +139,8 @@ export class PhysicsWorld {
     } catch (error) { instance.dispose(); throw error; }
   }
 
-  private constructor(state: VehicleState) {
+  /** `maxAgents`: vehicles besides the player's that may have a body at once. */
+  private constructor(state: VehicleState, readonly maxAgents: number) {
     this.state = state;
     this.world = createRapierWorld();
     this.events = new RAPIER.EventQueue(true);
@@ -310,9 +312,26 @@ export class PhysicsWorld {
     const actor = this.agents.get(id); if (!actor) throw new Error(`Unknown physical agent: ${id}`);
     actor.input = { ...input }; actor.environment = { ...environment };
   }
+  /**
+   * Takes a far-off agent's body out of the simulation; whoever drives it then moves its state itself, and `wakeAgent` puts the
+   * body back where that state is, at its speed. Nothing can touch it meanwhile, so only for a car with nobody near.
+   */
+  coastAgent(id: string): void {
+    const actor = this.agents.get(id); if (!actor || actor.coasting) return;
+    actor.coasting = true; actor.body.setEnabled(false);
+  }
+  isCoasting(id: string): boolean { return !!this.agents.get(id)?.coasting; }
+  wakeAgent(id: string): void {
+    const actor = this.agents.get(id); if (!actor?.coasting) return;
+    const { state, body } = actor, q = state.rotation ?? { x: 0, y: Math.sin(state.heading / 2), z: 0, w: Math.cos(state.heading / 2) };
+    delete actor.coasting; body.setEnabled(true);
+    body.setTranslation(sub(state.position, this.origin), true); body.setRotation(q, true);
+    body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
+    body.setAngvel(state.angularVelocity ?? { x: 0, y: state.yawRate, z: 0 }, true);
+  }
   removeAgent(id: string): VehicleState | null {
     const actor = this.agents.get(id); if (!actor) return null;
-    this.syncActor(actor.state, actor.body);
+    if (!actor.coasting) this.syncActor(actor.state, actor.body);
     const preserved = structuredClone(actor.state);
     this.world.removeRigidBody(actor.body); this.agents.delete(id); this.queryNeedsRefresh = true;
     for (const key of this.lastContactAt.keys()) if (key.startsWith(`${id}:`)) this.lastContactAt.delete(key);
@@ -392,14 +411,14 @@ export class PhysicsWorld {
     const at = this.body.translation();
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt);
-    for (const actor of this.agents.values()) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt);
+    for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt);
     // Chassis velocity before the solver runs: an impact's delta-v is bounded by how much the
     // chassis velocity actually changed. Rapier's contact force for one step includes position
     // correction and can read several times higher than the real change (a 60 km/h wall hit
     // reported 39 m/s), which would wrongly total cars at ordinary speeds.
     this.preStepVelocity.clear();
     this.preStepVelocity.set(this.body.handle, { ...this.body.linvel() });
-    for (const actor of this.agents.values()) this.preStepVelocity.set(actor.body.handle, { ...actor.body.linvel() });
+    for (const actor of this.agents.values()) if (!actor.coasting) this.preStepVelocity.set(actor.body.handle, { ...actor.body.linvel() });
     this.world.timestep = dt; this.world.step(this.events); this.queryNeedsRefresh = false;
     this.readImpacts(dt);
     if (!inTunnel && this.terrainTops.size) this.supportTerrain();
@@ -416,6 +435,7 @@ export class PhysicsWorld {
     if (this.rolledOverS > 2) { this.playerRolledOver = true; this.rolledOverS = 0; }
     this.syncState();
     for (const actor of this.agents.values()) {
+      if (actor.coasting) continue;
       const actorUp = rotate(actor.body.rotation(), { x: 0, y: 1, z: 0 });
       actor.rolledOverS = actorUp.y < 0.15 && length(actor.body.linvel()) < 4 ? actor.rolledOverS + dt : 0;
       const actorRollSpeed = actor.roll.update(actorUp.y, length(actor.body.linvel()));
@@ -503,7 +523,7 @@ export class PhysicsWorld {
     for (const collider of [...this.surfaces.keys(), ...this.staged.keys(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
     this.trees.rebase();
     this.world.propagateModifiedBodyPositionsToColliders(); this.queryNeedsRefresh = true; this.syncState();
-    for (const actor of this.agents.values()) this.syncActor(actor.state, actor.body);
+    for (const actor of this.agents.values()) if (!actor.coasting) this.syncActor(actor.state, actor.body);
   }
 
   private syncState(): void { this.syncActor(this.state, this.body); }

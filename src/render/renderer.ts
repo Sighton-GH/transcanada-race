@@ -25,7 +25,8 @@ import type {CarVisual} from './car';
 import {SupportTruckVisual} from './support-truck';
 import {buildWorld} from './world';
 import type {StreamedSurfaceKind,SurfaceMesh,WorldVisual} from './world';
-import {profileFor,atRenderDistance,autoProfile,adaptiveFloor,guessTier,recallAuto,rememberAuto,AdaptiveQuality,hardwareScaling,verticalFov,MAX_PIXEL_RATIO,MOBILE_AUTO,MOBILE_PIXEL_RATIO} from './quality';
+import {profileFor,atRenderDistance,autoLightness,autoProfile,adaptiveFloor,guessTier,recallAuto,rememberAuto,AdaptiveQuality,hardwareScaling,verticalFov,MAX_PIXEL_RATIO,MOBILE_AUTO,MOBILE_PIXEL_RATIO} from './quality';
+import {levelTrafficShare} from '../ai/traffic-density';
 import {isMobileDevice} from '../app/device';
 import {FrameLoad,deviceMemory,deviceName,gpuDone} from './frame-load';
 import {solarDirection} from './solar';
@@ -144,6 +145,8 @@ export class GameRenderer {
  private activeProfile(settings:Settings=this.settings){return atRenderDistance(settings.quality==='Auto'?autoProfile(this.adaptive.tier):profileFor(settings.quality),settings.renderDistanceM);}
  /** How far the land and road are drawn now: the road is loaded ahead to match. */
  get viewDistanceM():number{return this.activeProfile().viewDistance;}
+ /** Share of the traffic this graphics level is meant to carry. */
+ get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(this.adaptive.tier));}
  setQuality(settings:Settings){this.settings=settings;const profile=this.activeProfile(settings);this.autoTier=this.adaptive.tier;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();this.scene.fogDensity=1/profile.viewDistance*.55;
   this.world.setQuality(profile);this.weather.setQuality(profile);
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).

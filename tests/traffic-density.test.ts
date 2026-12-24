@@ -17,7 +17,7 @@ describe('how busy the road is', () => {
     const kamloops = racePlaces(RACE_SECTIONS).find(p => /kamloops/i.test(p.name))!.startM;
     expect(trafficPerKm(20_000)).toBeGreaterThan(trafficPerKm(110_000)); expect(trafficPerKm(110_000)).toBeGreaterThan(trafficPerKm(230_000) * 2);
     expect(trafficPerKm(kamloops)).toBeGreaterThan(trafficPerKm(kamloops - 20_000) * 1.8);
-    for (let s = 0; s < 943_000; s += 5000) { expect(trafficPerKm(s)).toBeGreaterThanOrEqual(1.5); expect(trafficPerKm(s)).toBeLessThanOrEqual(7); }
+    for (let s = 0; s < 943_000; s += 5000) { expect(trafficPerKm(s)).toBeGreaterThanOrEqual(2); expect(trafficPerKm(s)).toBeLessThanOrEqual(32); }
   });
   it('has two rush hours and a quiet night, without a jump at midnight', () => {
     expect(hourShare(7.5)).toBeGreaterThan(hourShare(12)); expect(hourShare(16.5)).toBeGreaterThan(hourShare(12)); expect(hourShare(3)).toBeLessThan(.3);

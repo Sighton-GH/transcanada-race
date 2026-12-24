@@ -7,7 +7,7 @@ import { racePlaces, RACE_SECTIONS, type RaceSection } from '../race/legs';
 import { clamp } from '../race/random';
 
 /** Vehicles per km each way in the middle of the day. */
-const METRO = 7, VALLEY = 4.8, OPEN_ROAD = 1.5, TOWN = 4;
+const METRO = 32, VALLEY = 18, OPEN_ROAD = 2.5, TOWN = 10;
 /** The Fraser Valley freeway is at its busiest up to about Langley and eases towards Hope. */
 const METRO_END_M = 70_000;
 /** Towns that fill the highway round them, by what their checkpoint is called. */
@@ -32,3 +32,10 @@ export function deviceTrafficScale(device: { mobile: boolean; cores?: number }):
   if (device.mobile) return .4;
   const cores = device.cores ?? 8; return cores <= 4 ? .5 : cores < 12 ? .8 : 1;
 }
+/** Share of the traffic at a graphics level (`lightness` 0 at the best to 1 at the lightest, for Auto): half at Minimum, where every millisecond counts. */
+export function levelTrafficShare(quality: string, lightness = .5): number {
+  if (quality === 'Auto') return lightness >= .99 ? .5 : lightness >= .7 ? .7 : 1;
+  return quality === 'Minimum' ? .5 : quality === 'Low' ? .7 : 1;
+}
+/** Vehicles besides the player's that a device is asked to simulate at once: more on a processor with twelve cores or more. */
+export function deviceBodies(device: { mobile: boolean; cores?: number }): number { return !device.mobile && (device.cores ?? 8) >= 12 ? 52 : 31; }

@@ -84,6 +84,8 @@ const TIER_LOAD:readonly number[]=[5.2,3.6,2.3,1.35,1.1,.75,.45];
 export const MOBILE_AUTO={startTier:5,bestTier:4} as const;
 /** The profile Auto draws with at a feature step. */
 export function autoProfile(tier:number):QualityProfile{return {...AUTO_TIERS[Math.min(AUTO_TIERS.length-1,Math.max(0,Math.round(tier)||0))]!};}
+/** How light a feature step of Auto is: 0 the best, 1 the lightest. */
+export function autoLightness(tier:number):number{return Math.min(1,Math.max(0,tier/(AUTO_TIERS.length-1)));}
 /** What a browser tells about the computer: the graphics card's name (WebGL) or its vendor and design (WebGPU), processor cores and memory. */
 export interface DeviceHints {graphics:string;cores?:number;memoryGb?:number;pixels?:number}
 /**

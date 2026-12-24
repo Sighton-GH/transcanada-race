@@ -30,6 +30,10 @@ export interface TrafficEnvironment {
   managedIds?: ReadonlySet<string>;
   /** The player's speed along the road, and vehicles per km each way here at midday (src/ai/traffic-density.ts). */
   playerSpeedMps?: number; perKm?: number;
+  /** Vehicles the physics has room for besides the player's (31). */
+  bodies?: number;
+  /** Share of those that ordinary traffic may take (a light graphics level asks for fewer). */
+  share?: number;
   /** Racers and police: nobody turns up right in front of one, nor beside it. Asked only when a vehicle is about to come in. */
   keepClearOf?: () => readonly { progressM: number; speedMps: number }[];
   stops?: ReadonlyArray<{ lane: number; progressM: number; active: boolean }>;
@@ -59,7 +63,7 @@ export function isDividedLaneGraph(lanes: readonly TrafficLane[] | undefined): b
   return !!lanes?.length && lanes.every(lane => lane.direction === 1 || lane.carriageway === 'opposite');
 }
 export function createTraffic(seed: number, options: { density?: number; maxAgents?: number } = {}): TrafficState {
-  const density = options.density ?? .45; const maxAgents = options.maxAgents ?? 48;
+  const density = options.density ?? .45; const maxAgents = options.maxAgents ?? 64;
   if (!Number.isFinite(density) || density < 0 || density > 1 || !Number.isInteger(maxAgents) || maxAgents < 1 || maxAgents > 96) throw new Error('Invalid traffic budget');
   return { schemaVersion: 1, rng: (seed ^ 0x7f4a7c15) >>> 0, elapsedS: 0, nextSpawnS: 0, serial: 0, density, maxAgents, agents: [], retired: 0, rejectedSpawns: 0, history: [] };
 }
@@ -129,8 +133,8 @@ export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progress
 export function trafficDensity(density: number, environment: Pick<TrafficEnvironment, 'perKm' | 'region' | 'hour'>): number {
   return density / .45 * (environment.perKm ?? (/urban|town|quebec/i.test(environment.region ?? '') ? 4 : 2)) * hourShare(environment.hour ?? 12);
 }
-/** Bodies the physics has for everyone but the player, less two for oncoming police and the like. */
-const BODIES = 29;
+/** Bodies the physics has for ordinary traffic and racers, less two for oncoming police and the like. */
+const places = (environment: TrafficEnvironment, racers: number) => Math.min((environment.bodies ?? 31) - 2 - racers, Math.round((environment.bodies ?? 31) * (environment.share ?? 1)));
 /**
  * Whether one more vehicle would still find a body on coming into view, after the racers and police round the player. One that
  * found none could only wait out of sight, with the traffic behind it queueing up.
@@ -138,7 +142,7 @@ const BODIES = 29;
 function placesLeft(state: TrafficState, environment: TrafficEnvironment, visible: number): boolean {
   const at = environment.playerProgressM, reach = visible + 400;
   const racers = (environment.keepClearOf?.() ?? []).reduce((n, car) => n + (Math.abs(car.progressM - at) < reach ? 1 : 0), 0);
-  return state.agents.reduce((n, v) => n + (drawingApart(v.progressM - at, v.speedMps * v.direction - (environment.playerSpeedMps ?? 0)) ? 0 : 1), 0) < BODIES - racers;
+  return state.agents.reduce((n, v) => n + (leftBehind(v.progressM - at, environment.playerSpeedMps ?? 0) || drawingApart(v.progressM - at, v.speedMps * v.direction - (environment.playerSpeedMps ?? 0)) ? 0 : 1), 0) < places(environment, racers);
 }
 /**
  * The road as it already is when a drive begins: as full as the place and hour make it, within view too. Later on vehicles only
@@ -152,14 +156,17 @@ export function fillRoad(state: TrafficState, environment: TrafficEnvironment): 
   const spots: { lane: TrafficLane; m: number }[] = [];
   for (const direction of [1, -1] as const) {
     const own = lanes.filter(lane => lane.direction === direction); if (!own.length) continue;
-    for (let m = -reach + random(state) / perM; m < reach; m += (.3 + random(state) * 1.4) / perM) spots.push({ lane: own[Math.floor(random(state) * own.length)]!, m });
+    for (let m = -BEHIND_M + random(state) / perM; m < reach; m += (.3 + random(state) * 1.4) / perM) spots.push({ lane: own[Math.floor(random(state) * own.length)]!, m });
   }
   for (const { lane, m } of spots.sort((a, b) => Math.abs(a.m) - Math.abs(b.m))) {
     // Nobody coming the other way starts among the cars on the grid, on a road without a median.
     if (cars.some(car => Math.abs(at + m - car.progressM) < 60 && lane.carriageway !== 'opposite')) continue;
-    if (state.agents.length < BODIES - cars.length + 1) trySpawnTraffic(state, lane, at + m, environment);
+    if (state.agents.length < places(environment, cars.length - 1)) trySpawnTraffic(state, lane, at + m, environment);
   }
 }
+/** This far behind a moving player a car is a dot in the mirror: its place goes to one ahead. */
+export const BEHIND_M = 300;
+export function leftBehind(gapM: number, playerSpeedMps: number): boolean { return playerSpeedMps > 15 && gapM < -BEHIND_M; }
 /** Drawing apart from the player on either side: nobody will see it again unless the player turns round. */
 export function drawingApart(gapM: number, relativeMps: number): boolean { return relativeMps * Math.sign(gapM) > 3; }
 
