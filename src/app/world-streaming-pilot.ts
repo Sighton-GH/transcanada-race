@@ -34,6 +34,7 @@ import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, secti
 import { JOIN_BLEND_M, joinOffset } from '../world/route-sections';
 import { sectionJoinBend } from '../world/race-world';
 import { groundCoverGroups } from '../world/ground-cover';
+import { thinTileGround } from '../world/ground-thinning';
 import { landPlace } from '../world/land-place';
 import { LandCells } from '../world/land-cells';
 import { LandUseMap, type LandUse } from '../world/land-use';
@@ -866,6 +867,7 @@ export class WorldStreamingPilot {
               if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'));
             }
             if (ground) levelStationGround(ownRoute, ground, [local.startChainage, local.endChainage]);
+            if (ground) thinTileGround(ground);
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');
