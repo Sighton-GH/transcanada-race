@@ -31,15 +31,22 @@ class PlainLightPlugin extends MaterialPluginBase {
   * The sky light, a straight blend from below to above, is folded into the same numbers. The engine has already added it
   * once at a lamp's share, so only the rest of it goes in here.
   */
- override bindForSubMesh(uniforms:UniformBuffer,scene:Scene):void{
+ /** The numbers are the same for every draw of a frame, so they are worked out once. */
+ private readonly sums=new Map<string,[number,number,number,number]>();private summedAt=-1;
+ private sum(scene:Scene):void{
+  this.summedAt=scene.getFrameId();
   const glow=scene.environmentTexture?.sphericalPolynomial,strength=scene.environmentIntensity*this.share,light=scene.getLightByName('sky-light') as HemisphericLight|null,on=light?.isEnabled()?light.intensity*(1-MATT)*this.share:0;
   const up=light?.direction,length=up?up.length()||1:1,none:Vec={x:0,y:0,z:0},above:Vec=light?{x:light.diffuse.r*on,y:light.diffuse.g*on,z:light.diffuse.b*on}:none,below:Vec=light?{x:light.groundColor.r*on,y:light.groundColor.g*on,z:light.groundColor.b*on}:none;
   const put=(name:string,k:Vec|undefined,less:Vec|undefined,skyShare:number,groundShare:number)=>{
-   const at=(c:'x'|'y'|'z')=>((k?.[c]??0)-(less?.[c]??0))*strength+above[c]*skyShare+below[c]*groundShare;uniforms.updateFloat4(name,at('x'),at('y'),at('z'),name==='plainMean'?MATT*this.share:0);};
+   const at=(c:'x'|'y'|'z')=>((k?.[c]??0)-(less?.[c]??0))*strength+above[c]*skyShare+below[c]*groundShare;this.sums.set(name,[at('x'),at('y'),at('z'),name==='plainMean'?MATT*this.share:0]);};
   const lean=(k:number|undefined)=>(k??0)/length*.5;
   put('plainMean',glow?.zz,undefined,.5,.5);put('plainX',glow?.x,undefined,lean(up?.x),-lean(up?.x));put('plainY',glow?.y,undefined,lean(up?.y),-lean(up?.y));put('plainZ',glow?.z,undefined,lean(up?.z),-lean(up?.z));
   put('plainXX',glow?.xx,glow?.zz,0,0);put('plainYY',glow?.yy,glow?.zz,0,0);
-  const haze=scene.fogColor;uniforms.updateFloat4('plainHaze',haze.r**2.2,haze.g**2.2,haze.b**2.2,0);
+  const haze=scene.fogColor;this.sums.set('plainHaze',[haze.r**2.2,haze.g**2.2,haze.b**2.2,0]);
+ }
+ override bindForSubMesh(uniforms:UniformBuffer,scene:Scene):void{
+  if(this.summedAt!==scene.getFrameId())this.sum(scene);
+  for(const [name,[x,y,z,w]] of this.sums)uniforms.updateFloat4(name,x,y,z,w);
  }
  override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
   if(shaderType!=='fragment')return null;const wgsl=shaderLanguage===1,vec3=wgsl?'vec3f':'vec3',u=(name:string)=>(wgsl?'uniforms.':'')+name+'.rgb';

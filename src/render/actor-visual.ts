@@ -103,6 +103,8 @@ export async function prepareActors(scene:Scene,defs:readonly VehicleDefinition[
  for(const def of defs)for(let model=0;model<(def.bodyStyle==='motorcycle'?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
 }
 
+/** Frames between two turns of the wheels at each detail level (0 beyond TRIM_PARTS_M, 2 near by). */
+const WHEELS_EVERY:Readonly<Record<DetailLevel,number>>={0:4,1:2,2:1};
 /** All the solid parts of one car in one mesh: its wheels turn, steer and ride on their own, and what is too small to see is left out by the length of the draw. */
 export class CarSkin implements FarSource{
  readonly mesh:Mesh;readonly row:number;
@@ -120,6 +122,9 @@ export class CarSkin implements FarSource{
   mesh.setVerticesData(VertexBuffer.MatricesIndicesKind,shape.nodeOf,false,1);mesh.setVerticesData(VertexBuffer.MatricesWeightsKind,new Float32Array(shape.nodeOf.length).fill(1),false,1);mesh.numBoneInfluencers=1;
   const skeleton=this.skeleton=new Skeleton(name,name,scene),bones=[new Bone('car',skeleton,null,Matrix.Identity())];
   nodes.forEach((node,i)=>{const parent=shape.nodes[i]!.parent,bone=new Bone(node.name,skeleton,parent?bones[parent]!:null,Matrix.Identity());bone.linkTransformNode(node);bones.push(bone);});
+  // Farther off the wheels are turned every second frame, then every fourth: they are a few points of light across there, and working them out took as long as the rest of the car.
+  const prepare=skeleton.prepare.bind(skeleton);let skipped=0;
+  skeleton.prepare=again=>{if(!again&&skeleton.isUsingTextureForMatrices&&++skipped<WHEELS_EVERY[this.level])return;skipped=0;prepare(again);};
   mesh.skeleton=skeleton;mesh.material=shape.coated?palette.coated:palette.plain;mesh.receiveShadows=true;mesh.isPickable=false;mesh.parent=root;
   this.order();
  }
@@ -256,6 +261,8 @@ export function createPlayerVisual(scene:Scene,def:VehicleDefinition,level=5):Ca
  const copy=()=>{for(const {skin,column,material} of follows)skin.copy(column,material);};
  rig.handOverBody!(zones=>{for(const skin of skins)skin.bend(zones);});
  for(const mesh of solid)mesh.dispose();
+ // The simple levels leave out what only a driver looks at.
+ const indoors=rig.meshes.filter(mesh=>mesh.name==='rear-view-mirror'||mesh.name==='live-display');
  const meshes=[...skins.map(skin=>skin.mesh),...rig.meshes.filter(mesh=>!solid.includes(mesh))];copy();
- return{...rig,meshes,update(state,brake){rig.update(state,brake);fitted.stripes(state.cosmetics.stripe);copy();for(const mesh of rig.meshes)if(/^(cracked|torn)-/.test(mesh.name)&&!meshes.includes(mesh))meshes.push(mesh);},setWeather(weather){rig.setWeather!(weather);copy();},setLights(lights){rig.setLights!(lights);copy();},setInside(inside){rig.setInside!(inside);for(const skin of skins)skin.crew(!inside);},dispose(){for(const skin of skins)skin.dispose();rig.dispose();}};
+ return{...rig,meshes,update(state,brake){rig.update(state,brake);fitted.stripes(state.cosmetics.stripe);copy();for(const mesh of rig.meshes)if(/^(cracked|torn)-/.test(mesh.name)&&!meshes.includes(mesh))meshes.push(mesh);},setWeather(weather){rig.setWeather!(weather);copy();},setLights(lights){rig.setLights!(lights);copy();},setInside(inside){rig.setInside!(inside);for(const skin of skins)skin.crew(!inside);if(level<2)for(const mesh of indoors)mesh.isVisible=inside;},dispose(){for(const skin of skins)skin.dispose();rig.dispose();}};
 }
