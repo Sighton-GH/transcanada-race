@@ -450,15 +450,16 @@ export class PhysicalAgentCoordinator {
   }
   /** Drawing apart, or left far behind and not catching up. */
   private leaving(gapM: number, relativeMps: number): boolean { return drawingApart(gapM, relativeMps) || leftBehind(gapM, this.physics.state.speedMps) && relativeMps < 3; }
-  private outOfTraffic(binding: ActorBinding, playerProgressM: number): boolean {
-    return this.physical.size >= this.options.maxActors - SPARE_BODIES && binding.other?.kind === 'civilian' && this.leaving(binding.progressM - playerProgressM, binding.vehicle.speedMps * binding.direction - this.physics.state.speedMps);
+  /** `joining`: whether it would be so with this one among the bodies. A car that would have to give its body up at once does not get one. */
+  private outOfTraffic(binding: ActorBinding, playerProgressM: number, joining = false): boolean {
+    return this.physical.size + (joining ? 1 : 0) >= this.options.maxActors - SPARE_BODIES && binding.other?.kind === 'civilian' && this.leaving(binding.progressM - playerProgressM, binding.vehicle.speedMps * binding.direction - this.physics.state.speedMps);
   }
   private promote(bindings: readonly ActorBinding[], context: Pick<PhysicalAgentContext, 'elapsedS' | 'hasPromotionCoverage'> & { playerProgressM?: number }, limit: number): number {
     const player = this.physics.state.position, separation = (b: ActorBinding) => horizontalDistance(b.vehicle.position, player);
     // Not drawn: far beyond the view, or not yet in the race (an old save's start queue).
     for (const b of bindings) if (!this.physical.has(b.id) && (!b.active || separation(b) > this.options.visibleRadiusM)) this.unseen.add(b.id);
     let promotions = 0;
-    const candidates = bindings.filter(b => b.active && !this.physical.has(b.id) && separation(b) <= this.options.promotionRadiusM && !(context.playerProgressM !== undefined && this.outOfTraffic(b, context.playerProgressM)))
+    const candidates = bindings.filter(b => b.active && !this.physical.has(b.id) && separation(b) <= this.options.promotionRadiusM && !(context.playerProgressM !== undefined && this.outOfTraffic(b, context.playerProgressM, true)))
       .sort((a, b) => separation(a) - separation(b) || a.id.localeCompare(b.id));
     let expected = 0; if (candidates.length) for (const b of bindings) if (b.active && b.other?.kind !== 'civilian' && !this.physical.has(b.id) && separation(b) < this.options.promotionRadiusM * 2) expected++;
     expected = Math.min(CIVILIAN_RESERVE, Math.floor(this.options.maxActors / 4), expected);

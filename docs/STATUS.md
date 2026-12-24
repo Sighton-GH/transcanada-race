@@ -2,6 +2,10 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Traffic giving up and taking back its body every step, fixed on 24 December 2026
+
+G09/G20. With the road full, a car left far behind gave its body up to make room, which left room for one, so it got it back in the same step, 120 times a second. Every wheel of every car was then tested against every surface, and a frame took two to three times as long for seconds at a time (km 45.2, standing still, after half a minute: 25 ms of script on the test machine, 9 now). A car that would have to give its body up at once is no longer given one. Test in `tests/physical-agents.test.ts`.
+
 ## Every car redrawn on 23 December 2026
 
 G05/G09/G10/G11/G15/G23. The owner wants the game to look like real life, and headlights on the cars. Only the picture changes: driving, collision sizes, saves and replays are as they were.

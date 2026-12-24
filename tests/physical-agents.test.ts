@@ -199,6 +199,17 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     expect(f.coordinator.states.size).toBe(0); expect(overlap.vehicle).toEqual(preserved);
     expect(f.coordinator.counts.rejectedSpawns).toBeGreaterThan(0);
   });
+  it('G09 a car that gives its body up to make room does not get it straight back, step after step', async () => {
+    const f = await setup(false, { maxActors: 10, visibleRadiusM: 150, promotionRadiusM: 400, demotionRadiusM: 700 }); f.rivals = [];
+    const cars = [60, 90, 120].map((progressM, i): PhysicalRouteActor => {
+      const at = f.route.sample(progressM), vehicle = createVehicleState('longbow-gt', { x: at.x + 1.8, y: getVehicleDefinition('longbow-gt').cogHeightM, z: at.z }); vehicle.heading = at.heading; vehicle.speedMps = 25;
+      return { id: `traffic-${i}`, kind: 'civilian', vehicle, progressM, laneOffsetM: 1.8, direction: 1, targetSpeedMps: 25, active: true };
+    });
+    for (const car of cars) f.coordinator.registerActor(car);
+    for (let i = 0; i < 120 * 9; i++) tick(f);
+    expect(Math.max(...cars.map(car => car.progressM))).toBeGreaterThan(190); expect(f.coordinator.counts.demotions).toBeGreaterThan(0);
+    expect(f.coordinator.counts.promotions).toBeLessThan(6);
+  });
   it('maintains detached far poses on the route and preserves unchanged saved 3D pose exactly', async () => {
     const f = await setup(true, { visibleRadiusM: 50, promotionRadiusM: 100, demotionRadiusM: 200 });
     const rival = f.rivals[0]!; place(rival, f.route, 1600); rival.vehicle.speedMps = 24;
