@@ -15,6 +15,7 @@
  * sign in a gore stands in the painted nose of the ramp the game draws. Everything here is a pure
  * function of the route, so neighbouring streamed tiles agree on every sign.
  */
+import { atYard } from './fuel-stations';
 import { FINISH_LINE_M, ROAD_BEYOND_ROUTE_ID } from './road-beyond';
 import type { WorldRoute } from './route';
 import { crossSection, twoWayLaneCentres, undividedSection } from './carriageway';
@@ -480,6 +481,8 @@ export function placeRoadSigns(route: WorldRoute, places?: ReadonlyMap<string, S
         const s = known ? known[0] : c.chainage + d;
         if (!known && (s < 40 || s > route.length - 40 || (c.window && (s < c.window[0] || s > c.window[1])))) continue;
         if (!known && taken.some(t => t.against === !!c.against && (t.median === (c.side === 'M') || t.space === 'overhead' && space === 'overhead') && Math.abs(t.s - s) < (t.space === space ? SPACING_M[space] : SPACING_M.small))) continue;
+        // The yard of a fuel stop is for cars: its signs stand before or after it.
+        if (!known && !c.fixed && c.side !== 'M' && !c.against && c.mount === 'ground' && atYard(route.id, s, 8)) continue;
         if (!known && !c.fixed && (!isOpen(route, s, c.mount === 'bridge') || decks.some(([a, b]) => s > a && s < b))) continue;
         const spot = known ? { lateral: known[1], overhead: known[2] > 1, onPavement: known[2] % 2 === 1, ...(known[3] ? { poles: known[3] } : {}) } : c.fixed ? { ...c.fixed, overhead: false, onPavement: true } : spotFor(route, s, c, width);
         if (!spot) continue;
