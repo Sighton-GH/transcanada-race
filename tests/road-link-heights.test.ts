@@ -1,7 +1,7 @@
 /** GEO-08, VIS-21: a lane beside the highway keeps the highway's height, and no mapped ramp of the whole race has a sudden slope. */
 import { describe, expect, it } from 'vitest';
 import { frameAt } from '../src/world/interchanges';
-import { highwaySide, linkPlans, type LinkPlan } from '../src/world/road-links';
+import { highwaySide, linkPlans, roundCrests, type LinkPlan } from '../src/world/road-links';
 import type { WorldRoute } from '../src/world/route';
 import { raceWorld } from './support/ground-tiles';
 
@@ -53,4 +53,20 @@ describe('heights of every mapped link', () => {
     });
     expect(seen).toBe(1); expect(highest).toBeLessThan(-30);
   }, 120_000);
+  describe('brows', () => {
+    const us = Array.from({ length: 41 }, (_, i) => i * 5), fall = (y: readonly number[], i: number) => (y[i]! - y[i - 1]!) / 5 - (y[i + 1]! - y[i]!) / 5, sharpest = (y: readonly number[]) => Math.max(...us.slice(1, -1).map((_, i) => fall(y, i + 1)));
+    // Up at 7 % to 100 m, then down at 6 % and level from 175 m on: the edge a car flies off.
+    const brow = us.map(u => u <= 100 ? u * .07 : Math.max(2.5, 7 - (u - 100) * .06));
+    it('lets a road over a brow by degrees, by raising the ground beside it', () => {
+      expect(sharpest(brow)).toBeCloseTo(.13, 5);
+      const { y } = roundCrests(us, brow, [], .07);
+      expect(sharpest(y)).toBeLessThan(.065); y.forEach((v, i) => { expect(v).toBeGreaterThanOrEqual(brow[i]!); expect(v - brow[i]!).toBeLessThan(1.2); });
+      expect([y[0], y[40]]).toEqual([brow[0], brow[40]]);
+    });
+    it('stays under what a rule keeps it under, and as it was where rounding is no help', () => {
+      const held = roundCrests(us, brow, [{ from: 60, to: 200, max: 0 }, { from: 0, to: 55, max: 0 }], .07); expect(held.y).toEqual(brow);
+      const part = roundCrests(us, brow, [{ from: 105, to: 200, max: 0 }], .07); expect(part.y.slice(20)).toEqual(brow.slice(20)); expect(sharpest(part.y)).toBeLessThanOrEqual(sharpest(brow));
+      const smooth = us.map(u => 3 * Math.sin(u / 60)); expect(roundCrests(us, smooth, [], .07).y).toEqual(smooth);
+    });
+  });
 });

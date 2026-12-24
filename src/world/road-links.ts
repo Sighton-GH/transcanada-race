@@ -248,6 +248,44 @@ export function solveHeights(us: readonly number[], ground: readonly number[], r
   }
 }
 
+/** How much the grade of a link may drop from one row to the next: more is an edge that a car flies off. The climb before it that is run out like that is at most BROW. */
+const CREST = .05, BROW = .1;
+/** An edge is rounded from this much on: a car takes a smaller one in its springs. */
+const SHARP = .08;
+/**
+ * Rounds the brows of a road: where it tips over in one sharp edge, the ground past
+ * the brow is raised to let it down by degrees, on either side of it, but never over what a rule
+ * keeps it under. A brow stays as it was where that only moves the edge or makes the road too steep.
+ */
+export function roundCrests(us: readonly number[], y: readonly number[], rules: readonly HeightRule[], grade: number): { y: number[]; grade: number } {
+  const n = y.length, slope = (h: readonly number[], a: number, b: number) => (h[b]! - h[a]!) / Math.max(.1, us[b]! - us[a]!);
+  const edge = (h: readonly number[], i: number) => us[i]! - us[i - 1]! < 1 || us[i + 1]! - us[i]! < 1 ? 0 : slope(h, i - 1, i) - slope(h, i, i + 1);
+  const steepest = (h: readonly number[]) => { let most = 0; for (let i = 1; i < n; i++) most = Math.max(most, Math.abs(slope(h, i - 1, i))); return most; };
+  // How rough a stretch is: all that its edges have over CREST, the sharp ones counting most.
+  const rough = (h: readonly number[], from: number, to: number) => { let sum = 0; for (let i = Math.max(1, from); i <= Math.min(n - 2, to); i++) sum += Math.max(0, edge(h, i) - CREST * 1.01) ** 2; return sum; };
+  let out = [...y];
+  const limit = Math.max(Math.min(.16, steepest(y)) * 1.02, grade * 1.25), brows: number[] = [];
+  for (let i = 1; i < n - 1; i++) if (edge(y, i) > SHARP) brows.push(i);
+  if (!brows.length) return { y: out, grade: steepest(y) };
+  const held = us.map((u, i) => {
+    const half = Math.max(us[Math.min(n - 1, i + 1)]! - u, u - us[Math.max(0, i - 1)]!) / 2 + 1e-6; let max = Infinity;
+    for (const r of rules) if (r.max !== undefined && u >= r.from - half && u <= r.to + half) max = Math.min(max, r.max);
+    return i === 0 || i === n - 1 ? y[i]! : Math.max(y[i]!, max);
+  });
+  for (const brow of brows.sort((a, b) => edge(y, b) - edge(y, a))) for (const step of [1, -1]) {
+    if (edge(out, brow) <= CREST * 1.2) break;
+    const raised = [...out]; let before = Math.min(BROW, slope(out, Math.min(brow, brow - step), Math.max(brow, brow - step)) * step), i = brow;
+    for (; raised[i + step] !== undefined; i += step) {
+      const far = Math.abs(us[i + step]! - us[i]!), least = Math.max(-limit * .98, before - CREST * far / ROW_M), y1 = raised[i]! + least * far;
+      if (y1 <= raised[i + step]!) break;
+      raised[i + step] = Math.max(raised[i + step]!, Math.min(held[i + step]!, y1)); before = least;
+    }
+    const from = Math.min(brow, i) - 1, to = Math.max(brow, i) + 1;
+    if (steepest(raised) <= Math.max(limit, steepest(out)) && rough(raised, from, to) < rough(out, from, to) * .7) out = raised;
+  }
+  return { y: out, grade: steepest(out) };
+}
+
 export interface Hit { plan: LinkPlan; y: number; row: LinkRow; o: number; lane: boolean }
 const NOTHING: Hit[] = [];
 /** Pavement of planned links, for "what road is under this point". */
@@ -490,7 +528,7 @@ function besideDeck(route: WorldRoute, row: { x: number; z: number; s: number; l
 export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
   const rank = (s: RoadLinkSpec) => (s.kind === 'road' ? 0 : s.kind === 'rail' ? 1 : s.kind === 'ramp' ? 2 : 3) * 10 - Math.min(9, s.lanes);
   const drafts = group.links.map(spec => draft(route, group, spec)).filter((d): d is Draft => !!d).sort((a, b) => rank(a.spec) - rank(b.spec));
-  const byId = new Map(drafts.map(d => [d.spec.id, d])), index = new LinkIndex(), done = new Map<string, LinkPlan>(), links: LinkPlan[] = [];
+  const byId = new Map(drafts.map(d => [d.spec.id, d])), index = new LinkIndex(), done = new Map<string, LinkPlan>(), links: LinkPlan[] = [], limits = new Map<LinkPlan, HeightRule[]>();
   const crossings = pairCrossings(route, drafts);
   const solve = (d: Draft): void => {
     if (done.has(d.spec.id)) return;
@@ -597,7 +635,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     });
     const ss = d.rows.map(r => r.s), plan: LinkPlan = { spec: d.spec, rows: d.rows, ...(d.leaves ? { leaves: d.leaves } : {}), ...(d.joins ? { joins: d.joins } : {}), grade: solved.grade, fromM: Math.min(...ss), toM: Math.max(...ss) };
     meet(route, plan, index);
-    done.set(d.spec.id, plan); index.add(plan); links.push(plan);
+    done.set(d.spec.id, plan); index.add(plan); links.push(plan); limits.set(plan, [...rules, ...beside]);
   };
   // Roads first, then ramps after the roads they end on.
   const visit = (d: Draft, stack: Set<Draft>) => {
@@ -607,6 +645,13 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     solve(d); stack.delete(d);
   };
   for (const d of drafts) visit(d, new Set());
+  // Brows are rounded once all heights are known, away from every other road, so that no other road moves with them.
+  for (const plan of links) {
+    if (plan.spec.kind === 'rail') continue;
+    const { rows } = plan, own = rows.map(row => row.y), alone = rows.map(row => !row.beside && !row.hideAll && !onHighway(route, row, -1) && ![row.left - 1, (row.left + row.right) / 2, row.right + 1].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .5, plan).some(hit => Math.abs(hit.y - row.y) < 6.5)));
+    const round = roundCrests(rows.map(row => row.u), own, [...limits.get(plan)!, ...rows.flatMap((row, i): HeightRule[] => alone[i] ? [] : [{ from: row.u, to: row.u, max: row.y }])], MAX_GRADE[plan.spec.kind]);
+    rows.forEach((row, i) => { row.y = round.y[i]!; }); (plan as { grade: number }).grade = Math.max(plan.grade, round.grade);
+  }
   // Every part that lies over another road is a deck, so that no wall or abutment stands in the road below.
   for (const plan of links) {
     const { rows } = plan, under = (row: LinkRow) => [row.left - .4, (row.left + row.right) / 2, row.right + .4].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .3, plan).some(h => h.y < row.y - 2.6 && !(h.row.beside && tunnelTopAt(route, row.s) !== undefined)));
