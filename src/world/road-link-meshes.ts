@@ -10,6 +10,7 @@ import { barrierBeyond, finishLine } from './road-beyond';
 import { highwaySide, linkPavementAt, lowerRoadBeside, WALL_DROP_M, LINK_CLEARANCE_M, LINK_DECK_M, LINK_LANE_M, linkPlans, linkPoint, tunnelTopAt, type GroupPlan, type LinkPlan, type LinkRow, type P3 } from './road-links';
 import type { WorldRoute } from './route';
 import { SurfaceSampler } from './surface-sampler';
+import { flatM } from './flat';
 
 const PAINT_LIFT_M = .02, EDGE_HALF_M = .06, PARAPET_M = .85, PARAPET_WIDTH_M = .45;
 /** Lane lines: 3 m of paint every 12 m; the dotted line beside an exit or entry lane: 3 m every 6 m. */
@@ -113,12 +114,12 @@ function settle(route: WorldRoute, interval: readonly [number, number], anchor: 
   const drawn = indices as Uint32Array, middle = (interval[0] + interval[1]) / 2;
   for (let pass = 0; pass < 2; pass++) { dropOver(paved, positions, drawn, groundCoordinates); dropSlivers(route, paved, positions, drawn, groundCoordinates, anchor, middle); }
   // The feet of the slopes follow whatever lies under them down, ground or another road's slope, also halfway to the next foot.
-  const beneath = new SurfaceSampler([{ positions, indices: [...drawn] }], 8), sloped = (e: number) => { const r = Math.hypot(positions[e + 6]! - positions[e]!, positions[e + 8]! - positions[e + 2]!); return r > .02 && r < VERGE_M + .1 && positions[e + 7]! <= positions[e + 1]!; };
+  const beneath = new SurfaceSampler([{ positions, indices: [...drawn] }], 8), sloped = (e: number) => { const r = flatM(positions[e + 6]! - positions[e]!, positions[e + 8]! - positions[e + 2]!); return r > .02 && r < VERGE_M + .1 && positions[e + 7]! <= positions[e + 1]!; };
   for (let e = groundCoordinates; e + 8 < positions.length; e += 9) {
     if (!sloped(e)) continue;
     for (const [t, n] of [[0, e], [.5, e + 9], [.5, e - 9]] as const) {
-      if (t && (n < groundCoordinates || n + 8 >= positions.length || !sloped(n) || Math.hypot(positions[n]! - positions[e]!, positions[n + 2]! - positions[e + 2]!) > 16)) continue;
-      const at = (k: number) => positions[e + k]! + (positions[n + k]! - positions[e + k]!) * t, dx = at(6) - at(0), dz = at(8) - at(2), reach = Math.hypot(dx, dz); if (reach < .02) continue;
+      if (t && (n < groundCoordinates || n + 8 >= positions.length || !sloped(n) || flatM(positions[n]! - positions[e]!, positions[n + 2]! - positions[e + 2]!) > 16)) continue;
+      const at = (k: number) => positions[e + k]! + (positions[n + k]! - positions[e + k]!) * t, dx = at(6) - at(0), dz = at(8) - at(2), reach = flatM(dx, dz); if (reach < .02) continue;
       for (const d of [.08, .3]) { const y = beneath.sample(at(6) + dx / reach * d, at(8) + dz / reach * d, -Infinity, at(7) + .5)?.height; if (y !== undefined && y - VERGE_FOOT_M < at(7)) positions[e + 7] = positions[e + 7]! + (y - VERGE_FOOT_M - at(7)); }
     }
   }
@@ -135,14 +136,18 @@ function dropOver(paved: Paved, positions: Float32Array, indices: Uint32Array, f
   const CELL_M = 4, cells = new Map<number, number[]>(), key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
   for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!), list = cells.get(k); if (list) list.push(i); else cells.set(k, [i]); }
   for (let t = 0; t + 2 < indices.length; t += 3) {
-    const [a, b, c] = [indices[t]! * 3, indices[t + 1]! * 3, indices[t + 2]! * 3]; if (a < from && b < from && c < from) continue;
-    const x = [positions[a]!, positions[b]!, positions[c]!], y = [positions[a + 1]!, positions[b + 1]!, positions[c + 1]!], z = [positions[a + 2]!, positions[b + 2]!, positions[c + 2]!];
-    const det = (z[1]! - z[2]!) * (x[0]! - x[2]!) + (x[2]! - x[1]!) * (z[0]! - z[2]!); if (Math.abs(det) < 1e-9) continue;
+    const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3; if (a < from && b < from && c < from) continue;
+    const ax = positions[a]!, az = positions[a + 2]!, bx = positions[b]!, bz = positions[b + 2]!, cx = positions[c]!, cz = positions[c + 2]!;
+    const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(det) < 1e-9) continue;
+    const ay = positions[a + 1]!, by = positions[b + 1]!, cy = positions[c + 1]!, i1 = Math.floor(Math.max(ax, bx, cx) / CELL_M), j0 = Math.floor(Math.min(az, bz, cz) / CELL_M), j1 = Math.floor(Math.max(az, bz, cz) / CELL_M);
     let over = false;
-    for (let i = Math.floor(Math.min(...x) / CELL_M); !over && i <= Math.floor(Math.max(...x) / CELL_M); i++) for (let j = Math.floor(Math.min(...z) / CELL_M); !over && j <= Math.floor(Math.max(...z) / CELL_M); j++) for (const p of cells.get(key(i * CELL_M, j * CELL_M)) ?? []) {
-      const u = ((z[1]! - z[2]!) * (paved.x[p]! - x[2]!) + (x[2]! - x[1]!) * (paved.z[p]! - z[2]!)) / det, v = ((z[2]! - z[0]!) * (paved.x[p]! - x[2]!) + (x[0]! - x[2]!) * (paved.z[p]! - z[2]!)) / det;
-      const w = 1 - u - v, inside = Math.min(u, v, w); if (inside < 0) continue;
-      const h = u * y[0]! + v * y[1]! + w * y[2]! - paved.y[p]!; if (h > .003 && h < SETTLE_REACH_M) { over = true; break; }
+    for (let i = Math.floor(Math.min(ax, bx, cx) / CELL_M); !over && i <= i1; i++) for (let j = j0; !over && j <= j1; j++) {
+      const list = cells.get((i + 65536) * 131072 + j + 65536); if (!list) continue;
+      for (let k = 0; k < list.length; k++) {
+        const p = list[k]!, px = paved.x[p]! - cx, pz = paved.z[p]! - cz, u = ((bz - cz) * px + (cx - bx) * pz) / det, v = ((cz - az) * px + (ax - cx) * pz) / det, w = 1 - u - v;
+        if (u < 0 || v < 0 || w < 0) continue;
+        const h = u * ay + v * by + w * cy - paved.y[p]!; if (h > .003 && h < SETTLE_REACH_M) { over = true; break; }
+      }
     }
     if (over) fold(positions, indices, t, from);
   }
@@ -153,7 +158,7 @@ function fold(positions: Float32Array, indices: Uint32Array, t: number, from: nu
   for (let k = 0; k < 3; k++) {
     const v = indices[t + k]! * 3; if (v < from) continue;
     const e = from + Math.floor((v - from) / 9) * 9; if (e === v || e + 8 >= positions.length) continue;
-    const reach = Math.hypot(positions[v]! - positions[e]!, positions[v + 2]! - positions[e + 2]!); if (reach < .05 || reach > 4 || positions[v + 1]! > positions[e + 1]!) continue;
+    const reach = flatM(positions[v]! - positions[e]!, positions[v + 2]! - positions[e + 2]!); if (reach < .05 || reach > 4 || positions[v + 1]! > positions[e + 1]!) continue;
     for (const w of [e + 3, e + 6]) { positions[w] = positions[e]! + (positions[w]! - positions[e]!) * .01; positions[w + 2] = positions[e + 2]! + (positions[w + 2]! - positions[e + 2]!) * .01; }
     moved = true;
   }
@@ -164,12 +169,12 @@ function dropSlivers(route: WorldRoute, paved: Paved, positions: Float32Array, i
   const CELL_M = 6, low = new Map<number, number>(), key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
   for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!), y = low.get(k); if (y === undefined || paved.y[i]! < y) low.set(k, paved.y[i]!); }
   for (let t = 0; t + 2 < indices.length; t += 3) {
-    const [a, b, c] = [indices[t]! * 3, indices[t + 1]! * 3, indices[t + 2]! * 3]; if (a === b || a < from && b < from && c < from) continue;
+    const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3; if (a === b || a < from && b < from && c < from) continue;
     const top = Math.max(positions[a + 1]!, positions[b + 1]!, positions[c + 1]!), below = low.get(key((positions[a]! + positions[b]! + positions[c]!) / 3, (positions[a + 2]! + positions[b + 2]! + positions[c + 2]!) / 3));
     if (below === undefined) continue;
     // Only the narrow ones slip through between the points of the pavement (dropOver).
-    const level = below > top - .4; { const abx = positions[b]! - positions[a]!, abz = positions[b + 2]! - positions[a + 2]!, acx = positions[c]! - positions[a]!, acz = positions[c + 2]! - positions[a + 2]!, longest = Math.max(Math.hypot(abx, abz), Math.hypot(acx, acz), Math.hypot(abx - acx, abz - acz)); if (Math.abs(abx * acz - abz * acx) / longest > .7 || level && (from > 0 || below > top + .1 || longest < .5)) continue; }
-    const at = route.project((positions[a]! + anchor.x), (positions[a + 2]! + anchor.z), near, 2400).chainage, side = Math.max(Math.hypot(positions[b]! - positions[a]!, positions[b + 2]! - positions[a + 2]!), Math.hypot(positions[c]! - positions[a]!, positions[c + 2]! - positions[a + 2]!)), n = Math.max(2, Math.ceil(side / .35));
+    const level = below > top - .4; { const abx = positions[b]! - positions[a]!, abz = positions[b + 2]! - positions[a + 2]!, acx = positions[c]! - positions[a]!, acz = positions[c + 2]! - positions[a + 2]!, longest = Math.max(flatM(abx, abz), flatM(acx, acz), flatM(abx - acx, abz - acz)); if (Math.abs(abx * acz - abz * acx) / longest > .7 || level && (from > 0 || below > top + .1 || longest < .5)) continue; }
+    const at = route.project((positions[a]! + anchor.x), (positions[a + 2]! + anchor.z), near, 2400).chainage, side = Math.max(flatM(positions[b]! - positions[a]!, positions[b + 2]! - positions[a + 2]!), flatM(positions[c]! - positions[a]!, positions[c + 2]! - positions[a + 2]!)), n = Math.max(2, Math.ceil(side / .35));
     let over = false;
     for (let i = 0; i <= n && !over; i++) for (let j = 0; j <= n - i && !over; j++) {
       const u = i / n, v = j / n, w = 1 - u - v, x = positions[a]! * w + positions[b]! * u + positions[c]! * v, y = positions[a + 1]! * w + positions[b + 1]! * u + positions[c + 1]! * v + anchor.y, z = positions[a + 2]! * w + positions[b + 2]! * u + positions[c + 2]! * v;
@@ -431,7 +436,7 @@ function medianMiddle(route: WorldRoute, s: number): number { return (highwaySid
 const bends = (a: LinkRow, b: LinkRow) => !a.beside && !b.beside && Math.abs(a.nx * b.nz - a.nz * b.nx) > .1;
 /** How far a curve that leaves one row and reaches the next along the road stands off the straight between them. */
 function bulge(p: P3, q: P3, a: LinkRow, b: LinkRow, t: number): [number, number] {
-  const dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz), out = t * (1 - t) * (1 - t), into = -t * t * (1 - t);
+  const dx = q[0] - p[0], dz = q[2] - p[2], l = flatM(dx, dz), out = t * (1 - t) * (1 - t), into = -t * t * (1 - t);
   return [out * (-a.nz * l - dx) + into * (-b.nz * l - dx), out * (a.nx * l - dz) + into * (b.nx * l - dz)];
 }
 
@@ -491,7 +496,7 @@ function gore(link: LinkPlan, end: { goreM: number; noseM: number; taperM: numbe
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1]!, b = rows[i]!, m = Math.floor(Math.abs(b.s - end.goreM) / 9);
     if (!mine(i) || !a.beside || !b.beside || (a.s - end.goreM) * away < 0 || (b.s - end.goreM) * away < 0 || Math.min(a.laneLeft, b.laneLeft) < 1 || m === Math.floor(Math.abs(a.s - end.goreM) / 9)) continue;
-    const p = linkPoint(a, .3, PAINT_LIFT_M), q = linkPoint(b, b.laneLeft - .3, PAINT_LIFT_M), dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1, nx = dz / l * .2, nz = -dx / l * .2;
+    const p = linkPoint(a, .3, PAINT_LIFT_M), q = linkPoint(b, b.laneLeft - .3, PAINT_LIFT_M), dx = q[0] - p[0], dz = q[2] - p[2], l = flatM(dx, dz) || 1, nx = dz / l * .2, nz = -dx / l * .2;
     const at = (c: P3, s: number): P3 => [c[0] + nx * s - anchor.x, c[1] - anchor.y, c[2] + nz * s - anchor.z];
     out.push({ colour: 'white', rows: [{ left: at(p, -1), right: at(p, 1), v: 0 }, { left: at(q, -1), right: at(q, 1), v: l }] });
   }

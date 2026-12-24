@@ -18,6 +18,8 @@ export interface CorridorGradingInput {
   opposite?: (chainage: number) => boolean;
   /** Where a ramp leaves or joins (side 1: right of travel, 0: left): no outside skirt or guardrail there. */
   openings?: (chainage: number, side: 0 | 1) => boolean;
+  /** The interval ends where another section of the route takes over. */
+  runsOn?: boolean;
   /** Where a lower road runs right beside the edge: a wall holds the edge there, not a slope. */
   walled?: (chainage: number, side: 0 | 1) => boolean;
   /** Whether a road passes under a point of a bridge: no column stands there. */
@@ -105,6 +107,8 @@ export interface CorridorRow {
 }
 /** Share of the divided cross-section (WorldRoute.dividedShare) from which the median and its barrier stand between the two directions. */
 export const MEDIAN_FROM_SHARE = .9;
+/** How far the far lanes and the shoulder run on over a join between two sections. */
+const JOIN_LAP_M = 1.1;
 /** The one pavement lies this much over the gravel edge it covers. */
 const OPENING_LIFT_M = .015;
 type Row = CorridorRow;
@@ -538,7 +542,15 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const dp: number[] = [], du: number[] = [], di: number[] = [];
   /** Deck pavement, in the road's material. */
   const deck = (points: readonly (readonly number[])[], indices: readonly number[]) => { const k = dp.length / 3; for (const list of points) for (let i = 0; i < list.length; i += 3) { dp.push(list[i]!, list[i + 1]!, list[i + 2]!); du.push(list[i]! / 3, list[i + 2]! / 3); } di.push(...indices.map(i => i + k)); };
-  const at = (row: Row, d: number, y: number) => [row.left[0] + row.outLeft[0] * d, y, row.left[2] + row.outLeft[1] * d];
+  // The next section sets off at a slight angle: its lanes start up to a metre further on, 12 m out from the shared line.
+  const seam = input.runsOn ? rows.at(-1) : undefined;
+  const at = (row: Row, d: number, y: number) => { const on = row === seam ? JOIN_LAP_M : 0; return [row.left[0] + row.outLeft[0] * d + row.outLeft[1] * on, y, row.left[2] + row.outLeft[1] * d - row.outLeft[0] * on]; };
+  if (seam && !seam.bridge && !seam.tunnel) {
+    const v = shoulderBase + bp.length / 3, [ax, ay, az] = seam.right, [ox, oz] = seam.outRight, fx = -oz * JOIN_LAP_M, fz = ox * JOIN_LAP_M;
+    bp.push(ax - ox, ay - .01, az - oz, ax, ay - .01, az, ax - ox + fx, ay - .01, az - oz + fz, ax + fx, ay - .01, az + fz);
+    for (let k = 0; k < 4; k++) bu.push(k % 2, seam.chainage + (k > 1 ? JOIN_LAP_M : 0));
+    bi.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
+  }
   let previousRow: Row | undefined;
   for (let i = 0; i < rows.length; i++) {
     if (i % 128 === 0) yield;

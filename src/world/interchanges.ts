@@ -25,6 +25,7 @@ import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
 import { roadLinkData } from './road-link-data';
 import { linkPavementAt } from './road-links';
+import { flatM } from './flat';
 
 export const RAMP_LANE_M = 3.6;
 /** Paved shoulder on the inside (left of travel) and outside of a ramp lane. */
@@ -75,7 +76,7 @@ interface Frame { x: number; y: number; z: number; tx: number; tz: number; nx: n
 /** Route frame with a heading smoothed over 16 m, so offsets of 50 m stay smooth on chorded curves. */
 export function frameAt(route: WorldRoute, s: number): Frame {
   const p = route.sample(s), a = route.sample(s - 8), b = route.sample(s + 8);
-  const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, tx = dx / l, tz = dz / l;
+  const dx = b.x - a.x, dz = b.z - a.z, l = flatM(dx, dz) || 1, tx = dx / l, tz = dz / l;
   return { x: p.x, y: p.y, z: p.z, tx, tz, nx: tz, nz: -tx, width: p.width };
 }
 
@@ -293,8 +294,8 @@ class Pen {
     let v = 0;
     for (let i = 0; i < points.length; i++) {
       const a = points[Math.max(0, i - 1)]!, b = points[Math.min(points.length - 1, i + 1)]!, p = points[i]!;
-      const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = dz / l * halfWidth, nz = -dx / l * halfWidth;
-      if (i > 0) v += Math.hypot(p[0] - points[i - 1]![0], p[2] - points[i - 1]![2]);
+      const dx = b[0] - a[0], dz = b[2] - a[2], l = flatM(dx, dz) || 1, nx = dz / l * halfWidth, nz = -dx / l * halfWidth;
+      if (i > 0) v += flatM(p[0] - points[i - 1]![0], p[2] - points[i - 1]![2]);
       const local = (x: number, z: number): Vec => [x - this.anchor.x, p[1] - this.anchor.y, z - this.anchor.z];
       rows.push({ left: local(p[0] - nx, p[2] - nz), right: local(p[0] + nx, p[2] + nz), v });
     }
@@ -345,7 +346,7 @@ export function buildInterchangeTile(input: InterchangeTileInput): InterchangeTi
     if (!a || !b) return;
     for (let k = 1; k < a.length; k++) { skirts.up(a[k - 1]!, b[k - 1]!, a[k]!); skirts.up(a[k]!, b[k - 1]!, b[k]!); }
   };
-  const flat = (a: Vec, b: Vec): [number, number] => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
+  const flat = (a: Vec, b: Vec): [number, number] => { const dx = b[0] - a[0], dz = b[2] - a[2], l = flatM(dx, dz) || 1; return [dx / l, dz / l]; };
 
   for (const plan of plans) {
     for (const ramp of plan.ramps) {

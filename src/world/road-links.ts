@@ -25,6 +25,7 @@ import { ROAD_SURFACE_RISE_M } from './road-surface';
 import type { WorldRoute } from './route';
 import { TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
 import { roadBeyond, runOn } from './road-beyond';
+import { flatM } from './flat';
 
 export type LinkCarriageway = 'with' | 'against';
 export type LinkKind = 'ramp' | 'road' | 'path' | 'rail';
@@ -188,7 +189,7 @@ function fit(route: WorldRoute, group: RoadLinkGroup, p: { s: number; d: number 
 function pathOf(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): { points: PathPoint[]; scale: number } {
   const mid = (group.fromM + group.toM) / 2, reach = (group.toM - group.fromM) / 2 + 500;
   const raw = spec.points.map(([lat, lon, ground]) => { const p = route.frame.toLocal({ lat, lon, height: ground }); return { x: p.x, z: p.z, ground: p.y }; });
-  let mapped = 0; for (let i = 1; i < raw.length; i++) mapped += Math.hypot(raw[i]!.x - raw[i - 1]!.x, raw[i]!.z - raw[i - 1]!.z);
+  let mapped = 0; for (let i = 1; i < raw.length; i++) mapped += flatM(raw[i]!.x - raw[i - 1]!.x, raw[i]!.z - raw[i - 1]!.z);
   const even = resample(raw, 3);
   // Mapped corners become curves; the ends stay where they are.
   const round = (passes: number) => { for (let k = 0; k < passes; k++) { const was = even.map(p => ({ ...p })); for (let i = 1; i < even.length - 1; i++) { const p = even[i]!, a = was[i - 1]!, b = was[i]!, c = was[i + 1]!; p.x = (a.x + 2 * b.x + c.x) / 4; p.z = (a.z + 2 * b.z + c.z) / 4; } } };
@@ -199,11 +200,11 @@ function pathOf(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): { 
     const f = frameAt(route, at.s), move = fit(route, group, at);
     return { x: p.x + f.nx * move, z: p.z + f.nz * move, ground: p.ground, s: at.s, d: at.d + move };
   });
-  let fitted = 0; for (let i = 1; i < points.length; i++) fitted += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z);
+  let fitted = 0; for (let i = 1; i < points.length; i++) fitted += flatM(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z);
   return { points, scale: mapped > 0 ? fitted / mapped : 1 };
 }
 function resample(raw: ReadonlyArray<{ x: number; z: number; ground: number }>, step: number): Array<{ x: number; z: number; ground: number }> {
-  const at = [0]; for (let i = 1; i < raw.length; i++) at.push(at[i - 1]! + Math.hypot(raw[i]!.x - raw[i - 1]!.x, raw[i]!.z - raw[i - 1]!.z));
+  const at = [0]; for (let i = 1; i < raw.length; i++) at.push(at[i - 1]! + flatM(raw[i]!.x - raw[i - 1]!.x, raw[i]!.z - raw[i - 1]!.z));
   const total = at.at(-1)!, n = Math.max(1, Math.round(total / step)), out = [];
   for (let k = 0, i = 1; k <= n; k++) {
     const u = total * k / n; while (i < raw.length - 1 && at[i]! < u) i++;
@@ -278,7 +279,7 @@ function within(a: LinkRow, b: LinkRow, x: number, z: number, margin: number): {
   // Along: between the two cross-sections (each a line through its origin along its normal).
   const da = (x - a.x) * -a.nz + (z - a.z) * a.nx, db = (x - b.x) * -b.nz + (z - b.z) * b.nx;
   if (da < -.05 || db > .05) return null;
-  const t = Math.max(0, Math.min(1, da / Math.max(1e-6, da - db))), cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, nx = a.nx + (b.nx - a.nx) * t, nz = a.nz + (b.nz - a.nz) * t, l = Math.hypot(nx, nz) || 1;
+  const t = Math.max(0, Math.min(1, da / Math.max(1e-6, da - db))), cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, nx = a.nx + (b.nx - a.nx) * t, nz = a.nz + (b.nz - a.nz) * t, l = flatM(nx, nz) || 1;
   const o = ((x - cx) * nx + (z - cz) * nz) / l, left = a.left + (b.left - a.left) * t, right = a.right + (b.right - a.right) * t;
   if (o < left - margin || o > right + margin) return null;
   return { y: a.y + (b.y - a.y) * t + (a.tilt + (b.tilt - a.tilt) * t) * o, o, lane: o > a.laneLeft + (b.laneLeft - a.laneLeft) * t && o < a.laneRight + (b.laneRight - a.laneRight) * t };
@@ -299,9 +300,9 @@ const ROOM_M = 3.5, TUNNEL_ROOM_M = 11;
  */
 function makeRoom(route: WorldRoute, points: PathPoint[], half: number, keepStart: number, keepEnd: number): PathPoint[] {
   const n = points.length, us = [0], need = new Array<number>(n).fill(0);
-  for (let i = 1; i < n; i++) us.push(us[i - 1]! + Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z));
+  for (let i = 1; i < n; i++) us.push(us[i - 1]! + flatM(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z));
   const total = us[n - 1]!, info = points.map((p, i) => {
-    const f = frameAt(route, p.s), a = points[Math.max(0, i - 2)]!, b = points[Math.min(n - 1, i + 2)]!, l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const f = frameAt(route, p.s), a = points[Math.max(0, i - 2)]!, b = points[Math.min(n - 1, i + 2)]!, l = flatM(b.x - a.x, b.z - a.z) || 1;
     const right = highwaySide(route, p.s, 1).verge, left = highwaySide(route, p.s, -1).verge;
     return { f, right, left, along: Math.abs((b.x - a.x) * f.nx + (b.z - a.z) * f.nz) / l < .4, room: half + (tunnelTopAt(route, p.s, 12) === undefined ? ROOM_M : TUNNEL_ROOM_M) };
   });
@@ -373,7 +374,7 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
   path = makeRoom(route, path, half + (isRamp ? RIGHT_SHOULDER_M : spec.kind === 'road' ? ROAD_SHOULDER_M : 0),
     ends.leaves ? leadM(path, ends.leaves, true) : spec.startsOn ? 8 : -40, ends.joins ? leadM(path, ends.joins, false) : spec.endsOn ? 8 : -40);
   // Even rows again; keep the chainage of each.
-  const us = [0]; for (let i = 1; i < path.length; i++) us.push(us[i - 1]! + Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z));
+  const us = [0]; for (let i = 1; i < path.length; i++) us.push(us[i - 1]! + flatM(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z));
   const total = us.at(-1)!, count = Math.max(2, Math.round(total / ROW_M)), rows: LinkRow[] = [], centre: PathPoint[] = [], at: number[] = [];
   for (let k = 0, i = 1; k <= count; k++) {
     const u = total * k / count; while (i < path.length - 1 && us[i]! < u) i++;
@@ -382,7 +383,7 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
     centre.push({ x, z, ground: a.ground + (b.ground - a.ground) * t, s: p.s, d: p.d }); at.push(u);
   }
   for (let k = 0; k <= count; k++) {
-    const p = centre[k]!, a = centre[Math.max(0, k - 1)]!, b = centre[Math.min(count, k + 1)]!, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l;
+    const p = centre[k]!, a = centre[Math.max(0, k - 1)]!, b = centre[Math.min(count, k + 1)]!, l = flatM(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l;
     const shoulders = isRamp ? [LEFT_SHOULDER_M, RIGHT_SHOULDER_M] : spec.kind === 'road' ? [ROAD_SHOULDER_M, ROAD_SHOULDER_M] : [.3, .3];
     const w = spec.kind === 'path' ? 1.6 : spec.kind === 'rail' ? 2.6 : half;
     rows.push({ u: at[k]!, x: p.x, z: p.z, nx: tz, nz: -tx, y: p.ground, tilt: 0, left: -w - shoulders[0]!, right: w + shoulders[1]!, laneLeft: -w, laneRight: w, s: p.s, bridge: false, beside: false, hideLeft: false, hideRight: false, hideAll: false });
@@ -398,10 +399,10 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
 /** Length of a path's end that belongs to its lane beside the highway and the gore after it. */
 function leadM(path: readonly PathPoint[], end: HighwayEnd, atStart: boolean): number {
   const order = atStart ? path : [...path].reverse();
-  let u = 0; for (let i = 1; i < order.length; i++) { u += Math.hypot(order[i]!.x - order[i - 1]!.x, order[i]!.z - order[i - 1]!.z); if (Math.abs(order[i]!.s - end.goreM) < 4) return u + 70; }
+  let u = 0; for (let i = 1; i < order.length; i++) { u += flatM(order[i]!.x - order[i - 1]!.x, order[i]!.z - order[i - 1]!.z); if (Math.abs(order[i]!.s - end.goreM) < 4) return u + 70; }
   return u;
 }
-function total2(spec: RoadLinkSpec): number { let n = 0; for (let i = 1; i < spec.points.length; i++) { const a = spec.points[i - 1]!, b = spec.points[i]!; n += Math.hypot((b[0] - a[0]) * 111200, (b[1] - a[1]) * 111320 * Math.cos(a[0] * Math.PI / 180)); } return n; }
+function total2(spec: RoadLinkSpec): number { let n = 0; for (let i = 1; i < spec.points.length; i++) { const a = spec.points[i - 1]!, b = spec.points[i]!; n += flatM((b[0] - a[0]) * 111200, (b[1] - a[1]) * 111320 * Math.cos(a[0] * Math.PI / 180)); } return n; }
 
 /** The rows beside the through lanes: square to the highway, from its paved edge outward, with the taper's narrowing lane. */
 function besideHighway(route: WorldRoute, rows: LinkRow[], centre: readonly PathPoint[], end: HighwayEnd, atStart: boolean, half: number): void {
@@ -421,7 +422,7 @@ function besideHighway(route: WorldRoute, rows: LinkRow[], centre: readonly Path
   }
   // Past the nose the cross-sections turn from square to the highway to square to the ramp.
   if (nose > 0) for (let i = nose; i < Math.min(n, nose + 8); i++) {
-    const row = rows[order[i]!]!, f = frameAt(route, row.s), t = smooth((i - nose + 1) / 9), nx = f.nx * side * (1 - t) + row.nx * t, nz = f.nz * side * (1 - t) + row.nz * t, l = Math.hypot(nx, nz) || 1;
+    const row = rows[order[i]!]!, f = frameAt(route, row.s), t = smooth((i - nose + 1) / 9), nx = f.nx * side * (1 - t) + row.nx * t, nz = f.nz * side * (1 - t) + row.nz * t, l = flatM(nx, nz) || 1;
     row.nx = nx / l; row.nz = nz / l;
   }
 }
@@ -478,7 +479,7 @@ const UNDER_BRIDGE_M = 9;
 const LONG_BRIDGE_M = 300, TWIN_GAP_M = 24, APPROACH_GAP_M = 9;
 /** Where a road runs alongside the highway: the highway's height, the gap between them, and whether both are on a long bridge (the local lanes of the Port Mann Bridge). */
 function besideDeck(route: WorldRoute, row: { x: number; z: number; s: number; left: number; right: number }, before: { x: number; z: number }, after: { x: number; z: number }): { height: number; gap: number; longBridge: boolean } | undefined {
-  const f = frameAt(route, row.s), dx = after.x - before.x, dz = after.z - before.z, l = Math.hypot(dx, dz) || 1; if (Math.abs((dx * f.tx + dz * f.tz) / l) < .985) return undefined;
+  const f = frameAt(route, row.s), dx = after.x - before.x, dz = after.z - before.z, l = flatM(dx, dz) || 1; if (Math.abs((dx * f.tx + dz * f.tz) / l) < .985) return undefined;
   const lateral = (row.x - f.x) * f.nx + (row.z - f.z) * f.nz, side = lateral > 0 ? 1 : -1, edge = highwaySide(route, row.s, side), gap = (lateral - edge.verge) * side - (row.right - row.left) / 2;
   if (gap < -3 || gap > TWIN_GAP_M) return undefined;
   const height = edge.height - .02; if (route.sample(row.s).structure !== 'bridge') return { height, gap, longBridge: false };
@@ -561,7 +562,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if (e === d || done.has(e.spec.id)) continue;
       const atStart = e.spec.startsOn === d.spec.id, end = atStart ? e.joins : e.spec.endsOn === d.spec.id ? e.leaves : undefined; if (!end) continue;
       const p = e.path[atStart ? 0 : e.path.length - 1]!, free = e.rows.filter(r => !r.beside).length * ROW_M, side = end.carriageway === 'with' ? 1 : -1 as 1 | -1, y = highwaySide(route, end.noseM, side).height, give = Math.max(.3, (free - 12) * MAX_GRADE.ramp * .9);
-      let best = Infinity, u = 0; d.path.forEach((q, k) => { const l = Math.hypot(q.x - p.x, q.z - p.z); if (l < best) { best = l; u = d.us[k]!; } });
+      let best = Infinity, u = 0; d.path.forEach((q, k) => { const l = flatM(q.x - p.x, q.z - p.z); if (l < best) { best = l; u = d.us[k]!; } });
       if (best < 20) reachable.push({ from: u, to: u, min: y - give, max: y + give });
     }
     // Two roads that share pavement without one bridging the other are one surface there.
@@ -648,7 +649,7 @@ function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex): void {
 function nearestRow(plan: LinkPlan, x: number, z: number): { y: number; distance: number } {
   let best = Infinity, y = 0;
   for (let i = 1; i < plan.rows.length; i++) {
-    const a = plan.rows[i - 1]!, b = plan.rows[i]!, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+    const a = plan.rows[i - 1]!, b = plan.rows[i]!, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))), d = flatM(x - a.x - dx * t, z - a.z - dz * t);
     if (d < best) { best = d; y = a.y + (b.y - a.y) * t; }
   }
   return { y, distance: best };

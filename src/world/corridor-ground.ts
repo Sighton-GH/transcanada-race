@@ -30,6 +30,7 @@ import { linkPlans } from './road-links';
 import { MeshHeights, NaturalGround, type NaturalMesh } from './natural-ground';
 import type { WorldRoute } from './route';
 import { portalHalfWidth, PORTAL_BOX_M, PORTAL_MARGIN_M, PORTAL_TOP_M, TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
+import { flatM } from './flat';
 
 /** How far out from the road the ground reaches on sections with narrow packages (past the far land's 700 m hold-down). */
 export const GROUND_REACH_M = 820;
@@ -121,7 +122,7 @@ class NearestRoad {
       if (at < 0) continue;
       for (let k = Math.max(1, at - COARSE); k <= Math.min(s.count - 1, at + COARSE + 1); k++) {
         const ax = s.x[k - 1]!, az = s.z[k - 1]!, dx = s.x[k]! - ax, dz = s.z[k]! - az, l2 = dx * dx + dz * dz || 1, u = ((x - ax) * dx + (z - az) * dz) / l2, t = Math.max(0, Math.min(1, u));
-        const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+        const d = flatM(x - ax - dx * t, z - az - dz * t);
         if (d >= this.distance) continue;
         const from = (k - 1) * STATION_M, to = Math.min(this.length, k * STATION_M);
         this.distance = d; this.y = s.y[k - 1]! + (s.y[k]! - s.y[k - 1]!) * t;
@@ -321,7 +322,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       // This tile's own portals stand on its road as drawn.
       const row = rows.find(r => r.chainage >= start && r.chainage <= end && Math.abs(r.chainage - box.chainage) < .5);
       if (row) {
-        const half = Math.hypot(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 - UNDIVIDED_VERGE_M + PORTAL_MARGIN_M - .05, sign = Math.sign(box.ix * -row.outRight[1] + box.iz * row.outRight[0]) || 1;
+        const half = flatM(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 - UNDIVIDED_VERGE_M + PORTAL_MARGIN_M - .05, sign = Math.sign(box.ix * -row.outRight[1] + box.iz * row.outRight[0]) || 1;
         Object.assign(box, { x: (row.left[0] + row.right[0]) / 2 + anchor.x, z: (row.left[2] + row.right[2]) / 2 + anchor.z, rx: row.outRight[0], rz: row.outRight[1], ix: -row.outRight[1] * sign, iz: row.outRight[0] * sign, left: -half, right: half });
       }
       boxes.push(box);
@@ -377,7 +378,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   const firstStation = Math.max(0, Math.floor(start / STATION_M)), lastStation = Math.min(stations.count - 1, Math.ceil(end / STATION_M));
   const ownDistance = (x: number, z: number) => {
     let d = Infinity;
-    for (let k = firstStation; k <= lastStation; k += 4) d = Math.min(d, Math.hypot(stations.x[k]! - x, stations.z[k]! - z));
+    for (let k = firstStation; k <= lastStation; k += 4) d = Math.min(d, flatM(stations.x[k]! - x, stations.z[k]! - z));
     return d;
   };
   const leaves: number[] = [];
@@ -471,7 +472,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     const x = positions[v * 3]!, z = positions[v * 3 + 2]!, ci = Math.floor(x / JOIN_M), cj = Math.floor(z / JOIN_M);
     let sum = 0, weight = 0, nearest = JOIN_M;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const at of offsetCells.get(vertexKey(ci + i, cj + j)) ?? []) {
-      const d = Math.hypot(offsets[at]! - x, offsets[at + 1]! - z); if (d >= JOIN_M) continue;
+      const d = flatM(offsets[at]! - x, offsets[at + 1]! - z); if (d >= JOIN_M) continue;
       const w = 1 / (d * d + 4); sum += w * offsets[at + 2]!; weight += w; nearest = Math.min(nearest, d);
     }
     if (weight) positions[v * 3 + 1] = Math.min(positions[v * 3 + 1]! + sum / weight * smooth(1 - nearest / JOIN_M), cap[v]! - anchor.y);
