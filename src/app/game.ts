@@ -75,6 +75,10 @@ type StallContext={lastRafMs:number|null;lastSeenMs:number|null;simulationCallba
 type HandoffRequest={key:string;tileIds:readonly string[];inFlight:boolean;promise:Promise<NationalReadiness|null>;error?:string;failedAtMs?:number};
 /** A failed optional road request is asked again after this long. */
 const HANDOFF_RETRY_MS=2000;
+/** Fixed steps between two looks at which road has to be installed for whom. */
+const HANDOFF_PLAN_STEPS=4;
+/** The local vertical turns by a hundredth of a degree a kilometre: worked out again only once the car has come this far. */
+const VERTICAL_EVERY_M=4;
 /** A Christmas drive starts at noon on December 24, Pacific time: the most daylight there is, and dusk for the lights further on. */
 const CHRISTMAS_START_UTC_MS=Date.UTC(2026,11,24,20);
 const RELEASE_ID='development-v0.1';
@@ -268,7 +272,11 @@ export class TransCanadaGame {
   return {...raceMetadata(base,progressM),trafficShare:this.renderer.trafficShare,longitudeDeg:this.route.sample(progressM).lon};
  }
  /** Gravity, the cameras and the sky follow the local vertical at the car (src/world/race-vertical.ts); re-aimed once it has turned by about 0.003 degrees (about 300 m of road). */
+ private verticalAt:Vec3|null=null;
  private syncVertical(){
+  const at=this.vehicle.position,was=this.verticalAt;
+  if(this.verticalUp&&was&&Math.abs(at.x-was.x)<VERTICAL_EVERY_M&&Math.abs(at.z-was.z)<VERTICAL_EVERY_M)return;
+  this.verticalAt={...at};
   const {up,rotation}=localVerticalAt(this.route.frame,this.vehicle.position),last=this.verticalUp;
   if(last&&up.x*last.x+up.y*last.y+up.z*last.z>.999999999)return;
   this.verticalUp=up;this.physics.setGravityUp(up);this.renderer?.setVertical(rotation);
@@ -430,6 +438,14 @@ export class TransCanadaGame {
   this.physics.rebase({x:Math.round((at.x-o.x)/256)*256,y:Math.round((at.y-o.y)/256)*256,z:Math.round((at.z-o.z)/256)*256});
   this.renderer.setOrigin(this.physics.origin);
  }
+ /** Whether a car has road to stop on, looked at as often as the whole plan. */
+ private readonly roadUnderCars=new Map<Readonly<VehicleState>,boolean>();
+ private roadUnder(state:Readonly<VehicleState>,progressM:number,grip:number):boolean{
+  let has=this.roadUnderCars.get(state);
+  if(has===undefined)this.roadUnderCars.set(state,has=this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1)));
+  return has;
+ }
+ private handoffPlanIn=0;private handoffPlanFor=-1;
  private step(dt:number){if(this.mode!=='driving'||!this.ready)return;
   this.syncRouteMetadata();this.syncVertical();this.syncRoadScenes();
   // A totalled car plays its crash sequence (slow motion, then a frozen moment), then goes back to the last checkpoint.
@@ -441,12 +457,15 @@ export class TransCanadaGame {
   const grip=weatherGrip(this.campaign.weather);
   const agentContext={startHold:!raceStarted(this.campaign),playerProgressM:this.campaign.progressM,elapsedS:this.campaign.elapsedS,routeMetadata:this.routeMetadata,environment:{grip,ambientTemperatureC:this.campaign.weather.temperatureC,windForwardMps:this.campaign.weather.windMps*.3},
    ...(this.route.endsAtHope?{roadChainageAt:this.observedRoadStation}:{}),
-   ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1))}:{})} satisfies PhysicalAgentContext;
-  if(this.movingHandoff&&!this.handoffCanStep(p,grip))return false;
+   ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.roadUnder(state,progressM,grip)}:{})} satisfies PhysicalAgentContext;
+  // The road under everyone is checked and asked for every fourth step (33 ms), and at once when a car gains or loses its body: the
+  // spans it holds reach a second's stopping distance ahead, and the shortest of them metres beyond what a car covers meanwhile.
+  const plan=this.movingHandoff&&(--this.handoffPlanIn<=0||this.handoffPlanFor!==this.physics.bodyRevision);
+  if(plan){this.handoffPlanIn=0;this.roadUnderCars.clear();if(!this.handoffCanStep(p,grip))return false;this.handoffPlanIn=HANDOFF_PLAN_STEPS;this.handoffPlanFor=this.physics.bodyRevision;}
   {const v=this.vehicle,car=getVehicleDefinition(v.definitionId);this.input.setMotion({speedMps:v.speedMps,lateralSpeedMps:v.lateralSpeedMps,yawRate:v.yawRate,wheelbaseM:car.wheelbaseM,maxSteerRad:car.maxSteerRad,tyreGrip:this.steeringGrip>0?this.steeringGrip:car.tyreGrip,steeringHelp:v.assists.steering,frontWeightFraction:car.frontWeightFraction,corneringStiffnessNPerRad:car.corneringStiffnessNPerRad,massKg:car.massKg,totalLoadN:Object.values(v.wheels).reduce((sum,wheel)=>sum+wheel.normalLoadN,0),stability:v.assists.stability});}const sampled=this.input.sample(dt),pedals=this.fuelStop.holds(this.vehicle,atStation,sampled)?this.direction.hold():this.direction.apply(sampled,this.vehicle.speedMps,dt);let input:VehicleInput={...sampled,...pedals,...this.command,performanceMode:this.performanceMode},assisting=false;this.command={};
   this.worldActors.beforePhysics(this.campaign,agentContext);
   this.physicalAgents.prepare(this.campaign.rivals,agentContext);
-  if(this.movingHandoff&&!this.pinHandoffBodies(this.streamingPilot!,this.handoffBodies(p),grip))throw new Error('Physics actor promotion lost its collision coverage.');
+  if(this.movingHandoff&&this.handoffPlanFor!==this.physics.bodyRevision&&!this.pinHandoffBodies(this.streamingPilot!,this.handoffBodies(p),grip))throw new Error('Physics actor promotion lost its collision coverage.');
   // Watch mode before GO: the autopilot waits on the grid with everyone else and starts at GO.
   if(this.autopilotOn&&agentContext.startHold)this.autopilot.reset();
   else if(this.autopilotOn){
@@ -637,7 +656,7 @@ export class TransCanadaGame {
   const air=this.worldActors?.scene.helicopter;if(air)view.recordPose('air:'+air.id,{...air.position,heading:air.heading});
  }
  private startSimulation(){
-  this.stopSimulation();this.stallFrameTrace=null;this.stallContext=null;this.simulationTrace.length=0;this.clock.resume();const started=performance.now();this.drivePresentation.reset(started,this.vehicle);this.clock.advance(started);this.simulationRate.restart(started,this.clock.totalSteps);this.lastDrawnMs=started;this.lastPresentationRafMs=null;this.lastPresentationSeenMs=started;if(this.diagnosticEnabled)this.pendingSimulationCpuMs+=performance.now()-started;
+  this.stopSimulation();this.handoffPlanIn=0;this.stallFrameTrace=null;this.stallContext=null;this.simulationTrace.length=0;this.clock.resume();const started=performance.now();this.drivePresentation.reset(started,this.vehicle);this.clock.advance(started);this.simulationRate.restart(started,this.clock.totalSteps);this.lastDrawnMs=started;this.lastPresentationRafMs=null;this.lastPresentationSeenMs=started;if(this.diagnosticEnabled)this.pendingSimulationCpuMs+=performance.now()-started;
   this.simulationTimer=window.setInterval(()=>{
    const callbackStarted=this.diagnosticEnabled?performance.now():0;
    const stepsBefore=this.clock.totalSteps;
@@ -842,7 +861,7 @@ export class TransCanadaGame {
  /** Standing start: every rival becomes a real car on its grid slot before the first frame is drawn. */
  /** Everything a drive begins with is there before it is first drawn: the grid, and the traffic already on the road. */
  private promoteGrid(){
-  const grip=weatherGrip(this.campaign.weather),coverage={elapsedS:this.campaign.elapsedS,...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1))}:{})};
+  const grip=weatherGrip(this.campaign.weather),coverage={elapsedS:this.campaign.elapsedS,...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.roadUnder(state,progressM,grip)}:{})};
   if(!raceStarted(this.campaign))this.physicalAgents.promoteGrid(this.campaign.rivals,coverage);
   if(this.campaign.traffic.serial>0)return;
   this.syncRouteMetadata();openRoad(this.campaign,this.routeMetadata);this.worldActors.openRoad(this.campaign,{playerProgressM:this.campaign.progressM,routeMetadata:this.routeMetadata,elapsedS:this.campaign.elapsedS});this.physicalAgents.promoteTraffic(coverage);

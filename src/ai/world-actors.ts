@@ -103,6 +103,9 @@ const withGaps=(centres:readonly number[])=>centres.flatMap((centre,i)=>i?[(cent
 /** What a responding unit plans with in bends and on the brakes; the tyres themselves are everyone's. */
 const PURSUIT_GRIP = { cornerGripFraction: .62, cornerLimitG: .68, brakeGripFraction: .5, previewMaxM: 340 } as const;
 interface Quarry { id: string; progressM: number; lateralM: number; speedMps: number; inSight: boolean }
+/** Steps between two looks of an ordinary driver at its lane, and which of them is this car's. */
+const CIVILIAN_LOOK_STEPS=4;
+const looksAt=(id:string)=>id.charCodeAt(id.length-1);
 /** Owns civilian/police lifecycle and far integration; the shared coordinator owns near bodies and controls.
  * Tick order: beforePhysics -> coordinator.prepare -> PhysicsWorld.step -> coordinator.finish
  * -> afterPhysics -> stepCampaign(managedTrafficIds) -> coordinator.synchronizeFar.
@@ -285,6 +288,7 @@ export class WorldActorManager {
     let bend=1e-5;for(let d=0;d<200;d+=20){const a=this.route.sample(clamp(progressM+d,0,this.route.length)),b=this.route.sample(clamp(progressM+d+10,0,this.route.length));bend=Math.max(bend,Math.abs(angle(b.heading-a.heading))/10);}
     return Math.max(limitMps,Math.min(offsetM<0?quarryMps+8:quarryMps*.7,topMps*.8,Math.sqrt(4/bend)));
   }
+  private looks=0;
   beforePhysics(campaign:CampaignState,context:PhysicalAgentContext):void {
     if(this.preparedAt!==null)throw new Error('World actors already prepared');
     const state=this.attach(campaign);state.elapsedS=campaign.elapsedS;
@@ -303,6 +307,7 @@ export class WorldActorManager {
     const closures=context.routeMetadata.laneClosures,scenes=!!closures?.obstacles(context.playerProgressM).length;
     const snapshot=divided||scenes?this.obstacleSnapshot(campaign,context):[];
     if(scenes)this.takeTurns(campaign,closures!,snapshot,context.playerProgressM,state.elapsedS);
+    this.looks++;
     for(const actor of [...state.ground]) {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
       const noSource=actor.kind==='civilian'&&!trafficIds.has(actor.id);
@@ -331,6 +336,8 @@ export class WorldActorManager {
         else this.patrol(actor,closures,snapshot);
         if(campaign.pursuit.stage==='caught')actor.targetSpeedMps=0;
       }
+      // Ordinary traffic looks at its lane thirty times a second, a quarter of the cars at each step.
+      if(actor.kind==='civilian'&&this.laneDrift.has(actor.id)&&(this.looks+looksAt(actor.id))%CIVILIAN_LOOK_STEPS)continue;
       let lane=this.lanes(context.routeMetadata).find(item=>item.id===actor.lane);
       if(!lane||lane.direction!==actor.direction){
         // The player has come from a divided highway onto a two-way road, or back: the lanes are other ones now. A car on
@@ -348,7 +355,7 @@ export class WorldActorManager {
           const next=this.laneChoice(actor,lane,context.routeMetadata,snapshot,state.elapsedS);
           if(next!==lane){actor.lane=next.id;lane=next;}
         }
-        const goal=this.pastClosure(actor,this.laneOffset(lane,context.routeMetadata,ahead),closures,snapshot),last=this.laneDrift.get(actor.id),apart=!divided&&actor.direction<0&&this.route.dividedShare(ahead)>0,step=(crossesOver(this.route,actor.progressM,actor.direction,0)||apart?6:TRAFFIC_LANE_CHANGE_MPS)*VEHICLE_FIXED_DT;
+        const goal=this.pastClosure(actor,this.laneOffset(lane,context.routeMetadata,ahead),closures,snapshot),last=this.laneDrift.get(actor.id),apart=!divided&&actor.direction<0&&this.route.dividedShare(ahead)>0,step=(crossesOver(this.route,actor.progressM,actor.direction,0)||apart?6:TRAFFIC_LANE_CHANGE_MPS)*VEHICLE_FIXED_DT*CIVILIAN_LOOK_STEPS;
         const base=last===undefined||actor.kind!=='civilian'?goal:last+clamp(goal-last,-step,step);
         actor.laneOffsetM=base;this.laneDrift.set(actor.id,base);
         if(apart)actor.laneLimitsM=this.laneLimits({...lane,carriageway:'opposite'},ahead,def.widthM);
