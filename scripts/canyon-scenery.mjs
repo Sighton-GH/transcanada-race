@@ -74,6 +74,7 @@ export function validateScenery(spec, route) {
     material(`${label}.base`, z.base); material(`${label}.rock`, z.rock); material(`${label}.northFacing`, z.northFacing, true); material(`${label}.talus`, z.talus, true);
     if (!(z.rockSlopeDeg >= 20 && z.rockSlopeDeg <= 70)) fail(`${label}.rockSlopeDeg must be 20 to 70 degrees`);
     if (z.talus !== undefined && !(z.talusSlopeDeg >= 15 && z.talusSlopeDeg < z.rockSlopeDeg)) fail(`${label}.talusSlopeDeg must be 15 degrees up to rockSlopeDeg`);
+    if (z.cutSlopeDeg !== undefined && !(z.cutSlopeDeg >= 15 && z.cutSlopeDeg <= 70)) fail(`${label}.cutSlopeDeg must be 15 to 70 degrees`);
     if (z.northFacing !== undefined && !(z.northFacingMinSlopeDeg >= 0 && z.northFacingMinSlopeDeg < z.rockSlopeDeg)) fail(`${label}.northFacingMinSlopeDeg must be 0 up to rockSlopeDeg`);
     material(`${label}.alpine`, z.alpine, true); material(`${label}.snow`, z.snow, true);
     if ((z.alpine === undefined) !== (z.alpineAboveM === undefined) || (z.alpineAboveM !== undefined && !(z.alpineAboveM >= 500 && z.alpineAboveM <= 4500))) fail(`${label}: alpine and alpineAboveM (500-4500 m) go together`);

@@ -72,6 +72,13 @@ describe('G19/G24 canyon scenery of the Hope to Cache Creek leg', () => {
     expect(Object.keys(groups).length).toBeGreaterThan(1);
   });
 
+  it('cuts blasted rock beside the road in the canyon, and grassed earth where a zone says its cuts are earth', () => {
+    const cut = at(120000, { lateralM: 20, aboveRoadM: 6 }), earth = { ...SPEC, zones: Object.fromEntries(Object.entries(SPEC.zones).map(([key, zone]) => [key, { ...zone, rockSlopeDeg: 50, talusSlopeDeg: 48, cutSlopeDeg: 46 }])) };
+    expect(groundMaterialAt(SPEC, cut, face(40, false))).toBe('interior-rock');
+    expect(groundMaterialAt(earth, cut, face(40, false))).toBe('dry-grass');
+    expect(groundMaterialAt(earth, cut, face(47, false))).toBe('interior-rock');
+  });
+
   it('leaves no loose faces of another ground on a bank', () => {
     const s = route.sample(120000), nx = Math.cos(s.heading), nz = -Math.sin(s.heading), positions: number[] = [], indices: number[] = [];
     // Level grass in squares of 10 m, 60 to 140 m from the road, with one point raised: six steep faces, then a whole ridge of them.

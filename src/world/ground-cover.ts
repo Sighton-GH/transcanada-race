@@ -46,7 +46,7 @@ export function groundMaterialAt(spec: ScenerySpec, at: { chainage: number; late
   const zone = zoneAt(spec, at.chainage, positionHash(at.x, at.z, 17));
   const slope = Math.acos(Math.min(1, Math.max(-1, normal.y))) * DEG, noise = (positionHash(at.x, at.z, 911) - .5) * 6;
   const cuts = spec.roadCuts;
-  if (Math.abs(at.lateralM) < at.halfWidthM + cuts.reachM && at.aboveRoadM > cuts.minHeightAboveRoadM && slope > cuts.minSlopeDeg) return zone.rock;
+  if (Math.abs(at.lateralM) < at.halfWidthM + cuts.reachM && at.aboveRoadM > cuts.minHeightAboveRoadM && slope > (zone.cutSlopeDeg ?? cuts.minSlopeDeg)) return zone.rock;
   if (at.elevationM !== undefined && (zone.snow || zone.alpine)) {
     const lift = (positionHash(at.x, at.z, 4441) - .5) * 160;
     if (zone.snow && zone.snowAboveM !== undefined && at.elevationM > zone.snowAboveM + lift && slope < (zone.snowMaxSlopeDeg ?? 38) + noise) return zone.snow;

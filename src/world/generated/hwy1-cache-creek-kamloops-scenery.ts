@@ -472,6 +472,7 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_SCENERY: ScenerySpec = { ...{
       "base": "dry-grass",
       "rock": "interior-rock",
       "rockSlopeDeg": 46,
+      "cutSlopeDeg": 46,
       "talus": "talus",
       "talusSlopeDeg": 42,
       "northFacing": "open-forest",

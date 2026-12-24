@@ -29,6 +29,8 @@ export interface GroundZone {
   northFacing?: string;
   /** Slopes gentler than this keep `base` whatever they face, degrees. */
   northFacingMinSlopeDeg?: number;
+  /** Slope from which a road cut in this zone is bare rock, where it differs from the section's `roadCuts.minSlopeDeg`: the cuts through the Kamloops hills are earth. */
+  cutSlopeDeg?: number;
   /** Material of exposed rock (steep faces and road cuts). */
   rock: string;
   /** Faces steeper than this are rock, degrees (a few degrees of noise are added per face). */
