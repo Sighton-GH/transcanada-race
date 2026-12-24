@@ -1,5 +1,6 @@
 import type { RouteSample, WorldRoute } from './route';
 import { openingSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
+import { atYard } from './fuel-stations';
 import { medianAt, outsideOpenAt, type MedianProfile } from './medians';
 import { roadRows, rowPoint, type RoadMeshSample } from './road-surface';
 import { railRunSteps, type RailRow } from './median-rails';
@@ -435,7 +436,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const outerLeft = (row: Row): [number, number, number] => row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
   const lines: Array<{ count: 'median' | 'outside' | 'twin'; foot: (row: Row, i: number) => Foot }> = [
     { count: 'median', foot: row => !row.tunnel && !row.opening && !undividedAt(row.chainage) && (!row.opposite || !wide(row) || row.bridge) ? { edge: row.left, o: row.outLeft } : null },
-    { count: 'outside', foot: (row, i) => !row.tunnel && (row.bridge || (dropBeside[1]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage))) && !open(row, 1) ? { edge: row.right, o: row.outRight } : null },
+    { count: 'outside', foot: (row, i) => !row.tunnel && (row.bridge || (dropBeside[1]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage) && !atYard(route.id, row.chainage, 2))) && !open(row, 1) ? { edge: row.right, o: row.outRight } : null },
     // On two-way undivided road the left edge is an outside edge too: parapets on bridges, guardrail on high fills.
     { count: 'outside', foot: (row, i) => !row.tunnel && undividedAt(row.chainage) && (row.bridge || (dropBeside[0]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage))) && !input.openings?.(row.chainage, 0) ? { edge: row.left, o: row.outLeft } : null },
     // Twin bridges: a parapet on the other deck's inside edge too, facing across the gap.

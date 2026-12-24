@@ -37,6 +37,7 @@ import { groundCoverGroups } from '../world/ground-cover';
 import { landPlace } from '../world/land-place';
 import { LandCells } from '../world/land-cells';
 import { LandUseMap, type LandUse } from '../world/land-use';
+import { levelStationGround } from '../world/station-ground';
 import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
@@ -869,6 +870,7 @@ export class WorldStreamingPilot {
               lowerWater(ownRoute, ground, use, [local.startChainage, local.endChainage]);
               if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'));
             }
+            if (ground) levelStationGround(ownRoute, ground, [local.startChainage, local.endChainage]);
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');

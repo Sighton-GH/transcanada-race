@@ -17,15 +17,18 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { limitRange } from './draw-range';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Scene } from '@babylonjs/core/scene';
-import { STATION_FORECOURT_DEPTH_M, STATION_FORECOURT_HALF_LENGTH_M, STATION_SIGN_BEFORE_M, stationSection, type FuelStation } from '../world/fuel-stations';
+import { forecourtShare, STATION_FORECOURT_DEPTH_M, STATION_FORECOURT_HALF_LENGTH_M, STATION_SIGN_BEFORE_M, stationSection, type FuelStation } from '../world/fuel-stations';
 import type { WorldRoute } from '../world/route';
 import type { DrawPlace } from './draw-candidates';
+import { levelAcross } from '../world/race-vertical';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
+import { FORECOURT_RISE_M } from '../world/station-ground';
 
 /** Forecourt depth beyond the outside verge (pumps, canopy and shop). */
 export const FORECOURT_DEPTH_M = STATION_FORECOURT_DEPTH_M;
 /** Forecourt surface above the road surface, and how far its fill embankment falls and runs out. */
-export const FORECOURT_RISE_M = .03, EMBANKMENT_DROP_M = 3, EMBANKMENT_RUN_M = 4.5;
+export { FORECOURT_RISE_M };
+export const EMBANKMENT_DROP_M = 3, EMBANKMENT_RUN_M = 4.5;
 /** Spacing of the forecourt's cross-sections along the road. */
 const FORECOURT_STEP_M = 2;
 
@@ -33,11 +36,11 @@ const FORECOURT_STEP_M = 2;
  * local +x is right of that heading and +z along it. Cars collide with these (src/app/game.ts). */
 export interface StaticSolid { name: string; center: { x: number; y: number; z: number }; halfExtents: { x: number; y: number; z: number }; headingRad: number }
 
-/** Points of the forecourt surface across the road at one chainage: inner (shoulder edge) and outer edge, route frame. */
-export function forecourtSection(route: WorldRoute, undivided: boolean, chainageM: number): { inner: { x: number; y: number; z: number }; outer: { x: number; y: number; z: number }; heading: number } {
+/** Points of the forecourt surface across the road at one chainage, `alongM` from the middle of the stop: inner (shoulder edge) and outer edge, route frame. */
+export function forecourtSection(route: WorldRoute, undivided: boolean, chainageM: number, alongM = 0): { inner: { x: number; y: number; z: number }; outer: { x: number; y: number; z: number }; heading: number } {
   const r = route.sample(chainageM), c = stationSection(undivided)(r.width), cos = Math.cos(r.heading), sin = Math.sin(r.heading), y = r.y + ROAD_SURFACE_RISE_M + FORECOURT_RISE_M;
-  const at = (lateral: number) => ({ x: r.x + cos * lateral, y, z: r.z - sin * lateral });
-  return { inner: at(c.pavedRightM), outer: at(c.vergeRightM + FORECOURT_DEPTH_M), heading: r.heading };
+  const across = levelAcross(route, chainageM, r.heading), at = (lateral: number) => ({ x: r.x + cos * lateral, y: y + across * lateral, z: r.z - sin * lateral });
+  return { inner: at(c.pavedRightM), outer: at(c.pavedRightM + (c.vergeRightM + FORECOURT_DEPTH_M - c.pavedRightM) * forecourtShare(alongM)), heading: r.heading };
 }
 
 /** Draws the stations. Returns their disposal and the solids among the parts (pumps, canopy
@@ -63,7 +66,9 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     if (station.chainageM < 0 || station.chainageM > route.length) continue;
     const s = route.sample(station.chainageM), c = stationSection(route.twoWayAt(station.chainageM))(s.width);
     const node = new TransformNode(`fuel-station-${station.id}`, scene);
-    node.parent = parent; node.position.set(s.x, s.y + ROAD_SURFACE_RISE_M, s.z); node.rotation.y = s.heading;
+    // Upright where it stands: the frame of a long route leans there.
+    const lean = levelAcross(route, station.chainageM, s.heading);
+    node.parent = parent; node.position.set(s.x, s.y + ROAD_SURFACE_RISE_M, s.z); node.rotation.y = s.heading; node.rotation.z = Math.atan(lean);
     nodes.push(node);
     const own: Mesh[] = [];
     /** Height of the road (and forecourt) at a place along the stop relative to its centre. */
@@ -75,7 +80,7 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     const box = (name: string, mat: PBRMaterial, x: number, y: number, z: number, w: number, h: number, d: number, solid = false, tilt = 0) => {
       const m = MeshBuilder.CreateBox(`fuel-station-${station.id}-${name}`, { width: w, height: h, depth: d }, scene);
       m.material = mat; m.parent = node; m.position.set(x, y, z); m.rotation.x = tilt; m.receiveShadows = true; m.isPickable = false; own.push(m);
-      if (solid) solids.push({ name: m.name, center: { x: node.position.x + x * cos + z * sin, y: node.position.y + y, z: node.position.z - x * sin + z * cos }, halfExtents: { x: w / 2, y: h / 2, z: d / 2 }, headingRad: s.heading });
+      if (solid) solids.push({ name: m.name, center: { x: node.position.x + x * cos + z * sin, y: node.position.y + y + x * lean, z: node.position.z - x * sin + z * cos }, halfExtents: { x: w / 2, y: h / 2, z: d / 2 }, headingRad: s.heading });
       return m;
     };
     const forecourt = forecourtMeshes(scene, route, station, parent, mats.slab, mats.fill);
@@ -107,12 +112,12 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
     // Blue services sign on the verge 120 m before the stop, facing approaching drivers, at its own place on the road.
     const signAt = Math.max(0, station.chainageM - STATION_SIGN_BEFORE_M), g = route.sample(signAt), gc = stationSection(route.undivided)(g.width);
     const sign = new TransformNode(`fuel-station-${station.id}-services-sign`, scene);
-    sign.parent = parent; sign.position.set(g.x, g.y + ROAD_SURFACE_RISE_M, g.z); sign.rotation.y = g.heading; nodes.push(sign);
+    sign.parent = parent; sign.position.set(g.x, g.y + ROAD_SURFACE_RISE_M, g.z); sign.rotation.y = g.heading; sign.rotation.z = Math.atan(lean); nodes.push(sign);
     const gcos = Math.cos(g.heading), gsin = Math.sin(g.heading), signX = gc.vergeRightM + 1.5;
     const signBox = (name: string, mat: PBRMaterial, x: number, y: number, z: number, w: number, h: number, d: number, solid = false) => {
       const m = MeshBuilder.CreateBox(`fuel-station-${station.id}-${name}`, { width: w, height: h, depth: d }, scene);
       m.material = mat; m.parent = sign; m.position.set(x, y, z); m.receiveShadows = true; m.isPickable = false; own.push(m);
-      if (solid) solids.push({ name: m.name, center: { x: sign.position.x + x * gcos + z * gsin, y: sign.position.y + y, z: sign.position.z - x * gsin + z * gcos }, halfExtents: { x: w / 2, y: h / 2, z: d / 2 }, headingRad: g.heading });
+      if (solid) solids.push({ name: m.name, center: { x: sign.position.x + x * gcos + z * gsin, y: sign.position.y + y + x * lean, z: sign.position.z - x * gsin + z * gcos }, halfExtents: { x: w / 2, y: h / 2, z: d / 2 }, headingRad: g.heading });
     };
     // Posts reach down past the verge, which falls away from the road edge. They are thinner than the panel, so its face covers them.
     for (const dx of [-1, 1]) signBox(`sign-post-${dx}`, mats.pole, signX + dx, 2.1, 0, .15, 5.4, .1, true);
@@ -135,7 +140,7 @@ export function buildFuelStations(scene: Scene, route: WorldRoute, stations: rea
  */
 function forecourtMeshes(scene: Scene, route: WorldRoute, station: FuelStation, parent: TransformNode, slab: PBRMaterial, fill: PBRMaterial): Mesh[] {
   const half = STATION_FORECOURT_HALF_LENGTH_M, steps = Math.ceil(2 * half / FORECOURT_STEP_M);
-  const rows = Array.from({ length: steps + 1 }, (_, i) => forecourtSection(route, route.undivided, Math.max(0, Math.min(route.length, station.chainageM - half + i * 2 * half / steps))));
+  const rows = Array.from({ length: steps + 1 }, (_, i) => { const along = -half + i * 2 * half / steps; return forecourtSection(route, route.twoWayAt(station.chainageM), Math.max(0, Math.min(route.length, station.chainageM + along)), along); });
   type P = { x: number; y: number; z: number };
   const strip = (name: string, material: PBRMaterial, a: P[], b: P[]) => {
     const positions: number[] = [], indices: number[] = [];
@@ -156,7 +161,7 @@ function forecourtMeshes(scene: Scene, route: WorldRoute, station: FuelStation, 
   const away = (p: P, heading: number, right: number, ahead: number): P =>
     ({ x: p.x + Math.cos(heading) * right + Math.sin(heading) * ahead, y: p.y - EMBANKMENT_DROP_M, z: p.z - Math.sin(heading) * right + Math.cos(heading) * ahead });
   const first = rows[0]!, last = rows.at(-1)!;
-  const across = (row: typeof first, n = 6): P[] => Array.from({ length: n + 1 }, (_, i) => ({ x: row.inner.x + (row.outer.x - row.inner.x) * i / n, y: row.inner.y, z: row.inner.z + (row.outer.z - row.inner.z) * i / n }));
+  const across = (row: typeof first, n = 6): P[] => Array.from({ length: n + 1 }, (_, i) => ({ x: row.inner.x + (row.outer.x - row.inner.x) * i / n, y: row.inner.y + (row.outer.y - row.inner.y) * i / n, z: row.inner.z + (row.outer.z - row.inner.z) * i / n }));
   const startEdge = across(first), endEdge = across(last);
   return [
     strip('forecourt', slab, rows.map(r => r.inner), rows.map(r => r.outer)),
