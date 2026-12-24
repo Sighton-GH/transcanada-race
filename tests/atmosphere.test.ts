@@ -179,6 +179,14 @@ describe('atmosphere on the renderer scene', () => {
     fixtures.push({ scene, engine, atmosphere });
     return { scene, atmosphere };
   }
+  it('sizes the far view again when the window grows or a phone is turned', () => {
+    const { scene, atmosphere } = fixture(); atmosphere.setQuality(QUALITY.High); new FreeCamera('eye', Vector3.Zero(), scene);
+    const engine = scene.getEngine() as NullEngine, drawn = () => { const far = scene.customRenderTargets[0]!; return [far.getRenderWidth(), far.getRenderHeight()]; }; let screen = [800, 400];
+    engine.getRenderWidth = () => screen[0]!; engine.getRenderHeight = () => screen[1]!;
+    // Babylon takes the next power of two below the screen.
+    for (const [size, far] of [[[1920, 1080], [1024, 1024]], [[800, 400], [512, 256]], [[400, 800], [256, 512]]]) { screen = size!; scene.onBeforeRenderObservable.notifyObservers(scene); expect(drawn()).toEqual(far); }
+    atmosphere.setScale(.25); scene.onBeforeRenderObservable.notifyObservers(scene); expect(drawn()[1]).toBeLessThan(512);
+  });
   it('draws the sky (clouds and sun with it) in the far view only when the quality level has one', () => {
     const { scene, atmosphere } = fixture();
     atmosphere.setQuality(QUALITY.High);

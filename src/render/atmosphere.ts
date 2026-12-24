@@ -55,7 +55,7 @@ export class Atmosphere {
  private beforeRender:Observer<Scene>|null=null;
  /** Local east-up-north at the player in the route frame: the sky, clouds and sun are drawn in it (src/world/race-vertical.ts). */
  private orientation=Quaternion.Identity();private up=Vector3.Up();
- private farRevision=-1;private scale=1;private snowy=false;
+ private farRevision=-1;private scale=1;/** The screen the far view was last sized for. */private sizedFor='';private snowy=false;
  haze:Rgb=[0.5,0.55,0.6];sunColour:Rgb=[1,1,1];sunIntensity=2.5;zenith:Rgb=[0.1,0.2,0.4];
  /** Light on a white surface: from the sun facing it, from the sky facing up, from the ground facing down. The same numbers light every material. */
  sunLight:Rgb=[2.8,2.7,2.4];skyLight:Rgb=[.5,.6,.75];groundLight:Rgb=[.12,.13,.09];glare:Rgb=[.3,.25,.15];
@@ -73,7 +73,8 @@ export class Atmosphere {
  }
  get farEnabled(){return !!this.target;}
  /** The share of the screen's resolution the near scene is drawn at when it is upscaled (post.ts); the far view stays in step. */
- setScale(scale:number){if(scale===this.scale)return;this.scale=scale;if(this.target&&this.profile)this.target.resize({ratio:this.profile.farView*scale});}
+ setScale(scale:number){if(scale===this.scale)return;this.scale=scale;this.sizedFor='';}
+ private screen():string{const engine=this.scene.getEngine();return engine.getRenderWidth()+'x'+engine.getRenderHeight();}
  setQuality(profile:QualityProfile){
   this.profile=profile;const far=profile.farView>0;
   this.sky.layerMask=far?FAR_LAYER:NEAR_LAYERS;this.dome.setLevel(profile.detail);
@@ -86,7 +87,7 @@ export class Atmosphere {
    // It is drawn smaller than the screen: without smoothing, every ridge against the sky climbs in steps.
    if(this.scene.getEngine().getCaps().maxMSAASamples>=4)rtt.samples=4;
    rtt.renderList=this.farMeshes();leaveOut(rtt,mesh=>mesh.isInFrustum(this.scene.frustumPlanes));rtt.clearColor=new Color4(0.5,0.55,0.6,1);
-   this.scene.customRenderTargets.push(rtt);this.target=rtt;
+   this.scene.customRenderTargets.push(rtt);this.target=rtt;this.sizedFor=this.screen();
    const layer=new Layer('far-view-background',null,this.scene,true);layer.texture=rtt;layer.layerMask=NEAR_LAYERS;this.layer=layer;
   }
  }
@@ -98,6 +99,8 @@ export class Atmosphere {
  private farMeshes():AbstractMesh[]{this.farRevision=this.farTerrain.revision;return [...this.farTerrain.meshes,this.sky];}
  private syncFarCamera(){
   if(this.target&&this.farRevision!==this.farTerrain.revision)this.target.renderList=this.farMeshes();
+  // Babylon works a share of the screen out once: a window that grew, or a phone that was turned, kept the old picture, blurred.
+  if(this.target&&this.profile&&this.sizedFor!==this.screen()){this.sizedFor=this.screen();this.target.resize({ratio:this.profile.farView*this.scale});}
   const cam=this.scene.activeCamera;if(!cam||cam===this.farCamera)return;
   // Without a far view the dome is drawn in the near view, and still has to be sized: left at 1 m it surrounds the camera and hides everything.
   if(!this.target){this.place();return;}
