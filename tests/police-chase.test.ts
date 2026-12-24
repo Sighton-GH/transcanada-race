@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { PhysicalAgentCoordinator, routeFollowingControl } from '../src/ai/physical-agents';
 import type { PhysicalAgentContext, RouteFollowerObstacle } from '../src/ai/physical-agents';
+import { LaneClosures } from '../src/ai/lane-closures';
 import { WorldActorManager, createWorldActors, type WorldGroundActor } from '../src/ai/world-actors';
 import { DIVIDED_FREEWAY_LANES } from '../src/ai/traffic';
 import { createCampaign, stepCampaign } from '../src/race/campaign';
@@ -124,6 +125,17 @@ describe('G11 fictional police pursue the player along the road', () => {
     expect(ahead).toBeGreaterThan(0);
     expect(f.campaign.pursuit.stage).toBe('caught'); expect(f.campaign.status).toBe('restart-required');
     expect(f.physics.impactCount).toBe(0);
+  }, 180_000);
+
+  it('a unit in front drives on past roadworks instead of stopping in the one open lane', async () => {
+    // As above, but once the unit is there the road is roadworks from end to end.
+    const f = await setup(2000, 62), cruise = 150 / 3.6, closures = new LaneClosures(f.route); let works = false, slowest = Infinity, there = 0; closures.covers = () => works; f.context.routeMetadata.laneClosures = closures;
+    for (let i = 0; i < 120 * 150 && f.campaign.status !== 'restart-required'; i++) {
+      tick(f, f.c.laneCentresM[0]!, cruise);
+      const unit = police(f).find(a => a.status === 'responding' && a.progressM > f.campaign.progressM && a.progressM < f.campaign.progressM + 100 && f.coordinator.states.has(a.id)); if (!unit) continue;
+      works = true; there++; slowest = Math.min(slowest, unit.vehicle.speedMps);
+    }
+    expect(there).toBeGreaterThan(120); expect(slowest).toBeGreaterThan(17); expect(f.campaign.status).not.toBe('restart-required');
   }, 180_000);
 
   it('hands a physical actor that leaves the installed collision back to the far integrator', async () => {

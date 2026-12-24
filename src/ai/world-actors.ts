@@ -18,7 +18,7 @@ import type { TrafficAgent, TrafficLane } from './traffic';
 import { createHelicopter, HELICOPTER_LIMITS, stepHelicopter } from './helicopter';
 import type { HelicopterState } from './helicopter';
 import { PURSUIT_PRESETS } from './pursuit';
-import { AIR_GUIDED_TIMING, RESPONSE_TIMING, assignRoles, chaseSpeedMps, contactEstimate, easeLateral, holdsLane, mayPaceLane, pickLane, reactionS, leftBehind, responseModel, sightRangeM, unitHash, yieldNoticeM, yieldOffsetM } from './police-driving';
+import { AIR_GUIDED_TIMING, RESPONSE_TIMING, SCENE_CLEAR_M, SCENE_PASS_MPS, assignRoles, chaseSpeedMps, contactEstimate, easeLateral, holdsLane, mayPaceLane, pickLane, reactionS, leftBehind, responseModel, sightRangeM, unitHash, yieldNoticeM, yieldOffsetM } from './police-driving';
 import type { PoliceContact, PoliceRole } from './police-driving';
 import { moveSpare } from './rival-pace';
 import type { PoliceView } from './autopilot-pit';
@@ -405,6 +405,8 @@ export class WorldActorManager {
     const bumpers=(def.lengthM+(quarryState?getVehicleDefinition(quarryState.definitionId).lengthM:4.9))/2;
     actor.maxThrottle=1;actor.maxAccelerationMps2=6;actor.laneLimitsM=shared===undefined?this.laneLimits(undefined,actor.progressM,def.widthM,true):undefined;Object.assign(actor,PURSUIT_GRIP,{cornerLimitG:PURSUIT_GRIP.cornerLimitG*(rider?.85:clamp(def.tyreGrip/1.08,1,1.2))});delete actor.parked;
     actor.targetSpeedMps=chaseSpeedMps({role:part.role,rank:part.rank,gapM:gap,bumpersM:bumpers,speedMps:speed,quarryMps:quarry.speedMps,topMps:def.stockTopSpeedMps,patrolMps:actor.initialTargetSpeedMps,inSight:quarry.inSight,leadS:this.airGuidance?10:7});
+    // Past roadworks and crashes there is often one lane, so a unit in front that slowed there would shut the road: it drives on and waits beyond.
+    if(gap<=0&&closures?.covers(actor.progressM,SCENE_CLEAR_M))actor.targetSpeedMps=Math.max(actor.targetSpeedMps,SCENE_PASS_MPS);
     actor.headwayS=gap>0?.8:1.25;
     const nearest=(offset:number)=>centres.reduce((best,centre)=>Math.abs(centre-offset)<Math.abs(best-offset)?centre:best,centres[0]!),lane=centres.indexOf(nearest(quarry.lateralM));
     // Beside the car being chased a unit holds its line instead of steering into its door.

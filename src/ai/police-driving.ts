@@ -96,6 +96,8 @@ export function chaseSpeedMps(i: ChaseSpeedInput): number {
   // The faster the car comes, the sooner the unit gets going, or it would be passed standing still.
   return ahead < 450 + Math.max(0, quarry - 45) * (i.leadS ?? 7) ? clamp(quarry * .8, 0, top) : Math.min(top, i.patrolMps);
 }
+/** A unit in front of the car keeps at least this speed past roadworks and crash scenes, and from this far before to this far beyond them. */
+export const SCENE_PASS_MPS = 20, SCENE_CLEAR_M = 200;
 /** Room along the road between two units slowing in front of the player in different lanes. */
 export const PACE_STAGGER_M = 32;
 /** A unit this far behind a car it cannot match has lost it: it drops out, and one further along takes over. */
