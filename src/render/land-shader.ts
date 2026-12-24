@@ -9,6 +9,7 @@
  * scree stand clear of trees, snow lies as snowCover (snow-line.ts) has it. One small noise texture,
  * read at four sizes that all repeat within LAND_PATTERN_M, gives crowns, stands, patches and rock.
  */
+import {SceneLight} from './look/scene-light';
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import type {Material} from '@babylonjs/core/Materials/material';
@@ -147,6 +148,16 @@ export function waterSky(fog:Readonly<{r:number;g:number;b:number}>,sunUp:number
  return [.72,1.,1.26].map((c,i)=>(grey*c+([fog.r,fog.g,fog.b][i]!-grey*c)*rim)*lit) as unknown as Rgb;
 }
 /** How high the sun stands: the sine of its height, from the scene's light. */
+/**
+ * What the land's water mirrors now. With the shared light in the scene (look/scene-light.ts) the land is finished in its
+ * measure, and so is this: brighter than the open sky by some of the haze over the horizon, since water is mostly seen flat, but not
+ * by all of it, as hills stand round it; and close to the sky in colour, or a red dusk would turn a whole lake pink.
+ */
+export function skyInWater(scene:Scene):Rgb{
+ const light=SceneLight.find(scene);if(!light)return waterSky(scene.fogColor,sunUpIn(scene));
+ const {sky,haze}=light,seen=[0,1,2].map(i=>sky[i]!+(haze[i]!*.85-sky[i]!)*.35),bright=(c:readonly number[])=>c[0]!*.25+c[1]!*.6+c[2]!*.15,level=bright(seen)/Math.max(1e-6,bright(sky));
+ return [0,1,2].map(i=>seen[i]!*.35+sky[i]!*level*.65) as unknown as Rgb;
+}
 export const sunUpIn=(scene:Scene):number=>{const sun=scene.getLightByName('sun') as DirectionalLight|null;return sun?.direction?-sun.direction.y/(sun.direction.length()||1):1;};
 export const LAND_LOOK_UNIFORMS=['hillState','landUp','landSnow','landLeaf','landLeaf2','landConifer','landConifer2','landConifer3','landConifer4','landGrass','landDryGrass','landAlpine','landSky'] as const;
 export function landLookUniforms(s:LandState,set:(name:string,a:number,b:number,c:number,d:number)=>void):void{
