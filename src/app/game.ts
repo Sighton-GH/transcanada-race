@@ -18,7 +18,7 @@ import {impactCaption,type ImpactSide} from '../audio/impact';
 import type {AudioListenerPose,SpatialAudioScene} from '../audio/spatial';
 import {DrivePresentation} from './drive-presentation';
 import {TileWorkshop} from './tile-workshop';
-import {FixedClock,MAX_CATCH_UP_MS,MAX_HITCH_MS,MAX_UNSEEN_MS,SIMULATION_SLICE_MS,SimulationRate,simulationSliceMs} from './timing';
+import {FixedClock,MAX_CATCH_UP_MS,MAX_HITCH_MS,MAX_UNSEEN_MS,SIMULATION_SLICE_MS,SimulationRate,ProcessorBusy,simulationSliceMs} from './timing';
 import {FramePace} from './frame-pace';
 import type {StallSource} from './timing';
 import {InputController} from './input';
@@ -122,7 +122,7 @@ export class TransCanadaGame {
  readonly ui:GameUI;settings:Settings=loadSettings();renderer!:GameRenderer;physics!:PhysicsWorld;private physicalAgents!:PhysicalAgentCoordinator;private worldActors!:WorldActorManager;
  route!:WorldRoute;manifest!:WorldManifest;terrain!:TerrainGrid;vehicle=createVehicleState(VEHICLES[0]!);campaign:CampaignState;
  private readonly drivePresentation=new DrivePresentation();
- private readonly simulationRate=new SimulationRate();
+ private readonly simulationRate=new SimulationRate();private readonly processorBusy=new ProcessorBusy();/** Auto changed its graphics level in this frame. */private levelChanged=false;
  /** The display's usual frame interval, and when a frame was last really drawn. */
  private readonly pace=new FramePace();private lastDrawnMs=0;
  private audio:GameAudio;private audioScenes!:AudioSceneBuilder;private lastAudioCaption='';private nextAudioCaptionS=0;private clock:FixedClock;private input:InputController;
@@ -207,7 +207,7 @@ export class TransCanadaGame {
   if(this.openingPreview&&(this.route.id!=='horseshoe-cypress-native-opening-v1'||this.route.length!==10960||this.route.fullRouteComplete))throw new Error('This preview requires the 10.960 km Horseshoe Bay opening');
   startupMark?.('base-world-ready');
   this.spawnVehicle(this.vehicle.definitionId);this.ui.loading('Building road surfaces, terrain and the vehicle…');
-  this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy');
+  this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy');this.renderer.onLevelChange=()=>{this.levelChanged=true;};
   startupMark?.('renderer-created');
   this.ui.loading('Starting the vehicle simulation…');this.physics=await PhysicsWorld.create(this.useStreamingPilot?null:this.renderer.world.road,this.useStreamingPilot?null:this.renderer.world.terrain,this.vehicle,deviceBodies({mobile:isMobileDevice(),cores:navigator.hardwareConcurrency}));
   // Fuel-station pumps, columns and shops, sign posts and energy pedestals stop a car where they are drawn.
@@ -574,12 +574,12 @@ export class TransCanadaGame {
     this.renderer.update(visual,this.campaign,live?Math.min(.1,this.drivePresentation.frameSeconds):dt,visual.rotation??this.physics.body.rotation());
    }measure('updateMs');
    if(this.mode==='driving'&&!this.campaign.paused){const def=getVehicleDefinition(this.vehicle.definitionId),sound=vehicleSound(this.vehicle,this.drivenThrottle??this.input.sample(0).throttle),scene=this.audioScenes.live(this.campaign.elapsedS,this.audioListener(),this.physicalAgents.states,this.worldActors.scene);this.audio.update({speedMps:this.vehicle.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:drawnWeather(this.campaign).kind==='rain'?this.campaign.weather.intensity:0,pursuit:this.campaign.pursuit.heat/100,cockpit:this.renderer.cameraMode==='cockpit',tunnel:this.route.sample(this.campaign.progressM).structure==='tunnel',timeS:this.campaign.elapsedS},scene);this.audioCaptions(scene);}
-   measure('audioMs');this.pace.observe(frameMs);if(this.pace.due(now-this.lastRender,this.settings.targetFps)){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs,this.pace.wantedFps(this.settings.targetFps),startedMs)!==false){this.lastRender=now;this.lastDrawnMs=performance.now();if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}}measure('drawMs');
+   measure('audioMs');this.pace.observe(frameMs);if(this.pace.due(now-this.lastRender,this.settings.targetFps)){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs,this.pace.wantedFps(this.settings.targetFps),startedMs,this.mode==='driving'?{busy:this.processorBusy.take(startedMs),rate:this.simulationRate.recent}:null)!==false){this.lastRender=now;this.lastDrawnMs=performance.now();if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}if(this.levelChanged&&this.presentationLive()){const at=performance.now();this.clock.drop(at,0);this.lastPresentationRafMs=null;this.lastPresentationSeenMs=at;}this.levelChanged=false;}measure('drawMs');
    if(this.mode==='driving')this.ui.hudUpdate(this.vehicle,this.campaign,this.performanceMode,now,this.direction.reverse,this.nitroDriver,this.repairing===this.vehicle);
    this.ui.edgeWarning(this.mode==='driving'&&this.nearEdge?`Edge of the map. Turn back, or ${this.touch.active?'tap ↻':`press ${keyLabel(this.settings.bindings.reset)}`} to return to the road.`:null);
    this.countdown.present(this.mode==='driving'?this.campaign:null,this.ui,this.audio);
    measure('hudMs');
-  }catch(e){this.fail(e);}finally{if(trace){trace.totalMs=performance.now()-trace.atMs;this.frameTrace.push(trace);if(this.frameTrace.length>64)this.frameTrace.shift();}}
+  }catch(e){this.fail(e);}finally{this.processorBusy.add(performance.now()-startedMs);if(trace){trace.totalMs=performance.now()-trace.atMs;this.frameTrace.push(trace);if(this.frameTrace.length>64)this.frameTrace.shift();}}
  }
  private audioListener(recorded?:ReplayVehicle):AudioListenerPose {
   const camera=this.renderer.scene?.activeCamera,pose=camera?cameraAudioPose(camera):undefined,position=pose?.position;
@@ -658,7 +658,7 @@ export class TransCanadaGame {
  private startSimulation(){
   this.stopSimulation();this.handoffPlanIn=0;this.stallFrameTrace=null;this.stallContext=null;this.simulationTrace.length=0;this.clock.resume();const started=performance.now();this.drivePresentation.reset(started,this.vehicle);this.clock.advance(started);this.simulationRate.restart(started,this.clock.totalSteps);this.lastDrawnMs=started;this.lastPresentationRafMs=null;this.lastPresentationSeenMs=started;if(this.diagnosticEnabled)this.pendingSimulationCpuMs+=performance.now()-started;
   this.simulationTimer=window.setInterval(()=>{
-   const callbackStarted=this.diagnosticEnabled?performance.now():0;
+   const callbackStarted=performance.now();
    const stepsBefore=this.clock.totalSteps;
    try{
     if(!this.presentationLive())return;
@@ -667,8 +667,7 @@ export class TransCanadaGame {
     // Leave the remaining elapsed time queued so a long catch-up cannot monopolize presentation.
     this.clock.advance(nowMs,()=>performance.now()-nowMs>=SIMULATION_SLICE_MS);
    }catch(error){this.fail(error);}
-   finally{if(this.diagnosticEnabled){
-    const finishedMs=performance.now();
+   finally{const finishedMs=performance.now();this.processorBusy.add(finishedMs-callbackStarted);if(this.diagnosticEnabled){
     this.pendingSimulationCpuMs+=finishedMs-callbackStarted;
     if(this.simulationTrace.length===32)this.simulationTrace.shift();
     this.simulationTrace.push({startedMs:callbackStarted,finishedMs,steps:this.clock.totalSteps-stepsBefore});
@@ -746,7 +745,7 @@ export class TransCanadaGame {
   try{this.renderer.dispose();}catch(error){console.warn('The lost renderer did not close cleanly',error);}
   const create=()=>GameRenderer.create(this.ui.freshCanvas(),this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy');
   // Right after a loss the device may still refuse; it is asked once more.
-  this.renderer=await create().catch(async error=>{console.warn('The graphics device is not back yet',error);await new Promise(resolve=>setTimeout(resolve,1500));return create();});
+  this.renderer=await create().catch(async error=>{console.warn('The graphics device is not back yet',error);await new Promise(resolve=>setTimeout(resolve,1500));return create();});this.renderer.onLevelChange=()=>{this.levelChanged=true;};
   this.renderer.setPhysicalStates(this.physicalAgents.states);this.renderer.setOrigin(this.physics.origin);this.renderer.setWorldActors(this.worldActors.scene);
   this.streamingPilot?.attachRenderer(this.renderer);this.verticalUp=null;this.syncVertical();
   this.savedApi=this.settings.api;this.rendererNeedsRecovery=false;this.ready=true;this.ui.ready(this.route,this.manifest,this.renderer.api);

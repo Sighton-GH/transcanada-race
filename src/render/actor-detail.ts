@@ -40,7 +40,7 @@ interface Shadows {addShadowCaster(mesh:Mesh,includeDescendants?:boolean):unknow
 export class ActorDetail {
  private readonly trim:Mesh[]=[];private readonly small:Mesh[]=[];private readonly casters:Mesh[];private readonly body:Mesh[];
  private level:DetailLevel=2;private shadowLevel:DetailLevel=0;private casting:readonly Mesh[]=[];
- constructor(meshes:readonly Mesh[],private readonly far:DistantCar|null=null,private readonly skin:{readonly mesh:Mesh;detail(level:DetailLevel):void}|null=null,/** Below 1, parts are left out nearer by: Medium. */private readonly reach=1){
+ constructor(meshes:readonly Mesh[],private readonly far:DistantCar|null=null,private readonly skin:{readonly mesh:Mesh;detail(level:DetailLevel):void}|null=null,/** Below 1, parts are left out nearer by: Medium. */public reach=1){
   // A car in one mesh leaves its own small parts out, and casts its whole shadow in one draw.
   if(skin){this.casters=this.body=[skin.mesh];return;}
   for(const mesh of meshes){const size=partSize(mesh);if(size==='trim')this.trim.push(mesh);else if(size==='small')this.small.push(mesh);}

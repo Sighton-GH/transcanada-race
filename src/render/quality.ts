@@ -75,6 +75,8 @@ export const AUTO_TIERS:readonly QualityProfile[]=[
 ];
 /** Auto's step on a computer nothing is known about yet. */
 export const AUTO_MEDIUM=3;
+/** The step with Low's shadows, trees and view distance. */
+const AUTO_LOW=5;
 /**
  * How much heavier each step is than the lightest, for telling beforehand whether there is room for the next one up.
  * On the careful side: a step that turns out too heavy is taken back within seconds, but the change shows.
@@ -98,8 +100,8 @@ export function guessTier({graphics,cores,memoryGb,pixels}:DeviceHints):number{
  if(/rtx\s*(?:50|40)\d\d|rtx\s*30[789]0|\brx\s*(?:7[789]|69|68|9)\d+|blackwell|lovelace|m\d (?:max|ultra)/.test(g))tier=1;
  else if(/rtx|gtx\s*(?:16|10[678])\d*|\brx\s*(?:[5679]\d\d\d)|\barc\b|xe-hpg|ampere|turing|rdna-[34]|apple m\d|metal-3|common-3/.test(g))tier=2;
  else if(/\bu?hd graphics|gen-(?:7|8|9|11)\b|mali|adreno|powervr/.test(g))tier=5;
- // A strong card behind a small processor or little memory, or in front of a very large screen, has less to spare.
- if((cores!==undefined&&cores<=4)||(memoryGb!==undefined&&memoryGb<=4))tier=Math.max(tier,AUTO_MEDIUM);
+ // A strong card behind a small processor or little memory, or in front of a very large screen, has less to spare. Any other card there starts at Low.
+ if((cores!==undefined&&cores<=4)||(memoryGb!==undefined&&memoryGb<=4))tier=tier<AUTO_MEDIUM?AUTO_MEDIUM:Math.max(tier,AUTO_LOW);
  if(pixels!==undefined&&pixels>5e6&&tier<AUTO_MEDIUM)tier++;
  return tier;
 }
@@ -112,6 +114,14 @@ export function recallAuto(device:string,read:()=>string|null=()=>localStorage.g
   return {device,tier:m.tier!,scale:m.scale!,tooHeavy:m.tooHeavy!};}catch{return null;}
 }
 export function rememberAuto(memory:AutoMemory):void{try{localStorage.setItem(AUTO_KEY,JSON.stringify(memory));}catch{/* private window: guessed again next time */}}
+/** What the processor is doing: the share of the time that the page's own work takes, and the simulated time over the real time (below 1: slow motion). */
+export interface ProcessorLoad {busy:number;rate:number}
+/** From this share of the time on, the page's own work is what a frame waits for. */
+const PROCESSOR_FULL=.8;
+/** Below this the drive is visibly slower than the clock. */
+const SLOW_MOTION=.94;
+/** The lightest step of all may go down to this resolution: with nothing else left to give up, a soft picture that moves beats a sharp one that does not. */
+export const LAST_STEP_SCALE=.5;
 /** Share of a frame's time a step up may be expected to fill. */
 const ROOM=.72;
 /**
@@ -121,11 +131,12 @@ const ROOM=.72;
  * they cost the most; from Medium down the resolution goes first, because that costs least to see, and then the
  * features (AUTO_TIERS). A frame rate at its limit does not tell how much a computer has to spare, so Auto climbs
  * past Medium, or past a richer step it started on, only on measured work: `workMs`, the time a frame keeps the busier of processor and
- * graphics card occupied.
+ * graphics card occupied. Where the processor is what holds the frames up (`ProcessorLoad`) a lower resolution cannot
+ * help, so Auto goes straight to the step that should fit, within a few seconds, and does not wait to be shown that it helped.
  * Changes cosmetic resolution and features only; simulation is never modified.
  */
 export class AdaptiveQuality {
-  private samples:number[]=[];private work:number[]=[];private lastChange=0;scale=1;
+  private samples:number[]=[];private work:number[]=[];private busy:number[]=[];private firstAt=-1;private behindSince=-1;private lastChange=0;scale=1;
   /** Index into AUTO_TIERS. */
   tier=AUTO_MEDIUM;
   /** The richest step Auto may climb to (startAt), and the one it may climb back to without measured work. */
@@ -135,7 +146,7 @@ export class AdaptiveQuality {
   startAt(limits:{startTier:number;bestTier:number}):void{this.bestTier=limits.bestTier;this.tier=Math.max(limits.bestTier,limits.startTier);this.provenTier=Math.max(limits.bestTier,Math.min(AUTO_MEDIUM,this.tier));}
   /** Carries on where it had settled on this computer. A step that was too heavy then is left alone for a while. */
   resume(memory:Pick<AutoMemory,'tier'|'scale'|'tooHeavy'>):void{
-    this.tier=Math.max(this.bestTier,memory.tier);this.provenTier=Math.max(this.bestTier,Math.min(AUTO_MEDIUM,this.tier));this.scale=Math.max(this.floor,memory.scale);this.tooHeavy=memory.tooHeavy;
+    this.tier=Math.max(this.bestTier,memory.tier);this.provenTier=Math.max(this.bestTier,Math.min(AUTO_MEDIUM,this.tier));this.scale=Math.max(this.lowest(),memory.scale);this.tooHeavy=memory.tooHeavy;
     if(this.tooHeavy>=0){this.tierRetryAfter=300;this.lastTierChange=0;}
   }
   /** Memory runs short: one step lighter at once, and no climbing back until the page is opened again. False when there is no lighter step. */
@@ -148,21 +159,43 @@ export class AdaptiveQuality {
   /** Lowest resolution scale (adaptiveFloor). */
   floor=ADAPTIVE_MIN_SCALE;
   /** Typical frame time before the last step down, while it is being judged. */
-  private before:number|null=null;private holdUntil=0;private retryAfter=20;private raised=false;
+  private before:number|null=null;private scaleBefore=1;private holdUntil=0;private retryAfter=20;private raised=false;
   private tierBefore:number|null=null;private tierStep=1;private tierHoldUntil=0;private tierRetryAfter=45;private tierRaised=false;private lastTierChange=-Infinity;
-  sample(frameMs:number,nowS:number,targetFps=60,workMs:number|null=null):number{
+  /** Lowest resolution at the present step. */
+  private lowest():number{const floor=Math.min(1,Math.max(.25,this.floor));return this.tier===AUTO_TIERS.length-1?Math.min(floor,LAST_STEP_SCALE):floor;}
+  sample(frameMs:number,nowS:number,targetFps=60,workMs:number|null=null,processor:ProcessorLoad|null=null):number{
     // A slow rendered frame remains evidence that cosmetic work needs reducing.
     // Clock suspension is handled independently; do not discard the worst devices.
     if(!Number.isFinite(frameMs)||frameMs<=0||frameMs>10000)return this.scale;
     if(this.lastTierChange===0)this.lastTierChange=nowS;
     this.samples.push(frameMs);if(this.samples.length>90)this.samples.shift();
     if(workMs!==null&&workMs>0&&Number.isFinite(workMs)){this.work.push(workMs);if(this.work.length>30)this.work.shift();}
-    if(this.samples.length<60||nowS-this.lastChange<3)return this.scale;
+    if(processor&&Number.isFinite(processor.busy)){this.busy.push(processor.busy);if(this.busy.length>90)this.busy.shift();}
+    if(this.firstAt<0)this.firstAt=nowS;
+    const waited=nowS-this.lastChange;
+    // One long frame leaves the simulation behind for the three seconds its rate is taken over; longer than that it is the computer.
+    if(!processor||processor.rate>=SLOW_MOTION)this.behindSince=-1;else if(this.behindSince<0)this.behindSince=nowS;
+    // At ten pictures a second sixty of them take six seconds: where the processor's load is known, twenty in two seconds say enough about frames that slow.
+    const early=processor!==null&&this.samples.length>=20&&waited>=2&&nowS-this.firstAt>=3;
+    if(!early&&(this.samples.length<60||waited<3))return this.scale;
     // The typical frame decides; a single hitch (a shader, a new road tile) is not a reason to blur the picture.
     const middle=(values:readonly number[],share:number)=>[...values].sort((a,b)=>a-b)[Math.floor(values.length*share)]!,typical=middle(this.samples,.6);
     // A finished frame is noticed late, never early, so the lower measurements are the true ones.
     const work=this.work.length>=4?middle(this.work,.3):null;
-    const budget=1000/Math.max(30,targetFps||60),floor=Math.min(1,Math.max(.25,this.floor));
+    const budget=1000/Math.max(30,targetFps||60),floor=this.lowest(),last=AUTO_TIERS.length-1;
+    if(processor){
+      const full=this.busy.length>=20&&middle(this.busy,.5)>=PROCESSOR_FULL,needed=Math.max(budget,1000/60),behind=this.behindSince>=0&&nowS-Math.max(this.behindSince,this.lastChange)>=5;
+      if((full&&typical>needed*1.25||behind)&&this.tier<last){
+        // Sixty frames a second are worth giving features up for; a hundred and more, on a fast screen, are not.
+        // Straight to the step that should fit. No step but the lightest is sure to, so it is not taken back for helping too little.
+        const wanted=TIER_LOAD[this.tier]!*Math.min(.9,needed/typical);let next=this.tier+1;while(next<last&&TIER_LOAD[next]!>wanted)next++;
+        this.tierRetryAfter=this.tierRaised?Math.min(600,this.tierRetryAfter*2):Math.max(90,this.tierRetryAfter);
+        this.tierBefore=null;this.before=null;this.tierRaised=false;this.tooHeavy=next-1;return this.changeTier(next,nowS);
+      }
+      // A graphics card that is far behind gets the lowest resolution at once rather than a tenth less at a time.
+      if(!full&&typical>budget*2&&nowS-this.lastTierChange>=6&&this.tier>=AUTO_MEDIUM&&this.before===null&&this.tierBefore===null&&this.scale>floor+1e-6&&nowS>=this.holdUntil){this.before=typical;this.scaleBefore=this.scale;return this.change(floor,nowS);}
+      if(this.samples.length<60&&typical<=budget*2)return this.scale;
+    }
     if(this.tierBefore!==null){
       const helped=typical<this.tierBefore*0.94;this.tierBefore=null;
       if(helped){if(this.tier<=AUTO_MEDIUM)this.tooHeavy=Math.max(this.tooHeavy,this.tier-1);}
@@ -170,7 +203,7 @@ export class AdaptiveQuality {
     }
     if(this.before!==null){
       const helped=typical<this.before*0.94;this.before=null;
-      if(!helped){this.holdUntil=nowS+60;return this.change(this.scale+0.1,nowS);}
+      if(!helped){this.holdUntil=nowS+60;return this.change(this.scaleBefore,nowS);}
     }
     if(typical>budget*1.25){
       // A feature step taken back up that made frames slow again goes straight back down.
@@ -180,9 +213,9 @@ export class AdaptiveQuality {
       }
       if(this.scale>floor+1e-6&&nowS>=this.holdUntil){
         if(this.raised){this.retryAfter=Math.min(300,this.retryAfter*2);this.raised=false;}
-        this.before=typical;return this.change(Math.max(floor,this.scale-0.1),nowS);
+        this.before=typical;this.scaleBefore=this.scale;return this.change(Math.max(floor,this.scale-0.1),nowS);
       }
-      if(this.tier>=AUTO_MEDIUM&&this.tier<AUTO_TIERS.length-1&&nowS>=this.tierHoldUntil&&nowS-this.lastTierChange>=10){this.tierBefore=typical;this.tierStep=1;return this.changeTier(this.tier+1,nowS);}
+      if(this.tier>=AUTO_MEDIUM&&this.tier<AUTO_TIERS.length-1&&nowS>=this.tierHoldUntil&&(nowS-this.lastTierChange>=10||early&&typical>budget*2)){this.tierBefore=typical;this.tierStep=1;return this.changeTier(this.tier+1,nowS);}
     }
     if(typical<budget*1.1){
       // A step up that has held for a while is not too heavy after all.
@@ -199,10 +232,10 @@ export class AdaptiveQuality {
     return this.scale;
   }
   private change(scale:number,nowS:number):number{
-    this.scale=Math.round(Math.min(1,Math.max(Math.min(1,Math.max(.25,this.floor)),scale))*100)/100;this.lastChange=nowS;this.samples=[];this.work=[];return this.scale;
+    this.scale=Math.round(Math.min(1,Math.max(this.lowest(),scale))*100)/100;this.lastChange=nowS;this.samples=[];this.work=[];this.busy=[];return this.scale;
   }
   private changeTier(tier:number,nowS:number):number{
-    this.tier=Math.min(AUTO_TIERS.length-1,Math.max(this.bestTier,tier));this.lastTierChange=nowS;this.lastChange=nowS;this.samples=[];this.work=[];return this.scale;
+    this.tier=Math.min(AUTO_TIERS.length-1,Math.max(this.bestTier,tier));this.lastTierChange=nowS;this.lastChange=nowS;this.samples=[];this.work=[];this.busy=[];return this.scale;
   }
 }
 export function profileFor(name:QualityName):QualityProfile{return {...QUALITY[name==='Auto'||name==='Custom'?'Medium':name]};}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, validateSettings } from '../src/app/settings';
 import { FrameLoad } from '../src/render/frame-load';
-import { AUTO_MEDIUM, AUTO_TIERS, AdaptiveQuality, QUALITY, RENDER_DISTANCE_M, atRenderDistance, guessTier, recallAuto, type QualityProfile } from '../src/render/quality';
+import { ProcessorBusy } from '../src/app/timing';
+import { AUTO_MEDIUM, AUTO_TIERS, AdaptiveQuality, LAST_STEP_SCALE, QUALITY, RENDER_DISTANCE_M, atRenderDistance, guessTier, recallAuto, type QualityProfile } from '../src/render/quality';
 
 /** A computer of a given strength: each step's cost on it, and a screen that holds frames to 60 a second. */
 const computer = (q: AdaptiveQuality, mediumMs: number, { measured = true } = {}) => {
@@ -87,5 +88,57 @@ describe('G16 Auto quality finds what the computer can draw', () => {
     expect(load.take()).toBeNull(); await frame(4, 9); expect(load.take()).toBe(9); expect(load.take()).toBeNull();
     for (let i = 0; i < 12; i++) await frame(7, 2);
     expect(load.take()).toBe(7);
+  });
+});
+
+describe('Automatic on a weak computer', () => {
+  /** A processor that needs `cpuMs` a frame at Medium (less at the lighter steps) and a graphics card that needs `gpuMs` at Medium's full resolution. */
+  const weak = (q: AdaptiveQuality, cpuMs: number, gpuMs: number, simulation = 1) => {
+    const cpuShare = [1.6, 1.4, 1.2, 1, 1, .7, .45], gpuShare = [6, 4, 2, 1, .8, .5, .25]; let t = 100;
+    return (seconds: number, until: () => boolean = () => false) => {
+      const end = t + seconds, from = t;
+      while (t < end && !until()) {
+        const cpu = cpuMs * cpuShare[q.tier]!, gpu = gpuMs * gpuShare[q.tier]! * q.scale ** 2, frame = Math.max(1000 / 60, cpu, gpu);
+        t += frame / 1000; q.sample(frame, t, 60, Math.max(cpu, gpu), { busy: Math.min(1, cpu / frame), rate: Math.min(1, simulation / cpuShare[q.tier]!) });
+      }
+      return t - from;
+    };
+  };
+  const last = AUTO_TIERS.length - 1;
+  it('drops to the step that fits within seconds when the processor is the slow part, without blurring the picture first', () => {
+    const slow = new AdaptiveQuality(), took = weak(slow, 80, 5)(30, () => slow.tier === last);
+    expect(slow.tier).toBe(last); expect(took).toBeLessThan(5); expect(slow.scale).toBe(1);
+    // Half as slow: Low is enough, and it stays there rather than going up and down.
+    const less = new AdaptiveQuality(), run = weak(less, 23, 5); run(8);
+    expect(AUTO_TIERS[less.tier]!.trees).toBe(QUALITY.Low.trees); let changes = 0, before = less.tier;
+    for (let i = 0; i < 300; i++) { run(1); if (less.tier !== before) { changes++; before = less.tier; } }
+    expect(changes).toBeLessThanOrEqual(4); expect(less.scale).toBe(1);
+  });
+  it('keeps the picture of a computer that only falls short of a fast screen', () => {
+    const q = new AdaptiveQuality(); let t = 0; for (let i = 0; i < 6000; i++) { t += .0125; q.sample(12.5, t, 144, 12, { busy: .95, rate: 1 }); }
+    expect(q.tier).toBe(AUTO_MEDIUM);
+  });
+  it('drops when the drive runs in slow motion though the pictures come fast enough, but not for one long frame', () => {
+    const q = new AdaptiveQuality(); weak(q, 12, 5, .5)(25); expect(q.tier).toBe(last);
+    const hitch = new AdaptiveQuality(); let t = 0;
+    for (let i = 0; i < 60 * 60; i++) { t += 1 / 60; hitch.sample(16.7, t, 60, null, { busy: .5, rate: i % 900 < 180 ? .9 : 1 }); }
+    expect(hitch.tier).toBe(AUTO_MEDIUM);
+  });
+  it('gives a graphics card that is far behind the lowest resolution at once, and half of it only at the lightest step', () => {
+    const q = new AdaptiveQuality(), run = weak(q, 5, 60); run(6); expect(q.scale).toBeLessThanOrEqual(.75);
+    const slowest = new AdaptiveQuality(), drive = weak(slowest, 5, 300); drive(40); expect(slowest.tier).toBe(last); expect(slowest.scale).toBe(LAST_STEP_SCALE);
+    for (let i = 0; i < 600; i++) { drive(1); expect(slowest.scale).toBeGreaterThanOrEqual(slowest.tier === last ? LAST_STEP_SCALE : .75); }
+  });
+  it('gets everything back when the computer has room again', () => {
+    const q = new AdaptiveQuality(); weak(q, 80, 60)(30); expect(q.tier).toBe(last);
+    let t = 200; for (let i = 0; i < 60 * 900; i++) { t += 1 / 60; q.sample(16.7, t, 60, 3, { busy: .2, rate: 1 }); }
+    expect(q.scale).toBe(1); expect(q.tier).toBeLessThanOrEqual(AUTO_MEDIUM);
+  });
+  it('starts lighter where the processor is small', () => {
+    expect(guessTier({ graphics: 'AMD Radeon(TM) Graphics', cores: 4 })).toBe(5); expect(guessTier({ graphics: 'AMD Radeon(TM) Graphics', cores: 8 })).toBe(AUTO_MEDIUM);
+    expect(guessTier({ graphics: 'NVIDIA GeForce RTX 3060', cores: 4 })).toBe(AUTO_MEDIUM);
+  });
+  it('measures how much of the time the page works', () => {
+    const busy = new ProcessorBusy(); busy.add(50); expect(busy.take(1000)).toBe(0); busy.add(30); busy.add(30); expect(busy.take(1100)).toBeCloseTo(.6); expect(busy.take(1200)).toBe(0); busy.add(500); expect(busy.take(1300)).toBe(1);
   });
 });
