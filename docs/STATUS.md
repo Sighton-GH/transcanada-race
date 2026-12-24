@@ -2,6 +2,9 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Drivers brake for the car in the lane they steer into, 24 December 2026
+- G06/G09. Police, traffic and rivals without a racing line looked for cars only in line with where they were, not where they were steering. A police car closing at 115 km/h began to brake 36 m behind a slow car in the lane it was moving into, and hit it (km 439). Now it brakes as soon as gentle brakes would no longer be enough. Test: `tests/autopilot.test.ts`.
+
 ## Crashes no longer stop the game at the lowest levels, 24 December 2026
 - G15/G22. At Minimum and Low the other cars have no number plate, and the cracks in a screen took their colour from it. The first rival whose windscreen or rear window cracked ended the drive with "The road is temporarily unavailable". Cracks and the dark behind a torn bumper now have their colours at every level. `tests/actor-visual.test.ts` crashes every car at four levels.
 

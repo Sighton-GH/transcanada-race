@@ -144,6 +144,8 @@ export interface RouteFollowerPath {
 export interface RouteFollowerControl {
   input: VehicleInput; targetSpeedMps: number; curvaturePerM: number; laneErrorM: number; nearestGapM: number;
 }
+/** True where a driver steering into a lane reaches a car in it before gentle brakes could match its speed: it has to brake now, not once it is in line behind it. */
+const comesUpFast = (distanceM: number, closingMps: number, brakeMps2: number) => closingMps > 3 && distanceM < 12 + closingMps * closingMps / (2 * brakeMps2);
 /** Navigation supplies steering/throttle/brake only. Motion remains the shared tire/rigid-body model. */
 export function routeFollowingControl(state: VehicleState, route: WorldRoute, plan: RouteFollowerPlan): RouteFollowerControl {
   const def = getVehicleDefinition(state.definitionId), direction = plan.direction ?? 1;
@@ -248,7 +250,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     const reachS = clamp((distance - (def.lengthM + other.lengthM) / 2) / Math.max(1, speed - other.speedMps * other.direction * direction), 0, 1.5);
     const inPath = path ? Math.abs(other.laneOffsetM - pathOffset(other.progressM)) <= clearM
       || distance < 4 + speed * 1.5 && (Math.abs(other.laneOffsetM - lateral) <= clearM || Math.abs(other.laneOffsetM - (lateral + lateralRate * reachS)) <= clearM)
-      : Math.abs(other.laneOffsetM - lateral) <= clearM;
+      : Math.abs(other.laneOffsetM - lateral) <= clearM || Math.abs(other.laneOffsetM - lane) <= clearM && comesUpFast(distance, speed - other.speedMps * other.direction * direction, brakeAcceleration);
     if (!inPath) continue;
     const kept = other.standOffM !== undefined && !path && Math.abs(other.laneOffsetM - lane) <= clearM ? other.standOffM : 0;
     const gap = distance - (def.lengthM + other.lengthM) / 2 - kept;

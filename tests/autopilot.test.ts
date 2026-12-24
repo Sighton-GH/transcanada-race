@@ -47,6 +47,13 @@ function hold(pilot: Autopilot, state: VehicleState, route: WorldRoute, progress
   return last;
 }
 
+it('brakes for a slow car in the lane it steers into before it is in line behind that car (a police car at km 439 ran into one)', () => {
+  const route = straightRoute(), state = carAt(route, 120, 1.2, 50), plan = { progressM: 120, laneOffsetM: 2.2, targetSpeedMps: 70, endM: route.length, headwayS: 1.25 };
+  const input = (gapM: number, speedMps: number, laneOffsetM = 3.6) => routeFollowingControl(state, route, { ...plan, obstacles: [other('slow', 120 + gapM, laneOffsetM, speedMps)] }).input;
+  expect(input(90, 19).brake).toBeGreaterThan(.2);
+  // Not for one it won't catch, one far ahead, or one in another lane.
+  expect(input(90, 49).brake).toBe(0); expect(input(400, 19).brake).toBe(0); expect(input(90, 19, 6).brake).toBe(0);
+});
 describe('route follower pace options keep the rivals unchanged', () => {
   it.each(VEHICLES.map(v => v.id))('gives %s the same control with explicit rival defaults as with none', id => {
     const route = straightRoute({ bendAtM: 300 });
