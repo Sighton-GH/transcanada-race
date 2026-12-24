@@ -129,8 +129,8 @@ export function corridorRow(input: CorridorRowInput, a: [number, number, number]
     // Where a two-way road opens into this one, the other direction's lanes drift out beside ours on one pavement; the median begins once there is room for it.
     const share = lined || route.data?.undividedFromM !== undefined ? sectionShare(route, input.undivided)(at.chainage) : 1;
     if (share < 1) {
-      const o = row.opposite, open = share >= MEDIAN_FROM_SHARE; o.outer *= share; o.edge = o.outer + (edge - outer); o.outerY = a[1] - OPPOSITE_CROSSFALL * Math.max(0, o.outer - inner); o.edgeY = o.outerY - .05;
-      if (!open) { o.verge = 0; o.inner = -MEDIAN_VERGE_M - .04; o.innerY += OPENING_LIFT_M; row.opening = true; }
+      const o = row.opposite, open = share >= MEDIAN_FROM_SHARE, shut = c.vergeLeftM - c.pavedLeftM; o.outer = shut + (outer - shut) * share; o.edge = o.outer - shut + (edge - outer + shut) * share; o.outerY = a[1] - OPPOSITE_CROSSFALL * Math.max(0, o.outer - inner); o.edgeY = o.outerY - .05;
+      if (!open) { o.verge = 0; o.inner = c.vergeLeftM - c.pavedLeftM - .04; o.innerY += OPENING_LIFT_M; row.opening = true; }
     }
   }
   return row;
