@@ -8,7 +8,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { skyShare } from '../src/render/land-cards';
 import { LandAnimals } from '../src/render/land-animals';
-import { groundGrain, LandGround } from '../src/render/land-ground';
+import { groundGrain, isRock, LandGround } from '../src/render/land-ground';
 import { groundTint } from '../src/render/canyon-ground';
 import { scannedSurface } from '../src/render/surface-materials';
 import { ROUTE_SCENERY } from '../src/world/canyon-scenery';
@@ -78,5 +78,9 @@ describe('two kinds of ground side by side', () => {
       expect(greens.length, section).toBeGreaterThan(0); expect(Math.max(...greens) / Math.min(...greens), section).toBeLessThan(1.34);
       for (const [key, m] of Object.entries(materials)) if (!/forest$|meadow$/.test(key)) expect(groundTint(key, m.tint)).toEqual(m.tint);
     }
+  });
+  it('knows every rock ground of the route, and no green one, so that steep faces stay rock', () => {
+    const names = new Set(Object.values(ROUTE_SCENERY).flatMap(({ materials }) => Object.keys(materials))), rock = [...names].filter(isRock).sort();
+    expect(rock).toEqual(['coast-rock', 'interior-rock', 'limestone', 'selkirk-rock']); expect(isRock('coastal-earth')).toBe(false);
   });
 });

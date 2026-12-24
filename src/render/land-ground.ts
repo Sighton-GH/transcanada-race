@@ -43,6 +43,8 @@ const WAITING = 3;
  * edge. Where the land is painted, the gravel takes the other's shade and stands straight.
  */
 const GRAVEL = { shade: .57, straight: .85 } as const, EVEN = { shade: 1, straight: 0 } as const;
+/** A steep face of rock keeps its own look where the map says wood or grass, and no pavement lies on ground steeper than some 25 degrees. */
+export const isRock = (materialName: string) => /rock|limestone/.test(materialName);
 /** Mean grey of the scanned ground pictures (forrest_ground_01, gravel_ground_01). */
 const GROUND_GREY = .515;
 
@@ -65,6 +67,11 @@ function mainCode(wgsl: boolean, px: typeof MAP_PX[keyof typeof MAP_PX]): string
 const lodOf = (name: string, texels: number) => { const up = Math.log2(texels).toFixed(3); return wgsl ? `textureSampleLevel(${name},${name}Sampler,uv,i32(layer),max(0.,lod+${up}))` : `textureLod(${name},vec3(uv,layer),max(0.,lod+${up}))`; };
   const v2 = wgsl ? 'let ' : 'vec2 ', v4 = wgsl ? 'let ' : 'vec4 ', V3 = wgsl ? 'vec3f' : 'vec3', dpdx = wgsl ? 'dpdx' : 'dFdx', dpdy = wgsl ? 'dpdy' : 'dFdy';
   return `
+${v}landUp=1.;
+#ifdef NORMAL
+landUp=normalize(${wgsl ? 'fragmentInputs.vNormalW' : 'vNormalW'}).y;
+#endif
+${f}landFlat=smoothstep(.9,.945,landUp);
 {${wgsl ? 'var dx' : 'vec2 dx'}=${dpdx}(${at}.xy);${wgsl ? 'var dy' : 'vec2 dy'}=${dpdy}(${at}.xy);
 if(${at}.z>.5){${v2}cell=floor(${at}.xy);${v4}entry=floor(${table}*255.+.5);
 ${v}layer=-1.;${v}size=1.;${wgsl ? 'var ' : 'vec2 '}uv=${at}.xy-cell;
@@ -74,7 +81,7 @@ if(layer>-.5){
 // The lightest drawing, for weak graphics cards: one picture on the Minimum level's maps, two on the others; no grain, no rows and no sky in the water.
 ${f}span=max(max(dot(dx,dx),dot(dy,dy)),1e-12);${f}lod=.5*log2(span);${v4}paint=${lodOf('landColour', px.colour)};landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*${px.baked ? 1.1 : BAKED_LIGHT};landCover=paint.a;
 ${px.baked ? `landWater=smoothstep(.03,.09,landColour.b-landColour.r)*paint.a;` : `${v4}edge=${lodOf('landDetail', px.detail)};${f}perPixel=sqrt(span)*size*${SQUARE_M}.;
-${v}paved=clamp((edge.x*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.35*size)+.5,0.,1.);landWater=clamp((edge.y*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved);
+${v}paved=clamp((edge.x*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.35*size)+.5,0.,1.)*landFlat;landWater=clamp((edge.y*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved);
 landColour=mix(mix(landColour,mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),edge.z),paved),landColour*.5+${V3}(.12,.15,.174),landWater);landCover=max(paint.a,max(paved,landWater));landPaved=paved;`}
 #else
 ${v4}paint=${sample('landColour', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}edge=${sample('landDetail', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}row=${nearest};
@@ -86,7 +93,7 @@ ${rows(wgsl)}
 if(${state}.x>.5&&code<.5&&perPixel<1.5){${f}drift=smoothstep(.5,.8,landNoise(metres*.055)*.7+landNoise(metres*.31)*.3)*clamp((landColour.g-landColour.b)*4.,0.,1.);${v2}spot=floor(metres*7.);${v2}middle=fract(metres*7.)-.5;${f}own=landHash(spot);
 ${v}tint=landHash(spot+17.);${wgsl ? 'var ' : 'vec3 '}petal=${V3}(.9,.76,.14);if(${state}.y<.5&&tint>.7){petal=${V3}(.9,.9,.85);}if(${state}.y<.5&&tint>.9){petal=${V3}(.5,.42,.74);}
 ${f}close=1.-smoothstep(.03,.1,perPixel);landColour=mix(landColour,petal,step(1.-.16*drift,own)*(1.-smoothstep(.13,.2,dot(middle,middle)))*close*.9);landColour=mix(landColour,mix(petal,${V3}(.86,.76,.24),.8),.075*drift*(1.-close));}
-${f}inside=(edge.x*2.-1.)*${EDGE_RANGE_M}.*size;${f}soft=max(perPixel,.35*size);${f}paved=clamp(inside/soft+.5,0.,1.);
+${f}inside=(edge.x*2.-1.)*${EDGE_RANGE_M}.*size;${f}soft=max(perPixel,.35*size);${f}paved=clamp(inside/soft+.5,0.,1.)*landFlat;
 ${f}tone=edge.z;${wgsl ? 'var ' : 'vec3 '}pavement=mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),tone)*(.9+.2*grain);
 ${f}rubble=smoothstep(.45,.62,tone)*(1.-smoothstep(.72,.9,tone));pavement=mix(pavement,${V3}(.4,.375,.35)*(.72+.56*grain),rubble);
 landColour=mix(landColour*(.93+.14*grain),pavement,paved);landCover=max(landCover,paved);landPaved=paved;
@@ -99,6 +106,7 @@ ${f}glance=pow(1.-clamp(abs(normalize(${wgsl ? 'scene.vEyePosition.xyz-fragmentI
 landWater*=mix(.2,1.,smoothstep(1.3,5.,depth));
 landMetres=metres;landPixel=perPixel;
 #endif
+landCover*=1.-.88*${wgsl ? 'uniforms.landGrain' : 'landGrain'}.z*(1.-smoothstep(.66,.82,landUp))*(1.-max(landWater,landPaved));
 }}}
 `;
 }
@@ -126,10 +134,10 @@ class LandPlugin extends MaterialPluginBase {
   override getActiveTextures(textures: BaseTexture[]): void { textures.push(this.maps.colour, this.maps.detail, this.maps.table); }
   override hasTexture(texture: BaseTexture): boolean { return texture === this.maps.colour || texture === this.maps.detail || texture === this.maps.table; }
   override isReadyForSubMesh(): boolean { return this.maps.colour.isReady() && this.maps.detail.isReady() && this.maps.table.isReady(); }
-  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }, { name: 'landGrain', size: 2, type: 'vec2' }], fragment: 'uniform vec4 landState;uniform float landPx;uniform vec2 landGrain;\n' }; }
+  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }, { name: 'landGrain', size: 3, type: 'vec3' }], fragment: 'uniform vec4 landState;uniform float landPx;uniform vec3 landGrain;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
     uniforms.updateFloat4('landState', this.state.spring, this.state.dry, this.state.time, this.state.wet); uniforms.updateFloat('landPx', this.px.detail);
-    const grain = this.grain ??= groundGrain(this._material); uniforms.updateFloat2('landGrain', grain.shade, grain.straight);
+    const grain = this.grain ??= groundGrain(this._material); uniforms.updateFloat3('landGrain', grain.shade, grain.straight, isRock(this._material.name) ? 1 : 0);
     uniforms.setTexture('landColour', this.maps.colour); uniforms.setTexture('landDetail', this.maps.detail); uniforms.setTexture('landTable', this.maps.table);
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
