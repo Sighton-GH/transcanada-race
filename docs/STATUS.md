@@ -2,6 +2,9 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Cheaper bridges for traffic on 24 December 2026
+- Stay cables are no longer solid (`solidPart` in `src/app/surface-pieces.ts`). Their long slanted triangles made every car on the Port Mann Bridge check some 400 of them each step: 1.5 ms a physics step at km 45.2 with five cars awake, now 0.34, as elsewhere. Pylons, deck, barriers and railings stay solid. Test: `tests/tile-workshop.test.ts`.
+
 ## The land beside the highway on 23 December 2026
 
 D37, G13/G15/G16/G24/G29. The owner asked for surroundings that are accurate and realistic from Horseshoe Bay to Banff: farms, towns, water under the bridges, moving trains, wildlife, power lines, regional weather and seasons. [SURROUNDINGS.md](SURROUNDINGS.md) says what is mapped and what is modelled.

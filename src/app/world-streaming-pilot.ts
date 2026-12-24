@@ -37,7 +37,7 @@ import { LandCells } from '../world/land-cells';
 import { LandUseMap, type LandUse } from '../world/land-use';
 import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
-import { surfacePieces } from './surface-pieces';
+import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
 
 type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'prepareStreamedRoadMarkings' | 'stageStreamedSurface'>>;
@@ -670,7 +670,8 @@ export class WorldStreamingPilot {
             for (const lease of [...leases].sort((a, b) => Number(a.kind === 'terrain') - Number(b.kind === 'terrain'))) {
               const target = rendererRef.current, colliders: PhysicsSurface[] = [], entry: { colliders: PhysicsSurface[]; target: PilotRenderer | null; show?: () => void } = { colliders, target };
               ahead.set(lease, entry);
-              if (!lease.visualOnly) for (const part of surfacePieces(lease.mesh)) {
+              const solid = lease.visualOnly ? null : solidPart(lease.mesh, lease.uvs);
+              if (solid) for (const part of surfacePieces(solid)) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.stageSurface(part, lease.anchor, lease.kind === 'terrain');
                 colliders.push(collider); cleanups.push(() => physics.removeSurface(collider));
@@ -710,7 +711,7 @@ export class WorldStreamingPilot {
                 continue;
               }
               startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
-              lease.collision = lease.visualOnly ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain');
+              lease.collision = lease.visualOnly || !solidPart(lease.mesh, lease.uvs) ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain', lease.uvs);
               cleanups.push(() => {
                 if (!lease.collision) return;
                 physics.removeSurface(lease.collision);

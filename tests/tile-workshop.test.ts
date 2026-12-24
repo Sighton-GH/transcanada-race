@@ -1,12 +1,13 @@
 /** The tile worker's code (src/app/tile-workshop*.ts), joined to the page's side without a real worker. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
-import { surfacePieces } from '../src/app/surface-pieces';
+import { solidPart, surfacePieces } from '../src/app/surface-pieces';
 import { TileWorkshop, type WorkshopPort, type WorkshopReply, type WorkshopRequest } from '../src/app/tile-workshop';
 import { TileWorkshopHost, buffersOf } from '../src/app/tile-workshop-host';
 import { WorldStreamingPilot, roadMemory, type PilotSection } from '../src/app/world-streaming-pilot';
 import { partitionStreamedSurface } from '../src/render/mesh-geometry';
 import type { SurfaceMesh } from '../src/render/world';
+import { thinLineU } from '../src/world/thin-members';
 import { createVehicleState } from '../src/vehicles';
 import type { Vec3 } from '../src/world/geodesy';
 import { loadRaceWorld, type RaceWorld } from '../src/world/race-world';
@@ -155,4 +156,19 @@ it('keeps less road in memory on phones and small devices', () => {
   expect(roadMemory({ deviceMemory: 4, maxTouchPoints: 0 }, false)).toEqual(small);
   expect(roadMemory({ deviceMemory: 8, maxTouchPoints: 10 }, false)).toEqual(roomy); // The 10 km view needs six tiles and the road behind.
   expect(roadMemory(undefined, false)).toEqual(large);
+});
+
+it('leaves the cables of a bridge out of what cars collide with, and nothing else (Port Mann Bridge)', async () => {
+  const wall = [0, 0, 0, 0, 2, 0, 0, 0, 40, 0, 2, 40], cable = [5, 1, 0, 5.2, 1, 0, 5, 50, 70];
+  const surface: SurfaceMesh = { positions: Float32Array.from([...wall, ...cable]), indices: Uint32Array.from([0, 1, 2, 4, 5, 6, 2, 1, 3]) }, uvs = [0, 0, 0, 1, 1, 0, 1, 1, ...Array.from({ length: 3 }, () => [thinLineU(.2), 0]).flat()];
+  expect([...solidPart(surface, uvs)!.indices]).toEqual([0, 1, 2, 2, 1, 3]);
+  expect(solidPart(surface, Array.from({ length: 14 }, () => .5))).toBe(surface);
+  // The steel of some bridges is nothing but cables.
+  expect(solidPart({ positions: Float32Array.from(cable), indices: Uint32Array.from([0, 1, 2]) }, uvs.slice(8))).toBeNull();
+  const physics = await PhysicsWorld.create(null, null, createVehicleState('atlas-v16', { x: -20, y: 1, z: 0 }));
+  try {
+    const triangles = (collider: { indices(): Uint32Array | undefined | null }) => collider.indices()!.length / 3;
+    expect(triangles(physics.addSurface(surface, undefined, false, uvs) as never)).toBe(2);
+    expect(triangles(physics.addSurface(surface) as never)).toBe(3);
+  } finally { physics.dispose(); }
 });

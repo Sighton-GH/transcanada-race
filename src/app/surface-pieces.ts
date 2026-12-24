@@ -1,4 +1,5 @@
 import type { SurfaceMesh } from '../render/world';
+import { THIN_LINE_U } from '../world/thin-members';
 
 /** Triangles in one collision piece: building one holds the page for a few milliseconds at most. */
 export const SURFACE_PIECE_TRIANGLES = 5000;
@@ -18,4 +19,19 @@ export function* surfacePieces(surface: SurfaceMesh, triangles = SURFACE_PIECE_T
     used.forEach((v, i) => { for (let k = 0; k < 3; k++) positions[i * 3 + k] = surface.positions[v * 3 + k]!; });
     yield { positions, indices };
   }
+}
+
+/**
+ * What cars collide with: the surface without its cables (world/thin-members.ts). A stay cable is a few long slanted triangles,
+ * and the box round each one covers a stretch of road, so every car under it was checked against hundreds of them, each step.
+ * Null when there is nothing but cables.
+ */
+export function solidPart(surface: SurfaceMesh, uvs: ArrayLike<number>): SurfaceMesh | null {
+  const { indices } = surface, line = (t: number) => uvs[indices[t]! * 2]! < THIN_LINE_U;
+  let lines = 0; for (let t = 0; t < indices.length; t += 3) if (line(t)) lines++;
+  if (!lines) return surface;
+  if (lines * 3 === indices.length) return null;
+  const solid = new Uint32Array(indices.length - lines * 3); let n = 0;
+  for (let t = 0; t < indices.length; t += 3) if (!line(t)) for (let k = 0; k < 3; k++) solid[n++] = indices[t + k]!;
+  return { positions: surface.positions, indices: solid };
 }

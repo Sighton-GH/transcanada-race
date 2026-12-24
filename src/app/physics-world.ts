@@ -1,4 +1,5 @@
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
+import { solidPart } from './surface-pieces';
 import type { SurfaceMesh } from '../render/world';
 import { suspensionCompressionVelocity } from '../vehicles/suspension';
 import { RolloverWatch } from './rollover-watch';
@@ -172,11 +173,12 @@ export class PhysicsWorld {
     return lowest === Infinity ? null : lowest;
   }
 
-  addSurface(surface: SurfaceMesh, anchor: Readonly<Vec3> = { x: 0, y: 0, z: 0 }, terrain = false): Collider {
+  /** With its picture coordinates, a surface's cables are left out (surface-pieces.ts). */
+  addSurface(surface: SurfaceMesh, anchor: Readonly<Vec3> = { x: 0, y: 0, z: 0 }, terrain = false, uvs?: ArrayLike<number>): Collider {
     this.assertLive();
     if (![anchor.x, anchor.y, anchor.z].every(Number.isFinite)) throw new Error('Invalid physical surface anchor');
     assertSurface(surface);
-    const { collider, extent } = this.createSurface(surface, anchor, true);
+    const { collider, extent } = this.createSurface(uvs && solidPart(surface, uvs) || surface, anchor, true);
     if (terrain) this.terrainTops.set(collider, extent);
     this.surfaces.set(collider, extent.lowest); this.queryNeedsRefresh = true; return collider;
   }
