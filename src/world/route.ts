@@ -325,17 +325,21 @@ export class WorldRoute {
       }
       this.blockBounds = { points, bounds };
     }
-    const { bounds } = this.blockBounds!, away = (b: number, far: boolean) => {
-      // Nearest and furthest that a point inside the box can be.
-      const x0 = bounds[b * 4]! - x, x1 = x - bounds[b * 4 + 1]!, z0 = bounds[b * 4 + 2]! - z, z1 = z - bounds[b * 4 + 3]!;
-      return far ? Math.hypot(Math.max(Math.abs(x0), Math.abs(x1)), Math.max(Math.abs(z0), Math.abs(z1))) : Math.hypot(Math.max(0, x0, x1), Math.max(0, z0, z1));
-    };
-    // Some road is at least as near as the furthest corner of the best box; a millimetre over, so rounding never drops a tie.
+    const { bounds } = this.blockBounds!;
+    // Squares of distances, worked out in place: this runs for every tree, post and footprint.
     let limit = Infinity;
-    for (let b = 0; b < count; b++) limit = Math.min(limit, away(b, true));
-    limit += .001;
+    for (let b = 0; b < count; b++) {
+      // The furthest that a point inside the box can be.
+      const x0 = bounds[b * 4]! - x, x1 = x - bounds[b * 4 + 1]!, z0 = bounds[b * 4 + 2]! - z, z1 = z - bounds[b * 4 + 3]!, dx = Math.max(Math.abs(x0), Math.abs(x1)), dz = Math.max(Math.abs(z0), Math.abs(z1)), far = dx * dx + dz * dz;
+      if (far < limit) limit = far;
+    }
+    // Some road is at least as near as the furthest corner of the best box; a millimetre over, so rounding never drops a tie.
+    limit = (Math.sqrt(limit) + .001) ** 2;
     const near: number[] = [];
-    for (let b = 0; b < count; b++) if (away(b, false) <= limit) near.push(b);
+    for (let b = 0; b < count; b++) {
+      const dx = Math.max(0, bounds[b * 4]! - x, x - bounds[b * 4 + 1]!), dz = Math.max(0, bounds[b * 4 + 2]! - z, z - bounds[b * 4 + 3]!);
+      if (dx * dx + dz * dz <= limit) near.push(b);
+    }
     return near;
   }
   /** Projection is not sufficient for race validation: caller must limit progress to traversed adjacent segments. */

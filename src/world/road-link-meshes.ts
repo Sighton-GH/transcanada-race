@@ -96,11 +96,11 @@ function settle(route: WorldRoute, interval: readonly [number, number], anchor: 
     if (near) under.push(own[t]!, own[t + 1]!, own[t + 2]!);
   }
   const ground = new SurfaceSampler([{ positions, indices: under }], 8);
-  const press = (n: number, at: (i: number) => readonly [number, number, number], below: number) => {
+  const press = (n: number, xs: ArrayLike<number>, ys: ArrayLike<number>, zs: ArrayLike<number>, step: number, below: number) => {
     for (let pass = 0; pass < 3; pass++) {
       let moved = 0;
       for (let i = 0; i < n; i++) {
-        const [x, y, z] = at(i); if ((tops.get(topKey(x, z)) ?? -Infinity) < y - .02) continue;
+        const x = xs[i * step]!, y = ys[i * step + (step > 1 ? 1 : 0)]!, z = zs[i * step + (step > 1 ? 2 : 0)]!; if ((tops.get(topKey(x, z)) ?? -Infinity) < y - .02) continue;
         const hit = ground.sample(x, z, y - .02, y + SETTLE_REACH_M); if (!hit) continue;
         const want = y - below;
         for (let k = 0; k < 3; k++) { const v = under[hit.triangleIndex * 3 + k]! * 3; if (positions[v + 1]! > want) { positions[v + 1] = want; moved++; } }
@@ -108,8 +108,8 @@ function settle(route: WorldRoute, interval: readonly [number, number], anchor: 
       if (!moved) break;
     }
   };
-  press(foot.length / 3, i => [foot[i * 3]!, foot[i * 3 + 1]!, foot[i * 3 + 2]!], .05);
-  press(count, i => [paved.x[i]!, paved.y[i]!, paved.z[i]!], SETTLE_M);
+  press(foot.length / 3, foot, foot, foot, 3, .05);
+  press(count, paved.x, paved.y, paved.z, 1, SETTLE_M);
   // Slopes joined to the ground that hang over a road are left out: a wall stands there.
   const drawn = indices as Uint32Array, middle = (interval[0] + interval[1]) / 2;
   for (let pass = 0; pass < 2; pass++) { dropOver(paved, positions, drawn, groundCoordinates); dropSlivers(route, paved, positions, drawn, groundCoordinates, anchor, middle); }

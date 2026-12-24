@@ -478,6 +478,16 @@ function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: num
   }
 }
 
+const coversCache = new WeakMap<WorldRoute, { spans: ReturnType<typeof coveredSpans>; towers: readonly number[]; marks: readonly number[] }>(), MARK_STEP_M = 40, MARK_REACH_M = 80 + WING_LENGTH_M + MARK_STEP_M;
+/** Covered spans and bridge towers of a route, with a point of the road (x, z) at least every 40 m along them. */
+function coversAndTowers(route: WorldRoute) {
+  let known = coversCache.get(route); if (known) return known;
+  const spans = coveredSpans(route), towers = signatureBridgesFor(route).flatMap(b => b.kind === 'cable-stayed' ? b.towersM : []), marks: number[] = [];
+  const mark = (s: number) => { const p = route.sample(Math.max(0, Math.min(route.length, s))); marks.push(p.x, p.z); };
+  for (const [from, to] of spans) { for (let s = from; s < to; s += MARK_STEP_M) mark(s); mark(to); }
+  towers.forEach(mark); coversCache.set(route, known = { spans, towers, marks }); return known;
+}
+
 /**
  * Whether a point (route-local x, z) is on or beside an overpass, its approach fills, the covered
  * tunnel or a cable-stayed tower, to keep trees and other scenery off them.
@@ -490,8 +500,10 @@ export function nearHighwayStructure(route: WorldRoute, x: number, z: number, ma
     const w = dx * plan.vx + dz * plan.vz, r = dx * plan.ux + dz * plan.uz - w * plan.cos / plan.sin;
     if (Math.abs(w) < plan.half + SKIRT_M + margin && r > plan.r0 - MAX_APPROACH_M - margin && r < plan.r1 + MAX_APPROACH_M + margin) return true;
   }
-  const spans = coveredSpans(route), towers = signatureBridgesFor(route).flatMap(b => b.kind === 'cable-stayed' ? b.towersM : []);
-  if (!spans.length && !towers.length) return false;
+  const { spans, towers, marks } = coversAndTowers(route); let beside = false;
+  // Most points are far from every tunnel and tower: only the others are looked up along the road.
+  for (let i = 0; !beside && i < marks.length; i += 2) beside = Math.abs(marks[i]! - x) < MARK_REACH_M + margin && Math.abs(marks[i + 1]! - z) < MARK_REACH_M + margin;
+  if (!beside) return false;
   const p = route.project(x, z);
   for (const [from, to] of spans) if (p.chainage > from - WING_LENGTH_M - margin && p.chainage < to + WING_LENGTH_M + margin && p.distance < 80) return true;
   return towers.some(t => Math.abs(p.chainage - t) < 10 + margin && p.distance < 30);

@@ -111,7 +111,8 @@ export class GroundBodies {
       if (this.beyond(v[s + 15]!, x, z) || this.beyond(v[s + 16]!, x, z)) continue;
       const t = along <= 0 ? 0 : along >= length ? 1 : along / length, over = along < 0 ? -along : along > length ? along - length : 0;
       const lateral = px * v[s + 4]! + pz * v[s + 5]!, half = v[s + 7]! + (v[s + 8]! - v[s + 7]!) * t, beside = Math.abs(lateral) - half;
-      const d = over > 0 ? Math.hypot(over, Math.max(0, beside)) : beside;
+      if (over > GRADING_REACH_M || beside > GRADING_REACH_M) continue;
+      const d = over > 0 ? beside > 0 ? Math.sqrt(over * over + beside * beside) : over : beside;
       if (d > GRADING_REACH_M) continue;
       const u = half > 0 ? Math.max(0, Math.min(1, (lateral / half + 1) / 2)) : .5;
       const left = v[s + 9]! + (v[s + 11]! - v[s + 9]!) * t, right = v[s + 10]! + (v[s + 12]! - v[s + 10]!) * t;

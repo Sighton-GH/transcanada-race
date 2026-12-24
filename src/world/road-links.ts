@@ -267,9 +267,9 @@ export class LinkIndex {
     const cell = this.cells.get(LinkIndex.key(x, z)); if (!cell) return NOTHING;
     let out: Hit[] | null = null;
     for (const [plan, i] of cell) {
-      if (plan === skip || out?.some(o => o.plan === plan)) continue;
+      if (plan === skip) continue; let known = false; if (out) for (const o of out) if (o.plan === plan) { known = true; break; } if (known) continue;
       const a = plan.rows[i - 1]!, b = plan.rows[i]!, hit = within(a, b, x, z, margin);
-      if (hit) (out ??= []).push({ plan, row: a, ...hit });
+      if (hit) (out ??= []).push({ plan, row: a, y: hit.y, o: hit.o, lane: hit.lane });
     }
     return out ?? NOTHING;
   }
@@ -668,12 +668,15 @@ type Box = readonly [number, number, number, number];
 const boxOf = (p: ReadonlyArray<{ x: number; z: number }>): Box => p.reduce<Box>((b, q) => [Math.min(b[0], q.x), Math.max(b[1], q.x), Math.min(b[2], q.z), Math.max(b[3], q.z)], [Infinity, -Infinity, Infinity, -Infinity]);
 const apart = (a: Box, b: Box) => a[0] > b[1] || b[0] > a[1] || a[2] > b[3] || b[2] > a[3];
 function pairCrossings(drafts: readonly Draft[]): Crossing[] {
-  const out: Crossing[] = [], boxes = drafts.map(d => boxOf(d.path));
+  const out: Crossing[] = [], boxes = drafts.map(d => boxOf(d.path)), xs = drafts.map(d => Float64Array.from(d.path, q => q.x)), zs = drafts.map(d => Float64Array.from(d.path, q => q.z));
+  /** Longest step of each path. */
+  const longest = drafts.map(d => Math.max(.5, ...d.path.map((q, i) => i ? flatM(q.x - d.path[i - 1]!.x, q.z - d.path[i - 1]!.z) : 0)) + 1e-6);
   for (let i = 0; i < drafts.length; i++) for (let j = i + 1; j < drafts.length; j++) {
     const a = drafts[i]!, b = drafts[j]!, p = a.path, q = b.path; if (apart(boxes[i]!, boxes[j]!)) continue;
-    const box = boxes[j]!; for (let k = 1; k < p.length; k++) if (p[k - 1]!.x > box[0] - 14 && p[k - 1]!.x < box[1] + 14 && p[k - 1]!.z > box[2] - 14 && p[k - 1]!.z < box[3] + 14) for (let m = 1; m < q.length; m++) {
+    const box = boxes[j]!, px = xs[i]!, pz = zs[i]!, qx = xs[j]!, qz = zs[j]!; for (let k = 1; k < p.length; k++) if (px[k - 1]! > box[0] - 14 && px[k - 1]! < box[1] + 14 && pz[k - 1]! > box[2] - 14 && pz[k - 1]! < box[3] + 14) for (let m = 1; m < q.length; m++) {
+      // A far point tells how many of the next ones are far as well.
+      const dx = px[k - 1]! - qx[m - 1]!, dz = pz[k - 1]! - qz[m - 1]!; if (dx > 14 || dx < -14 || dz > 14 || dz < -14) { m += Math.floor((Math.max(Math.abs(dx), Math.abs(dz)) - 14) / longest[j]!); continue; }
       const p0 = p[k - 1]!, p1 = p[k]!, q0 = q[m - 1]!, q1 = q[m]!;
-      if (Math.abs(p0.x - q0.x) > 14 || Math.abs(p0.z - q0.z) > 14) continue;
       const rx = p1.x - p0.x, rz = p1.z - p0.z, sx = q1.x - q0.x, sz = q1.z - q0.z, den = rx * sz - rz * sx;
       if (Math.abs(den) < 1e-6) continue;
       const t = ((q0.x - p0.x) * sz - (q0.z - p0.z) * sx) / den, v = ((q0.x - p0.x) * rz - (q0.z - p0.z) * rx) / den;
