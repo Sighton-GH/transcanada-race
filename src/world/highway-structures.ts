@@ -16,6 +16,7 @@ import { oppositeAt } from './medians';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import { SurfaceSampler } from './surface-sampler';
 import { thinLineU } from './thin-members';
+import { tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 import type { EdgePair } from './ground-bodies';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
@@ -164,6 +165,15 @@ export function coveredSpans(route: WorldRoute): Array<readonly [number, number]
   const spans = findCoveredSpans(route);
   spanCache.set(route, spans);
   return spans;
+}
+
+/** How far from the route's line the other direction's bore reaches, metres. */
+const TWIN_REACH_M = 32;
+/** Whether a car at height `y` and `distanceM` from the route's line is in a tunnel of either kind: lined for both ways (tunnel-lining.ts), or a covered stretch of divided road. */
+export function insideTunnel(route: WorldRoute, chainage: number, distanceM: number, roadsideM: number, y: number): boolean {
+  const road = route.sample(chainage);
+  if (y > road.y + TUNNEL_CEILING_M) return false;
+  return distanceM <= road.width / 2 + roadsideM && !!tunnelSpanAt(tunnelSpans(route), chainage) || distanceM <= TWIN_REACH_M && !!tunnelSpanAt(coveredSpans(route), chainage);
 }
 
 const wildlifeCache = new WeakMap<WorldRoute, Array<readonly [number, number]>>();

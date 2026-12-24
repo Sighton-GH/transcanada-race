@@ -85,3 +85,17 @@ it('lets the player stop a repair that the autopilot has ordered', async () => {
   await game.action('repair'); await drive(game, 60); expect(game.repairing).toBe(game.vehicle); expect(game.campaign.wallet.credits).toBeLessThan(paid);
   await game.dispose();
 }, 60_000);
+
+it('opens a drive that stopped in the Cassiar Tunnel inside it, and puts a car back on the road there, not on the land over its roof', async () => {
+  const { game } = await started(), over = () => game.vehicle.position.y - game.route.sample(game.campaign.progressM).y;
+  for (const lane of [1.8, -18]) {
+    await placeAt(game, 25_300, { lane, rivalGapM: 9000 });
+    // The wheels hang free for a moment, as they do when a car is set down.
+    const saved = game.snapshot(); saved.vehicle.position.y += .4; saved.globalPosition = game.route.frame.toGlobal(saved.vehicle.position);
+    await game.restore(saved); await drive(game, 60); expect(over(), `${lane}`).toBeLessThan(2);
+  }
+  // From the grass over the tunnel, too.
+  const up = game.snapshot(); up.vehicle.position.y += 8; up.globalPosition = game.route.frame.toGlobal(up.vehicle.position); await game.restore(up); await drive(game, 30); expect(over()).toBeGreaterThan(6);
+  game.resetRequested = true; await drive(game, 60); expect(over()).toBeLessThan(2);
+  await game.dispose();
+}, 90_000);

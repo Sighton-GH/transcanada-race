@@ -1,6 +1,6 @@
 import { localVerticalAt } from '../world/race-vertical';
 import type { Vec3 } from '../world/geodesy';
-import {tunnelSpanAt,tunnelSpans} from '../world/tunnel-lining';
+import {insideTunnel} from '../world/highway-structures';
 import {briefRecord,captureVehiclePresentation,replayVehicleState} from '../render/replay-vehicle';
 import {decodeReplayFile,encodeReplayFile,MAX_REPLAY_FILE_BYTES} from '../race/replay-file';
 import {duration,GameUI,sliderText} from '../ui/interface';
@@ -492,7 +492,7 @@ export class TransCanadaGame {
    const message=repairTick(this.vehicle,campaignWallet(this.campaign),atStation);
    if(message){this.repairing=null;this.ui.toast(message);}
   }
-  const inTunnel=p.distance<=p.sample.width/2+ROADSIDE_M&&!!tunnelSpanAt(tunnelSpans(this.route),p.chainage);
+  const inTunnel=insideTunnel(this.route,p.chainage,p.distance,ROADSIDE_M,this.vehicle.position.y);
   this.autodriveHelp=nextAutodriveHelp(this.autodriveHelp,this.autopilotOn,dt);
   this.holdOnMap(p.distance,dt);
   const offRoad=p.distance>p.sample.width/2+ROADSIDE_M,budget=serviceBudget(this.vehicle,campaignWallet(this.campaign));this.upkeep.before(this.vehicle);
