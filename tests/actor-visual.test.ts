@@ -105,6 +105,12 @@ describe('one mesh for each rival and traffic car',()=>{
   const next=createActorVisual(scene,getVehicleDefinition('longbow-gt')),fresh=createVehicleState('longbow-gt');next.update(fresh);expect(next.skin.row).toBe(cars[0]!.skin.row);const parts=createCarVisual(scene,getVehicleDefinition('longbow-gt'),false);parts.update(fresh);alike(separate(parts),together(scene,next),'the next car');
   scene.dispose();
  });
+ it('is never drawn before its wheels have been worked out once, however far away it comes into view',()=>{
+  const scene=makeScene(),caps=scene.getEngine().getCaps();caps.textureFloat=true;caps.maxVertexTextureImageUnits=16;
+  for(const level of [0,1,2] as const){const {mesh,skeleton}=((skin)=>{skin.detail(level);return {mesh:skin.mesh,skeleton:skin.mesh.skeleton!};})(createActorVisual(scene,getVehicleDefinition('vector-h')).skin);
+   expect(skeleton.isUsingTextureForMatrices).toBe(true);skeleton.prepare();expect(skeleton.getTransformMatrixTexture(mesh),`${level}`).toBeTruthy();}
+  scene.dispose();
+ });
  it('comes and goes a thousand times without leaving anything, and is built from its parts only once',()=>{
   const scene=makeScene(),def=getVehicleDefinition('vector-h');createActorVisual(scene,def).dispose();
   const count=()=>[scene.meshes.length,scene.transformNodes.length,scene.materials.length,scene.geometries.length,scene.skeletons.length,scene.textures.length],empty=count();let made=0;const watch=scene.onNewMeshAddedObservable.add(()=>{made++;});

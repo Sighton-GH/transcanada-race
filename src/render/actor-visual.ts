@@ -123,8 +123,9 @@ export class CarSkin implements FarSource{
   const skeleton=this.skeleton=new Skeleton(name,name,scene),bones=[new Bone('car',skeleton,null,Matrix.Identity())];
   nodes.forEach((node,i)=>{const parent=shape.nodes[i]!.parent,bone=new Bone(node.name,skeleton,parent?bones[parent]!:null,Matrix.Identity());bone.linkTransformNode(node);bones.push(bone);});
   // Farther off the wheels are turned every second frame, then every fourth: they are a few points of light across there, and working them out took as long as the rest of the car.
+  // Never before the first time: a car drawn without its matrices cost the whole picture in WebGPU.
   const prepare=skeleton.prepare.bind(skeleton);let skipped=0;
-  skeleton.prepare=again=>{if(!again&&skeleton.isUsingTextureForMatrices&&++skipped<WHEELS_EVERY[this.level])return;skipped=0;prepare(again);};
+  skeleton.prepare=again=>{if(!again&&skeleton.getTransformMatrixTexture(mesh)&&++skipped<WHEELS_EVERY[this.level])return;skipped=0;prepare(again);};
   mesh.skeleton=skeleton;mesh.material=shape.coated?palette.coated:palette.plain;mesh.receiveShadows=true;mesh.isPickable=false;mesh.parent=root;
   this.order();
  }
