@@ -26,6 +26,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { TREE_SHEET, TREE_TABLE } from '../src/render/generated/trees';
 import { treePixels } from '../src/render/look/tree-pictures';
 import { fightingFaces, type Face } from './support/fighting-faces';
+import { raceWorld } from './support/ground-tiles';
 
 const emptyScene = () => new Scene(new NullEngine());
 const PARTS: Record<string, string> = { ...Object.fromEntries(Object.entries(forestShaders).filter((e): e is [string, string] => typeof e[1] === 'string')), LIGHT_FUNCTIONS, HAZE, ROAD_LOOK, LAND_LOOK, STONE_LOOK, CONCRETE_LOOK, BARRIER_LOOK, WATER_LOOK, WATER_WAVES, ...WEATHER_PARTS, ...WINDSCREEN_PARTS, ...Object.fromEntries(Object.entries(LITE_LOOKS).map(([k, v]) => ['lite ' + k, v])) };
@@ -69,6 +70,12 @@ describe('tunnels', () => {
     const canyon = tunnelPieces(road(-121.4)); expect(canyon.map(p => p.lining)).toEqual(canyon.map(() => 'canyon')); expect(canyon.length).toBeLessThan(6);
     expect(canyon[0]!.az).toBeCloseTo(1000); expect(canyon.at(-1)!.bz).toBeCloseTo(1200); expect(canyon.at(-1)!.to).toBeCloseTo(200);
     expect(tunnelPieces(road(-117.5))[0]!.lining).toBe('shed'); const city = tunnelPieces(road(-123, true)); expect(city.every(p => p.lining === 'tiled')).toBe(true); expect(new Set(city.map(p => Math.round(p.ax))).size).toBe(2);
+  });
+  it('are all there on the whole race road: the Cassiar Tunnel with its two bores too, and no wildlife overpass', async () => {
+    const { route } = await raceWorld(), pieces = tunnelPieces(route), under = (km: number) => { const p = route.sample(km * 1000); return tunnelLightAt(pieces, p.x, p.y + 1, p.z); };
+    expect([...new Set(pieces.map(p => p.lining))]).toEqual(['tiled', 'canyon', 'shed']);
+    for (const km of [25.3, 25.6, 196, 218.2, 702.7, 730.3]) { expect(under(km).open, `km ${km}`).toBeLessThan(.02); expect(under(km).lamps, `km ${km}`).toBeGreaterThan(.2); }
+    for (const km of [24.9, 26, 45, 891.96, 929.35]) expect(under(km), `km ${km}`).toEqual({ open: 1, lamps: 0 });
   });
   it('shut out the sky a little way in and light the road with their own lamps', () => {
     const pieces = tunnelPieces(road(-121.4)), at = (z: number) => tunnelLightAt(pieces, 0, 10.6, z);

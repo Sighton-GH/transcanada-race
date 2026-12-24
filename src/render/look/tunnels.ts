@@ -6,7 +6,7 @@
  * signs in the Cassiar Tunnel, sodium lamps every 14 m in the Fraser Canyon, sparse ones in the mountain snow sheds.
  */
 import {crossSection,UNDIVIDED_SHOULDER_M} from '../../world/carriageway';
-import {TUNNEL_CEILING_M} from '../../world/highway-structures';
+import {coveredSpans,TUNNEL_CEILING_M} from '../../world/highway-structures';
 import {oppositeAt} from '../../world/medians';
 import {ROAD_SURFACE_RISE_M} from '../../world/road-surface';
 import {tunnelSpans,TUNNEL_CROWN_M} from '../../world/tunnel-lining';
@@ -15,6 +15,8 @@ import {TUNNEL_CAPACITY,TUNNEL_LAMPS,type TunnelLining,type TunnelPiece} from '.
 
 /** The snow sheds stand east of this meridian (Rogers Pass and beyond), the road tunnels west of it. */
 const SHEDS_EAST_OF=-119;
+/** A shorter roof over a divided road (the wildlife overpasses near Banff) has daylight from end to end. */
+const LAMPS_FROM_M=100;
 /** A bend is followed to within this, metres; no piece is longer than LONGEST_M. */
 const OFF_LINE_M=.12,STEP_M=5,LONGEST_M=60;
 interface Point {readonly x:number;readonly y:number;readonly z:number;readonly s:number}
@@ -30,7 +32,9 @@ function straighten(line:readonly Point[]):Point[]{
 }
 export function tunnelPieces(route:WorldRoute):TunnelPiece[]{
  const pieces:TunnelPiece[]=[];
- for(const [a,b] of tunnelSpans(route)){
+ // The lined two-way tunnels, and a covered stretch of divided road long enough to need lamps: the joined race route lists the two apart.
+ const lined=tunnelSpans(route),covered=coveredSpans(route).filter(([a,b])=>b-a>LAMPS_FROM_M&&!lined.some(([c,d])=>a<d&&b>c));
+ for(const [a,b] of [...lined,...covered].sort((p,q)=>p[0]-q[0])){
   // Where the highway keeps both directions through a tunnel it is the twin box of the Cassiar Tunnel (highway-structures.ts).
   if(b-a<8)continue;const twin=route.hasOppositeCarriageway((a+b)/2),lining:TunnelLining=twin?'tiled':route.sample((a+b)/2).lon>SHEDS_EAST_OF?'shed':'canyon';
   // The bores: from the wall on the left to the one on the right, metres from the route's line.
