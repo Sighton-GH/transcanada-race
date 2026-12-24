@@ -69,6 +69,35 @@ function sceneIdentities(frame: ReplayFrame): [string, string][] {
 }
 /** Clocks and progress keep every digit: frames are put in order by them. */
 const WHOLE_KEYS: ReadonlySet<string> = new Set(['timeS', 'worldUtcMs', 'skyUtcMs', 'progressM']);
+/** Characters of a number rounded to a tenth of a millimetre, as JSON writes it. */
+function digits(value: number): number {
+  let whole = Math.abs(value), n = value < 0 ? 1 : 0, parts = Math.round(whole % 1 * 1e4);
+  whole = Math.floor(whole); do { n++; whole = Math.floor(whole / 10); } while (whole > 0);
+  if (parts) { n += 5; while (parts % 10 === 0) { parts /= 10; n--; } }
+  return n;
+}
+/**
+ * A copy of a frame that shares nothing with the drive, its numbers rounded, and how many bytes of JSON it takes. Writing the
+ * text and reading it back did the same, ten times a second, for several times the work.
+ */
+export function shortened(value: unknown, key: string, size: { bytes: number }): unknown {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) { size.bytes += 4; return null; }
+    if (WHOLE_KEYS.has(key)) { size.bytes += String(value).length; return value || 0; }
+    const short = Math.round(value * 1e4) / 1e4 || 0; size.bytes += digits(short); return short;
+  }
+  if (typeof value === 'string') { size.bytes += /^[ !#-[\]-~]*$/.test(value) ? value.length + 2 : new TextEncoder().encode(JSON.stringify(value)).byteLength; return value; }
+  if (typeof value === 'boolean') { size.bytes += value ? 4 : 5; return value; }
+  if (value === null || value === undefined) { size.bytes += 4; return null; }
+  if (Array.isArray(value)) { size.bytes += Math.max(2, value.length + 1); return value.map(item => shortened(item, '', size)); }
+  const copy: Record<string, unknown> = {}; let fields = 0;
+  for (const name in value) {
+    const field = (value as Record<string, unknown>)[name]; if (field === undefined) continue;
+    size.bytes += name.length + 3; fields++; copy[name] = shortened(field, name, size);
+  }
+  size.bytes += Math.max(2, fields + 1);
+  return copy;
+}
 /** Bounded rolling scene snapshots; independent of all authoritative campaign objects. */
 export class ReplayRecorder {
   private data: ReplayData;
@@ -90,8 +119,7 @@ export class ReplayRecorder {
     const identities = sceneIdentities(frame);
     for (const [id, model] of identities) if (this.identities.has(id) && this.identities.get(id)!.model !== model) throw new Error(`Replay identity "${id}" changes model`);
     // A tenth of a millimetre is plenty for a picture, and the shorter numbers leave room for a longer replay.
-    const text = JSON.stringify(frame, (key, value: unknown) => typeof value !== 'number' || WHOLE_KEYS.has(key) ? value : Math.round(value * 1e4) / 1e4);
-    const detached = JSON.parse(text) as ReplayFrame, bytes = new TextEncoder().encode(text).byteLength + 1;
+    const size = { bytes: 1 }, detached = shortened(frame, '', size) as ReplayFrame, bytes = size.bytes;
     if (bytes > MAX_REPLAY_BYTES - 2048) throw new Error('One replay frame exceeds the supported scene budget');
     this.data.frames.push(detached); this.frameBytes.push(bytes); this.bytes += bytes;
     for (const [id, model] of identities) this.identities.set(id, { model, frames: (this.identities.get(id)?.frames ?? 0) + 1 });
