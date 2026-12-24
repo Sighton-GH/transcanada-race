@@ -89,7 +89,7 @@ two at=v_vPositionW.xz+u_hillState.xy;num sea=v_vLandPlace.x;tri clime=v_vLandPl
 quad broad=tex(at/4096.);quad stand=tex(at.yx/1024.);quad clump=tex(at/512.);quad crown=tex(at.yx/128.);quad fine=tex(at/16.);
 tri facing=normalize(v_vNormalW);num level=clamp(dot(facing,u_landUp.xyz),0.,1.);num away=distance(v_vPositionW,eye);
 num steep=1.-level+(stand.x-.5)*.1+(clump.x-.5)*.09;num sunny=-facing.z;
-num beside=v_vLandCover.w;landKeep=smoothstep(${n(LAND_JOIN_M[0])},${n(LAND_JOIN_M[1])},beside+(crown.x-.5)*26.+(clump.y-.5)*34.);
+num beside=v_vLandCover.w;landKeep=smoothstep(${n(LAND_JOIN_M[0])},${n(LAND_JOIN_M[1])},beside+(crown.x-.5)*6.+(clump.y-.5)*34.);
 num ice=v_vLandCover.x;num known=clamp(v_vLandCover.y,0.,1.);num wooded=v_vLandCover.z;
 num treeLine=dot(region,${`vec4(${[TREE_LINE_M.coast,TREE_LINE_M.dry,TREE_LINE_M.wet,TREE_LINE_M.rockies].map(n).join(',')})`})+(broad.x-.5)*260.;
 num thin=1.-smoothstep(treeLine-230.,treeLine+90.,sea+(stand.y-.5)*280.+(clump.x-.5)*170.+(crown.x-.5)*60.-sunny*70.);
@@ -144,7 +144,7 @@ tri slopeOf=sign(det)*(dx(landRelief)*r1+dy(landRelief)*r2)*soft;normalW=normali
 /** What far water mirrors: sky from above the horizon rather than its glowing rim, as dark as the hour. `fog` is the haze at the horizon. */
 export function waterSky(fog:Readonly<{r:number;g:number;b:number}>,sunUp:number):Rgb{
  const grey=fog.r*.25+fog.g*.6+fog.b*.15,day=Math.min(1,Math.max(0,(sunUp+.04)/.3)),lit=.3+.7*day,rim=.25+.3*day;
- return [.82,.95,1.12].map((c,i)=>(grey*c+([fog.r,fog.g,fog.b][i]!-grey*c)*rim)*lit) as unknown as Rgb;
+ return [.72,1.,1.26].map((c,i)=>(grey*c+([fog.r,fog.g,fog.b][i]!-grey*c)*rim)*lit) as unknown as Rgb;
 }
 /** How high the sun stands: the sine of its height, from the scene's light. */
 export const sunUpIn=(scene:Scene):number=>{const sun=scene.getLightByName('sun') as DirectionalLight|null;return sun?.direction?-sun.direction.y/(sun.direction.length()||1):1;};
@@ -185,10 +185,11 @@ class LandPlugin extends MaterialPluginBase {
   return {
    CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar hillNoise: texture_2d<f32>;var hillNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> hillColour: vec3f=vec3f(0.);var<private> hillWater: f32=0.;var<private> hillSnow: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;\n`
     :`\nuniform sampler2D hillNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 hillColour=vec3(0.);float hillWater=0.;float hillSnow=0.;float landRelief=0.;float landKeep=1.;\n`,
-   CUSTOM_FRAGMENT_MAIN_BEGIN:`\n{${code(surface)}}\nif(landKeep<.5){discard;}\n`,
+   CUSTOM_FRAGMENT_MAIN_BEGIN:`\n{${code(surface)}}\n`,
    // The standard material lights display values.
    CUSTOM_FRAGMENT_UPDATE_DIFFUSE:wgsl?`\nbaseColor=vec4f(pow(max(hillColour,vec3f(0.)),vec3f(1./2.2)),1.);\n`:`\nbaseColor=vec4(pow(max(hillColour,vec3(0.)),vec3(1./2.2)),1.);\n`,
-   CUSTOM_FRAGMENT_BEFORE_LIGHTS:code(RELIEF),
+   // Decided here, after the painted land (land-ground.ts) has had its say.
+   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nif(landKeep<.5){discard;}\n${code(RELIEF)}`,
    // Lakes and the sea mirror the sky the more, the flatter they are looked at.
    CUSTOM_FRAGMENT_BEFORE_FOG:code(`\n{num graze=pow(1.-clamp(dot(viewDirectionW,normalize(v_vNormalW)),0.,1.),3.);tri mirrored=mix(color.rgb,u_landSky.xyz*.92,.12+.8*graze);`)+(wgsl?`color=vec4f(mix(color.rgb,mirrored,hillWater),1.);}\n`:`color=vec4(mix(color.rgb,mirrored,hillWater),1.);}\n`).replaceAll('vec3(',`${v3}(`),
   };

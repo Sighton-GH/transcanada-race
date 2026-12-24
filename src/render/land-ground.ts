@@ -193,9 +193,9 @@ class LandPlugin extends MaterialPluginBase {
 ${wgsl ? 'let' : 'vec2'} tilt=(${V2}(landNoise(flow),landNoise(flow+37.))-.5)*.07*calm+(${V2}(landNoise(swell),landNoise(swell+91.))-.5)*.05;normalW=normalize(mix(normalW,normalize(${V3}(tilt.x,1.,tilt.y)),landWater));}\n#endif\n`;
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main, CUSTOM_FRAGMENT_BEFORE_LIGHTS: ripple };
     // The hillside beyond the graded ground paints its whole colour itself, so the map goes over it, and the hillside's snow over both.
-    // Where the map is painted its water is the only water: two shades of one river would meet in a ragged line.
+    // Where the map is painted its water is the only water, and the hillside draws all of it: two shades of one river would meet in a ragged line.
     if (this.hill) return { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main,
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n{${wgsl ? 'let' : 'vec3'} lain=mix(landTint,${V3}(.9,.915,.935),hillSnow*(1.-landWater)*(1.-.8*landPaved));${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,lain,landCover),1.);' : 'baseColor.rgb=mix(baseColor.rgb,lain,landCover);'}hillWater*=1.-landCover;landRelief*=1.-landWater;}\n` };
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n{${wgsl ? 'let' : 'vec3'} lain=mix(landTint,${V3}(.92,.937,.963),hillSnow*(1.-landWater)*(1.-.8*landPaved));${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,lain,landCover),1.);' : 'baseColor.rgb=mix(baseColor.rgb,lain,landCover);'}hillWater=mix(hillWater,landWater*(1.-hillSnow),landCover);landRelief*=1.-.92*landCover;landKeep=max(landKeep,smoothstep(.3,.6,landWater));}\n` };
     if (pbr) return { ...common,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `\n#ifdef ALBEDO\n{${sampled('albedoSampler', 'vAlbedoUV')}surfaceAlbedo=mix(surfaceAlbedo,${wgsl ? 'toLinearSpaceVec3' : 'toLinearSpace'}(clamp(landTint,${V3}(0.),${V3}(1.)))*landRough,landCover);}\n#endif\n${snow}`,
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.09,landWater);metallicRoughness.r=metallicRoughness.r*(1.-landCover);\n#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor*mix(1.,' + grainOf + '.x,landCover),' + V3 + '(1.),max(landWater,landPaved*.7));\n#endif\n' };
