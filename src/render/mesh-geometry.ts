@@ -86,23 +86,24 @@ export function flatSurfaceNormals(positions:ArrayLike<number>,indices:readonly 
  * authored with outward faces, most with both windings. A heightfield partition would turn
  * every face up, so a deck's underside (and a tunnel's crown) could not be seen from below.
  * Keep the authored facing instead (reversed for Babylon, as visualIndices) with flat normals. */
-export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):PartitionLists[] {
+export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES,thin=false):PartitionLists[] {
  if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
  const indices=visualIndices(sourceIndices);
- return groupPartitions(positions,indices,flatSurfaceNormals(positions,indices),uvs,colors,sizeM);
+ return groupPartitions(positions,indices,flatSurfaceNormals(positions,indices),uvs,colors,sizeM,thin);
 }
 /** Streamed surface kinds (src/render/world.ts) that are solid structures rather than ground. */
 export const SOLID_SURFACE_KINDS:ReadonlySet<string>=new Set(['barrier','rail','structure','sign','sign-metal']);
-/** Render partitions of a streamed surface of this kind: ground faces up, structures keep their faces. */
+/** Only steel has thin members: gravel counts its texture in ground metres, which are just as far below nought in the west of a section.
+ * Render partitions of a streamed surface of this kind: ground faces up, structures keep their faces. */
 export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[]):PartitionLists[] {
- return SOLID_SURFACE_KINDS.has(kind)?partitionSolidSurface(positions,sourceIndices,uvs,colors):partitionSurface(positions,sourceIndices,uvs,colors);
+ return SOLID_SURFACE_KINDS.has(kind)?partitionSolidSurface(positions,sourceIndices,uvs,colors,undefined,kind==='rail'):partitionSurface(positions,sourceIndices,uvs,colors);
 }
-function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number):PartitionLists[] {
+function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number,thin=false):PartitionLists[] {
  const groups=new Map<string,{mesh:PartitionLists;vertices:Map<number,number>}>();
  for(let i=0;i<indices.length;i+=3){
   const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;
   const x=(positions[a*3]!+positions[b*3]!+positions[c*3]!)/3,z=(positions[a*3+2]!+positions[b*3+2]!+positions[c*3+2]!)/3;
-  const key=`${uvs[a*2]!<THIN_LINE_U?THIN_PARTITION:''}${Math.floor(x/sizeM)},${Math.floor(z/sizeM)}`;
+  const key=`${thin&&uvs[a*2]!<THIN_LINE_U?THIN_PARTITION:''}${Math.floor(x/sizeM)},${Math.floor(z/sizeM)}`;
   let group=groups.get(key);if(!group){group={mesh:{key,positions:[],indices:[],normals:[],uvs:[],colors:[]},vertices:new Map()};groups.set(key,group);}
   for(const vertex of [a,b,c]){
    let local=group.vertices.get(vertex);

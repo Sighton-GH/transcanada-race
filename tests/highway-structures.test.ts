@@ -149,6 +149,8 @@ describe('Port Mann and Second Narrows', () => {
     const towers = portMann!.kind === 'cable-stayed' ? portMann!.towersM : [], hung = buildStructureTile({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [towers[0]! - 1, towers[0]! + 1] }).steel;
     const thin = partitionStreamedSurface('rail', hung.positions, hung.indices, hung.uvs).filter(part => part.key.startsWith(THIN_PARTITION));
     expect(thin.reduce((sum, part) => sum + part.indices.length / 3, 0)).toBe(4 * 36 * 8);
+    // Gravel far in the west of a section has texture coordinates as low as a cable's marks, and stays gravel.
+    for (const kind of ['shoulder', 'terrain', 'barrier']) expect(partitionStreamedSurface(kind, [0, 0, 0, 0, 0, 1, 1, 0, 0], [0, 1, 2], [-17288, 0, -17288, 1, -17287, 0]).map(part => part.key)).toEqual(['0,0']);
     const key = (p: ArrayLike<number>, i: number) => [0, 1, 2].map(k => p[i * 3 + k]!.toFixed(3)).join();
     const drawn = new Map(thin.flatMap(({ positions, normals, uvs }) => Array.from({ length: positions.length / 3 }, (_, i) => [key(positions, i), { normal: normals.slice(i * 3, i * 3 + 3), u: uvs[i * 2]! }] as const)));
     const p = hung.positions, ends = Array.from({ length: p.length / 12 }, (_, i) => i * 4).filter(i => hung.uvs[i * 2]! < THIN_LINE_U); // Four corners at each end of a cable.
