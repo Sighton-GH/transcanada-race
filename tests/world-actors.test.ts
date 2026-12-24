@@ -65,6 +65,12 @@ describe('actual Rapier civilian and fictional pursuit actors',()=>{
   for(let i=0;i<120;i++)tick(f);const actor=f.campaign.worldActors!.ground[0]!;
   expect(actor.direction).toBe(-1);expect(actor.progressM).toBeLessThan(2842);expect(actor.vehicle.position.x).toBeLessThan(0);expect(Math.abs(actor.vehicle.heading)).toBeCloseTo(Math.PI,1);
  });
+ it.each([['a car that is overtaking there',-1.8,false],['a car in its own lane',1.8,true]] as const)('an oncoming car does not turn up right in front of %s: %d m, %s',async(_,lateralM,appears)=>{
+  const f=await setup();f.campaign.worldActors=createWorldActors(77);const passing=actorFixture(f.route,'traffic-44','sedan',2830);passing.vehicle.position.x=passing.laneOffsetM=lateralM;passing.laneLimitsM=[lateralM-.1,lateralM+.1];passing.vehicle.speedMps=50;passing.targetSpeedMps=50;f.campaign.worldActors.ground.push(passing);
+  for(let i=0;i<12;i++)tick(f);expect(f.coordinator.obstacles.find(o=>o.id==='traffic-44')!.laneOffsetM).toBeCloseTo(lateralM,0);
+  const traffic=trySpawnTraffic(f.campaign.traffic,DEFAULT_TRAFFIC_LANES[1]!,2950,{playerProgressM:2000,routeLengthM:f.route.length,availableLengthM:f.route.length})!;traffic.speedMps=20;
+  tick(f);expect(f.campaign.worldActors.ground.some(actor=>actor.id===traffic.id)).toBe(appears);
+ });
  it('preserves resources, history and continuous world pose through actual near/far/near migration',async()=>{
   const f=await setup();f.campaign.worldActors=createWorldActors(77);const actor=actorFixture(f.route,'traffic-44','sedan',2050);f.campaign.worldActors.ground.push(actor);
   for(let i=0;i<240;i++)tick(f);expect(f.coordinator.states.has(actor.id)).toBe(true);const before=structuredClone(actor);

@@ -106,6 +106,14 @@ interface Quarry { id: string; progressM: number; lateralM: number; speedMps: nu
 /** Steps between two looks of an ordinary driver at its lane, and which of them is this car's. */
 const CIVILIAN_LOOK_STEPS=4;
 const looksAt=(id:string)=>id.charCodeAt(id.length-1);
+/** Seconds a racer or a police car needs to answer a car that was not there before: to get back into its own lane, or down to its speed. */
+const APPEAR_CLEAR_S = 5;
+/** Whether a vehicle already on the road would meet another that appeared at `place`, in its lane, too soon to do anything about it. */
+function runsInto(other: Pick<RouteFollowerObstacle, 'progressM' | 'laneOffsetM' | 'speedMps' | 'direction' | 'standOffM'>, place: { progressM: number; laneOffsetM: number; speedMps: number }): boolean {
+  if (other.standOffM !== undefined || Math.abs(other.laneOffsetM - place.laneOffsetM) > 2.6) return false;
+  const aheadM = (place.progressM - other.progressM) * other.direction, closingMps = other.speedMps - place.speedMps * other.direction;
+  return aheadM > 0 && closingMps > 0 && aheadM < 15 + closingMps * APPEAR_CLEAR_S;
+}
 /** Owns civilian/police lifecycle and far integration; the shared coordinator owns near bodies and controls.
  * Tick order: beforePhysics -> coordinator.prepare -> PhysicsWorld.step -> coordinator.finish
  * -> afterPhysics -> stepCampaign(managedTrafficIds) -> coordinator.synchronizeFar.
@@ -227,6 +235,7 @@ export class WorldActorManager {
       ...(lane.carriageway==='opposite'?{laneLimitsM:this.laneLimits(lane,progressM,def.widthM)}:{}), ...(parkedOffsetM!==undefined?{parked:true}:{}) };
     const player = this.coordinator.physics.state;
     const overlaps = (other:VehicleState) => { const d=getVehicleDefinition(other.definitionId);return distance(vehicle.position,other.position)<Math.hypot(def.lengthM,def.widthM)*.5+Math.hypot(d.lengthM,d.widthM)*.5+1; };
+    if (parkedOffsetM === undefined && this.coordinator.obstacles.some(other => runsInto(other, { progressM, laneOffsetM: offset, speedMps: vehicle.speedMps * lane.direction }))) { state.rejectedSpawns++; return null; }
     if (overlaps(player) || state.ground.some(other=>overlaps(other.vehicle)) || (this.campaign?.rivals??[]).some(rival=>rival.status!=='queued'&&overlaps(rival.vehicle))) { state.rejectedSpawns++;return null; }
     state.ground.push(actor);this.coordinator.registerActor(actor);this.registered.set(id,actor);
     if (traffic) this.managedTrafficIds.add(id);
