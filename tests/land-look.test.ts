@@ -62,6 +62,17 @@ describe('the mountains drawn from them', () => {
     const near = roadFinder(route); expect(near(0, 500, 900).distance).toBeCloseTo(500, 0); expect(near(0, 950, 900).distance).toBe(900);
     mountains.clear(); expect(scene.meshes.length).toBe(1); engine.dispose();
   }, 60_000);
+  it('show the trees of a square only while that square is what is drawn', async () => {
+    const engine = new NullEngine(), scene = new Scene(engine), frame = new LocalFrame({ lat: 51.30, lon: -117.52, height: 1300 }), shown = new Map<string, boolean>();
+    const route = { id: 'pass', length: 4000, frame, sample: (c: number) => ({ x: c - 2000, y: 0, z: 0, heading: Math.PI / 2 }) } as unknown as WorldRoute, material = new StandardMaterial('land', scene);
+    const forest = { show: (key: string, on: boolean) => { shown.set(key, on); }, add: (_: unknown, key: string) => { planted.add(key); return () => { planted.delete(key); }; } } as unknown as HillForest, planted = new Set<string>();
+    const mountains = new Mountains(scene, new Mesh('root', scene), route, new MountainTiles(packaged), material, material, 1, 2, 900, 40000, forest); let waiting = 0, drawn = 0;
+    for (let i = 0; i < 20_000 && (i < 3 || !mountains.ready); i++) {
+      mountains.update(1, { x: 0, z: 0 }, .01); if (i % 20 === 0) await new Promise(r => setTimeout(r, 0));
+      const names = new Set(mountains.meshes.map(m => m.name)); for (const key of planted) { const on = names.has(`mountains-${key}`); if (shown.get(key) !== on) throw new Error(`${key} has its trees ${on ? 'hidden' : 'in the air'}`); if (on) drawn++; else waiting++; }
+    }
+    expect(mountains.ready).toBe(true); expect(waiting).toBeGreaterThan(0); expect(drawn).toBeGreaterThan(0); for (const key of planted) expect(shown.get(key)).toBe(true); engine.dispose();
+  }, 60_000);
 });
 
 describe('forest on the land', () => {
@@ -88,6 +99,7 @@ describe('forest on the land', () => {
     const a = plant(), b = plant(), trees = a.foot.length / 12;
     expect(trees).toBeGreaterThan(4000); expect(trees).toBeLessThan(9000); expect(a.foot).toEqual(b.foot);
     for (let i = 0; i < a.foot.length; i += 12) { expect(a.foot[i]!).toBeGreaterThan(HILL_TREES_FROM_M - 1); expect(Math.abs(a.foot[i + 1]! + .6 - a.foot[i]! * .4)).toBeLessThan(.01); }
+    b.forest.show('a', false); expect(b.forest.meshes[0]!.isEnabled()).toBe(false); b.forest.setShare(.4); expect(b.forest.meshes[0]!.isEnabled()).toBe(false); b.forest.show('a', true); expect(b.forest.meshes[0]!.isEnabled()).toBe(true);
     a.forest.setShare(.4); expect(a.forest.meshes[0]!.subMeshes[0]!.indexCount / 6).toBeCloseTo(trees * .4, -1);
     a.forest.setShare(0); expect(a.forest.meshes[0]!.isEnabled()).toBe(false); a.clear(); expect(a.forest.meshes).toHaveLength(0);
     expect(hillForestShare({ trees: 150, farView: 0 })).toBe(0); expect(hillForestShare({ trees: 600, farView: .6 })).toBeLessThan(hillForestShare({ trees: 1400, farView: 1 }));

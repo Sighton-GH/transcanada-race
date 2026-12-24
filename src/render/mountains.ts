@@ -58,7 +58,7 @@ export class Mountains {
    if(this.job.run.next().done){this.job=null;this.show();}
   }
  }
- setEnabled(on:boolean){if(on===this.enabled)return;this.enabled=on;for(const k of this.shown){const b=this.built.get(k)!;b.mesh.setEnabled(on);b.occluder?.setEnabled(on);}}
+ setEnabled(on:boolean){if(on===this.enabled)return;this.enabled=on;for(const k of this.shown){const b=this.built.get(k)!;b.mesh.setEnabled(on);b.occluder?.setEnabled(on);this.forest?.show(k,on);}}
  private roots:Square[]=[];private wantedKeys=new Set<string>();
  private distance(square:Square,at:{column:number;row:number}):number{
   const size=SIDE*square.step,c0=square.tile[0]*256+square.column,r0=square.tile[1]*256+square.row;
@@ -90,8 +90,8 @@ export class Mountains {
   for(const root of this.roots)add(root);
   let changed=shown.size!==this.shown.size;for(const k of shown)if(!this.shown.has(k))changed=true;
   for(const [k,b] of this.built){
-   if(!this.wantedKeys.has(k)&&!shown.has(k)){b.trees();b.mesh.dispose();b.occluder?.dispose();this.built.delete(k);continue;}
-   const on=this.enabled&&shown.has(k);if(b.mesh.isEnabled(false)!==on){b.mesh.setEnabled(on);b.occluder?.setEnabled(on);}
+   if(!this.wantedKeys.has(k)&&!shown.has(k)){b.trees();this.forest?.show(k,true);b.mesh.dispose();b.occluder?.dispose();this.built.delete(k);continue;}
+   const on=this.enabled&&shown.has(k);this.forest?.show(k,on);if(b.mesh.isEnabled(false)!==on){b.mesh.setEnabled(on);b.occluder?.setEnabled(on);}
   }
   if(changed){this.shown=shown;this.revision++;}
  }
@@ -146,9 +146,9 @@ export class Mountains {
   const make=(name:string,list:Float32Array)=>{const mesh=new Mesh(name,this.scene),data=new VertexData();data.positions=list;data.indices=indices;if(list===positions)data.normals=normals;data.applyToMesh(mesh,false);mesh.parent=this.parent;mesh.position.set(middle.x,middle.y,middle.z);mesh.isPickable=false;mesh.setEnabled(false);return mesh;};
   const mesh=make(`mountains-${square.key}`,positions);mesh.setVerticesData(LAND_PLACE,place,false,4);mesh.setVerticesData(LAND_COVER,cover,false,4);mesh.material=this.material;mesh.layerMask=this.farLayer;mesh.receiveShadows=false;
   let occluder:Mesh|null=null;if(sunk){occluder=make(`mountains-${square.key}-depth`,sunk);occluder.material=this.occluderMaterial;occluder.metadata={farOccluder:true};occluder.layerMask=this.nearLayer;}
-  this.built.set(square.key,{mesh,occluder,trees:square.step===1&&this.forest?this.forest.add([{mesh}],square.key):()=>{}});
+  this.built.set(square.key,{mesh,occluder,trees:square.step===1&&this.forest?(this.forest.show(square.key,false),this.forest.add([{mesh}],square.key)):()=>{}});
  }
- clear():void{for(const b of this.built.values()){b.trees();b.mesh.dispose();b.occluder?.dispose();}this.built.clear();this.shown.clear();this.queue=[];this.job=null;this.pick=null;this.offsets=[];this.crossings.clear();this.revision++;}
+ clear():void{for(const [k,b] of this.built){b.trees();this.forest?.show(k,true);b.mesh.dispose();b.occluder?.dispose();}this.built.clear();this.shown.clear();this.queue=[];this.job=null;this.pick=null;this.offsets=[];this.crossings.clear();this.revision++;}
 }
 const quarters=(s:Square):Square[]=>{
  if(s.step===8)return [{key:`${s.tile[0]}/${s.tile[1]}/4/0/0`,tile:s.tile,step:4,column:0,row:0}];

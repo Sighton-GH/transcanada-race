@@ -91,7 +91,7 @@ baseColor=${v4}(pow(shown,vec3(1./2.2)),baseColor.a);}\n`,wgsl)};
 }
 
 interface Ground {readonly mesh:Mesh}
-interface Stand {mesh:Mesh;full:number}
+interface Stand {mesh:Mesh;full:number;key?:string}
 export class HillForest {
  readonly material:StandardMaterial;private readonly sheet:DynamicTexture;private readonly stands=new Set<Stand>();private readonly jobs:Array<{run:Generator<void,void,void>;held:()=>boolean}>=[];private painted=0;private share=0;
  constructor(private readonly scene:Scene,state:LandState,private readonly kind:ForestKind=HILL_TREES){
@@ -104,11 +104,14 @@ export class HillForest {
  private on=true;/** Changes whenever a stand of trees comes or goes. */revision=0;
  get meshes():Mesh[]{return [...this.stands].map(s=>s.mesh);}
  setEnabled(on:boolean):void{if(on===this.on)return;this.on=on;for(const s of this.stands)this.trim(s);}
- private trim(s:Stand):void{const count=Math.floor(s.full*this.share);s.mesh.setEnabled(this.on&&count>0);const part=s.mesh.subMeshes?.[0];if(part)part.indexCount=count*6;}
+ private readonly hidden=new Set<string>();
+ /** Trees whose ground is not drawn, or is drawn coarser for now, are not either: they would hang in the air. */
+ show(key:string,on:boolean):void{if(on!==this.hidden.has(key))return;if(on)this.hidden.delete(key);else this.hidden.add(key);for(const s of this.stands)if(s.key===key){this.trim(s);this.revision++;}}
+ private trim(s:Stand):void{const count=Math.floor(s.full*this.share);s.mesh.setEnabled(this.on&&count>0&&!this.hidden.has(s.key??''));const part=s.mesh.subMeshes?.[0];if(part)part.indexCount=count*6;}
  /** Plants a tile's hillside meshes; a little each frame (`update`). Returns what clears them again. */
  add(grounds:readonly Ground[],key:string):()=>void{
   let held=true;const made:Stand[]=[];
-  this.jobs.push({held:()=>held,run:this.plant(grounds,key,stand=>{made.push(stand);this.stands.add(stand);this.trim(stand);this.revision++;})});
+  this.jobs.push({held:()=>held,run:this.plant(grounds,key,stand=>{stand.key=key;made.push(stand);this.stands.add(stand);this.trim(stand);this.revision++;})});
   return ()=>{held=false;for(const s of made){this.stands.delete(s);s.mesh.dispose(false,false);this.revision++;}};
  }
  update(budgetMs=2):void{
