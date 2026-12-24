@@ -32,9 +32,27 @@ export class StationStore {
     const n = this.numbers;
     for (let k = 0; k < n.length; k += STATION) { const at = toLocal({ lat: n[k + LAT]!, lon: n[k + LON]!, height: n[k + HEIGHT]! }); n[k + X] = at.x; n[k + Y] = at.y; n[k + Z] = at.z; }
   }
+  private asked = 0;
+  private slots: { from: number; spacing: number; first: Int32Array } | null = null;
+  /**
+   * Where to look for a chainage: every driver asks for the road dozens of times a step, and a search through the whole
+   * route reads some twenty places all over memory. `first[k]` is how many stations lie before `from + k * spacing`.
+   * Not worth making for a route that is asked a few times.
+   */
+  private index(): StationStore['slots'] {
+    if (++this.asked < 200 || this.count < 64) return null;
+    const n = this.numbers, from = n[CHAINAGE]!, end = n[(this.count - 1) * STATION + CHAINAGE]!, spacing = Math.max(1, (end - from) / this.count * 2), first = new Int32Array(Math.floor((end - from) / spacing) + 4);
+    for (let k = 0, i = 0; k < first.length; k++) { while (i < this.count && n[i * STATION + CHAINAGE]! < from + k * spacing) i++; first[k] = i; }
+    return this.slots = { from, spacing, first };
+  }
   /** How many stations lie before a chainage (`including`: or at it), among the first `count`. */
   before(chainage: number, count: number, including: boolean): number {
-    const n = this.numbers; let low = 0, high = count;
+    const n = this.numbers, slots = this.slots ?? this.index(); let low = 0, high = count;
+    if (slots) {
+      // One slot of room on both sides, for an edge that rounds to either side of a station.
+      const slot = Math.min(slots.first.length - 3, Math.max(0, Math.floor((chainage - slots.from) / slots.spacing) - 1));
+      if (chainage >= slots.from) { low = Math.min(count, slots.first[slot]!); if (slot + 3 < slots.first.length) high = Math.min(count, slots.first[slot + 3]!); }
+    }
     if (including) while (low < high) { const mid = (low + high) >>> 1; if (n[mid * STATION + CHAINAGE]! <= chainage) low = mid + 1; else high = mid; }
     else while (low < high) { const mid = (low + high) >>> 1; if (n[mid * STATION + CHAINAGE]! < chainage) low = mid + 1; else high = mid; }
     return low;

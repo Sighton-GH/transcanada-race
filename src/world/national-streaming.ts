@@ -297,9 +297,11 @@ export class NationalStreamingCoordinator {
   }
   /** A staged or fetched tile cannot support a body until its colliders are installed. */
   hasInstalledCollision(span: NationalOccupiedSpan): boolean {
-    const tiles = this.collisionTiles(span);
-    return !this.closed && !this.fatalError && !this.rebasing && !this.syncBoundaryDepth &&
-      tiles.length > 0 && tiles.every(tile => !!this.residents.get(tile.id)?.installed);
+    this.checkSpan(span);
+    if (this.closed || this.fatalError || this.rebasing || this.syncBoundaryDepth) return false;
+    const [from, to] = this.tileRange(span.startChainage, span.endChainage);
+    for (let i = from; i < to; i++) if (!this.residents.get(this.manifest.tiles[i]!.id)?.installed) return false;
+    return to > from;
   }
   /** Replace actor collision pins at a tick boundary, only over already installed tiles.
    * The caller covers each live body's swept footprint before stepping, retains it until
