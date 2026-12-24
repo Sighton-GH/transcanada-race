@@ -156,6 +156,8 @@ export class TransCanadaGame {
  private checkpoint:GameSnapshot<VehicleState>|null=null;private saved:GameSnapshot<VehicleState>|null=null;private recorder!:ReplayRecorder;private replay:ReplayData|null=null;private replayTime=0;private replayPlaying=false;
  private replayVisualCarId:string|null=null;
  private repairing:VehicleState|null=null;
+ /** The player stopped a repair that the autopilot had ordered: it does not start it again. */
+ private repairRefused=false;
  /** Pays for fuel and charge, and watches the wear (service-bill.ts). */
  private readonly upkeep=new CarUpkeep();
  private routeMetadata!:RouteMetadata;private nitroDriver:NitroDriverInput={};private driveGripLimited=0;private fuelStop=new FuelStop([]);private lastImpact=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;private resetRequested=false;private readonly direction=new DriveDirection();private readonly autopilot=new Autopilot();private autopilotOn=false;private autopilotLimiter:boolean|null=null;private autopilotRepairs=false;private autopilotLast:AutopilotStep|null=null;private readonly crash=new CrashSequence();private readonly countdown=new StartCountdown();private wantedSeen:{campaign:CampaignState|null;serial:number}={campaign:null,serial:0};
@@ -477,9 +479,9 @@ export class TransCanadaGame {
    // As the Support key does: at the pumps if the station has not started the fill, or the mobile support vehicle when nearly dry with no station in reach.
    if(drive.serviceRequest&&requestService(this.vehicle,drive.serviceRequest)){this.audio.playUI('service');this.ui.toast(drive.serviceRequest==='mobile'?`Autopilot: called the ${this.vehicle.service.resource==='electric'?'charging':'refuelling'} truck and holds ${Math.round(SUPPORT_TRUCK.adviseSpeedMps*3.6)} km/h in the slow lane while it ${this.vehicle.service.resource==='electric'?'charges':'refuels'} the car on the move (${fillPriceText(this.vehicle,true)}).`:'Autopilot: asked the station to start the fill.');}
    // As the Repair key does; it keeps the money for a tank.
-   if(drive.repair&&this.repairing!==this.vehicle){const outcome=requestRepair(this.vehicle,campaignWallet(this.campaign),atStation);if(outcome.ok){if(outcome.paid)this.repairing=this.vehicle;this.ui.toast(`Autopilot: ${outcome.message.replace(' Press Repair again to stop.','')}`);}}
+   if(drive.repair&&!this.repairRefused&&this.repairing!==this.vehicle){const outcome=requestRepair(this.vehicle,campaignWallet(this.campaign),atStation);if(outcome.ok){if(outcome.paid)this.repairing=this.vehicle;this.ui.toast(`Autopilot: ${outcome.message.replace(' Press Repair again to stop.','')}`);}}
    else if(!drive.repair&&this.repairing===this.vehicle&&this.autopilotRepairs)this.repairing=null;
-   this.autopilotRepairs=drive.repair;
+   this.autopilotRepairs=drive.repair;if(!drive.repair)this.repairRefused=false;
   }
   // Flat-out corner assist (settings): the player's held gas eases off just enough for the bend ahead; the steering stays theirs.
   else if(this.settings.cornerAssist){const endM=Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length);const assist=cornerAssist(this.vehicle,this.route,this.autopilot.racingLine(this.route,getVehicleDefinition(this.vehicle.definitionId)),this.campaign.progressM,endM,grip,input);input=assist.input;assisting=assist.active;}
@@ -715,7 +717,7 @@ export class TransCanadaGame {
  /** Watch mode (G08): the autopilot drives the player's car at its fastest and the camera orbits it. */
  private async setAutopilot(on:boolean){
   if(on===this.autopilotOn)return;
-  this.autopilotOn=on;this.autopilotSeat=false;this.clearTransientInput(true);this.touch.release();
+  this.autopilotOn=on;this.autopilotSeat=this.repairRefused=false;this.clearTransientInput(true);this.touch.release();
   // As fast as the car goes: the speed limiter and cruise control are off while it drives, and the limiter comes back after.
   if(on)this.setLimiterAside();
   else if(this.autopilotLimiter!==null){this.vehicle.limiterEnabled=this.autopilotLimiter;this.autopilotLimiter=null;}
@@ -979,7 +981,8 @@ export class TransCanadaGame {
    case 'station-service':{const position=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350),atStation=this.isAtStation(position);if(!atStation){this.ui.toast(this.fuelStop.stations.length?'Pull onto the shoulder beside a fuel stop and stop to fill up. The HUD shows the next one.':'Stop at a marked fictional service point to use stationary replenishment.');break;}this.ui.toast(requestService(this.vehicle,'stationary')?'Station service requested. Resume the drive to complete replenishment.':'No compatible replenishment needed, or another support request is active.');break;}
    case 'skip-story':skipStory(this.campaign);break;
    case 'repair':{if(this.mode!=='driving'||this.campaign.paused||this.crash.totalledActive)break;
-    if(this.repairing===this.vehicle){this.repairing=null;this.ui.toast('Repair stopped.');break;}
+    if(this.repairing===this.vehicle){this.repairing=null;this.repairRefused=this.autopilotRepairs;this.ui.toast('Repair stopped.');break;}
+    this.repairRefused=false;
     const outcome=requestRepair(this.vehicle,campaignWallet(this.campaign),this.isAtStation(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350)));if(outcome.paid)this.repairing=this.vehicle;
     this.audio.playUI(outcome.ok?'service':'error');this.ui.toast(outcome.message);break;}
    case 'save':if(!this.canSave()){this.ui.toast('Save after the vehicle is safely on the road. Your recovery checkpoint is unchanged.');break;}try{await this.persist();this.ui.toast('Drive saved to this browser.');}catch(error){this.ui.toast(`Save was not written; your previous save is preserved. ${error instanceof Error?error.message:String(error)}`);}break;
