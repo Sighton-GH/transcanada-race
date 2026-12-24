@@ -461,7 +461,7 @@ export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
 /** Finding a free spot for each sign looks at every ramp of a section, so the places come from a file (scripts/road-places.mjs); `made` takes them down while they are worked out. */
 export function placeRoadSigns(route: WorldRoute, places?: ReadonlyMap<string, SignPlace>, made?: Map<string, SignPlace>): PlacedSign[] {
   const out: PlacedSign[] = [], data = HIGHWAY_1_SIGNS[route.id];
-  if (data && route.points.length > 1) {
+  if (data && route.stationCount > 1) {
     const surveyed: Candidate[] = data.signs.flatMap((sign, i): Candidate[] => {
       const base = { tag: `sign-${Math.round(sign.s)}-${i}`, faces: sign.faces, chainage: sign.s, status: sign.modelled ? 'modelled' as const : 'sourced' as const, mount: sign.mount, moveM: 420, ...(sign.against ? { against: true } : {}) };
       // One each side: the pair of a one-way road stands right and in the median, that of a two-way road faces both ways.

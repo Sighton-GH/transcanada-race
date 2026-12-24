@@ -63,10 +63,11 @@ export class Minimap {
   private finishM: number | null = null;
   /** The stage road; `finishM` marks the finish line on it. Large roads are thinned to about 4000 points. */
   setRoute(points: readonly MinimapRoutePoint[], finishM: number | null = null): void {
-    this.routeSource = points; this.finishM = finishM;
+    this.finishM = finishM;
     const stride = Math.max(1, Math.ceil(points.length / 4000)), kept: MinimapRoutePoint[] = [];
     for (let i = 0; i < points.length; i += stride) kept.push(points[i]!);
     if (points.length && kept.at(-1) !== points.at(-1)) kept.push(points.at(-1)!);
+    this.routeSource = kept;
     const xy = new Float32Array(kept.length * 2), chainage = new Float64Array(kept.length);
     kept.forEach((p, i) => { xy[i * 2] = this.plane.x(p.lon); xy[i * 2 + 1] = this.plane.y(p.lat); chainage[i] = p.chainage; });
     const chunks: RouteChunk[] = [];

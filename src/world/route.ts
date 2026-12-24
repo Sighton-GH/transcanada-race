@@ -6,6 +6,7 @@ import { HOPE_ROUTE_ID, applyHopeLaneSections, hopeOppositeExcluded } from './hi
 import { smoothCentreline, taperWidths, type SmoothingReport } from './centreline-smoothing';
 import { EASED_SCALE_TOLERANCE, easeCentreline, type EasingReport } from './centreline-easing';
 import { JOIN_BLEND_M, JOIN_TURN_M } from './route-sections';
+import { STATION, STATION_CHAINAGE, STATION_HEIGHT, STATION_LAT, STATION_LON, STATION_WIDTH, STATION_X, STATION_Y, STATION_Z, StationStore, madeOnDemand } from './station-store';
 export interface RouteCoordinate extends Geodetic {
   chainage: number;
   width: number;
@@ -197,7 +198,12 @@ export interface WorldRouteSection {
 }
 /** Canonical route remains geographic. Local coordinates may be rebuilt on rebasing. */
 export class WorldRoute {
-  points: RoutePoint[];
+  /** The stations of the line, packed. */
+  private readonly stations: StationStore;
+  /** Stations put in from outside in place of the packed ones (`points`). */
+  private given: readonly RoutePoint[] | null = null;
+  private pointList: () => RoutePoint[];
+  private coordinateList: () => RouteCoordinate[];
   frame: LocalFrame;
   readonly length: number;
   readonly id: string;
@@ -225,11 +231,13 @@ export class WorldRoute {
   constructor(data: RoutePackage, source?: WorldRoute, sections: readonly WorldRouteSection[] = []) {
     validateRoute(data);
     this.sections = Object.freeze([...sections]);
-    this.data = structuredClone(data);
+    const { points, ...rest } = data, stations = this.stations = new StationStore(points);
+    this.coordinateList = this.coordinates();
+    this.data = Object.defineProperty(structuredClone(rest) as RoutePackage, 'points', { enumerable: true, get: () => this.coordinateList() });
     this.frame = new LocalFrame(data.origin);
-    this.points = this.localPoints();
-    this.length = this.points[this.points.length - 1]!.chainage;
-    const end = this.points.at(-1)!;
+    this.pointList = this.locate();
+    const end = stations.coordinate(stations.count - 1);
+    this.length = end.chainage;
     this.endsAtHope = end.sourceId === HOPE_WATER_AVENUE_RUNOUT && geodesicDistance(end, HOPE_DOUGLAS_KNOT) < 100;
     this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.undivided = data.undivided === true; this.elevationStatus = data.elevationStatus;
     this.source = source ?? this;
@@ -289,51 +297,95 @@ export class WorldRoute {
     for (let i = this.sections.length - 1; i > 0; i--) if (chainage >= this.sections[i]!.startM) return this.sections[i]!;
     return this.sections[0]!;
   }
-  private localPoints(): RoutePoint[] { return this.data.points.map(p => ({ ...p, ...this.frame.toLocal(p) })); }
+  private coordinates(): () => RouteCoordinate[] { const { stations } = this; return madeOnDemand(() => Array.from({ length: stations.count }, (_, i) => stations.coordinate(i))); }
+  /** Puts the stations into the route's frame. */
+  private locate(): () => RoutePoint[] {
+    const { stations, frame } = this; stations.locate(p => frame.toLocal(p)); this.blockBounds = null; this.given = null;
+    return madeOnDemand(() => Array.from({ length: stations.count }, (_, i) => stations.point(i)));
+  }
+  /** Every station as an object, made when asked for: loops over the road ask `stationCount`, `stationAt` and their kin instead. */
+  get points(): RoutePoint[] { return this.given as RoutePoint[] ?? this.pointList(); }
+  set points(points: RoutePoint[]) { this.given = points; this.blockBounds = null; }
+  get stationCount(): number { return this.given ? this.given.length : this.stations.count; }
+  /** Chainage of the i-th station, what its line comes from and what it stands on. */
+  stationAt(i: number): number { return this.given ? this.given[i]!.chainage : this.stations.numbers[i * STATION + STATION_CHAINAGE]!; }
+  stationSource(i: number): string { return this.given ? this.given[i]!.sourceId : this.stations.sourceId(i); }
+  stationStructure(i: number): RouteCoordinate['structure'] { return this.given ? this.given[i]!.structure : this.stations.structure(i); }
+  private stationX(i: number): number { return this.given ? this.given[i]!.x : this.stations.numbers[i * STATION + STATION_X]!; }
+  private stationZ(i: number): number { return this.given ? this.given[i]!.z : this.stations.numbers[i * STATION + STATION_Z]!; }
+  /** The first station at or after a chainage. */
+  stationFrom(chainage: number): number {
+    if (!this.given) return this.stations.before(chainage, this.stations.count, false);
+    let low = 0, high = this.stationCount;
+    while (low < high) { const mid = (low + high) >>> 1; if (this.stationAt(mid) < chainage) low = mid + 1; else high = mid; }
+    return low;
+  }
+  /** The first station past a chainage, or the last of all. */
+  private stationAfter(chainage: number): number {
+    if (!this.given) return this.stations.before(chainage, this.stations.count - 1, true);
+    let low = 0, high = this.stationCount - 1;
+    while (low < high) { const mid = (low + high) >>> 1; if (this.stationAt(mid) <= chainage) low = mid + 1; else high = mid; }
+    return low;
+  }
+  /** The last station at or before a chainage that has another after it. */
+  private stationBefore(chainage: number): number {
+    if (!this.given) return Math.max(1, this.stations.before(chainage, this.stations.count - 1, true)) - 1;
+    let low = 0, high = this.stationCount - 1;
+    while (high - low > 1) { const mid = (low + high) >>> 1; if (this.stationAt(mid) <= chainage) low = mid; else high = mid; }
+    return low;
+  }
   /** Caller must atomically rebase every scene/physics entity using oldFrame->global->newFrame. */
   rebase(origin: Geodetic): { oldFrame: LocalFrame; newFrame: LocalFrame } {
     const oldFrame = this.frame;
-    this.frame = new LocalFrame(origin); this.points = this.localPoints();
+    this.frame = new LocalFrame(origin); this.pointList = this.locate();
     if (this.source !== this) this.source.rebase(origin);
     return { oldFrame, newFrame: this.frame };
   }
-  /** Takes up widths changed in the package after the route was made (matchJoinWidths). */
-  refresh(): void { this.points = this.localPoints(); }
+  /** Changes the pavement's width from a chainage on, station by station, until `width` gives none (matchJoinWidths). */
+  widen(fromM: number, width: (chainage: number, width: number) => number | undefined): void {
+    const n = this.stations.numbers;
+    for (let i = this.stationFrom(fromM); i < this.stations.count; i++) { const next = width(n[i * STATION + STATION_CHAINAGE]!, n[i * STATION + STATION_WIDTH]!); if (next === undefined) break; this.stations.setWidth(i, next); }
+    this.pointList = this.locate(); this.coordinateList = this.coordinates();
+  }
   sample(chainage: number): RouteSample {
     if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
-    const s = Math.max(this.points[0]!.chainage, Math.min(chainage, this.length));
-    let low = 0, high = this.points.length - 1;
-    while (high - low > 1) { const mid = (low + high) >>> 1; if (this.points[mid]!.chainage <= s) low = mid; else high = mid; }
-    const a = this.points[low]!, b = this.points[high]!, t = (s - a.chainage) / (b.chainage - a.chainage);
-    const lerp = (x: number, y: number) => x + (y - x) * t;
-    const dx = b.x - a.x, dz = b.z - a.z;
-    return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), lat: lerp(a.lat, b.lat), lon: lerp(a.lon, b.lon), height: lerp(a.height, b.height), chainage: s, width: lerp(a.width, b.width), sourceId: a.sourceId, structure: a.structure !== 'tunnel' && this.addedBridges.some(([from, to]) => s >= from && s <= to) ? 'bridge' : a.structure ?? 'unknown', heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.max(0.001, Math.hypot(dx, dz)) };
+    const s = Math.max(this.stationAt(0), Math.min(chainage, this.length)), low = this.stationBefore(s);
+    if (this.given) return this.between(this.given[low]!, this.given[low + 1]!, s);
+    // The same sums as `between`, without an object for each end: this is asked thousands of times a frame.
+    const { stations } = this, n = stations.numbers, a = low * STATION, b = a + STATION, t = (s - n[a + STATION_CHAINAGE]!) / (n[b + STATION_CHAINAGE]! - n[a + STATION_CHAINAGE]!);
+    const at = (k: number) => n[a + k]! + (n[b + k]! - n[a + k]!) * t, dx = n[b + STATION_X]! - n[a + STATION_X]!, dz = n[b + STATION_Z]! - n[a + STATION_Z]!;
+    return { x: at(STATION_X), y: at(STATION_Y), z: at(STATION_Z), lat: at(STATION_LAT), lon: at(STATION_LON), height: at(STATION_HEIGHT), chainage: s, width: at(STATION_WIDTH), sourceId: stations.sourceId(low), structure: this.structureAt(stations.structure(low), s), heading: Math.atan2(dx, dz), grade: (n[b + STATION_Y]! - n[a + STATION_Y]!) / Math.max(0.001, Math.hypot(dx, dz)) };
+  }
+  private structureAt(own: RouteCoordinate['structure'], s: number): NonNullable<RouteCoordinate['structure']> { return own !== 'tunnel' && this.addedBridges.some(([a, b]) => s >= a && s <= b) ? 'bridge' : own ?? 'unknown'; }
+  private between(from: RoutePoint, to: RoutePoint, s: number): RouteSample {
+    const t = (s - from.chainage) / (to.chainage - from.chainage), lerp = (x: number, y: number) => x + (y - x) * t, dx = to.x - from.x, dz = to.z - from.z;
+    return { x: lerp(from.x, to.x), y: lerp(from.y, to.y), z: lerp(from.z, to.z), lat: lerp(from.lat, to.lat), lon: lerp(from.lon, to.lon), height: lerp(from.height, to.height), chainage: s, width: lerp(from.width, to.width), sourceId: from.sourceId, structure: this.structureAt(from.structure, s), heading: Math.atan2(dx, dz), grade: (to.y - from.y) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
   /** Place and width at a chainage, exactly as `sample` has them, put into an object of the caller's: for loops that ask millions of times. */
   placeAt(chainage: number, out: { x: number; y: number; z: number; width: number }): void {
     if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
-    const points = this.points, s = Math.max(points[0]!.chainage, Math.min(chainage, this.length)); let low = 0, high = points.length - 1;
-    while (high - low > 1) { const mid = (low + high) >>> 1; if (points[mid]!.chainage <= s) low = mid; else high = mid; }
-    const a = points[low]!, b = points[high]!, t = (s - a.chainage) / (b.chainage - a.chainage);
-    out.x = a.x + (b.x - a.x) * t; out.y = a.y + (b.y - a.y) * t; out.z = a.z + (b.z - a.z) * t; out.width = a.width + (b.width - a.width) * t;
+    if (this.given) { const at = this.sample(chainage); out.x = at.x; out.y = at.y; out.z = at.z; out.width = at.width; return; }
+    const s = Math.max(this.stationAt(0), Math.min(chainage, this.length)), n = this.stations.numbers, a = this.stationBefore(s) * STATION, b = a + STATION;
+    const t = (s - n[a + STATION_CHAINAGE]!) / (n[b + STATION_CHAINAGE]! - n[a + STATION_CHAINAGE]!), at = (k: number) => n[a + k]! + (n[b + k]! - n[a + k]!) * t;
+    out.x = at(STATION_X); out.y = at(STATION_Y); out.z = at(STATION_Z); out.width = at(STATION_WIDTH);
   }
-  private blockBounds: { points: readonly RoutePoint[]; bounds: Float64Array } | null = null;
+  private blockBounds: Float64Array | null = null;
   /** In order, the blocks of PROJECT_BLOCK segments that can hold the road's nearest point to x, z. */
   private nearBlocks(x: number, z: number): number[] | null {
-    const points = this.points, count = Math.ceil((points.length - 1) / PROJECT_BLOCK);
+    const stations = this.stationCount, count = Math.ceil((stations - 1) / PROJECT_BLOCK);
     if (count < 3) return null;
-    if (this.blockBounds?.points !== points) {
+    if (!this.blockBounds) {
       const bounds = new Float64Array(count * 4);
       for (let b = 0; b < count; b++) {
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-        for (let i = b * PROJECT_BLOCK, last = Math.min(points.length - 1, i + PROJECT_BLOCK); i <= last; i++) {
-          const p = points[i]!; minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+        for (let i = b * PROJECT_BLOCK, last = Math.min(stations - 1, i + PROJECT_BLOCK); i <= last; i++) {
+          const px = this.stationX(i), pz = this.stationZ(i); minX = Math.min(minX, px); maxX = Math.max(maxX, px); minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz);
         }
         bounds.set([minX, maxX, minZ, maxZ], b * 4);
       }
-      this.blockBounds = { points, bounds };
+      this.blockBounds = bounds;
     }
-    const { bounds } = this.blockBounds!;
+    const bounds = this.blockBounds;
     // Squares of distances, worked out in place: this runs for every tree, post and footprint.
     let limit = Infinity;
     for (let b = 0; b < count; b++) {
@@ -353,43 +405,43 @@ export class WorldRoute {
   /** Projection is not sufficient for race validation: caller must limit progress to traversed adjacent segments. */
   project(x: number, z: number, previousChainage?: number, searchRadius = 250): RouteProjection {
     if (![x, z].every(Number.isFinite)) throw new Error('Invalid local point');
-    let firstSegment = 1, endSegment = this.points.length;
+    let firstSegment = 1, endSegment = this.stationCount;
     if (previousChainage !== undefined) {
       if (!Number.isFinite(previousChainage)) throw new Error('Invalid route projection chainage hint');
       if (!Number.isFinite(searchRadius) || searchRadius < 0) throw new Error('Invalid route projection search radius');
-      const lowerChainage = previousChainage - searchRadius, upperChainage = previousChainage + searchRadius;
-      let low = 0, high = this.points.length;
-      while (low < high) {
-        const mid = (low + high) >>> 1;
-        if (this.points[mid]!.chainage < lowerChainage) low = mid + 1; else high = mid;
-      }
-      firstSegment = Math.max(1, low);
-      low = 0; high = this.points.length - 1;
-      while (low < high) {
-        const mid = (low + high) >>> 1;
-        if (this.points[mid]!.chainage <= upperChainage) low = mid + 1; else high = mid;
-      }
-      endSegment = low + 1;
+      firstSegment = Math.max(1, this.stationFrom(previousChainage - searchRadius));
+      endSegment = this.stationAfter(previousChainage + searchRadius) + 1;
     }
     // With no hint, only the blocks of road that can hold the nearest point are searched.
     const blocks = previousChainage === undefined ? this.nearBlocks(x, z) : null;
+    const { given } = this, n = this.stations.numbers;
     let nearest = Infinity, segment = 0, along = 0, block = 0;
-    for (let i = firstSegment; i < endSegment; i++) {
+    if (!given && !blocks) {
+      // The search near a known place, asked for every vehicle and every step.
+      let ax = n[(firstSegment - 1) * STATION + STATION_X]!, az = n[(firstSegment - 1) * STATION + STATION_Z]!;
+      for (let i = firstSegment, k = firstSegment * STATION; i < endSegment; i++, k += STATION) {
+        const bx = n[k + STATION_X]!, bz = n[k + STATION_Z]!, dx = bx - ax, dz = bz - az, share = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), t = share > 0 ? share < 1 ? share : 1 : 0;
+        const ox = x - (ax + dx * t), oz = z - (az + dz * t), squared = ox * ox + oz * oz;
+        if (squared < nearest) { nearest = squared; segment = i; along = t; }
+        ax = bx; az = bz;
+      }
+    } else for (let i = firstSegment; i < endSegment; i++) {
       if (blocks) {
         // Segment i belongs to block (i - 1) / PROJECT_BLOCK: leap to the start of the next one worth searching.
         while (block < blocks.length && blocks[block]! < Math.floor((i - 1) / PROJECT_BLOCK)) block++;
         if (block === blocks.length) break;
         i = Math.max(i, blocks[block]! * PROJECT_BLOCK + 1);
       }
-      const a = this.points[i - 1]!, b = this.points[i]!;
-      const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
-      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / d2));
-      const ox = x - (a.x + dx * t), oz = z - (a.z + dz * t), squared = ox * ox + oz * oz;
+      let ax, az, dx, dz;
+      if (given) { const a = given[i - 1]!, b = given[i]!; ax = a.x; az = a.z; dx = b.x - ax; dz = b.z - az; }
+      else { const k = i * STATION; ax = n[k - STATION + STATION_X]!; az = n[k - STATION + STATION_Z]!; dx = n[k + STATION_X]! - ax; dz = n[k + STATION_Z]! - az; }
+      const share = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), t = share > 0 ? share < 1 ? share : 1 : 0;
+      const ox = x - (ax + dx * t), oz = z - (az + dz * t), squared = ox * ox + oz * oz;
       if (squared < nearest) { nearest = squared; segment = i; along = t; }
     }
     if (!Number.isFinite(nearest)) throw new Error('No nearby canonical route segment');
-    const a = this.points[segment - 1]!, b = this.points[segment]!, dx = b.x - a.x, dz = b.z - a.z, qx = a.x + dx * along, qz = a.z + dz * along;
-    const best = a.chainage + (b.chainage - a.chainage) * along, distance = Math.hypot(x - qx, z - qz);
+    const ax = this.stationX(segment - 1), az = this.stationZ(segment - 1), dx = this.stationX(segment) - ax, dz = this.stationZ(segment) - az, qx = ax + dx * along, qz = az + dz * along;
+    const from = this.stationAt(segment - 1), best = from + (this.stationAt(segment) - from) * along, distance = Math.hypot(x - qx, z - qz);
     const lateral = ((x - qx) * dz - (z - qz) * dx) / Math.sqrt(dx * dx + dz * dz);
     return { chainage: best, lateral, distance, sample: this.sample(best) };
   }

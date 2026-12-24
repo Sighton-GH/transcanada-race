@@ -174,7 +174,7 @@ export function wildlifeOverpasses(route: WorldRoute): Array<readonly [number, n
     spans = [];
     if (route.undivided) {
       let open: [number, number] | undefined;
-      for (const p of route.points) { if (p.structure === 'tunnel' && !route.undividedAt(p.chainage)) { if (open) open[1] = p.chainage; else spans.push(open = [p.chainage, p.chainage]); } else open = undefined; }
+      for (let i = 0; i < route.stationCount; i++) { const at = route.stationAt(i); if (route.stationStructure(i) === 'tunnel' && !route.undividedAt(at)) { if (open) open[1] = at; else spans.push(open = [at, at]); } else open = undefined; }
       spans = spans.filter(([a, b]) => b - a > 12);
     }
     wildlifeCache.set(route, spans);
@@ -187,8 +187,8 @@ function findCoveredSpans(route: WorldRoute): Array<readonly [number, number]> {
   if (!data) return wildlifeOverpasses(route);
   const spans: Array<[number, number]> = [];
   let open: [number, number] | undefined;
-  for (const p of route.points) {
-    if (p.structure === 'tunnel') { if (open) open[1] = p.chainage; else spans.push(open = [p.chainage, p.chainage]); } else open = undefined;
+  for (let i = 0; i < route.stationCount; i++) {
+    const at = route.stationAt(i); if (route.stationStructure(i) === 'tunnel') { if (open) open[1] = at; else spans.push(open = [at, at]); } else open = undefined;
   }
   return data.tunnels.map(t => spans.find(([a, b]) => a < t.toM && b > t.fromM)).filter((s): s is [number, number] => !!s && s[1] - s[0] > 50);
 }

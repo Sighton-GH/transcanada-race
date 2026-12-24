@@ -225,15 +225,10 @@ function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): 
         geodesicDistance(expected, {lon, lat}) > .02) throw new Error('Hope tile departs from the loaded route');
   }
   // Lower bound for the first route knot, then one pass over this tile only.
-  let first = 0, last = route.points.length;
-  while (first < last) {
-    const mid = (first + last) >>> 1;
-    if (route.points[mid]!.chainage < tile.startChainage) first = mid + 1;
-    else last = mid;
-  }
+  let first = route.stationFrom(tile.startChainage);
   for (const section of tile.sourceSections) {
-    while (first < route.points.length && route.points[first]!.chainage < section.endChainage) {
-      if (route.points[first++]!.sourceId !== section.sourceId) throw new Error('Hope tile skips a route source transition');
+    while (first < route.stationCount && route.stationAt(first) < section.endChainage) {
+      if (route.stationSource(first++) !== section.sourceId) throw new Error('Hope tile skips a route source transition');
     }
     if (route.sample(section.startChainage).sourceId !== section.sourceId) {
       throw new Error('Hope tile source does not match the loaded route');
