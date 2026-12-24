@@ -150,6 +150,11 @@ describe('levels of detail', () => {
     const clear = { ...rain, kind: 'clear' as const, intensity: 0 }; visual.update(clear, 5, at, false, around(0)); expect(visual.count).toBe(0); visual.update(clear, 5, at, false, around(1)); expect(visual.count).toBe(WEATHER_LEVELS[5]!.puffs);
     visual.dispose(); scene.dispose();
   });
+  it('picks the sharpness of plain rock by the size of a pixel, on a small screen as on a large one', () => {
+    // By distance alone a cliff was sparkling noise at Low on anything under a tall screen.
+    const read = /tex2Lod\(lookRock,([^,]+),(.*?)\)\.xyz/.exec(LITE_LOOKS.land)!; expect(read[2]).toContain('grain'); expect(read[2]).not.toContain('away');
+    expect(LITE_LOOKS.land).toMatch(/spread=fwidth\(slAt\);float grain=/); expect(LITE_LOOKS.land.indexOf('fwidth(')).toBeLessThan(LITE_LOOKS.land.indexOf('if(bare>.02)'));
+  });
   it('gives the road its look in both material kinds', () => {
     const scene = emptyScene(); SceneLight.of(scene); const pbr = new PBRMaterial('road', scene), plain = new StandardMaterial('road-plain', scene); lookLike(scene, 'road', pbr, plain);
     for (const m of [pbr, plain]) expect(m.pluginManager?.getPlugin('Surface-road')).toBeTruthy(); scene.dispose();

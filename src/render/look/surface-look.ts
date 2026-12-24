@@ -267,8 +267,9 @@ float lane=floor((at.x-1.82)/3.7);float inLane=fract((at.x-1.82)/3.7)*3.7-1.85;f
  float straw=clamp(lookNature.x+(lump.w-.5)*.6,0.,1.);float steep=1.-abs(dot(n,lookUp.xyz))+(lump.y-.5)*.12-lookNature.w*.075-lookNature.y*.03;float bare=smoothstep(.17,.27,steep);
  vec3 tone=mix(vec3(.07,.1,.026),vec3(.27,.215,.108),straw)*(.36+.5*lump.x)*(.2+.8*slLumaToken);tone=mix(tone,vec3(.09,.066,.038),lookNature.y*smoothstep(.4,.6,lump.z)*.7);
  tone=mix(tone,vec3(.3,.16,.05),lookNature.z*smoothstep(.45,.75,lump.w)*.4);
+ vec3 spread=fwidth(slAt);float grain=max(spread.x,max(spread.y,spread.z));
  vec3 stone=lookRock3.xyz*(.5+.9*lump.x)*.27;if(bare>.02){vec2 face=place;if(abs(n.x)>abs(n.z)){if(abs(n.x)>.45){face=vec2(place.y,-slAt.y);}}else{if(abs(n.z)>.45){face=vec2(place.x,-slAt.y);}}
-  vec3 rock=tex2Lod(lookRock,face/11.,clamp(log2(max(1.,away/14.)),0.,6.)).xyz;stone=rock*rock*lookRock3.xyz*(.5+.9*lump.x);}
+  vec3 rock=tex2Lod(lookRock,face/11.,clamp(log2(max(1.,grain*1024./11.)),0.,7.)).xyz;stone=rock*rock*lookRock3.xyz*(.5+.9*lump.x);}
  float canopy=lookNature.w*smoothstep(260.,620.,away);tone=mix(tone,vec3(.03,.045,.019)*(.45+1.1*lump.x),canopy);
  lkAlbedo=mix(tone,stone,bare);lkRough=.95;lkFlat=1.;lkHeight=0.;float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.62,wet);
 }
