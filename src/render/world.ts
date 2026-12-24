@@ -48,7 +48,7 @@ import type {SignPanel} from '../world/road-sign-meshes';
 import {carriesRoadSigns} from '../world/road-signs';
 import {sectionRouteIds} from '../world/route-sections';
 import {hovLineAt} from '../world/hov-lanes';
-import {SignAtlas} from './road-sign-atlas';
+import {SignAtlas,SIGN_PAGE_SHARE_MINIMUM} from './road-sign-atlas';
 import {SnowCover} from './snow-cover';
 import {ChristmasLights} from './christmas-lights';
 import type {SceneryLook} from './scenery-look';
@@ -279,7 +279,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const facadeDetails=new Set<Mesh>();let detailRangeM=0;
  const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0)mesh.addLODLevel(detailRangeM,null);};
  trees.push(...coastal.meshes);for(const mesh of coastal.meshes)mesh.setEnabled(false);
+ const signAtlas=new SignAtlas(scene);
  const setQuality=(next:QualityProfile)=>{
+  signAtlas.setShare(next.shadows===0?SIGN_PAGE_SHARE_MINIMUM:1);
   treeBudget=next.trees;if(streamTrees&&grownTrees!==next.detail>1){grownTrees=next.detail>1;refreshTileTrees();}else selectTrees(treeFocus);farLand=next.farView>0&&next.farTerrainStep>0;hillside?.forest.setShare(hillForestShare(next));for(const mesh of wideHills)if(mesh.isEnabled(false)===farLand)mesh.setEnabled(!farLand);minimumSurfaceActive=next.shadows===0;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
   ranges.setDetail(next.detail);detailRangeM=FACADE_DETAIL_RANGES_M[next.detail]!;for(const mesh of facadeDetails)rangeDetail(mesh);
@@ -332,7 +334,6 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  };
  // Sign backs, posts and cantilevers: galvanised, drawn from outside only (the lettered face is in front of the back plate).
  const signMetalSurface=galvanisedSignSurface(scene);scanned.push(signMetalSurface);snowOn('object',signMetalSurface);
- const signAtlas=new SignAtlas(scene);
  const streamedScanned:Record<StreamedSurfaceKind,ScannedSurface>={road:asphaltSurface,terrain:groundSurface,shoulder:shoulderSurface,barrier:barrierSurface,rail:railSurface,structure:structureSurface,'water-silty':waterSurfaces.silty,'water-clear':waterSurfaces.clear,'water-sea':waterSurfaces.sea,building:buildings,roof:buildings,sign:signMetalSurface,'sign-metal':signMetalSurface};
  /** Sign faces of a tile: each panel's uvs mapped onto its atlas slot, one mesh set per atlas page. */
  const installSignFaces=(id:string,surface:SurfaceMesh,uvs:readonly number[],reclaim:Array<()=>void>):Mesh[]=>{

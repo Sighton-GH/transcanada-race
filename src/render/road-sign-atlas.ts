@@ -34,10 +34,13 @@ const slotsPerPage = (format: SlotFormat) => (SIGN_PAGE_PX / format.w) * (SIGN_P
 /** Share of a face's own colour added as emission (sheeting seen in low light). */
 export const SIGN_RETROREFLECTION = .16;
 
+/** Share of the pages' size that the Minimum level draws: a face is as fine there as the first pages were, for less than half the memory. */
+export const SIGN_PAGE_SHARE_MINIMUM = 2 / 3;
+
 /** Where a face lies on its page, in texture coordinates (v up). */
 export interface SignUvRect { u0: number; v0: number; u1: number; v1: number }
 interface Page { format: SlotFormat; texture: DynamicTexture; material: StandardMaterial; free: number[]; dirty: boolean }
-interface Slot { page: number; slot: number; refs: number; rect: SignUvRect }
+interface Slot { page: number; slot: number; refs: number; rect: SignUvRect; art: SignArt; widthM: number; heightM: number }
 
 /** The face box inside a slot: centred, at the panel's aspect, inside the margin. */
 export function slotBox(slot: number, widthM: number, heightM: number, format = slotFormat(widthM, heightM)) {
@@ -69,16 +72,29 @@ export class SignLodBias extends MaterialPluginBase {
 export class SignAtlas {
   private readonly pages: Page[] = [];
   private readonly slots = new Map<string, Slot>();
+  private share = 1;
   constructor(private readonly scene: Scene) {}
+  private get px(): number { return Math.round(SIGN_PAGE_PX * this.share); }
+  /** Size of the pages for a graphics level; what is on them is drawn anew. */
+  setShare(share: number): void {
+    if (share === this.share) return; this.share = share;
+    for (const page of this.pages) { page.texture.scaleTo(this.px, this.px); page.texture.getContext().clearRect(0, 0, this.px, this.px); page.dirty = true; }
+    for (const slot of this.slots.values()) this.draw(slot); this.flush();
+  }
+  private draw({ page, slot, art, widthM, heightM }: Slot): void {
+    const p = this.pages[page]!, box = slotBox(slot, widthM, heightM), context = p.texture.getContext() as unknown as CanvasRenderingContext2D;
+    context.save(); context.scale(this.share, this.share); context.clearRect(box.slotX, box.slotY, p.format.w, p.format.h);
+    drawSignArt(context, art, box.x, box.y, box.w, box.h, box.ppm); context.restore(); p.dirty = true;
+  }
   get pageCount(): number { return this.pages.length; }
   get usedSlots(): number { return this.slots.size; }
   material(page: number): StandardMaterial { return this.pages[page]!.material; }
 
   private addPage(format: SlotFormat): number {
     const index = this.pages.length;
-    const texture = new DynamicTexture(`road-sign-page-${index}`, {width: SIGN_PAGE_PX, height: SIGN_PAGE_PX}, this.scene, true);
+    const texture = new DynamicTexture(`road-sign-page-${index}`, {width: this.px, height: this.px}, this.scene, true);
     texture.hasAlpha = true; texture.anisotropicFilteringLevel = 16;
-    const context = texture.getContext(); context.clearRect(0, 0, SIGN_PAGE_PX, SIGN_PAGE_PX);
+    const context = texture.getContext(); context.clearRect(0, 0, this.px, this.px);
     const material = new StandardMaterial(`road-sign-faces-${index}`, this.scene);
     material.diffuseTexture = texture; material.emissiveTexture = texture;
     material.emissiveColor = new Color3(SIGN_RETROREFLECTION, SIGN_RETROREFLECTION, SIGN_RETROREFLECTION);
@@ -96,12 +112,8 @@ export class SignAtlas {
     const format = slotFormat(widthM, heightM);
     let page = this.pages.findIndex(p => p.format === format && p.free.length > 0);
     if (page < 0) page = this.addPage(format);
-    const p = this.pages[page]!, slot = p.free.pop()!, box = slotBox(slot, widthM, heightM), context = p.texture.getContext();
-    context.clearRect(box.slotX, box.slotY, format.w, format.h);
-    drawSignArt(context as unknown as CanvasRenderingContext2D, art, box.x, box.y, box.w, box.h, box.ppm);
-    p.dirty = true;
-    const rect = slotUvRect(slot, widthM, heightM);
-    this.slots.set(key, {page, slot, refs: 1, rect});
+    const slot = this.pages[page]!.free.pop()!, rect = slotUvRect(slot, widthM, heightM), made: Slot = {page, slot, refs: 1, rect, art, widthM, heightM};
+    this.draw(made); this.slots.set(key, made);
     return {page, rect};
   }
 
