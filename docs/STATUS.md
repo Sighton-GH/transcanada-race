@@ -27,7 +27,7 @@ D37, G13/G15/G16/G24/G29. The owner asked for surroundings that are accurate and
 | 443.4 | 51 → 51 draws, 4.5 → 4.3 ms | 98 → 98 draws, 6.5 → 6.4 ms | 112 → 128 draws, 6.5 → 6.8 ms | 258 → 313 draws, 12.9 → 15.6 ms |
 | 723.6 | 55 → 55 draws, 4.1 → 4.3 ms | 122 → 122 draws, 6.4 → 6.8 ms | 134 → 144 draws, 6.6 → 6.9 ms | 220 → 242 draws, 11.8 → 12.8 ms |
 
-The work of a graphics card can't be measured here. A whole frame drawn by the processor instead (1280 by 578, Minimum, km 30, 100, 443 and 724) takes 118, 80, 94 and 81 ms without the land and 128, 90, 104 and 93 with it, about 11 per cent more, all for one more picture read on the ground; the draws are the same. On main (63598d2), which lights the Minimum level more simply, it takes 103, 72, 89 and 82.
+The work of a graphics card can't be measured here. A whole frame drawn by the processor instead (1280 by 578, Minimum, km 30, 100, 443 and 724) takes 118, 84, 96 and 84 ms without the land and 134, 96, 105 and 95 with it, about 13 per cent more, all for the painted ground (one more picture read a pixel); the draws are the same. On main (63598d2), which lights the Minimum level more simply, it takes 106, 75, 92 and 84.
 
 Two kinds of hillside ground used to meet in a hard toothed edge, because their scanned pictures hold different shade and the gravel's surface leans to one side. Where the land is painted they now take the same shade, and forest floors and meadows have closer tints. Rock steeper than about 40 degrees keeps its own face, and no street is painted on a bank steeper than about 25.
 
