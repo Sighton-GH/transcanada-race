@@ -98,6 +98,14 @@ Drawn from the real game without a browser, in software: WebGL 2 at the places a
 ## Crashes no longer stop the game at the lowest levels, 24 December 2026
 - G15/G22. At Minimum and Low the other cars have no number plate, and the cracks in a screen took their colour from it. The first rival whose windscreen or rear window cracked ended the drive with "The road is temporarily unavailable". Cracks and the dark behind a torn bumper now have their colours at every level. `tests/actor-visual.test.ts` crashes every car at four levels.
 
+## Review of the joined work, 24 December 2026
+Each has a test that failed before. Found by driving the whole game in Node, not in a browser.
+- G05/G06/G09. A car that scraped or bounced on flat ground could stop dead against the edge between two triangles of the road (Rapier's "ghost collisions"): police, rivals and the player at full speed. Ground meshes now fix their inner edges (`src/app/physics-world.ts`); walls, rails and buildings stay solid from both sides. Pieces hold 3,500 triangles instead of 5,000, because building one takes half as long again.
+- G09. A car joined the road out of sight right in front of a rival that was overtaking there. It now waits until whoever comes its way in that lane has five seconds (`runsInto` in `src/ai/world-actors.ts`).
+- G11/G12. Police that came into range at full speed ran into the car ahead; they now brake for it first. A unit in front of the player no longer slows down past roadworks and crash scenes, where there is often one lane and no way round it.
+- G08. The Repair key stops a repair that the autopilot ordered.
+- G15/G28. A repaired car has whole windows again. The player's car no longer appears at the map's origin for a moment when Automatic graphics changes level.
+
 ## Cheaper bridges for traffic on 24 December 2026
 - Stay cables are no longer solid (`solidPart` in `src/app/surface-pieces.ts`). Their long slanted triangles made every car on the Port Mann Bridge check some 400 of them each step: 1.5 ms a physics step at km 45.2 with five cars awake, now 0.34, as elsewhere. Pylons, deck, barriers and railings stay solid. Test: `tests/tile-workshop.test.ts`.
 
