@@ -59,6 +59,9 @@ export function groundMaterialAt(spec: ScenerySpec, at: { chainage: number; late
   return zone.base;
 }
 
+/** A bank within this of the highway's pavement and no higher or deeper than that is one kind of ground. */
+const LOW_BANK_WITHIN_M = 16, LOW_BANK_M = 2.5;
+
 /**
  * Splits a tile's terrain triangles (tile-anchored positions) into index lists per ground
  * material. `interval` is the tile's chainage range, used to bound the route search.
@@ -96,7 +99,8 @@ export function groundCoverGroups(spec: ScenerySpec | undefined, route: WorldRou
       };
       key = !spec ? COAST_GROUND : groundMaterialAt(spec, place, { x: nx / length, y: ny / length, z: nz / length });
       // The banks and bridge ends of the roads beside the highway are earth with one kind of grass on it, however steep.
-      if (spec && key !== COAST_GROUND && onLinkPavement(route, place.chainage, place.lateralM, BANK_M)) key = groundMaterialAt(spec, { ...place, aboveRoadM: 0 }, { x: 0, y: 1, z: 0 });
+      // So is the low bank right beside the highway: single steep faces of another ground there show as loose triangles.
+      if (spec && key !== COAST_GROUND && (beside < LOW_BANK_WITHIN_M && Math.abs(aboveRoadM) < LOW_BANK_M || onLinkPavement(route, place.chainage, place.lateralM, BANK_M))) key = groundMaterialAt(spec, { ...place, aboveRoadM: 0 }, { x: 0, y: 1, z: 0 });
     }
     (groups[key] ??= []).push(a, b, c);
   }

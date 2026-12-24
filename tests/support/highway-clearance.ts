@@ -1,5 +1,6 @@
 /** What stands in the highway's own lanes: every metre along, three lines to a lane, from a hand above the pavement to a car's roof. */
 import { frameAt } from '../../src/world/interchanges';
+import { twoWayLayout } from '../../src/world/carriageway';
 import { highwaySide } from '../../src/world/road-links';
 import { section as lanesAt } from '../../src/world/road-signs';
 import { SurfaceSampler } from '../../src/world/surface-sampler';
@@ -14,12 +15,15 @@ export async function highwayClearance(from: number, to: number): Promise<{ metr
   const { race, tiles } = await drawnTiles([[from, to]]), found: InLane[] = [], seen = new Set<string>(); let metres = 0;
   const samplers = SOLID.map(kind => [kind, new SurfaceSampler(tiles.flatMap((t: DrawnTile) => t.surfaces.filter(s => s.kind === kind).map(s => ({ positions: placed(s.positions, t.anchor), indices: s.indices }))), 8)] as const);
   for (const sec of race.sections) {
-    const route = sec.world.route, move = route.frame.transformTo(race.route.frame);
+    const route = sec.world.route;
     // A section's package runs on past the point where the next one takes over.
     for (let s = Math.max(1, Math.ceil(Math.max(from, sec.startM) - sec.offsetM)); s < Math.min(route.length - 1, sec.endM - sec.offsetM, to - sec.offsetM); s++) {
-      const f = frameAt(route, s), x = lanesAt(route, s); metres++;
-      for (const [a, b, side] of [[x.laneLeft, x.laneRight, 1], [x.theirLeft, x.theirRight, -1]] as const) for (let d = Math.min(a, b) + .4; d <= Math.max(a, b) - .4; d += .4) {
-        const p = move.point({ x: f.x + f.nx * d, y: highwaySide(route, s, side).height, z: f.z + f.nz * d });
+      // The joined route's line, onto which the start of each section is bent.
+      const f = frameAt(route, s), on = race.route.sample(s + sec.offsetM), nx = Math.cos(on.heading), nz = -Math.sin(on.heading), x = lanesAt(route, s); metres++;
+      // Where the two directions part, theirs lie between the left half of the two-way road and their own carriageway.
+      const two = twoWayLayout(f.width), share = route.undividedAt(s) ? 1 : route.dividedShare(s), drift = (d: number, from: number) => from + (d - from) * share;
+      for (const [a, b, side] of [[x.laneLeft, x.laneRight, 1], [drift(x.theirLeft, two.leftEdgeM), drift(x.theirRight, two.centreLineM), -1]] as const) for (let d = Math.min(a, b) + .4; d <= Math.max(a, b) - .4; d += .4) {
+        const p = { x: on.x + nx * d, y: on.y + highwaySide(route, s, side).height - f.y, z: on.z + nz * d };
         // The far lanes of a banked road stand a little higher than its edge.
         for (const [kind, sampler] of samplers) {
           const h = sampler.sample(p.x, p.z, p.y + (kind === 'road' ? .5 : .3), p.y + 3.2)?.height; if (h === undefined) continue;

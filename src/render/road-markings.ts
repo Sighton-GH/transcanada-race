@@ -366,6 +366,16 @@ export function runsBy(rows: readonly RoadMeshSample[], test: (row: RoadMeshSamp
   return runs.filter(run => run.rows.length > 1);
 }
 
+/** The other direction's lines are laid a row past either end of their run; on the two-way road there they would lie beside its own. */
+function within(line: MarkingLine, from: number, to: number): MarkingLine[] {
+  return runsOf(line.rows, (a, b) => (a.v + b.v) / 2 > from && (a.v + b.v) / 2 < to).map(rows => ({ ...line, rows }));
+}
+function runsOf(rows: readonly RibbonRow[], keep: (a: RibbonRow, b: RibbonRow) => boolean): RibbonRow[][] {
+  const out: RibbonRow[][] = [];
+  for (let i = 1, open = false; i < rows.length; i++) { const on = keep(rows[i - 1]!, rows[i]!); if (on) { if (!open) out.push([rows[i - 1]!]); out.at(-1)!.push(rows[i]!); } open = on; }
+  return out;
+}
+
 /**
  * Paint of a Highway 1 leg that is undivided except in its divided spans
  * (RoutePackage.dividedSpans): two-way paint where both directions share the roadway,
@@ -373,7 +383,8 @@ export function runsBy(rows: readonly RoadMeshSample[], test: (row: RoadMeshSamp
  */
 export function mixedMarkingLines(rows: readonly RoadMeshSample[], undividedAt: (chainage: number) => boolean, hasOpposite: (chainage: number) => boolean,
   drape?: MarkingDrape, around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number, zones?: PassingZones, hov?: HovLines): MarkingLine[] {
-  return runsBy(rows, row => undividedAt(row.chainage)).flatMap(run => run.value ? twoWayMarkingLines(run.rows, drape, zones) : carriagewayMarkingLines(run.rows, hasOpposite, drape, around, medianGapM, share, hov));
+  return runsBy(rows, row => undividedAt(row.chainage)).flatMap((run, k, all) => run.value ? twoWayMarkingLines(run.rows, drape, zones)
+    : carriagewayMarkingLines(run.rows, hasOpposite, drape, around, medianGapM, share, hov).flatMap(line => line.mirrored ? within(line, k > 0 ? run.rows[0]!.chainage : -Infinity, k < all.length - 1 ? run.rows.at(-1)!.chainage : Infinity) : [line]));
 }
 
 /** Lines are drawn on a ribbon this many times their width, faded out by the paint texture
