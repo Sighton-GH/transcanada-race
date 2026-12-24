@@ -37,7 +37,6 @@ export class LandAnimals {
     const last = this.last, step = last ? Math.min(.1, Math.max(0, timeS - last.at)) : 0, speed = last && step > 0 ? Math.hypot(eye.x - last.x, eye.z - last.z) / step : 0; if (!last || step > 0 || timeS < last.at) this.last = { x: eye.x, z: eye.z, at: timeS };
     this.counts.fill(0); this.drawn = 0; const ox = Math.round(eye.x / 256) * 256, oz = Math.round(eye.z / 256) * 256, reach2 = this.reachM ** 2;
     for (const herd of this.tiles) {
-      const first = herd[0]!; if ((first.way[0]! - eye.x) ** 2 + (first.way[2]! - eye.z) ** 2 > (this.reachM + 120) ** 2) continue;
       for (const animal of herd) {
         const dx = animal.way[0]! - eye.x, dz = animal.way[2]! - eye.z, d2 = dx * dx + dz * dz; if (d2 > reach2) continue;
         const name = ANIMALS[animal.kind]!; if (this.winter && AWAY_IN_WINTER.has(name)) continue;

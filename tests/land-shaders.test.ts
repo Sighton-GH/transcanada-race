@@ -4,10 +4,13 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { skyShare } from '../src/render/land-cards';
+import { LandAnimals } from '../src/render/land-animals';
 import { LandGround } from '../src/render/land-ground';
 import { LandThingsMaterial } from '../src/render/land-things';
+import { ANIMALS, FLIGHT_POINTS } from '../src/world/wildlife';
 
 /** Words that a WGSL shader may not use as a name (https://www.w3.org/TR/WGSL/#reserved-words), and its keywords. One slip and nothing with that material is drawn under WebGPU. */
 const RESERVED = new Set(`NULL Self abstract active alignas alignof as asm asm_fragment async attribute auto await become cast catch class co_await co_return co_yield coherent column_major common compile
@@ -45,5 +48,16 @@ describe('the shaders of the land', () => {
   it('leaves none of the sky\'s light on far trees and buildings after dark', () => {
     expect(skyShare(-.05)).toBe(0); expect(skyShare(.6)).toBe(1); expect(skyShare(.04)).toBeLessThan(.2);
     for (let y = -.1; y < .5; y += .02) expect(skyShare(y + .02)).toBeGreaterThanOrEqual(skyShare(y));
+  });
+});
+
+describe('the animals', () => {
+  it('are drawn near the car wherever the others of their tile stand', () => {
+    const things = new LandThingsMaterial(scene), root = new TransformNode('root', scene), animals = new LandAnimals(things, root); animals.setDistance(400);
+    const spot = (x: number) => [ANIMALS.indexOf('deer'), .5, ...Array.from({ length: FLIGHT_POINTS }, () => [x, 0, 0]).flat()];
+    animals.add(Float32Array.from([...spot(2000), ...spot(100), ...spot(130)]), { x: 0, y: 0, z: 0 });
+    animals.update(1, { x: 0, z: 0 }); expect(animals.drawn).toBe(2);
+    animals.update(2, { x: 1950, z: 0 }); expect(animals.drawn).toBe(1);
+    animals.setDistance(0); animals.update(3, { x: 0, z: 0 }); expect(animals.drawn).toBe(0);
   });
 });
