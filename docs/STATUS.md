@@ -79,6 +79,12 @@ G05/G10/G19, GEO-08, VIS-21. The owner's words: "there are missing highway onram
 
 New tests drive every ramp, hold each ramp and crossroad clear (`road-link-clearance`), hold the highway's own lanes clear (`highway-clearance`; `TCR_HIGHWAY=from-to` in km scans any stretch), and compare the baked sign places with the code (`npm run road-links:check`).
 
+- **Fuel stops** stand upright on level ground: they leaned with the road and lay half in the bank. No sign or guardrail stands in a yard (`tests/station-ground.test.ts`).
+- **Heights of ramps** (`tests/road-link-heights.test.ts`): a lane beside the highway keeps the highway's height, a road on the ground under a long bridge stays there, and no ramp has a step where it joins another. Before, a merge lane west of the Port Mann Bridge dipped 6.7 m below the highway, and a service road climbed up beside the bridge.
+- **Memory:** the road's line was held as 580,000 objects, 171 MB in the page and again in its tile worker. It is packed now (`station-store.ts`), 34 MB with the race world round it, and gives the same places to the last digit. `route.points` still gives the list, made when asked for; loops use `stationCount` and `stationAt`. Making a tile leaves half as much garbage.
+- **Triangles:** points that say nothing about the ground's shape are taken out of every tile (`ground-thinning.ts`): 4 cm at most beside pavement, half a metre on the hillside. That is 25 to 33% fewer, drawn and driven on, at every level.
+- **Cost at Minimum** on the test machine (four processor cores, drawing in software; before and after this work on the joined version ab73036, both with traffic, and the live version 63598d2): draws / thousand triangles at km 8 62 / 138, 81 / 150 and 79 / 124; at km 45.2 56 / 110, 69 / 150 and 102 / 101 (the ramps and local lanes of the Port Mann Bridge are new there). Script time a frame at km 8 7.3, 7.9 and 5.0 ms, at km 45.2 8.8, 9.3 to 10.2 and 5.4 ms, measured before the last cut in road lookups. Memory at km 45.2 2.11 GB before and 1.90 after, at its highest while loading 2.46 and 2.17.
+
 Seen in software rendering (WebGL 2) only. Not checked: a real browser, a graphics card, WebGPU, a phone, frame rate.
 
 ## Traffic giving up and taking back its body every step, fixed on 24 December 2026

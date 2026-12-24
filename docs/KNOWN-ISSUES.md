@@ -182,6 +182,10 @@ readable, the tones are audible, and the field leaves the grid cleanly.
 - Far trees are flat cards that turn to the camera. From a helicopter's height they would show it.
 - Alberta's signs are modelled from the exit list; British Columbia's come from the Province's inventory. Its
   landmark list carries no licence statement (DATA-PROVENANCE.md): only facts were taken, for the owner to decide.
+- Where the highway lies on the ground in the data but passes over a road in real life, that road dips under it more
+  steeply than it does in real life (Salmon River Road at km 550.7, up to 28%). Nobody drives there.
+- The grass bank beside a high ramp can have a toothed edge (km 21.35 on the far side, km 134.7 on the right).
+- Mountains far away are smooth between their real heights, which are 97 m apart: cliffs and gullies are painted.
 - The land shader's WebGPU version compiles from the same source as the WebGL one but was not seen on a real card.
 
 ## Highway structures (21 December, see HIGHWAY-STRUCTURES.md)
