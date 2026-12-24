@@ -83,7 +83,7 @@ const translate=(source:string,wgsl:boolean):string=>{
 };
 
 const n=(v:number)=>{const t=String(+v.toFixed(5));return /[.e]/.test(t)?t:t+'.';};
-/** Works out hillColour (linear), hillWater, landRelief (metres) and landSnow before anything is lit. */
+/** Works out hillColour (linear), hillWater, hillSnow (what lies on open ground) and landRelief (metres) before anything is lit. */
 const SURFACE=`
 two at=v_vPositionW.xz+u_hillState.xy;num sea=v_vLandPlace.x;tri clime=v_vLandPlace.yzw;num coast=clamp(1.-clime.x-clime.y-clime.z,0.,1.);quad region=vec4(coast,clime);
 quad broad=tex(at/4096.);quad stand=tex(at.yx/1024.);quad clump=tex(at/512.);quad crown=tex(at.yx/128.);quad fine=tex(at/16.);
@@ -129,7 +129,7 @@ Tri land=mix(bareLand,mix(canopy*lit,litter,under),trees);
 num onOpen=max(snow*hold,glacier*(.62+.38*snow)*(1.-rocky*.6));num onTrees=snow*mix(.38,.45,leafy)*smoothstep(.1,.95,crown.z*.55+clump.z*.45+.1);num snowed=mix(onTrees,onOpen*.86,under);
 land=mix(land,mix(blueIce,white,clamp(snow+.35*clump.x,0.,1.)),mix(onOpen,snowed,trees));
 hillWater=smoothstep(.42,.58,-ice+(crown.x-.5)*.06)*(1.-smoothstep(.02,.06,1.-level)*.9);
-num frozen=hillWater*smoothstep(.55,.95,snow)*(1.-coast);
+hillSnow=snow*hold;num frozen=hillWater*smoothstep(.55,.95,snow)*(1.-coast);
 tri lake=mix(vec3(.02,.045,.055),vec3(.03,.13,.145),clamp(clime.z*1.1+clime.y*.35,0.,1.)*smoothstep(700.,1200.,sea));
 hillColour=mix(mix(land,lake,hillWater),white,frozen);hillWater=hillWater*(1.-frozen);
 landRelief=(mix(face*(4.+7.*top)+grit.x*(1.4+1.6*top)+fine.x*.4,mix(clump.z*7.+crown.z*4.5,fine.x*.35,under),trees)*(1.-snow*hold*.7*(1.-trees))+stand.x*10.*(1.-hillWater))*(1.-hillWater);
@@ -183,8 +183,8 @@ class LandPlugin extends MaterialPluginBase {
   const surface=SURFACE.replace('turfTown','num town=clamp(-wooded,0.,1.)*known;num roofs=smoothstep(.45,.6,crown.z*.5+clump.y*.5);tri settled=mix(turf*.8,vec3(.2,.19,.18)*(.6+.8*crown.y),roofs);\nsettled=mix(settled,canopy*lit,smoothstep(.42,.55,crown.x*.55+clump.z*.45)*(.35+.6*coast)*(1.-clime.x*.7));\n').replace('mix(mix(turf,scree','mix(mix(mix(turf,settled,town),scree');
   const v3=wgsl?'vec3f':'vec3';
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar hillNoise: texture_2d<f32>;var hillNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> hillColour: vec3f=vec3f(0.);var<private> hillWater: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;\n`
-    :`\nuniform sampler2D hillNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 hillColour=vec3(0.);float hillWater=0.;float landRelief=0.;float landKeep=1.;\n`,
+   CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar hillNoise: texture_2d<f32>;var hillNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> hillColour: vec3f=vec3f(0.);var<private> hillWater: f32=0.;var<private> hillSnow: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;\n`
+    :`\nuniform sampler2D hillNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 hillColour=vec3(0.);float hillWater=0.;float hillSnow=0.;float landRelief=0.;float landKeep=1.;\n`,
    CUSTOM_FRAGMENT_MAIN_BEGIN:`\n{${code(surface)}}\nif(landKeep<.5){discard;}\n`,
    // The standard material lights display values.
    CUSTOM_FRAGMENT_UPDATE_DIFFUSE:wgsl?`\nbaseColor=vec4f(pow(max(hillColour,vec3f(0.)),vec3f(1./2.2)),1.);\n`:`\nbaseColor=vec4(pow(max(hillColour,vec3(0.)),vec3(1./2.2)),1.);\n`,
