@@ -187,7 +187,9 @@ export class WorldActorManager {
   /** Lateral range of a lane target: the other carriageway's lanes, or this carriageway plus its outside paved shoulder for a responding unit. */
   private laneLimits(lane: TrafficLane | undefined, progressM: number, widthM: number, shoulder = false): [number, number] | undefined {
     const width = this.route.sample(progressM).width;
-    if (lane?.carriageway === 'opposite') { const o = oppositeAt(this.route, progressM, width); return [o.pavedOuterM + widthM / 2 + .3, o.pavedInnerM - widthM / 2 - .3]; }
+    if (lane?.carriageway === 'opposite') { const o = oppositeAt(this.route, progressM, width); // Where that carriageway drifts in, so do its limits; there is no median to keep off there.
+      const share = this.route.twoWayAt(progressM) ? 1 : this.route.dividedShare(progressM), slip = share < 1 ? (o.pavedInnerM - twoWayLaneCentres(width).centreLineM) * (1 - share) : 0;
+      return [o.pavedOuterM - slip + widthM / 2 + .3, o.pavedInnerM - slip - widthM / 2 - .3]; }
     if (!shoulder) return undefined;
     if (this.route.twoWayAt(progressM)) {
       // This side of the centre line and its paved shoulder: a responding unit never takes the opposing lane.
