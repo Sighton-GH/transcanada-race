@@ -71,7 +71,7 @@ interface Paint { readonly rgb: Rgb; readonly cover: number; /** How strongly th
 const p = (r: number, g: number, b: number, cover = 1, mottle = .16): Paint => ({ rgb: [r, g, b], cover, mottle });
 const PAINT: Readonly<Record<number, Paint>> = {
   [LAND.wetland]: p(104, 112, 62, 1, .34), [LAND.wood]: p(78, 86, 48, .92, .34), [LAND.broadleafWood]: p(88, 96, 52, .92, .34), [LAND.coniferWood]: p(72, 78, 45, .92, .34),
-  [LAND.scrub]: p(98, 104, 60, .8, .36), [LAND.grassland]: p(134, 134, 84, .8, .24), [LAND.pasture]: p(108, 126, 62, 1, .16), [LAND.field]: p(110, 124, 64), [LAND.orchard]: p(100, 118, 58), [LAND.vineyard]: p(124, 122, 74),
+  [LAND.scrub]: p(98, 104, 60, .9, .36), [LAND.grassland]: p(134, 134, 84, .9, .24), [LAND.pasture]: p(108, 126, 62, 1, .16), [LAND.field]: p(110, 124, 64), [LAND.orchard]: p(100, 118, 58), [LAND.vineyard]: p(124, 122, 74),
   [LAND.greenhouses]: p(140, 140, 130), [LAND.farmyard]: p(142, 130, 106, 1, .3), [LAND.lawn]: p(100, 119, 64, 1, .12), [LAND.residential]: p(104, 122, 66, 1, .26), [LAND.commercial]: p(122, 121, 114, 1, .18),
   [LAND.industrial]: p(134, 128, 116, 1, .24), [LAND.parking]: p(84, 84, 84, 1, .12), [LAND.bare]: p(150, 134, 108, 1, .3), [LAND.sand]: p(178, 166, 138, 1, .16), [LAND.rock]: p(134, 130, 122, 1, .3),
   [LAND.glacier]: p(226, 234, 240, 1, .06), [LAND.airfield]: p(118, 130, 72), [LAND.civic]: p(108, 126, 66, 1, .2), [LAND.nursery]: p(104, 112, 72), [LAND.railyard]: p(120, 112, 102, 1, .2), [LAND.pitch]: p(92, 122, 62, 1, .06),
@@ -228,7 +228,7 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       const rough = ROUGH[home]; if (!rough) continue;
       const shade = 1 + ((reliefNoise(x, z, 92) - .5) * .5 + (reliefNoise(x + 900, z + 300, 17) - .5) * .5) * .4;
       rgb[0] = rough[0]; rgb[1] = rough[1]; rgb[2] = rough[2]; turnSeason(rgb, DRY[home] ? 'dryGrass' : 'grass', season, home);
-      for (let k = 0; k < 3; k++) colour[o + k] = Math.min(255, rgb[k]! * shade); colour[o + 3] = 190; continue;
+      for (let k = 0; k < 3; k++) colour[o + k] = Math.min(255, rgb[k]! * shade); colour[o + 3] = 228; continue;
     }
     const { area, region } = areas[owner[at]!]!;
     if (kind === LAND.water) { const w = WATER[region]; colour[o] = w[0]; colour[o + 1] = w[1]; colour[o + 2] = w[2]; colour[o + 3] = 255; continue; }

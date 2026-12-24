@@ -8,7 +8,10 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { skyShare } from '../src/render/land-cards';
 import { LandAnimals } from '../src/render/land-animals';
-import { LandGround } from '../src/render/land-ground';
+import { groundGrain, LandGround } from '../src/render/land-ground';
+import { groundTint } from '../src/render/canyon-ground';
+import { scannedSurface } from '../src/render/surface-materials';
+import { ROUTE_SCENERY } from '../src/world/canyon-scenery';
 import { LandThingsMaterial } from '../src/render/land-things';
 import { ANIMALS, FLIGHT_POINTS } from '../src/world/wildlife';
 
@@ -59,5 +62,21 @@ describe('the animals', () => {
     animals.update(1, { x: 0, z: 0 }); expect(animals.drawn).toBe(2);
     animals.update(2, { x: 1950, z: 0 }); expect(animals.drawn).toBe(1);
     animals.setDistance(0); animals.update(3, { x: 0, z: 0 }); expect(animals.drawn).toBe(0);
+  });
+});
+
+describe('two kinds of ground side by side', () => {
+  it('takes the gravel ground to the shade of the other, and leaves the other alone', () => {
+    const gravel = scannedSurface(scene, 'a', 'gravel_ground_01', 600), forest = scannedSurface(scene, 'b', 'forrest_ground_01', 600);
+    expect(groundGrain(gravel.material)).toEqual({ shade: .57, straight: .85 }); expect(groundGrain(forest.material)).toEqual({ shade: 1, straight: 0 });
+    expect(groundGrain(gravel.minimumMaterial)).toEqual({ shade: 1, straight: 0 });
+  });
+  it('keeps forest floors, open forest and meadow within a third of one another in every section', () => {
+    const light = (t: readonly number[]) => t[0]! * .3 + t[1]! * .59 + t[2]! * .11;
+    for (const [section, { materials }] of Object.entries(ROUTE_SCENERY)) {
+      const greens = Object.keys(materials).filter(k => /forest$|meadow$/.test(k)).map(k => light(groundTint(k, materials[k]!.tint)));
+      expect(greens.length, section).toBeGreaterThan(0); expect(Math.max(...greens) / Math.min(...greens), section).toBeLessThan(1.34);
+      for (const [key, m] of Object.entries(materials)) if (!/forest$|meadow$/.test(key)) expect(groundTint(key, m.tint)).toEqual(m.tint);
+    }
   });
 });

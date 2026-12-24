@@ -37,6 +37,12 @@ const SLOTS = 34;
 /** Squares asked for and not yet painted at one time. */
 const WAITING = 3;
 
+/**
+ * The two scanned grounds do not shade alike: the gravel's picture holds far less shadow (.84 against .48 on average)
+ * and its surface leans to one side. Under one painted colour that drew every border between them as a hard, toothed
+ * edge. Where the land is painted, the gravel takes the other's shade and stands straight.
+ */
+const GRAVEL = { shade: .57, straight: .85 } as const, EVEN = { shade: 1, straight: 0 } as const;
 /** Mean grey of the scanned ground pictures (forrest_ground_01, gravel_ground_01). */
 const GROUND_GREY = .515;
 
@@ -103,10 +109,14 @@ const NOISE = (wgsl: boolean) => wgsl
 /** The three pictures the ground material reads. */
 interface LandTextures { readonly colour: BaseTexture; readonly detail: BaseTexture; readonly table: BaseTexture }
 
+/** Which scanned ground a material draws. */
+export const groundGrain = (material: Material) => material instanceof PBRMaterial && /gravel/.test(`${material.metallicTexture?.name} ${(material.metallicTexture as { url?: string } | null)?.url}`) ? GRAVEL : EVEN;
+
 class LandPlugin extends MaterialPluginBase {
   constructor(material: Material, private readonly maps: LandTextures, private readonly state: LandState, private readonly px: typeof MAP_PX[keyof typeof MAP_PX], private readonly hill = false) { super(material, 'LandGround', hill ? 207 : 190, { LANDRICH: true }, true, true); }
   /** Plain materials are the Minimum level's own: they never need the full drawing. The others follow the level. */
   override prepareDefines(defines: MaterialDefines): void { (defines as unknown as { LANDRICH: boolean }).LANDRICH = this.state.rich > 0 && (this.hill || this._material instanceof PBRMaterial); }
+  private grain: { readonly shade: number; readonly straight: number } | undefined;
   redraw(): void { this.markAllDefinesAsDirty(); }
   /** Babylon keeps one compiled shader a name, so each form of the code has its own. */
   override getClassName(): string { return `LandGround${this.hill ? 'Hill' : ''}${this.px?.baked ? 'Baked' : ''}Plugin`; }
@@ -116,9 +126,10 @@ class LandPlugin extends MaterialPluginBase {
   override getActiveTextures(textures: BaseTexture[]): void { textures.push(this.maps.colour, this.maps.detail, this.maps.table); }
   override hasTexture(texture: BaseTexture): boolean { return texture === this.maps.colour || texture === this.maps.detail || texture === this.maps.table; }
   override isReadyForSubMesh(): boolean { return this.maps.colour.isReady() && this.maps.detail.isReady() && this.maps.table.isReady(); }
-  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }], fragment: 'uniform vec4 landState;uniform float landPx;\n' }; }
+  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }, { name: 'landGrain', size: 2, type: 'vec2' }], fragment: 'uniform vec4 landState;uniform float landPx;uniform vec2 landGrain;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
     uniforms.updateFloat4('landState', this.state.spring, this.state.dry, this.state.time, this.state.wet); uniforms.updateFloat('landPx', this.px.detail);
+    const grain = this.grain ??= groundGrain(this._material); uniforms.updateFloat2('landGrain', grain.shade, grain.straight);
     uniforms.setTexture('landColour', this.maps.colour); uniforms.setTexture('landDetail', this.maps.detail); uniforms.setTexture('landTable', this.maps.table);
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
@@ -141,14 +152,15 @@ class LandPlugin extends MaterialPluginBase {
       return `${wgsl ? 'var ' : 'float '}landRough=1.;\n#ifndef LANDRICH\n${pbr ? '' : `landRough=mix(.25+${(.75 / GROUND_GREY).toFixed(3)}*dot(baseColor.rgb,${V3}(.3,.59,.11)),1.,landWater);`}\n#else\n{${f}landGrey=dot(${here},${V3}(.3,.59,.11));${f}landMean=dot(${mean},${V3}(.3,.59,.11));landRough=clamp((landGrey+.04)/(landMean+.04),.55,1.6);landRough=mix(mix(1.,landRough,.75*(1.-smoothstep(.03,.16,landPixel))),1.,max(landWater,landPaved*.75));}\n#endif\n`;
     };
     const snow = 'snowShare*=1.-landWater;\n', state = wgsl ? 'uniforms.landState' : 'landState', num = f;
-    const ripple = `\n#ifdef LANDRICH\nif(landWater>.01){${num}calm=1.-smoothstep(.4,3.,landPixel);${wgsl ? 'let' : 'vec2'} flow=landMetres*.55+${V2}(${state}.z*.5,${state}.z*.21);${wgsl ? 'let' : 'vec2'} swell=landMetres*.13-${V2}(${state}.z*.09,${state}.z*.12);
+    const grainOf = wgsl ? 'uniforms.landGrain' : 'landGrain';
+    const ripple = `${pbr ? `\n#ifdef NORMAL\nnormalW=normalize(mix(normalW,normalize(${wgsl ? 'fragmentInputs.vNormalW' : 'vNormalW'}),landCover*${grainOf}.y));\n#endif` : ''}\n#ifdef LANDRICH\nif(landWater>.01){${num}calm=1.-smoothstep(.4,3.,landPixel);${wgsl ? 'let' : 'vec2'} flow=landMetres*.55+${V2}(${state}.z*.5,${state}.z*.21);${wgsl ? 'let' : 'vec2'} swell=landMetres*.13-${V2}(${state}.z*.09,${state}.z*.12);
 ${wgsl ? 'let' : 'vec2'} tilt=(${V2}(landNoise(flow),landNoise(flow+37.))-.5)*.07*calm+(${V2}(landNoise(swell),landNoise(swell+91.))-.5)*.05;normalW=normalize(mix(normalW,normalize(${V3}(tilt.x,1.,tilt.y)),landWater));}\n#endif\n`;
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main, CUSTOM_FRAGMENT_BEFORE_LIGHTS: ripple };
     // The hillside beyond the graded ground paints its whole colour itself, so the map goes over it, and it lays its own snow.
     if (this.hill) return { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main, CUSTOM_FRAGMENT_UPDATE_DIFFUSE: wgsl ? '\nbaseColor=vec4f(mix(baseColor.rgb,landTint,landCover),1.);\n' : '\nbaseColor.rgb=mix(baseColor.rgb,landTint,landCover);\n' };
     if (pbr) return { ...common,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `\n#ifdef ALBEDO\n{${sampled('albedoSampler', 'vAlbedoUV')}surfaceAlbedo=mix(surfaceAlbedo,${wgsl ? 'toLinearSpaceVec3' : 'toLinearSpace'}(clamp(landTint,${V3}(0.),${V3}(1.)))*landRough,landCover);}\n#endif\n${snow}`,
-      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.09,landWater);metallicRoughness.r=metallicRoughness.r*(1.-landCover);\n#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor,' + V3 + '(1.),max(landWater,landPaved*.7));\n#endif\n' };
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.09,landWater);metallicRoughness.r=metallicRoughness.r*(1.-landCover);\n#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor*mix(1.,' + grainOf + '.x,landCover),' + V3 + '(1.),max(landWater,landPaved*.7));\n#endif\n' };
     return { ...common,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{${sampled('diffuseSampler', 'vDiffuseUV')}${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,landTint*landRough,landCover),baseColor.a);' : 'baseColor.rgb=mix(baseColor.rgb,landTint*landRough,landCover);'}diffuseColor=mix(diffuseColor,${V3}(1.),landCover);}\n#endif\n${snow}` };
   }
