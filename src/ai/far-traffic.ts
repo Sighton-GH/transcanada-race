@@ -48,22 +48,42 @@ export function needsPhysics(car: { progressM: number; lateralM: number; alongMp
   return false;
 }
 
+/** The road as a wheel follows it: its direction and slope turn over this far on either side (m) instead of in one step at each surveyed point. */
+const EASE_M = 8;
+interface Road { x: number; y: number; z: number; width: number; heading: number; grade: number; /** Its direction's change per metre, positive to the right. */ bend: number }
+const turnOf = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
+function easedRoad(route: WorldRoute, progressM: number): Road {
+  const at = route.sample(progressM), from = Math.max(0, progressM - EASE_M), to = Math.min(route.length, progressM + EASE_M), a = route.sample(from), b = route.sample(to), far = Math.max(1e-6, to - from);
+  return { x: at.x, y: at.y, z: at.z, width: at.width, heading: Math.atan2(b.x - a.x, b.z - a.z), grade: (b.y - a.y) / Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z)), bend: turnOf(b.heading - a.heading) / far };
+}
+
 /** Seconds between two looks at the road and traffic ahead; hardest braking on the way (m/s2). */
 const LOOK_S = .2, BRAKE = 6;
+/** Most it moves across for each metre along, and how fast it swings its nose to do so (rad/s): a slow car turns no more sharply than a fast one. */
+const SIDE_SHARE = .25, SWING = .16;
 export class Coaster {
-  private lateralM: number;
+  private lateralM = 0;
   private readonly heightM: number;
   private readonly tilt: Rotation;
   private accelerationMps2 = 0;
   private sideMps = 0;
+  private stretchM: number;
   private lookAtS: number;
-  constructor(state: VehicleState, private readonly route: WorldRoute, private progressM: number, private readonly direction: 1 | -1, lateralM: number, elapsedS: number, private readonly road: (heading: number, grade: number) => Rotation) {
-    const at = route.sample(progressM); this.lateralM = lateralM;
-    this.heightM = state.position.y - at.y - levelBeside(route, progressM, lateralM, at.heading, at.width);
+  constructor(state: VehicleState, private readonly route: WorldRoute, private progressM: number, private readonly direction: 1 | -1, elapsedS: number, private readonly road: (heading: number, grade: number) => Rotation) {
+    // Its place along and across the eased road, so that it starts from exactly where it is.
+    let at = easedRoad(route, this.progressM);
+    for (let i = 0; i < 6; i++) {
+      const dx = state.position.x - at.x, dz = state.position.z - at.z, cos = Math.cos(at.heading), sin = Math.sin(at.heading), aheadM = dx * sin + dz * cos;
+      this.lateralM = dx * cos - dz * sin; if (Math.abs(aheadM) < 1e-4) break;
+      this.progressM = clamp(this.progressM + aheadM / this.stretch(at), 0, route.length); at = easedRoad(route, this.progressM);
+    }
+    this.heightM = state.position.y - at.y - levelBeside(route, this.progressM, this.lateralM, at.heading, at.width);
     this.tilt = times(back(this.roadAt(at)), state.rotation ?? this.roadAt(at));
-    this.lookAtS = elapsedS;
+    this.stretchM = this.stretch(at); this.lookAtS = elapsedS;
   }
   private roadAt(at: { heading: number; grade: number }): Rotation { return this.road(at.heading + (this.direction > 0 ? 0 : Math.PI), at.grade * this.direction); }
+  /** Metres its lane runs for a metre of road: less on the inside of a bend, more on the outside. */
+  private stretch(at: Road): number { return clamp(1 - at.bend * this.lateralM, .5, 2); }
   get offsetM(): number { return this.lateralM; }
   /** Asks for the speed to aim at a few times a second (`target`), as the driver of a car with a body would have it. */
   look(state: VehicleState, elapsedS: number, mostMps2: number, target: () => number): void {
@@ -72,14 +92,15 @@ export class Coaster {
   }
   /** `crossing`: on its way between a two-way road and its own carriageway beyond the median, which takes it 11 m across in 100 m. */
   move(state: VehicleState, laneOffsetM: number, dt: number, crossing = false): number {
-    const v = Math.max(0, state.speedMps + this.accelerationMps2 * dt), most = crossing ? 5 : 1.1, wish = clamp((laneOffsetM - this.lateralM) * (crossing ? 2 : .8), -most, most) * Math.min(1, v / 8);
-    this.sideMps += clamp(wish - this.sideMps, -(crossing ? 5 : .8) * dt, (crossing ? 5 : .8) * dt);
-    this.lateralM += this.sideMps * dt; this.progressM = clamp(this.progressM + v * dt * this.direction, 0, this.route.length);
-    const at = this.route.sample(this.progressM), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
+    const v = Math.max(0, state.speedMps + this.accelerationMps2 * dt), most = Math.min(crossing ? 5 : 1.1, SIDE_SHARE * v), push = Math.min(crossing ? 5 : .8, SWING * v) * dt, wish = clamp((laneOffsetM - this.lateralM) * (crossing ? 2 : .8), -most, most) * Math.min(1, v / 8);
+    this.sideMps += clamp(wish - this.sideMps, -push, push);
+    this.sideMps = clamp(this.sideMps, -SIDE_SHARE * v, SIDE_SHARE * v);
+    this.lateralM += this.sideMps * dt; this.progressM = clamp(this.progressM + v * dt * this.direction / this.stretchM, 0, this.route.length);
+    const at = easedRoad(this.route, this.progressM), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
+    this.stretchM = this.stretch(at);
     const old = state.heading, turned = times({ x: 0, y: Math.sin(yaw), z: 0, w: Math.cos(yaw) }, times(this.roadAt(at), this.tilt)), q = turned;
     state.position = { x: at.x + cos * this.lateralM, y: at.y + levelBeside(this.route, this.progressM, this.lateralM, at.heading, at.width) + this.heightM, z: at.z - sin * this.lateralM };
     state.rotation = q; state.heading = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
-    // The road's direction changes a little at a time from point to point; a body that woke with such a step for its spin would swerve.
     const turn = state.heading - old; state.yawRate += (Math.atan2(Math.sin(turn), Math.cos(turn)) / dt - state.yawRate) * Math.min(1, dt * 4);
     state.angularVelocity = { x: 0, y: state.yawRate, z: 0 };
     state.speedMps = v; state.lateralSpeedMps = 0; state.verticalSpeedMps = 0; state.accelerationMps2 = this.accelerationMps2; state.lateralAccelerationMps2 = 0;

@@ -629,7 +629,7 @@ export class PhysicalAgentCoordinator {
       // It has to stand squarely on its wheels, along the road, before it can be moved as it is.
       if (near || !fit || Math.abs(state.verticalSpeedMps ?? 0) > .12 || Math.abs(state.lateralSpeedMps) > .3 || state.speedMps < 0 || Object.values(state.wheels).some(w => !w.grounded)) continue;
       const road = this.route.sample(binding.progressM).heading + (binding.direction > 0 ? 0 : Math.PI); if (Math.abs(angle(state.heading - road)) > .03) continue;
-      this.coasters.set(binding.id, new Coaster(state, this.route, binding.progressM, binding.direction, here.laneOffsetM, elapsedS + (binding.id.charCodeAt(binding.id.length - 1) % 6) / 30, roadRotation));
+      this.coasters.set(binding.id, new Coaster(state, this.route, binding.progressM, binding.direction, elapsedS + (binding.id.charCodeAt(binding.id.length - 1) % 6) / 30, roadRotation));
       this.physics.coastAgent(binding.id);
     }
   }

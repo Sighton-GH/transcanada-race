@@ -588,7 +588,7 @@ export class WorldActorManager {
   /** Ordinary traffic out of sight moves along its lane, as it does in sight with nobody near (far-traffic.ts). */
   private coastUnseen(actor:WorldGroundActor,obstacles:readonly RouteFollowerObstacle[],context:PhysicalAgentContext,dt:number):void{
     const vehicle=actor.vehicle;let coaster=this.coasters.get(actor.id);
-    if(!coaster){const at=this.route.project(vehicle.position.x,vehicle.position.z,actor.progressM,60);this.coasters.set(actor.id,coaster=new Coaster(vehicle,this.route,at.chainage,actor.direction,at.lateral,context.elapsedS+(actor.id.charCodeAt(actor.id.length-1)%6)/30,roadRotation));}
+    if(!coaster){const at=this.route.project(vehicle.position.x,vehicle.position.z,actor.progressM,60);this.coasters.set(actor.id,coaster=new Coaster(vehicle,this.route,at.chainage,actor.direction,context.elapsedS+(actor.id.charCodeAt(actor.id.length-1)%6)/30,roadRotation));}
     coaster.look(vehicle,context.elapsedS,Math.min(actor.maxAccelerationMps2??1.5,2.5),()=>{
       const near=distance(vehicle.position,this.coordinator.physics.state.position)<this.coordinator.options.promotionRadiusM&&!drawingApart(actor.progressM-context.playerProgressM,vehicle.speedMps*actor.direction-this.coordinator.physics.state.speedMps);
       // Past roadworks it looks along the open lane it is on its way to, or it would never leave the cones that stopped it.

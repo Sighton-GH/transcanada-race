@@ -13,9 +13,10 @@ beforeEach(() => {
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route));
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
-async function started(store?: any) {
-  const made = await realGame(store), { game } = made;
-  game.ui.startOptions(game.vehicle); await game.action('begin'); game.settings.cornerAssist = false;
+/** `seed`: the drive's own number, which the game otherwise draws at random, so that the same traffic comes every time. */
+async function started(store?: any, seed?: number) {
+  const made = await realGame(store), { game } = made, drawn = seed === undefined ? null : vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((into: any) => into.fill(seed));
+  game.ui.startOptions(game.vehicle); await game.action('begin'); drawn?.mockRestore(); if (seed !== undefined) expect(game.campaign.seed).toBe(seed); game.settings.cornerAssist = false;
   return made;
 }
 
@@ -49,7 +50,7 @@ it('keeps race progress through a bend on the shoulder, and continues a save it 
 }, 90_000);
 
 it('has road under the car for a whole replay, and gives the drive its own road back', async () => {
-  const { game } = await started();
+  const { game } = await started(undefined, 6);
   await placeAt(game, 60_000, { speed: 50, rivalGapM: 9000 });
   // At twice the traffic's speed it moves over for slower cars or brakes, as a driver does: a crash is not what this looks at.
   // It keeps to lanes that go on ahead.
