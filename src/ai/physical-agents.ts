@@ -444,9 +444,9 @@ export class PhysicalAgentCoordinator {
    * has been out of sight is added only outside the visible radius, never inside it: it stays
    * with the far integrator (undrawn, no collision) until it is out of view again.
    */
-  /** Out of sight a rival threads through traffic without a lane of its own. Coming into range right behind a slower car, it has braked for it as it would have on the road. */
+  /** Out of sight a rival or a police car on its way threads through traffic without a lane of its own. Coming into range right behind a slower car, it has braked for it as it would have on the road. */
   private slowForTraffic(binding: ActorBinding, bindings: readonly ActorBinding[]): void {
-    const state = binding.vehicle, brake = styleOf(binding.rival!).closingMps2 * .8; let limit = Infinity;
+    const state = binding.vehicle, brake = binding.rival ? styleOf(binding.rival).closingMps2 * .8 : 3.6; let limit = Infinity;
     for (const other of bindings) {
       const gap = other.progressM - binding.progressM; if (other === binding || !other.active || other.direction !== 1 || gap <= 0 || gap > 400 || Math.abs(other.laneOffsetM - binding.laneOffsetM) > 2.6) continue;
       limit = Math.min(limit, Math.max(0, other.vehicle.speedMps) + Math.sqrt(2 * brake * Math.max(0, gap - 14)));
@@ -485,7 +485,7 @@ export class PhysicalAgentCoordinator {
         this.event(binding, 'coverage-blocked', context.elapsedS); continue;
       }
       this.clearOfClosure(binding);
-      if (binding.rival) this.slowForTraffic(binding, bindings);
+      if (binding.rival || binding.other?.kind === 'police' && binding.direction === 1) this.slowForTraffic(binding, bindings);
       try {
         const handle = this.physics.addAgent(binding.id, binding.vehicle);
         this.assign(binding, handle.state); this.physical.set(binding.id, handle.state); this.unseen.delete(binding.id);

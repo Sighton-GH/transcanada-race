@@ -253,6 +253,17 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     expect(f.coordinator.counts.rejectedProjections).toBe(1);
     expect(f.coordinator.events.at(-1)?.kind).toBe('projection-rejected');
   });
+  it('has a police car that comes into range right behind a slower car brake for it first', async () => {
+    const f = await setup(); f.rivals = [];
+    const unit = (id: string, kind: 'police' | 'civilian', model: string, z: number, speedMps: number): PhysicalRouteActor => {
+      const vehicle = createVehicleState(model, { x: 1.8, y: getVehicleDefinition(model).cogHeightM, z }); vehicle.speedMps = speedMps;
+      return { id, kind, vehicle, progressM: z, laneOffsetM: 1.8, direction: 1, targetSpeedMps: speedMps, active: true };
+    };
+    const police = unit('police-1', 'police', 'police-interceptor', 180, 73), car = unit('traffic-1', 'civilian', 'traffic-sedan', 200, 24);
+    f.coordinator.registerActor(police); f.coordinator.registerActor(car);
+    for (let i = 0; i < 600; i++) tick(f);
+    expect(car.vehicle.damage.structure).toBe(0); expect(police.vehicle.damage.structure).toBe(0); expect(police.progressM).toBeGreaterThan(250);
+  });
   it('supports a generic oncoming dynamic actor and preserves its state on explicit removal', async () => {
     const f = await setup(); f.rivals = [];
     const vehicle = createVehicleState('longbow-gt', { x: -1.8, y: getVehicleDefinition('longbow-gt').cogHeightM, z: 200 }); vehicle.heading = Math.PI;
