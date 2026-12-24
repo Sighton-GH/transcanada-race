@@ -94,14 +94,19 @@ export class LaneClosures {
    * For a racer or a siren: the pace at which it can still fall in behind a slower car that it would only reach where the
    * lanes have narrowed and there is no way round.
    */
-  queueMps(progressM: number, speedMps: number, id: string, others: readonly Pick<RouteFollowerObstacle, 'id' | 'progressM' | 'speedMps' | 'direction' | 'standOffM'>[], driver: RacingDriver): number {
+  queueMps(progressM: number, speedMps: number, id: string, others: readonly (Pick<RouteFollowerObstacle, 'id' | 'progressM' | 'speedMps' | 'direction' | 'standOffM'> & { laneOffsetM?: number })[], driver: RacingDriver): number {
     let most = Infinity; if (!this.covers(progressM, 600)) return most;
     for (const o of others) {
       const gap = o.progressM - progressM; if (o.id === id || o.direction < 0 || o.standOffM !== undefined || gap <= 0 || gap > 600) continue;
+      if (o.speedMps < 1 && this.leavesRoom(o)) continue;
       if (!this.narrows(o.progressM) && !(speedMps > o.speedMps && this.narrows(o.progressM + Math.max(0, o.speedMps) * gap / (speedMps - o.speedMps)))) continue;
       most = Math.min(most, Math.sqrt(o.speedMps ** 2 + 2 * CLOSURE_DRIVING.brakeMps2[driver] * Math.max(0, gap - 14)));
     }
     return most;
+  }
+  /** Stands beside the open lane and will not join it: the player who has stopped to look, or anyone past the line where traffic waits its turn. */
+  private leavesRoom(o: { id: string; progressM: number; laneOffsetM?: number }): boolean {
+    const s = this.ahead(o.progressM, 130); return !!s && o.laneOffsetM !== undefined && Math.abs(o.laneOffsetM - s.openLaneM) > 2.8 && (o.id === 'player' || o.progressM > s.taperFromM - CLOSURE_DRIVING.ownWaitM + 5);
   }
   /** In one of the strips that hold everybody else back: such a driver would never move again without `leave`. */
   private among(at: { progressM: number; laneOffsetM: number; widthM: number; lengthM: number }, aheadM: number): boolean {

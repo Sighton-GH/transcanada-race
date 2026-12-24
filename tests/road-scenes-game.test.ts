@@ -60,6 +60,15 @@ it.each([['a closed lane of a divided highway', false], ['one lane for both dire
   expect(errors).toEqual([]); expect([...inside]).toEqual([]); expect([...jumped]).toEqual([]); expect(past.size).toBeGreaterThan(3); expect(coasted.size).toBeGreaterThan(0); await game.dispose();
 }, 120_000);
 
+it.each([['on a two-way road', true], ['on a divided highway', false]])('rivals drive on past a player who has stopped before the cones %s', async (_, shared) => {
+  const { game, errors } = await started(); game.campaign.roadScenes = { version: 1, seed: 85860390, fromM: 0 };
+  const scene = roadScenes(game.route, game.campaign.roadScenes).find(s => s.lanesClosed > 0 && s.shared === shared && s.side === 'right' && s.closedFromM > 60_000)!;
+  await placeAt(game, scene.taperFromM - 16, { scenes: true, speed: 0, lane: scene.lineM + 1.8, rivalGapM: 250 }); expect(Math.abs(scene.openLaneM - scene.lineM - 1.8)).toBeGreaterThan(2.8);
+  const past = () => game.campaign.rivals.filter((r: any) => r.progressM > scene.endM).length; expect(past()).toBe(0);
+  await drive(game, 120 * 70, () => past() > 3);
+  expect(errors).toEqual([]); expect(past()).toBeGreaterThan(3); expect(game.vehicle.damage.body).toBe(0); await game.dispose();
+}, 120_000);
+
 it('keeps the scenes of a drive through a save, and gives an older save its own from further on', async () => {
   const store = new MemoryStore(), { game } = await started(store); expect(game.campaign.roadScenes).toEqual({ version: 1, seed: game.campaign.seed, fromM: 0 });
   await placeAt(game, 120_000, { scenes: true, speed: 20 }); game.pause(); await game.action('save'); const plan = structuredClone(game.campaign.roadScenes), saved = structuredClone(game.saved); await game.dispose();

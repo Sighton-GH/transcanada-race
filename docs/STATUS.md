@@ -102,6 +102,8 @@ Drawn from the real game without a browser, in software: WebGL 2 at the places a
 Each has a test that failed before. Found by driving the whole game in Node, not in a browser.
 - G05/G06/G09. A car that scraped or bounced on flat ground could stop dead against the edge between two triangles of the road (Rapier's "ghost collisions"): police, rivals and the player at full speed. Ground meshes now fix their inner edges (`src/app/physics-world.ts`); walls, rails and buildings stay solid from both sides. Pieces hold 3,500 triangles instead of 5,000, because building one takes half as long again.
 - G09. A car joined the road out of sight right in front of a rival that was overtaking there. It now waits until whoever comes its way in that lane has five seconds (`runsInto` in `src/ai/world-actors.ts`).
+- G09. A rival no longer pulls out to pass in front of a faster one that is already passing (`src/ai/rival-lanes.ts`).
+- G09/G17. When the player stopped just before roadworks or a crash scene, every rival and police car behind stopped too and stayed there. They now pass a car that stands clear of the open lane (`leavesRoom` in `src/ai/lane-closures.ts`).
 - G11/G12. Police that came into range at full speed ran into the car ahead; they now brake for it first. A unit in front of the player no longer slows down past roadworks and crash scenes, where there is often one lane and no way round it.
 - G08. The Repair key stops a repair that the autopilot ordered.
 - G15/G28. A repaired car has whole windows again. The player's car no longer appears at the map's origin for a moment when Automatic graphics changes level.
