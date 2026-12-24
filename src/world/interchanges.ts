@@ -74,8 +74,9 @@ export interface TileSurface { positions: Float32Array; indices: Uint32Array; uv
 
 interface Frame { x: number; y: number; z: number; tx: number; tz: number; nx: number; nz: number; width: number }
 /** Route frame with a heading smoothed over 16 m, so offsets of 50 m stay smooth on chorded curves. */
+const HERE = { x: 0, y: 0, z: 0, width: 0 }, BEHIND = { ...HERE }, AHEAD = { ...HERE };
 export function frameAt(route: WorldRoute, s: number): Frame {
-  const p = route.sample(s), a = route.sample(s - 8), b = route.sample(s + 8);
+  const p = HERE, a = BEHIND, b = AHEAD; route.placeAt(s, p); route.placeAt(s - 8, a); route.placeAt(s + 8, b);
   const dx = b.x - a.x, dz = b.z - a.z, l = flatM(dx, dz) || 1, tx = dx / l, tz = dz / l;
   return { x: p.x, y: p.y, z: p.z, tx, tz, nx: tz, nz: -tx, width: p.width };
 }

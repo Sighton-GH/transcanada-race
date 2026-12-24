@@ -309,6 +309,14 @@ export class WorldRoute {
     const dx = b.x - a.x, dz = b.z - a.z;
     return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), lat: lerp(a.lat, b.lat), lon: lerp(a.lon, b.lon), height: lerp(a.height, b.height), chainage: s, width: lerp(a.width, b.width), sourceId: a.sourceId, structure: a.structure !== 'tunnel' && this.addedBridges.some(([from, to]) => s >= from && s <= to) ? 'bridge' : a.structure ?? 'unknown', heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
+  /** Place and width at a chainage, exactly as `sample` has them, put into an object of the caller's: for loops that ask millions of times. */
+  placeAt(chainage: number, out: { x: number; y: number; z: number; width: number }): void {
+    if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
+    const points = this.points, s = Math.max(points[0]!.chainage, Math.min(chainage, this.length)); let low = 0, high = points.length - 1;
+    while (high - low > 1) { const mid = (low + high) >>> 1; if (points[mid]!.chainage <= s) low = mid; else high = mid; }
+    const a = points[low]!, b = points[high]!, t = (s - a.chainage) / (b.chainage - a.chainage);
+    out.x = a.x + (b.x - a.x) * t; out.y = a.y + (b.y - a.y) * t; out.z = a.z + (b.z - a.z) * t; out.width = a.width + (b.width - a.width) * t;
+  }
   private blockBounds: { points: readonly RoutePoint[]; bounds: Float64Array } | null = null;
   /** In order, the blocks of PROJECT_BLOCK segments that can hold the road's nearest point to x, z. */
   private nearBlocks(x: number, z: number): number[] | null {

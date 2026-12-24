@@ -62,13 +62,25 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
 }
 
 /** Pavement of the ramps and crossroads near a tile, and the highway's beside them: points about every metre with their height. */
-interface Paved { x: Float64Array; y: Float64Array; z: Float64Array; count: number }
+interface Paved { x: Float32Array; y: Float32Array; z: Float32Array; count: number }
+/** Those points are half a million at a large interchange, so every tile writes them into the same arrays: a pavement is only read until the next tile's. */
+const paving: Paved = { x: new Float32Array(1 << 16), y: new Float32Array(1 << 16), z: new Float32Array(1 << 16), count: 0 };
+function pave(x: number, y: number, z: number): void {
+  const at = paving.count++; if (at === paving.x.length) for (const axis of ['x', 'y', 'z'] as const) { const longer = new Float32Array(at * 2); longer.set(paving[axis]); paving[axis] = longer; }
+  paving.x[at] = x; paving.y[at] = y; paving.z[at] = z;
+}
+/** The points by square of `cellM`: the first in each square, and after each point the next one there (-1: none). */
+function byCell(paved: Paved, key: (x: number, z: number) => number): { first: Map<number, number>; next: Int32Array } {
+  const first = new Map<number, number>(), next = new Int32Array(paved.count);
+  for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!); next[i] = first.get(k) ?? -1; first.set(k, i); }
+  return { first, next };
+}
 /** The ground stays this far below a pavement it would otherwise cover: its grid is coarser than the gap between two roads. */
 const SETTLE_M = .2, SETTLE_REACH_M = 4.6;
 /** Presses the ground down wherever it would still show over a road's pavement, in place. Returns the pavement it looked at. */
 function settle(route: WorldRoute, interval: readonly [number, number], anchor: InterchangeTileInput['anchor'], positions: Float32Array, indices: ArrayLike<number>, groundCoordinates: number): Paved {
-  const list: number[] = [], seen = new Set<number>(), STEP_M = .4, foot: number[] = [];
-  const across = (x: number, z: number, y: number, nx: number, nz: number, from: number, to: number, tilt: number) => { const n = Math.max(1, Math.ceil((to - from) / STEP_M)); for (let k = 0; k <= n; k++) { const o = from + .02 + (to - from - .04) * k / n; list.push(x + nx * o - anchor.x, y + tilt * o - anchor.y, z + nz * o - anchor.z); } };
+  paving.count = 0; const seen = new Set<number>(), STEP_M = .4, foot: number[] = [];
+  const across = (x: number, z: number, y: number, nx: number, nz: number, from: number, to: number, tilt: number) => { const n = Math.max(1, Math.ceil((to - from) / STEP_M)); for (let k = 0; k <= n; k++) { const o = from + .02 + (to - from - .04) * k / n; pave(x + nx * o - anchor.x, y + tilt * o - anchor.y, z + nz * o - anchor.z); } };
   for (const plan of linkPlans(route, interval[0] - 60, interval[1] + 60)) for (const link of plan.links) for (let i = 1; i < link.rows.length; i++) {
     const a = link.rows[i - 1]!, b = link.rows[i]!, parts = Math.max(1, Math.ceil((b.u - a.u) / STEP_M));
     if (a.s < interval[0] - 60 || a.s > interval[1] + 60) continue;
@@ -81,8 +93,7 @@ function settle(route: WorldRoute, interval: readonly [number, number], anchor: 
     if (!a.bridge && drop > 1.5 && gap > -.5 && gap < Math.min(7, drop * BANKS.at(-1)!)) for (let s = a.s; s < Math.max(a.s, b.s) + .1; s += 1) { const g = frameAt(route, s); for (let o = .5; o <= gap + 4.5; o += .5) foot.push(g.x + g.nx * (edge.verge + side * o) - anchor.x, edge.height - .1 - anchor.y, g.z + g.nz * (edge.verge + side * o) - anchor.z); }
     for (let s = Math.floor(a.s); s < a.s + 5; s++) { if (seen.has(s)) continue; seen.add(s); const g = frameAt(route, s); const mid = (left.verge + right.verge) / 2; across(g.x, g.z, left.height - .3, g.nx, g.nz, left.verge, mid, 0); across(g.x, g.z, right.height - .1, g.nx, g.nz, mid, right.verge, 0); }
   }
-  const count = list.length / 3, paved: Paved = { x: new Float64Array(count), y: new Float64Array(count), z: new Float64Array(count), count };
-  for (let i = 0; i < count; i++) { paved.x[i] = list[i * 3]!; paved.y[i] = list[i * 3 + 1]!; paved.z[i] = list[i * 3 + 2]!; }
+  const { count } = paving, paved: Paved = { ...paving };
   if (!count) return paved;
   const own: number[] = []; for (let t = 0; t + 2 < indices.length; t += 3) if (indices[t]! * 3 < groundCoordinates && indices[t + 1]! * 3 < groundCoordinates && indices[t + 2]! * 3 < groundCoordinates) own.push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
   // Most of a pavement has no ground near its height: the highest ground in each square says where to look at all.
@@ -133,8 +144,8 @@ function boundsOf(paved: Paved): [number, number, number, number] {
 }
 /** Takes the slopes past `from` coordinates off any pavement they cover. */
 function dropOver(paved: Paved, positions: Float32Array, indices: Uint32Array, from: number): void {
-  const CELL_M = 4, cells = new Map<number, number[]>(), key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
-  for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!), list = cells.get(k); if (list) list.push(i); else cells.set(k, [i]); }
+  const CELL_M = 4, key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
+  const { first, next } = byCell(paved, key);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3; if (a < from && b < from && c < from) continue;
     const ax = positions[a]!, az = positions[a + 2]!, bx = positions[b]!, bz = positions[b + 2]!, cx = positions[c]!, cz = positions[c + 2]!;
@@ -142,9 +153,8 @@ function dropOver(paved: Paved, positions: Float32Array, indices: Uint32Array, f
     const ay = positions[a + 1]!, by = positions[b + 1]!, cy = positions[c + 1]!, i1 = Math.floor(Math.max(ax, bx, cx) / CELL_M), j0 = Math.floor(Math.min(az, bz, cz) / CELL_M), j1 = Math.floor(Math.max(az, bz, cz) / CELL_M);
     let over = false;
     for (let i = Math.floor(Math.min(ax, bx, cx) / CELL_M); !over && i <= i1; i++) for (let j = j0; !over && j <= j1; j++) {
-      const list = cells.get((i + 65536) * 131072 + j + 65536); if (!list) continue;
-      for (let k = 0; k < list.length; k++) {
-        const p = list[k]!, px = paved.x[p]! - cx, pz = paved.z[p]! - cz, u = ((bz - cz) * px + (cx - bx) * pz) / det, v = ((cz - az) * px + (ax - cx) * pz) / det, w = 1 - u - v;
+      for (let p = first.get((i + 65536) * 131072 + j + 65536) ?? -1; p >= 0; p = next[p]!) {
+        const px = paved.x[p]! - cx, pz = paved.z[p]! - cz, u = ((bz - cz) * px + (cx - bx) * pz) / det, v = ((cz - az) * px + (ax - cx) * pz) / det, w = 1 - u - v;
         if (u < 0 || v < 0 || w < 0) continue;
         const h = u * ay + v * by + w * cy - paved.y[p]!; if (h > .003 && h < SETTLE_REACH_M) { over = true; break; }
       }
