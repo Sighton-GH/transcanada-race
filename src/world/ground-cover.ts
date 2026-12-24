@@ -22,10 +22,13 @@ import type { Vec3 } from './geodesy';
 import type { WorldRoute } from './route';
 import type { ScenerySpec } from './scenery-spec';
 import { positionHash, zoneAt } from './canyon-scenery';
+import { onLinkPavement } from './road-links';
 
 const DEG = 180 / Math.PI;
 /** Aspect test: the face's downhill direction points north when its north share exceeds this. */
 const NORTH_SHARE = .35;
+/** Ground this near a mapped ramp or road was put there with it. */
+const BANK_M = 11;
 
 /** Metres from the pavement at which the hillside begins, up to which the near ground is drawn under it, and beyond which the far mountains take its place. */
 export const HILLSIDE_FROM_M = 40, HILLSIDE_UNDER_M = 150, HILL_WIDE_FROM_M = 820;
@@ -86,11 +89,14 @@ export function groundCoverGroups(spec: ScenerySpec | undefined, route: WorldRou
       const outer = Math.max(...[a, b, c].map(v => Math.abs(lateral[v]!) - width[v]! / 2));
       if (outer > HILLSIDE_FROM_M) (groups[beside > HILL_WIDE_FROM_M ? HILL_WIDE : HILL] ??= []).push(a, b, c);
       if (beside > HILLSIDE_UNDER_M) continue;
-      key = !spec ? COAST_GROUND : groundMaterialAt(spec, {
+      const place = {
         chainage: (chainage[a]! + chainage[b]! + chainage[c]!) / 3, lateralM: (lateral[a]! + lateral[b]! + lateral[c]!) / 3,
         aboveRoadM, halfWidthM: (width[a]! + width[b]! + width[c]!) / 6, x, z,
         elevationM: (roadH[a]! + roadH[b]! + roadH[c]!) / 3 + aboveRoadM,
-      }, { x: nx / length, y: ny / length, z: nz / length });
+      };
+      key = !spec ? COAST_GROUND : groundMaterialAt(spec, place, { x: nx / length, y: ny / length, z: nz / length });
+      // The banks and bridge ends of the roads beside the highway are earth with grass on it, however steep.
+      if (spec && ny / length < .87 && onLinkPavement(route, place.chainage, place.lateralM, BANK_M)) key = groundMaterialAt(spec, { ...place, aboveRoadM: 0 }, { x: 0, y: 1, z: 0 });
     }
     (groups[key] ??= []).push(a, b, c);
   }
