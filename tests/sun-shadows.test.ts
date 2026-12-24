@@ -15,7 +15,7 @@ function slices(centers: readonly Vector3[], halfM: readonly number[]) {
   drawSliceBySlice(g as unknown as CascadedShadowGenerator);
   return { sun, map, all, heard, views };
 }
-const ball = (x: number, y: number, z: number, radiusWorld = 2, extra: object = {}) => ({ hasThinInstances: false, alwaysSelectAsActiveMesh: false, getBoundingInfo: () => ({ boundingSphere: { centerWorld: new Vector3(x, y, z), radiusWorld } }), ...extra }) as unknown as AbstractMesh;
+const ball = (x: number, y: number, z: number, radiusWorld = 2, extra: object = {}) => ({ hasThinInstances: false, alwaysSelectAsActiveMesh: false, infiniteDistance: false, isVisible: true, isEnabled: () => true, computeWorldMatrix: () => null, getBoundingInfo: () => ({ boundingSphere: { centerWorld: new Vector3(x, y, z), radiusWorld } }), ...extra }) as unknown as AbstractMesh;
 
 describe('the sun\'s shadows, slice by slice (G22)', () => {
   it('draws a thing only in the slices its shadow can fall into', () => {

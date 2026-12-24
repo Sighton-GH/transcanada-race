@@ -20,6 +20,7 @@ import {daylight,MOONRISE,horizonHaze,skyRadiance,sunLight,type Rgb,type Vec3Lik
 import {ToHalfFloat} from '@babylonjs/core/Misc/textureTools';
 import {SkyDome,SKY_LIGHT} from './look/sky-dome';
 
+import {leaveOut} from './pass-lists';
 import {FarTerrain,type FarSeason} from './far-terrain';
 import {farForestShare} from './hill-forest';
 import type {QualityProfile} from './quality';
@@ -84,7 +85,7 @@ export class Atmosphere {
    const rtt=new RenderTargetTexture('far-view',{ratio:profile.farView*this.scale},this.scene,false,true,real?Constants.TEXTURETYPE_HALF_FLOAT:Constants.TEXTURETYPE_UNSIGNED_BYTE);rtt.activeCamera=this.farCamera;
    // It is drawn smaller than the screen: without smoothing, every ridge against the sky climbs in steps.
    if(this.scene.getEngine().getCaps().maxMSAASamples>=4)rtt.samples=4;
-   rtt.renderList=this.farMeshes();rtt.clearColor=new Color4(0.5,0.55,0.6,1);
+   rtt.renderList=this.farMeshes();leaveOut(rtt,mesh=>mesh.isInFrustum(this.scene.frustumPlanes));rtt.clearColor=new Color4(0.5,0.55,0.6,1);
    this.scene.customRenderTargets.push(rtt);this.target=rtt;
    const layer=new Layer('far-view-background',null,this.scene,true);layer.texture=rtt;layer.layerMask=NEAR_LAYERS;this.layer=layer;
   }
