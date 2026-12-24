@@ -86,6 +86,11 @@ function template(scene:Scene,def:VehicleDefinition,level:number,model:number):A
   wheelNodes:rig.wheels.map(wheel=>({steer:nodes.indexOf(wheel.steer)+1,spin:nodes.indexOf(wheel.spin)+1,front:wheel.front,...(wheel.as===undefined?{}:{as:wheel.as})})),
   glass:glass?VertexData.ExtractFromMesh(glass,true,true):null,torn:rig.torn??null,cracks:{}};
  if(body)result.frame=rig.frame??bodyFrame(def,body);
+ // A crash can still need what no part of a simpler car wears: cracks are as pale as a number plate, and it is dark behind a torn bumper.
+ if(glass)for(const [name,hex,roughness] of [['plate','#e4e6e1',.5],['dark-opening','#050607',.9]] as const)if(!result.columns.has(name)){
+  const {r,g,b}=Color3.FromHexString(hex);if(result.finishes.length>=PALETTE_COLUMNS)throw new Error(`Too many finishes on ${def.id}`);
+  result.columns.set(name,result.finishes.length);result.finishes.push({albedo:[r,g,b],metallic:0,roughness,glow:[0,0,0],coat:[0,0]});
+ }
  rig.dispose();plain?.dispose();dark?.dispose();templates.set(key,result);return result;
 }
 

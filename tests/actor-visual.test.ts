@@ -125,3 +125,13 @@ describe('one mesh for each rival and traffic car',()=>{
   frame(false,0);expect(frame(false,.05)).toBe(0);expect(frame(true,.05)).toBe(1);expect(frame(true,.25)).toBe(1);expect(frame(true,.3)).toBe(0);scene.dispose();
  });
 });
+
+it('cracks the glass and tears the bumpers of every car at every level, with its number plate drawn or not',()=>{
+ for(const def of ALL)for(const level of [0,1,2,3]){
+  const scene=makeScene(),visual=createActorVisual(scene,def,level),state=createVehicleState(def.id);
+  Object.assign(state.damage,{body:1,structure:.8});WHEEL_IDS.forEach(wheel=>{state.damage.wheels[wheel]=1;});
+  expect(()=>visual.update(state,true),`${def.id} level ${level}`).not.toThrow();
+  if(!road(def.id))expect(visual.meshes.some(mesh=>/^cracked-/.test(mesh.name)),`${def.id} level ${level} cracks`).toBe(true);
+  visual.dispose();scene.dispose();
+ }
+});

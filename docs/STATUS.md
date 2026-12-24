@@ -2,6 +2,9 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Crashes no longer stop the game at the lowest levels, 24 December 2026
+- G15/G22. At Minimum and Low the other cars have no number plate, and the cracks in a screen took their colour from it. The first rival whose windscreen or rear window cracked ended the drive with "The road is temporarily unavailable". Cracks and the dark behind a torn bumper now have their colours at every level. `tests/actor-visual.test.ts` crashes every car at four levels.
+
 ## Cheaper bridges for traffic on 24 December 2026
 - Stay cables are no longer solid (`solidPart` in `src/app/surface-pieces.ts`). Their long slanted triangles made every car on the Port Mann Bridge check some 400 of them each step: 1.5 ms a physics step at km 45.2 with five cars awake, now 0.34, as elsewhere. Pylons, deck, barriers and railings stay solid. Test: `tests/tile-workshop.test.ts`.
 
