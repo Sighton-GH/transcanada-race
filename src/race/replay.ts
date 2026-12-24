@@ -6,6 +6,7 @@ import type { WorldActorModel } from '../ai/world-actors';
 import type { WeatherState } from './types';
 import { assertJsonValue } from '../storage/save';
 import { clamp } from './random';
+import { validScenePlan, type RoadScenePlan } from '../world/road-scenes';
 export interface ReplayVehicleSound {
   rpm: number; load: number; gear: number; slip: number; turbo: number; nitro: boolean;
 }
@@ -38,6 +39,8 @@ export interface ReplayFrame {
   scenery?: 'christmas';
   /** Time of day that was drawn, where it is not `worldUtcMs` (src/race/drive-look.ts). */
   skyUtcMs?: number;
+  /** Roadworks and crash scenes of the drive; absent in replays from before them. */
+  roadScenes?: RoadScenePlan;
   vehicles: ReplayVehicle[]; aircraft?: ReplayAircraft[]; weather: WeatherState; events: string[];
 }
 export interface ReplayData {
@@ -121,6 +124,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (frame.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(frame.season)) throw new Error('Invalid replay season');
   if (frame.skyUtcMs !== undefined && !within(frame.skyUtcMs, -REPLAY_NUMERIC_LIMITS.utcMs, REPLAY_NUMERIC_LIMITS.utcMs)) throw new Error('Invalid replay time of day');
   if (frame.scenery !== undefined && frame.scenery !== 'christmas') throw new Error('Invalid replay scenery');
+  if (frame.roadScenes !== undefined && !validScenePlan(frame.roadScenes)) throw new Error('Invalid replay road scenes');
   if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !recordObject(frame.weather)) throw new Error('Invalid replay scene');
   for (const event of frame.events) if (typeof event !== 'string' || event.length > 1000) throw new Error('Invalid replay event');
   for (const kind of [frame.weather.kind, frame.weather.target]) if (!['clear', 'rain', 'fog', 'snow'].includes(kind)) throw new Error('Invalid replay weather');

@@ -2,6 +2,8 @@ import type { WalletState } from './wallet';
 import type { TrafficState, TrafficLane } from '../ai/traffic';
 import type { WorldActorsState } from '../ai/world-actors';
 import type { RoadShape } from '../ai/rival-pace';
+import type { LaneClosures } from '../ai/lane-closures';
+import type { RoadScenePlan } from '../world/road-scenes';
 import type { VehicleState } from '../vehicles/types';
 import type { CalgaryArrival, CalgaryBoardingBay } from './calgary-boarding';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -105,6 +107,8 @@ export interface CampaignState {
   sceneryNow?: 'season' | SceneryMode;
   /** Optional v1 extension: the time drawn at `atS` of the drive, and how it goes on. Absent means the drive's own clock. */
   timeOfDay?: { mode: TimeOfDayMode; utcMs: number; atS: number };
+  /** Optional v1 extension: where the roadworks and crash scenes of this drive are (src/world/road-scenes.ts). Absent means none. */
+  roadScenes?: RoadScenePlan;
 }
 /** Time the field has spent on the start grid; GO is given at `START_HOLD_S`. */
 export interface RaceStartState { heldS: number }
@@ -126,6 +130,8 @@ export interface RouteMetadata {
   progressIsContinuous?: boolean;
   /** Centreline curvature (1/m) at a local chainage, so far-off rivals slow for bends (src/ai/rival-pace.ts). */
   curvatureAt?: RoadShape;
+  /** Roadworks and crash scenes of this drive, as every driver takes them into account (src/ai/lane-closures.ts). */
+  laneClosures?: LaneClosures;
   /** Near rivals already advanced by Rapier this tick; never integrate them twice. */
   physicalRivalIds?: ReadonlySet<string>;
   /** Actors advanced once by the world manager/shared physics, excluded from coarse traffic integration. */

@@ -1,4 +1,6 @@
 import { SupportTruckVisual } from '../src/render/support-truck';
+import { RoadScenesVisual } from '../src/render/road-scenes';
+import type { WorldRoute } from '../src/world/route';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -52,7 +54,7 @@ function fixture() {
     world: { root: new TransformNode('world', scene), water, trees: [tree], update: worldUpdate, setAmbience: vi.fn(), dispose: vi.fn() },
     weather: { update: weatherUpdate, dispose: vi.fn() }, sky,
     ...atmosphereStub(), aircraftLight: { intensity: 0 },
-    supportTruck: new SupportTruckVisual(scene),
+    supportTruck: new SupportTruckVisual(scene), roadScenes: new RoadScenesVisual(scene, null as unknown as WorldRoute),
     npc: new Map(), npcDetail: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates, worldActors: { ground: new Map(), helicopter: null },
     preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
     frameQueue: queue, preparationAbort, warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,

@@ -1,5 +1,7 @@
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {ActorDetail,shadowParts} from './actor-detail';
+import {RoadScenesVisual,type SceneCar} from './road-scenes';
+import type {RoadScene} from '../world/road-scenes';
 import type {AbstractEngine} from '@babylonjs/core/Engines/abstractEngine';
 import {Scene} from '@babylonjs/core/scene';
 import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera';
@@ -75,6 +77,8 @@ export class GameRenderer {
  private preparedActorBudget:RestoredVisualBudget|null=null;
  private sky:Mesh;private readonly atmosphere:Atmosphere;private readonly post:PostEffects;private lightSun={x:.4,y:.6,z:.2};/** Unit vector toward the sun in the route frame. */private readonly sunward=new Vector3(.4,.8,.2);private seaTime=0;private observer:ResizeObserver;private supportTruck:SupportTruckVisual;private captureRequested=false;
  private lastLightTime=-Infinity;private litLook:SceneryLook|null=null;private weatherRain=0;
+ /** Roadworks and crash scenes; `sceneSignals` tells what the portable signals at one show (src/ai/lane-closures.ts). */
+ readonly roadScenes:RoadScenesVisual;sceneSignals:((scene:RoadScene)=>{ours:boolean;theirs:boolean})|undefined;private lastSceneTime=0;
  private weather:WeatherVisual;private replayFrame:ReplayFrame|null=null;private visualStates=new Map<string,VehicleState>();
  private physicalStates:ReadonlyMap<string,VehicleState>=new Map();private origin=Vector3.Zero();private reflectionSize=64;
  private worldActors:WorldActorScene={ground:new Map(),helicopter:null};private aircraft=new Map<string,HelicopterVisual>();private actorCompilation:Promise<void>|null=null;
@@ -108,7 +112,7 @@ export class GameRenderer {
   this.adaptive.startAt(this.mobile?MOBILE_AUTO:{startTier:guessTier({graphics:this.autoDevice,...deviceMemory(),pixels:engine.getRenderWidth()*engine.getRenderHeight()}),bestTier:0});this.adaptive.floor=this.autoFloor();
   {const settled=recallAuto(this.autoDevice);if(settled)this.adaptive.resume(settled);}
   this.load=new FrameLoad(this.frameQueue?null:gpuDone(engine),context);const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.weather=new WeatherVisual(scene);this.playerDefinition=def;this.carTier=carTier(profile.detail);this.player=createPlayerVisual(scene,def,profile.detail);this.crashEffects=new CrashEffects(scene);
-  this.supportTruck=new SupportTruckVisual(scene);
+  this.supportTruck=new SupportTruckVisual(scene);this.roadScenes=new RoadScenesVisual(scene,route,this.world.snow);
   this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();this.applyFov();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy'):Promise<GameRenderer>{
@@ -153,11 +157,11 @@ export class GameRenderer {
  /** Share of the traffic this graphics level is meant to carry. */
  get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(this.adaptive.tier));}
  setQuality(settings:Settings){this.settings=settings;const profile=this.activeProfile(settings);this.autoTier=this.adaptive.tier;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();this.scene.fogDensity=1/profile.viewDistance*.55;
-  this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);
+  this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);this.roadScenes.setDetail(profile.detail<2?0:profile.detail<4?1:2);
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.atmosphere.setQuality(profile);this.post.setLevel(profile.post,profile.samples);this.applyScale(scale);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
-  this.shadow?.dispose();this.shadow=null;for(const detail of this.npcDetail.values())detail.resetShadows();if(profile.shadows){this.shadow=new ShadowGenerator(profile.shadows,this.sun);this.shadow.usePercentageCloserFiltering=true;this.shadow.filteringQuality=profile.shadows>2048?ShadowGenerator.QUALITY_MEDIUM:ShadowGenerator.QUALITY_LOW;this.shadow.darkness=.18;this.shadow.bias=.0008;this.shadow.normalBias=.04;for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
+  this.shadow?.dispose();this.shadow=null;this.roadScenes.resetShadows();for(const detail of this.npcDetail.values())detail.resetShadows();if(profile.shadows){this.shadow=new ShadowGenerator(profile.shadows,this.sun);this.shadow.usePercentageCloserFiltering=true;this.shadow.filteringQuality=profile.shadows>2048?ShadowGenerator.QUALITY_MEDIUM:ShadowGenerator.QUALITY_LOW;this.shadow.darkness=.18;this.shadow.bias=.0008;this.shadow.normalBias=.04;for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
  }
  /** Below full resolution the picture is upscaled (post.ts) instead of stretched by the browser, except on Minimum, which has no anti-aliasing for it to work on. */
  private applyScale(scale:number){const upscale=scale<1&&this.activeProfile().shadows>0?scale:1;this.engine.setHardwareScalingLevel(hardwareScaling(devicePixelRatio,scale/upscale,this.maxPixelRatio));this.post.setScale(upscale);this.atmosphere.setScale(upscale);}
@@ -218,6 +222,7 @@ export class GameRenderer {
     // Their shadows need a shader of their own, since they are drawn with turning wheels.
     for(const car of cars)this.shadow?.isReady(car.skin.mesh.subMeshes[0]!,false,false);
    }finally{for(const car of cars)car.dispose();helicopter.dispose();}
+   await this.roadScenes.prewarm();
   })();return this.actorCompilation;
  }
  private drawFrame(){const start=performance.now();this.engine._drawCalls.fetchNewFrame();this.engine.beginFrame();try{this.scene.render();}finally{this.engine.endFrame();this.drawTrace.push({mode:this.mode,cpuMs:performance.now()-start,atMs:performance.now()});if(this.drawTrace.length>64)this.drawTrace.shift();}}
@@ -308,8 +313,16 @@ export class GameRenderer {
   for(const [id,visual]of this.npc)if(!live.has(id)){if(this.preparedActorIds.has(id)&&eligible?.has(id)||this.physicalStates.has(id)&&!this.replayFrame){visual.root.setEnabled(false);continue;}this.preparedActorIds.delete(id);this.dropNpc(id,visual);this.visualStates.delete(id);}
   const truckPose=present&&state.service.truck?present.presentPose('support-truck'):null;
   this.supportTruck.update(truckPose?{...state,service:{...state.service,truck:{...state.service.truck!,...truckPose}}}:state,this.origin,this.seaTime,this.settings.reducedMotion);this.supportTruck.castShadows(this.shadow);
+  this.drawRoadScenes(state,campaign);
   {const truck=state.service.truck;player.setFiller?.(truck&&truck.boom>.2?truck.side:0,truck?(truck.boom-.2)*3:0);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}
+ }
+ private drawRoadScenes(state:VehicleState,campaign:CampaignState){
+  const camera=this.scene.activeCamera?.position??this.player.root.position,timeS=this.seaTime,dt=timeS-this.lastSceneTime;this.lastSceneTime=timeS;if(dt<0||dt>2)this.roadScenes.standUp();
+  const cars:SceneCar[]=[],add=(id:string,x:number,y:number,z:number,heading:number,speedMps:number)=>{const def=getVehicleDefinition(id);cars.push({x,y,z,heading,speedMps,halfLengthM:def.lengthM/2,halfWidthM:def.widthM/2});};
+  add(state.definitionId,state.position.x,state.position.y,state.position.z,state.heading,state.speedMps);
+  if(this.replayFrame){for(const v of this.replayFrame.vehicles)if(v.id!=='player')add(v.carId,v.x,v.y,v.z,v.heading,v.speedMps);}else for(const v of this.physicalStates.values())add(v.definitionId,v.position.x,v.position.y,v.position.z,v.heading,v.speedMps);
+  this.roadScenes.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt:dt>0&&dt<=.25?dt:0,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars,...(this.replayFrame?{}:{signals:this.sceneSignals})},this.shadow,this.warming);
  }
  private dropNpc(id:string,visual:ActorVisual){this.npcDetail.get(id)?.stopCasting(this.shadow);this.npcDetail.delete(id);visual.dispose();this.npc.delete(id);}
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
@@ -321,5 +334,5 @@ export class GameRenderer {
  /** Collision bodies within drawing range of the player that have no visible car (should be 0). */
  undrawnBodies(){if(this.replayFrame)return 0;const p=this.player.root.position;let missing=0;for(const [id,state]of this.physicalStates){const dx=state.position.x-this.origin.x-p.x,dz=state.position.z-this.origin.z-p.z;if(Math.hypot(dx,dz)<=RIVAL_DRAW_RANGE_M-5&&!this.npc.get(id)?.root.isEnabled())missing++;}return missing;}
  diagnostics(){return {api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,upscaling:this.post.upscaling,autoTier:this.settings.quality==='Auto'?this.adaptive.tier:null,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.drawTrace};}
- dispose(){this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.weather.dispose();this.post.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
+ dispose(){this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.roadScenes.dispose();this.weather.dispose();this.post.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
 }

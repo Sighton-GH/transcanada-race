@@ -2,6 +2,14 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## SCENES-1223 — Roadworks and crash scenes awaiting a real device
+
+Tested and drawn without a browser (STATUS.md, 23 December). To check by hand: frame rate beside a large work zone on a phone and a mid-range card, the flashing lights at night (the skid marks and lit vehicles were only seen in a software renderer), and a pass at full speed through a zone with the player's own steering. Known limits:
+
+- the scenes never move or clear up during a drive, and nobody is shown outside a vehicle;
+- the lamps light the scene's own vehicles, machines and cones and colour the road, from Medium up, but not passing traffic or the player's car;
+- the player may drive into the closed lane: only heavy things stop the car, and nobody is fined for it.
+
 ## CARS-1223 — Redrawn cars awaiting a real browser and graphics card
 
 Seen only in software rendering (STATUS.md, 23 December). To check by hand: frame rate in thick traffic, WebGPU, the dark glass

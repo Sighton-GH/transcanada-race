@@ -61,8 +61,9 @@ export async function drive(game: any, ticks: number, each?: (i: number) => bool
   }
   return ticks;
 }
-/** A drive that reached `at` (fixture: only the place and clock are set by hand), loaded through the game's own restore. */
-export async function placeAt(game: any, at: number, o: { speed?: number; lane?: number; elapsedS?: number; rivalGapM?: number; seed?: number } = {}) {
+/** A drive that reached `at` (fixture: only the place and clock are set by hand), loaded through the game's own restore.
+ *  Roadworks and crash scenes stand somewhere else in every drive and these drivers know nothing of them: only with `scenes`. */
+export async function placeAt(game: any, at: number, o: { speed?: number; lane?: number; elapsedS?: number; rivalGapM?: number; seed?: number; scenes?: boolean } = {}) {
   const s = game.snapshot(), c = s.campaign, v = s.vehicle, lane = o.lane ?? 1.8;
   const put = (veh: any, m: number, off: number) => { const q = game.route.sample(m), d = getVehicleDefinition(veh.definitionId);
     veh.position = { x: q.x + Math.cos(q.heading) * off, y: q.y + .12 + d.cogHeightM, z: q.z - Math.sin(q.heading) * off }; veh.heading = q.heading; veh.rotation = { x: 0, y: Math.sin(q.heading / 2), z: 0, w: Math.cos(q.heading / 2) }; };
@@ -72,6 +73,7 @@ export async function placeAt(game: any, at: number, o: { speed?: number; lane?:
   c.progressM = c.validatedProgressM = game.route.project(v.position.x, v.position.z, at, 50).chainage; c.nextCheckpointM = (Math.floor(at / 10000) + 1) * 10000;
   c.checkpointM = Math.max(c.nextCheckpointM - 10000, ...racePlaces().filter((q: any) => q.startM <= at).map((q: any) => q.startM), 0); c.checkpointEvents = [];
   if (o.seed) c.traffic = createTraffic(o.seed); c.traffic.agents = []; c.traffic.elapsedS = c.elapsedS; c.traffic.nextSpawnS = c.elapsedS; delete c.worldActors; c.story.visited = [...new Set([...c.story.visited, ...(at > 171300 ? ['canyon-run'] : [])])]; c.story.visible = false;
+  if (!o.scenes) delete c.roadScenes;
   c.director.nextEventS = c.elapsedS + 20; c.weather.nextChangeS += c.elapsedS;
   c.rivals.forEach((r: any, i: number) => { const m = Math.max(500 + i * 40, at - (o.rivalGapM ?? 4000) - i * 200); r.status = 'racing'; r.progressM = m; r.elapsedS = c.elapsedS; r.checkpointM = Math.floor(m / 10000) * 10000; put(r.vehicle, m, 1.8); r.vehicle.distanceM = m; });
   v.distanceM = at; s.globalPosition = game.route.frame.toGlobal(v.position);

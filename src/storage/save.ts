@@ -4,6 +4,7 @@ import { CHAPTERS } from '../race/story';
 import { validateWorldActors } from '../ai/world-actors';
 import { validateWallet } from '../race/wallet';
 import { raceStarted, validRaceStart } from '../race/race-start';
+import { validScenePlan } from '../world/road-scenes';
 export const SAVE_SCHEMA_VERSION = 1 as const;
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 export interface GameSnapshot<TVehicle = unknown> {
@@ -92,6 +93,8 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
     if (!isRecord(value.timeOfDay) || !['cycle', 'day', 'night'].includes(value.timeOfDay.mode as string)) throw new SaveError('invalid', 'Invalid time of day');
     requireNumber(value.timeOfDay.utcMs, 'time of day', -8.64e15, 8.64e15); requireNumber(value.timeOfDay.atS, 'time of day', 0);
   }
+  // Roadworks and crash scenes; optional so saves from before them load.
+  if (value.roadScenes !== undefined && !validScenePlan(value.roadScenes)) throw new SaveError('invalid', 'Invalid road scenes');
   if (!['racing', 'coverage-end', 'restart-required', 'finale', 'cinematic', 'finished'].includes(value.status as string)) throw new SaveError('invalid', 'Invalid campaign status');
   requireNullableNumber(value.finishTimeS, 'finish time'); requireNullableNumber(value.finishRank, 'finish rank', 1);
   if (value.finishRank !== null && (!Number.isInteger(value.finishRank) || (value.finishRank as number) > 16)) throw new SaveError('invalid', 'Invalid finish rank');

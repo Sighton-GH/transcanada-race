@@ -710,3 +710,9 @@ longitude (D12, G13; 08-GRAPHICS asks for time-zone labels).
   voted for permanent time; the report is inconsistent about which zone,
   so it is not applied. Check all modelled rows against a sourced
   boundary file before the route is extended past Hope.
+
+## Roadworks and junctions for the scenes (23 December 2026)
+
+- **Real projects.** Four stretches in `src/world/road-scenes.ts` (`REAL_WORKS`) follow public notices of the Province of British Columbia, read on 23 December 2026: the Fraser Valley Highway 1 Corridor Improvement Program, spring 2026 update (264 Street to Mt. Lehman Road; west of Clearbrook Road to east of McCallum Road), and the Highway 1 Kamloops to Alberta travel delays page, updated 16 November 2026 (R.W. Bruhn Bridge and approaches; Selkirk). Only the place and the kind of work are used, to about 1 km. No text, drawing or picture is copied, and the layouts are modelled.
+- **Junctions.** `src/world/junction-spans.ts` lists where exits, ramps and side roads are, worked out once from data already in this repository: OpenStreetMap `highway=motorway_junction` nodes (ODbL 1.0, as attributed above), the exit list of `src/world/road-signs.ts` and the corridor surveys in `tools/corridor`.
+- **Everything else** (crashes, machines, vehicles, signs) is invented and drawn by the game's own code. No real company, police force or ambulance service is shown.

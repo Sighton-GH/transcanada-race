@@ -103,6 +103,10 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
     // Pace is planned once per frame: open-road speed, the next bends and the traffic ahead.
     let pace = chunks ? rivalOpenRoadMps(rival, route, end, grip) * rivalTrafficFactor(traffic, rival.progressM) : 0;
     if (chunks && route.curvatureAt) pace = Math.min(pace, rivalRoadLimitMps(rival, def, route.curvatureAt, rival.progressM, end, grip, !rivalHasRoom(rival, rivals)));
+    if (chunks && route.laneClosures) {
+      const closures = route.laneClosures, queue = (others: Parameters<typeof closures.queueMps>[3]): number => closures.queueMps(rival.progressM, rival.vehicle.speedMps, rival.id, others, 'rival');
+      pace = Math.min(pace, closures.limitMps(rival.progressM, 1, 'rival'), queue(rivals.filter(r => r.status === 'racing').map(r => ({ id: r.id, progressM: r.progressM, speedMps: r.vehicle.speedMps, direction: 1 as const }))), traffic ? queue(traffic) : Infinity);
+    }
     const style = styleOf(rival);
     for (let tick = 0; tick < chunks; tick++) {
       let target = pace;

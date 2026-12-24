@@ -11,6 +11,7 @@
  * the car back on the road, as the reset key does. It stops for fuel or a charge at the modelled stations when it has
  * to, as a player would (autopilot-pit.ts); that stop uses the lanes and the rivals' route follower.
  */
+import { CLOSURE_DRIVING, type LaneClosures } from './lane-closures';
 import { routeFollowingControl, type RouteFollowerControl, type RouteFollowerObstacle } from './physical-agents';
 import { FlatOutDriver, standing, type FlatOutStep } from './flat-out';
 import { RacingLine } from './racing-line';
@@ -147,6 +148,8 @@ export interface AutopilotContext {
   autodriveHelp?: number;
   /** The player's money and what things cost; it then pays, plans its fuel by it and has the car repaired. */
   money?: AutopilotMoney;
+  /** Roadworks and crash scenes of this drive. */
+  laneClosures?: LaneClosures;
 }
 export interface AutopilotStep {
   input: VehicleInput;
@@ -213,8 +216,12 @@ export class Autopilot {
     const pace = AUTOPILOT_PACE, def = getVehicleDefinition(state.definitionId), speed = Math.max(0, state.speedMps);
     const here = route.sample(context.progressM);
     const lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
-    const lanes = autopilotLanes(route, context.progressM, context.divided);
+    // Past roadworks or a crash the lanes that are shut do not count; where one lane serves both directions, it is the lane.
+    const all = autopilotLanes(route, context.progressM, context.divided), closures = context.laneClosures, sharedM = closures?.sharedLaneM(context.progressM, lateral, true);
+    const open = sharedM !== undefined ? [{ offsetM: sharedM, oncoming: false }] : closures ? all.filter(l => l.oncoming || closures.openLaneM(context.progressM, l.offsetM, 320) === l.offsetM) : all, lanes = open.some(l => !l.oncoming) ? open : all;
     const others = context.obstacles.filter(other => other.id !== 'player');
+    // Whoever is ahead at a shared lane is about to move across into it as well: keep behind, in both lanes.
+    if (sharedM !== undefined) others.push(...others.filter(o => o.direction > 0 && o.standOffM === undefined && Math.abs(o.laneOffsetM - sharedM) > .5 && o.progressM > context.progressM && o.progressM < context.progressM + 60 && closures!.sharedLaneM(o.progressM) !== undefined).map(o => ({ ...o, laneOffsetM: sharedM })));
     if (!this.lane) {
       let index = 0;
       lanes.forEach((lane, i) => { if (!lane.oncoming && Math.abs(lane.offsetM - lateral) < Math.abs(lanes[index]!.offsetM - lateral)) index = i; });
@@ -278,6 +285,9 @@ export class Autopilot {
       this.pit.phase === 'approach' ? Math.sqrt(FLAT_OUT.laneMps ** 2 + 2 * brakeMps2 * Math.max(0, this.pit.station!.chainageM - context.progressM - PIT_PLAN.pullInFromM - FLAT_OUT.laneLeadM)) : pitting ? 0 : Infinity);
     this.inLane = stopping && (this.inLane || speed <= FLAT_OUT.laneMps + 4 && slowToMps <= FLAT_OUT.laneMps + 4);
     const laneDriving = this.inLane;
+    // Past roadworks and crashes: its pace there, and a stop at the line while somebody is still coming through a shared lane.
+    const waitM = closures?.stopM(context.progressM, 1, speed, lateral, true);
+    const sceneMps = Math.min(closures?.limitMps(context.progressM, 1, 'autopilot') ?? Infinity, closures?.queueMps(context.progressM, speed, 'player', others, 'autopilot') ?? Infinity, waitM === undefined ? Infinity : Math.sqrt(2 * 5 * Math.max(0, waitM - context.progressM - .5)));
     if (!laneDriving) {
       this.toShoulder = false; this.merging = false;
       // Flat out the lanes are not used; keep the lane state on the car so a fuel stop starts from where it is.
@@ -332,9 +342,17 @@ export class Autopilot {
     // Pulling in: braked to pullInMps in the slow lane by pullInFromM before the pumps, as a driver slows before the turn-off.
     const pullInMps = this.pit.phase === 'approach'
       ? Math.sqrt(PIT_PLAN.pullInMps ** 2 + 2 * brakeMps2 * Math.max(0, this.pit.station!.chainageM - context.progressM - PIT_PLAN.pullInFromM)) : Infinity;
-    const control = !laneDriving ? this.flatOut(state, route, context, lateral, others, slowToMps) : routeFollowingControl(state, route, {
+    // Switched on among the cones, or pushed in there: out to the open lane, slowly and when it is free.
+    const leave = closures?.leave({ id: 'player', progressM: context.progressM, laneOffsetM: lateral, widthM: def.widthM, lengthM: def.lengthM, speedMps: speed }, others, CLOSURE_DRIVING.standOffM);
+    // Waiting its turn at a shared lane: in its own lane, so whoever comes through has room. Caught out while passing somebody, it stops early and creeps over.
+    const waiting = waitM !== undefined && waitM - context.progressM < 320 && route.twoWayAt(context.progressM), ownM = waiting ? twoWayLaneCentres(here.width).ours.reduce((best, m) => Math.abs(m - lateral) < Math.abs(best - lateral) ? m : best) : 0;
+    const over = waiting && Math.abs(lateral - ownM) > 1, beside = over && others.some(o => o.standOffM === undefined && overlaps(o, ownM) && Math.abs(o.progressM - context.progressM) < halfLengths(o) + 2);
+    const control = waiting && !leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: beside ? lateral : ownM, endM: context.endM, grip: context.grip, obstacles: others.filter(o => o.standOffM === undefined),
+      targetSpeedMps: over && !beside && context.progressM < waitM ? Math.max(3, Math.min(sceneMps, Math.sqrt(10 * Math.max(0, waitM - 15 - context.progressM)))) : sceneMps })
+      : leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: leave.laneM, targetSpeedMps: leave.free ? CLOSURE_DRIVING.leaveMps : 0, endM: context.endM, grip: context.grip, obstacles: others.filter(other => other.standOffM === undefined) })
+      : !laneDriving ? this.flatOut(state, route, context, lateral, others, Math.min(slowToMps, sceneMps)) : routeFollowingControl(state, route, {
       progressM: context.progressM, laneOffsetM: lane.offsetM, laneLimitsM, stopM,
-      targetSpeedMps: Math.min(waitingToMerge ? PIT_PLAN.shoulderMps : this.merging ? PIT_PLAN.mergeMps : Infinity, refuelling ? SUPPORT_TRUCK.adviseSpeedMps : Infinity, pullInMps, def.boostedEnvelopeMps), topSpeedMps: def.boostedEnvelopeMps,
+      targetSpeedMps: Math.min(waitingToMerge ? PIT_PLAN.shoulderMps : this.merging ? PIT_PLAN.mergeMps : Infinity, refuelling ? SUPPORT_TRUCK.adviseSpeedMps : Infinity, pullInMps, sceneMps, def.boostedEnvelopeMps), topSpeedMps: def.boostedEnvelopeMps,
       endM: context.endM, grip: context.grip, maxThrottle: pace.maxThrottle, headwayS: pace.headwayS,
       cornerGripFraction: pace.cornerGripFraction, cornerLimitG: pace.cornerLimitG, cornerTaper: pace.cornerTaper, brakeGripFraction: pace.brakeGripFraction, previewMaxM: pace.previewMaxM,
       sagLimitG: pace.sagLimitG, crestLimitG: pace.crestLimitG, lookaheadMaxM: pace.lookaheadMaxM,
@@ -351,7 +369,7 @@ export class Autopilot {
     const servicing = ['requested', 'approaching', 'connecting', 'transferring'].includes(state.service.phase) && state.service.mode === 'stationary';
     // Turning round or backing out when it is facing away from the road or held up by something it cannot steer round.
     let input: VehicleInput = { ...control.input };
-    const manoeuvring = !pitting && !servicing && !state.destroyed ? this.manoeuvreStep(state, route, context, control, dt) : null;
+    const manoeuvring = !leave && !waiting && !pitting && !servicing && !state.destroyed ? this.manoeuvreStep(state, route, context, control, dt) : null;
     if (manoeuvring) input = manoeuvring; else if (pitting || servicing || state.destroyed) { this.manoeuvre = null; this.blockedS = 0; this.heldS = 0; }
     const stuck = !state.destroyed && !servicing && (offRoad || headingError > 1.6 || control.targetSpeedMps > 4 && speed < 1.5);
     this.stuckS = stuck ? this.stuckS + dt : 0;

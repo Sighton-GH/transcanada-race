@@ -1,6 +1,7 @@
 import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
 import type { RivalState, RouteMetadata } from '../race/types';
 import { PreviewSteering } from './flat-out-steering';
+import { CLOSURE_DRIVING, type LaneClosures } from './lane-closures';
 import { addRivalHistory, rivalHasRoom, rivalNitro, rivalOpenRoadMps } from './rivals';
 import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VEHICLE_FIXED_DT } from '../vehicles';
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
@@ -11,6 +12,7 @@ import type { NearCar } from './far-traffic';
 import { BEHIND_M, drawingApart, leftBehind } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
+import { crossSlope } from '../world/road-scenes';
 import { stationSection, stationStopOffsetM } from '../world/fuel-stations';
 import { isDividedLaneGraph } from './traffic';
 import { CORNER_TAPER, moveSpare, rivalRoadLimitMps, styleOf } from './rival-pace';
@@ -68,6 +70,8 @@ export interface RouteFollowerObstacle {
   speedMps: number; lengthM: number; widthM: number;
   /** Lane a rival is moving to, as its signals would show: nobody else takes the same gap at the same moment. */
   movingToM?: number;
+  /** Part of the road that is shut (src/ai/lane-closures.ts): a driver kept in that lane stops this far back, with room to steer out again. */
+  standOffM?: number;
 }
 export interface RouteFollowerPlan {
   progressM: number; laneOffsetM: number; direction?: 1 | -1; targetSpeedMps: number;
@@ -246,7 +250,8 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
       || distance < 4 + speed * 1.5 && (Math.abs(other.laneOffsetM - lateral) <= clearM || Math.abs(other.laneOffsetM - (lateral + lateralRate * reachS)) <= clearM)
       : Math.abs(other.laneOffsetM - lateral) <= clearM;
     if (!inPath) continue;
-    const gap = distance - (def.lengthM + other.lengthM) / 2;
+    const kept = other.standOffM !== undefined && !path && Math.abs(other.laneOffsetM - lane) <= clearM ? other.standOffM : 0;
+    const gap = distance - (def.lengthM + other.lengthM) / 2 - kept;
     nearestGap = Math.min(nearestGap, gap);
     const leadSpeed = other.speedMps * other.direction * direction;
     const headway = plan.headwayS ?? 1.5;
@@ -350,6 +355,8 @@ export class PhysicalAgentCoordinator {
   /** Ordinary traffic that moves along its lane without a body for now (far-traffic.ts). */
   private readonly coasters = new Map<string, Coaster>();
   get coasting(): number { return this.coasters.size; }
+  /** Roadworks and crash scenes of this drive, from the route metadata of the last tick. */
+  private closures: LaneClosures | undefined;
   get states(): ReadonlyMap<string, VehicleState> { return this.physical; }
   /** Every active actor (and the player, id 'player') as the last prepare() saw them, for another route follower. */
   get obstacles(): readonly RouteFollowerObstacle[] { return this.preparedObstacles; }
@@ -475,6 +482,7 @@ export class PhysicalAgentCoordinator {
       if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM)) {
         this.event(binding, 'coverage-blocked', context.elapsedS); continue;
       }
+      this.clearOfClosure(binding);
       if (binding.rival) this.slowForTraffic(binding, bindings);
       try {
         const handle = this.physics.addAgent(binding.id, binding.vehicle);
@@ -504,6 +512,15 @@ export class PhysicalAgentCoordinator {
     if (this.pendingStepAt !== null) throw new Error('Put traffic on the road between fixed ticks');
     return this.promote(this.bindings([]).filter(b => b.other?.kind === 'civilian'), context, Infinity);
   }
+  /** A racer that was too far off to steer round a scene joins in the lane that is open there, not among the cones or right before them. */
+  private clearOfClosure(binding: ActorBinding): void {
+    if (!binding.rival || !this.closures) return;
+    const state = binding.vehicle, at = this.projection(state, binding.progressM);
+    const reachM = Math.max(40, Math.abs(state.speedMps) * 3), open = this.closures.openLaneM(at.chainage, at.lateral, reachM);
+    if (open === at.lateral) return; const shift = open - at.lateral, heading = at.sample.heading;
+    state.position = { x: state.position.x + Math.cos(heading) * shift, y: state.position.y + crossSlope(this.route, at.sample, heading) * shift, z: state.position.z - Math.sin(heading) * shift };
+    this.baselines.set(binding.id, this.pose(state, binding.progressM));
+  }
   private projection(state: VehicleState, previousM: number): RouteProjection {
     return this.route.project(state.position.x, state.position.z, previousM, Math.max(60, Math.abs(state.speedMps) * .5));
   }
@@ -513,7 +530,8 @@ export class PhysicalAgentCoordinator {
    * direction's lanes right of the centre line on a two-way undivided road (a rival never uses the
    * opposing lane). Null on a generic two-way lane graph without an undivided route package.
    */
-  private travelLanes(widthM: number, chainageM: number): number[] | null {
+  private travelLanes(widthM: number, chainageM: number, lateralM?: number): readonly number[] | null {
+    const shared = this.closures?.sharedLaneM(chainageM, lateralM, true); if (shared !== undefined) return [shared];
     if (this.route.twoWayAt(chainageM)) return twoWayLaneCentres(widthM).ours;
     return this.divided ? carriagewayLayout(widthM).laneCentresM : null;
   }
@@ -526,16 +544,17 @@ export class PhysicalAgentCoordinator {
    */
   private movingToM(id: string): number | undefined { const lane = this.rivalLanes.get(id); return lane && !lane.alone && !lane.strayed ? lane.goalM : undefined; }
   private chooseRivalLane(binding: ActorBinding, state: VehicleState, targetSpeedMps: number, obstacles: readonly RouteFollowerObstacle[], elapsedS: number, hasLine: boolean): number {
-    const widthM = this.route.sample(binding.progressM).width, ours = this.travelLanes(widthM, binding.progressM)!, def = getVehicleDefinition(state.definitionId);
+    const widthM = this.route.sample(binding.progressM).width, offsetM = this.rivalLanes.get(binding.id)?.offsetM, ours = this.travelLanes(widthM, binding.progressM, offsetM)!, def = getVehicleDefinition(state.definitionId);
     // The oncoming lane next to the centre line comes after this direction's own lanes.
-    const oncoming = this.route.twoWayAt(binding.progressM) ? twoWayLaneCentres(widthM).theirs.at(-1) : undefined;
+    const oncoming = this.route.twoWayAt(binding.progressM) && this.closures?.sharedLaneM(binding.progressM) === undefined ? twoWayLaneCentres(widthM).theirs.at(-1) : undefined;
     const centres = oncoming === undefined ? ours : [...ours, oncoming], rival = binding.rival!;
     let lane = this.rivalLanes.get(binding.id);
     if (!lane) {
       // Coming into range on the racing line, it stays on it.
       const s = this.route.sample(binding.progressM), at = (state.position.x - s.x) * Math.cos(s.heading) - (state.position.z - s.z) * Math.sin(s.heading), line = this.shape?.lineOffsetAt?.(binding.progressM);
       const usesLine = line !== undefined && Math.abs(at - line) < 1;
-      this.rivalLanes.set(binding.id, lane = { index: rival.lane % ours.length, offsetM: usesLine ? at : binding.laneOffsetM, heldUntilS: 0, decidedAtS: -1, ...(usesLine ? { line: 1, usesLine } : {}) });
+      const moved = this.closures && this.closures.openLaneM(binding.progressM, binding.laneOffsetM) !== binding.laneOffsetM; // It has gone round a scene already.
+      this.rivalLanes.set(binding.id, lane = { index: moved ? nearest(ours, at) : rival.lane % ours.length, offsetM: usesLine || moved ? at : binding.laneOffsetM, heldUntilS: 0, decidedAtS: -1, ...(usesLine ? { line: 1, usesLine } : {}) });
     }
     // Where the road gains or loses a lane, it stays in the one it is in: the numbering starts again from the slow side.
     if (lane.own !== undefined && lane.own !== ours.length && lane.index < lane.own) lane.index = nearest(ours, lane.offsetM);
@@ -544,7 +563,7 @@ export class PhysicalAgentCoordinator {
       lane.decidedAtS = elapsedS; this.rivalWaitsM.delete(binding.id);
       const here = this.route.sample(binding.progressM), lateralM = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
       const waitM = chooseRacingLane(lane, { id: binding.id, progressM: binding.progressM, lateralM, speedMps: Math.max(0, state.speedMps), wantedMps: targetSpeedMps, lengthM: def.lengthM, widthM: def.widthM, elapsedS, closingMps2: styleOf(rival).closingMps2,
-        lanesM: centres, own: ours.length, straightFor: (m, speedMps) => {
+        lanesM: centres, own: ours.length, closed: this.closures?.shut(binding.progressM, ours.length === 1 ? ours[0] : undefined), straightFor: (m, speedMps) => {
           // Nobody pulls out where the road turns away, nor into a bend or over a crest that needs the tyres for itself.
           const bend = this.shape, bendMax = PASS_BEND_G * GRAVITY / Math.max(1, speedMps * speedMps);
           for (let d = 0; d <= m; d += 25) {
@@ -553,7 +572,7 @@ export class PhysicalAgentCoordinator {
             if (bend && (bend(at) > bendMax || -(bend.verticalAt?.(at) ?? 0) > bendMax)) return false;
           }
           return binding.progressM + m < this.route.length;
-        } }, obstacles);
+        } }, this.closures ? obstacles.filter(o => o.standOffM === undefined) : obstacles);
       if (waitM !== null) this.rivalWaitsM.set(binding.id, waitM);
       lane.goalM = centres[lane.index];
       const seen = obstacles.find(o => o.id === binding.id); if (seen) seen.movingToM = lane.alone || lane.strayed ? undefined : lane.goalM;
@@ -561,7 +580,7 @@ export class PhysicalAgentCoordinator {
     if (lane.strayed) { lane.line = 0; return lane.offsetM = clamp(lane.offsetM, -widthM / 2 - .6, widthM / 2 + .6); }
     // On a two-way road the line stays in its own lane, so it is used behind others too; not while passing or coming back,
     // nor, where the road is narrow, with someone about to come by the other way, because a car cuts in a metre or more from its line in a bend.
-    const onLine = hasLine && (lane.alone || oncoming !== undefined && ours.length === 1 && lane.index === 0 && Math.abs(lane.offsetM - ours[0]!) < .3)
+    const onLine = hasLine && !this.closures?.covers(binding.progressM, 260) && (lane.alone || oncoming !== undefined && ours.length === 1 && lane.index === 0 && Math.abs(lane.offsetM - ours[0]!) < .3)
       && !(oncoming !== undefined && widthM < 11 && obstacles.some(o => o.direction === -1 && o.progressM > binding.progressM - 10 && o.progressM - binding.progressM < (Math.max(0, state.speedMps) + o.speedMps) * ONCOMING_S));
     lane.usesLine = onLine && (lane.usesLine || (lane.line ?? 0) >= .5);
     // The line is quicker than the lane, so it slows to what the lane allows before it leaves the line.
@@ -616,7 +635,7 @@ export class PhysicalAgentCoordinator {
   prepare(rivals: readonly RivalState[], context: PhysicalAgentContext): void {
     if (this.pendingStepAt !== null) throw new Error('Physical actors already prepared; finish the fixed tick first');
     if (![context.elapsedS, context.playerProgressM, context.routeMetadata.availableLengthM].every(Number.isFinite)) throw new Error('Invalid physical agent context');
-    this.divided = isDividedLaneGraph(context.routeMetadata.trafficLanes);
+    this.divided = isDividedLaneGraph(context.routeMetadata.trafficLanes); this.closures = context.routeMetadata.laneClosures;
     const bindings = this.bindings(rivals), current = new Map(bindings.map(b => [b.id, b]));
     for (const [id] of this.physical) {
       const binding = current.get(id);
@@ -654,6 +673,7 @@ export class PhysicalAgentCoordinator {
         id: b.id, progressM: b.progressM, laneOffsetM: lateralM, direction: b.direction, speedMps: Math.max(0, b.vehicle.speedMps), lengthM: d.lengthM, widthM: d.widthM,
         ...(b.rival ? { movingToM: this.movingToM(b.id) } : {}),
       }; }),
+      ...this.closures?.obstacles(playerProjection.chainage) ?? [],
     ];
     this.preparedObstacles = obstacles;
     this.shareOut(bindings, obstacles, context.elapsedS);
@@ -673,6 +693,8 @@ export class PhysicalAgentCoordinator {
       const grip = context.environment?.grip ?? 1, shape = this.shape = context.routeMetadata.curvatureAt, style = rival ? styleOf(rival) : null;
       let target = rival ? rivalOpenRoadMps(rival, context.routeMetadata, end, grip) : binding.other!.targetSpeedMps;
       const lane = rival ? this.rivalLanes.get(rival.id) : undefined;
+      if (rival && this.closures) target = Math.min(target, this.closures.limitMps(binding.progressM, 1, 'rival'), this.closures.queueMps(binding.progressM, state.speedMps, binding.id, obstacles, 'rival'));
+      const turnM = rival && this.closures?.stopM(binding.progressM, 1, state.speedMps, lane?.offsetM ?? binding.laneOffsetM, true, obstacles.find(o => o.id === binding.id)?.laneOffsetM);
       if (rival && shape) target = Math.min(target, rivalRoadLimitMps(rival, def, shape, binding.progressM, end, grip, !lane?.usesLine));
       if (rival && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(state.speedMps) < .4 && rival.status !== 'servicing' && requestService(state, 'stationary')) {
         rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
@@ -682,16 +704,18 @@ export class PhysicalAgentCoordinator {
       const pullIn = rival && rival.nextServiceM !== null && rival.nextServiceM - binding.progressM < 250 && rival.nextServiceM - binding.progressM > -30;
       const stopSample = pullIn ? this.route.sample(rival.nextServiceM!) : null;
       const section = stationSection(this.route.twoWayAt(binding.progressM));
-      const laneOffsetM = stopSample ? stationStopOffsetM(stopSample, def.widthM, section)
+      const own = this.closures?.covers(binding.progressM, 40) && binding.direction > 0 ? obstacles.find(o => o.id === binding.id) : undefined, leave = own && target > 0 ? this.closures!.leave(own, obstacles, rival ? CLOSURE_DRIVING.standOffM : 0) : undefined;
+      const wantedM = stopSample ? stationStopOffsetM(stopSample, def.widthM, section)
         : rival && (this.divided || this.route.twoWayAt(binding.progressM)) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS, !!shape?.lineOffsetAt) : binding.laneOffsetM;
+      const laneOffsetM = leave?.laneM ?? wantedM; if (leave) target = Math.min(target, leave.free ? CLOSURE_DRIVING.leaveMps : 0);
       if (lane?.strayed) target = Math.min(target, Math.abs(lane.offsetM) > this.route.sample(binding.progressM).width / 2 - def.widthM / 2 ? STRAYED_MPS : target * .85);
       const laneLimitsM = stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : undefined,
-        ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample ? { path: this.lanePath(laneOffsetM, lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
-        stopM: rival && this.rivalWaitsM.has(rival.id) ? Math.min(this.rivalWaitsM.get(rival.id)!, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2,
-        cornerGripFraction: style ? .74 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles: obstacles.filter(other => other.id !== binding.id) });
+        ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
+        stopM: leave ? undefined : rival && (turnM !== undefined || this.rivalWaitsM.has(rival.id)) ? Math.min(turnM ?? Infinity, this.rivalWaitsM.get(rival.id) ?? Infinity, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2,
+        cornerGripFraction: style ? .74 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles: obstacles.filter(other => other.id !== binding.id && !(leave && other.standOffM !== undefined)) });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       if (rival && target > 0) control.input.nitro = rivalNitro(rival, control.targetSpeedMps, control.input.throttle ?? 0) && control.curvaturePerM * state.speedMps * state.speedMps < NITRO_BEND_G * GRAVITY;
       this.physics.setAgentInput(binding.id, control.input, { ...context.environment, service });
@@ -765,8 +789,8 @@ export class PhysicalAgentCoordinator {
   }
 
   private farOffsetM(binding: ActorBinding, rivals: readonly RivalState[]): number {
-    const line = this.shape?.lineOffsetAt; if (!line) return binding.laneOffsetM;
-    return rivalHasRoom(binding.rival!, rivals) ? line(binding.progressM) : binding.laneOffsetM;
+    const line = this.shape?.lineOffsetAt, wanted = line && rivalHasRoom(binding.rival!, rivals) ? line(binding.progressM) : binding.laneOffsetM;
+    return this.closures?.openLaneM(binding.progressM, wanted, 260) ?? wanted; // Out of sight too it goes round what is shut.
   }
 
   /** Copy the authoritative near state before a snapshot without demoting or moving it. */
