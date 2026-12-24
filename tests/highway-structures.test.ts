@@ -169,4 +169,11 @@ describe('Port Mann and Second Narrows', () => {
       expect(s[i + 1]!, 'truss below the deck').toBeLessThan(at.sample.y);
     }
   });
+  it('keeps the truss whole across the tiles, and off Railway Street, which passes under the start of the bridge', async () => {
+    const route = await hope(), bridge = signatureBridgesFor(route).find(b => b.kind === 'deck-truss')!, anchor = { x: 0, y: 0, z: 0 }, size = (from: number, to: number) => buildStructureTile({ route, anchor, interval: [from, to] }).steel.indices.length;
+    for (const cut of [23_200, 23_419.5, 23_600]) expect(size(bridge.fromM, cut) + size(cut, bridge.toM)).toBe(size(bridge.fromM, bridge.toM));
+    // The street crosses at km 22.89 to 22.92 with its pavement 9 to 12 m under the deck's; the truss is 9 m deep.
+    const steel = buildStructureTile({ route, anchor, interval: [bridge.fromM, bridge.fromM + 300] }).steel.positions; expect(steel.length).toBeGreaterThan(0);
+    for (let i = 0; i < steel.length; i += 3) expect(route.project(steel[i]!, steel[i + 2]!, bridge.fromM + 100, 400).chainage).toBeGreaterThan(22_922);
+  });
 });
