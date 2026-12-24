@@ -208,6 +208,9 @@ readable, the tones are audible, and the field leaves the grid cleanly.
 - Not drawn, because the map or the drawn highway leaves no room: median-side (HOV) ramps, turn lanes at level
   crossings, the ramps and roads the build log lists as left out (about 20 of 600), rest areas and pull-outs.
 - Where two ramps leave a sloping road side by side their pavements can differ by up to 0.45 m at the seam.
+- 51 mapped links still tip over by 8 % of grade or more in one edge, close beside another road (the sharpest: c125 at km 533.33,
+  c185 at km 550.76, r48 at km 24.95, r100 at km 91.59): a car at 50 km/h leaves the ground there for a moment. Steps of 0.5 m or more:
+  r42 at km 11.11, McCallum Road at km 89.67, c206 at km 461.27. Lillooet Road (km 21.89) starts 2 m under the street it leaves.
 - The highway is one drawn line with a mirrored second carriageway; where the real ones are far apart, ramps on the
   other side are shorter than mapped.
 - Mapped roads end a few hundred metres from the highway. Nobody drives on them yet, and there are no signals.

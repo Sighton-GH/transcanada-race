@@ -108,6 +108,17 @@ Each has a test that failed before. Found by driving the whole game in Node, not
 - G08. The Repair key stops a repair that the autopilot ordered.
 - G15/G28. A repaired car has whole windows again. The player's car no longer appears at the map's origin for a moment when Automatic graphics changes level.
 
+## Review of the whole game with the ramps and the new look, 24 December 2026
+Each has a test that failed before. Found by drawing the game with WebGPU in Node (Dawn over a software driver) and driving it there, not in a browser.
+- G12/G15. With WebGPU, which Chrome and Edge on a computer use, the whole screen was one blue. The far land's shader wrote to a fixed value, which WGSL refuses, and the ground asked for 17 values between vertex and pixel where a card gives 16: it works its ambient light out per pixel there now (`land-shader.ts`, `land-ground.ts`). `tests/webgpu-shaders.test.ts` looks for both in every shader of the land.
+- G15. At Low and Minimum tail lamps were white at night: those materials get their display colours by themselves, so the lamp's strength was applied twice (`tailShare`).
+- G12/G24. Far lakes shone white all night: they mirror the scene's fog colour, which nothing had set since the new light came in. The renderer sets it to the haze of the hour.
+- G15. Cliffs sparkled at Low and Minimum on most screens; the rock picture is read by the size of a pixel now, not by distance.
+- G13. The Cassiar Tunnel had no lamps, daylight on its walls and rain inside: on the joined race road it is listed with the covered stretches, not with the lined tunnels, and the light asked only for those (`tunnels.ts`).
+- G05/G13. Ramps go over a brow by degrees where they lie by themselves (`roundCrests` in `src/world/road-links.ts`): 39 of the 90 links with an edge of 8 % or more. The others lie beside another road, which would have to move with them; they are still there.
+- G13. The truss of the Second Narrows bridge hung across Railway Street at bumper height, and lacked a panel at every tile (`highway-structures.ts`).
+- G17. Signs of roadworks and crash scenes stand beyond a ramp's lane where one lies on the shoulder, not in it (`pavementBeside`, worked out by `scripts/road-places.mjs`).
+
 ## Cheaper bridges for traffic on 24 December 2026
 - Stay cables are no longer solid (`solidPart` in `src/app/surface-pieces.ts`). Their long slanted triangles made every car on the Port Mann Bridge check some 400 of them each step: 1.5 ms a physics step at km 45.2 with five cars awake, now 0.34, as elsewhere. Pylons, deck, barriers and railings stay solid. Test: `tests/tile-workshop.test.ts`.
 
