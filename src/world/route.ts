@@ -356,7 +356,10 @@ export class WorldRoute {
     const at = (k: number) => n[a + k]! + (n[b + k]! - n[a + k]!) * t, dx = n[b + STATION_X]! - n[a + STATION_X]!, dz = n[b + STATION_Z]! - n[a + STATION_Z]!;
     return { x: at(STATION_X), y: at(STATION_Y), z: at(STATION_Z), lat: at(STATION_LAT), lon: at(STATION_LON), height: at(STATION_HEIGHT), chainage: s, width: at(STATION_WIDTH), sourceId: stations.sourceId(low), structure: this.structureAt(stations.structure(low), s), heading: Math.atan2(dx, dz), grade: (n[b + STATION_Y]! - n[a + STATION_Y]!) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
-  private structureAt(own: RouteCoordinate['structure'], s: number): NonNullable<RouteCoordinate['structure']> { return own !== 'tunnel' && this.addedBridges.some(([a, b]) => s >= a && s <= b) ? 'bridge' : own ?? 'unknown'; }
+  private structureAt(own: RouteCoordinate['structure'], s: number): NonNullable<RouteCoordinate['structure']> {
+    if (own !== 'tunnel') { const spans = this.addedBridges; for (let i = 0; i < spans.length; i++) if (s <= spans[i]![1] && s >= spans[i]![0]) return 'bridge'; }
+    return own ?? 'unknown';
+  }
   private between(from: RoutePoint, to: RoutePoint, s: number): RouteSample {
     const t = (s - from.chainage) / (to.chainage - from.chainage), lerp = (x: number, y: number) => x + (y - x) * t, dx = to.x - from.x, dz = to.z - from.z;
     return { x: lerp(from.x, to.x), y: lerp(from.y, to.y), z: lerp(from.z, to.z), lat: lerp(from.lat, to.lat), lon: lerp(from.lon, to.lon), height: lerp(from.height, to.height), chainage: s, width: lerp(from.width, to.width), sourceId: from.sourceId, structure: this.structureAt(from.structure, s), heading: Math.atan2(dx, dz), grade: (to.y - from.y) / Math.max(0.001, Math.hypot(dx, dz)) };
