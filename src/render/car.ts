@@ -58,6 +58,8 @@ export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],stat
 }
 /** Finishes only the driver wears: left out while the camera is at the driver's eyes. */
 export const DRIVER_FINISH=/^(suit|helmet|visor)(-\d+)?$/;
+/** Seen through the glass from outside, the dashboard's display is painted this often. */
+const SCREEN_FROM_OUTSIDE_S=.5;
 /** Angle of the wiper arms at rest, lying along the foot of the glass. */
 const WIPER_REST=-1.42;
 /** A mirror's glass: a flat pane with rounded corners that faces back. */
@@ -131,8 +133,8 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
    const pivot=new TransformNode('wiper-sweep',scene);pivot.parent=root;pivot.position.copyFrom(local(side*foot[0]*1.0+(side<0?-.12:-.10),foot[1],foot[2]).addInPlace(out));pivot.rotation.x=Math.atan2(up[2]-foot[2],up[1]-foot[1]);const arm=new TransformNode('wiper-arm-angle',scene);arm.parent=pivot;arm.rotation.z=WIPER_REST;
    kit.tube('windshield-wiper-arm',[new Vector3(0,0,0),new Vector3(0,.24,-.006),new Vector3(0,.30,0)],.0045,carbon,arm);kit.box('windshield-wiper-blade',[.010,.40,.012],[0,.27,.004],carbon,{parent:arm});kit.cylinder('wiper-spindle',.022,.02,[0,0,0],carbon,{parent:arm,sides:10,turn:[Math.PI/2,0,0]});wipers.push(arm);}
  }
- const cockpitEye=eye;let previousPaint='',previousWheel='',previousMetal=-1,previousStripe=false,wetness=0;
- const updateScreen=(state:VehicleState)=>{if(!screen)return;const speed=Math.round(Math.abs(state.speedMps)*3.6),rpm=Math.round(state.engineRpm/25)*25,energy=def.propulsion==='electric'?Math.round(state.batteryKwh/def.batteryCapacityKwh*100):Math.round(state.fuelL/def.fuelCapacityL*100),nitro=Math.round(state.nitro),key=[speed,rpm,state.gear,energy,nitro,state.limiterEnabled,state.cruiseActive].join(':');if(key===lastScreenKey)return;if(state.elapsedS>lastScreenS&&state.elapsedS-lastScreenS<1/15)return;lastScreenKey=key;lastScreenS=state.elapsedS;
+ const cockpitEye=eye;let previousPaint='',previousWheel='',previousMetal=-1,previousStripe=false,wetness=0,indoors=false;
+ const updateScreen=(state:VehicleState)=>{if(!screen)return;const speed=Math.round(Math.abs(state.speedMps)*3.6),rpm=Math.round(state.engineRpm/25)*25,energy=def.propulsion==='electric'?Math.round(state.batteryKwh/def.batteryCapacityKwh*100):Math.round(state.fuelL/def.fuelCapacityL*100),nitro=Math.round(state.nitro),key=[speed,rpm,state.gear,energy,nitro,state.limiterEnabled,state.cruiseActive].join(':');if(key===lastScreenKey)return;if(state.elapsedS>lastScreenS&&state.elapsedS-lastScreenS<(indoors?1/15:SCREEN_FROM_OUTSIDE_S))return;lastScreenKey=key;lastScreenS=state.elapsedS;
   const ctx=screen.getContext();ctx.fillStyle='#081216';ctx.fillRect(0,0,512,256);ctx.fillStyle='#e4f2ef';ctx.font='bold 104px sans-serif';ctx.fillText(String(speed).padStart(3,'0'),20,137);ctx.font='24px sans-serif';ctx.fillStyle='#9aaeb4';ctx.fillText('km/h',215,137);ctx.fillStyle=design.accent;ctx.font='bold 68px sans-serif';ctx.fillText(state.gear===0?'N':String(state.gear),405,112);ctx.font='19px sans-serif';ctx.fillText((def.propulsion==='electric'?'MOTOR':'RPM')+' '+Math.round(rpm),24,179);ctx.fillStyle='#25383e';ctx.fillRect(24,193,462,12);ctx.fillStyle=rpm/def.redlineRpm>.88?'#ed8d60':design.accent;ctx.fillRect(24,193,clamp(rpm/def.redlineRpm,0,1)*462,12);ctx.font='18px sans-serif';ctx.fillStyle='#bdcdcf';ctx.fillText((def.propulsion==='electric'?'CHARGE':'FUEL')+' '+energy+'%',24,236);ctx.fillText('N2O '+nitro+'%',208,236);ctx.fillText(state.cruiseActive?'CRUISE':state.limiterEnabled?'LIMIT':'',381,236);screen.update();};
  // Damage shape (damage-shape.ts): directional crumple, side dents, torn bumpers, bent wheels.
  const frame=frameOf([bodyData.positions],def);
@@ -154,7 +156,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  bend=bodyBender(root,meshes,body,frame,protectedMeshes);
  if(screen)updateScreen({speedMps:0,engineRpm:def.idleRpm,batteryKwh:def.batteryCapacityKwh,fuelL:def.fuelCapacityL,nitro:100,gear:1,elapsedS:0,limiterEnabled:false,cruiseActive:false} as VehicleState);
  const crew=meshes.filter(mesh=>DRIVER_FINISH.test(mesh.material!.name));
- const setInside=(inside:boolean)=>{for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
+ const setInside=(inside:boolean)=>{indoors=inside;for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
  const setLights=(lights:CarLights)=>{lit=lights.beam;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
  let disposed=false;return{root,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }

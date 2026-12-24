@@ -72,7 +72,7 @@ function focusKey(element:Element|null):string|null{
 const NO_3D_GRAPHICS=/WebGL ?2? (is unavailable|not supported)|(unable|failed) to (create|initialize) (a )?WebGL/i;
 export class GameUI {
  canvas:HTMLCanvasElement;private app:HTMLElement;private menu:HTMLElement;private hud:HTMLElement;private overlay:HTMLElement;private toastElement:HTMLElement;private toastTimer=0;
- private abort=new AbortController();private previousFocus:HTMLElement|null=null;private minimap:Minimap|null=null;private mapZoom:MinimapZoom='near';private lastMap=0;private mapLoad:Promise<void>|null=null;private readonly places=new PlaceTracker();private currentArea:MapArea|null=null;private signTimer=0;private mapKeyFree=true;
+ private abort=new AbortController();private previousFocus:HTMLElement|null=null;private minimap:Minimap|null=null;private mapCostMs=0;private mapEveryMs=33;private mapZoom:MinimapZoom='near';private lastMap=0;private mapLoad:Promise<void>|null=null;private readonly places=new PlaceTracker();private currentArea:MapArea|null=null;private signTimer=0;private mapKeyFree=true;
  /** World actors for police markers on the corner map; set by the game. */
  mapTraffic:(()=>Iterable<MapTrafficActor>)|null=null;
  /** Horseshoe Bay longitude, used until a route is loaded. */
@@ -203,10 +203,10 @@ export class GameUI {
   if(this.mapLoad||!this.minimap)return;
   this.mapLoad=loadMinimapData(HIGHWAY_1_MAP).then(data=>{this.minimap?.setData(data);this.lastMap=0;}).catch(()=>{/* the map keeps the race road without towns */});
  }
- /** Draws the corner map (up to 30 times a second) and shows the sign on entering a municipality. */
+ /** Draws the corner map (up to 30 times a second, less often where drawing it takes long: it gets a twelfth of the time at most) and shows the sign on entering a municipality. */
  private updateMap(vehicle:VehicleState,campaign:CampaignState,now:number){
-  const map=this.minimap,route=this.route;if(!map||!route||now-this.lastMap<33)return;
-  const dt=this.lastMap?Math.min(.25,(now-this.lastMap)/1000):0;this.lastMap=now;
+  const map=this.minimap,route=this.route;if(!map||!route||now-this.lastMap<this.mapEveryMs)return;
+  const dt=this.lastMap?Math.min(.25,(now-this.lastMap)/1000):0;this.lastMap=now;const began=performance.now();
   let lon:number,lat:number;try{({lon,lat}=route.frame.toGlobal(vehicle.position));}catch{return;}
   const data=map.mapData;if(data){const area=this.places.update(data,...map.mapXY(lon,lat),campaign.elapsedS);this.currentArea=this.places.current;if(area)this.placeSign(area);}
   const markers:MinimapMarker[]=[];
@@ -215,6 +215,8 @@ export class GameUI {
   const canvas=this.node('#route-map') as HTMLCanvasElement,size=this.mapSize??{width:canvas.clientWidth,height:canvas.clientHeight},dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(size.width*dpr),h=Math.round(size.height*dpr);
   if(w&&h&&(canvas.width!==w||canvas.height!==h)){canvas.width=w;canvas.height=h;}
   map.draw({lon,lat,heading:vehicle.heading,speedMps:vehicle.speedMps,progressM:campaign.progressM,markers,zoom:this.mapZoom,dt},dpr,this.currentArea);
+  // One slow drawing (a pause of the browser's own) must not hold the map back: the rate follows slowly.
+  const cost=Math.min(20,performance.now()-began);this.mapCostMs+=(cost-this.mapCostMs)*.1;this.mapEveryMs=Math.min(125,Math.max(33,this.mapCostMs*12));
  }
  /** "Entering <name>" with the municipality's kind, for a few seconds. */
  placeSign(area:Pick<MapArea,'name'|'kind'>){
