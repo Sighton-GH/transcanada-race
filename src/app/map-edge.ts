@@ -6,6 +6,7 @@
  * on the route that is, so another bend of the road never lies beyond it. It holds round both ends of the route too.
  */
 import { interchangePlans, rampPoint, rampRow } from '../world/interchanges';
+import { linkReach } from '../world/road-places';
 import type { WorldRoute } from '../world/route';
 
 /** Nothing passes this distance from the centre line of the road, metres. */
@@ -44,6 +45,8 @@ export class MapEdge {
         if (near.distance + BUILT_MARGIN_M > MAP_EDGE_M) this.wide.push({ atM: near.chainage + offsetM, edgeM: near.distance + BUILT_MARGIN_M });
       }
     }
+    // The mapped ramps and roads, some of which run farther out than any drawn from a plan.
+    for (const { world, offsetM } of sections ?? [{ world: { route }, offsetM: 0 }]) for (const [atM, reachM] of linkReach(world.route.id)) if (reachM + BUILT_MARGIN_M > MAP_EDGE_M) this.wide.push({ atM: atM + offsetM, edgeM: reachM + BUILT_MARGIN_M });
   }
   /** Distance of the edge from the road at a chainage. */
   edgeM(chainage: number): number {

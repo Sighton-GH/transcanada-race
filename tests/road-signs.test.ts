@@ -136,7 +136,7 @@ describe('road sign meshes', () => {
       // No metal comes nearer to the lettering than the panel's back, 3 cm behind it: a post in the face's own plane flickers through it.
       for (let i = 0; i < metal.positions.length; i += 3) {
         const dx = metal.positions[i]! - faces.positions[v]!, dy = metal.positions[i + 1]! - faces.positions[v + 1]!, dz = metal.positions[i + 2]! - faces.positions[v + 2]!;
-        if (Math.hypot(dx, dz) < sign.widthM * 1.2 && dy > -8 && dy < sign.heightM + 1) expect(dx * tx + dz * tz, panel.id).toBeGreaterThan(.02);
+        if (Math.hypot(dx, dz) < sign.widthM * 1.2 && dy > -8 && dy < sign.heightM + 1) expect((dx * tx + dz * tz) * (sign.against ? -1 : 1), panel.id).toBeGreaterThan(.02);
       }
     }
     // uvs span the panel 0..1 so the renderer can map them onto a texture slot.

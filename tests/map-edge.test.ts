@@ -3,6 +3,7 @@ import { MAP_EDGE_BAND_M, MAP_EDGE_M, MapEdge, outwardSpeedAtEdge } from '../src
 import { VEHICLE_FIXED_DT as dt } from '../src/vehicles';
 import { STATION_FORECOURT_DEPTH_M } from '../src/world/fuel-stations';
 import { overpassPlans } from '../src/world/highway-structures';
+import { linkPlans } from '../src/world/road-links';
 import { interchangePlans } from '../src/world/interchanges';
 import { raceWorld } from './support/ground-tiles';
 
@@ -43,16 +44,18 @@ describe('the edge of the map', () => {
     for (const { world, offsetM } of race.sections) {
       const own = world.route, inside = (x: number, z: number) => { const near = own.project(x, z); return edge.edgeM(near.chainage + offsetM) - near.distance; };
       for (const { crossroad: x } of interchangePlans(own)) for (const r of [x.endLeft, x.endRight]) { ends++; expect(inside(x.ox + x.nx * r, x.oz + x.nz * r)).toBeGreaterThan(MAP_EDGE_BAND_M + 5); }
+      for (const plan of linkPlans(own)) for (const link of plan.links) if (link.spec.kind === 'ramp' || link.spec.kind === 'road') { ends++; for (const r of link.rows.filter((_, i) => i % 4 === 0 || i === link.rows.length - 1)) expect(inside(r.x, r.z), link.spec.id).toBeGreaterThan(MAP_EDGE_BAND_M); }
       for (const o of overpassPlans(own)) for (const r of [o.r0 - 150, o.r1 + 150]) expect(inside(o.ox + o.ux * r, o.oz + o.uz * r)).toBeGreaterThan(MAP_EDGE_BAND_M);
     }
-    expect(ends).toBeGreaterThan(40);
+    expect(ends).toBeGreaterThan(600);
   });
   it('holds round the ends of the road, and goes by the nearest bend', async () => {
     const race = await raceWorld(), edge = new MapEdge(race.route, race.sections), { route } = race;
     for (const [s, back] of [[0, -1], [route.length, 1]] as const) {
+      const edgeM = edge.edgeM(s); expect(edgeM).toBeGreaterThanOrEqual(MAP_EDGE_M);
       const p = route.sample(s), at = (d: number) => ({ x: p.x + Math.sin(p.heading) * d * back, z: p.z + Math.cos(p.heading) * d * back });
-      expect(edge.at(at(MAP_EDGE_M - MAP_EDGE_BAND_M - 5), 1000)).toBeNull();
-      const near = edge.at(at(MAP_EDGE_M - 10), 1000)!;
+      expect(edge.at(at(edgeM - MAP_EDGE_BAND_M - 5), 1000)).toBeNull();
+      const near = edge.at(at(edgeM - 10), 1000)!;
       expect(near.roomM).toBeCloseTo(10, 0); expect(near.toward.x * Math.sin(p.heading) * back + near.toward.z * Math.cos(p.heading) * back).toBeCloseTo(-1, 3);
     }
     // Every place on the road is inside, however far it is along the road from the car's own progress.
