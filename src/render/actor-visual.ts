@@ -207,9 +207,9 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  const bumpers:LooseBumper[]=[];
  /** Only a badly hit car has one hanging off. */
  const tearBumpers=()=>{if(bumpers.length||!shape.torn)return;for(const end of ['front','rear'] as const)bumpers.push(new LooseBumper(scene,root,end,shape.torn[end],(mesh,part)=>{skin.dress(mesh,part==='bumper'?painted:skin.column('dark-opening'));meshes.push(mesh);}));};
- /** Cracks in the screen at an end that was hit hard. */
- const crack=(end:'front'|'rear')=>{
-  const name=`cracked-${end}-screen`;if(!shape.glass||meshes.some(mesh=>mesh.name===name))return;
+ /** Cracks in the screen at an end that was hit hard, gone again once it is repaired. */
+ const crack=(end:'front'|'rear',shown:boolean)=>{
+  const name=`cracked-${end}-screen`,made=meshes.find(mesh=>mesh.name===name);if(!shape.glass||made||!shown){made?.setEnabled(shown);return;}
   let data=shape.cracks[end];if(data===undefined){const lines=crackLines({positions:shape.glass.positions!,indices:shape.glass.indices!},end,def.id.length*7919+def.id.charCodeAt(0));data=null;if(lines){data=new VertexData();data.positions=lines.positions;data.indices=lines.indices;const normals:number[]=[];VertexData.ComputeNormals(lines.positions,lines.indices,normals);data.normals=normals;}shape.cracks[end]=data;}
   if(!data)return;const mesh=new Mesh(name,scene);data.applyToMesh(mesh);skin.dress(mesh,skin.column('plate'));mesh.parent=root;mesh.isPickable=false;meshes.push(mesh);
  };
@@ -230,7 +230,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
    }
    const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');
    if(key===crumple||crumple===''&&key==='0:0:0:0:0')return;crumple=key;skin.bend(zones);
-   worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();tailLamps();headLamps();if(front>CRACKS_FROM)crack('front');if(rear>CRACKS_FROM)crack('rear');
+   worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();tailLamps();headLamps();crack('front',front>CRACKS_FROM);crack('rear',rear>CRACKS_FROM);
    if(looseBumper(zones.front)>0||looseBumper(zones.rear)>0)tearBumpers();
    for(const bumper of bumpers)bumper.pose(zones,shape.frame!);
   },

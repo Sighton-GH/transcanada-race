@@ -135,3 +135,16 @@ it('cracks the glass and tears the bumpers of every car at every level, with its
   visual.dispose();scene.dispose();
  }
 });
+
+it('clears the cracks from the glass once the car is repaired, on the player\'s car and on every other',()=>{
+ for(const def of VEHICLES)for(const level of [1,3]){
+  const scene=makeScene();for(const visual of [createActorVisual(scene,def,level),createCarVisual(scene,def,false,level)]){
+   const cracked=()=>visual.meshes.filter(mesh=>/^cracked-/.test(mesh.name)&&mesh.isEnabled(true)).map(mesh=>mesh.name),wreck=createVehicleState(def.id),whole=createVehicleState(def.id);
+   Object.assign(wreck.damage,{body:1,structure:.8});WHEEL_IDS.forEach(wheel=>{wreck.damage.wheels[wheel]=1;});
+   visual.update(wreck);const broken=cracked();expect(broken.length,`${def.id} level ${level}`).toBeGreaterThan(0);
+   visual.update(whole);expect(cracked(),`${def.id} level ${level} repaired`).toEqual([]);
+   visual.update(wreck);expect(cracked()).toEqual(broken);visual.dispose();
+  }
+  scene.dispose();
+ }
+});
