@@ -84,14 +84,25 @@ function settle(route: WorldRoute, interval: readonly [number, number], anchor: 
   for (let i = 0; i < count; i++) { paved.x[i] = list[i * 3]!; paved.y[i] = list[i * 3 + 1]!; paved.z[i] = list[i * 3 + 2]!; }
   if (!count) return paved;
   const own: number[] = []; for (let t = 0; t + 2 < indices.length; t += 3) if (indices[t]! * 3 < groundCoordinates && indices[t + 1]! * 3 < groundCoordinates && indices[t + 2]! * 3 < groundCoordinates) own.push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
-  const ground = new SurfaceSampler([{ positions, indices: own }], 8);
+  // Most of a pavement has no ground near its height: the highest ground in each square says where to look at all.
+  const TOP_CELL_M = 8, tops = new Map<number, number>(), topKey = (x: number, z: number) => (Math.floor(x / TOP_CELL_M) + 65536) * 131072 + Math.floor(z / TOP_CELL_M) + 65536;
+  const [minX, maxX, minZ, maxZ] = boundsOf(paved), wanted = new Set<number>(), under: number[] = [];
+  for (let i = 0; i < count; i++) wanted.add(topKey(paved.x[i]!, paved.z[i]!)); for (let i = 0; i < foot.length; i += 3) wanted.add(topKey(foot[i]!, foot[i + 2]!));
+  for (let t = 0; t < own.length; t += 3) {
+    const a = own[t]! * 3, b = own[t + 1]! * 3, c = own[t + 2]! * 3; let near = false; const y = Math.max(positions[a + 1]!, positions[b + 1]!, positions[c + 1]!);
+    const x0 = Math.max(minX, Math.min(positions[a]!, positions[b]!, positions[c]!)), x1 = Math.min(maxX, Math.max(positions[a]!, positions[b]!, positions[c]!)), z0 = Math.max(minZ, Math.min(positions[a + 2]!, positions[b + 2]!, positions[c + 2]!)), z1 = Math.min(maxZ, Math.max(positions[a + 2]!, positions[b + 2]!, positions[c + 2]!));
+    for (let x = Math.floor(x0 / TOP_CELL_M) * TOP_CELL_M; x <= x1; x += TOP_CELL_M) for (let z = Math.floor(z0 / TOP_CELL_M) * TOP_CELL_M; z <= z1; z += TOP_CELL_M) { const k = topKey(x, z); if (!wanted.has(k)) continue; const top = tops.get(k); if (top === undefined || y > top) tops.set(k, y); near = true; }
+    if (near) under.push(own[t]!, own[t + 1]!, own[t + 2]!);
+  }
+  const ground = new SurfaceSampler([{ positions, indices: under }], 8);
   const press = (n: number, at: (i: number) => readonly [number, number, number], below: number) => {
     for (let pass = 0; pass < 3; pass++) {
       let moved = 0;
       for (let i = 0; i < n; i++) {
-        const [x, y, z] = at(i), hit = ground.sample(x, z, y - .02, y + SETTLE_REACH_M); if (!hit) continue;
+        const [x, y, z] = at(i); if ((tops.get(topKey(x, z)) ?? -Infinity) < y - .02) continue;
+        const hit = ground.sample(x, z, y - .02, y + SETTLE_REACH_M); if (!hit) continue;
         const want = y - below;
-        for (let k = 0; k < 3; k++) { const v = own[hit.triangleIndex * 3 + k]! * 3; if (positions[v + 1]! > want) { positions[v + 1] = want; moved++; } }
+        for (let k = 0; k < 3; k++) { const v = under[hit.triangleIndex * 3 + k]! * 3; if (positions[v + 1]! > want) { positions[v + 1] = want; moved++; } }
       }
       if (!moved) break;
     }
@@ -102,16 +113,22 @@ function settle(route: WorldRoute, interval: readonly [number, number], anchor: 
   const drawn = indices as Uint32Array, middle = (interval[0] + interval[1]) / 2;
   for (let pass = 0; pass < 2; pass++) { dropOver(paved, positions, drawn, groundCoordinates); dropSlivers(route, paved, positions, drawn, groundCoordinates, anchor, middle); }
   // The feet of the slopes follow whatever lies under them down, ground or another road's slope, also halfway to the next foot.
-  const under = new SurfaceSampler([{ positions, indices: [...drawn] }], 8), sloped = (e: number) => { const r = Math.hypot(positions[e + 6]! - positions[e]!, positions[e + 8]! - positions[e + 2]!); return r > .02 && r < VERGE_M + .1 && positions[e + 7]! <= positions[e + 1]!; };
+  const beneath = new SurfaceSampler([{ positions, indices: [...drawn] }], 8), sloped = (e: number) => { const r = Math.hypot(positions[e + 6]! - positions[e]!, positions[e + 8]! - positions[e + 2]!); return r > .02 && r < VERGE_M + .1 && positions[e + 7]! <= positions[e + 1]!; };
   for (let e = groundCoordinates; e + 8 < positions.length; e += 9) {
     if (!sloped(e)) continue;
     for (const [t, n] of [[0, e], [.5, e + 9], [.5, e - 9]] as const) {
       if (t && (n < groundCoordinates || n + 8 >= positions.length || !sloped(n) || Math.hypot(positions[n]! - positions[e]!, positions[n + 2]! - positions[e + 2]!) > 16)) continue;
       const at = (k: number) => positions[e + k]! + (positions[n + k]! - positions[e + k]!) * t, dx = at(6) - at(0), dz = at(8) - at(2), reach = Math.hypot(dx, dz); if (reach < .02) continue;
-      for (const d of [.08, .3]) { const y = under.sample(at(6) + dx / reach * d, at(8) + dz / reach * d, -Infinity, at(7) + .5)?.height; if (y !== undefined && y - VERGE_FOOT_M < at(7)) positions[e + 7] = positions[e + 7]! + (y - VERGE_FOOT_M - at(7)); }
+      for (const d of [.08, .3]) { const y = beneath.sample(at(6) + dx / reach * d, at(8) + dz / reach * d, -Infinity, at(7) + .5)?.height; if (y !== undefined && y - VERGE_FOOT_M < at(7)) positions[e + 7] = positions[e + 7]! + (y - VERGE_FOOT_M - at(7)); }
     }
   }
   return paved;
+}
+/** The square a pavement's points lie in, a little widened for the foot of its walls. */
+function boundsOf(paved: Paved): [number, number, number, number] {
+  let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+  for (let i = 0; i < paved.count; i++) { a = Math.min(a, paved.x[i]!); b = Math.max(b, paved.x[i]!); c = Math.min(c, paved.z[i]!); d = Math.max(d, paved.z[i]!); }
+  return [a - 12, b + 12, c - 12, d + 12];
 }
 /** Takes the slopes past `from` coordinates off any pavement they cover. */
 function dropOver(paved: Paved, positions: Float32Array, indices: Uint32Array, from: number): void {
@@ -150,8 +167,8 @@ function dropSlivers(route: WorldRoute, paved: Paved, positions: Float32Array, i
     const [a, b, c] = [indices[t]! * 3, indices[t + 1]! * 3, indices[t + 2]! * 3]; if (a === b || a < from && b < from && c < from) continue;
     const top = Math.max(positions[a + 1]!, positions[b + 1]!, positions[c + 1]!), below = low.get(key((positions[a]! + positions[b]! + positions[c]!) / 3, (positions[a + 2]! + positions[b + 2]! + positions[c + 2]!) / 3));
     if (below === undefined) continue;
-    // Beside a pavement of about its own height only the narrow ones slip through.
-    const level = below > top - .4; if (level) { const abx = positions[b]! - positions[a]!, abz = positions[b + 2]! - positions[a + 2]!, acx = positions[c]! - positions[a]!, acz = positions[c + 2]! - positions[a + 2]!, longest = Math.max(Math.hypot(abx, abz), Math.hypot(acx, acz), Math.hypot(abx - acx, abz - acz)); if (from > 0 || below > top + .1 || longest < .5 || Math.abs(abx * acz - abz * acx) / longest > 1.3) continue; }
+    // Only the narrow ones slip through between the points of the pavement (dropOver).
+    const level = below > top - .4; { const abx = positions[b]! - positions[a]!, abz = positions[b + 2]! - positions[a + 2]!, acx = positions[c]! - positions[a]!, acz = positions[c + 2]! - positions[a + 2]!, longest = Math.max(Math.hypot(abx, abz), Math.hypot(acx, acz), Math.hypot(abx - acx, abz - acz)); if (Math.abs(abx * acz - abz * acx) / longest > .7 || level && (from > 0 || below > top + .1 || longest < .5)) continue; }
     const at = route.project((positions[a]! + anchor.x), (positions[a + 2]! + anchor.z), near, 2400).chainage, side = Math.max(Math.hypot(positions[b]! - positions[a]!, positions[b + 2]! - positions[a + 2]!), Math.hypot(positions[c]! - positions[a]!, positions[c + 2]! - positions[a + 2]!)), n = Math.max(2, Math.ceil(side / .35));
     let over = false;
     for (let i = 0; i <= n && !over; i++) for (let j = 0; j <= n - i && !over; j++) {

@@ -145,7 +145,14 @@ export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): G
 }
 
 /** Outside edges of the highway as drawn: lane edge line, paved edge and verge, on one side. */
-export function highwaySide(route: WorldRoute, s: number, side: 1 | -1): { line: number; paved: number; verge: number; height: number } {
+export function highwaySide(route: WorldRoute, s: number, side: 1 | -1): HighwaySide {
+  let known = sides.get(route); if (!known || known.size > 40_000) sides.set(route, known = new Map());
+  const key = side > 0 ? s : -1 - s; let value = known.get(key); if (!value) known.set(key, value = sideAt(route, s, side));
+  return value;
+}
+type HighwaySide = Readonly<{ line: number; paved: number; verge: number; height: number }>;
+const sides = new WeakMap<WorldRoute, Map<number, HighwaySide>>();
+function sideAt(route: WorldRoute, s: number, side: 1 | -1): HighwaySide {
   const f = frameAt(route, s);
   if (side > 0 && route.dividedShare(s) >= 1) return carriagewayEdge(route, s, 'with', f);
   if (side < 0 && route.hasOppositeCarriageway(s)) return carriagewayEdge(route, s, 'against', f);
@@ -238,6 +245,8 @@ export function solveHeights(us: readonly number[], ground: readonly number[], r
   }
 }
 
+export interface Hit { plan: LinkPlan; y: number; row: LinkRow; o: number; lane: boolean }
+const NOTHING: Hit[] = [];
 /** Pavement of planned links, for "what road is under this point". */
 export class LinkIndex {
   private readonly cells = new Map<number, Array<readonly [LinkPlan, number]>>();
@@ -251,14 +260,15 @@ export class LinkIndex {
     }
   }
   /** Every link whose pavement (widened by `margin`) covers the point: its height there and how far inside the lanes it is. */
-  at(x: number, z: number, margin = 0, skip?: LinkPlan): Array<{ plan: LinkPlan; y: number; row: LinkRow; o: number; lane: boolean }> {
-    const out: Array<{ plan: LinkPlan; y: number; row: LinkRow; o: number; lane: boolean }> = [];
-    for (const [plan, i] of this.cells.get(LinkIndex.key(x, z)) ?? []) {
-      if (plan === skip || out.some(o => o.plan === plan)) continue;
+  at(x: number, z: number, margin = 0, skip?: LinkPlan): Hit[] {
+    const cell = this.cells.get(LinkIndex.key(x, z)); if (!cell) return NOTHING;
+    let out: Hit[] | null = null;
+    for (const [plan, i] of cell) {
+      if (plan === skip || out?.some(o => o.plan === plan)) continue;
       const a = plan.rows[i - 1]!, b = plan.rows[i]!, hit = within(a, b, x, z, margin);
-      if (hit) out.push({ plan, row: a, ...hit });
+      if (hit) (out ??= []).push({ plan, row: a, ...hit });
     }
-    return out;
+    return out ?? NOTHING;
   }
 }
 /** Where a point lies between two rows of a link, or null outside its pavement. */
@@ -632,11 +642,14 @@ export function heightAt(plan: LinkPlan, u: number): number {
 function joinsAt(a: Draft, b: Draft, u: number): boolean { return (a.spec.startsOn === b.spec.id && u < 25) || (a.spec.endsOn === b.spec.id && u > a.us.at(-1)! - 25); }
 interface Crossing { a: Draft; b: Draft; ua: number; ub: number; /** 1: a passes over b. */ over: number }
 /** Places where two links of a group cross without meeting. */
+type Box = readonly [number, number, number, number];
+const boxOf = (p: ReadonlyArray<{ x: number; z: number }>): Box => p.reduce<Box>((b, q) => [Math.min(b[0], q.x), Math.max(b[1], q.x), Math.min(b[2], q.z), Math.max(b[3], q.z)], [Infinity, -Infinity, Infinity, -Infinity]);
+const apart = (a: Box, b: Box) => a[0] > b[1] || b[0] > a[1] || a[2] > b[3] || b[2] > a[3];
 function pairCrossings(drafts: readonly Draft[]): Crossing[] {
-  const out: Crossing[] = [];
+  const out: Crossing[] = [], boxes = drafts.map(d => boxOf(d.path));
   for (let i = 0; i < drafts.length; i++) for (let j = i + 1; j < drafts.length; j++) {
-    const a = drafts[i]!, b = drafts[j]!, p = a.path, q = b.path;
-    for (let k = 1; k < p.length; k++) for (let m = 1; m < q.length; m++) {
+    const a = drafts[i]!, b = drafts[j]!, p = a.path, q = b.path; if (apart(boxes[i]!, boxes[j]!)) continue;
+    const box = boxes[j]!; for (let k = 1; k < p.length; k++) if (p[k - 1]!.x > box[0] - 14 && p[k - 1]!.x < box[1] + 14 && p[k - 1]!.z > box[2] - 14 && p[k - 1]!.z < box[3] + 14) for (let m = 1; m < q.length; m++) {
       const p0 = p[k - 1]!, p1 = p[k]!, q0 = q[m - 1]!, q1 = q[m]!;
       if (Math.abs(p0.x - q0.x) > 14 || Math.abs(p0.z - q0.z) > 14) continue;
       const rx = p1.x - p0.x, rz = p1.z - p0.z, sx = q1.x - q0.x, sz = q1.z - q0.z, den = rx * sz - rz * sx;
@@ -678,17 +691,38 @@ export function onLinkPavement(route: WorldRoute, chainage: number, lateral: num
   const f = frameAt(route, chainage), x = f.x + f.nx * lateral, z = f.z + f.nz * lateral;
   return linkPavementAt(route, x, z, chainage, margin).length > 0;
 }
-/** Links whose pavement covers a point near a chainage. */
-export function linkPavementAt(route: WorldRoute, x: number, z: number, chainage: number, margin = 0): ReturnType<LinkIndex['at']> {
-  const out: ReturnType<LinkIndex['at']> = [];
-  for (const plan of linkPlans(route, chainage - 700, chainage + 700)) {
-    const index = groupIndex(plan);
-    if (margin <= 0) { out.push(...index.at(x, z)); continue; }
-    // The index holds each cell the pavement touches: look at the cells the margin reaches too.
-    const seen = new Set<LinkPlan>();
-    for (let a = -margin; a <= margin + 1e-6; a += Math.min(16, margin)) for (let b = -margin; b <= margin + 1e-6; b += Math.min(16, margin)) for (const hit of index.at(x + a, z + b)) if (!seen.has(hit.plan)) { seen.add(hit.plan); out.push(hit); }
+interface PlacedIndex { index: LinkIndex; minX: number; maxX: number; minZ: number; maxZ: number }
+const placed = new WeakMap<GroupPlan, PlacedIndex>(), nearby = new WeakMap<WorldRoute, Map<number, PlacedIndex[]>>();
+const NEAR_STEP_M = 100;
+/** The groups of links within 700 m of a chainage with the ground each covers. Asked for at every point of a tile, so kept per hundred metres. */
+function indexesNear(route: WorldRoute, chainage: number): PlacedIndex[] {
+  let byStep = nearby.get(route); if (!byStep) nearby.set(route, byStep = new Map());
+  const k = Math.floor(chainage / NEAR_STEP_M); let list = byStep.get(k);
+  if (!list) {
+    list = linkPlans(route, k * NEAR_STEP_M - 700, (k + 1) * NEAR_STEP_M + 700).map(plan => {
+      let at = placed.get(plan);
+      if (!at) {
+        at = { index: groupIndex(plan), minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+        for (const link of plan.links) for (const r of link.rows) for (const o of [r.left, r.right]) { const x = r.x + r.nx * o, z = r.z + r.nz * o; at.minX = Math.min(at.minX, x); at.maxX = Math.max(at.maxX, x); at.minZ = Math.min(at.minZ, z); at.maxZ = Math.max(at.maxZ, z); }
+        placed.set(plan, at);
+      }
+      return at;
+    });
+    byStep.set(k, list);
   }
-  return out;
+  return list;
+}
+/** Links whose pavement covers a point near a chainage. */
+export function linkPavementAt(route: WorldRoute, x: number, z: number, chainage: number, margin = 0): readonly Hit[] {
+  let out: Hit[] | null = null;
+  for (const { index, minX, maxX, minZ, maxZ } of indexesNear(route, chainage)) {
+    if (x < minX - margin || x > maxX + margin || z < minZ - margin || z > maxZ + margin) continue;
+    if (margin <= 0) { const hits = index.at(x, z); if (hits.length) out = out ? [...out, ...hits] : [...hits]; continue; }
+    // The index holds each cell the pavement touches: look at the cells the margin reaches too.
+    const seen: LinkPlan[] = [];
+    for (let a = -margin; a <= margin + 1e-6; a += Math.min(16, margin)) for (let b = -margin; b <= margin + 1e-6; b += Math.min(16, margin)) for (const hit of index.at(x + a, z + b)) if (!seen.includes(hit.plan)) { seen.push(hit.plan); (out ??= []).push(hit); }
+  }
+  return out ?? NOTHING;
 }
 
 /**

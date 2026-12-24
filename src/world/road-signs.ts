@@ -24,6 +24,7 @@ import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
 import { HIGHWAY_1_SIGNS } from './generated/highway-1-signs';
 import { overpassPlans } from './highway-structures';
 import { linkCrossingsOver, linkNoses } from './road-links';
+import { signPlaces, type SignPlace } from './road-places';
 import { medianAt, oppositeAt } from './medians';
 import type { SurveyedSign } from './surveyed-signs';
 
@@ -452,8 +453,12 @@ const spacingClass = (c: Candidate): keyof typeof SPACING_M => c.mount !== 'grou
 
 /** Every sign of one section of the highway, sorted by chainage. Routes without sign data carry none. */
 export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
-  const cached = plansCache.get(route);
-  if (cached) return cached;
+  let signs = plansCache.get(route);
+  if (!signs) plansCache.set(route, signs = placeRoadSigns(route, signPlaces(route.id)));
+  return signs;
+}
+/** Finding a free spot for each sign looks at every ramp of a section, so the places come from a file (scripts/road-places.mjs); `made` takes them down while they are worked out. */
+export function placeRoadSigns(route: WorldRoute, places?: ReadonlyMap<string, SignPlace>, made?: Map<string, SignPlace>): PlacedSign[] {
   const out: PlacedSign[] = [], data = HIGHWAY_1_SIGNS[route.id];
   if (data && route.points.length > 1) {
     const surveyed: Candidate[] = data.signs.flatMap((sign, i): Candidate[] => {
@@ -462,21 +467,23 @@ export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
       if (sign.side === 'B') return [{ ...base, side: 'R' }, route.twoWayAt(sign.s) ? { ...base, tag: `${base.tag}-w`, side: 'R', against: true } : { ...base, tag: `${base.tag}-m`, side: 'M' }];
       return [{ ...base, side: sign.side === 'L' ? 'M' : sign.side === 'A' ? 'R' : sign.side, mount: sign.side === 'A' ? 'bridge' : sign.mount }];
     }).filter(c => c.faces[0]!.kind !== 'exit-gore'); // the gore's own sign is placed on the ramp the game draws
-    const taken: Array<{ s: number; against: boolean; median: boolean; space: keyof typeof SPACING_M }> = [], decks = deckSpans(route);
-    const place = (c: Candidate): boolean => {
+    const taken: Array<{ s: number; against: boolean; median: boolean; space: keyof typeof SPACING_M }> = [], decks = places ? [] : deckSpans(route);
+    const place = (wanted: Candidate): boolean => {
+      const known = places?.get(wanted.tag), c: Candidate = known && known[2] > 1 ? { ...wanted, mount: 'overhead' } : wanted; if (places && !known) return false;
       const space = spacingClass(c), sizes = c.faces.map(art => {
         const { width, height } = signSize(art), scale = route.undividedAt(clamp(c.chainage, 0, route.length)) && c.mount === 'ground' && GUIDES.has(art.kind) && !(art.kind === 'panel' && art.size) ? TWO_WAY_GUIDE_SCALE : 1;
         return { art, width: width * scale, height: height * scale };
       });
       const beside = sizes.filter(f => f.art.kind !== 'plate'), width = beside.reduce((n, f) => n + f.width, 0) + PANEL_GAP_M * (beside.length - 1);
-      const tries = c.moveM === 0 ? [0] : [0, ...Array.from({ length: Math.ceil(c.moveM / 10) }, (_, i) => [-(i + 1) * 10, (i + 1) * 10]).flat()];
+      const tries = known ? [known[0] - c.chainage] : c.moveM === 0 ? [0] : [0, ...Array.from({ length: Math.ceil(c.moveM / 10) }, (_, i) => [-(i + 1) * 10, (i + 1) * 10]).flat()];
       for (const d of tries) {
-        const s = c.chainage + d;
-        if (s < 40 || s > route.length - 40 || (c.window && (s < c.window[0] || s > c.window[1]))) continue;
-        if (taken.some(t => t.against === !!c.against && (t.median === (c.side === 'M') || t.space === 'overhead' && space === 'overhead') && Math.abs(t.s - s) < (t.space === space ? SPACING_M[space] : SPACING_M.small))) continue;
-        if (!c.fixed && (!isOpen(route, s, c.mount === 'bridge') || decks.some(([a, b]) => s > a && s < b))) continue;
-        const spot = c.fixed ? { ...c.fixed, overhead: false, onPavement: true } : spotFor(route, s, c, width);
+        const s = known ? known[0] : c.chainage + d;
+        if (!known && (s < 40 || s > route.length - 40 || (c.window && (s < c.window[0] || s > c.window[1])))) continue;
+        if (!known && taken.some(t => t.against === !!c.against && (t.median === (c.side === 'M') || t.space === 'overhead' && space === 'overhead') && Math.abs(t.s - s) < (t.space === space ? SPACING_M[space] : SPACING_M.small))) continue;
+        if (!known && !c.fixed && (!isOpen(route, s, c.mount === 'bridge') || decks.some(([a, b]) => s > a && s < b))) continue;
+        const spot = known ? { lateral: known[1], overhead: known[2] > 1, onPavement: known[2] % 2 === 1, ...(known[3] ? { poles: known[3] } : {}) } : c.fixed ? { ...c.fixed, overhead: false, onPavement: true } : spotFor(route, s, c, width);
         if (!spot) continue;
+        made?.set(c.tag, [round(s), round(spot.lateral), (spot.overhead ? 2 : 0) + (spot.onPavement ? 1 : 0), spot.poles?.map(round)]);
         taken.push({ s, against: !!c.against, median: c.side === 'M', space });
         const plates = sizes.filter(f => f.art.kind === 'plate'), plateM = plates.reduce((n, f) => n + f.height + .04, 0);
         const foot = spot.overhead ? OVERHEAD_CLEARANCE_M : c.faces[0]!.kind === 'exit-gore' ? 1.2 : c.faces[0]!.kind === 'km-post' ? 1.3 : spot.onPavement ? 2.2 : GROUND_CLEARANCE_M;
@@ -503,9 +510,9 @@ export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
     }
     out.sort((a, b) => a.chainage - b.chainage || (a.id < b.id ? -1 : 1));
   }
-  plansCache.set(route, out);
   return out;
 }
+const round = (v: number) => Math.round(v * 1000) / 1000;
 
 /** The signs whose chainage lies in [from, to) (a streamed tile's interval). */
 export function roadSignsIn(route: WorldRoute, from: number, to: number): PlacedSign[] {
