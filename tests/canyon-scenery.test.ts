@@ -72,6 +72,16 @@ describe('G19/G24 canyon scenery of the Hope to Cache Creek leg', () => {
     expect(Object.keys(groups).length).toBeGreaterThan(1);
   });
 
+  it('leaves no loose faces of another ground on a bank', () => {
+    const s = route.sample(120000), nx = Math.cos(s.heading), nz = -Math.sin(s.heading), positions: number[] = [], indices: number[] = [];
+    // Level grass in squares of 10 m, 60 to 140 m from the road, with one point raised: six steep faces, then a whole ridge of them.
+    const build = (raised: (i: number, j: number) => boolean) => { positions.length = indices.length = 0; for (let i = 0; i < 30; i++) for (let j = 0; j < 9; j++) { const t = route.sample(120000 + (i - 15) * 10), lateral = 60 + j * 10; positions.push(t.x + nx * lateral, s.y + (raised(i, j) ? 30 : 0), t.z + nz * lateral); } for (let i = 0; i < 29; i++) for (let j = 0; j < 8; j++) { const a = i * 9 + j; indices.push(a, a + 1, a + 9, a + 1, a + 10, a + 9); } return groundCoverGroups(SPEC, route, positions, indices, { x: 0, y: 0, z: 0 }, [119800, 120200]); };
+    expect(build((i, j) => i === 15 && j === 4)['interior-rock']).toBeUndefined();
+    expect(build((_, j) => j === 4)['interior-rock']!.length / 3).toBeGreaterThan(50);
+    // A north slope is in the shade high on the hillside, not on the bank beside the road.
+    expect(groundMaterialAt(SPEC, at(120000, { lateralM: 40, aboveRoadM: 8 }), face(20, true))).toBe('dry-grass');
+  });
+
   it('derives river levels that never rise downstream and stay below the road', () => {
     const levels = SPEC.riverLevels.flatMap(r => r.stations).filter(s => s[1] !== null).map(s => [s[0], s[1]!] as const).sort((a, b) => a[0] - b[0]);
     expect(levels.length).toBeGreaterThan(2000);

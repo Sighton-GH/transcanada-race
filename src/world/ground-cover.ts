@@ -27,6 +27,8 @@ import { onLinkPavement } from './road-links';
 const DEG = 180 / Math.PI;
 /** Aspect test: the face's downhill direction points north when its north share exceeds this. */
 const NORTH_SHARE = .35;
+/** The banks beside the road are the zone's own ground whichever way they face; the cooler ground of north slopes begins on the hillside above them, metres above the road. */
+const SHADE_ABOVE_M = 22;
 /** Ground this near a mapped ramp or road was put there with it. */
 const BANK_M = 11;
 
@@ -52,7 +54,7 @@ export function groundMaterialAt(spec: ScenerySpec, at: { chainage: number; late
   }
   if (slope > zone.rockSlopeDeg + noise) return zone.rock;
   if (zone.talus && zone.talusSlopeDeg !== undefined && slope > zone.talusSlopeDeg + noise) return zone.talus;
-  if (zone.northFacing && slope > (zone.northFacingMinSlopeDeg ?? 0)) {
+  if (zone.northFacing && at.aboveRoadM > SHADE_ABOVE_M && slope > (zone.northFacingMinSlopeDeg ?? 0)) {
     const horizontal = Math.hypot(normal.x, normal.z);
     if (horizontal > 1e-6 && normal.z / horizontal > NORTH_SHARE) return zone.northFacing;
   }
@@ -73,7 +75,7 @@ export function groundCoverGroups(spec: ScenerySpec | undefined, route: WorldRou
     const p = route.project(positions[v * 3]! + anchor.x, positions[v * 3 + 2]! + anchor.z, middle, radius);
     chainage[v] = p.chainage; lateral[v] = p.lateral; roadY[v] = p.sample.y; width[v] = p.sample.width; roadH[v] = p.sample.height;
   }
-  const groups: GroundGroups = {};
+  const groups: GroundGroups = {}, near: { t: number; key: string; area: number; cut: boolean }[] = [], rocks = new Set(Object.values(spec?.zones ?? {}).map(zone => zone.rock)), shades = new Set(Object.values(spec?.zones ?? {}).flatMap(zone => zone.northFacing && zone.northFacing !== zone.base ? [zone.northFacing] : []));
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
     const ax = positions[a * 3]!, ay = positions[a * 3 + 1]!, az = positions[a * 3 + 2]!;
@@ -81,7 +83,7 @@ export function groundCoverGroups(spec: ScenerySpec | undefined, route: WorldRou
     const e2x = positions[c * 3]! - ax, e2y = positions[c * 3 + 1]! - ay, e2z = positions[c * 3 + 2]! - az;
     let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
     const length = Math.hypot(nx, ny, nz);
-    let key: string;
+    let key: string, cut = false;
     if (length < 1e-9) key = spec ? zoneAt(spec, chainage[a]!, 0).base : COAST_GROUND;
     else {
       if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
@@ -97,12 +99,37 @@ export function groundCoverGroups(spec: ScenerySpec | undefined, route: WorldRou
         aboveRoadM, halfWidthM: (width[a]! + width[b]! + width[c]!) / 6, x, z,
         elevationM: (roadH[a]! + roadH[b]! + roadH[c]!) / 3 + aboveRoadM,
       };
+      cut = !!spec && beside < spec.roadCuts.reachM;
       key = !spec ? COAST_GROUND : groundMaterialAt(spec, place, { x: nx / length, y: ny / length, z: nz / length });
       // The banks and bridge ends of the roads beside the highway are earth with one kind of grass on it, however steep.
       // So is the low bank right beside the highway: single steep faces of another ground there show as loose triangles.
       if (spec && key !== COAST_GROUND && (beside < LOW_BANK_WITHIN_M && Math.abs(aboveRoadM) < LOW_BANK_M || onLinkPavement(route, place.chainage, place.lateralM, BANK_M))) key = groundMaterialAt(spec, { ...place, aboveRoadM: 0 }, { x: 0, y: 1, z: 0 });
     }
-    (groups[key] ??= []).push(a, b, c);
+    near.push({ t, key, area: length / 2, cut });
   }
+  joinPatches(near, indices, positions, rocks, shades);
+  for (const { t, key } of near) (groups[key] ??= []).push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
   return groups;
+}
+
+/** A patch of one ground smaller than this, square metres, belongs to the ground round it: a few faces alone show as loose triangles, not as ground. The faces blasted for the road come in smaller pieces, the cooler ground of north slopes in larger ones. */
+const PATCH_M2 = 1500, CUT_PATCH_M2 = 200, SHADE_PATCH_M2 = 5000;
+/** Gives patches of a few faces the ground they share the longest border with, the smallest patches first. */
+function joinPatches(faces: { t: number; key: string; area: number; cut: boolean }[], indices: ArrayLike<number>, positions: ArrayLike<number>, rocks: ReadonlySet<string>, shades: ReadonlySet<string>): void {
+  if (faces.every(face => face.key === faces[0]!.key)) return;
+  const beside: number[][] = faces.map(() => []), edges = new Map<number, number>(), points = positions.length / 3;
+  faces.forEach(({ t }, face) => { for (let k = 0; k < 3; k++) { const p = indices[t + k]!, q = indices[t + (k + 1) % 3]!, edge = Math.min(p, q) * points + Math.max(p, q), other = edges.get(edge); if (other === undefined) edges.set(edge, face); else { beside[face]!.push(other, p, q); beside[other]!.push(face, p, q); } } });
+  const patchOf = new Int32Array(faces.length).fill(-1), patches: { faces: number[]; area: number; cut: number }[] = [];
+  for (let first = 0; first < faces.length; first++) {
+    if (patchOf[first]! >= 0) continue; const patch = { faces: [first], area: 0, cut: 0 }; patchOf[first] = patches.length;
+    for (let i = 0; i < patch.faces.length; i++) { const face = patch.faces[i]!; patch.area += faces[face]!.area; if (faces[face]!.cut) patch.cut += faces[face]!.area; const next = beside[face]!; for (let k = 0; k < next.length; k += 3) if (patchOf[next[k]!]! < 0 && faces[next[k]!]!.key === faces[face]!.key) { patchOf[next[k]!] = patches.length; patch.faces.push(next[k]!); } }
+    patches.push(patch);
+  }
+  for (const patch of [...patches].sort((a, b) => a.area - b.area)) {
+    const own = faces[patch.faces[0]!]!.key; if (patch.area >= (rocks.has(own) && patch.cut > patch.area / 2 ? CUT_PATCH_M2 : shades.has(own) ? SHADE_PATCH_M2 : PATCH_M2)) continue;
+    const border = new Map<string, number>();
+    for (const face of patch.faces) { const next = beside[face]!; for (let k = 0; k < next.length; k += 3) { const { key } = faces[next[k]!]!; if (key === own) continue; const p = next[k + 1]! * 3, q = next[k + 2]! * 3; border.set(key, (border.get(key) ?? 0) + Math.hypot(positions[p]! - positions[q]!, positions[p + 2]! - positions[q + 2]!)); } }
+    let best = '', longest = 0; for (const [key, length] of border) if (length > longest) { longest = length; best = key; }
+    if (best) for (const face of patch.faces) faces[face]!.key = best;
+  }
 }

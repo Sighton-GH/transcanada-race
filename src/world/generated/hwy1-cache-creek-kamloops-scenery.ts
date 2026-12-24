@@ -471,9 +471,9 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_SCENERY: ScenerySpec = { ...{
       "label": "Kamloops grass hills, pine on the cooler slopes",
       "base": "dry-grass",
       "rock": "interior-rock",
-      "rockSlopeDeg": 36,
+      "rockSlopeDeg": 46,
       "talus": "talus",
-      "talusSlopeDeg": 31,
+      "talusSlopeDeg": 42,
       "northFacing": "open-forest",
       "northFacingMinSlopeDeg": 12
     }
