@@ -271,11 +271,12 @@ export class MeshBuilder {
     if (flip) this.indices.push(i0, i2, i1, i0, i3, i2); else this.indices.push(i0, i1, i2, i0, i2, i3);
   }
   /** Box from 8 corners: bottom 4 then top 4, each in order around. Skips faces listed. */
-  box(c: Vec[], skip: { top?: boolean; bottom?: boolean } = {}): void {
+  /** `near` and `far` are the end faces at corners 0, 3, 4, 7 and 1, 2, 5, 6. */
+  box(c: Vec[], skip: { top?: boolean; bottom?: boolean; near?: boolean; far?: boolean } = {}): void {
     const centre = c.reduce<Vec>((m, p) => [m[0] + p[0] / 8, m[1] + p[1] / 8, m[2] + p[2] / 8], [0, 0, 0]);
     if (!skip.bottom) this.face([c[0]!, c[1]!, c[2]!, c[3]!], centre);
     if (!skip.top) this.face([c[4]!, c[5]!, c[6]!, c[7]!], centre);
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face([c[i]!, c[j]!, c[j + 4]!, c[i + 4]!], centre); }
+    for (let i = 0; i < 4; i++) { if (i === 1 && skip.far || i === 3 && skip.near) continue; const j = (i + 1) % 4; this.face([c[i]!, c[j]!, c[j + 4]!, c[i + 4]!], centre); }
   }
   surface(): TileSurface { return { positions: Float32Array.from(this.positions), indices: Uint32Array.from(this.indices), uvs: this.uvs }; }
 }

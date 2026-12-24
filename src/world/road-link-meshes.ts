@@ -242,6 +242,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     }
     prev = now; last = i;
   }
+  const beams = new Beams(structure);
   for (const side of [-1, 1] as const) {
     const low = (row: LinkRow) => row.bridge || row.hideAll || row.right - row.left < .05 || (row.beside && side < 0) || bankOf(row, side) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
     const on = (i: number) => i > 0 && mine(i) || i + 1 < rows.length && mine(i + 1), below = rows.map((row, i) => on(i) ? low(row) : undefined);
@@ -255,9 +256,10 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       if (from === undefined || to === undefined || !mine(i) || roadBeyond(route, link, a, side) || roadBeyond(route, link, row, side)) continue;
       const p = linkPoint(a, side > 0 ? a.right + .25 : a.left - .25), q = linkPoint(row, side > 0 ? row.right + .25 : row.left - .25);
       if ([0, .5, 1].some(t => linkPavementAt(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row.s, .3).some(h => h.plan !== link && h.y < p[1] - 2) || highwayUnder(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row))) continue; // It would stand in the road below.
-      wall(structure, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], [from, to]);
+      wall(beams, `side${side}`, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], [from, to]);
     }
   }
+  beams.done();
   // The verge runs round a road's open end.
   for (const [i, on, highway] of [[0, link.spec.startsOn, link.spec.leaves], [rows.length - 1, link.spec.endsOn, link.spec.joins]] as const) {
     const row = rows[i]!;
@@ -338,11 +340,47 @@ function bankProfile(edge: P3, out: readonly [number, number], bank: { reach: nu
   return { points: [edge, at(bank.reach * .3, edge[1] + (foot - edge[1]) * .24), at(bank.reach + .4, foot)] };
 }
 
+/**
+ * Slabs, parapets and walls that run on from row to row: laid as one body. Rows in line with their
+ * neighbours are left out and the faces between them are not built, since nobody can see those.
+ */
+class Beams {
+  private runs = new Map<string, { at: P3[][]; skip: { top?: boolean; bottom?: boolean } }>();
+  constructor(private structure: MeshBuilder) {}
+  /** From one cross-section to the next: corners low near side, low far side, high far side, high near side. */
+  add(key: string, a: P3[], b: P3[], skip: { top?: boolean; bottom?: boolean } = {}): void {
+    let run = this.runs.get(key); const last = run?.at.at(-1);
+    if (run && last && !a.every((p, k) => apart(p, last[k]!) < BEAM_JOIN_M)) { this.lay(run); run = undefined; }
+    if (!run) this.runs.set(key, run = { at: [a], skip });
+    run.at.push(b);
+  }
+  done(): void { for (const run of this.runs.values()) this.lay(run); this.runs.clear(); }
+  private lay({ at, skip }: { at: P3[][]; skip: { top?: boolean; bottom?: boolean } }): void {
+    for (let i = 0, end = at.length - 1; i < end;) {
+      let j = i + 1; while (j < end && j - i < BEAM_ROWS && inLine(at, i, j + 1)) j++;
+      const a = at[i]!, b = at[j]!;
+      this.structure.box([a[0]!, b[0]!, b[1]!, a[1]!, a[3]!, b[3]!, b[2]!, a[2]!], { ...skip, near: i > 0, far: j < end });
+      i = j;
+    }
+  }
+}
+const BEAM_JOIN_M = .08, BEAM_OFF_M = .025, BEAM_ROWS = 6;
+const apart = (p: P3, q: P3): number => Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2]));
+/** Whether every cross-section between two of a run lies on the straight from one to the other. */
+function inLine(at: P3[][], i: number, j: number): boolean {
+  const a = at[i]!, b = at[j]!;
+  for (let k = i + 1; k < j; k++) {
+    const mid = at[k]!, dx = b[0]![0] - a[0]![0], dz = b[0]![2] - a[0]![2], t = ((mid[0]![0] - a[0]![0]) * dx + (mid[0]![2] - a[0]![2]) * dz) / (dx * dx + dz * dz || 1);
+    for (let c = 0; c < 4; c++) if (apart(mid[c]!, [a[c]![0] + (b[c]![0] - a[c]![0]) * t, a[c]![1] + (b[c]![1] - a[c]![1]) * t, a[c]![2] + (b[c]![2] - a[c]![2]) * t]) > BEAM_OFF_M) return false;
+  }
+  return true;
+}
+
 /** A concrete wall along a pavement edge above a lower road, with a low parapet where the drop is more than a car could take. */
-function wall(structure: MeshBuilder, a: P3, b: P3, out: readonly [number, number], foot: readonly [number, number]): void {
-  const at = (p: P3, d: number, y: number): P3 => [p[0] + out[0] * d, y, p[2] + out[1] * d], drop = Math.max(a[1] - foot[0], b[1] - foot[1]), top = drop > 1.4 ? PARAPET_M : .12, c: P3[] = [];
-  for (const y of [(k: 0 | 1) => foot[k] - .7, (k: 0 | 1) => (k ? b : a)[1] + top]) c.push(at(a, 0, y(0)), at(b, 0, y(1)), at(b, PARAPET_WIDTH_M, y(1)), at(a, PARAPET_WIDTH_M, y(0)));
-  structure.box(c, { bottom: true });
+function wall(beams: Beams, key: string, a: P3, b: P3, out: readonly [number, number], foot: readonly [number, number]): void {
+  const at = (p: P3, d: number, y: number): P3 => [p[0] + out[0] * d, y, p[2] + out[1] * d], drop = Math.max(a[1] - foot[0], b[1] - foot[1]), top = drop > 1.4 ? PARAPET_M : .12;
+  const section = (p: P3, low: number): P3[] => [at(p, 0, low - .7), at(p, PARAPET_WIDTH_M, low - .7), at(p, PARAPET_WIDTH_M, p[1] + top), at(p, 0, p[1] + top)];
+  beams.add(key, section(a, foot[0]), section(b, foot[1]), { bottom: true });
 }
 /** Whether another road runs on from this pavement edge at its own level: a wall there would stand in the way. */
 function roadBeyond(route: WorldRoute, link: LinkPlan | null, row: LinkRow, side: 1 | -1): boolean {
@@ -351,32 +389,33 @@ function roadBeyond(route: WorldRoute, link: LinkPlan | null, row: LinkRow, side
 }
 /** Walls where the highway's own edge stands above a lower road. */
 function highwayWalls(route: WorldRoute, interval: readonly [number, number], structure: MeshBuilder): void {
-  const STEP_M = 5;
+  const STEP_M = 5, beams = new Beams(structure);
   for (const side of [1, -1] as const) {
     let last: { p: P3; low: number } | null = null;
     for (let s = Math.ceil(interval[0] / STEP_M) * STEP_M; s <= interval[1]; s += STEP_M) {
       const low = lowerRoadBeside(route, s, side); if (low === undefined) { last = null; continue; }
       const f = frameAt(route, s), e = highwaySide(route, s, side), open = [-.3, .25, .9].some(d => linkPavementAt(route, f.x + f.nx * (e.verge + side * d), f.z + f.nz * (e.verge + side * d), s).some(h => Math.abs(h.y - e.height) < 1.5 || d < .5 && h.y < e.height - 3)); if (open) { last = null; continue; }
       const p: P3 = [f.x + f.nx * e.verge, e.height - .05, f.z + f.nz * e.verge];
-      if (last) wall(structure, last.p, p, [f.nx * side, f.nz * side], [last.low, low]);
+      if (last) wall(beams, `highway${side}`, last.p, p, [f.nx * side, f.nz * side], [last.low, low]);
       last = { p, low };
     }
   }
+  beams.done();
 }
 
 /** Deck, parapets, abutments with their return walls and piers of a link's bridges. */
 function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: number) => boolean, structure: MeshBuilder, groundAt: GroundAt): void {
   const rows = link.rows, deck = LINK_DECK_M[link.spec.kind], wall = link.spec.kind === 'path' ? 1.2 : PARAPET_M, others = (x: number, z: number, margin: number, s: number) => linkPavementAt(route, x, z, s, margin).filter(h => h.plan !== link);
-  const slab = (a: LinkRow, b: LinkRow, oa: [number, number], ob: [number, number], lo: (r: LinkRow, o: number) => number, hi: (r: LinkRow, o: number) => number, skip: { top?: boolean; bottom?: boolean } = {}) => {
-    const at = (r: LinkRow, o: number, y: number): P3 => [r.x + r.nx * o, y, r.z + r.nz * o], c: P3[] = [];
-    for (const y of [lo, hi]) c.push(at(a, oa[0], y(a, oa[0])), at(b, ob[0], y(b, ob[0])), at(b, ob[1], y(b, ob[1])), at(a, oa[1], y(a, oa[1])));
-    structure.box(c, skip);
+  const beams = new Beams(structure);
+  const slab = (key: string, a: LinkRow, b: LinkRow, oa: [number, number], ob: [number, number], lo: (r: LinkRow, o: number) => number, hi: (r: LinkRow, o: number) => number, skip: { top?: boolean; bottom?: boolean } = {}) => {
+    const at = (r: LinkRow, o: number, y: number): P3 => [r.x + r.nx * o, y, r.z + r.nz * o], section = (r: LinkRow, o: [number, number]): P3[] => [at(r, o[0], lo(r, o[0])), at(r, o[1], lo(r, o[1])), at(r, o[1], hi(r, o[1])), at(r, o[0], hi(r, o[0]))];
+    beams.add(key, section(a, oa), section(b, ob), skip);
   };
   const top = (r: LinkRow, o: number) => r.y + r.tilt * o;
   for (let i = 1; i < rows.length; i++) {
     if (!mine(i)) continue;
     const a = rows[i - 1]!, b = rows[i]!, on = a.bridge && b.bridge;
-    if (on) slab(a, b, [a.left - PARAPET_WIDTH_M, a.right + PARAPET_WIDTH_M], [b.left - PARAPET_WIDTH_M, b.right + PARAPET_WIDTH_M], (r, o) => top(r, o) - deck, (r, o) => top(r, o) - .05, { top: true });
+    if (on) slab('deck', a, b, [a.left - PARAPET_WIDTH_M, a.right + PARAPET_WIDTH_M], [b.left - PARAPET_WIDTH_M, b.right + PARAPET_WIDTH_M], (r, o) => top(r, o) - deck, (r, o) => top(r, o) - .05, { top: true });
     // Return walls carry the parapet on over the earth behind the abutment.
     const near = !on && rows.some((r, k) => r.bridge && Math.abs(r.u - (a.u + b.u) / 2) < RETURN_M && k !== i && k !== i - 1);
     if (!on && !near && a.bridge === b.bridge) continue;
@@ -384,9 +423,9 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       const e = (r: LinkRow) => side > 0 ? r.right : r.left, blocked = [a, b].some(r => (r.beside && side < 0) || r.hideAll || others(r.x + r.nx * (e(r) + side * .3), r.z + r.nz * (e(r) + side * .3), .15, r.s).some(h => Math.abs(h.y - r.y) < 1.6));
       if (blocked) continue;
       const span = (r: LinkRow): [number, number] => side > 0 ? [r.right, r.right + PARAPET_WIDTH_M] : [r.left - PARAPET_WIDTH_M, r.left];
-      slab(a, b, span(a), span(b), (r, o) => top(r, o) - .1, (r, o) => top(r, o) + wall, { bottom: true });
+      slab(`parapet${side}`, a, b, span(a), span(b), (r, o) => top(r, o) - .1, (r, o) => top(r, o) + wall, { bottom: true });
       const standsIn = [a, b, null].some(q => { const o = .25 * side, x = q ? q.x + q.nx * (e(q) + o) : (a.x + b.x + a.nx * (e(a) + o) + b.nx * (e(b) + o)) / 2, z = q ? q.z + q.nz * (e(q) + o) : (a.z + b.z + a.nz * (e(a) + o) + b.nz * (e(b) + o)) / 2; return highwayUnder(route, x, z, a) || others(x, z, .4, a.s).some(h => h.y < a.y - 2); });
-      if (!on && !standsIn) slab(a, b, span(a), span(b), r => Math.min(groundAt(r.x + r.nx * e(r), r.z + r.nz * e(r)) ?? r.y - 4, r.y - .2) - .7, (r, o) => top(r, o) - .1);
+      if (!on && !standsIn) slab(`wing${side}`, a, b, span(a), span(b), r => Math.min(groundAt(r.x + r.nx * e(r), r.z + r.nz * e(r)) ?? r.y - 4, r.y - .2) - .7, (r, o) => top(r, o) - .1);
     }
   }
   // Abutments at each end of a bridge, piers between.
@@ -401,7 +440,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       const tx = -row.nz * into, tz = row.nx * into, back: LinkRow = { ...row, x: row.x - tx * 1.2, z: row.z - tz * 1.2 };
       if ([row.left, (row.left + row.right) / 2, row.right].some(o => highwayUnder(route, row.x + row.nx * o - tx * .6, row.z + row.nz * o - tz * .6, row))) continue; // The highway passes under this end too.
       const foot = Math.min(...[row.left, 0, row.right].map(o => groundAt(row.x + row.nx * o + tx, row.z + row.nz * o + tz) ?? row.y - 6)) - .8;
-      if (row.y - deck - foot > .4) slab(back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot, (r, o) => top(r, o) - deck + .02);
+      if (row.y - deck - foot > .4) slab(`abutment${k}`, back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot, (r, o) => top(r, o) - deck + .02);
     }
     const from = rows[first]!.u, to = rows[last]!.u, count = Math.floor((to - from) / PIER_SPACING_M);
     for (let n = 1; n <= count; n++) {
@@ -423,6 +462,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       for (const o of half > 5 ? [mid - half * .6, mid + half * .6] : [mid]) box(o - .55, o + .55, .55, foot, under - 1.08);
     }
   }
+  beams.done();
 }
 /** Whether the highway's lanes or verges lie well under a point of a higher road; its median, where a pier may stand, does not count. */
 function highwayUnder(route: WorldRoute, x: number, z: number, row: LinkRow): boolean {
