@@ -64,6 +64,23 @@ D37/D42, G09/G12/G13/G15/G17/G25/G29. The owner asked to "add construction in so
 - **No flicker.** `tests/road-scenes-flicker.test.ts` finds no two faces that lie in each other on any machine, vehicle or sign, at any level.
 
 Checked in Node on the joined version, one drive past every scene of a seed with 8 rivals and full traffic: a police call at every scene of seed 85860390 (54 drives), and a slow player at 90 km/h and the autopilot at every scene of seed 4711 (55 drives each). Nobody ended up in the closed part, nobody had to be put back on the road, nobody got stuck and nothing was hit in or right before a scene. Away from one, two cars on the far carriageway hit something at km 21.854 (with the scenes off too), two rivals brushed each other at km 434.8 and a police car on a call touched the car in front at km 509.8. The longest wait at a shared lane was 47 s. On a road with a car every 100 to 120 m in every lane no car stood still. New tests: `tests/road-scenes.test.ts`, `tests/road-scenes-render.test.ts`, `tests/road-scenes-game.test.ts`, `tests/road-scenes-flicker.test.ts`. Seen drawn without a browser at Minimum, High and Extreme (WebGL 2, and WebGPU at High, both software) by day, at night, in rain, in winter and at Christmas. Not checked: a real browser, phone or graphics card.
+
+## Real ramps, roads under the highway, signs, HOV lanes and far land, 24 December 2026
+
+G05/G10/G19, GEO-08, VIS-21. The owner's words: "there are missing highway onramps and off ramps", "what you see in the distance should be realstic to what is actually there in real life", "there is no hov lanes", "there is a lot of missing signage", merge lines "should be dashed all the way", and "the underpasses … dont actually have roads or rivers underneath".
+
+- **Ramps and crossroads** come from the map at every interchange between Horseshoe Bay and Banff, with their real curves, bridges and walls (MAPPED-ROADS-AND-LAND.md). Before, 23 interchanges were drawn, from a template. A road that crosses under the highway is there, with a highway bridge over it where the data had none.
+- **Merge and exit lines** are dotted from the taper to the nose, on two-way road too.
+- **Signs:** about 1,525 between Horseshoe Bay and Banff, from the Province's inventory in British Columbia and modelled from the exit list in Alberta. `tests/road-signs.test.ts` holds each one clear of ground, pavement, bridges and buildings.
+- **HOV lanes** from Vancouver to 264 Street, with the wide line and the diamonds. No driver is held to them.
+- **Far land** has real heights every 97 m, with lakes, rivers, glaciers, towns, farmland and forest from open maps, and rock, scree, grass and trees worked out for each pixel. One snow line by region, season and height serves the slopes, the verges and the roadside trees. Water mirrors the sky overhead, as dark as the hour.
+- **Joins:** where a two-way road opens into a divided one, the two directions part on one pavement and the barrier starts after that (it stood across the opening). At Hope and Cache Creek the widths of the two sections meet; they stepped by 2.5 m a side.
+- **The end of the road:** the highway runs on for 480 m past the finish at Banff.
+
+New tests drive every ramp, hold each ramp and crossroad clear (`road-link-clearance`), hold the highway's own lanes clear (`highway-clearance`; `TCR_HIGHWAY=from-to` in km scans any stretch), and compare the baked sign places with the code (`npm run road-links:check`).
+
+Seen in software rendering (WebGL 2) only. Not checked: a real browser, a graphics card, WebGPU, a phone, frame rate.
+
 ## Traffic giving up and taking back its body every step, fixed on 24 December 2026
 
 G09/G20. With the road full, a car left far behind gave its body up to make room, which left room for one, so it got it back in the same step, 120 times a second. Every wheel of every car was then tested against every surface, and a frame took two to three times as long for seconds at a time (km 45.2, standing still, after half a minute: 25 ms of script on the test machine, 9 now). A car that would have to give its body up at once is no longer given one. Test in `tests/physical-agents.test.ts`.
