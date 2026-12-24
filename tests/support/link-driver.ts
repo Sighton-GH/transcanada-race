@@ -9,7 +9,7 @@ export const model = getVehicleDefinition('atlas-v16');
 /** Lane-centre path of a link in its direction of travel (the right-hand lane of a two-way road), with 100 m of main line on each end at the highway. */
 export function linkPath(route: WorldRoute, link: LinkPlan): P3[] {
   const points: P3[] = [], { spec } = link;
-  const main = (from: number, toward: number, side: 1 | -1) => Array.from({ length: 50 }, (_, i): P3 => { const s = from + toward * i * 2, f = frameAt(route, s), e = highwaySide(route, s, side), d = e.line - side * 1.85; return [f.x + f.nx * d, e.height, f.z + f.nz * d]; });
+  const main = (from: number, toward: number, side: 1 | -1) => Array.from({ length: 50 }, (_, i): P3 => { const s = Math.max(0, Math.min(route.length, from + toward * i * 2)), f = frameAt(route, s), e = highwaySide(route, s, side), d = e.line - side * 1.85; return [f.x + f.nx * d, e.height, f.z + f.nz * d]; });
   const through = (side: 1 | -1, row: LinkPlan['rows'][number], taper: number, full: number) => { const t = Math.max(0, Math.min(1, (row.s - taper) / (full - taper))); void side; return -1.85 + (1.8 + 1.85) * t; };
   if (link.leaves) { const side = link.leaves.carriageway === 'with' ? 1 : -1; points.push(...main(link.leaves.taperM - side * 100, side, side)); }
   for (const row of link.rows) {

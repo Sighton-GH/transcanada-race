@@ -22,7 +22,7 @@ const TAGS = ['highway', 'ref', 'name', 'oneway', 'lanes', 'lanes:forward', 'lan
 
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
   });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -88,7 +88,7 @@ async function compileAll(log = () => {}) {
       for (let k = 0; k < 10; k++) {
         const wrong = plan.links.filter(l => m.rowsInTheWay(route, l).length); if (!wrong.length) break;
         // A road that runs into the lanes from one side at their height meets the highway there: it ends at the edge.
-        const meets = wrong.filter(l => l.spec.kind === 'road' && !l.spec.meets && !l.spec.oneway).flatMap(l => { const way = m.rowsInTheWay(route, l), at = [l.rows.indexOf(way[0]), l.rows.length - 1 - l.rows.indexOf(way.at(-1))], end = at[0] <= 4 ? 'start' : at[1] <= 4 ? 'end' : ''; return end ? [[l.spec.id, end]] : []; });
+        const meets = wrong.filter(l => l.spec.kind === 'road' && !l.spec.meets && !l.spec.oneway && ![-25, 0, 25].some(o => m.highwayBridgeAt(route, m.rowsInTheWay(route, l)[0].s + o))).flatMap(l => { const way = m.rowsInTheWay(route, l), at = [l.rows.indexOf(way[0]), l.rows.length - 1 - l.rows.indexOf(way.at(-1))], end = at[0] <= 4 ? 'start' : at[1] <= 4 ? 'end' : ''; return end ? [[l.spec.id, end]] : []; });
         if (meets.length) { for (const [id, end] of meets) { const l = g.links.find(q => q.id === id); l.meets = end; delete l[end === 'start' ? 'startsOn' : 'endsOn']; } report.notes.push(`${meets.map(q => q[0]).join(', ')} at km ${(g.fromM / 1000).toFixed(1)} meets the highway on the level`); plan = m.planGroup(route, g); continue; }
         const bad = wrong.map(l => l.spec.id);
         g.links = g.links.filter(l => !bad.includes(l.id)); for (const l of g.links) for (const end of ['startsOn', 'endsOn']) if (bad.includes(l[end])) delete l[end];

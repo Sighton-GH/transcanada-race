@@ -353,11 +353,13 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
     let gore = points.findIndex((p, i) => outward(p) > .25 && points.slice(i, i + 12).every(q => outward(q) > 0));
     if (gore < 0) gore = Math.min(points.length - 2, 10);
     const rest = points.slice(gore), first = rest[0]!, away = Math.sign(rest[Math.min(rest.length - 1, 12)]!.s - first.s) || 1;
+    // Nor beyond the section's own end, where its taper would be cut off square.
+    parallel = Math.max(0, Math.min(parallel, (away > 0 ? first.s : route.length - first.s) - TAPER_M - 1));
     // No lane starts or ends inside a tunnel.
     while (parallel > 20 && tunnelTopAt(route, first.s - away * (parallel + TAPER_M), 15) !== undefined) parallel -= 10;
     if (tunnelTopAt(route, first.s - away * (parallel + TAPER_M), 5) !== undefined) buried = true;
     // Ease the first stretch out from the edge line, so the ramp lane leaves it at a shallow angle.
-    const taperAt = first.s - away * (parallel + TAPER_M), laneAt = first.s - away * parallel, before: PathPoint[] = [];
+    const taperAt = Math.max(0, Math.min(route.length, first.s - away * (parallel + TAPER_M))), laneAt = first.s - away * parallel, before: PathPoint[] = [];
     for (let d = parallel + TAPER_M; d > .5; d -= Math.min(ROW_M, d)) {
       const s = Math.max(0, Math.min(route.length, first.s - away * d)), f = frameAt(route, s), at = highwaySide(route, s, side).line + side * half;
       before.push({ x: f.x + f.nx * at, z: f.z + f.nz * at, ground: f.y, s, d: at });

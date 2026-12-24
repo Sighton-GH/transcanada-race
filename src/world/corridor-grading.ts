@@ -100,7 +100,13 @@ export interface CorridorRow {
   chainage: number; left: [number, number, number]; right: [number, number, number]; outLeft: [number, number]; outRight: [number, number]; bridge: boolean; tunnel: boolean;
   /** Opposite carriageway beyond the median: distances out from `left` and heights, and the median between. */
   opposite?: { verge: number; inner: number; outer: number; edge: number; innerY: number; outerY: number; edgeY: number; median: MedianProfile };
+  /** The two directions still share one pavement here: no median yet. */
+  opening?: boolean;
 }
+/** Share of the divided cross-section (WorldRoute.dividedShare) from which the median and its barrier stand between the two directions. */
+export const MEDIAN_FROM_SHARE = .9;
+/** The one pavement lies this much over the gravel edge it covers. */
+const OPENING_LIFT_M = .015;
 type Row = CorridorRow;
 export type CorridorRowInput = Pick<CorridorGradingInput, 'route' | 'anchor' | 'interval' | 'opposite' | 'undivided' | 'median'>;
 /** The cross-section at a pair of shoulder vertices (either order). `known` skips looking it up on the route. */
@@ -120,6 +126,12 @@ export function corridorRow(input: CorridorRowInput, a: [number, number, number]
     const innerY = a[1], outerY = a[1] - OPPOSITE_CROSSFALL * (outer - inner);
     // The other direction's inside verge starts this far out from ours (the barrier's width across a concrete median).
     row.opposite = { verge: inner - MEDIAN_VERGE_M, inner, outer, edge, innerY, outerY, edgeY: outerY - .05, median };
+    // Where a two-way road opens into this one, the other direction's lanes drift out beside ours on one pavement; the median begins once there is room for it.
+    const share = lined ? sectionShare(route, input.undivided)(at.chainage) : 1;
+    if (share < 1) {
+      const o = row.opposite, open = share >= MEDIAN_FROM_SHARE; o.outer *= share; o.edge = o.outer + (edge - outer); o.outerY = a[1] - OPPOSITE_CROSSFALL * Math.max(0, o.outer - inner); o.edgeY = o.outerY - .05;
+      if (!open) { o.verge = 0; o.inner = -MEDIAN_VERGE_M - .04; o.innerY += OPENING_LIFT_M; row.opening = true; }
+    }
   }
   return row;
 }
@@ -418,7 +430,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const oppositeInner = (row: Row): [number, number, number] => [row.left[0] + row.outLeft[0] * row.opposite!.verge, row.opposite!.innerY - .02, row.left[2] + row.outLeft[1] * row.opposite!.verge];
   const outerLeft = (row: Row): [number, number, number] => row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
   const lines: Array<{ count: 'median' | 'outside' | 'twin'; foot: (row: Row, i: number) => Foot }> = [
-    { count: 'median', foot: row => !row.tunnel && !undividedAt(row.chainage) && (!row.opposite || !wide(row) || row.bridge) ? { edge: row.left, o: row.outLeft } : null },
+    { count: 'median', foot: row => !row.tunnel && !row.opening && !undividedAt(row.chainage) && (!row.opposite || !wide(row) || row.bridge) ? { edge: row.left, o: row.outLeft } : null },
     { count: 'outside', foot: (row, i) => !row.tunnel && (row.bridge || (dropBeside[1]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage))) && !open(row, 1) ? { edge: row.right, o: row.outRight } : null },
     // On two-way undivided road the left edge is an outside edge too: parapets on bridges, guardrail on high fills.
     { count: 'outside', foot: (row, i) => !row.tunnel && undividedAt(row.chainage) && (row.bridge || (dropBeside[0]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage))) && !input.openings?.(row.chainage, 0) ? { edge: row.left, o: row.outLeft } : null },

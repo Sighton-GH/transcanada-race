@@ -19,7 +19,7 @@ import { thinLineU } from './thin-members';
 import type { EdgePair } from './ground-bodies';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
-import { linkPavementAt, linkCrossingsOver } from './road-links';
+import { hasRoadLinks, linkPavementAt, linkCrossingsOver } from './road-links';
 import { overpassesOnMappedRoads } from './road-places';
 import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
 
@@ -79,7 +79,7 @@ const planCache = new WeakMap<WorldRoute, OverpassPlan[]>();
 export function overpassPlans(route: WorldRoute): OverpassPlan[] {
   const cached = planCache.get(route);
   if (cached) return cached;
-  const known = overpassesOnMappedRoads(route.id), plans = overpassCandidates(route).filter(p => known ? !known.includes(Math.round(p.spec.chainageM)) : !onMappedRoads(route, p));
+  const known = hasRoadLinks(route) ? overpassesOnMappedRoads(route.id) : undefined, plans = overpassCandidates(route).filter(p => known ? !known.includes(Math.round(p.spec.chainageM)) : !onMappedRoads(route, p));
   planCache.set(route, plans);
   return plans;
 }

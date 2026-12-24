@@ -95,8 +95,8 @@ export function groundCoverGroups(spec: ScenerySpec | undefined, route: WorldRou
         elevationM: (roadH[a]! + roadH[b]! + roadH[c]!) / 3 + aboveRoadM,
       };
       key = !spec ? COAST_GROUND : groundMaterialAt(spec, place, { x: nx / length, y: ny / length, z: nz / length });
-      // The banks and bridge ends of the roads beside the highway are earth with grass on it, however steep.
-      if (spec && ny / length < .87 && onLinkPavement(route, place.chainage, place.lateralM, BANK_M)) key = groundMaterialAt(spec, { ...place, aboveRoadM: 0 }, { x: 0, y: 1, z: 0 });
+      // The banks and bridge ends of the roads beside the highway are earth with one kind of grass on it, however steep.
+      if (spec && key !== COAST_GROUND && onLinkPavement(route, place.chainage, place.lateralM, BANK_M)) key = groundMaterialAt(spec, { ...place, aboveRoadM: 0 }, { x: 0, y: 1, z: 0 });
     }
     (groups[key] ??= []).push(a, b, c);
   }
