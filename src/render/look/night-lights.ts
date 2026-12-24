@@ -32,6 +32,8 @@ export interface NightState {
  readonly eye:{readonly x:number;readonly y:number;readonly z:number};readonly origin:{readonly x:number;readonly y:number;readonly z:number};
  /** 0 by day to 1 when headlights are needed. */
  readonly headlights:number;
+ /** Share of their glow red lamps show (`tailShare` in vehicle-lights.ts); 1 where left out. */
+ readonly tail?:number;
  /** Light on open ground (scene units, about 3 at noon): in the last of it a beam hardly shows on the road. */
  readonly daylight?:number;
  /** 0 by day to 1 when street lights are lit. */
@@ -96,7 +98,7 @@ export class NightLights {
      const seen=(c.forward[0]*(eye.x-c.x)+c.forward[1]*(eye.y-c.y)+c.forward[2]*(eye.z-c.z))/Math.max(1,d);
      if(!(c.player&&s.fromInside)){
       if(seen>.04)glows.push({...at(c,c.halfLengthM+.12,side*headX,headY),size:Math.max(.34,d*.0062)*(.6+.7*seen**4),colour:scale(HEAD,on*(.25+.55*seen**6))});
-      else if(seen<-.04)glows.push({...at(c,-c.halfLengthM-.1,side*tailX,tailY),size:Math.max(c.braking?.55:.36,d*(c.braking?.0056:.004)),colour:scale(TAIL,on*(c.braking?1.1:.42))});
+      else if(seen<-.04)glows.push({...at(c,-c.halfLengthM-.1,side*tailX,tailY),size:Math.max(c.braking?.55:.36,d*(c.braking?.0056:.004)),colour:scale(TAIL,on*(c.braking?1.1:.42)*(s.tail??1))});
      }
     }
    }

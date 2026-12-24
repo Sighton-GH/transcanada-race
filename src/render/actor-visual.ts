@@ -213,9 +213,10 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
   let data=shape.cracks[end];if(data===undefined){const lines=crackLines({positions:shape.glass.positions!,indices:shape.glass.indices!},end,def.id.length*7919+def.id.charCodeAt(0));data=null;if(lines){data=new VertexData();data.positions=lines.positions;data.indices=lines.indices;const normals:number[]=[];VertexData.ComputeNormals(lines.positions,lines.indices,normals);data.normals=normals;}shape.cracks[end]=data;}
   if(!data)return;const mesh=new Mesh(name,scene);data.applyToMesh(mesh);skin.dress(mesh,skin.column('plate'));mesh.parent=root;mesh.isPickable=false;meshes.push(mesh);
  };
- let worn=0,front=0,rear=0,beam=0;
+ let worn=0,front=0,rear=0,beam=0,tail=1;
  const shine=()=>{skin.surface(painted,Math.max(0,metallic),paintRoughness(metallic,wetness)+.30*worn);skin.coat(painted,.95-.62*worn,paintCoatRoughness(wetness)+.25*worn);};if(road)metallic=ROAD_PAINT_METAL;
- const tailLamps=()=>{const [r,g,b]=(rider?RIDER_LAMPS:CAR_LAMPS)[brakes?1:0]!,left=lampsLeft(rear);skin.glow(lamps,r*left,g*left,b*left);},headLamps=()=>{const left=lampsLeft(front);skin.glow(skin.column('headlight'),...headlampGlow(beam,left));if(skin.has('led'))skin.glow(skin.column('led'),...daylightGlow(road?ROAD_DAYLIGHT*left:left));};
+ const tailLamps=()=>{const [r,g,b]=(rider?RIDER_LAMPS:CAR_LAMPS)[brakes?1:0]!,left=lampsLeft(rear)*tail;skin.glow(lamps,r*left,g*left,b*left);},headLamps=()=>{const left=lampsLeft(front);skin.glow(skin.column('headlight'),...headlampGlow(beam,left));if(skin.has('led'))skin.glow(skin.column('led'),...daylightGlow(road?ROAD_DAYLIGHT*left:left));};
+ const showTail=(share=1)=>{if(Math.abs(share-tail)<=tail*.05)return;tail=share;tailLamps();};
  return{root,meshes,wheels,skin,
   update(state:VehicleState,brake=false){
    const c=state.cosmetics;
@@ -234,9 +235,9 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
    if(looseBumper(zones.front)>0||looseBumper(zones.rear)>0)tearBumpers();
    for(const bumper of bumpers)bumper.pose(zones,shape.frame!);
   },
-  ...(rider?{setLights(lights:CarLights){skin.glow(skin.column('headlight'),...headlampGlow(.55+.45*lights.beam));}}:{setWeather(weather:CarWeather){const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
+  ...(rider?{setLights(lights:CarLights){showTail(lights.tail);skin.glow(skin.column('headlight'),...headlampGlow(.55+.45*lights.beam));}}:{setWeather(weather:CarWeather){const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
    setLights(lights:CarLights){
-    beam=lights.beam;headLamps();
+    beam=lights.beam;headLamps();showTail(lights.tail);
     if(road){skin.glow(skin.column('signal-left'),...signalGlow(lights.left));skin.glow(skin.column('signal'),...signalGlow(lights.right));if(skin.has('marker'))skin.glow(skin.column('marker'),...markerGlow(lights.beam>.5));}
     else skin.glow(skin.column('signal'),...signalGlow(lights.left||lights.right));
    }}),

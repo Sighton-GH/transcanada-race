@@ -72,6 +72,14 @@ describe('one mesh for each rival and traffic car',()=>{
   }
   scene.dispose();
  });
+ it('holds the tail lamps of the player and of the others to the share asked for, and lets go of it',()=>{
+  const context=new Proxy({},{get:()=>()=>undefined,set:()=>true});vi.stubGlobal('OffscreenCanvas',class{constructor(readonly width:number,readonly height:number){}getContext(){return context;}});
+  const scene=makeScene(),def=getVehicleDefinition('atlas-v16'),state=createVehicleState('atlas-v16'),night={beam:1,left:false,right:false,tail:.1},player=createPlayerVisual(scene,def,1),other=createActorVisual(scene,def,1),shown=vi.spyOn(other.skin,'glow'),column=other.skin.column('brake-light');
+  const red=()=>shown.mock.calls.filter(call=>call[0]===column).at(-1)![1];
+  for(const car of [player,other]){car.setLights!(night);car.update(state);}expect(player.lamps.emissiveColor.r).toBeCloseTo(.07);expect(red()).toBeCloseTo(.07);
+  for(const car of [player,other]){car.setLights!({beam:1,left:false,right:false});car.update(state);}expect(player.lamps.emissiveColor.r).toBeCloseTo(.7);expect(red()).toBeCloseTo(.7);
+  scene.dispose();
+ });
  it.each(VEHICLES.map(def=>def.id))('draws the player\'s %s with its cockpit the same, wipers, steering wheel and filler included',id=>{
   const context=new Proxy({},{get:()=>()=>undefined,set:()=>true});vi.stubGlobal('OffscreenCanvas',class{constructor(readonly width:number,readonly height:number){}getContext(){return context;}});
   const scene=makeScene(),def=getVehicleDefinition(id),visual=createPlayerVisual(scene,def),parts=createCarVisual(scene,def,true);

@@ -10,6 +10,7 @@ import * as forestShaders from '../src/render/look/forest-shaders';
 import { HAZE, LAMP_CAPACITY, LIGHT_FUNCTIONS, SceneLight, TUNNEL_CAPACITY, TUNNEL_LAMPS } from '../src/render/look/scene-light';
 import { BARRIER_LOOK, CONCRETE_LOOK, WATER_LOOK, WATER_WAVES, groundSeason, LAND_LOOK, landRegion, LITE_LOOKS, lookLike, ROAD_LOOK, STONE_LOOK } from '../src/render/look/surface-look';
 import { EyeAdaptation, EXPOSURE_RANGE, eyeExposure, setExposure } from '../src/render/look/exposure';
+import { tailShare } from '../src/render/vehicle-lights';
 import { headlightNeed, LAMP_LEVELS, NightLights, streetNeed, type LitCar } from '../src/render/look/night-lights';
 import { tunnelLightAt, tunnelPieces, Tunnels } from '../src/render/look/tunnels';
 import { hillTowards, reachAt, reachFrom, sunReach, towardsReach } from '../src/render/look/valley-shade';
@@ -92,6 +93,12 @@ describe('lamps at night', () => {
       const lamps = lights.update(night(detail, cars)); expect(lamps.length).toBeLessThanOrEqual(LAMP_LEVELS[detail]!.lamps); expect(lamps[0]!.kind).toBe('head'); expect(lamps[0]!.z).toBeCloseTo(2.35);
     }
     expect(LAMP_LEVELS.at(-1)!.lamps).toBeLessThanOrEqual(LAMP_CAPACITY); expect(lights.update({ ...night(5, cars), headlights: 0, street: 0 })).toEqual([]); lights.dispose(); scene.dispose();
+  });
+  it('keeps tail lamps red where each surface gets its display colours by itself', () => {
+    expect(tailShare(9.5, true)).toBe(1); expect(tailShare(.8, false)).toBe(1); expect(tailShare(9.5, false) * 9.5).toBeCloseTo(1);
+    const scene = emptyScene(), lights = new NightLights(scene), glow = (tail?: number) => { lights.update({ ...night(1, [car(0, { player: true })], 0), ...(tail === undefined ? {} : { tail }) }); return [...(lights as unknown as { colours: Float32Array }).colours.slice(0, 3)]; };
+    const full = glow(), held = glow(tailShare(9.5, false)); expect(full[0]).toBeGreaterThan(.3); for (let k = 0; k < 3; k++) expect(held[k]).toBeCloseTo(full[k]! / 9.5, 5);
+    lights.dispose(); scene.dispose();
   });
   it('lights the street lamps of the tiles that are loaded, wherever the origin stands', () => {
     const scene = emptyScene(), lights = new NightLights(scene); lights.addStreetLamps('a', { heads: Float32Array.of(5, 9, 20, 1, 5, 9, 500, 1), anchor: { x: 0, y: 0, z: 2048 } });

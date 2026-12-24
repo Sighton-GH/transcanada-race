@@ -29,7 +29,7 @@ import {WHEEL_IDS,type VehicleDefinition,type VehicleState} from '../vehicles/ty
 export interface CarWeather{wetness:number;wiperActive:boolean;timeS:number;}
 export interface CarMirrorSurface{mesh:Mesh;normal:Vector3;up:Vector3;}
 /** What a car's lamps show beside its brakes: dipped beam 0 to 1 (by day only the thin running lights), the turn signals and the running lights at the back. */
-export interface CarLights{beam:number;left:boolean;right:boolean;}
+export interface CarLights{beam:number;left:boolean;right:boolean;/** Share of their glow the tail lamps show (1 where left out): see `tailShare` in vehicle-lights.ts. */tail?:number;}
 export const LIGHTS_BY_DAY:CarLights={beam:0,left:false,right:false};
 export interface CarVisual{
  root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean;/** Which of the four sprung corners it follows, when that is not its own place in the list. */as?:number}[];paint:PBRMaterial;lamps:PBRMaterial;
@@ -142,7 +142,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const bumpers=(['front','rear'] as const).map(end=>new LooseBumper(scene,root,end,torn[end],(mesh,part)=>{mesh.material=part==='bumper'?paint:dark;meshes.push(mesh);}));
  let previousShape='';/** Bends the parts made here; until another copy takes over. */
  let bend:((zones:DamageZones)=>void)|null=null;
- let hit:DamageZones={front:0,rear:0,left:0,right:0,body:0},worn=0,lit=0;
+ let hit:DamageZones={front:0,rear:0,left:0,right:0,body:0},worn=0,lit=0,tail=1;
  const dull=()=>{setRoughness(paint,paintRoughness(previousMetal,wetness)+.30*worn);paint.clearCoat.intensity=.95-.62*worn;paint.clearCoat.roughness=paintCoatRoughness(wetness)+.25*worn;};
  /** Cracks in the screen at an end that was hit hard, gone again once it is repaired. */
  const crack=(end:'front'|'rear',shown:boolean)=>{const name=`cracked-${end}-screen`,made=meshes.find(mesh=>mesh.name===name);if(made||!shown){made?.setEnabled(shown);return;}const lines=crackLines({positions:glazing.getVerticesData(VertexBuffer.PositionKind)!,indices:glazing.getIndices()!},end,def.id.length*7919+def.id.charCodeAt(0));if(lines)kit.surface(name,lines,plate);};
@@ -150,14 +150,14 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
   for(const {side,seam,open} of fillers){const at=carFiller(def,side,damage).position;seam.position.copyFrom(at);open.position.copyFrom(at);}
   for(const bumper of bumpers)bumper.pose(zones,frame);};
  const update=(state:VehicleState,brake=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
-  poseWheels(def,wheels,state);if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;{updateDamage(state.damage);const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(hit.rear);lamps.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));white.emissiveColor.set(...daylightGlow(lampsLeft(hit.front)));}updateScreen(state);};
+  poseWheels(def,wheels,state);if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;{updateDamage(state.damage);const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(hit.rear)*tail;lamps.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));white.emissiveColor.set(...daylightGlow(lampsLeft(hit.front)));}updateScreen(state);};
  const setWeather=(weather:CarWeather)=>{wetness=clamp(weather.wetness,0,1);dull();const angle=weather.wiperActive?WIPER_REST+(Math.sin(weather.timeS*Math.PI*2*.68-Math.PI/2)+1)*.72:WIPER_REST;for(const arm of wipers)arm.rotation.z=angle;};
  batchRigMeshes(meshes,protectedMeshes);
  bend=bodyBender(root,meshes,body,frame,protectedMeshes);
  if(screen)updateScreen({speedMps:0,engineRpm:def.idleRpm,batteryKwh:def.batteryCapacityKwh,fuelL:def.fuelCapacityL,nitro:100,gear:1,elapsedS:0,limiterEnabled:false,cruiseActive:false} as VehicleState);
  const crew=meshes.filter(mesh=>DRIVER_FINISH.test(mesh.material!.name));
  const setInside=(inside:boolean)=>{indoors=inside;for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
- const setLights=(lights:CarLights)=>{lit=lights.beam;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
+ const setLights=(lights:CarLights)=>{lit=lights.beam;tail=lights.tail??1;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
  let disposed=false;return{root,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 

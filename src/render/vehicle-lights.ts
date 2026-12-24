@@ -11,6 +11,11 @@ export function headlampBeam(view:{/** Height of the sun, -1 to 1 (sine of its a
 }
 /** Lamps of one car: beams as everybody's, and both signals flashing on a wreck. */
 export function lightsOf(state:Readonly<Pick<VehicleState,'destroyed'>>,beam:number,timeS:number,/** The side a driver signals, where that is known. */turn:'none'|'left'|'right'='none'):CarLights{const on=timeS%.9<.45,wreck=!!state.destroyed;return{beam:wreck?0:beam,left:on&&(wreck||turn==='left'),right:on&&(wreck||turn==='right')};}
+/**
+ * How much of their glow red lamps show. At the levels without a finishing pass each surface is turned into display colours by
+ * itself, where a red as strong as the eye's night setting makes it comes out yellow and white: there it is held to its strength by day.
+ */
+export const tailShare=(exposure:number,finished:boolean):number=>finished?1:1/Math.max(1,exposure);
 export interface LampPlaces{head:readonly [Vector3,Vector3];tail:readonly [Vector3,Vector3];}
 const places=new Map<string,LampPlaces>();
 /** Where the head and tail lamps sit (left, right) in a car's own frame, whose middle is its centre of gravity: for lights thrown on the road. */
