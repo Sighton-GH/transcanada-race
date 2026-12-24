@@ -171,7 +171,7 @@ describe('atmosphere on the renderer scene', () => {
   afterEach(() => { for (const f of fixtures.splice(0)) { f.atmosphere.dispose(); f.scene.dispose(); f.engine.dispose(); } });
   function fixture() {
     const engine = new NullEngine();
-    const context = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) };
+    const context = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), drawImage() {}, canvas: {} };
     engine.createCanvas = (width, height) => ({ width, height, getContext: () => context, remove() {} }) as unknown as ReturnType<NullEngine['createCanvas']>;
     const scene = new Scene(engine), frame = new LocalFrame({ lat: 49.37, lon: -123.27, height: 0 });
     const route = { id: 'fixture', length: 1000, frame, sample: (c: number) => ({ x: 0, y: 0, z: c, lat: 49.37, lon: -123.27 }) } as unknown as WorldRoute;
