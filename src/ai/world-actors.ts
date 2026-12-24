@@ -165,7 +165,12 @@ export class WorldActorManager {
       // direction's carriageway is the mirror image of this one across the median barrier.
       const width = this.route.sample(progressM).width, layout = carriagewayLayout(width);
       const centre = layout.laneCentresM[Math.min(layout.lanes - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
-      return lane.carriageway === 'opposite' ? oppositeAt(this.route, progressM, width).centreM - centre : centre;
+      if (lane.carriageway !== 'opposite') return centre;
+      // The divided road to Hope narrows into a two-way one: its other direction drifts in from its own side of that road.
+      const across = oppositeAt(this.route, progressM, width).centreM - centre, share = this.route.dividedShare(progressM);
+      if (share >= 1) return across;
+      const theirs = twoWayLaneCentres(width).theirs, at = theirs[Math.min(theirs.length - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
+      return at + (across - at) * share;
     }
     if (this.route.twoWayAt(progressM)) {
       // Two-way undivided road: each direction keeps to its own side of the centre line.
