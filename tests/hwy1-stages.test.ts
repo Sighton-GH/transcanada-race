@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { vegetationIsCurrent } from '../scripts/vegetation-stretches.mjs';
 import { FOLIAGE_SPECIES } from '../src/render/coastal-foliage';
 import { mixedMarkingLines, runsBy } from '../src/render/road-markings';
-import { gradeCorridor, routeUndivided } from '../src/world/corridor-grading';
+import { gradeCorridor, routeUndivided, MEDIAN_FROM_SHARE } from '../src/world/corridor-grading';
 import { geodesicDistance, LocalFrame } from '../src/world/geodesy';
 import { HWY1_LEG_VEGETATION } from '../src/world/hwy1-vegetation';
 import { sceneryFor } from '../src/world/canyon-scenery';
@@ -82,13 +82,16 @@ describe('G19 Highway 1 stages beyond Hope', () => {
       opposite: c => route.hasOppositeCarriageway(c), terrain,
       shoulder: { positions: new Float32Array(shoulder), indices: new Uint32Array(shoulderIndices), uvs: shoulder.filter((_, k) => k % 3 !== 1).map(v => v / 10) } });
     expect(graded.stats.oppositeRows).toBeGreaterThan(20);
-    expect(graded.stats.medianBarrierRows).toBe(graded.stats.oppositeRows);
+    // The two directions part on one pavement (MEDIAN_OPENING_M at either end); the median and its barrier stand on every row past it.
+    const open = Array.from({ length: 91 }, (_, i) => i * 12).filter(z => route.hasOppositeCarriageway(z) && route.dividedShare(z) >= MEDIAN_FROM_SHARE);
+    expect(open.length).toBeGreaterThan(10);
+    expect(graded.stats.medianBarrierRows).toBe(open.length);
     const p = graded.barrier.positions;
     expect(p.length).toBeGreaterThan(0);
     for (let k = 2; k < p.length; k += 3) {
       const c = route.project(p[k - 2]!, p[k]!).chainage;
-      expect(c).toBeGreaterThanOrEqual(400 - 13);
-      expect(c).toBeLessThanOrEqual(700 + 13);
+      expect(c).toBeGreaterThanOrEqual(open[0]! - 13);
+      expect(c).toBeLessThanOrEqual(open.at(-1)! + 13);
     }
     // Wholly two-way: no median barrier at all.
     const twoWay = gradeCorridor({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [0, 1080], undivided: true, opposite: () => false, terrain,

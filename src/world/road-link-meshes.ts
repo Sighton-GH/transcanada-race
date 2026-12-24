@@ -427,6 +427,14 @@ function highwayUnder(route: WorldRoute, x: number, z: number, row: LinkRow): bo
 }
 function medianMiddle(route: WorldRoute, s: number): number { return (highwaySide(route, s, 1).verge + highwaySide(route, s, -1).verge) / 2; }
 
+/** Two rows far enough round a tight turn that a straight line between them shows as a corner. */
+const bends = (a: LinkRow, b: LinkRow) => !a.beside && !b.beside && Math.abs(a.nx * b.nz - a.nz * b.nx) > .1;
+/** How far a curve that leaves one row and reaches the next along the road stands off the straight between them. */
+function bulge(p: P3, q: P3, a: LinkRow, b: LinkRow, t: number): [number, number] {
+  const dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz), out = t * (1 - t) * (1 - t), into = -t * t * (1 - t);
+  return [out * (-a.nz * l - dx) + into * (-b.nz * l - dx), out * (a.nx * l - dz) + into * (b.nx * l - dz)];
+}
+
 function paintLink(link: LinkPlan, mine: (i: number) => boolean, anchor: Readonly<{ x: number; y: number; z: number }>, out: InterchangePaint[]): void {
   const rows = link.rows, { kind, lanes, oneway } = link.spec;
   if (kind === 'rail' || kind === 'path') return;
@@ -435,13 +443,13 @@ function paintLink(link: LinkPlan, mine: (i: number) => boolean, anchor: Readonl
     let run: InterchangePaint['rows'] = [];
     const flush = () => { if (run.length > 1) out.push({ colour, rows: run }); run = []; };
     const put = (a: LinkRow, b: LinkRow, u: number) => {
-      const t = (u - a.u) / Math.max(1e-6, b.u - a.u), at = (d: number): P3 => { const p = linkPoint(a, offset(a) + d, PAINT_LIFT_M), q = linkPoint(b, offset(b) + d, PAINT_LIFT_M); return [p[0] + (q[0] - p[0]) * t - anchor.x, p[1] + (q[1] - p[1]) * t - anchor.y, p[2] + (q[2] - p[2]) * t - anchor.z]; };
+      const t = (u - a.u) / Math.max(1e-6, b.u - a.u), at = (d: number): P3 => { const p = linkPoint(a, offset(a) + d, PAINT_LIFT_M), q = linkPoint(b, offset(b) + d, PAINT_LIFT_M); const e = bends(a, b) ? bulge(p, q, a, b, t) : [0, 0]; return [p[0] + (q[0] - p[0]) * t + e[0]! - anchor.x, p[1] + (q[1] - p[1]) * t - anchor.y, p[2] + (q[2] - p[2]) * t + e[1]! - anchor.z]; };
       run.push({ left: at(-half), right: at(half), v: u });
     };
     for (let i = 1; i < rows.length; i++) {
       const a = rows[i - 1]!, b = rows[i]!;
       if (!mine(i) || !show(a) || !show(b)) { flush(); continue; }
-      if (!dash) { if (!run.length) put(a, b, a.u); put(a, b, b.u); continue; }
+      if (!dash) { if (!run.length) put(a, b, a.u); if (bends(a, b)) for (const t of [.25, .5, .75]) put(a, b, a.u + (b.u - a.u) * t); put(a, b, b.u); continue; }
       for (let k = Math.floor(a.u / dash[1]); k * dash[1] < b.u; k++) {
         const from = Math.max(a.u, k * dash[1]), to = Math.min(b.u, k * dash[1] + dash[0]);
         if (to - from < .05) continue;

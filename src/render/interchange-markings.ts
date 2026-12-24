@@ -19,7 +19,7 @@ const rowAt = (a: RibbonRow, b: RibbonRow, v: number): RibbonRow => {
 export function breakEdgeLines(lines: readonly MarkingLine[], breaks: readonly EdgeBreak[]): MarkingLine[] {
   if (!breaks.length) return [...lines];
   return lines.flatMap(line => {
-    const spans = line.kind === 'edge' ? breaks.filter(b => b.mirrored === line.mirrored) : [];
+    const spans = line.kind === 'edge' ? breaks.filter(b => b.mirrored === (line.mirrored || !!line.far)) : [];
     if (!spans.length || line.rows.length < 2) return [line];
     const inside = (v: number) => spans.some(s => v > s.fromM && v < s.toM);
     const pieces: MarkingLine[] = [];

@@ -37,7 +37,7 @@ export interface RibbonRow { left: Point; right: Point; v: number }
  * dash of a white lane line (`lane` is the divider number, counted from the median side).
  * `hov` is the wide line beside an HOV lane and the diamonds in it.
  * `mirrored` lines belong to the modelled opposite carriageway. */
-export interface MarkingLine { kind: 'median' | 'edge' | 'dash' | 'hov'; mirrored: boolean; lane?: number; rows: RibbonRow[] }
+export interface MarkingLine { kind: 'median' | 'edge' | 'dash' | 'hov'; mirrored: boolean; lane?: number; rows: RibbonRow[]; /** The far edge line of a two-way road, which is the other direction's. */ far?: boolean }
 
 function edgePoint(row: RoadMeshSample, lateral: number): Point {
   const nx = Math.cos(row.heading), nz = -Math.sin(row.heading), scale = row.miterScale ?? 1;
@@ -306,7 +306,7 @@ export function twoWayMarkingLines(rows: readonly RoadMeshSample[], drape?: Mark
   const half = DOUBLE_YELLOW_GAP_M / 2 + LINE_WIDTH_M / 2, centre = (row: RoadMeshSample) => twoWayLayout(row.width).centreLineM;
   return [
     ...(zones ? centreLines(rows, zones, centre, half, drape) : [solid('median', row => centre(row) - half), solid('median', row => centre(row) + half)]),
-    solid('edge', row => twoWayLayout(row.width).leftEdgeM),
+    { ...solid('edge', row => twoWayLayout(row.width).leftEdgeM), far: true },
     solid('edge', row => twoWayLayout(row.width).rightEdgeM),
     ...dashLines(rows, dividers, false, drape),
   ];

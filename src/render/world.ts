@@ -175,7 +175,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // A leg that is undivided except in its divided spans paints each run its own way.
   const gap=(chainage:number)=>medianAt(route.id,chainage).gapM,opposite=(chainage:number)=>route.hasOppositeCarriageway(chainage),hov=(chainage:number)=>hovLineAt(route.id,chainage);
   const strips=markingStrips(route.undivided
-   ?(route.data.dividedSpans?.length?breakEdgeLines(mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,road,around,gap,c=>route.dividedShare(c),passingZones(route),hov),edgeBreaks):twoWayMarkingLines(rows,road,passingZones(route)))
+   ?(route.data.dividedSpans?.length?breakEdgeLines(mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,road,around,gap,c=>route.dividedShare(c),passingZones(route),hov),edgeBreaks):breakEdgeLines(twoWayMarkingLines(rows,road,passingZones(route)),edgeBreaks))
    :breakEdgeLines(carriagewayMarkingLines(rows,opposite,road,around,gap,undefined,hov),edgeBreaks)),center=featherStrip(strips.center),edges=featherStrip(strips.edges);
   return {center:partitionSurface(center.positions,center.indices,center.uvs,[]),
    edges:partitionSurface(edges.positions,edges.indices,edges.uvs,[])};

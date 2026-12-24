@@ -784,9 +784,20 @@ export function lowerRoadBeside(route: WorldRoute, s: number, side: 1 | -1): num
 
 /** Where the solid edge line gives way to the dotted line beside an exit lane (taper to gore) or a merge (nose to the end of its taper). */
 export function linkEdgeBreaks(route: WorldRoute, from: number, to: number): Array<{ mirrored: boolean; fromM: number; toM: number }> {
-  return linkPlans(route, from, to).flatMap(plan => plan.links.flatMap(link => [link.leaves, link.joins].filter((e): e is HighwayEnd => !!e)
-    .map(e => { const end = e === link.joins ? e.noseM : e.goreM; return { mirrored: e.carriageway === 'against', fromM: Math.min(e.taperM, end), toM: Math.max(e.taperM, end) }; })));
+  return linkPlans(route, from, to).flatMap(plan => plan.links.flatMap(link => [
+    ...[link.leaves, link.joins].filter((e): e is HighwayEnd => !!e)
+      .map(e => { const end = e === link.joins ? e.noseM : e.goreM; return { mirrored: e.carriageway === 'against', fromM: Math.min(e.taperM, end), toM: Math.max(e.taperM, end) }; }),
+    // Nor does it run across the mouth of a road that meets the highway on the level.
+    ...(link.spec.meets ? [mouthOf(route, link)] : []),
+  ]));
 }
+function mouthOf(route: WorldRoute, link: LinkPlan): { mirrored: boolean; fromM: number; toM: number } {
+  const row = link.rows[link.spec.meets === 'start' ? 0 : link.rows.length - 1]!, f = frameAt(route, row.s), across = Math.max(.35, Math.abs(row.nx * f.nz - row.nz * f.nx));
+  const half = (row.laneRight - row.laneLeft) / 2 / across + MOUTH_ROUND_M;
+  return { mirrored: (row.x - f.x) * f.nx + (row.z - f.z) * f.nz < 0, fromM: row.s - half, toM: row.s + half };
+}
+/** The corners of a junction: the edge line stops this much before the side road's lanes. */
+const MOUTH_ROUND_M = 1.5;
 
 
 /** Chainages where a link passes over the highway. */
