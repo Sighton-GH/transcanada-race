@@ -2,7 +2,10 @@ import {RENDER_DISTANCE_M} from '../render/quality';
 export type QualityName = 'Minimum' | 'Low' | 'Medium' | 'High' | 'Ultra' | 'Extreme' | 'Auto' | 'Custom';
 export type Action = 'throttle' | 'brake' | 'left' | 'right' | 'nitro' | 'performance' | 'cruise' | 'targetUp' | 'targetDown' | 'service' | 'gearUp' | 'gearDown' | 'camera' | 'pause' | 'photo' | 'limiter' | 'reset' | 'handbrake' | 'repair' | 'brakeOnly' | 'autopilot';
 export const DEFAULT_BINDINGS: Record<Action, string> = { throttle:'KeyW', brake:'KeyS', left:'KeyA', right:'KeyD', nitro:'ShiftLeft', performance:'KeyT', cruise:'KeyC', targetUp:'Equal', targetDown:'Minus', service:'KeyF', gearUp:'KeyE', gearDown:'KeyQ', camera:'KeyV', pause:'Escape', photo:'KeyP', limiter:'KeyL', reset:'KeyR', handbrake:'Space', repair:'KeyG', brakeOnly:'KeyB', autopilot:'KeyO' };
-const SPARE_KEYS=['KeyH','KeyB','KeyG','KeyX','KeyZ','KeyN','KeyM','KeyJ','KeyK','KeyU','KeyI','KeyO','KeyY'];
+/** Keys an action can be bound to. */
+const BINDABLE=/^(Key[A-Z]|Digit\d|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Space|Escape|Equal|Minus|Bracket(Left|Right))$/;
+/** Given to an action whose own key is taken: letters away from the driving hand first, then every other one, digits and brackets. There are more than actions. */
+const SPARE_KEYS=[...new Set(['KeyH','KeyB','KeyG','KeyX','KeyZ','KeyN','KeyM','KeyJ','KeyK','KeyU','KeyI','KeyO','KeyY',...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter=>`Key${letter}`),...[...'1234567890'].map(digit=>`Digit${digit}`),'BracketLeft','BracketRight'])];
 export const QUALITY_NAMES: QualityName[] = ['Minimum','Low','Medium','High','Ultra','Extreme','Auto','Custom'];
 export type TouchSteering = 'pad'|'buttons';
 export interface Settings {
@@ -37,17 +40,14 @@ export function validateSettings(input: unknown): Settings {
   // 0 is automatic; anything set by hand stays within what can be drawn.
   if(typeof v.renderDistanceM==='number'&&v.renderDistanceM>0&&Number.isFinite(v.renderDistanceM))out.renderDistanceM=Math.min(RENDER_DISTANCE_M.max,Math.max(RENDER_DISTANCE_M.min,Math.round(v.renderDistanceM)));
   if(v.bindings && typeof v.bindings==='object'){
-    const bindings=v.bindings as Record<string,unknown>;
-    // Saves from before an action existed keep their bindings and gain its default key when free.
-    const merged={...bindings} as Record<string,unknown>;
-    for(const key of Object.keys(DEFAULT_BINDINGS) as Action[]) if(merged[key]===undefined&&!Object.values(bindings).includes(DEFAULT_BINDINGS[key])) merged[key]=DEFAULT_BINDINGS[key];
-    // If that key is already taken, the new action gets the first free spare key so custom bindings are never discarded.
-    for(const key of Object.keys(DEFAULT_BINDINGS) as Action[]) if(merged[key]===undefined){
-      const used=new Set(Object.values(merged));
-      merged[key]=[DEFAULT_BINDINGS[key],...SPARE_KEYS].find(code=>!used.has(code));
-    }
-    const entries=Object.keys(DEFAULT_BINDINGS).map(key=>merged[key]);
-    if(entries.every(k=>typeof k==='string'&&/^(Key[A-Z]|Digit\d|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Space|Escape|Equal|Minus|Bracket(Left|Right))$/.test(k)) && new Set(entries).size===entries.length) out.bindings=Object.fromEntries(Object.keys(DEFAULT_BINDINGS).map(key=>[key,merged[key]])) as Record<Action,string>;
+    const saved=v.bindings as Record<string,unknown>,actions=Object.keys(DEFAULT_BINDINGS) as Action[],used=new Set<string>(),merged:Partial<Record<Action,string>>={};
+    const give=(action:Action,code:unknown)=>{if(typeof code!=='string'||!BINDABLE.test(code)||used.has(code))return;merged[action]=code;used.add(code);};
+    // Every usable choice of the player's is kept: one bad entry costs only its own action.
+    for(const action of actions)give(action,saved[action]);
+    // An action from after the save (or with a bad entry) gets its default key when free, and otherwise the first free spare key.
+    for(const action of actions)if(!merged[action])give(action,DEFAULT_BINDINGS[action]);
+    for(const action of actions)if(!merged[action])give(action,SPARE_KEYS.find(code=>!used.has(code)));
+    if(actions.every(action=>merged[action]))out.bindings=merged as Record<Action,string>;
   }
   return out;
 }

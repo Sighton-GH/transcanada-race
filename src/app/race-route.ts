@@ -43,8 +43,18 @@ function moveVehicle(vehicle: VehicleState, transform: RigidFrameTransform): voi
   vehicle.position = transform.point(vehicle.position);
   if (vehicle.rotation) vehicle.rotation = { ...transform.rotation(vehicle.rotation) };
   if (vehicle.angularVelocity) vehicle.angularVelocity = transform.direction(vehicle.angularVelocity);
-  const forward = transform.direction({ x: Math.sin(vehicle.heading), y: 0, z: Math.cos(vehicle.heading) });
-  vehicle.heading = Math.atan2(forward.x, forward.z);
+  vehicle.heading = turnHeading(vehicle.heading, transform);
+  // The support truck beside it (stations written before it was saved have none).
+  const truck = vehicle.service?.truck;
+  if (truck) {
+    const at = transform.point({ x: truck.x, y: truck.y, z: truck.z });
+    truck.x = at.x; truck.y = at.y; truck.z = at.z; truck.heading = turnHeading(truck.heading, transform);
+    if (truck.rotation) truck.rotation = { ...transform.rotation(truck.rotation) };
+  }
+}
+function turnHeading(heading: number, transform: RigidFrameTransform): number {
+  const forward = transform.direction({ x: Math.sin(heading), y: 0, z: Math.cos(heading) });
+  return Math.atan2(forward.x, forward.z);
 }
 
 /**
@@ -66,6 +76,13 @@ export function migrateHopeSave<T extends Omit<GameSnapshot<VehicleState>, 'reco
       moveVehicle(rival.vehicle, transform);
       if (rival.status === 'finished') rival.status = 'racing';
       rival.finishTimeS = null;
+    }
+    // Traffic, police and the helicopter on the road round them come along.
+    for (const actor of c.worldActors?.ground ?? []) moveVehicle(actor.vehicle, transform);
+    const air = c.worldActors?.helicopter;
+    if (air) {
+      air.position = transform.point(air.position); air.home = transform.point(air.home);
+      air.velocity = transform.direction(air.velocity); air.heading = turnHeading(air.heading, transform);
     }
     if (c.status === 'finale' || c.status === 'finished') { c.status = 'racing'; c.finishTimeS = null; c.finishRank = null; }
     item.globalPosition = race.route.frame.toGlobal(item.vehicle.position);

@@ -29,7 +29,8 @@ export class DriveDirection {
       }else this.brakeHoldS=0;
       if(!this.reverseSelected)return {throttle:accelerate,brake,reverse:false};
     }
-    if(accelerate>0.5&&brake<0.05&&speed>-STOPPED_MPS){
+    // Any real press will do: a thumb low on the gas pedal gives as little as 0.3 (touch-controls.ts).
+    if(accelerate>0.05&&brake<0.05&&speed>-STOPPED_MPS){
       this.reverseSelected=false;
       return {throttle:accelerate,brake:0,reverse:false};
     }

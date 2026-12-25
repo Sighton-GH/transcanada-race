@@ -1,4 +1,5 @@
 import type { Action, Settings } from './settings';
+import { isMobileDevice } from './device';
 import { connectedGamepad, triggerValue } from './gamepad';
 import type { TouchDrive } from './touch-controls';
 import { KEYBOARD_RETURN_SECONDS, OVER_LIMIT_AFTER_S, OVER_LIMIT_BLEND_S, STICK_TRAVEL_SECONDS, TURN_YAW_SMOOTHING_S, keyboardRampSeconds, keyboardShape, steeringCommand, stickResponse, type SteeringMotion } from './keyboard-steering';
@@ -74,8 +75,9 @@ export class InputController {
       if(e.code==='MetaLeft'||e.code==='MetaRight')this.keys.clear();
     },opts);
     // On a phone the window loses focus to a keyboard, a permission sheet or full screen while the game stays
-    // in view and the fingers keep driving; only a hidden page pauses there.
-    window.addEventListener('blur',()=>{this.clear();this.elsewhere=!this.touch?.active;if(document.hidden)this.lostFocus('hidden');else if(this.elsewhere)this.lostFocus('blur');},opts);
+    // in view and the fingers keep driving; only a hidden page pauses there. A laptop with a touch screen has other
+    // windows to go to, so there the drive pauses however it was being driven.
+    window.addEventListener('blur',()=>{this.clear();this.elsewhere=!(this.touch?.active&&isMobileDevice());if(document.hidden)this.lostFocus('hidden');else if(this.elsewhere)this.lostFocus('blur');},opts);
     window.addEventListener('pagehide',()=>{this.clear();this.lostFocus('hidden');},opts);
     // A context menu or a focused form control swallows the matching keyup.
     window.addEventListener('contextmenu',()=>this.clear(),opts);

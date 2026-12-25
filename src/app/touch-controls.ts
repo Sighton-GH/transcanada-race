@@ -37,7 +37,7 @@ type Group='steer'|'arrows'|'pedals';
 interface Finger {hold:Hold;group:Group;centreX:number;value:number;target:HTMLElement;touch:boolean;}
 const GROUP:Record<Hold,Group>={steer:'steer',left:'arrows',right:'arrows',throttle:'pedals',brake:'pedals',nitro:'pedals',handbrake:'pedals'};
 export type TouchCommand=Exclude<Action,'throttle'|'brake'|'left'|'right'|'nitro'|'handbrake'|'brakeOnly'>|'station-service'|'fullscreen';
-export interface TouchHandlers {command(command:TouchCommand):void;settings():Settings;}
+export interface TouchHandlers {command(command:TouchCommand):void;settings():Settings;/** Cruise control is on: + and − set its speed, not the limiter's. */cruising?():boolean;}
 
 const icon=(path:string)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 const ICONS={
@@ -127,6 +127,8 @@ export class TouchControls {
   private setSheet(open:boolean):void{
     this.sheet.hidden=!open;this.moreButton.setAttribute('aria-expanded',String(open));
     if(!open)return;
+    const what=this.handlers.cruising?.()?'Cruise':'Limit';
+    this.sheet.querySelector('[data-touch="targetDown"]')!.textContent=`${what} −10`;this.sheet.querySelector('[data-touch="targetUp"]')!.textContent=`${what} +10`;
     // The HUD keeps the repair price; the button shows the same words.
     const price=this.hud.querySelector('#repair-text')?.textContent;if(price)this.sheet.querySelector('[data-touch="repair"]')!.textContent=price;
   }
@@ -137,10 +139,12 @@ export class TouchControls {
     try{target.setPointerCapture?.(e.pointerId);}catch{/* the pointer has already gone; window events still end it */}
     // One finger steers: a second one on the pad takes over from the first.
     if(hold==='steer')for(const [id,f] of this.fingers)if(f.hold==='steer')this.fingers.delete(id);
-    if(hold==='throttle'||hold==='brake'||hold==='nitro')this.holdBrake=false;
+    this.pedalLetsGo(hold);
     this.fingers.set(e.pointerId,{hold,group:GROUP[hold],centreX:e.clientX,value:this.pressed(hold,target,e.clientY),target,touch:e.pointerType!=='mouse'});
     this.present();
   }
+  /** A thumb put on, or slid onto, a driving pedal ends the held brake. */
+  private pedalLetsGo(hold:Hold):void{if(hold==='throttle'||hold==='brake'||hold==='nitro')this.holdBrake=false;}
   private pressed(hold:Hold,target:HTMLElement,y:number):number{
     if(hold==='steer')return 0;
     if(hold!=='throttle'&&hold!=='brake')return 1;
@@ -156,7 +160,7 @@ export class TouchControls {
       f.value=steerFromTravel(e.clientX-f.centreX,this.sensitivity);
     }else{
       const next=this.under(f,e.clientX,e.clientY);
-      if(next){f.target=next;f.hold=next.dataset.hold as Hold;}
+      if(next){f.target=next;f.hold=next.dataset.hold as Hold;this.pedalLetsGo(f.hold);}
       f.value=this.pressed(f.hold,f.target,e.clientY);
     }
     this.present();

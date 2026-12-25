@@ -34,7 +34,11 @@ function stations(route: any) { const g = buildRoadGeometry(route); return build
 export class MemoryStore {
   current: string | null = null; backup: string | null = null; saves = 0; error: unknown = null;
   async save(s: any) { const d = structuredClone(s); const e = await encodeSave(d); this.backup = this.current; this.current = e; this.saves++; }
-  async load(c: any = {}) { if (!this.current) return null; return { snapshot: await decodeSave<any>(this.current, c), usedBackup: false }; }
+  async load(c: any = {}, accept = (s: any) => s) {
+    if (!this.current) return null;
+    try { return { snapshot: accept(await decodeSave<any>(this.current, c)), usedBackup: false }; }
+    catch (error) { if (!this.backup) throw error; return { snapshot: accept(await decodeSave<any>(this.backup, c)), usedBackup: true }; }
+  }
   async changedElsewhere() { return false; }
   close() {}
 }

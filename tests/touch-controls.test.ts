@@ -86,11 +86,15 @@ describe('touch driving',()=>{
   Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[{connected:true,axes:[.9],buttons:[]}]});
   h.input.sample(.1);expect(h.touch.active).toBe(false);
  });
- it('drives on through a window blur on touch, and pauses when the page is hidden',()=>{
+ it('drives on through a window blur on a phone, and pauses when the page is hidden',()=>{
+  const phone=vi.spyOn(navigator,'userAgent','get').mockReturnValue('Mozilla/5.0 (Linux; Android 16) Mobile');
   const h=create();h.send('pointerdown',h.el('throttle'),1);window.dispatchEvent(new Event('blur'));
   expect(h.lostFocus).not.toHaveBeenCalled();expect(h.input.sample(.1).throttle).toBe(1);
   window.dispatchEvent(new Event('pagehide'));expect(h.lostFocus).toHaveBeenCalledOnce();
-  h.touch.show(false);window.dispatchEvent(new Event('blur'));expect(h.lostFocus).toHaveBeenCalledTimes(2);
+  h.touch.show(false);window.dispatchEvent(new Event('blur'));expect(h.lostFocus).toHaveBeenCalledTimes(2);phone.mockRestore();
+ });
+ it('pauses a laptop with a touch screen when another window is chosen',()=>{
+  const h=create();h.send('pointerdown',h.el('throttle'),1);window.dispatchEvent(new Event('blur'));expect(h.lostFocus).toHaveBeenCalledOnce();
  });
 });
 

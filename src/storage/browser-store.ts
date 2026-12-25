@@ -15,6 +15,8 @@ export class BrowserSaveStore<TVehicle = unknown> {
   private queue: Promise<unknown> = Promise.resolve();
   /** The stored save as this tab last read or wrote it, null for none; undefined before either. */
   private known: string | null | undefined;
+  /** A stored save that reads well but that this world refused (`accept` in load): never kept as the backup. */
+  private refused: string | null = null;
   constructor(private readonly databaseName = 'transcanada-race-saves') {}
   async open(): Promise<void> {
     if (this.db) return;
@@ -58,17 +60,18 @@ export class BrowserSaveStore<TVehicle = unknown> {
       tx.onerror = () => reject(storageError(tx.error)); tx.onabort = () => reject(storageError(tx.error));
     });
   }
-  async load(compatibility: SaveCompatibility = {}): Promise<{ snapshot: GameSnapshot<TVehicle>; usedBackup: boolean } | null> {
+  /** `accept` brings a save up to date for this world, or throws when it cannot be used here: the backup is tried then too. */
+  async load(compatibility: SaveCompatibility = {}, accept: (snapshot: GameSnapshot<TVehicle>) => GameSnapshot<TVehicle> = snapshot => snapshot): Promise<{ snapshot: GameSnapshot<TVehicle>; usedBackup: boolean } | null> {
     const pair = await this.pair();
     this.known = pair.current;
     if (pair.current === null && pair.backup === null) return null;
     let primaryError: unknown;
     if (pair.current !== null) {
-      try { return { snapshot: await decodeSave<TVehicle>(pair.current, compatibility), usedBackup: false }; }
-      catch (error) { primaryError = error; }
+      try { return { snapshot: accept(await decodeSave<TVehicle>(pair.current, compatibility)), usedBackup: false }; }
+      catch (error) { primaryError = error; this.refused = pair.current; }
     }
     if (pair.backup !== null) {
-      try { return { snapshot: await decodeSave<TVehicle>(pair.backup, compatibility), usedBackup: true }; }
+      try { return { snapshot: accept(await decodeSave<TVehicle>(pair.backup, compatibility)), usedBackup: true }; }
       catch (error) { primaryError ??= error; }
     }
     throw storageError(primaryError ?? new SaveError('invalid', 'No usable save or backup was found'));
@@ -90,7 +93,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
         const pair = await this.pair();
         if (keepOthers && this.known !== undefined && pair.current !== this.known) throw new SaveError('conflict', 'Another tab has saved a drive since. Pause to choose which one to keep.');
         let validPrevious: string | null = null, unreadable: string | null = null;
-        if (pair.current !== null) { try { await decodeSave(pair.current); validPrevious = pair.current; } catch { unreadable = pair.current; /* Keep an older valid backup. */ } }
+        if (pair.current !== null) { try { if (pair.current === this.refused) throw new Error('Refused when it was read'); await decodeSave(pair.current); validPrevious = pair.current; } catch { unreadable = pair.current; /* Keep an older valid backup. */ } }
         if (!validPrevious && pair.backup !== null) { try { await decodeSave(pair.backup); validPrevious = pair.backup; } catch { /* No valid previous snapshot. */ } }
         await this.connect();
         const written = await new Promise<boolean>((resolve, reject) => {
