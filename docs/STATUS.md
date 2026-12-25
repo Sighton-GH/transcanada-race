@@ -2,6 +2,23 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Review of the finished game, 25 December 2026
+
+The owner asked for a last review before the game goes live, and for grass that looks three-dimensional. Each fix has a test that fails without it, except the red of the tail lamps and the size of the letters.
+
+- **Grass** (`src/render/look/verge.ts`, `forest-shaders.ts`). Around the camera the grass by the road is blades with a shape of their own, in clumps that lean, sway and lie under snow. The flat pictures of plain grass give way to them; weeds, shrubs and flowers stay pictures. From Medium up; Minimum and Low draw none. Further off fewer and simpler blades are drawn, so that no more goes to the graphics card than can be seen.
+- **No plants on pavement.** Grass and weeds keep off mapped streets, parking lots, rails and water (km 501.3).
+- **Cassiar Tunnel.** A drive opened between km 25.15 and 25.7 stood on the roof: the rule that keeps a car above the land knew the lined two-way tunnels only.
+- **The dark sheet in the sky, and lost pictures in WebGPU.** A car that had just come into view was drawn once before its wheels had a place. WebGL drew a huge triangle for one picture; WebGPU refused the whole frame. Seen drawn by emulation, not on a graphics card.
+- **Far view.** Hills and sky keep their sharpness when the window grows or a phone is turned.
+- **Barriers.** Their joints were frayed black lines far from the start, because their length was counted from Horseshoe Bay.
+- **Night.** The moon's shadows let half of its light through, and tail lamps light the road less red.
+- **The car's own screen.** Revs, fuel and nitro in larger letters.
+- **Automatic.** The speed pass's version stays, with one thing added: below sixty frames a second it also goes by the average frame and by measured work. A screen shows a picture only on its next refresh, so a step that saved work often left the frame time as it was, was taken back, and a weak graphics card stayed near thirty.
+- **Police.** The stop dead at km 16 and the crashes into traffic were bugs that the review of part 1 had fixed already: with those fixes four chases from km 8 to 22 had none, without them two of four did.
+
+Left out from the earlier reviews, since the speed pass solves the same: the player's car jumping when Automatic changes level, and white lakes at night.
+
 ## Speed pass for weak computers, 24 December 2026
 G22/G24, D35. The owner asked for a game that is as light as it can be, and for weak computers to give up realism of the picture instead of lagging.
 

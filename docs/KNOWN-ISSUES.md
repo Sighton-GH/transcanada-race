@@ -2,6 +2,17 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## REVIEW-1225 — Last review awaiting a real device
+
+To check by hand: the grass from Medium up while driving past it (frame rate, and that blades neither pop up nor flicker); a chase with police cars coming into view, for a dark sheet across the sky.
+
+Seen in software pictures and still open:
+
+- bridges at km 399.6 and 655.6, High and Medium: the water by the bridge is greener than the lake, with a jagged edge between them, clear from above and faint from the car;
+- km 804.5 left at High and km 900 right at Minimum: two kinds of ground meet in a zigzag of triangles;
+- km 943.87, past the finish, right: heaps of earth stand against the overpass wall;
+- snowy trees look speckled near km 640, 690 and 723, and far mountains are rounder than real ones.
+
 ## WEAK-1224 — Speed pass awaiting a real weak computer
 
 Measured in Node on a slowed processor, without the graphics card's part (STATUS.md, 24 December). To check by hand:
