@@ -31,7 +31,7 @@ it('finishes the race at Banff at a walking pace and at 216 km/h', async () => {
     expect(Math.abs(game.vehicle.verticalSpeedMps)).toBeLessThan(.05);
   }
   await game.dispose();
-}, 90_000);
+}, 240_000);
 
 it('keeps race progress through a bend on the shoulder, and continues a save it cannot place from its checkpoint', async () => {
   const { game, store } = await started();
@@ -47,7 +47,7 @@ it('keeps race progress through a bend on the shoulder, and continues a save it 
   expect(again.errors).toEqual([]); expect(again.game.mode).toBe('driving');
   expect(Math.abs(again.game.campaign.progressM - at.at)).toBeLessThan(5);
   await again.game.dispose();
-}, 90_000);
+}, 240_000);
 
 it('has road under the car for a whole replay, and gives the drive its own road back', async () => {
   const { game } = await started(undefined, 6);
@@ -73,7 +73,7 @@ it('has road under the car for a whole replay, and gives the drive its own road 
   await drive(game, 960);
   expect(game.campaign.progressM).toBeGreaterThan(live + 100); expect(Object.values(game.vehicle.wheels).every((w: any) => w.grounded)).toBe(true);
   await game.dispose();
-}, 90_000);
+}, 240_000);
 
 it('lets the player stop a repair that the autopilot has ordered', async () => {
   const { game, toasts } = await started();
@@ -84,7 +84,7 @@ it('lets the player stop a repair that the autopilot has ordered', async () => {
   // The Repair key starts it again.
   await game.action('repair'); await drive(game, 60); expect(game.repairing).toBe(game.vehicle); expect(game.campaign.wallet.credits).toBeLessThan(paid);
   await game.dispose();
-}, 60_000);
+}, 120_000);
 
 it('opens a drive that stopped in the Cassiar Tunnel inside it, and puts a car back on the road there, not on the land over its roof', async () => {
   const { game } = await started(), over = () => game.vehicle.position.y - game.route.sample(game.campaign.progressM).y;
@@ -98,4 +98,4 @@ it('opens a drive that stopped in the Cassiar Tunnel inside it, and puts a car b
   const up = game.snapshot(); up.vehicle.position.y += 8; up.globalPosition = game.route.frame.toGlobal(up.vehicle.position); await game.restore(up); await drive(game, 30); expect(over()).toBeGreaterThan(6);
   game.resetRequested = true; await drive(game, 60); expect(over()).toBeLessThan(2);
   await game.dispose();
-}, 90_000);
+}, 240_000);

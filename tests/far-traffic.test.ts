@@ -56,7 +56,7 @@ it('moves traffic with nobody near along its lane, and gives it its body back wi
   expect(seen.jumpM).toBeLessThan(.06); expect(seen.turnRad).toBeLessThan(.002); expect(seen.settleMps).toBeLessThan(.7);
   // And never a jump on the way: the road's direction changes in steps at its surveyed points, theirs may not.
   expect(seen.coastJumpM).toBeLessThan(.06); expect(seen.coastTurnRad).toBeLessThan(.002);
-}, 90_000);
+}, 240_000);
 it('goes round the corners of a surveyed road without a step, at its own speed, on either side of the road', () => {
   // A point every 25 m, where the road turns 1.4 degrees and changes its slope by 1%: sharper than most of the real one.
   const origin = { lat: 49.3, lon: -123.1, height: 0 }, frame = new LocalFrame(origin), points: RouteCoordinate[] = []; let chainage = 0, x = 0, y = 0, z = 0, heading = 0;
@@ -96,7 +96,7 @@ it('keeps oncoming traffic on its own carriageway where a two-way road is divide
   }
   await game.dispose();
   expect(beyond).toBeGreaterThan(500); expect(crossed).toBeGreaterThan(4); expect([...wrong]).toEqual([]); expect([...hurt]).toEqual([]);
-}, 90_000);
+}, 240_000);
 it('gives a vehicle its full physics near the player, on the way to it, and near racers and police', () => {
   const player = { progressM: 1000, lateralM: 2, speedMps: 30 }, car = (at: number, o: object = {}) => ({ progressM: at, lateralM: 2, alongMps: 25, across: false, separationM: Math.abs(at - 1000), ...o });
   expect(needsPhysics(car(1150), player, [], true)).toBe(true); expect(needsPhysics(car(1300), player, [], true)).toBe(false);

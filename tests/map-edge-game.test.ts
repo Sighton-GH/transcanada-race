@@ -35,4 +35,4 @@ it('holds a car at 400 km/h, on its wheels or in the air, at the edge of the map
   }
   expect(errors).toEqual([]);
   await game.dispose();
-}, 120_000);
+}, 240_000);

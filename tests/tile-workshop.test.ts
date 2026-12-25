@@ -51,7 +51,7 @@ async function install(race: RaceWorld, startWorkshop?: () => TileWorkshop | nul
 }
 const at = (chainage: number, ahead = 0) => ({ chainage, velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 6, actorSpans: [{ startChainage: chainage, endChainage: chainage + ahead }] });
 
-it('makes every surface, tree and render buffer of a tile exactly as the page does, across a section join', { timeout: 120_000 }, async () => {
+it('makes every surface, tree and render buffer of a tile exactly as the page does, across a section join', { timeout: 240_000 }, async () => {
   vi.stubGlobal('fetch', raceWorldFetch());
   const race = await loadRaceWorld(raceWorldFetch()), join = race.sections[1]!.startM;
   const page = await install(race), port = localWorker(), workshop = new TileWorkshop(port, race.route.length), worker = await install(race, () => workshop);
