@@ -2,7 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 import type {GameSnapshot} from '../../src/storage';
 import type {VehicleState} from '../../src/vehicles';
 import type {TransCanadaGame} from '../../src/app/game';
-import {ready,driveAlongProductionRoad,attachStartupOnFailure} from './drive-fixture';
+import {ready,driveAlongProductionRoad,attachStartupOnFailure,started} from './drive-fixture';
 type Diagnostics=ReturnType<TransCanadaGame['diagnostics']>;
 type Point={x:number;z:number};
 const apart=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -140,7 +140,7 @@ test('D03/G09/G17 production race lines up the whole field, counts down, and per
  const saved=await page.evaluate(()=>window.__tcr.snapshot()),savedRivalIds=rivalIds(saved);
  expect(savedRivalIds).toEqual(initialRivalIds);
  await page.reload();
- await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);
+ await started(page);
  const continueJourney=page.getByRole('button',{name:/Continue journey/});
  await expect(continueJourney).toBeEnabled();
  await continueJourney.click();
@@ -196,7 +196,7 @@ test('D03/G12/G17 a grid save restores to the whole grid, and a pause on the gri
  const saved=await page.evaluate(()=>window.__tcr.snapshot());
  expect(saved.campaign.start).toBeDefined();expect(saved.campaign.elapsedS).toBe(0);
  await page.reload();
- await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);
+ await started(page);
  const continueJourney=page.getByRole('button',{name:/Continue journey/});
  await expect(continueJourney).toBeEnabled();await continueJourney.click();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.diagnostics().mode)).toBe('driving');

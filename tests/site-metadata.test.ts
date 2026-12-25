@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PAGES, headTags, robotsTxt, siteOrigin, sitemapXml } from '../scripts/site-metadata.mjs';
+import { LIVE_SITE, PAGES, buildOrigin, headTags, robotsTxt, siteOrigin, sitemapXml } from '../scripts/site-metadata.mjs';
 import { externalRuntimeReferences } from '../scripts/runtime-references.mjs';
 
 interface Tag { tag: string; attrs: Record<string, string>; children?: string }
@@ -33,6 +33,11 @@ describe('what search engines read', () => {
   it('accepts only a plain https site address', () => {
     expect(siteOrigin(undefined)).toBeNull(); expect(siteOrigin(' ')).toBeNull(); expect(siteOrigin('https://race.example.ca/')).toBe('https://race.example.ca');
     for (const wrong of ['race.example.ca', 'http://race.example.ca', 'https://race.example.ca/game', 'https://race.example.ca/?a=1']) expect(() => siteOrigin(wrong)).toThrow(/SITE_URL/);
+  });
+  it('builds for the live address in the hosting account\'s own build of main, and guesses nowhere else', () => {
+    expect(readFileSync('README.md', 'utf8')).toContain(LIVE_SITE); const main = { WORKERS_CI: '1', WORKERS_CI_BRANCH: 'main' };
+    expect(buildOrigin(main)).toBe(LIVE_SITE); expect(buildOrigin({ ...main, SITE_URL: 'https://race.example.ca' })).toBe('https://race.example.ca');
+    expect(buildOrigin({ ...main, WORKERS_CI_BRANCH: 'try' })).toBeNull(); expect(buildOrigin({})).toBeNull();
   });
   it('does not count a canonical address as something the game downloads', () => {
     expect(externalRuntimeReferences('<link rel="canonical" href="https://race.example.ca/">')).toEqual([]);

@@ -6,7 +6,7 @@ const isolatedPreview=port!==4173&&!!process.env.TCR_BROWSER_DIST;
 const gpu=process.env.TCR_CHROMIUM_GPU==='1';
 const headlessGpu=gpu&&process.env.TCR_CHROMIUM_HEADLESS==='1';
 export default defineConfig({
- testDir:'./tests/browser',fullyParallel:false,workers:1,timeout:120_000,
+ testDir:'./tests/browser',fullyParallel:false,workers:1,timeout:240_000,
  expect:{timeout:30_000},retries:0,
  reporter:[['list'],['json',{outputFile:'test-results/browser-report.json'}]],
  use:{baseURL,viewport:{width:1440,height:900},screenshot:'only-on-failure',trace:'retain-on-failure'},

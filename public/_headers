@@ -11,6 +11,30 @@
   Cache-Control: public, max-age=31536000, immutable
 /world/packages/*
   Cache-Control: public, max-age=31536000, immutable
+/art/trees/*
+  Cache-Control: public, max-age=31536000, immutable
+/art/ground/*
+  Cache-Control: public, max-age=31536000, immutable
+/map/*
+  Cache-Control: public, max-age=31536000, immutable
+/world/land/*
+  Cache-Control: public, max-age=31536000, immutable
+/world/osm-roadside/*
+  Cache-Control: public, max-age=31536000, immutable
+/world/terrain-*
+  Cache-Control: public, max-age=31536000, immutable
+/art/far-terrain/*
+  Cache-Control: public, max-age=31536000, immutable
+/world/stream-pilot/tile-*
+  Cache-Control: public, max-age=31536000, immutable
+/world/legs/:leg/land/*
+  Cache-Control: public, max-age=31536000, immutable
+/world/legs/:leg/osm-roadside/*
+  Cache-Control: public, max-age=31536000, immutable
+/world/legs/:leg/terrain-*
+  Cache-Control: public, max-age=31536000, immutable
+/world/legs/:leg/stream-pilot/tile-*
+  Cache-Control: public, max-age=31536000, immutable
 /world/route-manifest.json
   Cache-Control: no-cache
 /build-manifest.json

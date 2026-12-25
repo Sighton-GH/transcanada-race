@@ -2,6 +2,26 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Bug hunt, 25 December 2026
+
+A bug hunt left 65 findings. Each was checked against the code of main at 9ace6ca first, then the real ones were fixed. New tests: `tests/bug-hunt-december*.test.ts` and `tests/browser/hud-layout.spec.ts`. G06/G09/G12/G16/G18/G22/G24/G27.
+
+**A drive is no longer lost.** Continue, import and a new race that cannot fetch their road keep the drive that was there and offer to try again. A finish in free drive is saved. A backup that this world can use is found when the newer save cannot be used. An export that fails says so and the game goes on. A second tab's save is seen as soon as you come back to the first, and beginning a drive says that it replaces the saved one. Paint and tuning stay with each car and outlive a reload.
+
+**Race rules.** Your place counts where you are, not the furthest you have been. Checkpoints and saves wait for a car that stands on the road, by height too. Saves from the days of 25 km checkpoints go on to the next 10 km mark. Traffic density and the local clock follow the road within a section. Older Hope saves bring their traffic, police, helicopter and support truck along.
+
+**Cars.** The wet compound is worth its name in light rain, without a jump. The handbrake holds the rear wheels only. The hybrid's launch follows its tuning. Nitro is neither used nor shown where it can give nothing. The fuel truck stops when you back away faster than it follows. The autopilot learns each car's use of fuel anew.
+
+**The screen.** On an upright phone and in a narrow window the driving screen is laid out in rows: nothing lies over anything with every message up at once, at 100% and 140% text. The garage on a phone shows the car. Large text wraps instead of running off the edge. The corner map shows the finish at Banff, the garage the power with your tuning.
+
+**Input.** A key change ends when you do anything else. Leaving the window pauses on a laptop with a touch screen. Sliding off the handbrake lets it go, and light gas leaves reverse. The engine picked in Settings starts when you close them at the main menu.
+
+**Loading.** A road file that stalls is given up and asked for again; scenery never holds the road up. Minimum and Low fetch neither relief maps nor near trees. Far land that failed is asked for again. A new mesh is drawn in the frame it is made. Grass grows on both sides together. Browsers keep every file whose name carries its sum.
+
+**Checks.** Types, lint, 2,260 tests, the build and its budget. In Chromium with software drawing every browser spec that is not skipped passed, run in parts. Three of them, `game`, `menu-layout` and `race-grid`, gave a reloaded page 30 seconds to start, and the game needs just about that long without a graphics card (29.5 s here, 29.9 before this work): they now wait up to 100 seconds, as for the first start. That probably also failed the browser check on GitHub for 9ace6ca, whose log could not be read. At Minimum the start asks for 132 files and 5.3 MB, before 141 and 14.1 MB.
+
+Not a bug: Automatic on a slow machine ends at Minimum, which draws no shadows, so shadows go within the first kilometres there. The frame limit keeps to a rate the screen can show evenly, now said in Settings.
+
 ## Review of the finished game, 25 December 2026
 
 The owner asked for a last review before the game goes live, and for grass that looks three-dimensional. Each fix has a test that fails without it, except the red of the tail lamps and the size of the letters.

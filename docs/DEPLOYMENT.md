@@ -1,6 +1,6 @@
 # Strictly free Cloudflare deployment
 
-No production deployment has been performed. Both authorized deployment paths require a completed build and review of the exact candidate. The full game remains pre-release; publishing an incomplete build cannot satisfy its release gates.
+The game is live at <https://transcanadarace.sighton.ca>: the owner's Cloudflare account builds and deploys every push to `main`. It does so whether or not the checks on GitHub pass, so run them before pushing (`npm run verify`). The full game remains pre-release; a live build does not satisfy its release gates.
 
 ## Static build
 
@@ -38,13 +38,22 @@ from the dashboard instead.
 
 ## Search engines
 
-Set the build variable `SITE_URL` to the site's public address, for example
-`https://race.example.ca` (https, no path). The build then adds canonical and
+Cloudflare's own build of `main` uses the live address above. For any other site
+set the build variable `SITE_URL` to its public address, for example
+`https://race.example.ca` (https, no path); it also wins over the live address.
+With an address the build adds canonical and
 share-image addresses to both pages and writes `sitemap.xml`. Without it the
-pages can still be indexed, but those parts are left out; a malformed value
-stops the build. After the first deployment, add the site in Google Search
+pages can still be indexed, but those parts are left out: that is how a build on
+your own computer or of another branch comes out. A malformed value stops the build. After the first deployment, add the site in Google Search
 Console and submit `/sitemap.xml`. The tags are built in
 `scripts/site-metadata.mjs`.
+
+## What browsers keep
+
+`public/_headers` lets a browser keep every file whose name carries the sum of its contents for a year, since a
+changed file gets a new name. The manifests and pages are asked for again each time. The packaged roads share a
+folder with a manifest, so the build adds a rule for each of them by name (`scripts/route-headers.mjs`). Cloudflare
+reads at most 100 rules; `tests/bug-hunt-december-render.test.ts` checks which files are covered.
 
 ## Cloudflare Pages
 

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TransCanadaGame } from '../../src/app/game';
 import { createCampaign } from '../../src/race';
+import { INTERVAL_CHECKPOINT_M } from '../../src/race/checkpoints';
 import { encodeSave } from '../../src/storage';
 import { createVehicleState, getVehicleDefinition, VEHICLES } from '../../src/vehicles';
 import { ROAD_SURFACE_RISE_M } from '../../src/world/road-surface';
@@ -126,7 +127,7 @@ for (const segment of boundaries) test(`G03/G12/G22 crosses the ${segment.name} 
   expect(Math.hypot(restored!.position.x - p.x, restored!.position.y - p.y, restored!.position.z - p.z)).toBeLessThan(.02);
   expect(loaded.routeHash).toBe(seed.routeHash);
   expect(loaded.campaign.validatedProgressM).toBeGreaterThanOrEqual(saved.campaign.validatedProgressM);
-  expect(loaded.campaign.nextCheckpointM).toBe(25000);
+  expect(loaded.campaign.nextCheckpointM).toBe((Math.floor(loaded.campaign.validatedProgressM / INTERVAL_CHECKPOINT_M) + 1) * INTERVAL_CHECKPOINT_M);
   expect(loaded.campaign.rivals.map(r => r.id)).toEqual(seed.campaign.rivals.map(r => r.id));
   expect((await diagnostics()).streamingPilot?.currentTileId).toBe(pre.streamingPilot!.ids[segment.tile]);
   await expect.poll(async () => (await diagnostics()).simulationSeconds).toBeGreaterThan(saved.campaign.elapsedS + .5);

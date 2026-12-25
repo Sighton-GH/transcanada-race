@@ -29,7 +29,7 @@ Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/) in a browser with WebGL 2 
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Checks types and builds the whole race into `dist/` (about 186 MB) |
+| `npm run build` | Checks types and builds the whole race into `dist/` (about 220 MB) |
 | `npm run dev` | Source server with live reload, on the short 7.9 km Horseshoe Bay road only |
 | `npm run build:horseshoe` | Builds that short road instead of the race |
 | `npm run preview:hope` | Builds the race in a separate folder and serves it on port 4179 |

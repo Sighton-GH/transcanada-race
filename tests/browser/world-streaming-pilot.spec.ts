@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type { TransCanadaGame } from '../../src/app/game';
 import type {NationalManifest} from '../../src/world/national-data';
-import { driveAlongProductionRoad, ready } from './drive-fixture';
+import { driveAlongProductionRoad, ready, started } from './drive-fixture';
 
 async function profilePilotReload(page:Page,info:TestInfo){
  if(process.env.TCR_PILOT_PROFILE!=='1')return async()=>{};
@@ -110,7 +110,7 @@ test('G03/G22 loads two source tiles and drives through their seam and origin sh
   progressM:saved.campaign.validatedProgressM,
   racers:saved.campaign.rivals.map(({id,carId,status,progressM,history})=>({id,carId,status,progressM,history})),
  }),contentType:'application/json'});
- await page.reload();
+ await page.reload();await started(page);
  const continueJourney=page.getByRole('button',{name:/Continue journey/});
  await expect(continueJourney).toBeEnabled();
  const stopProfile=await profilePilotReload(page,info);

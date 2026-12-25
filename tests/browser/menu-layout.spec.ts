@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attachStartupOnFailure, ready } from './drive-fixture';
+import { attachStartupOnFailure, ready, started } from './drive-fixture';
 
 test.afterEach(async ({ page }, info) => { await attachStartupOnFailure(page, info); });
 
@@ -19,7 +19,7 @@ test('G24 compact menu keeps source credits and saved journeys clickable', async
   await expect(continueJourney).toBeEnabled();
   const runId = await page.evaluate(() => window.__tcr.snapshot().campaign.runId);
 
-  await page.reload();
+  await page.reload(); await started(page);
   const savedJourney = page.getByRole('button', { name: /Continue journey/ });
   await expect(savedJourney).toBeEnabled();
   await savedJourney.click();

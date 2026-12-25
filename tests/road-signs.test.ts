@@ -107,10 +107,11 @@ describe('Hope Highway 1 road signs', () => {
     expect(long.width).toBeLessThanOrEqual(7);
   });
 
-  it('summary', () => {
+  it('stands every kind of sign along the section, the common ones often', () => {
     const byKind = new Map<string, number>();
     for (const s of signs) byKind.set(s.art.kind, (byKind.get(s.art.kind) ?? 0) + 1);
-    console.log(signs.length, JSON.stringify([...byKind]));
+    for (const kind of ['speed', 'panel', 'exit-direction', 'warning', 'plate', 'exit-advance', 'exit-gore', 'km-post', 'vms', 'community', 'next-exits', 'hov', 'hov-exit', 'destinations', 'route-marker', 'variable-speed']) expect(byKind.get(kind), kind).toBeGreaterThan(5);
+    expect(byKind.get('exit-gore')).toBeGreaterThan(80); expect(signs.length).toBeGreaterThan(400);
   });
 });
 

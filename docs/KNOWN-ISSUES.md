@@ -2,6 +2,21 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## HUNT-1225 — Bug hunt fixes awaiting real devices
+
+Checked in tests and in Chromium with software drawing only (STATUS.md, bug hunt of 25 December). To check by hand:
+
+- an iPhone and an Android phone, upright and on their side: the driving screen, the garage with the car above it, and a slide of the thumb from Handbrake to GAS;
+- a laptop with a touch screen: a touch, then another window: the game pauses;
+- WebGPU: change the graphics engine in Settings at the main menu and close them; and a computer where WebGPU starts and fails;
+- a connection that drops while a saved drive opens: the message, and Continue again once it is back.
+
+Known limits:
+
+- browser specs built for older separate stretches of road (`calgary-checkpoint`, `calgary-live-handoff`, `cypress-*`, `hope-embankment`, `hope-live-race`) need packages that are no longer in the repository. Their checkpoint distance now follows the game's, except in `calgary-checkpoint`, whose crossings lie on the old 25 km marks. They are skipped and prove nothing;
+- the checks on GitHub draw in software, in one browser: no WebGPU, Safari or real graphics card;
+- the first 9 km, left as they are: an apartment building stands into the slope above km 3.4, and grass comes up to the overpass wall near km 0.9.
+
 ## REVIEW-1225 — Last review awaiting a real device
 
 To check by hand: the grass from Medium up while driving past it (frame rate, and that blades neither pop up nor flicker); a chase with police cars coming into view, for a dark sheet across the sky.

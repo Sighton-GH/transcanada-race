@@ -2,6 +2,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { TransCanadaGame } from '../../src/app/game';
+import { INTERVAL_CHECKPOINT_M } from '../../src/race/checkpoints';
 import type { NationalManifest } from '../../src/world/national-data';
 import { HOPE_COLLISION_CAP_M, HOPE_SCORING_CHAINAGE_M, loadWorldRoute, type WorldManifest } from '../../src/world/route';
 import { attachStartupOnFailure, readBrowserSave, ready } from './drive-fixture';
@@ -9,7 +10,7 @@ import { driveHopeRace } from './hope-live-input';
 
 const DB_NAME = 'transcanada-race-handoff-pilot-saves';
 const SEED = 0xaca2026;
-const CHECKPOINT_INTERVAL_M = 25_000;
+const CHECKPOINT_INTERVAL_M = INTERVAL_CHECKPOINT_M;
 
 test.afterEach(async ({page}, info) => { await attachStartupOnFailure(page, info); });
 
@@ -95,7 +96,7 @@ test('G01/G03/G06/G09/G12/G16/G22/G24 drives the live Hope race from a fresh sta
     const departure = await snapshot();
     const runId = departure.campaign.runId;
     const rivals = departure.campaign.rivals.map(rival => rival.id);
-    expect(departure.campaign).toMatchObject({seed: SEED, mode: 'campaign', checkpointM: 0, nextCheckpointM: 25_000});
+    expect(departure.campaign).toMatchObject({seed: SEED, mode: 'campaign', checkpointM: 0, nextCheckpointM: CHECKPOINT_INTERVAL_M});
     expect(departure.campaign.validatedProgressM).toBeLessThan(1);
     expect(rivals).toHaveLength(15);
     expect(new Set(rivals).size).toBe(15);

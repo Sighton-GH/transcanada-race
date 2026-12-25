@@ -2,10 +2,18 @@
  * What search engines and link previews read: canonical addresses, Open Graph tags, structured
  * data, robots.txt and sitemap.xml. Those need the site's full public address, which only the
  * hosting account knows: set SITE_URL (for example https://race.example.ca) as a build variable.
- * Without it the pages still build and can be indexed; the tags that need an address are left out
+ * Cloudflare's build of `main` falls back to the live address. Anywhere else without it the pages
+ * still build and can be indexed; the tags that need an address are left out
  * rather than guessed.
  */
 export const PAGES = { 'index.html': '/', 'about.html': '/about' };
+
+/** Where the owner's own deployment of `main` is played (README.md). */
+export const LIVE_SITE = 'https://transcanadarace.sighton.ca';
+/** The address to build for: SITE_URL, or the live site when Cloudflare's own build of `main` runs (it sets the WORKERS_CI variables) without one. */
+export function buildOrigin(env = process.env) {
+  return siteOrigin(env.SITE_URL?.trim() || (env.WORKERS_CI === '1' && env.WORKERS_CI_BRANCH === 'main' ? LIVE_SITE : ''));
+}
 
 /** The origin in SITE_URL, or null when it is not set. A wrong value stops the build. */
 export function siteOrigin(value = process.env.SITE_URL) {
@@ -38,7 +46,7 @@ export function sitemapXml(origin) {
 }
 /** Vite plugin: fills in both pages and writes robots.txt and sitemap.xml. */
 export function siteMetadata() {
-  const origin = siteOrigin();
+  const origin = buildOrigin();
   return {
     name: 'site-metadata', apply: 'build',
     transformIndexHtml(html, context) { return headTags(html, context.path.replace(/^\//, ''), origin); },

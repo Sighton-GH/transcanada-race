@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {decodeReplayFile} from '../../src/race/replay-file';
-import {ready,driveAlongProductionRoad,attachStartupOnFailure} from './drive-fixture';
+import {ready,driveAlongProductionRoad,attachStartupOnFailure,started} from './drive-fixture';
 test.afterEach(async({page},info)=>{
  await attachStartupOnFailure(page,info);
  const result=await page.evaluate(()=>window.__tcr?{diagnostics:window.__tcr.diagnostics(),snapshot:window.__tcr.snapshot()}:null);
@@ -51,8 +51,10 @@ test('production bootstrap, ten cars, quality controls and source attribution',a
   expect((gpuEvidence as {renderer:string}).renderer).not.toMatch(/swiftshader|llvmpipe|softpipe|software/i);
  }
  await page.getByRole('button',{name:/Garage/}).click();await expect(page.locator('.car-card')).toHaveCount(10);
- await page.locator('.car-card').last().click();await expect(page.locator('.car-card[aria-pressed="true"]')).toHaveCount(1);
+ const chosen=(await page.locator('.car-card').last().getAttribute('data-value'))!;
+ await page.locator('.car-card').last().click();await expect(page.locator('.car-card[aria-pressed="true"]')).toHaveCount(1);await expect(page.locator('.car-card[aria-pressed="true"]')).toHaveAttribute('data-value',chosen);
  await page.screenshot({path:info.outputPath('02-garage.jpg'),type:'jpeg',quality:85});await page.getByRole('button',{name:/Use this car/}).click();
+ expect(await page.evaluate(()=>window.__tcr.snapshot().vehicle.definitionId)).toBe(chosen);
  await page.getByRole('button',{name:'Settings',exact:true}).click();
  await page.locator('[data-setting="quality"]').selectOption('Minimum');
  const minimum=await page.evaluate(()=>window.__tcr.diagnostics().render.trees);
@@ -102,7 +104,7 @@ test('drive, pause, recorded replay, photo and browser reload preserve authorita
  await page.getByRole('button',{name:/Return to paused drive/}).click();
  const save=page.getByRole('button',{name:'Save drive',exact:true});await expect(save).toBeEnabled();await save.click();
  await expect(page.getByRole('status')).toContainText(/saved/i);
- const saved=await page.evaluate(()=>window.__tcr.snapshot());await page.reload();await expect.poll(()=>page.evaluate(()=>typeof window.__tcr==='object')).toBe(true);
+ const saved=await page.evaluate(()=>window.__tcr.snapshot());await page.reload();await started(page);
  await page.getByRole('button',{name:/Continue journey/}).click();await page.getByRole('button',{name:/Pause/}).click();
  const loaded=await page.evaluate(()=>window.__tcr.snapshot());expect(loaded.campaign.runId).toBe(saved.campaign.runId);expect(loaded.vehicle.distanceM).toBeGreaterThanOrEqual(saved.vehicle.distanceM);expect(loaded.vehicle.distanceM-saved.vehicle.distanceM).toBeLessThan(2);
  expect(errors).toEqual([]);
