@@ -2,6 +2,8 @@
 
 TransCanada Race is a free 3D racing game that runs in the browser. It follows the Trans-Canada Highway (Highway 1) at 1:1 scale: one drive of 943.7 km from Horseshoe Bay, British Columbia, to Banff, Alberta, against 15 rivals or on your own.
 
+**Play it here: [transcanadarace.sighton.ca](https://transcanadarace.sighton.ca/)**
+
 **This is a pre-release build.** It is tested by automated checks, not yet on a range of real computers, phones, graphics cards or controllers. Some grades, bridges, tunnels and scenery are estimates. [Status](docs/STATUS.md) says what was built and measured, and [known issues](docs/KNOWN-ISSUES.md) says what is open.
 
 ## What is in it
