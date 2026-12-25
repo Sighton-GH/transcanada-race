@@ -96,20 +96,22 @@ export class Verge {
  update(x:number,z:number):void{
   this.updateBlades(x,z);
   const {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;if(this.at&&Math.hypot(x-this.at.x,z-this.at.z)<4)return;
-  let budget=3;const near=(reachM+32)**2,far=(reachM+66)**2;let waiting=false;
+  const near=(reachM+32)**2,far=(reachM+66)**2,missing:{t:Strips;i:number;d:number}[]=[];
   for(const t of this.tiles.values()){
    const n=t.centres.length/2;
    for(let i=0;i<n;i++){
     const dx=t.centres[i*2]!-x,dz=t.centres[i*2+1]!-z,d=dx*dx+dz*dz,have=t.chunks.has(i);
-    if(d<near&&!have){if(budget>0){budget--;t.chunks.set(i,this.grow(t,i));}else waiting=true;}
+    if(d<near&&!have)missing.push({t,i,d});
     else if(d>far&&have){t.chunks.get(i)?.dispose();t.chunks.delete(i);}
    }
   }
-  if(!waiting)this.at={x,z};
+  // The nearest first, so both sides of the road fill in together.
+  const grown=missing.sort((a,b)=>a.d-b.d).splice(0,3);for(const {t,i} of grown)t.chunks.set(i,this.grow(t,i));
+  if(!missing.length)this.at={x,z};
  }
  private updateBlades(x:number,z:number):void{
   const {reachM}=BLADE_LEVELS[this.detail]!;if(!reachM)return;if(this.bladesAt&&Math.hypot(x-this.bladesAt.x,z-this.bladesAt.z)<2)return;
-  let budget=1,waiting=false;
+  const missing:{t:Strips;i:number;s:number;c:number;d:number}[]=[];
   for(const t of this.tiles.values()){
    const n=Math.ceil((t.rows-1)/BLADE_ROWS);
    for(let s=0;s<VERGE_STRIPS;s++)for(let c=0;c<n;c++){
@@ -118,13 +120,19 @@ export class Verge {
     const row=Math.min(t.rows-1,c*BLADE_ROWS+BLADE_ROWS/2),at=((s*t.rows+row)*VERGE_COLUMNS+2)*3;let px=t.points[at]!,pz=t.points[at+2]!;
     if(Number.isNaN(px))for(let k=0;k<VERGE_COLUMNS*(BLADE_ROWS+1)&&Number.isNaN(px);k++){const o=((s*t.rows+Math.min(t.rows-1,c*BLADE_ROWS+Math.floor(k/VERGE_COLUMNS)))*VERGE_COLUMNS+k%VERGE_COLUMNS)*3;px=t.points[o]!;pz=t.points[o+2]!;}
     if(Number.isNaN(px))continue;const d=Math.hypot(px-x,pz-z);
-    if(d<reachM+17&&stood===undefined){if(budget>0){budget--;t.blades.set(i,this.growBlades(t,s,c*BLADE_ROWS));}else waiting=true;}
+    if(d<reachM+17&&stood===undefined)missing.push({t,i,s,c,d});
     else if(d>reachM+34&&stood!==undefined){stood?.dispose();t.blades.delete(i);}
-    // A mesh with no copies would be drawn once by itself: hide it instead.
-    const have=t.blades.get(i);if(have){const {clumps,box}=have.metadata as Standing,off=Math.hypot(Math.max(box[0]-x,0,x-box[1]),Math.max(box[2]-z,0,z-box[3])),count=Math.ceil(clumps*bladesAt(off/reachM));have.isVisible=count>0;if(count){have.thinInstanceCount=count;const part=have.subMeshes[0]!,plain=off>BLADE_PLAIN_M;part.indexStart=plain?0:CLUMP_BLADES*3;part.indexCount=CLUMP_BLADES*(plain?3:9);}}
+    const have=t.blades.get(i);if(have)this.thinBlades(have,x,z,reachM);
    }
   }
-  if(!waiting)this.bladesAt={x,z};
+  // One stretch a frame, the nearest first, so both sides of the road fill in together.
+  let first:typeof missing[number]|undefined;for(const m of missing)if(!first||m.d<first.d)first=m;
+  if(first){const made=this.growBlades(first.t,first.s,first.c*BLADE_ROWS);first.t.blades.set(first.i,made);if(made)this.thinBlades(made,x,z,reachM);}
+  if(missing.length<2)this.bladesAt={x,z};
+ }
+ /** How many of a stretch's clumps are drawn from here. A mesh with no copies would be drawn once by itself: it is hidden instead. */
+ private thinBlades(have:Mesh,x:number,z:number,reachM:number):void{
+  const {clumps,box}=have.metadata as Standing,off=Math.hypot(Math.max(box[0]-x,0,x-box[1]),Math.max(box[2]-z,0,z-box[3])),count=Math.ceil(clumps*bladesAt(off/reachM));have.isVisible=count>0;if(count){have.thinInstanceCount=count;const part=have.subMeshes[0]!,plain=off>BLADE_PLAIN_M;part.indexStart=plain?0:CLUMP_BLADES*3;part.indexCount=CLUMP_BLADES*(plain?3:9);}
  }
  private growBlades(t:Strips,strip:number,first:number):Mesh|null{
   const {points:p,rows}=t,level=BLADE_LEVELS[this.detail]!,colour=bladeColour(t.straw,this.look),clumps:(readonly [own:number,cos:number,sin:number,tall:number,x:number,y:number,z:number,turn:number,shade:number,patch:number])[]=[];

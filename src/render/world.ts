@@ -111,13 +111,13 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  new DrawCandidates(scene,root,places);
  /** A box of a roadside object, from its centre and size in a frame turned to a heading. */
  const solidAt=(name:string,x:number,y:number,z:number,heading:number,w:number,h:number,d:number)=>solids.push({name,center:{x,y,z},halfExtents:{x:w/2,y:h/2,z:d/2},headingRad:heading});
- const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1);
+ const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3,profile.detail>1),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600,profile.detail>1),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1,profile.detail>1);
   const barrierSurface=concreteBarrierSurface(scene),railSurface=steelRailSurface(scene),thinSteel=thinSteelSurface(scene),structureSurface=bridgeConcreteSurface(scene),waterSurfaces=riverWaterSurfaces(scene),buildings=facadeSurface(scene,profile.detail<2?FACADE_LAYER_PX_MINIMUM:FACADE_LAYER_PX);
   // Canyon legs (tools/scenery): rock, talus, dry grass and forest floor by zone, slope and aspect.
   // A joined race route (route.sections) has the canyon materials of every section that has scenery.
   const scenery=surfaceMode==='streamed'?sceneryFor(route.id):undefined;
-  const canyonGround:Record<string,ScannedSurface>=scenery?canyonGroundSurfaces(scene,scenery):{};
-  if(surfaceMode==='streamed')for(const section of route.sections){const own=sceneryFor(section.route.id);if(own)for(const [key,surface] of Object.entries(canyonGroundSurfaces(scene,own))){if(canyonGround[key])surface.dispose();else canyonGround[key]=surface;}}
+  const canyonGround:Record<string,ScannedSurface>=scenery?canyonGroundSurfaces(scene,scenery,profile.detail>1):{};
+  if(surfaceMode==='streamed')for(const section of route.sections){const own=sceneryFor(section.route.id);if(own)for(const [key,surface] of Object.entries(canyonGroundSurfaces(scene,own,profile.detail>1))){if(canyonGround[key])surface.dispose();else canyonGround[key]=surface;}}
   // Beyond the planted trees the ground is hillside, painted like the far land.
   const hillside=surfaceMode==='streamed'?new HillsideLand(scene,route):null;
   // Its outer part is left to the far mountains wherever those are drawn.
@@ -156,7 +156,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const groundGeometry=buildGroundGeometry(terrainGrid,samples,surfaceMode==='legacy'),{positions:spos,indices:sidx}=groundGeometry.shoulder;
  const roadSurface={positions:new Float32Array(rpos),indices:new Uint32Array(ridx)};
  const roadChainageAt=buildRoadChainageSampler(roadSurface,samples.map(sample=>sample.chainage));
- const groundSampler=new SurfaceSampler([groundGeometry.surface,roadSurface]);
+ // Only the legacy world stands its signs and trees on this: the streamed one never asks.
+ let ownGround:SurfaceSampler|undefined;const groundSampler=()=>ownGround??=new SurfaceSampler([groundGeometry.surface,roadSurface]);
  // Every original triangle and metre-scaled UV survives. Smaller bounds let
  // the camera cull distant bends instead of submitting the entire highway.
  const unbindScannedMesh=(mesh:Mesh)=>{for(let i=scannedMeshBindings.length-1;i>=0;i--)if(scannedMeshBindings[i]!.mesh===mesh)scannedMeshBindings.splice(i,1);};
@@ -240,7 +241,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    inLocalWater:localTreeWater(route,terrainGrid.waterLevelLocal,tile.interval)}):null);
   if(tile&&placed){const mix=new GroundMix(forestGround(tile.interval));return treeInstances(placed,1).map((instance,i)=>({...instance,drawn:dressPlanted(placed[i]!,placed[i]!.yaw/(Math.PI*2)%1,mix)}));}
   // Whole-route (legacy) forest, unchanged from the original game.
-  const random=seedRandom(68211),sampler=groundSampler,count=1800,population:TreeInstance[]=[],mix=new GroundMix(forestGround([0,Math.min(20000,route.length)]));
+  const random=seedRandom(68211),sampler=groundSampler(),count=1800,population:TreeInstance[]=[],mix=new GroundMix(forestGround([0,Math.min(20000,route.length)]));
   for(let i=0;i<count;i++){
    const station=random()*route.length,p=route.sample(station),side=random()<.5?-1:1;
    // Keep clear of the other direction's carriageway and its verge on the median side.
@@ -289,7 +290,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   treeBudget=next.trees;forest.setDetail(next.detail);surfaceArt.detail=next.detail;if(streamTrees&&grownTrees!==next.detail>1){grownTrees=next.detail>1;refreshTileTrees();}else selectTrees(treeFocus);farLand=next.farView>0&&next.farTerrainStep>0;hillside?.forest.setShare(hillForestShare(next));for(const mesh of wideHills)if(mesh.isEnabled(false)===farLand)mesh.setEnabled(!farLand);minimumSurfaceActive=next.detail<2;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
   ranges.setDetail(next.detail);detailRangeM=FACADE_DETAIL_RANGES_M[next.detail]!;for(const mesh of facadeDetails)rangeDetail(mesh);
-  for(const surface of scanned)surface.setDetail(next.shadows>0,next.anisotropy);
+  for(const surface of scanned)surface.setDetail(next.shadows>0,next.anisotropy,next.detail>1);
   // The mapped land (docs/SURROUNDINGS.md). Its ground is drawn at every level; what stands on it from Medium up, as far as the render distance reaches.
   land?.setRich(next.detail>1);land?.corners.use(next.detail<2);land?.setAnisotropy(Math.min(8,next.anisotropy));const reach=landReach(next);
   cards?.setDistance(reach.farM,reach.rowsM);things?.setDistance(reach.farM,reach.smallM);trains?.setDistance(reach.trainsM);animals?.setDistance(reach.animalsM);return selection.count;
@@ -298,7 +299,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // The lettered face looks back down the road at approaching drivers (a plane is drawn from its
  // front only); a plain aluminium back and two galvanised posts stand behind it.
  const signMetal=new StandardMaterial('sign-galvanised-back',scene);signMetal.diffuseColor=new Color3(.55,.56,.57);signMetal.specularColor=new Color3(.08,.08,.08);materials.push(signMetal);
- function sign(s:number,text:string){const p=route.sample(s),side=p.width/2+ROADSIDE_M+1.2,x=p.x+Math.cos(p.heading)*side,z=p.z-Math.sin(p.heading)*side,y=groundSampler.sampleHeight(x,z);if(y===undefined)return;
+ function sign(s:number,text:string){const p=route.sample(s),side=p.width/2+ROADSIDE_M+1.2,x=p.x+Math.cos(p.heading)*side,z=p.z-Math.sin(p.heading)*side,y=groundSampler().sampleHeight(x,z);if(y===undefined)return;
   const fx=Math.sin(p.heading),fz=Math.cos(p.heading),rx=Math.cos(p.heading),rz=-Math.sin(p.heading);
   for(const d of [-1.1,1.1]){const post=MeshBuilder.CreateCylinder('sign-post',{height:3.65,diameter:.11,tessellation:10},scene);post.position.set(x+rx*d+fx*.09,y+1.825,z+rz*d+fz*.09);post.parent=root;post.material=signMetal;solidAt('sign-post',post.position.x,post.position.y,post.position.z,p.heading,.11,3.65,.11);}
   const st=new DynamicTexture('highway-sign',{width:1024,height:512},scene,true);textures.push(st);const c=st.getContext();c.fillStyle='#155c46';c.fillRect(0,0,1024,512);c.strokeStyle='#e6ede5';c.lineWidth=12;c.strokeRect(15,15,994,482);c.fillStyle='#ffffff';c.font='bold 70px sans-serif';const parts=text.split('|');parts.forEach((line,i)=>c.fillText(line,65,135+i*110));st.update();const sm=new StandardMaterial('sign-text',scene);sm.diffuseTexture=st;sm.specularColor=Color3.Black();materials.push(sm);
@@ -313,7 +314,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  for(const chainage of [0,2000,4000,6000].filter(s=>s<route.length)){
   const p=route.sample(chainage),x=p.x+Math.cos(p.heading)*(p.width/2+ROADSIDE_M+1.2),z=p.z-Math.sin(p.heading)*(p.width/2+ROADSIDE_M+1.2);
   const corners=[[-1.2,-1.55],[1.2,-1.55],[-1.2,1.55],[1.2,1.55]] as const;
-  const heights=corners.map(([cx,cz])=>groundSampler.sampleHeight(x+Math.cos(p.heading)*cx+Math.sin(p.heading)*cz,z-Math.sin(p.heading)*cx+Math.cos(p.heading)*cz));
+  const heights=corners.map(([cx,cz])=>groundSampler().sampleHeight(x+Math.cos(p.heading)*cx+Math.sin(p.heading)*cz,z-Math.sin(p.heading)*cx+Math.cos(p.heading)*cz));
   if(heights.some(y=>y===undefined))continue;const padTop=Math.max(...heights as number[])+.16;
   const node=new TransformNode('fictional-energy-point-'+chainage,scene);node.parent=root;node.position.set(x,padTop,z);node.rotation.y=p.heading;
   const basePositions=corners.flatMap(([cx,cz],i)=>[cx,heights[i]!-padTop-.015,cz]).concat(corners.flatMap(([cx,cz])=>[cx,0,cz]));

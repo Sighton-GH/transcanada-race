@@ -25,7 +25,7 @@ export class DrawCandidates {
  private readonly candidates=new SmartArray<AbstractMesh>(1024);
  private readonly beyond=new Set<AbstractMesh>();
  /** The scene's meshes without those of the places out of reach: made again when either changes, so that a frame does not pass them all. */
- private around:AbstractMesh[]|null=null;private readonly changed=()=>{this.around=null;};
+ private around:AbstractMesh[]|null=null;private known=0;private readonly changed=()=>{this.around=null;};
  private readonly hidden:boolean[];
  private readonly original:Scene['getActiveMeshCandidates'];
  /** `root` holds the route frame: its position is minus the floating origin. The draw list goes back to Babylon's own when it is disposed. */
@@ -40,7 +40,9 @@ export class DrawCandidates {
   if(!camera)return this.original.call(scene);
   this.refreshPlaces(camera.globalPosition,camera.maxZ);
   const mask=camera.layerMask;candidates.reset();
-  const around=this.around??=scene.meshes.filter(mesh=>!beyond.has(mesh));
+  // Babylon tells of a new mesh a moment later, so the count tells of those made in this very frame.
+  if(!this.around||this.known!==scene.meshes.length){this.around=scene.meshes.filter(mesh=>!beyond.has(mesh));this.known=scene.meshes.length;}
+  const around=this.around;
   for(let i=0;i<around.length;i++){const mesh=around[i]!;if(mesh.isVisible&&mesh.visibility>0&&(mesh.layerMask&mask)!==0&&mesh.isEnabled())candidates.push(mesh);}
   return candidates;
  }

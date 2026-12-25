@@ -40,6 +40,7 @@ import { groundCoverGroups } from '../world/ground-cover';
 import { thinTileGround } from '../world/ground-thinning';
 import { landPlace } from '../world/land-place';
 import { LandCells } from '../world/land-cells';
+import { stallLimited, withoutWaiting } from '../world/steady-fetch';
 import { LandUseMap, type LandUse } from '../world/land-use';
 import { levelStationGround } from '../world/station-ground';
 import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround } from './tile-land';
@@ -220,6 +221,11 @@ function residentSurfaceBytes(mesh: SurfaceMesh, uvs: number): number {
   const drawn = parts.reduce((sum, part) => sum + [part.positions, part.normals, part.uvs, part.colors, part.indices].reduce((bytes, list) => bytes + (ArrayBuffer.isView(list) ? list.byteLength : list.length * 8), 0), 0);
   const arrays = mesh.positions.byteLength + mesh.indices.byteLength;
   return Math.ceil(arrays * 2 + uvs * 8 + drawn * 2 + mesh.indices.length / 3 * ACCOUNTING_COLLISION_BVH_BYTES_PER_TRIANGLE + ACCOUNTING_OBJECT_BYTES_PER_SURFACE);
+}
+/** The road's paint: its numbers on the page, once more on the graphics device, and its meshes. */
+function markingBytes(paint: PreparedRoadMarkings): number {
+  return [...paint.center, ...paint.edges, ...(paint.interchange?.white ?? []), ...(paint.interchange?.yellow ?? [])].reduce((sum, part) => sum + ACCOUNTING_OBJECT_BYTES_PER_SURFACE +
+    [part.positions, part.normals, part.indices, part.uvs, part.colors].reduce((bytes, list) => bytes + (ArrayBuffer.isView(list) ? list.byteLength * 2 : list.length * 12), 0), 0);
 }
 function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): void {
   // Baked tiles follow the published package; corridor corrections are applied afterwards.
@@ -453,6 +459,8 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
   return { structure: pieces.structure, steel: pieces.steel };
 }
 
+/** Longest a road tile waits for the scenery that stands on it: the road matters more, and goes on without. */
+const SCENERY_WAIT_MS = 12_000;
 /**
  * The OpenStreetMap roadside file of a route (water and buildings beside the road), or
  * null when the route has none or it cannot be read. Scenery only: a failure leaves the
@@ -461,7 +469,7 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
 export async function roadsideFor(route: WorldRoute, worldFetch: typeof fetch): Promise<OsmRoadside | null> {
   const index = OSM_ROADSIDE_BY_ROUTE[route.id];
   if (!index?.available || (route.id === HOPE_HIGHWAY_1_OSM_ROADSIDE.routeId && !route.endsAtHope)) return null;
-  try { return await loadOsmRoadside(index, worldFetch); } catch (error) {
+  try { return await loadOsmRoadside(index, stallLimited(worldFetch, SCENERY_WAIT_MS)); } catch (error) {
     console.warn('OpenStreetMap roadside file unavailable; drawing the modelled planting without buildings', error);
     return null;
   }
@@ -666,7 +674,7 @@ export class WorldStreamingPilot {
       const roadside = roadsideFor(route, worldFetch);
       // A joined race route reads each section's roadside file from that section's folder.
       const sectionRoadside = new Map((sections ?? []).map(section => [section, roadsideFor(section.route, section.fetch)] as const));
-      const sectionLand = new Map((sections ?? []).map(section => [section, new LandUseMap(new LandCells(section.route.id, section.fetch))] as const));
+      const sectionLand = new Map((sections ?? []).map(section => [section, new LandUseMap(new LandCells(section.route.id, stallLimited(section.fetch, SCENERY_WAIT_MS)))] as const));
       let workshop: TileWorkshop | null = null;
       /** The last step of an installation: everything a prepared tile puts into the world, held back until its commit. */
       const stageTile = async (tile: Readonly<NationalTileData>, descriptor: Readonly<NationalTileDescriptor>, leases: PilotSurfaceLease[], trunks: SolidTrunk[], residentBytes: number, context: NationalInstallationContext,
@@ -803,7 +811,7 @@ export class WorldStreamingPilot {
             const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
               accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));
             try { assertActive(signal); assertActive(context.signal); } catch (error) { made.release(); throw error; }
-            return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0), context, undefined, made.roadMarkings, made.release);
+            return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0) + (made.roadMarkings ? markingBytes(made.roadMarkings) : 0), context, undefined, made.roadMarkings, made.release);
           }
           // Read by the worker, which then could not prepare it: read again here, with its raw surfaces.
           if (readHere && !localTiles.has(tile)) tile = await readHere(descriptor, manifest, '', { signal: context.signal });
@@ -871,11 +879,11 @@ export class WorldStreamingPilot {
             const ground = leases.find(l => l.kind === 'terrain');
             const scenery = sceneryFor(ownRoute.id);
             if (ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage]) };
-            const osm = await (sectionRoadside.get(section) ?? Promise.resolve(null));
+            const osm = await withoutWaiting(sectionRoadside.get(section) ?? Promise.resolve(null), SCENERY_WAIT_MS);
             assertActive(signal);
             assertActive(context.signal);
             // The mapped land: keeps the trees off fields, streets and water, and grows what stands beyond them.
-            const bounds = ground && boundsAlong(ownRoute, [local.startChainage, local.endChainage], LAND_REACH_M), use = bounds ? await sectionLand.get(section)!.read(bounds.x0, bounds.z0, bounds.x1, bounds.z1) : null;
+            const bounds = ground && boundsAlong(ownRoute, [local.startChainage, local.endChainage], LAND_REACH_M), use = bounds ? await withoutWaiting(sectionLand.get(section)!.read(bounds.x0, bounds.z0, bounds.x1, bounds.z1), SCENERY_WAIT_MS) : null;
             assertActive(signal);
             assertActive(context.signal);
             if (ground && use) {
@@ -953,10 +961,7 @@ export class WorldStreamingPilot {
               startupMark?.(`tile:${tile.id}:road:markings:end`);
               if (roadMarkings) {
                 // Account for the staged numeric arrays and their installed vertex buffers.
-                for (const part of [...roadMarkings.center, ...roadMarkings.edges, ...(roadMarkings.interchange?.white ?? []), ...(roadMarkings.interchange?.yellow ?? [])]) {
-                  residentBytes += (part.positions.length + part.normals.length + part.indices.length + part.uvs.length + part.colors.length) * 12
-                    + ACCOUNTING_OBJECT_BYTES_PER_SURFACE;
-                }
+                residentBytes += markingBytes(roadMarkings);
                 if (!Number.isSafeInteger(residentBytes) || residentBytes > context.maximumResidentBytes) throw new Error('Streamed road markings exceed the installed byte accounting bound');
                 await yieldForPresentation(context.signal);
                 assertActive(signal);

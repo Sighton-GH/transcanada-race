@@ -43,13 +43,17 @@ export const FAR_BUILD_BUDGET_MS=3;
 /** A larger slice until the nearest few tiles stand (the first frames, usually behind the loading screen). */
 export const FAR_FIRST_BUILD_BUDGET_MS=24;
 
+/** A far tile that failed is asked for again after this, then after twice as long each time up to the most. */
+export const FAR_RETRY_MS=15_000;const FAR_RETRY_MOST_MS=120_000;
 const tileLoads=new Map<string,Promise<FarGrid|null>>();
 /** Load one packaged tile once (null when it cannot be fetched, for example in unit tests). */
 export function loadFarTile(info:FarTileInfo,fetcher:typeof fetch=fetch):Promise<FarGrid|null>{
  let p=tileLoads.get(info.url);
  if(!p){p=(async()=>{
-  try{const res=await fetcher(info.url);if(!res.ok)return null;const buf=await res.arrayBuffer();if(buf.byteLength!==info.bytes)return null;
-   return {west:info.west,south:info.south,columns:info.columns,rows:info.rows,dLon:FAR_TERRAIN_TILES.dLon,dLat:FAR_TERRAIN_TILES.dLat,heights:new Int16Array(buf)};}catch{return null;}
+  // A failed one is not remembered: a dropped connection repairs itself while the car drives on.
+  const failed=()=>{tileLoads.delete(info.url);return null;};
+  try{const res=await fetcher(info.url);if(!res.ok)return failed();const buf=await res.arrayBuffer();if(buf.byteLength!==info.bytes)return failed();
+   return {west:info.west,south:info.south,columns:info.columns,rows:info.rows,dLon:FAR_TERRAIN_TILES.dLon,dLat:FAR_TERRAIN_TILES.dLat,heights:new Int16Array(buf)};}catch{return failed();}
  })();tileLoads.set(info.url,p);}
  return p;
 }
@@ -126,7 +130,7 @@ interface BuiltTile {url:string;mesh:Mesh;occluder:Mesh}
 export class FarTerrain {
  readonly root:Mesh;/** Null for a tile the mountains cover whole. */private tiles=new Map<string,BuiltTile|null>();readonly material:StandardMaterial;readonly occluderMaterial:StandardMaterial;private readonly detail:RawTexture;readonly state=new LandState();readonly mountains:Mountains|null;/** Rows of trees on the nearest mountains; the graphics level sets how many. */readonly forest:HillForest;
  private builtFrame:Frame|null=null;private builtStep=0;private disposed=false;private enabled=true;
- private wanted:FarTileInfo[]=[];private loaded=new Map<string,FarGrid|null>();private lastPick:{x:number;z:number}|null=null;
+ private wanted:FarTileInfo[]=[];private loaded=new Map<string,FarGrid|null>();/** When a tile that could not be had is asked for again, and after how long the next time. */private readonly retry=new Map<string,{atMs:number;afterMs:number}>();private lastPick:{x:number;z:number}|null=null;
  private job:Generator<void,void,void>|null=null;private offset:number|null=null;private road:((x:number,z:number)=>NearRoad)|null=null;
  constructor(private readonly scene:Scene,parent:TransformNode,private readonly route:WorldRoute,readonly farLayerMask:number,readonly nearLayerMask:number,private readonly fetcher:typeof fetch=(input,init)=>fetch(input,init)){
   this.root=new Mesh('far-terrain',scene);this.root.parent=parent;this.root.isPickable=false;
@@ -163,8 +167,9 @@ export class FarTerrain {
    this.lastPick={x:focus.x,z:focus.z};const g=this.route.frame.toGlobal({x:focus.x,y:0,z:focus.z});
    this.wanted=tilesNear(g.lat,g.lon);const keep=new Set<string>(tilesNear(g.lat,g.lon,FAR_REACH_KM+25).map(t=>t.url));
    for(const [url,t] of this.tiles)if(!keep.has(url)){t?.mesh.dispose();t?.occluder.dispose();this.tiles.delete(url);this.ownRevision++;}
-   for(const t of this.wanted)if(!this.loaded.has(t.url))void loadFarTile(t,this.fetcher).then(grid=>{this.loaded.set(t.url,grid);});
+   for(const t of this.wanted)if(!this.loaded.has(t.url))this.load(t);
   }
+  if(this.retry.size){const now=performance.now();for(const t of this.wanted){const again=this.retry.get(t.url);if(again&&now>=again.atMs){again.atMs=Infinity;this.load(t);}}}
   // Build within a small time slice per frame, so crossing into new country never stalls a frame.
   const start=performance.now();
   const budget=this.tiles.size<4||!this.mountains?.meshes.length?FAR_FIRST_BUILD_BUDGET_MS:FAR_BUILD_BUDGET_MS;
@@ -174,6 +179,11 @@ export class FarTerrain {
    if(this.job.next().done)this.job=null;
   }
  }
+ private load(t:FarTileInfo):void{void loadFarTile(t,this.fetcher).then(grid=>{
+  this.loaded.set(t.url,grid);
+  if(grid){this.retry.delete(t.url);return;}
+  const afterMs=Math.min(FAR_RETRY_MOST_MS,(this.retry.get(t.url)?.afterMs??FAR_RETRY_MS/2)*2);this.retry.set(t.url,{atMs:performance.now()+afterMs,afterMs});
+ });}
  private setEnabled(on:boolean){this.enabled=on;this.mountains?.setEnabled(on);this.forest.setEnabled(on);for(const t of this.tiles.values()){t?.mesh.setEnabled(on);t?.occluder.setEnabled(on);}}
  private clear(){this.job=null;for(const t of this.tiles.values()){t?.mesh.dispose();t?.occluder.dispose();}this.tiles.clear();this.ownRevision++;}
  private *buildTile(info:FarTileInfo,grid:FarGrid,step:number):Generator<void,void,void>{

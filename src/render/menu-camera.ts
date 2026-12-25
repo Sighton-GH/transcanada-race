@@ -20,16 +20,22 @@ export function menuCameraArcRadians(timeS:number,reducedMotion:boolean):number{
 
 /** Editorial menu framing: behind the car's left rear quarter, aimed down the road. */
 export function solveMenuCameraPose(input:{vehiclePosition:MenuCameraPoint;heading:number;roadAhead:MenuCameraPoint;arcRadians:number}):MenuCameraPose{
- const vehicle=new Vector3(input.vehiclePosition.x,input.vehiclePosition.y,input.vehiclePosition.z);
  const rearAngle=Math.atan2(MENU_CAMERA.sideDistanceM,MENU_CAMERA.rearDistanceM);
- const azimuth=input.heading+Math.PI+rearAngle+input.arcRadians;
- const horizontalDistance=Math.hypot(MENU_CAMERA.rearDistanceM,MENU_CAMERA.sideDistanceM);
+ return poseFrom(input,input.heading+Math.PI+rearAngle+input.arcRadians,Math.hypot(MENU_CAMERA.rearDistanceM,MENU_CAMERA.sideDistanceM),MENU_CAMERA.heightAboveVehicleM,{...input.roadAhead,y:input.roadAhead.y+MENU_CAMERA.targetHeightM});
+}
+/** On an upright phone the garage covers the lower part of the screen: the car from the side, above it. */
+export function solveGarageCameraPose(input:{vehiclePosition:MenuCameraPoint;heading:number;arcRadians:number}):MenuCameraPose{
+ const {x,y,z}=input.vehiclePosition; // A Vector3 keeps these behind accessors, which a spread leaves out.
+ return poseFrom(input,input.heading+Math.PI+.95+input.arcRadians,12.5,2.8,{x,y:y-3.7,z});
+}
+function poseFrom(input:{vehiclePosition:MenuCameraPoint},azimuth:number,horizontalDistance:number,heightM:number,aim:MenuCameraPoint):MenuCameraPose{
+ const vehicle=new Vector3(input.vehiclePosition.x,input.vehiclePosition.y,input.vehiclePosition.z);
  const position=new Vector3(
   vehicle.x+Math.sin(azimuth)*horizontalDistance,
-  vehicle.y+MENU_CAMERA.heightAboveVehicleM,
+  vehicle.y+heightM,
   vehicle.z+Math.cos(azimuth)*horizontalDistance,
  );
- const target=new Vector3(input.roadAhead.x,input.roadAhead.y+MENU_CAMERA.targetHeightM,input.roadAhead.z);
+ const target=new Vector3(aim.x,aim.y,aim.z);
  const offset=position.subtract(target),radius=offset.length(),horizontal=Math.hypot(offset.x,offset.z);
  const rawAlpha=Math.atan2(offset.z,offset.x),turn=2*Math.PI,reference=Math.PI/2-azimuth;
  const alpha=rawAlpha+turn*Math.round((reference-rawAlpha)/turn);

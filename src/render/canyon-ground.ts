@@ -20,10 +20,10 @@ export const groundTint=(key:string,tint:readonly number[]):[number,number,numbe
  * sagebrush): the game's own scanned CC0 textures, repeated at the material's scale and tinted
  * with its linear albedo factors. Costs no new downloads.
  */
-export function canyonGroundSurfaces(scene:Scene,spec:ScenerySpec):Record<string,ScannedSurface>{
+export function canyonGroundSurfaces(scene:Scene,spec:ScenerySpec,rich=true):Record<string,ScannedSurface>{
  const out:Record<string,ScannedSurface>={};
  for(const [key,m] of Object.entries(spec.materials)){
-  const surface=scannedSurface(scene,`canyon-ground-${key}`,m.texture,TERRAIN_UV_M*MATERIAL_ASSETS[m.texture].widthMetres/m.repeatM);
+  const surface=scannedSurface(scene,`canyon-ground-${key}`,m.texture,TERRAIN_UV_M*MATERIAL_ASSETS[m.texture].widthMetres/m.repeatM,rich);
   // The minimum-quality material shares this colour object, so both get the tint.
   surface.material.albedoColor.set(...groundTint(key,m.tint));
   out[key]=surface;

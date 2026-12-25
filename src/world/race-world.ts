@@ -23,6 +23,7 @@ import { LocalFrame, type Geodetic, type Quaternion, type Vec3 } from './geodesy
 import { loadWorld, type LoadedWorld } from './load-world';
 import { WorldRoute, type RouteCoordinate, type RoutePackage, type WorldManifest, type WorldRouteSection } from './route';
 import { JOIN_BLEND_M, joinOffset, registerJoinedRoute, type JoinBend } from './route-sections';
+import { stallLimited, withRetries } from './steady-fetch';
 import { TerrainGrid } from './terrain';
 
 /** Id of the joined race route (and of its saves and replays). */
@@ -161,7 +162,7 @@ export function matchJoinWidths(sections: ReadonlyArray<{ route: WorldRoute } & 
 export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fetch(input, init), sections: readonly RaceSection[] = RACE_SECTIONS, origin: Geodetic = RACE_FRAME_ORIGIN): Promise<RaceWorld> {
   const worlds = await Promise.all(sections.map(section => {
     const sectionFetch = legWorldFetch(section.leg, fetcher);
-    return loadWorld(sectionFetch, 'hope-preview').then(world => ({ world, fetch: sectionFetch }));
+    return withRetries(() => loadWorld(stallLimited(sectionFetch), 'hope-preview')).then(world => ({ world, fetch: sectionFetch }));
   }));
   const frame = new LocalFrame(origin);
   const loaded: RaceWorldSection[] = sections.map((section, i) => {

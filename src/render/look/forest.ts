@@ -171,20 +171,24 @@ export class Forest {
  setLook(look:SceneryLook,lon:number,lat?:number):void{
   const changed=look!==this.look;this.look=look;this.lon=lon;this.state.snowAll=look==='christmas'?1:this.fallen;this.state.snowLineM=look==='christmas'?0:snowLineM(look,lon,lat);if(changed){this.verge.setLook(look);this.redress();}
  }
+ private nearHalf:boolean|null=null;
  private loadSheets(half:boolean):void{
-  if(this.half===half||this.disposed)return;const first=this.half===null;this.half=half;const pre=half?'half-':'';
+  if(this.disposed)return;
   // The one step up or down in picture size happens when the new pictures are there; until then the old ones stay.
-  const old=[this.state.farColour,this.state.farShape,this.state.nearColour,this.state.nearShape];
-  const sheet=(key:keyof typeof TREE_FILES,done:(t:Texture)=>void)=>{
-   const t=new Texture(TREE_FILES[key].url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE,()=>{if(this.disposed||this.half!==half){t.dispose();return;}done(t);});
-   t.name=key;t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;this.sheets.push(t);if(first)done(t);return t;
+  const pair=(form:'far'|'near',colour:'farColour'|'nearColour',shape:'farShape'|'nearShape',first:boolean)=>{
+   for(const [kind,slot] of [['colour',colour],['shape',shape]] as const){
+    const old=this.state[slot],key=`${half?'half-':''}${form}-${kind}` as keyof typeof TREE_FILES,done=(t:Texture)=>{this.state[slot]=t;if(!first)old?.dispose();};
+    const t:Texture=new Texture(TREE_FILES[key].url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE,()=>{if(this.disposed||(form==='far'?this.half:this.nearHalf)!==half){t.dispose();return;}done(t);});
+    t.name=key;t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;this.sheets.push(t);if(first)done(t);
+   }
   };
-  sheet(`${pre}far-colour` as 'far-colour',t=>{this.state.farColour=t;if(!first)old[0]?.dispose();});sheet(`${pre}far-shape` as 'far-shape',t=>{this.state.farShape=t;if(!first)old[1]?.dispose();});
-  sheet(`${pre}near-colour` as 'near-colour',t=>{this.state.nearColour=t;if(!first)old[2]?.dispose();});sheet(`${pre}near-shape` as 'near-shape',t=>{this.state.nearShape=t;if(!first)old[3]?.dispose();});
-  if(first){
-   const shadow=new Texture(TREE_FILES.shadow.url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE);shadow.hasAlpha=true;shadow.wrapU=shadow.wrapV=Texture.CLAMP_ADDRESSMODE;this.shadowMaterial.diffuseTexture=shadow;this.sheets.push(shadow);
-   void this.load(TREE_FILES['near-models'].url).then(b=>{if(b.byteLength===TREE_FILES['near-models'].bytes){this.bytes=b;this.at=null;}}).catch(()=>undefined);
+  if(this.half!==half){const first=this.half===null;this.half=half;pair('far','farColour','farShape',first);
+   if(first){const shadow=new Texture(TREE_FILES.shadow.url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE);shadow.hasAlpha=true;shadow.wrapU=shadow.wrapV=Texture.CLAMP_ADDRESSMODE;this.shadowMaterial.diffuseTexture=shadow;this.sheets.push(shadow);}
   }
+  // Whole trees beside the road are drawn from Medium up: the levels below never fetch their pictures or models.
+  if(this.nearHalf===half||this.nearHalf===null&&FOREST_LEVELS[this.detail]!.nearM===0)return;
+  const first=this.nearHalf===null;this.nearHalf=half;pair('near','nearColour','nearShape',first);
+  if(first)void this.load(TREE_FILES['near-models'].url).then(b=>{if(b.byteLength===TREE_FILES['near-models'].bytes){this.bytes=b;this.at=null;}}).catch(()=>undefined);
  }
  private model(index:number):NearModel|undefined{
   if(!this.bytes)return undefined;const known=this.models[index];if(known)return known;

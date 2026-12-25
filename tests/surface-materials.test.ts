@@ -1,4 +1,4 @@
-import {afterEach,describe,expect,it} from 'vitest';
+import {afterEach,describe,expect,it,vi} from 'vitest';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine';
@@ -114,7 +114,7 @@ describe('source-preserving surface materials',()=>{
   const points=[-6,3,10,6,4,10,-9,8,18,9,9,18],before=[...points];
   expect(groundUvMetres(points)).toEqual([-6,10,6,10,-9,18,9,18]);expect(points).toEqual(before);
  });
- it('binds lit minimum surface materials on real tiles through transitions, weather and disposal',()=>{
+ it('binds lit minimum surface materials on real tiles through transitions, weather and disposal',async()=>{
   const engine=new NullEngine();engines.push(engine);const scene=new Scene(engine),restoreDocument=installCanvasStubs(engine);
   let world!:ReturnType<typeof buildWorld>;
   try{world=buildWorld(scene,syntheticRoute(),syntheticTerrain(),QUALITY.Minimum);}finally{restoreDocument();}
@@ -148,6 +148,8 @@ describe('source-preserving surface materials',()=>{
   world.setQuality(QUALITY.High);
   expect(scene.meshes).toHaveLength(meshOrder.length);meshOrder.forEach((mesh,index)=>expect(scene.meshes[index]).toBe(mesh));
   const asphaltPbr=road[0]!.material as PBRMaterial,terrainPbr=terrain[0]!.material as PBRMaterial,shoulderPbr=shoulder[0]!.material as PBRMaterial;
+  // Minimum never fetched the relief and gloss: they are laid on as they come.
+  await vi.waitFor(()=>{for(const pbr of [asphaltPbr,terrainPbr,shoulderPbr]){expect(pbr.bumpTexture).not.toBeNull();expect(pbr.metallicTexture).not.toBeNull();}});
   for(const [pbr,meshes] of [[asphaltPbr,road],[terrainPbr,terrain],[shoulderPbr,shoulder]] as const){
    expect(pbr).toBeInstanceOf(PBRMaterial);for(const mesh of meshes)expect(mesh.material).toBe(pbr);
    expect(pbr.bumpTexture).toBeInstanceOf(Texture);expect(pbr.metallicTexture).toBeInstanceOf(Texture);

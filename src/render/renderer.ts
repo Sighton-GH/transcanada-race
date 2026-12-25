@@ -70,7 +70,7 @@ import {selectRestoredVisuals} from './restored-visuals';
 import {RIVAL_DRAW_RANGE_M,rivalVisualSource} from './rival-visibility';
 import type {RestoredVisualBudget} from './restored-visuals';
 import {WebGLFrameQueue} from './frame-queue';
-import {MENU_CAMERA,menuCameraArcRadians,solveMenuCameraPose,captureOrbitPose,applyOrbitPose} from './menu-camera';
+import {MENU_CAMERA,menuCameraArcRadians,solveGarageCameraPose,solveMenuCameraPose,captureOrbitPose,applyOrbitPose} from './menu-camera';
 import {WATCH_CAMERA,WatchCameraRig} from './watch-camera';
 import type {OrbitPose} from './menu-camera';
 const UPSCALED_FLOOR=.67;
@@ -90,7 +90,8 @@ export class GameRenderer {
  /** Lamps of cars, streets and tunnels (look/night-lights.ts, look/tunnels.ts), and the tunnel the car is in or near. */private readonly nightLights:NightLights;private readonly tunnels:Tunnels;private bores:readonly TunnelPiece[]=[];private brightness={headlights:0,street:0};/** How open to the sky the car is. */private shelter=1;/** Height (sine) of the sun, or of the moon once it is down. */private lightHeight=.5;/** Light on open ground now. */private daylight=3;private windscreen?:WindscreenRain;/** Share of the ground about the car that is under snow, which throws the light back. */private whiteness=0;private playerForward:readonly [number,number,number]=[0,0,1];private sprayers:{x:number;y:number;z:number;fx:number;fy:number;fz:number;speed:number}[]=[];
  readonly engine:AbstractEngine;readonly api:string;readonly fallbackReason:string;
  player:CarVisual;private shadow:ShadowGenerator|null=null;private sun:DirectionalLight;private hemi:HemisphericLight;/** Local east-up-north at the player in the route frame (src/world/race-vertical.ts), and its up axis; unset until setVertical (the frame's own axes). */private vertical?:Quaternion;private up?:Vector3;
- private mode:CameraMode='menu';private readonly watchRig=new WatchCameraRig();private readonly watchContextMenu=(event:Event)=>this.preventWatchContextMenu(event);private npc=new Map<string,ActorVisual>();private readonly npcDetail=new Map<string,ActorDetail>();private settings:Settings;private adaptive=new AdaptiveQuality();private readonly memoryWatch=new MemoryWatch(deviceMemory().memoryGb);private lastScale=1;/** Auto's feature step the scene was last set up for. */private autoTier=0;
+ /** The garage is open: on an upright phone it covers the lower part of the screen, and the car stands above it. */
+ garageView=false;private mode:CameraMode='menu';private readonly watchRig=new WatchCameraRig();private readonly watchContextMenu=(event:Event)=>this.preventWatchContextMenu(event);private npc=new Map<string,ActorVisual>();private readonly npcDetail=new Map<string,ActorDetail>();private settings:Settings;private adaptive=new AdaptiveQuality();private readonly memoryWatch=new MemoryWatch(deviceMemory().memoryGb);private lastScale=1;/** Auto's feature step the scene was last set up for. */private autoTier=0;
  private preparedActorRunId:string|null=null;
  private readonly preparedActorIds=new Set<string>();
  private preparedActorBudget:RestoredVisualBudget|null=null;
@@ -137,13 +138,16 @@ export class GameRenderer {
   this.supportTruck=new SupportTruckVisual(scene);this.roadScenes=new RoadScenesVisual(scene,route,this.world.snow);
   this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();this.applyFov();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
- static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy'):Promise<GameRenderer>{
-  let engine:AbstractEngine|undefined,api='WebGL 2',reason='';
+ static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy',freshCanvas?:()=>HTMLCanvasElement):Promise<GameRenderer>{
+  let engine:AbstractEngine|undefined,api='WebGL 2',reason='',touched=false;
   // On phones and tablets Auto takes WebGL 2, the path every check of this game has run on; WebGPU stays a choice.
-  if(settings.api!=='webgl2'&&!(settings.api==='auto'&&isMobileDevice())&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance',...DEPTH_OPTIONS});try{await gpu.initAsync();
+  if(settings.api!=='webgl2'&&!(settings.api==='auto'&&isMobileDevice())&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){touched=true;const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance',...DEPTH_OPTIONS});try{await gpu.initAsync();
    // Keep each draw's recorded commands and send them again while its mesh, buffers, material and pipeline are the same. Babylon checks all of them before it does.
    gpu.compatibilityMode=false;engine=gpu;api='WebGPU';}catch(e){gpu.dispose();throw e;}}else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
-  if(!engine){const antialias=settings.quality!=='Minimum';const gl=new Engine(canvas,antialias,{preserveDrawingBuffer:false,powerPreference:'high-performance',antialias,failIfMajorPerformanceCaveat:false,...DEPTH_OPTIONS,useNDCHalfZRange:true},false);if(gl.webGLVersion<2){gl.dispose();throw new Error('WebGL 2 is unavailable. Update your browser, or turn on hardware acceleration in its settings.');}
+  if(!engine){
+   // A canvas keeps the kind of context it was first given: after WebGPU got as far as it, WebGL needs a new one.
+   if(touched&&freshCanvas)canvas=freshCanvas();
+   const antialias=settings.quality!=='Minimum';const gl=new Engine(canvas,antialias,{preserveDrawingBuffer:false,powerPreference:'high-performance',antialias,failIfMajorPerformanceCaveat:false,...DEPTH_OPTIONS,useNDCHalfZRange:true},false);if(gl.webGLVersion<2){gl.dispose();throw new Error('WebGL 2 is unavailable. Update your browser, or turn on hardware acceleration in its settings.');}
    // Without EXT_clip_control depth runs from -1 to 1, where reversing it would only lose precision.
    if(!gl.isNDCHalfZRange)gl.useReverseDepthBuffer=false;engine=gl;}
   return new GameRenderer(engine,api,reason,canvas,route,terrain,settings,def,onLost,surfaceMode);
@@ -297,7 +301,8 @@ export class GameRenderer {
   if(this.mode==='menu'){
    if(!this.settings.reducedMotion)this.menuMotionS+=dt;
    const roadAhead=this.route.sample(campaign.progressM+MENU_CAMERA.roadLookaheadM);
-   const pose=solveMenuCameraPose({vehiclePosition:pos,heading:state.heading,roadAhead:{x:roadAhead.x-this.origin.x,y:roadAhead.y-this.origin.y,z:roadAhead.z-this.origin.z},arcRadians:menuCameraArcRadians(this.menuMotionS,this.settings.reducedMotion)});
+   const arcRadians=menuCameraArcRadians(this.menuMotionS,this.settings.reducedMotion),upright=this.canvas.clientWidth<=700&&this.canvas.clientWidth<=this.canvas.clientHeight*.8;
+   const pose=this.garageView&&upright?solveGarageCameraPose({vehiclePosition:pos,heading:state.heading,arcRadians}):solveMenuCameraPose({vehiclePosition:pos,heading:state.heading,roadAhead:{x:roadAhead.x-this.origin.x,y:roadAhead.y-this.origin.y,z:roadAhead.z-this.origin.z},arcRadians});
    applyOrbitPose(this.orbit,pose);
   }
   else if(this.mode==='watch')this.watchRig.follow(this.orbit,pos,state.heading,dt);
